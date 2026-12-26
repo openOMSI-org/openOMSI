@@ -101,7 +101,7 @@ impl<'a> Offscreen<'a> {
         let player_ref: Option<Player> = None;
         let (envir, weather, sky, service_seconds) =
             setup_weather_and_services(args, &world, &renderer, &mut scene, player.as_mut());
-        let (dt, drive_frames, total_frames, server) =
+        let (dt, drive_frames, total_frames) =
             run_length(args, humans_off.is_some(), traffic.is_some());
         let wheel_worst: Option<(DVec3, f64)> = None;
         let timed: Vec<(String, f32)> = parse_triggers(args)
@@ -192,41 +192,6 @@ impl<'a> Offscreen<'a> {
         }
         let mut run_clock = start_clock(args);
         run_clock.advance(service_seconds as f32);
-        crate::server::park_buses(server, args, &world);
-        // a dedicated server's administration and clock (see `admin`)
-        let mut srv_admin = crate::admin::ServerAdmin::default();
-        let srv_clock = 0.0f64;
-        // the METAR sync of a dedicated server: the report is downloaded in the background (at
-        // once, then every ten minutes) and its values are told to the players
-        let srv_metar: Option<String> = if server {
-            crate::server::SERVER_METAR.get().cloned().flatten()
-        } else {
-            None
-        };
-        let srv_metar_due = std::time::Instant::now();
-        let srv_metar_rx: Option<
-            std::sync::mpsc::Receiver<Option<omsi_content::weather::Weather>>,
-        > = None;
-        // (the weather's name on the status page)
-        let srv_weather_name = if weather.path.to_string_lossy().starts_with("metar:") {
-            weather.name.clone()
-        } else {
-            weather
-                .path
-                .file_stem()
-                .map(|s| s.to_string_lossy().to_string())
-                .unwrap_or_default()
-        };
-        if let (true, Some((pw, moderator, speed))) = (server, crate::server::SERVER_ADMIN.get()) {
-            srv_admin.password = pw.clone();
-            srv_admin.moderator_password = moderator.clone();
-            if let Some((on, density)) = crate::server::SERVER_PASSENGERS.get() {
-                (srv_admin.passengers_on, srv_admin.passenger_density) = (*on, *density);
-            }
-            if let Some(l) = lan_off.as_mut() {
-                l.clock_speed = *speed;
-            }
-        }
         let ground_gap = crate::ground_gap::GroundGap::from_env();
         if let Some(t) = traffic.as_ref() {
             crate::ground_gap::check_lanes(&world.data, t);
@@ -269,7 +234,6 @@ impl<'a> Offscreen<'a> {
             drive_frames,
             wheel_worst,
             total_frames,
-            server,
             timed,
             snapshot_times,
             drive_start,
@@ -284,13 +248,6 @@ impl<'a> Offscreen<'a> {
             run_clock,
             wetness,
             cabin_air,
-            srv_admin,
-            srv_clock,
-            srv_wall: Default::default(),
-            srv_metar,
-            srv_metar_due,
-            srv_metar_rx,
-            srv_weather_name,
             ground_gap,
             spray,
             real_time,
@@ -384,7 +341,7 @@ fn setup_weather_and_services(
     (envir, weather, sky, service_seconds)
 }
 
-fn run_length(args: &Args, has_people: bool, has_traffic: bool) -> (f32, usize, usize, bool) {
+fn run_length(args: &Args, has_people: bool, has_traffic: bool) -> (f32, usize, usize) {
     // one simulation loop for everything: traffic, the player's vehicle (test profile and
     // timed triggers) and the passengers, so that they see each other every frame
     let dt = super::run_dt();
@@ -392,14 +349,7 @@ fn run_length(args: &Args, has_people: bool, has_traffic: bool) -> (f32, usize, 
     let total_frames = drive_frames
         .max(if has_people { super::steps_in(1.0) } else { 0 })
         .max(if has_traffic { 1 } else { 0 });
-    // a dedicated server runs until it is told to stop (SIGTERM, Ctrl+C)
-    let server = args.server.is_some();
-    let total_frames = if server { usize::MAX } else { total_frames };
-    if server {
-        quit::install(|_| {});
-        log::info!("server: running; Ctrl+C or SIGTERM stops it");
-    }
-    (dt, drive_frames, total_frames, server)
+    (dt, drive_frames, total_frames)
 }
 
 /// The AI traffic (with no cars asked for, the light programs and the lamps only).
@@ -523,9 +473,6 @@ fn new_humans(
         if let Some(seed) = lan_seed {
             h.set_lan_seed(seed);
         }
-        // a dedicated server plays nowhere itself: its people are the LAN players' alone (at
-        // the map's camera they filled the whole pool, and the players met nobody)
-        h.players_only = args.server.is_some() && player.is_none();
         h.apply_settings(
             settings,
             args.passenger_connections_allowed(false),
@@ -543,10 +490,7 @@ fn new_humans(
         h.density = world
             .global
             .passenger_density((parse_time(&args.time) / 3600.0) as f32)
-            * crate::server::SERVER_PASSENGERS
-                .get()
-                .and_then(|p| p.1)
-                .unwrap_or(settings.pax_density);
+            * settings.pax_density;
         h.time_of_day = parse_time(&args.time);
         h.stop_targets = schedule.as_ref().map(|s| s.stop_targets());
         h.stop_names = schedule.as_ref().map(|s| s.stop_names());

@@ -8,8 +8,44 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Daylight comes into the bus through its windows** (Enhanced): seats, floor and ceiling are lit
+  by the window beside them instead of evenly everywhere, so the saloon has depth and patches of sun
+  stand out. At night the saloon's lamps also light what faces away from them, and seat backs are no
+  longer nearly black.
+- **Nights are easier to see** (Enhanced): the street between the lamps no longer sinks into black.
+  Daylight is unchanged, and *Night brightness* still adds to it.
+- **AMD FSR 4 upscaling** (experimental, Windows, Radeon RX 6000 and newer and some Ryzen AI chips):
+  *Settings → Graphics → Upscaling* now offers *AMD FSR 4* beside *AMD FSR 3*, on DirectX 12 and
+  Vulkan. FSR 4 looks better, FSR 3 is faster. The frame rate's corner names the one that runs. On
+  these cards *AMD FSR 3* could already start FSR 4 without saying so; it is now always FSR 3, so
+  choose *AMD FSR 4* to keep that picture.
+- **FSR 3 and 4 can adapt to the minimum frame rate.** When the graphics card falls behind,
+  the game tries *Balanced* and then *Performance* during the drive and raises quality again
+  when there is room. Your saved settings stay as they are, and with frame generation on the quality stays put.
+- **FSR on Vulkan by itself on Radeon cards.** With FSR 3 or 4 on and *Graphics API* on
+  *Automatic*, a Radeon card draws on Vulkan, as it does without an upscaler, unless frame
+  generation is on or Vulkan failed before.
+- **Set up my game chooses upscaling too**: with *AMD FSR 3* (Windows) or *Apple MetalFX* (Mac) it
+  proposes the upscaler at *Quality* when that lets your computer hold a higher preset, for example
+  High instead of Medium, or ray tracing with *Beautiful*. A computer that already holds High without
+  it keeps the full picture. DLSS, FSR 4 or FSR 1 chosen by you stays, and nothing changes before
+  you agree.
+- **A finer sky in Enhanced graphics, at a lower cost**: fair weathers have a blue sky again instead
+  of a grey one, clouds have crisp, billowing edges and take the colours of the sunset, wisps of
+  high cloud cross the sky, the dots in overcast skies are gone, and the Milky Way shows on dark
+  nights. The clouds take less of the graphics card's time than before. The air over the scenery is
+  clearer too where a weather's visibility is between 500 m and 8 km: up to about 2.5 times less haze.
+- **A finer sky in Vanilla and Vanilla+ too**: with OMSI 2's own sky and cloud pictures, clouds are
+  white in the sun instead of dark grey, frayed at their edges and pink at sunset, and clear nights
+  have stars.
 - **An empty map for trying vehicles out**: *openOMSI Test Area* is always in the list of maps. Flat
   ground, 18 km from edge to edge, without roads, traffic, passengers or a timetable (#712).
+- **A setup assistant for the first start** on Windows, Linux and Mac: OMSI 2 is found by itself (or
+  chosen, dropped on the window, or downloaded from your Steam account), three questions set the
+  game up for your computer, and one button starts the first drive or the first tutorial. Players who
+  have driven already do not see it; *Setup → Start the setup assistant* opens it at any time.
+- **The OMSI 2 folder is easier to choose** on Windows, Linux and Android: the folder around it (a
+  Steam library's `common`) or one inside it (`maps`) is understood too.
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
   also for everybody who played before. When a drive falls under it, the game lowers the costly
   graphics for that drive, says so, and raises them again when there is room. It keeps only what
@@ -17,6 +53,154 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   settings, keys, wheels and graphics stay as they are; a game that keeps 30 fps draws as before. If
   you had chosen *Off*, choose it once more to keep it. With *Lighten the picture when the card is
   slow* off, nothing is lowered.
+- **40 tips on the loading screen instead of 9**, in every language: the keys, the passengers, the
+  services, the cameras, on foot, the voice chat and the folders the game writes.
+- **Natural passenger animations are less stiff** (*Passenger animations → Natural*): riders go
+  with the bus when it brakes, sets off and bends; people sit in ways of their own - hands on
+  the thighs or in the lap, arms crossed, looking at a phone, the feet drawn back - and change
+  now and then; standing, the weight goes over to one leg and the shoulders with it, somebody
+  looks at the watch, and nobody holds quite still. They walk upright: the hips went 11 cm up
+  and down at every step over a knee bent 56 degrees, now half that. Head turns and changes set
+  off and stop softly. Men, women and children stand and sit in ways of their
+  own: knees apart, legs together or crossed at the ankles, a child's feet off the floor. The
+  arms hang for a moment before they are crossed, and the feet stay on the floor while somebody
+  sits down. Running looks like running. With *High quality* character models all of this shows
+  as well: the recorded clips covered it. *Original OMSI* is not changed.
+- **A map's own people stay in the picture**: with *High quality* character models, a map that brings figures
+  of its own (its `humans.txt` names more than the ones that come with OMSI 2) shows them among the high quality
+  ones, half of the people at most. The figures of OMSI 2 itself are still replaced, on every map.
+- **More things in people's hands**: a coffee, a can or a bottle that they drink from now and then, a book
+  or a newspaper that some read instead of looking at a phone (*Natural*), and headphones. One in ten has a
+  drink and one in fourteen wears headphones (*Passengers with luggage and mobility aids*), and everybody in a
+  multiplayer game sees the same.
+- **Arms that know what they hold** (*Natural*): who looks at a phone has one in the hand now, and some
+  talk into it, also walking. The phones are of several colours and show a chat, a map, a video,
+  pictures or the news. New are a hand at the chin, a hand through the hair and the hands on a
+  backpack's straps; a backpack on the lap is held. Whoever has a bag, a cane or an umbrella in one hand no
+  longer crosses the arms through it. Standing riders hold on to the back of the seat beside them, if there
+  is one in reach.
+- **People put up umbrellas in the rain**: about half the grown-ups with a hand free have one, most of
+  them dark and some in colours. They raise it and open it, fold it under a roof, in a shelter and at the
+  door of a bus, and carry it closed in the hand or between the knees. They come with the things passengers
+  carry (*Passengers with luggage and mobility aids*), and everybody in a multiplayer game sees the same ones.
+- **Object complexity** (*Graphics*), as in OMSI 2: leaves out what the map's author marked as decoration, for
+  slower computers. *All* shows everything as before; the *Low* preset leaves some out. A lower level counts
+  from the next start, and OMSI 2's own two values are taken over with its options.
+- **Wheelchair users drive their chair** (*Natural*): both hands push the rims and the body goes
+  with them, each wheel at its own pace in a bend; the feet are on the footrest, and once the
+  chair stands the hands go to the lap. Wheelchairs, prams and bags in a bus that did not face
+  north were drawn a little beside the person they belong to; no longer.
+- **openOMSI V2 has a light version and is the launcher's look from the start**: *Settings → General →
+  Interface → Launcher theme* has it dark, light or as the system, beside the themes before it. Who
+  chose one of those keeps it.
+- **Your own weather presets**, as in OMSI 2: the launcher's weather editor saves a weather under a
+  name, and the game menu keeps the weather of the moment. Players who join the host get the same
+  weather without having the file.
+- **The driver's sex and date of birth can be changed** on the launcher's *Profile* page, as in OMSI 2,
+  and a new driver's personnel file has the day they were hired.
+- **What passengers carry is modelled**: three kinds each of prams, wheelchairs, rollators, canes,
+  backpacks, shopping bags, handbags, briefcases and suitcases, in several colours, in the game itself.
+  Wheels turn with the way they go, each at its own pace in a bend. Who waits with a suitcase stands it
+  upright beside them, and nobody leans through the back of their wheelchair.
+- **High quality character models are everyday people**: party dress, pilots, chefs, tactical police and
+  the like have left, and the four children come in three sets of clothes each. The download is 250 MB
+  instead of 310; the pack before is used until the new one has been fetched.
+- **Standing passengers sit down once a seat comes free**: when somebody gets up, the nearest of
+  those who stand only because the bus was full walks over and takes the seat, people who need
+  one first. Who would rather stand, or gets off soon, stays where they are. A
+  preferential seat (`{preferential}` in `passengercabin.cfg`) is now also for children under 5
+  and for figures whose `.hum` says `[priority_seat]`, and whoever sits there without
+  needing it gets up for somebody who does.
+- **Choose your driver's character** (*Settings → Camera → Outside views → Driver's character*,
+  or in the game menu's Camera page): one of 58 people, from a woman in a jacket to a police
+  officer, at the wheel and on foot. Always one of the high quality people, also with
+  *Character models* on *Original*; they are downloaded once (about 250 MB). Online the others see
+  you as who you chose, once they have those people themselves; until then the map's driver
+  stands in, as in older versions. Not on phones.
+- **You crouch and jump for the others to see**: on foot, your character bends its knees, creeps
+  along, leaves the ground and lands as you do; before, only your own view moved. Other
+  players on foot also move smoothly instead of in small jerks.
+- **Give your bus to the AI, and take it back** (#1027), as in OMSI 2: the robot in the `Alt`
+  menu, or *Give the bus to the AI* in the game menu. On your trip's route the AI drives the trip
+  on, stop by stop, with everybody aboard; away from it, or without a timetable, it drives on as a
+  service trip. The same button takes the wheel again, and a bus taken over keeps its passengers
+  and its switches. Not on somebody else's server.
+- **A quick guide to a bus for wheelchair users**: [five steps](docs/MODDING.md#accessible-buses)
+  with a ramp script and a lift script to copy.
+- **An autopilot that drives your trip while you stay at the wheel** (#5138, [**@szambonurek-88**](https://github.com/szambonurek-88)):
+  the `Alt` menu's robot now asks which you want, the AI in your place or the autopilot; the same button, a pedal
+  or the wheel ends it, and it has a key of its own (*Autopilot*, none at first). It waits at the stop while the ramp or the
+  lift is out, and says so: bringing it back in is still yours.
+- **Five small windows of the game speak your language**: giving a bus to the AI, taking one over, moving and removing
+  a vehicle and the view editor showed their titles and buttons in English in every language.
+- **The `Alt` menu has the AI driver and your driver's character**; it has three pages now.
+- **Bus stations fill up** (#4935): along a platform laid out as one row of objects, only the
+  places by its first object belonged to a stop, and nobody waited at the others. A dedicated
+  server found no waiting places there at all, nor at stops hung on a shelter. Where more
+  people are asked for than there may be at once, the stops near you now share them, instead of
+  a few standing full and the rest empty; people you left behind out of sight move on to the
+  stops ahead - on a LAN only where no player is near them.
+- **Nobody gets off again where they got on** (#5114) when the bus's terminus, or the stop they
+  are going to, lies within 60 m of the stop they got on at: they stay in until it drives on.
+- **Online, less is downloaded for the other players' buses**: files you have already are taken
+  from your own bus folders wherever they lie - the same bus under another folder name, or
+  another version of it with the same textures and sounds - and from what an earlier session
+  fetched. They no longer count towards the 2 GB a bus may take, and your files are read through
+  once instead of again in every game.
+- **Drive as an extra bus**, OMSI 2's "Driving as Amplifyer" (Options > Traffic, and the
+  launcher's settings): the timetable's own bus of your tour runs as well, instead of leaving its
+  place to you. Off by default; switched while driving, it counts from the next departure.
+- **The dedicated server is a program of its own**: `openomsi-server`, started and kept running by
+  `openomsi-server-launcher`. Your own start script, service or container goes on as it is:
+  `openomsi --root … --server …` in the server's package starts the new one.
+- **A server panel for everybody**: the dedicated server's panel says step by step what is missing
+  before the first start, shows the join code to hand out, and has every key of `server.cfg` by
+  topic with what it does, a search, and a warning beside a value that cannot be. What can change
+  while players drive does so on saving; for the rest it says what waits for a restart. In English
+  and Portuguese, usable by keyboard and screen reader, and on a phone's screen. Its *Players* and
+  *Chat* pages show who drives what, read and answer the chat, repair or free a bus, silence a
+  voice, kick, ban for a day, a week, a month or for good, and list what the admins did.
+- **The server's console explains itself**: `help` by topic, `settings`, `get` and `set` to read and
+  change `server.cfg` from there, and `restart server`. The launcher now asks the server to stop
+  instead of cutting it off, keeps older logs (`log_keep`, `log_max_mb`), and the AI traffic thins
+  out at night as the map says (`ai_unsched_factor` works).
+- **A dedicated server updates itself when told to**: `update install` in its console fetches the new
+  version, checks it and starts the server again with it; `update back` returns to the one before, and
+  a new version that does not start does so by itself. `server.cfg` and the mods stay as they are.
+- **Trams and trains on dedicated servers**: the server runs the timetable's trams and whole trains
+  (`.zug`) as the game does, with their signals, and they turn round at the terminus. Players see every
+  car of a train, also in a game hosted by a player, where only the first ones were there. The server's
+  timetable buses begin, wait and leave like the game's, and none comes or goes before a player's eyes.
+- **A train waits for its departure after turning round**: it left the terminus at once, as its first stop
+  lay behind the car that leads it then.
+- **A dedicated server can use openOMSI's relay**: `relay = 1` in `server.cfg` (or the
+  `host:port` of one's own) puts its public address there instead of on a quick tunnel, which it
+  falls back to. Off unless asked for, and games hosted by a player are as before.
+- **Neighbouring tiles, like OMSI 2**: the map now loads as a square of neighbouring tiles in
+  each direction instead of a circle: nine tiles at 300 m, 49 at the default 1200 m and 225 at
+  2500 m. It adapts down under 20 fps or with a nearly full card and back up when there is room.
+  New *Force minimum loading (9 tiles)* setting keeps only your tile and its eight neighbours,
+  whatever the view distance says. A free camera far from the bus no longer doubles the tiles, nor
+  does a LAN host load the whole square for every player (each still gets the nine around it). A
+  row of tiles left behind stays until it is a tile and a half away, so a stop or a loop along a
+  border does not load it again and again; past 81 tiles in all (121, 225 and 289 at 1500, 2000
+  and 2500 m) the farthest of those left behind go first.
+- **Far scenery takes less video memory, like OMSI 2's low-res textures**: a compressed texture
+  that only tiles 400 m away or more use goes on the card without the finest one or two levels
+  nobody can see from there, and comes back whole as the bus nears or a camera zooms in on it. Only a full card
+  takes from nearer scenery, from 150 m on, and gives it back beside the bus. A texture the bus has left 500 m behind for 20 seconds loses the same levels again, as
+  OMSI 2 let go of what it had not drawn for 600 pictures. Roads, ground, vehicles and large
+  backdrops stay whole. The minute's status line in game.log says how many textures are held back
+  and how much that saves; `OMSI_NO_FAR_TEXTURES=1` turns it off to compare.
+- **Material values share their buffers**: each material had a buffer of its own, which takes
+  64 KB of video memory on DirectX 12 for some 200 bytes; now a few hundred share one.
+- **Long sessions no longer degrade for good**: in LAN, waiting passengers are only taken
+  over while your bus stands in the stop's box with a door open, the human limit binds
+  handovers, and granted passengers who never board are let go out of range instead of
+  being simulated for the whole session. With *Lower texture quality to save video
+  memory* on, textures behind the camera shrink first under pressure, and mirrors draw at
+  most one picture a frame when the frame rate collapses.
+
 - **Passengers knock on the door**: somebody who wants to get on and stands at the shut door of your
   bus knocks after 2 to 5 seconds, and at once when you pull away without them. How soon goes by the
   map's ticket pack (`whinge_prop`); it is silent there with 0, or with *Passenger voices* set to
@@ -159,8 +343,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light
   shadows, cloud shadows, fog, light glow, street light, ambient occlusion, cloud and rain quality,
   then the render scale - and raises them again, last step first, once the frame rate has had room
-  for three readings in a row (a step that the next readings take back waits twice as long, up to
-  two minutes, so it does not flicker). Up to three steps are tried together: unless they bring 5 %
+  for three readings in a row, counting what the step had brought in the same weather and light (a step that is taken back waits
+  twice as long, up to ten minutes, so it does not flicker). Up to three steps are tried together: unless they bring 5 %
   more frames they go back, and stay so until the weather or the light changes. When the game waits
   for the processor and not for the graphics card, only the mirrors are lowered. Your saved settings are never changed; the next start
   begins from them, and a setting you change in the menu starts the steps over from it. It
@@ -206,6 +390,58 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   dragging the view and looking for the reset button. They work beside the held camera arrows:
   a tap chooses a camera, holding an arrow looks around
   ([#571](https://github.com/openOMSI-org/openOMSI/issues/571)).
+- **Passengers with luggage and mobility aids**: some people now carry shopping bags, a handbag, a
+  backpack, a briefcase or a suitcase, and a few walk with a cane or a rollator, push a pram or
+  ride a wheelchair, each in one of several colours. They walk slower and do not run for the bus.
+  A pram or a wheelchair waits standing at the stop, rides in a standing place by a door, and
+  presses the bus's pram button (`door_kinderwagenwunsch`) to get off. A wheelchair user only
+  boards an accessible bus: one whose mod declares it (`[accessible]` in the `.bus`
+  file, see Modding), or one whose ramp/lift system is complete and working already -
+  the stock MAN `ramplift.osc` chain, or a manual `cp_rampa_*` ramp that reports
+  itself open - which is recognised with no declaration, so the original buses need no
+  edit; an undeclared bus with anything less is let go and they wait for the next one,
+  and an explicit `[accessible] 0` always wins. On by default; the
+  setting sits with the other passenger options. A mod can now declare the whole boarding:
+  a wheelchair bay (`{wheelchair}` on a standing `[passpos]`, taken by nobody else, and the
+  only place a wheelchair user takes where one is declared), its dedicated way in and out
+  (`[wheelchair_path]` from the accessible door to the bay, walked reversed to get off, no
+  validator or cash desk on it), and a ramp or lift (`[accessible_ramp]` 1 or 2) the
+  passenger asks for with the mod's trigger and `PAX_Ramp_Req` and crosses only once the
+  script reports `PAX_Ramp_Ready`, the bus still and the door open - waiting in the bay to
+  get off, giving up after 45 seconds rather than crossing without it, and carried in
+  height and heading by a declared lift platform mesh, standing on the platform while
+  it travels and crossing only at its ends; the ramp door is kept clear of other
+  passengers during the crossing, and getting off is by that same door, never a nearer
+  stair door. An accessible bus declaring no bay
+  keeps the standing place by a door, as before. The ramp vocabulary existing mods already
+  speak is recognised beside the new contract: the stock MAN `ramplift_wunsch` trigger and
+  `ramp_pos` / `lift_pos_x`/`lift_pos_z`, the Brazilian manual ramp's `cp_rampa_open`, a
+  `*_pcd_request` request button fired with the ask, and `klappsitz*` tip-up seats folded
+  when the bay is reserved; a bus that looks accessible but has no complete system and
+  declares nothing earns a log warning suggesting `[accessible] 1`, and still takes no
+  wheelchair user until it does. On a bus carrying both a lift and a ramp (the stock
+  MAN: lift at the front door, ramp at the middle), the chosen system governs the
+  whole crossing - its door, its trigger and its own ready stages, boarding down at
+  the ground and alighting up at the floor with the passenger carried on the
+  platform between, flush where the ground stands at the floor - and the other
+  system is neither asked out nor believed; where a wheelchair user came in is
+  where they get out, by the same door and system in reverse. That door is the
+  whole doorway: on the stock MAN, whose front leaves have a button each and
+  whose lift stands between them, opening only the front leaf boards by the
+  lift just as opening both does.
+  A timetable MAN puts its middle ramp out for them by itself. They wait only where an
+  accessible bus goes their way.
+  Of the mobility aids a wheelchair is the most common (2% of adults, 3% of the
+  over-65s), then a pram (1% of adults), then a rollator (0.3% of adults, 2% of the
+  over-65s); a cane is as before. A pram rides in a declared wheelchair bay until a
+  wheelchair user needs it, then gives way to a standing place by a door (or a seat,
+  pram folded) while the wheelchair user takes the bay; with no bay declared a pram
+  keeps its standing place by a door. A rollator user sits with it folded away where a
+  seat is free and never takes the bay.
+  Extra prop models are drop-in: a `<piece>__<variant>.glb` dropped into
+  `~/.openomsi/props` (for example `wheelchair__motorizada.glb`) joins that piece's
+  rotation at the next start with no configuration, each person keeping the variant
+  their id picks; see *Passenger prop models* in Modding for the sizes and anchors.
 - **The Alt menu's route arrows tile switches both kinds of arrows**, and so does its key: the dynamic
   ones and the ones the map's author placed. It switched the dynamic ones only.
 - ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms
@@ -313,7 +549,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   dusk; snow on the ground looks whiter.
 - **Mirrors lit as the street in Enhanced**: the plainly drawn mirrors take the light of the sky
   you see through the windows. At dusk and at night the road in them was bright and violet, and in
-  snow it was too dark.
+  snow it was too dark. The glass then shows that picture as bright as the street beside it at every
+  hour, with *Brightness* and *Night brightness* changed too: by day the sky in it was too dark.
 - **Passengers complain when you drive past their stop**: whoever stands at the door after asking for
   a stop says so when the bus leaves it behind with its doors shut, three times at most (#3462).
   Ticket packs whose passengers never grumble stay quiet.
@@ -336,11 +573,80 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Headlights that light the road, without pulsing**, in *Vanilla*, *Vanilla+* and the light mode:
+  the pool in front of your bus no longer swells and fades every ten metres of a straight road, and
+  buses with the lamp at their very front (Mercedes C2, Volvo 7900, MAN Lion's City) no longer have
+  a dark road right ahead of them.
+- **Shadows inside the bus with DLSS, FSR 3 or MetalFX** and ray tracing: the floor, the seats and
+  other parts behind a window pane keep their fine shadows, instead of losing them or getting coarse
+  ones from some views (#3809).
+- **Passengers' arms stay in the bus**: the elbow of somebody sitting beside a window no longer comes
+  out through the side of the bus ([#4979](https://github.com/openOMSI-org/openOMSI/issues/4979)).
 - **Clean wiper blades in the rain**: the drops on the glass before a wiper no longer show as white
   specks on the black blade, and the edge of the wiped field is smooth instead of stepped.
 - **Frosted and misted windows without squares**: the ice on a cold bus's windows grows as feathers,
   with the view blurred behind it, instead of square grains and stepped bands where the wipers pass.
   The drops running down a misted windscreen draw straight, unbroken tracks.
+- **Whoever is nearest to the door gets in first, and nobody blocks it any more**: with a
+  wheelchair user at the stop, a bus with one front door took nobody: the door was kept for them
+  from the moment they set off, and everybody already at it stood still in their way. It is kept
+  for them once they stand before it with the ramp or lift out, and only against those farther
+  away. Whoever gets off by that door goes first, and those outside step aside for a wheelchair
+  user getting off. While the ramp or lift stays in, the others walk round them and get in.
+- **People at a stop no longer walk away from the bus to come back and get in**: as it rolled in,
+  everybody went to a point beside the stop's pole, wherever they waited and wherever the bus was
+  going to stand, and from 11 km/h down they walked to meet its door, which passed them. They stay
+  where they wait now, up from the bench, and walk straight to the door once it stands. Who runs
+  for the bus still runs.
+- **"Place a vehicle" no longer stays on the screen after a bus is put down at once**: the menu closed but
+  its list did not, and stood over the game in the old look without the bus's picture. The same went for
+  a save's name and a route number typed in.
+- **Hosting or joining by code no longer freezes the game when the internet names do not answer**: with
+  a slow or broken name service (DNS) everything stood still for ten seconds and more. A dedicated
+  server started that much later, too.
+- **A dedicated server's `weather = cycle` changes the weather**: one that suits the month follows
+  another every 25 to 60 minutes of the day, the same for everybody; the weather stayed as it was.
+  The status, the admins' menu and the public list name the weather an admin chose, no longer the
+  one the server started with.
+- **Multiplayer: players on foot are sent to those near them**, also without a bus or far from their parked
+  one; the host took them to be at the map's zero point or at their bus.
+- **After a jump to another place the textures there are sharp in a moment**, and those close behind the
+  camera, which the mirrors show, stay sharp when video memory runs short.
+- **A dedicated server's `restart` keeps the players**: the map is read again in the background
+  while they drive on; on a big map the server fell silent for so long that they were dropped.
+  The new cars and people are no longer shown with the looks of those that were there before.
+- **A dedicated server starts with an older `server.cfg`**: without a line for `share_maps` or
+  `accept_uploads` it refused to. It starts, passes nothing on, and says which line is missing.
+- **A dedicated server's updates are found**: it looked for a package no release has.
+- **Multiplayer: asking for the door of a timetable bus works for those who joined**: the host looked
+  for the bus under another number, so their request was lost.
+- **The server's launcher starts it again when the map's loader breaks off**, goes on showing the
+  log after a line in another encoding, and does not leave the server running when it is closed.
+- **Frost and snow on the panes**: the frost glowed white in the dark (#4965); it is now as dark as
+  the night around it, and the defroster clears the snow too, in Vanilla and Enhanced.
+- **Multiplayer: all of another player's passengers are seen**: past about twenty getting in at
+  once the host threw away what they look like, and they stayed invisible to everybody else; so
+  did anybody whose description was lost on the way.
+- **Multiplayer: people carry the same for everyone**: a wheelchair user, a pram, a suitcase and
+  the everyday clothes are now as in the game the person belongs to. Each game drew them by
+  itself, so one player's wheelchair user was on foot for the others. All players need this
+  version to see it; older ones play along as before.
+- **Multiplayer: stops no longer fill up without end** (#4515, #2435): people handed to a player's
+  bus are counted at the stop also when the host does not have that bus, a bus only takes over
+  the people it brings where they want to go, and those it left behind go once it is away and
+  nobody looks.
+- **Multiplayer: the conductor button does something**: *Make them the conductor of my bus*, and
+  taking the role back, now work in the window *Manage player* of the multiplayer menu
+  ([#5301](https://github.com/openOMSI-org/openOMSI/issues/5301)).
+- **Multiplayer: the host's services reach the other buses**: *repair and refuel their bus* fills the
+  tank too, and refuelling or washing everybody's bus works wherever it stands. The players were
+  told it was done when it was not.
+- **Multiplayer: bring here and go to on foot**: a host without a bus brings the others to where they
+  stand, and a player without a bus is moved too.
+- **Dedicated server: Change traffic amount** starts again from none once it has reached the top.
+- **Footways and signs painted on the road stay whole seen from above**: from the outside view or the
+  free camera, the road covered part of the footways, kerbs and markings laid on it, more the higher
+  the camera was, and they came back as it went down.
 - **Change of driver during a run**: the comfort and ticket selling marks of the second driver's run
   no longer include the first driver's passengers.
 - **Phones and tablets: a drive is no longer lost when the system closes openOMSI in the background**:
@@ -735,6 +1041,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Information bar**: the route shows the name of the trip's last stop instead of the depot file's name for the destination, which on some maps is a code (#5123).
 - A crash report is no longer titled after the harmless warning that a frame took long to reach the graphics card (#4765).
 - **Old Steering with a gamepad**: the stick turns the wheel, and the wheel stays where it is when the stick is let go, as it does with the keys (#3177).
+- **The session is saved also when you have no bus at the end**: after *Remove this vehicle* the hours, the
+  kilometres and the tickets were lost.
+- **Multiplayer, on foot**: a player who has no bus of their own is seen walking smoothly by the others, no longer in steps of a second.
 
 ### Fixes
 

@@ -5,16 +5,19 @@
 //! road with it (their vehicles uploaded, spawned, turned round) and hands it the map
 //! through [`TimetableWorld`].
 
+mod begin;
 mod boards;
 mod choice;
 mod dispatch;
 mod due;
+mod hand_over;
 mod load;
 mod place;
 mod route;
 mod take_on;
 mod tours;
 pub mod transit;
+mod transit_job;
 
 pub use tours::{TourPlan, TourPlanTrip};
 
@@ -25,11 +28,14 @@ use omsi_timetable::TimetableData;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub use begin::{Begins, begins, stops_ahead};
 pub use boards::AiBusRow;
 pub use choice::{depot_file, pool_depot};
 pub use dispatch::{TOUR_ENTRY_LANES, tour_entry};
+pub use hand_over::GivenTrip;
 pub use place::Placing;
 pub use take_on::{TourWay, drive_up_at, tour_way};
+pub use transit_job::TransitJob;
 
 /// What the timetable needs of the loaded map: its folders, the AI lists, the tiles, the
 /// date and the places of the stops. The world snapshot (`crate::world_data::WorldData`)
@@ -304,6 +310,9 @@ pub struct ScheduleSim {
     /// the tour stays the AI's.
     player_departure: Option<f64>,
     player_twins: HashSet<usize>,
+    /// OMSI 2's "Driving as Amplifyer": the player's bus is an extra one, and the timetable's
+    /// own bus of the tour runs too ([`ScheduleSim::set_extra_bus`]).
+    extra_bus: bool,
     /// The departures players drive though their tour does not run today, with no twin: they
     /// bring people to the stops as the day's own do.
     off_day_driven: HashSet<usize>,

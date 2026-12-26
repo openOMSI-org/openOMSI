@@ -112,15 +112,14 @@ pub(crate) struct Args {
     /// takes its list from server.cfg's `vehicles` instead.
     #[arg(long, allow_hyphen_values = true)]
     pub(crate) session_buses: Option<String>,
-    /// Dedicated server: host a session from this server.cfg (written with the defaults when
-    /// missing), with no window, no sound and no graphics card.
-    #[arg(long)]
+    /// The dedicated server is a program of its own now: this starts it, where it lies beside
+    /// the game, for start scripts from before (`--root`, `--server-map` and `--list-maps` go
+    /// with it).
+    #[arg(long, hide = true)]
     pub(crate) server: Option<PathBuf>,
-    /// Dedicated server: this map instead of server.cfg's `map` (maps/<folder>/global.cfg).
-    #[arg(long)]
+    #[arg(long, hide = true)]
     pub(crate) server_map: Option<String>,
-    /// Print the installed maps (as server.cfg names them), one a line, and end: for a
-    /// server's start script. With --server, a missing server.cfg is written first.
+    /// Print the installed maps (as server.cfg names them), one a line, and end.
     #[arg(long)]
     pub(crate) list_maps: bool,
     /// Your name as the other players see it.
@@ -397,12 +396,12 @@ impl Args {
 
     /// Connections are local until passenger ownership handback is synchronized.
     pub(crate) fn passenger_connections_allowed(&self, connected: bool) -> bool {
-        !connected && self.server.is_none() && self.lan_host.is_none() && self.lan_join.is_none()
+        !connected && self.lan_host.is_none() && self.lan_join.is_none()
     }
 
-    /// Serving, hosting or joining an online game.
+    /// Hosting or joining an online game.
     pub(crate) fn online(&self) -> bool {
-        self.server.is_some() || self.lan_host.is_some() || self.lan_join.is_some()
+        self.lan_host.is_some() || self.lan_join.is_some()
     }
 
     pub(crate) fn is_resuming(&self) -> bool {
@@ -460,7 +459,6 @@ mod passenger_connection_authority_tests {
             vec!["--lan-host", "27015"],
             vec!["--lan-join", "127.0.0.1:27015"],
             vec!["--lan-join", "wss://localhost/ws"],
-            vec!["--server", "server.cfg"],
         ] {
             let args = Args::parse_from(std::iter::once("openomsi").chain(flags));
             assert!(!args.passenger_connections_allowed(false));

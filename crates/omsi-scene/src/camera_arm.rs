@@ -69,6 +69,8 @@ pub struct BlockerShape {
     /// The solid triangles in a bounding volume hierarchy, made when the camera first
     /// comes near the type (a detailed mod building has tens of thousands of them).
     bvh: std::sync::OnceLock<TriBvh>,
+    /// The hierarchy is being made on a worker (see `BlockerShape::tree_soon`).
+    asked: std::sync::OnceLock<()>,
 }
 
 /// Triangles in a binary tree of boxes: a ray looks only at the few whose boxes it passes.
@@ -207,6 +209,53 @@ impl BlockerShape {
         let y = self.lo.y.abs().max(self.hi.y.abs()) as f64;
         (x * x + y * y).sqrt()
     }
+
+    /// The solid triangles of `ot`, whose shape this is.
+    fn tree(&self, ot: &ObjectType) -> TriBvh {
+        let mut tris = Vec::new();
+        for ((mesh, _, _), slots) in ot.meshes.iter().zip(&self.solid) {
+            for &(first, count, slot) in &mesh.ranges {
+                if !slots.get(slot as usize).copied().unwrap_or(false) {
+                    continue;
+                }
+                let Some(ix) = mesh.indices.get(first as usize..(first + count) as usize) else {
+                    continue;
+                };
+                for t in ix.chunks_exact(3) {
+                    if let (Some(a), Some(b), Some(c)) = (
+                        mesh.positions.get(t[0] as usize),
+                        mesh.positions.get(t[1] as usize),
+                        mesh.positions.get(t[2] as usize),
+                    ) {
+                        tris.push([*a, *b, *c]);
+                    }
+                }
+            }
+        }
+        TriBvh::build(tris)
+    }
+
+    /// Whether the triangles of `ot` are sorted; has a worker do it if not. (On the frame a
+    /// detailed building took several milliseconds, and in the rain everybody who came near
+    /// a new one asked.)
+    fn tree_soon(ot: &std::sync::Arc<ObjectType>) -> bool {
+        let Some(shape) = ot.camera_shape() else {
+            return true;
+        };
+        if shape.bvh.get().is_some() {
+            return true;
+        }
+        if shape.asked.set(()).is_ok() {
+            let ot = ot.clone();
+            crate::threads::background_pool().spawn(move || {
+                if let Some(shape) = ot.camera_shape() {
+                    // (made outside the lock: the camera makes its own rather than wait)
+                    let _ = shape.bvh.set(shape.tree(&ot));
+                }
+            });
+        }
+        false
+    }
 }
 
 /// Decide once per type what of it stops the camera.
@@ -297,6 +346,49 @@ pub struct Blocker {
     pub radius: f64,
 }
 
+/// Whether something keeps the rain off somebody standing at `at`: a deck or a canopy
+/// (`World::roofed_at`), or the roof of a shelter or a house. None while it is not known:
+/// the triangles of a building nobody looked at before are sorted on a worker first.
+pub fn sheltered(world: &World, at: DVec3) -> Option<bool> {
+    const UP: f64 = 15.0;
+    if world.roofed_at(at.x, at.y, at.z) {
+        return Some(true);
+    }
+    let from = at + DVec3::Z * 1.5;
+    let mut known = true;
+    for (ot, b) in world.camera_blockers(at.truncate(), at.truncate()) {
+        let Some(shape) = ot.camera_shape() else {
+            continue;
+        };
+        if !near_box(shape, b.pos, &b.xf, from, DVec3::Z, UP) {
+            continue;
+        }
+        if !BlockerShape::tree_soon(&ot) {
+            known = false;
+        } else if ray_object(&ot, shape, b.pos, &b.xf, from, DVec3::Z, UP).is_some() {
+            return Some(true);
+        }
+    }
+    known.then_some(false)
+}
+
+/// Whether the ray passes the box about the object's solid triangles.
+fn near_box(
+    shape: &BlockerShape,
+    pos: DVec3,
+    xf: &Mat4,
+    from: DVec3,
+    dir: DVec3,
+    max: f64,
+) -> bool {
+    let inv = xf.inverse();
+    let (o, d) = (
+        inv.transform_point3((from - pos).as_vec3()),
+        inv.transform_vector3(dir.as_vec3()),
+    );
+    slab(o, d, shape.lo, shape.hi).is_some_and(|(t0, t1)| t0 <= max as f32 && t1 >= 0.0)
+}
+
 /// Where along the ray (origin, unit dir) up to `max` it first meets a solid triangle of
 /// the placed object, if it does.
 fn ray_object(
@@ -321,29 +413,7 @@ fn ray_object(
     if t0 > max as f32 || t1 < 0.0 {
         return None;
     }
-    let bvh = shape.bvh.get_or_init(|| {
-        let mut tris = Vec::new();
-        for ((mesh, _, _), slots) in ot.meshes.iter().zip(&shape.solid) {
-            for &(first, count, slot) in &mesh.ranges {
-                if !slots.get(slot as usize).copied().unwrap_or(false) {
-                    continue;
-                }
-                let Some(ix) = mesh.indices.get(first as usize..(first + count) as usize) else {
-                    continue;
-                };
-                for t in ix.chunks_exact(3) {
-                    if let (Some(a), Some(b), Some(c)) = (
-                        mesh.positions.get(t[0] as usize),
-                        mesh.positions.get(t[1] as usize),
-                        mesh.positions.get(t[2] as usize),
-                    ) {
-                        tris.push([*a, *b, *c]);
-                    }
-                }
-            }
-        }
-        TriBvh::build(tris)
-    });
+    let bvh = shape.bvh.get_or_init(|| shape.tree(ot));
     bvh.ray(o, d, max as f32).map(|t| t as f64)
 }
 
@@ -770,5 +840,78 @@ mod tests {
             ),
             None
         );
+    }
+
+    /// A detailed house's roof is found, but its triangles are never sorted on the frame of
+    /// the person who asks: a worker does it.
+    #[test]
+    fn a_new_houses_triangles_are_sorted_on_a_worker() {
+        const N: u32 = 120;
+        let (mut positions, mut indices) = (Vec::new(), Vec::new());
+        // (walls and a roof, of many small triangles)
+        for wall in 0..5 {
+            let first = positions.len() as u32;
+            for i in 0..=N {
+                for j in 0..=N {
+                    let (a, b) = (i as f32 / N as f32 * 8.0, j as f32 / N as f32 * 8.0);
+                    positions.push(match wall {
+                        0 => Vec3::new(a, 0.0, b),
+                        1 => Vec3::new(a, 8.0, b),
+                        2 => Vec3::new(0.0, a, b),
+                        3 => Vec3::new(8.0, a, b),
+                        _ => Vec3::new(a, b, 8.0),
+                    });
+                }
+            }
+            for i in 0..N {
+                for j in 0..N {
+                    let k = first + i * (N + 1) + j;
+                    indices.extend([k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1]);
+                }
+            }
+        }
+        let mesh = omsi_geometry::MeshData {
+            normals: vec![Vec3::Z; positions.len()],
+            uvs: vec![glam::Vec2::ZERO; positions.len()],
+            positions,
+            ranges: vec![(0, indices.len() as u32, 0)],
+            indices,
+            one_sided: false,
+        };
+        let wall = omsi_o3d::Material {
+            diffuse: [1.0; 4],
+            specular: [0.0; 3],
+            emissive: [0.0; 3],
+            specular_power: 0.0,
+            texture: "wall.bmp".into(),
+            metallic_roughness: None,
+        };
+        let mut ot = crate::complexity::tests::object_type(Default::default());
+        ot.meshes = vec![(mesh, vec![wall], Vec::new())];
+        let ot = std::sync::Arc::new(ot);
+        let shape = ot.camera_shape().expect("a house blocks");
+        let started = std::time::Instant::now();
+        let tree = shape.tree(&ot);
+        println!("{} triangles: {:?}", tree.tris.len(), started.elapsed());
+
+        let from = DVec3::new(4.0, 4.0, 1.5);
+        let up = |from| near_box(shape, DVec3::ZERO, &Mat4::IDENTITY, from, DVec3::Z, 15.0);
+        assert!(up(from));
+        assert!(!up(DVec3::new(9.0, 4.0, 1.5)), "beside the house");
+        assert!(!BlockerShape::tree_soon(&ot));
+        while !BlockerShape::tree_soon(&ot) {
+            assert!(started.elapsed().as_secs() < 30);
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        let roof = ray_object(
+            &ot,
+            shape,
+            DVec3::ZERO,
+            &Mat4::IDENTITY,
+            from,
+            DVec3::Z,
+            15.0,
+        );
+        assert!((roof.unwrap() - 6.5).abs() < 1e-3);
     }
 }

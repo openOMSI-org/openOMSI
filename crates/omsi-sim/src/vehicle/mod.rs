@@ -57,6 +57,7 @@ mod radio;
 mod rail;
 mod rear_body;
 pub mod start_state;
+mod stock_ramp;
 mod sway;
 mod track_feel;
 mod trailer;
@@ -264,6 +265,8 @@ pub struct VehicleInstance {
     /// off (0 = every frame): its animations are not drawn, so the script's results wait
     /// (`TrafficSim::set_visibility`).
     pub ai_script_period: f32,
+    /// The stock ramp, worked by the driver of a timetable bus.
+    pub stock_ramp: stock_ramp::StockRamp,
     ai_visuals_missed: f32,
     /// The coupled parts were moved on in the traffic's step already (`step_ai_trailers`):
     /// the frame's scripts and animations leave them be.

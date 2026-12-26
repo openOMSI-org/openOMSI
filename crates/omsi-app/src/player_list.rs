@@ -77,6 +77,7 @@ pub(crate) fn players(app: &App) -> Vec<Player> {
             tour: String::new(),
             aboard: None,
             online_secs: 0,
+            voice_muted: false,
             admin: (lan.role == omsi_net::Role::Host).then_some(Role::Admin),
         });
     }

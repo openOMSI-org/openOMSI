@@ -8,7 +8,7 @@ fn standard_bone_names_have_engine_ids() {
 }
 
 /// A rig like the stock adults', without a mesh.
-fn rig() -> Rig {
+pub(crate) fn rig() -> Rig {
     let def = Human {
         height: 1.77,
         seat_height: 0.82,
@@ -144,7 +144,7 @@ fn walking_plants_the_feet() {
     });
     assert!(max_slide < 1e-9, "a planted foot moved {max_slide} m");
     assert!(
-        max_drop < 0.12,
+        max_drop < 0.06,
         "the hips sank {max_drop} m in a steady walk"
     );
     assert_eq!(
@@ -804,4 +804,60 @@ fn people_stand_and_walk_in_ways_of_their_own() {
         "paces spread {}",
         spread(&|p: &Pose| p.pace)
     );
+}
+
+/// The elbows of somebody seated beside a window stay in the bus, the hand stays about where it
+/// lay, the arm keeps its length and the other one its pose (#4979).
+#[test]
+fn a_seated_arm_does_not_reach_through_the_wall() {
+    let r = rig();
+    let mut p = Pose::new(3);
+    let input = PoseInput {
+        activity: Activity::Sit,
+        seat: Some(Vec3::new(0.0, 0.0, 0.45)),
+        ..Default::default()
+    };
+    for _ in 0..240 {
+        p.advance(&r, &input, 1.0 / 60.0);
+    }
+    let seated = p.bones(&r).bones;
+    let joints = |b: &[Affine3A; SLOTS], side: usize| {
+        [
+            b[UPPER[side]].transform_point3(r.shoulder[side]),
+            b[UPPER[side]].transform_point3(r.elbow[side]),
+            b[FORE[side]].transform_point3(r.elbow[side]),
+            b[FORE[side]].transform_point3(r.wrist[side]),
+            b[HAND[side]].transform_point3(r.wrist[side]),
+        ]
+    };
+    // (the elbows pushed out as the original pose has them)
+    let mut wide = seated;
+    for side in 0..2 {
+        let [shoulder, elbow, _, wrist, _] = joints(&seated, side);
+        let turn = Affine3A::from_translation(shoulder)
+            * Affine3A::from_rotation_y(-SIDE[side] * 0.6)
+            * Affine3A::from_translation(-shoulder);
+        wide[UPPER[side]] = turn * wide[UPPER[side]];
+        let moved = wide[UPPER[side]].transform_point3(r.elbow[side]) - elbow;
+        assert!(moved.x * SIDE[side] > 0.03, "{moved}");
+        for slot in [FORE[side], HAND[side]] {
+            wide[slot] = Affine3A::from_translation(moved) * wide[slot];
+        }
+        assert!(joints(&wide, side)[3].abs_diff_eq(wrist + moved, 1e-4));
+    }
+    let before = joints(&wide, 1);
+    let room = before[0].x + 0.01;
+    let mut held = wide;
+    hold_arms_inside(&mut held, &r, Vec3::X, room);
+    let after = joints(&held, 1);
+    assert!(before[1].x > room + 0.02, "{}", before[1].x);
+    assert!(after.iter().all(|j| j.x <= room + 0.03), "{after:?}");
+    assert!(after[1].x <= room + 1e-4 && after[1].abs_diff_eq(after[2], 1e-3));
+    assert!(after[3].abs_diff_eq(after[4], 1e-3) && after[3].distance(before[3]) < 0.15);
+    assert!((after[0].distance(after[1]) - before[0].distance(before[1])).abs() < 1e-3);
+    assert_eq!(joints(&held, 0), joints(&wide, 0));
+    // with room enough nothing moves
+    let mut free = wide;
+    hold_arms_inside(&mut free, &r, Vec3::X, 5.0);
+    assert_eq!(free, wide);
 }

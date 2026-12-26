@@ -77,7 +77,7 @@ pub fn nearest_airport(root: &str, map: &str) -> String {
         .map(|d| d.to_string_lossy().to_string())
         .unwrap_or_default();
     let tz = omsi_cfg::resolve_path(std::path::Path::new(root), &format!("{dir}/timezone.txt"));
-    let code = omsi_map::TimeZone::load(&tz)
+    let code = crate::TimeZone::load(&tz)
         .ok()
         .and_then(|t| t.lat_lon())
         .and_then(|(lat, lon)| {

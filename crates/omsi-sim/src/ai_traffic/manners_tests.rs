@@ -7,7 +7,7 @@ use crate::traffic::{LaneBuilder, LaneKey};
 
 const DT: f32 = super::fixed_step::SIM_DT;
 
-fn traffic(f: &Fixture, lanes: Vec<crate::traffic::Lane>) -> TrafficSim {
+pub(super) fn traffic(f: &Fixture, lanes: Vec<crate::traffic::Lane>) -> TrafficSim {
     let mut net = Network {
         lanes,
         ..Default::default()
@@ -35,7 +35,7 @@ fn traffic(f: &Fixture, lanes: Vec<crate::traffic::Lane>) -> TrafficSim {
     )
 }
 
-fn get(t: &TrafficSim, id: u64) -> Option<&AiCar> {
+pub(super) fn get(t: &TrafficSim, id: u64) -> Option<&AiCar> {
     t.cars.iter().find(|c| c.id == id)
 }
 

@@ -1,5 +1,7 @@
 use super::*;
 
+mod rt_whole_depth;
+
 /// The temporal upscaler these tests ask for: Apple's on a Mac, which has no other, AMD's elsewhere.
 const UPSCALER: TemporalUpscaler = if cfg!(target_os = "macos") {
     TemporalUpscaler::MetalFx

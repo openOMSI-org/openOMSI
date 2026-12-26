@@ -33,6 +33,12 @@ pub fn omsi_options(root: &Path) -> Option<OmsiOptions> {
     if let Some(x) = num("performance_minobjsize") {
         v["min_obj_size"] = json!(x.clamp(0.0, 0.2));
     }
+    // (two limits there, of the object files and of the map's records; one here: the one that
+    // keeps more, so nothing the player saw goes missing)
+    if let Some(x) = num("maxcomplexity") {
+        let map = num("maxcomplexity_map").unwrap_or(0.0);
+        v["object_complexity"] = json!(x.max(map).clamp(0.0, 3.0) as i64);
+    }
     if let Some(x) = num("performance_maxobjdist") {
         v["max_obj_dist"] = json!((x.round() as i64).max(0).to_string());
     }

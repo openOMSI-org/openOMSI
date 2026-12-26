@@ -28,11 +28,15 @@ use std::sync::Arc;
 mod animation;
 mod avatars;
 pub(crate) use avatars::{set_hour, speak};
+use omsi_scene::people_props as belongings;
+use omsi_sim::human::carried::things;
 
 /// About how long one person's pose and skinning takes (s), and the work worth a helper
 /// of the pool (see `omsi_cfg::par`).
 const POSE_SECS: f64 = 25e-6;
 const POSE_PER_HELPER: f64 = 0.5e-3;
+/// How many people a frame are looked at for a roof over them, for their umbrellas.
+const ROOFS_PER_FRAME: u32 = 4;
 
 /// The renderer's side of the people, kept apart from the simulation (`view_sync::SimView`):
 /// it starts afresh with every `Humans` (`PeopleView::new`, by `Humans::new`).
@@ -67,6 +71,8 @@ pub(crate) struct PeopleView {
     /// The people are drawn with the avatars of "Character models: High quality" (this
     /// session's choice; see `avatars`).
     pub(crate) avatars: bool,
+    /// The map's own figures, some of whom stay as they are among the avatars.
+    own: Arc<omsi_sim::people::own_figures::OwnFigures>,
     /// Simulation time of the last `sync`.
     pub(crate) last_sync: f64,
     /// Last cleanup of ended voice envelopes (even when faces are offscreen).
@@ -84,6 +90,8 @@ pub(crate) struct PeopleView {
     pub(crate) trace: Option<std::io::BufWriter<std::fs::File>>,
     /// The tear-off ticket blocks of the player's bus (`money::TicketBlocks`).
     pub(crate) ticket_blocks: Option<crate::money::TicketBlocks>,
+    /// What people carry and move with (see `belongings`).
+    kit: belongings::Kit,
 }
 
 /// Local visual-only treatment for a compatible bus, separate from actual boarding.
@@ -138,10 +146,12 @@ fn apply_optional_bus_visual(
             let waiting_forward = bones[torso].transform_vector3(Vec3::Y);
             st.hail_look.advance(&ty.rig, bones, target, looking, dt);
             if st.hail_strength > 0.001 {
+                // (the other arm with an umbrella up in the right hand)
+                let umbrella = st.worn.umbrella.held.raised(p);
                 omsi_sim::human::accessory_hail_arm(
                     &ty.rig,
                     bones,
-                    1,
+                    (umbrella != Some(1)) as usize,
                     waiting_forward,
                     st.hail_strength,
                     wave,
@@ -260,6 +270,7 @@ impl PeopleView {
             gpu_skin: None,
             mirror_hz: None,
             avatars: avatars::enabled(),
+            own: Default::default(),
             last_sync: 0.0,
             last_speech_cleanup: None,
             pose_stats: (0, 0, 0.0, 0.0),
@@ -279,6 +290,7 @@ impl PeopleView {
                     w
                 }),
             ticket_blocks: None,
+            kit: belongings::Kit::default(),
         }
     }
 
@@ -322,6 +334,9 @@ impl Humans {
     ) {
         view.warm.drop_uploaded(&view.gpu_textures);
         view.warm.map_figures(&self.sim.types, &world.root);
+        if !Arc::ptr_eq(&view.own, &self.sim.own_figures) {
+            view.own = self.sim.own_figures.clone();
+        }
         self.replay_bodies(view, Some(world), renderer, scene);
     }
 
@@ -378,7 +393,7 @@ impl Humans {
                 } => {
                     // (drawn as an avatar of the same kind when the player wants them)
                     let picked = if view.avatars {
-                        avatars::pool().and_then(|p| p.pick(id, &ty))
+                        avatars::pool().and_then(|p| p.pick(id, &ty, &view.own))
                     } else {
                         None
                     };
@@ -456,7 +471,10 @@ impl PeopleView {
     /// Person `id` has gone: their meshes hidden and kept for the next person of the type
     /// (`tkey`) dressed alike (`variant`).
     fn retire_meshes(&mut self, id: u32, tkey: usize, variant: usize) {
-        let person = self.people.remove(&id);
+        let mut person = self.people.remove(&id);
+        if let Some(p) = person.as_mut() {
+            self.kit.give_back(&mut p.worn, &mut self.hidden);
+        }
         // (an avatar's meshes go to the next person drawn with the same avatar)
         let (tkey, variant) = match person.as_ref().and_then(|p| p.avatar.as_ref()) {
             Some(a) => (Arc::as_ptr(a) as usize, 0),
@@ -519,7 +537,11 @@ impl PeopleView {
                         Some(path) => match self.gpu_textures.get(&path) {
                             Some(t) => *t,
                             None => {
-                                let data = match pre.as_mut().and_then(|p| p.0.take()) {
+                                let data = match pre
+                                    .as_mut()
+                                    .and_then(|p| p.0.take())
+                                    .or_else(|| crate::driver::character::picture(&path))
+                                {
                                     Some(d) => Some(d),
                                     None => world.textures.get_gpu_fast(&path).map(|(img, _)| img),
                                 };
@@ -738,9 +760,11 @@ impl PeopleView {
             }
             let Some(st) = st else { continue };
             let xf = tilt * Mat4::from_rotation_z((-heading).to_radians() as f32);
+            let at = at + st.on_seat(p, xf);
             for (_, inst) in &st.meshes {
                 renderer.set_transform(scene, *inst, at, xf);
             }
+            st.worn.follow(renderer, scene, at, xf);
         }
         moved
     }
@@ -807,6 +831,23 @@ pub(crate) struct PersonView {
     avatar_checked: bool,
     /// The content type and clothing the meshes were made for (type key, variant).
     made_as: (usize, usize),
+    /// What they carry, as drawn.
+    worn: belongings::Worn,
+}
+
+impl PersonView {
+    /// How far from their place on the seat person `p` is drawn, turned by `xf`: an avatar
+    /// at its own seat height in place of the content type's (the simulation put the feet
+    /// that far under the seat point), and `seat_shift` forward.
+    fn on_seat(&self, p: &PersonFrame, xf: Mat4) -> DVec3 {
+        let mut by = xf
+            .transform_vector3(Vec3::Y * self.seat_shift.max(0.0))
+            .as_dvec3();
+        if let (Some(a), omsi_sim::human::Activity::Sit) = (&self.avatar, p.facts.activity) {
+            by.z += (p.ty.def.seat_height - a.def.seat_height).clamp(-0.25, 0.25) as f64;
+        }
+        by
+    }
 }
 
 /// How far behind a seated person's anchor (the hip) the back may reach: what the seats of
@@ -880,7 +921,7 @@ impl PeopleView {
             if self.people.get(&id).is_none_or(|st| st.avatar_checked) {
                 continue;
             }
-            let a = pool.pick(id, &ty);
+            let a = pool.pick(id, &ty, &self.own);
             if let Some(a) = &a {
                 if !self
                     .gpu_materials
@@ -1024,19 +1065,37 @@ impl PeopleView {
         } else {
             HashMap::new()
         };
+        for ((p, st), _) in frame
+            .people
+            .iter()
+            .zip(states.iter())
+            .zip(&due)
+            .filter(|(_, go)| **go)
+        {
+            self.kit.measure(p, st.avatar.as_ref().unwrap_or(&p.ty));
+        }
+        let (backs, heads) = (&self.kit.backs, &self.kit.heads);
+        let carries = frame.umbrellas.is_some();
         let hour = avatars::hour();
         let frame_no = self.sync_frame;
         let pose_one = |(p, st): &mut (&PersonFrame, &mut PersonView)| {
             // the type drawn: the person's avatar, else the content's own
             let ty = st.avatar.clone().unwrap_or_else(|| p.ty.clone());
             let dt = st.since_posed_secs.max(sdt).min(0.25);
-            // Preserve the OMSI-original pose unless the enhanced A/B mode is requested.
-            let mut bones = if enhanced && !p.puppet {
-                animation::bones(p, &ty, st, dt, world, &buses)
+            // Preserve the OMSI-original pose unless the enhanced A/B mode is requested. (A
+            // player's figure kneels and jumps, which OMSI's people cannot.)
+            let mut bones = if enhanced || p.puppet {
+                animation::bones(p, &ty, st, dt, world, &buses, &frame.buses)
             } else {
-                omsi_sim::human::slots_from_omsi(&p.anim.bones(&ty.omsi))
+                let mut bones = omsi_sim::human::slots_from_omsi(&p.anim.bones(&ty.omsi));
+                animation::keep_seated_arms_inside(p, &ty, st.glide, &frame.buses, &mut bones);
+                bones
             };
             apply_optional_bus_visual(p, st, &ty, &mut bones, enhanced, camera, dt);
+            belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, backs, dt);
+            st.worn.umbrella.pose(p, &ty, &mut bones, dt);
+            let held = &mut st.worn.things.held;
+            things::pose(p, &ty, &mut bones, held, heads, carries, dt);
             let (near, face_now, face_was) =
                 update_avatar_face(p, st, &ty, camera, dt, hour, frame_no);
             let PersonView {
@@ -1088,6 +1147,12 @@ impl PeopleView {
             *skin_bones = Some(bones);
             *pose_changed = true;
         };
+        let mut looks = ROOFS_PER_FRAME;
+        for (p, st) in frame.people.iter().zip(states.iter_mut()) {
+            let (rain, stand) = (frame.umbrellas, &frame.buses);
+            let umbrella = &mut st.worn.umbrella;
+            umbrella.look(world, rain, stand, p, sdt, &mut looks);
+        }
         // Posed on this thread, with workers of the pool joining in only when there is work
         // for them (`frame_each`): handed to the pool whole (a par_iter from this thread) the
         // frame waited for its busy workers - Spandau, 9 people a frame: 2.4 ms against ~0.2
@@ -1216,29 +1281,11 @@ impl PeopleView {
                 Place::Ground if go => st.posed_at,
                 _ => (p.position + st.glide_world, p.heading),
             };
-            // a seated avatar: its own seat height in place of the content type's (the
-            // simulation put the feet that far under the seat point)
-            if let (Some(a), omsi_sim::human::Activity::Sit) =
-                (st.avatar.as_ref(), p.facts.activity)
-            {
-                at.z += (p.ty.def.seat_height - a.def.seat_height).clamp(-0.25, 0.25) as f64;
-            }
             // a seated person's back stays clear of the seat back: whoever sits deeper
             // than the seats were made for (a long robe, hair, a leaning trunk) is
             // moved forward on the seat, eased
             let want = st.seat_want;
             st.seat_shift += (want - st.seat_shift).clamp(-0.4 * sdt, 0.4 * sdt);
-            if st.seat_shift > 0.0 {
-                let fwd = Mat4::from_rotation_z((-heading).to_radians() as f32)
-                    .transform_vector3(Vec3::new(0.0, st.seat_shift, 0.0));
-                at += (if matches!(p.place, Place::Bus(..)) {
-                    p.tilt
-                } else {
-                    Mat4::IDENTITY
-                })
-                .transform_vector3(fwd)
-                .as_dvec3();
-            }
             // (riders with the tilt of their floor)
             let tilt = if matches!(p.place, Place::Bus(..)) {
                 p.tilt
@@ -1246,6 +1293,7 @@ impl PeopleView {
                 Mat4::IDENTITY
             };
             let xf = tilt * Mat4::from_rotation_z((-heading).to_radians() as f32);
+            at += st.on_seat(p, xf);
             let lit_to = if matches!(p.place, Place::Bus(..)) {
                 p.interior
             } else {
@@ -1256,6 +1304,16 @@ impl PeopleView {
                 renderer.set_transform(scene, *inst, at, xf);
                 renderer.set_interior(scene, *inst, st.lit * 0.5);
             }
+            self.kit.place(
+                renderer,
+                scene,
+                p,
+                &mut st.worn,
+                at,
+                xf,
+                st.lit * 0.5,
+                &mut self.hidden,
+            );
             if p.hidden.is_some()
                 && omsi_cfg::flags::OMSI_DEBUG_FOOT.is_set()
                 && self.sync_frame % 30 == 0

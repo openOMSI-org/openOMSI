@@ -1955,14 +1955,16 @@ pub struct WeatherInfo {
     pub snow: bool,
     #[serde(default)]
     pub installed: bool,
+    /// Saved by the player: it can be replaced and deleted.
+    #[serde(default)]
+    pub own: bool,
 }
 
 pub use omsi_content::weather_choice::metar_airports;
-mod airports;
 mod announce_keys;
-pub use airports::nearest_airport;
+pub use omsi_map::airports::nearest_airport;
 mod custom_weather;
-pub use custom_weather::{CustomWeather, custom_weather};
+pub use custom_weather::{CustomWeather, custom_weather, delete_weather, save_weather};
 
 pub fn list_weather() -> Result<Vec<WeatherInfo>> {
     root()?;
@@ -2067,6 +2069,7 @@ fn read_weather(f: &Path, lang: &str) -> Option<WeatherInfo> {
         precip,
         snow: w.snow,
         installed: in_content(f),
+        own: w.own && in_content(f),
     })
 }
 
@@ -2866,6 +2869,7 @@ pub fn create_profile(name: &str, sex: &str) -> Result<Profile> {
             } else {
                 sex.trim().to_string()
             },
+            employ_date: personnel::today(),
             ..Default::default()
         };
         d.save(&file)?;
@@ -2926,8 +2930,10 @@ pub fn delete_profile(name: &str) -> Result<()> {
     delete_profile_sessions(&data_dir().join("sessions"), name)
 }
 
+mod personnel;
 #[cfg(test)]
 mod profile_cleanup_tests;
+pub use personnel::{DriverDetails, driver_details, save_driver_details};
 
 // ---------------------------------------------------------------------------------------
 // key bindings: the newer of ~/.openomsi/Inputs/keyboard.cfg and the content folder's once

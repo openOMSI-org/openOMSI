@@ -3,6 +3,27 @@
 use super::*;
 
 impl App {
+    /// The coin or note (#3719) the key pressed hands out: a `give_change_<cents>` of the
+    /// app's shortcuts, or one written by its name into the bus's keys (#5092).
+    pub(crate) fn change_key(
+        &self,
+        code: KeyCode,
+        shift: bool,
+        ctrl: bool,
+        alt: bool,
+    ) -> Option<f32> {
+        use omsi_input::shortcuts::{SHORTCUTS, change_value};
+        let shortcut = (SHORTCUTS.iter())
+            .filter(|s| change_value(s.id).is_some())
+            .find(|s| self.shortcut_hit(s.id, code, shift, ctrl, alt));
+        if let Some(s) = shortcut {
+            return change_value(s.id);
+        }
+        let scan = omsi_input::keys::dik_code(code)?;
+        let chord = omsi_content::input::chord(shift, ctrl, alt);
+        omsi_input::shortcuts::change_bound(&self.player.as_ref()?.bindings, scan, chord)
+    }
+
     /// The shortcuts that act on the player's bus at once: `change`, a coin or note to hand
     /// out (#3719); `cabin`, the passenger compartment set to 20 °C (#1266, for the OMSI 2
     /// tools that expect a key for it), its humidity kept as `set_cabin_temperature` does.
@@ -54,7 +75,8 @@ impl App {
     }
 
     /// One of the depot services of the game menu: "refuel", "wash" or "repair", asked for
-    /// by `by` (the `service` event's).
+    /// by `by` (the `service` event's). The host's are done where the bus stands, and their
+    /// repair fills the tank too.
     pub(crate) fn run_service(&mut self, kind: &str, by: &'static str) {
         let Some(w) = self.world.clone() else { return };
         let Some(p) = self.player.as_mut() else {
@@ -63,7 +85,8 @@ impl App {
         // The pump and the wash run as OMSI's do, `veh_tank` / `veh_wash` every frame
         // while they are on, the tank filling litre by litre (`tick_service`); it had been
         // full the moment the menu was clicked (#1785). (Off a station: the message below.)
-        if matches!(kind, "refuel" | "wash") && at_petrol_station(&w, &p.vehicle) {
+        let hosted = by == "host";
+        if !hosted && matches!(kind, "refuel" | "wash") && at_petrol_station(&w, &p.vehicle) {
             let name = if kind == "refuel" {
                 "veh_tank"
             } else {
@@ -104,12 +127,12 @@ impl App {
             return;
         }
         let one = Args {
-            refuel: kind == "refuel",
+            refuel: kind == "refuel" || (hosted && kind == "repair"),
             wash: kind == "wash",
             repair: kind == "repair",
             ..self.args.clone()
         };
-        let at_station = at_petrol_station(&w, &p.vehicle);
+        let at_station = hosted || at_petrol_station(&w, &p.vehicle);
         let mut clock = self.clock.clone();
         let msg = run_services(
             &one,

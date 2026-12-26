@@ -47,6 +47,7 @@ fn bus_at(y: f64) -> Bus {
         doors_open: false,
         key_doors_open: false,
         released: None,
+        ramp_out: false,
     }
 }
 
@@ -545,4 +546,31 @@ fn it_hands_the_bus_back_at_the_last_stop_with_another_trip_after_it() {
         }
     }
     panic!("it is still at {:?}", b.position);
+}
+
+/// The ramp comes out at a stop: it waits, however long, until the ramp is back in, even once
+/// it has shut the doors, and goes on then.
+#[test]
+fn it_does_not_leave_with_the_ramp_out() {
+    let f = Fixture::new();
+    let t = traffic(&f, way_round_a_bend());
+    let mut b = bus_at(20.0);
+    let mut a = Autopilot::new(vec![0, 1, 2]);
+    let due = due_at(DVec3::new(2.5, 200.0, 0.0), false);
+    let (mut out_at, mut stood) = (None, DVec3::ZERO);
+    for k in 0..(260.0 / DT) as usize {
+        let secs = k as f32 * DT;
+        if b.doors_open && out_at.is_none() {
+            (out_at, stood) = (Some(secs), b.position);
+        }
+        b.ramp_out = out_at.is_some_and(|o| secs - o < 150.0);
+        let d = a.step(&t, &b, Some(&due), DT).expect("it is on its way");
+        drive(&mut b, &d);
+        if b.ramp_out {
+            assert!(d.throttle == 0.0 && !d.door_key, "{secs} s: it leaves");
+            assert!((b.position - stood).length() < 0.2);
+        }
+    }
+    assert!(out_at.is_some(), "no doors");
+    assert!((b.position - stood).length() > 20.0, "it is still there");
 }

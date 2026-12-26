@@ -150,19 +150,15 @@ fn spray_work(
 }
 
 /// `spray_work` for the offscreen run's spray pass, with the window's dry-dirt and snow policy:
-/// a dry dirt road starts dust there too, snow stops new dust. A dedicated server never runs
-/// the pass (its 64x36 picture is never looked at) and never asks for the tyres' surfaces.
+/// a dry dirt road starts dust there too, snow stops new dust.
 pub(crate) fn offscreen_spray_work(
-    server: bool,
     tyre_dust: bool,
     snowy: bool,
     wetness: f32,
     active: bool,
     dusty: impl FnOnce() -> bool,
 ) -> Option<bool> {
-    (!server)
-        .then(|| spray_work(tyre_dust, snowy, wetness, active, dusty))
-        .flatten()
+    spray_work(tyre_dust, snowy, wetness, active, dusty)
 }
 
 /// The tyres' spray, and with `tyre_dust` on their dust off a dry dirt road (#1620), into

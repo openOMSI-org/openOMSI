@@ -1,6 +1,6 @@
-# Testing DLSS, FSR 3 and MetalFX
+# Testing DLSS, FSR 3, FSR 4 and MetalFX
 
-This is the test plan a tester runs before NVIDIA DLSS, AMD FSR 3 and Apple MetalFX (upscaling and frame generation) are called working. For what these upscalers are and how players use them, see [Graphics](GRAPHICS.md).
+This is the test plan a tester runs before NVIDIA DLSS, AMD FSR 3, AMD FSR 4 and Apple MetalFX (upscaling and frame generation) are called working. For what these upscalers are and how players use them, see [Graphics](GRAPHICS.md).
 
 **Summary**
 
@@ -9,12 +9,13 @@ This is the test plan a tester runs before NVIDIA DLSS, AMD FSR 3 and Apple Meta
 | DLSS / FSR 3, runs 1–5 | Done on an RTX 5080 |
 | DLSS, tester reports | RTX 5070 Ti, RTX 3060 Laptop, RTX 2070 |
 | FSR 3, tester reports | RX 580, GTX 1050 |
+| FSR 4 and FSR 3, runs 6, 7, 9 and 10 | Done on an RX 7900 XT; RX 6000 and RX 9000 not tried yet |
 | Intel cards | Not tried yet |
 | MetalFX upscaling, run 1 | Done on an Apple M2 (macOS 27.2) |
 
 Every further result counts, a failure as much as a success.
 
-## Windows: DLSS and FSR 3
+## Windows: DLSS, FSR 3 and FSR 4
 
 ### Before you start
 
@@ -38,11 +39,13 @@ Every further result counts, a failure as much as a success.
 | 1 | NVIDIA RTX | DirectX 12 | DLSS | Quality | `DLSS: Streamline 2.14.1 ... (DirectX 12)`, `dlss upscaling (quality) running` |
 | 2 | NVIDIA RTX | DirectX 12 | DLSS | Native (DLAA) | As 1, the window's size drawn |
 | 3 | NVIDIA RTX | Vulkan | DLSS | Quality | `DLSS on Vulkan: the device is made with ...`, `(Vulkan)` |
-| 4 | NVIDIA RTX | DirectX 12 | FSR 3 | Balanced | `FSR 3 upscaling: AMD FidelityFX for Dx12 loaded` |
-| 5 | NVIDIA RTX | Vulkan | FSR 3 | Balanced | `FSR 3 upscaling: AMD FidelityFX for Vulkan loaded` |
+| 4 | NVIDIA RTX | DirectX 12 | FSR 3 | Balanced | `FSR upscaling: AMD FidelityFX for Dx12 loaded`, `FSR upscaling: 3.` |
+| 5 | NVIDIA RTX | Vulkan | FSR 3 | Balanced | `FSR upscaling: AMD FidelityFX for Vulkan loaded`, `FSR upscaling: 3.` |
 | 6 | AMD or Intel | DirectX 12 | FSR 3 | Quality | As 4; DLSS is not in the list at all |
 | 7 | AMD or Intel | Vulkan | FSR 3 | Performance | As 5 |
-| 8 | NVIDIA GTX (no RTX) | any | – | – | DLSS is not in the list; FSR 3 is |
+| 8 | NVIDIA GTX (no RTX) | any | – | – | DLSS is not in the list; FSR 3 is, FSR 4 is not |
+| 9 | Radeon RX 6000 or newer | DirectX 12 | FSR 4 | Quality | `FSR upscaling: 4.`; the frame rate's corner says `FSR 4` |
+| 10 | Radeon RX 6000 or newer | Vulkan | FSR 4 | Quality | As 9, and `FSR 4 on Vulkan: the device is made with` |
 
 Run 3 may end with `dlss upscaling is off: ...` instead. That line (Streamline asking for a Vulkan feature, queue or extension the game's device does not have) is the result to report, not a failure of the test.
 
@@ -55,6 +58,63 @@ Run 3 may end with `dlss upscaling is off: ...` instead. That line (Streamline a
 - Resize the window, go full screen and back, Alt+Tab: no black picture, no crash.
 - On failure the game goes on without the upscaler. The log says `upscaling is off` or `upscaling stopped working`, and why.
 
+### Measuring FSR on Radeon
+
+Keep the driver, map, bus, traffic, camera,
+weather, window size and graphics preset fixed. Enable **Benchmark recording** and disable
+V-sync, the frame cap, frame generation and **Minimum frame rate** for the baseline.
+
+1. Compare Standard at 100% render scale with FSR 3 and FSR 4 at Quality, Balanced and
+   Performance on the same API. Warm up for 30 seconds, then record at least 60 seconds
+   per run. Repeat with the other API. Include a busy street and a GPU-heavy view.
+2. In `benchmarks/bench-*.jsonl`, compare `average_fps`, `p95_ms` and `p99_ms` for unpaused windows.
+   Each `fsr` object records the provider and internal input size at the **end** of the
+   sample. Check the version in `game.log` to identify a fallback. Check the gauges,
+   glass and moving vehicles in rain, including when `reactive mask false` is logged.
+3. Repeat with FSR 4 Quality, automatic lightening and a minimum of 60 fps. In a sustained
+   GPU slowdown, check for `upscale_quality` steps in the log, down to Performance at most.
+   Move to a light view and check recovery. Restart and confirm Quality is still saved.
+   A CPU-limited run and a run with frame generation should keep the selected FSR quality.
+4. With both sets of DLLs on a discrete Radeon, check Auto tries Vulkan first, and
+   DirectX 12 with frame generation or after a recorded Vulkan device loss.
+
+With the AMD DLLs beside the Windows test binary, the following GPU tests change quality
+in both directions and check the rendered picture on both backends.
+
+```sh
+cargo test -p omsi-render --lib -- --ignored --test-threads=1 fsr4_on_ fsr3_on_
+```
+
+#### RX 7900 XT spot check
+
+Windows, driver 32.0.32031.5009, release build of 9e5594691 with the changes above,
+except for the baseline marked “before”. The MAN EN92 stood at its starting point in
+Berlin-Spandau, driver view, 08:00, CAVOK, seed 1, traffic 30, passengers and timetable
+on. Ultra with ray tracing, still trees, no V-sync, frame cap, frame generation or
+minimum frame rate. Each row is a single short run after excluding the first 15 seconds
+of play. The fixed camera and different sample lengths limit the comparison.
+
+| Output | Mode | API | Seconds | Average fps | P99 (ms) |
+|---|---|---|---:|---:|---:|
+| 1080p | Standard, MSAA 4× | Vulkan | 13.2 | 246.7 | 5.94 |
+| 1080p | FSR 4 Quality, Auto before | DirectX 12 | 45.5 | 259.2 | 5.97 |
+| 1080p | FSR 4 Quality, explicit API | DirectX 12 | 45.3 | 261.1 | 5.81 |
+| 1080p | FSR 4 Quality, Auto | Vulkan | 26.4 | 278.2 | 5.27 |
+| 1080p | FSR 4 Performance | Vulkan | 26.5 | 308.2 | 4.76 |
+| 1080p | FSR 3 Quality | Vulkan | 25.9 | 315.3 | 4.76 |
+| 2160p | Standard, MSAA 4× | Vulkan | 36.9 | 89.7 | 13.05 |
+| 2160p | FSR 4 Quality | Vulkan | 34.1 | 92.0 | 13.30 |
+
+Auto changed the graphics API. The 7.3% increase at 1080p Quality includes that change.
+Keeping DirectX 12 gave a 0.7% difference, too small to draw conclusions from one run.
+FSR 4.1.2 reported no use for the reactive mask. FSR 3.1.6 kept the mask. All four
+Windows GPU tests passed, including changes of input size and a return to Quality.
+
+For a separate stress test, setting `min_fps=240` in the test profile kept Quality
+at 1080p. At 2160p the same run spent over half its time waiting for the GPU. Its
+`fsr.input` samples went from 2561×1441 to 2227×1253 and then 1920×1080 without
+recreating the FSR context. The saved quality remained `quality`.
+
 ### Report
 
 Per run, send:
@@ -64,7 +124,7 @@ Per run, send:
 - works / fails;
 - the frame rates with and without the upscaler;
 - the screenshot;
-- `game.log`, or at least its lines with `DLSS`, `Streamline`, `FSR 3`, `FidelityFX`, `upscaling` and `opening graphics device`.
+- `game.log`, or at least its lines with `DLSS`, `Streamline`, `FSR`, `FidelityFX`, `upscaling` and `opening graphics device`.
 
 ## macOS: MetalFX upscaling
 

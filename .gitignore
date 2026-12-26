@@ -17,6 +17,7 @@ node_modules/
 # Desktop launcher: build output, generated Tauri schemas and local mock
 /launcher/src-tauri/target
 /launcher/src-tauri/gen
+/launcher/server-app/gen
 /launcher/mock
 
 # Dedicated server: local Docker configuration and player content

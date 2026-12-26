@@ -255,13 +255,17 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     let tree_unlamped = classic_picture() && material.params.y > 0.1 && material.params.y < 0.2;
     let map_lamps = select(1.0, 0.0, (material.params.y > 0.2 && material.params.y < 0.3) || lm_only || tree_unlamped);
     let lamp_light = point_lights(in.world, n, map_lamps);
-    // The headlight is lit at the vertices: see `classic_spot`.
-    var light = diffuse + lamp_light + in.spot_diffuse + in.spot_ambient;
+    // (never on our own body or cabin)
+    var spot = array<vec3<f32>, 2>(vec3<f32>(0.0), vec3<f32>(0.0));
+    if (camera.spot[0].w > 0.0 && !(in.params2.w < -500.0 && near_player_vehicle(in.world) > 0.5)) {
+        spot = classic_spot(in.world, n);
+    }
+    var light = diffuse + lamp_light + spot[0] + spot[1];
     // D3D lights the material's diffuse colour with the sun, the light from above and the
     // lamps, and its ambient colour with the ambient light (C) and the headlight's ambient
     // light. Omsi.exe makes every o3d slot's ambient white (0x7c62f8), so a white sign
     // texture on a green material shows white in the shade, not green.
-    let ambient_light = camera.ambient.xyz * ao + in.spot_ambient;
+    let ambient_light = camera.ambient.xyz * ao + spot[1];
     let mat_light = material.color.rgb * (light - ambient_light) + material.ambient.rgb * ambient_light;
     let light_mapped = !PANE && material.params2.x > 0.5 && material.extra.x < 0.5;
     // The low-range Vanilla+ target has no exposure/tonemapping. Saturate the
@@ -366,7 +370,10 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // [interiorlight]: the saloon lamps on the meshes and passengers they illuminate (in
     // a light-mapped material's vertex light already, above)
     if (!light_mapped && !classic) {
-        lit = lit + tex.rgb * interior_lamps(in.world, n, lamp_code);
+        // (the material's colour in it, as the classic picture has it: an
+        // untextured tinted mesh - a passenger's prop - took the lamps'
+        // white whole and washed to white inside the bus)
+        lit = lit + tex.rgb * material.color.rgb * interior_lamps(in.world, n, lamp_code);
     }
     // (Vanilla+: the map's lamps light the ground, as they light the roads)
     if (!PANE && material.extra.w > 0.5 && !terrain_map) {
@@ -746,7 +753,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     if (a <= 1e-4) {
         if (frost > 0.001) {
             let f = clamp(frost, 0.0, 1.0);
-            return vec4<f32>(min(glass_frost_color(f), vec3<f32>(1.5)), f);
+            return vec4<f32>(min(glass_frost_color(f, mist_col / 0.9), vec3<f32>(1.5)), f);
         }
         return vec4<f32>(0.0);
     }
@@ -754,7 +761,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     if (frost > 0.001) {
         // Ice lies over the drops: a pale sheet on top, opaque where it closes over the pane.
         let f = clamp(frost, 0.0, 1.0);
-        return min(frost_over(col, a, glass_frost_color(f), f), vec4<f32>(1.5));
+        return min(frost_over(col, a, glass_frost_color(f, mist_col / 0.9), f), vec4<f32>(1.5));
     }
     return vec4<f32>(min(col, vec3<f32>(1.5)), a);
 }
@@ -922,8 +929,8 @@ fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, 
         let l = lights[li];
         var c = vec3<f32>(0.0);
         if (l.dir.w >= -1.5 && l.extra.z != 0.0) {
-            // a Direct3D spot of the classic picture (`d3d_spot`): the player's own is lit at
-            // the vertices, and has no highlight here
+            // a Direct3D spot of the classic picture (`d3d_spot`): the player's own
+            // (`classic_spot`) has no highlight here
             if (l.extra.z < 0.0) {
                 continue;
             }

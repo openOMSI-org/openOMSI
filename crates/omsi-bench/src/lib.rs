@@ -5,4 +5,4 @@ mod frames;
 mod record;
 
 pub use frames::{MAX_FRAMES, frame_summary};
-pub use record::{BenchLog, WINDOW_SECS, Where, line};
+pub use record::{BenchLog, LanCounts, WINDOW_SECS, Where, line};

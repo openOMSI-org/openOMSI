@@ -13,12 +13,16 @@ pub mod admin;
 pub mod bans;
 pub mod commands;
 pub mod config;
+pub mod coupled;
 pub mod crew;
+pub mod door_requests;
+pub mod duties;
 pub mod game;
 pub mod gateway;
 pub mod handover;
 pub mod host;
 mod join;
+pub mod logmask;
 pub mod map_pack;
 pub mod mirror;
 pub mod mods;
@@ -31,8 +35,10 @@ pub mod remote_load;
 pub mod server_cfg;
 pub mod spawn;
 pub mod sync;
+pub mod telling;
 #[cfg(test)]
 mod test_packs;
+pub mod walkers;
 
 use std::path::PathBuf;
 

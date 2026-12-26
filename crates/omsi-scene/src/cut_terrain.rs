@@ -538,6 +538,8 @@ impl World {
         if prepared.len() <= 16 {
             for p in prepared.iter_mut() {
                 for o in p.objects.iter_mut() {
+                    // (worked out here, not on the thread that draws: see `far_textures`)
+                    o.ot.mesh_spheres();
                     let freetex =
                         o.ot.meshes
                             .iter()

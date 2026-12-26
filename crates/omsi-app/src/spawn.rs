@@ -322,7 +322,7 @@ pub(crate) fn spawn_player_prepared(
     let mut host = vehicle_host(args, world, &vt);
     // (before the scripts' {init}, which asks for its fonts: one not found then stays not found)
     host.font_lib = Some(fonts.clone());
-    if args.lan_host.is_none() && args.lan_join.is_none() && args.server.is_none() {
+    if args.lan_host.is_none() && args.lan_join.is_none() {
         host.font_fallback = crate::game_lists::saved_font(&vt.def.path);
     }
     let mut vehicle = omsi_sim::VehicleInstance::new(vt.clone(), host);
@@ -571,7 +571,7 @@ pub(crate) fn spawn_player_prepared(
     }
     log_debug_meshes(&p.vehicle);
     log_debug_props(&p.vehicle);
-    p.driver = crate::driver::DriverFigure::new(world, renderer, scene, &p.vehicle, 0);
+    p.driver = crate::driver::DriverFigure::new_player(world, renderer, scene, &p.vehicle);
     p.sync_transforms(
         renderer,
         scene,
@@ -903,7 +903,7 @@ pub(crate) fn test_player(
 }
 
 #[cfg(test)]
-mod cabin_input_tests;
+pub(crate) mod cabin_input_tests;
 
 #[cfg(test)]
 mod setvar_args_tests;

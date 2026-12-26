@@ -3696,6 +3696,7 @@ version = "0.1.0"
 dependencies = [
  "encoding_rs",
  "flate2",
+ "libc",
  "log",
  "omsi-pack",
  "rayon",
@@ -3831,6 +3832,7 @@ dependencies = [
  "log",
  "omsi-admin",
  "omsi-cfg",
+ "omsi-content",
  "omsi-map",
  "omsi-model",
  "omsi-net",
@@ -4288,6 +4290,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "omsi-server"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "glam",
+ "hashbrown 0.17.2",
+ "log",
+ "omsi-admin",
+ "omsi-career",
+ "omsi-cfg",
+ "omsi-content",
+ "omsi-geometry",
+ "omsi-lan",
+ "omsi-map",
+ "omsi-model",
+ "omsi-net",
+ "omsi-o3d",
+ "omsi-scenery",
+ "omsi-script",
+ "omsi-sim",
+ "omsi-transit",
+ "omsi-vehicle",
+ "omsi-weather",
+ "omsi-world",
+ "serde_json",
+ "sha2",
+ "ureq",
+ "zip",
+]
+
+[[package]]
 name = "omsi-serverlist"
 version = "0.1.0"
 dependencies = [
@@ -4334,6 +4367,7 @@ dependencies = [
  "omsi-world",
  "parking_lot 0.13.0",
  "rayon",
+ "serde_json",
  "zip",
 ]
 

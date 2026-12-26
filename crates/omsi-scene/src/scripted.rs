@@ -459,6 +459,7 @@ impl World {
                 continue;
             }
             let local = (origin - v.pos).as_vec3();
+            let spheres = v.ty.mesh_spheres();
             for mi in 0..v.ty.meshes.len() {
                 let Some((data, _, _)) = v.ty.meshes.get(mi) else {
                     continue;
@@ -478,7 +479,14 @@ impl World {
                     continue;
                 };
                 let xf = v.xf * v.mesh_xf.get(mi).copied().unwrap_or(Mat4::IDENTITY);
+                let sphere = spheres.get(mi).map(|&s| posed_sphere(s, &xf));
                 for d in &dirs {
+                    // (a ray that cannot come near the mesh, or only farther than the reach
+                    // or the nearest switch found so far, takes no test of every triangle)
+                    let farthest = best.as_ref().map_or(reach, |b| b.t.min(reach));
+                    if sphere.is_some_and(|s| !may_hit_within(s, local, *d, farthest)) {
+                        continue;
+                    }
                     if let Some(t) = omsi_geometry::ray_mesh(local, *d, data, &xf) {
                         if t <= reach && best.as_ref().map_or(true, |b| t < b.t) {
                             best = Some(SceneryHit {
@@ -933,7 +941,7 @@ impl World {
                                 let _ = img.save(&path);
                             }
                         }
-                        renderer.update_texture_mips(
+                        renderer.update_texture_mips_rebound(
                             scene,
                             *tex,
                             &Image {
@@ -1237,4 +1245,79 @@ const SOUND_REACH_MAX: f32 = omsi_sim::scenery::SCRIPT_RANGE as f32;
 fn sound_reach(cfg: &omsi_vehicle::SoundCfg) -> f32 {
     let range = cfg.sounds.iter().map(|s| s.range).fold(0.0f32, f32::max);
     (range * 100.0).clamp(SOUND_REACH_MIN, SOUND_REACH_MAX)
+}
+
+/// A mesh's sphere in its own frame ([`ObjectType::mesh_spheres`]) as `xf` poses it.
+fn posed_sphere((c, r): (glam::Vec3, f32), xf: &Mat4) -> (glam::Vec3, f32) {
+    let scale = xf
+        .x_axis
+        .truncate()
+        .length()
+        .max(xf.y_axis.truncate().length())
+        .max(xf.z_axis.truncate().length());
+    (xf.transform_point3(c), r * scale * 1.001 + 1e-3)
+}
+
+/// Whether the ray from `o` along `d` can meet anything inside sphere `(c, r)` no farther
+/// along than `farthest` (in lengths of `d`, as [`omsi_geometry::ray_mesh`] measures).
+fn may_hit_within((c, r): (glam::Vec3, f32), o: glam::Vec3, d: glam::Vec3, farthest: f32) -> bool {
+    let len = d.length();
+    if len < 1e-9 {
+        return true;
+    }
+    let near = ((c - o).length() - r) / len;
+    near <= farthest && omsi_geometry::ray_near_sphere(o, d / len, c, r)
+}
+
+#[cfg(test)]
+mod sphere_tests {
+    use super::{may_hit_within, posed_sphere};
+    use glam::{Mat4, Quat, Vec3};
+
+    /// The sphere test passes by no ray that would have met the mesh within the reach: on a
+    /// tilted, stretched and moved button, from all round it.
+    #[test]
+    fn no_ray_that_meets_a_mesh_is_passed_by() {
+        let data = omsi_geometry::MeshData {
+            positions: vec![
+                Vec3::new(-0.02, 0.0, -0.01),
+                Vec3::new(0.03, 0.0, -0.01),
+                Vec3::new(0.03, 0.01, 0.02),
+                Vec3::new(-0.02, 0.0, 0.02),
+            ],
+            indices: vec![0, 1, 2, 0, 2, 3],
+            ..Default::default()
+        };
+        let xf = Mat4::from_scale_rotation_translation(
+            Vec3::new(1.5, 0.7, 2.0),
+            Quat::from_euler(glam::EulerRot::XYZ, 0.4, -0.9, 1.3),
+            Vec3::new(0.3, 4.0, 1.1),
+        );
+        let s = posed_sphere(omsi_geometry::bounding_sphere(&data.positions), &xf);
+        let mut seed = 7u64;
+        let mut rnd = || {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (seed >> 40) as f32 / (1u64 << 24) as f32 * 2.0 - 1.0
+        };
+        let (mut met, mut passed) = (0, 0);
+        for _ in 0..200_000 {
+            let o = Vec3::new(rnd(), rnd() * 3.0, rnd()) * 2.0;
+            let aim = xf.transform_point3(Vec3::new(rnd() * 0.04, 0.005, rnd() * 0.03));
+            let d = (aim - o).normalize() * (1.0 + rnd().abs());
+            let hit = omsi_geometry::ray_mesh(o, d, &data, &xf);
+            for farthest in [f32::INFINITY, 3.0, 1.0] {
+                if hit.is_some_and(|t| t <= farthest) {
+                    met += 1;
+                    assert!(may_hit_within(s, o, d, farthest), "{o} {d} {hit:?}");
+                }
+            }
+            if !may_hit_within(s, o, -d, f32::INFINITY) {
+                passed += 1;
+            }
+        }
+        assert!(met > 10_000, "{met}");
+        assert!(passed > 100_000, "{passed}");
+    }
 }
