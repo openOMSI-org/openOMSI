@@ -145,6 +145,12 @@ only comes with *Beautiful*:
 
 These are aims, not promises: the map, the bus, the traffic and the weather all count.
 
+Where FSR 3 or MetalFX is available, the setup turns it on at *Quality* if that reaches a higher
+preset from Low or Medium, or ray tracing with *Beautiful*, and off again when it is no longer
+needed. It leaves DLSS, FSR 4 and FSR 1 as you chose them, and does nothing about upscaling in VR or
+on three screens. Upscaling starts with the next start of the game. The very first start of the game
+never turns it on.
+
 The next drive then checks the real frame rate, as *Optimise for my PC* does. **Restore my previous
 settings** beside it brings every setting back. Asked again later, it also goes by the frame rates
 of your last drives, so it learns what your computer really does on the maps you drive. The very first start of the game uses the same

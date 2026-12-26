@@ -749,6 +749,7 @@ enum Choices {
         "light_mode": ("Light mode for slower phones", lightMode), "sim_thread": ("Simulation on its own thread", []),
         "graphics": ("Graphics", graphics),
         "upscaler": ("Upscaling", upscaler + everyTemporal),
+        "upscale_quality": ("Upscaling quality", upscaleQuality),
         "anisotropy": ("Anisotropic", anisotropy),
         "light_shadows": ("Light has shadows", lightShadows),
         "street_light": ("Street light", lightMode),

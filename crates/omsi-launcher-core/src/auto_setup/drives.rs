@@ -1,4 +1,4 @@
-use super::model::{Computer, HEAVY_MAP, RUNGS, Rung};
+use super::model::{Computer, HEAVY_MAP, RUNGS, Rung, UPSCALERS};
 use super::{same, settings_of};
 use crate::optimise::history::{Session, Slice, Weather};
 use serde_json::{Value, json};
@@ -20,13 +20,15 @@ pub(super) fn learn(computer: &mut Computer, drives: &[Session], phone: bool) {
             continue;
         }
         if day.gpu_bound >= 0.7 {
-            let scale = if fixed_scale(rung) {
+            let upscaled = d.settings["upscaler"] != "default";
+            let scale = if upscaled || fixed_scale(rung) {
                 1.0
             } else {
                 f64::from(d.render_scale)
             };
             let mpix = f64::from(d.width) * f64::from(d.height) * scale * scale / 1e6;
-            gpu.push(rung.gpu_work(mpix) * fps / 1e3 / computer.street_share(phone));
+            let work = rung.gpu_work(mpix, upscaled.then(|| computer.upscaling()));
+            gpu.push(work * fps / 1e3 / computer.street_share(phone, upscaled));
         } else if day.gpu_bound <= 0.3 {
             cpu.push(HEAVY_MAP * rung.cpu * fps / 1e3);
         }
@@ -64,7 +66,9 @@ fn fixed_scale(rung: &Rung) -> bool {
 /// The settings that make up nearly all of a picture's cost.
 fn draws_alike(rung: &Rung, settings: &Value) -> bool {
     let of = settings_of(rung);
-    settings["upscaler"] == "default"
+    let upscaled = UPSCALERS.iter().any(|u| settings["upscaler"] == *u)
+        && settings["upscale_quality"] == "quality";
+    (upscaled || settings["upscaler"] == "default")
         && settings["frame_generation"] == "off"
         && [
             "graphics",
