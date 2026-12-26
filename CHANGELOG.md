@@ -1108,6 +1108,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The session is saved also when you have no bus at the end**: after *Remove this vehicle* the hours, the
   kilometres and the tickets were lost.
 - **Multiplayer, on foot**: a player who has no bus of their own is seen walking smoothly by the others, no longer in steps of a second.
+- **Multiplayer: the host's mods arrive through its tunnel or relay again**: when the host's TCP port was
+  out of reach, a player who joined by code or address asked for the host at a wrong address, took its
+  tunnel for a dead one, and the other players' buses and the host's map were never downloaded (since 0.3.62).
 
 ### Fixes
 
