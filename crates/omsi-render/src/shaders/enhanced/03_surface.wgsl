@@ -371,8 +371,9 @@ fn snow_dust(q: vec2<f32>, h: f32, amount: f32, far: f32) -> f32 {
     let clump = vnoise_f(q2, 55.0, vec2<f32>(3.1, 5.2)) * 0.6 + vnoise_f(q, 130.0, vec2<f32>(1.2, 4.7)) * 0.4;
     let grain = vnoise_f(q, 220.0, vec2<f32>(7.3, 0.8)) * 0.6 + vnoise_f(q2, 410.0, vec2<f32>(5.1, 2.6)) * 0.4;
     // (what is smaller than a pixel: the share of the surface it covers)
-    let clumps = mix(smoothstep(-0.05, 0.05, clump - 0.80 + 0.5 * cover), cover * 0.4, smoothstep(6.0, 14.0, far));
-    let flakes = mix(smoothstep(-0.05, 0.05, grain - 0.74 + 0.5 * cover), cover, smoothstep(2.0, 5.0, far));
+    let some = min(cover * 20.0, 1.0);
+    let clumps = mix(some * smoothstep(-0.08, 0.08, clump - 0.80 + 0.5 * cover), cover * 0.4, smoothstep(6.0, 14.0, far));
+    let flakes = mix(some * smoothstep(-0.05, 0.05, grain - 0.74 + 0.5 * cover), cover, smoothstep(2.0, 5.0, far));
     return max(cover * 0.15, 0.92 * max(clumps, flakes));
 }
 
@@ -430,7 +431,9 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
         if (any(p < lo - vec3<f32>(0.3)) || any(p > hi + vec3<f32>(0.3))) {
             continue;
         }
-        let ln = vec3<f32>(dot(n, r.xyz), dot(n, f.xyz), dot(n, u));
+        // (turned to the eye: some models' door leaves have their normals inside out)
+        let away = dot(n, camera.cam_pos.xyz - world) < -0.15 * distance(world, camera.cam_pos.xyz);
+        let ln = vec3<f32>(dot(n, r.xyz), dot(n, f.xyz), dot(n, u)) * select(1.0, -1.0, away);
         let mid = 0.5 * (lo + hi);
         // facing out of the side or the end it is near (a pane: either face)
         var side_out = select(-ln.x, ln.x, p.x > mid.x);
@@ -552,7 +555,7 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
         var snow = enh.dirt[b + 3].w;
         if (snow > 0.0 && (pane || camera.sky_color.w < 0.5)) {
             let ahead = smoothstep(-0.12, 0.12, abs(ln.y) - abs(ln.x)) * step(mid.y, p.y);
-            // (on what is not glass, the skin alone: the steering wheel faces out too)
+            // (on what is not glass, the skin alone: the dashboard faces out too)
             let skin = smoothstep(0.35, 0.2, min(to_side, to_end));
             snow = snow * outside * select(skin, mix(1.0, enh.dirt[b + 4].w, ahead), pane);
             snow = snow_dust(q, h, min(snow * (1.0 + 0.4 * back), 1.0), distance(world, camera.cam_pos.xyz));
