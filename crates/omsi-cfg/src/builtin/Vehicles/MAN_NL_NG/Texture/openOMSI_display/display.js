@@ -22,8 +22,7 @@ function draw(font, ...parts) {
   return { glyphs, w: Math.max(x, 0) };
 }
 
-// a row of glyphs whose elements are used again for the next text: the game keeps those a
-// script made until the page ends, so new ones for each text would fill the memory
+// a row of glyphs whose elements are used again for the next text, rather than made anew all day
 class Row {
   constructor(el) {
     this.el = el;
