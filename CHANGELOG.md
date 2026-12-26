@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Profiles for the AI lists** (#4257): *Settings → AI Lists → Save as profile* keeps a map's cars, depots and
+  line rules under a name, and the *Profile* list goes from one set to another, or back to the map's own.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.
