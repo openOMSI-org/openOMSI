@@ -619,7 +619,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **A new content folder keeps your keys and your wheel**: after choosing a *Content folder* in the
   launcher's Setup, the keys, the game controllers and the controls profiles seemed to be gone. The
-  new folder now starts with the ones you were using.
+  new folder now starts with those you had set before you chose a content folder.
 - **HTML displays no longer fill the memory**: a display or a tablet that writes its page anew at
   each update kept every element it ever made, for as long as the bus was there. This holds for
   elements the page's script made or looked up as well. With the built-in HTML engine it also kept

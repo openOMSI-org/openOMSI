@@ -185,6 +185,48 @@ fn a_chosen_content_folder_starts_with_the_controls_in_use() {
 }
 
 #[test]
+fn adopted_controllers_come_with_their_button_numbers() {
+    let t = std::env::temp_dir().join(format!("omsi-chosen-slots-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&t);
+    let (user, program) = (t.join("user"), t.join("program"));
+    let from = [user.clone(), program.clone()];
+    let put = |dir: &Path, name: &str, text: &str, secs: u64| {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join(name), text).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(dir.join(name))
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs))
+            .unwrap();
+    };
+    let read = |dir: &Path, name: &str| std::fs::read_to_string(dir.join(name)).ok();
+    put(&user, "gamectrler.cfg", "user", 2_000);
+    put(&user, "button_slots.cfg", "user numbers", 1_000);
+    put(&program, "button_slots.cfg", "program numbers", 3_000);
+
+    let pressed = t.join("pressed");
+    put(&pressed, "button_slots.cfg", "new numbers", 4_000);
+    adopt_inputs_folder(&pressed, &from);
+    assert_eq!(read(&pressed, "gamectrler.cfg").unwrap(), "user");
+    assert_eq!(read(&pressed, "button_slots.cfg").unwrap(), "user numbers");
+
+    let set_up = t.join("set-up");
+    put(&set_up, "gamectrler.cfg", "set up here", 1_000);
+    adopt_inputs_folder(&set_up, &from);
+    assert_eq!(read(&set_up, "gamectrler.cfg").unwrap(), "set up here");
+    assert_eq!(read(&set_up, "button_slots.cfg"), None);
+
+    std::fs::remove_file(program.join("button_slots.cfg")).unwrap();
+    put(&program, "gamectrler.cfg", "program", 5_000);
+    let fresh = t.join("fresh");
+    adopt_inputs_folder(&fresh, &from);
+    assert_eq!(read(&fresh, "gamectrler.cfg").unwrap(), "program");
+    assert_eq!(read(&fresh, "button_slots.cfg").unwrap(), "user numbers");
+    std::fs::remove_dir_all(&t).unwrap();
+}
+
+#[test]
 fn keywords() {
     assert_eq!(keyword_of("[mesh]"), Some("mesh"));
     assert_eq!(keyword_of("\t[mesh]"), None);
