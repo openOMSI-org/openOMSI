@@ -268,6 +268,20 @@ pub struct Touch {
 }
 
 impl Touch {
+    /// How wide the pedals, the doors and the gears are along the right edge (0: none shown).
+    pub(crate) fn right_side(&self) -> f32 {
+        let (w, top) = (self.size.0, self.top_gap.map_or(0.0, |g| g[2]));
+        if !self.enabled || !self.driving || self.panel {
+            return 0.0;
+        }
+        let pedals = [self.throttle_r, self.brake_r, self.clutch_r];
+        let left = (self.buttons.iter().map(|b| b.rect))
+            .chain(pedals.into_iter().filter(|r| r.w > 0.0))
+            .filter(|r| r.x > w * 0.5 && r.y >= top)
+            .fold(w, |x, r| x.min(r.x));
+        w - left
+    }
+
     /// The driving controls step aside while a gamepad is used (`wanted`: one is connected and
     /// the setting is on).
     pub(crate) fn pad(&mut self, used: bool, wanted: bool) {

@@ -394,6 +394,8 @@ pub struct Frame<'a> {
     pub perf: Option<&'a crate::perf_overlay::PerfOverlay>,
     pub perf_detailed: bool,
     pub perf_touch: Option<Option<f32>>,
+    /// The room the touch controls take along the right edge.
+    pub touch_right: f32,
     /// The game stands paused.
     pub paused: bool,
     /// The game menu is open, with this line chosen (labels from `GAME_MENU`).
@@ -697,7 +699,7 @@ impl Ui {
             let beside = if f.tutorial.is_some() && !crate::platform::touch_controls() {
                 tutorial_width(f, s) + 12.0 * s
             } else {
-                0.0
+                f.touch_right
             };
             if f.glass {
                 self.draw_glass_stops(r, scene, f, t, right_top, beside, s);

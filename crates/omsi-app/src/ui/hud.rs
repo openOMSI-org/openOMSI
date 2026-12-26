@@ -31,6 +31,24 @@ pub(super) fn fit_cap(used: f32, rect: [f32; 4], room: [f32; 4]) -> f32 {
     (used * ratio).max(0.3)
 }
 
+/// [`fit_cap`] of a panel that `below` moves under the information bar where it would lie over
+/// it. Growing into the bar's columns it went under it, shrank there, came back up and grew again.
+fn steady_cap(
+    used: f32,
+    wanted: f32,
+    rect: [f32; 4],
+    room: [f32; 4],
+    below: impl Fn(f32, f32, f32) -> f32,
+) -> f32 {
+    let cap = fit_cap(used, rect, room);
+    let more = (rect[2] - rect[0]) * (cap.min(wanted) / used - 1.0).max(0.0);
+    let top = below(rect[0] - more, rect[2] + more, rect[1]);
+    if top <= rect[1] {
+        return cap;
+    }
+    cap.min(fit_cap(used, [rect[0], top, rect[2], top + rect[3] - rect[1]], room))
+}
+
 fn grip_pixels(n: u32, s: f32, c: [u8; 4]) -> Vec<u8> {
     let mut rgba = vec![0u8; (n * n * 4) as usize];
     for py in 0..n {
@@ -162,7 +180,14 @@ impl Ui {
         // (one put lower by the player moves up as it grows)
         let top = if f.places[k].is_some() { 0.0 } else { rect[1] };
         let grown = [rect[0], top, rect[2], top + rect[3] - rect[1]];
-        let cap = fit_cap(used, grown, [0.0, 0.0, f.width, f.height - 8.0 * s]);
+        let room = [0.0, 0.0, f.width, f.height - 8.0 * s];
+        let cap = if k == 0 || f.places[k].is_some() {
+            fit_cap(used, grown, room)
+        } else {
+            steady_cap(used, f.sizes[k], grown, room, |x0, x1, top| {
+                self.below_info(x0, x1, top, s)
+            })
+        };
         if (cap - self.caps[k]).abs() > cap.min(self.caps[k]) * 0.02 {
             self.caps[k] = cap;
         }
@@ -355,5 +380,28 @@ mod tests {
         let roomy = [600.0, 60.0, 900.0, 300.0];
         assert!(fit_cap(1.0, roomy, screen) > 2.0);
         assert!(fit_cap(2.0, [0.0, 700.0, 100.0, 900.0], screen) >= 0.3);
+    }
+
+    #[test]
+    fn a_panel_beside_the_information_bar_keeps_its_size() {
+        // (the stop list on a phone, 400 by 300 at its full size, the bar from 200 to 650)
+        let below = |x0: f32, x1: f32, top: f32| {
+            if x0 < 650.0 && x1 > 200.0 {
+                top.max(130.0)
+            } else {
+                top
+            }
+        };
+        let mut used = 1.0f32;
+        let mut sizes = Vec::new();
+        for _ in 0..12 {
+            let (w, h) = (400.0 * used, 300.0 * used);
+            let top = below(1000.0 - w, 1000.0, 40.0);
+            let rect = [1000.0 - w, top, 1000.0, top + h];
+            used = steady_cap(used, 1.0, rect, [0.0, 0.0, 1100.0, 322.0], below).min(1.0);
+            sizes.push(used);
+        }
+        assert!((sizes[1] - 0.64).abs() < 1e-3, "{sizes:?}");
+        assert!(sizes[1..].iter().all(|s| (s - sizes[1]).abs() < 1e-4), "{sizes:?}");
     }
 }

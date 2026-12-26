@@ -897,6 +897,7 @@ impl App {
                     .touch
                     .enabled
                     .then(|| self.input.touch.top_gap.map(|g| g[2])),
+                touch_right: self.input.touch.right_side(),
                 paused: self.paused,
                 menu: match chooser_sel {
                     _ if shell_menu => None,
