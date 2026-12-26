@@ -185,14 +185,16 @@ Content without maps can get them from its own textures. On the launcher's **Mod
 - a normal map and a roughness map for each texture of a map's scenery, splines and ground.
   Buildings and other objects get a light relief: a facade is a photograph, and its painted
   windows and shadows are no dents in the wall;
-- a height map (`_height`) for the ground and splines, from which the Enhanced picture draws
+- a height map (`_height`) for the ground, the splines and the objects that are roads (a crossing,
+  a bus station: told by their meshes, which lie flat), from which the Enhanced picture draws
   cobbles, paving joints and kerbs with real depth (parallax occlusion mapping);
 - a surface for each texture: from its `.cfg` and its name (glass, water, metal, paint and
   tiles only by whole words, so `WaterlooStation` stays stone), else matt where it is green
   all over (leaves, grass);
 - for a bus, no relief (its panels stay smooth), only roughness and metalness;
-- a sharper texture up to four times the size, at most the **Largest texture** (automatic:
-  4096 px for a bus, 2048 px for a map). Signs and lettering keep their texels and get no relief.
+- a sharper texture, four times the size for roads, paths and buses and twice for a map's other
+  objects, at most the **Largest texture** (automatic:
+  4096 px for roads, paths and buses, 2048 px for other objects). Signs and lettering keep their texels and get no relief.
   It is written with its whole mip chain, as DXT1 when it is opaque and BC7 when it has
   transparency (the size of DXT5, with cleaner colour), so the game loads it as it is.
 
@@ -221,7 +223,7 @@ roughness by its surface, no sharper textures. The same runs from the command li
 | --- | --- |
 | `--pbr-map <map>` / `--pbr-vehicle <folder or .bus>` | what to make maps for |
 | `--pbr-texture-size <px>` | the largest side of a texture made |
-| `--pbr-upscale <n>` | how many times larger a texture is made (default 2 for a map, 4 for a vehicle; 0: not at all) |
+| `--pbr-upscale <n>` | how many times larger a texture is made (default 4 for roads, paths and vehicles, 2 for a map's other objects; 0: not at all) |
 | `--pbr-redo` | make every map again (only in a folder an earlier run made) |
 | `--pbr-fine` | the fine upscaler instead of the quick one (the card's **Sharper textures: Best**) |
 | `--pbr-classic` | the simple way, without the models |

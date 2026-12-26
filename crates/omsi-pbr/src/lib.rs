@@ -10,6 +10,7 @@
 //! from this machine's textures and are for this machine: they are not to be passed on.
 
 mod ai;
+mod ground;
 
 use anyhow::{Result, bail};
 use omsi_texture::pbr_gen::{self, GenOptions, Surface};
@@ -34,12 +35,11 @@ pub struct PbrRun<'a> {
     pub models: Option<&'a Path>,
     /// Make the maps the classic way even when the models are there.
     pub classic: bool,
-    /// Upscale the textures this many times (0: no; none given: twice for a map, four times
-    /// for a vehicle, which is seen close up),
+    /// Upscale the textures this many times (0: no; none given: `AiRun::size`),
     pub upscale: Option<u32>,
     /// The release's own upscaler (slow, fine) where it is there, not the SPAN one.
     pub fine: bool,
-    /// up to this many texels a side (none given: 2048 for a map, 4096 for a vehicle).
+    /// up to this many texels a side (none given: `AiRun::size`).
     pub texture_size: Option<u32>,
 }
 
@@ -109,7 +109,7 @@ fn ground_details(cfg: &str) -> Vec<String> {
 
 /// The texture's kind of surface: its `.cfg`'s `[surface]` (OMSI names the sidecar after
 /// the texture the model asks for, often a `.bmp` shipped as `.dds`) and its name.
-fn surface_of(src: &Path, vehicle: bool, img: &omsi_texture::Image) -> Surface {
+fn surface_of(src: &Path, kind: Kind, img: &omsi_texture::Image) -> Surface {
     let name = src
         .file_name()
         .unwrap_or_default()
@@ -126,11 +126,11 @@ fn surface_of(src: &Path, vehicle: bool, img: &omsi_texture::Image) -> Surface {
         .map(|p| omsi_texture::TextureCfg::load(p))
         .filter(|c| c.surface_given)
         .map(|c| c.surface);
-    if vehicle {
+    if kind == Kind::Vehicle {
         Surface::of_vehicle(&name)
     } else {
         // (a name that says nothing: by the texture's look)
-        Surface::guess(&name, given, img, relief_of(src) < 1.0)
+        Surface::guess(&name, given, img, kind == Kind::Object)
     }
 }
 
@@ -154,9 +154,23 @@ fn save(img: &omsi_texture::Image, to: &Path) -> Result<u64> {
 pub(crate) struct AiRun {
     pub ai: parking_lot::Mutex<ai::Ai>,
     /// Make the texture this many times its size (0: leave it),
-    pub upscale: u32,
+    pub upscale: Option<u32>,
     /// up to this many texels a side (2048 is 2 MB as DXT1, 4096 8 MB).
-    pub max_side: u32,
+    pub max_side: Option<u32>,
+}
+
+impl AiRun {
+    /// How many times a texture's size, and how large at most: as asked for, else less for an
+    /// object's than for what is seen from close by, the ground and the player's bus.
+    fn size(&self, kind: Kind) -> (u32, u32) {
+        let (times, side) = if kind == Kind::Object {
+            (2, 2048)
+        } else {
+            (4, 4096)
+        };
+        let side = self.max_side.unwrap_or(side);
+        (self.upscale.unwrap_or(times), side.clamp(256, 8192))
+    }
 }
 
 /// The texture's `.cfg` and `.surf` sidecars, beside `to`: the game reads them beside the
@@ -227,13 +241,15 @@ fn upscaled(
     a: &AiRun,
     img: &omsi_texture::Image,
     name: &str,
+    kind: Kind,
 ) -> Result<Option<omsi_texture::Image>> {
     if keeps_its_texels(name) {
         return Ok(None);
     }
     let side = img.width.max(img.height);
-    let target = (side * a.upscale).min(a.max_side);
-    if a.upscale < 2 || target <= side {
+    let (times, max_side) = a.size(kind);
+    let target = (side * times).min(max_side);
+    if times < 2 || target <= side {
         return Ok(None);
     }
     let (tw, th) = (img.width * target / side, img.height * target / side);
@@ -279,20 +295,18 @@ fn upscaled(
     }))
 }
 
-/// How deep a texture's relief is made, of the full depth. A building's facade is a
-/// photograph: its windows, cornices and the shadows painted in are no dents of the wall, and
-/// at full depth (as a road's cobbles get) the low sun turned London's stone fronts into
-/// crumpled, gritty sheets. Objects get a light relief; ground and splines the full one.
-fn relief_of(src: &Path) -> f32 {
-    let p = src
-        .to_string_lossy()
-        .replace('\\', "/")
-        .to_ascii_lowercase();
-    if p.contains("/sceneryobjects/") {
-        0.35
-    } else {
-        1.0
-    }
+/// What a texture is on, which sets its relief and its size.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    /// A road, a path, the grass: the full relief, with a height map.
+    Ground,
+    /// A building's facade is a photograph: its windows, cornices and the shadows painted in
+    /// are no dents of the wall, and at full depth (as a road's cobbles get) the low sun
+    /// turned London's stone fronts into crumpled, gritty sheets. Objects get a light relief.
+    Object,
+    /// A vehicle keeps its own shape: its panels and stickers are no relief, it only gets
+    /// sharper (and its roughness).
+    Vehicle,
 }
 
 /// The maps of one texture (and its upscaled copy) into `dir`.
@@ -301,7 +315,7 @@ fn make(
     dir: &Path,
     opt: GenOptions,
     ai: Option<&AiRun>,
-    vehicle: bool,
+    kind: Kind,
 ) -> Result<Option<(u64, bool, bool)>> {
     let stem = src
         .file_stem()
@@ -309,9 +323,9 @@ fn make(
         .to_string_lossy()
         .to_string();
     let img = omsi_texture::decode_file(src).map_err(|e| anyhow::anyhow!("{e}"))?;
-    let surface = surface_of(src, vehicle, &img);
+    let surface = surface_of(src, kind, &img);
     let opt = GenOptions {
-        strength: opt.strength * relief_of(src),
+        strength: opt.strength * if kind == Kind::Object { 0.35 } else { 1.0 },
         ..opt
     };
     let Some(mut g) = pbr_gen::generate(&img, surface, opt) else {
@@ -320,9 +334,7 @@ fn make(
     // a sign is a flat painted plate: its border and grime are no dents (the give-way signs
     // came out crumpled), so it gets no relief and the roughness of paint
     let sign = keeps_its_texels(&stem);
-    // a vehicle keeps its own shape: its panels and stickers are no relief, it only gets
-    // sharper (and its roughness)
-    if vehicle {
+    if kind == Kind::Vehicle {
         g.normal = None;
         for p in g.orm.rgba.chunks_exact_mut(4) {
             p[0] = 255;
@@ -341,12 +353,13 @@ fn make(
         let small = omsi_texture::pbr_gen::capped(img.clone(), opt.max_side.max(16));
         let planes =
             ai::Planes::from_rgba(&small.rgba, small.width as usize, small.height as usize);
-        // a height only for the ground's relief (the parallax's depth is the same 2.5 cm
-        // everywhere: a facade's painted windows are no recesses, see `relief_of`)
-        let ground = !vehicle && relief_of(src) >= 1.0;
         let (normal, rough, heights) = {
             let mut m = a.ai.lock();
-            let heights = if ground { m.height(&planes)? } else { None };
+            let heights = if kind == Kind::Ground {
+                m.height(&planes)?
+            } else {
+                None
+            };
             (m.normal(&planes)?, m.roughness(&planes)?, heights)
         };
         height = heights.map(|hm| {
@@ -363,8 +376,8 @@ fn make(
         let rgb: Vec<[f32; 3]> = (0..n)
             .map(|i| [normal.data[i], normal.data[n + i], normal.data[2 * n + i]])
             .collect();
-        g.normal =
-            (!vehicle).then(|| pbr_gen::refine_normal(&rgb, normal.w, normal.h, opt.strength));
+        g.normal = (kind != Kind::Vehicle)
+            .then(|| pbr_gen::refine_normal(&rgb, normal.w, normal.h, opt.strength));
         if rough.len() * 4 == g.orm.rgba.len() {
             for (p, r) in g
                 .orm
@@ -375,7 +388,7 @@ fn make(
                 p[1] = r;
             }
         }
-        up = upscaled(a, &img, &stem)?;
+        up = upscaled(a, &img, &stem, kind)?;
     }
     std::fs::create_dir_all(dir)?;
     let mut bytes = save(&g.orm, &dir.join(format!("{stem}_orm.png")))?;
@@ -411,7 +424,7 @@ fn one(
     redo: bool,
     opt: GenOptions,
     ai: Option<&AiRun>,
-    vehicle: bool,
+    kind: Kind,
     n: &Counts,
 ) {
     let found = omsi_texture::pbr::find(src);
@@ -430,7 +443,7 @@ fn one(
         n.done.fetch_add(1, Ordering::Relaxed);
         return;
     }
-    match make(src, dir, opt, ai, vehicle) {
+    match make(src, dir, opt, ai, kind) {
         Ok(Some((bytes, relief, upscaled))) => {
             n.bytes.fetch_add(bytes, Ordering::Relaxed);
             if relief { &n.made } else { &n.plain }.fetch_add(1, Ordering::Relaxed);
@@ -478,12 +491,14 @@ impl Target {
         Ok((Target::Vehicle(rel), name))
     }
 
-    /// Its textures, as (path relative to the content root, where it is read from).
-    fn textures(&self) -> Vec<(String, PathBuf)> {
-        one_per_name(match self {
+    /// Its textures, as (path relative to the content root, where it is read from, its kind).
+    fn textures(&self) -> Vec<(String, PathBuf, Kind)> {
+        let mut ground = None;
+        let files = one_per_name(match self {
             Target::Map(cfg) => {
                 let (files, _) = omsi_lan::mods::session_files(cfg, None, None, None);
                 let details = ground_details(cfg);
+                ground = Some(ground::Ground::of(&files));
                 files
                     .into_iter()
                     .filter(|(rel, _)| is_surface_texture(rel, &details))
@@ -502,7 +517,17 @@ impl Target {
                 out.retain(|(rel, _)| is_vehicle_texture(rel));
                 out
             }
-        })
+        });
+        let kind = |rel: &str| match &ground {
+            None => Kind::Vehicle,
+            Some(g) if g.has(rel) => Kind::Ground,
+            Some(_) => Kind::Object,
+        };
+        let of = |(rel, src): (String, PathBuf)| {
+            let kind = kind(&rel);
+            (rel, src, kind)
+        };
+        files.into_iter().map(of).collect()
     }
 }
 
@@ -590,8 +615,6 @@ fn is_vehicle_texture(rel: &str) -> bool {
 pub fn run(r: PbrRun) -> Result<()> {
     let (target, name) = Target::of(&r)?;
     let vehicle = matches!(target, Target::Vehicle(_));
-    let upscale = r.upscale.unwrap_or(if vehicle { 4 } else { 2 });
-    let texture_size = r.texture_size.unwrap_or(if vehicle { 4096 } else { 2048 });
     let out = match r.to {
         Some(t) => t.to_path_buf(),
         None => match omsi_cfg::content_dir() {
@@ -622,7 +645,7 @@ pub fn run(r: PbrRun) -> Result<()> {
         None
     } else {
         match ai::models_dir(r.models) {
-            Some(dir) => match ai::Ai::load(&dir, upscale >= 2, r.fine) {
+            Some(dir) => match ai::Ai::load(&dir, r.upscale != Some(0), r.fine) {
                 Ok(ai) => {
                     eprintln!(
                         "PBRify models from {}, run on {}{}",
@@ -638,8 +661,8 @@ pub fn run(r: PbrRun) -> Result<()> {
                     );
                     Some(AiRun {
                         ai: parking_lot::Mutex::new(ai),
-                        upscale,
-                        max_side: texture_size.clamp(256, 8192),
+                        upscale: r.upscale,
+                        max_side: r.texture_size,
                     })
                 }
                 Err(e) => {
@@ -659,14 +682,15 @@ pub fn run(r: PbrRun) -> Result<()> {
     };
     let t0 = Instant::now();
     eprintln!("Listing the textures of {name}...");
-    let todo: Vec<(String, PathBuf)> = target
+    let todo: Vec<_> = target
         .textures()
         .into_iter()
-        .filter(|(_, src)| !src.starts_with(&out))
+        .filter(|(_, src, _)| !src.starts_with(&out))
         .collect();
     eprintln!(
-        "{} textures; making their maps into {}",
+        "{} textures ({} of them ground); making their maps into {}",
         todo.len(),
+        todo.iter().filter(|t| t.2 == Kind::Ground).count(),
         out.display()
     );
     let readme = format!(
@@ -687,9 +711,9 @@ pub fn run(r: PbrRun) -> Result<()> {
     let n = Counts::default();
     let seen = AtomicUsize::new(0);
     let said = parking_lot::Mutex::new(Instant::now());
-    todo.par_iter().for_each(|(rel, src)| {
+    todo.par_iter().for_each(|(rel, src, kind)| {
         let dir = Path::new(rel).parent().map_or(out.clone(), |p| out.join(p));
-        one(src, &dir, &out, r.redo, r.opt, ai.as_ref(), vehicle, &n);
+        one(src, &dir, &out, r.redo, r.opt, ai.as_ref(), *kind, &n);
         let k = seen.fetch_add(1, Ordering::Relaxed) + 1;
         let mut s = said.lock();
         if s.elapsed().as_secs() >= 2 {

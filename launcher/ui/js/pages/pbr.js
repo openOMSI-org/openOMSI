@@ -68,7 +68,7 @@ export function PbrCard() {
       <${Select} raw value=${chosen} options=${options} placeholder=${kind === 'map' ? 'Choose a map' : 'Choose a bus'} disabled=${running} onChange=${(v) => setTarget({ ...target, [kind]: v })} />
       <div class="field"><span class="label">${t('Largest texture')}</span>
         <${Select} value=${size} options=${SIZES} disabled=${running} onChange=${setSize} />
-        <span class="muted small">${t('Automatic: 4096 px for a bus, 2048 px for a map. A large map at 4096 px can take 5 GB and more on the disk and in the graphics card.')}</span>
+        <span class="muted small">${t('Automatic: 4096 px for a bus and for roads and paths, 2048 px for buildings and objects. A large map at 4096 px can take 5 GB and more on the disk and in the graphics card.')}</span>
       </div>
       <div class="field"><span class="label">${t('Sharper textures')}</span>
         <${Segmented} full value=${quality} options=${[['fast', 'Fast'], ['best', 'Best']]} onChange=${setQuality} />

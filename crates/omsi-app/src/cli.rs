@@ -360,8 +360,8 @@ pub(crate) struct Args {
     #[arg(long, requires = "pbr_target")]
     pub(crate) pbr_classic: bool,
     /// --pbr-map: with the models, make the textures this many times their size (up to
-    /// --pbr-texture-size; 0: leave them as they are). Default: 2 for a map, 4 for a vehicle
-    /// (whose textures get no normal map).
+    /// --pbr-texture-size; 0: leave them as they are). Default: 4 for a map's roads and
+    /// paths and for a vehicle (whose textures get no normal map), 2 for a map's objects.
     #[arg(long, requires = "pbr_target")]
     pub(crate) pbr_upscale: Option<u32>,
     /// --pbr-map: upscale with the release's own model (DAT2, `4x-PBRify-UpscalerV4.onnx`),
@@ -369,7 +369,7 @@ pub(crate) struct Args {
     #[arg(long, requires = "pbr_target")]
     pub(crate) pbr_fine: bool,
     /// --pbr-map: the largest side of an upscaled texture (4096 for 4K, with --pbr-upscale 4).
-    /// Default: 2048 for a map, 4096 for a vehicle.
+    /// Default: 4096 for a map's roads and paths and for a vehicle, 2048 for a map's objects.
     #[arg(long, requires = "pbr_target")]
     pub(crate) pbr_texture_size: Option<u32>,
     /// Enhanced graphics, as the settings' `enhanced=1`: the physically based renderer

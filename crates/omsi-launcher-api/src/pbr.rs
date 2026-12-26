@@ -154,7 +154,7 @@ fn progress_of(line: &str) -> Option<(Option<usize>, Option<usize>)> {
 
 /// Starts a run for a map (`maps/<folder>/global.cfg` or its folder's name) or a vehicle (a
 /// `.bus` of it or its folder). `size`: the largest side of a texture made (none: the
-/// game's own choice, 4096 for a vehicle and 2048 for a map).
+/// game's own choice, 4096 for a vehicle and for roads, 2048 for a map's objects).
 /// `fine`: the slow, cleaner upscaler (`--pbr-fine`).
 fn make(kind: &str, target: &str, size: Option<u32>, redo: bool, fine: bool) -> Answer {
     let kind: &'static str = match kind {

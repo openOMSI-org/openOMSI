@@ -9,8 +9,10 @@ description = "openOMSI's PBR map generator: normal, roughness, height and upsca
 omsi-cfg = { path = "../omsi-cfg" }
 omsi-lan = { path = "../omsi-lan" }
 omsi-map = { path = "../omsi-map" }
+omsi-o3d = { path = "../omsi-o3d" }
 omsi-texture = { path = "../omsi-texture" }
 anyhow.workspace = true
+glam.workspace = true
 image.workspace = true
 log.workspace = true
 parking_lot.workspace = true

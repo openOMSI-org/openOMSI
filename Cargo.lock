@@ -4104,11 +4104,13 @@ name = "omsi-pbr"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "glam",
  "image",
  "log",
  "omsi-cfg",
  "omsi-lan",
  "omsi-map",
+ "omsi-o3d",
  "omsi-texture",
  "ort",
  "parking_lot 0.13.0",
