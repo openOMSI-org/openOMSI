@@ -163,6 +163,9 @@ once per step. A game that says in its hello that it reads them gets all that is
 in one datagram; an older game (or one started with `OMSI_NO_STATE_BATCH`) gets each datagram on
 its own, so every game version that can join can still join.
 
+Passing things on between two steps works on Linux and macOS. A server on Windows still does it at
+its steps, 60 a second.
+
 `OMSI_NET_STATS=<seconds>` has the server (or a game hosting a session) log what it sent and
 received in that time, by kind of message. The relay's own measure, with 2 to 16 moving
 drivers near one another and 5 km apart:
