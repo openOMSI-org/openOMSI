@@ -174,6 +174,15 @@ function page(answers) {
   own.groups[1].vehicles[0].weight = 3;
   assert.equal(a.data.defaults[1].vehicles[0].weight, 1, "the map's own are not edited");
   assert.equal(profileShown(own, profiles), null, 'changed since: no profile');
+  // (as the launcher's core sends a profile back: numbers of 32 bits, null for what is not set)
+  const typed = { ...a, groups: [{ depot: true, name: 'Cars', typgroups: [{ file: 'b.bus', entries: [] }] }, cars('Taxis', 1)], rules: [{ line: '5', mode: 'prefer', factor: 0.8, types: ['b.bus'] }] };
+  typed.data = { defaults: [{ depot: true, name: 'Cars', typgroups: [] }, cars('Taxis', 1)] };
+  const kept = profileOf(typed);
+  kept.groups[0].typgroups[0].hof = null;
+  kept.rules[0].factor = Math.fround(0.8);
+  assert.equal(profileShown(typed, { kept }), 'kept', 'kept a moment ago');
+  kept.rules[0].factor = Math.fround(0.75);
+  assert.equal(profileShown(typed, { kept }), null, 'another share is another profile');
   const other = { ...a, data: { defaults: [cars('taxis', 2)] } };
   assert.deepEqual(withProfile(other, winter), { groups: [cars('taxis', 2)], rules }, 'a group this date does not have is left out');
 }

@@ -58,12 +58,22 @@ export function withProfile(a, profile) {
   return clone({ groups: a.data.defaults.map((g) => kept.get(groupKey(g)) || g), rules: profile.rules });
 }
 
-/** The name of the profile the lists edited are exactly those of, or null. */
+/** `v` as text, the same however it was written: the launcher's core sends its numbers as 32 bit ones
+ * (0.8 comes back as 0.800000011920929) and what is left out as null or ''. */
+function plain(v) {
+  return JSON.stringify(v, (_, x) => {
+    if (typeof x === 'number') return Math.fround(x);
+    if (!x || typeof x !== 'object' || Array.isArray(x)) return x;
+    return Object.fromEntries(Object.entries(x).filter(([, y]) => y !== null && y !== undefined && y !== '').sort(([m], [n]) => (m < n ? -1 : 1)));
+  });
+}
+
+/** The name of the profile the lists edited are those of, or null. */
 export function profileShown(a, profiles) {
-  const now = JSON.stringify([a.groups, a.rules]);
+  const now = plain([a.groups, a.rules]);
   const is = (p) => {
     const { groups, rules } = withProfile(a, p);
-    return JSON.stringify([groups, rules]) === now;
+    return plain([groups, rules]) === now;
   };
   return Object.keys(profiles).find((n) => is(profiles[n])) ?? null;
 }
