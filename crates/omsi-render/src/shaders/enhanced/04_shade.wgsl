@@ -67,6 +67,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             tex = diffuse_border(textureSampleLevel(t_diffuse, s_diffuse, duv, enh.led.y), duv);
         } else if (!PANE && is_snow_pane()) {
             tex = glass_snow(in, film_water);
+            // (clear glass, most of a wiped windscreen: nothing to light)
+            if (tex.a <= 0.0) {
+                return vec4<f32>(0.0);
+            }
         } else {
             tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x + road_mip_bias(in.params2.w, terrain)), duv);
         }
