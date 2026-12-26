@@ -13,6 +13,9 @@ pub struct FileTriggers {
     /// The same without those that repeat themselves: some scripts fire the indicator's sound
     /// in every frame it is on, or a gearbox's in every frame in neutral (#4959).
     pub fresh: u64,
+    /// The stop announcements among the fresh ones, by their trigger's or their folder's name:
+    /// what tells the game that a bus announces by itself (`timetable_run::spoken`).
+    pub announcements: u64,
     /// The triggers of the last [`REPEAT_GAP`], their files and when they fired last.
     recent: Vec<(String, String, f64)>,
 }
@@ -32,14 +35,34 @@ impl FileTriggers {
             *at = now;
         } else {
             self.fresh += 1;
+            self.announcements += is_announcement(name, file) as u64;
             self.recent.push((name.to_string(), file.to_string(), now));
         }
     }
 }
 
+fn is_announcement(name: &str, file: &str) -> bool {
+    let (name, file) = (name.to_lowercase(), file.to_lowercase());
+    !file.trim().is_empty()
+        && (name.contains("ansage") || file.contains("announcement") || file.contains("\\stops\\"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_stop_announcements_are_known_among_the_sounds() {
+        let mut t = FileTriggers::default();
+        t.count("ev_IBIS_Ansagen", " ", 0.0);
+        t.count("Left_trigger", "0.wav", 0.0);
+        assert_eq!(t.announcements, 0);
+        t.count("ev_IBIS_Ansagen", "gong.wav", 1.0);
+        t.count("ev_sae", "..\\..\\Announcements\\Spandau\\Markt.wav", 1.0);
+        t.count("futar", "stops\\11.wav", 1.0);
+        t.count("futar", "sound\\stops\\a\\11.wav", 1.0);
+        assert_eq!(t.announcements, 3);
+    }
 
     #[test]
     fn a_trigger_repeating_its_file_is_fresh_once() {

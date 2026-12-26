@@ -4056,3 +4056,5 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "情報バー、次の停留所、フレームレート、ナビゲーターを好きな場所に移動し、大きさを変えます"
 "Drag a panel to move it, pull its corner to resize it": "パネルをドラッグして移動、角を引いて大きさを変更"
 "Backspace: everything back in its place. Esc: done": "Backspace：すべて元の位置に戻す。Esc：完了"
+"…also on buses without a standard IBIS": "…標準の IBIS がないバスでも"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice": "バスに IBIS キーがない場合、ゲームが運行の停留所に合わせて営業所ファイルの録音を再生します。自分で放送するバスはその音声のままです"

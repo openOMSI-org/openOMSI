@@ -4002,3 +4002,5 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "Размясціце інфармацыйны радок, наступныя прыпынкі, частату кадраў і навігатар дзе заўгодна і змяніце іх памер"
 "Drag a panel to move it, pull its corner to resize it": "Перацягніце панэль, каб перамясціць яе, пацягніце за вугал, каб змяніць памер"
 "Backspace: everything back in its place. Esc: done": "Backspace: усё на свае месцы. Esc: гатова"
+"…also on buses without a standard IBIS": "…таксама ў аўтобусах без звычайнага IBIS"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice": "Калі ў аўтобусе няма клавішы IBIS, гульня сама прайгравае запісы дэпо па прыпынках наряду. Аўтобус, які аб'яўляе сам, захоўвае свой голас"

@@ -4021,3 +4021,5 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "Sposta dove vuoi la barra informazioni, le prossime fermate, i fotogrammi al secondo e il navigatore, e cambiane la dimensione"
 "Drag a panel to move it, pull its corner to resize it": "Trascina un pannello per spostarlo, tira l'angolo per ridimensionarlo"
 "Backspace: everything back in its place. Esc: done": "Backspace: tutto torna al suo posto. Esc: fine"
+"…also on buses without a standard IBIS": "…anche sugli autobus senza IBIS standard"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice": "Se l'autobus non ha il tasto IBIS, il gioco riproduce da sé le registrazioni del deposito secondo le fermate del turno. Un autobus che annuncia da solo mantiene la sua voce"

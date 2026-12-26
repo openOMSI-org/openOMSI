@@ -26,6 +26,10 @@ pub(super) fn toggle_set_passengers(
             (app.session.humans.iter_mut()).for_each(|h| h.sign_only = on);
             Some(("pax_need_sign", bit))
         }
+        "announce_universal" => {
+            app.settings.announce_universal = on;
+            Some(("announce_universal", bit))
+        }
         "pax_make_way" => {
             app.settings.pax_make_way = on;
             (app.session.humans.iter_mut()).for_each(|h| h.aisle_room = on);

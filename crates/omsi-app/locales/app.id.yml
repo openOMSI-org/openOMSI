@@ -3713,3 +3713,5 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "Pindahkan bilah informasi, halte berikutnya, laju bingkai, dan navigator ke tempat yang Anda inginkan, lalu ubah ukurannya"
 "Drag a panel to move it, pull its corner to resize it": "Seret panel untuk memindahkannya, tarik sudutnya untuk mengubah ukuran"
 "Backspace: everything back in its place. Esc: done": "Backspace: semua kembali ke tempatnya. Esc: selesai"
+"…also on buses without a standard IBIS": "…juga di bus tanpa IBIS standar"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice": "Jika bus tidak punya tombol IBIS, game memutar sendiri rekaman depo menurut halte tugas. Bus yang mengumumkan sendiri tetap memakai suaranya"

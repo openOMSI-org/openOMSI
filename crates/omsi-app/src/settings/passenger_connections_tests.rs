@@ -125,6 +125,23 @@ fn passenger_hailing_requests_is_off_at_first_and_survives_both_settings_writers
     }
 }
 
+#[test]
+fn announce_universal_is_off_at_first_and_survives_both_settings_writers() {
+    assert!(!Settings::from_text("version=1\n").announce_universal);
+    for on in [true, false] {
+        let settings = Settings {
+            announce_universal: on,
+            ..Default::default()
+        };
+        assert_eq!(settings.announce_policy().universal, on);
+        let native = settings.to_text();
+        let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), false);
+        assert_eq!(launcher["announce_universal"], on);
+        let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+        assert_eq!(Settings::from_text(&text).announce_universal, on);
+    }
+}
+
 /// Off unless asked for, and kept by the game's and the launcher's writer alike.
 #[test]
 fn pax_need_sign_is_off_at_first_and_survives_both_settings_writers() {

@@ -597,6 +597,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Short rides stand by a door (`pax_short_rides_stand`) | | off |
 | Passengers with luggage and mobility aids (`pax_belongings`) | bags, backpacks, suitcases, canes, rollators, prams and wheelchairs; prams and wheelchairs press the pram button (`door_kinderwagenwunsch`) | on |
 | Arrival announcements at the stop (`auto_announce`) | depot files with two recordings per stop | off |
+| …also on buses without a standard IBIS (`announce_universal`) | the game plays the recordings itself where the bus has no `IBIS_vor` key or `IBIS_busstop` counter; a bus that announces by itself is left alone | off |
 | How many passengers (`pax_density`) | 0–200 % | 100 % |
 | Read the map's passenger numbers exactly (`pax_stop_numbers_exact`) | a stop's numbers as the map writes them, not rounded as in OMSI 2 | off |
 | Ability to get up (`get_up`) | `Ctrl+Shift+G` gets up and walks | off |

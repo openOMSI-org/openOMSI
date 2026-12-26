@@ -5149,3 +5149,5 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "Postavite informacionu traku, sledeća stajališta, broj sličica i navigator gde želite i promenite im veličinu"
 "Drag a panel to move it, pull its corner to resize it": "Prevucite panel da ga pomerite, povucite ugao da promenite veličinu"
 "Backspace: everything back in its place. Esc: done": "Backspace: sve nazad na svoje mesto. Esc: gotovo"
+"…also on buses without a standard IBIS": "…и у аутобусима без уобичајеног IBIS-а"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice": "Ако аутобус нема тастер IBIS, игра сама пушта снимке из депоа по стајалиштима службе. Аутобус који сам најављује задржава свој глас"

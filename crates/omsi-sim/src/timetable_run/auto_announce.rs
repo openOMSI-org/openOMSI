@@ -112,6 +112,8 @@ pub struct AutoAnnounce {
     /// The vehicle has no `IBIS_vor_stumm`: the counter can only be pressed on, not stepped
     /// over silently, so a press is only made where it lands on the recording wanted.
     no_skip: bool,
+    /// The announcements the game plays itself where there is no IBIS to press on (#4793).
+    spoken: super::spoken::Spoken,
 }
 
 #[rustfmt::skip]
@@ -143,7 +145,7 @@ impl AutoAnnounce {
         now: f64,
         policy: Policy,
     ) {
-        if self.off || !policy.any() {
+        if !policy.any() || (policy.universal && self.spoken.step(d, bus, now, policy)) || self.off {
             return;
         }
         if self.trip != Some(d.trip_index) {

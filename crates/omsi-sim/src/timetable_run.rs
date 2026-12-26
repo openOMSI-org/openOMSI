@@ -11,6 +11,7 @@ mod duty;
 mod ibis;
 mod route;
 mod sim;
+mod spoken;
 #[cfg(test)]
 pub(crate) mod tests;
 mod times;

@@ -375,6 +375,14 @@ impl VehicleHost {
         (self.clock.run_time - at <= secs && !text.trim().is_empty()).then_some(text.as_str())
     }
 
+    /// An announcement of the game itself (`timetable_run::spoken`), `file` from the folder of
+    /// the vehicle's sounds: heard as a script's `(T.F.)`, but not counted as one.
+    pub fn announce(&mut self, file: &str) {
+        const TRIGGER: &str = "openomsi_announcement";
+        self.record_network_sound(TRIGGER, Some(file));
+        (self.fired_file_triggers).push((TRIGGER.to_string(), file.to_string()));
+    }
+
     fn record_network_sound(&mut self, name: &str, file: Option<&str>) {
         if self.capture_sound_triggers {
             if self.network_sound_triggers.len() < 512 {
