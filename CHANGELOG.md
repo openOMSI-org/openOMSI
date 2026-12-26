@@ -617,6 +617,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The launcher no longer keeps the processor busy for minutes over a map**: on a map with a large
+  light paved square (Saint-Servan for one), the first reading of the map's overview took five
+  minutes and up to 2.6 GB of memory, and started again if the launcher was closed before its end.
+  It now takes seconds, and any map's first reading leaves most of the processor free. The square is
+  no longer drawn as yellow road paint, on the navigator either.
 - **HTML displays no longer fill the memory**: a display or a tablet that writes its page anew at
   each update kept every element it ever made, for as long as the bus was there. This holds for
   elements the page's script made or looked up as well. With the built-in HTML engine it also kept
