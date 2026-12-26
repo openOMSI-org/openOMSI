@@ -2,7 +2,8 @@
 //! its plate. The AI's buses of the same file leave them alone (#3477): a bus of one's own
 //! repaint standing at the next stop with one's own plate reads as a copy of one's own bus.
 
-use std::path::PathBuf;
+use hashbrown::HashMap;
+use std::path::{Path, PathBuf};
 
 /// What a vehicle shows to tell it from the others of its type: the file (as the vehicle
 /// lists and the ailists name it, under the content root), the paint scheme's name (the
@@ -50,6 +51,60 @@ impl PlayerLivery {
         let (mine, plate_mine) = (self.number.trim(), self.ident.trim());
         (!mine.is_empty() && mine.eq_ignore_ascii_case(number.trim()))
             || (!plate_mine.is_empty() && plate_mine.eq_ignore_ascii_case(plate.trim()))
+    }
+}
+
+impl crate::vehicle::PaintScheme {
+    /// openOMSI's own test bus livery: for the player and for a depot list that names it. The
+    /// random traffic of a map set in 1989 does not wear it.
+    pub fn only_when_named(&self) -> bool {
+        omsi_cfg::builtin::content_root().is_some_and(|root| self.dir.starts_with(root))
+    }
+}
+
+impl crate::VehicleType {
+    /// The paint schemes a bus of the traffic draws from.
+    pub fn traffic_schemes(&self) -> Vec<usize> {
+        (0..self.paint_schemes.len())
+            .filter(|i| !self.paint_schemes[*i].only_when_named())
+            .collect()
+    }
+
+    /// Texture substitutions of a paint scheme: default `[CTCTexture]` file (lower case) →
+    /// replacement file, plus the folder to search first.
+    pub fn scheme_substitutions(
+        &self,
+        scheme: usize,
+        find_texture: fn(&str, &[&Path]) -> Option<PathBuf>,
+    ) -> (HashMap<String, String>, Option<PathBuf>) {
+        let mut map = HashMap::new();
+        let Some(s) = self.paint_schemes.get(scheme) else {
+            return (map, None);
+        };
+        for (ctc_name, file) in &s.textures {
+            // The picture is the scheme folder's, named in full; one the folder has not
+            // is looked for where the model's own textures are. Only what the `.cti` names
+            // comes from the scheme folder: the folder is no search path for the rest of
+            // the model's textures - with it first in line, a same-named file left there
+            // for another scheme (the IK-103's yellow `sedista-diffuse.bmp` beside the grey
+            // bars schemes) painted the details of every scheme of the folder.
+            let value = match find_texture(file, &[s.dir.as_path()]) {
+                Some(full) => full.to_string_lossy().into_owned(),
+                None => file.clone(),
+            };
+            for (name, default) in &self.model.ctc_textures {
+                if name.eq_ignore_ascii_case(ctc_name) {
+                    map.insert(default.to_ascii_lowercase(), value.clone());
+                }
+            }
+            // a slot written as a file's name is that texture itself: a wheel, a seat, the
+            // dots of a display, which the model gives no `[CTCTexture]`
+            if ctc_name.contains('.') {
+                map.entry(ctc_name.trim().to_ascii_lowercase())
+                    .or_insert(value);
+            }
+        }
+        (map, Some(s.dir.clone()))
     }
 }
 

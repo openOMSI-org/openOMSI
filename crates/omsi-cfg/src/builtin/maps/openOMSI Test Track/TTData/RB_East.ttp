@@ -1,0 +1,23 @@
+-----------------------
+Time Table Trip File
+-----------------------
+
+[trip]
+RB_East
+Regional
+
+
+[station]
+2402
+1
+Boulevard Halt
+3
+0
+138.000
+54.500
+1.000
+
+
+[profile]
+standard
+3.000

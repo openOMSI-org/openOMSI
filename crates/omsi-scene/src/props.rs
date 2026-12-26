@@ -409,6 +409,7 @@ impl World {
             |n| Some(n.saturating_sub(state.parked_count)),
         );
         self.help_arrows.lock().remove(&key);
+        self.help_stops.lock().remove(&key);
         self.parked_objects.lock().retain(|_, p| p.tile != key);
         self.parked_held.lock().drop_tile(key);
         self.departed_objects
