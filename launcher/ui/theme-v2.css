@@ -113,12 +113,12 @@
 :where(:root[data-skin="v2"]) .nav-title { font-size: 10px; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; color: var(--v2-title); }
 :where(:root[data-skin="v2"]) .nav-item { border-radius: 7px; color: var(--text-2); }
 :where(:root[data-skin="v2"]) .nav-item:hover { background: var(--v2-hover); color: var(--text); }
-:where(:root[data-skin="v2"]) .nav-item.active { background: var(--v2-active); color: var(--v2-active-text); font-weight: 700; box-shadow: inset 3px 0 var(--accent); }
+:where(:root[data-skin="v2"]) .nav-item.active { background: var(--v2-active); color: var(--v2-active-text); font-weight: 700; }
 :where(:root[data-skin="v2"]) .nav-item .label { color: inherit; font-weight: inherit; font-size: 13.5px; }
 :where(:root[data-skin="v2"]) .sidebar.icons .nav-item.active { box-shadow: inset 0 0 0 1px var(--v2-edge); }
 :where(:root[data-skin="v2"]) .driver-chip { background: none; border-top: 1px solid var(--line); border-radius: 0; padding: 14px 6px 4px; color: inherit; }
 :where(:root[data-skin="v2"]) .driver-chip:hover { background: var(--v2-hover); }
-:where(:root[data-skin="v2"]) .driver-chip.active { box-shadow: inset 3px 0 var(--accent); }
+:where(:root[data-skin="v2"]) .driver-chip.active { background: var(--v2-active); box-shadow: none; }
 :where(:root[data-skin="v2"]) .avatar { background: var(--v2-avatar); color: var(--v2-avatar-text); }
 :where(:root[data-skin="v2"]) .page-head h1 { font-size: 29px; letter-spacing: -0.035em; }
 
