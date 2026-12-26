@@ -220,21 +220,18 @@ impl Renderer {
         // FXAA on the plain graphics too, where there is no multisampling to smooth the
         // edges (the Enhanced path has it in its post passes): the picture is drawn into a
         // texture of the window's size and smoothed on its way to the window, the HUD after
+        let enhanced_light = lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced;
+        let enhanced_view = enhanced_light && !lighting.plain;
         let vanilla_fxaa = with_overlays
             && !temporal_frame
             && (width, height) == (full_w, full_h)
             && self.options.fxaa
             && self.options.msaa <= 1
-            && !(lighting.enhanced
-                && !lighting.plain
-                && self.hdr_pass.is_some()
-                && !env.no_enhanced)
+            && !enhanced_view
             && !env.no_fxaa;
         let blur = self.driving_blur_amount(with_overlays && projection.is_none());
         // Rain films are drawn after copying the clean current-frame scene. Classic
         // graphics need a sampleable scene target too, even without puddles or scaling.
-        let enhanced_light = lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced;
-        let enhanced_view = enhanced_light && !lighting.plain;
         let glass_film = scene.has_film() || lighting.glass_frost > 0.001;
         let glass_on = with_overlays
             && scene.glass_slot.is_some()
