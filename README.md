@@ -14,6 +14,12 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/openOMSI-org/openOMSI?style=for-the-badge"></a>
 </p>
 
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=xduFR31JMVk"><img alt="Watch the openOMSI trailer on YouTube" src="https://i.ytimg.com/vi/xduFR31JMVk/maxresdefault.jpg" width="720"></a>
+  <br>
+  <a href="https://www.youtube.com/watch?v=xduFR31JMVk"><b>▶ Watch the trailer</b></a>
+</p>
+
 > [!WARNING]
 > **Early development. Expect bugs.** Things may be missing, broken or change between
 > versions. Please report problems in [Issues](https://github.com/openOMSI-org/openOMSI/issues)
