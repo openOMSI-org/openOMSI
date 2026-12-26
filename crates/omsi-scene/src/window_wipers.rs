@@ -43,13 +43,15 @@ fn update_wetness_pixels(
     let uniform = (unwiped * 255.0).round() as u8;
     let uniform_alpha = encode_wetness(unwiped);
     let (mut first, mut last) = (SIZE, 0);
+    let soft = soften(spans, wet);
     let mut spans = spans.iter().peekable();
     for (y, pixels) in pixels.chunks_exact_mut(SIZE * 4).enumerate() {
         let mut alpha = [uniform_alpha; SIZE];
         while let Some(&(_, x0, x1)) = spans.next_if(|s| s.0 as usize == y) {
             let (x0, x1) = (x0 as usize, x1 as usize);
-            for (a, &w) in alpha[x0..x1].iter_mut().zip(&wet[y * SIZE + x0..]) {
-                *local |= w != unwiped;
+            let row = y * SIZE + x0..y * SIZE + x1;
+            *local |= wet[row.clone()].iter().any(|&w| w != unwiped);
+            for (a, &w) in alpha[x0..x1].iter_mut().zip(&soft[row]) {
                 *a = encode_wetness(w);
             }
         }
@@ -65,6 +67,33 @@ fn update_wetness_pixels(
         }
     }
     (first < SIZE).then(|| [0, first as u32, SIZE as u32, (last + 1 - first) as u32])
+}
+
+/// `wet` blended with its neighbours on the pane. A cell is two centimetres of a windscreen,
+/// and the wiped field's edge showed as a staircase of them.
+fn soften(spans: &[(u16, u16, u16)], wet: &[f32]) -> Vec<f32> {
+    let mut across = vec![f32::NAN; SIZE * SIZE];
+    let cells = |s: &(u16, u16, u16)| {
+        let row = s.0 as usize * SIZE;
+        row + s.1 as usize..row + s.2 as usize
+    };
+    for s in spans {
+        let row = &wet[cells(s)];
+        for (i, out) in across[cells(s)].iter_mut().enumerate() {
+            let (left, right) = (row[i.saturating_sub(1)], row[(i + 1).min(row.len() - 1)]);
+            *out = (left + right + 2.0 * row[i]) / 4.0;
+        }
+    }
+    let mut soft = across.clone();
+    for i in spans.iter().flat_map(cells) {
+        let own = across[i];
+        let other = |j: Option<usize>| {
+            let w = j.and_then(|j| across.get(j)).copied().unwrap_or(f32::NAN);
+            if w.is_nan() { own } else { w }
+        };
+        soft[i] = (other(i.checked_sub(SIZE)) + other(Some(i + SIZE)) + 2.0 * own) / 4.0;
+    }
+    soft
 }
 
 fn advance_wetness(wet: f32, rate: f32, dt: f32) -> f32 {

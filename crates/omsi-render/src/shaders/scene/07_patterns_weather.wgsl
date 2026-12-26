@@ -121,21 +121,17 @@ fn window_wetness(in: FsIn) -> f32 {
         // B (the pane's unwiped wetness) and A (the local wetness). A filtered sample mixes
         // the depth bytes of neighbouring texels into a depth that belongs to neither, so
         // the pane test flickered between A and B from texel to texel: a staircase along
-        // every texel row where the raked glass changes depth. Read the texels
-        // unfiltered, test each by its own depth, and blend the results. By a quadratic spline
-        // over nine texels, not bilinearly over four: a texel is two centimetres of a
-        // windscreen, and the wiped field's edge showed as a staircase of them.
+        // every texel row where the raked glass changes depth. Read the four texels
+        // unfiltered, test each by its own depth, and blend the results bilinearly.
         let dims = vec2<i32>(WIPE_MASK_SIZE);
         let inside = all(in.wipe_uv.xy >= vec2<f32>(0.0)) && all(in.wipe_uv.xy <= vec2<f32>(1.0));
-        let p = in.wipe_uv.xy * vec2<f32>(dims);
+        let p = in.wipe_uv.xy * vec2<f32>(dims) - 0.5;
         let base = vec2<i32>(floor(p));
-        let f = p - floor(p) - 0.5;
+        let f = p - floor(p);
         var wet = 0.0;
-        for (var k = 0; k < 9; k++) {
-            let o = vec2<i32>(k % 3, k / 3) - 1;
-            let side = 0.5 * (0.5 + f * vec2<f32>(o)) * (0.5 + f * vec2<f32>(o));
-            let mid = 0.75 - f * f;
-            let w = select(side.x, mid.x, o.x == 0) * select(side.y, mid.y, o.y == 0);
+        for (var k = 0; k < 4; k++) {
+            let o = vec2<i32>(k & 1, k >> 1);
+            let w = select(1.0 - f.x, f.x, o.x == 1) * select(1.0 - f.y, f.y, o.y == 1);
             let texel = textureLoad(t_trans, clamp(base + o, vec2<i32>(0), dims - 1), 0);
             let depth = dot(texel.rg, vec2<f32>(256.0, 1.0)) * (64.0 / 257.0) - 32.0;
             let local = (texel.a * 255.0 - 8.0) * (2.0 / 247.0);

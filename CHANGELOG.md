@@ -321,6 +321,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Clean wiper blades in the rain**: the drops on the glass before a wiper no longer show as white
   specks on the black blade, and the edge of the wiped field is smooth instead of stepped.
+- **Frosted and misted windows without squares**: the ice on a cold bus's windows grows as feathers,
+  with the view blurred behind it, instead of square grains and stepped bands where the wipers pass.
+  The drops running down a misted windscreen draw straight, unbroken tracks.
 - **Change of driver during a run**: the comfort and ticket selling marks of the second driver's run
   no longer include the first driver's passengers.
 - **Phones and tablets: a drive is no longer lost when the system closes openOMSI in the background**:

@@ -707,6 +707,48 @@ fn glass_snow_with(in: FsIn, cover: f32, defrost: f32, fz: f32) -> vec4<f32> {
     return vec4<f32>(col, alpha);
 }
 
+// Ice crystals on the glass at `q` (metres, y down; `px` a pixel there): 0 between them, 1 on
+// their ridges. Each grows upwards from its own seed as a feather, a bent spine with barbs of
+// uneven length, and thins out where it meets the next.
+fn frost_ferns(q: vec2<f32>, px: f32) -> f32 {
+    // (swayed, or the seeds' rows show)
+    let p = q / FERN + 0.3 * sin(q.yx * vec2<f32>(15.0, 13.0));
+    let c = floor(p - 0.5);
+    var near = 9.0;
+    var next = 9.0;
+    var d = vec2<f32>(0.0);
+    var h = vec4<f32>(0.0);
+    for (var k = 0; k < 4; k++) {
+        let o = c + vec2<f32>(f32(k & 1), f32(k >> 1));
+        let seed = rain_hash4(o);
+        let e = p - o - 0.1 - 0.8 * seed.xy;
+        let r = length(e);
+        if (r < near) {
+            next = near;
+            near = r;
+            d = e * FERN;
+            h = seed;
+        } else {
+            next = min(next, r);
+        }
+    }
+    let lean = (h.z - 0.5) * 2.6;
+    let up = vec2<f32>(sin(lean), -cos(lean));
+    let along = dot(d, up);
+    let side = dot(d, vec2<f32>(up.y, -up.x)) + (h.w - 0.5) * 14.0 * along * along;
+    let across = abs(side);
+    let uneven = sin(q.x * 210.0 + h.z * 40.0) * sin(q.y * 170.0 + h.w * 40.0);
+    let step = (along - across * 0.9) / 0.0055 + uneven * 0.7;
+    let barb_h = rain_hash4(vec2<f32>(floor(step) + select(0.0, 500.0, side > 0.0), h.z * 4096.0));
+    let reach = 0.012 + 0.05 * barb_h.x;
+    let barb = (1.0 - abs(fract(step) * 2.0 - 1.0)) * (1.0 - smoothstep(0.2 * reach, reach, across)) * (0.5 + 0.5 * barb_h.y);
+    let spine = 1.0 - smoothstep(0.0, 0.0016 + px, across);
+    let ridge = mix(0.2, max(max(spine * 0.9, barb), 0.4 * exp(-30.0 * across)), smoothstep(0.0, 0.25, next - near));
+    // (barbs finer than the pixels: their mean)
+    return mix(0.3, ridge, 1.0 - smoothstep(0.2, 0.55, px / 0.0055));
+}
+const FERN: f32 = 0.1;
+
 // The frost on a cold bus's pane, on the same film slots as the drops (`camera.glass`: how
 // much, and how far the defroster has cleared the windscreen). It grows from the frame and
 // the bottom of the glass into a patchy white sheet; the cabin's air decides how much there
@@ -725,17 +767,20 @@ fn glass_frost_at(in: FsIn) -> f32 {
     }
     let an = abs(b.nl);
     let roof = an.z > max(an.x, an.y) * 2.0;
-    let axis = select(select(1, 0, an.y >= an.x), 2, roof);
-    let q = pane_proj(b, axis).q;
+    let q = select(vec2<f32>(select(b.l.y, b.l.x, an.y >= an.x), -b.l.z), b.l.xy, roof);
     let level = clamp((in.world.z - camera.inside_a.z - camera.inside_c.z) / max(camera.inside_b.w, 0.1), -1.0, 1.0);
     let low = 1.0 - (level * 0.5 + 0.5);
-    let frost_patch = snow_noise(q * 9.0 + vec2<f32>(3.0, 11.0)) * 0.65
-        + snow_noise(q * 34.0 + vec2<f32>(17.0, 5.0)) * 0.35;
-    let grain = snow_noise(q * 260.0);
+    let frost_patch = snow_noise(q * 9.0 + vec2<f32>(3.0, 11.0));
     let grow = smoothstep(0.15, 0.85, amount);
     let front = 1.0 - grow * 1.15;
-    let potential = 0.4 * frost_patch + 0.25 * low + 0.35 * grain;
+    let bare = 0.4 * frost_patch + 0.25 * low;
+    if (bare + 0.35 <= front - 0.17) {
+        return 0.0;
+    }
+    let fern = frost_ferns(q, b.px_area);
+    let potential = bare + 0.35 * fern;
     var cover = smoothstep(front - 0.17, front + 0.17, potential) * (0.55 + 0.45 * amount);
+    cover = cover * (0.8 + 0.2 * fern);
     // The windscreen's defroster melts the ice from the bottom up, as it does its water film.
     let ahead = select(smoothstep(-0.12, 0.12, an.y - an.x), 0.0, roof) * select(0.0, 1.0, material.wipe_bounds.z != 0.0);
     if (ahead > 0.0 && camera.glass.y > 0.001) {
@@ -749,6 +794,13 @@ fn glass_frost_at(in: FsIn) -> f32 {
 // over the pane.
 fn glass_frost_color(amount: f32) -> vec3<f32> {
     return mix(vec3<f32>(0.68, 0.76, 0.86), vec3<f32>(0.95, 0.98, 1.0), amount);
+}
+
+// Ice `ice` (cover `f`) over the wet glass's `col` (cover `a`): the water weighs by its own
+// cover, or its colour steps in where the last trace of it ends, along the wiped field.
+fn frost_over(col: vec3<f32>, a: f32, ice: vec3<f32>, f: f32) -> vec4<f32> {
+    let cover = f + a * (1.0 - f);
+    return vec4<f32>((ice * f + col * a * (1.0 - f)) / max(cover, 1e-4), cover);
 }
 
 // The rain on a pane that has no film of its own to carry it (`glass_film`): the windows of
