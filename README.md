@@ -26,6 +26,8 @@ It loads the existing OMSI 2 maps, buses, scenery and mods as they are.
 > [!IMPORTANT]
 > **openOMSI needs an installed copy of OMSI 2.** It contains no game content of its own: it
 > plays on the maps, vehicles and other files of your OMSI 2 and **no drive starts without one**.
+> The one exception is a map that brings everything itself
+> ([A map that needs no OMSI 2](docs/MODDING.md#a-map-that-needs-no-omsi-2)).
 
 ## What you get
 

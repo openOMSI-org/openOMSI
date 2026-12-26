@@ -39,6 +39,7 @@ mod listings;
 mod mods;
 pub mod number;
 pub mod overrides;
+pub mod own_base;
 pub mod panic_guard;
 pub mod par;
 pub mod profile_keys;
@@ -59,6 +60,7 @@ pub use listings::{
 };
 pub use mods::{mod_dirs, mount_mod_dirs};
 pub use number::{add_seconds, parse_f32, parse_f64, parse_i32, parse_i64};
+pub use own_base::missing_essentials;
 pub use vfs::{add_content_zip, mount_zip};
 use walk::{pop_within, resolve_existing};
 pub use whole_file::{write_later, write_whole, writes_done};

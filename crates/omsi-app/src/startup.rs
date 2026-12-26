@@ -87,11 +87,11 @@ pub(crate) fn shift_held_now(keys: &hashbrown::HashSet<KeyCode>) -> bool {
     keys.contains(&KeyCode::ShiftLeft) || keys.contains(&KeyCode::ShiftRight)
 }
 
-/// Does this folder look like an OMSI 2 installation?
+/// Is this a folder to play on: an OMSI 2 installation, or a base of its own?
 pub(crate) fn is_omsi_root(p: &Path) -> bool {
     // a complete installation of the original game (openOMSI's own content folder has the
-    // same layout, but it is a mod overlay, not the game)
-    omsi_cfg::missing_original_essentials(p).is_empty()
+    // same layout, but it is a mod overlay, not the game), or a map's own base (`own_base`)
+    omsi_cfg::missing_essentials(p).is_empty()
 }
 
 /// Say that the game cannot start, where the player sees it: a dialog when there is no

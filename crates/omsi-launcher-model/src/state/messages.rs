@@ -93,8 +93,7 @@ impl State {
                 self.loading_content = false;
                 self.content_first = false;
                 self.content_done();
-                if omsi_cfg::missing_original_essentials(std::path::Path::new(&self.config.root))
-                    .is_empty()
+                if omsi_cfg::missing_essentials(std::path::Path::new(&self.config.root)).is_empty()
                 {
                     self.set_status(
                         format!(

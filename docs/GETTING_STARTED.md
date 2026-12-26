@@ -9,6 +9,8 @@ key by key.
 - **An installed copy of OMSI 2** (Steam or retail) with its stock content. openOMSI has no game
   content of its own: it plays the maps, buses and mods of your OMSI 2 folder. Without one no drive
   starts (the launcher opens and asks for the folder). Your OMSI 2 folder is never written to.
+  Only a map that says it brings [its own base](MODDING.md#a-map-that-needs-no-omsi-2) runs without
+  OMSI 2: choose that base's folder where the launcher asks for OMSI 2's.
 - A computer with Windows, macOS or Linux, a graphics card with Vulkan, DirectX 12, Metal or
   OpenGL, and a keyboard. A mouse, a wheel or a gamepad are optional.
 - For phones and tablets see [Android](ANDROID.md) and [iPhone, iPad and Mac](APPLE.md).

@@ -86,15 +86,16 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args> {
     Ok(a)
 }
 
-/// What `dir` lacks of a complete original OMSI 2 (the game's own test); empty when it is one.
+/// What `dir` lacks of a complete original OMSI 2, or of a map's own base (the game's own test);
+/// empty when it is one.
 pub fn missing_original(dir: &Path) -> Vec<String> {
     if dir.as_os_str().is_empty() {
         return vec!["Omsi.exe".into()];
     }
-    omsi_cfg::missing_original_essentials(dir)
+    omsi_cfg::missing_essentials(dir)
 }
 
-/// Is `dir` a complete installation of the original OMSI 2?
+/// Is `dir` a complete installation of the original OMSI 2, or a map's own base?
 pub fn is_omsi_root(dir: &Path) -> bool {
     missing_original(dir).is_empty()
 }

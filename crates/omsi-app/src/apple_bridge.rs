@@ -305,8 +305,7 @@ fn snapshot(s: &mut State) -> Value {
         let v = PREVIEW_VIEWS.lock().unwrap_or_else(|e| e.into_inner());
         json!({ "busy": p.0, "error": p.1, "view": v.0, "views": v.1 })
     };
-    let root_ok =
-        omsi_cfg::missing_original_essentials(std::path::Path::new(&s.config.root)).is_empty();
+    let root_ok = omsi_cfg::missing_essentials(std::path::Path::new(&s.config.root)).is_empty();
     let saved: Vec<Value> = s
         .saved_situations()
         .iter()
@@ -647,7 +646,7 @@ fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
             let missing = if chosen.is_empty() {
                 Vec::new()
             } else {
-                omsi_cfg::missing_original_essentials(std::path::Path::new(&chosen))
+                omsi_cfg::missing_essentials(std::path::Path::new(&chosen))
             };
             if !missing.is_empty() {
                 let shown: Vec<&str> = missing.iter().map(String::as_str).take(6).collect();

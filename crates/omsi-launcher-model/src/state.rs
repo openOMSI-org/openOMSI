@@ -853,9 +853,7 @@ impl State {
         if !self.save_pending_settings() {
             return;
         }
-        if !omsi_cfg::missing_original_essentials(std::path::Path::new(&self.config.root))
-            .is_empty()
-        {
+        if !omsi_cfg::missing_essentials(std::path::Path::new(&self.config.root)).is_empty() {
             self.set_status(
                 "A session needs the original OMSI 2: choose its folder under Setup first.",
                 true,
@@ -1319,7 +1317,7 @@ pub fn short_map(m: &str) -> String {
 pub fn root_problem(root: &str) -> String {
     let root = root.trim();
     let p = std::path::Path::new(root);
-    let missing = omsi_cfg::missing_original_essentials(p);
+    let missing = omsi_cfg::missing_essentials(p);
     if root.is_empty() {
         "The original OMSI 2 was not found automatically: choose its folder (the one with Omsi.exe, maps and Vehicles in it) under Setup and press Save.".to_string()
     } else if !p.exists() {

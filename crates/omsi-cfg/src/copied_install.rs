@@ -22,7 +22,7 @@ const QUIET_SECS: f32 = 10.0;
 pub fn look(given: Option<PathBuf>, docs: impl FnOnce() -> Option<PathBuf>) -> Look {
     if let Some(p) = given {
         crate::content_changed();
-        let missing = crate::missing_original_essentials(&p);
+        let missing = crate::missing_essentials(&p);
         return if missing.is_empty() {
             Look::Root(p)
         } else {
@@ -58,7 +58,7 @@ pub fn look(given: Option<PathBuf>, docs: impl FnOnce() -> Option<PathBuf>) -> L
         crate::content_changed();
         let checked: Vec<(PathBuf, Vec<String>)> = cands
             .iter()
-            .map(|p| (p.clone(), crate::missing_original_essentials(p)))
+            .map(|p| (p.clone(), crate::missing_essentials(p)))
             .collect();
         let found = checked
             .iter()

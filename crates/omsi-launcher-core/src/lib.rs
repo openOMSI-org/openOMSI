@@ -98,10 +98,10 @@ fn config_path() -> PathBuf {
     data_dir().join("launcher.json")
 }
 
-/// A complete installation of the original OMSI 2 (the same test the game makes: it refuses
-/// to start on anything else).
+/// A complete installation of the original OMSI 2, or a map's own base (the same test the game
+/// makes: it refuses to start on anything else).
 fn is_omsi_root(p: &Path) -> bool {
-    omsi_cfg::missing_original_essentials(p).is_empty()
+    omsi_cfg::missing_essentials(p).is_empty()
 }
 
 /// Where the game binary is: the configured path, next to the launcher, or the
@@ -378,7 +378,7 @@ pub(crate) fn root() -> Result<PathBuf> {
             "no OMSI 2 folder configured (set it under Setup)"
         )));
     }
-    let missing = omsi_cfg::missing_original_essentials(&r);
+    let missing = omsi_cfg::missing_essentials(&r);
     if !missing.is_empty() {
         return Err(anyhow!(i18n::trf(
             "{folder} is not a complete OMSI 2 installation (missing: {missing}); choose the original game's folder under Setup",

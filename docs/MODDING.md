@@ -28,6 +28,46 @@ ignored there too.
 - File formats in detail: [File formats](FORMATS.md).
 - Installing mods and the content folder: [Mods](MODS.md).
 
+## A map that needs no OMSI 2
+
+openOMSI plays on the files of an installed OMSI 2, and for OMSI 2 maps, buses and mods that does
+not change. A map whose authors made everything themselves, or may pass it on, can bring its **own
+base** instead: the folder openOMSI otherwise expects OMSI 2 to be.
+
+1. Make a folder with at least `envir.cfg`, `Texture` and `Weather` in it. The map, its buses,
+   people, scripts, fonts, sounds and sky can lie there too, or in the content folder like any mod.
+2. Put a file named `openomsi-base.cfg` in it:
+
+   ```text
+   [name]
+   Example City
+
+   [author]
+   Example Studio
+
+   [licence]
+   CC BY 4.0
+   ```
+
+3. Choose the folder in the launcher under **Setup**, or start with `--root "/path/to/the folder"`.
+
+| Rule | Why |
+|---|---|
+| All three entries are filled in | Whoever gets the folder can see whose work it is and what they may do with it |
+| Nothing that only OMSI 2 has is in it: `Omsi.exe`, `maps/Grundorf`, `maps/Berlin-Spandau`, `Vehicles/MAN_SD200`, `MAN_SD202` or `MAN_NL_NG` | A copy of OMSI 2 is not a base of its own. Such a folder is checked as OMSI 2, whatever the file says |
+| openOMSI never picks such a folder by itself | Whoever has OMSI 2 keeps playing on it until they choose another folder |
+
+**You answer for what is in it.** Do not copy, convert or trace OMSI 2's or an add-on's files, and do
+not use anyone else's work without their permission. The check looks for a copied game, it cannot
+tell whose texture you use.
+
+What the map or bus names and nobody brings is left out as with any missing mod file, and the log
+names it. The free content the tests play on is a small example:
+[`tools/test-support/free-content`](../tools/test-support/free-content).
+
+In a multiplayer session the host's own base goes to the players who join, like a mod. A session on
+OMSI 2 content still needs OMSI 2 on every computer.
+
 ## Limits openOMSI lifts
 
 | Area | OMSI 2 | openOMSI |

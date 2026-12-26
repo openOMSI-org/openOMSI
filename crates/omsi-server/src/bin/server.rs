@@ -81,8 +81,9 @@ fn main() -> Result<()> {
     let simulation = !free_roam;
     let root = PathBuf::from(root);
     // openOMSI plays on the original game's content, as the game itself does: no server on
-    // anything but a complete installation of OMSI 2 (every player needs the same base)
-    let missing = omsi_cfg::missing_original_essentials(&root);
+    // anything but a complete installation of OMSI 2 (every player needs the same base), or a
+    // map's own base (`omsi_cfg::own_base`)
+    let missing = omsi_cfg::missing_essentials(&root);
     if !missing.is_empty() {
         bail!(
             "The original OMSI 2 was not found in {}.\nopenomsi-server needs a complete installation of the original game (any version): the folder with Omsi.exe, maps and Vehicles in it.\nMissing: {}",
