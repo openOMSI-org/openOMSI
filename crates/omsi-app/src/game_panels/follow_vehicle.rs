@@ -18,7 +18,13 @@ pub(super) fn row(app: &crate::App, id: u64) -> Option<Element> {
     } else {
         "Follow it"
     };
-    let row = || grow_row(vec![button("follow", &omsi_ui::tr(label), Some("videocam"))]);
+    let row = || {
+        grow_row(vec![button(
+            "follow",
+            &omsi_ui::tr(label),
+            Some("videocam"),
+        )])
+    };
     (app.view == "free").then(row)
 }
 
