@@ -5043,3 +5043,5 @@
 "Best mark per line and tour": "Meilleure note par ligne et service"
 "Marks of the last trips": "Notes des dernières courses"
 "Mark": "Note"
+"The copy takes about {size}, more with add-ons.": "La copie prend environ {size}, davantage avec des extensions."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Pas assez d'espace libre pour OMSI 2. Libérez encore au moins {size} avant de le copier."

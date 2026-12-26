@@ -25,6 +25,7 @@ pub use information_bar::{InfoBar, InfoItem, InfoItemStyle};
 use menu::*;
 pub use mz::{MzState, MzView};
 use text::*;
+pub(crate) use tutorial::LessonTap;
 use tutorial::tutorial_width;
 
 // ---------------------------------------------------------------------------------------
@@ -403,6 +404,8 @@ pub struct Frame<'a> {
     pub info_room: Option<[f32; 3]>,
     /// A tutorial page: title, text, picture, page number and count.
     pub tutorial: Option<(&'a str, &'a str, Option<&'a std::path::Path>, usize, usize)>,
+    /// Only the page's buttons are shown (touch screens).
+    pub tutorial_folded: bool,
     /// Name tags: screen position, name, second line, opacity and verified-player badge.
     pub tags: Vec<((f32, f32), String, String, f32, bool)>,
     /// The server's notifications, oldest first.
@@ -509,6 +512,8 @@ pub struct Ui {
     pub(super) perf_bottom: Option<f32>,
     /// The MileZero card (see `mz.rs`).
     pub mz: MzState,
+    /// The tutorial page's card and the button that folds it, for a finger.
+    tutorial_rects: [Option<[f32; 4]>; 2],
     hud: hud::Hud,
     grips: [Option<([f32; 4], f32, f32)>; 3],
     caps: [f32; 3],
@@ -540,6 +545,7 @@ impl Ui {
             .chain(self.popup_rects.iter_mut().map(|(r, _)| r))
             .chain(self.menu_pane_go.iter_mut())
             .chain(self.menu_pane_box.iter_mut())
+            .chain(self.tutorial_rects.iter_mut().flatten())
             .chain(self.grips.iter_mut().flatten().map(|g| &mut g.0))
         {
             rect[0] += x;
@@ -611,6 +617,7 @@ impl Ui {
             perf: Default::default(),
             perf_bottom: None,
             mz: Default::default(),
+            tutorial_rects: [None; 2],
             hud: hud::Hud::new(false),
             grips: [None; 3],
             caps: [f32::MAX; 3],
@@ -657,7 +664,7 @@ impl Ui {
         // --- the timetable window, on the right (left of a tutorial page, which has the
         // same corner)
         if let Some(t) = f.timetable.as_ref() {
-            let beside = if f.tutorial.is_some() {
+            let beside = if f.tutorial.is_some() && !crate::platform::touch_controls() {
                 tutorial_width(f, s) + 12.0 * s
             } else {
                 0.0
