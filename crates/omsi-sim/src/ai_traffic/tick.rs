@@ -361,9 +361,10 @@ impl TrafficSim {
             .flat_map(|c| c.approach.iter().flatten().copied())
             .fold(160.0f32, f32::max)
             .min(1200.0);
-        let mut indicating: Vec<(PlayerBox, u8)> = Vec::new();
-        let mut tails: Vec<(Vec<super::lights::TailPart>, LaneKind)> = Vec::new();
+        let mut indicating: Vec<(PlayerBox, u8, Asker)> = Vec::new();
+        let mut tails: Vec<(Vec<super::lights::TailPart>, LaneKind, Asker)> = Vec::new();
         for c in &self.cars {
+            let who = Asker::of(&c.vehicle, c.is_bus(), false);
             // (a car indicating stands on the paths marked with its turn: the rear sections
             // of an articulated bus too)
             if matches!(c.state.blinker, 1 | 2) {
@@ -372,12 +373,14 @@ impl TrafficSim {
                 indicating.push((
                     light_paths::box_outline(v.position, v.heading, bb, c.state.speed),
                     c.state.blinker as u8,
+                    who,
                 ));
                 for t in &v.trailers {
                     if let Some(bb) = t.ty.def.bounding_box {
                         indicating.push((
                             light_paths::box_outline(t.position, t.heading, bb, c.state.speed),
                             c.state.blinker as u8,
+                            who,
                         ));
                     }
                 }
@@ -404,7 +407,11 @@ impl TrafficSim {
                 } else {
                     LaneKind::Street
                 };
-                tails.push((super::lights::tail_parts(&c.vehicle, c.state.rear), kind));
+                tails.push((
+                    super::lights::tail_parts(&c.vehicle, c.state.rear),
+                    kind,
+                    who,
+                ));
             }
             for (k, &(l, d)) in way.iter().enumerate() {
                 let rail = self.net.lanes[l].kind == LaneKind::Rail;
@@ -422,23 +429,21 @@ impl TrafficSim {
                             && ctl.is_asked_by(li, gap, c.state.speed, rail)
                             && d + self.net.lanes[l].length() + c.state.rear >= 0.0
                         {
-                            if let Some(r) = ctl.request.get_mut(li) {
-                                *r = true;
-                            }
+                            ctl.ask(li, &who);
                         }
                     }
                 }
             }
         }
-        let player_tail = std::mem::take(&mut self.player_tail);
+        let (own, player_tail) = (self.player_asker, std::mem::take(&mut self.player_tail));
         let kind = if self.player_rail.is_some() {
             LaneKind::Rail
         } else {
             LaneKind::Street
         };
-        tails.push((player_tail, kind));
-        for (parts, kind) in &tails {
-            self.request_tail(parts, *kind);
+        tails.push((player_tail, kind, own));
+        for (parts, kind, who) in &tails {
+            self.request_tail(parts, *kind, who);
         }
         // the player's tram or train asks the lights on the track ahead as an AI one does (a
         // train a level crossing from far off), on every branch of a fork: the points
@@ -469,9 +474,7 @@ impl TrafficSim {
                         continue;
                     };
                     if still_on && d < range && ctl.is_asked_by(li, d - half_len, speed, rail) {
-                        if let Some(q) = ctl.request.get_mut(li) {
-                            *q = true;
-                        }
+                        ctl.ask(li, &own);
                     }
                 }
             }
@@ -484,16 +487,23 @@ impl TrafficSim {
             .copied()
             .chain(self.others.iter().map(|(_, b)| *b))
             .collect();
-        indicating.extend(player.iter().map(|p| (*p, self.player_blinker)));
-        indicating.extend(
-            self.others
-                .iter()
-                .map(|(id, b)| (*b, self.other_blinkers.get(id).copied().unwrap_or(0))),
-        );
-        for (b, blinker) in &indicating {
-            self.request_indicated(b, *blinker);
+        // (of another player's vehicle only that much is known: it is on no trip here)
+        let guest = Asker {
+            bus: true,
+            player: true,
+            late: None,
+        };
+        let mine = player.iter().count();
+        let who_is = |k: usize| if k < mine { own } else { guest };
+        indicating.extend(player.iter().map(|p| (*p, self.player_blinker, own)));
+        indicating.extend(self.others.iter().map(|(id, b)| {
+            let blinker = self.other_blinkers.get(id).copied().unwrap_or(0);
+            (*b, blinker, guest)
+        }));
+        for (b, blinker, who) in &indicating {
+            self.request_indicated(b, *blinker, who);
         }
-        for &(pos, heading, ..) in &askers {
+        for (k, &(pos, heading, ..)) in askers.iter().enumerate() {
             // (off the lanes - a depot yard, a car park - a gate's lane that starts just
             // ahead, the way the bus is facing, is asked all the same: standing a few metres
             // beside every lane there, the bus never opened the barrier in front of it.
@@ -528,8 +538,8 @@ impl TrafficSim {
                     && turn < 60.0
                     && (p0.z - pos.z).abs() < 4.0
                 {
-                    if let Some(r) = self.lights.get_mut(ci).and_then(|c| c.request.get_mut(li)) {
-                        *r = true;
+                    if let Some(c) = self.lights.get_mut(ci) {
+                        c.ask(li, &who_is(k));
                     }
                 }
             }
@@ -545,7 +555,8 @@ impl TrafficSim {
                     .map(|(id, _)| self.other_blinkers.get(id).copied().unwrap_or(0)),
             )
             .collect();
-        for ((pos, heading, half_len, _, speed), blinker) in askers.into_iter().zip(blinkers) {
+        let askers = askers.into_iter().zip(blinkers).enumerate();
+        for (k, ((pos, heading, half_len, _, speed), blinker)) in askers {
             let mut near: Vec<(usize, usize, i32, f32)> = Vec::new();
             for (l, d) in
                 self.lanes_ahead_of(pos, heading, reach.min(crate::traffic::PLAYER_SEARCH_RANGE))
@@ -561,8 +572,8 @@ impl TrafficSim {
                 }
             }
             for (ci, li) in light_paths::indicated_requests(&near, blinker) {
-                if let Some(r) = self.lights.get_mut(ci).and_then(|c| c.request.get_mut(li)) {
-                    *r = true;
+                if let Some(c) = self.lights.get_mut(ci) {
+                    c.ask(li, &who_is(k));
                 }
             }
         }

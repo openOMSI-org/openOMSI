@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Traffic lights can give priority to buses** (map makers): two new lines for a crossing's light say
+  who may ask for green, for example only buses, and how late a bus must be. See
+  [docs/FORMATS.md](docs/FORMATS.md#traffic-lights).
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.

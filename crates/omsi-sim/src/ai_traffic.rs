@@ -102,7 +102,8 @@ use crate::ai_motion::{
 };
 use crate::collision::Obb;
 use crate::traffic::{
-    AiState, Aspect, LaneKind, Lead, MAX_BRAKE, Network, TrafficLightController, arrival_time,
+    AiState, Asker, Aspect, LaneKind, Lead, MAX_BRAKE, Network, TrafficLightController,
+    arrival_time,
 };
 use crate::vehicle::AiFrame;
 use crate::{VehicleInstance, VehicleType};
@@ -357,6 +358,9 @@ pub struct TrafficSim {
     /// The player's indicators (0 off, 1 left, 2 right, 3 hazard; `lan::indicator`), set
     /// before each `tick`.
     pub player_blinker: u8,
+    /// The player's vehicle as the lights that not everybody may ask see it, set before each
+    /// `tick`.
+    pub player_asker: Asker,
     /// The player's tram or train on the rails, set before each `tick`: it asks the lights on
     /// the track ahead as an AI one does (they stayed red for the player).
     pub player_rail: Option<PlayerRail>,

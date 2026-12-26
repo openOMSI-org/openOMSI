@@ -45,6 +45,9 @@ pub(crate) fn traffic_tick(
             .map(|(id, _)| *id)
             .collect();
         t.player_blinker = player.map(|p| lan::indicator(&p.vehicle)).unwrap_or(0);
+        if let Some(p) = player {
+            t.player_asker = omsi_sim::traffic::Asker::of(&p.vehicle, true, true);
+        }
         t.note_high_beam(
             player
                 .and_then(|p| p.vehicle.var("lights_fern"))

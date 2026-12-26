@@ -448,6 +448,11 @@ reproduces the `prev`/`next` spline chains and the `[splinehelper]` connections 
 - `[traffic_light_stop] light time ifAnf` and `[traffic_light_jump] light time ifAnf target`
   are points on the cycle clock. `ifAnf` 1 means "nobody is asking at `light`", 0 "somebody is
   asking".
+- openOMSI only: `[approachdist_for]` after a light says who may ask it: `bus` (players, timetable
+  buses and buses of the random traffic), `scheduled` (whoever drives a timetable trip) or `player`.
+  `[approach_min_delay] seconds` lets only a vehicle on a trip ask that is at least that late. Both
+  can be used together. OMSI 2 skips the two lines, so there every vehicle asks.
+  People on foot can still ask a light they cross at.
 
 How stops and jumps work:
 
