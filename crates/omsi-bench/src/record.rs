@@ -33,6 +33,8 @@ pub struct Where {
     /// In a LAN session: the players, the other buses drawn and those of them parked, and
     /// the other buses by their distance from the camera (under 120 m, 120 to 500 m, more).
     pub lan: Option<LanCounts>,
+    /// Provider and input resolution at the end of the sample, after any fallback.
+    pub fsr: Option<(&'static str, (u32, u32))>,
 }
 
 /// A LAN session's part of a line (see `Where::lan`).
@@ -179,6 +181,9 @@ impl BenchLog {
                 "peers": l.peers, "remotes": l.remotes, "parked": l.parked,
                 "near": l.near, "mid": l.mid, "far": l.far,
             });
+        }
+        if let Some((provider, input)) = place.fsr {
+            line["fsr"] = json!({ "provider": provider, "input": input });
         }
         if let Some(file) = self.file.clone() {
             if let Err(e) = append(&file, &line) {

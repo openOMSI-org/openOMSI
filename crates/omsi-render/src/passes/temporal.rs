@@ -3,6 +3,14 @@
 use super::*;
 
 impl Renderer {
+    /// Even when FSR 4 ignores the reactive mask, the cab motion pass reads the glass.
+    fn needs_late_motion(&self, f: &FrameCtx, plan: &DrawPlan) -> bool {
+        f.temporal_frame
+            && plan.prefill.is_some()
+            && self.shares_prepass_depth(f, plan)
+            && plan.masked.as_ref().is_some_and(|(_, cut)| !cut.is_empty())
+    }
+
     /// The motion of the parts the shared prefill left out of the prepass (a model drawn in its
     /// own order, after its first pane that writes depth: most buses' cabs). They would have only
     /// the street's motion behind the windscreen, and the dashboard would smear while driving.
@@ -14,12 +22,12 @@ impl Renderer {
         f: &FrameCtx,
         plan: &DrawPlan,
     ) {
-        let Some((_, cut_batches)) = plan.masked.as_ref().filter(|(_, cut)| !cut.is_empty()) else {
-            return;
-        };
-        if !f.temporal_frame || plan.prefill.is_none() || !self.shares_prepass_depth(f, plan) {
+        if !self.needs_late_motion(f, plan) {
             return;
         }
+        let Some((_, cut_batches)) = &plan.masked else {
+            return;
+        };
         let (Some(d), Some(ao)) = (self.temporal.as_ref(), self.targets.ao.as_ref()) else {
             return;
         };
@@ -80,6 +88,12 @@ impl Renderer {
         f: &FrameCtx,
         plan: &DrawPlan,
     ) {
+        if !f.temporal_frame
+            || !(self.temporal.as_ref().is_some_and(|d| d.uses_mask())
+                || self.needs_late_motion(f, plan))
+        {
+            return;
+        }
         let Some((mut pass, p)) = self.temporal_mask_pass(
             encoder,
             scene,
@@ -104,6 +118,16 @@ impl Renderer {
         f: &FrameCtx,
         plan: &DrawPlan,
     ) {
+        if !f.temporal_frame || !self.temporal.as_ref().is_some_and(|d| d.uses_mask()) {
+            return;
+        }
+        let screens = self
+            .options
+            .temporal
+            .is_some_and(|t| t.upscaler.masks_screens());
+        if !screens && plan.rain_batches.is_empty() {
+            return;
+        }
         let Some((mut pass, p)) = self.temporal_mask_pass(encoder, scene, f, wgpu::LoadOp::Load)
         else {
             return;
@@ -111,12 +135,10 @@ impl Renderer {
         encode_batches(&mut pass, scene, &plan.rain_batches, |pipe| {
             &p.rain_mask[mask_cull(pipe)]
         });
-        let screens = self
-            .options
-            .temporal
-            .is_some_and(|t| t.upscaler.masks_screens());
-        let screen =
-            |b: &Batch| screens && scene.materials[b.material as usize].uniform.flags[0] > 0.5;
+        if !screens {
+            return;
+        }
+        let screen = |b: &Batch| scene.materials[b.material as usize].uniform.flags[0] > 0.5;
         for batches in [&plan.main_batches, &plan.cab_batches] {
             encode_batches_filtered(&mut pass, scene, batches, screen, |pipe| {
                 &p.screen_mask[mask_cull(pipe)]

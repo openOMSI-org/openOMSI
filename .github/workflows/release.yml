@@ -2,9 +2,9 @@
 # (plus the dedicated server for Linux and Windows) when a maintainer runs it from main
 # (Actions -> Release -> Run workflow) and publishes them as the beta (pre-release)
 # v<MAJOR.MINOR.PATCH>; promote.yml makes a tested beta the stable release. A push to main runs
-# the tests and builds Windows x64. Every six hours main is built for every platform, if it
-# changed, and nothing is published; a release of that commit publishes those files instead of
-# building them again (scripts/release/find-build.sh). See docs/VERSIONING.md.
+# the tests and builds Windows x64, or every platform when the last such build is six hours old
+# (scripts/release/full-build-due.sh). Nothing is published; a release of that commit publishes
+# those files instead of building them again (scripts/release/find-build.sh). See docs/VERSIONING.md.
 # Pull requests run the tests on Linux and Windows and build Windows x64, without publishing. One
 # that changes dependencies, build scripts or code of one system also builds macOS (Apple silicon),
 # Linux x64 and Android; the label ci:all-platforms builds all seven (from the next push or re-run).
@@ -16,6 +16,7 @@ on:
   push:
     branches: [main]
     paths-ignore: ["docs/**", "*.md", "services/**", ".github/ISSUE_TEMPLATE/**"]
+  # (only for a last push that nothing followed: GitHub starts it hours late, or not at all)
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
@@ -38,7 +39,8 @@ on:
 
 concurrency:
   group: release-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+  # (a push waits for the one before it, or a busy day would never finish a complete build)
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The builds (and the actions they use) only read the repository; `release` alone writes,
 # with its own permission below.
@@ -97,9 +99,13 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           every_os=true arches='["x64", "arm64"]'
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            every_os= arches='["x64"]'
-          fi
+          case "$GITHUB_EVENT_NAME" in push | schedule)
+            due=$(sh scripts/release/full-build-due.sh) || due=
+            if [ -z "$due" ]; then
+              every_os= arches=
+              [ "$GITHUB_EVENT_NAME" = schedule ] || arches='["x64"]'
+            fi ;;
+          esac
           # (the label is asked for: a re-run keeps the event of the first run, with its labels)
           if [ -n "$PR" ] && ! gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name' | grep -qx ci:all-platforms; then
             arches=
@@ -142,7 +148,7 @@ jobs:
           fi
       - name: Look for a build of this commit
         id: built
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.only == 'all' && !inputs.innosetup
+        if: github.event_name == 'schedule' && steps.platforms.outputs.every_os || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.only == 'all' && !inputs.innosetup
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.v.outputs.version }}
@@ -151,7 +157,7 @@ jobs:
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "${run:+Already built: run }${run:-Building every platform}" >> "$GITHUB_STEP_SUMMARY"
       - name: Note the version of this build
-        if: github.event_name == 'schedule' && !steps.built.outputs.run
+        if: (github.event_name == 'push' || github.event_name == 'schedule') && steps.platforms.outputs.every_os && !steps.built.outputs.run
         uses: actions/upload-artifact@v7
         with:
           retention-days: 14
@@ -193,7 +199,7 @@ jobs:
         with:
           shared-key: ${{ env.TARGET }}-windows
           # only what pull requests restore: every system's cache exceeds GitHub's 10 GB
-          save-if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && runner.arch == 'ARM64' }}
           workspaces: |
             . -> target
             launcher/src-tauri -> target
@@ -440,10 +446,11 @@ jobs:
 
   windows:
     needs: version
-    if: ${{ !needs.version.outputs.built && (github.event_name != 'pull_request' || needs.version.outputs.arches) && (!inputs.only || inputs.only == 'all' || inputs.only == 'windows') }}
+    if: ${{ !needs.version.outputs.built && needs.version.outputs.arches && (!inputs.only || inputs.only == 'all' || inputs.only == 'windows') }}
     timeout-minutes: 90
-    # (a push fills the cache of the pull requests' builds, so it uses their runner)
-    runs-on: ${{ github.event_name == 'push' && 'windows-11-arm' || 'windows-latest' }}
+    # (a push fills the cache of the pull requests' builds, so it uses their runner, unless a
+    # release may publish its files)
+    runs-on: ${{ github.event_name == 'push' && !needs.version.outputs.every_os && 'windows-11-arm' || 'windows-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -454,7 +461,7 @@ jobs:
       TARGET: ${{ matrix.arch == 'arm64' && 'aarch64-pc-windows-msvc' || 'x86_64-pc-windows-msvc' }}
     steps: *windows-steps
 
-  # (a release and the six-hourly build first ask `version` whether it is done already: `windows-tests-release`)
+  # (a release and the scheduled build first ask `version` whether it is done already: `windows-tests-release`)
   windows-tests:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
     timeout-minutes: 90
@@ -488,7 +495,7 @@ jobs:
   windows-tests-release:
     name: windows-tests (release)
     needs: version
-    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'windows') }}
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.version.outputs.every_os && !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'windows') }}
     timeout-minutes: 90
     runs-on: windows-latest
     env: *windows-tests-env
@@ -633,7 +640,7 @@ jobs:
   linux-tests-release:
     name: linux-tests (release)
     needs: version
-    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'linux') }}
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.version.outputs.every_os && !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'linux') }}
     timeout-minutes: 90
     runs-on: ubuntu-22.04
     env: *linux-tests-env

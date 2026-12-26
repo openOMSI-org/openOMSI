@@ -3287,7 +3287,7 @@
 "Native keeps the window's resolution and only smooths the edges; the lower the quality, the smaller the picture is drawn and the higher the frame rate": "ネイティブはウィンドウの解像度を保ち、エッジを滑らかにするだけです。品質が低いほど描画される画像は小さくなり、フレームレートは上がります"
 "Frame generation": "フレーム生成"
 "Shows a generated frame between every two drawn ones: smoother motion for a little more input lag. Needs Apple MetalFX upscaling and works best from 30 drawn frames a second; with V-sync the game draws half the display's rate": "描画した2つのフレームの間に生成したフレームを1つ表示します。入力遅延が少し増える代わりに動きが滑らかになります。Apple MetalFX アップスケーリングが必要で、描画フレームが毎秒30以上のときに最も効果的です。V-sync 有効時は、ゲームはディスプレイのリフレッシュレートの半分で描画します"
-"Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start": "標準の Catmull-Rom または AMD FSR 1 はすぐに切り替わります。NVIDIA DLSS または AMD FSR 3 は次回の起動から DirectX 12 または Vulkan でアンチエイリアスとレンダースケールに代わります"
+"Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 / 4 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start. FSR 4 looks better, FSR 3 is faster": "標準の Catmull-Rom または AMD FSR 1 はすぐに切り替わります。NVIDIA DLSS または AMD FSR 3 / 4 は次回の起動から DirectX 12 または Vulkan でアンチエイリアスとレンダースケールに代わります。FSR 4 は画質が良く、FSR 3 は高速です"
 "Standard Catmull-Rom or AMD FSR 1 change at once; Apple MetalFX takes the place of the anti-aliasing and the render scale, from the next start": "標準の Catmull-Rom または AMD FSR 1 はすぐに切り替わります。Apple MetalFX は次回の起動からアンチエイリアスとレンダースケールに代わります"
 "Putting the poles on the wire": "ポールを架線に載せています"
 "Taking the poles down": "ポールを下ろしています"

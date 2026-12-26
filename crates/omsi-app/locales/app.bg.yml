@@ -2189,3 +2189,4 @@
 "Start the setup assistant": "Стартиране на помощника за настройка"
 "Your own copy, from your Steam account": "Вашето собствено копие от профила ви в Steam"
 "Under {n} fps: lighter graphics for this drive, your settings stay saved": "Под {n} кадъра/с: по-лека графика за това пътуване, настройките ви остават запазени"
+"Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 / 4 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start. FSR 4 looks better, FSR 3 is faster": "Стандартният Catmull-Rom или AMD FSR 1 се прилагат веднага; NVIDIA DLSS или AMD FSR 3 / 4 заместват изглаждането и мащаба на изобразяване, с DirectX 12 или Vulkan, от следващото стартиране. FSR 4 изглежда по-добре, FSR 3 е по-бърз"
