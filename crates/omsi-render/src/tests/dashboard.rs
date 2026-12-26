@@ -50,7 +50,7 @@ fn cab(r: &Renderer, before: Before) -> Scene {
             },
         );
         let texture = texture.then(|| {
-            let (side, cell) = (64, 4);
+            let (side, cell) = (64, 2);
             let rgba = (0..side * side)
                 .flat_map(|i| {
                     let on = (i % side / cell + i / side / cell) % 2 == 0;
@@ -109,19 +109,29 @@ fn difference(a: &[u8], b: &[u8]) -> f64 {
     sum / a.len() as f64
 }
 
+/// How much each pixel differs from the one beside it.
+fn detail(p: &[u8]) -> f64 {
+    difference(p, &p[4..])
+}
+
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn the_instruments_stay_sharp_in_a_scaled_picture() {
     for before in [Before::Nothing, Before::Person] {
         let whole = picture(1.0, before, false);
         assert!(picture(1.0, before, true) == whole, "nothing to sharpen");
-        let blurred = difference(&picture(0.35, before, false), &whole);
-        let sharp = difference(&picture(0.35, before, true), &whole);
-        assert!(blurred > 2.0, "{blurred}");
-        assert!(sharp < blurred / 4.0, "{sharp}, {blurred} before");
+        let (blurred, sharp) = (picture(0.35, before, false), picture(0.35, before, true));
+        let kept = |p: &[u8]| detail(p) / detail(&whole);
+        assert!(kept(&blurred) < 0.8, "{}", kept(&blurred));
+        assert!(kept(&sharp) > 0.95, "{}", kept(&sharp));
+        let shade = difference(&sharp, &whole);
+        assert!(shade < 1.0, "another shade: {shade}");
     }
 
-    let hidden = picture(0.35, Before::Wall, false);
-    let after = difference(&picture(0.35, Before::Wall, true), &hidden);
-    assert!(after < 0.1, "seen through what stands before it: {after}");
+    let shown = detail(&picture(0.35, Before::Nothing, true));
+    let hidden = detail(&picture(0.35, Before::Wall, true));
+    assert!(
+        hidden < shown / 20.0,
+        "seen through a wall: {hidden}, {shown}"
+    );
 }

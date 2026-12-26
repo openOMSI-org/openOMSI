@@ -20,6 +20,8 @@ pub(super) struct Inside {
     bus: DVec3,
     /// The bus's own instances and the people in it.
     parts: Vec<(usize, f32, bool)>,
+    /// All but them: in the depth prepass they kept the world from being drawn up to their edges.
+    pub prepass: Vec<(usize, f32, bool)>,
     /// How far each of their draw entries is from the eye, and its mesh's radius.
     entries: HashMap<u32, (f32, f32)>,
 }
@@ -35,6 +37,7 @@ impl Inside {
         let mut inside = Inside {
             bus: bus.0,
             parts: Vec::new(),
+            prepass: Vec::new(),
             entries: HashMap::new(),
         };
         for &v in visible {
@@ -44,7 +47,11 @@ impl Inside {
             let person = radius < PERSON
                 && effective_render_phase(inst) as usize >= RenderPhase::Normal as usize
                 && point_in_vehicle_box(scene.render_origin + centre.as_dvec3(), bus);
-            if inst.origin == bus.0 || person {
+            let part = inst.origin == bus.0 || person;
+            if !part || f.reflection_frame {
+                inside.prepass.push(v);
+            }
+            if part {
                 let away = (centre - f.cam_rel).length();
                 inside.parts.push(v);
                 for (_, _, slot) in &scene.meshes[inst.mesh].ranges {

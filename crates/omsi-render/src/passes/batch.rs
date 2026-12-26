@@ -431,10 +431,10 @@ impl Renderer {
         // only if a pass actually needs them, once even with parallel planning.
         let depth_bands = std::sync::OnceLock::new();
         let bands = || depth_bands.get_or_init(|| order::DepthBands::new(scene, visible));
-        let reach = f.prepass_reach;
+        let inside = dashboard::Inside::of(self, scene, f, visible);
         let prepass_job = || {
-            let depth = bands();
-            prepass_items(pool, scene, visible, deferred, reach, depth)
+            let visible = inside.as_ref().map_or(visible, |v| &v.prepass);
+            prepass_items(pool, scene, visible, deferred, f.prepass_reach, bands())
         };
         // The main pass follows the authored world phases. Each phase keeps its
         // opaque/cutout draws followed by its blended draws, far to near. Transparent
@@ -448,7 +448,6 @@ impl Renderer {
         let cab_size = if own.is_some() { 256 } else { 0 };
         let mut cab_batches = Vec::with_capacity(cab_size);
         let mut sharp = dashboard::Sharp::default();
-        let inside = dashboard::Inside::of(self, scene, f, visible);
         let mut cab_items = Vec::with_capacity(cab_size);
         let mut main_draws = [0usize; 2];
         // Keep mesh/material order here: an excavation's floor is drawn before its
