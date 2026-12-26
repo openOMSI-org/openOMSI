@@ -442,6 +442,21 @@ mod tests {
     }
 
     #[test]
+    fn fair_weather_keeps_a_blue_sky_and_fog_a_hazy_one() {
+        let haze = |visibility: f32| {
+            let lighting = crate::Lighting {
+                fog_density: 2.3 / visibility,
+                ..Default::default()
+            };
+            crate::lighting::enhanced::enhanced_sky_input(&lighting, 1.0)
+                .0
+                .haze
+        };
+        assert!((haze(2_000.0) / haze(40_000.0) - 1.5).abs() < 0.01);
+        assert!((haze(400.0) / haze(40_000.0) - 6.0).abs() < 0.01);
+    }
+
+    #[test]
     fn a_heap_is_denser_behind_its_edge_than_a_deck() {
         for deck in [0.0, 1.0] {
             assert_eq!(edge_density(-0.5, deck), 0.0);

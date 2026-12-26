@@ -11,7 +11,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A finer sky in Enhanced graphics, at a lower cost**: fair weathers have a blue sky again instead
   of a grey one, clouds have crisp, billowing edges and take the colours of the sunset, wisps of
   high cloud cross the sky, the dots in overcast skies are gone, and the Milky Way shows on dark
-  nights. The clouds take less of the graphics card's time than before.
+  nights. The clouds take less of the graphics card's time than before. The air over the scenery is
+  clearer too where a weather's visibility is between 500 m and 8 km: up to about 2.5 times less haze.
+- **A finer sky in Vanilla and Vanilla+ too**: with OMSI 2's own sky and cloud pictures, clouds are
+  white in the sun instead of dark grey, frayed at their edges and pink at sunset, and clear nights
+  have stars.
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
   also for everybody who played before. When a drive falls under it, the game lowers the costly
   graphics for that drive, says so, and raises them again when there is room. It keeps only what

@@ -483,10 +483,6 @@ fn enhanced_sun_does_not_shine_through_overcast_or_dense_fog() {
     let (input, clouds) = enhanced_sky_input(&light(50_000.0, 1.0, 0.15), 1.0);
     assert_eq!(input.sun_visibility, 0.0);
     assert!((clouds - 0.15).abs() < 1e-6);
-    // a fair weather's 2 km leave the sky blue, a real fog's 400 m do not
-    let haze = |v: f32| enhanced_sky_input(&light(v, 0.0, 1.0), 1.0).0.haze;
-    assert!((haze(2_000.0) / haze(50_000.0) - 1.5).abs() < 0.01);
-    assert!((haze(400.0) / haze(50_000.0) - 6.0).abs() < 0.01);
 }
 
 #[test]

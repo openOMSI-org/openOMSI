@@ -204,6 +204,9 @@ fn moon_face(d: vec3<f32>, m: vec3<f32>, r: f32, sun: vec3<f32>, pix: f32) -> ve
 fn vanilla_moon(base: vec3<f32>, d: vec3<f32>, pix: f32) -> vec3<f32> {
     let m = vsky.moon.xyz;
     let f = moon_face(d, m, vsky.moon.w, normalize(camera.sun_dir.xyz), pix);
+    if (f.y <= 0.0) {
+        return base;
+    }
     let shown = f.y * smoothstep(-0.01, 0.02, d.z);
     let tint = mix(vec3<f32>(1.0, 0.82, 0.62), vec3<f32>(1.0, 0.98, 0.95), smoothstep(0.0, 0.3, m.z));
     // (against a day's sky it is pale, and its earthshine not seen at all)
@@ -216,6 +219,10 @@ fn vanilla_moon(base: vec3<f32>, d: vec3<f32>, pix: f32) -> vec3<f32> {
 fn vanilla_sun(d: vec3<f32>) -> vec3<f32> {
     let s = normalize(camera.sun_dir.xyz);
     let c = dot(d, s);
+    // (the picture's corner is 2.2 degrees from the sun)
+    if (c < 0.999) {
+        return vec3<f32>(0.0);
+    }
     let right = normalize(select(vec3<f32>(s.y, -s.x, 0.0), vec3<f32>(1.0, 0.0, 0.0), length(s.xy) < 1e-4));
     let up = cross(right, s);
     let p = d * (3.0 / max(c, 1e-4));
@@ -225,22 +232,48 @@ fn vanilla_sun(d: vec3<f32>) -> vec3<f32> {
     return select(vec3<f32>(0.0), t * vec3<f32>(1.0, 1.0, 0.0), inside);
 }
 
+// The night's stars (in sRGB terms): one in some of the cells of a grid on the sphere.
+fn vanilla_stars(d: vec3<f32>, pix: f32) -> vec3<f32> {
+    let night = smoothstep(0.5, 1.0, camera.sky.w) * smoothstep(0.03, 0.3, d.z);
+    if (night <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let cells = 150.0;
+    let c = floor(d * cells);
+    var h = (bitcast<u32>(i32(c.x)) * 0x8da6b343u) ^ (bitcast<u32>(i32(c.y)) * 0xd8163841u) ^ (bitcast<u32>(i32(c.z)) * 0xcb1ab31fu);
+    h = (h ^ (h >> 13u)) * 0x5bd1e995u;
+    h = h ^ (h >> 15u);
+    let pick = f32(h & 0xfffu) / 4096.0;
+    if (pick > 0.045) {
+        return vec3<f32>(0.0);
+    }
+    let at = vec3<f32>(f32((h >> 12u) & 63u), f32((h >> 18u) & 63u), f32((h >> 24u) & 63u)) / 63.0;
+    let s = normalize(c + vec3<f32>(0.25) + 0.5 * at);
+    // (one whose point on the sphere is at the rim of its cell would be cut off there)
+    let rim = abs(s * cells - c - vec3<f32>(0.5));
+    let bright = pow(1.0 - pick / 0.045, 3.0);
+    let size = clamp(pix * (0.5 + 0.4 * bright), 1e-5, 0.004);
+    let off = distance(d, s);
+    if (off > 2.5 * size || max(rim.x, max(rim.y, rim.z)) > 0.38) {
+        return vec3<f32>(0.0);
+    }
+    return mix(vec3<f32>(1.0, 0.85, 0.7), vec3<f32>(0.8, 0.9, 1.0), at.x) * ((0.2 + 0.8 * bright) * exp(-off * off / (size * size)) * night);
+}
+
 // The v of the sky textures towards elevation `e` (rad), as Omsi.exe's dome
 // (helper\skybox.x) has it: rings at the horizon, at 45 degrees and at the zenith with v
 // 0.9833, 0.4868 and 0.0236, flat bands between them along which v runs linearly - along
 // the chord, not with the angle - and the horizon's v all the way down below it.
-fn dome_v(e: f32) -> f32 {
-    if (e <= 0.0) {
+// `up` and `level`: the sine and the cosine of e.
+fn dome_v(up: f32, level: f32) -> f32 {
+    if (up <= 0.0) {
         return 0.9833;
     }
-    let upper = e > 0.7853982;
-    let e0 = select(0.0, 0.7853982, upper);
-    let e1 = select(0.7853982, 1.5707963, upper);
-    let v0 = select(0.9833, 0.4868, upper);
-    let v1 = select(0.4868, 0.0236, upper);
-    // (where the ray at e meets the chord from the ring at e0 to the one at e1)
-    let t = sin(e - e0) / ((sin(e1) - sin(e0)) * cos(e) - (cos(e1) - cos(e0)) * sin(e));
-    return mix(v0, v1, clamp(t, 0.0, 1.0));
+    // (how far along the chord from one ring to the next the ray at e meets it)
+    if (up > level) {
+        return mix(0.4868, 0.0236, clamp((up - level) / (0.41421356 * level + up), 0.0, 1.0));
+    }
+    return mix(0.9833, 0.4868, clamp(up / (0.70710678 * level + 0.29289322 * up), 0.0, 1.0));
 }
 
 // The haze Omsi.exe lays over its sky (0x5d8e98): the dome again with Texture\nebel.tga,
@@ -263,49 +296,6 @@ fn vanilla_haze(v: f32) -> f32 {
         return clamp(tex_a - (1.0 - 4.0 * asin(q) / 3.14159265), 0.0, 1.0);
     }
     return clamp(tex_a + (1.0 - 4.0 * acos(q) / 3.14159265), 0.0, 1.0);
-}
-
-// The classic cloud layer towards d: rgb (in the sky's own terms, `fog` its fog colour) and
-// how much it covers. Omsi.exe (0x754e44) draws helper\clouds.o3d, a flat cone over the
-// camera - its apex H over the map's zero, its rim on the zero 9.363 H away - with the cloud
-// type's texture laid on the ground plan, one tile every `size` metres, moved by the wind;
-// its colour is the texture times the fog colour, its alpha the texture's (an `ovc` deck is
-// opaque), and the fixed-function fog takes it into the fog colour by its depth in the
-// view over the visibility.
-fn vanilla_clouds(d: vec3<f32>, fog: vec3<f32>, tex: vec4<f32>, r: f32, encoded: bool) -> vec4<f32> {
-    let hl = max(length(d.xy), 1e-4);
-    // (the hit point lies along d, r / hl from the camera; its depth along the view's axis)
-    let fwd = normalize(cross(camera.cam_up.xyz, camera.cam_right.xyz));
-    let depth = r / hl * dot(d, fwd);
-    let vis = max(vsky.haze.y, 1.0);
-    let k = clamp(1.0 - depth / vis, 0.0, 1.0);
-    var rgb = select(tex.rgb, srgb_encode(tex.rgb), encoded) * fog;
-    rgb = mix(fog, rgb, k);
-    return vec4<f32>(rgb, select(tex.a, 1.0, vsky.haze.z > 0.5));
-}
-
-// How far (over the ground plan) the ray d meets the cloud cone, and whether it does.
-fn vanilla_cloud_reach(d: vec3<f32>) -> vec2<f32> {
-    let h = vsky.cloud.x;
-    let h0 = camera.cam_pos.z + vsky.haze.w;
-    let hl = max(length(d.xy), 1e-4);
-    let rim = 9.363 * h;
-    let den = d.z / hl + 1.0 / 9.363;
-    if (vsky.cloud.y <= 0.0 || h <= h0 || h <= 0.0) {
-        return vec2<f32>(rim, 0.0);
-    }
-    // Below the rim the cone's skirt (helper\clouds.o3d goes on down and in under the
-    // horizon) lies so far away that the fog takes it whole: nothing of the clouds shows
-    // there. Every ray below the rim drawn at the rim instead smeared the texture's one row
-    // into upright streaks above the horizon, wherever the ground did not reach that far.
-    if (den <= 0.0) {
-        return vec2<f32>(rim, 0.0);
-    }
-    let r = (h - h0) / den;
-    if (r > rim) {
-        return vec2<f32>(rim, 0.0);
-    }
-    return vec2<f32>(r, 1.0);
 }
 
 // The classic layer with a body (Vanilla and Vanilla+). Omsi.exe's cone is a flat sheet: the
@@ -339,7 +329,7 @@ fn vcloud_hg(c: f32, g: f32) -> f32 {
 }
 
 // rgb (the sky's own terms) and cover of the classic layer towards d, or none (a 0).
-fn vanilla_clouds_3d(d: vec3<f32>, fog: vec3<f32>, encoded: bool, uv: vec2<f32>, t: f32, gx: vec2<f32>, gy: vec2<f32>) -> vec4<f32> {
+fn vanilla_clouds_3d(d: vec3<f32>, fog: vec3<f32>, encoded: bool, uv: vec2<f32>, t: f32, gx: vec2<f32>, gy: vec2<f32>, behind: vec3<f32>) -> vec4<f32> {
     let h_abs = vsky.cloud.x;
     let size = max(vsky.cloud.y, 1.0);
     let h0 = camera.cam_pos.z + vsky.haze.w;
@@ -363,28 +353,40 @@ fn vanilla_clouds_3d(d: vec3<f32>, fog: vec3<f32>, encoded: bool, uv: vec2<f32>,
         // (an overcast deck's picture is all alpha: its brightness says where it is thicker)
         a = 1.0;
         thick = mix(1.0, 0.55, dot(tex.rgb, vec3<f32>(0.3, 0.5, 0.2)));
+    } else if (a > 0.002) {
+        // the picture is a few pixels a cloud: laid over itself much smaller, it frays the
+        // edges and gives the heaps some relief
+        let fine = textureSampleGrad(t_vclouds, s_repeat, uv * 5.3 + vec2<f32>(0.37, 0.11), gx * 5.3, gy * 5.3).a - 0.35;
+        a = clamp(a + fine * 1.6 * a * (1.0 - a), 0.0, 1.0);
+        thick = clamp(a * (0.82 + 0.4 * fine), 0.0, 1.0);
     }
     if (a <= 0.002) {
         return vec4<f32>(0.0);
     }
-    // the sun through the cloud towards it: the picture a few hundred metres over towards it
-    let reach = clamp(h_abs * 0.25, 120.0, 700.0) / size;
-    let a1 = textureSampleGrad(t_vclouds, s_repeat, uv + sun_h * reach, gx, gy).a;
-    let a2 = textureSampleGrad(t_vclouds, s_repeat, uv + sun_h * reach * 2.2, gx, gy).a;
-    let toward = select(a1 * 0.6 + a2 * 0.4, thick, ovc);
-    let shade = exp(-1.8 * toward - 0.9 * thick);
-    // seen from under it, a thick cloud is dark in the middle, a thin one lit through
-    let belly = mix(1.05, 0.62, smoothstep(0.25, 1.0, thick));
-    let phase = vcloud_hg(dot(d, sun), 0.6) * 5.0 * (1.0 - thick) * (1.0 - thick);
     let rgb0 = select(tex.rgb, srgb_encode(tex.rgb), encoded) * fog;
-    var rgb = rgb0 * (belly * mix(1.0, 0.85, day) + day * (0.32 * shade + phase) * sun_tint);
+    // the sun through the cloud towards it: the picture a few hundred metres over towards it
+    var rgb = rgb0 * mix(1.05, 0.85, smoothstep(0.25, 1.0, thick));
+    if (!ovc) {
+        let reach = clamp(h_abs * 0.25, 120.0, 700.0) / size;
+        let toward = textureSampleGrad(t_vclouds, s_repeat, uv + sun_h * reach, gx, gy).a;
+        // (white in the sun, its underside in the colour of the air)
+        let lit = day * (0.92 - 0.42 * smoothstep(0.3, 1.0, thick) - 0.3 * toward * thick);
+        rgb = mix(rgb, mix(fog, vec3<f32>(1.0), 0.75) * sun_tint, lit);
+        rgb = rgb + sun_tint * (day * vcloud_hg(dot(d, sun), 0.6) * 4.0 * (1.0 - thick) * (1.0 - thick));
+        // (at twilight the light comes from the sky round the sunken sun)
+        let glow = camera.sky.z * (0.4 + 0.6 * max(dot(d.xy, sun_h), 0.0));
+        rgb = mix(rgb, behind * 0.9 + vec3<f32>(0.42, 0.18, 0.10), glow * (0.9 - 0.55 * smoothstep(0.35, 1.0, thick)));
+    }
     // the fog takes the far layer into its colour by its depth in the view over the
     // visibility (Omsi.exe's fixed-function fog), and it thins out towards the horizon
     let fwd = normalize(cross(camera.cam_up.xyz, camera.cam_right.xyz));
     let depth = t * max(dot(d, fwd), 0.0);
     let vis = max(vsky.haze.y, 1.0);
     let k = clamp(1.0 - depth / vis, 0.0, 1.0);
-    rgb = mix(fog, rgb, k);
+    // (heaps in a fair weather's air pale into the sky behind them instead, and only half way:
+    // in the fog's colour they stood as dark dashes over the horizon)
+    let fair = select(smoothstep(600.0, 1800.0, vis), 0.0, ovc);
+    rgb = mix(mix(fog, behind, 0.6 * fair), rgb, max(k, 0.65 * fair));
     let horizon = 1.0 - smoothstep(rim * 0.8, rim * 1.3, t);
     return vec4<f32>(rgb, a * select(horizon, 1.0, ovc));
 }
@@ -397,25 +399,28 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // azimuth)
     let az = atan2(d.x, d.y);
     let u = 0.503645 + (camera.sky.x - az) / 6.2831853;
-    let elev = asin(clamp(d.z, -1.0, 1.0));
-    let v = dome_v(elev);
+    let v = dome_v(d.z, length(d.xy));
     let uv = vec2<f32>(u, v);
     // (Omsi.exe blends two of its pictures by the sun's height, see `Daylight::sky_weights`;
     // the sky textures have no mip levels, so the seam of u behind the sun is not seen)
-    let sky = textureSample(t_day, s_sky, uv).rgb * camera.sky.y + textureSample(t_twilight, s_sky, uv).rgb * camera.sky.z + textureSample(t_night, s_sky, uv).rgb * camera.sky.w;
-    // the cloud texture on the ground plan where the ray meets the cone, sampled outside
-    // any branch (its mip levels by the screen's derivatives)
-    let reach = vanilla_cloud_reach(d);
-    let hl = max(length(d.xy), 1e-4);
-    let ground = camera.cam_pos.xy + camera.world_origin.zw + d.xy / hl * reach.x;
+    var sky = vec3<f32>(0.0);
+    if (camera.sky.y > 0.0) {
+        sky = textureSampleLevel(t_day, s_sky, uv, 0.0).rgb * camera.sky.y;
+    }
+    if (camera.sky.z > 0.0) {
+        sky = sky + textureSampleLevel(t_twilight, s_sky, uv, 0.0).rgb * camera.sky.z;
+    }
+    if (camera.sky.w > 0.0) {
+        sky = sky + textureSampleLevel(t_night, s_sky, uv, 0.0).rgb * camera.sky.w;
+    }
     let size = max(vsky.cloud.y, 1.0);
-    let cuv = (ground + vsky.cloud.zw) / size + vec2<f32>(0.5, -0.5) * (vsky.cloud.x / size);
     // Vanilla blends in the 8-bit sRGB terms of Omsi.exe's fixed-function stages,
     // Vanilla+ in linear light
     let encoded = camera.sky_color.w > 0.5;
     let fog = camera.fog.xyz;
-    let sunlit = min(srgb_encode(sky) + vanilla_sun(d), vec3<f32>(1.0));
-    let lit = vanilla_moon(sunlit, d, length(fwidth(d)));
+    let pix = length(fwidth(d));
+    let sunlit = min(srgb_encode(sky) + vanilla_sun(d) + vanilla_stars(d, pix), vec3<f32>(1.0));
+    let lit = vanilla_moon(sunlit, d, pix);
     var col = select(srgb_decode(lit), lit, encoded);
     col = mix(col, fog, vanilla_haze(v));
     // (where the ray meets the layer's shell and the texture's footprint there, taken here in
@@ -426,7 +431,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let suv = (camera.cam_pos.xy + camera.world_origin.zw + d.xy * max(t_shell, 0.0) + vsky.cloud.zw) / size + vec2<f32>(0.5, -0.5) * (vsky.cloud.x / size);
     let gx = clamp(dpdx(suv), vec2<f32>(-0.25), vec2<f32>(0.25));
     let gy = clamp(dpdy(suv), vec2<f32>(-0.25), vec2<f32>(0.25));
-    let c = vanilla_clouds_3d(d, fog, encoded, suv, t_shell, gx, gy);
+    let c = vanilla_clouds_3d(d, fog, encoded, suv, t_shell, gx, gy, col);
     col = mix(col, c.rgb, c.a);
     if (encoded) {
         return vec4<f32>(srgb_decode(col), 1.0);
@@ -486,7 +491,7 @@ fn fs_sun_probe(in: VsOut) -> @location(0) vec4<f32> {
     let suv = (camera.cam_pos.xy + camera.world_origin.zw + d.xy * max(t_shell, 0.0) + vsky.cloud.zw) / size + vec2<f32>(0.5, -0.5) * (vsky.cloud.x / size);
     let gx = clamp(dpdx(suv), vec2<f32>(-0.25), vec2<f32>(0.25));
     let gy = clamp(dpdy(suv), vec2<f32>(-0.25), vec2<f32>(0.25));
-    let c = vanilla_clouds_3d(d, camera.fog.xyz, camera.sky_color.w > 0.5, suv, t_shell, gx, gy);
+    let c = vanilla_clouds_3d(d, camera.fog.xyz, camera.sky_color.w > 0.5, suv, t_shell, gx, gy, vec3<f32>(0.0));
     // (an ordered dither of the pixel: as many kept as the layer lets through)
     let p = vec2<u32>(in.clip.xy) & vec2<u32>(3u);
     var bayer = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
