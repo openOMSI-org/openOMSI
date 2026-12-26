@@ -5309,6 +5309,12 @@ _version: 2
   en: "Drive it on that day"
 "Choose from the depot file":
   en: "Choose from the depot file"
+"Read from the timetable":
+  en: "Read from the timetable"
+"You have no duty: there is no trip to read":
+  en: "You have no duty: there is no trip to read"
+"No depot file of this bus has line {line} to {terminus}":
+  en: "No depot file of this bus has line {line} to {terminus}"
 "Announcement (Q)":
   en: "Announcement (Q)"
 "Drive another vehicle":

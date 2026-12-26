@@ -2204,3 +2204,6 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "Поставете информационната лента, следващите спирки, кадрите в секунда и навигатора където искате и променете размера им"
 "Drag a panel to move it, pull its corner to resize it": "Плъзнете панел, за да го преместите, дръпнете ъгъла, за да промените размера"
 "Backspace: everything back in its place. Esc: done": "Backspace: всичко обратно на мястото си. Esc: готово"
+"Read from the timetable": "Вземи от разписанието"
+"You have no duty: there is no trip to read": "Нямате смяна: няма курс, който да се вземе"
+"No depot file of this bus has line {line} to {terminus}": "Нито един файл на депото на този автобус няма линия {line} до {terminus}"

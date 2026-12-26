@@ -673,6 +673,41 @@ mod tests {
     }
 
     #[test]
+    fn the_depot_file_that_has_a_trip_is_found() {
+        let depot = |name: &str, ends: &[(i32, &str)], routes: &[(&str, &str)]| Hof {
+            name: name.into(),
+            termini: ends
+                .iter()
+                .map(|&(code, name)| Terminus {
+                    code,
+                    texture_id: name.into(),
+                    ..Default::default()
+                })
+                .collect(),
+            info_trips: routes
+                .iter()
+                .map(|&(code, end)| InfoTrip {
+                    code: code.into(),
+                    route: end.into(),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let other = || depot("Spandau", &[(3, "Hafen")], &[]);
+        let right = || depot("Nord", &[(5, "Rathaus"), (3, "Hafen")], &[("13701", "3")]);
+        let bus = depot("Sued", &[(1, "Rathaus")], &[]);
+        let find = |now: &Hof, others: Vec<Hof>| {
+            trip_in_depots(Some(now), others.into_iter(), "137", "Hafen", &[])
+        };
+        let (file, ti) = find(&bus, vec![other(), right()]).unwrap();
+        assert_eq!((file.unwrap().name.as_str(), ti), ("Nord", 1));
+        // the bus's own is kept when it has the destination, and none is made up
+        assert_eq!(find(&other(), vec![right()]), Some((None, 0)));
+        assert_eq!(find(&bus, vec![other()]), None);
+    }
+
+    #[test]
     fn encoded_prefixed_lines_find_their_routes() {
         let trip = |code: &str, name: &str, route: &str, line: &str| InfoTrip {
             code: code.into(),
@@ -1059,6 +1094,26 @@ pub fn trip_terminus(
         .and_then(|code| rows.iter().copied().find(|&i| hof.termini[i].code == code))
         .unwrap_or(first);
     Some((ti, route))
+}
+
+/// Where a trip ends ([`trip_terminus`]) in the depot file `now`, else in the first of the
+/// `others` with a route of its line there (`Some` with that file). Another file needs the
+/// route: a destination's name alone is found in many.
+pub fn trip_in_depots(
+    now: Option<&Hof>,
+    mut others: impl Iterator<Item = Hof>,
+    line: &str,
+    terminus: &str,
+    stops: &[&str],
+) -> Option<(Option<Hof>, usize)> {
+    let end = |h: &Hof| trip_terminus(h, line, terminus, stops);
+    if let Some((ti, _)) = now.and_then(end) {
+        return Some((None, ti));
+    }
+    others.find_map(|h| match end(&h) {
+        Some((ti, Some(_))) => Some((Some(h), ti)),
+        _ => None,
+    })
 }
 
 /// The line's number when its name does not begin with it but holds it as a word of its

@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The destination in one form** (Alt → *Destination*): the route number, the destination and the
+  depot file are chosen together, from lists with a search that open in the form, and *Select* sets
+  them all and closes it. *Read from the timetable* fills in the line and the destination of your
+  duty's trip; when the bus's depot file does not have them, the one that does is found.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.
