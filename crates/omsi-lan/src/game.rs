@@ -173,8 +173,8 @@ pub struct RemoteVehicle {
     car_synced: car_sync::Synced<f32>,
     car_synced_strings: car_sync::Synced<String>,
     animations: animation_sync::Animations,
-    /// Owner's timestamp currently used for the interpolated pose and animations.
-    draw_time: Option<f64>,
+    /// Owner's timestamp their model's animations are drawn at (`PoseTrack::animation_time`).
+    animation_time: Option<f64>,
     /// Subscription cookie, table hash, and welcome generation for owner-only textures.
     texture_subscription: Option<(u64, u32, u32)>,
     /// The steps since this bus's scripts last ran, and their time (`script_every`).
@@ -1264,7 +1264,7 @@ fn new_remote(
         car_synced: Default::default(),
         car_synced_strings: Default::default(),
         animations,
-        draw_time: None,
+        animation_time: None,
         texture_subscription: None,
         script_wait: (0, 0.0),
         string_names: None,
@@ -1294,7 +1294,7 @@ impl RemoteVehicle {
             animation_gap * 2.0 + 0.02
         };
         let pose = self.track.interpolated();
-        self.draw_time = self.track.draw_time;
+        self.animation_time = self.track.animation_time;
         pose
     }
 }
@@ -1538,12 +1538,12 @@ fn drive_remote(rv: &mut RemoteVehicle, pose: &Pose, dt: f32, exact: bool, every
         priority_warning: false,
         engine_off: false,
     };
-    // Pin model animation inputs at the pose's playback time. The raw variable
+    // Pin model animation inputs at their playback time. The raw variable
     // updates must not overwrite interpolated doors and moving parts again.
     pinned.extend(rv.synced.iter().map(|(id, v)| {
         (
             *id as VarId,
-            rv.animations.value(*id, rv.draw_time).unwrap_or(*v),
+            rv.animations.value(*id, rv.animation_time).unwrap_or(*v),
         )
     }));
     // Pose strings remain a fallback until the full value arrives. Pin them too, so

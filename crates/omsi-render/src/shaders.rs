@@ -507,6 +507,7 @@ mod tests {
     /// And no cabin lamps on the snow on a pane (#4965).
     /// And a road pulled no harder from high above.
     /// And a mirror's glass as bright as the street in it.
+    /// And the classic picture's frost white by day.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     /// And the daylight through the saloon's windows, and its lamps' light off the lining.
@@ -516,7 +517,7 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (204887, 9394618960406645316));
+        assert_eq!((scene.len(), fnv1a(&scene)), (205187, 14651987812460819349));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (174759, 12757762893459288165)

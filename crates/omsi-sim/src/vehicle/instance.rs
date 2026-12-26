@@ -352,6 +352,7 @@ impl VehicleInstance {
         };
         instance.declare_trolley_vars();
         instance.init_pantograph();
+        instance.set_livery_pages(instance.host.paint_scheme.flatten());
         instance
     }
 
@@ -595,6 +596,7 @@ impl VehicleInstance {
         }
         self.host.paint_scheme = Some(scheme);
         self.apply_paint_vars(scheme);
+        self.set_livery_pages(scheme);
     }
 
     /// Set `name` to `v` and keep it over the paint scheme's own value (`--setvar`). A scheme

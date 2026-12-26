@@ -396,19 +396,22 @@ fn sound_events_relay_between_clients_and_host_ai_without_echo_or_spoofing() {
         values: Vec::new(),
         ..tl.clone()
     };
-    a.publish_sound(tl.clone());
-    a.publish_sound(tf.clone());
+    a.publish_sound(tl.clone(), None);
+    a.publish_sound(tf.clone(), None);
     let ai = sounds::Event {
         ai: 77,
         trigger: "horn".into(),
         ..tl.clone()
     };
-    host.publish_sound(ai.clone());
+    host.publish_sound(ai.clone(), None);
     // A client cannot originate AI events.
-    b.publish_sound(sounds::Event {
-        ai: 88,
-        ..tl.clone()
-    });
+    b.publish_sound(
+        sounds::Event {
+            ai: 88,
+            ..tl.clone()
+        },
+        None,
+    );
     pump(&mut [&mut host, &mut a, &mut b], &poses, 40, |_| false);
     let hs = host.take_sounds();
     let as_ = a.take_sounds();
@@ -443,6 +446,38 @@ fn sound_events_relay_between_clients_and_host_ai_without_echo_or_spoofing() {
 }
 
 #[test]
+fn a_sound_goes_only_to_the_players_near_its_vehicle() {
+    let mut host = LanSession::host(0, "host", world("m"), true).unwrap();
+    let port = host.local_addr().unwrap().port().to_string();
+    let mut a = LanSession::join(&port, "a", world("m"), Duration::from_secs(1)).unwrap();
+    let mut b = LanSession::join(&port, "b", world("m"), Duration::from_secs(1)).unwrap();
+    // b drives 5 km from the two others
+    let poses = [pose(1.0), pose(2.0), pose(5000.0)];
+    pump(&mut [&mut host, &mut a, &mut b], &poses, 80, |s| {
+        s.iter()
+            .all(|s| s.peers.len() == 2 && s.peers.values().all(|p| p.pose.has_vehicle()))
+    });
+    let sound = |ai: u64, trigger: &str| sounds::Event {
+        ai,
+        bus: "Vehicles/x.bus".into(),
+        trigger: trigger.into(),
+        file: None,
+        values: vec![],
+    };
+    a.publish_sound(sound(0, "door"), Some([2.0, 2.0, 3.0]));
+    host.publish_sound(sound(77, "horn"), Some([10.0, 2.0, 3.0]));
+    host.publish_sound(sound(78, "bell"), Some([5010.0, 2.0, 3.0]));
+    pump(&mut [&mut host, &mut a, &mut b], &poses, 40, |_| false);
+    let heard = |s: &mut LanSession| {
+        let all = s.take_sounds();
+        all.into_iter().map(|s| s.event.trigger).collect::<Vec<_>>()
+    };
+    assert_eq!(heard(&mut host), ["door"]);
+    assert_eq!(heard(&mut a), ["horn"]);
+    assert_eq!(heard(&mut b), ["bell"]);
+}
+
+#[test]
 fn restarting_host_replaces_retained_versions_and_rejects_old_session_packets() {
     let mut host = LanSession::host(0, "host", world("m"), true).unwrap();
     host.plain = true;
@@ -469,7 +504,7 @@ fn restarting_host_replaces_retained_versions_and_rejects_old_session_packets() 
         file: None,
         values: vec![],
     };
-    host.publish_sound(sound("old"));
+    host.publish_sound(sound("old"), None);
     let old_sound = host.sounds.tick(PROTOCOL as u8, 1, 0.2).remove(0);
     pump(&mut [&mut host, &mut client], &poses, 40, |_| false);
     assert_eq!(client.take_sounds().len(), 1);
@@ -524,7 +559,7 @@ fn restarting_host_replaces_retained_versions_and_rejects_old_session_packets() 
         .unwrap();
     // The same obsolete connection credential is rejected in the reverse direction.
     client.socket.send_to(&stale, addr).unwrap();
-    host.publish_sound(sound("fresh"));
+    host.publish_sound(sound("fresh"), None);
     host.send_vars(99, &[], &[], &[0], &["fresh".into()], 0.2);
     host.send_var_schema(99, "fresh schema", 0.2);
     client.tick(0.1, &poses[1]);

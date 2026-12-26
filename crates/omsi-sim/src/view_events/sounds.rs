@@ -71,7 +71,7 @@ impl CarSound {
 impl crate::ai_traffic::TrafficSim {
     /// The cars as their sounds read them now, into `out` (see [`SoundFrame`]): those within
     /// `within` m of `listener` and not `riding` are heard - their fired triggers are taken
-    /// (they wait in the car while it is not heard) and the road's state `street_cond` is
+    /// (what one out of earshot fired is not heard later) and the road's state `street_cond` is
     /// given to them (`StreetCond`) before their variables are copied. The horns sounded since
     /// the last time are taken too.
     pub fn snapshot_sounds(
@@ -121,6 +121,11 @@ impl crate::ai_traffic::TrafficSim {
                     start,
                     len: out.parts.len() as u32 - start,
                 };
+                v.drop_part_sounds();
+            } else if riding == Some(c.id) {
+                v.drop_part_sounds();
+            } else {
+                v.drop_fired_sounds();
             }
             out.cars.push(car);
         }

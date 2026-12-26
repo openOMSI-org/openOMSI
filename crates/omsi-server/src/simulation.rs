@@ -113,10 +113,7 @@ impl CpuSimulation {
         self.people.voice_lines.clear();
         self.people.footfalls.clear();
         for car in &mut self.traffic.cars {
-            let host = &mut car.vehicle.host;
-            host.fired_triggers.clear();
-            host.fired_trigger_vars.clear();
-            host.fired_file_triggers.clear();
+            car.vehicle.drop_fired_sounds();
         }
     }
 }
