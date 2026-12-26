@@ -16,9 +16,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Put the panels where you want them** (computers): *Settings → General → Information on screen →
   Arrange the on-screen panels* lets the mouse move the information bar, the next stops, the frame
   rate and the navigator anywhere, and change their size. Backspace puts everything back.
-- **The performance panel costs far less**: with every panel shown, the *Detailed* view takes about a
-  third of the processor time it took, the *Compact* one less than half. Its figures now change twice
-  a second.
+- **The performance panel costs less**: with every panel shown, its *Detailed* view takes less than
+  half the processor time it took. Its figures now change twice a second.
+- **Daylight comes into the bus through its windows** (Enhanced): seats, floor and ceiling are lit
+  by the window beside them instead of evenly everywhere, so the saloon has depth and patches of sun
+  stand out. At night the saloon's lamps also light what faces away from them, and seat backs are no
+  longer nearly black.
+- **Nights are easier to see** (Enhanced): the street between the lamps no longer sinks into black.
+  Daylight is unchanged, and *Night brightness* still adds to it.
 - **AMD FSR 4 upscaling** (experimental, Windows, Radeon RX 6000 and newer and some Ryzen AI chips):
   *Settings → Graphics → Upscaling* now offers *AMD FSR 4* beside *AMD FSR 3*, on DirectX 12 and
   Vulkan. FSR 4 looks better, FSR 3 is faster. The frame rate's corner names the one that runs. On
@@ -369,6 +374,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Headlights that light the road, without pulsing**, in *Vanilla*, *Vanilla+* and the light mode:
+  the pool in front of your bus no longer swells and fades every ten metres of a straight road, and
+  buses with the lamp at their very front (Mercedes C2, Volvo 7900, MAN Lion's City) no longer have
+  a dark road right ahead of them.
 - **Shadows inside the bus with DLSS, FSR 3 or MetalFX** and ray tracing: the floor, the seats and
   other parts behind a window pane keep their fine shadows, instead of losing them or getting coarse
   ones from some views (#3809).

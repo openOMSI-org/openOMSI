@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (170950, 11365402879843907945)
+            (173664, 17805053914098136199)
         );
     }
 
@@ -422,7 +422,7 @@ mod tests {
     /// occlusion, the bounced light and the lightning's light, and the sun's share through the clouds' shadow field, and the cube maps of lamps that shine every way, and the wet roads' and the water's traced reflection), and the textures read with FSR 1's mip bias, `camera.lod`,
     /// and a script's screen never taken for a pane (#2927), and the lamp tiles' taps in loops of fixed bounds,
     /// and the colour/mask-only headset entry point, and a self-lit blended layer's alpha giving
-    /// Omsi.exe's encoded mix, and the vertex-lit Direct3D headlight excluding its own vehicle,
+    /// Omsi.exe's encoded mix, and the Direct3D headlight per pixel, its own vehicle excluded,
     /// and the traced sample read once for FXC, the road glare in its own uniform lane,
     /// and the detail grain's octaves left out where faded, and the instance's parameters
     /// handed to the fragments flat (#1488), no lamp glint on a face seen from behind, no sun glint on a face seen from behind (#3359), and an unswitched night map's gain capped (#3362),
@@ -492,16 +492,17 @@ mod tests {
     /// And a mirror's glass as bright as the street in it.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
+    /// And the daylight through the saloon's windows, and its lamps' light off the lining.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (204738, 8460203847042948216));
+        assert_eq!((scene.len(), fnv1a(&scene)), (203902, 6892560663631957871));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (170950, 11365402879843907945)
+            (173664, 17805053914098136199)
         );
     }
 
