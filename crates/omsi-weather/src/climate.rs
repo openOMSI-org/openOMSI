@@ -33,7 +33,7 @@ impl ClimateStats {
             const CLIMATE_CFG: &'static str = "openomsi_climate.cfg";
             const CLIMATE_CACHE_CFG: &'static str = "openomsi_climate_cache.cfg";
             omsi_cfg::find_in_roots(&rel.join(CLIMATE_CFG).to_string_lossy())
-                .map(|x| x.1)
+                .map(|x| x.1.parent().unwrap().join(CLIMATE_CACHE_CFG))
                 .unwrap_or_else(|| dir.join(CLIMATE_CACHE_CFG))
         })
     }
