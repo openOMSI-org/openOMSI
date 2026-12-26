@@ -237,7 +237,7 @@ struct ProfilePage: View {
                     SelectField(options: store.snapshot.profiles.map { (value: $0, label: $0) }, selection: store.snapshot.config.profile, onChange: { store.act("profile", ["name": $0]) }, placeholder: "Choose a driver")
                     Button { confirmDelete = true } label: { Image(systemName: "trash") }.buttonStyle(.destructive).help("Delete this driver")
                         .disabled(store.snapshot.config.profile.isEmpty)
-                        .confirmationDialog("Delete this driver?", isPresented: $confirmDelete) {
+                        .confirm("Delete this driver?", isPresented: $confirmDelete) {
                             Button("Delete", role: .destructive) { store.act("profile_delete", ["name": store.snapshot.config.profile]) }
                         } message: {
                             Text(tr("The personnel file of {name} is deleted with all its figures.", ["name": store.snapshot.config.profile]))
@@ -440,9 +440,9 @@ struct GamesPage: View {
                 try? await Task.sleep(for: .seconds(2))
             }
         }
-        .confirmationDialog("Stop this game?", isPresented: Binding(get: { stopPid != nil }, set: { if !$0 { stopPid = nil } })) {
-            Button("Stop", role: .destructive) { if let p = stopPid { store.act("stop", ["pid": p]) }; stopPid = nil }
-        } message: {
+        .confirm("Stop this game?", item: $stopPid) { p in
+            Button("Stop", role: .destructive) { store.act("stop", ["pid": p]) }
+        } message: { _ in
             Text("The game ends as if Escape and Quit were chosen; an unsaved session is lost.")
         }
     }
@@ -506,7 +506,7 @@ struct ModsPage: View {
         .onAppear { store.act("mods") }
         .onDrop(of: dropTypes, isTargeted: $dropOver, perform: drop)
         .fileImporter(isPresented: $choosingHofs, allowedContentTypes: [UTType(filenameExtension: "hof") ?? .data], allowsMultipleSelection: true, onCompletion: addHofs)
-        .confirmationDialog("Delete this mod?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { m in
+        .confirm("Delete this mod?", item: $removing) { m in
             Button("Delete", role: .destructive) { store.act("mod_remove", ["id": m.id]) }
         } message: { m in
             Text(tr("{name} and its files are deleted from the content folder. Switch it off instead to keep it.", ["name": m.name]))
@@ -832,6 +832,7 @@ struct SetupPage: View {
                     if !store.snapshot.data_dir.isEmpty {
                         Button { NSWorkspace.shared.open(URL(fileURLWithPath: store.snapshot.data_dir)) } label: { Label("Open the settings folder", systemImage: "folder") }.buttonStyle(.secondary)
                     }
+                    Button { store.onboarding = true } label: { Label("Start the setup assistant", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }.buttonStyle(.secondary)
                     #endif
                 }
             }

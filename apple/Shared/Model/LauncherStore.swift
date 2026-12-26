@@ -113,6 +113,10 @@ final class LauncherStore {
         if snapshot.root_ok == false { page = .setup }
         #if os(iOS)
         onboarding = ready && !snapshot.root_ok && snapshot.config.root.isEmpty
+        #else
+        if ready, !UserDefaults.standard.bool(forKey: "onboarded"), let st = try? Bridge.api(JSON.self, "auto_setup_status") {
+            onboarding = st["new_player"]?.bool == true && st["done"]?.bool != true
+        }
         #endif
         debugScript()
     }

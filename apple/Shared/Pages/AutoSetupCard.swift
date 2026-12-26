@@ -100,14 +100,17 @@ struct AutoSetupFirstTime: ViewModifier {
 
 struct AutoSetupSheet: View {
     @Environment(LauncherStore.self) private var store
+    /// The first start's stop, from 1: it shows the way itself, and the summary after.
+    var stop: Binding<Int>?
     var close: () -> Void
-    @State private var step = 0
+    @State private var ownStep = 0
     @State private var measured = false
     @State private var found: JSON?
     @State private var plans: JSON?
     @State private var look = "balanced"
     @State private var drive = ""
     @State private var style = ""
+    @State private var fresh = false
     @State private var busy = false
 
     #if os(iOS)
@@ -116,6 +119,15 @@ struct AutoSetupSheet: View {
     private static let steps = ["look", "drive", "style", "end"]
     #endif
 
+    private var step: Int {
+        get { stop.map { $0.wrappedValue - 1 } ?? ownStep }
+        nonmutating set { if let stop { stop.wrappedValue = newValue + 1 } else { ownStep = newValue } }
+    }
+
+    private var question: Font { stop == nil ? .inter(15, .semibold) : .inter(26, .bold) }
+
+    private var keep: [SetupChoice] { fresh ? [] : [SetupChoice.keep] }
+
     private var wishes: [String: Any] {
         ["look": look, "drive": drive.isEmpty ? NSNull() : drive, "style": style.isEmpty ? NSNull() : style]
     }
@@ -123,31 +135,33 @@ struct AutoSetupSheet: View {
     var body: some View {
         let now = Self.steps[step]
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Set up my game").font(.inter(17, .semibold))
-                Spacer()
-                Button(action: close) { Image(systemName: "xmark") }
-                    .buttonStyle(.secondary).disabled(busy).accessibilityLabel(Text("Close"))
-            }
-            HStack(spacing: 6) {
-                ForEach(Self.steps.indices, id: \.self) { i in
-                    Capsule().fill(i < step ? Theme.ok : i == step ? Theme.accent : Theme.surface3).frame(height: 4)
+            if stop == nil {
+                HStack {
+                    Text("Set up my game").font(.inter(17, .semibold))
+                    Spacer()
+                    Button(action: close) { Image(systemName: "xmark") }
+                        .buttonStyle(.secondary).disabled(busy).accessibilityLabel(Text("Close"))
                 }
+                HStack(spacing: 6) {
+                    ForEach(Self.steps.indices, id: \.self) { i in
+                        Capsule().fill(i < step ? Theme.ok : i == step ? Theme.accent : Theme.surface3).frame(height: 4)
+                    }
+                }
+                .accessibilityHidden(true)
             }
-            .accessibilityHidden(true)
             Scroll {
                 VStack(alignment: .leading, spacing: 10) {
                     switch now {
                     case "look":
-                        Text("What matters most to you?").font(.inter(15, .semibold))
+                        Text("What matters most to you?").font(question)
                         computer
                         choices(SetupChoice.looks, $look, levels: true)
                     case "drive":
-                        Text("What do you drive with?").font(.inter(15, .semibold))
-                        choices(SetupChoice.drives + [SetupChoice.keep], $drive)
+                        Text("What do you drive with?").font(question)
+                        choices(SetupChoice.drives + keep, $drive)
                     case "style":
-                        Text("How do you like to drive?").font(.inter(15, .semibold))
-                        choices(SetupChoice.styles + [SetupChoice.keep], $style)
+                        Text("How do you like to drive?").font(question)
+                        choices(SetupChoice.styles + keep, $style)
                     default:
                         Text("Your settings").font(.inter(15, .semibold))
                         if let plan = plans?[look] { summary(plan) }
@@ -156,18 +170,22 @@ struct AutoSetupSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack {
-                Spacer()
-                if step > 0 { Button("Back") { step -= 1 }.buttonStyle(.secondary).disabled(busy) }
-                if now == "end" {
+                if stop == nil { Spacer() }
+                if step > 0 || stop != nil { Button("Back") { step -= 1 }.buttonStyle(.secondary).disabled(busy) }
+                if stop != nil {
+                    Spacer()
+                    Button("Next") { if now == "style" { apply() } else { step += 1 } }
+                        .buttonStyle(.launcher(.primary, big: true)).disabled(busy || plans == nil)
+                } else if now == "end" {
                     Button("Use these settings", action: apply).buttonStyle(.primary).disabled(busy || plans == nil)
                 } else {
                     Button("Next") { step += 1 }.buttonStyle(.primary).disabled(plans == nil)
                 }
             }
         }
-        .padding(20)
+        .padding(stop == nil ? 20 : 24)
         .frame(minWidth: 300, idealWidth: 560, minHeight: 300, idealHeight: 520)
-        .background(Theme.surface.ignoresSafeArea())
+        .background((stop == nil ? Theme.surface : .clear).ignoresSafeArea())
         .task { await measure() }
         .task(id: [measured ? "1" : "", drive, style]) {
             guard measured else { return }
@@ -190,7 +208,7 @@ struct AutoSetupSheet: View {
     }
 
     private func choices(_ list: [SetupChoice], _ value: Binding<String>, levels: Bool = false) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 8)], spacing: 8) {
+        LazyVGrid(columns: [stop == nil ? GridItem(.adaptive(minimum: 250), spacing: 8) : GridItem()], spacing: 8) {
             ForEach(list) { c in
                 let on = c.id == value.wrappedValue
                 Button { value.wrappedValue = c.id } label: {
@@ -213,7 +231,7 @@ struct AutoSetupSheet: View {
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(on ? Theme.accent : .clear, lineWidth: 2))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.padPlain)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -256,6 +274,11 @@ struct AutoSetupSheet: View {
             look = w["look"]?.string ?? look
             drive = w["drive"]?.string ?? ""
             style = w["style"]?.string ?? ""
+        } else if known?["new_player"]?.bool == true {
+            // (nothing of their own to keep yet)
+            fresh = true
+            if drive.isEmpty, Self.steps.contains("drive") { drive = "keyboard" }
+            if style.isEmpty { style = "omsi" }
         }
         found = known?["computer"]
         measured = true
