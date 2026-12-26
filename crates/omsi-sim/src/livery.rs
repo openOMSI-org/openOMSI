@@ -54,7 +54,7 @@ impl PlayerLivery {
     }
 }
 
-impl crate::PaintScheme {
+impl crate::vehicle::PaintScheme {
     /// openOMSI's own test bus livery: for the player and for a depot list that names it. The
     /// random traffic of a map set in 1989 does not wear it.
     pub fn only_when_named(&self) -> bool {
