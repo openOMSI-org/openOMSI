@@ -184,6 +184,8 @@ pub(super) fn bones(
     }
     // OMSI_TRACE_PAX records the deformed ankles rather than the untouched spawn markers.
     st.ankles = posed.ankle;
+    // (before the phone or book is put in the hand)
+    keep_seated_arms_inside(p, ty, st.glide, buses, &mut posed.bones);
     st.worn.look_at(p.id, ty, pose, &posed.bones);
     posed.bones
 }
@@ -219,13 +221,13 @@ pub(super) fn keep_seated_arms_inside(
     p: &PersonFrame,
     ty: &omsi_sim::human::HumanType,
     glide: Vec3,
-    buses: &[omsi_sim::people::cabin::BusNow],
+    buses: &HashMap<BusId, &omsi_sim::people::cabin::BusNow>,
     bones: &mut [Affine3A; SLOTS],
 ) {
     let (Place::Bus(id, at), omsi_sim::human::Activity::Sit) = (p.place, p.facts.activity) else {
         return;
     };
-    let Some(bus) = buses.iter().find(|b| b.id == id) else {
+    let Some(bus) = buses.get(&id) else {
         return;
     };
     // (the section they sit in: a trailer has a box of its own)

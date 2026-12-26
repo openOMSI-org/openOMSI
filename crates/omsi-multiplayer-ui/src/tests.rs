@@ -197,6 +197,7 @@ fn every_line_of_a_player_page_reaches_the_game() {
         tour: String::new(),
         aboard: Some(1),
         online_secs: 60,
+        voice_muted: false,
         admin: None,
     };
     for action in [
