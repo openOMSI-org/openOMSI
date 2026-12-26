@@ -132,6 +132,11 @@ impl EngineRenderer {
     }
 
     #[cfg(test)]
+    pub(crate) fn node_count(&self) -> usize {
+        self.call(|c| c.st.borrow().dom.nodes.len()).unwrap_or(0)
+    }
+
+    #[cfg(test)]
     pub(crate) fn by_id(&self, id: &str) -> Option<usize> {
         let id = id.to_string();
         self.call(move |c| c.st.borrow().dom.by_id(&id)).flatten()

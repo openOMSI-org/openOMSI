@@ -1,26 +1,45 @@
 const DOT = 8, WIDTH = 115, ROWS = 16, TICK = 40;
 
-const glyph = (x, [gx, gy, w]) =>
-  `<i style="left:${x * DOT}px;width:${w * DOT}px;background-position:-${gx * DOT}px -${gy * DOT}px"></i>`;
-
-// strings in the dots of a font, pictures of glyphs.js by [name], side by side: { html, w }
+// strings in the dots of a font, pictures of glyphs.js by [name], side by side:
+// { glyphs: [[x, glyph]], w }
 function draw(font, ...parts) {
-  let html = '', x = 0;
+  const glyphs = [];
+  let x = 0;
   for (const part of parts) {
     if (x) x += 5;
     if (Array.isArray(part)) {
-      html += glyph(x, GLYPHS[part[0]]);
+      glyphs.push([x, GLYPHS[part[0]]]);
       x += GLYPHS[part[0]][2];
       continue;
     }
     for (const c of part) {
       const g = GLYPHS[font][c] || GLYPHS[font][c.toUpperCase()];
-      if (g) html += glyph(x, g);
+      if (g) glyphs.push([x, g]);
       x += g ? g[2] + 1 : 3;
     }
     x -= 1;
   }
-  return { html, w: Math.max(x, 0) };
+  return { glyphs, w: Math.max(x, 0) };
+}
+
+// a row of glyphs whose elements are used again for the next text: the game keeps every
+// element a page ever made, so a page that writes new ones all day fills the memory
+class Row {
+  constructor(el) {
+    this.el = el;
+    this.style = el.style;
+    this.cells = [];
+  }
+
+  show(glyphs) {
+    glyphs.forEach(([x, [gx, gy, w]], i) => {
+      const cell = this.cells[i] || (this.cells[i] = this.el.appendChild(document.createElement('i')));
+      cell.style.left = x * DOT + 'px';
+      cell.style.width = w * DOT + 'px';
+      cell.style.backgroundPosition = `-${gx * DOT}px -${gy * DOT}px`;
+    });
+    for (let i = glyphs.length; i < this.cells.length; i++) this.cells[i].style.width = '0px';
+  }
 }
 
 const LOGO = draw('mid', ['logo']);
@@ -72,7 +91,7 @@ class Strip {
   constructor(id) {
     this.clip = document.getElementById(id);
     this.clip.innerHTML = '<div class="strip"></div><div class="strip"></div>';
-    [this.shown, this.next] = [this.clip.children[0], this.clip.children[1]];
+    [this.shown, this.next] = [new Row(this.clip.children[0]), new Row(this.clip.children[1])];
     this.wait = 0;
   }
 
@@ -81,7 +100,8 @@ class Strip {
     this.room = end - x;
     this.clip.style.left = x * DOT + 'px';
     this.clip.style.width = this.room * DOT + 'px';
-    this.shown.innerHTML = this.next.innerHTML = '';
+    this.shown.show([]);
+    this.next.show([]);
     this.wait = 0;
     this.scene = scenes && this.play(scenes(this.room));
   }
@@ -100,8 +120,8 @@ class Strip {
   }
 
   // up from below, pushing the old text out
-  *roll({ html, w }) {
-    this.next.innerHTML = html;
+  *roll({ glyphs, w }) {
+    this.next.show(glyphs);
     this.next.style.left = this.middle(w) * DOT + 'px';
     for (let y = ROWS; y >= 0; y -= 2) {
       this.next.style.top = y * DOT + 'px';
@@ -112,8 +132,8 @@ class Strip {
   }
 
   // a running text
-  *run({ html, w }) {
-    this.place(html);
+  *run({ glyphs, w }) {
+    this.place(glyphs);
     for (let x = this.room; x >= -w; x--) {
       this.next.style.left = x * DOT + 'px';
       yield 1;
@@ -122,15 +142,15 @@ class Strip {
   }
 
   // a little bus drives through and leaves the text behind it
-  *tow({ html, w }) {
+  *tow({ glyphs, w }) {
     const bus = GLYPHS.bus, to = this.middle(w), gap = 6;
-    this.place(html + glyph(w + gap, bus));
+    this.place([...glyphs, [w + gap, bus]]);
     for (let x = -w - gap - bus[2]; x < to; x += 1) {
       this.next.style.left = x * DOT + 'px';
       yield 1;
     }
     this.next.style.left = to * DOT + 'px';
-    const driver = this.next.lastChild;
+    const driver = this.next.cells[glyphs.length];
     for (let x = w + gap; to + x <= this.room; x++) {
       driver.style.left = x * DOT + 'px';
       yield 1;
@@ -138,15 +158,15 @@ class Strip {
     this.swap();
   }
 
-  place(html) {
-    this.shown.innerHTML = '';
-    this.next.innerHTML = html;
+  place(glyphs) {
+    this.shown.show([]);
+    this.next.show(glyphs);
     this.next.style.top = '0px';
   }
 
   swap() {
     [this.shown, this.next] = [this.next, this.shown];
-    this.next.innerHTML = '';
+    this.next.show([]);
   }
 
   tick() {
@@ -159,7 +179,7 @@ class Strip {
 const LINE_END = 28, SIDE_TEXT = 30;
 const front = new Strip('front'), side = new Strip('side'), rear = new Strip('rear');
 const strips = [front, side, rear];
-const lineEl = document.getElementById('line');
+const lineRow = new Row(document.getElementById('line'));
 let now;
 
 omsi.update = ({ vehicle }) => {
@@ -172,7 +192,7 @@ omsi.update = ({ vehicle }) => {
   const special = destination ? (SPECIAL.find(([words]) => words.test(destination)) || [])[1] : 'idle';
   const number = draw('line', on && !special ? line : '');
   const text = on && ((room) => (special ? scenesFor(room)[special] : trip(room, destination)));
-  lineEl.innerHTML = number.html;
+  lineRow.show(number.glyphs);
   front.start(number.w ? number.w + 5 : 0, WIDTH, text);
   side.start(SIDE_TEXT, WIDTH, text);
   side.wait = 60;
