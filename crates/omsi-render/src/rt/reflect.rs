@@ -44,6 +44,7 @@ pub(super) fn denoise_pipelines(
                 count: None,
             },
             texture_entry(14, unfilt),
+            texture_entry(16, unfilt),
         ],
     });
     let denoise_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -192,7 +193,7 @@ impl Renderer {
                 half,
                 ReflTargets {
                     raw: mk("rt reflection rays"),
-                    meta: mk("rt reflection surfaces"),
+                    meta: [mk("rt reflection surfaces"), mk("rt reflection surfaces")],
                     hist: [mk("rt reflection history"), mk("rt reflection history")],
                     moments: [mk("rt reflection moments"), mk("rt reflection moments")],
                     a: mk("rt reflection filter"),
@@ -291,7 +292,7 @@ impl Renderer {
                 gbuf[0].1.clone(),
                 gbuf[1].1.clone(),
                 raw.clone(),
-                rtg.meta.clone(),
+                rtg.meta[0].clone(),
                 rtg.a.clone(),
                 hdr.view.clone(),
                 probe.view.clone(),
@@ -299,22 +300,26 @@ impl Renderer {
             ],
         );
         if rt.refl_groups.as_ref().is_none_or(|g| g.0 != key) {
-            rt.refl_groups = Some((
-                key,
+            let per_refl = |p: usize| {
                 [
-                    group(raw, &hdr.view, dummy, &rtg.meta, dummy),
-                    group(&rt.spare[0], dummy, &rtg.a, &rt.spare[1], &rtg.meta),
-                ],
-            ));
+                    group(raw, &hdr.view, dummy, &rtg.meta[p], dummy),
+                    group(&rt.spare[0], dummy, &rtg.a, &rt.spare[1], &rtg.meta[p]),
+                ]
+            };
+            rt.refl_groups = Some((key, [per_refl(0), per_refl(1)]));
         }
-        let [trace_bg, composite_bg] = &rt.refl_groups.as_ref().expect("made above").1;
+        let parity = (rt.frame % 2) as usize;
+        let [trace_bg, composite_bg] = &rt.refl_groups.as_ref().expect("made above").1[parity];
         // The denoiser's passes (rt_denoise.wgsl): the temporal one by this frame's parity
-        // (last frame's history in, this frame's out), then the three a-trous ones.
-        let dgroup = |cur: &wgpu::TextureView,
+        // (last frame's history and surface meta in, this frame's out), then the three a-trous
+        // passes (reading this frame's temporal history age via binding 16).
+        let dgroup = |meta: &wgpu::TextureView,
+                      cur: &wgpu::TextureView,
                       prev: &wgpu::TextureView,
                       prev_m: &wgpu::TextureView,
                       out: &wgpu::TextureView,
-                      out_m: &wgpu::TextureView| {
+                      out_m: &wgpu::TextureView,
+                      prev_meta: &wgpu::TextureView| {
             let view = |binding, v| wgpu::BindGroupEntry {
                 binding,
                 resource: wgpu::BindingResource::TextureView(v),
@@ -327,7 +332,7 @@ impl Renderer {
                         binding: 0,
                         resource: rt.params.as_entire_binding(),
                     },
-                    view(5, &rtg.meta),
+                    view(5, meta),
                     view(6, cur),
                     view(7, prev),
                     view(8, prev_m),
@@ -342,6 +347,7 @@ impl Renderer {
                         }),
                     },
                     view(14, motion),
+                    view(16, prev_meta),
                 ],
             })
         };
@@ -349,7 +355,7 @@ impl Renderer {
             rt.bind_gen,
             vec![
                 raw.clone(),
-                rtg.meta.clone(),
+                rtg.meta[0].clone(),
                 rtg.hist[0].clone(),
                 rtg.moments[0].clone(),
                 rtg.a.clone(),
@@ -357,21 +363,18 @@ impl Renderer {
             ],
         );
         if rt.denoise_groups.as_ref().is_none_or(|g| g.0 != dkey) {
-            let (h, m, sp) = (&rtg.hist, &rtg.moments, &rt.spare[2]);
-            rt.denoise_groups = Some((
-                dkey,
+            let (h, m, mt, sp) = (&rtg.hist, &rtg.moments, &rtg.meta, &rt.spare[2]);
+            let per = |p: usize| {
                 [
-                    dgroup(raw, &h[1], &m[1], &h[0], &m[0]),
-                    dgroup(raw, &h[0], &m[0], &h[1], &m[1]),
-                    dgroup(&h[0], raw, &m[0], &rtg.a, sp),
-                    dgroup(&h[1], raw, &m[1], &rtg.a, sp),
-                    dgroup(&rtg.a, raw, &m[0], &rtg.b, sp),
-                    dgroup(&rtg.b, raw, &m[0], &rtg.a, sp),
-                ],
-            ));
+                    dgroup(&mt[p], raw, &h[1 - p], &m[1 - p], &h[p], &m[p], &mt[1 - p]),
+                    dgroup(&mt[p], &h[p], raw, &m[p], &rtg.a, sp, &h[p]),
+                    dgroup(&mt[p], &rtg.a, raw, &m[p], &rtg.b, sp, &h[p]),
+                    dgroup(&mt[p], &rtg.b, raw, &m[p], &rtg.a, sp, &h[p]),
+                ]
+            };
+            rt.denoise_groups = Some((dkey, [per(0), per(1)]));
         }
-        let dg = &rt.denoise_groups.as_ref().expect("made above").1;
-        let parity = (rt.frame % 2) as usize;
+        let dg = &rt.denoise_groups.as_ref().expect("made above").1[parity];
         {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("rt reflections"),
@@ -402,10 +405,10 @@ impl Renderer {
             let (gx, gy) = (half.0.div_ceil(8), half.1.div_ceil(8));
             let stride = rt.step_stride as u32;
             pass.set_pipeline(&rt.temporal_refl);
-            pass.set_bind_group(0, &dg[parity], &[0]);
+            pass.set_bind_group(0, &dg[0], &[0]);
             pass.dispatch_workgroups(gx, gy, 1);
             pass.set_pipeline(&rt.atrous);
-            for (bg, offset) in [(&dg[2 + parity], 0), (&dg[4], stride), (&dg[5], 2 * stride)] {
+            for (bg, offset) in [(&dg[1], 0), (&dg[2], stride), (&dg[3], 2 * stride)] {
                 pass.set_bind_group(0, bg, &[offset]);
                 pass.dispatch_workgroups(gx, gy, 1);
             }

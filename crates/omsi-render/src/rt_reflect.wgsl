@@ -392,13 +392,11 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
     let packed_r = select(r_off, -(r_off + 1.0), sub.y != 0);
     textureStore(t_meta_out, hp, vec4<f32>(dist, packed_r, oct_encode(n)));
     var d = reflect(view, n);
-    // A rough surface (a satin panel, dry plaster) is no mirror: its rays follow the GGX lobe
-    // of its roughness, a new one every frame, which the denoiser averages over the frames and
-    // the pixels round it. What is smoother - a pane, a polished coat, a wet road, a puddle -
-    // takes the one ray along the mirror direction, blurred by its lobe afterwards
-    // (`GLOSSY_MIRROR`).
-    if (rough > GLOSSY_MIRROR) {
-        let hn = ggx_vndf(n, -view, rough, frame_noise(hp));
+    // Smoothly ramp from mirror direction (rough <= 0.20) to full stochastic GGX lobe
+    // (rough >= 0.32) so drying roads and PBR roughness transitions never show a hard cliff.
+    let glossy_k = smoothstep(0.20, 0.32, rough);
+    if (glossy_k > 0.0) {
+        let hn = ggx_vndf(n, -view, rough * glossy_k, frame_noise(hp));
         let dd = reflect(view, hn);
         if (dot(dd, n) > 0.01) {
             d = dd;
@@ -411,7 +409,7 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     // (a ray that leaves the scene takes the sky probe at a little of the lobe's blur: the
     // rays themselves spread it, the rest keeps the sky's stars and edges from crawling)
-    let sky_rough = select(rough, rough * 0.5, rough > GLOSSY_MIRROR);
+    let sky_rough = mix(rough, rough * 0.5, glossy_k);
     var l: vec3<f32>;
     // how far the ray went (the reprojection's mirror image is that far behind the surface);
     // far for the sky

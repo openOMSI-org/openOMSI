@@ -25,6 +25,9 @@
 // x the a-trous step (pixels), y 1 when the variance is the moments' (the first pass)
 @group(0) @binding(11) var<uniform> pass_step: vec4<f32>;
 @group(0) @binding(14) var t_motion: texture_2d<f32>;
+// temporal pass: previous frame's surface meta (dist, rough, oct normal); a-trous passes:
+// this frame's temporal output (frame age in .a) so fresh_l stays active across all steps.
+@group(0) @binding(16) var t_prev_meta: texture_2d<f32>;
 
 // The rays' grid: one per REFL_DIV x REFL_DIV pixels.
 override REFL_DIV: i32 = 1;
@@ -246,8 +249,9 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     let lmean = lm1 / cnt;
     let spatial_var = max(lm2 / cnt - lmean * lmean, 0.0);
     // Soft firefly suppression on glossy 1-spp rays before updating temporal moments.
+    let glossy_k = smoothstep(0.20, 0.32, rough);
     var cur_rgb = cur.rgb;
-    if (rough > GLOSSY_MIRROR && cnt >= 4.0) {
+    if (glossy_k > 0.0 && cnt >= 4.0) {
         let cl = luma(cur_rgb);
         let cap = lmean + 3.5 * sqrt(spatial_var) + 0.2 * lmean + 0.03;
         if (cl > cap) {
@@ -303,8 +307,15 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
                     let s = b + vec2<i32>(i, j);
                     if (all(s >= vec2<i32>(0)) && all(s < size)) {
                         let pm = textureLoad(t_prev_m, s, 0);
+                        let pmeta = textureLoad(t_prev_meta, s, 0);
                         let w = select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1);
-                        if (pm.z > 0.0 && abs(pm.z - ref_z) < ptol && w > 1e-3) {
+                        if (pm.z > 0.0
+                            && pmeta.x > 0.0
+                            && abs(pm.z - ref_z) < ptol
+                            && dot(oct_decode(pmeta.zw), n) > 0.75
+                            && abs(refl_unpack_rough(pmeta.y) - rough) < 0.25
+                            && w > 1e-3)
+                        {
                             hist += textureLoad(t_prev, s, 0) * w;
                             hist_m += pm.xy * w;
                             wsum += w;
@@ -319,11 +330,9 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
             }
         }
     }
-    // --- the blend: as many frames as the lobe needs (none for a mirror), the history held
-    // inside the box of this frame's rays (wider for a rough surface, whose rays scatter)
-    // (a ray along the mirror direction is the same every frame: nothing to average, and no
-    // history to trail behind what moves)
-    let most = select(1.0, mix(12.0, 32.0, smoothstep(GLOSSY_MIRROR, 0.5, rough)), rough > GLOSSY_MIRROR);
+    // --- the blend: smooth ramp across 0.20..0.32 from mirror (1 frame) to stochastic GGX
+    // (12..32 frames), avoiding any hard noise cliff on drying roads or PBR roughness maps.
+    let most = mix(1.0, mix(12.0, 32.0, smoothstep(0.25, 0.55, rough)), glossy_k);
     let count = min(select(0.0, hist.a, found > 0.5) + 1.0, most);
     let alpha = 1.0 / count;
     var c = cur_rgb;
@@ -392,13 +401,14 @@ fn cs_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
         var_c = refl_filtered_variance(q, size, iz_c, grad_iz, n, dist, rough);
     }
     let lc = luma(c.rgb);
-    let fresh_l = select(0.0, 0.35 * (1.0 - smoothstep(1.0, 4.0, c.a)), pass0);
+    let age = select(textureLoad(t_prev_meta, q, 0).a, c.a, pass0);
+    let fresh_l = (0.35 / sqrt(f32(step))) * (1.0 - smoothstep(1.0, 4.0, age));
     let inv_sigma_l = -1.0 / (4.0 * sqrt(max(var_c, 0.0)) + 0.04 * max(lc, 0.0) + fresh_l + 1e-3);
     let inv_ptol = -1.0 / (0.015 * dist + 0.04);
     let inv_2r2 = -0.5 / (radius * radius);
     let step2 = f32(step * step);
     let z_cut = 0.2 * dist + 0.5;
-    let glossy = rough > GLOSSY_MIRROR;
+    let glossy_k = smoothstep(0.20, 0.32, rough);
     let k = array<f32, 2>(0.5, 0.25);
     var sum = vec3<f32>(0.0);
     var vsum = 0.0;
@@ -424,8 +434,8 @@ fn cs_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
             let pdist = select(refl_plane_dist(dist, ms.x, iz_c, grad_iz, vec2<f32>(f32(i * step), f32(j * step))), 0.0, is_center);
             let r2 = f32(i * i + j * j) * step2;
             var ex = r2 * inv_2r2 + pdist * inv_ptol + abs(refl_unpack_rough(ms.y) - rough) * (-12.0);
-            if (!is_center && glossy) {
-                ex += abs(luma(cs.rgb) - lc) * inv_sigma_l;
+            if (!is_center && glossy_k > 0.0) {
+                ex += abs(luma(cs.rgb) - lc) * inv_sigma_l * glossy_k;
             }
             let w = k[abs(i)] * kj * pow32(nd) * exp(ex);
             sum += cs.rgb * w;
