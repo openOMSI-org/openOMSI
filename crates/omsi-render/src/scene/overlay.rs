@@ -444,7 +444,7 @@ impl ObjectRun {
             let mine: Vec<&Flat> = placed.iter().filter(|f| f.slot as usize == slot).collect();
             if depth_normals
                 .is_some_and(|normals| normals.get(slot).is_none_or(|normal| *normal == Vec3::ZERO))
-                && !self.repeats_stepped_planes(&mine, first_flat, alpha.get(slot))
+                && !self.lies_on_earlier_everywhere(&mine, alpha.get(slot))
             {
                 self.remember_unstepped_flats(&mine, mesh);
                 continue;
