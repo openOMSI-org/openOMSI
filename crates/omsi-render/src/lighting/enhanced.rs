@@ -1044,15 +1044,7 @@ impl Renderer {
             vol_fog,
             vol_fog2,
             precip_ext: crate::precip::precip_ext(lighting),
-            glass_ext: [
-                (self.tone.exposure_log.as_ref().map_or(0.0, |l| l.ev)
-                    + lighting.night_brightness * after_sunset(st.input.sun_dir))
-                .exp2()
-                    * lighting.brightness.clamp(0.0, 2.0),
-                (tone_contrast(log_exposure) * lighting.colour_contrast.clamp(0.5, 1.5)).max(0.5),
-                0.0,
-                0.0,
-            ],
+            glass_ext: self.mirror_glass(lighting, st.input.sun_dir, log_exposure),
             // x the share of the sun's light through the clouds that still comes as a beam and
             // casts a shadow (enhanced/01_brdf_shadow.wgsl `sun_scattered` takes the rest as a
             // shadowless light from the sky): a thickening stratus deck and a veil of high cloud
@@ -1115,6 +1107,16 @@ fn plain_light(e: Vec3, pre: f32, contrast: f32) -> Vec3 {
 }
 
 impl Renderer {
+    /// What a mirror's picture was lifted by and its contrast, which its glass takes off again
+    /// (enhanced/03_surface.wgsl `mirror_level`).
+    fn mirror_glass(&self, lighting: &Lighting, sun_dir: Vec3, log_exposure: f32) -> [f32; 4] {
+        let metered = self.tone.exposure_log.as_ref().map_or(0.0, |l| l.ev);
+        let lift = (metered + lighting.night_brightness * after_sunset(sun_dir)).exp2()
+            * lighting.brightness.clamp(0.0, 2.0);
+        let contrast = tone_contrast(log_exposure) * lighting.colour_contrast.clamp(0.5, 1.5);
+        [lift, contrast.max(0.5), 0.0, 0.0]
+    }
+
     /// The sun, the light from above, the ambient light and the fog's colour for a plainly
     /// shaded mirror of an Enhanced picture, from the window's own sky: with envir.cfg's, a
     /// dusk street stood bright and violet in the mirror beside the dark one it is.

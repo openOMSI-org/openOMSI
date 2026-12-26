@@ -1036,6 +1036,7 @@ impl PeopleView {
             } else {
                 omsi_sim::human::slots_from_omsi(&p.anim.bones(&ty.omsi))
             };
+            animation::keep_seated_arms_inside(p, &ty, st.glide, &frame.buses, &mut bones);
             apply_optional_bus_visual(p, st, &ty, &mut bones, enhanced, camera, dt);
             let (near, face_now, face_was) =
                 update_avatar_face(p, st, &ty, camera, dt, hour, frame_no);

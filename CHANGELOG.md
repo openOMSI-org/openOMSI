@@ -8,6 +8,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **An empty map for trying vehicles out**: *openOMSI Test Area* is always in the list of maps. Flat
+  ground, 18 km from edge to edge, without roads, traffic, passengers or a timetable (#712).
+- **A setup assistant for the first start** on Windows, Linux and Mac: OMSI 2 is found by itself (or
+  chosen, dropped on the window, or downloaded from your Steam account), three questions set the
+  game up for your computer, and one button starts the first drive or the first tutorial. Players who
+  have driven already do not see it; *Setup → Start the setup assistant* opens it at any time.
+- **The OMSI 2 folder is easier to choose** on Windows, Linux and Android: the folder around it (a
+  Steam library's `common`) or one inside it (`maps`) is understood too.
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
   also for everybody who played before. When a drive falls under it, the game lowers the costly
   graphics for that drive, says so, and raises them again when there is room. It keeps only what
@@ -148,8 +156,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light
   shadows, cloud shadows, fog, light glow, street light, ambient occlusion, cloud and rain quality,
   then the render scale - and raises them again, last step first, once the frame rate has had room
-  for three readings in a row (a step that the next readings take back waits twice as long, up to
-  two minutes, so it does not flicker). Up to three steps are tried together: unless they bring 5 %
+  for three readings in a row, counting what the step had brought in the same weather and light (a step that is taken back waits
+  twice as long, up to ten minutes, so it does not flicker). Up to three steps are tried together: unless they bring 5 %
   more frames they go back, and stay so until the weather or the light changes. When the game waits
   for the processor and not for the graphics card, only the mirrors are lowered. Your saved settings are never changed; the next start
   begins from them, and a setting you change in the menu starts the steps over from it. It
@@ -326,11 +334,25 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Passengers' arms stay in the bus**: the elbow of somebody sitting beside a window no longer comes
+  out through the side of the bus ([#4979](https://github.com/openOMSI-org/openOMSI/issues/4979)).
 - **Clean wiper blades in the rain**: the drops on the glass before a wiper no longer show as white
   specks on the black blade, and the edge of the wiped field is smooth instead of stepped.
 - **Frosted and misted windows without squares**: the ice on a cold bus's windows grows as feathers,
   with the view blurred behind it, instead of square grains and stepped bands where the wipers pass.
   The drops running down a misted windscreen draw straight, unbroken tracks.
+- **Multiplayer: the conductor button does something**: *Make them the conductor of my bus*, and
+  taking the role back, now work in the window *Manage player* of the multiplayer menu
+  ([#5301](https://github.com/openOMSI-org/openOMSI/issues/5301)).
+- **Multiplayer: the host's services reach the other buses**: *repair and refuel their bus* fills the
+  tank too, and refuelling or washing everybody's bus works wherever it stands. The players were
+  told it was done when it was not.
+- **Multiplayer: bring here and go to on foot**: a host without a bus brings the others to where they
+  stand, and a player without a bus is moved too.
+- **Dedicated server: Change traffic amount** starts again from none once it has reached the top.
+- **Footways and signs painted on the road stay whole seen from above**: from the outside view or the
+  free camera, the road covered part of the footways, kerbs and markings laid on it, more the higher
+  the camera was, and they came back as it went down.
 - **Change of driver during a run**: the comfort and ticket selling marks of the second driver's run
   no longer include the first driver's passengers.
 - **Phones and tablets: a drive is no longer lost when the system closes openOMSI in the background**:

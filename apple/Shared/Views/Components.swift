@@ -686,6 +686,7 @@ struct StatTile: View {
     var icon: String
     var value: String
     var label: LocalizedStringKey
+    var ground = Theme.surface
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -698,7 +699,7 @@ struct StatTile: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .surface()
+        .surface(ground)
     }
 }
 
