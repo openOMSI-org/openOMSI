@@ -74,6 +74,7 @@ struct Reached {
     tops: HashSet<usize>,
     vals: Vec<Val>,
     envs: Vec<Env>,
+    bytes: usize,
 }
 
 impl Reached {
@@ -82,6 +83,7 @@ impl Reached {
             if let Some(e) = self.envs.pop() {
                 if self.at.insert(Arc::as_ptr(&e).cast()) {
                     let s = e.lock().unwrap();
+                    self.bytes += map_bytes(&s.vars);
                     self.vals
                         .extend(s.vars.values().filter(|v| holds(v)).cloned());
                     self.envs.extend(s.parent.clone());
@@ -91,10 +93,13 @@ impl Reached {
             match self.vals.pop() {
                 Some(Val::Obj(o)) if self.at.insert(Arc::as_ptr(&o).cast()) => {
                     let o = o.lock().unwrap();
+                    self.bytes += map_bytes(&o);
                     self.vals.extend(o.values().filter(|v| holds(v)).cloned());
                 }
                 Some(Val::Arr(a)) if self.at.insert(Arc::as_ptr(&a).cast()) => {
                     let a = a.lock().unwrap();
+                    self.bytes +=
+                        a.capacity() * size_of::<Val>() + a.iter().map(text_bytes).sum::<usize>();
                     self.vals.extend(a.iter().filter(|v| holds(v)).cloned());
                 }
                 Some(Val::Func(f)) => self.envs.push(f.env.clone()),
@@ -115,6 +120,20 @@ fn holds(v: &Val) -> bool {
     )
 }
 
+fn text_bytes(v: &Val) -> usize {
+    match v {
+        Val::Str(s) => s.capacity(),
+        _ => 0,
+    }
+}
+
+fn map_bytes(m: &HashMap<String, Val>) -> usize {
+    m.capacity() * size_of::<(String, Val)>()
+        + m.iter()
+            .map(|(k, v)| k.capacity() + text_bytes(v))
+            .sum::<usize>()
+}
+
 impl Interp {
     /// Call it only while no script runs: what a running one holds is not looked at.
     pub(crate) fn tidy(&mut self) {
@@ -125,7 +144,12 @@ impl Interp {
         }
     }
 
-    pub(crate) fn collect(&mut self) {
+    /// Bytes the page's scripts and elements hold, near enough to tell a page that fills up.
+    pub(crate) fn bytes(&self) -> usize {
+        self.reach().bytes + self.dom.bytes()
+    }
+
+    fn reach(&self) -> Reached {
         let mut r = Reached {
             tops: HashSet::from([0, self.dom.top_of(self.dom.body)]),
             vals: vec![Val::Obj(self.window.clone())],
@@ -153,6 +177,11 @@ impl Interp {
                 break;
             }
         }
+        r
+    }
+
+    pub(crate) fn collect(&mut self) {
+        let r = self.reach();
         let mut kept = HashSet::new();
         self.heap.made.retain(|m| {
             let reached = r.at.contains(&m.at());

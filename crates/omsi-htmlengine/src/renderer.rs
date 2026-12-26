@@ -460,4 +460,11 @@ impl HtmlRenderer for EngineRenderer {
     fn take_departure_wants(&mut self) -> Vec<String> {
         std::mem::take(&mut self.js.departure_wants)
     }
+
+    fn memory(&self) -> omsi_sim::htmltex::PageMemory {
+        omsi_sim::htmltex::PageMemory {
+            page: self.js.bytes(),
+            pictures: self.imgs.bytes(),
+        }
+    }
 }

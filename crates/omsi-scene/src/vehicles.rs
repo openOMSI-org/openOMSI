@@ -82,6 +82,11 @@ impl World {
         let p = self.vehicle_prefetch(renderer);
         sets.par_iter()
             .for_each(|(vt, scheme)| p.prefetch_wide(vt, *scheme));
+        self.prefetched_bytes()
+    }
+
+    /// Bytes read ahead or decoded that are not on the GPU yet.
+    pub fn prefetched_bytes(&self) -> usize {
         self.textures.held_bytes()
             + self
                 .vehicle_ready

@@ -237,6 +237,22 @@ impl Dom {
         self.nodes.len() - self.free.len()
     }
 
+    pub(crate) fn bytes(&self) -> usize {
+        let texts = |l: &[(String, String)]| -> usize {
+            l.iter().map(|(a, b)| a.len() + b.len() + 48).sum()
+        };
+        self.nodes
+            .iter()
+            .map(|n| {
+                size_of::<Node>()
+                    + n.text.as_ref().map_or(0, String::len)
+                    + n.kids.capacity() * 8
+                    + texts(&n.inline)
+                    + texts(&n.on)
+            })
+            .sum()
+    }
+
     pub(crate) fn top_of(&self, mut idx: usize) -> usize {
         while let Some(p) = self.nodes[idx].parent {
             idx = p;

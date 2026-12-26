@@ -596,6 +596,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   each update kept every element it ever made, for as long as the bus was there. With the built-in
   HTML engine it also kept what the page's functions left behind at each update, and the whole page
   stayed in memory after its bus had gone.
+- **The game keeps an eye on its own memory**: once a minute *game.log* says what the
+  display pages, sounds and waiting pictures hold, and when memory grows a lot, which part grew. A
+  display page that fills more than 64 MB is started again, and stopped if it does so a fourth time.
 - **Phones and tablets: the menu is easier to read**: the information bar, the frame rate, the
   performance panel and the stop list no longer show through the pause menu's title and buttons. The
   stop list no longer flickers between two sizes, and it leaves the doors, gears and pedals free.
