@@ -360,6 +360,23 @@ impl Dom {
             .collect()
     }
 
+    pub(crate) fn bytes(&self) -> usize {
+        let texts = |l: &[(String, String)]| -> usize {
+            l.iter().map(|(a, b)| a.len() + b.len() + 48).sum()
+        };
+        self.nodes
+            .iter()
+            .map(|n| {
+                size_of::<Node>()
+                    + n.text.as_ref().map_or(0, String::len)
+                    + n.kids.capacity() * 8
+                    + texts(&n.inline)
+                    + texts(&n.on)
+                    + texts(&n.attrs)
+            })
+            .sum()
+    }
+
     /// How many nodes there are, on the page and off it.
     pub(crate) fn len(&self) -> usize {
         self.nodes.len() - self.free.len()

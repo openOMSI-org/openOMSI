@@ -855,7 +855,7 @@ impl PageCore {
 
     /// Forget the elements off the page that no script holds any more. Only between two calls
     /// of the page's scripts, and once it has twice the nodes the last look left.
-    fn sweep(&mut self) {
+    pub(crate) fn sweep(&mut self) {
         if self.st.borrow().dom.len() < self.sweep_at {
             return;
         }
@@ -886,7 +886,6 @@ impl PageCore {
 
     /// Run the timers that are due. True when one ran (the page probably changed).
     pub(crate) fn run_timers(&mut self) -> bool {
-        self.sweep();
         let now = self.st.borrow().now;
         match self.call("__tick", &[JsValue::from(now)]) {
             Ok(v) => v.as_number().is_some_and(|n| n > 0.0),

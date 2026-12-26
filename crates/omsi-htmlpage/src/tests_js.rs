@@ -471,11 +471,11 @@ fn an_element_a_script_kept_comes_back_as_it_was() {
 }
 
 /// Ticks of a page that makes new elements at each one, with its node count after every tick.
-fn most_nodes(r: &EngineRenderer, script: &str) -> usize {
+fn most_nodes(r: &mut EngineRenderer, script: &str) -> usize {
     (0..60)
         .map(|_| {
             r.run_js(script).unwrap();
-            r.run_timers();
+            r.poll_frame();
             r.node_count()
         })
         .max()
@@ -484,9 +484,9 @@ fn most_nodes(r: &EngineRenderer, script: &str) -> usize {
 
 #[test]
 fn elements_no_script_holds_any_more_are_forgotten() {
-    let r = page("const o = document.getElementById('o'); let n = 0;");
+    let mut r = page("const o = document.getElementById('o'); let n = 0;");
     let most = most_nodes(
-        &r,
+        &mut r,
         "for (let i = 0; i < 100; i++) {\
            o.innerHTML = '<b id=line>x</b><i>y</i>'; document.getElementById('line').textContent = ++n;\
            const e = document.createElement('u'); e.addEventListener('click', () => e.remove());\
@@ -499,7 +499,7 @@ fn elements_no_script_holds_any_more_are_forgotten() {
 
 #[test]
 fn elements_a_script_can_still_reach_keep_their_listeners() {
-    let r = page(
+    let mut r = page(
         "const o = document.getElementById('o'); let log = '';\
         const make = (name) => { const e = document.createElement('b'); e.id = name; e.mine = name;\
           e.addEventListener('click', () => { log += e.mine; }); return e; };\
@@ -511,7 +511,7 @@ fn elements_a_script_can_still_reach_keep_their_listeners() {
     r.set_now(1.0);
     // (the pieces are looked at many times, and the numbers of the forgotten used again)
     let most = most_nodes(
-        &r,
+        &mut r,
         "for (let i = 0; i < 100; i++) { o.innerHTML = '<i class=n>x</i>'; o.querySelector('.n').mine = 'wrong'; }",
     );
     assert!(most < 2500, "{most} nodes");
@@ -523,11 +523,27 @@ fn elements_a_script_can_still_reach_keep_their_listeners() {
     r.run_js("o.innerHTML = ''; o.appendChild(child); child = null;")
         .unwrap();
     most_nodes(
-        &r,
+        &mut r,
         "for (let i = 0; i < 100; i++) document.createElement('i');",
     );
     r.run_js("document.getElementById('s').click(); o.textContent = log;")
         .unwrap();
     // (a click goes on to the element around it)
     assert_eq!(out(&r), "prqsqqtus");
+}
+
+/// The game waits for the page's answer: the look at its elements comes after it.
+#[test]
+fn a_new_picture_does_not_wait_for_the_look_at_the_elements() {
+    let mut r = page(
+        "const all = []; for (let i = 0; i < 3000; i++) all.push(document.createElement('i'));",
+    );
+    let before = r.memory().page;
+    r.run_js("all.length = 0;").unwrap();
+    assert!(r.memory().page >= before, "looked at before the picture");
+    r.poll_frame();
+    assert!(r.memory().page > 0);
+    r.run_js("for (let i = 0; i < 2000; i++) document.createElement('i');")
+        .unwrap();
+    assert!(r.node_count() < 3500, "the freed places are used again");
 }
