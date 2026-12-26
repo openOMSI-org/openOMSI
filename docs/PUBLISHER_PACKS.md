@@ -155,8 +155,12 @@ A protected pack encrypts its assets:
 | One encrypted asset | 64 MiB |
 | Assets per pack | 4096 |
 | Dependencies per pack | 256 |
+| Packs in one `Packs` folder | 128 |
 | Asset bytes per pack | 1 GiB |
 | Signed manifest | 16 MiB |
+
+A map has no limit of its own on the number of files: a large map splits them over several packs.
+An object, its models and its textures have to be in the same pack.
 
 ### Entitlements
 
@@ -264,8 +268,8 @@ The byte-level pack format is described in `crates/omsi-pack/README.md` in the r
 - A tool that uses it keeps verified manifest snapshots in `PackIndex`. Each snapshot is checked
   against the current `Publishers.json` when used, so removing a key also removes recognition of
   that publisher's files.
-- Installed revisions are read first. History past 1024 snapshots, 64 MiB of manifests or 32768
-  assets is skipped with a warning. An installed revision that does not fit still fails closed. A
+- Installed revisions are read first. History past 1024 snapshots or 64 MiB of manifests
+  is skipped with a warning. An installed revision that does not fit still fails closed. A
   snapshot left half-written by an interrupted write is ignored.
 - An interrupted pack build can leave a `.omsi-pack-stage-<random>.tmp` folder beside the pack.
   It is never accepted as a pack and can be deleted.

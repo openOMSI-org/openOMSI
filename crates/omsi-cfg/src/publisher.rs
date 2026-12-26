@@ -26,7 +26,6 @@ struct MapAliasScope {
 }
 
 const MAX_ALIAS_SCOPES: usize = 64;
-const MAX_ACTIVE_ALIASES: usize = 32768;
 /// Signed manifests `PackIndex` reads per catalog: room for four of the largest packs.
 const INDEX_BYTES: usize = 4 * omsi_pack::MANIFEST_LIMIT;
 
@@ -256,10 +255,6 @@ impl Catalog {
             let Some(manifest) = catalog_manifest(&path, &trust)? else {
                 continue;
             };
-            if catalog.entries.len() + manifest.assets.len() > 32768 {
-                over_index_budget(current, "too many indexed publisher assets")?;
-                break;
-            }
             for asset in &manifest.assets {
                 catalog.entries.push(Provenance {
                     dependency: dependency(&manifest),
@@ -552,9 +547,7 @@ fn register_aliases(
         }
         return Ok((id, true));
     }
-    let active: usize = scopes.iter().map(|s| s.aliases.len()).sum();
-    if scopes.len() >= MAX_ALIAS_SCOPES || active.saturating_add(aliases.len()) > MAX_ACTIVE_ALIASES
-    {
+    if scopes.len() >= MAX_ALIAS_SCOPES {
         return Err(invalid("too many active publisher map aliases"));
     }
     let id = NEXT_DEPENDENCY_MOUNT.fetch_add(1, Ordering::Relaxed);
