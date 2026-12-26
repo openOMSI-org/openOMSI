@@ -549,6 +549,10 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<(Args, Option
     if let Some(c) = content_dir() {
         omsi_cfg::publisher::mount_vehicle_packs(&c, &omsi_cfg::content_roots());
     }
+    // openOMSI's own content last: the empty test map (#712)
+    if let Some(own) = omsi_cfg::builtin::content_root() {
+        omsi_cfg::add_content_root(own);
+    }
     if args.list_maps {
         for m in server::installed_maps() {
             println!("{m}");

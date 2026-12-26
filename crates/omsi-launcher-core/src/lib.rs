@@ -436,6 +436,10 @@ fn register_roots(content: &Path) {
     // looked for once, at the start, and a folder set later was never a root)
     if let Some(r) = find_root(&load_config_raw().root) {
         omsi_cfg::add_content_root(r);
+        // openOMSI's own content after it, as the game has it (#712)
+        if let Some(own) = omsi_cfg::builtin::content_root() {
+            omsi_cfg::add_content_root(own);
+        }
     }
 }
 
@@ -548,6 +552,7 @@ fn bases() -> Vec<PathBuf> {
     }
     if let Ok(r) = root() {
         v.push(r);
+        v.extend(omsi_cfg::builtin::content_root());
     }
     // buses in publisher packs, after every plain folder, as the game mounts them
     if let Some(c) = content_dir() {
