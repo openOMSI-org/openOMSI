@@ -349,6 +349,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Multiplayer: bring here and go to on foot**: a host without a bus brings the others to where they
   stand, and a player without a bus is moved too.
 - **Dedicated server: Change traffic amount** starts again from none once it has reached the top.
+- **Footways and signs painted on the road stay whole seen from above**: from the outside view or the
+  free camera, the road covered part of the footways, kerbs and markings laid on it, more the higher
+  the camera was, and they came back as it went down.
 - **Change of driver during a run**: the comfort and ticket selling marks of the second driver's run
   no longer include the first driver's passengers.
 - **Phones and tablets: a drive is no longer lost when the system closes openOMSI in the background**:
