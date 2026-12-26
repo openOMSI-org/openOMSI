@@ -1011,6 +1011,9 @@ fn ground_flag(enhanced: bool, bump: bool) -> [f32; 4] {
 /// (the scene gives the player's alone, as Omsi.exe lights the road by it alone, 0x708acc);
 /// none while it is off or in a frame without a player's vehicle.
 fn classic_spot(lights: &[crate::PointLight], ro: DVec3) -> [[f32; 4]; 4] {
+    // Omsi.exe's coarse vertices spread the usual 70 degree cone over the whole road; lit per
+    // pixel from a lamp at the bus's face it is a strip narrower than the lane.
+    const OUTER_COS_AT_MOST: f32 = 0.6428; // half of 100 degrees
     let spot = lights.iter().find_map(|l| {
         let s = l.d3d_spot?;
         (s.player && l.mode == crate::LightMode::Vanilla && l.intensity > 0.0).then_some((l, s))
@@ -1024,7 +1027,7 @@ fn classic_spot(lights: &[crate::PointLight], ro: DVec3) -> [[f32; 4]; 4] {
     let c = l.color;
     [
         [at.x, at.y, at.z, s.range],
-        [d.x, d.y, d.z, l.cone[1]],
+        [d.x, d.y, d.z, l.cone[1].min(OUTER_COS_AT_MOST)],
         [
             c[0] * l.intensity,
             c[1] * l.intensity,
@@ -1069,7 +1072,7 @@ mod tests {
         assert_eq!(spot[3], [s.x, s.y, s.z, 0.0]);
         assert_eq!(spot[2], [0.5, 0.45, 0.4, 0.95]);
         let d = direction.normalize_or_zero();
-        assert_eq!(spot[1], [d.x, d.y, d.z, 0.8]);
+        assert_eq!(spot[1], [d.x, d.y, d.z, 0.6428]);
         // Both positions must be rebased, including a change of render origin.
         let shift = DVec3::new(512.0, -256.0, 16.0);
         let moved = classic_spot(&[lamp], origin + shift);
