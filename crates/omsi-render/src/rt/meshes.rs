@@ -2,19 +2,80 @@
 
 use super::*;
 
+/// Bitset of mesh range indices: stack-only `u64` for up to 64 ranges, heap-backed for larger
+/// meshes so complex mod buses and stations with > 64 sub-meshes are never silently truncated.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub(super) enum RangeBits {
+    Small(u64),
+    Large(Vec<u64>),
+}
+
+impl RangeBits {
+    pub(super) fn empty() -> Self {
+        Self::Small(0)
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        match self {
+            Self::Small(b) => *b == 0,
+            Self::Large(v) => v.iter().all(|&w| w == 0),
+        }
+    }
+
+    pub(super) fn set(&mut self, ri: usize) {
+        if ri < 64 {
+            match self {
+                Self::Small(b) => *b |= 1u64 << ri,
+                Self::Large(v) => v[0] |= 1u64 << ri,
+            }
+            return;
+        }
+        let word = ri / 64;
+        let bit = 1u64 << (ri % 64);
+        let v = match self {
+            Self::Small(b) => {
+                let mut v = vec![0u64; word + 1];
+                v[0] = *b;
+                *self = Self::Large(v);
+                match self {
+                    Self::Large(v) => v,
+                    _ => unreachable!(),
+                }
+            }
+            Self::Large(v) => {
+                if v.len() <= word {
+                    v.resize(word + 1, 0);
+                }
+                v
+            }
+        };
+        v[word] |= bit;
+    }
+
+    pub(super) fn contains(&self, ri: usize) -> bool {
+        match self {
+            Self::Small(b) => ri < 64 && (*b & (1u64 << ri)) != 0,
+            Self::Large(v) => v
+                .get(ri / 64)
+                .is_some_and(|w| (*w & (1u64 << (ri % 64))) != 0),
+        }
+    }
+}
+
 /// The structure of a mesh's ranges in `bits`, not built yet.
 pub(super) fn new_blas(
     device: &wgpu::Device,
     m: &GpuMesh,
     mesh: MeshId,
-    bits: u64,
+    bits: &RangeBits,
     vertex_count: u32,
     frame: u64,
+    id: u64,
 ) -> BlasEntry {
     let mut sizes = Vec::new();
     let mut spans = Vec::new();
-    for (ri, (first, count, _)) in m.ranges.iter().enumerate().take(64) {
-        if bits & (1 << ri) == 0 {
+    for (ri, (first, count, _)) in m.ranges.iter().enumerate() {
+        if !bits.contains(ri) {
             continue;
         }
         let count = count / 3 * 3;
@@ -38,6 +99,7 @@ pub(super) fn new_blas(
         },
     );
     BlasEntry {
+        id,
         blas,
         sizes,
         spans,
@@ -98,5 +160,66 @@ pub(super) fn geometry_record(
         uvs,
         color: mat.color,
         uvt: [repeat, off[0], off[1], 0.0],
+    }
+}
+
+impl RayTracer {
+    pub(super) fn set_top_level(&mut self, device: &wgpu::Device) {
+        let len = self.chosen_buf.len();
+        // the top level: grown when the instances outnumber it
+        if len as u32 > self.tlas_cap {
+            self.tlas_cap = (len as u32).next_power_of_two();
+            self.tlas = Self::make_tlas(device, self.tlas_cap);
+            self.tlas_used = 0;
+            self.tlas_built = false;
+            self.bind_gen += 1;
+        }
+        // (the same instances where they were, and no structure built again: the top level
+        // is kept - a bus standing at a stop with the traffic parked round it)
+        let unchanged =
+            self.tlas_built && self.to_build.is_empty() && self.chosen_buf == self.tlas_last;
+        if !unchanged {
+            for (i, &(blas_id, row_bits, base, mask)) in self.chosen_buf.iter().enumerate() {
+                let blas = &self.blas_by_id[&blas_id];
+                let rows = row_bits.map(f32::from_bits);
+                self.tlas[i] = Some(wgpu::TlasInstance::new(blas, rows, base, mask));
+            }
+            for i in len..self.tlas_used {
+                self.tlas[i] = None;
+            }
+            self.tlas_used = len;
+            self.tlas_built = false;
+        }
+        self.instances = len;
+        std::mem::swap(&mut self.tlas_last, &mut self.chosen_buf);
+    }
+
+    pub(super) fn send_records(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        // the records, in a buffer grown as needed; only from the first that changed to the last
+        let bytes: &[u8] = bytemuck::cast_slice(&self.records);
+        if bytes.len() as u64 > self.records_buf.size() {
+            self.records_buf =
+                Self::make_records(device, (self.records.len() as u64).next_power_of_two());
+            self.records_sent.clear();
+            self.bind_gen += 1;
+        }
+        let differs = |k: &usize| {
+            self.records_sent
+                .get(*k)
+                .is_none_or(|r| bytemuck::bytes_of(r) != bytemuck::bytes_of(&self.records[*k]))
+        };
+        if let Some(first) = (0..self.records.len()).find(differs) {
+            let last = (first..self.records.len())
+                .rev()
+                .find(differs)
+                .unwrap_or(first);
+            let unit = std::mem::size_of::<Record>();
+            queue.write_buffer(
+                &self.records_buf,
+                (first * unit) as u64,
+                &bytes[first * unit..(last + 1) * unit],
+            );
+        }
+        self.records_sent.clone_from(&self.records);
     }
 }
