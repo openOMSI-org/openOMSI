@@ -18,7 +18,12 @@ The menu on the left groups the pages:
 The driver's **Profile** is at the foot of the menu. The arrow at the bottom collapses the menu to
 icons. A folder or a `.zip`, `.7z` or `.rar` dropped on the window is installed as a mod.
 
-The launcher opens on **Drive**, or on **Setup** when it cannot find OMSI 2. While a game runs
+The very first start on a computer opens the setup assistant, whose steps are the stops of a bus
+line: OMSI 2 (found by itself, or chosen, dropped on the window, or downloaded from your Steam
+account), graphics, controls, driving style, and the first drive or the first tutorial. **Not now**
+leaves it; **Setup → Start the setup assistant** opens it again.
+
+The launcher opens on **Home**, or on **Setup** when it cannot find OMSI 2. While a game runs
 and the launcher is not in front, it rests (shows nothing) so that the game has the graphics card
 to itself.
 
@@ -225,7 +230,7 @@ Where things are.
 
 | Field | What it is |
 | --- | --- |
-| **OMSI 2 folder** | the folder with `Omsi.exe`, `maps` and `Vehicles`. Empty: the usual places are searched (Steam libraries, Wine bottles) |
+| **OMSI 2 folder** | the folder with `Omsi.exe`, `maps` and `Vehicles`; the folder around it or one inside it does as well. Empty: the usual places are searched (Steam libraries, Wine bottles) |
 | **Game program** | the `openomsi` program the duties start. Empty: the one beside the launcher |
 
 Press **Save**. The page also shows the content folder (mods), the settings and logs folder

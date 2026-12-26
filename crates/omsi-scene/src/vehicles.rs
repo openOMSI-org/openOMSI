@@ -1326,8 +1326,7 @@ impl World {
         );
         extra.wheel = turns_with_a_wheel(&vt.model.meshes, def);
         // (the transmap shares the UVs: a custom mask would repeat with the drops)
-        extra.texture_rain =
-            rain_layer && !extra.rain_film && transmap.is_none();
+        extra.texture_rain = rain_layer && !extra.rain_film && transmap.is_none();
         extra.roof_hatch = extra.rain_film
             && vm.overrides.iter().filter(of_slot).any(|o| {
                 o.alphascale

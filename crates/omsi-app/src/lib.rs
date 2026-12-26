@@ -545,6 +545,10 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<(Args, Option
         omsi_cfg::vfs::mount_dir_zips(&c.join("Archives"));
     }
     omsi_cfg::add_content_root(args.root.clone());
+    // openOMSI's own content last: the empty test map (#712)
+    if let Some(own) = omsi_cfg::builtin::content_root() {
+        omsi_cfg::add_content_root(own);
+    }
     if args.list_maps {
         for m in server::installed_maps() {
             println!("{m}");
