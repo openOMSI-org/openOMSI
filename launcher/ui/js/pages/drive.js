@@ -2,16 +2,19 @@
 // start time and date, the weather and the traffic - and started.
 
 import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
-import { S, useStore, toast } from '../store.js';
+import { S, set, useStore, toast } from '../store.js';
 import { t, hhmm, clockTime, language } from '../i18n.js';
 import { call, contentUrl } from '../api.js';
 import { Button, Dialog } from '../ui.js';
 import { tourId, choose, realTime, realDate, launcherLayout } from '../data.js';
+import { depotRun, tripAt, findTours, mapLine } from './tour-lists.js';
 import { DriveMode } from './drive-mode.js';
 import { OptimiseSuggestion } from './optimise.js';
 import { AutoSetupOffer } from './auto-setup.js';
 import { ClassicDrive } from './drive-classic.js';
 import { LayoutDrive } from './drive-layouts.js';
+
+export { depotRun, tripAt, findTours };
 
 /** HH:MM of seconds of the day (the timetables' unit). */
 export const hms = (s) => clockTime((s || 0) / 60, S.settings?.time_format);
@@ -41,42 +44,7 @@ export const mapPicture = (file) => (file ? contentUrl(file.replace(/\\/g, '/').
 
 export const TripEnds = ({ trip, stack }) => html`<span class=${'trip-ends' + (stack ? ' stacked' : '')}><span class="from">${trip.from}</span>${stack ? '' : ' → '}<span class="to">${trip.terminus}</span></span>`;
 
-/** A trip without passengers (to or from the depot): its line is empty or it says so. */
-export const depotRun = (x) => !x.line?.trim() || /betriebsfahrt|leerfahrt|dienstfahrt|not in service|out of service|hors service|zjazd do zajezdni/i.test(x.terminus || '');
-
-/** The trip a start at `now` (seconds) takes: the one under way or the next. */
-export function tripAt(tour, now) {
-  // a night tour's times run on past 24:00: at 03:25, before the tour's first trip of the
-  // day, its trip of 27:30 is the one at 03:30 (the tour begun the evening before, #2166)
-  const n = tour.trips.length;
-  if (n && now < 86400 && tour.trips[0].departure > now && tour.trips[n - 1].departure >= now + 86400 - 120) now += 86400;
-  const i = tour.trips.findIndex((x) => x.departure >= now - 120);
-  return i >= 0 ? i : tour.trips.length ? tour.trips.length - 1 : -1;
-}
-
 export const lineMatches = (l, q) => !q || `${l.name} ${l.termini.join(' ')}`.toLowerCase().includes(q);
-
-export function tourTrip(tour, now, q) {
-  const ended = tour.runs && tour.trips.every((x) => x.departure < now - 120);
-  const first = tour.trips.length ? tripAt(tour, now) : -1;
-  const has = (s) => (s || '').toLowerCase().includes(q);
-  if (!q || has(tour.number)) return { ended, at: first };
-  const from = ended ? 0 : Math.max(first, 0);
-  const at = tour.trips.findIndex((x, i) => i >= from && (has(x.name) || has(x.line) || has(x.from) || has(x.terminus) || x.stops?.some((st) => has(st.name))));
-  const hit = tour.trips[at];
-  const via = hit && !has(hit.line) && !has(hit.from) && !has(hit.terminus) ? hit.stops?.find((st) => has(st.name))?.name : null;
-  return { ended, at, via };
-}
-
-export function findTours(line, now, q, showEnded, keep) {
-  const all = (line?.tours || []).map((tour) => ({ tour, ...tourTrip(tour, now, q) })).filter((x) => x.at >= 0 || (!x.tour.trips.length && (!q || x.tour.number.toLowerCase().includes(q))));
-  const endedCount = all.filter((x) => x.ended).length;
-  const dep = (x) => x.tour.trips[x.at]?.departure ?? Infinity;
-  const shown = all
-    .filter((x) => showEnded || !x.ended || (!q && tourId(x.tour) === keep))
-    .sort((a, b) => b.tour.runs - a.tour.runs || a.ended - b.ended || (q ? dep(a) - dep(b) : 0) || a.tour.number.localeCompare(b.tour.number, undefined, { numeric: true }));
-  return { shown, endedCount };
-}
 
 export function tourRoute(tour) {
   const service = tour.trips.filter((x) => !depotRun(x));
@@ -86,13 +54,21 @@ export function tourRoute(tour) {
 }
 
 export function chooseLine(l) {
+  if (l.shows) {
+    const next = findTours(l, S.choice.time * 60, '', true).shown[0];
+    set({ shownLine: l.name });
+    chooseTour(next.tour, next.tour.trips[next.at], l);
+    return;
+  }
   const tr = findTours(l, S.choice.time * 60, '', false).shown[0]?.tour || l?.tours.find((x) => x.runs) || l?.tours[0];
   choose({ line: l.name, tour: tourId(tr) ?? null, start_trip: null });
 }
 
-export function chooseTour(x, trip) {
-  if (tourId(x) === S.choice.tour && !trip) return;
-  const patch = { tour: tourId(x), start_trip: null };
+/** Take a tour of `line` (one of the map when left out), at `trip` when given. */
+export function chooseTour(x, trip, line) {
+  const name = mapLine(x, line);
+  if (tourId(x) === S.choice.tour && name === S.choice.line && !trip) return;
+  const patch = { line: name, tour: tourId(x), start_trip: null };
   if (!x.runs && x.next_run && !realDate()) patch.date = x.next_run;
   choose(patch);
   if (trip) pickTrip(trip);

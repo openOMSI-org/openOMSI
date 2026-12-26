@@ -13,6 +13,8 @@ import { BusPreview } from '../preview.js';
 import { RouteMap } from '../routemap.js';
 import { tourId, choose, curMap, curBus, curLine, curTour, pickedTrip, realTime, realDate, start, weatherName, weatherOfItsOwn, askJoined, noServerBus, mapName, serverBuses, busFile, transportRefusal, serverFleetSelection } from '../data.js';
 import { hms, mapPicture, tripAt, depotRun, pickTrip, lineMatches, findTours, chooseLine, chooseTour, setSeason, localNow, SEASONS, PHASES, TripEnds, tripTime, weatherFacts, entryName } from '../pages/drive.js';
+import { LineTabs } from '../pages/drive-duty.js';
+import { lineChoice, isChosen } from '../pages/tour-lists.js';
 import { Setvars } from '../pages/bus-list.js';
 import { MultiplayerPage } from '../pages/multiplayer.js';
 import { DriveMode } from '../pages/drive-mode.js';
@@ -237,11 +239,13 @@ function PaintSheet({ close }) {
 function LineSheet({ close }) {
   const s = useStore();
   const [q, setQ] = useState('');
-  const lines = (s.lines.list || []).filter((l) => l.user_allowed && l.tours.length && lineMatches(l, q.trim().toLowerCase()));
+  const choice = lineChoice();
+  const lines = choice.lines.filter((l) => lineMatches(l, q.trim().toLowerCase()));
   return html`<div>
+    ${choice.tabs && html`<${LineTabs} tab=${choice.tab} />`}
     <input class="m-search" value=${q} placeholder=${t('Filter lines...')} onInput=${(e) => setQ(e.currentTarget.value)} />
     ${lines.length === 0 && html`<p class="muted small" style="padding:8px">${t('No line matches.')}</p>`}
-    ${lines.map((l) => pick(l.name === s.choice.line, () => (chooseLine(l), close()), html`<span class="line-badge">${l.name}</span><span class="m-pick-text"><b>${l.termini.join(' - ')}</b><small>${t('{n} tours', { n: l.tours.length })}</small></span>`))}
+    ${lines.map((l) => pick(l === choice.line, () => (l !== choice.line && chooseLine(l), close()), html`<span class="line-badge">${l.name}</span><span class="m-pick-text"><b>${l.termini.join(' - ')}</b><small>${t('{n} tours', { n: l.tours.length })}</small></span>`))}
   </div>`;
 }
 
@@ -249,7 +253,7 @@ function TourSheet({ close }) {
   const s = useStore();
   const [q, setQ] = useState('');
   const [showEnded, setShowEnded] = useState(false);
-  const line = curLine();
+  const { line } = lineChoice();
   if (!line) return null;
   const tq = q.trim().toLowerCase();
   const { shown, endedCount } = findTours(line, s.choice.time * 60, tq, showEnded, s.choice.tour);
@@ -260,8 +264,9 @@ function TourSheet({ close }) {
     ${shown.map(({ tour: x, ended, at, via }) => {
       const trip = x.trips[at];
       const found = tq && trip && !x.number.toLowerCase().includes(tq);
-      const what = found ? html`${hms(trip.departure)} <${TripEnds} trip=${trip} />${via ? ` (${t('via {stop}', { stop: via })})` : ''}` : `${x.days} - ${t('{n} trips', { n: x.trips.length })}${x.trips.length ? ` - ${hms(x.first)}-${hms(x.last)}` : ''}`;
-      return pick(tourId(x) === s.choice.tour, () => (chooseTour(x, found ? trip : null), close()), html`<span class="m-pick-text"><b>${t('Tour')} ${x.number}</b><small>${what}${!x.runs ? ` - ${t('not on this day')}` : ended ? ` - ${t('ended')}` : ''}</small></span>`, x.runs && !ended ? '' : ' dim');
+      const start = found || (trip && line.shows && at !== tripAt(x, s.choice.time * 60));
+      const what = trip && (found || line.shows) ? html`${hms(trip.departure)} <${TripEnds} trip=${trip} />${via ? ` (${t('via {stop}', { stop: via })})` : ''}` : `${x.days} - ${t('{n} trips', { n: x.trips.length })}${x.trips.length ? ` - ${hms(x.first)}-${hms(x.last)}` : ''}`;
+      return pick(isChosen(x, line), () => (chooseTour(x, start ? trip : null, line), close()), html`<span class="m-pick-text"><b>${t('Tour')} ${x.number}</b><small>${what}${!x.runs ? ` - ${t('not on this day')}` : ended ? ` - ${t('ended')}` : ''}</small></span>`, x.runs && !ended ? '' : ' dim');
     })}
   </div>`;
 }
