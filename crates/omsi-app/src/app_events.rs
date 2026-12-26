@@ -909,8 +909,6 @@ impl App {
     }
 }
 
-/// The outside air from the weather and the cabin air the vehicle scripts/engine maintain.
-/// OMSI exposes both to every bus as Weather_Temperature and Cabinair_Temp.
 /// What the bus's badge on the maps says: its plate, else its line, else its number.
 pub(crate) fn map_badge(p: &Player, line: Option<&str>) -> String {
     let v = &p.vehicle;
@@ -928,6 +926,8 @@ pub(crate) fn map_badge(p: &Player, line: Option<&str>) -> String {
     .to_string()
 }
 
+/// The outside air from the weather and the cabin air the vehicle scripts/engine maintain.
+/// OMSI exposes both to every bus as Weather_Temperature and Cabinair_Temp.
 pub(crate) fn vehicle_temperatures(p: &Player) -> (f32, f32) {
     let outside = p.vehicle.host.temperature;
     let inside = p

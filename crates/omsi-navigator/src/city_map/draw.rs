@@ -432,6 +432,8 @@ impl Navigator {
                 if k == 0 { pal.card_text } else { pal.card_dim },
             );
         }
+        // (the bus's own tag keeps its place: it is drawn last, over whatever is there)
+        taken.extend(view.on_screen(f.bus).and_then(|p| self.own_place(p, s)));
         for pl in &f.players {
             let Some(p) = view.on_screen(pl.position).filter(|p| win.contains(*p)) else {
                 continue;

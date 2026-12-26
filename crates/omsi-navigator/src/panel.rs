@@ -1008,7 +1008,9 @@ impl Navigator {
             stop_pin(ui, &mut self.atlas, sp, k == 0, k + 1 == n_stops, s);
         }
         transit.sort_by(|a, b| (a.0 - f.bus).length().total_cmp(&(b.0 - f.bus).length()));
-        let mut taken: Vec<Rect> = Vec::new();
+        // (the bus's own tag keeps its place: it is drawn last, over whatever is there)
+        let own = view.on_screen(f.bus).and_then(|p| self.own_place(p, s));
+        let mut taken: Vec<Rect> = own.into_iter().collect();
         for pl in &f.players {
             let Some(p) = view.on_screen(pl.position).filter(|p| map.contains(*p)) else {
                 continue;

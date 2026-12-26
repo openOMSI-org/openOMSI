@@ -86,6 +86,17 @@ impl Badge<'_> {
 }
 
 impl Navigator {
+    /// Where the bus's own badge stands with its middle at `at`; None with the arrow.
+    pub(super) fn own_place(&self, at: Vec2, s: f32) -> Option<Rect> {
+        let badge = Badge {
+            text: self.badge.as_deref()?,
+            angle: 0.0,
+            own: true,
+            scale: s,
+        };
+        Some(badge.rect(&self.fonts, at))
+    }
+
     /// The bus itself: its badge, else the arrow.
     pub(super) fn own_mark(
         &mut self,
