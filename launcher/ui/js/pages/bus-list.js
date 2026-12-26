@@ -165,7 +165,7 @@ export function BusList() {
 }
 
 /** A `[setvar]` of the bus's repaints: one of the values they give it, or a typed one. */
-export function SetvarField({ variable }) {
+export function SetvarField({ variable, labels }) {
   const setvars = useStore().choice.setvars || {};
   const value = setvars[variable.name] ?? '';
   const values = variable.values.some((x) => x.value === '0') ? variable.values : [{ value: '0', paints: [] }, ...variable.values];
@@ -183,8 +183,12 @@ export function SetvarField({ variable }) {
     else setDraft(typed);
   };
   const paints = (x) => x.paints.slice(0, 3).join(', ') + (x.paints.length > 3 ? ` +${x.paints.length - 3}` : '');
+  const options = values.map((x) => {
+    const text = labels?.[x.value] || paints(x);
+    return [x.value, text ? `${x.value} - ${text}` : x.value];
+  });
   return html`<${Field} label=${variable.name}>
-    <${Select} raw value=${value} options=${[['', t('Automatic')], ...values.map((x) => [x.value, x.paints.length ? `${x.value} - ${paints(x)}` : x.value])]} onChange=${pick} />
+    <${Select} raw value=${value} options=${[['', t('Automatic')], ...options]} onChange=${pick} />
     <${Input} value=${draft} placeholder="Custom" onInput=${setDraft} onChange=${commit} />
   </${Field}>`;
 }

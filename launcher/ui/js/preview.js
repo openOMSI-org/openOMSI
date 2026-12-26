@@ -11,6 +11,7 @@ import { call, on, onPhone } from './api.js';
 import { t } from './i18n.js';
 import { Icon } from './icons.js';
 import { Spinner } from './ui.js';
+import { PreviewSetvars } from './preview-setvars.js';
 
 async function frame(args) {
   const buf = new Uint8Array(await call('preview_frame', args));
@@ -22,7 +23,10 @@ async function frame(args) {
 
 const VIEWS = [['outside', 'Outside view', 'bus'], ['passenger', 'Passenger view', 'users'], ['driver', "Driver's view", 'person']];
 
-export function BusPreview({ look, class: cls = '' }) {
+export function BusPreview({ look, class: cls = '', variables, editor }) {
+  const [pinMode, setPinMode] = useState(false);
+  const [pins, setPins] = useState([]);
+  const settings = (variables || []).filter((v) => !v.onboard_computer);
   const host = useRef();
   const canvas = useRef();
   const [state, setState] = useState('loading');
@@ -69,6 +73,7 @@ export function BusPreview({ look, class: cls = '' }) {
             if (c && st.alive && mine > shown) {
               if (c.width !== bmp.width || c.height !== bmp.height) Object.assign(c, { width: bmp.width, height: bmp.height });
               c.getContext('2d').drawImage(bmp, 0, 0);
+              if (args.pins && args.pins === st.pins) setPins(head.pins || []);
               shown = mine;
             }
           } finally {
@@ -115,6 +120,7 @@ export function BusPreview({ look, class: cls = '' }) {
         const w = Math.round((el?.clientWidth || 640) * k);
         const h = Math.round((el?.clientHeight || 360) * k);
         const args = { w, h, force: st.force, dx: st.dx, dy: st.dy, zoom: st.zoom, quality: soft ? 70 : 90, view: st.view };
+        if (st.pins) args.pins = st.pins;
         st.view = null;
         st.dx = st.dy = 0;
         st.zoom = 1;
@@ -148,6 +154,15 @@ export function BusPreview({ look, class: cls = '' }) {
 
   const last = useRef(null);
   const [now, can] = views.split('|');
+  const editable = editor && settings.length > 0 && now === 'outside' && host.current?.clientHeight >= 265;
+  const names = editable && pinMode ? JSON.stringify(settings.map((v) => v.name)) : null;
+  useEffect(() => {
+    const st = r.current;
+    if (!names && !st.pins) return;
+    st.pins = names && JSON.parse(names);
+    setPins([]);
+    if (st.pins) wake(true);
+  }, [names, look.bus]);
   const available = can ? can.split(',') : [];
   const pick = (view) => {
     r.current.view = view;
@@ -181,7 +196,11 @@ export function BusPreview({ look, class: cls = '' }) {
     ${state === 'loading' && html`<div class="state"><${Spinner} /> ${t('Preparing the preview…')}</div>`}
     ${state === 'switching' && html`<div class="state corner"><${Spinner} /></div>`}
     ${state === 'failed' && html`<div class="state"><${Icon} name="bus" size=${28} /> ${t('No preview of this bus')}</div>`}
-    ${state === 'ok' && html`<div class="hint">${t('Drag to turn, scroll to zoom')}</div>`}
+    ${state === 'ok' && !(editable && pinMode) && html`<div class="hint">${t('Drag to turn, scroll to zoom')}</div>`}
+    ${editable && (state === 'ok' || state === 'switching') && html`<${PreviewSetvars}
+      key=${look.bus} bus=${look.bus} editor=${editor} variables=${settings} values=${look.setvars}
+      pins=${state === 'ok' ? pins : []} size=${[host.current?.clientWidth, host.current?.clientHeight]}
+      open=${pinMode} toggle=${() => setPinMode(!pinMode)} />`}
     ${state !== 'failed' && available.length > 1 && html`<div class="preview-views" onPointerDown=${(e) => e.stopPropagation()} onWheel=${(e) => e.stopPropagation()}>
       ${VIEWS.map(([id, label, icon]) => html`<button type="button" class=${id === now ? 'on' : ''} aria-pressed=${id === now} disabled=${!available.includes(id)} title=${t(label)} onClick=${() => pick(id)}>
         <${Icon} name=${icon} size=${16} /><span>${t(label)}</span>

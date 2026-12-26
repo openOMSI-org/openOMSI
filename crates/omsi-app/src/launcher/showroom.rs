@@ -14,6 +14,8 @@ use glam::DVec3;
 use omsi_render::{Camera, Lighting, Renderer, Scene};
 use std::sync::mpsc::{Receiver, channel};
 
+mod pins;
+
 /// What the showroom shows.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Look {
@@ -127,6 +129,8 @@ impl Shown {
 }
 
 pub struct Showroom {
+    // Project against the picture actually drawn, not the orbit's next target.
+    outside_projection: Option<glam::Mat4>,
     shown: Option<Shown>,
     loaders: Vec<std::thread::JoinHandle<()>>,
     wanted: Option<Look>,
@@ -297,6 +301,7 @@ impl Showroom {
 
     pub fn new() -> Showroom {
         Showroom {
+            outside_projection: None,
             shown: None,
             loaders: Vec::new(),
             wanted: None,
@@ -727,6 +732,7 @@ impl Showroom {
     }
 
     fn render(&mut self, renderer: &mut Renderer, target: &wgpu::TextureView, w: u32, h: u32) {
+        self.outside_projection = None;
         let (yaw, pitch, zoom, focus) = (self.yaw, self.pitch, self.zoom, self.focus_now);
         let Some(s) = self.shown.as_mut() else { return };
         if let (Some(v), Some(r)) = (s.vehicle.as_mut(), s.render.as_mut()) {
@@ -787,6 +793,7 @@ impl Showroom {
         };
         s.scene.overlays.clear();
         let _ = &s.weather;
+        self.outside_projection = Some(cam.view_proj(aspect, DVec3::ZERO));
         renderer.render(&mut s.scene, target, w, h, &cam, &s.lighting);
     }
 
@@ -1452,49 +1459,4 @@ fn add_studio(
 }
 
 #[cfg(test)]
-mod guard_tests {
-    use super::*;
-
-    #[test]
-    fn old_preview_failures_do_not_block_a_new_version() {
-        let dir = std::env::temp_dir().join(format!(
-            "openomsi-preview-old-failures-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let bus = "Vehicles/test/bus.bus";
-        std::fs::write(dir.join("showroom-skip.txt"), bus).unwrap();
-        std::fs::write(dir.join("showroom-placing.txt"), bus).unwrap();
-        std::fs::write(preview_guard_path(&dir, "skip", "0.1.1"), bus).unwrap();
-        std::fs::write(preview_guard_path(&dir, "placing", "0.1.1"), bus).unwrap();
-
-        assert!(!preview_is_skipped(&dir, "0.1.2", bus));
-        assert!(!preview_guard_path(&dir, "skip", "0.1.2").exists());
-        assert!(preview_guard_path(&dir, "placing", "0.1.1").exists());
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn unfinished_preview_is_still_blocked_in_the_same_version() {
-        let dir = std::env::temp_dir().join(format!(
-            "openomsi-preview-current-failure-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let bus = "Vehicles/test/bus.bus";
-        std::fs::write(preview_guard_path(&dir, "placing", "0.1.1"), bus).unwrap();
-
-        assert!(preview_is_skipped(&dir, "0.1.1", bus));
-        assert!(!preview_guard_path(&dir, "placing", "0.1.1").exists());
-        assert!(preview_is_skipped(&dir, "0.1.1", bus));
-        assert!(!preview_is_skipped(
-            &dir,
-            "0.1.1",
-            "Vehicles/test/other.bus"
-        ));
-        assert!(!preview_is_skipped(&dir, "0.1.2", bus));
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-}
+mod guard_tests;
