@@ -3590,6 +3590,7 @@
 "invalid Tomorrow.io JSON": "neispravan Tomorrow.io JSON"
 "Tomorrow.io response has no weather values": "Tomorrow.io odgovor nema vrednosti vremena"
 "The graphics card cannot keep up: {what} for this drive": "Grafička kartica ne stiže: {what} za ovu vožnju"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "Ispod {n} fps: lakša grafika za ovu vožnju, vaša podešavanja ostaju sačuvana"
 "frame generation off": "generisanje kadrova isključeno"
 "shadows off": "senke isključene"
 "ambient occlusion (SSAO) off": "ambijentalna okluzija (SSAO) isključena"
@@ -5043,3 +5044,5 @@
 "Best mark per line and tour": "Najbolja ocena po liniji i turi"
 "Marks of the last trips": "Ocene poslednjih putovanja"
 "Mark": "Ocena"
+"The copy takes about {size}, more with add-ons.": "Kopija zauzima oko {size}, sa dodacima više."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Nema dovoljno slobodnog prostora za OMSI 2. Oslobodite još najmanje {size} pre kopiranja."

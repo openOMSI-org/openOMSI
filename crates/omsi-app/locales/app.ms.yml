@@ -2140,6 +2140,7 @@
 "invalid Tomorrow.io JSON": "JSON Tomorrow.io tidak sah"
 "Tomorrow.io response has no weather values": "Respons Tomorrow.io tiada nilai cuaca"
 "The graphics card cannot keep up: {what} for this drive": "Kad grafik tidak mampu: {what} untuk pemanduan ini"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "Di bawah {n} fps: grafik lebih ringan untuk pemanduan ini, tetapan anda kekal disimpan"
 "frame generation off": "penjanaan bingkai dimatikan"
 "shadows off": "bayang-bayang dimatikan"
 "ambient occlusion (SSAO) off": "ambient occlusion (SSAO) dimatikan"
@@ -3607,3 +3608,5 @@
 "Best mark per line and tour": "Markah terbaik bagi setiap laluan dan pusingan"
 "Marks of the last trips": "Markah perjalanan terakhir"
 "Mark": "Markah"
+"The copy takes about {size}, more with add-ons.": "Salinan mengambil kira-kira {size}, lebih lagi dengan add-on."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Ruang kosong tidak cukup untuk OMSI 2. Kosongkan sekurang-kurangnya {size} lagi sebelum menyalinnya."

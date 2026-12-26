@@ -193,7 +193,7 @@ Unbound by default, for you to give a key on the Controls page: **Zoom while hel
 | `Ctrl+Shift+D` | developer tools (see [Command line](COMMAND_LINE.md#developer-tools)) |
 | `Ctrl+F11` | show the camera's position and tile |
 
-In a tutorial, `Enter` or `Page Down` turns its page, `Page Up` goes back and `Ctrl+T` hides it.
+In a tutorial, `Enter` or `Page Down` turns its page, `Page Up` goes back and `Ctrl+T` hides it. On a touch screen, tap the right half of the page to go on and the left half to go back; the page number folds the page and opens it again.
 
 ### Multiplayer
 

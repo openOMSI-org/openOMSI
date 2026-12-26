@@ -2444,6 +2444,7 @@
 "invalid Tomorrow.io JSON": "neplatný JSON z Tomorrow.io"
 "Tomorrow.io response has no weather values": "odpověď Tomorrow.io neobsahuje údaje o počasí"
 "The graphics card cannot keep up: {what} for this drive": "Grafická karta nestíhá: {what} pro tuto jízdu"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "Pod {n} fps: jednodušší grafika pro tuto jízdu, vaše nastavení zůstává uložené"
 "frame generation off": "generování snímků vypnuto"
 "shadows off": "stíny vypnuty"
 "ambient occlusion (SSAO) off": "okolní okluze (SSAO) vypnuta"
@@ -3912,3 +3913,5 @@
 "Best mark per line and tour": "Nejlepší hodnocení podle linky a turnusu"
 "Marks of the last trips": "Hodnocení posledních spojů"
 "Mark": "Hodnocení"
+"The copy takes about {size}, more with add-ons.": "Kopie zabere asi {size}, s doplňky více."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Pro OMSI 2 není dost volného místa. Před kopírováním uvolněte ještě alespoň {size}."

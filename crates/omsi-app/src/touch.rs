@@ -550,6 +550,8 @@ impl App {
             turn
         } else if self.game_panel_touch(p.x, p.y) {
             Role::Panel
+        } else if self.lesson_tap(p).is_some() {
+            Role::Look
         } else if self
             .menus
             .navigator
@@ -960,7 +962,8 @@ impl App {
             Role::Look => {
                 // a tap on the picture: a click there (a switch the finger missed by a hair
                 // is still found: the cursor's pick is generous)
-                if !cancelled && f.tapped() && self.input.touch.fingers.is_empty() {
+                let tap = !cancelled && f.tapped() && !self.lesson_tapped(p);
+                if tap && self.input.touch.fingers.is_empty() {
                     self.on_cursor(p.x, p.y);
                     self.left_button(event_loop, true);
                     self.left_button(event_loop, false);

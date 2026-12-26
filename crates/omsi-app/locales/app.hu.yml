@@ -2432,6 +2432,7 @@
 "invalid Tomorrow.io JSON": "érvénytelen Tomorrow.io JSON"
 "Tomorrow.io response has no weather values": "a Tomorrow.io válaszában nincsenek időjárási értékek"
 "The graphics card cannot keep up: {what} for this drive": "A videokártya nem bírja: {what} erre a vezetésre"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "{n} fps alatt: könnyebb grafika erre a vezetésre, a beállításaid mentve maradnak"
 "frame generation off": "képkocka-generálás kikapcsolva"
 "shadows off": "árnyékok kikapcsolva"
 "ambient occlusion (SSAO) off": "környezeti takarás (SSAO) kikapcsolva"
@@ -3898,3 +3899,5 @@
 "Best mark per line and tour": "Legjobb értékelés járatonként és fordánként"
 "Marks of the last trips": "A legutóbbi menetek értékelése"
 "Mark": "Értékelés"
+"The copy takes about {size}, more with add-ons.": "A másolat kb. {size} helyet foglal, kiegészítőkkel többet."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Nincs elég szabad hely az OMSI 2-höz. Másolás előtt szabadíts fel még legalább {size} helyet."

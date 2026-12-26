@@ -3590,6 +3590,7 @@
 "invalid Tomorrow.io JSON": "Tomorrow.io 的 JSON 無效"
 "Tomorrow.io response has no weather values": "Tomorrow.io 的回應中沒有天氣數據"
 "The graphics card cannot keep up: {what} for this drive": "顯示卡跟不上：本次駕駛{what}"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "低於 {n} fps：本次駕駛使用較輕的畫面，您的設定仍保持儲存"
 "frame generation off": "關閉畫格生成"
 "shadows off": "關閉陰影"
 "ambient occlusion (SSAO) off": "關閉環境光遮蔽 (SSAO)"
@@ -5043,3 +5044,5 @@
 "Best mark per line and tour": "各路線與更次的最佳評分"
 "Marks of the last trips": "最近班次的評分"
 "Mark": "評分"
+"The copy takes about {size}, more with add-ons.": "複製約需 {size}，有附加內容時更多。"
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "可用空間不足以放入 OMSI 2。複製前請至少再騰出 {size}。"

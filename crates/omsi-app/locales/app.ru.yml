@@ -3590,6 +3590,7 @@
 "invalid Tomorrow.io JSON": "неверный JSON от Tomorrow.io"
 "Tomorrow.io response has no weather values": "в ответе Tomorrow.io нет данных о погоде"
 "The graphics card cannot keep up: {what} for this drive": "Видеокарта не справляется: на эту поездку {what}"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "Ниже {n} кадр/с: облегчённая графика на эту поездку, ваши настройки остаются сохранёнными"
 "frame generation off": "генерация кадров отключена"
 "shadows off": "тени отключены"
 "ambient occlusion (SSAO) off": "фоновое затенение (SSAO) отключено"
@@ -5082,3 +5083,5 @@
 "Best mark per line and tour": "Лучшая оценка по линии и выходу"
 "Marks of the last trips": "Оценки за последние рейсы"
 "Mark": "Оценка"
+"The copy takes about {size}, more with add-ons.": "Копия занимает около {size}, с дополнениями больше."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Недостаточно свободного места для OMSI 2. Перед копированием освободите ещё не менее {size}."

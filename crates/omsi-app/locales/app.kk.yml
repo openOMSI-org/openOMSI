@@ -2430,6 +2430,7 @@
 "invalid Tomorrow.io JSON": "Tomorrow.io JSON жарамсыз"
 "Tomorrow.io response has no weather values": "Tomorrow.io жауабында ауа райы мәндері жоқ"
 "The graphics card cannot keep up: {what} for this drive": "Видеокарта үлгермейді: осы сапарға {what}"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "{n} fps-тен төмен: осы сапарға жеңілірек графика, баптауларыңыз сақталған күйде қалады"
 "frame generation off": "кадрларды генерациялау өшірілді"
 "shadows off": "көлеңкелер өшірілді"
 "ambient occlusion (SSAO) off": "қоршаған көлеңкелеу (SSAO) өшірілді"
@@ -3895,3 +3896,5 @@
 "Best mark per line and tour": "Желі мен рейстер тізбегі бойынша ең үздік баға"
 "Marks of the last trips": "Соңғы рейстердің бағалары"
 "Mark": "Баға"
+"The copy takes about {size}, more with add-ons.": "Көшірме шамамен {size} орын алады, қосымшалармен көбірек."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "OMSI 2 үшін бос орын жеткіліксіз. Көшірмес бұрын тағы кемінде {size} босатыңыз."

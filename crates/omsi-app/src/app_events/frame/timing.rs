@@ -148,7 +148,7 @@ impl App {
         let wait_this_frame = (waited - self.perf.governor_wait_prev).max(0.0) as f32;
         self.perf.governor_wait_prev = waited;
         self.optimiser_frame(raw_dt, wait_this_frame);
-        self.min_fps_frame(raw_dt);
+        self.min_fps_frame(raw_dt, wait_this_frame);
         if self.perf.total_frames > 60 {
             if raw_dt > 0.05 {
                 self.perf.spikes += 1;
@@ -298,6 +298,9 @@ impl App {
                 "the 3D picture is drawn at the full size of the window again (render scale no longer automatic)"
             );
         }
+        // (the minimum frame rate has SSAO among its steps; it does not run in VR)
+        let lighten =
+            self.settings.auto_lighten && (self.settings.min_fps == 0 || self.vr_active());
         if let (Some(r), true) = (self.renderer.as_mut(), free) {
             let s = r.dynamic_scale();
             let limit = crate::platform::frame_limit(self.settings.max_fps);
@@ -375,7 +378,7 @@ impl App {
                     );
                     crate::settings::light::save_found();
                 }
-                if lightens(self.settings.auto_lighten, self.perf.governor_low, fps) {
+                if lightens(lighten, self.perf.governor_low, fps) {
                     self.perf.governor_low = 0;
                     // (SSAO, for this drive only; the sun's shadows stay as set:
                     // turned off here, every tree and object stopped casting one

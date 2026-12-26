@@ -7247,6 +7247,8 @@ _version: 2
   en: "Tomorrow.io response has no weather values"
 "The graphics card cannot keep up: {what} for this drive":
   en: "The graphics card cannot keep up: {what} for this drive"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved":
+  en: "Under {n} fps: lighter graphics for this drive, your settings stay saved"
 "frame generation off":
   en: "frame generation off"
 "shadows off":
@@ -10198,3 +10200,7 @@ _version: 2
   en: "Marks of the last trips"
 "Mark":
   en: "Mark"
+"The copy takes about {size}, more with add-ons.":
+  en: "The copy takes about {size}, more with add-ons."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.":
+  en: "Not enough free space for OMSI 2. Free up at least {size} more before you copy it."

@@ -172,6 +172,27 @@ pub fn decode_html_entities(input: &str) -> String {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn pages_stop_at_the_first_and_the_last() {
+        let page = || super::Page {
+            title: String::new(),
+            text: String::new(),
+            image: None,
+        };
+        let mut t = super::Tutorial {
+            pages: vec![page(), page()],
+            at: 0,
+            hidden: false,
+        };
+        t.back();
+        assert_eq!(t.at, 0);
+        t.next();
+        t.next();
+        assert_eq!(t.at, 1);
+        t.back();
+        assert_eq!(t.at, 0);
+    }
+
+    #[test]
     fn text() {
         let (t, x) = super::page_text(
             "<style>b{}</style><h2>Hello!</h2><p>One &quot;two&quot;</p><p>Three</p>",
