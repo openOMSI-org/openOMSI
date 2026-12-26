@@ -231,15 +231,6 @@ fn cabin_glass(world: vec3<f32>, mesh_n: vec3<f32>) -> bool {
     return inward && gap.y > SKIN && nl.z > FACE_UP;
 }
 
-// The size of a pixel in metres at `world`.
-fn pane_pixel(world: vec3<f32>) -> f32 {
-    let m = camera.view_proj;
-    let scale = length(vec3<f32>(m[0].y, m[1].y, m[2].y));
-    let w = (m * vec4<f32>(world, 1.0)).w;
-    // (the picture behind the glass may not be bound: a dummy of one pixel)
-    return 2.0 * abs(w) / max(scale * max(f32(textureDimensions(t_env).y), 720.0), 1e-4);
-}
-
 // How much of the light crossing the player's bus's pane at `world` (normal `n`) its
 // condensation scatters (0..1). One cabin air mists all the glass much alike: each
 // window's film (enh.condensation: the optical depths of the windscreen's, the side
@@ -310,19 +301,22 @@ fn glass_condensation(world: vec3<f32>, n: vec3<f32>) -> f32 {
         if (h1.x < clamp((depth - 1.4) * 0.35, 0.0, 0.6)) {
             let h2 = rain_hash(vec2<f32>(lane, 13.0));
             let x0 = (lane + 0.3 + 0.4 * h2.x) * 0.03 + 0.003 * sin(s.y * 40.0 + h2.y * 6.283185);
-            let period = 90.0 + 120.0 * h1.y;
-            let tau = fract(camera.post.y / period + h2.y) * period;
-            let start = h.z * (0.75 - 0.9 * h2.x);
-            let end = start - min(tau * 0.004, 0.6);
-            let fade = smoothstep(0.0, 5.0, tau) * (1.0 - smoothstep(period - 10.0, period, tau));
             let dx = abs(s.x - x0);
-            // (never under a pixel wide, only fainter: thinner ones broke into dots)
-            let thin = pane_pixel(world);
-            let wide = max(0.0018, 0.75 * thin);
-            let soft = max(0.0007, 0.5 * thin);
-            let in_track = step(end, s.y) * step(s.y, start) * (1.0 - smoothstep(wide - soft, wide + soft, dx));
-            let head = 1.0 - smoothstep(wide, wide + 2.0 * soft, length(vec2<f32>(dx, s.y - end)));
-            amount = amount * (1.0 - 0.8 * max(in_track, head) * fade * 0.0018 / wide);
+            if (dx < 0.012) {
+                let period = 90.0 + 120.0 * h1.y;
+                let tau = fract(camera.post.y / period + h2.y) * period;
+                let start = h.z * (0.75 - 0.9 * h2.x);
+                let end = start - min(tau * 0.004, 0.6);
+                let fade = smoothstep(0.0, 5.0, tau) * (1.0 - smoothstep(period - 10.0, period, tau));
+                // (never under a pixel wide, a thousandth of the distance, only fainter: thinner
+                // ones broke into dots)
+                let thin = 0.001 * distance(world, camera.cam_pos.xyz);
+                let wide = max(0.0018, 0.75 * thin);
+                let soft = max(0.0007, 0.5 * thin);
+                let in_track = step(end, s.y) * step(s.y, start) * (1.0 - smoothstep(wide - soft, wide + soft, dx));
+                let head = 1.0 - smoothstep(wide, wide + 2.0 * soft, length(vec2<f32>(dx, s.y - end)));
+                amount = amount * (1.0 - 0.8 * max(in_track, head) * fade * 0.0018 / wide);
+            }
         }
     }
     if (front && enh.condensation.w > 0.02) {
