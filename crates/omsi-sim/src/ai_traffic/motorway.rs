@@ -25,6 +25,8 @@ const RUNS_ON: f32 = 200.0;
 /// time the two must get there (s).
 const JOINERS_LOOK: f32 = 8.0;
 const JOINERS_CLOSE: f32 = 3.0;
+/// At most this many lanes are followed on from the end of a car's plan (a ring has no end).
+const FOLLOWED_ON: usize = 16;
 
 /// The lane beside `l` on the side the traffic keeps to.
 fn keep_side(net: &Network, l: usize) -> Option<usize> {
@@ -81,12 +83,28 @@ impl TrafficSim {
         }
     }
 
+    /// The lane after `l` where only one leads on.
+    fn only_next(&self, l: usize) -> Option<usize> {
+        match self.net.lanes[l].next[..] {
+            [next] => Some(next),
+            _ => None,
+        }
+    }
+
+    /// The lanes ahead of a car: those it has planned, and on from there as long as only one
+    /// leads on. (A plan reaches 90 m, three seconds at a motorway's speed.)
+    fn way_ahead(&self, st: &AiState) -> impl Iterator<Item = usize> {
+        let last = st.upcoming().last().unwrap_or(st.lane);
+        let on = std::iter::successors(self.only_next(last), |&l| self.only_next(l));
+        st.upcoming().chain(on.take(FOLLOWED_ON))
+    }
+
     /// Does `beside`, the lane next to car `i`'s on its own side, run on along the way the
-    /// car takes, as far as it has planned it? An exit leaves the road, or ends beside it.
+    /// car takes, as far as that is known? An exit leaves the road, or ends beside it.
     pub(super) fn runs_on_beside(&self, st: &AiState, beside: usize) -> bool {
         let mut at = beside;
         let mut d = self.net.lanes[st.lane].length() - st.s;
-        for l in st.upcoming() {
+        for l in self.way_ahead(st) {
             if d > RUNS_ON {
                 break;
             }
@@ -118,7 +136,7 @@ impl TrafficSim {
                 return true;
             }
         }
-        self.runs_in((st.lane, st.s, speed), st.upcoming(), by_lane)
+        self.runs_in((st.lane, st.s, speed), self.way_ahead(st), by_lane)
     }
 
     /// The same for `side`, the lane beside car `i`'s that it would move back to and that runs
@@ -126,7 +144,7 @@ impl TrafficSim {
     pub(super) fn somebody_joins_beside(&self, i: usize, side: usize, by_lane: &ByLane) -> bool {
         let st = &self.cars[i].state;
         let s = self.net.beside_s(st.lane, side, st.s);
-        let way = st.upcoming().map_while(|l| keep_side(&self.net, l));
+        let way = self.way_ahead(st).map_while(|l| keep_side(&self.net, l));
         self.runs_in((side, s, st.speed.max(1.0)), way, by_lane)
     }
 
@@ -154,7 +172,8 @@ impl TrafficSim {
                 let cars = by_lane.get(&f).into_iter().flatten();
                 let joins = cars.filter(|e| !e.3).any(|&(j, s, ..)| {
                     let o = &self.cars[j].state;
-                    o.planned_next == Some(next) && close(len - s, o.speed)
+                    let goes = o.planned_next.or_else(|| self.only_next(f));
+                    goes == Some(next) && close(len - s, o.speed)
                 }) || self.way_users.iter().any(|u| {
                     u.lanes
                         .iter()
@@ -219,12 +238,13 @@ mod tests {
     #[test]
     fn an_exit_is_no_lane_to_keep_to() {
         let f = Fixture::new();
-        for exit in [false, true] {
+        // (180 m before the exit the car has planned nothing yet)
+        for (exit, s) in [(false, 150.0), (true, 150.0), (false, 20.0), (true, 20.0)] {
             let mut t = traffic(&f, motorway(200.0, exit));
-            let me = add_car(&mut t, &f, 0, 150.0, 0x31, Some(20.0));
+            let me = add_car(&mut t, &f, 0, s, 0x31, Some(20.0));
             t.tick(0.05, None);
             let c = t.cars.iter().find(|c| c.id == me).unwrap();
-            assert_eq!(t.runs_on_beside(&c.state, 1), !exit);
+            assert_eq!(t.runs_on_beside(&c.state, 1), !exit, "from {s} m");
         }
     }
 
