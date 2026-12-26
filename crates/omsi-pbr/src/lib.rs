@@ -279,7 +279,6 @@ fn upscaled(
     }))
 }
 
-/// The maps of one texture (and its upscaled copy) into `dir`.
 /// How deep a texture's relief is made, of the full depth. A building's facade is a
 /// photograph: its windows, cornices and the shadows painted in are no dents of the wall, and
 /// at full depth (as a road's cobbles get) the low sun turned London's stone fronts into
@@ -296,6 +295,7 @@ fn relief_of(src: &Path) -> f32 {
     }
 }
 
+/// The maps of one texture (and its upscaled copy) into `dir`.
 fn make(
     src: &Path,
     dir: &Path,
@@ -336,7 +336,6 @@ fn make(
     }
     let mut up = None;
     let mut height = None;
-    let mut depth = None;
     if let Some(a) = ai.filter(|_| !sign) {
         // the maps at the size the classic ones have (`max_side`)
         let small = omsi_texture::pbr_gen::capped(img.clone(), opt.max_side.max(16));
@@ -345,30 +344,10 @@ fn make(
         // a height only for the ground's relief (the parallax's depth is the same 2.5 cm
         // everywhere: a facade's painted windows are no recesses, see `relief_of`)
         let ground = !vehicle && relief_of(src) >= 1.0;
-        // a building's front may get its windows and doors set in deep (`_depth`, see
-        // `pbr_gen::facade_depth`): not one seen through (a fence, a tree)
-        let facade = !vehicle && !ground && !img.has_alpha;
         let (normal, rough, heights) = {
             let mut m = a.ai.lock();
-            let heights = if ground || facade {
-                m.height(&planes)?
-            } else {
-                None
-            };
+            let heights = if ground { m.height(&planes)? } else { None };
             (m.normal(&planes)?, m.roughness(&planes)?, heights)
-        };
-        let (w, h) = (small.width as usize, small.height as usize);
-        let heights = match heights {
-            Some(hm) if facade => {
-                depth = pbr_gen::facade_depth(&hm, &rough, w, h).map(|v| omsi_texture::Image {
-                    width: small.width,
-                    height: small.height,
-                    rgba: v.iter().flat_map(|&x| [x, x, x, 255]).collect(),
-                    has_alpha: false,
-                });
-                None
-            }
-            hm => hm,
         };
         height = heights.map(|hm| {
             let (w, h) = (small.width, small.height);
@@ -405,9 +384,6 @@ fn make(
     }
     if let Some(hm) = height.filter(|h| !h.rgba.is_empty()) {
         bytes += save(&hm, &dir.join(format!("{stem}_height.png")))?;
-    }
-    if let Some(dm) = depth {
-        bytes += save(&dm, &dir.join(format!("{stem}_depth.png")))?;
     }
     let upscaled = up.is_some();
     if let Some(u) = up {

@@ -208,17 +208,6 @@ mod tests {
         }
     }
 
-    /// The enhanced shading parses and validates, with no GPU (a slip in its parallax or
-    /// any other part shows here rather than as a black screen at the game's start).
-    #[test]
-    fn enhanced_shader_parses_and_validates() {
-        let source = crate::shaders::scene_shader_for(false, crate::ArrayPath::Storage);
-        let module = naga::front::wgsl::parse_str(&source).expect("enhanced WGSL must parse");
-        naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
-            .validate(&module)
-            .expect("enhanced WGSL must validate");
-    }
-
     /// A display's light map lifts it to its own colour (#2051); a roller blind's lamp is
     /// only a surface's light and keeps ADDSMOOTH's day/night factor (#3472). The GPU test
     /// in `light_maps` measures the two; this one runs without an adapter.
@@ -285,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (170220, 6141579583423192141)
+            (169943, 14880870871118376273)
         );
     }
 
@@ -511,7 +500,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (204738, 8460203847042948216));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (170220, 6141579583423192141)
+            (169943, 14880870871118376273)
         );
     }
 

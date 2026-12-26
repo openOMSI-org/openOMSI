@@ -12,8 +12,6 @@
 //! Procity's `bord_bwc_n.tga`) and use `_r` and `_m` for all sorts of things.
 //! - `bus_orm`, `bus_arm` (occlusion, roughness, metalness in red, green, blue), `bus_mra`
 //!   (metalness, roughness, occlusion);
-//! - `bus_height` (white high): parallax relief a few centimetres deep, a cobble's; or
-//!   `bus_depth`: a facade's, deep enough for its windows and doors;
 //!
 //! each as `.png`, `.tga`, `.dds`, `.bmp` or `.jpg`. The single maps are packed into one
 //! occlusion/roughness/metalness picture for the GPU. OMSI itself knows none of this: a map
@@ -44,9 +42,6 @@ pub struct PbrFiles {
     pub packed: Option<(PathBuf, [usize; 3])>,
     /// A height map (white high): the Enhanced picture's parallax occlusion mapping.
     pub height: Option<PathBuf>,
-    /// The height map is a facade's (`foo_depth`): its relief is deep enough for windows
-    /// and doors set into the wall, not a cobble's.
-    pub deep: bool,
 }
 
 impl PbrFiles {
@@ -66,8 +61,7 @@ pub struct PbrImages {
     /// Occlusion, roughness, metalness in red, green, blue.
     pub orm: Option<Image>,
     /// normal (1, or 2 for an OpenGL-style map; 4 more with a height map in the ORM map's
-    /// alpha, 8 more again when it is a facade's deep one), occlusion, roughness, metalness
-    /// present.
+    /// alpha), occlusion, roughness, metalness present.
     pub flags: [f32; 4],
 }
 
@@ -141,10 +135,6 @@ pub fn find(diffuse: &Path) -> PbrFiles {
         "ambient_occlusion",
     ]);
     out.height = pick(&["height", "heightmap", "displacement", "parallax"]);
-    if out.height.is_none() {
-        out.height = pick(&["depth"]);
-        out.deep = out.height.is_some();
-    }
     if let Some(p) = pick(&["orm", "arm"]) {
         out.packed = Some((p, [0, 1, 2]));
     } else if let Some(p) = pick(&["mra"]) {
@@ -396,7 +386,7 @@ pub fn load_set(files: &PbrFiles) -> Option<PbrImages> {
             o.rgba[i * 4 + 3] = v;
         }
         o.has_alpha = true;
-        flags[0] += if files.deep { 12.0 } else { 4.0 };
+        flags[0] += 4.0;
         orm = Some(o);
     }
     if normal.is_none() && orm.is_none() {

@@ -32,8 +32,7 @@ suffix, as Substance, Blender, Materialize and similar tools export them.
 | Packed ORM | `_orm`, `_arm` | Red occlusion, green roughness, blue metalness |
 | Packed MRA | `_mra` | Red metalness, green roughness, blue occlusion |
 | Packed RMA | `_rma` | Red roughness, green metalness, blue occlusion |
-| Height (parallax) | `_hh`, `_height`, `_heightmap`, `_disp`, `_displacement`, `_parallax` | White = high; a grey picture; 2.5 cm deep |
-| Deep relief (parallax) | `_depth` | As a height, but 12 cm deep: a facade's windows and doors set into the wall. Used only without a height map |
+| Height (parallax) | `_hh`, `_height`, `_heightmap`, `_disp`, `_displacement`, `_parallax` | White = high; a grey picture |
 
 - File types: `.png`, `.tga`, `.dds`, `.bmp`, `.jpg`, `.jpeg`.
 - Case does not matter. The suffix may also start with `-` instead of `_` (`bus-normal`).
@@ -188,11 +187,6 @@ Content without maps can get them from its own textures. On the launcher's **Mod
   windows and shadows are no dents in the wall;
 - a height map (`_height`) for the ground and splines, from which the Enhanced picture draws
   cobbles, paving joints and kerbs with real depth (parallax occlusion mapping);
-- a depth map (`_depth`) for a building's front, where its windows and doors are plain to
-  see: the height and roughness models' maps show where it lies lower and glossier, and where
-  that comes in a few compact, window-shaped patches, those are set into the wall 12 cm deep.
-  A front where it is not plain (a brick wall, a roof, a sign, a fence one can see through)
-  keeps its light relief;
 - a surface for each texture: from its `.cfg` and its name (glass, water, metal, paint and
   tiles only by whole words, so `WaterlooStation` stays stone), else matt where it is green
   all over (leaves, grass);

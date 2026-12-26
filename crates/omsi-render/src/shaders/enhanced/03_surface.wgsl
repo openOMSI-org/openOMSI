@@ -569,11 +569,7 @@ fn pane_local(world: vec3<f32>) -> vec3<f32> {
 // derivatives (OMSI's meshes have no tangents); the relief is `POM_DEPTH` metres deep, so a
 // cobble or a brick joint is as deep on a coarse texture as on a fine one.
 const POM_DEPTH: f32 = 0.025;
-// A facade's (`foo_depth`, the flag's 8): its windows and doors set into the wall.
-const POM_DEPTH_DEEP: f32 = 0.12;
 fn parallax_uv(uv: vec2<f32>, p: vec3<f32>, n: vec3<f32>, v: vec3<f32>) -> vec2<f32> {
-    let deep = material.pbr.x > 7.5;
-    let relief = select(POM_DEPTH, POM_DEPTH_DEEP, deep);
     let dp1 = dpdx(p);
     let dp2 = dpdy(p);
     let duv1 = dpdx(uv);
@@ -595,18 +591,18 @@ fn parallax_uv(uv: vec2<f32>, p: vec3<f32>, n: vec3<f32>, v: vec3<f32>) -> vec2<
     // are held so that the march does not smear the texture along the surface)
     let slide = -(v - n * vn) / max(vn, 0.25);
     let per_m = vec2<f32>(dot(slide, gu), dot(slide, gv));
-    let steps = select(mix(24.0, 8.0, vn), mix(32.0, 12.0, vn), deep);
-    let dz = relief / steps;
+    let steps = mix(24.0, 8.0, vn);
+    let dz = POM_DEPTH / steps;
     var depth = 0.0;
     var q = uv;
     var prev_gap = 0.0;
     var prev_q = uv;
-    for (var i = 0; i < 32; i = i + 1) {
+    for (var i = 0; i < 24; i = i + 1) {
         if (f32(i) >= steps) {
             break;
         }
         let h = textureSampleGrad(t_pbr_orm, s_diffuse, q, duv1, duv2).a;
-        let gap = (1.0 - h) * relief - depth;
+        let gap = (1.0 - h) * POM_DEPTH - depth;
         if (gap <= 0.0) {
             // between the last step above the relief and this one under it
             let t = prev_gap / max(prev_gap - gap, 1e-6);
@@ -622,6 +618,5 @@ fn parallax_uv(uv: vec2<f32>, p: vec3<f32>, n: vec3<f32>, v: vec3<f32>) -> vec2<
 
 // The PBR set's normal map flag without the height map's mark (see omsi_texture::pbr).
 fn pbr_normal_flag() -> f32 {
-    // (the height map's 4 and a deep one's 8 off)
-    return select(0.0, material.pbr.x - 4.0 * floor(material.pbr.x / 4.0), RICH);
+    return select(0.0, select(material.pbr.x, material.pbr.x - 4.0, material.pbr.x > 3.5), RICH);
 }
