@@ -10,7 +10,8 @@
 //! route arrows, the time, the weather, the controls and the statistics, and the AI driver
 //! (`hand_over`), lit while the AI drives the bus the player is in. The second has the game
 //! menu's own lines (the city map, the camera, the driver's character, the options, saving,
-//! screenshots...), the third the multiplayer session's. A tile whose line the game menu does not offer now is
+//! screenshots...), the third the bus's own switches (`bus_tiles`), where a gamepad that opens
+//! the menu starts, and the multiplayer session's two. A tile whose line the game menu does not offer now is
 //! greyed and takes no clicks. The statistics tile shows the last trip's summary again, or
 //! the personnel file when there is none.
 
@@ -27,7 +28,7 @@ pub(crate) const PER_PAGE: usize = 15;
 const WIDTH: f32 = 5.0 * 84.0 + 4.0 * 4.0 + 2.0 * 10.0;
 
 /// The tiles: id, label, icon - in OMSI's order, five to a row, fifteen to a page.
-pub(crate) const TILES: [(&str, &str, &str); 32] = [
+pub(crate) const TILES: [(&str, &str, &str); 42] = [
     ("place", "Place a vehicle", "omsi_place"),
     ("switch", "Change vehicle", "omsi_switch"),
     ("remove", "Remove vehicle", "omsi_remove"),
@@ -59,10 +60,22 @@ pub(crate) const TILES: [(&str, &str, &str); 32] = [
     ("skipstop", "Skip the next stop", "omsi_skipstop"),
     ("endduty", "End the tour", "omsi_endduty"),
     ("radio", "Radio", "omsi_radio"),
-    // the third page: the multiplayer session's
+    // the third page: the bus's switches, then the multiplayer session's
+    ("bus_wipers", "Wipers", "water_drop"),
+    ("bus_hazard", "Hazard lights", "warning"),
+    ("bus_stopbrake", "Stop brake", "back_hand"),
+    ("bus_kneel", "Kneeling", "omsi_kneel"),
+    ("bus_ticket", "Sell ticket", "confirmation_number"),
+    ("bus_battery", "Battery", "bolt"),
+    ("bus_engine", "Engine On/Off", "power_settings_new"),
+    ("bus_lights", "Headlights", "light"),
+    ("bus_highbeam", "High beam", "flashlight_on"),
+    ("bus_saloon", "Saloon lights", "highlight"),
     ("players", "Player list", "omsi_players"),
     ("admin", "Administration", "omsi_admin"),
 ];
+
+const BUS_PAGE: usize = 2;
 
 /// The tiles that are the game menu's lines, offered only when it offers them now.
 const MENU_LINES: [&str; 17] = [
@@ -96,6 +109,8 @@ pub(crate) struct QuickMenu {
     /// Where the cursor was when it last chose a tile: the keys' choice stays until it moves.
     pub(crate) cursor: Option<(f32, f32)>,
     pub(crate) mouse_kept: bool,
+    /// Opened by a gamepad: what its button that closes the menu is called.
+    pub(crate) pad: Option<&'static str>,
 }
 
 /// What the tiles show now: which are greyed and which are lit.
@@ -128,6 +143,7 @@ impl TileState {
         if !crate::game_lists::character_offered() {
             off.push("character");
         }
+        super::bus_tiles::state(app, &mut off, &mut lit);
         TileState { off, lit }
     }
 }
@@ -237,10 +253,14 @@ impl QuickMenu {
                 align: RowAlign::Start,
             },
         ));
-        children.push(note(
-            &tr("Alt or Esc closes the menu; the game goes on."),
-            pal,
-        ));
+        let closes = match self.pad {
+            Some(button) => omsi_ui::i18n::tr_fill(
+                "{button} closes the menu; the game goes on.",
+                &[("{button}", &tr(button))],
+            ),
+            None => tr("Alt or Esc closes the menu; the game goes on.").into_owned(),
+        };
+        children.push(note(&closes, pal));
         Panel {
             padding: 10.0,
             gap: 4.0,
@@ -304,15 +324,33 @@ impl QuickMenu {
 
 /// Alt tapped: the menu opens (on its first page), or closes when it is open.
 pub(crate) fn toggle(app: &mut crate::App) {
+    let by_pad = app
+        .input
+        .controllers
+        .as_ref()
+        .filter(|c| c.pad.any_held())
+        .map(|c| crate::game_controller_menu::pad_kind(app, &c.connected()));
     let gp = &mut app.menus.game_panels;
     gp.trip = None;
     gp.quick = match gp.quick.take() {
         Some(_) => None,
         None => Some(QuickMenu {
             cursor: Some(app.input.cursor),
+            page: by_pad.map_or(0, |_| BUS_PAGE),
+            pad: by_pad.map(|kind| kind.label(gilrs::Button::East)),
             ..Default::default()
         }),
     };
+}
+
+/// A gamepad's button while the menu is open, as the key that does the same.
+pub(crate) fn pad(app: &mut crate::App, code: winit::keyboard::KeyCode) {
+    if code == winit::keyboard::KeyCode::Escape {
+        app.menus.game_panels.quick = None;
+    } else if let Some(q) = app.menus.game_panels.quick.as_mut() {
+        q.mouse_kept = false;
+        key(app, code);
+    }
 }
 
 /// A key while the menu is open: the arrows choose, Enter starts the tile chosen, Tab and
@@ -360,6 +398,7 @@ fn start(app: &mut crate::App, id: &str, mouse: bool) {
     }
     let kept = app.menus.game_panels.quick.take();
     match id {
+        _ if super::bus_tiles::press(app, id) => {}
         "dest" => super::dest_form::open(app),
         "radio" => super::radio_panel::open(app),
         "character" => crate::game_lists::open_character(app),

@@ -17,6 +17,12 @@ fn the_tiles_have_icons_and_omsis_first_page() {
     let ids: std::collections::HashSet<_> = TILES.iter().map(|t| t.0).collect();
     assert_eq!(ids.len(), TILES.len());
     assert_eq!(pages(), 3);
+    let (switches, session) = page_tiles(BUS_PAGE).split_at(10);
+    assert!(switches.iter().all(|t| t.0.starts_with("bus_")));
+    assert_eq!(
+        session.iter().map(|t| t.0).collect::<Vec<_>>(),
+        ["players", "admin"]
+    );
     assert_eq!(page_tiles(0).len(), 15);
     assert!(omsi_ui::icons::svg("chevron_right").is_some());
 }
@@ -79,8 +85,7 @@ fn the_arrows_walk_the_grid_and_turn_the_page() {
     assert_eq!((q.page, q.focus), (0, 14));
     q.focus = 0;
     q.step(-1, 0);
-    // (the last page has one row, of two tiles)
-    assert_eq!((q.page, q.focus), (2, 1));
+    assert_eq!((q.page, q.focus), (BUS_PAGE, 4));
     q.turn(1);
     assert_eq!(q.page, 0);
 }

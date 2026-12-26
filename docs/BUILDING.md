@@ -249,6 +249,12 @@ installer in CI as an extra artifact beside the default NSIS one.
 cargo test --workspace
 ```
 
+One of them (`cargo test -p omsi-app --test free_content`) runs the game itself on the small free
+map and bus in `tools/test-support/free-content`. Loading them and driving round a bend needs no
+graphics. The picture it also draws needs a graphics driver: without one, the test says that the
+picture was not drawn and passes, unless `OMSI_TEST_NEEDS_FRAME=1` is set, as in CI. On Linux without
+a graphics card, Mesa's software driver (`mesa-vulkan-drivers`) draws it.
+
 Tests that read the original OMSI 2 installation are ignored by default. Run them with the
 install's path:
 

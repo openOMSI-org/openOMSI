@@ -209,6 +209,12 @@ pub(crate) fn find_root() -> Option<PathBuf> {
 #[rustfmt::skip]
 pub(crate) fn graphics_instance() -> wgpu::Instance {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    if omsi_cfg::flags::OMSI_BACKEND.var() == Some("noop") {
+        // nothing is drawn: wgpu's no-op device takes every call
+        descriptor.backends = wgpu::Backends::NOOP;
+        descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+        return wgpu::Instance::new(descriptor);
+    }
     descriptor.backend_options.gl.context_lock_timeout = Some(GL_CONTEXT_LOCK_TIMEOUT);
     // (an interface whose only adapter is a software renderer - DirectX 12's "Microsoft
     // Basic Render Driver" on a chip without a DirectX 12 driver - comes after the others)

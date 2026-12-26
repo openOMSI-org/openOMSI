@@ -204,13 +204,19 @@ pub fn default_action(b: Button) -> Option<&'static str> {
     })
 }
 
-/// The action of a button held down, on top of its own at the press.
+/// The action of a button held down, on top of its own at the press (but see `either_or`).
 pub fn held_action(b: Button) -> Option<&'static str> {
     Some(match b {
         Button::North => "parking_brake_toggle",
         Button::RightThumb => "kw_scheinwerfer_toggle",
+        Button::Select => "open_menue",
         _ => return None,
     })
+}
+
+/// Held down, the button does its second action only: its own waits until it is let go.
+pub fn either_or(b: Button) -> bool {
+    b == Button::Select
 }
 
 /// What the action does, in the words of the settings list.
@@ -227,6 +233,7 @@ pub fn action_text(action: &str) -> &'static str {
         "view_interiorcam_plus" => "Next interior camera",
         "view_interiorcam_minus" => "Previous interior camera",
         "open_menu" => "Open / close the main menu",
+        "open_menue" => "Open / close the quick menu (OMSI: Alt)",
         "sim_pause" => "Pause",
         "horn" => "Horn",
         "parking_brake_toggle" => "Parking brake",

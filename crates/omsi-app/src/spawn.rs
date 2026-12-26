@@ -817,6 +817,7 @@ fn new_player(
         door_buttons: hashbrown::HashMap::new(),
         pending_trigger_frames: hashbrown::HashSet::new(),
         queued_trigger_releases: Vec::new(),
+        kneel_held: None,
         high_beam_flash_skipped: false,
         cam_before_special: None,
         held_keys: Default::default(),

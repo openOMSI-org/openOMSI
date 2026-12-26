@@ -19,6 +19,7 @@ pub mod ibis;
 pub mod image_decode;
 pub mod incidents;
 pub mod input;
+pub mod kneeling;
 pub mod livery;
 pub mod particles;
 pub mod people;

@@ -670,8 +670,10 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     let dist = length(v);
     let vn = v / max(dist, 1e-4);
     let in_cab = inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) > 0.5;
-    let g = glass_water(in.world, in.local, in.normal, water, camera.post.y, in_cab, roof_hatch());
+    // (frozen, the water is no drops any more)
     let frost = glass_frost_at(in);
+    let icy = smoothstep(0.03, 0.25, frost);
+    let g = glass_water(in.world, in.local, in.normal, water * (1.0 - icy), camera.post.y, in_cab, roof_hatch());
     if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001 && frost <= 0.001) {
         return vec4<f32>(0.0);
     }
@@ -680,7 +682,8 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     let uv0 = in.clip.xy / dims;
     let mist_col = rain_env_vanilla(vec3<f32>(0.0, 0.0, 0.5)) * 0.9;
     // the view through the wet glass between the drops, softened by the film of water
-    let veil_lod = log2(max(dims.y * mix(0.002, 0.006, clamp(g.veil / 0.3, 0.0, 1.0)), 1.0));
+    // (ice scatters it more than the water does)
+    let veil_lod = log2(max(dims.y * (mix(0.002, 0.006, clamp(g.veil / 0.3, 0.0, 1.0)) + 0.012 * icy), 1.0));
     var behind = mist_col;
     if (has_picture) {
         behind = finite_or(glass_blur(uv0, veil_lod), mist_col);
@@ -704,18 +707,16 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
             // the same six metres spread over many times the pixels and every drop low on
             // the windscreen looked onto the dashboard below it, a black blot, #4258)
             let shift = (uv - uv0) * dims;
-            let most = clamp(g.size_px * 6.0, 3.0, dims.y * 0.025);
+            let most = drop_reach(g.size_px, dims.y);
             uv = uv0 + shift * min(1.0, most / max(length(shift), 1e-4)) / dims;
             // (only what lies beyond the glass, where the depth prepass tells it: on the cab's
             // own pillar or dashboard the drop shows what is straight behind it, as the
             // enhanced film does, enhanced/07_glass.wgsl)
             // (`<=`: `without_traced` must leave this test, Apple's compiler crashes on the cut-outs without it)
             if (camera.clouds.w > 0.5 && camera.clouds.w <= 1.5) {
-                let asz = vec2<f32>(textureDimensions(t_ao));
-                let z = textureLoad(t_ao, min(vec2<i32>(uv * asz), vec2<i32>(asz) - vec2<i32>(1)), 0).g;
-                let zg = (camera.view_proj * vec4<f32>(in.world, 1.0)).w;
-                let beyond = select(smoothstep(zg + 0.05, zg + 0.4, z), 1.0, z <= 0.0);
-                uv = mix(uv0, uv, beyond);
+                // (nor for a wiper lying against the glass: the sky beside it filled the drops
+                // before the black blade with white specks)
+                uv = mix(uv0, uv, min(beyond_glass(uv, in.world), beyond_glass(uv0, in.world)));
             }
             let inside = smoothstep(0.0, 0.06, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
             let far = finite_or(glass_blur(clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999)), 0.8 + 1.5 * g.mist), behind);
@@ -739,6 +740,9 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     if (g.veil > 0.001 && has_picture) {
         a_veil = g.veil * (1.0 - smoothstep(25.0, 60.0, dist));
     }
+    if (has_picture) {
+        a_veil = max(a_veil, 0.9 * icy);
+    }
     let a_under = a_veil + a_mist * (1.0 - a_veil);
     let under = (behind * a_veil + mix(mist_col, behind, 0.9) * a_mist * (1.0 - a_veil)) / max(a_under, 1e-4);
     let a = a_drop + a_under * (1.0 - a_drop);
@@ -753,7 +757,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     if (frost > 0.001) {
         // Ice lies over the drops: a pale sheet on top, opaque where it closes over the pane.
         let f = clamp(frost, 0.0, 1.0);
-        return vec4<f32>(min(mix(col, glass_frost_color(f, mist_col / 0.9), f), vec3<f32>(1.5)), a + f * (1.0 - a));
+        return min(frost_over(col, a, glass_frost_color(f, mist_col / 0.9), f), vec4<f32>(1.5));
     }
     return vec4<f32>(min(col, vec3<f32>(1.5)), a);
 }

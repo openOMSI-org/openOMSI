@@ -878,7 +878,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .preview-views button.on { background: var(--accent); color: var(--accent-text); }
 .preview-views button:disabled { opacity: 0.4; cursor: default; }
 .viewer { container-type: inline-size; }
-.m-preview .preview-views { top: auto; bottom: 12px; }
+.m-preview .preview-views { top: auto; bottom: 192px; right: auto; left: 12px; }
 @container (max-width: 640px) { .preview-views span { display: none; } }
 .star { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 4px; display: inline-flex; border-radius: 4px; }
 .star:hover { color: var(--text); background: var(--surface-3); }
@@ -1162,11 +1162,12 @@ html.phone, html.phone body { font-size: 15px; -webkit-tap-highlight-color: tran
 .m-foot { color: var(--muted); font-size: 12px; margin: 16px 4px; }
 
 .m-drive { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); height: 100%; }
-.m-stage { position: relative; background: #1a1a1a; min-height: 0; }
-.m-preview { position: absolute !important; inset: 0; height: auto !important; }
+.m-stage { position: relative; overflow: hidden; background: #1a1a1a; min-height: 0; }
+/* the bus stands in the middle of the picture: this puts it between the chips and the sign */
+.m-preview { position: absolute !important; inset: -140px 0 0; height: auto !important; }
 .m-preview .hint { display: none; }
 /* between the chips above and the buttons below */
-.m-preview .state, .m-preview .state.corner { inset: 48px 12px 192px; }
+.m-preview .state, .m-preview .state.corner { inset: 188px 12px 192px; }
 .m-chips { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none; }
 .m-chip { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 17px; background: rgba(18, 18, 18, 0.78); color: var(--text); font-weight: 600; font-size: 13px; max-width: 70%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m-go { position: absolute; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
@@ -1216,7 +1217,7 @@ html.phone, html.phone body { font-size: 15px; -webkit-tap-highlight-color: tran
 .m-split-list { overflow: auto; min-height: 0; }
 .m-split-map .routemap { height: 100%; min-height: 220px; border-radius: 12px; }
 @media (max-aspect-ratio: 3/4) {
-  .m-drive { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(240px, 36vh) minmax(0, 1fr); }
+  .m-drive { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(min(340px, 60vh), 36vh) minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
   .m-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 240px; }

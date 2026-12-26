@@ -512,7 +512,7 @@ pub(super) static SETTINGS: &[Setting] = &[
         |page| onoff(page_on(page, "gpu_texture_compression", true)),
     ),
     switch("ssao_cheap", false),
-    whole("min_fps", 0, 0, 240, |x| cut(x).clamp(0, 240)),
+    whole("min_fps", 30, 0, 240, |x| cut(x).clamp(0, 240)),
     word("cloud_quality", "high", cloud_quality),
     word("street_light", "off", street_light),
     word("light_mode", "auto", light_mode),

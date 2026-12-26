@@ -193,7 +193,7 @@ Unbound by default, for you to give a key on the Controls page: **Zoom while hel
 | `Ctrl+Shift+D` | developer tools (see [Command line](COMMAND_LINE.md#developer-tools)) |
 | `Ctrl+F11` | show the camera's position and tile |
 
-In a tutorial, `Enter` or `Page Down` turns its page, `Page Up` goes back and `Ctrl+T` hides it.
+In a tutorial, `Enter` or `Page Down` turns its page, `Page Up` goes back and `Ctrl+T` hides it. On a touch screen, tap the right half of the page to go on and the left half to go back; the page number folds the page and opens it again.
 
 ### Multiplayer
 
@@ -253,11 +253,16 @@ buttons** on (Settings → Driving, the default) the buttons do this:
 | D-pad left / right | left / right indicator |
 | D-pad up / down | next / previous interior camera |
 | Menu / Options | open or close the game menu |
-| View / Share | pause |
+| View / Share | pause; held down: quick menu |
 | Left stick click | horn |
 | Right stick click | reset all view directions; held down: headlights |
 
 In the menus the D-pad and the left stick move, A chooses, B goes back, LB and RB turn the page.
+
+The quick menu opens on a page with the bus's switches: wipers, hazard lights, stop brake,
+kneeling, ticket, battery, engine and lights. The D-pad moves, A works the switch, B closes the
+menu. The game goes on, and the sticks, the triggers and the other buttons keep driving. What the
+bus does not have is grey.
 
 Change the buttons on **Controls → Game controllers**. Wheels, pedals and button boxes are set up
 there too (see [Launcher and settings](LAUNCHER.md#game-controllers)).

@@ -43,6 +43,16 @@ impl App {
         self.settle_depot_switch(true);
         self.save_last_situation();
         self.save_career();
+        self.save_session();
+        self.record_depot_bus();
+        self.session.career.seconds = 0.0;
+    }
+
+    /// The session summary so far; the drive can go on after it.
+    pub(crate) fn save_session(&mut self) {
+        if self.session.career.seconds <= 0.0 {
+            return;
+        }
         let bus = self.args.bus.clone().unwrap_or_default();
         if let Err(e) = self.session.career.write_session(
             &self.args.map,
@@ -52,8 +62,6 @@ impl App {
         ) {
             log::warn!("writing the session summary: {e}");
         }
-        self.record_depot_bus();
-        self.session.career.seconds = 0.0;
     }
 
     pub(crate) fn quicksave_file(&self) -> Option<PathBuf> {
