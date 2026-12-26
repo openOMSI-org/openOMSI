@@ -4941,6 +4941,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "在每个方向只有一条车道的道路上，跟在慢速公交车后面的车辆会在对向空闲时间足够长时超车。关闭：等到公交车停下"
 "AI bus drivers greet you": "AI 公交司机会向你打招呼"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "对向驶来的时刻表公交司机与你会车时会举手致意；并非每位司机都会这样做"
+"Quiet and busy days": "清闲的日子和繁忙的日子"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "每次启动游戏都会抽到较清闲或较繁忙的一天，下雨或下雪时车辆更少、车站的人更多。交通量绝不会超过你选择的密度。关闭：与 OMSI 2 相同"
 "AI drives through cars parked in its lane": "AI 会穿过停在其车道上的车辆"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "与 OMSI 2 相同：适用于道路中央停着车且无法绕行的地图。关闭时，AI 会停在这类车辆后方并绕过它"
 "Delete this map?": "删除此地图？"

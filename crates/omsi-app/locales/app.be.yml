@@ -3755,6 +3755,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "На дарозе з адной паласой у кожны бок аўтамабіль за павольным аўтобусам абганяе яго, калі сустрэчны бок дастаткова доўга вольны. Выключана: ён чакае, пакуль аўтобус спыніцца"
 "AI bus drivers greet you": "Вадзіцелі аўтобусаў ШІ вітаюцца з вамі"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Вадзіцелі рэйсавых аўтобусаў, што едуць насустрач, вітаюць вас узнятай рукой; робіць гэта не кожны вадзіцель"
+"Quiet and busy days": "Спакойныя і загружаныя дні"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "Пры кожным запуску гульні выбіраецца больш спакойны або больш загружаны дзень, а дождж ці снег даюць менш машын і больш людзей на прыпынках. Рух ніколі не перавышае выбранай вамі шчыльнасці. Выключана: як у OMSI 2"
 "AI drives through cars parked in its lane": "ШІ праязджае праз машыны, прыпаркаваныя на яго паласе"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Як у OMSI 2: для карт, дзе машыны пакінутыя пасярод дарогі і іх няма як аб'ехаць. Калі выключана, ШІ спыняецца за такой машынай і аб'язджае яе"
 "Delete this map?": "Выдаліць гэтую карту?"

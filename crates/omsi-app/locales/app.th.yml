@@ -3466,6 +3466,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "บนถนนที่มีหนึ่งช่องทางต่อทิศทาง รถที่อยู่หลังรถบัสที่วิ่งช้าจะแซงเมื่อฝั่งตรงข้ามว่างนานพอ ปิด: รถจะรอจนกว่ารถบัสจะจอด"
 "AI bus drivers greet you": "คนขับรถเมล์ AI ทักทายคุณ"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "คนขับรถเมล์ตามตารางเวลาที่สวนมาจะยกมือทักทายเมื่อพบคุณ แต่ไม่ใช่ทุกคนที่ทำ"
+"Quiet and busy days": "วันที่เงียบและวันที่คึกคัก"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "ทุกครั้งที่เริ่มเกมจะได้วันที่เงียบกว่าหรือคึกคักกว่าเดิม และเมื่อฝนหรือหิมะตกรถจะน้อยลงและมีคนที่ป้ายมากขึ้น การจราจรจะไม่เกินความหนาแน่นที่คุณเลือก ปิด: เหมือนใน OMSI 2"
 "AI drives through cars parked in its lane": "AI ขับทะลุรถที่จอดอยู่ในเลนของตน"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "เหมือนใน OMSI 2: สำหรับแผนที่ที่มีรถจอดทิ้งไว้กลางถนนและไม่มีทางอ้อม หากปิด AI จะหยุดหลังรถคันนั้นแล้วขับอ้อมไป"
 "Delete this map?": "ลบแผนที่นี้หรือไม่?"

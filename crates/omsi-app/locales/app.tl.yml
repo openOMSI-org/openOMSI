@@ -3465,6 +3465,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Sa kalsadang may tig-isang linya bawat direksyon, nilalampasan ng kotse ang mabagal na bus sa unahan kapag sapat na matagal na bakante ang kabilang panig. Naka-off: hinihintay nitong huminto ang bus"
 "AI bus drivers greet you": "Binabati ka ng mga AI na tsuper ng bus"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Itinataas ng mga tsuper ng mga busing may iskedyul na pasalubong ang kanilang kamay kapag nagkasalubong kayo; hindi lahat ng tsuper ay gumagawa nito"
+"Quiet and busy days": "Tahimik at abalang mga araw"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "Sa bawat simula ng laro, mas tahimik o mas abala ang araw, at kapag umuulan o nagniniyebe ay mas kaunti ang kotse at mas marami ang tao sa mga hintuan. Hindi kailanman lalampas ang trapiko sa densidad na pinili mo. Naka-off: gaya sa OMSI 2"
 "AI drives through cars parked in its lane": "Dumadaan ang AI sa mga kotseng nakaparada sa linya nito"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Gaya sa OMSI 2: para sa mga mapang may kotseng iniwan sa gitna ng kalsada na walang malulusutan. Kapag naka-off, hihinto ang AI sa likod ng kotseng iyon at iikot dito"
 "Delete this map?": "Burahin ang mapang ito?"

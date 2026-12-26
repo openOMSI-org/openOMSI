@@ -4909,6 +4909,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "გზაზე, სადაც თითო მიმართულებით ერთი ზოლია, ნელი ავტობუსის უკან მყოფი მანქანა უსწრებს მას, როცა შემხვედრი მხარე საკმარისად დიდხანს თავისუფალია. გამორთული: ელოდება ავტობუსის გაჩერებას"
 "AI bus drivers greet you": "AI ავტობუსის მძღოლები გესალმებიან"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "შემხვედრი განრიგის ავტობუსების მძღოლები შეხვედრისას ხელს აგიწევენ; ყველა მძღოლი ამას არ აკეთებს"
+"Quiet and busy days": "მშვიდი და დატვირთული დღეები"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "თამაშის ყოველ გაშვებაზე დღე უფრო მშვიდი ან უფრო დატვირთულია, წვიმაში ან თოვლში კი ნაკლები მანქანა და მეტი ხალხია გაჩერებებზე. მოძრაობა არასოდეს აჭარბებს თქვენს არჩეულ სიმჭიდროვეს. გამორთული: როგორც OMSI 2-ში"
 "AI drives through cars parked in its lane": "AI გადის საკუთარ ზოლზე გაჩერებულ მანქანებში"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "როგორც OMSI 2-ში: რუკებისთვის, სადაც მანქანები გზის შუაშია დატოვებული და მათი გვერდის ავლა შეუძლებელია. გამორთულისას AI ასეთი მანქანის უკან ჩერდება და გვერდს უვლის"
 "Delete this map?": "წავშალოთ ეს რუკა?"

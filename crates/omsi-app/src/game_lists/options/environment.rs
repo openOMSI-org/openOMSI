@@ -177,6 +177,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
     let s = &app.settings;
     Some(match id {
         "ai_greet" => s.ai_greet,
+        "ai_varied_days" => s.ai_varied_days,
         "player_collisions" => s.player_collisions,
         "tyre_dust" => s.tyre_dust,
         "touch_camera_drag" => s.touch_camera_mode != "arrows",
@@ -232,6 +233,16 @@ pub(super) fn toggle_set_more(
                 t.drivers_greet = on;
             }
             Some(("ai_greet", bit))
+        }
+        "ai_varied_days" => {
+            app.settings.ai_varied_days = on;
+            if let Some(t) = app.session.traffic.as_mut() {
+                t.varied_days = on;
+            }
+            if let Some(h) = app.session.humans.as_mut() {
+                h.varied_days = on;
+            }
+            Some(("ai_varied_days", bit))
         }
         "player_collisions" => {
             app.settings.player_collisions = on;

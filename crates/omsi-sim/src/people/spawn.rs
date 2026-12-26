@@ -43,12 +43,19 @@ pub(crate) enum Dress {
 #[path = "avatar_clothing_tests.rs"]
 mod avatar_clothing_tests;
 
+/// The people's stream of the session with `seed`; without one (tests, tools) always the same.
+pub(super) fn session_rng(seed: Option<u64>) -> u64 {
+    seed.map(|s| omsi_script::mix_seed(s ^ 0x7061_7373_656e_6772) | 1)
+        .unwrap_or(0x1234_5678_9ABC_DEF1)
+}
+
 impl PeopleSim {
     /// LAN uses the room id as the shared source of randomness.  This keeps the
     /// initial pedestrian selection and their generated identities identical on
     /// the host and clients; subsequent movement remains simulation-local.
     pub fn set_lan_seed(&mut self, seed: u64) {
         self.rng = (seed ^ 0xA5A5_5A5A_1F2E_3D4C) as u64 | 1;
+        self.mood = Default::default();
     }
 
     /// `configured_people`: the `ai_max_humans` setting (see `max_people`).
@@ -122,7 +129,7 @@ impl PeopleSim {
             clothing_wanted: None,
             clothing_dirty: false,
             clothing_known: false,
-            rng: 0x1234_5678_9ABC_DEF1,
+            rng: session_rng(omsi_script::session_seed()),
             next_id: 1,
             time: 0.0,
             wall_cells: HashMap::new(),
@@ -188,6 +195,9 @@ impl PeopleSim {
             footfalls: Vec::new(),
             density: 1.0,
             lan_population_boost: 1.0,
+            varied_days: false,
+            mood: crate::day_mood::DayMood::of_session(),
+            wet: false,
             time_of_day: 12.0 * 3600.0,
             delay: 0.0,
             root: root.to_path_buf(),

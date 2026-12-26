@@ -67,6 +67,18 @@ The Drive page has the **Map**, **Bus**, **Duty**, **Time and weather** and **On
 - time and date, set by steps
 - weather
 
+**With a gamepad (iPhone and iPad).** The launcher works without touching the screen:
+
+| Button | What it does |
+|---|---|
+| D-pad, left stick | move a white ring from control to control; left and right change a slider |
+| A | press the control with the ring |
+| B | go back: close a sheet, leave a page of More |
+| LB / RB | previous / next page |
+| Menu / Options | start the drive |
+
+Touching the screen puts the ring away; the next press on the gamepad brings it back. Typing a text, moving on the maps, opening a mod's list of files and the system's own windows (Files, for example) still take a finger or a keyboard.
+
 ## Playing
 
 - **iPhone and iPad:** the launcher and the game share one app. Press **Start** and the game opens in front of the launcher. **Quit** in the game menu returns to the launcher. Hold the device in landscape. The touch controls are the same as on Android: see [Touch controls](ANDROID.md#touch-controls).

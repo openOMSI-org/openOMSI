@@ -412,7 +412,12 @@ impl PeopleSim {
                 } else {
                     self.density.max(0.0)
                 };
-                let w = (density * mean * s.factor * served * share)
+                let day = if self.varied_days {
+                    self.mood.passengers(self.wet)
+                } else {
+                    1.0
+                };
+                let w = (density * day * mean * s.factor * served * share)
                     .round()
                     .max(0.0) as usize;
                 forced.unwrap_or(w).min(s.spots.len())

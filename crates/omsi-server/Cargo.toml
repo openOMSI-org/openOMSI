@@ -11,6 +11,7 @@ omsi-net = { path = "../omsi-net" }
 omsi-lan = { path = "../omsi-lan" }
 omsi-cfg = { path = "../omsi-cfg" }
 omsi-career = { path = "../omsi-career" }
+omsi-script = { path = "../omsi-script" }
 omsi-sim = { path = "../omsi-sim" }
 omsi-map = { path = "../omsi-map" }
 omsi-world = { path = "../omsi-world" }

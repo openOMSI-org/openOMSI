@@ -2013,6 +2013,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "На път с една лента във всяка посока кола зад бавен автобус го изпреварва, когато насрещната страна е свободна достатъчно дълго. Изключено: изчаква автобусът да спре"
 "AI bus drivers greet you": "Шофьорите на автобуси на ИИ ви поздравяват"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Шофьорите на автобусите по разписание, които идват насреща, ви вдигат ръка при разминаване; не всеки шофьор го прави"
+"Quiet and busy days": "Спокойни и натоварени дни"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "При всяко стартиране на играта се избира по-спокоен или по-натоварен ден, а дъжд или сняг носят по-малко коли и повече хора на спирките. Трафикът никога не надвишава избраната от вас плътност. Изключено: както в OMSI 2"
 "This key is already used by: {actions}": "Този клавиш вече се използва от: {actions}"
 "Press it once more to use it anyway, or press another key.": "Натиснете го още веднъж, за да го използвате въпреки това, или натиснете друг клавиш."
 "Choose it once more to reset every key.": "Изберете го още веднъж, за да нулирате всички клавиши."

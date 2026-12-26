@@ -90,6 +90,18 @@ fn main() -> Result<()> {
             missing.join(", ")
         );
     }
+    // (as the game does: other traffic and passengers at each start, OMSI_SEED=n repeats one)
+    let seed = omsi_cfg::flags::OMSI_SEED
+        .var()
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .unwrap_or_else(|| {
+            let t = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(1, |d| d.as_nanos() as u64);
+            (t ^ (u64::from(std::process::id()) << 32)) % 1_000_000_000
+        });
+    omsi_script::set_session_seed(seed);
+    log::info!("random seed {seed} (OMSI_SEED={seed} repeats it)");
     let config = PathBuf::from(config);
     if let Some(dir) = config.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;

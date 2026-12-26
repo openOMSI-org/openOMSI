@@ -411,6 +411,11 @@ pub struct PeopleSim {
     /// placed where a player is, so the streets the players see are as full as a game's.
     /// Only read with `players_only` (`PeopleSim::focused_density`).
     pub lan_population_boost: f32,
+    /// The `ai_varied_days` setting: `mood` and `wet` weigh on who waits at the stops.
+    pub varied_days: bool,
+    pub mood: crate::day_mood::DayMood,
+    /// Rain or snow is falling (set by the app).
+    pub wet: bool,
     /// The clock's time of day in seconds (set by the app): day tickets sell by it.
     pub time_of_day: f64,
     /// How late the player's bus is on its duty (s; set by the app): over `late_tolerance`,

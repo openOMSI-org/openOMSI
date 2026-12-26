@@ -4306,6 +4306,7 @@ dependencies = [
  "omsi-net",
  "omsi-o3d",
  "omsi-scenery",
+ "omsi-script",
  "omsi-sim",
  "omsi-transit",
  "omsi-vehicle",
