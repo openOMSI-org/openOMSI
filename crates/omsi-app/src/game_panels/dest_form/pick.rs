@@ -3,10 +3,10 @@
 
 use super::super::{button, el, grow_row, input, note, title};
 use super::DestForm;
-use crate::schedule::PlannedTrip;
 use omsi_plugin::ui::{Element, Kind};
 use omsi_ui::theme::Palette;
 use omsi_vehicle::Hof;
+use omsi_vehicle::hof::{depot_files, trip_in_depots};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -198,25 +198,6 @@ impl DestForm {
     }
 }
 
-/// Where `trip` ends in the depot file `now`, else in the first of the `others` with a route
-/// of its line there (`Some` with the file then). Another file needs the route: a
-/// destination's name alone is found in many.
-fn trip_in_depots(
-    now: Option<&Hof>,
-    mut others: impl Iterator<Item = Hof>,
-    trip: &PlannedTrip,
-) -> Option<(Option<Hof>, usize)> {
-    let stops: Vec<&str> = trip.stops.iter().map(|s| s.name.as_str()).collect();
-    let end = |h: &Hof| omsi_vehicle::hof::trip_terminus(h, &trip.line, &trip.terminus, &stops);
-    if let Some((ti, _)) = now.and_then(end) {
-        return Some((None, ti));
-    }
-    others.find_map(|h| match end(&h) {
-        Some((ti, Some(_))) => Some((Some(h), ti)),
-        _ => None,
-    })
-}
-
 /// The line and the destination of the duty's trip go into the form, with the depot file that
 /// has them when the bus's has not.
 pub(super) fn from_timetable(app: &mut crate::App) {
@@ -226,15 +207,14 @@ pub(super) fn from_timetable(app: &mut crate::App) {
     };
     let now = hof_of(app, form);
     let found = trip.map(|trip| {
-        let others = omsi_vehicle::hof::depot_files(p.vehicle.ty.def.dir())
+        let others = depot_files(p.vehicle.ty.def.dir())
             .into_iter()
             .filter(|f| now.as_ref().is_none_or(|h| h.path != *f))
             .filter_map(|f| Hof::load(&f).ok());
-        (
-            trip.line.trim().to_string(),
-            trip.terminus.trim().to_string(),
-            trip_in_depots(now.as_deref(), others, trip),
-        )
+        let (line, terminus) = (trip.line.trim(), trip.terminus.trim());
+        let stops: Vec<&str> = trip.stops.iter().map(|s| s.name.as_str()).collect();
+        let end = trip_in_depots(now.as_deref(), others, line, terminus, &stops);
+        (line.to_string(), terminus.to_string(), end)
     });
     let Some(form) = app.menus.game_panels.dest.as_mut() else {
         return;
@@ -263,79 +243,4 @@ pub(super) fn from_timetable(app: &mut crate::App) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use omsi_vehicle::hof::{InfoTrip, Terminus};
-
-    fn depot(name: &str, ends: &[(i32, &str)], routes: &[(&str, &str)]) -> Hof {
-        Hof {
-            name: name.into(),
-            termini: ends
-                .iter()
-                .map(|(code, name)| Terminus {
-                    code: *code,
-                    texture_id: (*name).into(),
-                    ..Default::default()
-                })
-                .collect(),
-            info_trips: routes
-                .iter()
-                .map(|(code, end)| InfoTrip {
-                    code: (*code).into(),
-                    route: (*end).into(),
-                    ..Default::default()
-                })
-                .collect(),
-            ..Default::default()
-        }
-    }
-
-    /// Two destinations of one name: the row clicked is the one set, not the first of the name.
-    #[test]
-    fn a_destination_is_picked_in_the_form() {
-        let hof = depot(
-            "Spandau",
-            &[(92, "Hafen"), (120, "Hafen"), (7, "Rathaus")],
-            &[],
-        );
-        let mut form = DestForm {
-            list: Some(List::destinations(&hof)),
-            ..Default::default()
-        };
-        let list = form.list.as_mut().unwrap();
-        list.set_find("hafen");
-        assert_eq!(list.found().len(), 2);
-        list.set_find("120");
-        let row = list.found()[0].0;
-        take_row(&mut form, Some(&hof), row);
-        assert_eq!(form.lines[0], "Hafen");
-        assert_eq!(form.list, None);
-        assert_eq!(form.terminus(&hof), Some(1));
-        form.lines[0] = "Rathaus".into();
-        assert_eq!(form.terminus(&hof), Some(2), "typed over it");
-    }
-
-    #[test]
-    fn the_trips_depot_file_is_found() {
-        let trip = PlannedTrip {
-            name: "t".into(),
-            line: "137".into(),
-            terminus: "Hafen".into(),
-            departure: 0.0,
-            end: 0.0,
-            stops: Vec::new(),
-        };
-        let other = || depot("Spandau", &[(3, "Hafen")], &[]);
-        let right = || depot("Nord", &[(5, "Rathaus"), (3, "Hafen")], &[("13701", "3")]);
-        let bus = depot("Sued", &[(1, "Rathaus")], &[]);
-        let (file, ti) = trip_in_depots(Some(&bus), [other(), right()].into_iter(), &trip).unwrap();
-        assert_eq!((file.unwrap().name.as_str(), ti), ("Nord", 1));
-        // the bus's own is kept when it has the destination, and none is made up
-        let own = trip_in_depots(Some(&other()), [right()].into_iter(), &trip);
-        assert_eq!(own, Some((None, 0)));
-        assert_eq!(
-            trip_in_depots(Some(&bus), [other()].into_iter(), &trip),
-            None
-        );
-    }
-}
+mod tests;
