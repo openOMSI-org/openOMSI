@@ -319,6 +319,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **No rain inside the bus**: seen from the driver's or a passenger's seat, window posts, door frames,
+  handrails by the wall and the frame of a roof hatch no longer carry raindrops, nor do the glass
+  screens in the rear section of an articulated bus. The windows and the outside mirrors keep theirs.
 - **Clean wiper blades in the rain**: the drops on the glass before a wiper no longer show as white
   specks on the black blade, and the edge of the wiped field is smooth instead of stepped.
 - **Frosted and misted windows without squares**: the ice on a cold bus's windows grows as feathers,

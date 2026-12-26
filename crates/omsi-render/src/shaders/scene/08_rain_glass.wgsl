@@ -807,7 +807,8 @@ fn frost_over(col: vec3<f32>, a: f32, ice: vec3<f32>, f: f32) -> vec4<f32> {
 // the traffic's cars and buses, seen from the street. OMSI gives only some buses a rain film,
 // and only the player's own wets it, so every other window stayed dry and clear in a downpour.
 // The same drops and runners (`glass_water`), as wet as the roads (`camera.shadow.w`); none
-// on the player's own bus, whose films carry its rain.
+// on the player's own bus, whose films carry its rain (nor on the glass screens in
+// an articulated bus's rear saloon, which stood in the rain).
 fn pane_rain(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>) -> GlassWater {
     // (none under a snow cover, as the bodies' drops: `camera.ambient.w`, Enhanced's
     // `enh.weather.y`; a uniform test, so the whole draw leaves `glass_water` out)
@@ -815,7 +816,7 @@ fn pane_rain(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>) -> GlassWater {
     if (DRY || !WET || !WEATHER_GLASS || wet <= 0.01) {
         return GlassWater(vec3<f32>(0.0, 0.0, 1.0), 0.0, vec3<f32>(0.0, 0.0, 1.0), 0.0, 0.0, 0.0, 0.0);
     }
-    let own = near_player_vehicle(world) > 0.5;
+    let own = near_player_vehicle(world) > 0.5 || rear_screen(world, n);
     let far = distance(world, camera.cam_pos.xyz) > 80.0;
     let w = select(wet, 0.0, own || far);
     return glass_water(world, local, n, w, camera.post.y, false, false);

@@ -18,7 +18,7 @@ struct Camera {
     post: vec4<f32>,         // x enhanced, y time, zw sun ndc
     inside_a: vec4<f32>,     // player vehicle box: origin xyz, sin(heading)
     inside_b: vec4<f32>,     // cos(heading), half extents xyz
-    inside_c: vec4<f32>,     // box centre offset xyz, w = 1 when there is a box, 2 with the eye in it
+    inside_c: vec4<f32>,     // box centre offset xyz, w = 1 when there is a box, 2 with the eye in it, and a quarter more where its outer skin is out of sight (`saloon_open`)
     flags: vec4<f32>,        // x detail texturing, y enhanced graphics, z never set (see fs_main's end), w close cascade half range
     light_view_proj_close: mat4x4<f32>,
     wind: vec4<f32>,         // the player's vehicle's velocity (m/s, world): the airstream on its glass
@@ -31,7 +31,7 @@ struct Camera {
     // the air has carried the gusts since the start (m, modulo PATTERN_PERIOD)
     tree_wind: vec4<f32>,
     // an articulated bus's rear section (as inside_*): read by the snowfall and, for the rain
-    // on a vehicle's parts, by `rear_section_open` - a test of it here, inlined into every use
+    // on a vehicle's parts, by `saloon_open` - a test of it here, inlined into every use
     // of inside_vehicle, brought Apple's M4 shader compiler down (see 0.2.21's Metal note)
     inside2_a: vec4<f32>,
     inside2_b: vec4<f32>,
@@ -236,20 +236,53 @@ fn weather_outside_n(world: vec3<f32>, n: vec3<f32>, terrain: bool, surface: f32
     return select(0.0, 1.0, any(turned > vec3<f32>(0.5)));
 }
 
-// 0 in the saloon of an articulated bus's rear section, which `weather_outside_n` knows
-// nothing of: its walls, seats and ceiling took the rain's film and drops as the paint
-// outside does (#5118). The same box and the same skin as there, on a vehicle's parts alone.
-// (asked for by the rain only, and without branches or short-circuits: see `inside2_a`)
-fn rear_section_open(world: vec3<f32>, n: vec3<f32>, surface: f32) -> f32 {
+// A point in the box frame of an articulated bus's rear section (as `fn_box_local`).
+fn rear_box_local(world: vec3<f32>) -> vec3<f32> {
     let d = world - camera.inside2_a.xyz;
     let sh = camera.inside2_a.w;
     let ch = camera.inside2_b.x;
-    let p = vec3<f32>(d.x * ch - d.y * sh, d.x * sh + d.y * ch, d.z) - camera.inside2_c.xyz;
+    return vec3<f32>(d.x * ch - d.y * sh, d.x * sh + d.y * ch, d.z) - camera.inside2_c.xyz;
+}
+
+// Whether a pane stands in that rear section's saloon: a glass screen by a door, not a window,
+// which lies in a side of the box.
+fn rear_screen(world: vec3<f32>, n: vec3<f32>) -> bool {
+    let sh = camera.inside2_a.w;
+    let ch = camera.inside2_b.x;
+    let m = abs(vec3<f32>(n.x * ch - n.y * sh, n.x * sh + n.y * ch, n.z));
+    let depth = camera.inside2_b.yzw - abs(rear_box_local(world));
+    let window = (depth < vec3<f32>(0.35)) & (m > vec3<f32>(0.5));
+    return all(vec3<bool>(all(depth > vec3<f32>(0.0)), !any(window), camera.inside2_c.w > 0.5));
+}
+
+// 0 where the player's bus keeps the rain off what `weather_outside_n` calls outside, on a
+// vehicle's parts alone.
+// The saloon of an articulated bus's rear section, which that function knows nothing of: its
+// walls, seats and ceiling took the rain's film and drops as the paint outside does (#5118).
+// The same box and the same skin as there.
+// And seen from aboard, all of a section: a window post, a door frame or a handrail near the
+// wall turns a side out through the box as the skin does, and a roof hatch's frame stands
+// above it - they were covered in drops. The skin itself is out of sight from in there (the
+// quarter in `inside_c.w` and `inside2_c.w`); only the outside mirrors stay in the rain.
+// (asked for by the rain only, and without branches or short-circuits: see `inside2_a`)
+fn saloon_open(world: vec3<f32>, n: vec3<f32>, surface: f32) -> f32 {
+    let q = fn_box_local(world);
+    let p = rear_box_local(world);
+    let sh = camera.inside2_a.w;
+    let ch = camera.inside2_b.x;
     let m = vec3<f32>(n.x * ch - n.y * sh, n.x * sh + n.y * ch, n.z);
     let h = camera.inside2_b.yzw;
     let side = vec3<f32>(sign(p.xy), 1.0);
-    let within = vec4<bool>(p.z > -h.z - 0.6, p * side < h - vec3<f32>(0.03));
+    let within = p * side < h - vec3<f32>(0.03);
     let skin = (h - p * side < vec3<f32>(0.35)) & (m * side > vec3<f32>(0.5));
-    let saloon = vec4<bool>(camera.inside2_c.w > 0.5, surface < -500.0, all(within), !any(skin));
-    return select(1.0, 0.0, all(saloon));
+    let part = surface < -500.0;
+    let above = vec2<bool>(q.z > -camera.inside_b.w - 0.6, p.z > -h.z - 0.6);
+    let saloon = vec4<bool>(camera.inside2_c.w > 0.5, above.y, all(within), !any(skin));
+    // (how far a lining, and a hatch's frame, may stand out of the box)
+    let reach = vec3<f32>(0.1, 0.1, 0.5);
+    let aboard = fract(vec2<f32>(camera.inside_c.w, camera.inside2_c.w)) > vec2<f32>(0.1);
+    let lined = vec2<bool>(all(vec3<f32>(abs(q.xy), q.z) < camera.inside_b.yzw + reach), all(p * side < h + reach));
+    let mirror = abs(material.params.y - 0.725) < 0.225;
+    let dry = all(saloon) | (any(aboard & lined & above) & !mirror);
+    return select(1.0, 0.0, part & dry);
 }

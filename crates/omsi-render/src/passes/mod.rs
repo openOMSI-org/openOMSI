@@ -26,7 +26,7 @@ pub(crate) use headlamp_shadow::{
     HEADLAMP_SHADOW_REACH, VehicleBox, headlamp_shadow, own_headlamp,
 };
 #[cfg(test)]
-pub(crate) use setup::glass_picture_needed;
+pub(crate) use setup::{glass_picture_needed, skin_out_of_sight};
 pub(crate) use shadow::{CabinMotion, LampTiles};
 pub(crate) use shadow_plan::ShadowPlan;
 
