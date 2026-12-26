@@ -41,7 +41,8 @@ Enhanced uses high-range lighting with energy-conserving diffuse light and GGX r
 - clouds lit by the sun at their own height, so they glow pink after sunset; high veils dim the
   sun, and a passing cumulus takes it away from the street;
 - daylight in the saloon that comes through the windows: each seat, wall and ceiling panel is lit
-  by what it sees of the panes on both sides and at both ends, in the sky's colour there;
+  by what it sees of the panes on both sides and at both ends, in the sky's colour there, in both
+  sections of an articulated bus;
 - the moon where it really is, with its real phase; stars where the sky is dark enough; a city's
   lamps lighting its own haze and clouds;
 - contact-hardening sun shadows, aerial perspective and height fog;

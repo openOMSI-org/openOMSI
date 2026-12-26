@@ -11,7 +11,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Daylight comes into the bus through its windows** (Enhanced): seats, floor and ceiling are lit
   by the window beside them instead of evenly everywhere, so the saloon has depth and patches of sun
   stand out. At night the saloon's lamps also light what faces away from them, and seat backs are no
-  longer nearly black.
+  longer nearly black. Both sections of an articulated bus have this light.
 - **Nights are easier to see** (Enhanced): the street between the lamps no longer sinks into black.
   Daylight is unchanged, and *Night brightness* still adds to it.
 - **AMD FSR 4 upscaling** (experimental, Windows, Radeon RX 6000 and newer and some Ryzen AI chips):

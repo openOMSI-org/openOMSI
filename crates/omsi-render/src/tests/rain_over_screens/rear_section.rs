@@ -4,6 +4,7 @@ const SIZE: u32 = 128;
 
 /// #5118: the rain's film and drops were drawn on the walls and seats of an articulated bus's
 /// rear saloon, whose box only the falling rain and snow were tested against.
+/// Its light by day is checked here as well.
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn rain_wets_the_rear_sections_skin_but_not_its_saloon() {
@@ -118,5 +119,35 @@ fn rain_wets_the_rear_sections_skin_but_not_its_saloon() {
             let skin = wetted(enhanced, heading, 3.9);
             assert!(skin > 1000, "{case}: the outer skin stays dry: {skin}");
         }
+    }
+    // by day the windows light the rear saloon as they light the front one
+    let mut lit = |front: bool, heading: f64| {
+        let along = if heading == 0.0 { 4.0 } else { -4.0 };
+        let section = (DVec3::ZERO, heading, [2.5, 8.0, 3.0, 0.0, along, 0.0]);
+        let ahead = (
+            DVec3::new(0.0, 20.0, 0.0),
+            0.0,
+            [2.5, 9.0, 3.0, 0.0, 0.0, 0.0],
+        );
+        let lighting = Lighting {
+            enhanced: true,
+            shadows: false,
+            fog_density: 0.0,
+            inside: Some(if front { section } else { ahead }),
+            puddle_parts: vec![if front { ahead } else { section }],
+            ..Default::default()
+        };
+        let shot = r
+            .render_to_image(&mut scene, SIZE, SIZE, &camera, &lighting)
+            .unwrap();
+        let middle = ((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize;
+        i32::from(shot[middle + 1])
+    };
+    for heading in [0.0, 180.0] {
+        let (front, rear) = (lit(true, heading), lit(false, heading));
+        assert!(
+            (front - rear).abs() <= 1,
+            "heading {heading}: front {front}, rear {rear}"
+        );
     }
 }
