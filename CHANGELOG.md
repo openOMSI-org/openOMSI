@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Choose a duty in the game as in the launcher**: the pause menu's *Line and tour* now shows the
+  lines, the tours of the line chosen and the stops of its trip side by side, with the route on a
+  small map above the stops. Another line is one click away, and the arrows step through the trips
+  with the map following. Small windows and phones keep the former lists.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.

@@ -681,6 +681,8 @@ pub(crate) struct MenuState {
     pub(crate) admin_list: Option<Vec<(String, String)>>,
     /// Which of the game menu's lists `admin_list` holds (see `game_lists`).
     pub(crate) list_kind: Option<crate::game_lists::ListKind>,
+    /// What stands beside a line's tours while they are listed.
+    pub(crate) duty_page: Option<crate::game_lists::duty_page::DutyPage>,
     /// A binding chosen in the pause menu that is waiting for the next physical key:
     /// (true: [game], false: [vehicles], index in that section).
     pub(crate) key_capture: Option<(bool, usize)>,

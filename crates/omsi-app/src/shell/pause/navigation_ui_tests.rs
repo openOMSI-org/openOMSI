@@ -335,6 +335,7 @@ fn pause_navigation_open_list_preserves_origin_category() {
                 items: vec![("back", "Back")],
                 sel: 0,
                 preview: None,
+                duty: None,
                 pane_first: None,
                 dropdown: None,
                 key: target.into(),
