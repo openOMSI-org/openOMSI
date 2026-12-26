@@ -23,15 +23,16 @@ impl Renderer {
         // the visible batches contain no moisture-tagged surface (a showroom, bare terrain).
         // Enhanced+: the traced reflections (wet roads' too) in place of the puddles' rays
         if rt_frame {
-            self.encode_rt_reflections(
+            // Capture the diffuse-lit main picture for next frame's GI before RT reflections
+            // add view-dependent mirror highlights on top.
+            self.encode_rt_gi_capture(
                 encoder,
                 width,
                 height,
                 timers.set.as_ref(),
                 &mut timers.timed,
             );
-            // (the picture for the next frame's traced global illumination)
-            self.encode_rt_gi_capture(
+            self.encode_rt_reflections(
                 encoder,
                 width,
                 height,
