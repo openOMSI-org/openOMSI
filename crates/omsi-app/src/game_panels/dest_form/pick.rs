@@ -109,28 +109,25 @@ pub(super) fn click(app: &mut crate::App, id: &str) -> bool {
         return false;
     };
     let hof = hof_of(app, form);
-    let depots = (id == "depot")
-        .then(|| app.player.as_ref())
-        .flatten()
-        .map(|p| {
-            List::depots(crate::game_lists::labelled_depot_files(
-                p.vehicle.ty.def.dir(),
-            ))
-        });
+    let dir = app.player.as_ref().map(|p| p.vehicle.ty.def.dir());
+    // (the list to open, and what to say when there is none)
+    let (list, none) = match (id, dir) {
+        ("depot", Some(dir)) => (
+            Some(List::depots(crate::game_lists::labelled_depot_files(dir))),
+            "This bus has no depot files (.hof)",
+        ),
+        _ => (
+            hof.as_deref().map(List::destinations),
+            "This bus has no depot file (.hof) with destinations",
+        ),
+    };
     let Some(form) = app.menus.game_panels.dest.as_mut() else {
         return false;
     };
     match id {
-        "depot" => match depots.filter(|l| !l.files.is_empty()) {
+        "depot" | "list" => match list.filter(|l| !l.rows.is_empty()) {
             Some(l) => form.list = Some(l),
-            None => form.said = Some(omsi_ui::tr("This bus has no depot files (.hof)").into()),
-        },
-        "list" => match hof {
-            Some(h) => form.list = Some(List::destinations(&h)),
-            None => {
-                let none = omsi_ui::tr("This bus has no depot file (.hof) with destinations");
-                form.said = Some(none.into());
-            }
+            None => form.said = Some(omsi_ui::tr(none).into()),
         },
         "back" => form.list = None,
         "prev" | "next" => {
@@ -170,11 +167,8 @@ pub(super) fn take_row(form: &mut DestForm, hof: Option<&Hof>, i: usize) {
         match Hof::load(file) {
             Ok(h) => form.take_depot(h),
             Err(e) => {
-                let e = e.to_string();
-                form.said = Some(omsi_ui::i18n::tr_fill_words(
-                    "Depot file: {e}",
-                    &[("{e}", &e)],
-                ));
+                let said = omsi_ui::tr("Depot file: {e}");
+                form.said = Some(said.replace("{e}", &e.to_string()));
             }
         }
     }
