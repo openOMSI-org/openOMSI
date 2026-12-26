@@ -122,4 +122,17 @@ mod tests {
         assert!(!app.hud_arrange_key(KeyCode::Backspace, true));
         assert_eq!(app.settings.hud_look.places, moved);
     }
+
+    #[test]
+    fn only_a_touch_screen_s_menu_covers_the_panels() {
+        let mut app =
+            crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+        for touch in [false, true] {
+            app.input.touch.enabled = touch;
+            app.menus.game_menu = None;
+            assert!(!app.panels_covered());
+            app.menus.game_menu = Some(0);
+            assert_eq!(app.panels_covered(), touch);
+        }
+    }
 }

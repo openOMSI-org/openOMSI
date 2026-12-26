@@ -942,7 +942,7 @@ struct InfoLineData {
 #[derive(Clone, Copy)]
 struct InfoLook {
     hud: crate::ui::HudLook,
-    navigator: bool,
+    navigator_texts: bool,
 }
 
 fn info_bar(data: InfoLineData) -> crate::ui::InfoBar {
@@ -1116,7 +1116,7 @@ fn info_line(
         }
     }
     let mut info = if look.hud.glass {
-        thin_info_bar(data, look.navigator)
+        thin_info_bar(data, look.navigator_texts)
     } else {
         info_bar(data)
     };

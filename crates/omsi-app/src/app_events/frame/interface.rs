@@ -687,6 +687,7 @@ impl App {
         self.refresh_perf_overlay();
         // (the pause menu is the launcher toolkit's, `frame_shell`, unless a headset shows it)
         let shell_menu = self.shell_takes_mouse();
+        let covered = self.panels_covered();
         let tags = if self.renderer.is_some()
             && self.scene.is_some()
             && self.ui.is_some()
@@ -882,17 +883,14 @@ impl App {
                 } else {
                     &[]
                 },
-                fps: (self.settings.show_fps || arrange).then(|| {
+                fps: ((self.settings.show_fps || arrange) && !covered).then(|| {
                     omsi_ui::performance::corner(
                         self.perf.fps,
                         Some(self.perf.generated.1),
                         r.upscaler_in_use(s.config.width, s.config.height),
                     )
                 }),
-                perf: self
-                    .settings
-                    .perf_overlay_on()
-                    .then_some(&self.perf.overlay),
+                perf: (self.settings.perf_overlay_on() && !covered).then_some(&self.perf.overlay),
                 perf_detailed: self.settings.perf_overlay == "detailed",
                 perf_touch: self
                     .input
@@ -928,7 +926,7 @@ impl App {
                 }),
                 // (not over the city map, which has the stops and their times: it
                 // covered the map's zoom and close buttons)
-                timetable: ((self.menus.timetable || arrange) && !map_open)
+                timetable: ((self.menus.timetable || arrange) && !map_open && !covered)
                     .then(|| {
                         timetable_rows(
                             self.session.duty.as_ref(),
@@ -940,7 +938,7 @@ impl App {
                         )
                     })
                     .flatten(),
-                info: (self.menus.info_bar || arrange).then(|| {
+                info: ((self.menus.info_bar || arrange) && !covered).then(|| {
                     info_line(
                         &self.clock,
                         self.player.as_ref(),
@@ -950,7 +948,7 @@ impl App {
                         nav_shown.and_then(|n| n.speed_limit),
                         InfoLook {
                             hud: look,
-                            navigator: nav_shown.is_some_and(|n| n.shows_texts()),
+                            navigator_texts: nav_shown.is_some_and(|n| n.shows_texts()),
                         },
                     )
                 }),
