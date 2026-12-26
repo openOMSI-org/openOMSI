@@ -5,7 +5,7 @@ pub(crate) mod lods;
 mod night_coverage;
 mod slot_items;
 use night_coverage::{load_night, night_coverage, night_map_switched, static_diffuse};
-use slot_items::{Generated, ItemCx, ItemMaps, item_look, later_items, script_slot_of};
+use slot_items::{Generated, ItemCx, ItemMaps, item_look, later_items};
 
 impl World {
     /// Upload a vehicle type's meshes and create render instances for one vehicle (the
@@ -1158,7 +1158,8 @@ impl World {
         let own_records: Vec<&MaterialDef> = def.materials.iter().filter(of_slot).collect();
         let tex_name = subst(&m.texture);
         // (a livery shows a display's own picture in place of the texture of its dots)
-        let generated = Generated::of(&own_records).or_script(script_slot_of(&tex_name));
+        let generated =
+            Generated::of(&own_records).or_script(omsi_sim::htmltex::script_slot(&tex_name));
         let Generated {
             text: text_slot,
             script: script_slot,
@@ -1218,7 +1219,7 @@ impl World {
         let script_trans = ov
             .iter()
             .find_map(|o| o.transmap.as_deref())
-            .and_then(script_slot_of);
+            .and_then(omsi_sim::htmltex::script_slot);
         let transmap = ov
             .iter()
             .find_map(|o| o.transmap.clone())
@@ -1425,7 +1426,7 @@ impl World {
                 .or(lightmap);
             // the item's own transparency map, else the plain material's
             let script_trans = match ov_item.iter().find_map(|o| o.transmap.clone()) {
-                Some(t) => script_slot_of(&t),
+                Some(t) => omsi_sim::htmltex::script_slot(&t),
                 None => script_trans,
             };
             let transmap = ov_item

@@ -60,11 +60,6 @@ impl Generated {
     }
 }
 
-/// `\S:n` in place of a file name: script texture n.
-pub(super) fn script_slot_of(name: &str) -> Option<usize> {
-    name.trim().strip_prefix("\\S:")?.trim().parse().ok()
-}
-
 /// The items of the slot's first [matl_change] after its first one. Each owns its
 /// maps/colours; round(x) selects it. Sharing hid door item 2 / leaked its maps (#352), and
 /// replaced item 1's boot picture with item 2's `\S:n` (#210). Later changes still merge into

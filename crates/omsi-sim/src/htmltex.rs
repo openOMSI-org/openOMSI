@@ -604,8 +604,8 @@ pub(crate) fn pointer_on(
     Some((t.renderer.take_events(), t.renderer.take_triggers()))
 }
 
-/// `\S:1` in a livery: script texture 1.
-fn script_slot(name: &str) -> Option<usize> {
+/// `\S:1` in place of a file name: script texture 1.
+pub fn script_slot(name: &str) -> Option<usize> {
     let n = name.trim();
     n.get(..3)
         .filter(|p| p.eq_ignore_ascii_case("\\S:"))
@@ -685,6 +685,10 @@ impl VehicleInstance {
                 st.livery_page = false;
                 st.dirty = true;
             }
+        }
+        // another player's vehicle gets the finished picture from its owner
+        if self.host.remote_script_textures {
+            return;
         }
         let Some(s) = scheme.and_then(|i| self.ty.paint_schemes.get(i)) else {
             return;

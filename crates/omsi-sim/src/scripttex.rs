@@ -4,6 +4,11 @@
 
 use omsi_content::font::FontAtlas;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// A livery's moving text would fill the upload to the other players by itself: they get its
+/// pictures this far apart.
+const PAGE_RELEASE: Duration = Duration::from_millis(500);
 
 pub struct ScriptTexture {
     pub width: u32,
@@ -26,6 +31,10 @@ pub struct ScriptTexture {
     pub page: bool,
     /// The livery's page is shown here in place of what the scripts draw.
     pub livery_page: bool,
+    /// The livery's page as last drawn, and whether the other players still lack it.
+    page_image: Vec<u8>,
+    page_new: bool,
+    page_released: Option<Instant>,
     /// Current draw colour as set by `STSetColor` (r, g, b, a).
     pub color: [u8; 4],
     /// The size the `[scripttexture]` entry declares, which `STNewTex` comes back to
@@ -73,6 +82,9 @@ impl ScriptTexture {
             mipmaps: false,
             page: false,
             livery_page: false,
+            page_image: Vec::new(),
+            page_new: false,
+            page_released: None,
             color: [255, 255, 255, 255],
             declared: (w, h),
             drawn_by_game: false,
@@ -164,14 +176,13 @@ impl ScriptTexture {
             self.dirty = true;
             return;
         }
-        if self.network_snapshot {
-            self.released = Some((self.width, self.height, true, Arc::new(rgba.clone())));
-        }
+        self.page_image.clone_from(&rgba);
+        self.page_new = true;
         self.pending = Some(rgba);
     }
 
     fn publish(&mut self) {
-        if !self.network_snapshot || self.livery_page {
+        if !self.network_snapshot {
             return;
         }
         if self.released.as_ref().is_some_and(|(w, h, mips, rgba)| {
@@ -191,6 +202,8 @@ impl ScriptTexture {
     pub fn disable_network_snapshot(&mut self) {
         self.network_snapshot = false;
         self.released = None;
+        self.page_new = !self.page_image.is_empty();
+        self.page_released = None;
     }
 
     /// Network readers opt into retaining released images, independent of GPU uploads.
@@ -199,6 +212,19 @@ impl ScriptTexture {
             return None;
         }
         self.network_snapshot = true;
+        if self.livery_page {
+            if self.page_new
+                && self
+                    .page_released
+                    .is_none_or(|t| t.elapsed() >= PAGE_RELEASE)
+            {
+                let image = Arc::new(self.page_image.clone());
+                self.released = Some((self.width, self.height, true, image));
+                self.page_new = false;
+                self.page_released = Some(Instant::now());
+            }
+            return self.released.clone();
+        }
         if self.released.is_none() {
             if let Some(pending) = &self.pending {
                 self.released = Some((
@@ -629,5 +655,25 @@ mod tests {
             .map(|s| (s.width, s.height, s.is_drawn_by_game()))
             .collect();
         assert_eq!(shape, vec![(64, 32, false), (1, 1, true), (16, 8, false)]);
+    }
+
+    #[test]
+    fn a_liverys_moving_text_goes_to_the_other_players_at_a_slow_pace() {
+        let mut t = ScriptTexture::new(1, 1);
+        t.livery_page = true;
+        let sent = |t: &mut ScriptTexture| t.released_image().map(|i| i.3[0]);
+        t.show_page(vec![1; 4]);
+        t.take_upload();
+        assert_eq!(sent(&mut t), Some(1), "one drawn before anyone joined");
+        t.show_page(vec![2; 4]);
+        t.show_page(vec![3; 4]);
+        assert_eq!(
+            t.take_upload(),
+            Some(vec![3; 4]),
+            "at once on one's own screen"
+        );
+        assert_eq!(sent(&mut t), Some(1));
+        t.page_released = Instant::now().checked_sub(PAGE_RELEASE);
+        assert_eq!(sent(&mut t), Some(3), "the last one is not lost");
     }
 }

@@ -27,8 +27,20 @@ pub fn content_root() -> Option<PathBuf> {
 }
 
 /// Write the files into `dir`; one that is there as it should be is left alone. Every byte is
-/// compared at every start, so a damaged file of the right size is put right too.
+/// compared at every start, so a damaged file of the right size is put right too. What another
+/// version wrote and this one does not have is removed, by the list that version left.
 fn write_to(dir: &Path) -> std::io::Result<()> {
+    let list = dir.join("files.txt");
+    let before = std::fs::read_to_string(&list).unwrap_or_default();
+    for old in before.lines() {
+        let ours = FILES.binary_search_by_key(&old, |f| f.0).is_ok();
+        let inside = Path::new(old)
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)));
+        if !ours && inside {
+            std::fs::remove_file(dir.join(old)).ok();
+        }
+    }
     for (rel, bytes) in FILES {
         let path = dir.join(rel);
         if std::fs::read(&path).is_ok_and(|b| b == *bytes) {
@@ -38,6 +50,10 @@ fn write_to(dir: &Path) -> std::io::Result<()> {
             std::fs::create_dir_all(d)?;
         }
         std::fs::write(&path, bytes)?;
+    }
+    let now: String = FILES.iter().map(|f| format!("{}\n", f.0)).collect();
+    if before != now {
+        std::fs::write(&list, now)?;
     }
     Ok(())
 }
@@ -62,6 +78,16 @@ mod tests {
         std::fs::write(&cfg, vec![b'x'; whole.len()]).unwrap();
         write_to(&dir).unwrap();
         assert_eq!(std::fs::read(&cfg).unwrap(), whole);
+        // a file of another version goes, one the player put there stays
+        let list = dir.join("files.txt");
+        let (old, own) = (dir.join("maps/old.cti"), dir.join("maps/own.cti"));
+        std::fs::write(&old, "old").unwrap();
+        std::fs::write(&own, "own").unwrap();
+        let names = std::fs::read_to_string(&list).unwrap();
+        std::fs::write(&list, format!("{names}maps/old.cti\n")).unwrap();
+        write_to(&dir).unwrap();
+        assert!(!old.exists() && own.exists());
+        assert_eq!(std::fs::read_to_string(&list).unwrap(), names);
         std::fs::remove_dir_all(&dir).ok();
     }
 }

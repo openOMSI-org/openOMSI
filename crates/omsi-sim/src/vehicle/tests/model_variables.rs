@@ -743,6 +743,29 @@ fn a_liverys_page_is_shown_in_place_of_the_scripts_drawing() {
     );
 }
 
+/// Another player's vehicle shows the picture its owner sends, whatever livery it wears.
+#[test]
+fn a_liverys_page_leaves_another_players_display_to_its_owner() {
+    let mut ty = diagnostic_type(false);
+    ty.model.script_textures.push((4, 2));
+    ty.paint_schemes = vec![PaintScheme {
+        textures: vec![("\\S:0".into(), "missing.html".into())],
+        ..Default::default()
+    }];
+    let mut host = VehicleHost::new(Default::default());
+    host.paint_scheme = Some(Some(0));
+    host.remote_script_textures = true;
+    let mut v = VehicleInstance::new(Arc::new(ty), host);
+    for picture in [vec![7u8; 4 * 2 * 4], vec![9u8; 4 * 2 * 4]] {
+        assert!(v.host.script_textures[0].apply_network(4, 2, true, &picture));
+        assert!(v.host.script_textures[0].has_pending_upload());
+        assert_eq!(v.host.script_textures[0].take_upload(), Some(picture));
+        v.repaint(None);
+        v.repaint(Some(0));
+        v.host.script_textures[0].take_upload();
+    }
+}
+
 #[test]
 fn the_random_traffic_does_not_draw_openomsis_own_livery() {
     let Some(root) = omsi_cfg::builtin::content_root() else {
