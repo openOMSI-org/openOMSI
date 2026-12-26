@@ -577,6 +577,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Phones and tablets: the menu is easier to read**: the information bar, the frame rate, the
+  performance panel and the stop list no longer show through the pause menu's title and buttons.
 - **Headlights that light the road, without pulsing**, in *Vanilla*, *Vanilla+* and the light mode:
   the pool in front of your bus no longer swells and fades every ten metres of a straight road, and
   buses with the lamp at their very front (Mercedes C2, Volvo 7900, MAN Lion's City) no longer have
