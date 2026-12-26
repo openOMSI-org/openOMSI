@@ -19,6 +19,28 @@ pub(crate) fn glass_picture_needed(
     active_film || (enhanced && (rain > 0.001 || wetness > 0.02))
 }
 
+/// The quarter `inside_c.w` and `inside2_c.w` take for the front and the rear section of the
+/// player's vehicle when its outer skin cannot be seen from `eye`: the eye is aboard, between
+/// that section's sides and under its roof. (A bent bus shows the other section's side through
+/// the windows: the eye is past that side then.)
+pub(crate) fn skin_out_of_sight(eye: DVec3, lighting: &Lighting) -> [f32; 2] {
+    let front = lighting
+        .inside
+        .map(|(o, h, bb)| (o, h, lighting.inside_glass.unwrap_or(bb)));
+    let sections = [front, lighting.puddle_parts.first().copied()];
+    let aboard = sections
+        .iter()
+        .flatten()
+        .any(|s| point_in_vehicle_box(eye, s));
+    sections.map(|s| {
+        let between = s.is_some_and(|(o, h, mut bb)| {
+            bb[1] = f32::INFINITY;
+            point_in_vehicle_box(eye, &(o, h, bb))
+        });
+        if aboard && between { 0.25 } else { 0.0 }
+    })
+}
+
 impl Renderer {
     fn frame_scene_target(
         &mut self,
@@ -602,6 +624,7 @@ impl Renderer {
                 lighting.ambient,
                 lighting.fog_color,
             ]);
+        let skin_out_of_sight = skin_out_of_sight(camera.position, lighting);
         CameraUniform {
             post: [
                 if enhanced { 1.0 } else { 0.0 },
@@ -727,7 +750,8 @@ impl Renderer {
                     let block = !f.env.no_own_vehicle_lamp_block
                         && point_in_vehicle_box(camera.position, &v);
                     let bb = lighting.inside_glass.unwrap_or(bb);
-                    [bb[3], bb[4], bb[5], if block { 2.0 } else { 1.0 }]
+                    let w = if block { 2.0 } else { 1.0 };
+                    [bb[3], bb[4], bb[5], w + skin_out_of_sight[0]]
                 }
                 None => [0.0; 4],
             },
@@ -781,7 +805,9 @@ impl Renderer {
                 None => [1.0, 0.0, 0.0, 0.0],
             },
             inside2_c: match lighting.puddle_parts.first() {
-                Some((_, _, bb)) if lighting.inside.is_some() => [bb[3], bb[4], bb[5], 1.0],
+                Some((_, _, bb)) if lighting.inside.is_some() => {
+                    [bb[3], bb[4], bb[5], 1.0 + skin_out_of_sight[1]]
+                }
                 _ => [0.0; 4],
             },
             cookies: self.lights.cookies.fields(),
