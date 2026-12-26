@@ -7,6 +7,10 @@ use hashbrown::HashSet;
 
 /// How far apart two buses meeting still flash at each other (m).
 const SEEN: f64 = 80.0;
+/// How far to the side the other bus may be (m): on this road, not on the next street.
+const BESIDE: f64 = 14.0;
+/// A bus this slow stands (m/s): two of them face to face at a terminus greet nobody.
+const STANDS: f32 = 0.5;
 /// How far from the player buses greet each other (m): farther off nobody sees it.
 const NEAR_PLAYER: f64 = 250.0;
 /// Twice on, in seconds since the greeting began.
@@ -21,10 +25,24 @@ pub struct GreetingFlashes {
     flashing: Vec<(u64, f32)>,
 }
 
-/// Whether two buses drive towards each other and are near enough to greet.
-fn meet(a: (DVec3, DVec2), b: (DVec3, DVec2)) -> bool {
-    let to = (b.0 - a.0).truncate();
-    to.length() < SEEN && to.dot(a.1) > 0.0 && to.dot(b.1) < 0.0 && a.1.dot(b.1) < -0.5
+/// A bus that may greet: the player's under 0, the way it faces, and whether it drives.
+#[derive(Clone, Copy)]
+struct Bus {
+    id: u64,
+    at: DVec3,
+    way: DVec2,
+    drives: bool,
+}
+
+/// Whether two buses come towards each other on one road and are near enough to greet.
+fn meet(a: &Bus, b: &Bus) -> bool {
+    let to = (b.at - a.at).truncate();
+    (a.drives || b.drives)
+        && to.length() < SEEN
+        && to.dot(a.way) > 0.0
+        && to.dot(b.way) < 0.0
+        && a.way.dot(b.way) < -0.5
+        && to.perp_dot(a.way).abs().min(to.perp_dot(b.way).abs()) < BESIDE
 }
 
 fn way(heading: f64) -> DVec2 {
@@ -40,20 +58,19 @@ impl GreetingFlashes {
             .any(|&(of, t)| of == id && LIT.iter().any(|l| t >= l.0 && t < l.1))
     }
 
-    /// `buses` with their place and the way they face; the player's under 0, if any.
-    fn step(&mut self, dt: f32, buses: &[(u64, DVec3, DVec2)]) {
+    fn step(&mut self, dt: f32, buses: &[Bus]) {
         for f in &mut self.flashing {
             f.1 += dt;
         }
         self.flashing.retain(|f| f.1 < LIT[1].1);
         for (k, a) in buses.iter().enumerate() {
             for b in &buses[k + 1..] {
-                let pair = (a.0.min(b.0), a.0.max(b.0));
-                if !meet((a.1, a.2), (b.1, b.2)) || !self.met.insert(pair) {
+                let pair = (a.id.min(b.id), a.id.max(b.id));
+                if !meet(a, b) || !self.met.insert(pair) {
                     continue;
                 }
                 // (not every driver does: two in three, the same ones each time)
-                for id in [a.0, b.0] {
+                for id in [a.id, b.id] {
                     if id != 0 && (pair.0 ^ pair.1) % 3 != 0 {
                         self.flashing.push((id, -0.2 - (id % 5) as f32 * 0.1));
                     }
@@ -61,7 +78,7 @@ impl GreetingFlashes {
             }
         }
         self.met.retain(|(a, b)| {
-            let near = |id: &u64| buses.iter().any(|x| x.0 == *id);
+            let near = |id: &u64| buses.iter().any(|x| x.id == *id);
             near(a) && near(b)
         });
     }
@@ -73,11 +90,17 @@ impl TrafficSim {
             self.greeting_flash.flashing.clear();
             return;
         };
-        let mut buses = vec![(0, player.0, way(player.1))];
+        let bus = |id, at, heading, speed: f32| Bus {
+            id,
+            at,
+            way: way(heading),
+            drives: speed.abs() > STANDS,
+        };
+        let mut buses = vec![bus(0, player.0, player.1, player.4)];
         for c in self.cars.iter().filter(|c| c.is_bus()) {
             let v = &c.vehicle;
             if (v.position - player.0).length_squared() < NEAR_PLAYER * NEAR_PLAYER {
-                buses.push((c.id, v.position, way(v.heading)));
+                buses.push(bus(c.id, v.position, v.heading, c.state.speed));
             }
         }
         self.greeting_flash.step(dt, &buses);
@@ -88,8 +111,13 @@ impl TrafficSim {
 mod tests {
     use super::*;
 
-    fn at(id: u64, y: f64, heading: f64) -> (u64, DVec3, DVec2) {
-        (id, DVec3::new(0.0, y, 0.0), way(heading))
+    fn at(id: u64, y: f64, heading: f64) -> Bus {
+        Bus {
+            id,
+            at: DVec3::new(0.0, y, 0.0),
+            way: way(heading),
+            drives: true,
+        }
     }
 
     #[test]
@@ -117,5 +145,18 @@ mod tests {
             g.step(0.02, &[at(0, 0.0, 0.0), other]);
             assert!(g.flashing.is_empty());
         }
+    }
+
+    #[test]
+    fn a_bus_in_the_next_street_or_two_that_stand_do_not() {
+        let me = at(0, 0.0, 0.0);
+        let beside = |x: f64| Bus {
+            at: DVec3::new(x, 40.0, 0.0),
+            ..at(5, 0.0, 180.0)
+        };
+        let stands = |b: Bus| Bus { drives: false, ..b };
+        assert!(meet(&me, &beside(4.0)) && !meet(&me, &beside(40.0)));
+        assert!(!meet(&stands(me), &stands(beside(4.0))));
+        assert!(meet(&stands(me), &beside(4.0)), "one that drives past");
     }
 }
