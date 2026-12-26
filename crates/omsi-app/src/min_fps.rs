@@ -85,15 +85,17 @@ impl crate::App {
         let limit = (1..1000)
             .contains(&self.settings.max_fps)
             .then_some(self.settings.max_fps as f32);
-        let refresh = (self.settings.vsync || self.settings.max_fps == 0)
-            .then(|| {
-                self.window
-                    .as_ref()
-                    .and_then(|w| w.current_monitor())
-                    .and_then(|mon| mon.refresh_rate_millihertz())
-                    .map(|mhz| mhz as f32 / 1000.0)
-            })
-            .flatten();
+        // (macOS holds a window to the screen with V-sync off too)
+        let refresh =
+            (self.settings.vsync || self.settings.max_fps == 0 || cfg!(target_os = "macos"))
+                .then(|| {
+                    self.window
+                        .as_ref()
+                        .and_then(|w| w.current_monitor())
+                        .and_then(|mon| mon.refresh_rate_millihertz())
+                        .map(|mhz| mhz as f32 / 1000.0)
+                })
+                .flatten();
         let cap = match (limit, refresh) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),

@@ -9,6 +9,8 @@ const RAISE_READINGS_MOST: u32 = 24;
 /// Steps lowered together before they must have brought `WORTH`: one alone can be too small
 /// to tell from the traffic.
 const TRIED_TOGETHER: usize = 3;
+/// Readings a drive starts with that say nothing: the scene is still loading.
+const START_READINGS: u32 = 2;
 
 #[derive(Debug, PartialEq)]
 pub enum Move {
@@ -23,15 +25,18 @@ struct Trial {
     from: usize,
     before: f32,
     put_back: Option<(Vec<Step>, f32)>,
+    /// Taken again after a check: the last word.
+    again: bool,
 }
 
 /// What the readings of a drive ask for. A change takes one reading to settle (its uploads
 /// spoil it); a slow frame rate and a trial are judged on the mean of two. Steps are kept only
-/// when they made the game faster, and those that did not are left alone until the weather or
+/// when they made the game faster (a street that gets busier meanwhile is told apart by putting
+/// them back and taking them again), and those that did not are left alone until the weather or
 /// the light changes. A step up waits for room three readings in a row, and one that is taken
 /// back doubles that wait (up to two minutes).
 pub struct Readings {
-    settle: bool,
+    settle: u32,
     first: Option<f32>,
     trial: Option<Trial>,
     useless: Vec<Step>,
@@ -45,7 +50,7 @@ pub struct Readings {
 impl Default for Readings {
     fn default() -> Self {
         Self {
-            settle: false,
+            settle: START_READINGS,
             first: None,
             trial: None,
             useless: Vec::new(),
@@ -81,7 +86,8 @@ impl Readings {
         lowered: &mut Vec<Step>,
         ladder: &[Step],
     ) -> Move {
-        if std::mem::take(&mut self.settle) {
+        if self.settle > 0 {
+            self.settle -= 1;
             return Move::Hold;
         }
         let aim = cap.map_or(aim, |c| aim.min(c * 0.98));
@@ -97,20 +103,30 @@ impl Readings {
         };
         if let Some(trial) = self.trial.take() {
             match trial.put_back {
-                Some((steps, with)) if with >= fps * WORTH => {
+                Some((steps, with)) if with >= (trial.before + fps) / 2.0 * WORTH => {
+                    self.trial = Some(Trial {
+                        from: lowered.len(),
+                        before: fps,
+                        put_back: None,
+                        again: true,
+                    });
                     lowered.extend(steps);
-                    self.helped = true;
-                    self.settle = true;
+                    self.settle = 1;
                     return Move::Lower;
                 }
                 Some((steps, _)) => self.useless.extend(steps),
                 None if fps >= trial.before * WORTH => self.helped = true,
+                None if trial.again => {
+                    self.useless.extend(lowered.split_off(trial.from));
+                    self.settle = 1;
+                    return Move::PutBack;
+                }
                 None => {
                     let more = lowered.len() < trial.from + TRIED_TOGETHER;
                     let next = self
                         .step_left(lowered, ladder)
                         .filter(|_| more && fps < slow);
-                    self.settle = true;
+                    self.settle = 1;
                     let (put_back, go) = match next {
                         Some(step) => {
                             lowered.push(step);
@@ -134,9 +150,10 @@ impl Readings {
                 from: lowered.len(),
                 before: fps,
                 put_back: None,
+                again: false,
             });
             lowered.push(step);
-            self.settle = true;
+            self.settle = 1;
             return Move::Lower;
         }
         if std::mem::take(&mut self.went_up) {
@@ -153,7 +170,7 @@ impl Readings {
         }
         self.room = 0;
         self.went_up = true;
-        self.settle = true;
+        self.settle = 1;
         lowered.pop();
         Move::Raise
     }
@@ -189,6 +206,13 @@ pub fn ladder(file: &serde_json::Value, machine: &Machine, card_is_the_limit: bo
 mod tests {
     use super::*;
 
+    fn started() -> Readings {
+        Readings {
+            settle: 0,
+            ..Default::default()
+        }
+    }
+
     fn steps() -> Vec<Step> {
         let mut file = crate::settings_from_text(Some("graphics=enhanced\nrender_scale=1\n"));
         file["volumetric_fog"] = serde_json::json!(true);
@@ -211,7 +235,7 @@ mod tests {
 
     #[test]
     fn a_step_that_helps_is_kept_and_the_next_one_follows() {
-        let (mut r, mut lowered, all) = (Readings::default(), Vec::new(), steps());
+        let (mut r, mut lowered, all) = (started(), Vec::new(), steps());
         let moves = drive(&mut r, &mut lowered, &all, 40, |_, l| {
             20.0 + 4.0 * l.len() as f32
         });
@@ -222,7 +246,7 @@ mod tests {
 
     #[test]
     fn small_gains_count_together() {
-        let (mut r, mut lowered, all) = (Readings::default(), Vec::new(), steps());
+        let (mut r, mut lowered, all) = (started(), Vec::new(), steps());
         drive(&mut r, &mut lowered, &all, 200, |_, l| {
             15.0 * 1.03f32.powi(l.len() as i32)
         });
@@ -232,7 +256,7 @@ mod tests {
 
     #[test]
     fn a_picture_that_costs_nothing_ends_as_saved_and_stays_so() {
-        let (mut r, mut lowered, all) = (Readings::default(), Vec::new(), steps());
+        let (mut r, mut lowered, all) = (started(), Vec::new(), steps());
         drive(&mut r, &mut lowered, &all, 200, |_, _| 20.0);
         assert!(lowered.is_empty(), "{lowered:?}");
         assert!(!r.helped());
@@ -242,7 +266,7 @@ mod tests {
 
     #[test]
     fn steps_that_brought_nothing_are_tried_again_once_night_falls() {
-        let (mut r, mut lowered, all) = (Readings::default(), Vec::new(), steps());
+        let (mut r, mut lowered, all) = (started(), Vec::new(), steps());
         drive(&mut r, &mut lowered, &all, 200, |_, _| 20.0);
         r.set_situation(Situation {
             cab: true,
@@ -258,7 +282,7 @@ mod tests {
 
     #[test]
     fn a_busier_street_does_not_hide_what_the_steps_brought() {
-        let (mut r, mut lowered, all) = (Readings::default(), Vec::new(), steps());
+        let (mut r, mut lowered, all) = (started(), Vec::new(), steps());
         let all = &all[..3];
         let moves = drive(&mut r, &mut lowered, all, 60, |i, l| {
             let street = if i < 3 { 24.0 } else { 16.0 };
@@ -269,8 +293,27 @@ mod tests {
     }
 
     #[test]
-    fn one_slow_reading_lowers_nothing() {
+    fn a_street_that_gets_busier_during_the_check_does_not_make_a_step_useful() {
+        let (mut r, mut lowered, all) = (started(), Vec::new(), steps());
+        let moves = drive(&mut r, &mut lowered, &all[..3], 60, |i, _| {
+            if i < 12 { 24.0 } else { 18.0 }
+        });
+        assert_eq!(moves.iter().filter(|m| **m == Move::PutBack).count(), 2);
+        assert!(lowered.is_empty() && !r.helped(), "{lowered:?}");
+    }
+
+    #[test]
+    fn the_loading_at_the_start_is_no_gain() {
         let (mut r, mut lowered, all) = (Readings::default(), Vec::new(), steps());
+        drive(&mut r, &mut lowered, &all, 60, |i, _| {
+            [15.0, 18.0, 20.0][i.min(2)]
+        });
+        assert!(lowered.is_empty() && !r.helped(), "{lowered:?}");
+    }
+
+    #[test]
+    fn one_slow_reading_lowers_nothing() {
+        let (mut r, mut lowered, all) = (started(), Vec::new(), steps());
         let moves = drive(&mut r, &mut lowered, &all, 40, |i, _| {
             if i % 4 == 0 { 20.0 } else { 45.0 }
         });
@@ -279,14 +322,14 @@ mod tests {
 
     #[test]
     fn nothing_is_lowered_when_the_aim_is_met_or_no_step_is_left() {
-        let (mut r, mut lowered, all) = (Readings::default(), Vec::new(), steps());
+        let (mut r, mut lowered, all) = (started(), Vec::new(), steps());
         assert_eq!(drive(&mut r, &mut lowered, &all, 40, |_, _| 29.5), []);
         assert_eq!(drive(&mut r, &mut lowered, &[], 40, |_, _| 10.0), []);
     }
 
     #[test]
     fn a_step_is_raised_only_after_room_three_readings_running() {
-        let (mut r, all) = (Readings::default(), steps());
+        let (mut r, all) = (started(), steps());
         let mut lowered = all[..2].to_vec();
         let mut next = |fps| r.next(fps, 60.0, None, &mut lowered, &all);
         assert_eq!(next(85.0), Move::Hold);
@@ -301,7 +344,7 @@ mod tests {
 
     #[test]
     fn a_raise_that_is_taken_back_waits_twice_as_long() {
-        let (mut r, all) = (Readings::default(), steps());
+        let (mut r, all) = (started(), steps());
         let mut lowered = all[..1].to_vec();
         let moves: Vec<_> = (0..60)
             .map(|_| {
@@ -316,14 +359,14 @@ mod tests {
 
     #[test]
     fn a_screen_that_holds_the_rate_down_is_room_enough() {
-        let (mut r, all) = (Readings::default(), steps());
+        let (mut r, all) = (started(), steps());
         let mut lowered = all[..2].to_vec();
         let mut next = |fps, cap| r.next(fps, 60.0, Some(cap), &mut lowered, &all);
         for _ in 0..2 {
             assert_eq!(next(60.0, 60.0), Move::Hold);
         }
         assert_eq!(next(60.0, 60.0), Move::Raise);
-        let (mut r, mut lowered) = (Readings::default(), Vec::new());
+        let (mut r, mut lowered) = (started(), Vec::new());
         for _ in 0..10 {
             assert_eq!(
                 r.next(28.0, 60.0, Some(30.0), &mut lowered, &all),
