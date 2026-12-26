@@ -157,14 +157,15 @@ fn each_style_sets_its_own_world() {
         "ai_double_parking",
         "ai_queue_styles",
         "passenger_connections",
+        "ai_varied_days",
     ];
     let of = |style: style::Style| {
         let set = style.settings();
         world.map(|key| !same(&set[key], &default[key]))
     };
-    assert_eq!(of(Relaxed), [true, true, false, false, false, false]);
-    assert_eq!(of(Omsi), [false; 6]);
-    assert_eq!(of(Realistic), [false, true, true, true, true, true]);
+    assert_eq!(of(Relaxed), [true, true, false, false, false, false, true]);
+    assert_eq!(of(Omsi), [false; 7]);
+    assert_eq!(of(Realistic), [false, true, true, true, true, true, true]);
 }
 
 #[test]

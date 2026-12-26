@@ -540,6 +540,7 @@ struct SettingsPage: View {
             SettingToggle(label: "Bus drivers differ in how long they queue for a stop", key: "ai_queue_styles", help: "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less")
             SettingToggle(label: "AI cars overtake a slow bus", key: "ai_overtake_buses", help: "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops")
             SettingToggle(label: "AI bus drivers greet you", key: "ai_greet", help: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does")
+            SettingToggle(label: "Quiet and busy days", key: "ai_varied_days", help: "Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2")
             SettingToggle(label: "AI drives through cars parked in its lane", key: "ai_drive_through_parked", help: "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it")
             SettingSlider(label: "Cars double-parked with their hazards on", key: "ai_double_parking", range: 0 ... 100, step: 5, fallback: 0, help: "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little") { $0 > 0 ? String(format: "%.0f %%", $0) : off }
             SettingSlider(label: "AI driver recklessness", key: "ai_recklessness", range: 0 ... 100, step: 5, fallback: 0, help: "Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded") { $0 > 0 ? String(format: "%.0f %%", $0) : off }
@@ -647,7 +648,7 @@ struct SettingsPage: View {
             HStack {
                 Button { confirmReset = true } label: { Label("Reset all settings...", systemImage: "arrow.counterclockwise") }
                     .buttonStyle(.destructive)
-                    .confirmationDialog("Reset every setting?", isPresented: $confirmReset) {
+                    .confirm("Reset every setting?", isPresented: $confirmReset) {
                         Button("Reset", role: .destructive, action: resetAll)
                     } message: {
                         Text("Graphics, sound, controllers and game settings go back to how they came. The language, the drivers, the key bindings and the game folder stay.")
@@ -799,6 +800,7 @@ enum Choices {
         "steering_linear": ("Steering linearity (keys at OMSI's steady pace)", []),
         "traffic_headlights": ("Traffic headlight brightness", []),
         "volumetric_fog": ("Volumetric fog", []),
+        "ai_varied_days": ("Quiet and busy days", []),
         "vsync": ("V-sync", []),
         "windy_trees": ("Windy trees", []),
     ]
@@ -834,7 +836,7 @@ struct CornerRow: View {
         Button { store.set("navigator_corner", value) } label: {
             RoundedRectangle(cornerRadius: 3, style: .continuous).fill(cur == value ? Theme.accent : Theme.surface3)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
         .accessibilityLabel(Text(label))
         .accessibilityAddTraits(cur == value ? .isSelected : [])
         .help(Text(label))
@@ -906,7 +908,7 @@ struct GraphicsProfiles: View {
             }
         }
         .onAppear(perform: reload)
-        .confirmationDialog("Delete", isPresented: $confirmDelete) {
+        .confirm("Delete", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) { store.act("graphics_profile_delete", ["name": selected]); reload() }
         } message: {
             Text(verbatim: selected)
