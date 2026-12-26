@@ -47,7 +47,9 @@ pub fn world_info(args: &LanConfig) -> omsi_net::WorldInfo {
         map: args.map.replace('\\', "/"),
         date: date_of(&clock),
         time: clock.time,
-        weather: args.weather.clone().unwrap_or_default().replace('\\', "/"),
+        // (a weather the player saved is on this computer only: its values are told)
+        weather: omsi_content::own_weather::told(args.weather.as_deref().unwrap_or_default())
+            .replace('\\', "/"),
         season: args.season.clone().unwrap_or_default(),
     }
 }

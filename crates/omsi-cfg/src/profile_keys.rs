@@ -19,6 +19,13 @@ pub enum ProfKey {
     Humans,
     Integrations,
     Lan,
+    LanApply,
+    LanAudio,
+    LanReceive,
+    LanSend,
+    LanSetup,
+    LanTail,
+    LanWorld,
     Lighting,
     LightsAndRain,
     LightsAmbience,
@@ -73,7 +80,7 @@ pub enum ProfKey {
 
 impl ProfKey {
     /// Every key, in the order of their names.
-    pub const ALL: [ProfKey; 61] = {
+    pub const ALL: [ProfKey; 68] = {
         use ProfKey::*;
         [
             Acquire,
@@ -87,6 +94,13 @@ impl ProfKey {
             Humans,
             Integrations,
             Lan,
+            LanApply,
+            LanAudio,
+            LanReceive,
+            LanSend,
+            LanSetup,
+            LanTail,
+            LanWorld,
             Lighting,
             LightsAndRain,
             LightsAmbience,
@@ -155,6 +169,13 @@ impl ProfKey {
             Humans => "humans",
             Integrations => "integrations",
             Lan => "lan",
+            LanApply => "lan.apply",
+            LanAudio => "lan.audio",
+            LanReceive => "lan.receive",
+            LanSend => "lan.send",
+            LanSetup => "lan.setup",
+            LanTail => "lan.tail",
+            LanWorld => "lan.world",
             Lighting => "lighting",
             LightsAndRain => "lights+rain",
             LightsAmbience => "lights.ambience",

@@ -33,7 +33,7 @@ pub trait World {
     fn bus_stops(&self) -> &[(i64, DVec3, f64, String)];
     /// Where people wait at the stops: (object id, world position, heading in degrees, seat
     /// height - 0 for a standing place).
-    fn waiting_places(&self) -> &[(i64, DVec3, f64, f32)];
+    fn waiting_places(&self) -> &[crate::world_data::WaitingPlace];
     /// World position and rotation of every loaded map object by id.
     fn object_positions(&self) -> &crate::world_data::ObjectPlaces;
     /// The scenery's collision boxes and meshes.

@@ -27,38 +27,6 @@ fn hammersley(k: u32, n: u32) -> vec2<f32> {
     return vec2<f32>((f32(k) + 0.5) / f32(n), f32(reverseBits(k)) * 2.3283064e-10);
 }
 
-// Orthonormal tangent basis whose single branch cut sits at n.z = -0.9 (steep downward
-// overhangs) rather than n.z = 0. In a Z-up world, vertical walls, kerbs, bus sides and
-// standing pedestrians hover right around n.z = 0; Duff's n.z >= 0 cut flipped the tangent
-// frame 180 degrees from pixel to pixel there and broke the 4 x 4 Hammersley stratification.
-fn surface_basis(n: vec3<f32>) -> mat3x3<f32> {
-    let s = select(-1.0, 1.0, n.z >= -0.9);
-    let a = -1.0 / (s + n.z);
-    let b = n.x * n.y * a;
-    let t = vec3<f32>(1.0 + s * n.x * n.x * a, s * b, -s * n.x);
-    let bt = vec3<f32>(b, s + n.y * n.y * a, -n.y);
-    return mat3x3<f32>(t, bt, n);
-}
-
-// A point on the player's vehicle where it was a frame ago (keeps history locked to the bus
-// interior and body while the world slides past).
-fn rt_vehicle_prev(pt: vec3<f32>) -> vec3<f32> {
-    if (p.vehicle_box.w < 0.5) {
-        return pt;
-    }
-    let d = pt - p.vehicle_now.xyz;
-    let cn = cos(p.vehicle_now.w);
-    let sn = sin(p.vehicle_now.w);
-    let local = vec3<f32>(d.x * cn + d.y * sn, -d.x * sn + d.y * cn, d.z) - p.vehicle_centre.xyz;
-    if (any(abs(local) > p.vehicle_box.xyz + vec3<f32>(0.3))) {
-        return pt;
-    }
-    let l = local + p.vehicle_centre.xyz;
-    let cp = cos(p.vehicle_prev.w);
-    let sp = sin(p.vehicle_prev.w);
-    return p.vehicle_prev.xyz + vec3<f32>(l.x * cp - l.y * sp, l.x * sp + l.y * cp, l.z);
-}
-
 @compute @workgroup_size(8, 8)
 fn cs_trace(@builtin(global_invocation_id) gid: vec3<u32>) {
     let px = vec2<i32>(gid.xy);
@@ -117,7 +85,7 @@ fn cs_trace(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
     }
     // --- the sky's occlusion
-    let b = surface_basis(n);
+    let b = basis(n);
     var ao = 0.0;
     // (one ray a pixel: the 4 x 4 cells' sixteen directions are averaged by the spatial filter
     // and rotated each frame by R2 for temporal convergence)
@@ -222,56 +190,63 @@ fn cs_denoise(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_
         let depth_c = p.proj.y * iz_c - p.proj.x;
         let uv = (vec2<f32>(px) + vec2<f32>(0.5)) * p.size.zw;
         let pt = world_pos(uv, depth_c);
-        let pc = p.prev_view_proj * vec4<f32>(rt_vehicle_prev(pt), 1.0);
+        let pc = p.prev_view_proj * vec4<f32>(vehicle_prev_pos(pt), 1.0);
+        var have_prev = false;
+        var prev_px = vec2<f32>(0.0);
+        var ref_z = pc.w;
+        var ptol = 0.03 * max(pc.w, 0.1) + 0.08;
         if (pc.w > 0.05) {
-            let static_px = vec2<f32>(pc.x / pc.w * 0.5 + 0.5, 0.5 - pc.y / pc.w * 0.5) * p.size.xy;
-            var prev_px = static_px;
-            var ptol = 0.03 * pc.w + 0.08;
-            if (p.temporal.y > 0.5) {
-                // Prepass motion vectors are unjittered; add (prev_jitter - cur_jitter) to land
-                // in the previous frame's jittered pixel grid (DLSS / FSR 3).
-                let mv = textureLoad(t_motion, px, 0).xy;
-                prev_px = vec2<f32>(px) + vec2<f32>(0.5) + mv + p.jitter.xy;
-                let diff = prev_px - static_px;
-                if (dot(diff, diff) > 0.25) {
-                    // Moving pedestrian / AI vehicle: relax static-depth gate slightly.
-                    ptol = 0.05 * pc.w + 0.25;
-                }
+            prev_px = vec2<f32>(pc.x / pc.w * 0.5 + 0.5, 0.5 - pc.y / pc.w * 0.5) * p.size.xy;
+            have_prev = true;
+        }
+        if (p.temporal.y > 0.5) {
+            // Prepass motion vectors are unjittered; add (prev_jitter - cur_jitter) to land
+            // in the previous frame's jittered pixel grid (DLSS / FSR 3).
+            let mv = textureLoad(t_motion, px, 0).xy;
+            let m_px = vec2<f32>(px) + vec2<f32>(0.5) + mv + p.jitter.xy;
+            let diff = m_px - prev_px;
+            if (!have_prev || dot(diff, diff) > 0.25) {
+                // Moving pedestrian / AI vehicle: follow motion vector and compare against
+                // current linear depth rather than static reprojected depth.
+                prev_px = m_px;
+                ref_z = lin_c;
+                ptol = 0.05 * lin_c + 0.25;
+                have_prev = true;
             }
-            if (all(prev_px >= vec2<f32>(0.5)) && all(prev_px <= p.size.xy - vec2<f32>(0.5))) {
-                let f = prev_px - vec2<f32>(0.5);
-                let b = vec2<i32>(floor(f));
-                let fr = f - floor(f);
-                var h_av = vec2<f32>(0.0);
-                var h_cnt = 0.0;
-                var hw = 0.0;
-                for (var j = 0; j <= 1; j++) {
-                    let wy = select(1.0 - fr.y, fr.y, j == 1);
-                    for (var i = 0; i <= 1; i++) {
-                        let s = b + vec2<i32>(i, j);
-                        if (all(s >= vec2<i32>(0)) && all(s < size)) {
-                            let h = textureLoad(t_raw, s, 0);
-                            let w = select(1.0 - fr.x, fr.x, i == 1) * wy;
-                            if (h.g > 0.0 && h.b >= 0.0 && abs(h.g - pc.w) < ptol && w > 1e-3) {
-                                h_av += vec2<f32>(h.r, h.b) * w;
-                                h_cnt += max(h.a, 1.0) * w;
-                                hw += w;
-                            }
+        }
+        if (have_prev && all(prev_px >= vec2<f32>(0.5)) && all(prev_px <= p.size.xy - vec2<f32>(0.5))) {
+            let f = prev_px - vec2<f32>(0.5);
+            let b = vec2<i32>(floor(f));
+            let fr = f - floor(f);
+            var h_av = vec2<f32>(0.0);
+            var h_cnt = 0.0;
+            var hw = 0.0;
+            for (var j = 0; j <= 1; j++) {
+                let wy = select(1.0 - fr.y, fr.y, j == 1);
+                for (var i = 0; i <= 1; i++) {
+                    let s = b + vec2<i32>(i, j);
+                    if (all(s >= vec2<i32>(0)) && all(s < size)) {
+                        let h = textureLoad(t_raw, s, 0);
+                        let w = select(1.0 - fr.x, fr.x, i == 1) * wy;
+                        if (h.g > 0.0 && h.b >= 0.0 && abs(h.g - ref_z) < ptol && w > 1e-3) {
+                            h_av += vec2<f32>(h.r, h.b) * w;
+                            h_cnt += max(h.a, 1.0) * w;
+                            hw += w;
                         }
                     }
                 }
-                if (hw > 0.05) {
-                    let hist_av = h_av / hw;
-                    let hist_n = h_cnt / hw;
-                    let sp_sig = sqrt(max(acc2 * inv_w - sp * sp, vec2<f32>(0.0)));
-                    // Keep history inside the current same-surface spatial spread so moving
-                    // shadows and walking pedestrians never leave ghost trails.
-                    let ext = max(sp_sig * 1.5, vec2<f32>(0.04, 0.05));
-                    let held = clamp(hist_av, sp - ext, sp + ext);
-                    let clamped = any(abs(hist_av - held) > vec2<f32>(0.02));
-                    count = min(select(hist_n, min(hist_n, 2.0), clamped) + 1.0, RT_LIGHT_HIST_MAX);
-                    res = mix(held, sp, 1.0 / count);
-                }
+            }
+            if (hw > 0.05) {
+                let hist_av = h_av / hw;
+                let hist_n = h_cnt / hw;
+                let sp_sig = sqrt(max(acc2 * inv_w - sp * sp, vec2<f32>(0.0)));
+                // Keep history inside the current same-surface spatial spread so moving
+                // shadows and walking pedestrians never leave ghost trails.
+                let ext = max(sp_sig * 1.5, vec2<f32>(0.04, 0.05));
+                let held = clamp(hist_av, sp - ext, sp + ext);
+                let clamped = any(abs(hist_av - held) > vec2<f32>(0.02));
+                count = min(select(hist_n, min(hist_n, 2.0), clamped) + 1.0, RT_LIGHT_HIST_MAX);
+                res = mix(held, sp, 1.0 / count);
             }
         }
     }

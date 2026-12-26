@@ -276,9 +276,26 @@ impl App {
         } else {
             String::new()
         };
+        let people = self
+            .session
+            .humans
+            .as_ref()
+            .map(|h| {
+                let (all, remote, waiting) = h.people_counts();
+                format!(", people {all} ({remote} mirrored, {waiting} waiting for a bus)")
+            })
+            .unwrap_or_default();
+        let tiles = match (self.gfx.streamer.as_ref(), self.world.as_ref()) {
+            (Some(st), Some(w)) => format!(
+                ", {} tiles loaded ({} neighbouring)",
+                w.loaded_tiles().len(),
+                st.neighbours()
+            ),
+            _ => String::new(),
+        };
         let ram = ram_status();
         log::info!(
-            "status: {fps:.0} fps (worst frame {worst:.0} fps), {}, view {}, game time {:02}:{:02}, {traffic} AI vehicles{}{gpu}{ram}{texture_faults}",
+            "status: {fps:.0} fps (worst frame {worst:.0} fps), {}, view {}, game time {:02}:{:02}, {traffic} AI vehicles{}{people}{tiles}{gpu}{ram}{texture_faults}",
             bus.or(cam).unwrap_or_default(),
             self.view,
             (time / 3600.0) as i64 % 24,

@@ -53,6 +53,60 @@ impl PlayerLivery {
     }
 }
 
+/// How many lines of the map's `registrations.txt` a random vehicle tries for its free plate
+/// before it takes the player's own plate after all (#3477).
+const FREE_PLATE_TRIES: usize = 7;
+
+/// Fleet number and plate of a random-traffic vehicle. The caller must put these into
+/// `VehicleHost::initial_number` and `initial_ident` before making the instance: vehicle
+/// scripts may copy `ident` into the string variable their plate texture reads in `{init}`,
+/// and writing the strings after the instance was made left that texture blank (#3607).
+pub fn ai_identity(
+    ty: &crate::VehicleType,
+    seed: u64,
+    mut free_registration: impl FnMut(u64) -> Option<String>,
+    mine: Option<&PlayerLivery>,
+) -> (Option<String>, Option<String>) {
+    let (mut number, mut ident) = (None, None);
+    // A vehicle with a `[number]` list takes a number of it at random and the plate beside it,
+    // else the plate its mode makes of the number (TRoadVehicleInst.virtual_11 at 0x7e7b51).
+    // Step past the player's own number and plate (#3477), as the old draw after `{init}` did.
+    let numbers = ty.def.numbers_with_plates();
+    if !numbers.is_empty() {
+        let at = (seed.rotate_left(29) % numbers.len() as u64) as usize;
+        let (n, plate) = (0..numbers.len())
+            .map(|k| &numbers[(at + k) % numbers.len()])
+            .find(|(n, plate)| !mine.is_some_and(|p| p.is_number_or_plate(n, plate)))
+            .unwrap_or(&numbers[at]);
+        number = Some(n.clone());
+        if ty.def.registration_mode != 1 {
+            ident = Some(if plate.is_empty() {
+                ty.def.plate_of_number(n)
+            } else {
+                plate.clone()
+            });
+        }
+    }
+    // A free plate is one of the map's registrations.txt, whether or not there is a number;
+    // try further lines while the free one is the player's own (#3477).
+    if ty.def.registration_mode == 1 {
+        let mut seed = seed.rotate_left(17);
+        let mut plate = free_registration(seed);
+        for _ in 0..FREE_PLATE_TRIES {
+            if !plate
+                .as_deref()
+                .is_some_and(|r| mine.is_some_and(|p| p.is_number_or_plate("", r)))
+            {
+                break;
+            }
+            seed = seed.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            plate = free_registration(seed);
+        }
+        ident = plate;
+    }
+    (number, ident)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

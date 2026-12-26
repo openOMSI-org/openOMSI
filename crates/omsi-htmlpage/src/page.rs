@@ -430,9 +430,7 @@ fn host(st: &Rc<RefCell<PageState>>, args: &[JsValue], ctx: &mut Context) -> JsR
             let scope: Vec<usize> = if root >= 0.0 && (root as usize) < st.dom.nodes.len() {
                 st.dom.descendants(root as usize)
             } else {
-                (1..st.dom.nodes.len())
-                    .filter(|&i| st.dom.nodes[i].text.is_none() && st.dom.is_attached(i))
-                    .collect()
+                st.dom.descendants(0)
             };
             let mut hits = scope
                 .into_iter()
@@ -481,7 +479,11 @@ fn host(st: &Rc<RefCell<PageState>>, args: &[JsValue], ctx: &mut Context) -> JsR
                 .filter(|&p| p != 0)
                 .map_or(-1.0, |p| p as f64),
         ),
-        "isText" => JsValue::from(idx(ctx, &st).is_some_and(|i| st.dom.nodes[i].text.is_some())),
+        // (a script gets the node; answers whether it is a text)
+        "take" => JsValue::from(idx(ctx, &st).is_some_and(|i| {
+            st.dom.nodes[i].taken = true;
+            st.dom.nodes[i].text.is_some()
+        })),
         "tag" => s(idx(ctx, &st)
             .map(|i| st.dom.nodes[i].tag.clone())
             .unwrap_or_default()),

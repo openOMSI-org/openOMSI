@@ -208,6 +208,8 @@ impl TrafficSim {
             drivers_greet: false,
             no_timetable_buses: false,
             viewer: None,
+            aboard: None,
+            road_ended: None,
             occluders: None,
             walkers: Vec::new(),
             people: Vec::new(),

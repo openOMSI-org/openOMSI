@@ -267,7 +267,7 @@
     if (i < 0) return null;
     let e = cache.get(i);
     if (!e) {
-      e = H('isText', i) ? new Text(i) : new Element(i);
+      e = H('take', i) ? new Text(i) : new Element(i);
       cache.set(i, e);
     }
     return e;

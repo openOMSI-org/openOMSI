@@ -61,8 +61,14 @@ impl FrameSnapshot {
     }
 }
 
+/// Whether somebody is seen at the wheel: of a timetable bus, and of one on a service trip
+/// (a depot file and seats for people, but no stops).
+fn driven(c: &crate::ai_traffic::model::AiCar) -> bool {
+    c.is_bus() || (c.vehicle.host.hof.is_some() && c.vehicle.ty.def.passenger_cabin.is_some())
+}
+
 impl crate::ai_traffic::TrafficSim {
-    /// The timetable buses within `within` m of the viewer as their drivers read them, into
+    /// The buses (`driven`) within `within` m of the viewer as their drivers read them, into
     /// `out` (its earlier ones dropped). Nothing when there is no viewer.
     pub fn snapshot_drivers(&self, out: &mut FrameSnapshot, within: f64) {
         let d = &mut out.drivers;
@@ -73,7 +79,7 @@ impl crate::ai_traffic::TrafficSim {
         d.dt = self.last_dt;
         let Some(eye) = d.eye else { return };
         for c in &self.cars {
-            if !c.is_bus() || c.gone || (c.vehicle.position - eye).length() > within {
+            if !driven(c) || c.gone || (c.vehicle.position - eye).length() > within {
                 continue;
             }
             let v = &c.vehicle;

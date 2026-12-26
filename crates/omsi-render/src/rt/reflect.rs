@@ -135,12 +135,124 @@ pub(super) fn refl_steps(stride: u64) -> Vec<u8> {
     steps
 }
 
+fn ensure_refl_targets(device: &wgpu::Device, rt: &mut RayTracer, half: (u32, u32)) {
+    if rt.refl.as_ref().is_some_and(|r| r.0 == half) {
+        return;
+    }
+    let mk = |label: &str| {
+        device
+            .tracked_texture(&wgpu::TextureDescriptor {
+                label: Some(label),
+                size: wgpu::Extent3d {
+                    width: half.0,
+                    height: half.1,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba16Float,
+                usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .create_view(&Default::default())
+    };
+    rt.refl = Some((
+        half,
+        ReflTargets {
+            raw: mk("rt reflection rays"),
+            meta: mk("rt reflection surfaces"),
+            hist: [mk("rt reflection history"), mk("rt reflection history")],
+            moments: [mk("rt reflection moments"), mk("rt reflection moments")],
+            a: mk("rt reflection filter"),
+            b: mk("rt reflection filter"),
+        },
+    ));
+}
+
+#[allow(clippy::too_many_arguments)]
+fn make_refl_bind_group(
+    device: &wgpu::Device,
+    rt: &RayTracer,
+    depth_view: &wgpu::TextureView,
+    gbuf0: &wgpu::TextureView,
+    gbuf1: &wgpu::TextureView,
+    sampler: &wgpu::Sampler,
+    probe_view: &wgpu::TextureView,
+    enh_buf: &wgpu::Buffer,
+    lb: &wgpu::Buffer,
+    gb: &wgpu::Buffer,
+    out: &wgpu::TextureView,
+    scene: &wgpu::TextureView,
+    h12: &wgpu::TextureView,
+    meta_out: &wgpu::TextureView,
+    meta_in: &wgpu::TextureView,
+) -> wgpu::BindGroup {
+    let view = |binding, v| wgpu::BindGroupEntry {
+        binding,
+        resource: wgpu::BindingResource::TextureView(v),
+    };
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("ray-traced reflections"),
+        layout: &rt.refl_layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: rt.params.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: rt.tlas.as_binding(),
+            },
+            view(2, depth_view),
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: rt.records_buf.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: rt.tex_avg.as_entire_binding(),
+            },
+            view(5, gbuf0),
+            view(6, gbuf1),
+            view(7, out),
+            wgpu::BindGroupEntry {
+                binding: 8,
+                resource: wgpu::BindingResource::Sampler(sampler),
+            },
+            view(9, scene),
+            view(10, probe_view),
+            wgpu::BindGroupEntry {
+                binding: 11,
+                resource: enh_buf.as_entire_binding(),
+            },
+            view(12, h12),
+            wgpu::BindGroupEntry {
+                binding: 13,
+                resource: rt.tex.uvs.as_entire_binding(),
+            },
+            view(14, &rt.tex.atlas_view),
+            view(15, meta_out),
+            view(16, meta_in),
+            wgpu::BindGroupEntry {
+                binding: 17,
+                resource: lb.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 18,
+                resource: gb.as_entire_binding(),
+            },
+        ],
+    })
+}
+
 impl Renderer {
     /// The ray-traced reflections of the window's picture, added to `HdrTargets::view` after
     /// the main pass (and before the rain on the glass, which looks through it).
     pub(crate) fn encode_rt_reflections(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
+        scene: &Scene,
         w: u32,
         h: u32,
         queries: Option<&wgpu::QuerySet>,
@@ -168,135 +280,56 @@ impl Renderer {
             return;
         };
         let half = (w.div_ceil(refl_div()), h.div_ceil(refl_div()));
-        if rt.refl.as_ref().is_none_or(|r| r.0 != half) {
-            let mk = |label: &str| {
-                self.device
-                    .tracked_texture(&wgpu::TextureDescriptor {
-                        label: Some(label),
-                        size: wgpu::Extent3d {
-                            width: half.0,
-                            height: half.1,
-                            depth_or_array_layers: 1,
-                        },
-                        mip_level_count: 1,
-                        sample_count: 1,
-                        dimension: wgpu::TextureDimension::D2,
-                        format: wgpu::TextureFormat::Rgba16Float,
-                        usage: wgpu::TextureUsages::STORAGE_BINDING
-                            | wgpu::TextureUsages::TEXTURE_BINDING,
-                        view_formats: &[],
-                    })
-                    .create_view(&Default::default())
-            };
-            rt.refl = Some((
-                half,
-                ReflTargets {
-                    raw: mk("rt reflection rays"),
-                    meta: mk("rt reflection surfaces"),
-                    hist: [mk("rt reflection history"), mk("rt reflection history")],
-                    moments: [mk("rt reflection moments"), mk("rt reflection moments")],
-                    a: mk("rt reflection filter"),
-                    b: mk("rt reflection filter"),
-                },
-            ));
-        }
+        ensure_refl_targets(&self.device, rt, half);
         let (_, rtg) = rt.refl.as_ref().unwrap();
         let raw = &rtg.raw;
         let dummy = &self.black_texture.view;
-        let group = |out: &wgpu::TextureView,
-                     scene: &wgpu::TextureView,
-                     h12: &wgpu::TextureView,
-                     meta_out: &wgpu::TextureView,
-                     meta_in: &wgpu::TextureView| {
-            self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("ray-traced reflections"),
-                layout: &rt.refl_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: rt.params.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: rt.tlas.as_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(&ao.depth_view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: rt.records_buf.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: rt.tex_avg.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 5,
-                        resource: wgpu::BindingResource::TextureView(&gbuf[0].1),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 6,
-                        resource: wgpu::BindingResource::TextureView(&gbuf[1].1),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 7,
-                        resource: wgpu::BindingResource::TextureView(out),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 8,
-                        resource: wgpu::BindingResource::Sampler(&self.tone.lin_sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 9,
-                        resource: wgpu::BindingResource::TextureView(scene),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 10,
-                        resource: wgpu::BindingResource::TextureView(&probe.view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 11,
-                        resource: self.tone.enh_buf.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 12,
-                        resource: wgpu::BindingResource::TextureView(h12),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 13,
-                        resource: rt.tex.uvs.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 14,
-                        resource: wgpu::BindingResource::TextureView(&rt.tex.atlas_view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 15,
-                        resource: wgpu::BindingResource::TextureView(meta_out),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 16,
-                        resource: wgpu::BindingResource::TextureView(meta_in),
-                    },
-                ],
-            })
+        let lamps = |a: &Option<crate::gpu::GpuArray>| match a {
+            Some(crate::gpu::GpuArray::Buffer(b)) => Some(b.clone()),
+            _ => None,
+        };
+        let (lights, grid) = (lamps(&scene.light_buf), lamps(&scene.grid_buf));
+        let (lb, gb) = match (lights.as_ref(), grid.as_ref()) {
+            (Some(l), Some(gr)) => (l, gr),
+            _ => (&rt.no_lamps, &rt.no_lamps),
+        };
+        let group = |out, scene, h12, meta_out, meta_in| {
+            make_refl_bind_group(
+                &self.device,
+                rt,
+                &ao.depth_view,
+                &gbuf[0].1,
+                &gbuf[1].1,
+                &self.tone.lin_sampler,
+                &probe.view,
+                &self.tone.enh_buf,
+                lb,
+                gb,
+                out,
+                scene,
+                h12,
+                meta_out,
+                meta_in,
+            )
         };
         // (no pass's output is among its inputs)
-        let key: RtBindKey = (
-            rt.bind_gen,
-            vec![
-                ao.depth_view.clone(),
-                gbuf[0].1.clone(),
-                gbuf[1].1.clone(),
-                raw.clone(),
-                rtg.meta.clone(),
-                rtg.a.clone(),
-                hdr.view.clone(),
-                probe.view.clone(),
-                dummy.clone(),
-            ],
+        let key = (
+            (
+                rt.bind_gen,
+                vec![
+                    ao.depth_view.clone(),
+                    gbuf[0].1.clone(),
+                    gbuf[1].1.clone(),
+                    raw.clone(),
+                    rtg.meta.clone(),
+                    rtg.a.clone(),
+                    hdr.view.clone(),
+                    probe.view.clone(),
+                    dummy.clone(),
+                ],
+            ),
+            lights.clone(),
+            grid.clone(),
         );
         if rt.refl_groups.as_ref().is_none_or(|g| g.0 != key) {
             rt.refl_groups = Some((

@@ -3,6 +3,34 @@
 
 use super::*;
 
+/// Pick the direction joining the previous and next route steps, on the loaded or full map.
+fn connecting_lane(
+    net: &crate::traffic::Network,
+    candidates: &[usize],
+    last: Option<usize>,
+    next: Option<&[usize]>,
+) -> usize {
+    let score = |lane: usize| -> f64 {
+        let mut distance = 0.0;
+        if let Some(prev) = last {
+            distance += (net.lanes[lane].start() - net.lanes[prev].end()).length();
+        }
+        if let Some(next) = next {
+            let end = net.lanes[lane].end();
+            distance += next
+                .iter()
+                .map(|&n| (net.lanes[n].start() - end).length())
+                .fold(f64::MAX, f64::min);
+        }
+        distance
+    };
+    candidates
+        .iter()
+        .copied()
+        .min_by(|a, b| score(*a).total_cmp(&score(*b)))
+        .expect("route candidates are nonempty")
+}
+
 impl ScheduleSim {
     /// The steps of a trip's route: from the trip's own track when it has one (trains,
     /// ferries, planes), else from the station links between its stops. The flag says it is
@@ -123,25 +151,7 @@ impl ScheduleSim {
                 Err(_) => None,
             });
             let next = next.flatten();
-            let score = |l: usize| -> f64 {
-                let mut s = 0.0;
-                if let Some(prev) = last {
-                    s += (net.lanes[l].start() - net.lanes[prev].end()).length();
-                }
-                if let Some(next) = next {
-                    let end = net.lanes[l].end();
-                    s += next
-                        .iter()
-                        .map(|&n| (net.lanes[n].start() - end).length())
-                        .fold(f64::MAX, f64::min);
-                }
-                s
-            };
-            let best = c
-                .iter()
-                .copied()
-                .min_by(|a, b| score(*a).total_cmp(&score(*b)))
-                .unwrap();
+            let best = connecting_lane(net, c, last, next.map(Vec::as_slice));
             out.push(Slot::Lane(best));
             last = Some(best);
         }
@@ -275,25 +285,7 @@ impl ScheduleSim {
                 continue;
             };
             let next = cands[i + 1..].iter().find_map(|x| *x);
-            let score = |l: usize| -> f64 {
-                let mut s = 0.0;
-                if let Some(prev) = last {
-                    s += (net.lanes[l].start() - net.lanes[prev].end()).length();
-                }
-                if let Some(next) = next {
-                    let end = net.lanes[l].end();
-                    s += next
-                        .iter()
-                        .map(|&n| (net.lanes[n].start() - end).length())
-                        .fold(f64::MAX, f64::min);
-                }
-                s
-            };
-            let best = c
-                .iter()
-                .copied()
-                .min_by(|a, b| score(*a).total_cmp(&score(*b)))
-                .unwrap();
+            let best = connecting_lane(net, c, last, next.map(Vec::as_slice));
             out.push(Slot::Lane(best));
             last = Some(best);
         }

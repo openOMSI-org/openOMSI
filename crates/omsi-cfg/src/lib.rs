@@ -29,6 +29,7 @@ pub mod cache_budget;
 pub mod codepage;
 pub mod collate;
 pub mod copied_install;
+pub mod disk_space;
 pub mod flags;
 pub mod folders;
 pub mod install_search;

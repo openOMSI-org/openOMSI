@@ -1,0 +1,11 @@
+{
+ "pram":        { "title": "Baby Carriage", "author": "webuild", "uid": "84dab97d3b90441883bfda5de6ac0dc9", "triangles": 3000, "yaw": 0, "anchor": "grips", "height": 1.03, "tint": [5], "colours": ["ff94ab", "27324f", "6b6e73", "2a2a2c", "c9b79a", "2c6b6a", "6d2a37", "8aa6c8"] },
+ "wheelchair":  { "title": "WheelChair", "author": "loichuet1", "uid": "f0ef4adc17ee4929b40e894c608061ea", "triangles": 3000, "yaw": 180, "anchor": "seat", "height": 0.92 },
+ "rollator":    { "title": "Four Wheel Walker Rollator", "author": "TapvigoEDU", "uid": "4ae897de26e54f2486100288371fa47d", "triangles": 2000, "yaw": 0, "anchor": "grips", "height": 0.89, "tint": [0], "colours": ["3352a0", "a83232", "6b6e73", "2a2a2c", "6d2a37"] },
+ "cane":        { "title": "Walking Stick", "author": "taisya_ulyanova", "uid": "72f2a68efe0a48a7ab837455ce3d8dae", "triangles": 600, "yaw": -90, "anchor": "cane", "height": 0.90 },
+ "backpack":    { "title": "Backpack", "author": "typhomnt", "uid": "5655596f9efe47deb09df57a79b44e04", "triangles": 2000, "yaw": 0, "anchor": "back", "height": 0.45, "tint": [0, 1], "colours": ["2b2b2e", "1f2b45", "5a5d63", "4a5236", "7a2326", "1f5c5a", "5e2436", "b8a785", "2f4f7a"] },
+ "shoppingbag": { "title": "3d paper bag", "author": "mfyma", "uid": "1ac731ec8d714f578dcecf301172def9", "triangles": 800, "yaw": 90, "anchor": "top", "height": 0.42, "tint": [0], "colours": ["b08a5c", "a37a4c", "ece9e2", "b8312f", "2f4f8a", "3d6b3a"] },
+ "handbag":     { "title": "SHOULDER HANDBAG", "author": "eeelabvisual", "uid": "5c1fbd5bb1fd4c3f952293cd5afaf4fc", "triangles": 1200, "yaw": 90, "anchor": "top", "height": 0.42, "tint": [0], "colours": ["1c1c1e", "5a3a26", "a7774f", "6b2230", "27324f", "cbb59a", "8a8d91"] },
+ "briefcase":   { "title": "Brown Leather Briefcase with Buckles", "author": "Enchong.Alberto", "uid": "5e245eaff3fb45469f28eb3e354bcebd", "triangles": 1500, "yaw": 90, "anchor": "top", "height": 0.34, "tint": [0], "colours": ["6b4428", "3e2817", "1c1c1e", "9a6a40"] },
+ "suitcase":    { "title": "Suitcase", "author": "arlinetjandra", "uid": "f191029a9ea5487daa65761e65be3b88", "triangles": 1500, "yaw": 0, "anchor": "handle", "height": 0.96, "tint": [0], "colours": ["e8e8e6", "232325", "27324f", "9c2a2a", "a9adb3", "2c6b6a", "c9a44a"] }
+}

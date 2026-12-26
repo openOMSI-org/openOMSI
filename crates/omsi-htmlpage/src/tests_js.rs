@@ -396,3 +396,38 @@ fn a_script_without_end_does_not_hold_the_game() {
     drop(r);
     assert!(t.elapsed().as_secs() < 5);
 }
+
+/// A display that writes its rows anew at each update, for a whole evening.
+#[test]
+fn a_page_that_rewrites_its_markup_does_not_grow() {
+    let r = page(
+        "const o = document.getElementById('o');\
+        const rows = (n) => { for (let i = 0; i < n; i++) {\
+          o.innerHTML = `<b class=r><i>${i}</i></b><b class=r>x</b>`; o.textContent = i; o.innerHTML = '<b class=r>a</b><b class=r>b<i>c</i></b><b class=r>d</b>'; } };",
+    );
+    r.run_js("rows(10)").unwrap();
+    let first = r.node_count();
+    r.run_js("rows(10000)").unwrap();
+    assert_eq!(r.node_count(), first);
+    r.run_js("const seen = [...document.querySelectorAll('.r')].map((e) => e.textContent).join(); o.textContent = seen;")
+        .unwrap();
+    assert_eq!(out(&r), "a,bc,d", "in the order of the page");
+}
+
+#[test]
+fn an_element_a_script_kept_comes_back_as_it_was() {
+    let r = page(
+        "const o = document.getElementById('o');\
+        o.innerHTML = '<div id=box><b id=kept title=t>one<i>two</i></b><u>beside</u></div>';\
+        const kept = document.getElementById('kept'); let clicks = 0; kept.addEventListener('click', () => clicks++);\
+        for (let i = 0; i < 100; i++) o.innerHTML = `<s>${i}</s><s>${i}</s><s>${i}</s><s>${i}</s>`;\
+        const box = kept.parentNode; const copy = kept.cloneNode(true);\
+        for (let i = 0; i < 100; i++) o.innerHTML = `<s>${i}</s>`;\
+        o.innerHTML = ''; o.appendChild(box); kept.click(); o.appendChild(copy);\
+        o.textContent = [box.innerHTML, copy.outerHTML, clicks].join('|');",
+    );
+    assert_eq!(
+        out(&r),
+        "<b id=\"kept\" title=\"t\">one<i>two</i></b><u>beside</u>|<b id=\"kept\" title=\"t\">one<i>two</i></b>|1"
+    );
+}

@@ -322,6 +322,7 @@ impl VehicleInstance {
             cabin_air: None,
             ai_visuals: true,
             ai_script_period: 0.0,
+            stock_ramp: Default::default(),
             ai_visuals_missed: 0.0,
             trailers_stepped: false,
             var_index: std::sync::Arc::new(var_index),
@@ -352,6 +353,26 @@ impl VehicleInstance {
         instance.declare_trolley_vars();
         instance.init_pantograph();
         instance
+    }
+
+    /// The numbers and strings of the vehicle's scripts by name, as `restore_script_state`
+    /// takes them.
+    #[allow(clippy::type_complexity)]
+    pub fn script_state(&self) -> (Vec<(String, f32)>, Vec<(String, String)>) {
+        let p = &self.ty.program;
+        let var = |i: usize| self.state.vars.get(i).copied().unwrap_or(0.0) as f32;
+        let text = |i: usize| self.state.str_vars.get(i).cloned().unwrap_or_default();
+        let named = |names: &[String]| names.iter().cloned().enumerate().collect::<Vec<_>>();
+        (
+            named(&p.var_names)
+                .into_iter()
+                .map(|(i, n)| (n, var(i)))
+                .collect(),
+            named(&p.str_var_names)
+                .into_iter()
+                .map(|(i, n)| (n, text(i)))
+                .collect(),
+        )
     }
 
     /// Restore a situation without running scripts against an incomplete host. Nothing is

@@ -631,6 +631,7 @@ impl World {
                 camera: Default::default(),
                 collision_shape: Default::default(),
                 embedded_lights: Default::default(),
+                mesh_spheres: Default::default(),
                 crossing_meshes: Default::default(),
             }))
         })();

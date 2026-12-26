@@ -441,3 +441,14 @@ fn a_touch_wins_over_a_stick_still_held() {
     assert!(!app.touch_ends_pad(), "a menu's card takes the touch");
     assert!(!app.input.touch.hidden);
 }
+
+#[test]
+fn the_stop_list_stays_left_of_the_pedals_and_doors() {
+    let mut t = driving();
+    (t.enabled, t.size) = (true, (800.0, 400.0));
+    assert_eq!(t.right_side(), 220.0);
+    t.top_gap = Some([200.0, 500.0, 230.0]);
+    assert_eq!(t.right_side(), 80.0);
+    t.driving = false;
+    assert_eq!(t.right_side(), 0.0);
+}

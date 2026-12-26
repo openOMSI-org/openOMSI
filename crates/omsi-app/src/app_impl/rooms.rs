@@ -304,6 +304,7 @@ impl App {
             }
         }
         self.net.remote_walkers.clear();
+        self.net.walker_glides.clear();
         self.net.inside_remote = None;
         self.net.is_admin = false;
         self.net.admin_panel = Default::default();

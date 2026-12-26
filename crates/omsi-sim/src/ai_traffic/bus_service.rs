@@ -912,6 +912,9 @@ impl BusService {
             }
             return false;
         }
+        if vehicle.stock_ramp_out() && self.phase_t < DOORS_GIVE_UP {
+            return false;
+        }
         if !script_answers(vehicle) {
             return self.phase_t >= CLOSE_MIN;
         }
@@ -1473,6 +1476,7 @@ pub fn stop_shift(ty: &crate::VehicleType, rail: bool) -> f32 {
     half - hold
 }
 
+pub mod given;
 pub(crate) mod kerb;
 pub(super) mod manual_doors;
 #[cfg(test)]

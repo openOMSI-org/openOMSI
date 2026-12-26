@@ -751,6 +751,10 @@ table.table { width: 100%; border-collapse: collapse; }
   .home-links { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* The profile's driver: sex, date of birth, the day they were hired. */
+.driver-details { flex-wrap: wrap; gap: 10px 16px; margin-top: 14px; white-space: nowrap; }
+.driver-details .input { width: 116px; }
+
 /* The photos of openOMSI V2 (backdrop.js): the new one fades in over the one before. */
 .photo-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .photo-layer img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: photo-in 0.75s ease both; }
@@ -867,7 +871,7 @@ table.table { width: 100%; border-collapse: collapse; }
 
 .viewer canvas { width: 100%; height: 100%; display: block; cursor: grab; object-fit: cover; }
 .viewer .state { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); pointer-events: none; }
-.viewer .hint { position: absolute; left: 14px; bottom: 10px; font-size: 12px; color: var(--muted); pointer-events: none; }
+.viewer .hint { position: absolute; left: 14px; bottom: 10px; font-size: 12px; color: rgba(255, 255, 255, 0.8); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); pointer-events: none; }
 .preview-views { position: absolute; right: 12px; top: 12px; display: flex; gap: 2px; padding: 3px; border-radius: var(--radius-sm); background: rgba(14, 14, 14, 0.72); }
 .preview-views button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 4px; background: none; color: #d8d8d8; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
 .preview-views button:hover:not(:disabled):not(.on) { color: #fff; background: rgba(255, 255, 255, 0.1); }
@@ -1511,3 +1515,14 @@ html.phone .ail-tick { width: 28px; height: 28px; }
 .notes .notes-h1 { font-size: 15px; }
 .notes .notes-h2 { font-size: 14px; }
 .notes > :last-child { margin-bottom: 0; }
+
+/* The driver's characters: portraits cut from one sheet. */
+.character-face { display: block; flex: none; width: 34px; aspect-ratio: 6 / 7; border-radius: var(--radius-sm); background: var(--surface-3) url("characters.webp") no-repeat; }
+.character-face.none { display: grid; place-items: center; background: var(--surface-3); color: var(--muted); font-weight: 600; }
+.btn.character-now { display: inline-flex; align-items: center; gap: 10px; height: auto; padding: 4px 12px 4px 4px; }
+.characters { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin-top: 12px; }
+.character { display: flex; flex-direction: column; align-items: center; padding: 0 0 8px; border: 0; border-radius: var(--radius); background: var(--surface-2); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; overflow: hidden; }
+.character:hover { background: var(--surface-3); }
+.character.on { box-shadow: 0 0 0 2px var(--accent); }
+.character .character-face { width: 100%; border-radius: 0; margin-bottom: 6px; font-size: 28px; }
+.character b { font-weight: 500; padding: 0 6px; }

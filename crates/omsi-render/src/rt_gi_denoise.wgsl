@@ -152,14 +152,15 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     // --- reprojection: keep jitter-matched `prev_view_proj` on static world & player vehicle,
     // switching to prepass motion vectors only where dynamic objects (AI cars, pedestrians,
     // doors) diverge from static reprojection
-    let pc = p.prev_view_proj * vec4<f32>(vehicle_prev(pt), 1.0);
+    let pc = p.prev_view_proj * vec4<f32>(vehicle_prev_pos(pt), 1.0);
     var hist = vec4<f32>(0.0);
     var hist_mom = vec4<f32>(0.0);
     var count = 0.0;
     var d_hist = vec4<f32>(0.0);
     var d_hist_mom = vec4<f32>(0.0);
     var d_wsum = 0.0;
-    if (p.temporal.x > 0.5) {
+    let gi_hist_ok = p.temporal.x > 0.5 && p.gi.w >= 1.5;
+    if (gi_hist_ok) {
         var have_uv = false;
         var puv = vec2<f32>(0.0);
         var ref_z = pc.w;
@@ -169,9 +170,12 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
             have_uv = true;
         }
         if (p.temporal.y > 0.5) {
+            // Prepass motion vectors are unjittered; add (prev_jitter - cur_jitter) to land in
+            // the previous frame's jittered pixel grid (DLSS / FSR 3 / MetalFX).
             let mv = textureLoad(t_motion, px, 0).xy;
-            let muv = (vec2<f32>(px) + vec2<f32>(0.5) + mv) * p.size.zw;
-            if (!have_uv || length((muv - puv) * p.size.xy) > 1.5) {
+            let muv = (vec2<f32>(px) + vec2<f32>(0.5) + mv + p.jitter.xy) * p.size.zw;
+            let diff = (muv - puv) * p.size.xy;
+            if (!have_uv || dot(diff, diff) > 0.25) {
                 ref_z = m.x;
                 ptol = 0.08 * m.x + 0.3;
                 puv = muv;
@@ -218,7 +222,7 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     // depth-matching neighbours in 3 x 3 — e.g. a 1-frame jittered gap between grass blades)
     // cannot be denoised and would splat a raw black/bright block across 4 x 4..8 x 8 pixels;
     // leave it uncovered so the main pass falls back cleanly to analytical sky + AO.
-    if (p.temporal.x > 0.5 && count < 0.5 && d_wsum <= 0.05 && d_cnt < 2.0) {
+    if (gi_hist_ok && count < 0.5 && d_wsum <= 0.05 && d_cnt < 2.0) {
         textureStore(t_out, q, vec4<f32>(0.0));
         textureStore(t_out_m, q, vec4<f32>(0.0));
         textureStore(t_out_mom, q, vec4<f32>(0.0));

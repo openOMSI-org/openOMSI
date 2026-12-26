@@ -83,7 +83,7 @@ pub fn sync_vehicle_part(
             part.text_textures[i].pending.take(),
         ) {
             let d = &part.text_textures[i].def;
-            renderer.update_texture_mips(
+            renderer.update_texture_mips_rebound(
                 scene,
                 *tex,
                 &Image {

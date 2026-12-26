@@ -85,6 +85,7 @@ fn search_matches_unicode_names_vehicles_and_ids() {
         tour: String::new(),
         aboard: None,
         online_secs: 60,
+        voice_muted: false,
         admin: None,
     };
     for query in ["alex", "名稱", "man_d87", "#2"] {
@@ -196,6 +197,7 @@ fn every_line_of_a_player_page_reaches_the_game() {
         tour: String::new(),
         aboard: Some(1),
         online_secs: 60,
+        voice_muted: false,
         admin: None,
     };
     for action in [

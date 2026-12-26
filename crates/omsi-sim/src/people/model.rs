@@ -55,6 +55,9 @@ pub struct DoorWants {
     /// The occupancy variables the `[passpos]` places name (#721): whether somebody is on
     /// each.
     pub places: Vec<(String, bool)>,
+    /// `PAX_Ramp_Req`: a wheelchair user waits for, or crosses on, this bus's ramp or
+    /// lift. Held the whole crossing, so the script keeps it deployed.
+    pub ramp_req: bool,
 }
 
 /// Sale events to play money sounds
@@ -165,6 +168,8 @@ pub struct Person {
     pub puppet: Option<Puppet>,
     /// LAN play: one of the host's people, drawn where the host says (`mirror_set`).
     pub remote: bool,
+    /// What they carry or move with (`belongings`).
+    pub carry: Carry,
 }
 
 impl Person {
@@ -288,6 +293,8 @@ pub struct PeopleSim {
     pub stops: HashMap<i64, PaxStop>,
     /// Kilometres each bus has driven (the odometer the riders read, +0x430).
     pub odometer: HashMap<BusId, f64>,
+    /// Counts up when a bus changes its id (`remap_bus`): a step owed before is out of date.
+    pub bus_numbers: u32,
     /// The `PAX_Entry<n>_Req` / `PAX_Exit<n>_Req` of each bus this frame.
     pub pax_req: HashMap<BusId, (Vec<bool>, Vec<bool>)>,
     /// Its `PAX_Entry<n>_Busy` / `PAX_Exit<n>_Busy`: somebody in that doorway.
@@ -344,6 +351,21 @@ pub struct PeopleSim {
     /// the app each frame): a bus's script responds to its own request, so the scripts
     /// that check `haltewunsch` (e.g. `NSAC_City_2Door.bus`) open the exit.
     pub ai_stop_requests: Vec<u64>,
+    /// A rider with a pram or a wheelchair pressed the pram button of the player's bus (the
+    /// app fires the stock door scripts' `door_kinderwagenwunsch`), and the timetable buses
+    /// whose riders did.
+    pub pram_request: bool,
+    pub ai_pram_requests: Vec<u64>,
+    /// A wheelchair user asked the player's bus for its ramp or lift: the triggers to
+    /// fire - the one the mod names (`[accessible_ramp_trigger]`, else the stock
+    /// `ramplift_wunsch`), any `*_pcd_request` request button it already has, and
+    /// `klappsitz*` tip-up seats when the bay is reserved. The timetable buses whose
+    /// riders asked, likewise.
+    pub ramp_request: Vec<String>,
+    pub ai_ramp_requests: Vec<(u64, String)>,
+    /// The tip-up seats taken out of use for a wheelchair user holding their bay,
+    /// by bus (see `tip_up`).
+    pub tip_up_held: HashMap<BusId, Vec<usize>>,
     /// Tickets sold at the cash desk this session and what they were worth.
     pub tickets_sold: u32,
     /// How many of the sales above were fares paid without a ticket (#2742).
@@ -385,6 +407,10 @@ pub struct PeopleSim {
     pub footfalls: Vec<Footfall>,
     /// `[trafficdensity_passenger]` factor for the current hour (set by the app).
     pub density: f32,
+    /// A dedicated server's extra density around the players (1 to 3): its people are all
+    /// placed where a player is, so the streets the players see are as full as a game's.
+    /// Only read with `players_only` (`PeopleSim::focused_density`).
+    pub lan_population_boost: f32,
     /// The `ai_varied_days` setting: `mood` and `wet` weigh on who waits at the stops.
     pub varied_days: bool,
     pub mood: crate::day_mood::DayMood,
@@ -504,6 +530,9 @@ pub struct PeopleSim {
     pub stops_anyway: HashMap<BusId, Vec<i64>>,
     /// Those of the player's trip (its name and departure), set by the app.
     pub duty_stops_anyway: Option<(String, f64, Vec<i64>)>,
+    /// People carry bags and suitcases, push prams, walk with canes and rollators and use
+    /// wheelchairs (`belongings`). Set by the app from the settings.
+    pub belongings: bool,
     /// Optional visual-only response to an approaching full bus.
     pub visual_full_bus_reaction: bool,
     pub bad_driving: bool,
@@ -535,6 +564,8 @@ pub struct PeopleSim {
     /// The chance a boarding passenger takes a standing place although a seat is free
     /// (`standing_chance` in the settings).
     pub stand_chance: f32,
+    /// When the standing riders look for a free seat next (`time`, see `seat_change`).
+    pub seat_look: f64,
     pub short_rides_stand: bool,
     /// `pax_stand_near_stop` (#5120): riders ring and get up only near their stop.
     pub stand_near_stop: bool,
@@ -563,6 +594,8 @@ pub struct PeopleSim {
     pub bus_motion: HashMap<BusId, (f64, f64, DVec2)>,
     /// `types` has been cut down to the map's `humans.txt`.
     pub map_humans_done: bool,
+    /// Those of them the map brings with it, and who keeps them among the avatars.
+    pub own_figures: Arc<super::own_figures::OwnFigures>,
     /// `World::tiles_generation` the stops were last checked against.
     pub tiles_seen: u64,
     /// LAN play: this game draws the host's people instead of its own (`lan_world`).
@@ -584,8 +617,13 @@ pub struct PeopleSim {
     /// each was last asked for.
     pub claims_out: Vec<u32>,
     pub claimed: HashMap<u32, f64>,
+    /// The player's bus stands with an entry door open (`register_buses`).
+    pub player_takes_on: bool,
     /// The host's people waiting at a stop (client): (stop, waiting place).
     pub mirror_wait: HashMap<u32, (i64, usize)>,
+    /// Where those people want to go (client): drawn once, when our bus first stands at
+    /// their stop, so that only the ones it takes there are asked for (`draw_dest`).
+    pub mirror_dest: HashMap<u32, (Option<String>, Option<usize>)>,
     /// How the player's bus is driven, for its riders' complaints.
     pub comfort: RideComfort,
     /// LAN play (host): the waiting people handed over to another player's bus, by stop and
@@ -595,6 +633,15 @@ pub struct PeopleSim {
     /// up - and the client's bus took them all, one stream of passengers that never ended
     /// (#842, #840, #830).
     pub handed: Vec<(i64, u64)>,
+    /// LAN play (host): where every other player's vehicle is and how fast it goes (m/s), as
+    /// their game says. `remote_now` has only those whose model is here: a bus the host has no
+    /// content for (a stand-in box) has no cabin, and by that list alone it stood at no stop:
+    /// the people handed over to it were forgotten at once and the stop filled for ever
+    /// (#4515), and no stop it had served was ever told as left.
+    pub remote_at: Vec<(u32, DVec3, f64)>,
+    /// A dedicated server: where the players on foot are and how fast they go (m/s). They have
+    /// no figure among the people there, as they have in a game.
+    pub walkers_at: Vec<(DVec3, f64)>,
     /// LAN play (host): the other players' buses standing at a stop, or just driven off it
     /// but not yet out of its reach (bus id, stop; see `remote_stops_left`).
     pub remote_stood: hashbrown::HashSet<(u64, i64)>,

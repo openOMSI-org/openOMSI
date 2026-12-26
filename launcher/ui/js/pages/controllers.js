@@ -7,7 +7,7 @@ import { Icon } from '../icons.js';
 import { Button, Card, Search, Segmented, Select, Toggle, Notice, Empty, Spinner, Tag, Slider, useConfirm } from '../ui.js';
 import { SettingRow, settingRow } from './settings.js';
 import { actionText, actionNamesVersion, padActions, useActionNames, useKeyCatalog, PAD_ACTION_GROUPS } from './actions.js';
-import { SetupWizard, FeedbackTest, useMoving, Meter } from './controller-setup.js';
+import { SetupWizard, FeedbackTest, ffInverted, useMoving, Meter } from './controller-setup.js';
 import { namesMatch, sameTarget, pressFor, findConnected, findDevice } from './device-match.js';
 import { zoneOf, withZone } from './dead-zones.js';
 
@@ -717,7 +717,7 @@ function WheelCard({ d, live, ff, change, paused }) {
       axis=${axis}
       live=${live}
       paused=${paused}
-      invert=${d.ff_invert ?? !!S.settings?.ff_invert}
+      invert=${ffInverted(d, live)}
       onClose=${() => setTest(false)}
       onDone=${(v) => {
         change((c) => (c.ff_invert = v));
@@ -776,7 +776,7 @@ function FeedbackCard({ d, live, axis, change, onTest }) {
         <div class="name">${t('Invert force feedback')}</div>
         <div class="row" style="gap:10px;justify-content:flex-end">
           <${Button} small icon="play" label="Test the direction" disabled=${!live || axis < 0} onClick=${onTest} />
-          <${Toggle} checked=${d.ff_invert ?? !!S.settings?.ff_invert} onChange=${(v) => change((c) => (c.ff_invert = v))} />
+          <${Toggle} checked=${ffInverted(d, live)} onChange=${(v) => change((c) => (c.ff_invert = v))} />
         </div>
       </div>
     </div>

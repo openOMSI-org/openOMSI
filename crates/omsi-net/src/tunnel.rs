@@ -546,6 +546,30 @@ fn kill_stale() {
     }
 }
 
+/// openOMSI's own relay (docs/RELAY.md).
+pub const RELAY: &str = "relay.openomsi.net:27000";
+
+/// The relay a dedicated server's server.cfg names (`relay`).
+static SERVER_RELAY: Mutex<Option<String>> = Mutex::new(None);
+
+/// The session of this process is reached through this relay before a Cloudflare tunnel is
+/// tried (a dedicated server's `relay`; None: no relay).
+pub fn use_relay(address: Option<String>) {
+    *SERVER_RELAY.lock().unwrap_or_else(|e| e.into_inner()) = address;
+}
+
+/// The relay to try before a Cloudflare tunnel, if any: `OMSI_RELAY`, else the server's own
+/// setting. A game that hosts uses none unless the variable is set.
+pub fn relay() -> Option<String> {
+    let set = || {
+        SERVER_RELAY
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    };
+    omsi_cfg::flags::OMSI_RELAY.live_var().ok().or_else(set)
+}
+
 impl Tunnel {
     /// Start a quick tunnel to `http://127.0.0.1:<port>` (cloudflared fetched first when it
     /// is not installed: this may take a while). None when there is no cloudflared.
@@ -565,14 +589,12 @@ impl Tunnel {
         Self::run(bin, port, transport, Some(Backup::open()?))
     }
 
-    /// The session on openOMSI's relay (`OMSI_RELAY`) instead of a Cloudflare tunnel: `game` is
+    /// The session on openOMSI's relay (`relay`) instead of a Cloudflare tunnel: `game` is
     /// its UDP and TCP port, `web` its gateway's. Err without one, or when it has no place.
     pub fn start_relay(game: u16, web: u16) -> Result<Tunnel, String> {
         use omsi_relay::agent::{Agent, Local, State, web_address};
         use std::net::{SocketAddr, ToSocketAddrs};
-        let relay = omsi_cfg::flags::OMSI_RELAY
-            .live_var()
-            .map_err(|_| "no relay is set")?;
+        let relay = relay().ok_or("no relay is set")?;
         let host = relay.rsplit_once(':').map_or(relay.as_str(), |r| r.0);
         let addr = relay
             .to_socket_addrs()

@@ -127,40 +127,9 @@ fn gi_lamps(pt: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     return sum;
 }
 
-// Inside the player's vehicle's box (the hits on its seats and walls see the sky only
-// through its windows).
-fn gi_in_vehicle(pt: vec3<f32>) -> bool {
-    if (p.vehicle_box.w < 0.5) {
-        return false;
-    }
-    let d = pt - p.vehicle_now.xyz;
-    let cn = cos(p.vehicle_now.w);
-    let sn = sin(p.vehicle_now.w);
-    let local = vec3<f32>(d.x * cn + d.y * sn, -d.x * sn + d.y * cn, d.z) - p.vehicle_centre.xyz;
-    return all(abs(local) <= p.vehicle_box.xyz);
-}
-
 // Last frame's picture at the rays' size (`cs_gi_capture`, the reflections' module's `t_hist`
 // binding): rgb its light (not pre-exposed), a the view depth it was drawn at (0: the sky).
 // `p.gi.w` 3 when it is there.
-
-// A point on the player's vehicle where it was a frame ago (rt_denoise.wgsl `vehicle_prev`).
-fn gi_vehicle_prev(pt: vec3<f32>) -> vec3<f32> {
-    if (p.vehicle_box.w < 0.5) {
-        return pt;
-    }
-    let d = pt - p.vehicle_now.xyz;
-    let cn = cos(p.vehicle_now.w);
-    let sn = sin(p.vehicle_now.w);
-    let local = vec3<f32>(d.x * cn + d.y * sn, -d.x * sn + d.y * cn, d.z) - p.vehicle_centre.xyz;
-    if (any(abs(local) > p.vehicle_box.xyz + vec3<f32>(0.3))) {
-        return pt;
-    }
-    let l = local + p.vehicle_centre.xyz;
-    let cp = cos(p.vehicle_prev.w);
-    let sp = sin(p.vehicle_prev.w);
-    return p.vehicle_prev.xyz + vec3<f32>(l.x * cp - l.y * sp, l.x * sp + l.y * cp, l.z);
-}
 
 // The light last frame's picture had at a hit (w 1), or none (w 0: off it, or the picture
 // showed something nearer there).
@@ -168,7 +137,7 @@ fn gi_seen(pt: vec3<f32>) -> vec4<f32> {
     if (p.gi.w < 2.5) {
         return vec4<f32>(0.0);
     }
-    let c = p.prev_view_proj * vec4<f32>(gi_vehicle_prev(pt), 1.0);
+    let c = p.prev_view_proj * vec4<f32>(vehicle_prev_pos(pt), 1.0);
     if (c.w <= 0.05) {
         return vec4<f32>(0.0);
     }
@@ -210,7 +179,7 @@ fn gi_hit_light(pt: vec3<f32>, d: vec3<f32>, r: Record, texel: vec4<f32>, nh: ve
             e = enh.sun.rgb * beam * nl;
         }
     }
-    let sky_k = select(1.0, 0.3, gi_in_vehicle(pt));
+    let sky_k = select(1.0, 0.3, in_vehicle_box(pt));
     e = e + sky_light(nf) * sky_k + gi_lamps(pt + nf * 0.05, nf);
     return albedo / PI * e;
 }
@@ -306,7 +275,7 @@ fn cs_gi(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     let o = world + n * (0.03 + dist * 0.002);
     let b = basis(n);
-    let rays = select(1u, u32(max(p.gi.y, 1.0)), p.temporal.x < 0.5);
+    let rays = select(1u, u32(max(p.gi.y, 1.0)), p.temporal.x < 0.5 || p.gi.w < 1.5);
     let u0 = gi_noise(hp);
     // (no single ray brighter than the open ground in the sun: a speck of a sunlit pane or a
     // lamp's glass seen by one ray in a hundred stays a speck after the denoiser)

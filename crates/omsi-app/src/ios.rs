@@ -271,7 +271,7 @@ impl Shell {
             }
         };
         let game = prepare(args, false).and_then(|p| match p {
-            Some((args, server)) => make_app(args, server),
+            Some(args) => make_app(args),
             None => Ok(None),
         });
         let mut app = match game {
