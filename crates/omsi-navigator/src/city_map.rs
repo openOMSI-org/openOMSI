@@ -398,6 +398,10 @@ impl Navigator {
         self.panel_drag.take().map(|d| d.2)
     }
 
+    pub fn put_back(&mut self, corner: &str, size: f32) {
+        (self.corner, self.at, self.size) = (corner.to_string(), None, size);
+    }
+
     /// The setting `navigator_corner` for where the navigator is now.
     pub fn placement(&self) -> String {
         match self.at {

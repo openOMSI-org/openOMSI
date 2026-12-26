@@ -147,7 +147,7 @@ fn info_row_offsets(widths: &[f32], gap: f32, room: f32) -> Vec<f32> {
         .collect()
 }
 
-fn delay_seconds(value: &str) -> f32 {
+pub(super) fn delay_seconds(value: &str) -> f32 {
     let (sign, rest) = match value.strip_prefix('-') {
         Some(rest) => (-1.0, rest),
         None => (1.0, value.trim_start_matches('+')),
@@ -577,6 +577,9 @@ impl Ui {
             .as_ref()
             .filter(|info| !rail && (!info.primary.is_empty() || !info.secondary.is_empty()))
         {
+            if f.glass {
+                return self.draw_glass_bar(r, scene, f, info, s, size);
+            }
             let label_px = (11.0 * s).round().max(1.0) as u32;
             let pad_x = 9.0 * s;
             let pad_y = 6.0 * s;
@@ -655,7 +658,7 @@ impl Ui {
                     .sum::<f32>();
                 let h = rows.iter().map(|row| row.3).sum::<f32>() + row_spacing + pad_y * 2.0;
                 let (w, h) = quantize_info_bar_dimensions(w, h, available_width, 8.0 * s);
-                let x = (x0 + x1 - w) * 0.5;
+                let (x, y) = Self::placed(f, 0, ((x0 + x1 - w) * 0.5, y), (w, h));
                 let opacity = self.text.backdrop.clamp(0.0, 1.0);
                 self.hud_card(r, scene, [x, y, x + w, y + h], hud::RADIUS * s, opacity, s);
                 let divider = self

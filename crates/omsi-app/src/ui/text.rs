@@ -333,7 +333,8 @@ pub(super) fn render_text(
     let r = stroke;
     let ri = r.ceil() as i32;
     let mut edge = vec![0f32; wu * hu];
-    for y in 0..hu as i32 {
+    let outlined = if color[3] > 0 { hu as i32 } else { 0 };
+    for y in 0..outlined {
         for x in 0..wu as i32 {
             let mut m = 0f32;
             for dy in -ri..=ri {

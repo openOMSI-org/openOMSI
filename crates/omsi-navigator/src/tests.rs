@@ -702,6 +702,22 @@ fn redraw_rate_holds_steady_at_its_edges() {
 }
 
 #[test]
+fn the_map_is_drawn_half_as_often_while_the_bus_stands() {
+    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut at = |fps: f32, every: u32, kmh: f32| {
+        (n.frame_dt, n.draw_every) = (1.0 / fps, every);
+        n.redraw_every(kmh)
+    };
+    assert_eq!((at(60.0, 1, 0.0), at(60.0, 1, 20.0)), (2, 1));
+    assert_eq!((at(144.0, 2, 0.0), at(144.0, 2, -5.0)), (4, 2));
+    assert_eq!(
+        at(30.0, 1, 0.0),
+        1,
+        "never under about 30 pictures a second"
+    );
+}
+
+#[test]
 fn the_map_zooms_in_for_a_turn_and_out_on_the_straight() {
     assert_eq!(zoom_target(0.0, None, 0.0), 150.0);
     assert_eq!(zoom_target(80.0, None, 0.0), 320.0);

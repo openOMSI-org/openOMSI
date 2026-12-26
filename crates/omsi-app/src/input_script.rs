@@ -109,7 +109,7 @@ impl App {
         }
         // The mirror panels (see mirror_hud.rs): Ctrl+M shows or hides them, Ctrl+Shift+M
         // starts and ends their editor; in the editor Insert, Delete, C and Esc are its keys.
-        if self.mirror_hud_key(code, pressed, repeat) {
+        if self.hud_arrange_key(code, pressed) || self.mirror_hud_key(code, pressed, repeat) {
             return;
         }
         // Escape closes the city map first (it would end the session)
@@ -1496,6 +1496,7 @@ impl App {
         self.input.buttons_held = (false, false);
         self.input.both_drag = None;
         self.menus.hud_resize = None;
+        self.menus.hud_drag = None;
         self.input.mouse_look = false;
         self.input.steer_cursor = None;
         self.input.mouse_pedals.0 = 0.0;

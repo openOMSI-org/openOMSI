@@ -694,6 +694,10 @@ pub(crate) struct MenuState {
     /// OMSI's timetable window (`view_set_schedule`, Insert).
     pub(crate) timetable: bool,
     pub(crate) hud_resize: Option<(usize, f32, [f32; 2], f32)>,
+    /// The mouse arranges the panels (`hud_arrange`), and the one it holds: which, where it
+    /// was taken and its size.
+    pub(crate) hud_arrange: bool,
+    pub(crate) hud_drag: Option<(usize, [f32; 2], [f32; 2])>,
     /// The notifications on the screen (the server's `notify`, the plugins', the update
     /// check's and the game's own), oldest first.
     pub(crate) notices: Vec<crate::ui::Notice>,

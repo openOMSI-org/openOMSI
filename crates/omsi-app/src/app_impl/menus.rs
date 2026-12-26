@@ -763,6 +763,7 @@ impl App {
                 self.close_game_menu();
                 self.touch_edit_start();
             }
+            "hud_arrange" => self.hud_arrange_start(),
             "mirror_hud_edit" => {
                 self.close_game_menu();
                 self.view = "driver".into();

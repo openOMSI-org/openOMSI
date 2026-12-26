@@ -580,6 +580,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     number("triple_bezel_mm", 0.0, 0.0, 100.0).whole_default(),
     // the game's information bar along the top, as the last session left it (#1164)
     switch("info_bar", false),
+    one_of("info_bar_detail", "detailed", &["simple"]),
+    one_of("hud_style", "glass", &["classic"]),
     own(
         "perf_overlay",
         || json!("off"),
@@ -594,6 +596,9 @@ pub(super) static SETTINGS: &[Setting] = &[
     number("info_size", 1.0, 0.6, 2.0),
     number("timetable_size", 1.0, 0.6, 2.0),
     number("perf_size", 1.0, 0.6, 2.0),
+    text("info_at", ""),
+    text("timetable_at", ""),
+    text("perf_at", ""),
     // the trees' foliage bends and sways in the weather's wind
     switch("windy_trees", true),
     switch("stars_twinkle", true),

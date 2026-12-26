@@ -2,25 +2,34 @@ use super::*;
 use crate::perf_overlay::{HISTORY, Part, PerfOverlay, Sample, graph_scale};
 
 const GRAPH_H: u32 = 64;
-const GRAPH_EVERY: f32 = 1.0 / 30.0;
+const GRAPH_EVERY: f32 = 0.1;
 const SLOT_STEP: u32 = 64;
 
 struct Slot {
     tex: TextureId,
     text: String,
     px: u32,
-    color: [u8; 3],
+    color: [u8; 4],
     w: u32,
     h: u32,
     cap: u32,
 }
 
 #[derive(Clone, Copy)]
-struct Placed {
+pub(super) struct Placed {
     tex: TextureId,
-    w: f32,
+    pub(super) w: f32,
     h: f32,
     cap: f32,
+}
+
+impl Placed {
+    pub(super) fn put(&self, scene: &mut Scene, x: f32, cy: f32) {
+        let (x, y) = (x.round(), (cy - self.h * 0.5).round());
+        scene
+            .overlays
+            .push((self.tex, [x, y, x + self.cap, y + self.h]));
+    }
 }
 
 #[derive(Default)]
@@ -37,6 +46,12 @@ pub(crate) struct PerfPanel {
 }
 
 impl PerfPanel {
+    pub(super) fn free_graph(&mut self, r: &Renderer, scene: &mut Scene) {
+        if let Some(tex) = self.graph.take() {
+            r.free_texture(scene, tex);
+        }
+    }
+
     fn free(&mut self, r: &Renderer, scene: &mut Scene) {
         for tex in self
             .graph
@@ -103,14 +118,16 @@ pub(crate) fn padded(img: &omsi_texture::Image, cap: u32) -> omsi_texture::Image
 }
 
 impl Ui {
-    fn perf_text(
+    /// Text in slot `k`, written over the one before in the same texture. `color` has the
+    /// text's opacity last.
+    pub(super) fn perf_text(
         &mut self,
         r: &Renderer,
         scene: &mut Scene,
         k: usize,
         text: &str,
         px: u32,
-        color: [u8; 3],
+        color: [u8; 4],
     ) -> Placed {
         if let Some(s) = self
             .perf
@@ -130,12 +147,17 @@ impl Ui {
         } else {
             &self.text.font
         };
-        let img = render_text(
+        let mut img = render_text(
             font,
             &omsi_ui::text::composed(text),
             (px & !BOLD) as f32,
-            [color[0], color[1], color[2], 0],
+            hud::text(color),
         );
+        if color[3] < 255 {
+            for a in img.rgba.iter_mut().skip(3).step_by(4) {
+                *a = (*a as u32 * color[3] as u32 / 255) as u8;
+            }
+        }
         let fits = self
             .perf
             .slots
@@ -208,8 +230,7 @@ impl Ui {
         let px = ((if detailed { 12.0 } else { 11.0 }) * s).round() as u32;
         let lh = (px as f32 * 1.45).round();
         let pad = if f.perf_detailed { 14.0 } else { 11.0 } * s;
-        let rgb = |c: [u8; 4]| [c[0], c[1], c[2]];
-        let (bright, text, dim) = (rgb(self.hud.ink), rgb(self.hud.dim), rgb(self.hud.muted));
+        let (bright, text, dim) = (self.hud.ink, self.hud.dim, self.hud.muted);
         let ro = &o.readout;
         let title = self.perf_text(r, scene, 0, &ro.title, px | BOLD, bright);
         let head = self.perf_text(r, scene, 1, &ro.head, px | BOLD, bright);
@@ -258,12 +279,14 @@ impl Ui {
                 b + 8.0 * s0
             });
             ((16.0 * s0).round(), y.round())
+        } else if f.glass {
+            let edge = 14.0 * s0;
+            ((f.width - w - edge).round(), edge.round())
         } else if f.fps.is_some() {
             ((f.width - w - 14.0 * s0).round(), (36.0 * s0).round())
         } else {
             ((f.width - w - 14.0 * s0).round(), (10.0 * s0).round())
         };
-        let y0 = self.below_info(x0, x0 + w, y0, s).round();
         let gh = ((if detailed { GRAPH_H as f32 } else { 30.0 }) * s).round();
         let rows = shown.div_ceil(2);
         let line_count = lines.iter().flatten().count();
@@ -273,6 +296,8 @@ impl Ui {
             0.0
         };
         let h = pad + lh + 6.0 * s + gh + 10.0 * s + legend_h + lh * line_count as f32 + pad;
+        let own = (x0, self.below_info(x0, x0 + w, y0, s).round());
+        let (x0, y0) = Self::placed(f, 2, own, (w, h));
         self.hud_card(
             r,
             scene,
@@ -282,7 +307,7 @@ impl Ui {
             s,
         );
         // (a dragged panel stands on the left; only the corner one pushes the right notes down)
-        if f.perf_touch.is_none() {
+        if f.perf_touch.is_none() && f.places[2].is_none() {
             self.perf_bottom = Some(y0 + h);
         }
         let put = |scene: &mut Scene, l: &Placed, x: f32, y: f32| {

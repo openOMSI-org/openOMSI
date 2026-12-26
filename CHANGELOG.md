@@ -8,6 +8,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
+  the next stops and the texts on the navigator are now small see-through panels of thin glass. They
+  step back while you drive, and the stop list keeps only the next stop until the bus comes near it.
+  *Settings → General → Information on screen → Style of the on-screen panels* brings the former look
+  back with *Classic*, and *Information bar content* chooses between *Simple* and *Detailed*.
+- **Put the panels where you want them** (computers): *Settings → General → Information on screen →
+  Arrange the on-screen panels* lets the mouse move the information bar, the next stops, the frame
+  rate and the navigator anywhere, and change their size. Backspace puts everything back.
+- **The performance panel costs far less**: with every panel shown, the *Detailed* view takes about a
+  third of the processor time it took, the *Compact* one less than half. Its figures now change twice
+  a second.
 - **AMD FSR 4 upscaling** (experimental, Windows, Radeon RX 6000 and newer and some Ryzen AI chips):
   *Settings → Graphics → Upscaling* now offers *AMD FSR 4* beside *AMD FSR 3*, on DirectX 12 and
   Vulkan. FSR 4 looks better, FSR 3 is faster. The frame rate's corner names the one that runs. On

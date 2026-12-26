@@ -264,6 +264,8 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("tickets", "Only the ticket asked for"),
             ("off", "Silent"),
         ],
+        "hud_style" => vec![("glass", "Thin glass"), ("classic", "Classic")],
+        "info_bar_detail" => vec![("simple", "Simple"), ("detailed", "Detailed")],
         "perf_overlay" => vec![
             ("off", "Off"),
             ("compact", "Compact"),

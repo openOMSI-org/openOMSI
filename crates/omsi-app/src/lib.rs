@@ -901,6 +901,8 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             timetable: false,
             clean_screen: false,
             hud_resize: None,
+            hud_arrange: false,
+            hud_drag: None,
             notices: Vec::new(),
             note_watch: Default::default(),
             menu_edit: None, load_request: None,

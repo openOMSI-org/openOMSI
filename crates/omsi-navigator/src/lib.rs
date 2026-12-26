@@ -494,6 +494,10 @@ pub struct Navigator {
     pub classic_2d: bool,
     /// The navigator is a widget: dragged anywhere and resized by its corner (`nav_widget`).
     pub widget: bool,
+    /// The thin glass look (`hud_style`): texts on the map instead of cards, the grip only
+    /// under the mouse (`hovered`).
+    pub glass: bool,
+    pub hovered: bool,
     /// Its size against the usual one (`nav_size`, 0.6 - 2).
     pub size: f32,
     /// A press on the navigator's corner: the size, the cursor and the panel's width then.
@@ -707,6 +711,8 @@ impl Navigator {
             show_3d: true,
             classic_2d: false,
             widget: true,
+            glass: false,
+            hovered: false,
             size: 1.0,
             resizing: None,
             drawn_cars: HashMap::new(),
@@ -1296,7 +1302,7 @@ impl Navigator {
         // (a frame panel's map moved, or came or went: at once, not a few frames late)
         if !self.city.open
             && (resized
-                || self.frames_since_drawn >= self.draw_every
+                || self.frames_since_drawn >= self.redraw_every(f.speed_kmh)
                 || (self.framed, self.frame_card) != self.framed_drawn)
         {
             self.frames_since_drawn = 0;

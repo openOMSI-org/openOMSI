@@ -358,6 +358,10 @@ impl App {
         self.input.cursor_stale &= (x, y) == last;
         if !self.input.buttons_held.0 {
             self.menus.hud_resize = None;
+            self.menus.hud_drag = None;
+        }
+        if self.hud_arrange_move() {
+            return true;
         }
         if let Some((k, size0, at, w0)) = self.menus.hud_resize {
             let grow = ((x - at[0]) + (y - at[1])) * 0.5;

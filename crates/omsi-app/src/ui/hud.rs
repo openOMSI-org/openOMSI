@@ -9,9 +9,12 @@ pub(super) struct Hud {
     pub dim: [u8; 4],
     pub muted: [u8; 4],
     pub accent: [u8; 4],
+    pub light: bool,
+    pub glass: bool,
 }
 
 pub(super) const RADIUS: f32 = 14.0;
+const GLASS_RADIUS: f32 = 10.0;
 pub(crate) const SIZE_KEYS: [&str; 3] = ["info_size", "timetable_size", "perf_size"];
 
 pub(crate) fn window_size(size: f32) -> f32 {
@@ -68,18 +71,45 @@ const fn rgba(c: Color) -> [u8; 4] {
 }
 
 impl Hud {
-    pub fn new(light: bool) -> Self {
+    pub fn new(light: bool, glass: bool) -> Self {
         let pal = style::palette(light);
         Self {
-            card: rgba(pal.card),
+            card: match (glass, light) {
+                (false, _) => rgba(pal.card),
+                (true, false) => [12, 13, 15, 163],
+                (true, true) => [250, 250, 252, 184],
+            },
             ink: rgba(pal.card_text),
-            dim: rgba(pal.card_dim),
-            muted: if light {
+            dim: match (glass, light) {
+                (false, _) => rgba(pal.card_dim),
+                (true, false) => [212, 212, 217, 255],
+                (true, true) => [58, 58, 64, 255],
+            },
+            muted: if glass {
+                if light {
+                    [92, 92, 98, 255]
+                } else {
+                    [172, 172, 179, 255]
+                }
+            } else if light {
                 [142, 142, 147, 255]
             } else {
                 [118, 118, 124, 255]
             },
             accent: rgba(pal.route),
+            light,
+            glass,
+        }
+    }
+
+    pub fn thin_delay(&self, seconds: f32) -> [u8; 4] {
+        match (seconds > 59.0, seconds < -59.0, self.light) {
+            (true, _, false) => [255, 179, 92, 255],
+            (true, _, true) => [160, 80, 0, 255],
+            (_, true, false) => [140, 190, 255, 255],
+            (_, true, true) => [0, 90, 200, 255],
+            (_, _, false) => [134, 214, 152, 255],
+            _ => [24, 116, 56, 255],
         }
     }
 
@@ -129,11 +159,20 @@ impl Ui {
         f: &super::Frame,
         s: f32,
     ) {
-        let cap = fit_cap(used, rect, [0.0, 0.0, f.width, f.height - 8.0 * s]);
+        // (one put lower by the player moves up as it grows)
+        let top = if f.places[k].is_some() { 0.0 } else { rect[1] };
+        let grown = [rect[0], top, rect[2], top + rect[3] - rect[1]];
+        let cap = fit_cap(used, grown, [0.0, 0.0, f.width, f.height - 8.0 * s]);
         if (cap - self.caps[k]).abs() > cap.min(self.caps[k]) * 0.02 {
             self.caps[k] = cap;
         }
         if f.vr || crate::platform::touch_controls() {
+            return;
+        }
+        self.grips[k] = Some((rect, 24.0 * s, used));
+        let (cx, cy) = f.cursor;
+        let hovered = cx >= rect[0] && cx <= rect[2] && cy >= rect[1] && cy <= rect[3];
+        if self.hud.glass && !hovered && !f.arrange {
             return;
         }
         let n = (13.0 * s).round().max(8.0) as u32;
@@ -147,7 +186,6 @@ impl Ui {
         scene
             .overlays
             .push((tex, [x1 - n as f32, y1 - n as f32, x1, y1]));
-        self.grips[k] = Some((rect, 24.0 * s, used));
     }
 
     pub fn grip_at(&self, x: f32, y: f32) -> Option<(usize, f32, f32)> {
@@ -163,7 +201,7 @@ impl Ui {
 
     pub(super) fn below_info(&self, x0: f32, x1: f32, top: f32, s: f32) -> f32 {
         match self.info_rect {
-            Some(bar) if bar[0] < x1 && bar[2] > x0 => top.max(bar[3] + 10.0 * s),
+            Some(bar) if !self.info_moved && bar[0] < x1 && bar[2] > x0 => top.max(bar[3] + 10.0 * s),
             _ => top,
         }
     }
@@ -177,8 +215,14 @@ impl Ui {
         opacity: f32,
         s: f32,
     ) {
-        let k = opacity.clamp(0.0, 1.0);
         let card = self.hud.card;
+        if self.hud.glass {
+            let alpha = (card[3] as f32 * opacity.clamp(0.0, 1.3)).round() as u8;
+            let radius = radius * GLASS_RADIUS / RADIUS;
+            self.text.rounded(r, scene, rect, radius, tint(card, alpha));
+            return;
+        }
+        let k = opacity.clamp(0.0, 1.0);
         self.text.shadow(
             r,
             scene,
@@ -267,8 +311,8 @@ mod tests {
 
     #[test]
     fn the_cards_follow_the_navigator_look() {
-        let dark = Hud::new(false);
-        let light = Hud::new(true);
+        let dark = Hud::new(false, false);
+        let light = Hud::new(true, false);
         assert_eq!(dark.ink, [242, 242, 247, 255]);
         assert_eq!(light.ink, [28, 28, 30, 255]);
         assert_eq!(dark.card, [30, 30, 32, 240]);

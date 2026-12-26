@@ -68,6 +68,13 @@ fn destination_card_keeps_speed_limit_indicator_data() {
     );
 
     assert_eq!(nav.speed_limit, Some(50.0));
+
+    nav.speed_limit = None;
+    let map = Rect::new(0.0, 0.0, 360.0, 240.0);
+    let mut ui = Painter::new();
+    nav.draw_thin_texts(&mut ui, &f, &words, Some(&net), map, 14.0, 1.0);
+    assert!(!ui.verts.is_empty());
+    assert_eq!(nav.speed_limit, Some(50.0), "the information bar reads it");
 }
 
 #[test]

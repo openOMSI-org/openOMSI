@@ -10220,3 +10220,31 @@ _version: 2
   en: "See the launcher first"
 "Start the setup assistant":
   en: "Start the setup assistant"
+"Style of the on-screen panels":
+  en: "Style of the on-screen panels"
+"Thin glass: small see-through panels that step back while you drive. Classic: the former, larger panels":
+  en: "Thin glass: small see-through panels that step back while you drive. Classic: the former, larger panels"
+"Thin glass":
+  en: "Thin glass"
+"Classic":
+  en: "Classic"
+"Information bar content":
+  en: "Information bar content"
+"Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance":
+  en: "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance"
+"{value} passengers":
+  en: "{value} passengers"
+"{value} fuel":
+  en: "{value} fuel"
+"{value} outside":
+  en: "{value} outside"
+"{value} on board":
+  en: "{value} on board"
+"Arrange the on-screen panels":
+  en: "Arrange the on-screen panels"
+"Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size":
+  en: "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size"
+"Drag a panel to move it, pull its corner to resize it":
+  en: "Drag a panel to move it, pull its corner to resize it"
+"Backspace: everything back in its place. Esc: done":
+  en: "Backspace: everything back in its place. Esc: done"

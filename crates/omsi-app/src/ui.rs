@@ -10,6 +10,9 @@ use ab_glyph::{Font, FontVec, PxScale, ScaleFont, VariableFont};
 use omsi_render::{Renderer, Scene, TextureId};
 
 mod chat;
+mod arrange;
+mod glass;
+pub(crate) use arrange::{PLACE_KEYS, place_at, place_text};
 mod hud;
 pub(crate) use hud::{SIZE_KEYS, window_size};
 mod information_bar;
@@ -19,6 +22,7 @@ mod text;
 mod timetable;
 mod tutorial;
 
+pub use glass::HudLook;
 pub use text::TextCache;
 mod mz;
 pub use information_bar::{InfoBar, InfoItem, InfoItemStyle};
@@ -354,7 +358,14 @@ pub struct Frame<'a> {
     /// panels, the chat's box, the plates under the notes, the tooltip and the frame rate.
     pub opacity: f32,
     pub light: bool,
+    /// The thin glass look (`hud_style`); the classic one otherwise.
+    pub glass: bool,
+    /// How fast the bus goes (km/h) and how far its next stop is (m): the glass panels step back on the road.
+    pub speed: f32,
+    pub stop_distance: Option<f64>,
     pub sizes: [f32; 3],
+    pub places: [arrange::Place; 3],
+    pub arrange: bool,
     pub width: f32,
     pub height: f32,
     pub cursor: (f32, f32),
@@ -507,6 +518,7 @@ pub struct Ui {
     /// Where the information bar was drawn (within the panel, before `origin_x`), for the
     /// navigator to keep out of its way.
     pub info_rect: Option<[f32; 4]>,
+    info_moved: bool,
     perf: perf_panel::PerfPanel,
     /// Where the performance panel ended this frame, for the notes on the right to stack below.
     pub(super) perf_bottom: Option<f32>,
@@ -517,6 +529,8 @@ pub struct Ui {
     hud: hud::Hud,
     grips: [Option<([f32; 4], f32, f32)>; 3],
     caps: [f32; 3],
+    motion: glass::Motion,
+    spark: glass::Spark,
 }
 
 impl Ui {
@@ -614,13 +628,16 @@ impl Ui {
             menu_row_h: 1.0,
             images: Default::default(),
             info_rect: None,
+            info_moved: false,
             perf: Default::default(),
             perf_bottom: None,
             mz: Default::default(),
             tutorial_rects: [None; 2],
-            hud: hud::Hud::new(false),
+            hud: hud::Hud::new(false, false),
             grips: [None; 3],
             caps: [f32::MAX; 3],
+            motion: Default::default(),
+            spark: Default::default(),
         })
     }
 
@@ -641,7 +658,10 @@ impl Ui {
     pub fn draw(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, dt: f32) {
         let s = f.scale.max(0.5) * f.ui_scale;
         self.text.backdrop = f.opacity;
-        self.hud = hud::Hud::new(f.light);
+        self.hud = hud::Hud::new(f.light, f.glass);
+        self.info_moved = f.places[0].is_some();
+        self.motion
+            .step(if f.arrange { 0.0 } else { f.speed }, f.stop_distance, dt);
         self.grips = [None; 3];
         self.draw_name_tags(r, scene, f, s);
         // the top of the windows in the corners: the notes on the left start on the line of
@@ -654,13 +674,23 @@ impl Ui {
         // --- the notifications: cards over the navigator (under it when it is in a top
         // corner; at the top middle without it)
         self.draw_notices(r, scene, f, s);
-        if let Some(fps) = f.fps.as_deref() {
-            self.draw_fps(r, scene, f, s, fps);
+        let glass_perf = f.glass && !(f.perf.is_some() && f.perf_detailed);
+        if glass_perf {
+            self.draw_glass_perf(r, scene, f, s, dt);
+        } else {
+            if let Some(fps) = f.fps.as_deref().filter(|_| !f.glass) {
+                self.draw_fps(r, scene, f, s, fps);
+            }
+            self.draw_perf(r, scene, f, s, dt);
         }
-        self.draw_perf(r, scene, f, s, dt);
         // (the ticket note for head tracking sits under the performance panel only when it is
         // drawn; the timetable and the tutorial keep their old corner otherwise)
-        let right_top = self.draw_right_notes(r, scene, f, s, corner_top, self.perf_bottom);
+        let right_corner = match (f.glass, self.perf_bottom) {
+            (true, Some(bottom)) => bottom + 8.0 * s,
+            (true, None) => 14.0 * s,
+            _ => corner_top,
+        };
+        let right_top = self.draw_right_notes(r, scene, f, s, right_corner, self.perf_bottom);
         // --- the timetable window, on the right (left of a tutorial page, which has the
         // same corner)
         if let Some(t) = f.timetable.as_ref() {
@@ -669,7 +699,11 @@ impl Ui {
             } else {
                 0.0
             };
-            self.draw_timetable(r, scene, f, t, right_top, beside, s);
+            if f.glass {
+                self.draw_glass_stops(r, scene, f, t, right_top, beside, s);
+            } else {
+                self.draw_timetable(r, scene, f, t, right_top, beside, s);
+            }
         }
         self.draw_tutorial(r, scene, f, s, right_top);
         // --- the game menu and its lists, in the middle over a dimmed picture
@@ -680,6 +714,7 @@ impl Ui {
             self.draw_graphics_popup(r, scene, f);
         }
         self.text.flat = false;
+        self.draw_arrange(r, scene, f, s);
         self.draw_tooltip(r, scene, f, s);
         self.draw_cursors(r, scene, f, s);
         self.text.end_frame(r, scene);
@@ -803,7 +838,14 @@ impl Ui {
             1.0,
         );
         let x = (f.width - l.w as f32 - 14.0 * s).round();
-        let y = (10.0 * s).round();
+        let mut at = (x - 8.0 * s, (10.0 * s).round());
+        let size = (l.w as f32 + 16.0 * s, l.h as f32);
+        // (beside the performance panel it keeps its corner: that panel is the one moved)
+        if f.perf.is_none() {
+            at = Self::placed(f, 2, at, size);
+            self.grips[2] = Some(([at.0, at.1, at.0 + size.0, at.1 + size.1], 0.0, 1.0));
+        }
+        let (x, y) = ((at.0 + 8.0 * s).round(), at.1);
         self.hud_card(
             r,
             scene,

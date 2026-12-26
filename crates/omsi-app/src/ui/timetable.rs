@@ -31,6 +31,7 @@ impl Ui {
         let next = t.rows.iter().position(|r| r.state == 1).unwrap_or(0);
         let first = next.saturating_sub(1).min(n.saturating_sub(shown));
         let h = (head_h + th_h + lh * shown as f32 + pad * 0.6).round();
+        let (x, top) = Self::placed(f, 1, (x, top), (w, h));
         self.hud_card(r, scene, [x, top, x + w, top + h], hud::RADIUS * s, self.text.backdrop, s);
         // the header: the line's sign, the terminus, how late
         let cy = top + pad + 11.0 * s;

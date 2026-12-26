@@ -442,6 +442,8 @@ impl App {
             let old_enabled = nav.enabled;
             let old_opacity = nav.opacity;
             nav.cockpit_display = vr_active;
+            nav.glass = self.settings.hud_look.thin() && !vr_active;
+            nav.hovered = nav.over_panel(self.input.cursor.0, self.input.cursor.1);
             if vr_active {
                 nav.enabled = vr_nav_display.is_some_and(|d| d.placement.enabled);
                 nav.opacity = vr_nav_display.map(|d| d.placement.opacity).unwrap_or(0.95);
@@ -579,7 +581,7 @@ impl App {
                     .ui
                     .as_ref()
                     .and_then(|u| u.info_rect)
-                    .filter(|_| !vr_active),
+                    .filter(|_| !vr_active && self.settings.hud_look.places[0].is_none()),
                 touch_gap: self
                     .input
                     .touch
@@ -823,6 +825,9 @@ impl App {
                 }
             });
             let mz_gap = if mz_view.is_some() { ui.mz.extent } else { 0.0 };
+            let nav_shown = self.menus.navigator.as_ref().filter(|n| n.enabled);
+            let glass = self.settings.hud_look.thin() && !vr_active;
+            let arrange = self.menus.hud_arrange && self.menus.game_menu.is_none();
             let frame = ui::Frame {
                 scale,
                 ui_scale: ui::size_factor(
@@ -833,7 +838,12 @@ impl App {
                 ),
                 opacity: ui::backdrop(self.settings.ui_opacity),
                 light: self.settings.is_light_theme(),
+                glass,
+                speed: self.player.as_ref().map_or(0.0, speed_kmh),
+                stop_distance: nav_shown.and_then(|n| n.next_stop_distance()),
                 sizes: self.settings.hud_sizes,
+                places: self.settings.hud_look.shown_places(vr_active),
+                arrange,
                 width: w,
                 height: h,
                 cursor: (self.input.cursor.0 - hud[0], self.input.cursor.1),
@@ -870,7 +880,7 @@ impl App {
                 } else {
                     &[]
                 },
-                fps: self.settings.show_fps.then(|| {
+                fps: (self.settings.show_fps || arrange).then(|| {
                     omsi_ui::performance::corner(
                         self.perf.fps,
                         Some(self.perf.generated.1),
@@ -916,7 +926,7 @@ impl App {
                 }),
                 // (not over the city map, which has the stops and their times: it
                 // covered the map's zoom and close buttons)
-                timetable: (self.menus.timetable && !map_open)
+                timetable: ((self.menus.timetable || arrange) && !map_open)
                     .then(|| {
                         timetable_rows(
                             self.session.duty.as_ref(),
@@ -928,18 +938,19 @@ impl App {
                         )
                     })
                     .flatten(),
-                info: self.menus.info_bar.then(|| {
+                info: (self.menus.info_bar || arrange).then(|| {
                     info_line(
                         &self.clock,
                         self.player.as_ref(),
                         self.session.duty.as_ref(),
                         self.session.humans.as_ref().map(|h| h.riding()),
                         self.session.career.metres,
-                        self.menus
-                            .navigator
-                            .as_ref()
-                            .filter(|n| n.enabled)
-                            .and_then(|n| n.speed_limit),
+                        nav_shown.and_then(|n| n.speed_limit),
+                        InfoLook {
+                            glass,
+                            detailed: self.settings.hud_look.detailed,
+                            navigator: nav_shown.is_some(),
+                        },
                     )
                 }),
                 info_room: self
@@ -978,6 +989,10 @@ impl App {
             ui.draw_at(r, scene, &frame, dt, hud[0]);
         }
     }
+}
+
+fn speed_kmh(p: &crate::player::Player) -> f32 {
+    p.vehicle.physics.velocity_kmh().abs()
 }
 
 /// The passenger's ticket information, in the order it is asked for, paid and owed. A hint
