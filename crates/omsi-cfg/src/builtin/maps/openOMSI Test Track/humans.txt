@@ -1,0 +1,13 @@
+humans\Other\man01.hum
+humans\Other\man02.hum
+humans\Other\man03.hum
+humans\Other\man04.hum
+humans\Other\man05.hum
+humans\Other\woman02.hum
+humans\Other\woman03.hum
+humans\Other\woman04.hum
+humans\axyz\man01.hum
+humans\axyz\man02.hum
+humans\axyz\woman01.hum
+humans\axyz\woman02.hum
+humans\axyz\woman03.hum

@@ -1,21 +1,13 @@
-//! The content openOMSI brings itself: an empty, flat map for trying vehicles out (#712).
-//! It is written into `builtin` in the settings folder and searched after everything else,
-//! so a map of the same name the player has installed wins. Its files name textures of the
-//! OMSI 2 installation; nothing of OMSI's is in them.
+//! The content openOMSI brings itself: an empty, flat map for trying vehicles out (#712) and
+//! a test track with a training yard. It is written into `builtin` in the settings folder and
+//! searched after everything else, so a map of the same name the player has installed wins.
+//! Its files name roads, objects and textures of the OMSI 2 installation; nothing of OMSI's is
+//! in them.
 
 use std::path::{Path, PathBuf};
 
-/// The files, by their place under the content root.
-const FILES: [(&str, &str); 2] = [
-    (
-        "maps/openOMSI Test Area/global.cfg",
-        include_str!("builtin/maps/openOMSI Test Area/global.cfg"),
-    ),
-    (
-        "maps/openOMSI Test Area/flat.map",
-        include_str!("builtin/maps/openOMSI Test Area/flat.map"),
-    ),
-];
+/// The files of `src/builtin`, by their place under the content root (see `build.rs`).
+const FILES: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/builtin.rs"));
 
 /// The content root with openOMSI's own content, written there the first time it is asked
 /// for. None (logged once) where the settings folder cannot be written.
@@ -34,17 +26,29 @@ pub fn content_root() -> Option<PathBuf> {
     .clone()
 }
 
-/// Write the files into `dir`; one that is there as it should be is left alone.
+/// Write the files into `dir`; one that is there as it should be is left alone. Files this
+/// version wrote before are only checked by their size, not read again at every start.
 fn write_to(dir: &Path) -> std::io::Result<()> {
-    for (rel, text) in FILES {
+    let stamp = dir.join("version");
+    let known = std::fs::read_to_string(&stamp).is_ok_and(|s| s == env!("BUILTIN_HASH"));
+    for (rel, bytes) in FILES {
         let path = dir.join(rel);
-        if std::fs::read(&path).is_ok_and(|b| b == text.as_bytes()) {
+        let same = if known {
+            std::fs::metadata(&path).is_ok_and(|m| m.len() == bytes.len() as u64)
+        } else {
+            std::fs::read(&path).is_ok_and(|b| b == *bytes)
+        };
+        if same {
             continue;
         }
         if let Some(d) = path.parent() {
             std::fs::create_dir_all(d)?;
         }
-        std::fs::write(&path, text)?;
+        std::fs::write(&path, bytes)?;
+    }
+    if !known {
+        std::fs::create_dir_all(dir)?;
+        std::fs::write(&stamp, env!("BUILTIN_HASH"))?;
     }
     Ok(())
 }
@@ -57,12 +61,19 @@ mod tests {
     fn the_files_are_written_and_a_damaged_one_is_put_right() {
         let dir = std::env::temp_dir().join(format!("openomsi-builtin-{}", std::process::id()));
         write_to(&dir).unwrap();
-        let cfg = dir.join(FILES[0].0);
-        assert_eq!(std::fs::read_to_string(&cfg).unwrap(), FILES[0].1);
+        for (rel, bytes) in FILES {
+            assert_eq!(std::fs::read(dir.join(rel)).unwrap(), *bytes, "{rel}");
+        }
+        let cfg = dir.join("maps/openOMSI Test Area/global.cfg");
+        let whole = std::fs::read(&cfg).unwrap();
         std::fs::write(&cfg, "cut short").unwrap();
         write_to(&dir).unwrap();
-        assert_eq!(std::fs::read_to_string(&cfg).unwrap(), FILES[0].1);
-        assert!(dir.join(FILES[1].0).is_file());
+        assert_eq!(std::fs::read(&cfg).unwrap(), whole);
+        // another version's files of the same size are put right as well
+        std::fs::write(&cfg, vec![b'x'; whole.len()]).unwrap();
+        std::fs::write(dir.join("version"), "older").unwrap();
+        write_to(&dir).unwrap();
+        assert_eq!(std::fs::read(&cfg).unwrap(), whole);
         std::fs::remove_dir_all(&dir).ok();
     }
 }

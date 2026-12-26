@@ -1,0 +1,216 @@
+----------------------
+Time Table Line File
+----------------------
+
+Created with openMapper 0.3.15
+
+[userallowed]
+
+[priority]
+1
+------------------------------------
+
+[newtour]
+1
+Articulated
+1023
+
+------------------------------------
+
+  Dep.: 6:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+404.000
+
+  Dep.: 7:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+423.000
+
+  Dep.: 7:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+464.000
+
+  Dep.: 8:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+483.000
+
+  Dep.: 8:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+524.000
+
+  Dep.: 9:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+543.000
+
+  Dep.: 9:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+584.000
+
+  Dep.: 10:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+603.000
+
+  Dep.: 10:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+644.000
+
+  Dep.: 11:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+663.000
+
+  Dep.: 11:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+704.000
+
+  Dep.: 12:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+723.000
+
+  Dep.: 12:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+764.000
+
+  Dep.: 13:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+783.000
+
+  Dep.: 13:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+824.000
+
+  Dep.: 14:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+843.000
+
+  Dep.: 14:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+884.000
+
+  Dep.: 15:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+903.000
+
+  Dep.: 15:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+944.000
+
+  Dep.: 16:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+963.000
+
+  Dep.: 16:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+1004.000
+
+  Dep.: 17:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+1023.000
+
+  Dep.: 17:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+1064.000
+
+  Dep.: 18:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+1083.000
+
+  Dep.: 18:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+1124.000
+
+  Dep.: 19:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+1143.000
+
+  Dep.: 19:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+1184.000
+
+  Dep.: 20:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+1203.000
+
+  Dep.: 20:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+1244.000
+
+  Dep.: 21:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+1263.000
+
+  Dep.: 21:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+1304.000
+
+  Dep.: 22:3:0
+[addtrip]
+184_Arrivals-Training Centre
+0
+1323.000
+
+  Dep.: 22:44:0
+[addtrip]
+184_Training Centre-Arrivals
+0
+1364.000
