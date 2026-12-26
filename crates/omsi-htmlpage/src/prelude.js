@@ -273,6 +273,28 @@
     return e;
   }
 
+  // For each piece off the page, does a script still hold any of it? `__loosen` lets go of its
+  // elements, tied together so that one keeps all (and their listeners); the host then collects.
+  const Weak = WeakRef;
+  let loose = [];
+  g.__loosen = (pieces) => {
+    loose = J(pieces).map((piece) => {
+      const own = piece.map((i) => cache.get(i)).filter(Boolean);
+      for (const e of own) { e._piece = own; cache.delete(e._i); }
+      return new Weak(own[0]);
+    });
+  };
+  g.__held = () => {
+    const held = loose.map((w) => {
+      const e = w.deref();
+      if (!e) return '0';
+      for (const x of e._piece) { cache.set(x._i, x); delete x._piece; }
+      return '1';
+    });
+    loose = [];
+    return held.join('');
+  };
+
   // ---------------------------------------------------------------- document and window
   class Document extends EventTarget {
     get nodeType() { return 9; }
