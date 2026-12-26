@@ -171,6 +171,14 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             "Repairs the current vehicle",
             "repair",
         ));
+        if app.settings.cash_till {
+            service.push(button(
+                "Refill the till",
+                "Refill",
+                "Coins and small notes for the change, as at the start of a shift",
+                "till",
+            ));
+        }
         // (#3452: the bus made ready by hand - set to a value, the scripts carry on from it)
         service.extend(slider_row(
             app,
