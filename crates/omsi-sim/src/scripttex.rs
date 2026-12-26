@@ -529,7 +529,7 @@ mod tests {
         assert!(t.restore(2, 1, vec![9; 8]));
         assert_eq!(t.take_upload(), Some(vec![9; 8]));
     }
-    use super::ScriptTexture;
+    use super::{Instant, PAGE_RELEASE, ScriptTexture};
 
     /// A plugin's picture (`AccessScriptTexture`) goes up at the texture's size only, and
     /// while a script holds the texture locked it waits as the released image.
