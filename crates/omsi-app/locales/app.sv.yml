@@ -4599,4 +4599,4 @@
 "Drag a panel to move it, pull its corner to resize it": "Dra en panel för att flytta den, dra i hörnet för att ändra storlek"
 "Backspace: everything back in its place. Esc: done": "Backsteg: allt tillbaka på sin plats. Esc: klar"
 "…also on buses without a standard IBIS": "…även i bussar utan vanlig IBIS"
-"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice": "Saknar bussen IBIS-knappen spelar spelet själv upp depåfilens inspelningar efter tjänstens hållplatser. En buss som ropar ut själv behåller sin egen röst"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "Saknar bussen IBIS-knappen spelar spelet själv upp depåfilens inspelningar efter tjänstens hållplatser. En buss som ropar ut själv behåller sin egen röst. Stäng av det om du hör två röster samtidigt"

@@ -3713,4 +3713,4 @@
 "Drag a panel to move it, pull its corner to resize it": "I-drag ang panel para ilipat, hilahin ang sulok para baguhin ang laki"
 "Backspace: everything back in its place. Esc: done": "Backspace: ibalik ang lahat sa dating puwesto. Esc: tapos na"
 "…also on buses without a standard IBIS": "…pati sa mga bus na walang karaniwang IBIS"
-"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice": "Kung walang IBIS key ang bus, ang laro mismo ang magpapatugtog ng mga recording ng depot ayon sa mga hintuan ng duty. Ang bus na kusang nag-aanunsyo ay mananatili sa sarili nitong boses"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "Kung walang IBIS key ang bus, ang laro mismo ang magpapatugtog ng mga recording ng depot ayon sa mga hintuan ng duty. Ang bus na kusang nag-aanunsyo ay mananatili sa sarili nitong boses. Patayin ito kung may naririnig kang dalawang boses nang sabay"

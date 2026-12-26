@@ -4846,4 +4846,4 @@
 "Drag a panel to move it, pull its corner to resize it": "Arrossegueu un panell per moure'l, estireu-ne la cantonada per canviar la mida"
 "Backspace: everything back in its place. Esc: done": "Retrocés: tot torna al seu lloc. Esc: fet"
 "…also on buses without a standard IBIS": "…també en autobusos sense IBIS estàndard"
-"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice": "Si l'autobús no té la tecla IBIS, el joc mateix reprodueix els enregistraments del dipòsit segons les parades del servei. Un autobús que ja anuncia conserva la seva veu"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "Si l'autobús no té la tecla IBIS, el joc mateix reprodueix els enregistraments del dipòsit segons les parades del servei. Un autobús que ja anuncia conserva la seva veu. Desactiveu-ho si sentiu dues veus alhora"

@@ -511,6 +511,7 @@ struct SettingsPage: View {
             SettingToggle(label: "IBIS stop follows the duty", key: "ibis_auto_stop")
             SettingToggle(label: "Arrival announcements at the stop", key: "auto_announce", help: "On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS's next stop key, pressed as the driver would")
             if store.flag("auto_announce") {
+                SettingToggle(label: "…also on buses without a standard IBIS", key: "announce_universal", help: "Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once")
                 SettingToggle(label: "…the arrival recording at the stop", key: "announce_arrival", fallback: true, help: "The \"… arrived\" half of each stop, pressed as the bus stands at it; off leaves the stops to their scripts")
                 SettingToggle(label: "…the departure recording when pulling out", key: "announce_departure", fallback: true, help: "The \"next stop is …\" half, which the bus's own scripts play; off stops the game making up for a script that does not step its counter")
                 SettingToggle(label: "…the next stop on the way in", key: "announce_approach", help: "A city that announces before the stop rather than when pulling out: the next stop's recording is played a distance before it, once a stop")

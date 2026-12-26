@@ -3765,4 +3765,4 @@
 "Drag a panel to move it, pull its corner to resize it": "패널을 끌어 옮기고 모서리를 당겨 크기를 바꾸세요"
 "Backspace: everything back in its place. Esc: done": "Backspace: 모두 제자리로. Esc: 완료"
 "…also on buses without a standard IBIS": "…표준 IBIS가 없는 버스에서도"
-"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice": "버스에 IBIS 키가 없으면 게임이 운행의 정류장에 맞춰 차고지 파일의 녹음을 직접 재생합니다. 스스로 안내하는 버스는 자체 음성을 유지합니다"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "버스에 IBIS 키가 없으면 게임이 운행의 정류장에 맞춰 차고지 파일의 녹음을 직접 재생합니다. 스스로 안내하는 버스는 자체 음성을 유지합니다. 두 목소리가 동시에 들리면 끄세요"

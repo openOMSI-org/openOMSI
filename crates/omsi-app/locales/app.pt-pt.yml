@@ -5161,4 +5161,4 @@
 "Drag a panel to move it, pull its corner to resize it": "Arraste um painel para o mover, puxe o canto para alterar o tamanho"
 "Backspace: everything back in its place. Esc: done": "Backspace: tudo de volta ao lugar. Esc: concluir"
 "…also on buses without a standard IBIS": "…também em autocarros sem IBIS normal"
-"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice": "Se o autocarro não tem a tecla IBIS, o jogo reproduz as gravações do depósito segundo as paragens do serviço. Um autocarro que já anuncia mantém a sua voz"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "Se o autocarro não tem a tecla IBIS, o jogo reproduz as gravações do depósito segundo as paragens do serviço. Um autocarro que já anuncia mantém a sua voz. Desative se ouvir duas vozes ao mesmo tempo"

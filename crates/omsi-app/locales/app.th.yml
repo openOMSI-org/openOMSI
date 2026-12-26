@@ -3714,4 +3714,4 @@
 "Drag a panel to move it, pull its corner to resize it": "ลากแผงเพื่อย้าย ดึงมุมเพื่อปรับขนาด"
 "Backspace: everything back in its place. Esc: done": "Backspace: คืนทุกอย่างกลับที่เดิม Esc: เสร็จสิ้น"
 "…also on buses without a standard IBIS": "…รวมถึงรถที่ไม่มี IBIS มาตรฐาน"
-"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice": "หากรถไม่มีปุ่ม IBIS เกมจะเล่นเสียงบันทึกของอู่เองตามป้ายของงาน รถที่ประกาศเองจะใช้เสียงของตัวเองต่อไป"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "หากรถไม่มีปุ่ม IBIS เกมจะเล่นเสียงบันทึกของอู่เองตามป้ายของงาน รถที่ประกาศเองจะใช้เสียงของตัวเองต่อไป ปิดหากได้ยินเสียงประกาศสองเสียงพร้อมกัน"
