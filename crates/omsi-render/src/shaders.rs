@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (173333, 421263179280077057)
+            (173664, 17805053914098136199)
         );
     }
 
@@ -502,7 +502,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (204738, 8460203847042948216));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (173333, 421263179280077057)
+            (173664, 17805053914098136199)
         );
     }
 

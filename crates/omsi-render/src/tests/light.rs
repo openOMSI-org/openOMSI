@@ -34,6 +34,18 @@ fn only_the_night_is_lifted() {
     assert_eq!(night_lift(9.0 * ln), 1.4);
 }
 
+#[test]
+fn a_display_keeps_its_brightness_under_the_night_lift() {
+    for log2_pre in [0.0, 5.0, 6.0, 9.0] {
+        let log_pre = log2_pre * std::f32::consts::LN_2;
+        let lift = night_lift(log_pre);
+        for metered in [-1.0f32, -0.3, 0.0, 0.4, 1.6] {
+            let shown = undo_metering(metered + lift, log_pre) * lift.exp2();
+            assert!((shown - (-metered).exp2().clamp(0.7, 1.6)).abs() < 1e-5);
+        }
+    }
+}
+
 /// A port of ssao.wgsl `bounce_pack` / `bounce_unpack` (which the scene shader repeats): the
 /// colour of the bounced light survives the two channels to five bits, and its luminance
 /// exactly.

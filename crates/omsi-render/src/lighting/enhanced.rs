@@ -131,6 +131,13 @@ pub(crate) fn night_lift(log_pre: f32) -> f32 {
     1.4 * atmosphere::smoothstep(4.0, 8.0, log_pre / std::f32::consts::LN_2)
 }
 
+/// What keeps a display, a lamp's glow and the moon at their own brightness under the metering's
+/// correction `ev`: all of `night_lift`, and the rest of it within limits.
+pub(crate) fn undo_metering(ev: f32, log_pre: f32) -> f32 {
+    let lift = night_lift(log_pre);
+    (-lift).exp2() * (lift - ev).exp2().clamp(0.7, 1.6)
+}
+
 /// AgX's extra saturation (post.wgsl `agx_tone`) for a pre-exposure: none by day, where it
 /// stacked with the grade's into neon greens and skies; at night a lit sign keeps its colour
 /// instead of running to white.
@@ -955,8 +962,10 @@ impl Renderer {
             // (self-lit surfaces at their own brightness after the metering, see ExposureLog)
             exposure: [
                 pre,
-                2f32.powf(-self.tone.exposure_log.as_ref().map(|l| l.ev).unwrap_or(0.0))
-                    .clamp(0.7, 1.6),
+                undo_metering(
+                    self.tone.exposure_log.as_ref().map_or(0.0, |l| l.ev),
+                    log_exposure,
+                ),
                 pre * WINDOW_RADIANCE,
                 1.6,
             ],

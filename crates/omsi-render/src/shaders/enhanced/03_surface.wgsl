@@ -42,11 +42,10 @@ fn window_band(z: f32) -> vec2<f32> {
     return vec2<f32>(0.16, 0.4) * h;
 }
 
-// The daylight the player's vehicle's windows let in on a surface at `world` facing `n`: the
+// The daylight the player's vehicle's windows let in on a surface at `p` (box frame) facing `n`: the
 // exact light of four long bright strips (right, left, front, back), each as bright as the sky
 // and the street out that way (the first two bands of `enh.sh`: the rest cost more than it shows).
-fn window_light(world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
-    let p = fn_box_local(world);
+fn window_light(p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     let sh = camera.inside_a.w;
     let ch = camera.inside_b.x;
     let nx = n.x * ch - n.y * sh;
