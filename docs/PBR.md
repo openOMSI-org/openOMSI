@@ -184,7 +184,7 @@ Content without maps can get them from its own textures. On the launcher's **Mod
 
 - a normal map and a roughness map for each texture of a map's scenery, splines and ground.
   Buildings and other objects get a light relief: a facade is a photograph, and its painted
-  windows and shadows are no dents in the wall;
+  windows and shadows are no dents in the wall. So do asphalt and concrete, by their names;
 - a height map (`_height`) for the ground, the splines and the objects that are roads (a crossing,
   a bus station: told by their meshes, which lie flat), from which the Enhanced picture draws
   cobbles, paving joints and kerbs with real depth (parallax occlusion mapping);

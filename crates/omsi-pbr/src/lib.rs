@@ -309,6 +309,17 @@ enum Kind {
     Vehicle,
 }
 
+/// Whether a texture's name says asphalt or poured concrete, not laid stones: their grain,
+/// taken for bumps at the full relief, made Hamburg's streets as rough as its cobbles.
+fn is_smooth(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    let has = |words: &[&str]| words.iter().any(|w| n.contains(w));
+    has(&["asph", "strasse", "beton", "tarmac", "concrete", "road"])
+        && !has(&[
+            "kopf", "pflast", "stein", "platte", "schwelle", "cobble", "brick", "pav", "slab",
+        ])
+}
+
 /// The maps of one texture (and its upscaled copy) into `dir`.
 fn make(
     src: &Path,
@@ -325,7 +336,12 @@ fn make(
     let img = omsi_texture::decode_file(src).map_err(|e| anyhow::anyhow!("{e}"))?;
     let surface = surface_of(src, kind, &img);
     let opt = GenOptions {
-        strength: opt.strength * if kind == Kind::Object { 0.35 } else { 1.0 },
+        strength: opt.strength
+            * if kind == Kind::Object || is_smooth(&stem) {
+                0.35
+            } else {
+                1.0
+            },
         ..opt
     };
     let Some(mut g) = pbr_gen::generate(&img, surface, opt) else {
@@ -748,6 +764,22 @@ pub fn run(r: PbrRun) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn asphalt_is_smooth_and_laid_stones_are_not() {
+        for n in ["2_strasse4i", "str_asphdrk_1line", "beton5", "Road_01"] {
+            assert!(is_smooth(n), "{n}");
+        }
+        for n in [
+            "kopfstein2",
+            "str_Betonplatten",
+            "gehweg2",
+            "strasse_pflaster",
+            "gras1",
+        ] {
+            assert!(!is_smooth(n), "{n}");
+        }
+    }
 
     #[test]
     fn a_texture_there_twice_is_made_once_from_its_dds() {
