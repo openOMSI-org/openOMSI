@@ -131,6 +131,8 @@ struct PassPipelines {
     unlit: Vec<wgpu::RenderPipeline>,
     /// The `rain_free_slot`s hold the dry shading (else they share the full one).
     rain_free: bool,
+    /// The inside of the bus (10_dashboard.wgsl), only in the light mode and the window's format.
+    dashboard: Vec<wgpu::RenderPipeline>,
     /// Single-sampled films, drawn after resolving the scene and its reflections.
     rain_pipelines: Vec<wgpu::RenderPipeline>,
     /// Indexed by `pipe_code`: the kinds x without the PBR code x culled x depth-biased.

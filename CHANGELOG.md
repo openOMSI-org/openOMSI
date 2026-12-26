@@ -476,6 +476,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   cannot hold its frame rate gets it from the next drive: a lower render scale, cheaper roads and
   decals, no sun shadows and a shorter view distance while driving. On a Mali-G57 phone the drive
   went from about 9 to 29 fps. Fast phones are not touched.
+- **Phones in light mode: the inside of the bus is sharp**: from the driver's seat the dashboard, its
+  labels, the displays, the wheel and the pillars are drawn at the screen's full size, while the world
+  outside stays at the smaller size that keeps the frame rate.
 - **Android and iOS: sound without delay**: doors, buttons, horn and engine follow the touch; on
   Android the game uses the system's low-latency audio output, on iOS sounds come about 30 ms
   sooner. On an iPad or iPhone that cannot quite hold the frame limit, frames are evener, and an

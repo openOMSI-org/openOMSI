@@ -116,7 +116,7 @@ fn sh_irradiance(n: vec3<f32>) -> vec3<f32> {
 // The sky probe towards d at the blur of roughness `rough` (pre-exposed).
 fn sky_probe(d: vec3<f32>, rough: f32) -> vec3<f32> {
     let lod = rough * (enh.lights.x - 1.0);
-    return textureSampleLevel(t_probe, s_lin, d.xzy, lod).rgb * enh.fog_color.w;
+    return textureSampleLevel(t_probe, s_lin, d.xzy, lod).rgb * enh.fog_color.w * enh.exposure.x;
 }
 
 fn finite(c: vec3<f32>) -> vec3<f32> {
@@ -152,15 +152,12 @@ fn missing_reflection(sc: vec3<f32>, d: vec3<f32>, nh: vec3<f32>) -> vec3<f32> {
     }
     let aux = textureLoad(t_aux, q, 0);
     let rough = clamp(aux.g / g.w, 0.0, 1.0);
-    // (the same fade as the main pass's `trace_k`: a smooth surface is wholly traced)
-    let share = 1.0 - smoothstep(0.35, 0.75, rough);
-    // The main pass removed the probe using the camera-to-hit view direction, not the
-    // reflected ray that arrived here. Reconstruct that world-space hit position from the
-    // sampled depth at `q` so both passes subtract and restore the same environment sample.
-    let dq = textureLoad(t_depth, q, 0);
-    let hit_pos = world_pos((vec2<f32>(q) + vec2<f32>(0.5)) * p.size.zw, dq);
-    let v = normalize(p.eye.xyz - hit_pos);
-    return finite(sky_probe(reflect(-v, nf), rough)) * w * share;
+    // `w = length(g.xyz)` already carries `trace_k` from the main pass (`04_shade.wgsl`), so
+    // restore the exact removed probe contribution along the camera view ray at `q` without
+    // multiplying by a second roughness fade (and without depending on prepass depth, which
+    // blended panes do not write).
+    let view = normalize(world_pos((vec2<f32>(q) + vec2<f32>(0.5)) * p.size.zw, 0.001) - p.eye.xyz);
+    return finite(sky_probe(reflect(view, nf), rough)) * w;
 }
 
 // Heitz's visible-normal sampling of the GGX lobe (in Dupuy and Benyoub's spherical-cap
@@ -327,15 +324,36 @@ fn mesh_light(pt: vec3<f32>, d: vec3<f32>, h: Hit, texel: vec4<f32>, nh: vec3<f3
     if (dot(nh, nh) > 0.5) {
         nf = select(nh, -nh, dot(nh, d) > 0.0);
     }
-    var sun = vec3<f32>(0.0);
+    let in_veh = gi_in_vehicle(pt);
+    if (!in_veh) {
+        let up = smoothstep(0.78, 0.95, nf.z);
+        if (enh.weather.y > 0.01 && up > 0.0) {
+            albedo = mix(albedo, vec3<f32>(0.82, 0.84, 0.88), clamp(enh.weather.y * up * 0.75, 0.0, 0.9));
+        } else if (enh.weather.x > 0.01 && nf.z > 0.7) {
+            let soak = enh.weather.x * (1.0 - clamp(enh.weather.y, 0.0, 1.0)) * smoothstep(0.7, 0.95, nf.z);
+            albedo = albedo * mix(1.0, 0.65, soak);
+        }
+    }
+    var direct = vec3<f32>(0.0);
     let nl = dot(nf, p.sun.xyz);
     if (p.sun.w > 0.0 && nl > 0.0) {
         if (ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_SHADOW, 0.0, 1500.0, pt + nf * 0.03 - d * 0.02, p.sun.xyz).kind == RAY_QUERY_INTERSECTION_NONE) {
             let beam = select(1.0, clamp(enh.pbr_ext.x, 0.0, 1.0), enh.pbr_ext.y > 0.5);
-            sun = enh.sun.rgb * beam * nl;
+            direct = enh.sun.rgb * beam * nl;
+        }
+    } else if (p.sun.w <= 0.0 && max(enh.moon_light.r, enh.moon_light.g) > 1e-9) {
+        let mnl = dot(nf, enh.moon.xyz);
+        if (mnl > 0.0) {
+            var mvis = 1.0;
+            if (enh.moon_light.w > 0.5) {
+                mvis = select(0.0, 1.0, ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_SHADOW, 0.0, 1500.0, pt + nf * 0.03 - d * 0.02, enh.moon.xyz).kind == RAY_QUERY_INTERSECTION_NONE);
+            }
+            direct = enh.moon_light.rgb * mnl * mvis;
         }
     }
-    var l = albedo / PI * (sun + sky_light(nf)) * enh.exposure.x;
+    let sky_k = select(1.0, 0.3, in_veh);
+    let lamps = gi_lamps(pt + nf * 0.05, nf);
+    var l = albedo / PI * (direct + sky_light(nf) * sky_k + lamps) * enh.exposure.x;
     // the air along the way: from the eye to the surface and on to the hit
     let dist = length(o - p.eye.xyz) + h.t;
     let ext = exp(-(enh.fog.x + enh.fog.w) * dist);
@@ -435,7 +453,16 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
         var pane = vec3<f32>(0.0);
         let gh = ray_hit(RT_FORCE_OPAQUE, MASK_SEEN | MASK_GLASS_SEEN, 0.0, 400.0, o, d);
         if (gh.kind != RAY_QUERY_INTERSECTION_NONE && (records[gh.instance_custom_data + gh.geometry_index].flags & 64u) != 0u) {
-            pane = sky_probe(d, sky_rough) * 0.1;
+            let gr = records[gh.instance_custom_data + gh.geometry_index];
+            let gnh = hit_normal(gr, gh.primitive_index, gh.barycentrics, gh.world_to_object);
+            var gnf = -d;
+            if (dot(gnh, gnh) > 0.5) {
+                gnf = select(gnh, -gnh, dot(gnh, d) > 0.0);
+            }
+            let gd = reflect(d, gnf);
+            let gnv = clamp(dot(gnf, -d), 0.0, 1.0);
+            let gfr = 0.04 + 0.96 * pow(1.0 - gnv, 5.0);
+            pane = sky_probe(gd, sky_rough) * clamp(gfr * 1.5, 0.04, 0.45);
             through = 0.45;
             start = gh.t + 0.01;
             reach = gh.t;

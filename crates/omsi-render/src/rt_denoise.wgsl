@@ -73,26 +73,6 @@ fn cell_uv(q: vec2<i32>) -> vec2<f32> {
     return (vec2<f32>(q * REFL_DIV) + vec2<f32>(0.5 * f32(REFL_DIV))) * p.size.zw;
 }
 
-// A point on the player's vehicle where it was a frame ago (the vehicle moves under the
-// camera: its own surfaces stay put on the screen while the world slides past).
-fn vehicle_prev(pt: vec3<f32>) -> vec3<f32> {
-    if (p.vehicle_box.w < 0.5) {
-        return pt;
-    }
-    let d = pt - p.vehicle_now.xyz;
-    let cn = cos(p.vehicle_now.w);
-    let sn = sin(p.vehicle_now.w);
-    // (into the vehicle's frame: its heading turned back)
-    let local = vec3<f32>(d.x * cn + d.y * sn, -d.x * sn + d.y * cn, d.z) - p.vehicle_centre.xyz;
-    if (any(abs(local) > p.vehicle_box.xyz + vec3<f32>(0.3))) {
-        return pt;
-    }
-    let l = local + p.vehicle_centre.xyz;
-    let cp = cos(p.vehicle_prev.w);
-    let sp = sin(p.vehicle_prev.w);
-    return p.vehicle_prev.xyz + vec3<f32>(l.x * cp - l.y * sp, l.x * sp + l.y * cp, l.z);
-}
-
 // How far round (in rays) a surface's reflection is spread on the screen: the lobe's angle
 // (about alpha) over what it reflects `reach` metres behind it, seen from `dist` - nothing for
 // a mirror, more for a rougher surface and for what it reflects from further away (a
@@ -257,7 +237,7 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     // --- where the history is: prepass motion vectors when bound (dynamic AI traffic, doors),
     // otherwise the surface a frame ago and, for a smooth static one, the mirror image of what
     // it reflects (as far behind the surface as the ray went)
-    let prev_pt = vehicle_prev(pt);
+    let prev_pt = vehicle_prev_pos(pt);
     let on_vehicle = any(prev_pt != pt);
     let pc = p.prev_view_proj * vec4<f32>(prev_pt, 1.0);
     var hist = vec4<f32>(0.0);
@@ -274,9 +254,12 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
             have_uv = true;
         }
         if (p.temporal.y > 0.5) {
+            // Prepass motion vectors are unjittered; add (prev_jitter - cur_jitter) to land in
+            // the previous frame's jittered pixel grid (DLSS / FSR 3 / MetalFX).
             let mv = textureLoad(t_motion, px, 0).xy;
-            let muv = (vec2<f32>(px) + vec2<f32>(0.5) + mv) * p.size.zw;
-            if (!have_uv || length((muv - puv) * p.size.xy) > 1.5) {
+            let muv = (vec2<f32>(px) + vec2<f32>(0.5) + mv + p.jitter.xy) * p.size.zw;
+            let diff = (muv - puv) * p.size.xy;
+            if (!have_uv || dot(diff, diff) > 0.25) {
                 moving = true;
                 ref_z = clip_w;
                 ptol = 0.08 * clip_w + 0.25;
