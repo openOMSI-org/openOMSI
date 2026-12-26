@@ -8,6 +8,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Daylight comes into the bus through its windows** (Enhanced): seats, floor and ceiling are lit
+  by the window beside them instead of evenly everywhere, so the saloon has depth and patches of sun
+  stand out. At night the saloon's lamps also light what faces away from them, and seat backs are no
+  longer nearly black.
+- **Nights are easier to see** (Enhanced): the street between the lamps no longer sinks into black.
+  Daylight is unchanged, and *Night brightness* still adds to it.
 - **AMD FSR 4 upscaling** (experimental, Windows, Radeon RX 6000 and newer and some Ryzen AI chips):
   *Settings → Graphics → Upscaling* now offers *AMD FSR 4* beside *AMD FSR 3*, on DirectX 12 and
   Vulkan. FSR 4 looks better, FSR 3 is faster. The frame rate's corner names the one that runs. On

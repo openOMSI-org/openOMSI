@@ -80,7 +80,9 @@ fn lamp_shadow_at(l: PointLight, p: vec3<f32>, n: vec3<f32>, to_light: vec3<f32>
     return lit;
 }
 
-const CABIN_FILL: f32 = 0.2;
+const CABIN_FILL: f32 = 0.45;
+// The share of a saloon lamp's light that comes by way of the lining and so from all round.
+const CABIN_ROUND: f32 = 0.3;
 // Past this distance (m) a saloon lamp's light is weak against the nearer ones' and its
 // shadow is not looked up: it counts as unshadowed.
 const CABIN_SHADOW_REACH: f32 = 3.5;
@@ -121,7 +123,7 @@ fn interior_lamps_area(p: vec3<f32>, n: vec3<f32>, code: f32) -> vec3<f32> {
         // (flat within the tube's own length, an inverse square beyond it - half as much
         // again as a point of the same core far off, the tube's length)
         let att = 1.5 * core * core / (dist2 + 0.5 * core * core);
-        let ndl = cabin_wrap(dot(n, d / dist));
+        let ndl = mix(cabin_wrap(dot(n, d / dist)), 1.0, CABIN_ROUND);
         sum = sum + l.color.rgb * l.color.w * att * ndl;
     }
     // (a soft knee towards white instead of a hard stop: what lies right under a lamp keeps
@@ -193,8 +195,8 @@ fn cabin_visibility(p: vec3<f32>, n: vec3<f32>) -> f32 {
         seen_light = seen_light + share * vis;
     }
     // (the light a closed room's lining sends back where the lamps do not reach: a saloon's
-    // walls, ceiling and seats, a third reflecting, lit by the lamps again and again - about
-    // a fifth of what the lit parts have)
+    // pale walls and ceiling, lit by the lamps again and again - nearly half of what the lit
+    // parts have)
     let direct = clamp(seen_light / max(open_light, 1e-6), 0.0, 1.0);
     return select(1.0, mix(CABIN_FILL, 1.0, direct), open_light > 1e-4);
 }
