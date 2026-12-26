@@ -8,6 +8,22 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **AMD FSR 4 upscaling** (experimental, Windows, Radeon RX 6000 and newer and some Ryzen AI chips):
+  *Settings → Graphics → Upscaling* now offers *AMD FSR 4* beside *AMD FSR 3*, on DirectX 12 and
+  Vulkan. FSR 4 looks better, FSR 3 is faster. The frame rate's corner names the one that runs. On
+  these cards *AMD FSR 3* could already start FSR 4 without saying so; it is now always FSR 3, so
+  choose *AMD FSR 4* to keep that picture.
+- **FSR 3 and 4 can adapt to the minimum frame rate.** When the graphics card falls behind,
+  the game tries *Balanced* and then *Performance* during the drive and raises quality again
+  when there is room. Your saved settings stay as they are, and with frame generation on the quality stays put.
+- **FSR on Vulkan by itself on Radeon cards.** With FSR 3 or 4 on and *Graphics API* on
+  *Automatic*, a Radeon card draws on Vulkan, as it does without an upscaler, unless frame
+  generation is on or Vulkan failed before.
+- **Set up my game chooses upscaling too**: with *AMD FSR 3* (Windows) or *Apple MetalFX* (Mac) it
+  proposes the upscaler at *Quality* when that lets your computer hold a higher preset, for example
+  High instead of Medium, or ray tracing with *Beautiful*. A computer that already holds High without
+  it keeps the full picture. DLSS, FSR 4 or FSR 1 chosen by you stays, and nothing changes before
+  you agree.
 - **An empty map for trying vehicles out**: *openOMSI Test Area* is always in the list of maps. Flat
   ground, 18 km from edge to edge, without roads, traffic, passengers or a timetable (#712).
 - **A setup assistant for the first start** on Windows, Linux and Mac: OMSI 2 is found by itself (or

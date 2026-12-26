@@ -24,7 +24,10 @@ pub(crate) fn choose(app: &mut crate::App) -> Option<&'static str> {
     auto_setup::save_computer(&found).ok()?;
     let computer = auto_setup::computer()?;
     let mut v = omsi_launcher_lib::get_settings().ok()?;
-    let plan = auto_setup::plan(&computer, &auto_setup::Wishes::default(), &v);
+    // (an upscaler, still experimental, is for who asks for the setup)
+    let mut plain = v.clone();
+    plain["temporal_upscalers"] = serde_json::json!([]);
+    let plan = auto_setup::plan(&computer, &auto_setup::Wishes::default(), &plain);
     merge(&mut v, &plan.changes);
     omsi_launcher_lib::save_settings(&v).ok()?;
     take(app, crate::settings::Settings::load());

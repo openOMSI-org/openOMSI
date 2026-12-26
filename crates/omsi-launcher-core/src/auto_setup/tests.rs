@@ -38,9 +38,80 @@ fn faster_card_never_gets_less_and_smooth_never_more_than_beautiful() {
     }
 }
 
+fn with_upscalers(found: &[&str]) -> Value {
+    let mut now = settings_from_text(None);
+    now["temporal_upscalers"] = json!(found);
+    now
+}
+
+fn set_to(plan: &Plan, key: &str) -> Option<Value> {
+    let change = plan.changes.iter().find(|c| c.key == key)?;
+    Some(change.to.clone())
+}
+
+#[test]
+fn upscaling_comes_only_with_a_better_step() {
+    let native = with_upscalers(&[]);
+    let now = with_upscalers(&["fsr4", "fsr3"]);
+    let (mut on, mut traced) = (0, 0);
+    for look in [Look::Beautiful, Look::Balanced, Look::Smooth] {
+        for n in 0..160 {
+            let kind = if n < 80 { "integrated" } else { "discrete" };
+            let c = computer(0.1 * 1.08f64.powi(n % 80), 110_000.0, kind, 16_000);
+            let without = plan_on(&c, &wish(look), &native, false);
+            let with = plan_on(&c, &wish(look), &now, false);
+            let Some(upscaler) = set_to(&with, "upscaler") else {
+                assert_eq!(with, without);
+                continue;
+            };
+            assert_eq!(upscaler, "fsr3");
+            assert!(with.fps.unwrap() >= with.target);
+            assert!(step(with.preset) >= step(without.preset));
+            if step(without.preset) >= step("High") {
+                assert_eq!(with.preset, "Ultra");
+                traced += 1;
+            }
+            on += 1;
+        }
+    }
+    assert!(on > 10 && traced > 0, "{on} {traced}");
+}
+
+#[test]
+fn an_upscaler_no_longer_needed_goes_and_the_players_own_stays() {
+    let fast = computer(9.1, 110_000.0, "integrated", 16_000);
+    let slow = computer(1.1, 110_000.0, "integrated", 16_000);
+    let plan = |c: &Computer, now: &Value| plan_on(c, &wish(Look::Balanced), now, false);
+    let mut now = with_upscalers(&["dlss", "fsr4", "fsr3"]);
+    assert_eq!(set_to(&plan(&slow, &now), "upscaler"), Some(json!("fsr3")));
+    now["upscaler"] = json!("fsr3");
+    assert_eq!(
+        set_to(&plan(&fast, &now), "upscaler"),
+        Some(json!("default"))
+    );
+    for own in ["dlss", "fsr4", "fsr1"] {
+        now["upscaler"] = json!(own);
+        assert_eq!(set_to(&plan(&slow, &now), "upscaler"), None);
+        assert_eq!(set_to(&plan(&fast, &now), "upscaler"), None);
+    }
+    now["upscaler"] = json!("default");
+    now["triple_screen"] = json!(true);
+    assert_eq!(set_to(&plan(&slow, &now), "upscaler"), None);
+}
+
+#[test]
+fn an_upscaler_gains_what_was_measured() {
+    let of = |c: &Computer, upscaled| c.fps(&RUNGS[5], false, upscaled);
+    let gain = |c: &Computer| of(c, true) / of(c, false);
+    let integrated = gain(&computer(0.2, 110_000.0, "integrated", 0));
+    assert!((1.2..1.4).contains(&integrated), "{integrated}");
+    let card = gain(&computer(3.0, 110_000.0, "discrete", 16_000));
+    assert!((1.0..1.15).contains(&card), "{card}");
+}
+
 #[test]
 fn every_change_is_a_known_setting_with_an_allowed_value() {
-    let now = settings_from_text(None);
+    let now = with_upscalers(&["fsr3"]);
     use style::{Drive::*, Style::*};
     for (drive, style) in [
         (Keyboard, Relaxed),
@@ -48,13 +119,13 @@ fn every_change_is_a_known_setting_with_an_allowed_value() {
         (Gamepad, Realistic),
         (Wheel, Realistic),
     ] {
-        for speed in [0.01, 0.3, 3.0, 30.0] {
+        for speed in [0.01, 0.3, 0.59, 3.0, 30.0] {
             let wishes = Wishes {
                 look: Look::Balanced,
                 drive: Some(drive),
                 style: Some(style),
             };
-            let c = computer(speed, 20_000.0, "discrete", 16_000);
+            let c = computer(speed, 20_000.0, "integrated", 16_000);
             let plan = plan_on(&c, &wishes, &now, false);
             let mut to = now.clone();
             for c in &plan.changes {
@@ -145,16 +216,25 @@ fn both_launchers_have_a_name_for_every_change() {
         include_str!("../../../../launcher/ui/js/pages/optimise.js"),
     );
     use style::{Drive::*, Style::*};
+    let mut upscaled = false;
     for drive in [Keyboard, Mouse, Gamepad, Wheel] {
-        for speed in [0.01, 0.3, 1.5, 3.0, 30.0] {
+        for speed in [0.01, 0.3, 0.44, 1.5, 3.0, 30.0] {
             let wishes = Wishes {
                 look: Look::Beautiful,
                 drive: Some(drive),
                 style: Some(Realistic),
             };
-            let c = computer(speed, 20_000.0, "discrete", 16_000);
-            for c in plan_on(&c, &wishes, &json!({}), false).changes {
+            let c = computer(speed, 20_000.0, "integrated", 16_000);
+            for c in plan_on(
+                &c,
+                &wishes,
+                &json!({ "temporal_upscalers": ["fsr3"] }),
+                false,
+            )
+            .changes
+            {
                 let key = &c.key;
+                upscaled |= key == "upscale_quality";
                 assert!(swift.contains(&format!("\"{key}\": (")), "Swift: {key}");
                 assert!(
                     web.contains(&format!("key: '{key}'"))
@@ -164,6 +244,7 @@ fn both_launchers_have_a_name_for_every_change() {
             }
         }
     }
+    assert!(upscaled);
 }
 
 #[test]

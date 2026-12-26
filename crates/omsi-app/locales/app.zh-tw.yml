@@ -4362,7 +4362,7 @@
 "Native keeps the window's resolution and only smooths the edges; the lower the quality, the smaller the picture is drawn and the higher the frame rate": "原生維持視窗解析度，只平滑邊緣；品質越低，繪製的畫面越小，影格率越高"
 "Frame generation": "畫格生成"
 "Shows a generated frame between every two drawn ones: smoother motion for a little more input lag. Needs Apple MetalFX upscaling and works best from 30 drawn frames a second; with V-sync the game draws half the display's rate": "在每兩個繪製的畫格之間顯示一個生成的畫格：動作更流暢，但輸入延遲略為增加。需要 Apple MetalFX 超解析度縮放，在每秒繪製 30 個畫格以上時效果最佳；開啟垂直同步時，遊戲以顯示器更新率的一半繪製"
-"Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start": "標準 Catmull-Rom 或 AMD FSR 1 立即生效；NVIDIA DLSS 或 AMD FSR 3 取代反鋸齒和渲染比例，適用於 DirectX 12 或 Vulkan，下次啟動時生效"
+"Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 / 4 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start. FSR 4 looks better, FSR 3 is faster": "標準 Catmull-Rom 或 AMD FSR 1 立即生效；NVIDIA DLSS 或 AMD FSR 3 / 4 取代反鋸齒和渲染比例，適用於 DirectX 12 或 Vulkan，下次啟動時生效。FSR 4 畫質更好，FSR 3 速度更快"
 "Standard Catmull-Rom or AMD FSR 1 change at once; Apple MetalFX takes the place of the anti-aliasing and the render scale, from the next start": "標準 Catmull-Rom 或 AMD FSR 1 立即生效；Apple MetalFX 取代反鋸齒和渲染比例，下次啟動時生效"
 "Putting the poles on the wire": "正在把集電桿搭上電線"
 "Taking the poles down": "正在放下集電桿"

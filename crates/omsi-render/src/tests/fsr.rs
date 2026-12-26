@@ -1075,3 +1075,136 @@ fn half(b: &[u8]) -> f32 {
         e => (1.0 + frac / 1024.0) * 2f32.powi(e - 15),
     }
 }
+
+/// FSR 3 is FSR 3 on every card, FSR 4 is FSR 4 on a card that runs it, and both settle on the
+/// full-sized picture.
+#[cfg(windows)]
+fn runs_as_asked_and_settles(backends: wgpu::Backends, upscaler: TemporalUpscaler) {
+    let _ = env_logger::try_init();
+    let (w, h) = (384, 256);
+    let lighting = Lighting {
+        shadows: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+        backends,
+        ..wgpu::InstanceDescriptor::new_without_display_handle()
+    });
+    let options = RenderOptions {
+        ssao: false,
+        shadow_size: 1024,
+        fxaa: false,
+        temporal: Some(Temporal {
+            upscaler,
+            quality: TemporalQuality::Performance,
+        }),
+        ..Default::default()
+    };
+    let mut r = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        options,
+    ))
+    .expect("test renderer");
+    let mut scene = rails_scene(&mut r);
+    let tex = r.device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let view = tex.create_view(&Default::default());
+    for _ in 0..64 {
+        r.render_window(&mut scene, &view, w, h, &camera(), &lighting);
+    }
+    let what = format!("{upscaler:?} on {backends:?}, {}", r.adapter_name);
+    assert!(r.temporal.is_some() && !r.temporal_failed, "{what}: off");
+    let adapter = r.device.adapter_info();
+    let runs_fsr4 = omsi_cfg::upscaler_files::fsr4_candidate(adapter.vendor, &adapter.name);
+    let expected = match upscaler {
+        TemporalUpscaler::Fsr4 if runs_fsr4 => "FSR 4",
+        _ => "FSR 3",
+    };
+    assert_eq!(r.fsr_label(), Some(expected), "{what}");
+    let picture = r
+        .temporal_picture(w, h)
+        .expect("an upscaled picture")
+        .unwrap();
+    let plain = |scale| {
+        let mut r = renderer(scale, false);
+        let mut scene = rails_scene(&mut r);
+        r.render_to_image(&mut scene, w, h, &camera(), &lighting)
+            .unwrap()
+    };
+    let (reference, stretched) = (plain(1.0), plain(0.5));
+    let settled = difference(&reference, &picture);
+    let stretched = difference(&reference, &stretched);
+    println!("{what}: {settled:.3}, stretched {stretched:.3}");
+    assert!(
+        settled < 0.75 * stretched,
+        "{what}: {settled} against {stretched}"
+    );
+    // Change the internal resolution in both directions without rebuilding the renderer.
+    assert!(r.can_adjust_fsr());
+    for quality in [
+        TemporalQuality::Quality,
+        TemporalQuality::Balanced,
+        TemporalQuality::Performance,
+        TemporalQuality::Quality,
+    ] {
+        r.options.temporal.as_mut().unwrap().quality = quality;
+        for _ in 0..4 {
+            r.render_window(&mut scene, &view, w, h, &camera(), &lighting);
+        }
+        let size = crate::temporal::fallback_render_size(quality, (w, h));
+        assert_eq!(
+            r.last_fsr_frame(),
+            Some((expected, size)),
+            "{what} {quality:?}"
+        );
+        let pixels = r.temporal_picture(w, h).unwrap().unwrap();
+        assert_eq!(pixels.len(), (w * h * 4) as usize);
+        assert!(
+            pixels.chunks_exact(4).any(|p| p[0] > p[1]),
+            "missing rails at {quality:?}"
+        );
+    }
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires a graphics adapter and AMD's DLLs beside the test binary; run with --ignored --test-threads=1 on a GPU host"]
+fn fsr3_on_directx12_settles_on_the_full_sized_picture() {
+    runs_as_asked_and_settles(wgpu::Backends::DX12, TemporalUpscaler::Fsr3);
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires a graphics adapter and AMD's DLLs beside the test binary; run with --ignored --test-threads=1 on a GPU host"]
+fn fsr4_on_directx12_settles_on_the_full_sized_picture() {
+    runs_as_asked_and_settles(wgpu::Backends::DX12, TemporalUpscaler::Fsr4);
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires a graphics adapter and AMD's DLLs beside the test binary; run with --ignored --test-threads=1 on a GPU host"]
+fn fsr3_on_vulkan_settles_on_the_full_sized_picture() {
+    runs_as_asked_and_settles(wgpu::Backends::VULKAN, TemporalUpscaler::Fsr3);
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires a graphics adapter and AMD's DLLs beside the test binary; run with --ignored --test-threads=1 on a GPU host"]
+fn fsr4_on_vulkan_settles_on_the_full_sized_picture() {
+    runs_as_asked_and_settles(wgpu::Backends::VULKAN, TemporalUpscaler::Fsr4);
+}
