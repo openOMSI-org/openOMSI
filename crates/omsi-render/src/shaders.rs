@@ -185,6 +185,19 @@ mod tests {
     }
 
     #[test]
+    fn the_dashboard_shader_parses_and_validates() {
+        let source =
+            super::scene_shader_source(false) + include_str!("shaders/scene/10_dashboard.wgsl");
+        let module = naga::front::wgsl::parse_str(&source).expect("it must parse");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("it must validate");
+    }
+
+    #[test]
     fn fsr1_shader_parses_and_validates() {
         // No GPU or OMSI installation required. Run even though FSR is off by default.
         // Both variants: an sRGB window (gamma 2.0 in and out) and one that is not.

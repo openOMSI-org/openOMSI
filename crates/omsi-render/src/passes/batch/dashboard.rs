@@ -1,0 +1,138 @@
+//! The inside of the bus at the window's size over a scaled picture (`Renderer::sharp_dashboard`).
+
+use super::*;
+
+/// A pane whose mesh is larger than this (its radius in metres) is a window: it stays in the
+/// small picture, at the window's size it would cost as much as the rest of the bus.
+const WINDOW: f32 = 2.0;
+
+#[derive(Default)]
+pub(crate) struct Sharp {
+    /// Drawn before the small picture is scaled up, and over it.
+    pub solid: Vec<Batch>,
+    pub blended: Vec<Batch>,
+    /// The solid parts' depth in the small picture, whose colours leave them out.
+    pub held: Vec<Batch>,
+}
+
+pub(super) struct Inside {
+    bus: DVec3,
+    /// The bus's own instances and the people in it.
+    parts: Vec<(usize, f32, bool)>,
+    /// How far each of their draw entries is from the eye, and its mesh's radius.
+    entries: HashMap<u32, (f32, f32)>,
+}
+
+impl Inside {
+    pub(super) fn of(
+        renderer: &Renderer,
+        scene: &Scene,
+        f: &FrameCtx,
+        visible: &[(usize, f32, bool)],
+    ) -> Option<Self> {
+        let bus = (f.lighting.inside.as_ref()).filter(|_| renderer.sharp_dashboard(f))?;
+        let mut inside = Inside {
+            bus: bus.0,
+            parts: Vec::new(),
+            entries: HashMap::new(),
+        };
+        for &v in visible {
+            let inst = &scene.instances[v.0];
+            let (centre, radius) = Renderer::bounding_sphere(scene, inst);
+            if inst.origin == bus.0
+                || point_in_vehicle_box(scene.render_origin + centre.as_dvec3(), bus)
+            {
+                let away = (centre - f.cam_rel).length();
+                inside.parts.push(v);
+                for (_, _, slot) in &scene.meshes[inst.mesh].ranges {
+                    inside.entries.insert(inst.base + slot, (away, radius));
+                }
+            }
+        }
+        Some(inside)
+    }
+
+    /// (A wet road's reflections read the colours of the whole small picture.)
+    pub(super) fn leave_out(&self, f: &FrameCtx, items: &mut Vec<DrawItem>) {
+        if !f.reflection_frame {
+            items.retain(|d| !self.entries.contains_key(&d.entry));
+        }
+    }
+
+    /// The solid draws, nearest first; the blended ones, taken out of `cab` in the model's
+    /// order; and the depth of the solid ones for the small picture.
+    pub(super) fn batches(
+        &self,
+        scene: &Scene,
+        f: &FrameCtx,
+        (dirt, look, unlit): (&DirtReach, Look, bool),
+        list: &mut Vec<u32>,
+        cab: &mut Vec<DrawItem>,
+    ) -> Sharp {
+        let (mut solid, mut people) = (Vec::new(), Vec::new());
+        opaque_items(
+            scene,
+            &self.parts,
+            f.exclude_texture,
+            dirt,
+            look,
+            unlit,
+            &mut solid,
+            &mut people,
+        );
+        solid.sort_by(|a, b| {
+            let cutout = |d: &DrawItem| pipe_kind(d.pipe) != PIPE_OPAQUE;
+            let away = |d: &DrawItem| self.entries[&d.entry].0;
+            (cutout(a).cmp(&cutout(b))).then(away(a).total_cmp(&away(b)))
+        });
+        let mut held = solid.clone();
+        for d in &mut held {
+            d.pipe = dashboard_depth_pipe(d.pipe);
+        }
+        for d in &mut solid {
+            d.pipe = dashboard_pipe(d.pipe).unwrap_or(d.pipe);
+        }
+        // the bus's own wait in `cab`: what is left is the people's hair and glasses
+        people.retain(|i| scene.instances[*i].origin != self.bus);
+        let mut blended = Vec::new();
+        blended_items(
+            scene,
+            people.into_iter().map(|i| (0, 0.0, i)).collect(),
+            f.exclude_texture,
+            false,
+            dirt,
+            look,
+            unlit,
+            &|_, _| false,
+            &mut blended,
+            &mut Vec::new(),
+        );
+        for d in &mut blended {
+            d.pipe = dashboard_pipe(d.pipe).unwrap_or(d.pipe);
+        }
+        cab.retain_mut(|d| {
+            let u = &scene.materials[d.material as usize].uniform;
+            let large = self.entries.get(&d.entry).is_none_or(|e| e.1 > WINDOW);
+            let film = u.emissive[3] > 1.5 || u.wipe_bounds[2] != 0.0;
+            if film || large && (u.is_glass_pane() || u.params2[1] > 0.0) {
+                if dry_glass_slot(d.pipe) && !f.reflection_frame {
+                    d.pipe = dashboard_pipe(d.pipe).unwrap_or(d.pipe);
+                }
+                return true;
+            }
+            d.pipe = dashboard_pipe(d.pipe).unwrap_or(d.pipe);
+            blended.push(*d);
+            false
+        });
+        let mut batched = |mut items: Vec<DrawItem>| {
+            let mut batches = Vec::new();
+            batch_items(scene, &mut items, false, list, &mut batches);
+            batches
+        };
+        Sharp {
+            solid: batched(solid),
+            blended: batched(blended),
+            held: batched(held),
+        }
+    }
+}

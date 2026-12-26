@@ -5,19 +5,12 @@ use super::*;
 use crate::pipelines::dry::{Look, Weather};
 use crate::vehicle_dirt::DirtReach;
 
+mod dashboard;
 mod depth_plan;
 mod order;
 
 use depth_plan::prepass_items;
-
-fn sort_blended_draws(keyed: &mut [(u8, f32, usize)], draw_order: impl Fn(usize) -> u64) {
-    keyed.sort_unstable_by(|a, b| {
-        a.0.cmp(&b.0)
-            .then(b.1.total_cmp(&a.1))
-            .then_with(|| draw_order(a.2).cmp(&draw_order(b.2)))
-            .then(a.2.cmp(&b.2))
-    });
-}
+use order::sort_blended_draws;
 
 /// The batches of the camera's passes (the shadow casters' are planned apart, see
 /// `plan_draws`).
@@ -28,6 +21,7 @@ pub(crate) struct DrawPlan {
     /// the blended (and, drawn in model order, all) slots of the vehicle the camera is in
     pub cab_batches: Vec<Batch>,
     pub cab_bundle: Option<wgpu::RenderBundle>,
+    pub sharp: dashboard::Sharp,
     pub prepass_batches: Vec<Batch>,
     pub prefill: Option<Vec<Batch>>,
     pub masked: MaskedPrefill,
@@ -453,6 +447,8 @@ impl Renderer {
         // the blended (and, drawn in model order, all) slots of the vehicle the camera is in
         let cab_size = if own.is_some() { 256 } else { 0 };
         let mut cab_batches = Vec::with_capacity(cab_size);
+        let mut sharp = dashboard::Sharp::default();
+        let inside = dashboard::Inside::of(self, scene, f, visible);
         let mut cab_items = Vec::with_capacity(cab_size);
         let mut main_draws = [0usize; 2];
         // Keep mesh/material order here: an excavation's floor is drawn before its
@@ -526,6 +522,7 @@ impl Renderer {
                     &mut items,
                     &mut blended,
                 );
+                inside.iter().for_each(|v| v.leave_out(f, &mut items));
                 main_draws[0] += items.len();
                 if rain_free_set {
                     rain_free(&mut items, scene);
@@ -630,6 +627,9 @@ impl Renderer {
             // all of that. Its items wait here and are drawn after the coronas and the smoke
             // (see `cab_batches` in the main pass).
             main_draws[1] += cab_items.len();
+            if let Some(v) = &inside {
+                sharp = v.batches(scene, f, (dirt, look, unlit_set), list, &mut cab_items);
+            }
             // Isolate the cab from small changes to the number of world draws.
             if !cab_items.is_empty() && !f.env.no_bundles {
                 list.resize(list.len().next_multiple_of(BUNDLE_ALIGN), 0);
@@ -673,6 +673,7 @@ impl Renderer {
             main_batches,
             cab_batches,
             cab_bundle: None,
+            sharp,
             prepass_batches,
             prefill,
             masked,

@@ -374,11 +374,13 @@ impl frame_stages::Host<WindowStage> for WindowFrame<'_> {
             Lighting => {
                 let daylight = self.daylight.expect(NO_DAYLIGHT);
                 let sim = app.player_to_drawn_pose();
-                self.lighting = Some(super::present::lighting(
+                let mut lighting = super::present::lighting(
                     super::present::LightingCx::of(&mut app.parts()),
                     dt(),
                     daylight,
-                ));
+                );
+                lighting.driver_view = app.view == "driver" && app.net.inside_remote.is_none();
+                self.lighting = Some(lighting);
                 app.player_back_to_sim_pose(sim);
             }
             TraceLook => super::trace_look(super::TraceLookCx::of(&mut app.parts())),
