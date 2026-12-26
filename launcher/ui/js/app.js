@@ -20,7 +20,7 @@ import { TutorialsPage } from './pages/tutorials.js';
 import { AddonsPage } from './pages/addons.js';
 import { TimetablePage } from './pages/timetable.js';
 import { SetupPage } from './pages/setup.js';
-import { FirstStart, takeRoot } from './pages/first-start.js';
+import { FirstStart, dropRoot } from './pages/first-start.js';
 import { MobileApp } from './mobile/mobile.js';
 import { Onboarding } from './mobile/onboarding.js';
 import { AutoSetupDialog } from './pages/auto-setup.js';
@@ -137,7 +137,7 @@ if (inTauri) requestAnimationFrame(() => call('page_ready').catch(() => {}));
 watchGameEnds();
 onDrop(
   (paths) => {
-    if (S.onboarding && paths[0]) return takeRoot(paths[0]);
+    if (S.onboarding) return dropRoot(paths[0]);
     if (!S.ready || S.page === 'setup') return;
     set({ page: 'mods' });
     paths.forEach(installMod);

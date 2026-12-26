@@ -19,12 +19,16 @@ const STOPS = ['OMSI 2', 'Graphics', 'Controls', 'Driving', 'Start'];
 
 let looks = Promise.resolve();
 let picking = false;
+let finding = false;
 
 /** The OMSI 2 folder at `path`; without one, the usual places are searched again. */
 export function takeRoot(path = '') {
   if (!path && S.rootLook?.busy) return looks;
   return (looks = looks.then(() => look(path)));
 }
+
+/** A folder dropped on the window: only the first page looks for OMSI 2. */
+export const dropRoot = (path) => (finding && path ? takeRoot(path) : null);
 
 async function look(path) {
   set({ rootLook: { busy: true } });
@@ -84,6 +88,10 @@ function FindOmsi() {
     // (the window's focus comes back with the closed dialog: no search of its own for that)
     setTimeout(() => (picking = false), 500);
   };
+  useEffect(() => {
+    finding = true;
+    return () => (finding = false);
+  }, []);
   // back from Steam or the file manager: it may be installed now
   useEffect(() => {
     if (s.boot.root) return;

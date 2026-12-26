@@ -5,6 +5,7 @@ import { BusPicker, favKey } from '../ui/js/pages/bus-picker.js';
 import { MapPicker } from '../ui/js/pages/map-picker.js';
 import { continueIsPrimary } from '../ui/js/pages/drive-classic.js';
 import { openAutoSetup } from '../ui/js/pages/auto-setup.js';
+import { dropRoot } from '../ui/js/pages/first-start.js';
 import { S, set, remember } from '../ui/js/store.js';
 import { applyTheme, choose, curTour, duty, resolveTour, transportRefusal, CHOICE_DEFAULTS, LAUNCHER_LAYOUTS } from '../ui/js/data.js';
 
@@ -633,6 +634,9 @@ async function firstStart() {
     await settle(400);
     for (const step of ['OMSI 2', 'graphics', 'controls', 'driving']) {
       fits(step);
+      const taken = dropRoot('/dropped');
+      if (!!taken !== (step === 'OMSI 2')) out.push(`${step}: a dropped folder is ${taken ? '' : 'not '}taken`);
+      await taken;
       const next = button('Next');
       if (!next || next.disabled) return [...out, `${step}: no way on`];
       next.click();
@@ -645,7 +649,7 @@ async function firstStart() {
     if (S.onboarding || document.querySelector('.fs') || S.page !== 'home') out.push('does not end on the Home page');
     if (S.settings.min_fps !== 45) out.push('the settings were not taken');
   } finally {
-    set({ ...saved, onboarding: false });
+    set({ ...saved, onboarding: false, rootLook: null, toasts: [] });
     await settle(200);
   }
   return out;
