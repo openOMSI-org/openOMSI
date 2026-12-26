@@ -382,6 +382,9 @@ pub(crate) struct ViewState {
     /// The bus as the free camera rides with it (the keys handed to the bus in the free
     /// view, #633): where it is drawn this frame, and where it was last frame.
     pub(crate) free_ride: FreeRide,
+    /// The AI vehicle the free camera follows (#5274), and its ride along with it.
+    pub(crate) follow: Option<u64>,
+    pub(crate) follow_ride: FreeRide,
     /// The player's flashlight is on (Alt+F, `flashlight` in keyboard.cfg's `[game]`): a lamp
     /// held at the eye that shines where the view looks, in every view.
     pub(crate) flashlight: bool,

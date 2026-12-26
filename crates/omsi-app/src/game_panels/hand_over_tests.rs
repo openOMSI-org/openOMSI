@@ -128,8 +128,8 @@ fn the_questions_speak_the_games_language() {
     crate::with_test_language("DEU", || {
         let panels = [
             panel(Offer::Trip, pal),
-            take_control::panel("x", pal),
-            remove_car::panel("x", pal),
+            take_control::panel("x", None, pal),
+            remove_car::panel("x", None, pal),
             move_here::panel(Default::default(), pal),
             view_editor::ViewEditor::default().panel_of(&values, pal),
         ];

@@ -2204,3 +2204,6 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "Поставете информационната лента, следващите спирки, кадрите в секунда и навигатора където искате и променете размера им"
 "Drag a panel to move it, pull its corner to resize it": "Плъзнете панел, за да го преместите, дръпнете ъгъла, за да промените размера"
 "Backspace: everything back in its place. Esc: done": "Backspace: всичко обратно на мястото си. Esc: готово"
+"Follow it": "Следвай го"
+"Stop following": "Спри следването"
+"The camera goes with this vehicle until you change the view": "Камерата върви с това превозно средство, докато не смените изгледа"

@@ -13,6 +13,7 @@ use omsi_ui::theme::Palette;
 
 mod bus_tiles;
 mod dest_form;
+mod follow_vehicle;
 pub(crate) mod hand_over;
 mod move_here;
 mod multiplayer;
@@ -356,8 +357,8 @@ impl crate::App {
                 self.menus
                     .game_panels
                     .take
-                    .and_then(|id| take_control::name_of(self, id))
-                    .map(|n| take_control::panel(&n, pal)),
+                    .and_then(|id| Some((take_control::name_of(self, id)?, id)))
+                    .map(|(n, id)| take_control::panel(&n, follow_vehicle::row(self, id), pal)),
             ),
             (
                 "give",
@@ -371,8 +372,8 @@ impl crate::App {
                 self.menus
                     .game_panels
                     .remove
-                    .and_then(|id| remove_car::name_of(self, id))
-                    .map(|n| remove_car::panel(&n, pal)),
+                    .and_then(|id| Some((remove_car::name_of(self, id)?, id)))
+                    .map(|(n, id)| remove_car::panel(&n, follow_vehicle::row(self, id), pal)),
             ),
             (
                 "radio",

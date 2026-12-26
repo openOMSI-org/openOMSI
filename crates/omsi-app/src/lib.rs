@@ -916,6 +916,8 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             eyes: Default::default(),
             ego: false,
             free_ride: Default::default(),
+            follow: None,
+            follow_ride: Default::default(),
             flashlight: false,
             flashlight_aim: None,
             in_cab: false,

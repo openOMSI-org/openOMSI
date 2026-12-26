@@ -5180,3 +5180,6 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "将信息栏、下一站列表、帧率和导航放到您想要的位置，并调整大小"
 "Drag a panel to move it, pull its corner to resize it": "拖动面板可移动，拉动边角可调整大小"
 "Backspace: everything back in its place. Esc: done": "Backspace：全部恢复原位。Esc：完成"
+"Follow it": "跟随它"
+"Stop following": "停止跟随"
+"The camera goes with this vehicle until you change the view": "镜头会跟着这辆车，直到您切换视角"

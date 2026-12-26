@@ -4001,3 +4001,6 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "Ақпарат жолағын, келесі аялдамаларды, кадр жиілігін және навигаторды қалаған жерге қойып, өлшемін өзгертіңіз"
 "Drag a panel to move it, pull its corner to resize it": "Жылжыту үшін панельді сүйреңіз, өлшемін өзгерту үшін бұрышынан тартыңыз"
 "Backspace: everything back in its place. Esc: done": "Backspace: бәрі орнына қайтады. Esc: дайын"
+"Follow it": "Соңынан еру"
+"Stop following": "Еруді тоқтату"
+"The camera goes with this vehicle until you change the view": "Көріністі ауыстырғанша камера осы көлікпен бірге жүреді"
