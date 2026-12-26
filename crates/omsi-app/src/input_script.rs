@@ -1552,6 +1552,10 @@ impl App {
 /// Write a vehicle's `[scripttexture]` images and `[texttexture]` pictures (with the text
 /// they show in the log) into `dir`, to check destination displays and the IBIS.
 pub(crate) fn dump_display_textures(vehicle: &omsi_sim::VehicleInstance, dir: &Path) {
+    if omsi_cfg::vfs::is_sealed(&vehicle.ty.def.path) {
+        log::warn!("display textures of a bus of an encrypted pack are not written out");
+        return;
+    }
     let _ = std::fs::create_dir_all(dir);
     for (i, st) in vehicle.host.script_textures.iter().enumerate() {
         let _ = image::save_buffer(

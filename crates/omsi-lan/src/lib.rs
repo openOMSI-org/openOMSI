@@ -36,6 +36,8 @@ pub mod server_cfg;
 pub mod spawn;
 pub mod sync;
 pub mod telling;
+#[cfg(test)]
+mod test_packs;
 pub mod walkers;
 
 use std::path::PathBuf;

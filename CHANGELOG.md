@@ -216,6 +216,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the push of any other collision and visible damage on both, more on the one that was run into. Only
   the driver who ran into the other loses points for it. For 10 seconds after you appear or are moved
   to another place nobody can hit you.
+- **Buses in publisher packs**: a player or AI bus can now come in a signed, and if the author
+  wants encrypted, pack. Put it in `Packs` with its licence file beside it and it is in the bus
+  list. Its files are never exported, sent to other players or copied into a map package, and it
+  never replaces a bus that is installed already. `omsi-pack build` makes such a pack.
+- **Publisher licences can be withdrawn**: a publisher can make each buyer's licence for a pack
+  withdrawable, with a small list server that runs on Cloudflare's free plan. A withdrawn licence
+  no longer opens its pack. Without a connection the pack keeps playing until the last list the
+  game saw expires (3 days by default), and a start never waits while that list is in date.
+  Other licences need no connection, as before.
 - **Quiet and busy days** (*Settings → Traffic*, off at first; *Set up my game* turns it on for
   *Relaxed* and *Realistic*): each start of the game has a quieter or a busier day, and rain or snow
   brings fewer cars and more people at the stops. There are never more cars than your traffic setting

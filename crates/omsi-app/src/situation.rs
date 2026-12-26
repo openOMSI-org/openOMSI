@@ -16,13 +16,22 @@ pub(crate) fn script_texture_dir(osn: &Path) -> PathBuf {
 
 /// Write the player's bus's script textures beside the situation `osn` was saved to.
 pub(crate) fn save_script_textures(osn: &Path, vehicle: &omsi_sim::VehicleInstance) {
-    let all: Vec<(&[u8], u32, u32)> = vehicle
-        .host
-        .script_textures
+    let all: Vec<(&[u8], u32, u32)> = saved_script_textures(vehicle)
         .iter()
         .map(|st| (&st.rgba[..], st.width, st.height))
         .collect();
     write_script_textures(osn, &all);
+}
+
+/// The script textures that may be written to disk: none of a bus of an encrypted pack,
+/// whose displays show the pack's pictures.
+pub(crate) fn saved_script_textures(
+    vehicle: &omsi_sim::VehicleInstance,
+) -> &[omsi_sim::scripttex::ScriptTexture] {
+    if omsi_cfg::vfs::is_sealed(&vehicle.ty.def.path) {
+        return &[];
+    }
+    &vehicle.host.script_textures
 }
 
 /// [`save_script_textures`] from the textures' pixels (rgba, width, height), in their order.

@@ -925,7 +925,8 @@ pub fn content_picture(rel: &str) -> Option<Vec<u8>> {
         return None;
     }
     let p = core::content_path(&rel).ok()?;
-    omsi_cfg::vfs::read(&p).ok()
+    // (the page may keep what it is given: nothing of an encrypted pack)
+    (!omsi_cfg::vfs::is_sealed(&p)).then(|| omsi_cfg::vfs::read(&p).ok())?
 }
 
 /// A value of the arguments (`null` when it is not there: an `Option` takes that as `None`).

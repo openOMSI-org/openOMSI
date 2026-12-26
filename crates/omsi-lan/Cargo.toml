@@ -49,6 +49,8 @@ windows = { workspace = true, features = ["Win32_Foundation", "Win32_Security", 
 
 
 [dev-dependencies]
+# (an encrypted pack to keep back: `tests/packs.rs` and `mods::guard`)
+omsi-pack = { path = "../omsi-pack" }
 # the tests: the box's picture (a mod archive is read in place with `zip`, a dependency for
 # `map_pack`'s archives)
 image.workspace = true
