@@ -225,6 +225,16 @@ impl Humans {
                     bus.set_engine_var(&format!("Till_Piece_{k}"), *n as f32);
                 }
             }
+        } else if bus.var("Till_Total").is_some_and(|v| v != 0.0) {
+            // (turned off during the drive: a mod's coin holder is empty)
+            bus.set_engine_var("Till_Total", 0.0);
+            let pieces = (0..).map(|k| format!("Till_Piece_{k}"));
+            for piece in pieces
+                .take_while(|p| bus.var(p).is_some())
+                .collect::<Vec<_>>()
+            {
+                bus.set_engine_var(&piece, 0.0);
+            }
         }
         let told = missing.map(|k| {
             let decimals = m
