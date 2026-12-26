@@ -302,9 +302,7 @@ impl PeopleSim {
                 }
                 Some(k)
             }
-            None => {
-                self.take_spot(stop, saved.person.carry)
-            }
+            None => self.take_spot(stop, saved.person.carry),
         };
         if let State::Pax(x) = &mut saved.person.state {
             x.task = Task::WaitingForBus;

@@ -497,14 +497,7 @@ impl PeopleSim {
         let p = self.pax_mut(i).unwrap();
         // (a wheelchair does not squeeze past anybody: it waits, and they make room)
         if block == PIECE_BEHIND && p.squeeze <= 0.0 {
-            // (never for good: some whose ways cross could wait for one another. A queue at the
-            // doors of a moving bus only waits)
-            if bn_in.is_none_or(|bn| bn.speed.abs() < pax_task::STANDS) {
-                p.jam += dt;
-            }
-            if p.jam > 6.0 {
-                block = 0;
-            }
+            block = wait_behind(p, bn_in, dt);
         } else if p.inside.is_some() && !wheelchair {
             block = squeeze_past(p, block, dt);
         } else {
@@ -787,6 +780,15 @@ impl PeopleSim {
 
 /// `Pax::block` of somebody who keeps the length of what they push off the one ahead.
 const PIECE_BEHIND: u8 = 4;
+
+/// Held up by the length of what they push, never for good: some whose ways cross could wait
+/// for one another. A queue at the doors of a moving bus only waits.
+fn wait_behind(p: &mut Pax, bus: Option<&BusNow>, dt: f32) -> u8 {
+    if bus.is_none_or(|bn| bn.speed.abs() < pax_task::STANDS) {
+        p.jam += dt;
+    }
+    if p.jam > 6.0 { 0 } else { PIECE_BEHIND }
+}
 
 /// Inside a bus, people going opposite ways along the aisle or the stairs stood face to face
 /// for good (the whole upper deck of a double-decker on its way out, the people coming up

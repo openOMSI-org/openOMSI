@@ -314,36 +314,35 @@ impl PeopleSim {
     /// The place in `bn` for `i`, who gets on, by what they carry; reserved.
     fn pick_place(&mut self, i: usize, bn: &BusNow, off: &[bool], short: bool) -> Option<usize> {
         let carry = self.people[i].carry;
-                        let place = if carry == Carry::Wheelchair {
-                            if !bn.cabin.accessible {
-                                None
-                            } else if bn.cabin.has_bay() {
-                                // the bay is the only place, with priority over a
-                                // pram riding in it: taken by another wheelchair
-                                // (or a pram with nowhere to go), they wait
-                                self.reserve_bay_priority(bn, off)
-                            } else {
-                                // no bay declared: the old standing place by a door
-                                self.reserve_room(carry, bn.id, &bn.cabin.seats, off, &bn.cabin)
-                            }
-                        } else if carry == Carry::Pram && bn.cabin.has_bay() {
-                            // a pram rides in the bay where one is declared, until a
-                            // wheelchair user needs it; taken, the standing place by
-                            // a door as before
-                            self.reserve_bay(bn.id, &bn.cabin.seats, off).or_else(|| {
-                                self.reserve_room(carry, bn.id, &bn.cabin.seats, off, &bn.cabin)
-                            })
-                        } else if carry.needs_space() {
-                            self.reserve_room(carry, bn.id, &bn.cabin.seats, off, &bn.cabin)
-                        } else if carry == Carry::Rollator {
-                            // a rollator is folded away beside a seat, not walked
-                            // down the aisle: a seat first, never the bay
-                            self.reserve_sitting(bn.id, &bn.cabin.seats, off)
-                        } else if short {
-                            self.reserve_by_a_door(bn.id, &bn.cabin.seats, off, &bn.cabin.exits)
-                        } else {
-                            None
-                        };
+        let place = if carry == Carry::Wheelchair {
+            if !bn.cabin.accessible {
+                None
+            } else if bn.cabin.has_bay() {
+                // the bay is the only place, with priority over a
+                // pram riding in it: taken by another wheelchair
+                // (or a pram with nowhere to go), they wait
+                self.reserve_bay_priority(bn, off)
+            } else {
+                // no bay declared: the old standing place by a door
+                self.reserve_room(carry, bn.id, &bn.cabin.seats, off, &bn.cabin)
+            }
+        } else if carry == Carry::Pram && bn.cabin.has_bay() {
+            // a pram rides in the bay where one is declared, until a
+            // wheelchair user needs it; taken, the standing place by
+            // a door as before
+            self.reserve_bay(bn.id, &bn.cabin.seats, off)
+                .or_else(|| self.reserve_room(carry, bn.id, &bn.cabin.seats, off, &bn.cabin))
+        } else if carry.needs_space() {
+            self.reserve_room(carry, bn.id, &bn.cabin.seats, off, &bn.cabin)
+        } else if carry == Carry::Rollator {
+            // a rollator is folded away beside a seat, not walked
+            // down the aisle: a seat first, never the bay
+            self.reserve_sitting(bn.id, &bn.cabin.seats, off)
+        } else if short {
+            self.reserve_by_a_door(bn.id, &bn.cabin.seats, off, &bn.cabin.exits)
+        } else {
+            None
+        };
         // a wheelchair needs a standing place: no room, it waits as for a full bus
         place.or_else(|| {
             let priority = self.wants_priority_seat(i);
