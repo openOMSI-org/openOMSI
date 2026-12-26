@@ -276,6 +276,11 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
                 t.ridden,
                 cx.common.settings.vol_ai,
             );
+        } else if view_due {
+            // (no sound device: nobody takes them)
+            for c in &mut t.cars {
+                c.vehicle.drop_fired_sounds();
+            }
         }
         cx.perf.profile.add(
             crate::profile_keys::ProfKey::TrafficAudio,
