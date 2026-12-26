@@ -48,6 +48,19 @@ pub(super) fn surface_rumble(surface: Option<u8>) -> f32 {
     }
 }
 
+/// A G27 or G29 on Windows turns against DirectInput's positive force (reported in #17, #520).
+/// Only a default, unlike the G923's flip: a direction the player saved stays as it is.
+pub(crate) fn starts_inverted(hardware_id: Option<(u16, u16)>) -> bool {
+    cfg!(windows) && matches!(hardware_id, Some((0x046D, 0xC29B | 0xC24F | 0xC260)))
+}
+
+impl super::Connected {
+    /// Whether its force feedback is inverted until the player saves a direction.
+    pub fn ff_starts_inverted(&self) -> bool {
+        starts_inverted(self.hardware_id)
+    }
+}
+
 /// How long (s) a jolt's or a script's vibration eases away once it stops, unless the
 /// settings say otherwise (`ff_fade`).
 pub(super) const FF_FADE: f32 = 0.28;

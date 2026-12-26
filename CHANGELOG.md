@@ -568,6 +568,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the pool in front of your bus no longer swells and fades every ten metres of a straight road, and
   buses with the lamp at their very front (Mercedes C2, Volvo 7900, MAN Lion's City) no longer have
   a dark road right ahead of them.
+- **Logitech G27 and G29 on Windows: force feedback pushes the right way without a setting.** These
+  wheels were reported to push away from the middle until *Invert force feedback* was switched on;
+  it is now on for them by default. A direction you already saved for the wheel, and *Invert force
+  feedback by default*, stay as they are.
 - **Shadows inside the bus with DLSS, FSR 3 or MetalFX** and ray tracing: the floor, the seats and
   other parts behind a window pane keep their fine shadows, instead of losing them or getting coarse
   ones from some views (#3809).
