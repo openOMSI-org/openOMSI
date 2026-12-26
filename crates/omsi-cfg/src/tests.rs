@@ -153,6 +153,38 @@ fn own_inputs_outlive_the_program_folder() {
 }
 
 #[test]
+fn a_chosen_content_folder_starts_with_the_controls_in_use() {
+    let t = std::env::temp_dir().join(format!("omsi-chosen-inputs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&t);
+    let (user, own) = (t.join("user"), t.join("chosen").join("Inputs"));
+    std::fs::create_dir_all(user.join("profiles").join("Wheel")).unwrap();
+    std::fs::write(user.join("gamectrler.cfg"), b"wheel").unwrap();
+    std::fs::write(user.join("keyboard.cfg"), b"keys").unwrap();
+    std::fs::write(user.join("button_slots.cfg"), b"slots").unwrap();
+    std::fs::write(user.join("profiles.json"), b"{}").unwrap();
+    let profile = Path::new("profiles").join("Wheel").join("gamectrler.cfg");
+    std::fs::write(user.join(&profile), b"profile").unwrap();
+    let from = [user.clone(), t.join("none")];
+    let read = |p: &Path| std::fs::read(own.join(p)).unwrap();
+
+    adopt_inputs_folder(&own, &from);
+    assert_eq!(read(Path::new("gamectrler.cfg")), b"wheel");
+    assert_eq!(read(Path::new("keyboard.cfg")), b"keys");
+    assert_eq!(read(Path::new("button_slots.cfg")), b"slots");
+    assert_eq!(read(Path::new("profiles.json")), b"{}");
+    assert_eq!(read(&profile), b"profile");
+
+    std::fs::remove_dir_all(&own).unwrap();
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::write(own.join("keyboard.cfg"), b"kept").unwrap();
+    adopt_inputs_folder(&own, &from);
+    assert_eq!(read(Path::new("keyboard.cfg")), b"kept");
+    assert_eq!(read(Path::new("gamectrler.cfg")), b"wheel");
+    assert!(!own.join("profiles.json").exists());
+    std::fs::remove_dir_all(&t).unwrap();
+}
+
+#[test]
 fn keywords() {
     assert_eq!(keyword_of("[mesh]"), Some("mesh"));
     assert_eq!(keyword_of("\t[mesh]"), None);

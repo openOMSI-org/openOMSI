@@ -1238,13 +1238,16 @@ pub fn input_in_use(name: &str) -> Option<PathBuf> {
 }
 
 pub fn adopt_own_inputs(previous_program: Option<&Path>) {
-    if folders::content_override().is_some() {
-        return;
-    }
-    let home = folders::user_dir().map(|d| d.join("content"));
     let here = std::env::current_exe()
         .ok()
         .and_then(|e| content_folder_of_program(&e));
+    if let Some(chosen) = folders::content_override() {
+        let dirs = [folders::user_dir(), here].into_iter().flatten();
+        let from: Vec<PathBuf> = dirs.map(|d| d.join("Inputs")).collect();
+        adopt_inputs_folder(&chosen.join("Inputs"), &from);
+        return;
+    }
+    let home = folders::user_dir().map(|d| d.join("content"));
     for name in OWN_INPUTS {
         let Some(own) = own_input(name).filter(|p| !p.exists()) else {
             continue;
@@ -1260,6 +1263,35 @@ pub fn adopt_own_inputs(previous_program: Option<&Path>) {
         dirs.extend(here.as_deref().map(sibling_installs).unwrap_or_default());
         if let Some(found) = newest(dirs.iter().map(|d| Some(d.join("Inputs").join(name)))) {
             adopt_input(&own, &found);
+        }
+    }
+}
+
+/// A content folder chosen later starts with the controls used until then, profiles included.
+fn adopt_inputs_folder(own: &Path, from: &[PathBuf]) {
+    // (first, and only into a folder without controls: a profile there would be saved over
+    // with the ones in use at the next switch)
+    if !OWN_INPUTS.iter().any(|n| own.join(n).exists())
+        && let Some(old) = from.iter().find(|d| d.join("profiles.json").is_file())
+    {
+        for profile in std::fs::read_dir(old.join("profiles"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let to = own.join("profiles").join(profile.file_name());
+            for name in OWN_INPUTS {
+                let file = profile.path().join(name);
+                if file.is_file() {
+                    adopt_input(&to.join(name), &file);
+                }
+            }
+        }
+        adopt_input(&own.join("profiles.json"), &old.join("profiles.json"));
+    }
+    for name in OWN_INPUTS.into_iter().chain(["button_slots.cfg"]) {
+        if let Some(found) = newest(from.iter().map(|d| Some(d.join(name)))) {
+            adopt_input(&own.join(name), &found);
         }
     }
 }
