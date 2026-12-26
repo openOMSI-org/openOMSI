@@ -2167,6 +2167,7 @@ fn flares_show_through_the_glass_of_the_vehicle_the_camera_is_in() {
 }
 
 // (the rest of the renderer's tests, in a file of their own for the size budget)
+mod adaptive_modes;
 mod bundles;
 mod coplanar;
 mod dry_shading;
@@ -2180,6 +2181,7 @@ mod light;
 mod light_grid;
 mod light_maps;
 mod long_road;
+mod mirror_level;
 mod more;
 mod night_coverage;
 mod own_light;
@@ -2197,5 +2199,3 @@ mod vehicle_surfaces;
 mod xr_culling;
 mod xr_diagnostics;
 mod xr_targets;
-
-mod adaptive_modes;

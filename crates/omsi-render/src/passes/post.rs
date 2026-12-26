@@ -30,17 +30,24 @@ impl Renderer {
         // adaptation to it is the light model's already: lifted by the meter on top, a
         // lamp-lit street came out most of a stop brighter than any eye sees it)
         let mut m = meter_tuning();
-        let after_sunset = self.sky.sky_state.as_ref().map_or(0.0, |st| {
-            ((0.052 - st.input.sun_dir.normalize_or_zero().z) / 0.157).clamp(0.0, 1.0)
-        });
+        let after_sunset = self
+            .sky
+            .sky_state
+            .as_ref()
+            .map_or(0.0, |st| crate::lighting::after_sunset(st.input.sun_dir));
         let (brighten, shortfall_gain) = shortfall_adaptation(
             self.tone.exposure.unwrap_or(0.0) / std::f32::consts::LN_2,
             m[3],
             m[0],
         );
         m[3] = brighten;
+        // (a mirror's is the natural one, 1, which its glass undoes: see `mirror_level`)
+        let tone_mapping = match f.exclude_texture {
+            Some(_) => 1.0,
+            None => lighting.tone_mapping,
+        };
         let mut grade = crate::lighting::color_grade(lighting)
-            .uniform(crate::lighting::tone_curve_choice(lighting.tone_mapping));
+            .uniform(crate::lighting::tone_curve_choice(tone_mapping));
         grade[0][3] *= lighting.colour_saturation.clamp(0.0, 2.0);
         grade[2][3] = crate::lighting::grade_strength(lighting);
         let pu = PostUniform {

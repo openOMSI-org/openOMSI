@@ -310,7 +310,12 @@ pub(crate) fn backend_order() -> Vec<GraphicsApi> {
     let wanted = if settings.vr_requested() {
         "dx12".to_owned()
     } else if let Some(t) = settings.temporal_upscaling().filter(|_| omsi_cfg::flags::OMSI_BACKEND.var().is_none()) {
-        omsi_cfg::upscaler_files::first_api(&chosen, t.upscaler.as_str(), &omsi_cfg::upscaler_files::program_dir()).to_owned()
+        omsi_cfg::upscaler_files::startup_api(
+            &chosen,
+            t.upscaler.as_str(),
+            settings.frame_generation_kind().is_some(),
+            &omsi_cfg::upscaler_files::program_dir(),
+        ).to_owned()
     } else {
         chosen
     };

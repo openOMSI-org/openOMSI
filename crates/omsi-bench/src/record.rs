@@ -30,6 +30,8 @@ pub struct Where {
     pub ai: usize,
     pub people: usize,
     pub tiles: usize,
+    /// Provider and input resolution at the end of the sample, after any fallback.
+    pub fsr: Option<(&'static str, (u32, u32))>,
 }
 
 /// The seconds a line is gathered over.
@@ -160,6 +162,9 @@ impl BenchLog {
             "position": place.position, "ai": place.ai, "people": place.people,
             "tiles": place.tiles,
         });
+        if let Some((provider, input)) = place.fsr {
+            line["fsr"] = json!({ "provider": provider, "input": input });
+        }
         if let Some(file) = self.file.clone() {
             if let Err(e) = append(&file, &line) {
                 self.fail(&format!("{}: {e}", file.display()));

@@ -7,6 +7,7 @@ fn the_settings_words_read_back() {
     for u in [
         TemporalUpscaler::Dlss,
         TemporalUpscaler::Fsr3,
+        TemporalUpscaler::Fsr4,
         TemporalUpscaler::MetalFx,
     ] {
         assert_eq!(TemporalUpscaler::parse(u.as_str()), Some(u));

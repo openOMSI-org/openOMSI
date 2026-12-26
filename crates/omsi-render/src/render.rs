@@ -1098,6 +1098,7 @@ impl Renderer {
             }
         }
         if f.rt_frame {
+            self.encode_rt_whole_depth(depth, scene, &f, &plan, &mut timers);
             self.encode_ray_tracing(depth, scene, timers.set.as_ref(), &mut timers.timed);
         }
         self.encode_sky_cube(depth, scene, &f, probe_redraw, &mut timers);

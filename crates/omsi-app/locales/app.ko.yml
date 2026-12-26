@@ -2960,7 +2960,7 @@
 "Native keeps the window's resolution and only smooths the edges; the lower the quality, the smaller the picture is drawn and the higher the frame rate": "네이티브는 창 해상도를 유지하고 가장자리만 부드럽게 합니다. 품질이 낮을수록 그림이 작게 그려지고 프레임 속도가 높아집니다"
 "Frame generation": "프레임 생성"
 "Shows a generated frame between every two drawn ones: smoother motion for a little more input lag. Needs Apple MetalFX upscaling and works best from 30 drawn frames a second; with V-sync the game draws half the display's rate": "그려진 두 프레임 사이마다 생성된 프레임을 하나 표시합니다. 입력 지연이 조금 늘어나는 대신 움직임이 더 부드러워집니다. Apple MetalFX 업스케일링이 필요하며 초당 30프레임 이상 그려질 때 가장 잘 작동합니다. V-sync를 켜면 게임은 디스플레이 주사율의 절반만 그립니다"
-"Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start": "표준 Catmull-Rom 또는 AMD FSR 1은 바로 바뀝니다. NVIDIA DLSS 또는 AMD FSR 3는 다음 시작부터 DirectX 12 또는 Vulkan에서 안티앨리어싱과 렌더 배율을 대신합니다"
+"Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 / 4 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start. FSR 4 looks better, FSR 3 is faster": "표준 Catmull-Rom 또는 AMD FSR 1은 바로 바뀝니다. NVIDIA DLSS 또는 AMD FSR 3 / 4는 다음 시작부터 DirectX 12 또는 Vulkan에서 안티앨리어싱과 렌더 배율을 대신합니다. FSR 4는 화질이 더 좋고 FSR 3은 더 빠릅니다"
 "Standard Catmull-Rom or AMD FSR 1 change at once; Apple MetalFX takes the place of the anti-aliasing and the render scale, from the next start": "표준 Catmull-Rom 또는 AMD FSR 1은 바로 바뀝니다. Apple MetalFX는 다음 시작부터 안티앨리어싱과 렌더 배율을 대신합니다"
 "Putting the poles on the wire": "집전봉을 가선에 올리는 중"
 "Taking the poles down": "집전봉을 내리는 중"

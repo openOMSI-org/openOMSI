@@ -10,13 +10,16 @@ Choose the mode in **Settings → Graphics → Graphics** (`graphics` in `settin
 
 | Mode | What it draws |
 | --- | --- |
-| **Vanilla** (`vanilla`) | as OMSI 2 draws it by default: sun shadows off, no ambient occlusion, detail grain, snow cover or rain drops of openOMSI's own |
+| **Vanilla** (`vanilla`) | as OMSI 2 draws it by default, with a finer sky: sun shadows off, no ambient occlusion, detail grain, snow cover or rain drops of openOMSI's own |
 | **Vanilla+** (`vanilla_plus`, default) | the same renderer with those extras |
 | **Enhanced** (`enhanced`) | openOMSI's physically based renderer |
 | **Enhanced + Real-Time Ray Tracing** | Enhanced with hardware ray tracing (the old name: Enhanced+) |
 
 `--enhanced` and `--enhanced-plus` choose a mode for one game from the command line. A settings
 file with `graphics=enhanced_plus` reads as Enhanced with ray tracing on.
+
+Vanilla and Vanilla+ show OMSI 2's own sky and cloud pictures, but light the clouds better than
+OMSI 2 (white in the sun, pink at sunset, frayed edges) and add stars on clear nights.
 
 Vanilla and Vanilla+ draw the sun's glow as OMSI 2 does with *Sun glow* on: a glow and a star
 round the sun, over the whole picture, while the sun is in sight. A building, a tree, a vehicle
@@ -144,6 +147,12 @@ only comes with *Beautiful*:
 | Smooth | the screen's, at most 100 fps (60 on a phone) | 60 fps |
 
 These are aims, not promises: the map, the bus, the traffic and the weather all count.
+
+Where FSR 3 or MetalFX is available, the setup turns it on at *Quality* if that reaches a higher
+preset from Low or Medium, or ray tracing with *Beautiful*, and off again when it is no longer
+needed. It leaves DLSS, FSR 4 and FSR 1 as you chose them, and does nothing about upscaling in VR or
+on three screens. Upscaling starts with the next start of the game. The very first start of the game
+never turns it on.
 
 The next drive then checks the real frame rate, as *Optimise for my PC* does. **Restore my previous
 settings** beside it brings every setting back. Asked again later, it also goes by the frame rates
@@ -311,10 +320,11 @@ Upscaling** (`upscaler`):
 | **Standard (Catmull-Rom)** (`default`) | everywhere | at once, with the render scale |
 | **AMD FSR 1** (`fsr1`) | everywhere | at once; *FSR quality* and *FSR sharpness* |
 | **NVIDIA DLSS** (`dlss`) | Windows, NVIDIA RTX, DirectX 12 or Vulkan | next start |
+| **AMD FSR 4** (`fsr4`) | Windows, Radeon RX 6000 and newer and some Ryzen AI chips, DirectX 12 or Vulkan | next start |
 | **AMD FSR 3** (`fsr3`) | Windows, any card, DirectX 12 or Vulkan | next start |
 | **Apple MetalFX** (`metalfx`) | Mac with Apple silicon, macOS 13+ | next start |
 
-The temporal upscalers (DLSS, FSR 3, MetalFX) use the last frames and take the place of the
+The temporal upscalers (DLSS, FSR 3 and 4, MetalFX) use the last frames and take the place of the
 anti-aliasing and the render scale. Set them with **Upscaling quality** (`upscale_quality`):
 *Native* (only smooths edges), *Quality*, *Balanced*, *Performance*, *Ultra performance*. They are
 not used with a headset or a triple screen. Where one cannot start, `game.log` says why and the
@@ -335,7 +345,31 @@ checks its SHA-256 and each DLL's NVIDIA signature, and installs only `sl.interp
 `sl.common.dll`, `sl.dlss.dll`, `nvngx_dlss.dll` and their licences. It then restarts to show
 DLSS. NVIDIA's runtime still checks the card and driver when it starts.
 
-### AMD FSR 3
+### AMD FSR 3 and FSR 4
+
+FSR 4 rebuilds the picture with a neural network: it is steadier and keeps more detail than FSR 3,
+and takes more of the graphics card's time for it. Choose FSR 3 when the frame rate matters more.
+
+FSR 4 is offered on the cards AMD lists: Radeon RX 6000 and newer, and the Radeon 880M, 890M and
+8000S of the Ryzen AI chips. AMD's runtime has the last word when the game starts: where FSR 4
+cannot run, FSR 3 takes its place. The frame rate's corner names the one that runs, and `game.log`
+gives its exact version (`FSR upscaling: 4.1.2 for 2560x1440`). A newer FSR 4 in AMD's driver is
+used by itself. FSR 3 stays FSR 3 on every card.
+
+With both FSR backends installed, **Automatic** follows the usual Radeon choice of
+[graphics API](#graphics-api). Frame generation needs DirectX 12.
+
+For a 60 fps target, start with *Quality*, set **Minimum frame rate** to 60 and leave
+**Lighten the picture when the card is slow** on. If the graphics card falls behind while
+driving, the game tries *Balanced* and then *Performance*. At *Balanced* it can try
+*Performance* directly. It measures the gain and restores quality when there is room.
+Only the 3D scene changes size. The HUD stays at the window resolution and the saved
+preset stays as chosen.
+
+These FSR steps are skipped with frame generation, a fixed-scale override or a CPU
+bottleneck. *Native* and *Ultra performance* remain manual choices. For a fixed FSR
+quality, turn off **Minimum frame rate**. A busy simulation can limit the frame rate
+even at the lowest resolution.
 
 The Windows x64 package includes AMD's four FidelityFX SDK 2.4.0 DLLs, which AMD's licence lists
 as MIT-licensed. FSR 3 is offered on any vendor's card where the runtime supports it.
@@ -345,8 +379,8 @@ as MIT-licensed. FSR 3 is offered on any vendor's card where the runtime support
 openOMSI's own source, DLSS and FSR integration included, is AGPLv3. NVIDIA's and AMD's
 binaries keep their own licences; installing NVIDIA's DLLs yourself gives you only the rights
 NVIDIA grants. Details: [Upscaler licensing](UPSCALER_THIRD_PARTY_LICENSING.md)
-and [NVIDIA DLL license scope](NVIDIA_DLL_LICENSE_SCOPE.md). DLSS and FSR 3 still need testing
-on more graphics cards; see [Testing DLSS and FSR 3](UPSCALING_TESTS.md).
+and [NVIDIA DLL license scope](NVIDIA_DLL_LICENSE_SCOPE.md). For the hardware test plan, see
+[Testing DLSS and FSR 3 and 4](UPSCALING_TESTS.md).
 
 ### Apple MetalFX
 

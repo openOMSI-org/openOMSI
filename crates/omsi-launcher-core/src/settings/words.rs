@@ -38,6 +38,7 @@ pub fn upscaler_word(s: &str) -> &'static str {
         "fsr1" => "fsr1",
         "dlss" => "dlss",
         "fsr3" => "fsr3",
+        "fsr4" => "fsr4",
         "metalfx" => "metalfx",
         _ => "default",
     }

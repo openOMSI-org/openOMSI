@@ -181,10 +181,10 @@ impl Renderer {
         );
         let options = gpu_memory::lighter_picture(&info, vram, options);
         // Temporal upscaling replaces MSAA. DLSS on Vulkan starts Streamline now so the
-        // device can be made with the runtime's required extensions.
+        // device can be made with the runtime's required extensions; FSR 4 has its own.
         let temporal = upscaler_device::usable(options.temporal, &info);
-        let (temporal, dlss_extensions) =
-            upscaler_device::dlss_vulkan(temporal, &adapter, &info, surface.is_some());
+        let (temporal, upscaler_extensions) =
+            upscaler_device::vulkan_extensions(temporal, &adapter, &info, surface.is_some());
         let options = match temporal {
             Some(t) => RenderOptions {
                 msaa: 1,
@@ -227,7 +227,7 @@ impl Renderer {
         device_selection::select_array_path(&adapter, &limits, &info);
         log_adapter_capabilities(&adapter, &info);
         log_opening_device(&info, required_features, &limits);
-        let desc = wgpu::DeviceDescriptor {
+        let mut desc = wgpu::DeviceDescriptor {
             label: Some("omsi"),
             required_features,
             required_limits: limits,
@@ -240,8 +240,10 @@ impl Renderer {
             // textures and buffers and paged, #2295. A few hundred blocks are well under
             // a driver's allocation limit, NVIDIA's 4096.)
             memory_hints: wgpu::MemoryHints::MemoryUsage,
-            // (the ray queries are still an experimental feature of wgpu)
-            experimental_features: if ray_query {
+            // (the ray queries and FSR 4's matrices are still experimental features of wgpu)
+            experimental_features: if ray_query
+                || required_features.contains(wgpu::Features::EXPERIMENTAL_COOPERATIVE_MATRIX)
+            {
                 unsafe { wgpu::ExperimentalFeatures::enabled() }
             } else {
                 wgpu::ExperimentalFeatures::disabled()
@@ -249,15 +251,14 @@ impl Renderer {
             ..Default::default()
         };
         let mut options = options;
-        let made = dlss_extensions.and_then(|extensions| {
+        let made = upscaler_extensions.and_then(|extensions| {
             match upscaler_device::open_with(&adapter, &desc, extensions) {
                 Ok(made) => Some(made),
                 Err(e) => {
-                    // (the device as wgpu makes it, DLSS off: better than no picture)
-                    crate::temporal::dlss_vulkan_abandon();
-                    log::warn!("dlss upscaling is off: {e:#}");
-                    options.temporal = None;
-                    options.msaa = options.msaa_fallback.max(1);
+                    options = upscaler_device::without_extensions(options, &e);
+                    // The plain device for FSR 3 needs no cooperative matrices either.
+                    desc.required_features
+                        .remove(wgpu::Features::EXPERIMENTAL_COOPERATIVE_MATRIX);
                     None
                 }
             }
@@ -580,13 +581,16 @@ fn device_features(
                     | wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES);
         }
     }
-    // (FSR 3 on Vulkan picks its 16 bit shaders by what the card has, not what the device enabled)
-    if info.backend == wgpu::Backend::Vulkan
-        && options
-            .temporal
-            .is_some_and(|t| t.upscaler == crate::temporal::TemporalUpscaler::Fsr3)
+    // (FSR on Vulkan picks its shaders by what the card has, not what the device enabled)
+    if let Some(t) = options
+        .temporal
+        .filter(|t| t.upscaler.is_fsr() && info.backend == wgpu::Backend::Vulkan)
     {
         required_features |= adapter.features() & wgpu::Features::SHADER_F16;
+        if t.upscaler == crate::temporal::TemporalUpscaler::Fsr4 {
+            required_features |=
+                adapter.features() & wgpu::Features::EXPERIMENTAL_COOPERATIVE_MATRIX;
+        }
     }
     // DXT stays compressed where supported, as do suitable ASTC/ETC2 KTX files on Android.
     // Keep the existing force-RGBA override and GPU texture compression setting.
@@ -736,6 +740,10 @@ impl Opened {
         // process a shared one asked another's)
         if let Ok(r) = made.as_mut() {
             r.adapter = Some(adapter.clone());
+            r.vulkan_for_fsr4 = info.backend == wgpu::Backend::Vulkan
+                && options
+                    .temporal
+                    .is_some_and(|t| t.upscaler == crate::TemporalUpscaler::Fsr4);
         }
         // A driver whose shader compiler fails on a pipeline answers "out of memory" or an
         // unknown error, and wgpu takes that as the device lost: on phones (Adreno, Mali)
@@ -1223,6 +1231,7 @@ impl Renderer {
             temporal: None,
             temporal_failed: false,
             temporal_window: false,
+            vulkan_for_fsr4: false,
             nightmap_glow: 0.0,
             temporal_kept: None,
             upscaler_retry: None,

@@ -212,6 +212,23 @@ fn display_level(t: vec3<f32>) -> vec3<f32> {
     return x + 0.04 * smoothstep(vec3<f32>(0.0), vec3<f32>(0.08), x);
 }
 
+// A mirror's picture as the light it shows: it went through the tone curve and the metering when
+// it was drawn, both are undone here (the inverse of post.wgsl `natural_tone`), so that the
+// window's own pass leaves the street in the mirror as bright as the street beside it.
+fn mirror_level(t: vec3<f32>) -> vec3<f32> {
+    let peak = max(t.r, max(t.g, t.b));
+    let under = 0.66 - 0.34 * log(max(1.0 - max(peak - 0.66, 0.0) / 0.34, 0.05));
+    let y = t * (under / max(peak, 0.66));
+    let c = max(enh.glass_ext.y, 0.5);
+    let toe = 0.75 * max(c - 1.0, 0.0);
+    let e = log2(y / 0.18 + vec3<f32>(1e-7));
+    let eased = -2.0 * e / (vec3<f32>(c) + sqrt(max(vec3<f32>(c * c) + toe * e, vec3<f32>(0.0))));
+    let deep = -(e + vec3<f32>(toe)) / (c - toe);
+    let dark = select(eased, deep, e < vec3<f32>(toe - 2.0 * c));
+    let u = select(-dark, e / c, e > vec3<f32>(0.0));
+    return 0.18 * exp2(u) / max(enh.glass_ext.x, 1e-3);
+}
+
 // [matl_glow] (see MaterialExtra::glow): the material is its own light. `buv` is where its
 // mask is read (the light map's own coordinate, the slot it rides in) and `col` the colour
 // the light is drawn in - the material's own, so a destination panel keeps the colour its
