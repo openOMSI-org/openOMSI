@@ -37,7 +37,8 @@ pub(super) fn bones(
     st: &mut PersonView,
     dt: f32,
     world: &World,
-    buses: &HashMap<BusId, &omsi_sim::people::cabin::BusNow>,
+    buses: &HashMap<BusId, &BusNow>,
+    all_buses: &[BusNow],
 ) -> [Affine3A; SLOTS] {
     let (origin, heading, frame) = match p.place {
         Place::Ground => (p.position, p.heading, 0),
@@ -185,7 +186,7 @@ pub(super) fn bones(
     // OMSI_TRACE_PAX records the deformed ankles rather than the untouched spawn markers.
     st.ankles = posed.ankle;
     // (before the phone or book is put in the hand)
-    keep_seated_arms_inside(p, ty, st.glide, buses, &mut posed.bones);
+    keep_seated_arms_inside(p, ty, st.glide, all_buses, &mut posed.bones);
     st.worn.look_at(p.id, ty, pose, &posed.bones);
     posed.bones
 }
@@ -216,18 +217,18 @@ fn seat_backs(bus: &BusNow, at: Vec3, heading: f64) -> impl Iterator<Item = Vec3
 const ARM_FROM_SIDE: f32 = 0.10;
 
 /// A passenger's arms kept inside the bus they sit in (`hold_arms_inside`), in both animation
-/// styles.
+/// styles. `buses`: the frame's own list, as the map of them is empty in the original style.
 pub(super) fn keep_seated_arms_inside(
     p: &PersonFrame,
     ty: &omsi_sim::human::HumanType,
     glide: Vec3,
-    buses: &HashMap<BusId, &omsi_sim::people::cabin::BusNow>,
+    buses: &[BusNow],
     bones: &mut [Affine3A; SLOTS],
 ) {
     let (Place::Bus(id, at), omsi_sim::human::Activity::Sit) = (p.place, p.facts.activity) else {
         return;
     };
-    let Some(bus) = buses.get(&id) else {
+    let Some(bus) = buses.iter().find(|b| b.id == id) else {
         return;
     };
     // (the section they sit in: a trailer has a box of its own)
