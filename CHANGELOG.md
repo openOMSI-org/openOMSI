@@ -319,6 +319,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Clean wiper blades in the rain**: the drops on the glass before a wiper no longer show as white
+  specks on the black blade, and the edge of the wiped field is smooth instead of stepped.
 - **Change of driver during a run**: the comfort and ticket selling marks of the second driver's run
   no longer include the first driver's passengers.
 - **Phones and tablets: a drive is no longer lost when the system closes openOMSI in the background**:

@@ -573,6 +573,22 @@ fn glass_water(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>, water: f32, t: 
     return g;
 }
 
+// How far what the depth prepass has at `uv` lies beyond the glass at `world`: 0 on the pane
+// or in front of it, 1 from some 40 cm behind it on.
+fn beyond_glass(uv: vec2<f32>, world: vec3<f32>) -> f32 {
+    let size = vec2<f32>(textureDimensions(t_ao));
+    let z = textureLoad(t_ao, min(vec2<i32>(uv * size), vec2<i32>(size) - vec2<i32>(1)), 0).g;
+    let zg = (camera.view_proj * vec4<f32>(world, 1.0)).w;
+    return select(smoothstep(zg + 0.05, zg + 0.4, z), 1.0, z <= 0.0);
+}
+
+// The furthest across the screen a drop looks aside, in its own radii (`size_px`) and pixels.
+// Without the depth prepass (Vanilla, OpenGL, a slow card) nothing tells a wiper from the
+// street, and only a short way keeps the sky off the black blade.
+fn drop_reach(size_px: f32, height: f32) -> f32 {
+    return clamp(size_px * select(1.5, 6.0, camera.clouds.w > 0.5), 3.0, height * 0.025);
+}
+
 // The picture behind the glass (`glass_mips.rs`, pre-exposed radiance) at `uv`, blurred to
 // level `lod`: five reads round the point a texel of that level apart, so the small levels'
 // texels do not show as blocks when they are spread over many pixels. (Through `s_ao`, a

@@ -66,18 +66,15 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
             // test below kept it off - which a slow card runs without, the frame rate
             // governor having turned the ambient occlusion off: the drops came out black)
             var shift = -o * dims;
-            let most = clamp(g.size_px * 6.0, 3.0, dims.y * 0.025);
+            let most = drop_reach(g.size_px, dims.y);
             shift = shift * min(1.0, most / max(length(shift), 1e-4));
             var uv = clamp(uv0 + shift / dims, vec2<f32>(0.001), vec2<f32>(0.999));
             // (only what lies beyond the glass: where the bent way lands on the cab's own
             // dashboard or pillar, in front of the pane, the drop shows what is straight
-            // behind it instead)
+            // behind it instead; so does a drop before a wiper lying against the glass, which
+            // the sky beside the black blade filled with white specks)
             if (camera.clouds.w > 0.5 && camera.clouds.w < 1.5) {
-                let asz = vec2<f32>(textureDimensions(t_ao));
-                let z = textureLoad(t_ao, min(vec2<i32>(uv * asz), vec2<i32>(asz) - vec2<i32>(1)), 0).g;
-                let zg = (camera.view_proj * vec4<f32>(in.world, 1.0)).w;
-                let beyond = select(smoothstep(zg + 0.05, zg + 0.4, z), 1.0, z <= 0.0);
-                uv = mix(uv0, uv, beyond);
+                uv = mix(uv0, uv, min(beyond_glass(uv, in.world), beyond_glass(uv0, in.world)));
             }
             seen = finite_or(glass_blur(uv, 0.8 + 1.5 * g.mist), behind);
         }
