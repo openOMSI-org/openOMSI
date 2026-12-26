@@ -1,6 +1,5 @@
 use super::*;
 use crate::passes::glass_picture_needed;
-
 mod classic_spot;
 mod depth_metadata;
 mod freetex_reload;
