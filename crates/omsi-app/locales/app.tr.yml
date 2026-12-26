@@ -3910,3 +3910,5 @@
 "Best mark per line and tour": "Hat ve sefer turu başına en iyi puan"
 "Marks of the last trips": "Son seferlerin puanları"
 "Mark": "Puan"
+"The copy takes about {size}, more with add-ons.": "Kopya yaklaşık {size} yer kaplar, eklentilerle daha fazla."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "OMSI 2 için yeterli boş alan yok. Kopyalamadan önce en az {size} daha boşaltın."

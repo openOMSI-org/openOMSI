@@ -3898,3 +3898,5 @@
 "Best mark per line and tour": "Legjobb értékelés járatonként és fordánként"
 "Marks of the last trips": "A legutóbbi menetek értékelése"
 "Mark": "Értékelés"
+"The copy takes about {size}, more with add-ons.": "A másolat kb. {size} helyet foglal, kiegészítőkkel többet."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Nincs elég szabad hely az OMSI 2-höz. Másolás előtt szabadíts fel még legalább {size} helyet."

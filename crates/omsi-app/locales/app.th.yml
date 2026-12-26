@@ -3607,3 +3607,5 @@
 "Best mark per line and tour": "คะแนนดีที่สุดของแต่ละสายและรอบเดินรถ"
 "Marks of the last trips": "คะแนนของเที่ยวล่าสุด"
 "Mark": "คะแนน"
+"The copy takes about {size}, more with add-ons.": "สำเนาใช้พื้นที่ประมาณ {size} และมากกว่านั้นหากมีส่วนเสริม"
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "พื้นที่ว่างไม่พอสำหรับ OMSI 2 โปรดเพิ่มพื้นที่ว่างอีกอย่างน้อย {size} ก่อนคัดลอก"

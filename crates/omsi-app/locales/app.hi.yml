@@ -3897,3 +3897,5 @@
 "Best mark per line and tour": "हर लाइन और टूर का सर्वश्रेष्ठ अंक"
 "Marks of the last trips": "पिछली यात्राओं के अंक"
 "Mark": "अंक"
+"The copy takes about {size}, more with add-ons.": "कॉपी लगभग {size} लेती है, ऐड-ऑन के साथ ज़्यादा।"
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "OMSI 2 के लिए खाली जगह कम है। कॉपी करने से पहले कम से कम {size} और खाली करें।"

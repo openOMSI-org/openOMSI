@@ -3895,3 +3895,5 @@
 "Best mark per line and tour": "Желі мен рейстер тізбегі бойынша ең үздік баға"
 "Marks of the last trips": "Соңғы рейстердің бағалары"
 "Mark": "Баға"
+"The copy takes about {size}, more with add-ons.": "Көшірме шамамен {size} орын алады, қосымшалармен көбірек."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "OMSI 2 үшін бос орын жеткіліксіз. Көшірмес бұрын тағы кемінде {size} босатыңыз."
