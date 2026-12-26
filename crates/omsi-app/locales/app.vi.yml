@@ -3433,6 +3433,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Trên đường mỗi chiều một làn, xe phía sau xe buýt chạy chậm sẽ vượt khi phía đối diện trống đủ lâu. Tắt: xe chờ đến khi xe buýt dừng"
 "AI bus drivers greet you": "Tài xế xe buýt AI chào bạn"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Tài xế các xe buýt theo lịch trình chạy ngược chiều giơ tay chào khi gặp bạn; không phải tài xế nào cũng làm vậy"
+"Quiet and busy days": "Ngày vắng và ngày đông"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "Mỗi lần khởi động trò chơi là một ngày vắng hơn hoặc đông hơn, và khi mưa hay tuyết thì ít xe hơn và nhiều người ở trạm hơn. Giao thông không bao giờ vượt quá mật độ bạn đã chọn. Tắt: như trong OMSI 2"
 "AI drives through cars parked in its lane": "AI chạy xuyên qua xe đỗ trong làn của nó"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Như trong OMSI 2: dành cho bản đồ có xe bị bỏ lại giữa đường mà không có cách đi vòng. Khi tắt, AI dừng sau xe đó và đi vòng qua"
 "Delete this map?": "Xóa bản đồ này?"

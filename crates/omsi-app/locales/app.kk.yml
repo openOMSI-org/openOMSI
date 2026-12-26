@@ -3721,6 +3721,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Әр бағытта бір жолағы бар жолда баяу автобустың артындағы көлік қарсы жақ жеткілікті уақыт бос болғанда оны басып озады. Өшірулі: автобус тоқтағанша күтеді"
 "AI bus drivers greet you": "ЖИ автобус жүргізушілері сізбен амандасады"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Қарсы келе жатқан кестелік автобустардың жүргізушілері кездескенде сізге қол көтереді; бұлай барлық жүргізуші жасамайды"
+"Quiet and busy days": "Тыныш және қарбалас күндер"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "Ойын іске қосылған сайын күн тынышырақ не қарбаласырақ болады, ал жаңбыр мен қарда көлік азайып, аялдамалардағы адам көбейеді. Көлік қозғалысы сіз таңдаған тығыздықтан ешқашан аспайды. Өшірулі: OMSI 2-дегідей"
 "AI drives through cars parked in its lane": "ЖИ өз жолағында тұрған көліктерден өтіп кетеді"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "OMSI 2-дегідей: жолдың ортасында қалдырылған, айналып өтуге болмайтын көліктері бар карталар үшін. Өшірулі болса, ЖИ мұндай көліктің артында тоқтап, оны айналып өтеді"
 "Delete this map?": "Бұл картаны жою керек пе?"

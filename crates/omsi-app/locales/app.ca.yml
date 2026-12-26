@@ -4571,6 +4571,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "En una carretera d'un carril per sentit, un cotxe darrere d'un autobús lent l'avança quan l'altre costat està lliure prou estona. Desactivat: espera que l'autobús s'aturi"
 "AI bus drivers greet you": "Els conductors d'autobús de la IA et saluden"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Els conductors dels autobusos de línia que vénen de cara et saluden amb la mà quan us creueu; no ho fan tots"
+"Quiet and busy days": "Dies tranquils i dies moguts"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "Cada vegada que s'inicia el joc toca un dia més tranquil o més mogut, i la pluja o la neu porten menys cotxes i més gent a les parades. El trànsit mai no supera la densitat que has triat. Desactivat: com a l'OMSI 2"
 "AI drives through cars parked in its lane": "La IA passa a través dels cotxes aparcats al seu carril"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Com a OMSI 2: per a mapes amb cotxes deixats al mig de la calçada on no es poden esquivar. Desactivat, la IA s'atura darrere d'aquest cotxe i el rodeja"
 "Delete this map?": "Voleu suprimir aquest mapa?"

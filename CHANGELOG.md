@@ -36,6 +36,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the push of any other collision and visible damage on both, more on the one that was run into. Only
   the driver who ran into the other loses points for it. For 10 seconds after you appear or are moved
   to another place nobody can hit you.
+- **Quiet and busy days** (*Settings → Traffic*, off at first; *Set up my game* turns it on for
+  *Relaxed* and *Realistic*): each start of the game has a quieter or a busier day, and rain or snow
+  brings fewer cars and more people at the stops. There are never more cars than your traffic setting
+  asks for.
+- **Other passengers at each start**: the same people no longer wait at the same stops every time you
+  start the game.
 - **Set up my game**: the launcher measures your computer in a second, asks what matters most
   (beautiful, smooth, or a bit of both), what you drive with and how you like to drive, and chooses
   every setting. It shows the quality chosen and what changes, your next drive corrects it, and
@@ -486,6 +492,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **More on a gamepad without setting it up**: LB and RB move an automatic gearbox between R, N and D,
   the left stick click is the horn, Y held down the parking brake and the right stick click held down
   the headlights. What the buttons did before stays the same.
+- **iPhone and iPad: the launcher works with a gamepad**: the D-pad or the left stick moves a ring from
+  control to control, A presses, B goes back, LB and RB change the page and Menu starts the drive.
 - **Android: the Back key opens and closes the game menu**; it did nothing while driving.
 - **The bus's switches on a gamepad**: hold View (Share on a PlayStation pad) and the quick menu opens
   with wipers, hazard lights, stop brake, kneeling, tickets, battery, engine and lights. The D-pad

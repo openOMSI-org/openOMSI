@@ -4876,6 +4876,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "在每個方向只有一條車道的道路上，跟在慢速公車後面的車輛會在對向空閒時間足夠長時超車。關閉：等到公車停下"
 "AI bus drivers greet you": "AI 公車司機會向你打招呼"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "對向駛來的班表公車司機與你會車時會舉手致意；並非每位司機都會這樣做"
+"Quiet and busy days": "清閒的日子和繁忙的日子"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "每次啟動遊戲都會抽到較清閒或較繁忙的一天，下雨或下雪時車輛較少、站牌的人較多。交通量絕不會超過你選擇的密度。關閉：與 OMSI 2 相同"
 "AI drives through cars parked in its lane": "AI 會穿過停在其車道上的車輛"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "與 OMSI 2 相同：適用於道路中央停著車且無法繞行的地圖。關閉時，AI 會停在這類車輛後方並繞過它"
 "Delete this map?": "刪除此地圖？"
