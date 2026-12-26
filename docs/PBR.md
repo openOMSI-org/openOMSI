@@ -216,8 +216,8 @@ a `pbr-models` folder beside the game or in its content folder:
 | --- | --- |
 | `1x-PBRify_NormalV3.onnx`, `1x-PBRify_RoughnessV2.onnx` | the normal and roughness models |
 | `1x-PBRify_Height.onnx` | the height model (optional: without it no height maps) |
-| `4x-PBRify-UpscalerV4.onnx` | the fine upscaler (a DAT2 transformer, exported at a 128 px tile: slower, much cleaner) |
-| `4x-PBRify_UpscalerSPAN_Neutral.onnx` | the quick upscaler (used without the fine one, or with `--pbr-fast`; without either the textures stay as they are) |
+| `4x-PBRify-UpscalerV4.onnx` | the fine upscaler (a DAT2 transformer, exported at a 128 px tile: some twenty times slower, cleaner; only with `--pbr-fine`) |
+| `4x-PBRify_UpscalerSPAN_Neutral.onnx` | the quick upscaler, the default (without it the textures stay as they are) |
 | `onnxruntime.dll`, `DirectML.dll` | ONNX Runtime (`libonnxruntime.so` / `.dylib` elsewhere, on the processor) |
 
 Without the folder the maps are made the simple way: relief from the texture's brightness and a
@@ -229,7 +229,7 @@ roughness by its surface, no sharper textures. The same runs from the command li
 | `--pbr-texture-size <px>` | the largest side of a texture made |
 | `--pbr-upscale <n>` | how many times larger a texture is made (default 2 for a map, 4 for a vehicle; 0: not at all) |
 | `--pbr-redo` | make every map again (only in a folder an earlier run made) |
-| `--pbr-fast` | the quick upscaler even when the fine one is there (the card's **Sharper textures: Fast**) |
+| `--pbr-fine` | the fine upscaler instead of the quick one (the card's **Sharper textures: Best**) |
 | `--pbr-classic` | the simple way, without the models |
 | `--pbr-models <folder>` | the models from another folder |
 | `--pbr-to <folder>` | write somewhere else than `Mods/PBR - <name>` |

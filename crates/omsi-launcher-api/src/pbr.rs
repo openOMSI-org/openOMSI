@@ -47,7 +47,7 @@ pub(super) fn answer(what: &str, args: &Value) -> Answer {
             &arg::<String>(args, "target")?,
             arg::<Option<u32>>(args, "size")?,
             arg::<Option<bool>>(args, "redo")?.unwrap_or(false),
-            arg::<Option<bool>>(args, "fast")?.unwrap_or(false),
+            arg::<Option<bool>>(args, "fine")?.unwrap_or(false),
         ),
         "cancel" => cancel(),
         "remove" => remove(&arg::<String>(args, "name")?),
@@ -155,8 +155,8 @@ fn progress_of(line: &str) -> Option<(Option<usize>, Option<usize>)> {
 /// Starts a run for a map (`maps/<folder>/global.cfg` or its folder's name) or a vehicle (a
 /// `.bus` of it or its folder). `size`: the largest side of a texture made (none: the
 /// game's own choice, 4096 for a vehicle and 2048 for a map).
-/// `fast`: the quick upscaler (`--pbr-fast`).
-fn make(kind: &str, target: &str, size: Option<u32>, redo: bool, fast: bool) -> Answer {
+/// `fine`: the slow, cleaner upscaler (`--pbr-fine`).
+fn make(kind: &str, target: &str, size: Option<u32>, redo: bool, fine: bool) -> Answer {
     let kind: &'static str = match kind {
         "map" => "map",
         "vehicle" => "vehicle",
@@ -178,8 +178,8 @@ fn make(kind: &str, target: &str, size: Option<u32>, redo: bool, fast: bool) -> 
     if redo {
         cmd.arg("--pbr-redo");
     }
-    if fast {
-        cmd.arg("--pbr-fast");
+    if fine {
+        cmd.arg("--pbr-fine");
     }
     #[cfg(windows)]
     {

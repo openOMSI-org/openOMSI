@@ -37,8 +37,8 @@ pub struct PbrRun<'a> {
     /// Upscale the textures this many times (0: no; none given: twice for a map, four times
     /// for a vehicle, which is seen close up),
     pub upscale: Option<u32>,
-    /// The SPAN upscaler even where the release's own (slow, fine) one is there.
-    pub fast: bool,
+    /// The release's own upscaler (slow, fine) where it is there, not the SPAN one.
+    pub fine: bool,
     /// up to this many texels a side (none given: 2048 for a map, 4096 for a vehicle).
     pub texture_size: Option<u32>,
 }
@@ -504,7 +504,7 @@ impl Target {
 
     /// Its textures, as (path relative to the content root, where it is read from).
     fn textures(&self) -> Vec<(String, PathBuf)> {
-        match self {
+        one_per_name(match self {
             Target::Map(cfg) => {
                 let (files, _) = omsi_lan::mods::session_files(cfg, None, None, None);
                 let details = ground_details(cfg);
@@ -526,8 +526,17 @@ impl Target {
                 out.retain(|(rel, _)| is_vehicle_texture(rel));
                 out
             }
-        }
+        })
     }
+}
+
+/// One file of each name: `wall.bmp` and `wall.dds` are one texture to the game, which takes
+/// the `.dds`, and their maps would have the same names.
+fn one_per_name(mut files: Vec<(String, PathBuf)>) -> Vec<(String, PathBuf)> {
+    let mut seen = std::collections::HashSet::new();
+    files.sort_by_cached_key(|(rel, _)| !rel.to_ascii_lowercase().ends_with(".dds"));
+    files.retain(|(rel, _)| seen.insert(Path::new(&rel.to_ascii_lowercase()).with_extension("")));
+    files
 }
 
 /// `Vehicles/<folder>` of a folder's name, its path or a `.bus` / `.ovh` in it.
@@ -637,14 +646,14 @@ pub fn run(r: PbrRun) -> Result<()> {
         None
     } else {
         match ai::models_dir(r.models) {
-            Some(dir) => match ai::Ai::load(&dir, upscale >= 2, r.fast) {
+            Some(dir) => match ai::Ai::load(&dir, upscale >= 2, r.fine) {
                 Ok(ai) => {
                     eprintln!(
                         "PBRify models from {}, run on {}{}",
                         dir.display(),
                         ai.device,
                         if ai.upscales_best() {
-                            "; the textures are upscaled too, with the fine upscaler (slow: --pbr-fast for the quick one)"
+                            "; the textures are upscaled too, with the fine upscaler (slow)"
                         } else if ai.can_upscale() {
                             "; the textures are upscaled too"
                         } else {
@@ -739,6 +748,17 @@ pub fn run(r: PbrRun) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_texture_there_twice_is_made_once_from_its_dds() {
+        let files = ["a/Wall.bmp", "a/wall.dds", "a/wall.1.bmp", "b/wall.tga"];
+        let files = files.map(|f| (f.to_string(), PathBuf::from(f)));
+        let kept: Vec<_> = one_per_name(files.to_vec())
+            .into_iter()
+            .map(|f| f.0)
+            .collect();
+        assert_eq!(kept, ["a/wall.dds", "a/wall.1.bmp", "b/wall.tga"]);
+    }
 
     #[test]
     fn sidecars_go_with_an_upscaled_texture() {

@@ -166,8 +166,8 @@ fn runtime_library(dir: &Path) -> PathBuf {
 
 impl Ai {
     /// The models of `dir`; the upscaler only when `upscale` (and it is there).
-    /// `fast`: the SPAN upscaler even where the release's own is there.
-    pub fn load(dir: &Path, upscale: bool, fast: bool) -> Result<Ai> {
+    /// `fine`: the release's own upscaler (`UPSCALER_BEST`) where it is there, not the SPAN one.
+    pub fn load(dir: &Path, upscale: bool, fine: bool) -> Result<Ai> {
         for f in [NORMAL, ROUGHNESS] {
             if !dir.join(f).is_file() {
                 bail!("{} has no {f}", dir.display());
@@ -206,7 +206,7 @@ impl Ai {
                 .with_context(|| f.to_string())?;
             Ok(s)
         };
-        let best = upscale && !fast && dir.join(UPSCALER_BEST).is_file();
+        let best = upscale && fine && dir.join(UPSCALER_BEST).is_file();
         let upscale = if best {
             Some(open(UPSCALER_BEST)?)
         } else if upscale && dir.join(UPSCALER).is_file() {

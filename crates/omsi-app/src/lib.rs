@@ -580,7 +580,7 @@ pub(crate) fn make_app(mut args: Args, server_cfg: Option<server::ServerCfg>) ->
         omsi_pbr::run(omsi_pbr::PbrRun {
             map: args.pbr_map.as_deref(), vehicle: args.pbr_vehicle.as_deref(), to: args.pbr_to.as_deref(),
             install: &args.root, redo: args.pbr_redo, opt, models: args.pbr_models.as_deref(),
-            classic: args.pbr_classic, upscale: args.pbr_upscale, fast: args.pbr_fast, texture_size: args.pbr_texture_size,
+            classic: args.pbr_classic, upscale: args.pbr_upscale, fine: args.pbr_fine, texture_size: args.pbr_texture_size,
         })?;
         return Ok(None);
     }

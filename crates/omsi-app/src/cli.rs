@@ -364,11 +364,10 @@ pub(crate) struct Args {
     /// (whose textures get no normal map).
     #[arg(long, requires = "pbr_target")]
     pub(crate) pbr_upscale: Option<u32>,
-    /// --pbr-map: upscale with the quick SPAN model even where the release's own (DAT2,
-    /// `4x-PBRify-UpscalerV4.onnx`) is there - some twenty times faster, with blotchier stone
-    /// and brick.
+    /// --pbr-map: upscale with the release's own model (DAT2, `4x-PBRify-UpscalerV4.onnx`),
+    /// not the quick SPAN one: cleaner stone and brick, some twenty times slower.
     #[arg(long, requires = "pbr_target")]
-    pub(crate) pbr_fast: bool,
+    pub(crate) pbr_fine: bool,
     /// --pbr-map: the largest side of an upscaled texture (4096 for 4K, with --pbr-upscale 4).
     /// Default: 2048 for a map, 4096 for a vehicle.
     #[arg(long, requires = "pbr_target")]

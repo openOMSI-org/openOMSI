@@ -154,7 +154,7 @@ openomsi --offscreen shot.png --bus Vehicles/MAN_SD200/MAN_SD80.bus --drive 10 -
 | `openomsi --export-diagnostics <file.zip>` | write a support package and end, without starting the game |
 | `openomsi --pbr-map <map> [--pbr-texture-size <px>]` | make PBR maps for a map's textures into `Mods/PBR - <map>`, and end (see [PBR](PBR.md#making-maps-for-a-map-or-a-bus)) |
 | `openomsi --pbr-vehicle <folder or .bus>` | the same for a vehicle: sharper textures and roughness, no relief |
-| `openomsi --pbr-map <map> --pbr-fast` | the quick upscaler instead of the fine one (minutes rather than hours for a large map) |
+| `openomsi --pbr-map <map> --pbr-fine` | the fine upscaler instead of the quick one (hours rather than minutes for a large map) |
 
 ### Checking content
 

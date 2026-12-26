@@ -27,7 +27,7 @@ export function PbrCard() {
   const [kind, setKind] = useState('map');
   const [target, setTarget] = useState({ map: '', vehicle: '' });
   const [size, setSize] = useState('');
-  const [quality, setQuality] = useState('best');
+  const [quality, setQuality] = useState('fast');
   const [busy, setBusy] = useState(false);
   const [ask, confirm] = useConfirm();
   const running = st?.job?.state === 'running';
@@ -52,7 +52,7 @@ export function PbrCard() {
   };
   const options = kind === 'map' ? (s.maps || []).map((m) => [m.file, m.friendly || m.name || last(m.file.replace(/\/global\.cfg$/i, ''))]).sort((a, b) => a[1].localeCompare(b[1])) : busFolders(s.vehicles);
   const chosen = target[kind];
-  const make = () => act('pbr_make', { kind, target: chosen, size: size ? Number(size) : null, fast: quality === 'fast' });
+  const make = () => act('pbr_make', { kind, target: chosen, size: size ? Number(size) : null, fine: quality === 'best' });
   const remove = async (f) => {
     const ok = await ask({ title: 'Delete these PBR maps?', text: [t('{name} ({size}) is deleted; the textures go back to how they were at the next start of the game.', { name: f.name, size: bytes(f.bytes) })], yes: 'Delete', danger: true });
     if (ok) act('pbr_remove', { name: f.name });
@@ -71,7 +71,7 @@ export function PbrCard() {
         <span class="muted small">${t('Automatic: 4096 px for a bus, 2048 px for a map. A large map at 4096 px can take 5 GB and more on the disk and in the graphics card.')}</span>
       </div>
       <div class="field"><span class="label">${t('Sharper textures')}</span>
-        <${Segmented} full value=${quality} options=${[['best', 'Best'], ['fast', 'Fast']]} onChange=${setQuality} />
+        <${Segmented} full value=${quality} options=${[['fast', 'Fast'], ['best', 'Best']]} onChange=${setQuality} />
         <span class="muted small">${t('Best: truer stone, brick and window frames, but slow - a large map takes a few hours on the graphics card. Fast: about twenty times quicker, with blotchier walls.')}</span>
       </div>
       ${running
