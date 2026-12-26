@@ -918,6 +918,42 @@ table.table { width: 100%; border-collapse: collapse; }
   .auto-choice > .grow { flex: 1 1 130px; }
   .auto-level { flex: 1 0 100%; padding-left: 36px; }
 }
+/* The first start on a computer (first-start.js): the steps are the stops of a bus line. */
+.fs { height: 100%; display: grid; place-items: center; padding: 24px; background: var(--bg); overflow: hidden; }
+.fs-card { display: flex; flex-direction: column; width: min(920px, 100%); height: min(720px, 100%); min-height: 0; background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.fs-banner { position: relative; flex: none; height: 170px; }
+.fs-banner img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 80%; }
+.fs-banner::after { content: ""; position: absolute; inset: 60% 0 0; background: linear-gradient(transparent, var(--surface)); }
+.fs-banner .photo-credit { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+@media (max-height: 660px) { .fs-banner { display: none; } }
+.fs-head { display: flex; align-items: center; gap: 20px; padding: 20px 28px 8px; }
+.fs-logo { width: 40px; height: 40px; flex: none; }
+.fs-language { flex: none; width: 150px; }
+.fs-route { flex: 1; min-width: 0; display: flex; margin: 0; padding: 0; list-style: none; }
+.fs-route li { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.fs-route li + li::before { content: ""; position: absolute; top: 12px; right: 50%; width: 100%; height: 4px; background: var(--surface-3); }
+.fs-route li.done + li::before { background: var(--accent); }
+.fs-route i { position: relative; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 4px solid var(--surface-3); background: var(--surface); }
+.fs-route .done i, .fs-route .on i { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
+.fs-route .on { color: var(--text); font-weight: 600; }
+.fs-route span { max-width: 100%; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px 28px; }
+.fs-body h1 { font-size: 26px; }
+.fs-body .ob-lead { margin: 0; }
+.fs-way .card { margin-top: 8px; }
+.fs-found { display: flex; flex-direction: column; gap: 12px; }
+.fs-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fs-tiles .home-stat { background: var(--surface-2); }
+.fs-chip { background: var(--surface-2); }
+.fs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 28px 22px; }
+@media (max-width: 700px) {
+  .fs { padding: 0; }
+  .fs-card { height: 100%; border-radius: 0; }
+  .fs-head { flex-wrap: wrap; gap: 12px; padding: 16px 16px 4px; }
+  .fs-route { order: 3; flex: 1 0 100%; }
+  .fs-language { margin-left: auto; }
+  .fs-body, .fs-foot { padding-left: 16px; padding-right: 16px; }
+}
 .auto-computer { display: flex; align-items: center; gap: 8px; }
 .auto-computer .icon { flex: none; color: var(--ok); }
 .auto-result { display: flex; align-items: baseline; gap: 12px; }

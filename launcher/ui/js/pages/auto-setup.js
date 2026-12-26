@@ -27,7 +27,7 @@ const STYLES = [
   ['realistic', 'repair', 'Realistic', 'Wear, refuelling, passengers who read your destination sign'],
 ];
 const KEEP = [null, 'check', 'Keep my settings', ''];
-const STEPS = [
+export const STEPS = [
   ['look', 'What matters most to you?'],
   ...(onPhone ? [] : [['drive', 'What do you drive with?']]),
   ['style', 'How do you like to drive?'],
@@ -79,11 +79,12 @@ function Summary({ plan, look }) {
   </div>`;
 }
 
-export function AutoSetup({ onClose }) {
-  const [step, setStep] = useState(0);
+/** The answers so far, the computer measured and what each look would set. */
+export function useAutoSetup() {
   const [found, setFound] = useState(undefined);
   const [plans, setPlans] = useState(null);
   const [wishes, setWishes] = useState({ look: 'balanced', drive: null, style: null });
+  const [fresh, setFresh] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let gone = false;
@@ -93,6 +94,11 @@ export function AutoSetup({ onClose }) {
       .then((st) => {
         if (gone) return;
         if (st.wishes) setWishes(st.wishes);
+        else if (st.new_player) {
+          // (nothing of their own to keep yet)
+          setFresh(true);
+          setWishes((w) => ({ ...w, drive: w.drive ?? (onPhone ? null : 'keyboard'), style: w.style ?? 'omsi' }));
+        }
         setFound(st.computer || null);
       });
     return () => {
@@ -110,41 +116,61 @@ export function AutoSetup({ onClose }) {
     };
   }, [found, wishes.drive, wishes.style]);
   const pick = (key) => (v) => setWishes({ ...wishes, [key]: v });
-  const [now, question] = STEPS[step];
-  const last = now === 'end';
   const apply = async () => {
     setBusy(true);
     try {
       set({ settings: await call('auto_setup_apply', { wishes }) });
-      toast(t('Your game is set up. Have a good drive!'), 'ok');
-      onClose();
+      return true;
     } catch (e) {
       toast(t(e.message), 'error');
       setBusy(false);
+      return false;
     }
   };
+  return { found, plans, wishes, fresh, busy, pick, apply };
+}
+
+export function AutoSetupQuestion({ now, setup: { found, plans, wishes, fresh, pick } }) {
+  const keep = fresh ? [] : [KEEP];
   const level = (id) => plans?.[id] && html`<b class="auto-level">${t(plans[id].preset)}</b>`;
+  if (now === 'drive') return html`<${Choices} list=${[...DRIVES, ...keep]} value=${wishes.drive} onPick=${pick('drive')} />`;
+  if (now === 'style') return html`<${Choices} list=${[...STYLES, ...keep]} value=${wishes.style} onPick=${pick('style')} />`;
+  if (now === 'end') return plans && html`<${Summary} plan=${plans[wishes.look]} look=${wishes.look} />`;
+  return html`${found === undefined
+      ? html`<div class="muted small auto-computer"><${Spinner} />${t('Measuring this device…')}</div>`
+      : found
+        ? html`<${ComputerLine} found=${found} />`
+        : html`<${Notice}>${t('This device could not be measured: the settings start low and your next drive adjusts them.')}</${Notice}>`}
+    <${Choices} list=${LOOKS} value=${wishes.look} onPick=${pick('look')} note=${level} />`;
+}
+
+export function AutoSetup({ onClose }) {
+  const [step, setStep] = useState(0);
+  const setup = useAutoSetup();
+  const { plans, busy } = setup;
+  const [now, question] = STEPS[step];
+  const last = now === 'end';
+  const apply = async () => {
+    if (!(await setup.apply())) return;
+    toast(t('Your game is set up. Have a good drive!'), 'ok');
+    onClose();
+  };
   return html`<${Dialog} modal class="auto-setup" title=${t('Set up my game')} onClose=${busy ? undefined : onClose} footer=${html`
       ${step > 0 && html`<${Button} label="Back" disabled=${busy} onClick=${() => setStep(step - 1)} />`}
       <${Button} kind="primary" label=${last ? 'Use these settings' : 'Next'} disabled=${busy || !plans} onClick=${last ? apply : () => setStep(step + 1)} />`}>
     <div class="stack">
       <div class="steps">${STEPS.map((_, i) => html`<span class=${i < step ? 'done' : i === step ? 'on' : ''}></span>`)}</div>
       <h3>${t(question)}</h3>
-      ${now === 'look' && (found === undefined
-        ? html`<div class="muted small auto-computer"><${Spinner} />${t('Measuring this device…')}</div>`
-        : found
-          ? html`<${ComputerLine} found=${found} />`
-          : html`<${Notice}>${t('This device could not be measured: the settings start low and your next drive adjusts them.')}</${Notice}>`)}
-      ${now === 'look' && html`<${Choices} list=${LOOKS} value=${wishes.look} onPick=${pick('look')} note=${level} />`}
-      ${now === 'drive' && html`<${Choices} list=${[...DRIVES, KEEP]} value=${wishes.drive} onPick=${pick('drive')} />`}
-      ${now === 'style' && html`<${Choices} list=${[...STYLES, KEEP]} value=${wishes.style} onPick=${pick('style')} />`}
-      ${last && plans && html`<${Summary} plan=${plans[wishes.look]} look=${wishes.look} />`}
+      <${AutoSetupQuestion} now=${now} setup=${setup} />
     </div>
   </${Dialog}>`;
 }
 
+/** The dialog does not open by itself any more. */
+export const autoSetupOffered = () => remember(OFFERED, '1');
+
 export const openAutoSetup = () => {
-  remember(OFFERED, '1');
+  autoSetupOffered();
   set({ autoSetup: true });
 };
 
@@ -166,7 +192,7 @@ export function AutoSetupOffer() {
   }, [s.boot?.root]);
   if (gone || !asked || s.autoSetup || remembered(OFFERED, '')) return null;
   const dismiss = () => {
-    remember(OFFERED, '1');
+    autoSetupOffered();
     setGone(true);
   };
   return html`<div class="optimise-suggestion">

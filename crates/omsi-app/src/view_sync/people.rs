@@ -1089,6 +1089,7 @@ impl PeopleView {
             } else {
                 omsi_sim::human::slots_from_omsi(&p.anim.bones(&ty.omsi))
             };
+            animation::keep_seated_arms_inside(p, &ty, st.glide, &frame.buses, &mut bones);
             apply_optional_bus_visual(p, st, &ty, &mut bones, enhanced, camera, dt);
             belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, backs, dt);
             st.worn.umbrella.pose(p, &ty, &mut bones, dt);

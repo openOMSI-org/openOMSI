@@ -273,7 +273,8 @@ fn host_action(app: &mut App, action: &str) {
     let at = app
         .player
         .as_ref()
-        .map(|p| (p.vehicle.position, p.vehicle.heading));
+        .map(|p| (p.vehicle.position, p.vehicle.heading))
+        .or_else(|| app.session.on_foot.as_ref().map(|f| (f.pos, f.heading)));
     let notice_ok = |text: &str| crate::ui::Notice::parse(text).is_some();
     let admin = Admin {
         id: None,
@@ -549,6 +550,13 @@ pub(crate) fn teleport(app: &mut App, at: glam::DVec3, heading: f64) {
             at.x,
             at.y
         );
+    } else if let Some(f) = app.session.on_foot.as_mut() {
+        f.pos = glam::DVec3::new(at.x, at.y, z);
+        f.heading = heading;
+        f.seat = None;
+        f.inside = None;
+        f.transit = None;
+        f.eye = None;
     }
 }
 
@@ -627,13 +635,15 @@ pub(crate) fn carry_out(app: &mut App, from: u32, command: Command) {
         }
         // (host → us) a service for our bus, or our bus back on its wheels
         Command::Service(kind) => {
-            app.run_service(&kind, "host");
-            let done = match kind.as_str() {
-                "refuel" => "The host refuelled your bus",
-                "wash" => "The host washed your bus",
-                _ => "The host repaired your bus",
-            };
-            app.service_msg = Some((done.into(), 3.0));
+            if app.player.is_some() {
+                app.run_service(&kind, "host");
+                let done = match kind.as_str() {
+                    "refuel" => "The host refuelled your bus",
+                    "wash" => "The host washed your bus",
+                    _ => "The host repaired your bus",
+                };
+                app.service_msg = Some((done.into(), 3.0));
+            }
         }
         Command::Unstick => {
             if let Some(p) = app.player.as_ref() {
@@ -828,6 +838,24 @@ pub(crate) fn guard_fall(app: &mut App, dt: f32) {
             app.session.safe_age = 0.0;
             app.session.safe_pose = Some((glam::DVec3::new(at.x, at.y, g), p.vehicle.heading));
         }
+    }
+}
+
+#[cfg(test)]
+mod service_tests {
+    use omsi_lan::commands::Command;
+
+    #[test]
+    fn a_service_is_told_only_to_who_has_a_bus() {
+        let args = <crate::Args as clap::Parser>::parse_from(["openomsi"]);
+        let mut app = crate::assemble_app(args, Default::default());
+        for kind in ["refuel", "wash", "repair"] {
+            super::carry_out(&mut app, 1, Command::Service(kind.into()));
+            assert!(app.service_msg.is_none(), "{kind} without a bus");
+        }
+        app.player = Some(crate::spawn::cabin_input_tests::player());
+        super::carry_out(&mut app, 1, Command::Service("refuel".into()));
+        assert!(app.service_msg.is_some());
     }
 }
 

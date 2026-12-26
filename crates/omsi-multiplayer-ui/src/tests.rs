@@ -184,3 +184,47 @@ fn online_confirmation_cancel_and_accept_keep_their_existing_actions() {
         }
     }
 }
+
+#[test]
+fn every_line_of_a_player_page_reaches_the_game() {
+    let player = Player {
+        id: 2,
+        conn: 101,
+        name: "Alex".into(),
+        state: PlayerState::Aboard,
+        vehicle: String::new(),
+        line: String::new(),
+        tour: String::new(),
+        aboard: Some(1),
+        online_secs: 60,
+        admin: None,
+    };
+    for action in [
+        "crew take 2#101",
+        "crew none 2#101",
+        "vmute 2#101",
+        "vunmute 2#101",
+        "reason",
+        "run bring 2#101",
+    ] {
+        let mut v = session();
+        v.management = Some((player.clone(), vec![("line".into(), action.into())]));
+        let mut sh = Harness::new();
+        sh.state.management = Some((player.target(), None));
+        sh.begin(1440.0, 900.0, 1.0, 0.016);
+        management_modal(&mut sh.panel(), &v);
+        let r = *sh
+            .ui
+            .drawn
+            .get(&id_of("pause-online-manage-action-0"))
+            .unwrap();
+        sh.finish();
+        sh.begin(1440.0, 900.0, 1.0, 0.016);
+        sh.ui.input.mouse = r.center();
+        sh.ui.input.pressed = true;
+        sh.ui.input.released = true;
+        management_modal(&mut sh.panel(), &v);
+        assert_eq!(sh.actions, [Action::OnlineAction(0, action.into())]);
+        assert_eq!(sh.state.management, Some((player.target(), None)));
+    }
+}

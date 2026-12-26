@@ -10368,3 +10368,15 @@ _version: 2
   en: "The copy takes about {size}, more with add-ons."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.":
   en: "Not enough free space for OMSI 2. Free up at least {size} more before you copy it."
+"Choose another folder":
+  en: "Choose another folder"
+"Or drop the folder onto this window.":
+  en: "Or drop the folder onto this window."
+"I do not have OMSI 2 yet":
+  en: "I do not have OMSI 2 yet"
+"It is sold on Steam. Install it, then come back here: it is found by itself.":
+  en: "It is sold on Steam. Install it, then come back here: it is found by itself."
+"See the launcher first":
+  en: "See the launcher first"
+"Start the setup assistant":
+  en: "Start the setup assistant"

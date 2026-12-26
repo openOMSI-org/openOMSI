@@ -75,7 +75,8 @@ impl App {
     }
 
     /// One of the depot services of the game menu: "refuel", "wash" or "repair", asked for
-    /// by `by` (the `service` event's).
+    /// by `by` (the `service` event's). The host's are done where the bus stands, and their
+    /// repair fills the tank too.
     pub(crate) fn run_service(&mut self, kind: &str, by: &'static str) {
         let Some(w) = self.world.clone() else { return };
         let Some(p) = self.player.as_mut() else {
@@ -84,7 +85,8 @@ impl App {
         // The pump and the wash run as OMSI's do, `veh_tank` / `veh_wash` every frame
         // while they are on, the tank filling litre by litre (`tick_service`); it had been
         // full the moment the menu was clicked (#1785). (Off a station: the message below.)
-        if matches!(kind, "refuel" | "wash") && at_petrol_station(&w, &p.vehicle) {
+        let hosted = by == "host";
+        if !hosted && matches!(kind, "refuel" | "wash") && at_petrol_station(&w, &p.vehicle) {
             let name = if kind == "refuel" {
                 "veh_tank"
             } else {
@@ -125,12 +127,12 @@ impl App {
             return;
         }
         let one = Args {
-            refuel: kind == "refuel",
+            refuel: kind == "refuel" || (hosted && kind == "repair"),
             wash: kind == "wash",
             repair: kind == "repair",
             ..self.args.clone()
         };
-        let at_station = at_petrol_station(&w, &p.vehicle);
+        let at_station = hosted || at_petrol_station(&w, &p.vehicle);
         let mut clock = self.clock.clone();
         let msg = run_services(
             &one,

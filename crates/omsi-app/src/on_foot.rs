@@ -2051,4 +2051,4 @@ fn get_up_chord(game: &[omsi_content::KeyBinding], ctrl: bool, shift: bool) -> b
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
