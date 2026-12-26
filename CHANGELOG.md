@@ -16,6 +16,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A finer sky in Vanilla and Vanilla+ too**: with OMSI 2's own sky and cloud pictures, clouds are
   white in the sun instead of dark grey, frayed at their edges and pink at sunset, and clear nights
   have stars.
+- **An empty map for trying vehicles out**: *openOMSI Test Area* is always in the list of maps. Flat
+  ground, 18 km from edge to edge, without roads, traffic, passengers or a timetable (#712).
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
   also for everybody who played before. When a drive falls under it, the game lowers the costly
   graphics for that drive, says so, and raises them again when there is room. It keeps only what
