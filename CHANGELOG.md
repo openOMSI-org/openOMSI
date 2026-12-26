@@ -617,6 +617,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Buses without a depot file no longer get the test track's**: on every other map too, such a bus in
+  the traffic showed *Service trip*, the sign of *openOMSI Test Track*, and your own started with that
+  depot. Now only a map that names the depot gives it to a bus by itself; it stays in the list to choose.
 - **A new content folder keeps your keys and your wheel**: after choosing a *Content folder* in the
   launcher's Setup, the keys, the game controllers and the controls profiles seemed to be gone. The
   new folder now starts with those you had set before you chose a content folder.
