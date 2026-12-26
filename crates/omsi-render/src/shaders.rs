@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (170950, 11365402879843907945)
+            (173333, 421263179280077057)
         );
     }
 
@@ -492,6 +492,7 @@ mod tests {
     /// And a mirror's glass as bright as the street in it.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
+    /// And the daylight through the saloon's windows, and its lamps' light off the lining.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
@@ -501,7 +502,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (204738, 8460203847042948216));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (170950, 11365402879843907945)
+            (173333, 421263179280077057)
         );
     }
 

@@ -26,6 +26,14 @@ fn the_wide_correction_is_for_the_day_and_a_night_keeps_the_old_metering() {
     assert!(shortfall_adaptation(3.0, m[3], m[0]).0 <= 1.6 + 1e-6);
 }
 
+#[test]
+fn only_the_night_is_lifted() {
+    let ln = std::f32::consts::LN_2;
+    assert_eq!(night_lift(0.0), 0.0);
+    assert_eq!(night_lift(4.0 * ln), 0.0);
+    assert_eq!(night_lift(9.0 * ln), 1.4);
+}
+
 /// A port of ssao.wgsl `bounce_pack` / `bounce_unpack` (which the scene shader repeats): the
 /// colour of the bounced light survives the two channels to five bits, and its luminance
 /// exactly.

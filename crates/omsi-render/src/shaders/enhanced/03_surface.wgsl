@@ -27,6 +27,51 @@ const CAB_AMBIENT: f32 = 1.15;
 // cab (0.6 without it); the rest what the rays bring in through the windows and off the
 // seats, the floor and the walls - at 0.6 the even light hid it.
 const GI_CAB_SHARE: f32 = 0.15;
+// The even light left in a cab once its windows light it: what the lining and the seats send on.
+const CAB_BOUNCE: f32 = 0.2;
+// How much brighter the windows' own light falls for what the lining throws back of it.
+const CAB_WINDOWS: f32 = 1.8;
+
+// The middle and the half height (box frame, m) of the row of windows at the height `z`; a
+// double decker (a box over 3.6 m high) has one row a deck.
+fn window_band(z: f32) -> vec2<f32> {
+    let h = camera.inside_b.w;
+    if (h > 1.8) {
+        return vec2<f32>(select(-0.28, 0.6, z > 0.1 * h), 0.19) * h;
+    }
+    return vec2<f32>(0.16, 0.4) * h;
+}
+
+// The daylight the player's vehicle's windows let in on a surface at `world` facing `n`: the
+// exact light of four long bright strips (right, left, front, back), each as bright as the sky
+// and the street out that way (the first two bands of `enh.sh`: the rest cost more than it shows).
+fn window_light(world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
+    let p = fn_box_local(world);
+    let sh = camera.inside_a.w;
+    let ch = camera.inside_b.x;
+    let nx = n.x * ch - n.y * sh;
+    let ny = n.x * sh + n.y * ch;
+    // (a ceiling counts to the deck below it, a floor to the one above)
+    let band = window_band(p.z + 0.25 * n.z);
+    // (a windscreen reaches lower and higher than the side windows)
+    let half = band.y * vec4<f32>(1.0, 1.0, 1.5, 1.5);
+    let lo = vec4<f32>(band.x - p.z) - half;
+    let hi = lo + 2.0 * half;
+    let gap = max(camera.inside_b.yyzz - vec4<f32>(p.x, -p.x, p.y, -p.y), vec4<f32>(0.12));
+    let rl = inverseSqrt(gap * gap + lo * lo);
+    let rh = inverseSqrt(gap * gap + hi * hi);
+    let side = 0.5 * (hi * rh - lo * rl);
+    let up = 0.5 * gap * (rl - rh);
+    let w = max(vec4<f32>(nx, -nx, ny, -ny) * side + n.z * up, vec4<f32>(0.0));
+    let k = w * inverseSqrt(max(side * side + up * up, vec4<f32>(1e-8)));
+    let ks = k * side;
+    let dx = ks.x - ks.y;
+    let dy = ks.z - ks.w;
+    let c = enh.sh;
+    let e = c[0].rgb * (0.282095 * dot(w, vec4<f32>(1.0)))
+        + 0.488603 * (c[1].rgb * (dy * ch - dx * sh) + c[2].rgb * dot(k, up) + c[3].rgb * (dx * ch + dy * sh));
+    return max(e, vec3<f32>(0.0)) * CAB_WINDOWS;
+}
 
 // How far the puddle threshold drops with the wetness: see the puddle mask in `shade_enhanced`.
 const PUDDLE_SPREAD: f32 = 0.37;

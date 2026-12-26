@@ -125,6 +125,12 @@ fn night_share(log_pre: f32) -> f32 {
     atmosphere::smoothstep(2.0, 8.0, log_pre / std::f32::consts::LN_2)
 }
 
+/// How much brighter the night is shown than the eye would see it (in stops), for a screen
+/// in a lit room: nothing until the sun is down, half in the blue hour.
+pub(crate) fn night_lift(log_pre: f32) -> f32 {
+    1.4 * atmosphere::smoothstep(4.0, 8.0, log_pre / std::f32::consts::LN_2)
+}
+
 /// AgX's extra saturation (post.wgsl `agx_tone`) for a pre-exposure: none by day, where it
 /// stacked with the grade's into neon greens and skies; at night a lit sign keeps its colour
 /// instead of running to white.
