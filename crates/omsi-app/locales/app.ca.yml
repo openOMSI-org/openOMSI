@@ -2771,6 +2771,8 @@
 "Light map": "Mapa clar"
 "3D buildings on the map": "Edificis en 3D al mapa"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "Les cases es veuen en 3D amb les seves ombres al minimapa, i el mapa de la ciutat s'inclina en 3D en apropar-s'hi"
+"Bus badge instead of the arrow": "Etiqueta de l'autobús en lloc de la fletxa"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Al minimapa i al mapa de la ciutat el teu autobús és una etiqueta amb la matrícula, o la línia si no en té, i els altres jugadors amb el seu nom"
 "Navigator as a widget": "Navegador com a giny"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "Arrossega el minimapa on vulguis i canvia'n la mida per la cantonada inferior dreta"
 "Navigator size": "Mida del navegador"

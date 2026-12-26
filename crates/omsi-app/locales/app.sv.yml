@@ -2576,6 +2576,8 @@
 "Light map": "Ljus karta"
 "3D buildings on the map": "3D-byggnader på kartan"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "Husen står i 3D med sina skuggor på minikartan, och stadskartan lutar till 3D när du zoomar in"
+"Bus badge instead of the arrow": "Bussbricka i stället för pilen"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "På minikartan och stadskartan är din buss en bricka med registreringsnumret, eller linjen om det saknas, och de andra spelarna med sina namn"
 "Navigator as a widget": "Navigator som widget"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "Dra minikartan vart du vill och ändra storlek i dess nedre högra hörn"
 "Navigator size": "Navigatorns storlek"

@@ -2832,6 +2832,8 @@
 "Light map": "Svetlosna karta"
 "3D buildings on the map": "3D zgrade na mapi"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "Kuće i njihove senke prikazane su u 3D na mini-mapi, a mapa grada prelazi u 3D kada je uvećate"
+"Bus badge instead of the arrow": "Oznaka autobusa umesto strelice"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Na mini-mapi i mapi grada vaš autobus je oznaka sa registracijom, ili linijom ako je nema, a ostali igrači sa svojim imenima"
 "Navigator as a widget": "Navigator kao plutajući vidžet"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "Prevucite mini-mapu na željeno mesto, a veličinu joj promenite povlačenjem donjeg desnog ugla"
 "Navigator size": "Veličina navigatora"

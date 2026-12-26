@@ -2204,3 +2204,5 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "Поставете информационната лента, следващите спирки, кадрите в секунда и навигатора където искате и променете размера им"
 "Drag a panel to move it, pull its corner to resize it": "Плъзнете панел, за да го преместите, дръпнете ъгъла, за да промените размера"
 "Backspace: everything back in its place. Esc: done": "Backspace: всичко обратно на мястото си. Esc: готово"
+"Bus badge instead of the arrow": "Табелка на автобуса вместо стрелка"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "На миникартата и картата на града вашият автобус е табелка с регистрационния му номер или с линията, ако няма номер, а другите играчи са с имената си"

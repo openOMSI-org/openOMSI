@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Your bus as a badge on the maps** (Settings → *Navigator* → *Bus badge instead of the arrow*, off
+  by default): a dark tag with a bus and its plate, or its line, with a point the way it heads, on
+  the Minimap and the city map. The other players are tags with their names.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.

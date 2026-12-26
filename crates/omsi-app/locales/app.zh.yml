@@ -2825,6 +2825,8 @@
 "Light map": "浅色地图"
 "3D buildings on the map": "地图上的3D建筑"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "小地图上的房屋以带阴影的3D显示,放大时城市地图会倾斜为3D"
+"Bus badge instead of the arrow": "用巴士标签代替箭头"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "在小地图和城市地图上，你的巴士显示为带车牌的标签，没有车牌时显示线路，其他玩家则显示名字"
 "Navigator as a widget": "导航作为小组件"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "可将小地图拖到任意位置,并拖动右下角调整大小"
 "Navigator size": "导航大小"

@@ -5711,6 +5711,10 @@ _version: 2
   en: "3D buildings on the map"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in":
   en: "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in"
+"Bus badge instead of the arrow":
+  en: "Bus badge instead of the arrow"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names":
+  en: "On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names"
 "Navigator as a widget":
   en: "Navigator as a widget"
 "Drag the Minimap anywhere and change its size at its bottom right corner":

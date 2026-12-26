@@ -1679,6 +1679,8 @@
 "Light map": "Peta terang"
 "3D buildings on the map": "Bangunan 3D di peta"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "Rumah tampil 3D dengan bayangannya di minimap, dan peta kota miring ke 3D saat diperbesar"
+"Bus badge instead of the arrow": "Lencana bus sebagai ganti panah"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Di minimap dan peta kota, bus Anda berupa lencana dengan pelat nomornya, atau jalurnya bila tanpa pelat, dan pemain lain dengan namanya"
 "Navigator as a widget": "Navigator sebagai widget"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "Seret minimap ke mana saja dan ubah ukurannya di sudut kanan bawah"
 "Navigator size": "Ukuran navigator"

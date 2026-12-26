@@ -1983,6 +1983,8 @@
 "Light map": "Světlá mapa"
 "3D buildings on the map": "3D budovy na mapě"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "Domy stojí na minimapě ve 3D se stíny a mapa města se při přiblížení nakloní do 3D"
+"Bus badge instead of the arrow": "Štítek autobusu místo šipky"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Na minimapě a mapě města je váš autobus štítek s registrační značkou, nebo s linkou, když ji nemá, a ostatní hráči se jmény"
 "Navigator as a widget": "Navigátor jako widget"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "Přetáhněte minimapu kamkoli a měňte její velikost za pravý dolní roh"
 "Navigator size": "Velikost navigátoru"

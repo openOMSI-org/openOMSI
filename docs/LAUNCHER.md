@@ -725,6 +725,7 @@ started from the command line.
 | Cars on the map too (`nav_ai_cars`) | | on |
 | Map surface under the roads (`nav_surface`) | water, land, rail from a map package | on |
 | Classic 2D navigator (`nav_classic_2d`) | lighter top-down map | off |
+| Bus badge instead of the arrow (`nav_badge`) | your bus as a tag with its plate on both maps | off |
 | 3D buildings on the map (`nav_3d`) | | on |
 | Navigator as a widget (`nav_widget`) | drag it anywhere, size it at its corner | on |
 | Navigator size (`nav_size`) | 60–200 % | 100 % |

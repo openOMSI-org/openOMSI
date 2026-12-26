@@ -616,6 +616,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
             .navigator
             .as_ref()
             .map_or(s.nav_classic_2d, |n| n.classic_2d),
+        "nav_badge" => s.nav_badge,
         "nav_widget" => app
             .menus
             .navigator
@@ -862,6 +863,10 @@ fn toggle_set_gameplay(
                 } = on;
             }
             Some((key, bit))
+        }
+        "nav_badge" => {
+            app.settings.nav_badge = on;
+            Some(("nav_badge", bit))
         }
         "nav_widget" => {
             if let Some(n) = app.menus.navigator.as_mut() {

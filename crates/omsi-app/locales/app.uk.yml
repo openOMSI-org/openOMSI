@@ -2024,6 +2024,8 @@
 "Light map": "Світла мапа"
 "3D buildings on the map": "3D-будівлі на мапі"
 "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in": "Будинки стоять у 3D з тінями на мінімапі, а мапа міста нахиляється в 3D при наближенні"
+"Bus badge instead of the arrow": "Значок автобуса замість стрілки"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "На мінімапі та мапі міста ваш автобус показано значком із номерним знаком або лінією, якщо знака немає, а інших гравців — значками з іменами"
 "Navigator as a widget": "Навігатор як віджет"
 "Drag the Minimap anywhere and change its size at its bottom right corner": "Перетягуйте мінімапу будь-куди й змінюйте її розмір за правий нижній кут"
 "Navigator size": "Розмір навігатора"
