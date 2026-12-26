@@ -60,6 +60,7 @@ jobs:
       built: ${{ steps.built.outputs.run }}
       every_os: ${{ steps.platforms.outputs.every_os }}
       arches: ${{ steps.platforms.outputs.arches }}
+      renderer: ${{ steps.renderer.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -109,6 +110,36 @@ jobs:
           fi
           echo "every_os=$every_os" >> "$GITHUB_OUTPUT"
           echo "arches=$arches" >> "$GITHUB_OUTPUT"
+      - name: Renderer changed
+        id: renderer
+        if: github.event_name == 'pull_request'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          dirs=$(python3 - <<'EOF'
+          import json, os, subprocess
+          # (--no-deps: the crates of this repository alone, without fetching the others)
+          m = json.loads(subprocess.check_output(["cargo", "metadata", "--format-version", "1", "--no-deps", "--locked"]))
+          pkgs = {os.path.dirname(p["manifest_path"]): p for p in m["packages"]}
+          todo = [d for d, p in pkgs.items() if p["name"] == "omsi-render"]
+          seen = set()
+          while todo:
+              d = todo.pop()
+              if d not in seen:
+                  seen.add(d)
+                  todo += [x["path"] for x in pkgs[d]["dependencies"] if x.get("path")]
+          for d in sorted(seen):
+              print(os.path.relpath(d, m["workspace_root"]))
+          EOF
+          )
+          [ -n "$dirs" ] || { echo "No crate found for omsi-render."; exit 1; }
+          # Only skip on a verified PR merge checkout; otherwise run the regression test.
+          # (base.sha can be days older than the main the merge is built on: check the merge's second parent)
+          if [ "$(git rev-parse -q --verify HEAD^2)" = "$PR_HEAD" ] && git diff --quiet HEAD^1 HEAD -- $dirs Cargo.toml Cargo.lock .github/workflows/release.yml; then
+            echo "The renderer and its crates are not changed: the WARP test is skipped."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Look for a build of this commit
         id: built
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.only == 'all' && !inputs.innosetup
@@ -132,7 +163,8 @@ jobs:
     name: windows
     if: github.event_name == 'pull_request'
     timeout-minutes: 90
-    runs-on: windows-latest
+    # (four whole cores instead of two shared ones: a third less time for the same x64 build)
+    runs-on: windows-11-arm
     strategy:
       matrix:
         arch: [x64]
@@ -159,7 +191,7 @@ jobs:
         with:
           shared-key: ${{ env.TARGET }}-windows
           # only what pull requests restore: every system's cache exceeds GitHub's 10 GB
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.arch == 'x64' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
           workspaces: |
             . -> target
             launcher/src-tauri -> target
@@ -186,7 +218,8 @@ jobs:
       # openOMSI-org/angle-openomsi, taken by its release tag and checked against the
       # SHA-256 recorded here (and the DLLs against the release's own SHA256SUMS). x64 only:
       # there is no ARM64 build, and the game skips the option without the DLLs.
-      - name: ANGLE (DirectX 11)
+      - &angle
+        name: ANGLE (DirectX 11)
         if: matrix.arch == 'x64'
         shell: pwsh
         env:
@@ -257,9 +290,9 @@ jobs:
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
           $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\${{ matrix.arch }}\Microsoft.VC*.CRT" -Directory -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
-          $dir = if ($crt) { $crt.FullName } elseif ("${{ matrix.arch }}" -eq "x64") { "$env:SystemRoot\System32" } else { throw "no ARM64 Visual C++ runtime in $vs" }
+          if (-not $crt) { throw "no ${{ matrix.arch }} Visual C++ runtime in $vs" }
           foreach ($dll in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") {
-            Copy-Item (Join-Path $dir $dll) dist/windows/
+            Copy-Item (Join-Path $crt.FullName $dll) dist/windows/
           }
           Get-ChildItem dist/windows
       - name: Package
@@ -369,43 +402,23 @@ jobs:
           path: |
             out/*.zip
             out/*.exe
-      # The WARP test takes about 15 minutes: only when the pull request changes the renderer,
-      # a crate it is built from, the dependencies or this workflow (which fetches ANGLE).
-      - name: Renderer changed
-        id: renderer
-        if: matrix.arch == 'x64' && github.event_name == 'pull_request'
-        env:
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-        shell: bash
-        run: |
-          dirs=$(python - <<'EOF'
-          import json, os, subprocess
-          m = json.loads(subprocess.check_output(["cargo", "metadata", "--format-version", "1", "--locked"]))
-          pkgs = {p["id"]: p for p in m["packages"]}
-          nodes = {n["id"]: n["deps"] for n in m["resolve"]["nodes"]}
-          todo = [i for i, p in pkgs.items() if p["name"] == "omsi-render"]
-          seen = set()
-          while todo:
-              i = todo.pop()
-              if i in seen or pkgs[i]["source"] is not None:
-                  continue
-              seen.add(i)
-              todo += [d["pkg"] for d in nodes[i]]
-          for i in sorted(seen):
-              print(os.path.relpath(os.path.dirname(pkgs[i]["manifest_path"]), m["workspace_root"]).replace("\\", "/"))
-          EOF
-          )
-          [ -n "$dirs" ] || { echo "No crate found for omsi-render."; exit 1; }
-          # Only skip on a verified PR merge checkout; otherwise run the regression test.
-          # (base.sha can be days older than the main the merge is built on: check the merge's second parent)
-          if [ "$(git rev-parse -q --verify HEAD^2)" = "$PR_HEAD" ] && git diff --quiet HEAD^1 HEAD -- $dirs Cargo.toml Cargo.lock .github/workflows/release.yml; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "The renderer and its crates are not changed: the WARP test is skipped."
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
+
+  # Only when the pull request changes the renderer, a crate it is built from, the
+  # dependencies or this workflow (which fetches ANGLE).
+  angle-startup:
+    needs: version
+    if: needs.version.outputs.renderer
+    timeout-minutes: 60
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [x64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: mkdir dist/windows
+      - *angle
       - name: ANGLE DirectX 11 startup regression (WARP)
-        if: matrix.arch == 'x64' && github.event_name == 'pull_request' && steps.renderer.outputs.changed == 'true'
         # WARP compiles shaders on the CPU in four isolated processes after the cold test build.
         timeout-minutes: 40
         shell: pwsh
@@ -418,7 +431,8 @@ jobs:
     needs: version
     if: ${{ !needs.version.outputs.built && (github.event_name != 'pull_request' || needs.version.outputs.arches) && (!inputs.only || inputs.only == 'all' || inputs.only == 'windows') }}
     timeout-minutes: 90
-    runs-on: windows-latest
+    # (a push fills the cache of the pull requests' builds, so it uses their runner)
+    runs-on: ${{ github.event_name == 'push' && 'windows-11-arm' || 'windows-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -445,7 +459,7 @@ jobs:
           shared-key: windows-tests
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Workspace regression tests
-        run: cargo test --locked --workspace --no-fail-fast
+        run: cargo test --config .github/ci-tests.toml --locked --workspace --no-fail-fast
 
   windows-tests-release:
     name: windows-tests (release)
@@ -575,7 +589,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - *linux-libraries
       - name: Workspace regression tests
-        run: cargo test --locked --workspace --no-fail-fast
+        run: cargo test --config .github/ci-tests.toml --locked --workspace --no-fail-fast
 
   linux-tests-release:
     name: linux-tests (release)
