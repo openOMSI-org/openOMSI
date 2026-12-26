@@ -14,10 +14,10 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/openOMSI-org/openOMSI?style=for-the-badge"></a>
 </p>
 
+https://github.com/user-attachments/assets/4032cdba-78ce-4850-986d-6e6a101698bf
+
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=xduFR31JMVk"><img alt="Watch the openOMSI trailer on YouTube" src="https://i.ytimg.com/vi/xduFR31JMVk/maxresdefault.jpg" width="720"></a>
-  <br>
-  <a href="https://www.youtube.com/watch?v=xduFR31JMVk"><b>▶ Watch the trailer</b></a>
+  <a href="https://www.youtube.com/watch?v=xduFR31JMVk">Watch the trailer in 1440p on YouTube</a>
 </p>
 
 > [!WARNING]
