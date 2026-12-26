@@ -1269,3 +1269,17 @@ fn a_long_session_does_not_fill_the_memory() {
     drop(r);
     assert!(page.upgrade().is_none(), "the page outlives its bus");
 }
+
+#[test]
+fn a_page_tells_what_it_holds() {
+    let html = "<body><script>var kept = [];
+        window.omsi.update = function (d) { kept.push('0123456789' + d.num.a); };</script></body>";
+    let mut r = EngineRenderer::new(16, 16, html);
+    r.set_vars(&[("a".into(), 0.0)], &[]);
+    let before = r.memory().page;
+    for i in 1..10_000 {
+        r.set_vars(&[("a".into(), i as f32)], &[]);
+    }
+    let grown = r.memory().page - before;
+    assert!((250_000..2_000_000).contains(&grown), "{grown} bytes");
+}
