@@ -2432,6 +2432,7 @@
 "invalid Tomorrow.io JSON": "érvénytelen Tomorrow.io JSON"
 "Tomorrow.io response has no weather values": "a Tomorrow.io válaszában nincsenek időjárási értékek"
 "The graphics card cannot keep up: {what} for this drive": "A videokártya nem bírja: {what} erre a vezetésre"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "{n} fps alatt: könnyebb grafika erre a vezetésre, a beállításaid mentve maradnak"
 "frame generation off": "képkocka-generálás kikapcsolva"
 "shadows off": "árnyékok kikapcsolva"
 "ambient occlusion (SSAO) off": "környezeti takarás (SSAO) kikapcsolva"

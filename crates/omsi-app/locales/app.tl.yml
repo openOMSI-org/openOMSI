@@ -2139,6 +2139,7 @@
 "invalid Tomorrow.io JSON": "di-wastong JSON ng Tomorrow.io"
 "Tomorrow.io response has no weather values": "Walang weather value ang sagot ng Tomorrow.io"
 "The graphics card cannot keep up: {what} for this drive": "Hindi makasabay ang graphics card: {what} para sa pagmamanehong ito"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "Mababa sa {n} fps: mas magaan na graphics para sa pagmamanehong ito, mananatiling naka-save ang iyong mga setting"
 "frame generation off": "naka-off ang pagbuo ng frame"
 "shadows off": "naka-off ang anino"
 "ambient occlusion (SSAO) off": "naka-off ang ambient occlusion (SSAO)"
