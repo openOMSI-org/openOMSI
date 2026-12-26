@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **AI cars know a motorway when they are on one**: on roads with several fast lanes they keep to their
+  own side, pass slower vehicles early, and do not dawdle in the overtaking lane. They keep further
+  apart and move over for somebody who joins. An exit is no longer taken for a lane of the road, and
+  most new cars appear in the outer lane, so such roads fill up less.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.

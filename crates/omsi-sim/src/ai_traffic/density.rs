@@ -207,6 +207,7 @@ impl TrafficSim {
             {
                 self.net.lanes[l].density = d;
             }
+            self.thin_overtaking_lane(l);
         }
     }
 

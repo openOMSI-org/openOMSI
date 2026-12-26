@@ -742,7 +742,9 @@ impl TrafficSim {
 
     /// The lane change car `i` would like to make of its own choosing now: (lane, side,
     /// whether it is an overtake). On a road of several lanes only, at speed, not shortly
-    /// before the end of the lane, not out of a turn lane before its junction.
+    /// before the end of the lane, not out of a turn lane before its junction. On a fast
+    /// road (`motorway`) it passes earlier and looks further, and moves over for a car that
+    /// joins.
     fn discretionary_wish(&self, i: usize, by_lane: &ByLane) -> Option<(usize, i32, bool)> {
         let car = &self.cars[i];
         let st = &car.state;
@@ -774,19 +776,27 @@ impl TrafficSim {
         } else {
             (lane.left, lane.right, 1, 2)
         };
+        let fast = on_fast_road(&self.net, st.lane);
+        let (worth, look) = if fast {
+            (FAST_WORTH_PASSING, (st.speed * 4.0).clamp(45.0, 120.0))
+        } else {
+            (0.7, 45.0)
+        };
         if let Some(side) = pass_side.filter(|&l| self.open_to(i, l)) {
             let plan: Vec<usize> = st.upcoming().collect();
-            if let Some((d, v, _)) =
-                self.obstacle_from(i, st.lane, st.s, Some(&plan), 45.0, by_lane)
-            {
-                let s_side = self.net.beside_s(st.lane, side, st.s);
-                let room = (5.5 * st.speed + 10.0).max(40.0);
-                if v < limit * 0.7
-                    && v < st.speed + 1.0
-                    && d > 8.0
-                    && self.lane_clear(i, side, s_side, 20.0, 50.0, by_lane)
+            let s_side = self.net.beside_s(st.lane, side, st.s);
+            let room = (5.5 * st.speed + 10.0).max(40.0);
+            let free = || {
+                self.lane_clear(i, side, s_side, 20.0, 50.0, by_lane)
                     && self.open_run(st, side, s_side, room) >= room
-                {
+            };
+            if fast && self.somebody_joins(i, by_lane) && free() {
+                return Some((side, pass_dir, false));
+            }
+            if let Some((d, v, _)) =
+                self.obstacle_from(i, st.lane, st.s, Some(&plan), look, by_lane)
+            {
+                if v < limit * worth && v < st.speed + 1.0 && d > 8.0 && free() {
                     return Some((side, pass_dir, true));
                 }
             }
@@ -795,8 +805,13 @@ impl TrafficSim {
         // outer lanes of Spandau's six-lane roads carry `[rule] trafficdensity 0` and the
         // parked cars; not into a lane that closes ahead to the car, #125)
         let side = keep_side.filter(|&l| self.open_to(i, l))?;
+        // (nor, on a fast road, into an exit, or behind the next car it would pass)
+        if fast && (!self.runs_on_beside(st, side) || self.somebody_joins(i, by_lane)) {
+            return None;
+        }
         let s_side = self.net.beside_s(st.lane, side, st.s);
-        (self.lane_clear(i, side, s_side, 30.0, 70.0, by_lane)
+        let ahead = if fast { look.max(70.0) } else { 70.0 };
+        (self.lane_clear(i, side, s_side, 30.0, ahead, by_lane)
             && self.net.lanes[side].length() - s_side > 40.0
             && self.open_run(st, side, s_side, CLOSING_LOOK) >= CLOSING_LOOK)
             .then_some((side, keep_dir, false))

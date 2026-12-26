@@ -59,6 +59,7 @@ pub mod manners;
 mod manners_tests;
 pub mod mirror;
 pub mod model;
+pub mod motorway;
 pub mod obstacles;
 pub mod overtake;
 #[cfg(test)]
@@ -118,6 +119,7 @@ use junctions::*;
 use lateral::*;
 use lights::*;
 use model::*;
+use motorway::*;
 use obstacles::*;
 use parked::*;
 use tick::*;

@@ -1,0 +1,233 @@
+//! Fast roads of several lanes (#4972): which lanes make one up, and how the cars drive
+//! there. The maps do not say what a motorway is, so it is told by its lanes: side by side,
+//! each with a high limit. On one the cars keep further apart, pass a slower one early, move
+//! over for somebody joining, take a lane beside for theirs only if it runs on along with
+//! the road (not an exit), and most of them appear in the lane on their own side.
+
+use super::tick::ByLane;
+use super::*;
+
+/// A lane counts as part of a fast road from this limit on (km/h): below it, two lanes side
+/// by side are a town's street, with turns to be in lane for.
+const FAST_KMH: f32 = 70.0;
+/// ... beside one whose limit is at most this much off (km/h).
+const ALIKE_KMH: f32 = 40.0;
+/// The time gap kept there, times the driver's own.
+pub const FAST_HEADWAY: f32 = 1.3;
+/// A car ahead slower than this share of the speed a driver would like is passed (in town
+/// only a much slower one, see `discretionary_wish`).
+pub const FAST_WORTH_PASSING: f32 = 0.9;
+/// The share of a lane's random traffic that appears in it when it is one for overtaking.
+const OVERTAKING_SHARE: f32 = 0.35;
+/// How far along the road a lane beside must be seen to run on with it (m).
+const RUNS_ON: f32 = 200.0;
+/// How long before a joint a driver looks out for somebody joining (s), and how close in
+/// time the two must get there (s).
+const JOINERS_LOOK: f32 = 8.0;
+const JOINERS_CLOSE: f32 = 3.0;
+
+/// The lane beside `l` on the side the traffic keeps to.
+fn keep_side(net: &Network, l: usize) -> Option<usize> {
+    let lane = net.lanes.get(l)?;
+    if net.left_hand { lane.left } else { lane.right }
+}
+
+fn fast_pair(net: &Network, a: usize, b: usize) -> bool {
+    let (a, b) = (&net.lanes[a], &net.lanes[b]);
+    let kmh = (a.speed_limit_kmh, b.speed_limit_kmh);
+    a.kind == LaneKind::Street
+        && b.kind == LaneKind::Street
+        && kmh.0.min(kmh.1) >= FAST_KMH
+        && (kmh.0 - kmh.1).abs() <= ALIKE_KMH
+}
+
+/// Is lane `l` one of several of a fast road?
+pub fn on_fast_road(net: &Network, l: usize) -> bool {
+    net.lanes.get(l).is_some_and(|lane| {
+        let beside = [lane.left, lane.right];
+        beside.into_iter().flatten().any(|b| fast_pair(net, l, b))
+    })
+}
+
+/// Is lane `l` one for overtaking: a fast road's, with a lane open to cars on the side the
+/// traffic keeps to?
+pub fn overtaking_lane(net: &Network, l: usize) -> bool {
+    keep_side(net, l).is_some_and(|b| {
+        let lane = &net.lanes[b];
+        fast_pair(net, l, b) && !lane.no_cars && lane.density > 0.0
+    })
+}
+
+impl TrafficSim {
+    /// Fewer random cars appear in lane `l` if it is one for overtaking: the lanes of a fast
+    /// road are one road, which each of them filled as if it were a road of its own.
+    pub(super) fn thin_overtaking_lane(&mut self, l: usize) {
+        if overtaking_lane(&self.net, l) {
+            self.net.lanes[l].density *= OVERTAKING_SHARE;
+        }
+    }
+
+    /// Car `i`'s pace on the lane it is on: in one for overtaking nobody dawdles below the
+    /// limit (`AiState::pace`), and on a fast road it keeps further back (the factor of its
+    /// time gap, returned).
+    pub(super) fn motorway_pace(&mut self, i: usize) -> f32 {
+        let lane = self.cars[i].state.lane;
+        let overtaking = overtaking_lane(&self.net, lane);
+        self.cars[i].state.pace = if overtaking { 1.0 } else { 0.0 };
+        if overtaking || on_fast_road(&self.net, lane) {
+            FAST_HEADWAY
+        } else {
+            1.0
+        }
+    }
+
+    /// Does `beside`, the lane next to car `i`'s on its own side, run on along the way the
+    /// car takes, as far as it has planned it? An exit leaves the road, or ends beside it.
+    pub(super) fn runs_on_beside(&self, st: &AiState, beside: usize) -> bool {
+        let mut at = beside;
+        let mut d = self.net.lanes[st.lane].length() - st.s;
+        for l in st.upcoming() {
+            if d > RUNS_ON {
+                break;
+            }
+            match keep_side(&self.net, l).filter(|n| self.net.lanes[at].next.contains(n)) {
+                Some(n) => at = n,
+                None => return false,
+            }
+            d += self.net.lanes[l].length();
+        }
+        true
+    }
+
+    /// Is somebody about to join the lane of car `i` close to it: on a lane that runs into
+    /// its own ahead at about the same time (the player's bus too), or waiting beside it to
+    /// move over?
+    pub(super) fn somebody_joins(&self, i: usize, by_lane: &ByLane) -> bool {
+        let st = &self.cars[i].state;
+        let speed = st.speed.max(1.0);
+        if let Some(side) = keep_side(&self.net, st.lane) {
+            let waits = by_lane.get(&side).into_iter().flatten().any(|&(j, s, ..)| {
+                let ahead = self.net.beside_s(side, st.lane, s) - st.s;
+                (-10.0..60.0).contains(&ahead)
+                    && self.cars[j]
+                        .sideways
+                        .waiting
+                        .is_some_and(|(to, at)| to == st.lane && self.time - at < 0.5)
+            });
+            if waits {
+                return true;
+            }
+        }
+        let mut from = st.lane;
+        let mut before = self.net.lanes[from].length() - st.s;
+        for next in st.upcoming() {
+            let mine = before / speed;
+            if mine > JOINERS_LOOK {
+                break;
+            }
+            let close = |left: f32, v: f32| v > 3.0 && (left / v - mine).abs() < JOINERS_CLOSE;
+            for &f in self.net.prev.get(next).into_iter().flatten() {
+                if f == from {
+                    continue;
+                }
+                let len = self.net.lanes[f].length();
+                let cars = by_lane.get(&f).into_iter().flatten();
+                let joins = cars.filter(|e| !e.3).any(|&(j, s, ..)| {
+                    let o = &self.cars[j].state;
+                    o.planned_next == Some(next) && close(len - s, o.speed)
+                }) || self.way_users.iter().any(|u| {
+                    u.lanes
+                        .iter()
+                        .any(|&(l, d)| l == f && close(d + len, u.speed))
+                });
+                if joins {
+                    return true;
+                }
+            }
+            before += self.net.lanes[next].length();
+            from = next;
+        }
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::lateral_tests::{net_of, street};
+    use super::super::scenario_tests::{Fixture, add_car, traffic};
+    use super::*;
+
+    /// Two lanes north at 100 km/h: 0 left and 1 right, going on as 2 and 3 after `len` m
+    /// (3 beside 2 unless it is an `exit`), and a slip road (4) that runs into 3.
+    fn motorway(len: f64, exit: bool) -> Network {
+        let mut lanes = vec![
+            street(-3.5, 0.0, 0.0, len),
+            street(0.0, 0.0, 0.0, len),
+            street(-3.5, len, 0.0, 900.0),
+            street(0.0, len, if exit { 15.0 } else { 0.0 }, 900.0),
+            street(26.05, len - 147.72, -10.0, 150.0),
+        ];
+        for l in &mut lanes {
+            l.speed_limit_kmh = 100.0;
+        }
+        let beside: &[(usize, usize)] = if exit { &[(0, 1)] } else { &[(0, 1), (2, 3)] };
+        net_of(lanes, beside)
+    }
+
+    #[test]
+    fn only_fast_lanes_side_by_side_make_a_fast_road() {
+        let mut net = motorway(200.0, false);
+        assert!(on_fast_road(&net, 0) && on_fast_road(&net, 1));
+        assert!(!on_fast_road(&net, 4));
+        assert!(overtaking_lane(&net, 0) && !overtaking_lane(&net, 1));
+        // a bus lane on the outside leaves the other one the cars' own lane
+        net.lanes[1].no_cars = true;
+        assert!(!overtaking_lane(&net, 0));
+        net.lanes[1].no_cars = false;
+        net.lanes[1].speed_limit_kmh = 50.0;
+        assert!(!on_fast_road(&net, 0));
+    }
+
+    #[test]
+    fn fewer_cars_appear_in_the_overtaking_lane() {
+        let f = Fixture::new();
+        let t = traffic(&f, motorway(200.0, false));
+        assert!(t.net.lanes[0].density < t.net.lanes[1].density * 0.5);
+        assert!(t.net.lanes[0].density > 0.0);
+    }
+
+    #[test]
+    fn an_exit_is_no_lane_to_keep_to() {
+        let f = Fixture::new();
+        for exit in [false, true] {
+            let mut t = traffic(&f, motorway(200.0, exit));
+            let me = add_car(&mut t, &f, 0, 150.0, 0x31, Some(20.0));
+            t.tick(0.05, None);
+            let c = t.cars.iter().find(|c| c.id == me).unwrap();
+            assert_eq!(t.runs_on_beside(&c.state, 1), !exit);
+        }
+    }
+
+    #[test]
+    fn a_car_moves_over_for_one_that_joins() {
+        let f = Fixture::new();
+        for joining in [false, true] {
+            let mut t = traffic(&f, motorway(400.0, false));
+            let me = add_car(&mut t, &f, 1, 250.0, 0x31, Some(18.0));
+            if joining {
+                add_car(&mut t, &f, 4, 2.0, 0x32, Some(18.0));
+            }
+            for c in &mut t.cars {
+                c.state.change_cooldown = 0.0;
+                c.state.max_speed_kmh = 65.0;
+            }
+            let mut over = false;
+            for _ in 0..200 {
+                t.tick(0.05, None);
+                let c = t.cars.iter().find(|c| c.id == me).unwrap();
+                over |= matches!(c.state.lane, 0 | 2);
+            }
+            assert_eq!(over, joining, "somebody joining: {joining}");
+        }
+    }
+}
