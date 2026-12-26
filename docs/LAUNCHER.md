@@ -73,7 +73,7 @@ the page is laid out:
 - **Cars around**: AI traffic, 0 (*None*) to 300 (120 on phones).
 - **Passengers**: people wait at the stops and ride along.
 - **Timetable buses**: other buses of the timetable drive their lines.
-- **Bus ready to go**: engine running, doors and lights set.
+- **Bus ready to go**: engine running, doors and lights set. On at first for a new player.
 - **Start on foot**: walk to the bus, or place one later from the menu.
 - **Weather**: see [Weather and seasons](WEATHER.md).
 - **Start with a comfortable cabin temperature**: the cabin is set to 22 °C (72 °F) at the start
@@ -288,6 +288,11 @@ recent runs. Create, choose or delete a driver here. The figures
 come from OMSI's `.odr` personnel files and the session summaries the game writes to
 `~/.openomsi/sessions`.
 
+Experience: a point per 100 m, and for each stop of a finished trip 5 points times the trip's mark
+(10 km with 20 stops: 200 at a mark of 100, 140 at 40, 100 when the trip is left before its end). A
+run without a finished trip loses 20 per crash, 50 per pedestrian hurt and 1 per jolt; in a finished
+trip these are part of the mark. Runs from before trips were kept have their older formula.
+
 ## Settings
 
 **Settings** holds every setting of `~/.openomsi/settings.cfg`. Every change is saved at once;
@@ -370,9 +375,9 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | 16:9 HUD safe area (`hud_safe_area`) | desktop only: centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout | off |
 | V-sync (`vsync`) | | on |
 | Simulation on its own thread (`sim_thread`) | | on (off on phones) |
-| Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited | screen refresh rate |
-| Minimum frame rate (`min_fps`) | Off, 30, 45, 50, 60 fps: under it the game lowers the costly graphics step by step during the drive (mirrors, light shadows, fog, glow, street light, ambient occlusion, clouds, rain, render scale) and raises them again with room; the saved settings are not changed | Off |
-| Lighten the picture when the card is slow (`auto_lighten`) | at the smallest render scale, ambient occlusion and frame generation go off for the drive | on |
+| Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited; at most 30 fps while another window has the focus | screen refresh rate |
+| Minimum frame rate (`min_fps`) | Off, 30, 45, 50, 60 fps: under it the game lowers the costly graphics step by step during the drive (mirrors, light shadows, fog, glow, street light, ambient occlusion, clouds, rain, render scale) and raises them again with room; steps that do not make the game faster go back, and only the mirrors are lowered when the processor is the limit; nothing is lowered with `auto_lighten` off; the saved settings are not changed | 30 fps (Off on phones) |
+| Lighten the picture when the card is slow (`auto_lighten`) | at the smallest render scale, ambient occlusion and frame generation go off for the drive; off, the minimum frame rate lowers nothing either | on |
 | Draw the mouse cursor in the game (`software_cursor`) | for a G-SYNC screen that stutters when the mouse moves | off |
 | Graphics API (`graphics_api`) | Windows: Automatic, Vulkan, DirectX 12, DirectX 11 (through ANGLE), OpenGL; Linux/Android: Automatic, Vulkan, OpenGL; not on a Mac | Automatic |
 
@@ -441,7 +446,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | H-pattern shifter: return to neutral (`momentary_gears`) | for a shifter with no neutral button | off |
 | Arrow keys switch the cameras with a wheel too (`arrows_switch_cams`) | off: with a wheel the arrows turn the view | off |
 | The arrows’ view stays (`arrow_look_stays`) | when camera switching is off: keep the view instead of returning to the road | on |
-| Keep driving in the background (`ctrl_background`) | controllers work while the window is not in front | off |
+| Keep driving in the background (`ctrl_background`) | controllers work and the frame rate stays full while the window is not in front | off |
 | Gamepad type (`pad_type`) | Automatic, Xbox, PlayStation 4, PlayStation 5 | Automatic |
 | Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, horn, menu, pause | on |
 | Stick steering speed (`pad_steer_speed`) | 0.8–5 s | 2.0 s |

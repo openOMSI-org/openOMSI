@@ -53,8 +53,8 @@ The list is kept in `crates/omsi-cfg/src/flags.rs`. A test there fails when the 
 | --- | --- | --- |
 | `OMSI_GRAPHICS` | `vanilla`, `vanilla_plus` or `enhanced`; default: the setting | Use another renderer for this run. |
 | `OMSI_ENHANCED` | flag | Enhanced graphics for this run. |
-| `OMSI_ENHANCED_PLUS` | flag | Enhanced+ (ray traced) graphics for this run. |
-| `OMSI_BACKEND` | `vulkan`, `dx12`, `metal`, `gl`, `angle` (Windows: also `dx11`, `d3d11`); default: the setting | The graphics API tried first. The launcher and Android set it at runtime. |
+| `OMSI_ENHANCED_PLUS` | flag | Enhanced with Real-Time Ray Tracing for this run. |
+| `OMSI_BACKEND` | `vulkan`, `dx12`, `metal`, `gl`, `angle` (Windows: also `dx11`, `d3d11`), `noop`; default: the setting | The graphics API tried first; `noop` runs without any graphics and leaves the pictures empty (tests). The launcher and Android set it at runtime. |
 | `OMSI_ADAPTER` | part of a card's name, any case; default: the graphics card, then the processor's graphics | The graphics cards whose name holds this text are tried first. |
 | `OMSI_PRESENT_MODE` | `fifo`, `fifo_relaxed`, `mailbox`, `immediate` or `auto`; default `auto` | How frames reach the screen. `fifo` is vsync. A mode the screen does not support falls back to `auto`. |
 | `OMSI_FSR1` | `1`, `true` or `on`; unset: off | Experimental FSR 1 spatial upscaling (EASU + RCAS) for scaled window views. Needs a restart. |
@@ -100,7 +100,7 @@ Values for looking at and comparing pictures. The defaults are what the game use
 | `OMSI_TEXTURE_MEMORY` | MB; default: the setting | Texture budget. |
 | `OMSI_SIM_THREAD` | `0`/`false`/`off`/`no`, or anything else; default: the `sim_thread` setting (on; off on phones) | Run the AI traffic, people and scenery scripts on their own thread while the picture is drawn (one frame later). The offscreen run ignores it. |
 | `OMSI_FIXED_SCALE` | flag | Keep the render scale fixed (no dynamic resolution). |
-| `OMSI_FULL_GPU` | flag | Keep the requested settings on a small or shared graphics chip, and 8x MSAA with Enhanced+. |
+| `OMSI_FULL_GPU` | flag | Keep the requested settings on a small or shared graphics chip, and 8x MSAA with Real-Time Ray Tracing. |
 | `OMSI_INTEL_FULL_GPU` | flag | Keep the requested settings on an Intel Vulkan adapter. |
 | `OMSI_BASIC_PIPELINES` | flag | Use the reduced (basic) render pipelines, as after a driver failed to build the full ones. |
 | `OMSI_NO_DRY_SHADING` | flag | Draw dry weather with the full shading, the rain's and the snow's code in it (A/B). |
@@ -318,6 +318,7 @@ frame by frame.
 | `OMSI_DUMP_GROUND` | text | File: every loaded tile's final terrain and road cut as text. |
 | `OMSI_DUMP_SCENERY_TEXT` | text | Directory: write the scenery objects' text textures as drawn. |
 | `OMSI_DUMP_SCRIPTTEX` | text | Directory: write the player's bus's script (display) textures. |
+| `OMSI_DRIVE_TRACE` | text | Offscreen CSV: the driven bus at every tick, in the columns of `tools/conformance` (see [CONFORMANCE.md](CONFORMANCE.md)). |
 | `OMSI_GROUND_GAP` | text | Offscreen CSV (or -): how far every drawn tyre stands over or sinks into the ground. |
 | `OMSI_GROUND_GAP_RADIUS` | number; default `150` | With `OMSI_GROUND_GAP`: the radius in metres. |
 | `OMSI_LAN_TRACE` | text | LAN CSV file: where the host's people are drawn. |
@@ -378,7 +379,7 @@ Hooks for automated tests, map checks and offscreen pictures. Most act only in a
 | Variable | Values / default | What it does |
 | --- | --- | --- |
 | `OMSI_AUTOPILOT` | number | Offscreen: the player's bus follows the lanes at this speed in km/h (finds where it falls through or leaves the road). |
-| `OMSI_DRIVE_PROFILE` | text | Offscreen: "t throttle brake [steer]/..." piecewise constant pedals (crash/kerb tests). |
+| `OMSI_DRIVE_PROFILE` | text | Offscreen: "t throttle brake [steer [km/h]]/..." piecewise constant pedals (crash/kerb tests); with a speed the throttle holds it. |
 | `OMSI_DRIVE_V0` | number | Offscreen: the bus's speed in km/h on the first frame. |
 | `OMSI_SEED` | number; default: random | Seed of the scripts' random numbers (repeat a session). |
 | `OMSI_JOINT_ANGLE` | number | Degrees: the rear section of an articulated bus held at that angle. |
@@ -508,6 +509,7 @@ Read only by `cargo test` and the examples, never by the game.
 | `OMSI_SUN_GLOW_SHOT` | text | Test only: a folder the sun glow tests write their pictures to (`cargo test -p omsi-render sun_glow -- --ignored`, with `OMSI_ROOT` for the stock pictures). |
 | `OMSI_TEST_CLIPS` | text | Test only: a folder of Rocketbox motion clips (`f_walk_neutral_01.fbx`, ...) for the clip test (`cargo test -p omsi-sim rocketbox_clips -- --ignored`, with `OMSI_TEST_AVATAR`). |
 | `OMSI_TEST_PACKAGE_MAP` | text | Test only: the global.cfg of a map that carries a package, for the launcher route map test (`cargo test -p omsi-launcher-model the_package_of_a_real_map_is_exported -- --ignored`). |
+| `OMSI_TEST_NEEDS_FRAME` | flag | Test only: the free content test fails where no graphics adapter can draw its picture, instead of leaving the picture out (set by the CI jobs). |
 | `OMSI_TEST_WINE_DIR` | text | Plugin demo test: folder holding omsi-plugin-host.exe for Wine. |
 | `OMSI_TEST_LEGACY_TROLLEY_DRIVE` | flag | Test only: set by the trolley test on the child process it starts to run itself with the realistic physics on. |
 | `OMSI_TEST_REUSE_RICH_SCENE_VARIANTS` | flag | Test only: share full-feature scene pipelines in the DX12 WARP pixel test; production builds ignore this flag. |
@@ -576,9 +578,9 @@ comparing the two.
 | `OMSI_NO_PUDDLE_VEHICLE` | flag | No vehicles in puddle reflections. |
 | `OMSI_NO_RAIN` | flag | No rainfall. |
 | `OMSI_NO_RENDER_POOL` | flag | No encoding thread pool for rendering. |
-| `OMSI_NO_RT` | flag | No ray queries (Enhanced+ draws as Enhanced). |
+| `OMSI_NO_RT` | flag | No ray queries (Real-Time Ray Tracing is left out). |
 | `OMSI_NO_RT_FRAME` | flag | Ray queries kept but nothing traced. |
-| `OMSI_NO_RT_GRADE` | flag | Enhanced+ without its colour grade. |
+| `OMSI_NO_RT_GRADE` | flag | Real-Time Ray Tracing without its colour grade. |
 | `OMSI_NO_SHADOWS` | flag | No shadows. |
 | `OMSI_NO_SMOKE` | flag | No smoke. |
 | `OMSI_NO_SNOWFALL` | flag | No snowfall. |

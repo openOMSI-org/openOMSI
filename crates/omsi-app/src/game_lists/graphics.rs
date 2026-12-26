@@ -348,6 +348,9 @@ pub(crate) fn cancel_graphics_changes(app: &mut App) {
     app.perf.min_fps.lowered = before.lowered;
     restore_runtime_graphics(&mut app.settings, &before.runtime);
     sync_live(app);
+    if !app.perf.min_fps.lowered.is_empty() {
+        app.picture_to_settings(false);
+    }
     app.menus.list_dirty = true;
     app.service_msg = Some((omsi_ui::tr("Graphics changes cancelled.").into_owned(), 4.0));
 }

@@ -3435,6 +3435,8 @@ _version: 2
   en: "Trip summary"
 "Alt or Esc closes the menu; the game goes on.":
   en: "Alt or Esc closes the menu; the game goes on."
+"{button} closes the menu; the game goes on.":
+  en: "{button} closes the menu; the game goes on."
 "Plan":
   en: "Plan"
 "Actual":
@@ -5005,8 +5007,8 @@ _version: 2
   en: "Wheel"
 "How often the mirrors are drawn: every frame, the street moves through them as smoothly as through the windscreen":
   en: "How often the mirrors are drawn: every frame, the street moves through them as smoothly as through the windscreen"
-"In Enhanced and Enhanced+: the mirrors shaded as the picture is, with its light and its sky, instead of the plain light":
-  en: "In Enhanced and Enhanced+: the mirrors shaded as the picture is, with its light and its sky, instead of the plain light"
+"In Enhanced: the mirrors shaded as the picture is, with its light and its sky, instead of the plain light":
+  en: "In Enhanced: the mirrors shaded as the picture is, with its light and its sky, instead of the plain light"
 "The mirror panels in the cab (Ctrl+M) are drawn every frame, as in ETS2, instead of taking turns with the other mirrors":
   en: "The mirror panels in the cab (Ctrl+M) are drawn every frame, as in ETS2, instead of taking turns with the other mirrors"
 "Plain":
@@ -7245,6 +7247,8 @@ _version: 2
   en: "Tomorrow.io response has no weather values"
 "The graphics card cannot keep up: {what} for this drive":
   en: "The graphics card cannot keep up: {what} for this drive"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved":
+  en: "Under {n} fps: lighter graphics for this drive, your settings stay saved"
 "frame generation off":
   en: "frame generation off"
 "shadows off":
@@ -10196,3 +10200,7 @@ _version: 2
   en: "Marks of the last trips"
 "Mark":
   en: "Mark"
+"The copy takes about {size}, more with add-ons.":
+  en: "The copy takes about {size}, more with add-ons."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.":
+  en: "Not enough free space for OMSI 2. Free up at least {size} more before you copy it."

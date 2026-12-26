@@ -201,7 +201,7 @@ pub(crate) fn install(
             if blame_rt {
                 // (the ray tracing goes first: the likelier cause, and the dearer feature)
                 if !rt_flag.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                    log::error!("GPU error with ray tracing (Enhanced+ draws as Enhanced from now on): {text}");
+                    log::error!("GPU error with ray tracing (left out from now on): {text}");
                 }
             } else if rt_on {
                 if n < 20 || n % 1000 == 0 {

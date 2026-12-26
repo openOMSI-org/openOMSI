@@ -77,7 +77,7 @@ fn an_old_files_written_passenger_mass_off_reads_as_on() {
         let mut off = old.clone();
         off["passenger_mass"] = serde_json::json!(false);
         let text = settings_to_text(&off, None);
-        assert!(text.contains("version=7\n") && text.contains("passenger_mass=0\n"));
+        assert!(text.contains("version=8\n") && text.contains("passenger_mass=0\n"));
         assert_eq!(
             settings_from_text_on(Some(&text), phone)["passenger_mass"],
             false
