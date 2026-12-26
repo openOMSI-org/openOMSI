@@ -22,7 +22,7 @@ const groups = {
     ['movement', 'A head at rest', '#A_head_at_rest head_idle* steer_look* head_movement driverview_smooth'],
     ['outside', 'Outside views', 'camera_collision driver driver_character'],
     ['tracking', 'Head tracking', '#Head_tracking #Rotation #Position head_tracking* tobii_edges'],
-    ['triple', 'Triple screen', '#Triple_screen triple_*'],
+    ['triple', 'Two or three screens', '#Two_or_three_screens triple_*'],
     ['vr', 'Virtual reality', '#Virtual_reality vr*'],
   ],
   sound: [

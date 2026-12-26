@@ -499,7 +499,7 @@ frame instead, at the cost of one mirror picture a frame per panel. Panels are n
 
 ## Triple screen and VR
 
-Three monitors as one wide view: [Triple screen](triple-screen.md). OpenXR headsets on
+Two or three monitors as one wide view: [Two or three screens](triple-screen.md). OpenXR headsets on
 Windows: [Virtual reality](VR.md). The settings for both are in
 [Launcher and settings](LAUNCHER.md#outside-views-head-tracking-triple-screen-vr).
 

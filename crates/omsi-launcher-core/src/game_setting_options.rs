@@ -62,6 +62,11 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
         "cloud_quality" => vec![("high", "High"), ("low", "Low")],
         "street_light" | "light_mode" => vec![("auto", "Auto"), ("on", "On"), ("off", "Off")],
         "rain_quality" => vec![("high", "High"), ("medium", "Medium"), ("low", "Low")],
+        "triple_layout" => vec![
+            ("three", "Three screens"),
+            ("left", "Main screen and left screen"),
+            ("right", "Main screen and right screen"),
+        ],
         "vehicle_smoke" => vec![
             ("all", "All vehicles"),
             ("player", "Player only"),
