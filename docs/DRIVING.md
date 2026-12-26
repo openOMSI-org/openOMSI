@@ -389,7 +389,10 @@ point, change buses or step through a door. AI buses and other players' buses an
 request also makes an AI bus serve its next stop.
 
 Riding in an AI bus you can also click its **stop buttons** within reach (2 m), where the bus has
-them: the button works in the bus as for its riders, and it serves its next stop.
+them: the button works in the bus as for its riders, and it serves its next stop. A button held
+down comes back up when you let go of the mouse or leave the bus. On another player's server the
+AI buses are the host's: there a button asks for the stop as Ctrl+Alt+S does, so stand within
+3.2 m of an exit.
 
 ### The journey log
 
