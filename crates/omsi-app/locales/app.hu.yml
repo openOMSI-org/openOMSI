@@ -3724,6 +3724,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Irányonként egysávos úton a lassú busz mögötti autó megelőzi azt, ha a szembejövő oldal elég sokáig szabad. Kikapcsolva: megvárja, amíg a busz megáll"
 "AI bus drivers greet you": "Az AI buszvezetők köszönnek neked"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "A szemből jövő menetrendi buszok vezetői felemelik a kezüket, amikor találkoztok; nem minden vezető teszi meg"
+"Quiet and busy days": "Csendes és forgalmas napok"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "A játék minden indításakor csendesebb vagy forgalmasabb nap jön, esőben vagy hóban pedig kevesebb az autó és több az ember a megállókban. A forgalom sosem lépi túl a választott sűrűséget. Kikapcsolva: mint az OMSI 2-ben"
 "AI drives through cars parked in its lane": "Az MI áthajt a sávjában parkoló autókon"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Mint az OMSI 2-ben: olyan térképekhez, ahol autók állnak az úttest közepén, és nem lehet kikerülni őket. Kikapcsolva az MI megáll egy ilyen autó mögött, és kikerüli"
 "Delete this map?": "Törlöd ezt a térképet?"

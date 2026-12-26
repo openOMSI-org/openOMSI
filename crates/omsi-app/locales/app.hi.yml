@@ -3723,6 +3723,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "हर दिशा में एक लेन वाली सड़क पर धीमी बस के पीछे की कार उससे आगे निकलती है, जब दूसरी ओर पर्याप्त समय तक खाली हो। बंद: बस के रुकने तक इंतज़ार करती है"
 "AI bus drivers greet you": "AI बस चालक आपका अभिवादन करते हैं"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "सामने से आने वाली समय-सारणी बसों के चालक मिलने पर हाथ उठाकर आपका अभिवादन करते हैं; हर चालक ऐसा नहीं करता"
+"Quiet and busy days": "शांत और व्यस्त दिन"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "हर बार खेल शुरू होने पर दिन थोड़ा शांत या थोड़ा व्यस्त होता है, और बारिश या बर्फ़ में कारें कम और स्टॉप पर लोग ज़्यादा होते हैं। यातायात आपके चुने हुए घनत्व से कभी ऊपर नहीं जाता। बंद: OMSI 2 जैसा"
 "AI drives through cars parked in its lane": "AI अपनी लेन में खड़ी कारों के आर-पार निकल जाती है"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "OMSI 2 की तरह: उन मैप्स के लिए जहाँ सड़क के बीच कारें खड़ी छोड़ी गई हैं और बगल से निकलने का रास्ता नहीं है। बंद होने पर AI ऐसी कार के पीछे रुकती है और बगल से निकलती है"
 "Delete this map?": "यह मैप हटाएँ?"

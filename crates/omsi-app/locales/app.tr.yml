@@ -3736,6 +3736,8 @@
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Her yönde tek şeritli yolda, yavaş bir otobüsün arkasındaki araç, karşı taraf yeterince uzun süre boşsa onu sollar. Kapalı: otobüs durana kadar bekler"
 "AI bus drivers greet you": "Yapay zekâ otobüs şoförleri sizi selamlar"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Karşıdan gelen tarifeli otobüslerin şoförleri karşılaştığınızda el kaldırır; her şoför bunu yapmaz"
+"Quiet and busy days": "Sakin ve yoğun günler"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "Oyun her başladığında gün daha sakin ya da daha yoğun olur; yağmur veya karda araba azalır, duraklardaki insan artar. Trafik seçtiğiniz yoğunluğu asla aşmaz. Kapalı: OMSI 2'deki gibi"
 "AI drives through cars parked in its lane": "Yapay zekâ kendi şeridinde park etmiş araçların içinden geçer"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "OMSI 2'deki gibi: yolun ortasında bırakılmış ve etrafından dolaşılamayan araçların olduğu haritalar için. Kapalıyken yapay zekâ böyle bir aracın arkasında durur ve etrafından dolaşır"
 "Delete this map?": "Bu harita silinsin mi?"
