@@ -123,9 +123,10 @@ impl TrafficSim {
         }
     }
 
-    /// The hour the map's curves are read at: a Friday afternoon runs ahead of the clock.
+    /// The hour the map's curves are read at: a Friday afternoon runs ahead of the clock, but
+    /// not where the map tells the days apart itself.
     fn like_hour(&self) -> f32 {
-        if self.varied_days {
+        if self.varied_days && !self.map_has_days() {
             self.today().like_hour(self.hour())
         } else {
             self.hour()
