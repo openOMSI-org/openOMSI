@@ -706,7 +706,7 @@ impl PeopleSim {
             );
             return None;
         };
-        let k = self.take_spot(id, false)?;
+        let k = self.take_spot(id, Carry::None)?;
         let walk = 1.1 + (self.rand_f() as f32 * 2.0 - 1.0) * 0.2;
         let run = lerp(RUNNER_SPEED, self.rand_f() as f32);
         let mut pax = Pax::new(walk, self.rand_f());

@@ -303,8 +303,7 @@ impl PeopleSim {
                 Some(k)
             }
             None => {
-                let stand = saved.person.carry.stands();
-                self.take_spot(stop, stand)
+                self.take_spot(stop, saved.person.carry)
             }
         };
         if let State::Pax(x) = &mut saved.person.state {

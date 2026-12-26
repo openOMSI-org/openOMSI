@@ -1078,7 +1078,11 @@ impl PeopleSim {
         let off = places_off(bus, &cabin);
         let km = self.odometer.get(&id).copied().unwrap_or(0.0);
         for _ in 0..n {
-            let Some(k) = self.reserve_place(id, &cabin.seats, &off) else {
+            let roomy = self.roomy(Carry::None, id, &cabin, &off);
+            let Some(k) = self
+                .reserve_place(id, &cabin.seats, &roomy)
+                .or_else(|| self.reserve_place(id, &cabin.seats, &off))
+            else {
                 break;
             };
             let walk = 1.1 + (self.rand_f() as f32 * 2.0 - 1.0) * 0.2;

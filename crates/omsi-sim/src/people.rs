@@ -135,6 +135,7 @@ pub use access::AccessPhase;
 #[rustfmt::skip]
 pub mod money;
 pub mod aisle_room;
+mod floor_room;
 pub mod make_room;
 mod near_stop;
 #[rustfmt::skip]

@@ -8,7 +8,7 @@ const SHORT_RIDE_KM: f32 = 3.0;
 
 /// The speed (m/s) below which a bus at the stop stands: a timetable bus waits for the
 /// people walking up from then on too (`pax_frame`).
-const STANDS: f64 = 0.5;
+pub(super) const STANDS: f64 = 0.5;
 
 pub(super) fn short_ride(dest: Option<&str>, ride_km: f32) -> bool {
     dest.is_none() && ride_km > 0.0 && ride_km < SHORT_RIDE_KM
@@ -78,25 +78,26 @@ impl PeopleSim {
                     .and_then(|s| self.stops.get(&s))
                     .map_or(0.0, |s| s.pos.z);
                 let stands = self.people[i].carry.stands();
+                let yaw = sp.as_ref().map(|sp| self.waiting_yaw(i, sp));
                 let p = self.pax_mut(i).unwrap();
                 p.st = 0;
+                if let Some(yaw) = yaw {
+                    (p.yaw, p.target_yaw) = (yaw, yaw);
+                }
                 match sp {
                     // (no standing place was free: by the bench, in their chair or at their pram)
                     Some(sp) if sp.height != 0.0 && stands => {
                         p.pos =
                             DVec3::new(sp.pos.x, sp.pos.y, super::pax::place_floor(&sp, stop_z));
-                        p.yaw = sp.face.to_radians();
                         p.pax_state = 0.0;
                     }
                     Some(sp) if sp.height != 0.0 => {
                         p.seat_h = sp.height;
                         p.pos = sp.pos - DVec3::Z * seatheight as f64;
-                        p.yaw = sp.face.to_radians();
                         p.pax_state = 2.0;
                     }
                     Some(sp) => {
                         p.pos = sp.pos;
-                        p.yaw = sp.face.to_radians();
                         p.pax_state = 0.0;
                     }
                     None => p.pax_state = 0.0,
@@ -225,13 +226,11 @@ impl PeopleSim {
                     p.ride_km = r * 19.0 + 1.0;
                 }
                 // a free waiting place (sub_61fed0)
-                let stand = self.people[i].carry.stands();
-                if stand {
-                    self.stand_up_from_bench(i);
-                }
+                let carry = self.people[i].carry;
+                self.change_spot(i);
                 let spot = match (stop, self.pax(i).unwrap().spot) {
                     (_, Some(k)) => Some(k),
-                    (Some(s), None) => self.take_spot(s, stand),
+                    (Some(s), None) => self.take_spot(s, carry),
                     _ => None,
                 };
                 let sp = stop
@@ -249,22 +248,22 @@ impl PeopleSim {
                     })
                     .unwrap_or(DVec3::ZERO);
                 let stop_pos = stop_pos.map(|q| q + fwd * along);
+                let yaw = sp.as_ref().map_or(0.0, |sp| self.waiting_yaw(i, sp));
                 let p = self.pax_mut(i).unwrap();
                 p.spot = spot;
                 p.target_bus = false;
+                p.target_yaw = yaw;
                 match sp {
                     Some(sp) => {
                         // a seat: in front of it, the hip at its height (0x62e5d1)
                         let mut tgt = sp.pos;
                         tgt.z = place_floor(&sp, stop_pos.map(|s| s.z).unwrap_or(tgt.z));
                         p.target = tgt;
-                        p.target_yaw = sp.face.to_radians();
                     }
                     None => {
                         if let Some(sp) = stop_pos {
                             p.target = sp;
                         }
-                        p.target_yaw = 0.0;
                     }
                 }
                 p.st = 1;
@@ -310,6 +309,48 @@ impl PeopleSim {
             }
             Task::Nothing => {}
         }
+    }
+
+    /// The place in `bn` for `i`, who gets on, by what they carry; reserved.
+    fn pick_place(&mut self, i: usize, bn: &BusNow, off: &[bool], short: bool) -> Option<usize> {
+        let carry = self.people[i].carry;
+                        let place = if carry == Carry::Wheelchair {
+                            if !bn.cabin.accessible {
+                                None
+                            } else if bn.cabin.has_bay() {
+                                // the bay is the only place, with priority over a
+                                // pram riding in it: taken by another wheelchair
+                                // (or a pram with nowhere to go), they wait
+                                self.reserve_bay_priority(bn, off)
+                            } else {
+                                // no bay declared: the old standing place by a door
+                                self.reserve_room(carry, bn.id, &bn.cabin.seats, off, &bn.cabin)
+                            }
+                        } else if carry == Carry::Pram && bn.cabin.has_bay() {
+                            // a pram rides in the bay where one is declared, until a
+                            // wheelchair user needs it; taken, the standing place by
+                            // a door as before
+                            self.reserve_bay(bn.id, &bn.cabin.seats, off).or_else(|| {
+                                self.reserve_room(carry, bn.id, &bn.cabin.seats, off, &bn.cabin)
+                            })
+                        } else if carry.needs_space() {
+                            self.reserve_room(carry, bn.id, &bn.cabin.seats, off, &bn.cabin)
+                        } else if carry == Carry::Rollator {
+                            // a rollator is folded away beside a seat, not walked
+                            // down the aisle: a seat first, never the bay
+                            self.reserve_sitting(bn.id, &bn.cabin.seats, off)
+                        } else if short {
+                            self.reserve_by_a_door(bn.id, &bn.cabin.seats, off, &bn.cabin.exits)
+                        } else {
+                            None
+                        };
+        // a wheelchair needs a standing place: no room, it waits as for a full bus
+        place.or_else(|| {
+            let priority = self.wants_priority_seat(i);
+            (carry != Carry::Wheelchair)
+                .then(|| self.reserve_place_as(bn.id, &bn.cabin.seats, off, priority))
+                .flatten()
+        })
     }
 
     /// `Task::ToBus` set up: the bus comes. Omsi.exe has everybody walk to the stop's gather
@@ -611,52 +652,11 @@ impl PeopleSim {
                         let short =
                             self.short_rides_stand && short_ride(p.dest.as_deref(), p.ride_km);
                         let carry = self.people[i].carry;
-                        let place = if carry == Carry::Wheelchair {
-                            if !bn.cabin.accessible {
-                                None
-                            } else if bn.cabin.has_bay() {
-                                // the bay is the only place, with priority over a
-                                // pram riding in it: taken by another wheelchair
-                                // (or a pram with nowhere to go), they wait
-                                self.reserve_bay_priority(bn, &off)
-                            } else {
-                                // no bay declared: the old standing place by a door
-                                self.reserve_room(carry, bn.id, &bn.cabin.seats, &off, &bn.cabin)
-                            }
-                        } else if carry == Carry::Pram && bn.cabin.has_bay() {
-                            // a pram rides in the bay where one is declared, until a
-                            // wheelchair user needs it; taken, the standing place by
-                            // a door as before
-                            self.reserve_bay(bn.id, &bn.cabin.seats, &off).or_else(|| {
-                                self.reserve_room(carry, bn.id, &bn.cabin.seats, &off, &bn.cabin)
-                            })
-                        } else if carry.needs_space() {
-                            self.reserve_room(carry, bn.id, &bn.cabin.seats, &off, &bn.cabin)
-                        } else if carry == Carry::Rollator {
-                            // a rollator is folded away beside a seat, not walked
-                            // down the aisle: a seat first, never the bay
-                            self.reserve_sitting(bn.id, &bn.cabin.seats, &off)
-                        } else if short {
-                            self.reserve_by_a_door(bn.id, &bn.cabin.seats, &off, &bn.cabin.exits)
-                        } else {
-                            None
-                        };
-                        if let Some(k) =
-                            // a wheelchair needs a standing place: no room, it waits as for a full bus
-                            place.or_else(|| {
-                                let priority = self.wants_priority_seat(i);
-                                (self.people[i].carry != Carry::Wheelchair)
-                                    .then(|| {
-                                        self.reserve_place_as(
-                                            bn.id,
-                                            &bn.cabin.seats,
-                                            &off,
-                                            priority,
-                                        )
-                                    })
-                                    .flatten()
-                            })
-                        {
+                        let roomy = self.roomy(carry, bn.id, &bn.cabin, &off);
+                        let place = self
+                            .pick_place(i, bn, &roomy, short)
+                            .or_else(|| self.pick_place(i, bn, &off, short));
+                        if let Some(k) = place {
                             self.take_place(i, k, bn, &off);
                             if !self.pax(i).unwrap().is_inspector {
                                 let (tk, id) = self.decide_pax_ticket(i, bn);

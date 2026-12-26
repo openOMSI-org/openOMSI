@@ -438,17 +438,21 @@ impl PeopleSim {
         spot.is_some_and(|sp| sp.height != 0.0)
     }
 
-    /// Moves `i` from a bench to a standing place, if one is free: put there before anybody
-    /// knew what they push.
-    pub fn stand_up_from_bench(&mut self, i: usize) {
-        if !self.waits_seated(i) {
+    /// Moves `i` from a bench to a standing place, or to one with room for what they push, if
+    /// one is free: put there before anybody knew they push anything.
+    pub fn change_spot(&mut self, i: usize) {
+        let carry = self.people[i].carry;
+        let Some((s, k)) = self.pax(i).and_then(|p| p.stop.zip(p.spot)) else {
+            return;
+        };
+        let Some(sp) = self.stops.get(&s).and_then(|s| s.spots.get(k)) else {
+            return;
+        };
+        let bench = carry.stands() && sp.height != 0.0;
+        if !bench && (carry.floor_reach().is_none() || !self.tight_spot(Some(i), carry, sp)) {
             return;
         }
-        let (s, k) = {
-            let p = self.pax(i).unwrap();
-            (p.stop.unwrap(), p.spot.unwrap())
-        };
-        if let Some(swap) = self.take_spot(s, true) {
+        if let Some(swap) = self.take_spot(s, carry) {
             self.free_spot(s, k);
             self.pax_mut(i).unwrap().spot = Some(swap);
         }
@@ -691,7 +695,7 @@ impl PeopleSim {
     }
 
     /// sub_61c8d8: a free waiting place of the stop, at random; `stand`: no seat.
-    pub fn take_spot(&mut self, stop: i64, stand: bool) -> Option<usize> {
+    pub fn take_spot(&mut self, stop: i64, carry: Carry) -> Option<usize> {
         // Stops a few metres apart (both sides of a bus station's platform, a stop and its
         // copy for another line) find the same objects' places, and each kept its own list of
         // who stands where (as Omsi.exe's 0x61c8d8 does), so two or three people stood in
@@ -717,7 +721,7 @@ impl PeopleSim {
             .iter()
             .enumerate()
             .filter(|(k, t)| {
-                !**t && !(stand && s.spots[*k].height != 0.0)
+                !**t && !(carry.stands() && s.spots[*k].height != 0.0)
                     && !elsewhere
                         .iter()
                         .any(|q| (*q - s.spots[*k].pos).truncate().length() < 0.4)
@@ -727,6 +731,10 @@ impl PeopleSim {
         if free.is_empty() {
             return None;
         }
+        let roomy: Vec<usize> = (free.iter().copied())
+            .filter(|&k| !self.tight_spot(None, carry, &s.spots[k]))
+            .collect();
+        let free = if roomy.is_empty() { free } else { roomy };
         let k = free[(self.rand() as usize) % free.len()];
         self.stops.get_mut(&stop).unwrap().taken[k] = true;
         Some(k)

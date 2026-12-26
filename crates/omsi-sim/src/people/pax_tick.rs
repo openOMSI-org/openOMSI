@@ -496,8 +496,19 @@ impl PeopleSim {
         let wheelchair = self.people[i].carry == Carry::Wheelchair;
         let p = self.pax_mut(i).unwrap();
         // (a wheelchair does not squeeze past anybody: it waits, and they make room)
-        if p.inside.is_some() && !wheelchair {
+        if block == PIECE_BEHIND && p.squeeze <= 0.0 {
+            // (never for good: some whose ways cross could wait for one another. A queue at the
+            // doors of a moving bus only waits)
+            if bn_in.is_none_or(|bn| bn.speed.abs() < pax_task::STANDS) {
+                p.jam += dt;
+            }
+            if p.jam > 6.0 {
+                block = 0;
+            }
+        } else if p.inside.is_some() && !wheelchair {
             block = squeeze_past(p, block, dt);
+        } else {
+            p.jam = 0.0;
         }
         if let Some(t) = walked_to {
             p.target = t;
@@ -698,7 +709,11 @@ impl PeopleSim {
                 continue;
             }
             let d = o.position - my_pos;
-            if d.z >= 2.0 || d.truncate().length() >= 0.6 {
+            if d.z >= 2.0 {
+                continue;
+            }
+            let behind = self.piece_behind(i, fs, j, d.truncate());
+            if d.truncate().length() >= 0.6 && !behind {
                 continue;
             }
             // (each has a place of their own in the row: two that met on the way there
@@ -712,6 +727,12 @@ impl PeopleSim {
             }
             let d2 = d.truncate();
             let dist = d2.length();
+            if behind && dist >= 0.6 {
+                if block < 2 {
+                    block = PIECE_BEHIND;
+                }
+                continue;
+            }
             if !(dist < 0.6) {
                 continue;
             }
@@ -731,7 +752,7 @@ impl PeopleSim {
             let facing = fo.dot(fs) < 0.2 || dn.dot(fo) <= 0.0;
             if facing && o_sub == 0 {
                 if o_block == 0 {
-                    block = block.max(2);
+                    block = if block == 3 { 3 } else { 2 };
                     if side {
                         free_r = false;
                     } else {
@@ -740,11 +761,32 @@ impl PeopleSim {
                 }
                 continue;
             }
-            block = block.max(3);
+            block = 3;
         }
         (block, free_r, free_l)
     }
+
+    /// Whether what `i` pushes, facing `fs`, reaches `j` who goes the same way ahead at `d`,
+    /// or what they pull behind them.
+    fn piece_behind(&self, i: usize, fs: DVec2, j: usize, d: DVec2) -> bool {
+        let Some((front, _, half)) = self.people[i].carry.floor_reach() else {
+            return false;
+        };
+        let o = &self.people[j];
+        let (back, o_half) = (o.carry.floor_reach()).map_or((0.15, 0.2), |r| (r.1, r.2));
+        let h = o.heading.to_radians();
+        let fo = DVec2::new(h.sin(), h.cos());
+        let along = d.dot(fs);
+        along > 0.0
+            && along < (front + back) as f64
+            && d.perp_dot(fs).abs() < (half + o_half) as f64
+            && fs.dot(fo) > 0.2
+            && d.dot(fo) > 0.0
+    }
 }
+
+/// `Pax::block` of somebody who keeps the length of what they push off the one ahead.
+const PIECE_BEHIND: u8 = 4;
 
 /// Inside a bus, people going opposite ways along the aisle or the stairs stood face to face
 /// for good (the whole upper deck of a double-decker on its way out, the people coming up
