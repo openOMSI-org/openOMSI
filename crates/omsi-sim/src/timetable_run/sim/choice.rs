@@ -137,15 +137,19 @@ impl ScheduleSim {
             };
             (e.number.clone(), plate)
         });
-        let scheme = if ty.paint_schemes.is_empty() {
-            None
-        } else if let Some(e) = &entry {
+        let drawn = ty.traffic_schemes();
+        let scheme = if let Some(e) = &entry {
             ty.paint_schemes
                 .iter()
                 .position(|s| s.name.trim_end() == e.paint.trim_end())
-                .or_else(|| (ty.def.default_paint.trim() == "<nouse>").then_some(0))
+                .or_else(|| {
+                    let first = drawn.first().copied();
+                    first.filter(|_| ty.def.default_paint.trim() == "<nouse>")
+                })
         } else {
-            Some(((h >> 42) % ty.paint_schemes.len() as u64) as usize)
+            drawn
+                .get(((h >> 42) % drawn.len().max(1) as u64) as usize)
+                .copied()
         };
         Some(Choice {
             ty,

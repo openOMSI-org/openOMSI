@@ -249,6 +249,7 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
                 reground(w, &mut q.vehicle);
             }
             q.vehicle.update(dt);
+            q.vehicle.drop_fired_sounds();
         }
         // (drawn as the frame's last tick leaves it)
         if cx.clock.fixed_tick.view_due() {
@@ -459,6 +460,7 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
                     reground(w, &mut q.vehicle);
                 }
                 q.vehicle.update(dt);
+                q.vehicle.drop_fired_sounds();
             }
             q.sync_transforms(
                 r,

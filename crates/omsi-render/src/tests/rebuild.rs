@@ -204,3 +204,20 @@ fn the_smoke_picture_survives_a_rebuild() {
     assert!(r.rebuild_with(&mut scene, options));
     assert!(red(&mut r, &mut scene) < 20, "after the rebuild");
 }
+
+/// Each change of the weather's cloud type sets the sky up again.
+#[test]
+fn a_new_sky_lets_go_of_the_old_textures() {
+    let mut r = renderer(0);
+    let mut scene = sky_scene(&mut r);
+    let held = |s: &Scene| s.textures.iter().map(|t| t.bytes).sum::<u64>();
+    let one = held(&scene);
+    let blue = omsi_texture::Image::solid([90, 140, 220, 255]);
+    let old = scene.sky_textures.unwrap();
+    let g = [0, 1, 2].map(|_| r.add_texture(&mut scene, &blue, false));
+    r.set_sky_textures_vanilla(&mut scene, g, None, old.vanilla_clouds, None);
+    assert_eq!(held(&scene), one, "the gradients replaced stay in memory");
+    assert!(scene.textures[old.vanilla_clouds.unwrap()].bytes > 0);
+    r.remake_sky_bind_group(&mut scene);
+    assert_eq!(held(&scene), one);
+}

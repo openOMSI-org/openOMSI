@@ -59,6 +59,31 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   have driven already do not see it; *Setup → Start the setup assistant* opens it at any time.
 - **The OMSI 2 folder is easier to choose** on Windows, Linux and Android: the folder around it (a
   Steam library's `common`) or one inside it (`maps`) is understood too.
+- **A test track with a training yard and a city**: *openOMSI Test Track* is always in the list of
+  maps. A circuit with a long straight, speed bumps, a hairpin, cobbles and other rough surfaces, hill
+  starts at 6, 10 and 12 %, S-bends, a narrow lane and a roundabout. In the yard: bay and parallel
+  parking, a reversing dock, a slalom, narrow gates and the 12.5 m turning circle, each with a board
+  that explains it, and a lane round road works. Around it an old town with ten tight cobbled corners,
+  a business district of glass towers, a shopping centre, houses, a park, works and farms: about 570
+  buildings, lit at night, avenues with trees, cycle tracks, pavements and benches, five junctions with
+  traffic lights, a railway with two level crossings, a lake, speed limits, guard rails and road works. Thirteen
+  lines, by the length of your bus and by how hard it should be: 121 to 124 for 10 to 12 m and double
+  deckers, 151 to 154 for 15 m, 181 to 184 for 18 m; the last figure is easy, medium, hard or old town.
+  Line 100 is a calm tour of the city centre.
+- **An openOMSI livery for the buses of OMSI 2**: *openOMSI Test Bus*, white and graphite, for every
+  MAN SD200, SD202, NL202 and NG272, and for the Citaro Facelift mods (`GPM_MB_Citaro_Facelift` and
+  the 12 m `MB_O530_Facelift`) of players who have them. On the NL202 and NG272 the display becomes a
+  colour LED panel: the line in orange, the destination in white, then the openOMSI logo and a running
+  text. Without a line it shows the logo, or one of nine signs with their own pictures: not in service,
+  driver training, test drive, private hire, out of order, free ride, happy holidays, race day and the
+  logo alone. A sheet in the cab lists the IBIS codes of the test track's lines and signs. All buses
+  of the test track's traffic wear the livery, those of other maps do not.
+- **Liveries for mod makers**: a repaint can hold only the new paint (`body.tga.paint.png`), which the
+  game lays over the bodywork of the texture the player has; name any texture of the model, not only its
+  `[CTCTexture]` slots; and bring an HTML page for the bus's display. See
+  [docs/MODDING.md](docs/MODDING.md#liveries).
+- **Navigator: a street's name ends where the next street's sign stands**: the first name found was
+  carried on through long bends over streets that have a sign of their own.
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
   also for everybody who played before. When a drive falls under it, the game lowers the costly
   graphics for that drive, says so, and raises them again when there is room. It keeps only what
@@ -586,9 +611,27 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A volume for the passengers' voices**: *Sound → Passengers*, in the game and in the launcher (#4875).
 - **A dead zone per axis**: steering and each pedal of a wheel can have their own dead zone, in the game menu and the launcher (#1344).
 - **Head tracking**: the UDP port opentrack sends to can be changed, when another program needs 4242 (#5174).
+- **Online play: less delay between players on a busy dedicated server**: a server passes each
+  player's position on as it arrives, not once per step of its own simulation, and packs all that
+  the others sent into one packet per player, not only their positions. Players far from each other
+  no longer get each other's sounds and display texts. The other players' buses are shown with a
+  delay that follows the connection. Games and servers of the version before still play together
+  with these.
 
 ### Fixes
 
+- **HTML displays no longer fill the memory**: a display or a tablet that writes its page anew at
+  each update kept every element it ever made, for as long as the bus was there. This holds for
+  elements the page's script made or looked up as well. With the built-in HTML engine it also kept
+  what the page's functions left behind at each update, and the whole page stayed in memory after
+  its bus had gone.
+- **The game keeps an eye on its own memory**: once a minute *game.log* says what the
+  display pages, sounds and waiting pictures hold, and when memory grows a lot, which part grew. A
+  display page that fills more than 64 MB is started again, and stopped if it does so a fourth time.
+- **Less memory lost in long sessions**: more of what a session no longer needs is given back. Each
+  change of the clouds kept the sky before it, a change of bus kept its ticket blocks and trolley
+  poles, and without a timetable the buses you had driven stayed in graphics memory. Parked and
+  distant vehicles kept a list of every sound nobody heard.
 - **Phones and tablets: the menu is easier to read**: the information bar, the frame rate, the
   performance panel and the stop list no longer show through the pause menu's title and buttons. The
   stop list no longer flickers between two sizes, and it leaves the doors, gears and pedals free.
@@ -646,7 +689,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The server's launcher starts it again when the map's loader breaks off**, goes on showing the
   log after a line in another encoding, and does not leave the server running when it is closed.
 - **Frost and snow on the panes**: the frost glowed white in the dark (#4965); it is now as dark as
-  the night around it, and the defroster clears the snow too, in Vanilla and Enhanced.
+  the night around it and white by day, and the defroster clears the snow too, in Vanilla and
+  Enhanced.
 - **Multiplayer: all of another player's passengers are seen**: past about twenty getting in at
   once the host threw away what they look like, and they stayed invisible to everybody else; so
   did anybody whose description was lost on the way.

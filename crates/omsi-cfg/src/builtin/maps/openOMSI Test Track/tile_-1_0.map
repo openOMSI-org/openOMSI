@@ -1,0 +1,18891 @@
+File created with openMapper 0.3.15
+
+[version]
+14
+
+[terrain]
+
+[variable_terrain]
+
+[spline]
+0
+Splines\openOMSI Test Track\street.sli
+140
+358
+141
+284
+0
+290
+270
+60
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+1
+speedlimit
+50
+0
+
+[rule]
+2
+speedlimit
+50
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\street_crossing.sli
+141
+140
+142
+224
+0
+290
+270
+6
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+1
+speedlimit
+50
+0
+
+[rule]
+2
+speedlimit
+50
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\street_cobbles.sli
+142
+141
+143
+218
+0
+290
+270
+60
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[rule]
+2
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\street.sli
+143
+142
+144
+158
+0
+290
+270
+42
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[rule]
+2
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\street_gap.sli
+144
+143
+145
+116
+0
+290
+270
+24
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[rule]
+2
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\street.sli
+145
+144
+146
+92
+0
+290
+270
+40
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[rule]
+2
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\street.sli
+146
+145
+147
+52
+0
+290
+270
+7.330383
+-14
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[rule]
+2
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\street.sli
+147
+146
+148
+45
+0
+288.124356
+240
+7.330383
+-14
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[rule]
+2
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\street.sli
+148
+147
+149
+39.875644
+0
+283
+210
+7.330383
+-14
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[rule]
+2
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\street.sli
+149
+148
+150
+38
+0
+276
+180
+6
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[rule]
+2
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\narrow.sli
+150
+149
+151
+38
+0
+270
+180
+30
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+20
+0
+
+[rule]
+1
+speedlimit
+20
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\narrow.sli
+151
+150
+152
+38
+0
+240
+180
+8.726646
+25
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+20
+0
+
+[rule]
+1
+speedlimit
+20
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\narrow.sli
+152
+151
+153
+36.492316
+0
+231.449496
+200
+8.726646
+-25
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+20
+0
+
+[rule]
+1
+speedlimit
+20
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\narrow.sli
+153
+152
+154
+34.984631
+0
+222.898993
+180
+8.726646
+-25
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+20
+0
+
+[rule]
+1
+speedlimit
+20
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\narrow.sli
+154
+153
+155
+36.492316
+0
+214.348489
+160
+8.726646
+25
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+20
+0
+
+[rule]
+1
+speedlimit
+20
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\narrow.sli
+155
+154
+156
+38
+0
+205.797986
+180
+35.797986
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+20
+0
+
+[rule]
+1
+speedlimit
+20
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track.sli
+156
+155
+8786
+38
+0
+170
+180
+23.1450002193
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+50
+0
+
+[rule]
+1
+speedlimit
+50
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track.sli
+158
+8787
+159
+38
+0
+63.333333
+180
+53.333333
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+50
+0
+
+[rule]
+1
+speedlimit
+50
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track.sli
+159
+158
+160
+38
+0
+10
+180
+53.333333
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+50
+0
+
+[rule]
+1
+speedlimit
+50
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track_plain.sli
+206
+0
+207
+116
+-0.015
+290
+270
+7.330383
+-14
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+40
+0
+
+[rule]
+1
+speedlimit
+40
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track_plain.sli
+207
+206
+208
+109
+-0.015
+288.124356
+240
+7.330383
+-14
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+40
+0
+
+[rule]
+1
+speedlimit
+40
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track_plain.sli
+208
+207
+209
+103.875644
+-0.015
+283
+210
+7.330383
+-14
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+40
+0
+
+[rule]
+1
+speedlimit
+40
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track.sli
+209
+208
+210
+102
+-0.015
+276
+180
+50.666667
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+40
+0
+
+[rule]
+1
+speedlimit
+40
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track.sli
+210
+209
+211
+102
+-0.015
+225.333333
+180
+50.666667
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+40
+0
+
+[rule]
+1
+speedlimit
+40
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track.sli
+211
+210
+0
+102
+-0.015
+174.666667
+180
+10.6666669523
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+40
+0
+
+[rule]
+1
+speedlimit
+40
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track.sli
+212
+360
+213
+102
+-0.015
+124
+180
+7.330383
+14
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+40
+0
+
+[rule]
+1
+speedlimit
+40
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track.sli
+213
+212
+214
+100.124356
+-0.015
+117
+210
+7.330383
+14
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+40
+0
+
+[rule]
+1
+speedlimit
+40
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track.sli
+214
+213
+215
+95
+-0.015
+111.875644
+240
+7.330383
+14
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+40
+0
+
+[rule]
+1
+speedlimit
+40
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track.sli
+215
+214
+8790
+88
+-0.015
+110
+270
+13.1450002193
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+40
+0
+
+[rule]
+1
+speedlimit
+40
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+221
+220
+222
+277.5
+0
+214
+270
+7.461283
+-9.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+222
+221
+223
+270.782486
+0
+211.217514
+225
+7.461283
+-9.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+223
+222
+224
+268
+0
+204.5
+180
+23
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+224
+223
+225
+268
+0
+181.5
+180
+7.461283
+-9.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+225
+224
+226
+270.782486
+0
+174.782486
+135
+7.461283
+-9.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+226
+225
+227
+277.5
+0
+172
+90
+8.5
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley_dug.sli
+227
+226
+228
+286
+0
+172
+90
+50
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+238
+237
+239
+292.77857
+0
+103.265933
+219.093859
+6.286157
+-8.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+239
+238
+240
+290.889456
+0
+97.419694
+176.720884
+6.286157
+-8.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+240
+239
+241
+293.433925
+0
+91.827473
+134.347909
+6.286157
+-8.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+241
+240
+242
+299.08261
+0
+89.410944
+91.974934
+31.763649
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+246
+0
+247
+266.9999999523
+0
+50
+270
+37.4999999523
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+247
+246
+248
+229.5
+0
+50
+270
+7.461283
+9.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+248
+247
+249
+222.782486
+0
+52.782486
+315
+7.461283
+9.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+249
+248
+250
+220
+0
+59.5
+0
+35
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+250
+249
+251
+220
+0
+94.5
+0
+7.461283
+-9.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+251
+250
+252
+217.217514
+0
+101.217514
+315
+7.461283
+-9.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+252
+251
+253
+210.5
+0
+104
+270
+29
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+253
+252
+254
+181.5
+0
+104
+270
+7.461283
+9.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+254
+253
+255
+174.782486
+0
+106.782486
+315
+7.461283
+9.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+255
+254
+256
+172
+0
+113.5
+0
+27
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+256
+255
+257
+172
+0
+140.5
+0
+7.461283
+-9.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+257
+256
+258
+169.217514
+0
+147.217514
+315
+7.461283
+-9.5
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+258
+257
+259
+162.5
+0
+150
+270
+24.75
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+259
+258
+0
+137.75
+0
+150
+270
+20.45
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+265
+0
+266
+280
+0
+36.9999999523
+180
+23.6202669523
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\alley.sli
+266
+265
+267
+280
+0
+13.379733
+180
+25.620267
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track.sli
+360
+0
+212
+102
+-0.015
+135.9999999523
+180
+11.9999999523
+0
+0
+0
+0
+0
+0
+0
+0
+
+[rule]
+0
+speedlimit
+40
+0
+
+[rule]
+1
+speedlimit
+40
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\apron.sli
+397
+0
+0
+10
+0
+12
+90
+23.5
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\verge.sli
+398
+0
+0
+33.5
+0
+19
+270
+23.5
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\verge.sli
+399
+0
+0
+10
+0
+5
+90
+23.5
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\verge.sli
+404
+0
+0
+10
+0
+40
+270
+250
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\verge.sli
+407
+0
+0
+10
+0
+19
+0
+21
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\platform.sli
+455
+0
+0
+97.5
+0
+215
+180
+24
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline_h]
+0
+Splines\openOMSI Test Track\ring.sli
+8779
+0
+0
+21.8196601125
+0
+98.2442949542
+144
+5.9942737708
+-20
+0
+0.0022855335
+0.0000812198
+0
+0
+0
+0
+75.3982236862
+
+[spline_h]
+0
+Splines\openOMSI Test Track\track.sli
+8786
+156
+0
+38
+0
+146.8549997807
+180
+4.0175208608
+0
+-0.0210025206
+-0.0210025206
+-0.0008437806
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track.sli
+8787
+8788
+158
+38
+0
+73.1450002193
+180
+9.8116662193
+0
+0
+0
+0
+0
+0
+0
+43.5216667807
+
+[rule]
+0
+speedlimit
+50
+0
+
+[rule]
+1
+speedlimit
+50
+0
+
+[spline_h]
+0
+Splines\openOMSI Test Track\track.sli
+8788
+8787
+0
+38
+0
+73.1450002193
+0
+4.0175208608
+0
+-0.0210025206
+-0.0210025206
+-0.0008437806
+0
+0
+0
+0
+0
+
+[spline_h]
+0
+Splines\openOMSI Test Track\track.sli
+8790
+215
+0
+74.8549997807
+-0.015
+110
+270
+4
+0
+0.0630075617
+0.0630075617
+0.0025203025
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\track.sli
+8791
+8792
+458
+1.1450002193
+0
+110
+270
+29.1450002193
+0
+0
+0
+0
+0
+0
+0
+3.8549997807
+
+[rule]
+0
+speedlimit
+30
+0
+
+[rule]
+1
+speedlimit
+30
+0
+
+[spline_h]
+0
+Splines\openOMSI Test Track\track.sli
+8792
+8791
+0
+1.1450002193
+0
+110
+90
+4.0233554634
+0
+-0.0210025206
+-0.0210025206
+-0.0008450061
+0
+0
+0
+0
+0
+
+[spline_h]
+0
+Splines\openOMSI Test Track\ring.sli
+8795
+0
+0
+54.0090089228
+-0.0015923026
+121.9879786999
+323.1731383463
+5.7062093447
+-20
+0.0166972446
+0.0137329889
+0.0008791786
+0
+0
+0
+0
+12.8549997807
+
+[spline_h]
+0
+Splines\openOMSI Test Track\ring.sli
+8801
+0
+0
+26.0117952781
+0.0000812198
+126.0088396689
+233.1723294157
+5.9942737708
+-20
+-0.0022855335
+0
+-0.0000812198
+0
+0
+0
+0
+44.2712086866
+
+[spline_h]
+0
+Splines\openOMSI Test Track\ring.sli
+8811
+0
+0
+49.9877526754
+-0.0007131239
+93.9908218264
+53.173947277
+5.7062093447
+-20
+-0.0137329889
+-0.0166972446
+-0.0008791786
+0
+0
+0
+0
+107.1024970183
+
+[spline]
+0
+Splines\openOMSI Test Track\rail.sli
+581
+0
+0
+107.3
+0.015
+124
+180
+10.105456
+19.3
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\rail.sli
+582
+0
+0
+104.71429
+0.015
+114.35
+210
+10.105456
+19.3
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\rail.sli
+583
+0
+0
+97.65
+0.015
+107.28571
+240
+10.105456
+19.3
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+728
+0
+0
+92
+0
+277.4
+270
+40
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+730
+0
+0
+38.7
+0
+299.036276
+240
+13.927727
+-26.6
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+731
+0
+0
+28.963724
+0
+289.3
+210
+13.927727
+-26.6
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+732
+0
+0
+25.4
+0
+276
+180
+6
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+733
+0
+0
+50.6
+0
+276
+180
+6
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+734
+0
+0
+25.4
+0
+270
+180
+30
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+735
+0
+0
+50.6
+0
+270
+180
+30
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+736
+0
+0
+25.4
+0
+240
+180
+4.328417
+12.4
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+737
+0
+0
+50.6
+0
+240
+180
+13.124876
+37.6
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+738
+0
+0
+24.652188
+0
+235.75895
+200
+13.124876
+-37.6
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+739
+0
+0
+48.332443
+0
+227.140043
+200
+4.328417
+-12.4
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+740
+0
+0
+22.384631
+0
+222.898993
+180
+13.124876
+-37.6
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+741
+0
+0
+47.584631
+0
+222.898993
+180
+4.328417
+-12.4
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+742
+0
+0
+24.652188
+0
+210.039035
+160
+4.328417
+12.4
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+743
+0
+0
+48.332443
+0
+218.657943
+160
+13.124876
+37.6
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+744
+0
+0
+25.4
+0
+205.797986
+180
+35.797986
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+745
+0
+0
+50.6
+0
+205.797986
+180
+35.797986
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+746
+0
+0
+25.4
+0
+170
+180
+53.333333
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+747
+0
+0
+50.6
+0
+170
+180
+53.333333
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+748
+0
+0
+25.4
+0
+101.428571
+180
+38.095238
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+749
+0
+0
+50.6
+0
+101.428571
+180
+38.095238
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+750
+0
+0
+25.4
+0
+63.333333
+180
+38.095238
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+751
+0
+0
+50.6
+0
+63.333333
+180
+53.333333
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+752
+0
+0
+50.6
+0
+10
+180
+53.333333
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+821
+0
+0
+89.4
+0
+276
+180
+50.666667
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+822
+0
+0
+114.6
+0
+276
+180
+50.666667
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+823
+0
+0
+89.4
+0
+183.111111
+180
+8.444444
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+824
+0
+0
+114.6
+0
+225.333333
+180
+50.666667
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+825
+0
+0
+89.4
+0
+174.666667
+180
+13.166667
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+826
+0
+0
+114.6
+0
+174.666667
+180
+6.583333
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+827
+0
+0
+111.036276
+0
+110.7
+210
+13.927727
+26.6
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+828
+0
+0
+101.3
+0
+100.963724
+240
+13.927727
+26.6
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+829
+0
+0
+88
+0
+122.6
+270
+41.666667
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+830
+0
+0
+88
+0
+97.4
+270
+41.666667
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+949
+0
+0
+89.4
+0
+138.5
+180
+14.5
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+956
+0
+0
+29.75
+0
+122.6
+270
+24.75
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+957
+0
+0
+29.75
+0
+97.4
+270
+24.75
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom.sli
+958
+0
+0
+5
+0
+122.6
+270
+33
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\prom_l.sli
+959
+0
+0
+5
+0
+97.4
+270
+33
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\path.sli
+965
+0
+0
+95
+0
+20
+0
+18
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\path.sli
+966
+0
+0
+95
+0
+38
+90
+59.69026
+38
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\path.sli
+967
+0
+0
+115
+0
+0
+90
+18
+0
+0
+0
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\path.sli
+968
+0
+0
+133
+0
+0
+180
+59.69026
+38
+0
+0
+0
+0
+0
+0
+0
+
+Object Nr. 0
+[object]
+0
+Sceneryobjects\openOMSI Test Track\route_3.sco
+1203
+145
+296.3
+0.25
+270
+0
+0
+0
+
+Object Nr. 1
+[object]
+0
+Sceneryobjects\openOMSI Test Track\flag.sco
+1206
+24
+24
+0
+0
+0
+0
+0
+
+Object Nr. 2
+[object]
+0
+Sceneryobjects\openOMSI Test Track\flag.sco
+1207
+24
+27.5
+0.16
+0
+0
+0
+0
+
+Object Nr. 3
+[object]
+0
+Sceneryobjects\openOMSI Test Track\flag.sco
+1208
+24
+31
+0.16
+0
+0
+0
+0
+
+Object Nr. 4
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\Busstop_Name_Timetable_1.sco
+1223
+190
+295.2
+0.25
+270
+0
+0
+1
+High Street
+
+Object Nr. 5
+[object]
+0
+Sceneryobjects\Ruede\hst_wartehaus_alt01.sco
+1224
+196
+296.9
+0.25
+270
+0
+0
+1
+High Street
+
+Object Nr. 6
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\Busstop_Name_Timetable_1.sco
+1229
+96.8
+192
+0.25
+180
+0
+0
+1
+Garden Road
+
+Object Nr. 7
+[object]
+0
+Sceneryobjects\Ruede\hst_wartehaus_alt01.sco
+1230
+95.1
+198
+0.25
+180
+0
+0
+1
+Garden Road
+
+Object Nr. 8
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\Busstop_Name_Timetable_1.sco
+1237
+254
+53.9
+0.2
+270
+0
+0
+1
+Old@Square
+
+Object Nr. 9
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\Busstop_Name_Timetable_1.sco
+1240
+150
+284.8
+0.25
+90
+0
+0
+1
+High Street
+
+Object Nr. 10
+[object]
+0
+Sceneryobjects\Ruede\hst_wartehaus_alt01.sco
+1241
+144
+283.1
+0.25
+90
+0
+0
+1
+High Street
+
+Object Nr. 11
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo30_m_mast.sco
+1272
+222
+296
+0.25
+90
+0
+0
+0
+
+Object Nr. 12
+[object]
+0
+Sceneryobjects\openOMSI Test Track\name_narrow_lane_6_m_wide.sco
+1273
+31.2
+264
+0
+180
+0
+0
+0
+
+Object Nr. 13
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\VZ_att_vereng_r_m_mast.sco
+1274
+33.4
+267
+0
+0
+0
+0
+0
+
+Object Nr. 14
+[object]
+0
+Sceneryobjects\openOMSI Test Track\name_training_centre_yard_and_depot.sco
+1275
+29.8
+158
+0
+180
+0
+0
+0
+
+Object Nr. 15
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1289
+298
+284.7
+0.347
+90
+0
+0
+0
+
+Object Nr. 16
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1290
+280
+295.3
+0.25
+270
+0
+0
+0
+
+Object Nr. 17
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1291
+263
+284.7
+0.25
+90
+0
+0
+0
+
+Object Nr. 18
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1292
+245
+295.3
+0.25
+270
+0
+0
+0
+
+Object Nr. 19
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1293
+228
+284.7
+0.25
+90
+0
+0
+0
+
+Object Nr. 20
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1294
+210
+295.3
+0.25
+270
+0
+0
+0
+
+Object Nr. 21
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1295
+193
+284.7
+0.25
+90
+0
+0
+0
+
+Object Nr. 22
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1296
+175
+295.3
+0.25
+270
+0
+0
+0
+
+Object Nr. 23
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1297
+158
+284.7
+0.25
+90
+0
+0
+0
+
+Object Nr. 24
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1298
+140
+295.3
+0.25
+270
+0
+0
+0
+
+Object Nr. 25
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1299
+123
+284.7
+0.25
+90
+0
+0
+0
+
+Object Nr. 26
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1300
+105
+295.3
+0.25
+270
+0
+0
+0
+
+Object Nr. 27
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1301
+88
+284.7
+0.25
+90
+0
+0
+0
+
+Object Nr. 28
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1321
+32.3
+150
+0.12
+180
+0
+0
+0
+
+Object Nr. 29
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1322
+32.3
+60
+0.057
+180
+0
+0
+0
+
+Object Nr. 30
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+1323
+32.3
+25
+0
+180
+0
+0
+0
+
+Object Nr. 31
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_falkensee_rathaus.sco
+1339
+229
+28.225
+0
+180
+0
+0
+0
+
+Object Nr. 32
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_gate.sco
+1341
+124
+150
+-0.035
+90
+0
+0
+0
+
+Object Nr. 33
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_wall.sco
+1343
+295.6
+250
+0
+0
+0
+0
+0
+
+Object Nr. 34
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_tower.sco
+1347
+124
+129
+0
+0
+0
+0
+0
+
+Object Nr. 35
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_tower.sco
+1348
+124
+171
+0
+0
+0
+0
+0
+
+Object Nr. 36
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_4.sco
+1361
+299.8
+224.2
+0
+0
+0
+0
+0
+
+Object Nr. 37
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_6.sco
+1362
+290.78
+224.7
+0
+0
+0
+0
+0
+
+Object Nr. 38
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_3.sco
+1363
+282.46
+224.7
+0
+0
+0
+0
+0
+
+Object Nr. 39
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_5.sco
+1364
+275.54
+224.2
+0
+0
+0
+0
+0
+
+Object Nr. 40
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_6.sco
+1365
+281.2
+203.3
+0
+180
+0
+0
+0
+
+Object Nr. 41
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_3.sco
+1366
+289.52
+203.3
+0
+180
+0
+0
+0
+
+Object Nr. 42
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_4.sco
+1367
+297.34
+203.8
+0
+180
+0
+0
+0
+
+Object Nr. 43
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_4.sco
+1369
+257.8
+205.3
+0
+270
+0
+0
+0
+
+Object Nr. 44
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_6.sco
+1370
+257.3
+196.28
+0
+270
+0
+0
+0
+
+Object Nr. 45
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_1.sco
+1371
+257.8
+187.66
+0
+270
+0
+0
+0
+
+Object Nr. 46
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_7.sco
+1372
+257.8
+180.14
+0
+270
+0
+0
+0
+
+Object Nr. 47
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_10.sco
+1373
+278.2
+185
+0
+90
+0
+0
+0
+
+Object Nr. 48
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_3.sco
+1374
+278.7
+193.12
+0
+90
+0
+0
+0
+
+Object Nr. 49
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_4.sco
+1375
+276.7
+161.8
+0
+180
+0
+0
+0
+
+Object Nr. 50
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_4.sco
+1393
+296.386102
+123.881233
+0
+309.093859
+0
+0
+0
+
+Object Nr. 51
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_7.sco
+1394
+291.391809
+117.73441
+0
+309.093859
+0
+0
+0
+
+Object Nr. 52
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_5.sco
+1395
+286.965049
+112.28609
+0
+309.093859
+0
+0
+0
+
+Object Nr. 53
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_2.sco
+1398
+298.231392
+79.234234
+0
+181.974934
+0
+0
+0
+
+Object Nr. 54
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_9.sco
+1410
+297.14
+60.7
+-0.065
+0
+0
+0
+0
+
+Object Nr. 55
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_7.sco
+1411
+265.4
+60.2
+-0.023
+0
+0
+0
+0
+
+Object Nr. 56
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_4.sco
+1412
+257.48
+60.2
+-0.06
+0
+0
+0
+0
+
+Object Nr. 57
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_3.sco
+1413
+249.66
+60.7
+0
+0
+0
+0
+0
+
+Object Nr. 58
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_10.sco
+1414
+241.54
+60.2
+0
+0
+0
+0
+0
+
+Object Nr. 59
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_8.sco
+1415
+232.92
+60.2
+0
+0
+0
+0
+0
+
+Object Nr. 60
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_8.sco
+1416
+254.5
+39.8
+-0.027
+180
+0
+0
+0
+
+Object Nr. 61
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_4.sco
+1417
+230.2
+69.7
+0
+90
+0
+0
+0
+
+Object Nr. 62
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_5.sco
+1418
+230.2
+77.32
+0
+90
+0
+0
+0
+
+Object Nr. 63
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_7.sco
+1419
+230.2
+84.34
+0
+90
+0
+0
+0
+
+Object Nr. 64
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_6.sco
+1420
+230.7
+92.76
+0
+90
+0
+0
+0
+
+Object Nr. 65
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_7.sco
+1421
+209.8
+91.9
+0
+270
+0
+0
+0
+
+Object Nr. 66
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_4.sco
+1422
+209.8
+83.98
+0
+270
+0
+0
+0
+
+Object Nr. 67
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_6.sco
+1423
+209.3
+74.96
+0
+270
+0
+0
+0
+
+Object Nr. 68
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_9.sco
+1424
+209.3
+66.24
+0
+270
+0
+0
+0
+
+Object Nr. 69
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_1.sco
+1425
+209.8
+58.42
+0
+270
+0
+0
+0
+
+Object Nr. 70
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_4.sco
+1426
+211.3
+114.2
+0
+0
+0
+0
+0
+
+Object Nr. 71
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_8.sco
+1427
+202.98
+114.2
+0
+0
+0
+0
+0
+
+Object Nr. 72
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_1.sco
+1428
+195.06
+114.2
+0
+0
+0
+0
+0
+
+Object Nr. 73
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_7.sco
+1429
+187.54
+114.2
+0
+0
+0
+0
+0
+
+Object Nr. 74
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_3.sco
+1430
+180
+93.3
+0
+180
+0
+0
+0
+
+Object Nr. 75
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_10.sco
+1431
+188.12
+93.8
+0
+180
+0
+0
+0
+
+Object Nr. 76
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_1.sco
+1432
+196.54
+93.8
+0
+180
+0
+0
+0
+
+Object Nr. 77
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_9.sco
+1433
+182.7
+123.4
+0
+90
+0
+0
+0
+
+Object Nr. 78
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_7.sco
+1434
+182.2
+131.02
+0
+90
+0
+0
+0
+
+Object Nr. 79
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_2.sco
+1435
+182.2
+139.24
+0
+90
+0
+0
+0
+
+Object Nr. 80
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_2.sco
+1436
+161.8
+137
+0
+270
+0
+0
+0
+
+Object Nr. 81
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_7.sco
+1437
+161.8
+128.78
+0
+270
+0
+0
+0
+
+Object Nr. 82
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_1.sco
+1438
+161.8
+121.26
+0
+270
+0
+0
+0
+
+Object Nr. 83
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_10.sco
+1439
+161.8
+112.84
+0
+270
+0
+0
+0
+
+Object Nr. 84
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_5.sco
+1440
+164.2
+160.2
+0
+0
+0
+0
+0
+
+Object Nr. 85
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_1.sco
+1441
+156.98
+160.2
+0
+0
+0
+0
+0
+
+Object Nr. 86
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_6.sco
+1442
+148.36
+160.7
+0
+0
+0
+0
+0
+
+Object Nr. 87
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_9.sco
+1443
+139.64
+160.7
+0
+0
+0
+0
+0
+
+Object Nr. 88
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_7.sco
+1444
+132.02
+160.2
+0
+0
+0
+0
+0
+
+Object Nr. 89
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_3.sco
+1445
+116.8
+160.7
+-0.017
+0
+0
+0
+0
+
+Object Nr. 90
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_5.sco
+1446
+116.3
+139.8
+0
+180
+0
+0
+0
+
+Object Nr. 91
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_10.sco
+1447
+132.22
+139.8
+0
+180
+0
+0
+0
+
+Object Nr. 92
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_3.sco
+1448
+140.34
+139.3
+0
+180
+0
+0
+0
+
+Object Nr. 93
+[object]
+0
+Sceneryobjects\openOMSI Test Track\old_4.sco
+1449
+148.16
+139.8
+0
+180
+0
+0
+0
+
+Object Nr. 94
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_m_08.sco
+1474
+290.05
+274.5
+0
+180
+0
+0
+0
+
+Object Nr. 95
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_m_02.sco
+1475
+290.75
+257
+0
+0
+0
+0
+0
+
+Object Nr. 96
+[object]
+0
+sceneryobjects\buildings_mc\bw_old_10.sco
+1476
+291
+238.25
+0
+0
+0
+0
+0
+
+Object Nr. 97
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_m_02.sco
+1480
+280
+243.25
+0
+90
+0
+0
+0
+
+Object Nr. 98
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_m_06a.sco
+1481
+291.443
+185.25
+0
+0
+0
+0
+0
+
+Object Nr. 99
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_m_06a.sco
+1483
+239.25
+202.557
+0
+90
+0
+0
+0
+
+Object Nr. 100
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_m_09.sco
+1484
+238.722
+183.833
+0
+360
+0
+0
+0
+
+Object Nr. 101
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_m_06a.sco
+1485
+279.443
+143.25
+0
+0
+0
+0
+0
+
+Object Nr. 102
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_s_11.sco
+1486
+296.917
+143.627
+0
+90
+0
+0
+0
+
+Object Nr. 103
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_s_11.sco
+1492
+278.466697
+130.645503
+0
+219.093859
+0
+0
+0
+
+Object Nr. 104
+[object]
+0
+sceneryobjects\buildings_mc\bw_old_12.sco
+1494
+264.585
+81.626
+0
+90
+0
+0
+0
+
+Object Nr. 105
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_m_06a.sco
+1495
+243.227
+78.75
+0
+180
+0
+0
+0
+
+Object Nr. 106
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_m_06a.sco
+1496
+257.443
+21.25
+0
+0
+0
+0
+0
+
+Object Nr. 107
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_m_06a.sco
+1497
+248.75
+91.443
+0
+270
+0
+0
+0
+
+Object Nr. 108
+[object]
+0
+sceneryobjects\buildings_mc\bw_old_10.sco
+1498
+191
+80.75
+0
+0
+0
+0
+0
+
+Object Nr. 109
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_m_02.sco
+1499
+190.75
+62
+0
+0
+0
+0
+0
+
+Object Nr. 110
+[object]
+0
+sceneryobjects\buildings_mc\bw_old_12.sco
+1500
+206.085
+135.626
+0
+90
+0
+0
+0
+
+Object Nr. 111
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_s_11.sco
+1501
+143.627
+128.25
+0
+180
+0
+0
+0
+
+Object Nr. 112
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_m_02.sco
+1502
+161.5
+179.25
+0
+90
+0
+0
+0
+
+Object Nr. 113
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_s_11.sco
+1503
+145.25
+178.373
+0
+270
+0
+0
+0
+
+Object Nr. 114
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_m_02.sco
+1504
+114
+120.75
+0
+270
+0
+0
+0
+
+Object Nr. 115
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_s_11.sco
+1505
+133.25
+121.627
+0
+90
+0
+0
+0
+
+Object Nr. 116
+[object]
+0
+sceneryobjects\buildings_ddr_rue\ddr_house_m_08.sco
+1506
+250.05
+0.5
+0
+180
+0
+0
+0
+
+Object Nr. 117
+[object]
+0
+sceneryobjects\buildings_mc\bw_rowold_13.sco
+1535
+133
+280
+0
+270
+0
+0
+0
+
+Object Nr. 118
+[object]
+0
+sceneryobjects\buildings_mc\bw_rowold_26.sco
+1536
+155.55
+273.5
+0
+270
+0
+0
+0
+
+Object Nr. 119
+[object]
+0
+sceneryobjects\buildings_mc\bw_rowold_48.sco
+1537
+177.1
+273.5
+0
+270
+0
+0
+0
+
+Object Nr. 120
+[object]
+0
+sceneryobjects\buildings_mc\bw_rowold_51.sco
+1538
+197.4
+273.25
+0
+270
+0
+0
+0
+
+Object Nr. 121
+[object]
+0
+sceneryobjects\buildings_mc\bw_rowold_17.sco
+1539
+216.2
+274.5
+0
+270
+0
+0
+0
+
+Object Nr. 122
+[object]
+0
+sceneryobjects\buildings_mc\bw_rowold_24.sco
+1540
+235.25
+273.48
+0
+270
+0
+0
+0
+
+Object Nr. 123
+[object]
+0
+sceneryobjects\buildings_mc\bw_rowold_53.sco
+1541
+255.3
+274.5
+0
+270
+0
+0
+0
+
+Object Nr. 124
+[object]
+0
+sceneryobjects\buildings_mc\bw_rowold_sm_05.sco
+1542
+272.501
+273.142
+0
+180
+0
+0
+0
+
+Object Nr. 125
+[object]
+0
+Sceneryobjects\Streetobjects_MC\fountain_1.sco
+1719
+95
+0
+0.25
+0
+0
+0
+0
+
+Object Nr. 126
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+1720
+95
+12
+0.25
+180
+0
+0
+0
+
+Object Nr. 127
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+1721
+103.485281
+8.485281
+0.25
+225
+0
+0
+0
+
+Object Nr. 128
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+1722
+107
+0
+0.25
+270
+0
+0
+0
+
+Object Nr. 129
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+1727
+86.514719
+8.485281
+0.25
+135
+0
+0
+0
+
+Object Nr. 130
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\gaslight_whip_m.sco
+2034
+285
+218.75
+0.2
+270
+0
+0
+0
+
+Object Nr. 131
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\gaslight_whip_m.sco
+2035
+272.75
+196.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 132
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\gaslight_whip_m.sco
+2036
+285.5
+176.75
+0.2
+270
+0
+0
+0
+
+Object Nr. 133
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\gaslight_whip_m.sco
+2050
+261
+45.25
+0.258
+90
+0
+0
+0
+
+Object Nr. 134
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\gaslight_whip_m.sco
+2051
+244
+54.75
+0.2
+270
+0
+0
+0
+
+Object Nr. 135
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\gaslight_whip_m.sco
+2052
+215.25
+67.5
+0.2
+180
+0
+0
+0
+
+Object Nr. 136
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\gaslight_whip_m.sco
+2053
+224.75
+84.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 137
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\gaslight_whip_m.sco
+2054
+202.5
+99.25
+0.2
+90
+0
+0
+0
+
+Object Nr. 138
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\gaslight_whip_m.sco
+2055
+185.5
+108.75
+0.2
+270
+0
+0
+0
+
+Object Nr. 139
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\gaslight_whip_m.sco
+2056
+167.25
+121.5
+0.2
+180
+0
+0
+0
+
+Object Nr. 140
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\gaslight_whip_m.sco
+2057
+154.5
+145.25
+0.2
+90
+0
+0
+0
+
+Object Nr. 141
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\gaslight_whip_m.sco
+2058
+137.5
+154.75
+0.2
+270
+0
+0
+0
+
+Object Nr. 142
+[object]
+0
+Sceneryobjects\Streetobjects_MC\fountain_1.sco
+2107
+298
+30
+0.2
+0
+0
+0
+0
+
+Object Nr. 143
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo30_m_mast.sco
+2119
+299
+45.9
+0.259
+270
+0
+0
+0
+
+Object Nr. 144
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo30_m_mast.sco
+2120
+261
+54.1
+0.259
+90
+0
+0
+0
+
+Object Nr. 145
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo30_m_mast.sco
+2121
+121
+145.9
+0.296
+270
+0
+0
+0
+
+Object Nr. 146
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo30_m_mast.sco
+2124
+275.9
+31
+0.259
+0
+0
+0
+0
+
+Object Nr. 147
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\VZ_att_vorfahrtgewahr_m_mast.sco
+2142
+284.1
+30
+0.244
+180
+0
+0
+0
+
+Object Nr. 148
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\VZ_att_vorfahrtgewahr_m_mast.sco
+2143
+122
+154.1
+0.279
+90
+0
+0
+0
+
+Object Nr. 149
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\VZ_son_vorfahrtstr_m_mast.sco
+2153
+282
+284.9
+0.25
+270
+0
+0
+0
+
+Object Nr. 150
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\VZ_att_kurve_R_m_mast.sco
+2163
+247
+54.1
+0.2
+90
+0
+0
+0
+
+Object Nr. 151
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\VZ_att_kurve_R_m_mast.sco
+2164
+275.9
+19
+0.2
+0
+0
+0
+0
+
+Object Nr. 152
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+2316
+292
+43.3
+0.317
+0
+0
+0
+0
+
+Object Nr. 153
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+2317
+296
+43.3
+0.296
+0
+0
+0
+0
+
+Object Nr. 154
+[object]
+0
+Sceneryobjects\Streetobjects_MC\telefonzelle_1.sco
+2396
+294
+41
+0.305
+0
+0
+0
+0
+
+Object Nr. 155
+[object]
+0
+Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
+2939
+86
+275.7
+0.16
+0
+0
+0
+0
+
+Object Nr. 156
+[object]
+0
+Sceneryobjects\openOMSI Test Track\planter.sco
+2940
+86
+275.7
+0.16
+270
+0
+0
+0
+
+Object Nr. 157
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2941
+80
+274.1
+0
+270
+0
+0
+0
+
+Object Nr. 158
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+2942
+80
+278.6
+0.09
+270
+0
+0
+0
+
+Object Nr. 159
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2943
+72
+274.1
+0
+270
+0
+0
+0
+
+Object Nr. 160
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2944
+64
+274.1
+0
+270
+0
+0
+0
+
+Object Nr. 161
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+2945
+62
+275.7
+0.16
+90
+0
+0
+0
+
+Object Nr. 162
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2947
+30.857507
+297.142493
+0
+225
+0
+0
+0
+
+Object Nr. 163
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2948
+23.118818
+283.738689
+0
+195
+0
+0
+0
+
+Object Nr. 164
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_stand.sco
+2949
+24.726217
+281.237436
+0.16
+195
+0
+0
+0
+
+Object Nr. 165
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+2950
+27.465484
+282.574004
+0.09
+195
+0
+0
+0
+
+Object Nr. 166
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2951
+22.1
+273
+0
+180
+0
+0
+0
+
+Object Nr. 167
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+2952
+23.7
+271
+0.16
+180
+0
+0
+0
+
+Object Nr. 168
+[object]
+0
+Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
+2953
+23.7
+264.25
+0.16
+90
+0
+0
+0
+
+Object Nr. 169
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2954
+22.1
+258.75
+0
+180
+0
+0
+0
+
+Object Nr. 170
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2955
+22.1
+243.75
+0
+180
+0
+0
+0
+
+Object Nr. 171
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+2956
+23.7
+241.75
+0.16
+180
+0
+0
+0
+
+Object Nr. 172
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+2957
+26.6
+243.75
+0.09
+180
+0
+0
+0
+
+Object Nr. 173
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2958
+53.9
+266.25
+0
+180
+0
+0
+0
+
+Object Nr. 174
+[object]
+0
+Sceneryobjects\openOMSI Test Track\planter.sco
+2959
+52.3
+264.25
+0.16
+180
+0
+0
+0
+
+Object Nr. 175
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2960
+53.9
+251.25
+0
+180
+0
+0
+0
+
+Object Nr. 176
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+2961
+23.190147
+236.172349
+0.16
+190
+0
+0
+0
+
+Object Nr. 177
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2962
+53.278637
+232.89779
+0
+190
+0
+0
+0
+
+Object Nr. 178
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_stand.sco
+2963
+50.764764
+231.3102
+0.16
+190
+0
+0
+0
+
+Object Nr. 179
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+2964
+48.847002
+233.679206
+0.09
+190
+0
+0
+0
+
+Object Nr. 180
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2965
+19.705994
+230.001203
+0
+190
+0
+0
+0
+
+Object Nr. 181
+[object]
+0
+Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
+2966
+20.93439
+227.753751
+0.16
+100
+0
+0
+0
+
+Object Nr. 182
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2967
+19.705994
+215.796782
+0
+170
+0
+0
+0
+
+Object Nr. 183
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+2968
+49.794484
+219.071342
+0.16
+350
+0
+0
+0
+
+Object Nr. 184
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2969
+21.961751
+207.378184
+0
+170
+0
+0
+0
+
+Object Nr. 185
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2970
+53.278637
+212.900196
+0
+170
+0
+0
+0
+
+Object Nr. 186
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+2971
+48.847002
+212.118779
+0.09
+170
+0
+0
+0
+
+Object Nr. 187
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2972
+22.1
+192.373741
+0
+180
+0
+0
+0
+
+Object Nr. 188
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2973
+22.1
+183.424245
+0
+180
+0
+0
+0
+
+Object Nr. 189
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+2974
+23.7
+181.424245
+0.16
+180
+0
+0
+0
+
+Object Nr. 190
+[object]
+0
+Sceneryobjects\openOMSI Test Track\planter.sco
+2975
+23.7
+181.424245
+0.16
+180
+0
+0
+0
+
+Object Nr. 191
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2976
+22.1
+174.474748
+0
+180
+0
+0
+0
+
+Object Nr. 192
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2977
+53.9
+201.323237
+0
+180
+0
+0
+0
+
+Object Nr. 193
+[object]
+0
+Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
+2978
+52.3
+199.323237
+0.16
+270
+0
+0
+0
+
+Object Nr. 194
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2979
+53.9
+192.373741
+0
+180
+0
+0
+0
+
+Object Nr. 195
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_stand.sco
+2980
+51.7
+190.373741
+0.16
+180
+0
+0
+0
+
+Object Nr. 196
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+2981
+49.4
+192.373741
+0.09
+180
+0
+0
+0
+
+Object Nr. 197
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2982
+53.9
+183.424245
+0
+180
+0
+0
+0
+
+Object Nr. 198
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2983
+53.9
+174.474748
+0
+180
+0
+0
+0
+
+Object Nr. 199
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+2984
+52.3
+172.474748
+0.16
+0
+0
+0
+0
+
+Object Nr. 200
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2985
+22.1
+166.190476
+0
+180
+0
+0
+0
+
+Object Nr. 201
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2986
+22.1
+158.571429
+0
+180
+0
+0
+0
+
+Object Nr. 202
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2987
+22.1
+150.952381
+0
+180
+0
+0
+0
+
+Object Nr. 203
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2988
+22.1
+143.333333
+0
+180
+0
+0
+0
+
+Object Nr. 204
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+2989
+26.6
+143.333333
+0.2
+180
+0
+0
+0
+
+Object Nr. 205
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2990
+22.1
+135.714286
+0
+180
+0
+0
+0
+
+Object Nr. 206
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+2991
+23.7
+133.714286
+0.28
+180
+0
+0
+0
+
+Object Nr. 207
+[object]
+0
+Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
+2992
+23.7
+118.47619
+0.28
+90
+0
+0
+0
+
+Object Nr. 208
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2993
+53.9
+166.190476
+0
+180
+0
+0
+0
+
+Object Nr. 209
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2994
+53.9
+158.571429
+0
+180
+0
+0
+0
+
+Object Nr. 210
+[object]
+0
+Sceneryobjects\openOMSI Test Track\planter.sco
+2995
+52.3
+156.571429
+0.204
+180
+0
+0
+0
+
+Object Nr. 211
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+2996
+53.9
+150.952381
+0
+180
+0
+0
+0
+
+Object Nr. 212
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+2997
+52.3
+148.952381
+0.225
+0
+0
+0
+0
+
+Object Nr. 213
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_stand.sco
+2998
+51.7
+148.952381
+0.239
+180
+0
+0
+0
+
+Object Nr. 214
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+2999
+49.4
+150.952381
+0.2
+180
+0
+0
+0
+
+Object Nr. 215
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3000
+53.9
+143.333333
+0
+180
+0
+0
+0
+
+Object Nr. 216
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3001
+53.9
+135.714286
+0
+180
+0
+0
+0
+
+Object Nr. 217
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+3002
+23.7
+95.619048
+0.28
+180
+0
+0
+0
+
+Object Nr. 218
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3003
+22.1
+90
+0
+180
+0
+0
+0
+
+Object Nr. 219
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+3004
+26.6
+90
+0.217
+180
+0
+0
+0
+
+Object Nr. 220
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3005
+22.1
+82.380952
+0
+180
+0
+0
+0
+
+Object Nr. 221
+[object]
+0
+Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
+3006
+23.7
+80.380952
+0.258
+90
+0
+0
+0
+
+Object Nr. 222
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3007
+22.1
+74.761905
+0
+180
+0
+0
+0
+
+Object Nr. 223
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3008
+22.1
+67.142857
+0
+180
+0
+0
+0
+
+Object Nr. 224
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+3009
+52.3
+95.619048
+0.281
+0
+0
+0
+0
+
+Object Nr. 225
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3010
+53.9
+90
+0
+180
+0
+0
+0
+
+Object Nr. 226
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3011
+53.9
+82.380952
+0
+180
+0
+0
+0
+
+Object Nr. 227
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_stand.sco
+3012
+51.7
+80.380952
+0.257
+180
+0
+0
+0
+
+Object Nr. 228
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+3013
+49.4
+82.380952
+0.201
+180
+0
+0
+0
+
+Object Nr. 229
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3014
+53.9
+74.761905
+0
+180
+0
+0
+0
+
+Object Nr. 230
+[object]
+0
+Sceneryobjects\openOMSI Test Track\planter.sco
+3015
+52.3
+72.761905
+0.225
+180
+0
+0
+0
+
+Object Nr. 231
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3016
+53.9
+67.142857
+0
+180
+0
+0
+0
+
+Object Nr. 232
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3017
+22.1
+59.52381
+0
+180
+0
+0
+0
+
+Object Nr. 233
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+3018
+23.7
+57.52381
+0.16
+180
+0
+0
+0
+
+Object Nr. 234
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3019
+22.1
+51.904762
+0
+180
+0
+0
+0
+
+Object Nr. 235
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3020
+22.1
+44.285714
+0
+180
+0
+0
+0
+
+Object Nr. 236
+[object]
+0
+Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
+3021
+23.7
+42.285714
+0.16
+90
+0
+0
+0
+
+Object Nr. 237
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3022
+22.1
+36.666667
+0
+180
+0
+0
+0
+
+Object Nr. 238
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+3023
+26.6
+36.666667
+0.09
+180
+0
+0
+0
+
+Object Nr. 239
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3024
+22.1
+29.047619
+0
+180
+0
+0
+0
+
+Object Nr. 240
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3025
+53.9
+59.52381
+0
+180
+0
+0
+0
+
+Object Nr. 241
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+3026
+52.3
+57.52381
+0.16
+0
+0
+0
+0
+
+Object Nr. 242
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3027
+53.9
+51.904762
+0
+180
+0
+0
+0
+
+Object Nr. 243
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3028
+53.9
+44.285714
+0
+180
+0
+0
+0
+
+Object Nr. 244
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3029
+53.9
+36.666667
+0
+180
+0
+0
+0
+
+Object Nr. 245
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3030
+53.9
+29.047619
+0
+180
+0
+0
+0
+
+Object Nr. 246
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_stand.sco
+3031
+51.7
+27.047619
+0.16
+180
+0
+0
+0
+
+Object Nr. 247
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+3032
+49.4
+29.047619
+0.09
+180
+0
+0
+0
+
+Object Nr. 248
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3033
+53.9
+21.428571
+0
+180
+0
+0
+0
+
+Object Nr. 249
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+3034
+52.3
+19.428571
+0.16
+0
+0
+0
+0
+
+Object Nr. 250
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3035
+53.9
+13.809524
+0
+180
+0
+0
+0
+
+Object Nr. 251
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3036
+53.9
+6.190476
+0
+180
+0
+0
+0
+
+Object Nr. 252
+[object]
+0
+Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
+3037
+52.3
+4.190476
+0.16
+270
+0
+0
+0
+
+Object Nr. 253
+[object]
+0
+Sceneryobjects\openOMSI Test Track\planter.sco
+3038
+52.3
+4.190476
+0.16
+180
+0
+0
+0
+
+Object Nr. 254
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3456
+86.1
+263.333333
+0
+180
+0
+0
+0
+
+Object Nr. 255
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+3457
+87.7
+261.333333
+0.16
+180
+0
+0
+0
+
+Object Nr. 256
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3458
+86.1
+254.888889
+0
+180
+0
+0
+0
+
+Object Nr. 257
+[object]
+0
+Sceneryobjects\openOMSI Test Track\planter.sco
+3459
+87.7
+252.888889
+0.16
+180
+0
+0
+0
+
+Object Nr. 258
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3460
+86.1
+246.444444
+0
+180
+0
+0
+0
+
+Object Nr. 259
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3461
+86.1
+238
+0
+180
+0
+0
+0
+
+Object Nr. 260
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3462
+86.1
+229.555556
+0
+180
+0
+0
+0
+
+Object Nr. 261
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_stand.sco
+3463
+88.3
+227.555556
+0.16
+180
+0
+0
+0
+
+Object Nr. 262
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+3464
+90.6
+229.555556
+0.09
+180
+0
+0
+0
+
+Object Nr. 263
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3465
+117.9
+271.777778
+0
+180
+0
+0
+0
+
+Object Nr. 264
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+3466
+116.3
+269.777778
+0.16
+0
+0
+0
+0
+
+Object Nr. 265
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3467
+117.9
+263.333333
+0
+180
+0
+0
+0
+
+Object Nr. 266
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3468
+117.9
+254.888889
+0
+180
+0
+0
+0
+
+Object Nr. 267
+[object]
+0
+Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
+3469
+116.3
+252.888889
+0.16
+270
+0
+0
+0
+
+Object Nr. 268
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3470
+117.9
+246.444444
+0
+180
+0
+0
+0
+
+Object Nr. 269
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3471
+117.9
+238
+0
+180
+0
+0
+0
+
+Object Nr. 270
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3472
+117.9
+229.555556
+0
+180
+0
+0
+0
+
+Object Nr. 271
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+3473
+116.3
+227.555556
+0.16
+0
+0
+0
+0
+
+Object Nr. 272
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+3474
+113.4
+229.555556
+0.09
+180
+0
+0
+0
+
+Object Nr. 273
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3475
+86.1
+178.888889
+0
+180
+0
+0
+0
+
+Object Nr. 274
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3476
+117.9
+221.111111
+0
+180
+0
+0
+0
+
+Object Nr. 275
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3477
+117.9
+212.666667
+0
+180
+0
+0
+0
+
+Object Nr. 276
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3478
+117.9
+204.222222
+0
+180
+0
+0
+0
+
+Object Nr. 277
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3479
+117.9
+195.777778
+0
+180
+0
+0
+0
+
+Object Nr. 278
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+3480
+116.3
+193.777778
+0.16
+0
+0
+0
+0
+
+Object Nr. 279
+[object]
+0
+Sceneryobjects\openOMSI Test Track\planter.sco
+3481
+116.3
+193.777778
+0.16
+180
+0
+0
+0
+
+Object Nr. 280
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3482
+117.9
+187.333333
+0
+180
+0
+0
+0
+
+Object Nr. 281
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_stand.sco
+3483
+115.7
+185.333333
+0.16
+180
+0
+0
+0
+
+Object Nr. 282
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+3484
+113.4
+187.333333
+0.09
+180
+0
+0
+0
+
+Object Nr. 283
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3485
+117.9
+178.888889
+0
+180
+0
+0
+0
+
+Object Nr. 284
+[object]
+0
+Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
+3486
+116.3
+176.888889
+0.16
+270
+0
+0
+0
+
+Object Nr. 285
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3487
+86.1
+164.791667
+0
+180
+0
+0
+0
+
+Object Nr. 286
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+3488
+116.3
+169.375
+0.185
+0
+0
+0
+0
+
+Object Nr. 287
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3489
+109.142493
+102.857507
+0
+225
+0
+0
+0
+
+Object Nr. 288
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3490
+95.738689
+95.118818
+0
+255
+0
+0
+0
+
+Object Nr. 289
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+3491
+94.574004
+99.465484
+0.09
+255
+0
+0
+0
+
+Object Nr. 290
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3492
+75.5
+125.9
+0
+270
+0
+0
+0
+
+Object Nr. 291
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3493
+67.166667
+125.9
+0
+270
+0
+0
+0
+
+Object Nr. 292
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+3494
+65.166667
+124.3
+0.286
+270
+0
+0
+0
+
+Object Nr. 293
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3495
+58.833333
+125.9
+0
+270
+0
+0
+0
+
+Object Nr. 294
+[object]
+0
+Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
+3496
+48.5
+124.3
+0.281
+180
+0
+0
+0
+
+Object Nr. 295
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3497
+83.833333
+94.1
+0
+270
+0
+0
+0
+
+Object Nr. 296
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_stand.sco
+3498
+81.833333
+96.3
+0.195
+270
+0
+0
+0
+
+Object Nr. 297
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+3499
+83.833333
+98.6
+0.177
+270
+0
+0
+0
+
+Object Nr. 298
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3500
+75.5
+94.1
+0
+270
+0
+0
+0
+
+Object Nr. 299
+[object]
+0
+Sceneryobjects\openOMSI Test Track\planter.sco
+3501
+73.5
+95.7
+0.201
+270
+0
+0
+0
+
+Object Nr. 300
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3502
+67.166667
+94.1
+0
+270
+0
+0
+0
+
+Object Nr. 301
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+3503
+65.166667
+95.7
+0.286
+90
+0
+0
+0
+
+Object Nr. 302
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3504
+58.833333
+94.1
+0
+270
+0
+0
+0
+
+Object Nr. 303
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3837
+86.1
+134.875
+0
+180
+0
+0
+0
+
+Object Nr. 304
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+3851
+23.625
+124.3
+0.28
+270
+0
+0
+0
+
+Object Nr. 305
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3852
+17.375
+125.9
+0
+270
+0
+0
+0
+
+Object Nr. 306
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3853
+9.125
+125.9
+0
+270
+0
+0
+0
+
+Object Nr. 307
+[object]
+0
+Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
+3854
+7.125
+124.3
+0.244
+180
+0
+0
+0
+
+Object Nr. 308
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+3855
+25.625
+98.6
+0.22
+270
+0
+0
+0
+
+Object Nr. 309
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3856
+17.375
+94.1
+0
+270
+0
+0
+0
+
+Object Nr. 310
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3857
+9.125
+94.1
+0
+270
+0
+0
+0
+
+Object Nr. 311
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+3858
+7.125
+95.7
+0.244
+90
+0
+0
+0
+
+Object Nr. 312
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3859
+0.875
+125.9
+0
+270
+0
+0
+0
+
+Object Nr. 313
+[object]
+0
+Sceneryobjects\openOMSI Test Track\hedge.sco
+3865
+0.875
+94.1
+0
+270
+0
+0
+0
+
+Object Nr. 314
+[object]
+0
+Sceneryobjects\openOMSI Test Track\villa_3.sco
+3986
+64
+265.9
+0
+180
+0
+0
+0
+
+Object Nr. 315
+[object]
+0
+Sceneryobjects\openOMSI Test Track\pavilion.sco
+3987
+14.2323
+286.119825
+0
+285
+0
+0
+0
+
+Object Nr. 316
+[object]
+0
+sceneryobjects\buildings_mc\bw_60s_02a.sco
+3988
+12.908
+258.75
+0
+180
+0
+0
+0
+
+Object Nr. 317
+[object]
+0
+sceneryobjects\buildings_mc\bw_80s_03.sco
+3989
+63.007
+244.6605
+0
+180
+0
+0
+0
+
+Object Nr. 318
+[object]
+0
+Sceneryobjects\openOMSI Test Track\villa_1.sco
+3990
+61.354061
+214.324111
+0
+80
+0
+0
+0
+
+Object Nr. 319
+[object]
+0
+Sceneryobjects\openOMSI Test Track\flats_forest.sco
+3991
+5.15
+192.373741
+0
+270
+0
+0
+0
+
+Object Nr. 320
+[object]
+0
+Sceneryobjects\openOMSI Test Track\villa_2.sco
+3992
+62.1
+192.373741
+0
+90
+0
+0
+0
+
+Object Nr. 321
+[object]
+0
+sceneryobjects\buildings_mc\bw_hoch_12.sco
+3993
+11.15
+158.571429
+0
+0
+0
+0
+0
+
+Object Nr. 322
+[object]
+0
+Sceneryobjects\openOMSI Test Track\villa_3.sco
+3994
+62.1
+166.190476
+0
+90
+0
+0
+0
+
+Object Nr. 323
+[object]
+0
+Sceneryobjects\openOMSI Test Track\villa_1.sco
+3995
+62.1
+135.714286
+-0.062
+90
+0
+0
+0
+
+Object Nr. 324
+[object]
+0
+Sceneryobjects\openOMSI Test Track\flats_forest.sco
+3996
+5.15
+74.761905
+-0.019
+270
+0
+0
+0
+
+Object Nr. 325
+[object]
+0
+Sceneryobjects\openOMSI Test Track\villa_2.sco
+3997
+62.1
+82.380952
+-0.088
+90
+0
+0
+0
+
+Object Nr. 326
+[object]
+0
+sceneryobjects\buildings_mc\bw_hoch_12.sco
+3998
+64.85
+59.52381
+0
+180
+0
+0
+0
+
+Object Nr. 327
+[object]
+0
+Sceneryobjects\openOMSI Test Track\villa_3.sco
+3999
+62.1
+29.047619
+0
+90
+0
+0
+0
+
+Object Nr. 328
+[object]
+0
+Sceneryobjects\openOMSI Test Track\villa_2.sco
+4042
+77.9
+246.444444
+0
+270
+0
+0
+0
+
+Object Nr. 329
+[object]
+0
+sceneryobjects\buildings_mc\bw_hoch_12.sco
+4043
+128.85
+246.444444
+0
+180
+0
+0
+0
+
+Object Nr. 330
+[object]
+0
+Sceneryobjects\openOMSI Test Track\villa_3.sco
+4044
+126.1
+221.111111
+0
+90
+0
+0
+0
+
+Object Nr. 331
+[object]
+0
+Sceneryobjects\openOMSI Test Track\pavilion.sco
+4045
+127.1
+187.333333
+0
+90
+0
+0
+0
+
+Object Nr. 332
+[object]
+0
+sceneryobjects\buildings_mc\bw_60s_02a.sco
+4046
+76.908
+171.375
+0
+180
+0
+0
+0
+
+Object Nr. 333
+[object]
+0
+sceneryobjects\buildings_mc\bw_80s_03.sco
+4047
+98.97523
+86.557786
+0
+255
+0
+0
+0
+
+Object Nr. 334
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4146
+298.9
+217.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 335
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4147
+296.9
+217.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 336
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4148
+294.9
+217.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 337
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4149
+292.9
+217.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 338
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4150
+290.9
+217.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 339
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4151
+288.9
+217.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 340
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4152
+286.9
+217.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 341
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4153
+284.9
+217.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 342
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4154
+282.9
+217.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 343
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4155
+280.85
+217.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 344
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4156
+278.8
+217.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 345
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4162
+298.75
+210.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 346
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4163
+296.75
+210.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 347
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4164
+294.75
+210.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 348
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4165
+292.75
+210.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 349
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4166
+290.75
+210.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 350
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4167
+288.75
+210.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 351
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4168
+286.75
+210.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 352
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4169
+284.75
+210.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 353
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4170
+282.75
+210.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 354
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4171
+280.75
+210.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 355
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4172
+278.75
+210.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 356
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4173
+276.366975
+217.450531
+0.2
+265
+0
+0
+0
+
+Object Nr. 357
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4174
+274.135352
+217.057036
+0.2
+255
+0
+0
+0
+
+Object Nr. 358
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4175
+272.005963
+216.282001
+0.2
+245
+0
+0
+0
+
+Object Nr. 359
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4176
+270.043506
+215.148977
+0.2
+235
+0
+0
+0
+
+Object Nr. 360
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4177
+268.307612
+213.692388
+0.2
+225
+0
+0
+0
+
+Object Nr. 361
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4178
+266.851023
+211.956494
+0.2
+215
+0
+0
+0
+
+Object Nr. 362
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4179
+265.717999
+209.994037
+0.2
+205
+0
+0
+0
+
+Object Nr. 363
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4180
+264.942964
+207.864648
+0.2
+195
+0
+0
+0
+
+Object Nr. 364
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4181
+264.549469
+205.633025
+0.2
+185
+0
+0
+0
+
+Object Nr. 365
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4182
+277.5
+210.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 366
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4183
+276.164874
+210.349567
+0.2
+0
+0
+0
+0
+
+Object Nr. 367
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4184
+274.896698
+209.905813
+0.2
+0
+0
+0
+0
+
+Object Nr. 368
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4185
+273.759061
+209.190989
+0.2
+0
+0
+0
+0
+
+Object Nr. 369
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4186
+272.809011
+208.240939
+0.2
+0
+0
+0
+0
+
+Object Nr. 370
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4187
+272.094187
+207.103302
+0.2
+0
+0
+0
+0
+
+Object Nr. 371
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4188
+271.650433
+205.835126
+0.2
+0
+0
+0
+0
+
+Object Nr. 372
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4189
+271.5
+204.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 373
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4190
+264.5
+203.4
+0.2
+180
+0
+0
+0
+
+Object Nr. 374
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4191
+264.5
+201.35
+0.2
+180
+0
+0
+0
+
+Object Nr. 375
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4192
+264.5
+199.3
+0.2
+180
+0
+0
+0
+
+Object Nr. 376
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4193
+264.5
+197.25
+0.2
+0
+0
+0
+0
+
+Object Nr. 377
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4194
+264.5
+195.25
+0.2
+0
+0
+0
+0
+
+Object Nr. 378
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4195
+264.5
+193.25
+0.2
+0
+0
+0
+0
+
+Object Nr. 379
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4196
+264.5
+191.25
+0.2
+0
+0
+0
+0
+
+Object Nr. 380
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4197
+264.5
+189.25
+0.2
+0
+0
+0
+0
+
+Object Nr. 381
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4198
+264.5
+187.25
+0.2
+180
+0
+0
+0
+
+Object Nr. 382
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4199
+264.5
+185.2
+0.2
+180
+0
+0
+0
+
+Object Nr. 383
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4200
+264.5
+183.15
+0.2
+180
+0
+0
+0
+
+Object Nr. 384
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4201
+271.5
+203.4
+0.2
+0
+0
+0
+0
+
+Object Nr. 385
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4202
+271.5
+201.4
+0.2
+0
+0
+0
+0
+
+Object Nr. 386
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4203
+271.5
+199.4
+0.2
+0
+0
+0
+0
+
+Object Nr. 387
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4204
+271.5
+197.4
+0.2
+0
+0
+0
+0
+
+Object Nr. 388
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4205
+271.5
+195.4
+0.2
+0
+0
+0
+0
+
+Object Nr. 389
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4206
+271.5
+193.4
+0.2
+0
+0
+0
+0
+
+Object Nr. 390
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4207
+271.5
+191.4
+0.2
+0
+0
+0
+0
+
+Object Nr. 391
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4208
+271.5
+189.4
+0.2
+0
+0
+0
+0
+
+Object Nr. 392
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4209
+271.5
+187.4
+0.2
+0
+0
+0
+0
+
+Object Nr. 393
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4210
+271.5
+185.4
+0.2
+0
+0
+0
+0
+
+Object Nr. 394
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4211
+271.5
+183.4
+0.2
+0
+0
+0
+0
+
+Object Nr. 395
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4212
+264.549469
+180.366975
+0.2
+175
+0
+0
+0
+
+Object Nr. 396
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4213
+264.942964
+178.135352
+0.2
+165
+0
+0
+0
+
+Object Nr. 397
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4214
+265.717999
+176.005963
+0.2
+155
+0
+0
+0
+
+Object Nr. 398
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4215
+266.851023
+174.043506
+0.2
+145
+0
+0
+0
+
+Object Nr. 399
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4216
+268.307612
+172.307612
+0.2
+135
+0
+0
+0
+
+Object Nr. 400
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4217
+270.043506
+170.851023
+0.2
+125
+0
+0
+0
+
+Object Nr. 401
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4218
+272.005963
+169.717999
+0.2
+115
+0
+0
+0
+
+Object Nr. 402
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4219
+274.135352
+168.942964
+0.2
+105
+0
+0
+0
+
+Object Nr. 403
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4220
+276.366975
+168.549469
+0.2
+95
+0
+0
+0
+
+Object Nr. 404
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4221
+271.5
+181.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 405
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4222
+271.650433
+180.164874
+0.2
+0
+0
+0
+0
+
+Object Nr. 406
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4223
+272.094187
+178.896698
+0.2
+0
+0
+0
+0
+
+Object Nr. 407
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4224
+272.809011
+177.759061
+0.2
+0
+0
+0
+0
+
+Object Nr. 408
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4225
+273.759061
+176.809011
+0.2
+0
+0
+0
+0
+
+Object Nr. 409
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4226
+274.896698
+176.094187
+0.2
+0
+0
+0
+0
+
+Object Nr. 410
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4227
+276.164874
+175.650433
+0.2
+0
+0
+0
+0
+
+Object Nr. 411
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4228
+277.5
+175.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 412
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4229
+278.6
+168.5
+0.2
+90
+0
+0
+0
+
+Object Nr. 413
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4230
+280.65
+168.5
+0.2
+90
+0
+0
+0
+
+Object Nr. 414
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4231
+282.7
+168.5
+0.2
+90
+0
+0
+0
+
+Object Nr. 415
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4232
+284.75
+168.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 416
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4235
+278.6
+175.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 417
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4236
+280.6
+175.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 418
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4237
+282.6
+175.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 419
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4238
+284.6
+175.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 420
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4239
+286.6
+175.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 421
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4240
+288.6
+175.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 422
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4241
+290.6
+175.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 423
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4242
+292.6
+175.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 424
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4243
+294.6
+175.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 425
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4244
+296.6
+175.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 426
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4245
+298.6
+175.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 427
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4360
+299.095225
+116.590612
+0.2
+219.093859
+0
+0
+0
+
+Object Nr. 428
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4361
+297.80251
+114.999578
+0.2
+219.093859
+0
+0
+0
+
+Object Nr. 429
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4362
+296.509796
+113.408544
+0.2
+0
+0
+0
+0
+
+Object Nr. 430
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4363
+295.24861
+111.856316
+0.2
+0
+0
+0
+0
+
+Object Nr. 431
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4364
+293.987425
+110.304088
+0.2
+219.093859
+0
+0
+0
+
+Object Nr. 432
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4365
+292.69471
+108.713055
+0.2
+219.093859
+0
+0
+0
+
+Object Nr. 433
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4366
+291.401995
+107.122021
+0.2
+219.093859
+0
+0
+0
+
+Object Nr. 434
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4372
+299.514812
+106.006357
+0.2
+0
+0
+0
+0
+
+Object Nr. 435
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4373
+298.253627
+104.454129
+0.2
+0
+0
+0
+0
+
+Object Nr. 436
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4374
+296.992441
+102.901901
+0.2
+0
+0
+0
+0
+
+Object Nr. 437
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4375
+289.403404
+104.580962
+0.2
+213.797237
+0
+0
+0
+
+Object Nr. 438
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4376
+288.346245
+102.633967
+0.2
+203.203993
+0
+0
+0
+
+Object Nr. 439
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4377
+287.66503
+100.525811
+0.2
+192.61075
+0
+0
+0
+
+Object Nr. 440
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4378
+287.382978
+98.328354
+0.2
+182.017506
+0
+0
+0
+
+Object Nr. 441
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4379
+287.509704
+96.116496
+0.2
+171.424262
+0
+0
+0
+
+Object Nr. 442
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4380
+288.040888
+93.965631
+0.2
+160.831018
+0
+0
+0
+
+Object Nr. 443
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4381
+288.958424
+91.949075
+0.2
+150.237775
+0
+0
+0
+
+Object Nr. 444
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4382
+290.231038
+90.135562
+0.2
+139.644531
+0
+0
+0
+
+Object Nr. 445
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4383
+291.81535
+88.586908
+0.2
+129.051287
+0
+0
+0
+
+Object Nr. 446
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4384
+293.657358
+87.3559
+0.2
+118.458043
+0
+0
+0
+
+Object Nr. 447
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4385
+295.694276
+86.484499
+0.2
+107.8648
+0
+0
+0
+
+Object Nr. 448
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4386
+297.856673
+86.002407
+0.2
+97.271556
+0
+0
+0
+
+Object Nr. 449
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4387
+295.494969
+101.058859
+0.2
+0
+0
+0
+0
+
+Object Nr. 450
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4388
+294.78
+99.875925
+0.2
+0
+0
+0
+0
+
+Object Nr. 451
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4389
+294.416224
+98.542441
+0.2
+0
+0
+0
+0
+
+Object Nr. 452
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4390
+294.431441
+97.160312
+0.2
+0
+0
+0
+0
+
+Object Nr. 453
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4391
+294.824489
+95.835161
+0.2
+0
+0
+0
+0
+
+Object Nr. 454
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4392
+295.56533
+94.668256
+0.2
+0
+0
+0
+0
+
+Object Nr. 455
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4393
+296.59735
+93.748774
+0.2
+0
+0
+0
+0
+
+Object Nr. 456
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4394
+297.84168
+93.14698
+0.2
+0
+0
+0
+0
+
+Object Nr. 457
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4395
+299.203228
+92.908865
+0.2
+0
+0
+0
+0
+
+Object Nr. 458
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4472
+299.9
+53.5
+0.247
+0
+0
+0
+0
+
+Object Nr. 459
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4473
+297.9
+53.5
+0.277
+0
+0
+0
+0
+
+Object Nr. 460
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4474
+295.9
+53.5
+0.307
+0
+0
+0
+0
+
+Object Nr. 461
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4475
+293.9
+53.5
+0.32
+0
+0
+0
+0
+
+Object Nr. 462
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4476
+291.9
+53.5
+0.255
+0
+0
+0
+0
+
+Object Nr. 463
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4490
+299.9
+46.5
+0.247
+0
+0
+0
+0
+
+Object Nr. 464
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4491
+297.9
+46.5
+0.277
+0
+0
+0
+0
+
+Object Nr. 465
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4492
+295.9
+46.5
+0.307
+0
+0
+0
+0
+
+Object Nr. 466
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4493
+293.9
+46.5
+0.32
+0
+0
+0
+0
+
+Object Nr. 467
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4494
+291.9
+46.5
+0.262
+0
+0
+0
+0
+
+Object Nr. 468
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4495
+267.9
+53.5
+0.281
+0
+0
+0
+0
+
+Object Nr. 469
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4496
+239.9
+53.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 470
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4497
+237.9
+53.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 471
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4498
+235.9
+53.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 472
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4499
+233.9
+53.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 473
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4500
+231.9
+53.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 474
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4501
+267.9
+46.5
+0.262
+0
+0
+0
+0
+
+Object Nr. 475
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4502
+265.9
+46.5
+0.32
+0
+0
+0
+0
+
+Object Nr. 476
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4503
+263.9
+46.5
+0.304
+0
+0
+0
+0
+
+Object Nr. 477
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4504
+261.9
+46.5
+0.274
+0
+0
+0
+0
+
+Object Nr. 478
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4505
+259.9
+46.5
+0.245
+0
+0
+0
+0
+
+Object Nr. 479
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4506
+257.9
+46.5
+0.227
+0
+0
+0
+0
+
+Object Nr. 480
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4507
+255.9
+46.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 481
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4508
+253.9
+46.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 482
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4509
+251.9
+46.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 483
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4510
+249.9
+46.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 484
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4511
+247.9
+46.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 485
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4512
+245.9
+46.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 486
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4513
+243.9
+46.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 487
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4514
+241.9
+46.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 488
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4515
+239.9
+46.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 489
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4516
+237.9
+46.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 490
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4517
+235.9
+46.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 491
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4518
+233.85
+46.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 492
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4519
+231.8
+46.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 493
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4520
+228.366975
+46.549469
+0.2
+275
+0
+0
+0
+
+Object Nr. 494
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4521
+226.135352
+46.942964
+0.2
+285
+0
+0
+0
+
+Object Nr. 495
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4522
+224.005963
+47.717999
+0.2
+295
+0
+0
+0
+
+Object Nr. 496
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4523
+222.043506
+48.851023
+0.2
+305
+0
+0
+0
+
+Object Nr. 497
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4524
+220.307612
+50.307612
+0.2
+315
+0
+0
+0
+
+Object Nr. 498
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4525
+218.851023
+52.043506
+0.2
+325
+0
+0
+0
+
+Object Nr. 499
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4526
+217.717999
+54.005963
+0.2
+335
+0
+0
+0
+
+Object Nr. 500
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4527
+216.942964
+56.135352
+0.2
+345
+0
+0
+0
+
+Object Nr. 501
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4528
+216.549469
+58.366975
+0.2
+355
+0
+0
+0
+
+Object Nr. 502
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4529
+229.5
+53.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 503
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4530
+228.164874
+53.650433
+0.2
+0
+0
+0
+0
+
+Object Nr. 504
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4531
+226.896698
+54.094187
+0.2
+0
+0
+0
+0
+
+Object Nr. 505
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4532
+225.759061
+54.809011
+0.2
+0
+0
+0
+0
+
+Object Nr. 506
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4533
+224.809011
+55.759061
+0.2
+0
+0
+0
+0
+
+Object Nr. 507
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4534
+224.094187
+56.896698
+0.2
+0
+0
+0
+0
+
+Object Nr. 508
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4535
+223.650433
+58.164874
+0.2
+0
+0
+0
+0
+
+Object Nr. 509
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4536
+223.5
+59.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 510
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4537
+223.5
+60.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 511
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4538
+223.5
+62.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 512
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4539
+223.5
+64.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 513
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4540
+223.5
+66.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 514
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4541
+223.5
+68.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 515
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4542
+223.5
+70.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 516
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4543
+223.5
+72.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 517
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4544
+223.5
+74.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 518
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4545
+223.5
+76.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 519
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4546
+223.5
+78.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 520
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4547
+223.5
+80.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 521
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4548
+223.5
+82.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 522
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4549
+223.5
+84.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 523
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4550
+223.5
+86.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 524
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4551
+223.5
+88.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 525
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4552
+223.5
+90.65
+0.2
+0
+0
+0
+0
+
+Object Nr. 526
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4553
+223.5
+92.7
+0.2
+0
+0
+0
+0
+
+Object Nr. 527
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4554
+216.5
+60.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 528
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4555
+216.5
+62.65
+0.2
+0
+0
+0
+0
+
+Object Nr. 529
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4556
+216.5
+64.7
+0.2
+0
+0
+0
+0
+
+Object Nr. 530
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4557
+216.5
+66.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 531
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4558
+216.5
+68.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 532
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4559
+216.5
+70.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 533
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4560
+216.5
+72.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 534
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4561
+216.5
+74.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 535
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4562
+216.5
+76.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 536
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4563
+216.5
+78.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 537
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4564
+216.5
+80.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 538
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4565
+216.5
+82.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 539
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4566
+216.5
+84.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 540
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4567
+216.5
+86.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 541
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4568
+216.5
+88.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 542
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4569
+216.5
+90.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 543
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4570
+216.5
+92.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 544
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4571
+223.450531
+95.633025
+0.2
+355
+0
+0
+0
+
+Object Nr. 545
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4572
+223.057036
+97.864648
+0.2
+345
+0
+0
+0
+
+Object Nr. 546
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4573
+222.282001
+99.994037
+0.2
+335
+0
+0
+0
+
+Object Nr. 547
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4574
+221.148977
+101.956494
+0.2
+325
+0
+0
+0
+
+Object Nr. 548
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4575
+219.692388
+103.692388
+0.2
+315
+0
+0
+0
+
+Object Nr. 549
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4576
+217.956494
+105.148977
+0.2
+305
+0
+0
+0
+
+Object Nr. 550
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4577
+215.994037
+106.282001
+0.2
+295
+0
+0
+0
+
+Object Nr. 551
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4578
+213.864648
+107.057036
+0.2
+285
+0
+0
+0
+
+Object Nr. 552
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4579
+211.633025
+107.450531
+0.2
+275
+0
+0
+0
+
+Object Nr. 553
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4580
+216.5
+94.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 554
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4581
+216.349567
+95.835126
+0.2
+0
+0
+0
+0
+
+Object Nr. 555
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4582
+215.905813
+97.103302
+0.2
+0
+0
+0
+0
+
+Object Nr. 556
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4583
+215.190989
+98.240939
+0.2
+0
+0
+0
+0
+
+Object Nr. 557
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4584
+214.240939
+99.190989
+0.2
+0
+0
+0
+0
+
+Object Nr. 558
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4585
+213.103302
+99.905813
+0.2
+0
+0
+0
+0
+
+Object Nr. 559
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4586
+211.835126
+100.349567
+0.2
+0
+0
+0
+0
+
+Object Nr. 560
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4587
+210.5
+100.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 561
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4588
+209.4
+107.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 562
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4589
+207.35
+107.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 563
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4590
+205.3
+107.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 564
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4591
+203.25
+107.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 565
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4592
+201.25
+107.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 566
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4593
+199.25
+107.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 567
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4594
+197.25
+107.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 568
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4595
+195.25
+107.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 569
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4596
+193.25
+107.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 570
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4597
+191.25
+107.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 571
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4598
+189.25
+107.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 572
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4599
+187.25
+107.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 573
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4600
+185.25
+107.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 574
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4601
+183.25
+107.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 575
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4602
+209.4
+100.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 576
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4603
+207.4
+100.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 577
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4604
+205.4
+100.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 578
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4605
+203.4
+100.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 579
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4606
+201.4
+100.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 580
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4607
+199.4
+100.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 581
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4608
+197.4
+100.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 582
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4609
+195.4
+100.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 583
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4610
+193.4
+100.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 584
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4611
+191.4
+100.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 585
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4612
+189.4
+100.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 586
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4613
+187.4
+100.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 587
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4614
+185.35
+100.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 588
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4615
+183.3
+100.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 589
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4616
+180.366975
+100.549469
+0.2
+275
+0
+0
+0
+
+Object Nr. 590
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4617
+178.135352
+100.942964
+0.2
+285
+0
+0
+0
+
+Object Nr. 591
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4618
+176.005963
+101.717999
+0.2
+295
+0
+0
+0
+
+Object Nr. 592
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4619
+174.043506
+102.851023
+0.2
+305
+0
+0
+0
+
+Object Nr. 593
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4620
+172.307612
+104.307612
+0.2
+315
+0
+0
+0
+
+Object Nr. 594
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4621
+170.851023
+106.043506
+0.2
+325
+0
+0
+0
+
+Object Nr. 595
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4622
+169.717999
+108.005963
+0.2
+335
+0
+0
+0
+
+Object Nr. 596
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4623
+168.942964
+110.135352
+0.2
+345
+0
+0
+0
+
+Object Nr. 597
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4624
+168.549469
+112.366975
+0.2
+355
+0
+0
+0
+
+Object Nr. 598
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4625
+181.5
+107.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 599
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4626
+180.164874
+107.650433
+0.2
+0
+0
+0
+0
+
+Object Nr. 600
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4627
+178.896698
+108.094187
+0.2
+0
+0
+0
+0
+
+Object Nr. 601
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4628
+177.759061
+108.809011
+0.2
+0
+0
+0
+0
+
+Object Nr. 602
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4629
+176.809011
+109.759061
+0.2
+0
+0
+0
+0
+
+Object Nr. 603
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4630
+176.094187
+110.896698
+0.2
+0
+0
+0
+0
+
+Object Nr. 604
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4631
+175.650433
+112.164874
+0.2
+0
+0
+0
+0
+
+Object Nr. 605
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4632
+175.5
+113.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 606
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4633
+175.5
+114.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 607
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4634
+175.5
+116.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 608
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4635
+175.5
+118.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 609
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4636
+175.5
+120.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 610
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4637
+175.5
+122.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 611
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4638
+175.5
+124.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 612
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4639
+175.5
+126.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 613
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4640
+175.5
+128.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 614
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4641
+175.5
+130.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 615
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4642
+175.5
+132.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 616
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4643
+175.5
+134.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 617
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4644
+175.5
+136.65
+0.2
+0
+0
+0
+0
+
+Object Nr. 618
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4645
+175.5
+138.7
+0.2
+0
+0
+0
+0
+
+Object Nr. 619
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4646
+168.5
+114.6
+0.2
+0
+0
+0
+0
+
+Object Nr. 620
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4647
+168.5
+116.65
+0.2
+0
+0
+0
+0
+
+Object Nr. 621
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4648
+168.5
+118.7
+0.2
+0
+0
+0
+0
+
+Object Nr. 622
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4649
+168.5
+120.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 623
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4650
+168.5
+122.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 624
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4651
+168.5
+124.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 625
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4652
+168.5
+126.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 626
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4653
+168.5
+128.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 627
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4654
+168.5
+130.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 628
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4655
+168.5
+132.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 629
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4656
+168.5
+134.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 630
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4657
+168.5
+136.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 631
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4658
+168.5
+138.75
+0.2
+0
+0
+0
+0
+
+Object Nr. 632
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4659
+175.450531
+141.633025
+0.2
+355
+0
+0
+0
+
+Object Nr. 633
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4660
+175.057036
+143.864648
+0.2
+345
+0
+0
+0
+
+Object Nr. 634
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4661
+174.282001
+145.994037
+0.2
+335
+0
+0
+0
+
+Object Nr. 635
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4662
+173.148977
+147.956494
+0.2
+325
+0
+0
+0
+
+Object Nr. 636
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4663
+171.692388
+149.692388
+0.2
+315
+0
+0
+0
+
+Object Nr. 637
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4664
+169.956494
+151.148977
+0.2
+305
+0
+0
+0
+
+Object Nr. 638
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4665
+167.994037
+152.282001
+0.2
+295
+0
+0
+0
+
+Object Nr. 639
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4666
+165.864648
+153.057036
+0.2
+285
+0
+0
+0
+
+Object Nr. 640
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4667
+163.633025
+153.450531
+0.2
+275
+0
+0
+0
+
+Object Nr. 641
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4668
+168.5
+140.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 642
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4669
+168.349567
+141.835126
+0.2
+0
+0
+0
+0
+
+Object Nr. 643
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4670
+167.905813
+143.103302
+0.2
+0
+0
+0
+0
+
+Object Nr. 644
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4671
+167.190989
+144.240939
+0.2
+0
+0
+0
+0
+
+Object Nr. 645
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4672
+166.240939
+145.190989
+0.2
+0
+0
+0
+0
+
+Object Nr. 646
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4673
+165.103302
+145.905813
+0.2
+0
+0
+0
+0
+
+Object Nr. 647
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4674
+163.835126
+146.349567
+0.2
+0
+0
+0
+0
+
+Object Nr. 648
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4675
+162.5
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 649
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4676
+161.4
+153.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 650
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4677
+159.35
+153.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 651
+[object]
+0
+Sceneryobjects\openOMSI Test Track\kerb_rail.sco
+4678
+157.3
+153.5
+0.2
+270
+0
+0
+0
+
+Object Nr. 652
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4679
+155.25
+153.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 653
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4680
+153.25
+153.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 654
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4681
+151.25
+153.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 655
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4682
+149.25
+153.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 656
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4683
+147.25
+153.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 657
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4684
+145.25
+153.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 658
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4685
+143.25
+153.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 659
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4686
+141.25
+153.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 660
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4687
+139.25
+153.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 661
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4688
+137.25
+153.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 662
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4689
+135.25
+153.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 663
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4690
+133.25
+153.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 664
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4691
+131.25
+153.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 665
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4692
+129.25
+153.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 666
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4693
+127.25
+153.5
+0.217
+0
+0
+0
+0
+
+Object Nr. 667
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4694
+125.25
+153.5
+0.229
+0
+0
+0
+0
+
+Object Nr. 668
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4695
+123.25
+153.5
+0.26
+0
+0
+0
+0
+
+Object Nr. 669
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4696
+121.25
+153.5
+0.292
+0
+0
+0
+0
+
+Object Nr. 670
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4697
+119.25
+153.5
+0.314
+0
+0
+0
+0
+
+Object Nr. 671
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4698
+117.25
+153.5
+0.318
+0
+0
+0
+0
+
+Object Nr. 672
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4699
+115.25
+153.5
+0.25
+0
+0
+0
+0
+
+Object Nr. 673
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4700
+161.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 674
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4701
+159.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 675
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4702
+157.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 676
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4703
+155.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 677
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4704
+153.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 678
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4705
+151.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 679
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4706
+149.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 680
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4707
+147.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 681
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4708
+145.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 682
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4709
+143.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 683
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4710
+141.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 684
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4711
+139.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 685
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4712
+137.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 686
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4713
+135.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 687
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4714
+133.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 688
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4715
+131.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 689
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4716
+129.4
+146.5
+0.2
+0
+0
+0
+0
+
+Object Nr. 690
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4717
+127.4
+146.5
+0.216
+0
+0
+0
+0
+
+Object Nr. 691
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4718
+125.4
+146.5
+0.228
+0
+0
+0
+0
+
+Object Nr. 692
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4719
+123.4
+146.5
+0.257
+0
+0
+0
+0
+
+Object Nr. 693
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4720
+119.4
+146.5
+0.313
+0
+0
+0
+0
+
+Object Nr. 694
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4721
+117.4
+146.5
+0.315
+0
+0
+0
+0
+
+Object Nr. 695
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4722
+115.4
+146.5
+0.252
+0
+0
+0
+0
+
+Object Nr. 696
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4723
+276.5
+37.9
+0.275
+0
+0
+0
+0
+
+Object Nr. 697
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4724
+276.5
+35.9
+0.32
+0
+0
+0
+0
+
+Object Nr. 698
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4725
+276.5
+33.9
+0.304
+0
+0
+0
+0
+
+Object Nr. 699
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4726
+276.5
+31.9
+0.274
+0
+0
+0
+0
+
+Object Nr. 700
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4727
+276.5
+29.9
+0.245
+0
+0
+0
+0
+
+Object Nr. 701
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4728
+276.5
+27.9
+0.227
+0
+0
+0
+0
+
+Object Nr. 702
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4729
+276.5
+25.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 703
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4730
+276.5
+23.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 704
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4731
+276.5
+21.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 705
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4732
+276.5
+19.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 706
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4733
+276.5
+17.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 707
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4734
+276.5
+15.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 708
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4735
+276.5
+13.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 709
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4736
+276.5
+11.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 710
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4737
+276.5
+9.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 711
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4738
+276.5
+7.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 712
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4739
+276.5
+5.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 713
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4740
+276.5
+3.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 714
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4741
+276.5
+1.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 715
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4748
+283.5
+37.9
+0.262
+0
+0
+0
+0
+
+Object Nr. 716
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4749
+283.5
+35.9
+0.32
+0
+0
+0
+0
+
+Object Nr. 717
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4750
+283.5
+33.9
+0.304
+0
+0
+0
+0
+
+Object Nr. 718
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4751
+283.5
+31.9
+0.274
+0
+0
+0
+0
+
+Object Nr. 719
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4752
+283.5
+27.9
+0.227
+0
+0
+0
+0
+
+Object Nr. 720
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4753
+283.5
+25.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 721
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4754
+283.5
+23.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 722
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4755
+283.5
+21.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 723
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4756
+283.5
+19.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 724
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4757
+283.5
+17.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 725
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4758
+283.5
+15.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 726
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4759
+283.5
+13.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 727
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4760
+283.5
+11.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 728
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4761
+283.5
+9.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 729
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4762
+283.5
+7.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 730
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4763
+283.5
+5.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 731
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4764
+283.5
+3.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 732
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4765
+283.5
+1.9
+0.2
+0
+0
+0
+0
+
+Object Nr. 733
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4944
+288.2
+46.5
+0.279
+0
+0
+0
+0
+
+Object Nr. 734
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4945
+286.74762
+46.269966
+0.32
+0
+0
+0
+0
+
+Object Nr. 735
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4946
+285.437409
+45.60238
+0.32
+0
+0
+0
+0
+
+Object Nr. 736
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4947
+284.39762
+44.562591
+0.32
+0
+0
+0
+0
+
+Object Nr. 737
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4948
+283.730034
+43.25238
+0.32
+0
+0
+0
+0
+
+Object Nr. 738
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4949
+283.5
+41.8
+0.279
+0
+0
+0
+0
+
+Object Nr. 739
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4950
+289.8
+46.5
+0.249
+0
+0
+0
+0
+
+Object Nr. 740
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4951
+283.5
+40.2
+0.249
+0
+0
+0
+0
+
+Object Nr. 741
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4952
+283.5
+38.6
+0.253
+0
+0
+0
+0
+
+Object Nr. 742
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4953
+276.5
+41.8
+0.279
+0
+0
+0
+0
+
+Object Nr. 743
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4954
+276.269966
+43.25238
+0.32
+0
+0
+0
+0
+
+Object Nr. 744
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4955
+275.60238
+44.562591
+0.32
+0
+0
+0
+0
+
+Object Nr. 745
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4956
+274.562591
+45.60238
+0.32
+0
+0
+0
+0
+
+Object Nr. 746
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4957
+273.25238
+46.269966
+0.32
+0
+0
+0
+0
+
+Object Nr. 747
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4958
+271.8
+46.5
+0.279
+0
+0
+0
+0
+
+Object Nr. 748
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4959
+276.5
+40.2
+0.249
+0
+0
+0
+0
+
+Object Nr. 749
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4960
+276.5
+38.6
+0.254
+0
+0
+0
+0
+
+Object Nr. 750
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4961
+270.2
+46.5
+0.249
+0
+0
+0
+0
+
+Object Nr. 751
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4962
+268.6
+46.5
+0.253
+0
+0
+0
+0
+
+Object Nr. 752
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4963
+290
+53.5
+0.249
+0
+0
+0
+0
+
+Object Nr. 753
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4964
+288
+53.5
+0.289
+0
+0
+0
+0
+
+Object Nr. 754
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4965
+286
+53.5
+0.32
+0
+0
+0
+0
+
+Object Nr. 755
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4966
+284
+53.5
+0.32
+0
+0
+0
+0
+
+Object Nr. 756
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4967
+282
+53.5
+0.32
+0
+0
+0
+0
+
+Object Nr. 757
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4968
+280
+53.5
+0.32
+0
+0
+0
+0
+
+Object Nr. 758
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4969
+278
+53.5
+0.32
+0
+0
+0
+0
+
+Object Nr. 759
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4970
+276
+53.5
+0.32
+0
+0
+0
+0
+
+Object Nr. 760
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4971
+274
+53.5
+0.32
+0
+0
+0
+0
+
+Object Nr. 761
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4972
+272
+53.5
+0.276
+0
+0
+0
+0
+
+Object Nr. 762
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4973
+270
+53.5
+0.249
+0
+0
+0
+0
+
+Object Nr. 763
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4974
+106.8
+159.2
+0
+0
+0
+0
+0
+
+Object Nr. 764
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4975
+106.994223
+157.724731
+0.237
+0
+0
+0
+0
+
+Object Nr. 765
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4976
+107.563655
+156.35
+0.253
+0
+0
+0
+0
+
+Object Nr. 766
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4977
+108.469491
+155.169491
+0.27
+0
+0
+0
+0
+
+Object Nr. 767
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4978
+109.65
+154.263655
+0.287
+0
+0
+0
+0
+
+Object Nr. 768
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4979
+111.024731
+153.694223
+0.303
+0
+0
+0
+0
+
+Object Nr. 769
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4980
+112.5
+153.5
+0.279
+0
+0
+0
+0
+
+Object Nr. 770
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4981
+106.8
+160.8
+0
+0
+0
+0
+0
+
+Object Nr. 771
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4982
+112.5
+146.5
+0.279
+0
+0
+0
+0
+
+Object Nr. 772
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4983
+111.024731
+146.305777
+0.303
+0
+0
+0
+0
+
+Object Nr. 773
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4984
+109.65
+145.736345
+0.287
+0
+0
+0
+0
+
+Object Nr. 774
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4985
+108.469491
+144.830509
+0.27
+0
+0
+0
+0
+
+Object Nr. 775
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4986
+107.563655
+143.65
+0.253
+0
+0
+0
+0
+
+Object Nr. 776
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4987
+106.994223
+142.275269
+0.237
+0
+0
+0
+0
+
+Object Nr. 777
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4988
+106.8
+140.8
+0
+0
+0
+0
+0
+
+Object Nr. 778
+[object]
+0
+Sceneryobjects\Streetobjects_MC\bollard_metal_1.sco
+4989
+106.8
+139.2
+0
+0
+0
+0
+0
+
+Object Nr. 779
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5246
+266.982518
+290.909905
+0.1
+90
+0
+0
+0
+
+Object Nr. 780
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5247
+230.743553
+292.198557
+0.1
+90
+0
+0
+0
+
+Object Nr. 781
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5248
+272.435896
+292.050959
+0.1
+270
+0
+0
+0
+
+Object Nr. 782
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5249
+242.535277
+291.996524
+0.1
+90
+0
+0
+0
+
+Object Nr. 783
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5250
+258.195544
+287.789153
+0.1
+90
+0
+0
+0
+
+Object Nr. 784
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_patch.sco
+5251
+264.339808
+288.001266
+0.1
+90
+0
+0
+0
+
+Object Nr. 785
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5252
+231.729311
+289.77731
+0.1
+90
+0
+0
+0
+
+Object Nr. 786
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_seam.sco
+5253
+255.677281
+292.393041
+0.1
+90
+0
+0
+0
+
+Object Nr. 787
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5254
+278
+294.2
+0.1
+270
+0
+0
+0
+
+Object Nr. 788
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5255
+278
+285.8
+0.1
+270
+0
+0
+0
+
+Object Nr. 789
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5256
+254
+294.2
+0.1
+270
+0
+0
+0
+
+Object Nr. 790
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5257
+254
+285.8
+0.1
+270
+0
+0
+0
+
+Object Nr. 791
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5258
+230
+294.2
+0.1
+270
+0
+0
+0
+
+Object Nr. 792
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5259
+230
+285.8
+0.1
+270
+0
+0
+0
+
+Object Nr. 793
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5260
+143.352448
+291.132858
+0.1
+90
+0
+0
+0
+
+Object Nr. 794
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5261
+148.30385
+292.142206
+0.1
+90
+0
+0
+0
+
+Object Nr. 795
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5262
+153.882966
+292.421191
+0.1
+270
+0
+0
+0
+
+Object Nr. 796
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_patch.sco
+5263
+132.650702
+292.256407
+0.1
+90
+0
+0
+0
+
+Object Nr. 797
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5264
+138.29722
+289.940938
+0.1
+270
+0
+0
+0
+
+Object Nr. 798
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5265
+153.627114
+287.891713
+0.1
+90
+0
+0
+0
+
+Object Nr. 799
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_seam.sco
+5266
+137.970512
+287.624928
+0.1
+90
+0
+0
+0
+
+Object Nr. 800
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5267
+152
+294.2
+0.1
+270
+0
+0
+0
+
+Object Nr. 801
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5268
+152
+285.8
+0.1
+270
+0
+0
+0
+
+Object Nr. 802
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5269
+128
+294.2
+0.1
+270
+0
+0
+0
+
+Object Nr. 803
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5270
+128
+285.8
+0.1
+270
+0
+0
+0
+
+Object Nr. 804
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5271
+65.874065
+288.910297
+0.1
+270
+0
+0
+0
+
+Object Nr. 805
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5272
+88.881097
+292.374487
+0.1
+270
+0
+0
+0
+
+Object Nr. 806
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5273
+61.002067
+292.434412
+0.1
+90
+0
+0
+0
+
+Object Nr. 807
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5274
+77.213216
+287.706679
+0.1
+270
+0
+0
+0
+
+Object Nr. 808
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_patch.sco
+5275
+65.65719
+287.962195
+0.1
+90
+0
+0
+0
+
+Object Nr. 809
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5276
+72.31775
+292.096839
+0.1
+90
+0
+0
+0
+
+Object Nr. 810
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_seam.sco
+5277
+66.287178
+292.068515
+0.1
+90
+0
+0
+0
+
+Object Nr. 811
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5278
+86
+294.2
+0.1
+270
+0
+0
+0
+
+Object Nr. 812
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5279
+86
+285.8
+0.1
+270
+0
+0
+0
+
+Object Nr. 813
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5280
+62
+294.2
+0.1
+270
+0
+0
+0
+
+Object Nr. 814
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5281
+62
+285.8
+0.1
+270
+0
+0
+0
+
+Object Nr. 815
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5282
+48.881964
+287.576171
+0.1
+254.925169
+0
+0
+0
+
+Object Nr. 816
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5283
+44.436592
+292.553998
+0.1
+245.444666
+0
+0
+0
+
+Object Nr. 817
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5284
+47.927396
+284.913691
+0.1
+245.444666
+0
+0
+0
+
+Object Nr. 818
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5285
+41.85454
+285.9137
+0.1
+44.338044
+0
+0
+0
+
+Object Nr. 819
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5286
+37.172898
+286.554479
+0.1
+215.444666
+0
+0
+0
+
+Object Nr. 820
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5287
+44.016176
+281.683181
+0.1
+215.444666
+0
+0
+0
+
+Object Nr. 821
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5288
+33.882113
+277.726896
+0.1
+185.444666
+0
+0
+0
+
+Object Nr. 822
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5289
+42.244215
+276.929867
+0.1
+185.444666
+0
+0
+0
+
+Object Nr. 823
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5290
+39.28739
+247.05595
+0.1
+0
+0
+0
+0
+
+Object Nr. 824
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5291
+37.763093
+261.455016
+0.1
+0
+0
+0
+0
+
+Object Nr. 825
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5292
+38.115989
+248.021727
+0.1
+0
+0
+0
+0
+
+Object Nr. 826
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_patch.sco
+5293
+37.783311
+251.021421
+0.1
+180
+0
+0
+0
+
+Object Nr. 827
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5294
+37.814592
+249.881641
+0.1
+0
+0
+0
+0
+
+Object Nr. 828
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_seam.sco
+5295
+38.047712
+254.076646
+0.1
+180
+0
+0
+0
+
+Object Nr. 829
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5296
+37.64853
+236.843959
+0.1
+187.29655
+0
+0
+0
+
+Object Nr. 830
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5297
+36.287642
+219.581422
+0.1
+172.030408
+0
+0
+0
+
+Object Nr. 831
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5298
+36.814873
+202.585541
+0.1
+0
+0
+0
+0
+
+Object Nr. 832
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5299
+37.75418
+198.634239
+0.1
+0
+0
+0
+0
+
+Object Nr. 833
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5300
+38.052031
+192.326939
+0.1
+0
+0
+0
+0
+
+Object Nr. 834
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5301
+37.836437
+186.392602
+0.1
+0
+0
+0
+0
+
+Object Nr. 835
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_patch.sco
+5302
+37.752853
+194.13262
+0.1
+0
+0
+0
+0
+
+Object Nr. 836
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5303
+37.821363
+181.195431
+0.1
+180
+0
+0
+0
+
+Object Nr. 837
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_seam.sco
+5304
+38.070536
+182.689257
+0.1
+180
+0
+0
+0
+
+Object Nr. 838
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5305
+38.906768
+142.659043
+0.217
+0
+0
+0
+0
+
+Object Nr. 839
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5306
+35.644943
+130.701983
+0.217
+180
+0
+0
+0
+
+Object Nr. 840
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5307
+35.896026
+132.190923
+0.217
+180
+0
+0
+0
+
+Object Nr. 841
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5308
+39.981931
+129.01173
+0.217
+0
+0
+0
+0
+
+Object Nr. 842
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5309
+38.124754
+127.243597
+0.217
+180
+0
+0
+0
+
+Object Nr. 843
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_patch.sco
+5310
+40.28819
+139.697594
+0.217
+180
+0
+0
+0
+
+Object Nr. 844
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5311
+37.936547
+153.896938
+0.22
+0
+0
+0
+0
+
+Object Nr. 845
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_seam.sco
+5312
+35.7529
+163.84423
+0.128
+0
+0
+0
+0
+
+Object Nr. 846
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5313
+38.978401
+105.1427
+0
+180
+0
+0
+0
+
+Object Nr. 847
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5314
+39.176262
+81.469518
+0.217
+0
+0
+0
+0
+
+Object Nr. 848
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5315
+40.445279
+105.035744
+0
+180
+0
+0
+0
+
+Object Nr. 849
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5316
+35.57469
+94.574633
+0.416
+180
+0
+0
+0
+
+Object Nr. 850
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5317
+40.289553
+112.681656
+0
+180
+0
+0
+0
+
+Object Nr. 851
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5318
+38.034946
+108.537702
+0
+180
+0
+0
+0
+
+Object Nr. 852
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_patch.sco
+5319
+40.043708
+94.344409
+0.412
+0
+0
+0
+0
+
+Object Nr. 853
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5320
+40.06116
+70.077736
+0.22
+180
+0
+0
+0
+
+Object Nr. 854
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5321
+35.732637
+113.189601
+0
+0
+0
+0
+0
+
+Object Nr. 855
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_seam.sco
+5322
+35.606184
+103.618336
+0
+180
+0
+0
+0
+
+Object Nr. 856
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5323
+39.289286
+36.437106
+0.1
+180
+0
+0
+0
+
+Object Nr. 857
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5324
+35.840315
+39.687515
+0.1
+0
+0
+0
+0
+
+Object Nr. 858
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5325
+36.028722
+31.901833
+0.1
+180
+0
+0
+0
+
+Object Nr. 859
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5326
+38.026593
+35.331263
+0.1
+180
+0
+0
+0
+
+Object Nr. 860
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_patch.sco
+5327
+40.181514
+16.237133
+0.1
+0
+0
+0
+0
+
+Object Nr. 861
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5328
+40.081625
+30.851283
+0.1
+180
+0
+0
+0
+
+Object Nr. 862
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5329
+40.073575
+41.300755
+0.1
+180
+0
+0
+0
+
+Object Nr. 863
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_seam.sco
+5330
+40.035359
+51.485423
+0.1
+180
+0
+0
+0
+
+Object Nr. 864
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_seam.sco
+5331
+36.017588
+36.11749
+0.1
+180
+0
+0
+0
+
+Object Nr. 865
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5511
+105.212411
+286.61105
+0.1
+44.527319
+0
+0
+0
+
+Object Nr. 866
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5512
+100.776678
+270.025829
+0.1
+180
+0
+0
+0
+
+Object Nr. 867
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5513
+99.777847
+241.500308
+0.1
+180
+0
+0
+0
+
+Object Nr. 868
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5514
+99.645127
+266.903663
+0.1
+180
+0
+0
+0
+
+Object Nr. 869
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5515
+101.98585
+239.193824
+0.1
+0
+0
+0
+0
+
+Object Nr. 870
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5516
+99.653295
+265.538268
+0.1
+0
+0
+0
+0
+
+Object Nr. 871
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_patch.sco
+5517
+99.711996
+232.524631
+0.1
+0
+0
+0
+0
+
+Object Nr. 872
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5518
+99.55442
+252.326715
+0.1
+180
+0
+0
+0
+
+Object Nr. 873
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5519
+102.033702
+230.411437
+0.1
+0
+0
+0
+0
+
+Object Nr. 874
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_seam.sco
+5520
+104.104894
+248.614974
+0.1
+180
+0
+0
+0
+
+Object Nr. 875
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_seam.sco
+5521
+99.976765
+256.018933
+0.1
+180
+0
+0
+0
+
+Object Nr. 876
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5522
+100.821378
+198.235691
+0.1
+0
+0
+0
+0
+
+Object Nr. 877
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5523
+104.346688
+183.356248
+0.1
+0
+0
+0
+0
+
+Object Nr. 878
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5524
+104.080502
+181.662563
+0.1
+0
+0
+0
+0
+
+Object Nr. 879
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5525
+104.117223
+191.272863
+0.1
+0
+0
+0
+0
+
+Object Nr. 880
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5526
+99.698278
+207.564404
+0.1
+180
+0
+0
+0
+
+Object Nr. 881
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_patch.sco
+5527
+104.02712
+183.09713
+0.1
+180
+0
+0
+0
+
+Object Nr. 882
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5528
+99.909289
+181.355174
+0.1
+180
+0
+0
+0
+
+Object Nr. 883
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5529
+99.938636
+206.291808
+0.1
+180
+0
+0
+0
+
+Object Nr. 884
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_seam.sco
+5530
+99.656018
+179.263674
+0.1
+180
+0
+0
+0
+
+Object Nr. 885
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5531
+103.113441
+170.36018
+0.188
+180
+0
+0
+0
+
+Object Nr. 886
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5532
+102.418975
+120.14681
+0.1
+194.961572
+0
+0
+0
+
+Object Nr. 887
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5533
+84.096718
+108.83
+0.22
+90
+0
+0
+0
+
+Object Nr. 888
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5534
+73.51853
+107.732129
+0.219
+90
+0
+0
+0
+
+Object Nr. 889
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5535
+77.414382
+107.606485
+0.219
+270
+0
+0
+0
+
+Object Nr. 890
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5536
+62.481797
+110.022513
+0.217
+270
+0
+0
+0
+
+Object Nr. 891
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5537
+46.600506
+112.172123
+0
+270
+0
+0
+0
+
+Object Nr. 892
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_patch.sco
+5538
+49.063031
+112.202067
+0
+90
+0
+0
+0
+
+Object Nr. 893
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+5539
+61.545871
+107.692511
+0.217
+90
+0
+0
+0
+
+Object Nr. 894
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_seam.sco
+5540
+56.491966
+107.86018
+0.217
+90
+0
+0
+0
+
+Object Nr. 895
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5555
+293.765341
+215.676154
+0.1
+270
+0
+0
+0
+
+Object Nr. 896
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5556
+282.575419
+215.358924
+0.1
+90
+0
+0
+0
+
+Object Nr. 897
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5559
+280
+216.9
+0.1
+270
+0
+0
+0
+
+Object Nr. 898
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5560
+280
+211.1
+0.1
+270
+0
+0
+0
+
+Object Nr. 899
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5561
+273.581698
+212.97684
+0.1
+245.191914
+0
+0
+0
+
+Object Nr. 900
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5562
+270.178794
+214.507994
+0.1
+233.813192
+0
+0
+0
+
+Object Nr. 901
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5563
+273.603229
+209.826835
+0.1
+233.813192
+0
+0
+0
+
+Object Nr. 902
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5564
+267.585255
+209.175566
+0.1
+25.247487
+0
+0
+0
+
+Object Nr. 903
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5565
+265.246405
+206.399846
+0.1
+188.813192
+0
+0
+0
+
+Object Nr. 904
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5566
+270.977925
+205.511208
+0.1
+188.813192
+0
+0
+0
+
+Object Nr. 905
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5567
+268.954503
+189.155043
+0.1
+180
+0
+0
+0
+
+Object Nr. 906
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5568
+265.1
+198.5
+0.1
+180
+0
+0
+0
+
+Object Nr. 907
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5569
+270.9
+198.5
+0.1
+180
+0
+0
+0
+
+Object Nr. 908
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5570
+267.492006
+174.178794
+0.1
+143.813192
+0
+0
+0
+
+Object Nr. 909
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5571
+272.173165
+177.603229
+0.1
+143.813192
+0
+0
+0
+
+Object Nr. 910
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5572
+275.600154
+169.246405
+0.1
+98.813192
+0
+0
+0
+
+Object Nr. 911
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5573
+276.488792
+174.977925
+0.1
+98.813192
+0
+0
+0
+
+Object Nr. 912
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5574
+280.516763
+172.917046
+0.1
+270
+0
+0
+0
+
+Object Nr. 913
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5575
+283.5
+169.1
+0.1
+90
+0
+0
+0
+
+Object Nr. 914
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5576
+283.5
+174.9
+0.1
+90
+0
+0
+0
+
+Object Nr. 915
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5603
+298.692464
+108.711389
+0.1
+39.093859
+0
+0
+0
+
+Object Nr. 916
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5604
+298.578539
+108.110064
+0.1
+219.093859
+0
+0
+0
+
+Object Nr. 917
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5605
+296.280623
+107.409401
+0.1
+39.093859
+0
+0
+0
+
+Object Nr. 918
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5606
+297.763705
+114.000331
+0.1
+219.093859
+0
+0
+0
+
+Object Nr. 919
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5608
+289.53131
+100.97743
+0.1
+17.328638
+0
+0
+0
+
+Object Nr. 920
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5609
+296.686843
+91.481818
+0.1
+112.710979
+0
+0
+0
+
+Object Nr. 921
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5631
+297
+52.9
+0.191
+270
+0
+0
+0
+
+Object Nr. 922
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5632
+297
+47.1
+0.191
+270
+0
+0
+0
+
+Object Nr. 923
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5633
+255.52328
+51.119221
+0.1
+270
+0
+0
+0
+
+Object Nr. 924
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5634
+244.042355
+48.212836
+0.1
+270
+0
+0
+0
+
+Object Nr. 925
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5635
+251.870615
+48.422718
+0.1
+90
+0
+0
+0
+
+Object Nr. 926
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5636
+263
+52.9
+0.191
+270
+0
+0
+0
+
+Object Nr. 927
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5637
+263
+47.1
+0.191
+270
+0
+0
+0
+
+Object Nr. 928
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5638
+239
+52.9
+0.1
+270
+0
+0
+0
+
+Object Nr. 929
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5639
+239
+47.1
+0.1
+270
+0
+0
+0
+
+Object Nr. 930
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5640
+225.603229
+54.173165
+0.1
+306.186808
+0
+0
+0
+
+Object Nr. 931
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5641
+222.178794
+49.492006
+0.1
+306.186808
+0
+0
+0
+
+Object Nr. 932
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5642
+220.713555
+56.136827
+0.1
+339.054738
+0
+0
+0
+
+Object Nr. 933
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5643
+222.977925
+58.488792
+0.1
+351.186808
+0
+0
+0
+
+Object Nr. 934
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5644
+217.246405
+57.600154
+0.1
+351.186808
+0
+0
+0
+
+Object Nr. 935
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5645
+218.388016
+65.775858
+0.1
+180
+0
+0
+0
+
+Object Nr. 936
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5646
+218.415773
+87.22956
+0.1
+180
+0
+0
+0
+
+Object Nr. 937
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5647
+222.9
+65.5
+0.1
+0
+0
+0
+0
+
+Object Nr. 938
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5648
+217.1
+65.5
+0.1
+0
+0
+0
+0
+
+Object Nr. 939
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5649
+222.9
+89.5
+0.1
+0
+0
+0
+0
+
+Object Nr. 940
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5650
+217.1
+89.5
+0.1
+0
+0
+0
+0
+
+Object Nr. 941
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5651
+220.507994
+101.821206
+0.1
+323.813192
+0
+0
+0
+
+Object Nr. 942
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5652
+215.826835
+98.396771
+0.1
+323.813192
+0
+0
+0
+
+Object Nr. 943
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5653
+214.365932
+104.575804
+0.1
+290.991047
+0
+0
+0
+
+Object Nr. 944
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5654
+212.399846
+106.753595
+0.1
+278.813192
+0
+0
+0
+
+Object Nr. 945
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5655
+211.511208
+101.022075
+0.1
+278.813192
+0
+0
+0
+
+Object Nr. 946
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5656
+185.077752
+105.072025
+0.1
+90
+0
+0
+0
+
+Object Nr. 947
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5657
+202.638489
+105.588215
+0.1
+90
+0
+0
+0
+
+Object Nr. 948
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5658
+195.78243
+105.483088
+0.1
+270
+0
+0
+0
+
+Object Nr. 949
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5659
+204.5
+106.9
+0.1
+270
+0
+0
+0
+
+Object Nr. 950
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5660
+204.5
+101.1
+0.1
+270
+0
+0
+0
+
+Object Nr. 951
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5661
+177.922642
+106.338858
+0.1
+116.544479
+0
+0
+0
+
+Object Nr. 952
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5662
+177.603229
+108.173165
+0.1
+306.186808
+0
+0
+0
+
+Object Nr. 953
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5663
+174.178794
+103.492006
+0.1
+306.186808
+0
+0
+0
+
+Object Nr. 954
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5664
+174.977925
+112.488792
+0.1
+351.186808
+0
+0
+0
+
+Object Nr. 955
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5665
+169.246405
+111.600154
+0.1
+351.186808
+0
+0
+0
+
+Object Nr. 956
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5666
+173.777393
+124.857673
+0.1
+180
+0
+0
+0
+
+Object Nr. 957
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5667
+173.389717
+131.23354
+0.1
+0
+0
+0
+0
+
+Object Nr. 958
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5668
+174.9
+119.5
+0.1
+0
+0
+0
+0
+
+Object Nr. 959
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5669
+169.1
+119.5
+0.1
+0
+0
+0
+0
+
+Object Nr. 960
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5670
+172.308151
+143.955498
+0.1
+160.592193
+0
+0
+0
+
+Object Nr. 961
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5671
+172.59409
+144.956121
+0.1
+336.180535
+0
+0
+0
+
+Object Nr. 962
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5672
+169.996942
+142.963969
+0.1
+161.806211
+0
+0
+0
+
+Object Nr. 963
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5673
+172.507994
+147.821206
+0.1
+323.813192
+0
+0
+0
+
+Object Nr. 964
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5674
+167.826835
+144.396771
+0.1
+323.813192
+0
+0
+0
+
+Object Nr. 965
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5675
+165.253842
+148.470917
+0.1
+109.059326
+0
+0
+0
+
+Object Nr. 966
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5676
+165.544907
+149.728392
+0.1
+108.260303
+0
+0
+0
+
+Object Nr. 967
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5677
+164.399846
+152.753595
+0.1
+278.813192
+0
+0
+0
+
+Object Nr. 968
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5678
+163.511208
+147.022075
+0.1
+278.813192
+0
+0
+0
+
+Object Nr. 969
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5679
+144.870891
+148.926398
+0.1
+270
+0
+0
+0
+
+Object Nr. 970
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5680
+151.969048
+148.564254
+0.1
+270
+0
+0
+0
+
+Object Nr. 971
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5681
+150.223242
+150.208432
+0.1
+90
+0
+0
+0
+
+Object Nr. 972
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5682
+156.5
+152.9
+0.1
+270
+0
+0
+0
+
+Object Nr. 973
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5683
+156.5
+147.1
+0.1
+270
+0
+0
+0
+
+Object Nr. 974
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+5684
+117.432968
+151.659025
+0.215
+90
+0
+0
+0
+
+Object Nr. 975
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5685
+117.809675
+148.558261
+0.215
+90
+0
+0
+0
+
+Object Nr. 976
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5686
+131.75
+152.9
+0.1
+270
+0
+0
+0
+
+Object Nr. 977
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5687
+131.75
+147.1
+0.1
+270
+0
+0
+0
+
+Object Nr. 978
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+5737
+279.148509
+24.298813
+0.1
+180
+0
+0
+0
+
+Object Nr. 979
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+5738
+278.161526
+32.883705
+0.191
+0
+0
+0
+0
+
+Object Nr. 980
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5739
+277.1
+33
+0.191
+180
+0
+0
+0
+
+Object Nr. 981
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5740
+282.9
+33
+0.191
+180
+0
+0
+0
+
+Object Nr. 982
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5741
+277.1
+7.379733
+0.1
+180
+0
+0
+0
+
+Object Nr. 983
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_drain.sco
+5742
+282.9
+7.379733
+0.1
+180
+0
+0
+0
+
+Object Nr. 984
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+6270
+288.461276
+287.616427
+0.1
+90
+0
+0
+0
+
+Object Nr. 985
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+6271
+296.092878
+287.967274
+0.182
+270
+0
+0
+0
+
+Object Nr. 986
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+6273
+294.175116
+287.986884
+0.159
+90
+0
+0
+0
+
+Object Nr. 987
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+6283
+102.092489
+127.537486
+0.144
+180
+0
+0
+0
+
+Object Nr. 988
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+6284
+99.632465
+127.772946
+0.15
+0
+0
+0
+0
+
+Object Nr. 989
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_manhole.sco
+6291
+15.946897
+108.727152
+0.217
+90
+0
+0
+0
+
+Object Nr. 990
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+6292
+27.889786
+112.2362
+0
+270
+0
+0
+0
+
+Object Nr. 991
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stain.sco
+6293
+31.750125
+110.103634
+0
+90
+0
+0
+0
+
+Object Nr. 992
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+6294
+11.136794
+107.619609
+0.217
+90
+0
+0
+0
+
+Object Nr. 993
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_seam.sco
+6295
+16.131843
+107.976412
+0.217
+270
+0
+0
+0
+
+Object Nr. 994
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_crack.sco
+6301
+0.502146
+107.778355
+0.221
+270
+0
+0
+0
+
+Object Nr. 995
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_skid.sco
+6314
+293
+287.8
+0.142
+90
+0
+0
+0
+
+Object Nr. 996
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_skid.sco
+6318
+99.8
+177
+0.1
+180
+0
+0
+0
+
+Object Nr. 997
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+6319
+99.8
+169
+0.202
+0
+0
+0
+0
+
+Object Nr. 998
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6394
+191
+292.8
+0.1
+270
+0
+0
+0
+
+Object Nr. 999
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6395
+195
+292.8
+0.1
+270
+0
+0
+0
+
+Object Nr. 1000
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_bus.sco
+6396
+199
+292.8
+0.1
+270
+0
+0
+0
+
+Object Nr. 1001
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6397
+203
+292.8
+0.1
+270
+0
+0
+0
+
+Object Nr. 1002
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6398
+207
+292.8
+0.1
+270
+0
+0
+0
+
+Object Nr. 1003
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+6399
+194
+292.8
+0.1
+270
+0
+0
+0
+
+Object Nr. 1004
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6412
+99.2
+193
+0.1
+180
+0
+0
+0
+
+Object Nr. 1005
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6413
+99.2
+197
+0.1
+180
+0
+0
+0
+
+Object Nr. 1006
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_bus.sco
+6414
+99.2
+201
+0.1
+180
+0
+0
+0
+
+Object Nr. 1007
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6415
+99.2
+205
+0.1
+180
+0
+0
+0
+
+Object Nr. 1008
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6416
+99.2
+209
+0.1
+180
+0
+0
+0
+
+Object Nr. 1009
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+6417
+99.2
+196
+0.1
+180
+0
+0
+0
+
+Object Nr. 1010
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6442
+255
+51.5
+0.1
+270
+0
+0
+0
+
+Object Nr. 1011
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6443
+259
+51.5
+0.141
+270
+0
+0
+0
+
+Object Nr. 1012
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_bus.sco
+6444
+263
+51.5
+0.193
+270
+0
+0
+0
+
+Object Nr. 1013
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6445
+267
+51.5
+0.22
+270
+0
+0
+0
+
+Object Nr. 1014
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6446
+271
+51.5
+0.232
+270
+0
+0
+0
+
+Object Nr. 1015
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+6447
+258
+51.5
+0.131
+270
+0
+0
+0
+
+Object Nr. 1016
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6454
+149
+287.2
+0.1
+90
+0
+0
+0
+
+Object Nr. 1017
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6455
+145
+287.2
+0.1
+90
+0
+0
+0
+
+Object Nr. 1018
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_bus.sco
+6456
+141
+287.2
+0.1
+90
+0
+0
+0
+
+Object Nr. 1019
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6457
+137
+287.2
+0.1
+90
+0
+0
+0
+
+Object Nr. 1020
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_zigzag.sco
+6458
+133
+287.2
+0.1
+90
+0
+0
+0
+
+Object Nr. 1021
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_oil.sco
+6459
+146
+287.2
+0.1
+90
+0
+0
+0
+
+Object Nr. 1022
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_thirty.sco
+6494
+260
+51.6
+0.151
+270
+0
+0
+0
+
+Object Nr. 1023
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_thirty.sco
+6495
+122
+148.4
+0.182
+90
+0
+0
+0
+
+Object Nr. 1024
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_thirty.sco
+6496
+278.4
+30
+0.151
+180
+0
+0
+0
+
+Object Nr. 1025
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
+6515
+293.75
+218.6
+0.2
+0
+0
+0
+1
+Weavers Lane
+
+Object Nr. 1026
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
+6516
+291.5
+167.4
+0.2
+180
+0
+0
+1
+Weavers Lane
+
+Object Nr. 1027
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
+6521
+249.25
+54.6
+0.2
+0
+0
+0
+1
+Mill Lane
+
+Object Nr. 1028
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
+6522
+224.6
+80
+0.2
+90
+0
+0
+1
+Mill Lane
+
+Object Nr. 1029
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
+6523
+196
+108.6
+0.2
+0
+0
+0
+1
+Mill Lane
+
+Object Nr. 1030
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
+6524
+176.6
+130
+0.2
+90
+0
+0
+1
+Mill Lane
+
+Object Nr. 1031
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
+6525
+148.5
+154.6
+0.2
+0
+0
+0
+1
+Mill Lane
+
+Object Nr. 1032
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
+6527
+275.4
+25
+0.2
+270
+0
+0
+1
+South Gate Lane
+
+Object Nr. 1033
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
+6546
+300
+295.6
+0.37
+0
+0
+0
+1
+High Street
+
+Object Nr. 1034
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
+6548
+95.8
+230
+0
+270
+0
+0
+1
+Garden Road
+
+Object Nr. 1035
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
+6555
+31.6
+57
+0
+270
+0
+0
+1
+Training Road
+
+Object Nr. 1036
+[object]
+0
+Sceneryobjects\openOMSI Test Track\site_signal.sco
+6557
+285.4
+168.2
+0.2
+270
+0
+0
+0
+
+Object Nr. 1037
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\Ampel_Kfz_1.sco
+6558
+285.02
+168.2
+2.7
+270
+0
+0
+1
+0
+
+[varparent]
+6556
+
+Object Nr. 1038
+[object]
+0
+Sceneryobjects\openOMSI Test Track\d_stopline.sco
+6559
+285.4
+170.35
+0.1
+90
+0
+0
+0
+
+Object Nr. 1039
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+6563
+290.5
+169.1
+0.1
+0
+0
+0
+0
+
+Object Nr. 1040
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+6564
+292.7
+169.58
+0.1
+0
+0
+0
+0
+
+Object Nr. 1041
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+6565
+294.9
+170.06
+0.1
+0
+0
+0
+0
+
+Object Nr. 1042
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+6566
+297.1
+170.54
+0.1
+0
+0
+0
+0
+
+Object Nr. 1043
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+6567
+299.3
+171.02
+0.1
+0
+0
+0
+0
+
+Object Nr. 1044
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\VZ_att_baustelle_m.sco
+6589
+263.9
+204
+0.2
+0
+0
+0
+0
+
+Object Nr. 1045
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\single_pole.sco
+6590
+263.9
+204
+0.2
+0
+0
+0
+0
+
+Object Nr. 1046
+[object]
+0
+Sceneryobjects\Verkehrszeichen_MC\VZ_att_vereng_r_m_mast.sco
+6591
+263.9
+192
+0.2
+0
+0
+0
+0
+
+Object Nr. 1047
+[object]
+0
+Sceneryobjects\openOMSI Test Track\pond.sco
+6595
+118
+22
+0
+45
+0
+0
+0
+
+Object Nr. 1048
+[object]
+0
+Sceneryobjects\openOMSI Test Track\playground.sco
+6596
+71
+22
+0
+0
+0
+0
+0
+
+Object Nr. 1049
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\Gaslight_Candelabra_2.sco
+6598
+105.404526
+38.830218
+0
+0
+0
+0
+0
+
+Object Nr. 1050
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\Gaslight_Candelabra_2.sco
+6599
+123.425693
+28.425693
+0
+30
+0
+0
+0
+
+Object Nr. 1051
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+6600
+120.173001
+25.173001
+0
+45
+0
+0
+0
+
+Object Nr. 1052
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\Gaslight_Candelabra_2.sco
+6601
+133.830218
+10.404526
+0
+60
+0
+0
+0
+
+Object Nr. 1053
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\Gaslight_Candelabra_2.sco
+6611
+56.169782
+10.404526
+0
+270
+0
+0
+0
+
+Object Nr. 1054
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+6612
+60.613041
+9.213958
+0
+285
+0
+0
+0
+
+Object Nr. 1055
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\Gaslight_Candelabra_2.sco
+6613
+66.574307
+28.425693
+0
+300
+0
+0
+0
+
+Object Nr. 1056
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\Gaslight_Candelabra_2.sco
+6614
+84.595474
+38.830218
+0
+330
+0
+0
+0
+
+Object Nr. 1057
+[object]
+0
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+6615
+85.786042
+34.386959
+0
+345
+0
+0
+0
+
+Object Nr. 1058
+[object]
+0
+Sceneryobjects\openOMSI Test Track\flower_bed.sco
+6616
+100.931593
+14.320133
+0.25
+22.5
+0
+0
+0
+
+Object Nr. 1059
+[object]
+0
+Sceneryobjects\openOMSI Test Track\flower_bed.sco
+6617
+109.320133
+5.931593
+0.25
+67.5
+0
+0
+0
+
+Object Nr. 1060
+[object]
+0
+Sceneryobjects\openOMSI Test Track\flower_bed.sco
+6622
+80.679867
+5.931593
+0.25
+292.5
+0
+0
+0
+
+Object Nr. 1061
+[object]
+0
+Sceneryobjects\openOMSI Test Track\flower_bed.sco
+6623
+89.068407
+14.320133
+0.25
+337.5
+0
+0
+0
+
+Object Nr. 1062
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_01.sco
+6626
+134.037804
+26.817524
+0
+93.659628
+0
+0
+4
+Tree_Medium_01.tga
+17.59
+1.287
+
+Object Nr. 1063
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_05.sco
+6627
+113.535698
+42.412124
+0
+25.531087
+0
+0
+4
+Tree_Medium_05.tga
+12.92
+1.094
+
+Object Nr. 1064
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_03.sco
+6628
+70.24993
+40.361978
+0
+223.754463
+0
+0
+4
+Tree_Medium_03.tga
+14.99
+1.109
+
+Object Nr. 1065
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_06.sco
+6640
+160.692169
+17.326187
+0
+298.610546
+0
+0
+4
+Tree_Medium_06.tga
+12.15
+1.081
+
+Object Nr. 1066
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_02.sco
+6641
+202.276097
+45.145856
+0
+144.546559
+0
+0
+4
+Tree_Large_02.tga
+18.75
+0.784
+
+Object Nr. 1067
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_02.sco
+6642
+147.863355
+60.760798
+0
+292.184062
+0
+0
+4
+Tree_Large_02.tga
+22.26
+0.728
+
+Object Nr. 1068
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_01.sco
+6643
+181.7369
+7.007649
+0
+74.853607
+0
+0
+4
+Tree_Medium_01.tga
+15.66
+1.119
+
+Object Nr. 1069
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_01.sco
+6644
+154.235028
+5.080883
+0
+104.832518
+0
+0
+4
+Tree_Large_01.tga
+25.71
+1.117
+
+Object Nr. 1070
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_02.sco
+6647
+189.194361
+28.132047
+0
+212.283204
+0
+0
+4
+Tree_Medium_02.tga
+17.52
+1.234
+
+Object Nr. 1071
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_01.sco
+6650
+162.442196
+43.376722
+0
+203.107422
+0
+0
+4
+Tree_Large_01.tga
+21.11
+1.071
+
+Object Nr. 1072
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_02.sco
+6652
+176.985416
+50.848283
+0
+190.79313
+0
+0
+4
+Tree_Large_02.tga
+17.92
+0.729
+
+Object Nr. 1073
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_03.sco
+6654
+137.694365
+45.369412
+0
+324.148065
+0
+0
+4
+Tree_Medium_03.tga
+17.98
+1.053
+
+Object Nr. 1074
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_03.sco
+6849
+265.570379
+249.467542
+0
+344.506349
+0
+0
+4
+Tree_Medium_03.tga
+15.77
+1.118
+
+Object Nr. 1075
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_06.sco
+6948
+76.741258
+62.940255
+0
+306.652253
+0
+0
+4
+Tree_Medium_06.tga
+15.04
+1.047
+
+Object Nr. 1076
+[object]
+0
+Sceneryobjects\Trees_MC\fir_medium_01.sco
+6950
+72.825581
+75.353692
+0
+170.068857
+0
+0
+4
+Fir_Medium_01.tga
+17.86
+0.407
+
+Object Nr. 1077
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7279
+29.4
+258.75
+0
+53.233405
+0
+0
+4
+Tree_Large_01.tga
+6.16
+0.780
+
+Object Nr. 1078
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7280
+29.4
+243.75
+0
+54.969926
+0
+0
+4
+Tree_Large_01.tga
+6.51
+0.715
+
+Object Nr. 1079
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7281
+46.6
+258.75
+0
+143.143115
+0
+0
+4
+Tree_Large_01.tga
+6.62
+0.755
+
+Object Nr. 1080
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7282
+46.6
+243.75
+0
+341.708241
+0
+0
+4
+Tree_Large_01.tga
+5.90
+0.725
+
+Object Nr. 1081
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7283
+46.089541
+234.165421
+0
+279.231319
+0
+0
+4
+Tree_Large_01.tga
+5.93
+0.765
+
+Object Nr. 1082
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7284
+43.833784
+225.746823
+0
+33.495298
+0
+0
+4
+Tree_Large_01.tga
+6.21
+0.793
+
+Object Nr. 1083
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7285
+46.089541
+211.632564
+0
+173.67086
+0
+0
+4
+Tree_Large_01.tga
+6.19
+0.737
+
+Object Nr. 1084
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7286
+29.4
+192.373741
+0
+73.046794
+0
+0
+4
+Tree_Large_01.tga
+6.05
+0.756
+
+Object Nr. 1085
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7287
+29.4
+174.474748
+0
+338.790112
+0
+0
+4
+Tree_Large_01.tga
+6.69
+0.703
+
+Object Nr. 1086
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7288
+46.6
+192.373741
+0
+214.519503
+0
+0
+4
+Tree_Large_01.tga
+6.15
+0.708
+
+Object Nr. 1087
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7289
+46.6
+174.474748
+0
+174.781324
+0
+0
+4
+Tree_Large_01.tga
+5.91
+0.729
+
+Object Nr. 1088
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7290
+29.4
+143.333333
+0
+211.352536
+0
+0
+4
+Tree_Large_01.tga
+6.00
+0.759
+
+Object Nr. 1089
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7291
+29.4
+128.095238
+0.217
+36.76581
+0
+0
+4
+Tree_Large_01.tga
+6.29
+0.781
+
+Object Nr. 1090
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7292
+46.6
+166.190476
+0
+113.762148
+0
+0
+4
+Tree_Large_01.tga
+5.88
+0.735
+
+Object Nr. 1091
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7293
+46.6
+150.952381
+0
+130.60554
+0
+0
+4
+Tree_Large_01.tga
+6.38
+0.759
+
+Object Nr. 1092
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7294
+46.6
+135.714286
+0
+319.688359
+0
+0
+4
+Tree_Large_01.tga
+6.69
+0.726
+
+Object Nr. 1093
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7295
+46.6
+120.47619
+0.2
+69.729104
+0
+0
+4
+Tree_Large_01.tga
+6.31
+0.731
+
+Object Nr. 1094
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7296
+29.4
+90
+0.217
+260.758407
+0
+0
+4
+Tree_Large_01.tga
+6.23
+0.714
+
+Object Nr. 1095
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7297
+29.4
+74.761905
+0
+203.971803
+0
+0
+4
+Tree_Large_01.tga
+6.60
+0.715
+
+Object Nr. 1096
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7298
+46.6
+97.619048
+0.43
+273.080822
+0
+0
+4
+Tree_Large_01.tga
+6.13
+0.791
+
+Object Nr. 1097
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7299
+46.6
+82.380952
+0
+325.151652
+0
+0
+4
+Tree_Large_01.tga
+6.61
+0.743
+
+Object Nr. 1098
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7300
+46.6
+67.142857
+0
+265.899645
+0
+0
+4
+Tree_Large_01.tga
+5.92
+0.725
+
+Object Nr. 1099
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7301
+29.4
+51.904762
+0
+228.8786
+0
+0
+4
+Tree_Large_01.tga
+6.53
+0.719
+
+Object Nr. 1100
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7302
+29.4
+36.666667
+0
+293.513602
+0
+0
+4
+Tree_Large_01.tga
+6.41
+0.761
+
+Object Nr. 1101
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7303
+46.6
+59.52381
+0
+67.231824
+0
+0
+4
+Tree_Large_01.tga
+6.05
+0.735
+
+Object Nr. 1102
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7304
+46.6
+44.285714
+0
+9.789169
+0
+0
+4
+Tree_Large_01.tga
+5.98
+0.794
+
+Object Nr. 1103
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7305
+46.6
+29.047619
+0
+238.307053
+0
+0
+4
+Tree_Large_01.tga
+6.11
+0.796
+
+Object Nr. 1104
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7306
+46.6
+13.809524
+0
+9.876538
+0
+0
+4
+Tree_Large_01.tga
+5.99
+0.706
+
+Object Nr. 1105
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7444
+93.4
+263.333333
+0
+258.176678
+0
+0
+4
+Tree_Large_01.tga
+6.26
+0.768
+
+Object Nr. 1106
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7445
+93.4
+246.444444
+0
+155.696007
+0
+0
+4
+Tree_Large_01.tga
+6.45
+0.766
+
+Object Nr. 1107
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7446
+93.4
+229.555556
+0
+74.399871
+0
+0
+4
+Tree_Large_01.tga
+6.50
+0.709
+
+Object Nr. 1108
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7447
+110.6
+263.333333
+0
+53.713289
+0
+0
+4
+Tree_Large_01.tga
+6.11
+0.714
+
+Object Nr. 1109
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7448
+110.6
+246.444444
+0
+183.397089
+0
+0
+4
+Tree_Large_01.tga
+6.08
+0.762
+
+Object Nr. 1110
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7449
+110.6
+229.555556
+0
+215.144752
+0
+0
+4
+Tree_Large_01.tga
+5.98
+0.725
+
+Object Nr. 1111
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7450
+110.6
+221.111111
+0
+250.02127
+0
+0
+4
+Tree_Large_01.tga
+6.05
+0.761
+
+Object Nr. 1112
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7451
+110.6
+204.222222
+0
+15.260816
+0
+0
+4
+Tree_Large_01.tga
+6.25
+0.753
+
+Object Nr. 1113
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7452
+110.6
+187.333333
+0
+309.099763
+0
+0
+4
+Tree_Large_01.tga
+6.64
+0.756
+
+Object Nr. 1114
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7453
+93.4
+171.375
+0
+281.725434
+0
+0
+4
+Tree_Large_01.tga
+6.32
+0.775
+
+Object Nr. 1115
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7454
+110.6
+171.375
+0
+53.902639
+0
+0
+4
+Tree_Large_01.tga
+6.03
+0.785
+
+Object Nr. 1116
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7455
+93.84931
+102.170076
+0
+239.14526
+0
+0
+4
+Tree_Large_01.tga
+5.90
+0.750
+
+Object Nr. 1117
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7456
+75.5
+118.6
+0
+192.355522
+0
+0
+4
+Tree_Large_01.tga
+6.08
+0.768
+
+Object Nr. 1118
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7457
+58.833333
+118.6
+0.217
+148.042907
+0
+0
+4
+Tree_Large_01.tga
+6.43
+0.700
+
+Object Nr. 1119
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7458
+83.833333
+101.4
+0
+218.75671
+0
+0
+4
+Tree_Large_01.tga
+6.63
+0.794
+
+Object Nr. 1120
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7459
+67.166667
+101.4
+0
+219.583252
+0
+0
+4
+Tree_Large_01.tga
+6.37
+0.740
+
+Object Nr. 1121
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7460
+93.4
+127.625
+0
+177.73237
+0
+0
+4
+Tree_Large_01.tga
+6.59
+0.757
+
+Object Nr. 1122
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7466
+17.375
+118.6
+0.217
+223.992158
+0
+0
+4
+Tree_Large_01.tga
+6.20
+0.792
+
+Object Nr. 1123
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7467
+25.625
+101.4
+0.43
+224.670003
+0
+0
+4
+Tree_Large_01.tga
+6.28
+0.739
+
+Object Nr. 1124
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+7468
+9.125
+101.4
+0
+160.004877
+0
+0
+4
+Tree_Large_01.tga
+6.46
+0.755
+
+Object Nr. 1125
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+7544
+52
+297
+0.25
+270
+0
+0
+0
+
+Object Nr. 1126
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+7545
+31
+261
+0
+180
+0
+0
+0
+
+Object Nr. 1127
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+7546
+27.984631
+222.898993
+0
+180
+0
+0
+0
+
+Object Nr. 1128
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+7547
+45
+187.797986
+0
+0
+0
+0
+0
+
+Object Nr. 1129
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+7548
+31
+101.666667
+0
+180
+0
+0
+0
+
+Object Nr. 1130
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+7576
+109
+249
+0
+0
+0
+0
+0
+
+Object Nr. 1131
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+7577
+109
+210.333333
+0
+0
+0
+0
+0
+
+Object Nr. 1132
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+7578
+95
+174.666667
+0
+180
+0
+0
+0
+
+Object Nr. 1133
+[object]
+0
+Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
+7579
+95
+124
+0
+180
+0
+0
+0
+
+Object Nr. 1134
+[object]
+0
+Sceneryobjects\Trees_MC\fir_medium_02.sco
+7623
+188.76215
+193.132595
+0
+254.784714
+0
+0
+4
+Fir_Medium_02.tga
+10.59
+0.505
+
+Object Nr. 1135
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_01.sco
+7629
+175.565986
+230.531474
+0
+236.036508
+0
+0
+4
+Tree_Medium_01.tga
+12.87
+1.166
+
+Object Nr. 1136
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_06.sco
+7644
+142.610662
+198.013023
+0
+245.414937
+0
+0
+4
+Tree_Medium_06.tga
+15.70
+1.024
+
+Object Nr. 1137
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_03.sco
+7647
+151.607036
+220.919871
+0
+24.542013
+0
+0
+4
+Tree_Medium_03.tga
+14.66
+1.204
+
+Object Nr. 1138
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_06.sco
+7687
+115.422912
+65.010831
+0
+226.920051
+0
+0
+4
+Tree_Medium_06.tga
+15.19
+1.020
+
+Object Nr. 1139
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_06.sco
+7693
+186.164578
+163.047401
+0
+354.682267
+0
+0
+4
+Tree_Medium_06.tga
+12.44
+0.911
+
+Object Nr. 1140
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_01.sco
+7696
+224.669819
+1.172499
+0
+278.06966
+0
+0
+4
+Tree_Medium_01.tga
+17.42
+1.004
+
+Object Nr. 1141
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_01.sco
+7704
+242.006431
+246.312051
+0
+218.217555
+0
+0
+4
+Tree_Medium_01.tga
+17.77
+1.232
+
+Object Nr. 1142
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_02.sco
+7723
+212.139884
+255.510271
+0
+330.543054
+0
+0
+4
+Tree_Medium_02.tga
+17.37
+1.046
+
+Object Nr. 1143
+[object]
+0
+Sceneryobjects\Trees_MC\fir_medium_02.sco
+7724
+270.820501
+71.193444
+0
+105.97504
+0
+0
+4
+Fir_Medium_02.tga
+15.90
+0.586
+
+Object Nr. 1144
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_01.sco
+7725
+177.563492
+250.888357
+0
+156.989387
+0
+0
+4
+Tree_Large_01.tga
+24.25
+1.051
+
+Object Nr. 1145
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_01.sco
+7727
+93.44327
+73.251707
+0
+151.265846
+0
+0
+4
+Tree_Large_01.tga
+23.69
+1.125
+
+Object Nr. 1146
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_02.sco
+7734
+164.455784
+214.777039
+0
+142.257074
+0
+0
+4
+Tree_Large_02.tga
+21.53
+0.968
+
+Object Nr. 1147
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_05.sco
+7742
+182.755319
+210.318366
+0
+252.172165
+0
+0
+4
+Tree_Medium_05.tga
+14.49
+1.062
+
+Object Nr. 1148
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_06.sco
+7743
+200.80069
+2.830101
+0
+198.458494
+0
+0
+4
+Tree_Medium_06.tga
+16.45
+0.916
+
+Object Nr. 1149
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_06.sco
+7794
+230.22203
+136.833825
+0
+315.1423
+0
+0
+4
+Tree_Medium_06.tga
+6.50
+1.002
+
+Object Nr. 1150
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_05.sco
+7809
+192.275247
+242.948575
+0
+243.096017
+0
+0
+4
+Tree_Medium_05.tga
+14.93
+0.988
+
+Object Nr. 1151
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_02.sco
+7820
+168.273111
+5.303665
+0
+215.522654
+0
+0
+4
+Tree_Medium_02.tga
+14.14
+1.147
+
+Object Nr. 1152
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_01.sco
+7832
+142.460106
+101.075438
+0
+269.309096
+0
+0
+4
+Tree_Medium_01.tga
+7.85
+1.159
+
+Object Nr. 1153
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_05.sco
+7837
+210.598575
+163.559856
+0
+121.168345
+0
+0
+4
+Tree_Medium_05.tga
+12.03
+0.924
+
+Object Nr. 1154
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_02.sco
+7842
+5.298892
+291.390492
+0
+223.985843
+0
+0
+4
+Tree_Medium_02.tga
+16.29
+1.196
+
+Object Nr. 1155
+[object]
+0
+Sceneryobjects\Trees_MC\fir_medium_02.sco
+7887
+281.703467
+79.748287
+0
+113.815038
+0
+0
+4
+Fir_Medium_02.tga
+14.73
+0.512
+
+Object Nr. 1156
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_01.sco
+7938
+209.992036
+190.315196
+0
+42.385845
+0
+0
+4
+Tree_Medium_01.tga
+17.13
+1.205
+
+Object Nr. 1157
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_02.sco
+7962
+9.726422
+272.927292
+0
+75.777059
+0
+0
+4
+Tree_Medium_02.tga
+16.43
+1.224
+
+Object Nr. 1158
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_01.sco
+7967
+201.701899
+204.57301
+0
+206.613939
+0
+0
+4
+Tree_Large_01.tga
+22.46
+1.155
+
+Object Nr. 1159
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_03.sco
+7988
+238.419306
+160.688873
+0
+105.701989
+0
+0
+4
+Tree_Medium_03.tga
+16.40
+1.034
+
+Object Nr. 1160
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_01.sco
+8013
+174.889062
+171.938651
+0
+305.195819
+0
+0
+4
+Tree_Medium_01.tga
+12.34
+1.013
+
+Object Nr. 1161
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_02.sco
+8025
+272.939485
+101.576663
+0
+15.136421
+0
+0
+4
+Tree_Medium_02.tga
+15.48
+1.010
+
+Object Nr. 1162
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_03.sco
+8033
+219.081171
+232.67943
+0
+30.621046
+0
+0
+4
+Tree_Medium_03.tga
+12.34
+1.284
+
+Object Nr. 1163
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_06.sco
+8035
+232.987935
+235.132111
+0
+170.363721
+0
+0
+4
+Tree_Medium_06.tga
+16.02
+1.009
+
+Object Nr. 1164
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_01.sco
+8045
+277.636181
+114.739243
+0
+21.577787
+0
+0
+4
+Tree_Large_01.tga
+27.54
+1.132
+
+Object Nr. 1165
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_05.sco
+8068
+159.758846
+201.24127
+0
+199.659445
+0
+0
+4
+Tree_Medium_05.tga
+14.66
+1.073
+
+Object Nr. 1166
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_01.sco
+8071
+244.577126
+215.807513
+0
+94.545952
+0
+0
+4
+Tree_Large_01.tga
+28.06
+1.265
+
+Object Nr. 1167
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_02.sco
+8156
+136.171206
+216.069664
+0
+295.818615
+0
+0
+4
+Tree_Medium_02.tga
+12.56
+1.067
+
+Object Nr. 1168
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_05.sco
+8206
+122.411847
+87.822358
+0
+336.179474
+0
+0
+4
+Tree_Medium_05.tga
+6.35
+1.093
+
+Object Nr. 1169
+[object]
+0
+Sceneryobjects\Trees_MC\fir_medium_02.sco
+8230
+229.047139
+191.072913
+0
+269.284508
+0
+0
+4
+Fir_Medium_02.tga
+14.00
+0.525
+
+Object Nr. 1170
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_02.sco
+8246
+267.557526
+125.777379
+0
+200.067424
+0
+0
+4
+Tree_Large_02.tga
+20.06
+0.813
+
+Object Nr. 1171
+[object]
+0
+Sceneryobjects\Trees_MC\fir_medium_01.sco
+8269
+227.315026
+206.459559
+0
+49.659125
+0
+0
+4
+Fir_Medium_01.tga
+12.78
+0.495
+
+Object Nr. 1172
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_01.sco
+8273
+196.344665
+227.427636
+0
+50.684903
+0
+0
+4
+Tree_Medium_01.tga
+16.75
+1.156
+
+Object Nr. 1173
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_06.sco
+8319
+223.685019
+149.540661
+0
+135.90143
+0
+0
+4
+Tree_Medium_06.tga
+14.81
+1.057
+
+Object Nr. 1174
+[object]
+0
+Sceneryobjects\Trees_MC\fir_medium_02.sco
+8331
+171.007167
+74.643336
+0
+283.492817
+0
+0
+4
+Fir_Medium_02.tga
+6.52
+0.590
+
+Object Nr. 1175
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_05.sco
+8346
+137.719407
+1.455357
+0
+339.542945
+0
+0
+4
+Tree_Medium_05.tga
+14.29
+1.091
+
+Object Nr. 1176
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_02.sco
+8354
+257.20061
+142.250539
+0
+217.605433
+0
+0
+4
+Tree_Large_02.tga
+18.68
+0.763
+
+Object Nr. 1177
+[object]
+0
+Sceneryobjects\openOMSI Test Track\roundabout_1.sco
+8797
+58
+110
+-0.0043800756
+323.1731383463
+0
+0
+0
+
+Object Nr. 1178
+[object]
+0
+Sceneryobjects\openOMSI Test Track\roundabout_2.sco
+8803
+38
+129.9824791392
+-0.0035436546
+233.1723294157
+0
+0
+0
+
+Object Nr. 1179
+[object]
+0
+Sceneryobjects\openOMSI Test Track\roundabout_3.sco
+8807
+18.0233554634
+110
+-0.00354488
+144
+0
+0
+0
+
+Object Nr. 1180
+[object]
+0
+Sceneryobjects\openOMSI Test Track\roundabout_4.sco
+8813
+38
+90.0175208608
+-0.0035436546
+53.173947277
+0
+0
+0
+
+Object Nr. 1181
+[object]
+0
+Sceneryobjects\openOMSI Test Track\junction_4.sco
+8816
+280
+50
+0.1000000015
+0
+0
+0
+0
+
+Object Nr. 1182
+[object]
+0
+Sceneryobjects\openOMSI Test Track\junction_5.sco
+8817
+102
+150
+0.0850000015
+0
+0
+0
+0
+
+Object Nr. 1183
+[object]
+0
+Sceneryobjects\Generic\bus_stop.sco
+8831
+190
+295.4
+0
+270
+0
+0
+7
+High Street
+10
+2
+10
+
+Object Nr. 1184
+[object]
+0
+Sceneryobjects\Generic\bus_stop.sco
+8834
+96.6
+192
+0
+180
+0
+0
+7
+Garden Road
+10
+2
+10
+
+Object Nr. 1185
+[object]
+0
+Sceneryobjects\Generic\bus_stop.sco
+8839
+254
+54.1
+0
+270
+0
+0
+7
+Old Square
+10
+2
+10
+
+Object Nr. 1186
+[object]
+0
+Sceneryobjects\Generic\bus_stop.sco
+8841
+150
+284.6
+0
+90
+0
+0
+7
+High Street
+10
+2
+10

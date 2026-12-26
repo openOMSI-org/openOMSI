@@ -179,6 +179,7 @@ mod app_impl;
 use omsi_guard::launcher_link;
 use omsi_lan::mods as lan_mods;
 mod memory;
+mod memory_watch;
 #[rustfmt::skip]
 mod offscreen;
 #[rustfmt::skip]

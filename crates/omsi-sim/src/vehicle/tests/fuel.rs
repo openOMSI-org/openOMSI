@@ -17,7 +17,7 @@ fn bus(pump: bool) -> VehicleInstance {
     )
 }
 
-fn bus_with(script_text: &str, varlist: &str) -> VehicleInstance {
+pub(super) fn bus_with(script_text: &str, varlist: &str) -> VehicleInstance {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!(
         "omsi_fuel_{}_{}",
