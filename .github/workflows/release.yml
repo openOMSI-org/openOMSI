@@ -459,7 +459,20 @@ jobs:
           shared-key: windows-tests
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Workspace regression tests
+        env:
+          # (Windows brings a software renderer, WARP)
+          OMSI_TEST_NEEDS_FRAME: 1
         run: cargo test --config .github/ci-tests.toml --locked --workspace --no-fail-fast
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          retention-days: 14
+          # (not "windows...": the release collects those)
+          name: free-content-windows
+          path: |
+            target/tmp/free-content-*/frame.png
+            target/tmp/free-content-*/game.log
+            target/tmp/free-content-*/trace.csv
 
   windows-tests-release:
     name: windows-tests (release)
@@ -588,8 +601,23 @@ jobs:
           shared-key: linux-tests
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - *linux-libraries
+      # (the runners have no graphics card, and OMSI_TEST_NEEDS_FRAME asks for a picture)
+      - name: Software Vulkan
+        run: sudo apt-get install -y mesa-vulkan-drivers
       - name: Workspace regression tests
+        env:
+          OMSI_TEST_NEEDS_FRAME: 1
         run: cargo test --config .github/ci-tests.toml --locked --workspace --no-fail-fast
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          retention-days: 14
+          # (not "linux...": the release collects those)
+          name: free-content-linux
+          path: |
+            target/tmp/free-content-*/frame.png
+            target/tmp/free-content-*/game.log
+            target/tmp/free-content-*/trace.csv
 
   linux-tests-release:
     name: linux-tests (release)

@@ -94,6 +94,10 @@ jobs:
           fi
           bash scripts/arch-guard-test.sh
 
+      - name: Traffic gate tests
+        if: ${{ !cancelled() }}
+        run: python3 scripts/traffic-gate-test.py
+
       - name: Drive page layouts
         if: ${{ !cancelled() }}
         run: |

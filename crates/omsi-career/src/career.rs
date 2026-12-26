@@ -802,7 +802,7 @@ impl Career {
                 .find(|p| !p.exists())
                 .unwrap_or_default()
         });
-        std::fs::write(&*path, serde_json::to_vec_pretty(&v)?)?;
+        omsi_cfg::write_whole(path, &serde_json::to_vec_pretty(&v)?)?;
         log::info!("session written to {}", path.display());
         Ok(())
     }
