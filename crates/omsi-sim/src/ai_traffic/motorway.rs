@@ -118,9 +118,29 @@ impl TrafficSim {
                 return true;
             }
         }
-        let mut from = st.lane;
-        let mut before = self.net.lanes[from].length() - st.s;
-        for next in st.upcoming() {
+        self.runs_in((st.lane, st.s, speed), st.upcoming(), by_lane)
+    }
+
+    /// The same for `side`, the lane beside car `i`'s that it would move back to and that runs
+    /// on along its way: whoever comes into it there would find the car in the way.
+    pub(super) fn somebody_joins_beside(&self, i: usize, side: usize, by_lane: &ByLane) -> bool {
+        let st = &self.cars[i].state;
+        let s = self.net.beside_s(st.lane, side, st.s);
+        let way = st.upcoming().map_while(|l| keep_side(&self.net, l));
+        self.runs_in((side, s, st.speed.max(1.0)), way, by_lane)
+    }
+
+    /// Does somebody come to a joint of `way` from another lane at about the time a car `s` m
+    /// along `lane` at `speed` gets there?
+    fn runs_in(
+        &self,
+        (lane, s, speed): (usize, f32, f32),
+        way: impl Iterator<Item = usize>,
+        by_lane: &ByLane,
+    ) -> bool {
+        let mut from = lane;
+        let mut before = self.net.lanes[from].length() - s;
+        for next in way {
             let mine = before / speed;
             if mine > JOINERS_LOOK {
                 break;
@@ -205,6 +225,88 @@ mod tests {
             t.tick(0.05, None);
             let c = t.cars.iter().find(|c| c.id == me).unwrap();
             assert_eq!(t.runs_on_beside(&c.state, 1), !exit);
+        }
+    }
+
+    /// A map that drives on the left: three lanes north (0 at the kerb, 1, 2), going on as 3, 4
+    /// and 5 (3 not beside 4 where it is an `exit`), and a slip road (6) that runs into 3.
+    fn left_hand_motorway(exit: bool) -> Network {
+        let out = if exit { -15.0 } else { 0.0 };
+        let mut lanes = vec![
+            street(0.0, 0.0, 0.0, 400.0),
+            street(3.5, 0.0, 0.0, 400.0),
+            street(7.0, 0.0, 0.0, 400.0),
+            street(0.0, 400.0, out, 900.0),
+            street(3.5, 400.0, 0.0, 900.0),
+            street(7.0, 400.0, 0.0, 900.0),
+            street(-26.05, 252.28, 10.0, 150.0),
+        ];
+        for l in &mut lanes {
+            l.speed_limit_kmh = 100.0;
+        }
+        let beside: &[(usize, usize)] = if exit {
+            &[(0, 1), (1, 2), (4, 5)]
+        } else {
+            &[(0, 1), (1, 2), (3, 4), (4, 5)]
+        };
+        let mut net = net_of(lanes, beside);
+        net.left_hand = true;
+        net
+    }
+
+    #[test]
+    fn three_lanes_on_the_left_keep_to_the_left() {
+        let net = left_hand_motorway(false);
+        assert_eq!(
+            [0, 1, 2].map(|l| keep_side(&net, l)),
+            [None, Some(0), Some(1)]
+        );
+        assert_eq!(
+            [0, 1, 2].map(|l| overtaking_lane(&net, l)),
+            [false, true, true]
+        );
+        let f = Fixture::new();
+        for exit in [false, true] {
+            let mut t = traffic(&f, left_hand_motorway(exit));
+            let (middle, inner) = (
+                add_car(&mut t, &f, 1, 330.0, 0x31, Some(20.0)),
+                add_car(&mut t, &f, 2, 330.0, 0x32, Some(20.0)),
+            );
+            t.tick(0.05, None);
+            let st = |id: u64| &t.cars.iter().find(|c| c.id == id).unwrap().state;
+            assert_eq!(t.runs_on_beside(st(middle), 0), !exit, "the kerb lane");
+            assert!(t.runs_on_beside(st(inner), 1), "the middle lane runs on");
+        }
+    }
+
+    /// The car in the middle lane, 130 m before the slip road's end, and who comes along the
+    /// slip road beside it: nobody, an AI car, the player's bus or another player's.
+    #[test]
+    fn a_car_does_not_move_back_in_front_of_one_that_joins() {
+        let f = Fixture::new();
+        for joins in ["nobody", "a car", "the player", "another player"] {
+            let mut t = traffic(&f, left_hand_motorway(false));
+            add_car(&mut t, &f, 1, 270.0, 0x31, Some(18.0));
+            if joins == "a car" {
+                add_car(&mut t, &f, 6, 22.0, 0x32, Some(18.0));
+            }
+            // (22 m along the slip road)
+            let bus = (DVec3::new(-22.23, 273.95, 0.0), 10.0, 6.0, 1.25, 18.0);
+            if joins == "another player" {
+                t.others = vec![(7, bus)];
+            }
+            t.tick(0.05, (joins == "the player").then_some(bus));
+            let mut by_lane = ByLane::default();
+            for (j, c) in t.cars.iter().enumerate() {
+                let on = by_lane.entry(c.state.lane).or_default();
+                on.push((j, c.state.s, c.state.speed, false));
+            }
+            let me = t.cars.iter().position(|c| c.state.lane == 1).unwrap();
+            assert_eq!(
+                t.somebody_joins_beside(me, 0, &by_lane),
+                joins != "nobody",
+                "{joins}"
+            );
         }
     }
 

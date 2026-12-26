@@ -806,7 +806,12 @@ impl TrafficSim {
         // parked cars; not into a lane that closes ahead to the car, #125)
         let side = keep_side.filter(|&l| self.open_to(i, l))?;
         // (nor, on a fast road, into an exit, or behind the next car it would pass)
-        if fast && (!self.runs_on_beside(st, side) || self.somebody_joins(i, by_lane)) {
+        // (nor where somebody comes into that lane, or its own)
+        if fast
+            && (!self.runs_on_beside(st, side)
+                || self.somebody_joins(i, by_lane)
+                || self.somebody_joins_beside(i, side, by_lane))
+        {
             return None;
         }
         let s_side = self.net.beside_s(st.lane, side, st.s);
