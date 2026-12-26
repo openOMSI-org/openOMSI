@@ -564,6 +564,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A volume for the passengers' voices**: *Sound → Passengers*, in the game and in the launcher (#4875).
 - **A dead zone per axis**: steering and each pedal of a wheel can have their own dead zone, in the game menu and the launcher (#1344).
 - **Head tracking**: the UDP port opentrack sends to can be changed, when another program needs 4242 (#5174).
+- **Online play: less delay between players on a busy dedicated server**: a server passes each
+  player's position on as it arrives, not once per step of its own simulation, and packs all that
+  the others sent into one packet per player, not only their positions. Players far from each other
+  no longer get each other's sounds and display texts. The other players' buses are shown with a
+  delay that follows the connection. Games and servers of the version before still play together
+  with these.
 
 ### Fixes
 

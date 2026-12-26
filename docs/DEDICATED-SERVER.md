@@ -155,10 +155,13 @@ openomsi-server <OMSI2 folder> <server.cfg> [--server-map MAP] [--free-roam] [--
 The server passes each player's state (position, speed, doors, about 20 times a second) on
 at the full rate only to the players within 2 km of that bus. Players farther away get it 4
 times a second: the city map and the players list still follow it, and a bus coming closer
-is back at the full rate with its next state. A game that says in its hello that it reads
-them gets the states due to it packed in one datagram instead of one each; an older game (or
-one started with `OMSI_NO_STATE_BATCH`) gets them one by one as before, so every game version
-that can join can still join.
+is back at the full rate with its next state. Sounds and script variables (door positions,
+display texts) go only to the players within 650 m.
+
+What the players send goes on as it arrives, also while the server waits for its next step, not
+once per step. A game that says in its hello that it reads them gets all that is due to it packed
+in one datagram; an older game (or one started with `OMSI_NO_STATE_BATCH`) gets each datagram on
+its own, so every game version that can join can still join.
 
 `OMSI_NET_STATS=<seconds>` has the server (or a game hosting a session) log what it sent and
 received in that time, by kind of message. The relay's own measure, with 2 to 16 moving

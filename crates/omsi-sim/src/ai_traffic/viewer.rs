@@ -79,6 +79,19 @@ impl Viewer {
         !self.frames(p, r) || occluded()
     }
 
+    /// As [`Viewer::hides`] for a vehicle deep under the ground (`Traffic::hidden`).
+    pub fn hides_buried(
+        &self,
+        p: DVec3,
+        r: f64,
+        eye_under: impl FnOnce() -> bool,
+        occluded: impl FnOnce() -> bool,
+    ) -> bool {
+        let d = (p - self.pos).length();
+        // (a line of sight costs by the square of its length: none from out of the picture)
+        (d >= NEAR_HIDE && !self.frames(p, r)) || (!eye_under() && d > r && occluded())
+    }
+
     /// The view of a camera at `position` looking along `forward`, with a vertical field of
     /// view of `fov_deg` and its far plane at `far`, a picture `aspect` wide to high, in fog
     /// that hides everything beyond `fog_range`.
@@ -360,6 +373,21 @@ mod tests {
         assert!(v.hides(DVec3::new(0.0, 500.0, 0.0), 2.5, behind_a_house));
         assert!(v.hides(DVec3::new(0.0, -500.0, 0.0), 2.5, open));
         assert!(v.hides(DVec3::new(0.0, VISIBLE_RANGE + 50.0, 0.0), 2.5, open));
+    }
+
+    #[test]
+    fn a_buried_vehicle_needs_no_line_of_sight_from_an_eye_out_of_range() {
+        let v = Viewer::lan_player(DVec3::ZERO, 0.0);
+        let never = || -> bool { panic!("asked from out of range") };
+        let above = || false;
+        // kilometres away, or behind the player beyond NEAR_HIDE: hidden, nothing asked
+        assert!(v.hides_buried(DVec3::new(0.0, 9000.0, -10.0), 2.5, never, never));
+        assert!(v.hides_buried(DVec3::new(0.0, -500.0, -10.0), 2.5, never, never));
+        // close by: only with the line of sight blocked, from an eye above the ground
+        let near = DVec3::new(0.0, 60.0, -10.0);
+        assert!(v.hides_buried(near, 2.5, above, || true));
+        assert!(!v.hides_buried(near, 2.5, above, || false));
+        assert!(!v.hides_buried(near, 2.5, || true, || true));
     }
 
     #[test]

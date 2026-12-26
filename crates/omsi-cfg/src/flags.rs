@@ -453,7 +453,7 @@ flags! {
     OMSI_NO_SPLINE_BATCHING: Bool, Switch, Use, "off", "No spline batching.";
     OMSI_NO_SPLINE_HOLES: Bool, Switch, Use, "off", "Keep the unfitted terrain mesh beneath aligned splines.";
     OMSI_NO_SPRAY: Bool, Switch, Use, "off", "No tyre spray.";
-    OMSI_NO_STATE_BATCH: Bool, Switch, Use, "off", "LAN: the game asks the host for one datagram per state, as before the batches (A/B).";
+    OMSI_NO_STATE_BATCH: Bool, Switch, Use, "off", "LAN: the game asks the host for each datagram on its own, as before the bundles (A/B).";
     OMSI_NO_SURF: Bool, Switch, Once, "off", "Every road as smooth as before (no surface texture) (A/B).";
     OMSI_NO_TEXCOMPRESS: Bool, Switch, Use, "off", "No runtime texture compression.";
     OMSI_NO_TEXTURE_CACHE: Bool, Switch, Once, "off", "Compress every texture at each start (no ~/.openomsi/cache/textures).";

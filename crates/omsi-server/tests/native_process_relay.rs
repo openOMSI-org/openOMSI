@@ -938,7 +938,7 @@ fn a_far_driver_gets_fewer_states_and_still_sees_everyone() {
     }
 }
 
-/// Batches (`omsi_net::interest::BATCH_V1`) only for the games that ask for them: a game that
+/// Bundles (`omsi_net::bundle::BUNDLE_V1`) only for the games that ask for them: a game that
 /// does not (an older version, or OMSI_NO_STATE_BATCH) gets every state on its own and never
 /// a batch, the others get theirs packed - and all eight see all the others move.
 #[test]
@@ -995,7 +995,7 @@ fn batches_go_only_to_the_games_that_ask_and_everyone_keeps_moving() {
         s.take_traffic_stats()
             .received
             .iter()
-            .filter(|(k, _)| k.name() == "state-batch")
+            .filter(|(k, _)| k.name() == "bundle")
             .map(|(_, c)| c.packets)
             .sum::<u64>()
     };

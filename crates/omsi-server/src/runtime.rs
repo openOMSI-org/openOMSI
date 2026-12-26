@@ -1205,7 +1205,9 @@ fn run(
         }
         // Match LAN clock shifts; TrafficSim advances day_time inside step.
         sim.traffic.day_time = authoritative - f64::from(FIXED_DT) * sim.traffic.time_scale;
+        net.session_mut().pass_on();
         profile(&mut profiler, "simulation", || sim.step(FIXED_DT));
+        net.session_mut().pass_on();
         if let Some(ref mut timetable) = schedule {
             if n % 60 == 0 || clock_jump.is_some() {
                 profile(&mut profiler, "timetable", || {
@@ -1252,7 +1254,8 @@ fn run(
             );
             report = Instant::now();
         }
-        std::thread::sleep(pacer.after_tick(Instant::now()).wait);
+        let wait = pacer.after_tick(Instant::now()).wait;
+        net.session_mut().sleep(wait);
     }
     net.session_mut().leave();
     if let Some(streamer) = streamer {

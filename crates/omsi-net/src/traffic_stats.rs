@@ -58,7 +58,7 @@ impl Kind {
             crate::traffic_table::wire::MAGIC => "traffic",
             crate::traffic_table::wire::ACK_MAGIC => "traffic-ack",
             crate::ai_context::MAGIC => "ai-context",
-            crate::interest::BATCH_MAGIC => "state-batch",
+            crate::bundle::MAGIC => "bundle",
             0xEB => "string-ack",
             _ => return format!("0x{b:02x}"),
         };
