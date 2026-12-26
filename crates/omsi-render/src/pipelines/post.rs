@@ -4,7 +4,7 @@ use super::common::*;
 use crate::*;
 
 pub(crate) struct Post {
-    pub pipelines: PostPipelines,
+    pub pipelines: Option<PostPipelines>,
     pub layout: wgpu::BindGroupLayout,
     pub buf: wgpu::Buffer,
     pub sampler: wgpu::Sampler,
@@ -25,18 +25,8 @@ pub(crate) fn build(
     format: wgpu::TextureFormat,
     hdr_format: wgpu::TextureFormat,
     white_texture: &GpuTexture,
+    enhanced: bool,
 ) -> Post {
-    // --- enhanced graphics: the post passes (glow, metering, adaptation, tone curve, FXAA)
-    log::info!("renderer: compiling the post passes shaders");
-    let post_shader = compile_shader(
-        device,
-        wgpu::ShaderModuleDescriptor {
-            label: Some("post"),
-            source: wgpu::ShaderSource::Wgsl(
-                crate::shaders::hot_wgsl(include_str!("../post.wgsl"), "post.wgsl").into(),
-            ),
-        },
-    );
     let post_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("post"),
         entries: &[
@@ -56,41 +46,11 @@ pub(crate) fn build(
         std::mem::size_of::<PostUniform>() as u64,
     );
     let post_sampler = clamped_linear_sampler(device);
-    let post_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("post"),
-        bind_group_layouts: &[Some(&post_layout)],
-        immediate_size: 0,
-    });
-    let post_pipeline = |entry: &str, format: wgpu::TextureFormat| {
-        no_vertex_pipeline(
-            entry,
-            &post_pl,
-            &post_shader,
-            entry,
-            &[target(format, None)],
-        )
-        .create(device)
-    };
     // (the tone map reads its table, `fs_tone_lut`'s, as group 1)
     let lut_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("tone lut"),
         entries: &[float_texture_entry(0)],
     });
-    let tonemap_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("tone map"),
-        bind_group_layouts: &[Some(&post_layout), Some(&lut_layout)],
-        immediate_size: 0,
-    });
-    let tonemap_pipeline = |entry: &str, format: wgpu::TextureFormat| {
-        no_vertex_pipeline(
-            entry,
-            &tonemap_pl,
-            &post_shader,
-            entry,
-            &[target(format, None)],
-        )
-        .create(device)
-    };
     let lut_view = device
         .tracked_texture(&wgpu::TextureDescriptor {
             label: Some("tone lut"),
@@ -115,18 +75,64 @@ pub(crate) fn build(
             resource: wgpu::BindingResource::TextureView(&lut_view),
         }],
     });
-    let post = PostPipelines {
-        down_first: post_pipeline("fs_down_first", hdr_format),
-        down: post_pipeline("fs_down", hdr_format),
-        up: post_pipeline("fs_up", hdr_format),
-        meter: post_pipeline("fs_meter", hdr_format),
-        adapt: post_pipeline("fs_adapt", hdr_format),
-        tonemap: tonemap_pipeline("fs_tonemap", format),
-        tonemap_encoded: tonemap_pipeline("fs_tonemap_encoded", wgpu::TextureFormat::Rgba8Unorm),
-        tone_lut: post_pipeline("fs_tone_lut", wgpu::TextureFormat::Rgba16Float),
-        fxaa: post_pipeline("fs_fxaa", format),
-        history: post_pipeline("fs_history", wgpu::TextureFormat::Rgba16Float),
-    };
+    let post = enhanced.then(|| {
+        // --- enhanced graphics: the post passes (glow, metering, adaptation, tone curve, FXAA)
+        log::info!("renderer: compiling the post passes shaders");
+        let post_shader = compile_shader(
+            device,
+            wgpu::ShaderModuleDescriptor {
+                label: Some("post"),
+                source: wgpu::ShaderSource::Wgsl(
+                    crate::shaders::hot_wgsl(include_str!("../post.wgsl"), "post.wgsl").into(),
+                ),
+            },
+        );
+        let post_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("post"),
+            bind_group_layouts: &[Some(&post_layout)],
+            immediate_size: 0,
+        });
+        let post_pipeline = |entry: &str, format: wgpu::TextureFormat| {
+            no_vertex_pipeline(
+                entry,
+                &post_pl,
+                &post_shader,
+                entry,
+                &[target(format, None)],
+            )
+            .create(device)
+        };
+        let tonemap_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("tone map"),
+            bind_group_layouts: &[Some(&post_layout), Some(&lut_layout)],
+            immediate_size: 0,
+        });
+        let tonemap_pipeline = |entry: &str, format: wgpu::TextureFormat| {
+            no_vertex_pipeline(
+                entry,
+                &tonemap_pl,
+                &post_shader,
+                entry,
+                &[target(format, None)],
+            )
+            .create(device)
+        };
+        PostPipelines {
+            down_first: post_pipeline("fs_down_first", hdr_format),
+            down: post_pipeline("fs_down", hdr_format),
+            up: post_pipeline("fs_up", hdr_format),
+            meter: post_pipeline("fs_meter", hdr_format),
+            adapt: post_pipeline("fs_adapt", hdr_format),
+            tonemap: tonemap_pipeline("fs_tonemap", format),
+            tonemap_encoded: tonemap_pipeline(
+                "fs_tonemap_encoded",
+                wgpu::TextureFormat::Rgba8Unorm,
+            ),
+            tone_lut: post_pipeline("fs_tone_lut", wgpu::TextureFormat::Rgba16Float),
+            fxaa: post_pipeline("fs_fxaa", format),
+            history: post_pipeline("fs_history", wgpu::TextureFormat::Rgba16Float),
+        }
+    });
     let one = wgpu::Extent3d {
         width: 1,
         height: 1,

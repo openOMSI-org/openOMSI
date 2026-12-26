@@ -8,6 +8,22 @@ use super::*;
 pub(super) const CORNERING: f32 = 14.0;
 /// The tyre's relaxation length in tyre radii: about 0.5-1 m on a truck tyre.
 pub(super) const RELAXATION: f32 = 0.9;
+/// How far from critical the patch is damped at a standstill (the vehicle's share at the tyre).
+pub(super) const STANDSTILL_DAMPING: f32 = 0.35;
+
+/// The spring of a tyre's patch (N/m) on a load `load` (N): its cornering stiffness
+/// (`CORNERING` × load, less than in proportion to the load - a tyre loaded far beyond what it
+/// was built for, `rated`, gives less per newton) over its relaxation length.
+pub(super) fn patch_stiffness(load: f32, rated: f32, radius: f32) -> f32 {
+    let rated = rated.max(1.0);
+    CORNERING * load * (rated / load.max(0.2 * rated)).powf(0.15).min(1.5)
+        / (RELAXATION * radius.max(0.2))
+}
+
+/// The patch's damper at a standstill (N·s/m) for a spring `k` carrying a mass `share` (kg).
+pub(super) fn standstill_damper(k: f32, share: f32) -> f32 {
+    2.0 * STANDSTILL_DAMPING * (k * share).sqrt()
+}
 
 /// What a tyre finds along its length (see [`tyre_line`]).
 pub(super) struct TyreLine {
@@ -21,6 +37,33 @@ pub(super) struct TyreLine {
     pub(super) faces: [Option<(f32, f32)>; 2],
     /// The samples either side of the hub are clear of faces: it is not sunk into a step.
     pub(super) clear: bool,
+}
+
+/// The friction of a wheel that slides over the road in the realistic model - locked by its
+/// brake, or turning slower or faster than the road under it: `(along, across)` (N, along
+/// the tyre and to its right), from its grip `mu N` and its slide along (the wheel's speed
+/// at the tread less the road's) and across (m/s).
+///
+/// Sliding rubber rubs against the way it slides, along and across together, mu N in all
+/// (Coulomb friction). The wheel's own turning takes the force along as its reaction
+/// (`Contact::sliding_pull`): a wheel braked harder than the road holds slows until its
+/// slide along carries its brake, and what is left of mu N holds it across.
+///
+/// Before, the friction was a mix of mu N along the tyre and mu N against the slide,
+/// weighted by the slide along against the slide across, and the wheel's turning took mu N
+/// along whatever the tyre slid across. A locked wheel sliding sideways - the bus turned
+/// across its path - then rubbed along its tyre and hardly against its slide: a bus with
+/// its rear axle locked on ice spun at 49 °/s where a single-track model with the same data
+/// spins at 28 (now 27), and a bus that locked every wheel in a bend turned its yaw round,
+/// which no body sliding on four tyres does (`tests::sliding`).
+pub(super) fn sliding(grip: f32, slide_long: f32, v_lat: f32) -> (f32, f32) {
+    let len = (slide_long * slide_long + v_lat * v_lat).sqrt();
+    if len <= 1e-3 {
+        return (grip * sign(slide_long), 0.0);
+    }
+    // (eased below 0.1 m/s of slide, so that it does not chatter across zero; a slide straight
+    // along the tyre gives mu N along, as it always did)
+    (grip * slide_long / len, -grip * v_lat / len.max(0.1))
 }
 
 /// The ground under and around a tyre of radius `r` rolling along `fwd_h`.
@@ -341,4 +384,36 @@ fn find_face(is_wall: &dyn Fn(DVec2) -> bool, hub2: DVec2, dir: Vec2, d: f32) ->
         normal = -dir;
     }
     WallFace { point, normal }
+}
+
+/// The tyre's force on the wheel and its static part, for ground `ground_compression`
+/// above the wheel's unloaded place (`None`: nothing under it). A wheel that cannot reach
+/// the ground at full droop hangs in the air.
+pub(super) fn tyre_force(
+    wheel: &RigidWheel,
+    ground_compression: Option<f32>,
+    substep_dt: f32,
+) -> (f32, f32) {
+    match ground_compression {
+        Some(compression) if compression >= -DROOP - 0.05 => {
+            let tyre_deflection = compression - wheel.compression;
+            let closing_speed = wheel
+                .touch
+                .map(|previous_compression| {
+                    ((compression - previous_compression) / substep_dt).clamp(-3.0, 3.0)
+                })
+                .unwrap_or(0.0)
+                - wheel.compression_rate;
+            let static_force = wheel.tyre_k * tyre_deflection + wheel.rest_load;
+            if static_force > 0.0 {
+                (
+                    (static_force + wheel.tyre_c * closing_speed).clamp(0.0, wheel.max_force * 3.0),
+                    static_force,
+                )
+            } else {
+                (0.0, 0.0)
+            }
+        }
+        _ => (0.0, 0.0),
+    }
 }

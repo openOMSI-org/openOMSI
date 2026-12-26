@@ -79,7 +79,12 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             cx.player.player.as_ref(),
             &r.options,
         );
-        let daylight = omsi_sim::Daylight::compute(&*cx.clock.clock, cx.weather.envir.as_ref());
+        steps::traffic_day(t, w, &*cx.clock.clock);
+        let daylight = omsi_sim::Daylight::compute_with_location(
+            &*cx.clock.clock,
+            cx.weather.envir.as_ref(),
+            cx.weather.sky.metar_sun.coordinates(),
+        );
         steps::set_ai_environment(
             t,
             cx.clock.clock,
@@ -149,6 +154,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
                     .chain(t.sim.lan_centers.iter().copied())
                     .collect();
                 let __t6 = Instant::now();
+                cx.gfx.gfx.sim_view.traffic.spread = !first && !t.loading_phase();
                 steps::schedule_tick(s, w, t, &mut cx.gfx.gfx.sim_view.traffic, r, scene, first);
                 cx.perf.profile.add(
                     crate::profile_keys::ProfKey::TrafficSchedule,
@@ -162,7 +168,6 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         }
         // the AI's lights (and a bus's saloon lamps, which its scripts switch with
         // them): by Omsi.exe's daylight under the weather, below 0.75 (0x7d9128)
-        let daylight = omsi_sim::Daylight::compute(&*cx.clock.clock, cx.weather.envir.as_ref());
         steps::set_ai_daylight(t, daylight);
         let __t2 = Instant::now();
         let rail = cx
@@ -173,6 +178,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             .map(|r| (r.lane, r.along));
         // (OMSI_SIM_THREAD: the step itself is made on the sim thread while the picture is
         // drawn, see `sim_thread`; here the rest of it, on the traffic the last one left)
+        crate::trolley_net::Source::prepare_ai(t, w);
         let step_dt = if !*cx.clock.paused && cx.traffic.pipeline.takes_traffic(t) {
             t.scripts_due = true;
             cx.traffic.pipeline.owe_traffic(

@@ -1,0 +1,20 @@
+[package]
+name = "omsi-photos"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Background photos: the player's own, the community catalog (verified, cached for offline) and the bundled ones"
+
+[dependencies]
+fastrand = "2"
+image.workspace = true
+log.workspace = true
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+ureq.workspace = true
+webpki-roots = "1"
+
+[dev-dependencies]
+tempfile = "3"

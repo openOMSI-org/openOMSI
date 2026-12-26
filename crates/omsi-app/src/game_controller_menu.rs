@@ -28,11 +28,52 @@ fn configurations(app: &App) -> Vec<DeviceCfg> {
         .unwrap_or_else(|| crate::controllers::read_cfg(&app.args.root))
 }
 
-fn index(devices: &[DeviceCfg], name: &str) -> Option<usize> {
+fn controller_id(guid: Option<&str>, name: &str) -> String {
+    if let Some(g) = guid.filter(|g| !g.is_empty()) {
+        format!("{name}@guid:{g}")
+    } else {
+        name.to_string()
+    }
+}
+
+fn parse_controller_id(id: &str) -> (Option<&str>, &str) {
+    id.split_once("@guid:")
+        .map_or((None, id), |(name, guid)| (Some(guid), name))
+}
+
+fn index(devices: &[DeviceCfg], id: &str) -> Option<usize> {
+    let (guid, name) = parse_controller_id(id);
+    if let Some(g) = guid {
+        if let Some(i) = devices.iter().position(|d| {
+            d.guid
+                .as_deref()
+                .is_some_and(|dg| dg.eq_ignore_ascii_case(g))
+        }) {
+            return Some(i);
+        }
+        return devices
+            .iter()
+            .position(|d| d.guid.is_none() && d.name == name)
+            .or_else(|| {
+                devices.iter().position(|d| {
+                    d.guid.is_none() && crate::controllers::names_match(&d.name, name)
+                })
+            });
+    }
     devices.iter().position(|d| d.name == name).or_else(|| {
         devices
             .iter()
             .position(|d| crate::controllers::names_match(&d.name, name))
+    })
+}
+
+/// The app shortcuts a button does under their own id.
+fn shortcut_actions() -> impl Iterator<Item = &'static omsi_input::shortcuts::Shortcut> {
+    omsi_input::shortcuts::SHORTCUTS.iter().filter(|s| {
+        matches!(
+            s.id,
+            "wave" | "timetable" | "timetable_camera" | "cabin_temperature" | "flashlight"
+        ) || omsi_input::shortcuts::change_value(s.id).is_some()
     })
 }
 
@@ -70,9 +111,11 @@ fn event_names(app: &App, device: &DeviceCfg) -> Vec<(String, String)> {
                 "view_look_up",
                 "view_look_down",
                 "view_toggle_viewpoint",
-                "view_driver",
-                "view_outside",
-                "view_passenger",
+                "view_set_driver",
+                "view_set_outside",
+                "view_set_passenger",
+                "view_zoom_in",
+                "view_zoom_out",
                 "voice_nearby",
                 "voice_radio",
                 "open_menu",
@@ -80,6 +123,7 @@ fn event_names(app: &App, device: &DeviceCfg) -> Vec<(String, String)> {
                 "get_up",
             ]
             .into_iter()
+            .chain(shortcut_actions().map(|s| s.id))
             .map(str::to_string),
         )
     {
@@ -92,6 +136,9 @@ fn event_names(app: &App, device: &DeviceCfg) -> Vec<(String, String)> {
                 "Open / close the main menu".into()
             } else if action.eq_ignore_ascii_case("radio_power") {
                 "Radio: on / off".into()
+            } else if let Some(s) = shortcut_actions().find(|s| s.id.eq_ignore_ascii_case(&action))
+            {
+                omsi_ui::tr(s.label).into_owned()
             } else {
                 names.control(&action)
             };
@@ -221,7 +268,7 @@ fn tuned(t: FfTune) -> Option<FfTune> {
 
 /// The family the gamepad's buttons are named for: the setting, else the first pad found,
 /// else Xbox (what most players hold).
-fn pad_kind(app: &App, connected: &[crate::controllers::Connected]) -> PadKind {
+pub(crate) fn pad_kind(app: &App, connected: &[crate::controllers::Connected]) -> PadKind {
     PadKind::from_setting(&app.settings.pad_type)
         .or_else(|| {
             connected
@@ -229,6 +276,23 @@ fn pad_kind(app: &App, connected: &[crate::controllers::Connected]) -> PadKind {
                 .find_map(|c| PadKind::detect(&c.name, c.hardware_id))
         })
         .unwrap_or(PadKind::Xbox)
+}
+
+/// An axis's own dead zone (#1344): below zero it follows the general one.
+fn zone_row(app: &App, axis: &str, name: &str) -> Option<(String, String)> {
+    crate::game_lists::slider_row(
+        app,
+        &format!("ctrl_zone {axis}"),
+        name,
+        "This axis's own dead zone; \"General\" follows the dead zone above",
+        &|v| {
+            if v < -0.005 {
+                omsi_ui::tr("General").into_owned()
+            } else {
+                format!("{:.0} %", v * 100.0)
+            }
+        },
+    )
 }
 
 /// The Gamepad page: which pad it is, how its stick steers and what its buttons do.
@@ -298,11 +362,25 @@ fn gamepad_rows(app: &App, connected: &[crate::controllers::Connected]) -> Rows 
                 kind.label(b),
                 'i',
                 gamepad_profile::action_text(action),
-                "",
+                if action.starts_with("gear_") {
+                    "On an automatic gearbox: R, N, D"
+                } else {
+                    ""
+                },
                 None,
             ),
             "noop".into(),
         ));
+        if let Some(held) = gamepad_profile::held_action(b) {
+            let name = omsi_ui::i18n::tr_fill(
+                "{button}, held down",
+                &[("{button}", &omsi_ui::tr(kind.label(b)))],
+            );
+            out.push((
+                crate::game_lists::row(&name, 'i', gamepad_profile::action_text(held), "", None),
+                "noop".into(),
+            ));
+        }
     }
     out
 }
@@ -460,13 +538,14 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                 ));
                 out.push(("Connected devices".into(), HEADING.into()));
                 for c in &connected {
-                    let name = index(&devices, &c.name)
+                    let id = controller_id(c.guid.as_deref(), &c.name);
+                    let name = index(&devices, &id)
                         .map(|i| &devices[i].name)
                         .unwrap_or(&c.name);
                     out.push(crate::game_lists::opens(
                         name,
                         "Configure this wheel, pedals or gamepad",
-                        &format!("controller {name}"),
+                        &format!("controller {id}"),
                     ));
                 }
                 if connected.is_empty() {
@@ -504,10 +583,12 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                 out.push(("Steering".into(), HEADING.into()));
                 out.extend([
                     crate::game_lists::slider_row(app, "ctrl_deadzone", "Dead zone", "Ignore movement around the centre or at pedal rest", &|v| format!("{:.0} %", v * 100.0)),
+                    zone_row(app, "steer", "Steering dead zone"),
                     crate::game_lists::switch_row(app, "arrows_switch_cams", "Arrows switch the cameras", "With a wheel, Left/Right change the interior camera as without one, instead of turning the head"),
+                    crate::game_lists::switch_row(app, "arrow_look_stays", "The arrows' view stays", "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road").filter(|_| !app.settings.arrows_switch_cams),
                     crate::game_lists::switch_row(app, "ctrl_background", "Keep driving in the background", "The wheel, the pedals and the buttons go on working while another window has the focus"),
                     crate::game_lists::slider_row(app, "wheel_range", "Wheel rotation", "Your wheel's rotation from lock to lock", &|v| format!("{v:.0}°")),
-                    crate::game_lists::slider_row(app, "wheel_lock", "Full lock at", "Rotation for the bus's full lock", &|v| if v < 45.0 { "OMSI".into() } else { format!("{v:.0}°") }),
+                    crate::game_lists::slider_row(app, "wheel_lock", "Full lock at", "Rotation for the bus's full lock", &crate::game_lists::wheel_lock_label),
                 ].into_iter().flatten());
                 out.push(("Pedals".into(), HEADING.into()));
                 out.extend(
@@ -526,6 +607,10 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                             "Pedal response",
                             &|v| format!("x{v}"),
                         ),
+                        zone_row(app, "throttle", "Throttle dead zone"),
+                        zone_row(app, "brake", "Brake dead zone"),
+                        zone_row(app, "clutch", "Clutch dead zone"),
+                        zone_row(app, "throttlebrake", "Combined pedals dead zone"),
                     ]
                     .into_iter()
                     .flatten(),
@@ -555,14 +640,16 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
             }
         },
         ListKind::Controller(name, tab) => {
+            let (guid, dev_name) = parse_controller_id(name);
             let d = index(&devices, name)
                 .map(|i| devices[i].clone())
                 .unwrap_or_else(|| DeviceCfg {
-                    name: name.clone(),
+                    name: dev_name.to_string(),
+                    guid: guid.map(str::to_string),
                     second: "0".into(),
                     ..Default::default()
                 });
-            let live = crate::controllers::find_connected(&connected, name);
+            let live = crate::controllers::find_connected_for(&connected, guid, dev_name);
             match (*tab).min(DEVICE_TABS.len() - 1) {
                 0 => {
                     out.push((
@@ -961,9 +1048,18 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str, mv: Move) -> Opt
         return Some(kind.clone());
     }
     let mut devices = configurations(app);
+    let (guid, dev_name) = parse_controller_id(name);
+    let duplicate_name = app.input.controllers.as_ref().is_some_and(|cs| {
+        cs.connected()
+            .iter()
+            .filter(|c| crate::controllers::names_match(&c.name, dev_name))
+            .count()
+            > 1
+    });
     let i = index(&devices, name).unwrap_or_else(|| {
         devices.push(DeviceCfg {
-            name: name.clone(),
+            name: dev_name.to_string(),
+            guid: guid.filter(|_| duplicate_name).map(str::to_string),
             second: "0".into(),
             ..Default::default()
         });
@@ -1178,6 +1274,7 @@ mod tests {
             d.axes[5] = Some((Func::Brake, false));
             let live = crate::controllers::Connected {
                 name: "Wheel".into(),
+                guid: None,
                 hardware_id: None,
                 axes: vec![(0, 0.25)],
                 gamepad: false,
@@ -1340,5 +1437,42 @@ mod tests {
             TUNING.iter().map(|r| r.4 as f32 / r.3).collect::<Vec<_>>(),
             [2.0, 3.0, 2.0, 0.2, 0.05]
         );
+    }
+
+    #[test]
+    fn controller_menu_index_resolves_guid_entries() {
+        let (a, b, c) = (
+            "aaaaaaaa-0000-0000-0000-000000000001",
+            "bbbbbbbb-0000-0000-0000-000000000002",
+            "cccccccc-0000-0000-0000-000000000003",
+        );
+        let devices = [
+            DeviceCfg {
+                name: "Panel".into(),
+                guid: Some(a.into()),
+                ..Default::default()
+            },
+            DeviceCfg {
+                name: "Panel".into(),
+                guid: Some(b.into()),
+                ..Default::default()
+            },
+            DeviceCfg {
+                name: "Panel".into(),
+                guid: None,
+                ..Default::default()
+            },
+        ];
+        let id = format!("Panel@guid:{b}");
+        assert_eq!(index(&devices, &id), Some(1));
+        assert_eq!(
+            index(&devices, &format!("Panel@guid:{}", b.to_uppercase())),
+            Some(1)
+        );
+        // An unknown instance still opens the legacy name-only entry, never another GUID's.
+        assert_eq!(index(&devices, &format!("Panel@guid:{c}")), Some(2));
+        assert_eq!(index(&devices, "Panel"), Some(0));
+        assert_eq!(controller_id(Some(b), "Panel"), id);
+        assert_eq!(parse_controller_id(&id), (Some(b), "Panel"));
     }
 }

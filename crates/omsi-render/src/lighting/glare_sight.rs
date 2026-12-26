@@ -126,6 +126,7 @@ impl GlareSight {
         count: u32,
         view_proj: Mat4,
         eye: Vec3,
+        timers: &mut crate::passes::PassTimers,
     ) {
         self.group = None;
         if count == 0 || !coronas.usage().contains(wgpu::BufferUsages::STORAGE) {
@@ -195,7 +196,11 @@ impl GlareSight {
                     },
                 })],
                 depth_stencil_attachment: None,
-                timestamp_writes: None,
+                timestamp_writes: crate::gpu::pass_timer(
+                    timers.set.as_ref(),
+                    &mut timers.timed,
+                    "glare sight",
+                ),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
@@ -216,13 +221,15 @@ impl GlareSight {
 impl Renderer {
     /// The glare's sight for the window's picture, after its depth prepass (only with
     /// *Glow of lights*, which alone draws a glare quad); any other picture keeps the
-    /// stand-in.
+    /// stand-in, the headset's eyes and the triple screens too: only the first of them leads,
+    /// and its glares would not match the others' (#5048).
     pub(crate) fn encode_glare_sight(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
         scene: &Scene,
         f: &crate::passes::FrameCtx,
         vp_mat: Mat4,
+        timers: &mut crate::passes::PassTimers,
     ) {
         if !f.lead_view {
             return;
@@ -232,7 +239,12 @@ impl Renderer {
             return;
         };
         g.reset();
-        if lost || !f.enhanced || !f.prepass_on || !self.options.light_glow {
+        if lost
+            || !f.enhanced
+            || !f.prepass_on
+            || !self.options.light_glow
+            || f.projection.is_some()
+        {
             return;
         }
         if let (Some(ao), Some(cb)) = (self.targets.ao.as_ref(), scene.corona_buf.as_ref()) {
@@ -246,6 +258,7 @@ impl Renderer {
                 scene.corona_count,
                 vp_mat,
                 f.cam_rel,
+                timers,
             );
         }
     }

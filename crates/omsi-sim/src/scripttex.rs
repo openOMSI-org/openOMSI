@@ -22,6 +22,8 @@ pub struct ScriptTexture {
     /// chain, which keeps a distant matrix or IBIS screen stable instead of sampling its
     /// full-resolution pixels directly.
     pub mipmaps: bool,
+    /// An `[htmltexture]` page draws this slot: its mipmaps keep thin text dark.
+    pub page: bool,
     /// Current draw colour as set by `STSetColor` (r, g, b, a).
     pub color: [u8; 4],
     /// The size the `[scripttexture]` entry declares, which `STNewTex` comes back to
@@ -67,6 +69,7 @@ impl ScriptTexture {
             network_snapshot: false,
             released: None,
             mipmaps: false,
+            page: false,
             color: [255, 255, 255, 255],
             declared: (w, h),
             drawn_by_game: false,
@@ -234,6 +237,12 @@ impl ScriptTexture {
         }
     }
 
+    /// A read-only check so the renderer can defer a hidden upload without
+    /// consuming the released picture or changing script/network state.
+    pub fn has_pending_upload(&self) -> bool {
+        !self.drawn_by_game && ((!self.locked && self.dirty) || self.pending.is_some())
+    }
+
     /// Take the latest released image. A locked buffer may already contain edits
     /// for the next unlock; those must not replace the image just released.
     pub fn take_upload(&mut self) -> Option<Vec<u8>> {
@@ -350,11 +359,16 @@ impl ScriptTexture {
         let (tw, th) = (w.next_power_of_two(), h.next_power_of_two());
         self.width = tw;
         self.height = th;
-        self.rgba = if (tw, th) == (w, h) {
-            rgba[..(w * h * 4) as usize].to_vec()
+        if (tw, th) == (w, h) {
+            let pixels = &rgba[..(w * h * 4) as usize];
+            if self.rgba.len() == pixels.len() {
+                self.rgba.copy_from_slice(pixels);
+            } else {
+                self.rgba = pixels.to_vec();
+            }
         } else {
-            resample(w, h, rgba, tw, th)
-        };
+            self.rgba = resample(w, h, rgba, tw, th);
+        }
         self.mipmaps = true;
         // the file replaces whatever was released at the old size
         self.pending = None;
@@ -393,6 +407,19 @@ pub struct FontTable {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn deferred_upload_retains_latest_complete_picture() {
+        let mut t = super::ScriptTexture::new(1, 1);
+        assert!(t.has_pending_upload());
+        t.put(0, 0, [1, 2, 3, 4]);
+        t.unlock();
+        assert!(t.has_pending_upload());
+        t.put(0, 0, [5, 6, 7, 8]);
+        t.unlock();
+        assert!(t.has_pending_upload());
+        assert_eq!(t.take_upload(), Some(vec![5, 6, 7, 8]));
+        assert!(!t.has_pending_upload());
+    }
 
     #[test]
     fn ordinary_uploads_do_not_retain_a_network_snapshot() {
@@ -487,6 +514,18 @@ mod tests {
             t.released_image().unwrap().3.as_slice(),
             &[5, 5, 5, 5, 1, 1, 1, 1]
         );
+    }
+
+    #[test]
+    fn switching_equal_sized_bitmaps_reuses_the_drawing_buffer() {
+        let mut t = ScriptTexture::new(4, 2);
+        t.load(4, 2, &[1; 32]);
+        t.unlock();
+        let allocation = t.rgba.as_ptr();
+        t.load(4, 2, &[2; 36]);
+        assert_eq!(allocation, t.rgba.as_ptr());
+        assert_eq!(t.take_upload(), Some(vec![2; 32]));
+        assert!(t.take_upload().is_none());
     }
 
     #[test]

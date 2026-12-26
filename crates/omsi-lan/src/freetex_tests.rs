@@ -97,8 +97,9 @@ impl Pair {
     }
     fn wait(&mut self, test: impl Fn(&[Received]) -> bool) {
         // The emulated transfer is driven by the test thread, so a busy Windows
-        // runner can starve it well past 15 seconds even though the protocol works.
-        let deadline = Instant::now() + Duration::from_secs(60);
+        // runner (tests running side by side) can starve it past a minute although the
+        // protocol works: the 256x256 SHA test timed out at 60 s on CI.
+        let deadline = Instant::now() + Duration::from_secs(180);
         while !test(&self.received) && Instant::now() < deadline {
             self.step();
         }

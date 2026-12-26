@@ -7,7 +7,11 @@
 //! wheel, its hub and the buttons on it keep turning together) so that the largest of them
 //! turns the wheel as far as the setting says from lock to lock.
 
-use super::VehicleInstance;
+#[cfg(test)]
+mod tracking_tests;
+
+use super::{VehicleInstance, damage};
+use glam::Vec3;
 use omsi_model::{AnimKind, Animation};
 
 /// The smallest factor (magnitude) of an `anim_rot` on `Axle_Steering_*` taken for a steering
@@ -45,6 +49,26 @@ impl VehicleInstance {
         }
         self.cab_wheel_rotation = deg;
         self.apply_cab_wheel_rotation();
+    }
+
+    /// How far the cab's steering wheel turns lock to lock (degrees): the rotation set with
+    /// `set_cab_wheel_rotation`, else the model's own; `None` for a bus whose model turns no
+    /// steering wheel with the axle. The player's wheel turns as far with "Full lock at: as
+    /// the bus" (#4154).
+    pub fn cab_wheel_lock_to_lock(&self) -> Option<f32> {
+        if self.cab_wheel_rotation != 0 {
+            return Some(self.cab_wheel_rotation as f32);
+        }
+        let factor = self
+            .ty
+            .meshes
+            .iter()
+            .flat_map(|vm| self.ty.model.meshes[vm.def_index].animations.iter())
+            .filter(|a| is_cab_wheel_anim(a))
+            .map(|a| a.factor.abs())
+            .fold(0.0, f32::max);
+        let own = factor * 2.0 * self.physics.max_steer_deg.to_radians();
+        (own.is_finite() && own > 1.0).then_some(own)
     }
 
     /// The cab wheel's rotation the animations were last set to (`set_cab_wheel_rotation`).
@@ -112,6 +136,47 @@ impl VehicleInstance {
     }
 }
 
+impl VehicleInstance {
+    /// The driver's place (least, greatest corner, the vehicle's frame), which no dent
+    /// reaches into: round the steering wheel from behind the seat to the windscreen, and
+    /// the whole of every part centred in it. None without a wheel or a switch to click.
+    pub(super) fn cockpit(&self) -> Option<(Vec3, Vec3)> {
+        let ty = &self.ty;
+        let def = |i: usize| &ty.model.meshes[ty.meshes[i].def_index];
+        let middle = |(lo, hi): (Vec3, Vec3)| (lo + hi) * 0.5;
+        let wheel = (0..ty.meshes.len())
+            .find(|&i| def(i).animations.iter().any(is_cab_wheel_anim))
+            .and_then(|i| damage::posed_box(self, i))
+            .map(middle)
+            .or_else(|| {
+                // (a wheel turned by a script's own variable: where the driver's eyes have it)
+                (0..ty.meshes.len()).find(|&i| def(i).mouse_event.is_some())?;
+                let cams = &ty.def.cameras_driver;
+                let eye = cams.get(ty.def.camera_std).or(cams.first())?;
+                Some(Vec3::from(eye.pos) + Vec3::new(0.0, 0.75, -0.4))
+            })?;
+        let bb = self.damage_box();
+        let (half, mid) = (
+            Vec3::new(bb[0], bb[1], bb[2]) * 0.5 - Vec3::splat(0.02),
+            Vec3::new(bb[3], bb[4], bb[5]),
+        );
+        let lo = (wheel - Vec3::new(0.8, 1.1, 0.75)).max(mid - half);
+        let hi = (wheel + Vec3::new(0.8, 0.5, 0.95)).min(mid + half);
+        if !lo.cmplt(hi).all() {
+            return None;
+        }
+        // (a dashboard may go further ahead than that; the wipers before the glass do not count)
+        let parts = (0..ty.meshes.len())
+            .filter(|&i| !self.is_glass(i))
+            .filter_map(|i| damage::posed_box(self, i))
+            .filter(|&b| {
+                let m = middle(b);
+                m.clamp(lo, hi) == m && m.y < wheel.y + 0.4 && (b.1 - b.0).cmple(hi - lo).all()
+            });
+        Some(parts.fold((lo, hi), |z, b| (z.0.min(b.0), z.1.max(b.1))))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,11 +232,16 @@ mod tests {
 
     /// A bus whose cab wheel (and the horn button on it) turns with `Axle_Steering_0_L` by
     /// 1450 and whose road wheel turns by the angle itself.
-    fn bus() -> VehicleInstance {
+    pub(super) fn bus(marked: bool) -> VehicleInstance {
         let seed = crate::timetable_run::tests::script_test_vehicle("", "Axle_Steering_0_L\n", "");
         let mut ty = (*seed.ty).clone();
         let cfg = "[mesh]\nlenkrad.o3d\n[newanim]\nanim_rot\nAxle_Steering_0_L\n1450\n\n[mesh]\nhupe.o3d\n[newanim]\nanim_rot\nAxle_Steering_0_L\n-1450\n\n[mesh]\nrad.o3d\n[newanim]\nanim_rot\nAxle_Steering_0_L\n57.29578\n";
-        ty.model = omsi_model::Model::parse(&omsi_cfg::CfgFile::from_str("model.cfg", cfg));
+        let cfg = if marked {
+            cfg.replacen("1450\n", "1450\nopenomsi_cab_wheel\n", 1)
+        } else {
+            cfg.to_owned()
+        };
+        ty.model = omsi_model::Model::parse(&omsi_cfg::CfgFile::from_str("model.cfg", &cfg));
         ty.meshes = (0..ty.model.meshes.len())
             .map(|def_index| super::super::VehicleMesh {
                 def_index,
@@ -194,7 +264,7 @@ mod tests {
 
     #[test]
     fn the_players_wheel_turns_as_far_as_the_setting_and_back() {
-        let mut v = bus();
+        let mut v = bus(false);
         let factor = |v: &VehicleInstance, i: usize| v.animators[i].anims[0].0.factor;
         let lock = v.physics.max_steer_deg.to_radians();
         assert_eq!(v.cab_wheel_rotation(), 0);
@@ -218,7 +288,7 @@ mod tests {
 
     #[test]
     fn a_model_read_again_keeps_the_setting() {
-        let mut v = bus();
+        let mut v = bus(false);
         v.set_cab_wheel_rotation(1080);
         let model = v.ty.model.clone();
         v.reload_model(model).unwrap();

@@ -93,12 +93,28 @@ pub fn resolve() -> Result<String, String> {
         .into_string()
         .map_err(|e| e.to_string())?;
     let t = now();
-    body.lines()
+    let url = body
+        .lines()
         .filter_map(|l| crate::bridge::json_field(l, "message"))
         .filter_map(|m| verify(&m, &PUBLIC_KEY, t))
         .max_by_key(|(_, at)| *at)
         .map(|(url, _)| url)
-        .ok_or_else(|| "the official server is not online right now".into())
+        .ok_or_else(|| "the official server is not online right now".to_string())?;
+    *RESOLVED.lock().unwrap_or_else(|e| e.into_inner()) = Some(url.clone());
+    Ok(url)
+}
+
+/// The official server's address `resolve` found last.
+static RESOLVED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Whether `url` is where `resolve` found the official server: a game joined there finds it
+/// again by its name when its tunnel is replaced (`ws::Refresh`).
+pub fn was_resolved(url: &str) -> bool {
+    let Some(resolved) = RESOLVED.lock().unwrap_or_else(|e| e.into_inner()).clone() else {
+        return false;
+    };
+    let ws = |u: &str| crate::ws::ws_url(u).unwrap_or_else(|| u.to_string());
+    ws(url) == ws(&resolved)
 }
 
 /// `target` as an address the game connects to: the official server's current one for its

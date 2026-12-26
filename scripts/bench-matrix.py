@@ -25,6 +25,7 @@ SCENARIOS = {
     "rain": ["--weather", "Weather/Schmuddelwetter.owt"],
     "snow": ["--weather", "Weather/Starker Schneefall.owt"],
     "night": ["--weather", "Weather/#CAVOK.owt"],
+    "natural": [],
 }
 TIMES = {"night": "22:00"}
 

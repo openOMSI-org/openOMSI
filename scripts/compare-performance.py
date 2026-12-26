@@ -111,6 +111,12 @@ def compare(base: dict[str, Any], candidate: dict[str, Any]) -> dict[str, Any]:
     for key in sorted(set(b_run) | set(c_run)):
         if b_run.get(key) != c_run.get(key):
             mismatches.append(f"run.{key}: {b_run.get(key)!r} -> {c_run.get(key)!r}")
+    # (a phone slows down as it heats up: the same model, starting equally cool)
+    b_dev = (base.get("device") or {}).get("at_warmup_end") or {}
+    c_dev = (candidate.get("device") or {}).get("at_warmup_end") or {}
+    for key in ("model", "thermal", "power_saver"):
+        if b_dev.get(key) != c_dev.get(key):
+            mismatches.append(f"device.{key}: {b_dev.get(key)!r} -> {c_dev.get(key)!r}")
 
     # how even the frames were (summaries written before it was measured have none)
     evenness = {}

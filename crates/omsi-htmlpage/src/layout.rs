@@ -146,6 +146,10 @@ impl<'a> Layouter<'a> {
         let n = &self.dom.nodes[idx];
         let mut st = ps.inherit();
         let pf = ps.font_px;
+        // (the `hidden` attribute, which the page's own `display` rules override)
+        if self.dom.attr(idx, "hidden").is_some() {
+            st.none = true;
+        }
         match n.tag.as_str() {
             "b" | "strong" => {
                 st.inline = true;
@@ -272,6 +276,10 @@ impl<'a> Layouter<'a> {
                         &format!("rgba({},{},{},{})", c[0], c[1], c[2], c[3] as f32 / 255.0),
                     ));
                 }
+                if val.trim().eq_ignore_ascii_case("inherit") {
+                    st.inherit_property(k, ps);
+                    continue;
+                }
                 st.apply(k, &val, pf, self.vw, self.vh);
             }
         }
@@ -282,11 +290,26 @@ impl<'a> Layouter<'a> {
         st
     }
 
+    /// What relative lengths of an element with style `st` are measured against.
+    pub(crate) fn units(&self, st: &Style) -> Units {
+        let cq = |v: f32, none: f32| if v > 0.0 { v } else { none };
+        Units {
+            cw: cq(st.cq[0], self.vw),
+            ch: cq(st.cq[1], self.vh),
+            font: st.font_px,
+            vw: self.vw,
+            vh: self.vh,
+        }
+    }
+
     /// The size of an `<img>`: CSS first, then its `width`/`height` attributes, then the
     /// picture's own size; a missing side keeps the picture's proportions.
     fn size_img(&self, idx: usize, st: &mut Style) {
         let n = &self.dom.nodes[idx];
+        let cq = |v: f32, none: f32| if v > 0.0 { v } else { none };
         let u = Units {
+            cw: cq(st.cq[0], self.vw),
+            ch: cq(st.cq[1], self.vh),
             font: st.font_px,
             vw: self.vw,
             vh: self.vh,
@@ -405,35 +428,53 @@ impl<'a> Layouter<'a> {
                 self.finish_line(&mut items, &mut lw, &mut lh, &mut out, &mut cy, x, w, align);
                 continue;
             }
-            for tok in text.split_inclusive(' ') {
-                let letters = st.letter_px * tok.chars().count() as f32;
-                let full = self.tw(tok, st.font_px, st.bold) + letters;
-                let t = tok.trim_end();
-                let trimmed = if t.len() == tok.len() {
-                    full
-                } else {
-                    self.tw(t, st.font_px, st.bold) + st.letter_px * t.chars().count() as f32
-                };
-                if !items.is_empty() && lw + trimmed > w + 0.01 && !st.nowrap {
+            for (n, part) in text.split('\n').enumerate() {
+                if n > 0 && st.newlines {
+                    if lh == 0.0 {
+                        lh = st.font_px * st.line_h;
+                    }
                     self.finish_line(&mut items, &mut lw, &mut lh, &mut out, &mut cy, x, w, align);
                 }
-                if items.is_empty() && tok.trim().is_empty() {
-                    continue;
+                // (without `pre`, a newline is a space like any other)
+                let joined;
+                let part = if n > 0 && !st.newlines {
+                    joined = format!(" {part}");
+                    &joined
+                } else {
+                    part
+                };
+                for tok in part.split_inclusive(' ') {
+                    let letters = st.letter_px * tok.chars().count() as f32;
+                    let full = self.tw(tok, st.font_px, st.bold) + letters;
+                    let t = tok.trim_end();
+                    let trimmed = if t.len() == tok.len() {
+                        full
+                    } else {
+                        self.tw(t, st.font_px, st.bold) + st.letter_px * t.chars().count() as f32
+                    };
+                    if !items.is_empty() && lw + trimmed > w + 0.01 && !st.nowrap {
+                        self.finish_line(
+                            &mut items, &mut lw, &mut lh, &mut out, &mut cy, x, w, align,
+                        );
+                    }
+                    if items.is_empty() && tok.trim().is_empty() {
+                        continue;
+                    }
+                    items.push(LItem {
+                        text: tok.to_string(),
+                        px: st.font_px,
+                        bold: st.bold,
+                        color: st.color,
+                        dx: lw,
+                        w: full,
+                        node: st.node,
+                        letter: st.letter_px,
+                        underline: st.underline,
+                        strike: st.strike,
+                    });
+                    lw += full;
+                    lh = lh.max(st.font_px * st.line_h);
                 }
-                items.push(LItem {
-                    text: tok.to_string(),
-                    px: st.font_px,
-                    bold: st.bold,
-                    color: st.color,
-                    dx: lw,
-                    w: full,
-                    node: st.node,
-                    letter: st.letter_px,
-                    underline: st.underline,
-                    strike: st.strike,
-                });
-                lw += full;
-                lh = lh.max(st.font_px * st.line_h);
             }
         }
         if !items.is_empty() {
@@ -513,7 +554,8 @@ impl<'a> Layouter<'a> {
                 runs.push(("\n".into(), cs));
                 continue;
             }
-            if cs.inline && !cs.flex {
+            // (in a flex container every child is an item, inline or not)
+            if cs.inline && !cs.flex && !st.flex {
                 self.inline_runs(k, &cs, &mut runs);
                 continue;
             }
@@ -528,7 +570,7 @@ impl<'a> Layouter<'a> {
                 + cs.bw[1]
                 + cs.bw[3];
             let cw = if cs.border_box { cw } else { cw };
-            if row_flex || cs.inline_block {
+            if row_flex || (cs.inline_block && !st.flex) {
                 row += cw + if first { 0.0 } else { st.gap[1] };
                 first = false;
             } else {
@@ -1219,7 +1261,17 @@ impl<'a> Layouter<'a> {
         let mut items = Vec::new();
         let mut pending: Vec<Pend> = Vec::new();
         let is_container = st.position != 0 || idx == self.dom.body;
-        if st.flex {
+        if st.container {
+            let h = force_h.or(st.height.map(|l| resolved_h(l, pct_h)));
+            st.cq = [content_w, h.unwrap_or(self.vh)];
+        }
+        if st.grid {
+            let definite = force_h.or(st.height.map(|l| resolved_h(l, pct_h)));
+            let (list, used, pend) = self.grid_layout(idx, &st, cx, top, content_w, definite);
+            items = list;
+            pending = pend;
+            cy = top + used;
+        } else if st.flex {
             let definite = force_h.or(st.height.map(|l| resolved_h(l, pct_h)));
             let (list, used, pend) =
                 self.flex_layout(idx, &st, cx, top, content_w, definite, child_pct_h);

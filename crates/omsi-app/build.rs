@@ -40,10 +40,13 @@ fn steam() {
     }
     let src = std::path::Path::new("../../assets/steam_redist").join(lib);
     println!("cargo:rerun-if-changed={}", src.display());
-    // (OUT_DIR is <target>/<profile>/build/<crate>/out: the binary lies three folders up)
+    // (the binary lies beside `build`; how deep OUT_DIR is below it changes with cargo)
     if let Some(dir) = std::env::var_os("OUT_DIR")
         .map(std::path::PathBuf::from)
-        .and_then(|o| o.ancestors().nth(3).map(|d| d.to_path_buf()))
+        .and_then(|o| {
+            let build = o.ancestors().find(|d| d.ends_with("build"))?;
+            Some(build.parent()?.to_path_buf())
+        })
     {
         let _ = std::fs::copy(&src, dir.join(lib));
     }

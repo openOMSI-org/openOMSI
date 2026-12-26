@@ -5,7 +5,7 @@
 use crate::traffic::Traffic;
 use omsi_net::traffic_table::TrafficId;
 use omsi_net::{LanSession, Role};
-use omsi_sim::ai_traffic::accident::{AccidentMsg, police_may_be_called};
+use omsi_sim::ai_traffic::accident::{AccidentMsg, hazard_switch, police_may_be_called};
 
 impl crate::App {
     /// Once a frame: the hazard lights, the accidents to tell of (the personnel file's third
@@ -27,6 +27,8 @@ impl crate::App {
             "You left the scene of the accident without calling the police"
         } else if new > 0 {
             "Accident! Stop, switch on the hazard lights and call the police"
+        } else if t.police.take_arrived() {
+            "The police have taken up the accident"
         } else {
             return;
         };
@@ -41,7 +43,7 @@ impl crate::App {
             return;
         };
         let watch = &self.menus.game_panels.hazard_watch;
-        let switch = p.vehicle.var("lights_sw_warnblinker");
+        let switch = hazard_switch(|n| p.vehicle.var(n));
         let msg = if !t.accident_open() {
             "No accident to report"
         } else if !police_may_be_called(switch, p.vehicle.physics.velocity_kmh(), watch) {
@@ -49,8 +51,13 @@ impl crate::App {
         } else {
             let n = t.clear_accidents();
             self.menus.game_panels.accident_open = false;
-            log::info!("the police took up the accident: {n} vehicles back on their way");
-            "The police have taken up the accident"
+            log::info!("the police were called to {n} vehicles");
+            // (the host sends the car: a client only knows that this content has one)
+            if t.police.coming() || (t.mirror && t.police.available) {
+                "The police are on their way"
+            } else {
+                "The police have taken up the accident"
+            }
         };
         self.service_msg = Some((msg.into(), 6.0));
     }

@@ -22,8 +22,11 @@ use omsi_vehicle::{SoundCfg, SoundEntry};
 use std::path::Path;
 use std::sync::Arc;
 
+mod doors;
 mod only_one;
 use only_one::OnlyOne;
+mod road;
+pub use road::{set_snowy_road, set_wet_road_volume};
 
 struct RuntimeSound {
     def: SoundEntry,
@@ -52,6 +55,14 @@ struct RuntimeSound {
     only_one: Option<OnlyOne>,
     /// A traction sound (the motor's loops, #3336): the settings' traction slider scales it.
     traction: bool,
+    /// An announcement: an entry a script names its file with `(T.F.trigger)` (a `[sound] N`
+    /// without a file of its own, or one a `(T.F.)` has played); the settings' announcement
+    /// slider scales it (#4402).
+    announce: bool,
+    /// A wet road's hiss: the settings' wet road slider scales it.
+    wet_road: bool,
+    /// Its door, for a door's sound placed on the bus's middle (see [`SoundSet::set_doors`]).
+    at_door: Option<Vec3>,
 }
 
 /// The places of an entry's variables in its set's table of variables read each frame: its
@@ -136,6 +147,8 @@ impl RuntimeSound {
     fn new(def: SoundEntry, clip: Option<Arc<Clip>>) -> RuntimeSound {
         let curve_inputs = def.vol_curves.iter().map(CurveInput::of).collect();
         let traction = def.traction;
+        let announce = def.file.trim().parse::<i32>().is_ok();
+        let wet_road = road::is_wet_road(&def);
         RuntimeSound {
             clip,
             voice: None,
@@ -150,6 +163,9 @@ impl RuntimeSound {
                 .only_one
                 .then(|| OnlyOne::new(def.file.trim().to_ascii_lowercase())),
             traction,
+            announce,
+            wet_road,
+            at_door: None,
             def,
         }
     }
@@ -162,6 +178,9 @@ pub struct SoundSet {
     /// The share of the traction sounds (the settings' traction slider, #3336): 1 as the file
     /// has them, and only the entries [`SoundSet::set_traction_gain`] takes for traction.
     pub traction: f32,
+    /// The share of the announcements (the settings' announcement slider, #4402): 1 as the
+    /// file has them, and only the entries a `(T.F.)` plays.
+    pub announce: f32,
     /// Folder of the sound config: files of `(T.F.)` triggers resolve against it.
     dir: std::path::PathBuf,
     /// The listener sits in this vehicle's interior (see [`SoundSet::set_inside`]).
@@ -342,6 +361,7 @@ impl SoundSet {
             sounds,
             master: 1.0,
             traction: 1.0,
+            announce: 1.0,
             dir: dir.to_path_buf(),
             inside: false,
             amount: 0.0,
@@ -449,11 +469,31 @@ impl SoundSet {
         }
     }
 
+    /// The share of the announcements (the settings' slider, #4402): 1 leaves the file's own
+    /// volumes, 0 silences what the scripts announce with `(T.F.)` - and only that. Coupled
+    /// parts follow.
+    pub fn set_announce_gain(&mut self, gain: f32) {
+        self.announce = gain.clamp(0.0, 2.0);
+        for (_, p) in &mut self.parts {
+            p.set_announce_gain(self.announce);
+        }
+    }
+
+    /// The share of all of this set's sounds (the `[sound_ai]`/`[sound_scenery]` sliders of
+    /// the others, the settings' own bus slider of the player's, #4039). Coupled parts follow.
+    pub fn set_master(&mut self, gain: f32) {
+        self.master = gain.clamp(0.0, 2.0);
+        for (_, p) in &mut self.parts {
+            p.set_master(self.master);
+        }
+    }
+
     /// Attach the sound set of coupled part `index` (built like this one: [`SoundSet::new`]
     /// for the player's bus, [`SoundSet::new_exterior`] for the others).
     pub fn add_part(&mut self, index: usize, mut part: SoundSet) {
         part.master = self.master;
         part.traction = self.traction;
+        part.announce = self.announce;
         part.inside = self.inside;
         part.amount = self.amount;
         part.muffled = self.muffled;
@@ -578,11 +618,13 @@ impl SoundSet {
             if let Some(clip) = &loaded {
                 s.clip = Some(clip.clone());
             }
+            // (what a script plays this way is an announcement, whatever file it had first)
+            s.announce = true;
             // (none yet: its own file was not found and no `(T.F.)` gave it one)
             let Some(clip) = s.clip.clone() else { continue };
             s.last_gain = 1.0;
             s.last_pitch = 1.0;
-            let e = ctx.eval(s, var, object_to_world);
+            let e = ctx.eval(s, &|n| road::heard(n, var(n)), object_to_world);
             if e.audible && !e.wrong_view {
                 s.voice = Some(engine.play(clip, ctx.params(s, &e, false, object_to_world)));
             }
@@ -610,6 +652,7 @@ impl SoundSet {
     fn ctx(&self, engine: &AudioEngine) -> Ctx {
         Ctx {
             listener: engine.listener_position(),
+            headphones: engine.headphones(),
             now: engine.clock(),
             ..self.ctx_without_engine()
         }
@@ -756,7 +799,7 @@ impl SoundSet {
         }
         let (names, values) = self.vars.as_mut().expect("the table of variables");
         values.clear();
-        values.extend(names.iter().map(|n| var(n)));
+        values.extend(names.iter().map(|n| road::heard(n, var(n))));
         let table = Table(values);
         // (how near this object is among those sharing an `[onlyone]` sound)
         let only_one_key = if self.sounds.iter().any(|s| s.only_one.is_some()) {
@@ -817,7 +860,7 @@ impl SoundSet {
             let e = match fired_by {
                 Some(t) => ctx.eval_holding(
                     s,
-                    &|n| at_fire(t, n).or_else(|| var(n)),
+                    &|n| road::heard(n, at_fire(t, n).or_else(|| var(n))),
                     object_to_world,
                     holds,
                 ),
@@ -924,6 +967,7 @@ impl SoundSet {
     /// volume curve that stays at zero or a `[viewpoint]` the camera is not in. A heard one
     /// gives its gain at the listener (after the distance) and its playback rate.
     pub fn report(&self, engine: &AudioEngine, var: &dyn Fn(&str) -> Option<f32>) -> Vec<String> {
+        let var: &dyn Fn(&str) -> Option<f32> = &|n| road::heard(n, var(n));
         let ctx = self.ctx(engine);
         let mut out = Vec::new();
         for s in &self.sounds {
@@ -1026,8 +1070,10 @@ impl SoundSet {
             cab: self.muffled,
             master: self.master,
             traction: self.traction,
+            announce: self.announce,
             doppler: !self.listener_vehicle,
             listener: Vec3::ZERO,
+            headphones: false,
             now: std::time::Instant::now(),
         }
     }
@@ -1086,8 +1132,11 @@ struct Ctx {
     master: f32,
     /// The set's traction share (the settings' slider, #3336).
     traction: f32,
+    /// The set's announcement share (the settings' slider, #4402).
+    announce: f32,
     doppler: bool,
     listener: Vec3,
+    headphones: bool,
     /// The engine's clock now (`AudioEngine::clock`): the wall clock, or a recording's
     /// own - what `[volcurve] -1` counts its seconds in.
     now: std::time::Instant,
@@ -1190,7 +1239,14 @@ impl Ctx {
         // (an untriggered entry whose conditions fail is at volume 0)
         // (a traction sound takes the settings' traction share: the motor of an electric bus,
         // a tram's or a trolleybus's, #3336)
-        let share = if s.traction { self.traction } else { 1.0 };
+        // (an announcement takes the announcement share, #4402)
+        let share = if s.traction {
+            self.traction
+        } else if s.announce {
+            self.announce
+        } else {
+            1.0
+        };
         let mut vol = if holds {
             def.volume * self.master * share
         } else {
@@ -1227,6 +1283,9 @@ impl Ctx {
             now
         };
         vol *= curves;
+        if s.wet_road {
+            vol *= road::wet_volume();
+        }
         // `[3d]`: full up to the range, then range / distance
         let dist_gain =
             pos.map(|p| crate::mixer::distance_gain(def.range, (p - self.listener).length()));
@@ -1291,12 +1350,19 @@ impl Ctx {
         looping: bool,
         object_to_world: &Mat4,
     ) -> VoiceParams {
-        let position = s
-            .def
-            .pos
-            .map(|p| object_to_world.transform_point3(Vec3::from_array(p)));
+        let place = |p| object_to_world.transform_point3(p);
+        let mut position = s.def.pos.map(|p| place(Vec3::from_array(p)));
+        let mut gain = e.gain;
+        if let (Some(at), Some(door), true) = (position, s.at_door, self.headphones) {
+            // (as loud as from its own point)
+            let door = place(door);
+            let far =
+                |p: Vec3| crate::mixer::distance_gain(s.def.range, (p - self.listener).length());
+            gain *= far(at) / far(door).max(1e-3);
+            position = Some(door);
+        }
         VoiceParams {
-            gain: e.gain,
+            gain,
             pitch: e.pitch.max(0.001),
             looping,
             position,
@@ -1306,6 +1372,8 @@ impl Ctx {
             range: s.def.range,
             lowpass_hz: self.cab_lowpass(s.def.viewpoint),
             important: s.def.important,
+            indoors: self.view & 4 == 0 && s.def.viewpoint != 0 && s.def.viewpoint & 1 == 0,
+            aboard: if self.view & 4 == 0 { self.amount } else { 0.0 },
         }
     }
 }

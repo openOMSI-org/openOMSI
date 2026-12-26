@@ -1,0 +1,18 @@
+# The backup tunnels of openOMSI's multiplayer (see README.md beside this file).
+name = "openomsi-tunnels"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+routes = [{ pattern = "tunnels.openomsi.org", custom_domain = true }]
+
+[vars]
+ACCOUNT_ID = "8cadf57a99311b785aebc6c27aaaa1e5"
+ZONE_ID = "f8302dd9434e45e8b399a34436cb81ed"
+ZONE_NAME = "openomsi.net"
+
+[[durable_objects.bindings]]
+name = "POOL"
+class_name = "Pool"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Pool"]

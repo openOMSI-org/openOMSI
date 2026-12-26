@@ -1,0 +1,51 @@
+# Spam accounts answer new issues with a fake fix that downloads and runs a script
+# (`iex (irm ...)`). Such a comment is deleted as soon as it is posted or edited in; an
+# issue whose text carries one is blanked, closed and locked. Maintainers are left alone.
+name: Malicious command
+
+on:
+  issue_comment:
+    types:
+      - created
+      - edited
+  issues:
+    types:
+      - opened
+      - edited
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  check:
+    if: ${{ !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association || github.event.issue.author_association) }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NUMBER: ${{ github.event.issue.number }}
+      COMMENT_ID: ${{ github.event.comment.id }}
+      AUTHOR: ${{ github.event.comment.user.login || github.event.issue.user.login }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Look for a download-and-run command
+        id: scan
+        run: echo "result=$(python3 .github/scripts/malicious_command.py)" >> "$GITHUB_OUTPUT"
+
+      - name: Delete the comment
+        if: steps.scan.outputs.result == 'malicious' && env.COMMENT_ID != ''
+        run: |
+          gh api -X DELETE "repos/$GH_REPO/issues/comments/$COMMENT_ID"
+          echo "::warning::Deleted comment $COMMENT_ID by $AUTHOR on #$NUMBER: it pasted a download-and-run command."
+
+      - name: Blank, close and lock the issue
+        if: steps.scan.outputs.result == 'malicious' && env.COMMENT_ID == ''
+        run: |
+          gh issue edit "$NUMBER" --title "Removed" --body "This issue was removed: it asked readers to run a command that downloads and runs a script. Never paste such commands."
+          gh issue close "$NUMBER" --reason "not planned"
+          gh issue lock "$NUMBER" --reason spam
+          echo "::warning::Removed issue #$NUMBER by $AUTHOR: it pasted a download-and-run command."

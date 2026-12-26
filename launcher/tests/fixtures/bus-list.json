@@ -1,0 +1,134 @@
+{
+  "cases": [
+    {
+      "name": "a folder is a model named by the words its types share",
+      "starred": [],
+      "buses": [
+        ["Brenholt","Stadt C2 K","Vehicles/BR_C2/K.bus"],
+        ["Brenholt","Stadt C2","Vehicles/BR_C2/S.bus"],
+        ["Brenholt","Stadt C2 G","Vehicles/BR_C2/G.bus"],
+        ["Brenholt","O305","Vehicles/O305/O305.bus"],
+        ["Arvelo","NL202","Vehicles/AR_city/NL.bus"],
+        ["Arvelo","SD202","Vehicles/AR_city/SD.bus"]
+      ],
+      "list": [
+        ["Arvelo",2,["AR city",["NL202","Vehicles/AR_city/NL.bus"],["SD202","Vehicles/AR_city/SD.bus"]]],
+        ["Brenholt",4,["O305",["O305","Vehicles/O305/O305.bus"]],["Stadt",["C2","Vehicles/BR_C2/S.bus"],["C2 G","Vehicles/BR_C2/G.bus"],["C2 K","Vehicles/BR_C2/K.bus"]]]
+      ]
+    },
+    {
+      "name": "numbers sort as numbers",
+      "starred": [],
+      "buses": [
+        ["Arvelo","City 12","Vehicles/A/12.bus"],
+        ["Arvelo","City 9","Vehicles/A/9.bus"],
+        ["Arvelo","City 012 b","Vehicles/A/012.bus"],
+        ["Arvelo","Type 100","Vehicles/B/b.bus"],
+        ["Arvelo","Type 20","Vehicles/C/c.bus"],
+        ["Line 100","X","Vehicles/D/d.bus"],
+        ["Line 20","X","Vehicles/E/e.bus"]
+      ],
+      "list": [
+        ["Arvelo",5,["Type 20",["Type 20","Vehicles/C/c.bus"]],["Type 100",["Type 100","Vehicles/B/b.bus"]],["City",["9","Vehicles/A/9.bus"],["12","Vehicles/A/12.bus"],["012 b","Vehicles/A/012.bus"]]],
+        ["Line 100",1,["X",["X","Vehicles/D/d.bus"]]],
+        ["Line 20",1,["X",["X","Vehicles/E/e.bus"]]]
+      ]
+    },
+    {
+      "name": "one make in several spellings",
+      "starred": [],
+      "buses": [
+        ["TAVARI","U 1","Vehicles/T1/a.bus"],
+        ["Tavari","U 2","Vehicles/T2/a.bus"],
+        ["tavari","U 3","Vehicles/T3/a.bus"],
+        ["Tavari","U 4","Vehicles/T1/b.bus"],
+        ["Halden-Werke","E1","Vehicles/H1/a.bus"],
+        ["Halden Werke","E2","Vehicles/H2/a.bus"],
+        ["Halden_Werke","E3","Vehicles/H3/a.bus"],
+        ["Haldena","E4","Vehicles/H4/a.bus"]
+      ],
+      "list": [
+        ["Halden Werke",1,["E2",["E2","Vehicles/H2/a.bus"]]],
+        ["Halden_Werke",1,["E3",["E3","Vehicles/H3/a.bus"]]],
+        ["Halden-Werke",1,["E1",["E1","Vehicles/H1/a.bus"]]],
+        ["Haldena",1,["E4",["E4","Vehicles/H4/a.bus"]]],
+        ["tavari",1,["U 3",["U 3","Vehicles/T3/a.bus"]]],
+        ["Tavari",1,["U 2",["U 2","Vehicles/T2/a.bus"]]],
+        ["TAVARI",2,["U",["1","Vehicles/T1/a.bus"],["4","Vehicles/T1/b.bus"]]]
+      ]
+    },
+    {
+      "name": "accents, punctuation and digits",
+      "starred": [],
+      "buses": [
+        ["Örskov","A","Vehicles/1/a.bus"],
+        ["Orskov","A","Vehicles/2/a.bus"],
+        ["Ostrand","A","Vehicles/3/a.bus"],
+        ["Škarda","A","Vehicles/4/a.bus"],
+        ["Skarda","B","Vehicles/5/a.bus"],
+        ["1. Works","A","Vehicles/6/a.bus"],
+        ["(own)","A","Vehicles/7/a.bus"],
+        ["Zeta","M-1","Vehicles/8/a.bus"],
+        ["Zeta","M 1","Vehicles/9/a.bus"],
+        ["Zeta","M.1","Vehicles/10/a.bus"],
+        ["Zeta","M/1","Vehicles/11/a.bus"],
+        ["Zeta","M1","Vehicles/12/a.bus"]
+      ],
+      "list": [
+        ["(own)",1,["A",["A","Vehicles/7/a.bus"]]],
+        ["1. Works",1,["A",["A","Vehicles/6/a.bus"]]],
+        ["Orskov",1,["A",["A","Vehicles/2/a.bus"]]],
+        ["Örskov",1,["A",["A","Vehicles/1/a.bus"]]],
+        ["Ostrand",1,["A",["A","Vehicles/3/a.bus"]]],
+        ["Skarda",1,["B",["B","Vehicles/5/a.bus"]]],
+        ["Škarda",1,["A",["A","Vehicles/4/a.bus"]]],
+        ["Zeta",5,["M 1",["M 1","Vehicles/9/a.bus"]],["M-1",["M-1","Vehicles/8/a.bus"]],["M.1",["M.1","Vehicles/10/a.bus"]],["M/1",["M/1","Vehicles/11/a.bus"]],["M1",["M1","Vehicles/12/a.bus"]]]
+      ]
+    },
+    {
+      "name": "no make, and the make written in the type too",
+      "starred": [],
+      "buses": [
+        ["","Workshop bus","Vehicles/W/w.bus"],
+        ["","Yard bus","Vehicles/Y/y.bus"],
+        ["Korvex","KORVEX - 300","Vehicles/K/k.bus"],
+        ["Korvex","Korvex 300 L","Vehicles/K2/k.bus"],
+        ["Lumira","Lumira","Vehicles/L/l.bus"]
+      ],
+      "list": [
+        ["",2,["Workshop bus",["Workshop bus","Vehicles/W/w.bus"]],["Yard bus",["Yard bus","Vehicles/Y/y.bus"]]],
+        ["Korvex",2,["KORVEX - 300",["KORVEX - 300","Vehicles/K/k.bus"]],["Korvex 300 L",["Korvex 300 L","Vehicles/K2/k.bus"]]],
+        ["Lumira",1,["Lumira",["Lumira","Vehicles/L/l.bus"]]]
+      ]
+    },
+    {
+      "name": "names with underscores and lone signs",
+      "starred": [],
+      "buses": [
+        ["Dunmere","Liner_10 - A","Vehicles/D/a.bus"],
+        ["Dunmere","Liner_10 - B","Vehicles\\D\\b.bus"],
+        ["Dunmere","X","Vehicles/Old_ones/x.bus"],
+        ["Dunmere","Y","Vehicles/Old_ones/y.bus"]
+      ],
+      "list": [
+        ["Dunmere",4,["Liner 10",["A","Vehicles/D/a.bus"],["B","Vehicles\\D\\b.bus"]],["Old ones",["X","Vehicles/Old_ones/x.bus"],["Y","Vehicles/Old_ones/y.bus"]]]
+      ]
+    },
+    {
+      "name": "what holds a starred bus comes first",
+      "starred": ["vehicles/z/b.bus","vehicles/a2/a.bus"],
+      "buses": [
+        ["Arvelo","City","Vehicles/A1/a.bus"],
+        ["Arvelo","Metro","Vehicles/A2/a.bus"],
+        ["Brenholt","SL","Vehicles/B/a.bus"],
+        ["Zeta","R 1","Vehicles\\Z\\a.bus"],
+        ["Zeta","R 2","Vehicles\\Z\\b.bus"]
+      ],
+      "list": [
+        ["Arvelo",2,["Metro",["Metro","Vehicles/A2/a.bus"]],["City",["City","Vehicles/A1/a.bus"]]],
+        ["Zeta",2,["R",["1","Vehicles\\Z\\a.bus"],["2","Vehicles\\Z\\b.bus"]]],
+        ["Brenholt",1,["SL",["SL","Vehicles/B/a.bus"]]]
+      ]
+    }
+  ]
+}

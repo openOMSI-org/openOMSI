@@ -247,6 +247,7 @@ impl FreeBuilt {
 
 #[derive(Clone)]
 pub struct FreeTex {
+    pub(super) ahead: Option<Arc<crate::vehicle_freetex::DisplayPictures>>,
     pub(super) player_textures: Arc<Mutex<hashbrown::HashSet<PathBuf>>>,
     pub(super) is_player: bool,
     /// Remote pixels override local path lookup, even before the first image arrives.
@@ -278,6 +279,9 @@ pub struct FreeTex {
     pub shared: Arc<Mutex<HashMap<PathBuf, (TextureId, usize)>>>,
     pub held: Vec<PathBuf>,
     pub wants_upgrade: Arc<Mutex<Vec<PathBuf>>>,
+    pub(super) reading: Option<crate::vehicle_freetex::Reading>,
+    /// A first picture may come some pictures later too (the bus is out of sight).
+    pub(super) may_wait: bool,
 }
 
 impl VariantSlot {
@@ -691,27 +695,51 @@ impl World {
 impl VehiclePrefetch {
     /// Read what uploading `vt` in `scheme` will ask for and the GPU does not have.
     pub fn prefetch(&self, vt: &omsi_sim::VehicleType, scheme: Option<usize>) {
+        self.prefetch_on(vt, scheme, false);
+    }
+
+    /// [`VehiclePrefetch::prefetch`] with its textures read on the whole pool, for a loading
+    /// screen or the launcher's showroom, where no frame of a drive waits on the pool.
+    pub fn prefetch_wide(&self, vt: &omsi_sim::VehicleType, scheme: Option<usize>) {
+        self.prefetch_on(vt, scheme, true);
+    }
+
+    fn prefetch_on(&self, vt: &omsi_sim::VehicleType, scheme: Option<usize>, wide: bool) {
         // OpenGL has one adapter context; GPU uploads from this worker can time out while
         // the render thread holds it, so let the normal vehicle upload handle them.
         if omsi_render::gl_backend() {
             return;
         }
-        for (name, dirs) in vehicle_texture_names(&self.root, vt, scheme) {
+        // (a dedicated server draws nothing: its meshes only, see `World::vehicle_texture`)
+        let pictures = !omsi_render::no_device(&self.gpu.0);
+        let names = if pictures {
+            vehicle_texture_names(&self.root, vt, scheme)
+        } else {
+            Vec::new()
+        };
+        let masks = if pictures {
+            vehicle_mask_names(&self.root, vt, scheme)
+        } else {
+            Default::default()
+        };
+        let texture = |(name, dirs): &(String, Vec<PathBuf>)| {
             let refs: Vec<&Path> = dirs.iter().map(|p| p.as_path()).collect();
-            let Some(path) = omsi_texture::find_texture(&name, &refs) else {
-                continue;
+            let Some(path) = omsi_texture::find_texture(name, &refs) else {
+                return;
             };
             // what its alpha covers, which the upload reads to tell glass from bodywork
             // (`slot_alpha`): the whole picture decoded for it on the thread that draws was
             // most of the 0.1 to 1 s a coach's set took there
-            let _ = self.alpha_masks.get(&path);
+            if masks.contains(name) {
+                let _ = self.alpha_masks.get(&path);
+            }
             if self.on_gpu.lock().contains_key(&path)
                 || self.ready.lock().textures.contains_key(&path)
             {
-                continue;
+                return;
             }
             let Some(data) = self.textures.get_gpu_path(&path) else {
-                continue;
+                return;
             };
             // on the GPU now, unless the GPU has to make its chain (the upload does that)
             if let Some(t) = omsi_render::prepare_texture(&self.gpu.0, &self.gpu.1, &data) {
@@ -722,9 +750,19 @@ impl VehiclePrefetch {
                     .entry(path)
                     .or_insert((t, data.format));
             }
+        };
+        if wide {
+            names.par_iter().for_each(texture);
+        } else {
+            names.iter().for_each(texture);
         }
         // [matl_bumpmap] height maps, kept under their own key
-        for (name, dirs) in vehicle_bump_names(&self.root, vt, scheme) {
+        let bumps = if pictures {
+            vehicle_bump_names(&self.root, vt, scheme)
+        } else {
+            Vec::new()
+        };
+        for (name, dirs) in bumps {
             let refs: Vec<&Path> = dirs.iter().map(|p| p.as_path()).collect();
             let Some(path) = omsi_texture::find_texture(&name, &refs) else {
                 continue;
@@ -837,6 +875,36 @@ pub(super) fn vehicle_texture_names(
     out
 }
 
+/// The textures among `vehicle_texture_names` whose alpha `slot_alpha` looks at: those of the
+/// slots the model declares blended or cut out.
+fn vehicle_mask_names(
+    root: &Path,
+    vt: &omsi_sim::VehicleType,
+    scheme: Option<usize>,
+) -> std::collections::HashSet<String> {
+    let (subst, _scheme_dir) = match scheme {
+        Some(i) => vt.scheme_substitutions(i, omsi_texture::find_texture),
+        None => (vt.default_substitutions(root), None),
+    };
+    let mut out = std::collections::HashSet::new();
+    for vm in vt.meshes.iter().chain(&vt.lod_meshes) {
+        for (slot, m) in vm.materials.iter().enumerate() {
+            if material_alpha(&vm.materials, slot, &vm.overrides) == AlphaMode::Opaque {
+                continue;
+            }
+            let transmap = (vm.overrides.iter())
+                .filter(|o| {
+                    !o.item && omsi_sim::vehicle::override_slot(&vm.materials, o) == Some(slot)
+                })
+                .find_map(|o| o.transmap.as_deref());
+            let name = coverage_texture(transmap, &m.texture);
+            let name = (subst.get(&name.to_ascii_lowercase())).map_or(name, |t| t.as_str());
+            out.insert(name.trim().to_string());
+        }
+    }
+    out
+}
+
 /// The `[matl_bumpmap]` files (with their folders) uploading a vehicle in a paint scheme
 /// asks for (only where the slot reflects, as `World::upload_vehicle` does).
 pub(super) fn vehicle_bump_names(
@@ -934,6 +1002,7 @@ pub(super) fn free_set(
         if e.1 == 0 {
             let id = e.0;
             tex_ids.remove(&p);
+            gpu.forget_vehicle_restore(&p);
             renderer.free_texture(scene, id);
             gpu.free_textures.push(id);
             textures += 1;

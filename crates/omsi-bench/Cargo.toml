@@ -1,0 +1,11 @@
+[package]
+name = "omsi-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Measuring a run of openOMSI: frame-time summaries and the benchmark recording written while one plays"
+
+[dependencies]
+omsi-cfg = { path = "../omsi-cfg" }
+log.workspace = true
+serde_json.workspace = true

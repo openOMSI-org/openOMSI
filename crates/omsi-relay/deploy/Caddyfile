@@ -1,0 +1,30 @@
+{
+	# No HTTP/3: 443/udp is closed, only the WebSocket fallback comes here.
+	servers {
+		protocols h1 h2
+	}
+	# A failed request is otherwise logged with the player's address.
+	log default {
+		exclude http.log.error
+	}
+}
+
+relay.openomsi.net {
+	# A host decides what its pages say: a browser runs none of it.
+	header {
+		Content-Security-Policy "sandbox; default-src 'none'"
+		X-Content-Type-Options nosniff
+	}
+	@relay path /s/* /healthz
+	handle @relay {
+		reverse_proxy 127.0.0.1:8080 {
+			transport http {
+				keepalive off
+			}
+			flush_interval -1
+		}
+	}
+	handle {
+		redir https://openomsi.org
+	}
+}

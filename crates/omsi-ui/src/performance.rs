@@ -128,6 +128,8 @@ pub struct Machine {
     pub tiles: usize,
     pub ai: usize,
     pub people: usize,
+    /// Mirror pictures drawn per frame, for the performance details line.
+    pub mirrors_drawn: usize,
     pub gpu: String,
     /// The frames frame generation made for each one drawn, while it runs: the head shows the
     /// frames on screen beside the drawn ones, as the frame rate's corner does.
@@ -368,6 +370,7 @@ impl PerfOverlay {
         ));
         r.lines
             .push(format!("AI vehicles {}, people {}", m.ai, m.people));
+        r.lines.push(format!("Mirrors drawn {}", m.mirrors_drawn));
         for line in &mut r.lines {
             if let std::borrow::Cow::Owned(t) = crate::tr(line) {
                 *line = t;

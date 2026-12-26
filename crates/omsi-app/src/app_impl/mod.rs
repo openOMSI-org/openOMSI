@@ -4,6 +4,7 @@
 use super::*;
 
 mod actions;
+mod click;
 mod clock;
 mod coupling;
 mod depot;
@@ -16,6 +17,7 @@ pub(crate) use clock::{
 pub(crate) use hover::{hud_cursor, hud_size, sight_extent, triple_rig};
 pub(crate) use vehicles::{PlacementCx, placement, placement_args};
 mod accident;
+pub(crate) mod autopilot;
 pub(crate) mod lan_duties;
 pub(crate) mod lan_tick;
 mod menu_lists;
@@ -23,9 +25,10 @@ mod menus;
 mod mouse;
 mod mouse_grab;
 mod quick_actions;
+pub(crate) mod replay;
 mod room_world;
 pub(crate) mod rooms;
-mod saves;
+pub(crate) mod saves;
 mod shell_link;
 mod vehicles;
 mod view;
@@ -35,6 +38,8 @@ mod weather;
 pub(crate) use actions::gate_gear_var;
 pub(crate) use menu_lists::dropdown_top_at;
 pub(crate) use menus::{GAME_MENU, MenuLine, on_server};
+#[cfg(windows)]
+pub(crate) use mouse_grab::blank_cursor as mouse_grab_blank;
 pub(crate) use mouse_grab::{GrabMode, MouseGrab, steer_reach as mouse_grab_reach};
 pub(crate) use view::{
     ZOOM_INTENT, ZOOM_INTENT_F1, ZoomHold, cab_look_yaw, chase_orbit_step, drawn_fov, ease_look,

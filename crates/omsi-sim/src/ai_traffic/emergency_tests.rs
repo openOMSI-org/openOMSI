@@ -38,12 +38,12 @@ fn sim(f: &Fixture, mut net: Network, lights: usize) -> TrafficSim {
 }
 
 /// Light `c` shows `state` from now on (6 green, 0 red).
-fn show(t: &mut TrafficSim, c: usize, state: i32) {
+pub(super) fn show(t: &mut TrafficSim, c: usize, state: i32) {
     t.lights[c].lights[0] = vec![(state, 1000.0)];
 }
 
 /// A car on `lane` at `s` driving at `v` (not slowed down for being placed), with id `id`.
-fn car(t: &mut TrafficSim, f: &Fixture, lane: usize, s: f32, id: u64, v: f32) -> u64 {
+pub(super) fn car(t: &mut TrafficSim, f: &Fixture, lane: usize, s: f32, id: u64, v: f32) -> u64 {
     let vehicle = VehicleInstance::new(
         f.ty.clone(),
         crate::VehicleHost::new(crate::SimClock::default()),
@@ -84,7 +84,7 @@ fn set_priority(t: &mut TrafficSim, id: u64, on: bool) {
     }
 }
 
-fn get(t: &TrafficSim, id: u64) -> &AiCar {
+pub(super) fn get(t: &TrafficSim, id: u64) -> &AiCar {
     t.cars
         .iter()
         .find(|c| c.id == id)
@@ -99,7 +99,7 @@ fn step(t: &mut TrafficSim) {
     t.tick(super::fixed_step::SIM_DT, None);
 }
 
-fn ticks(t: &mut TrafficSim, secs: f32) {
+pub(super) fn ticks(t: &mut TrafficSim, secs: f32) {
     for _ in 0..(secs / super::fixed_step::SIM_DT).round() as usize {
         step(t);
     }
@@ -204,6 +204,34 @@ fn only_the_emergency_vehicle_crosses_its_red_and_it_crawls() {
     // the warning for its script: on while it crossed against the light, gone now
     assert!(warned);
     assert!(find(&t, e).is_none_or(|c| c.vehicle.var("TrafficPriorityWarningNeeded") == Some(0.0)));
+}
+
+/// Spandau's junctions: the light is on a short path of the junction's own at the stop line,
+/// which meets nothing.
+#[test]
+fn it_crosses_a_red_shown_at_a_stop_line_path() {
+    let f = Fixture::new();
+    let mut lanes = crossroads(150.0).lanes;
+    let line = lanes[4].start() - DVec3::new(0.0, 3.0, 0.0);
+    lanes[0] = street(line - DVec3::new(0.0, 147.0, 0.0), 0.0, 147.0);
+    let mut stop = street(line, 0.0, 3.0);
+    stop.source = 2;
+    stop.key = lanes[4].key.map(|k| LaneKey { path: 9, ..k });
+    stop.traffic_light = Some((0, 0));
+    lanes.push(stop);
+    let mut net = Network {
+        lanes,
+        ..Default::default()
+    };
+    net.link(1.5);
+    let mut t = sim(&f, net, 1);
+    show(&mut t, 0, 0);
+    let e = siren(&mut t, &f, 0, 70.0, 1, 10.0);
+    let crossed = (0..(20.0 / super::fixed_step::SIM_DT) as usize).any(|_| {
+        step(&mut t);
+        find(&t, e).is_none_or(|c| c.state.lane == 8)
+    });
+    assert!(crossed, "it stood at the red");
 }
 
 #[test]
@@ -1161,4 +1189,30 @@ fn a_car_whose_way_meets_nothing_of_its_way_is_not_held() {
         !held,
         "the oncoming car waited for the emergency vehicle's junction"
     );
+}
+
+/// (#4197) Cars making way 15 to 40 m apart: no gap it can get back into, and no queue
+/// either, it stood behind the first of them for half a minute at a time.
+#[test]
+fn it_gets_past_several_cars_whatever_the_gaps_between_them() {
+    let f = Fixture::new();
+    for gap in [9.0f32, 16.0, 22.0, 30.0, 45.0, 60.0] {
+        for v in [6.0f32, 11.0] {
+            let mut t = sim(&f, two_way(), 0);
+            let last = (0..3)
+                .map(|k| car(&mut t, &f, 0, 80.0 + gap * k as f32, 2 + k as u64, v))
+                .last()
+                .unwrap();
+            let e = siren(&mut t, &f, 0, 45.0, 1, v);
+            let past = (0..(60.0 / super::fixed_step::SIM_DT) as usize).find(|_| {
+                step(&mut t);
+                assert!(any_overlap(&t).is_none(), "gap {gap}: bodies met");
+                get(&t, e).state.s > get(&t, last).state.s
+            });
+            assert!(
+                past.is_some(),
+                "gap {gap} at {v} m/s: still behind after a minute"
+            );
+        }
+    }
 }

@@ -1,6 +1,7 @@
 //! The driving physics: the scripts' torque and brakes into the simple or the rigid-body model,
 //! and the wheels, springs and contact back into the scripts' variables.
 
+use super::part_hits::Crash;
 use super::*;
 
 /// Scripts often test a stopped bus with `!Velocity_Ground`, so do not expose tiny solver drift.
@@ -71,6 +72,11 @@ fn platform_clear(class: Option<crate::rail::RailClass>) -> f64 {
         Some(crate::rail::RailClass::Train) => 1.0,
         _ => 0.35,
     }
+}
+
+/// A script's number, 0 for one that is none: a NaN of one frame stayed in the speed for good.
+fn sound(x: f32) -> f32 {
+    if x.is_finite() { x } else { 0.0 }
 }
 
 impl VehicleInstance {
@@ -162,6 +168,7 @@ impl VehicleInstance {
             let prev_body = crate::collision::Obb::from_box(bb, prev.0, before);
             self.dynamic_boxes
                 .iter()
+                .chain(&self.peers.boxes)
                 .map(move |&o| (o, body, prev_body))
         });
         // an obstacle we were already inside before this step (spawned on it, pushed into
@@ -226,11 +233,24 @@ impl VehicleInstance {
             .unwrap_or(1.0)
     }
 
-    /// Set the forward speed (m/s), for tests that need a run-up without the road.
+    /// Set the forward speed (m/s): the input script's `cruise` each frame, a run-up without the
+    /// road. The velocity of the last frame's end is left as it was: `A_Trans_*` is the change
+    /// between the ends of two steps, so a speed forced each frame shows what the body does
+    /// (in a bend, v times the yaw rate), not the forcing; only the first frame after a speed
+    /// forced from standstill reads that jump.
     pub fn set_speed(&mut self, v: f32) {
         self.physics.speed = v;
         if let Some(rb) = self.rigid.as_mut() {
             rb.velocity = rb.orientation.mul_vec3(Vec3::Y) * v;
+        }
+        // (a rear section that is a body of its own too: left standing, it took its share of
+        // the speed back through the joint)
+        for body in self
+            .trailers
+            .iter_mut()
+            .filter_map(|part| part.body.as_mut())
+        {
+            body.velocity = body.orientation.mul_vec3(Vec3::Y) * v;
         }
     }
 
@@ -238,10 +258,11 @@ impl VehicleInstance {
         self.step_trolley(dt);
         self.step_pantograph(dt);
         let c = self.physics.controls;
+        let steering = self.damaged_steering(c.steering, dt);
         self.put(self.v_throttle, c.throttle);
         self.put(self.v_brake, c.brake);
         self.put(self.v_clutch, c.clutch);
-        let m_wheel = self.trolley_torque(self.get(self.v_m_wheel));
+        let m_wheel = sound(self.trolley_torque(self.get(self.v_m_wheel)));
         // (a damaged engine gives less of its drive; braking with it is left as it is)
         let m_wheel = if m_wheel > 0.0 {
             m_wheel * self.engine_torque_factor()
@@ -251,11 +272,11 @@ impl VehicleInstance {
         // each wheel: its own brake force, and its share of the vehicle's (the rolling
         // resistance's share is the physics' own)
         let n = (self.v_wheels.len() * 2).max(1) as f32;
-        let shared = self.get(self.v_brakeforce).max(0.0) / n;
+        let shared = sound(self.get(self.v_brakeforce)).max(0.0) / n;
         let brakes: Vec<f32> = self
             .v_wheels
             .iter()
-            .flat_map(|a| a.iter().map(|w| self.get(w[4]).max(0.0) + shared))
+            .flat_map(|a| a.iter().map(|w| sound(self.get(w[4])).max(0.0) + shared))
             .collect();
         // Read, the brake forces go back to 0, as Omsi.exe clears them every frame before
         // the scripts run (0x7e58d9..0x7e5930): a script sets them each frame it brakes. Kept,
@@ -269,7 +290,7 @@ impl VehicleInstance {
             }
         }
         if self.rigid.is_some() {
-            self.step_rigid(dt, m_wheel, &brakes, c.steering);
+            self.step_rigid(dt, m_wheel, &brakes, steering);
             return;
         }
         let v0 = self.physics.speed;
@@ -281,7 +302,9 @@ impl VehicleInstance {
                 .map(|w| (w.rotation_deg, w.turned))
                 .collect()
         });
+        self.physics.controls.steering = steering;
         let (mut ds, dheading) = self.physics.step(dt, m_wheel, &brakes);
+        self.physics.controls.steering = c.steering;
         for (w, (r, t)) in self
             .physics
             .wheels
@@ -334,6 +357,9 @@ impl VehicleInstance {
                     }
                 } else if speed <= crate::rigid::CRASH_SPEED {
                     self.position += contact.normal.extend(0.0) * out;
+                } else if self.told_by(&hit, -contact.normal.as_vec2(), speed) {
+                    (self.position, self.heading) = prev;
+                    self.physics.speed = 0.0;
                 } else {
                     // what the blow takes: the bus's motion into a wall, and between two
                     // vehicles what the pair loses, 0.5 v² (1 - e²) over their inverse
@@ -364,11 +390,12 @@ impl VehicleInstance {
                         (point.z - self.position.z) as f32,
                     ];
                     self.host.coll_pos = coll_pos;
+                    let taken = self.taken_of(e, &hit, -contact.normal.as_vec2(), speed);
                     // kJ, like the rigid model reports it
-                    self.host.coll_energy += e / 1000.0;
-                    self.last_crash += e;
+                    self.host.coll_energy += taken / 1000.0;
+                    self.last_crash += taken;
                     self.crashes += 1;
-                    self.last_impact = e;
+                    self.last_impact = taken;
                     self.collided = true;
                     // into the body: the way the obstacle pushed it out, turned into its frame
                     let n = contact.normal;
@@ -378,9 +405,9 @@ impl VehicleInstance {
                         0.0,
                     );
                     let slide = Vec3::new(0.0, self.physics.speed, 0.0);
-                    self.take_hit(Vec3::from_array(coll_pos), into, speed, e, slide);
+                    self.take_hit_on_train(Vec3::from_array(coll_pos), into, speed, taken, slide);
                     if hit.mass > 0.0 && hit.id <= -2 && e >= 1000.0 {
-                        self.dynamic_impacts.push(DynamicImpact {
+                        self.hand_impact(DynamicImpact {
                             obstacle_id: hit.id,
                             point,
                             push: (-contact.normal).extend(0.0),
@@ -389,20 +416,26 @@ impl VehicleInstance {
                             mass: self.physics.mass_kg,
                         });
                     }
-                    self.position = prev.0;
-                    self.heading = prev.1;
+                    (self.position, self.heading) = prev;
                     self.physics.speed = 0.0;
                 }
             }
         }
         // ground under each wheel: height, terrain pitch and bank of the body
+        // A vehicle on rails keeps the height, pitch and bank the track gave it: the game puts
+        // it back on the rails after this step anyway, and the scripts run in between. Set
+        // down on the highest surface under its wheels, a tram under a contact wire laid as a
+        // flat spline at wire height (`PrzewodJezdny.sli` on Poznan Tram and Golczewo) rose
+        // almost to the wire for its scripts, its pantograph's `GetHeightAbovePoint` started
+        // over the wire and found it out of reach, and the pantograph never rose (#4559).
+        let rail_pose = self.on_rails();
         let (mut z_sum, mut n_z) = (0.0, 0);
         let (mut zf, mut zr, mut zl, mut zrr, mut nf, mut nr, mut nl, mut nrr) =
             (0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0);
         let (sh, ch) = (h.sin(), h.cos());
         let wheelbase = self.physics.wheelbase as f64;
         let mut track = 2.0f64;
-        if let Some(g) = &self.ground {
+        if let (Some(g), false) = (&self.ground, rail_pose) {
             for axle in &self.physics.wheels {
                 for w in axle {
                     let (lat, long) = (w.lat as f64, w.long as f64);
@@ -459,8 +492,10 @@ impl VehicleInstance {
         let pitch_target = pitch_terrain as f32 - a_long * 0.45;
         let bank_target = bank_terrain as f32 - a_lat * 0.6;
         let k = (dt / 0.35).min(1.0);
-        self.pitch += (pitch_target - self.pitch) * k;
-        self.bank += (bank_target - self.bank) * k;
+        if !rail_pose {
+            self.pitch += (pitch_target - self.pitch) * k;
+            self.bank += (bank_target - self.bank) * k;
+        }
         // suspension travel per wheel (m): weight transfer from the same accelerations
         for (ai, axle) in self.physics.wheels.iter_mut().enumerate() {
             let rest = self.rest_sag.get(ai).map(|r| r.0).unwrap_or(0.0);
@@ -527,6 +562,10 @@ impl VehicleInstance {
         let Some(first) = self.trailers.first() else {
             return Vec::new();
         };
+        // (a rear section that is a body of its own acts through the joint, `rigid::joint`)
+        if first.body.is_some() {
+            return Vec::new();
+        }
         // everything behind comes through the first coupling (the chain passes it on), but
         // each part pulls or holds back along its own heading: the third section of a
         // double articulated bus in a bend does not point where the second does
@@ -541,7 +580,8 @@ impl VehicleInstance {
         };
         self.trailers
             .iter()
-            .map(|t| {
+            .enumerate()
+            .map(|(k, t)| {
                 let dir = dir_of(t);
                 let def = &t.ty.def;
                 let driven: Vec<usize> = def
@@ -568,9 +608,15 @@ impl VehicleInstance {
                         .map(|&id| self.get(id).max(0.0))
                         .sum::<f32>()
                         + def.rolling_resistance.max(0.0),
+                    rolling: def.rolling_resistance.max(0.0),
                     load: (0..def.axles.len()).map(wheel_load).sum(),
                     // (the people in it hang on the coupling in the share its own weight does)
-                    joint_load: t.joint_load * (1.0 + t.load_kg / def.mass_kg().max(500.0)),
+                    // (and its swing over a bump jolts the coupling, #3745: signed, the
+                    // ball joint lifts the front as well as pressing it down, and as much
+                    // heavier with the people aboard as its weight on it)
+                    joint_load: (t.joint_load + t.joint_jolt)
+                        * (1.0 + t.load_kg / def.mass_kg().max(500.0)),
+                    lever: t.joint_lever,
                     spin: t.drive_spin,
                     slipping: t.drive_slipping,
                     inertia_inv: driven
@@ -578,7 +624,41 @@ impl VehicleInstance {
                         .map(|&a| def.axles[a].inertia_inv)
                         .filter(|i| *i > 0.0)
                         .unwrap_or(crate::rigid::DEFAULT_INERTIA_INV),
+                    // (the part behind the first pushes that one, which runs on the line its
+                    // wheels draw and takes no force: only the first part's push reaches here)
+                    side: if k == 0 { t.joint_side } else { Vec3::ZERO },
                 }
+            })
+            .collect()
+    }
+
+    /// The driven wheels of the `[scriptshare]` rear sections, (spin, radius, driven) each,
+    /// counted with this vehicle's for `Velocity` and `n_Wheel`.
+    fn scriptshare_driven_wheels(&self, speed: f32) -> Vec<(f32, f32, bool)> {
+        let rails = self.on_rails();
+        self.trailers
+            .iter()
+            .filter(|t| t.ty.def.script_share)
+            .flat_map(|t| -> Vec<(f32, f32, bool)> {
+                // a rear section that is a body of its own turns its wheels itself
+                if let Some(body) = &t.body {
+                    return body
+                        .wheels
+                        .iter()
+                        .filter(|wheel| wheel.driven)
+                        .map(|wheel| (wheel.spin, wheel.radius, true))
+                        .collect();
+                }
+                t.ty.def
+                    .axles
+                    .iter()
+                    .filter(|a| a.driven)
+                    .flat_map(move |a| {
+                        let r = (a.wheel_diameter / 2.0).max(0.15);
+                        let spin = if rails { speed / r } else { t.drive_spin };
+                        [(spin, r, true); 2]
+                    })
+                    .collect()
             })
             .collect()
     }
@@ -601,6 +681,7 @@ impl VehicleInstance {
         rb.wetness = self.host.street_cond;
         rb.air_density = crate::rigid::realism::air_density(self.host.temperature, 0.0);
         rb.wind = self.host.wind;
+        self.start_rear_body(&rb);
         rb.coupled = self.coupled_parts();
         let v0 = rb.forward_speed();
         {
@@ -638,7 +719,17 @@ impl VehicleInstance {
                     .map(|w| (w.rotation_deg, w.turned))
                     .collect()
             });
-            rb.step(dt, m_wheel, brakes, steer, probe);
+            // (and the steep faces the tyres' sides meet, which OMSI 2's model reads as
+            // Omsi.exe does: `rigid::ground_omsi`)
+            match self.trailers.first_mut().and_then(|t| t.body.take()) {
+                Some(rear) => {
+                    let (rear, joint_side) =
+                        self.step_with_rear_body(&mut rb, rear, dt, m_wheel, brakes, steer, probe);
+                    let part = &mut self.trailers[0];
+                    (part.body, part.joint_side) = (Some(rear), joint_side);
+                }
+                None => rb.step_sided(dt, m_wheel, brakes, steer, probe, self.contact.as_deref()),
+            }
             // (the turning of the rear sections' driven wheels goes on in the next step)
             for (t, d) in self.trailers.iter_mut().zip(&rb.coupled) {
                 (t.drive_spin, t.drive_slipping) = (d.spin, d.slipping);
@@ -647,133 +738,16 @@ impl VehicleInstance {
                 (w.rotation_deg, w.turned) = (r, t);
             }
         }
+        self.reset_rear_brake_forces();
         // a rail vehicle's speed is the rails', not the road tyres'
         self.rail_override(&mut rb, dt, v0, m_wheel, brakes);
         // what the crashes of this step destroyed, and the worst of them
-        let mut energy = 0.0f32;
-        let mut worst: Option<crate::rigid::Impact> = None;
-        // a wheel stopped by a face it cannot climb (a platform, a step in the road)
-        for hit in &rb.wheel_impacts {
-            if hit.speed < crate::rigid::CRASH_SPEED || hit.energy < 1000.0 {
-                continue;
-            }
-            energy += hit.energy;
-            if worst.map(|w| hit.energy > w.energy).unwrap_or(true) {
-                worst = Some(*hit);
-            }
-        }
-        // Obstacles: the static boxes around the vehicle and the moving ones, answered with
-        // impulses. The old answer - put the bus back where it was and take its speed - held
-        // it against whatever it touched: it could not slide along a wall or turn away, and
-        // every frame of pushing counted as another crash.
-        if let Some(bb) = self.ty.def.bounding_box {
-            let me = rb.body_box(bb);
-            let mut obstacles: Vec<crate::collision::Obb> = Vec::new();
-            if let Some(cw) = &self.collision {
-                let mut probe_box = me;
-                probe_box.half += glam::DVec2::splat(1.0);
-                // the faces of collision meshes only where they are in the body as it
-                // stands: pitched on a ramp, the plan-view box reaches down to its lowest
-                // corner all along its length and ran into the ramp it drove on
-                let solid = rb.body_solid(bb, 0.05);
-                obstacles.extend(cw.obstacles_near_solid(&probe_box, Some(&solid)));
-            }
-            obstacles.extend(self.dynamic_boxes.iter().copied());
-            let knocked = self.knocked.clone();
-            let impacts = rb.collide(
-                bb,
-                &obstacles,
-                &|i| obstacles[i].id >= 0 && knocked.contains(&obstacles[i].id),
-                dt,
-            );
-            let touching: Vec<i64> = impacts
-                .iter()
-                .map(|h| &obstacles[h.obstacle])
-                .filter(|o| o.mass > 0.0)
-                .map(|o| o.id)
-                .collect();
-            for hit in &impacts {
-                if hit.broke {
-                    let o = &obstacles[hit.obstacle];
-                    if o.id >= 0 && !self.knocked.contains(&o.id) {
-                        self.knocked.push(o.id);
-                        self.knocked_now.push((o.id, hit.push.as_dvec3()));
-                    }
-                }
-                // a brush that takes less than a kilojoule is no accident (a broken post is), and
-                // a car still inside the bus from the frame before is the same accident
-                let o = &obstacles[hit.obstacle];
-                if hit.speed >= crate::rigid::CRASH_SPEED
-                    && omsi_cfg::flags::OMSI_DEBUG_PHYSICS.is_set()
-                {
-                    log::info!(
-                        "  hit obstacle {} at ({:.1}, {:.1}) z {:.2}..{:.2} half {:.2}x{:.2} heading {:.0}, {:.1} km/h",
-                        o.id,
-                        o.center.x,
-                        o.center.y,
-                        o.z0,
-                        o.z1,
-                        o.half.x,
-                        o.half.y,
-                        o.heading.to_degrees(),
-                        hit.speed * 3.6
-                    );
-                }
-                // into the body (against the way the obstacle was pushed) and how the body
-                // slid past it, in the body's frame: for its dents and scratches
-                let to_body = rb.orientation.inverse();
-                let into = to_body.mul_vec3(-hit.push).normalize_or_zero();
-                let past = o.velocity.as_vec2().extend(0.0);
-                let slide = to_body.mul_vec3(rb.velocity - past);
-                if hit.speed < crate::rigid::CRASH_SPEED
-                    || (hit.energy < 1000.0 && !hit.broke)
-                    || (o.mass > 0.0 && self.touching.contains(&o.id))
-                {
-                    self.scrape(hit.point, into, slide);
-                    continue;
-                }
-                self.take_hit(hit.point, into, hit.speed, hit.energy, slide);
-                if o.mass > 0.0 && o.id <= -2 {
-                    let point =
-                        rb.position + rb.orientation.mul_vec3(hit.point - rb.cog).as_dvec3();
-                    self.dynamic_impacts.push(DynamicImpact {
-                        obstacle_id: o.id,
-                        point,
-                        push: hit.push.as_dvec3(),
-                        speed: hit.speed,
-                        energy: hit.energy,
-                        mass: self.physics.mass_kg,
-                    });
-                }
-                energy += hit.energy;
-                if worst.map(|w| hit.energy > w.energy).unwrap_or(true) {
-                    worst = Some(*hit);
-                }
-            }
-            self.touching = touching;
-        }
-        if let Some(hit) = worst {
-            if omsi_cfg::flags::OMSI_DEBUG_PHYSICS.is_set() {
-                log::info!(
-                    "impact at {:.1} km/h, {:.1} kJ, body point ({:.2}, {:.2}, {:.2}){}",
-                    hit.speed * 3.6,
-                    energy / 1000.0,
-                    hit.point.x,
-                    hit.point.y,
-                    hit.point.z,
-                    if hit.broke { ", a post broke off" } else { "" }
-                );
-            }
-            // `coll_energy` is in kJ: the stock and mod collision scripts compare it with
-            // 100-1000 for the electrics and 1-10 for a lamp - in joules a bump at
-            // walking pace took the electrics out
-            self.host.coll_pos = hit.point.to_array();
-            self.host.coll_energy += energy / 1000.0;
-            self.last_crash += energy;
-            self.last_impact = energy;
-            self.crashes += 1;
-            self.collided = true;
-        }
+        let mut crash = Crash::default();
+        crash.add_wheels(&rb.wheel_impacts, Vec3::ZERO);
+        let rear_crash = self.collide_rear_body(&mut rb, dt);
+        self.collide_front(&mut rb, dt, &mut crash);
+        self.collide_parts(&mut rb, dt, &mut crash);
+        self.report_crashes(crash, rear_crash);
         self.position = rb.origin();
         let (heading, pitch, bank) = rb.heading_pitch_bank();
         self.heading = heading;
@@ -791,23 +765,7 @@ impl VehicleInstance {
         // (0x7cffb8 shares the count, 0x7e2574 adds their wheels' turning to `n_Wheel`),
         // two wheels an axle turning as the leading body's step turned them (#1083; on the
         // rails, with the train's speed)
-        let rails = self.on_rails();
-        let rear: Vec<(f32, f32, bool)> = self
-            .trailers
-            .iter()
-            .filter(|t| t.ty.def.script_share)
-            .flat_map(|t| {
-                t.ty.def
-                    .axles
-                    .iter()
-                    .filter(|a| a.driven)
-                    .flat_map(move |a| {
-                        let r = (a.wheel_diameter / 2.0).max(0.15);
-                        let spin = if rails { speed / r } else { t.drive_spin };
-                        [(spin, r, true); 2]
-                    })
-            })
-            .collect();
+        let rear = self.scriptshare_driven_wheels(speed);
         let wheels = rb
             .wheels
             .iter()
@@ -835,15 +793,16 @@ impl VehicleInstance {
         .or_else(|| rb.wheels.first().map(|w| w.rpm))
         .unwrap_or(0.0);
         self.put(self.v_n_wheel, n_wheel);
-        // `A_Trans_*` as Omsi.exe has them (0x7d5124): the change of the body's velocity
-        // over the frame, turned into the body frame - its acceleration, not what an
-        // accelerometer reads, so 0 standing or cruising. `accel_body` carries gravity's
-        // 9.81 m/s² (the wheels' springs need it), which as `A_Trans_Z` kept checks such
-        // as the NEOMAN ECAS's "|A_Trans_Z| < 3 while driving" from ever passing.
-        // (over OMSI's frames: the rattle scripts take its change from one frame to the next)
+        // `A_Trans_*` as Omsi.exe has them: the change of the body's velocity over the frame
+        // (see `frame_acceleration`). (over OMSI's frames: the rattle scripts take its change
+        // from one frame to the next)
+        let velocity_change = rb
+            .last_frame_velocity
+            .map_or(Vec3::ZERO, |last_velocity| rb.velocity - last_velocity);
+        rb.last_frame_velocity = Some(rb.velocity);
         let a = self
             .a_trans
-            .push(scripts_acceleration(rb.accel_body, rb.orientation), dt);
+            .push(frame_acceleration(velocity_change, dt, rb.orientation), dt);
         self.physics.a_trans = a;
         self.put(self.v_accel[0], a.x);
         self.put(self.v_accel[1], a.y);

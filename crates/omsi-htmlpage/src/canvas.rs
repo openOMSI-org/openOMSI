@@ -571,6 +571,27 @@ impl Canvas {
         }
     }
 
+    /// An `inset` shadow: bands along the edges the offset moves away from (square corners, no
+    /// blur), which is how buttons are bevelled.
+    pub(crate) fn inset_shadow(&mut self, r: [f32; 4], sh: &Shadow) {
+        let [x, y, w, h] = r;
+        let left = (sh.spread + sh.dx).clamp(0.0, w);
+        let right = (sh.spread - sh.dx).clamp(0.0, w - left);
+        let top = (sh.spread + sh.dy).clamp(0.0, h);
+        let bottom = (sh.spread - sh.dy).clamp(0.0, h - top);
+        let mid = h - top - bottom;
+        for band in [
+            [x, y, w, top],
+            [x, y + h - bottom, w, bottom],
+            [x, y + top, left, mid],
+            [x + w - right, y + top, right, mid],
+        ] {
+            if band[2] > 0.0 && band[3] > 0.0 {
+                self.fill(band, sh.color, 0.0);
+            }
+        }
+    }
+
     /// The shadow of a box: layers of the box's shape growing outward, each faint.
     pub(crate) fn shadow(&mut self, r: [f32; 4], radius: f32, sh: &Shadow) {
         let a = sh.color[3] as f32 / 255.0;
@@ -607,7 +628,7 @@ pub(crate) fn paint(cv: &mut Canvas, lay: &Layouter, b: &LBox) {
     let saved_clip = cv.clip;
     cv.alpha *= b.st.opacity;
     if !b.st.hidden {
-        if let Some(sh) = &b.st.shadow {
+        if let Some(sh) = b.st.shadow.as_ref().filter(|s| !s.inset) {
             cv.shadow(b.rect, b.st.radius, sh);
         }
         if b.st.bg[3] > 0 {
@@ -615,6 +636,9 @@ pub(crate) fn paint(cv: &mut Canvas, lay: &Layouter, b: &LBox) {
         }
         if let Some(g) = &b.st.gradient {
             cv.gradient(b.rect, b.st.radius, g);
+        }
+        if let Some(sh) = b.st.shadow.as_ref().filter(|s| s.inset) {
+            cv.inset_shadow(b.rect, sh);
         }
         if b.st.bg_img.is_some() {
             paint_bg(cv, lay.imgs, b.rect, b.st.radius, &b.st);

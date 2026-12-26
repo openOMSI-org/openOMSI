@@ -10,6 +10,18 @@ import { loadProfiles, busName, mapName } from '../data.js';
 
 const hours = (h) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')} min`;
 
+const Trips = ({ title, trips }) => html`<${Card} title=${title}>
+  <table class="table">
+    <thead><tr><th>${t('Mark')}</th><th>${t('Duty')}</th><th>${t('When')}</th><th>${t('Bus')}</th></tr></thead>
+    <tbody>${trips.map((x) => html`<tr>
+      <td><b class="num">${Math.round(x.total)}</b> <span class="muted">${t(x.grade)}</span></td>
+      <td><span class="line-badge">${x.line}</span> / ${x.tour} <span class="muted">${x.terminus} - ${mapName(x.map)}</span></td>
+      <td class="muted">${ago(x.time)}</td>
+      <td class="ellipsis" style="max-width:220px">${busName(x.bus)}</td>
+    </tr>`)}</tbody>
+  </table>
+</${Card}>`;
+
 async function select(name) {
   try {
     const config = await call('profile_select', { name });
@@ -97,6 +109,8 @@ export function ProfilePage() {
             </div>
           </${Card}>
           <div class="stats">${tiles.map(([icon, v, label]) => html`<div class="stat"><div class="row muted" style="gap:6px;margin-bottom:6px"><${Icon} name=${icon} size=${16} /><span>${t(label)}</span></div><b>${v}</b></div>`)}</div>
+          ${p.trips.length > 0 && html`<${Trips} title="Best mark per line and tour" trips=${p.records.slice(0, 20)} />
+            <${Trips} title="Marks of the last trips" trips=${p.trips} />`}
           <${Card} title="Recent runs">
             ${p.sessions.length === 0
               ? html`<${Empty} icon="history" text="No runs yet. Drive a duty and it shows up here." />`

@@ -38,15 +38,22 @@
 //! the gear lever the lone hand pushes the wheel round as far as it can and then takes it again
 //! further back (palming it), rather than letting the rim slide through it.
 
+use cab_fold::{fold_head, omsi_seat_fold};
 use glam::{DVec3, Mat4, Vec3};
 use omsi_render::{AlphaMode, MeshId, Renderer, Scene};
 use omsi_sim::human::{
-    Activity, HumanType, Pose, PoseInput, curl_hands, grip_centres, hand_slot, skin_from,
+    Activity, HumanType, Pose, PoseInput, curl_hands, grip_centres, hand_slot, skin, skin_from,
+    slots_from_omsi,
 };
+use omsi_sim::human_omsi::{AnimInput, OmsiAnim};
 use std::sync::Arc;
 
+mod cab_fold;
 mod car;
+mod person_frame;
+mod read_ahead;
 mod rig;
+mod wave;
 pub use car::{DriverCar, PartCar, SnapshotBus};
 
 use rig::*;
@@ -276,15 +283,21 @@ pub struct DriverFigure {
     base_lean: f32,
     /// Whether hands/arms should remain visible in cab (first-person) view behind settings.
     pub show_hands_in_cab: bool,
-    /// Sits back on the seat with the hands off the wheel, as the driver of OMSI 2 does
-    /// (see `DriverFigure::set_original_pose`).
+    /// The body drawn in the cab view too, only the head folded away (#3893): the camera is
+    /// at the eyes, the rest of the seated figure sits clear of it.
+    pub show_body_in_cab: bool,
+    /// Sits as Omsi.exe seats its people, instead of holding the wheel.
     original_pose: bool,
+    /// That seated figure was skinned with its head folded (the cab view with the body).
+    omsi_folded: bool,
     /// The coupled part whose cab the figure sits in (the NF6D's rear cab, see
     /// `VehicleInstance::active_cab`); None at the leading vehicle's wheel.
     pub cab: Option<usize>,
     shown: bool,
     /// Posed at least once (the first pose is settled, not eased in from standing).
     settled: bool,
+    /// Time since the figure was last posed (s), while only the mirrors show it.
+    owed: f32,
     /// How far the seat is slid forward so that the hands reach the rim (m): a figure of
     /// the stock size on the LiAZ's `[drivpos]` sat 0.7 m behind its wheel with its arms
     /// stretched out in the air.
@@ -316,6 +329,7 @@ pub struct DriverFigure {
     /// working it is doing.
     shifter: Option<Shifter>,
     shift: ShiftState,
+    wave: wave::Wave,
 }
 
 /// The upper-arm and forearm bone slots of each side (0 left, 1 right) in `Posed::bones`,
@@ -559,9 +573,12 @@ impl DriverFigure {
             lean: 0.0,
             base_lean: 0.0,
             show_hands_in_cab: false,
+            show_body_in_cab: false,
             original_pose: false,
+            omsi_folded: false,
             shown: false,
             settled: false,
+            owed: 0.0,
             slide: 0.0,
             hands: [Hand::default(); 2],
             hands_placed: false,
@@ -577,6 +594,7 @@ impl DriverFigure {
             blend: Default::default(),
             shifter: None,
             shift: ShiftState::default(),
+            wave: Default::default(),
             cab: None,
         };
         f.seat_in(v, seat);
@@ -609,6 +627,7 @@ impl DriverFigure {
         self.wheel = find_wheel(v, hip);
         self.shifter = find_shifter(v, hip, seat.rot);
         self.shift = ShiftState::default();
+        self.wave = Default::default();
         let r = self
             .wheel
             .as_ref()
@@ -672,12 +691,47 @@ impl DriverFigure {
             return;
         }
         let h = self.heading.to_radians();
-        let floor = self.floor + Vec3::new(h.sin(), h.cos(), 0.0) * self.slide;
-        let at = position + body.transform_point3(floor).as_dvec3();
+        let at = position + body.transform_point3(self.anchor()).as_dvec3();
         let xf = body * Mat4::from_rotation_z(-h);
         for (_, inst) in &self.meshes {
             renderer.set_transform(scene, *inst, at, xf);
         }
+    }
+
+    /// Where the figure's own origin stands in the vehicle: `[seatheight]` under the seat when it
+    /// sits as in OMSI, else the floor at its feet.
+    fn anchor(&self) -> Vec3 {
+        if self.original_pose {
+            return self.hip - Vec3::Z * self.ty.def.seat_height;
+        }
+        let h = self.heading.to_radians();
+        self.floor + Vec3::new(h.sin(), h.cos(), 0.0) * self.slide
+    }
+
+    fn sit_as_omsi(&mut self, renderer: &Renderer, scene: &mut Scene, fold: bool) {
+        let mut anim = OmsiAnim::default();
+        anim.advance(
+            &self.ty.omsi,
+            &AnimInput {
+                kind: 2,
+                room_height: 50.0,
+                seat_height: self.hip.z - self.floor.z,
+                ..Default::default()
+            },
+        );
+        let bones = slots_from_omsi(&anim.bones(&self.ty.omsi));
+        self.skins
+            .resize_with(self.ty.meshes.len(), Default::default);
+        for (k, m) in self.ty.meshes.iter().enumerate() {
+            let (pos, nrm) = &mut self.skins[k];
+            skin(m, &bones, pos, nrm);
+            if fold {
+                fold_head(m, pos);
+            }
+            renderer.update_mesh(scene, self.meshes[k].0, pos, nrm, &m.data.uvs);
+        }
+        self.settled = true;
+        self.omsi_folded = fold;
     }
 
     /// Turn the hands with the wheel, pose, skin and place the figure; `show` false hides it,
@@ -702,7 +756,7 @@ impl DriverFigure {
 
         // (in the cab with the hands shown: the figure is drawn in the window's picture too,
         // with everything but the hands folded away, see the skinning below)
-        let force_visible_in_cab = mirror_only && self.show_hands_in_cab;
+        let force_visible_in_cab = mirror_only && (self.show_hands_in_cab || self.show_body_in_cab);
         for (_, inst) in &self.meshes {
             renderer.set_mirror_only(
                 scene,
@@ -718,11 +772,19 @@ impl DriverFigure {
         if !show {
             return;
         }
-        // (hands resting in the lap do not regrip or work the gear lever)
-        if self.settled && !self.original_pose {
+        if self.original_pose {
+            let want = (mirror_only, self.show_body_in_cab);
+            if let Some(fold) = omsi_seat_fold(self.settled, self.omsi_folded, want) {
+                self.sit_as_omsi(renderer, scene, fold);
+            }
+            self.place(renderer, scene, v, render);
+            return;
+        }
+        if self.settled {
             self.update_shift(v, dt);
         }
-        if let Some(theta) = self.wheel_angle(v).filter(|_| !self.original_pose) {
+        self.wave.advance(dt);
+        if let Some(theta) = self.wheel_angle(v) {
             self.steer_hands(theta, if self.settled { dt } else { 0.0 });
         }
         // the person's own frame: feet at `floor` (slid forward by `slide`), facing `heading`
@@ -819,6 +881,13 @@ impl DriverFigure {
             );
             return self.update(renderer, scene, v, render, dt, show, mirror_only);
         }
+        self.owed += dt;
+        if mirror_only && !force_visible_in_cab && self.owed < 1.0 / 30.0 && !self.skins.is_empty()
+        {
+            self.place(renderer, scene, v, render);
+            return;
+        }
+        let dt = std::mem::take(&mut self.owed);
         let targets = self.hand_targets(v, dt);
         if let (Some(t), true) = (&targets, omsi_cfg::flags::OMSI_DEBUG_DRIVER.is_set()) {
             log::info!(
@@ -832,7 +901,6 @@ impl DriverFigure {
             );
         }
         let input = self.pose_input(targets.as_ref(), fwd);
-        let floor = self.floor + fwd * self.slide;
         self.pose.advance(&self.ty.rig, &input, dt);
         let posed = self.pose.bones(&self.ty.rig);
         if posed.ok {
@@ -904,7 +972,9 @@ impl DriverFigure {
         }
         self.skins
             .resize_with(self.ty.meshes.len(), Default::default);
-        let open = [0, 1].map(|k| self.hands[k].open().max(self.shift_open(k)));
+        let mut open = [0, 1].map(|k| self.hands[k].open().max(self.shift_open(k)));
+        let waves = &mut open[self.waving_hand()];
+        *waves = waves.max(self.wave.raised());
         for (k, m) in self.ty.meshes.iter().enumerate() {
             let (pos, nrm) = &mut self.skins[k];
             if open.iter().any(|&o| o > 0.01) {
@@ -927,7 +997,9 @@ impl DriverFigure {
             // Keep the hands and forearms in the cab. Collapse each upper arm onto its
             // posed elbow so the joining triangles close there instead of stretching back
             // towards the shoulder. Other views use the complete, freshly skinned figure.
-            if mirror_only && self.show_hands_in_cab {
+            if mirror_only && self.show_body_in_cab {
+                fold_head(m, pos);
+            } else if mirror_only && self.show_hands_in_cab {
                 let (hand_of, arm_of) = (&self.hand_of[k], &self.arm_of[k]);
                 let count = pos.len().min(hand_of.len()).min(arm_of.len());
                 for i in 0..count {
@@ -961,8 +1033,22 @@ impl DriverFigure {
 
             renderer.update_mesh(scene, self.meshes[k].0, pos, nrm, &m.data.uvs);
         }
+        self.place(renderer, scene, v, render);
+    }
+
+    fn place(
+        &self,
+        renderer: &Renderer,
+        scene: &mut Scene,
+        v: &impl DriverCar,
+        render: &crate::VehicleRender,
+    ) {
+        let h = self.heading.to_radians();
         let body = v.body_rotation();
-        let at = v.position() + body.transform_point3(floor).as_dvec3();
+        // (on the sprung seat: the driver rides up and down with it, as the seat's mesh and
+        // the driver's eye do, as in OMSI 2, #4353)
+        let anchor = self.anchor() + Vec3::Z * v.seat_travel();
+        let at = v.position() + body.transform_point3(anchor).as_dvec3();
         let xf = body * Mat4::from_rotation_z(-h);
         // lit by the seat's four lamps as Omsi.exe lights a seated person (0x62f7b8 enables
         // them as Direct3D lights for the figure): the bus meshes' point lights, coloured,
@@ -1183,9 +1269,6 @@ impl DriverFigure {
     /// lifted off the rim towards the driver.
     /// `dt` eases each hand's frame towards the one its hold asks for (0 takes it at once).
     fn hand_targets(&mut self, v: &impl DriverCar, dt: f32) -> Option<Targets> {
-        if self.original_pose {
-            return None;
-        }
         let w = self.wheel.as_ref()?;
         let (_, centre, axis, up, right) = Self::wheel_frame(w, v);
         let h = self.heading.to_radians();
@@ -1251,6 +1334,12 @@ impl DriverFigure {
                     palm = q * Vec3::Y;
                 }
             }
+            if k == self.waving_hand() {
+                let side = if k == 1 { 1.0 } else { -1.0 };
+                let across = fwd.cross(Vec3::Z) * (0.14 * side);
+                let shoulder = self.hip + fwd * self.slide + Vec3::Z * 0.55 + across;
+                (tube, dir, palm) = self.wave.carry(k, shoulder, fwd, (tube, dir, palm));
+            }
             // the hand turns into its new frame over a moment, not in one frame
             let (dir, palm) = match self.frames[k] {
                 Some((d0, p0)) if dt > 0.0 => {
@@ -1297,40 +1386,6 @@ impl DriverFigure {
             grip_lean: self.lean,
             ..Default::default()
         }
-    }
-
-    /// A model-frame point in the person's frame (feet at the slid floor point, facing the
-    /// seat's heading), and back.
-    fn to_person(&self, q: Vec3) -> Vec3 {
-        let h = self.heading.to_radians();
-        let d = q - (self.floor + Vec3::new(h.sin(), h.cos(), 0.0) * self.slide);
-        Vec3::new(
-            d.x * h.cos() - d.y * h.sin(),
-            d.x * h.sin() + d.y * h.cos(),
-            d.z,
-        )
-    }
-
-    fn from_person(&self, d: Vec3) -> Vec3 {
-        let h = self.heading.to_radians();
-        let floor = self.floor + Vec3::new(h.sin(), h.cos(), 0.0) * self.slide;
-        floor
-            + Vec3::new(
-                d.x * h.cos() + d.y * h.sin(),
-                -d.x * h.sin() + d.y * h.cos(),
-                d.z,
-            )
-    }
-
-    /// Keep the posed elbows (person frame) for the next hands' frames; how far they moved.
-    fn keep_elbows(&mut self, posed: &[Vec3; 2]) -> f32 {
-        let now = posed.map(|e| self.from_person(e));
-        let moved = self
-            .elbows
-            .map(|e| (0..2).map(|k| (e[k] - now[k]).length()).fold(0.0, f32::max))
-            .unwrap_or(1.0);
-        self.elbows = Some(now);
-        moved
     }
 
     /// Move the wrists' targets by `gain` of what separates the bar the posed fingers hold
@@ -1403,6 +1458,7 @@ impl DriverFigure {
         if let Some(sh) = &self.shifter {
             a[sh.hand] = self.shift.w > 0.0;
         }
+        a[self.waving_hand()] |= self.wave.raised() > 0.0;
         a
     }
 
@@ -1659,10 +1715,14 @@ fn wrap(a: f32) -> f32 {
 /// The figure `DriverFigure::new` gives a driver with this `pick` (0: the player): also the
 /// player's figure on foot, so that getting out of the bus or having none changes no clothes.
 pub fn driver_type(world: &crate::World, pick: u64) -> Option<Arc<HumanType>> {
+    type_in(&world.map_dir, &world.root, pick)
+}
+
+fn type_in(map_dir: &std::path::Path, root: &std::path::Path, pick: u64) -> Option<Arc<HumanType>> {
     let listed: Vec<std::path::PathBuf> =
-        omsi_map::ailists::load_list(&world.map_dir.join("drivers.txt"))
+        omsi_map::ailists::load_list(&map_dir.join("drivers.txt"))
             .iter()
-            .map(|l| omsi_cfg::resolve_path(&world.root, l))
+            .map(|l| omsi_cfg::resolve_path(root, l))
             .collect();
     let path = if listed.is_empty() {
         let mut found: Vec<std::path::PathBuf> = Vec::new();

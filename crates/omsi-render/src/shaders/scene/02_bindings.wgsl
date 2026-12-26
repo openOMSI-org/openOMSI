@@ -5,12 +5,33 @@
 // hidden surface removal as well - for everything it draws, and the heavy shading then
 // ran for every covered layer of the city, not once per pixel.
 override ALPHA_TEST: bool = true;
+// The existing opaque scene pipeline always receives AlphaMode::Opaque (mode 0).
+// Other entry points, captures and fallback pipelines retain the material's dynamic mode.
+override OPAQUE_SCENE: bool = false;
 // false: a material without PBR data or glass, shaded without those paths' registers.
 override RICH: bool = true;
 // false: no road dirt and no rain drops on vehicle parts (the draw has none to show).
 override DIRT: bool = true;
 // true: the rain films' pipelines, whose every draw is a film - nothing but its code compiled.
 override FILM: bool = false;
+// false: an opaque or cutout pipeline, which never draws glass (a blended material's).
+override GLASS: bool = true;
+// false: the panes are dry (`dry_glass`): no rain on the traffic's windows, no condensation.
+override WEATHER_GLASS: bool = true;
+// true: a clear pane (`simple_pane`, `clear_glass`), only the code such a pane runs.
+override PANE: bool = false;
+// true: a frame without rain or snow (`dry_frame`).
+// Compiled out, not branched over: the weather's registers alone cost an integrated GPU a
+// fifth of its frame.
+override DRY: bool = false;
+// false: a frame of rain without snow (`rainy_frame`), its snow code left out.
+override SNOW: bool = true;
+// false: a frame of snow without rain or wet (`snowy_frame`), their code left out.
+override WET: bool = true;
+// false: an Enhanced surface no lamp reaches (`Renderer::reached`), its registers left out.
+override LAMPS: bool = true;
+// true: the classic picture; false in the full shading leaves it to the camera.
+override CLASSIC: bool = false;
 // Multisampled cutout pipelines can turn filtered alpha directly into sample coverage.
 override ALPHA_TO_COVERAGE: bool = false;
 override DETAILED_TREES: bool = false;
@@ -28,6 +49,14 @@ fn rt_at(frag: vec2<f32>, world: vec3<f32>) -> vec4<f32> {
     if (camera.clouds.w < 1.5) {
         return vec4<f32>(1.0, 0.0, -1.0, 0.0);
     }
+    return rt_lookup(frag, world);
+}
+
+// `rt_at` for a caller that has already found the traced lighting on (camera.clouds.w > 1.5).
+// `ao_at` tested it and `rt_at` tested it again the other way round: FXC (DirectX 12 without
+// DXC) then recursed without end in its optimizer on the vanilla scene shader and the game
+// died at its start, `renderer pipelines N has overflowed its stack`.
+fn rt_lookup(frag: vec2<f32>, world: vec3<f32>) -> vec4<f32> {
     let size = vec2<i32>(textureDimensions(t_ao));
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
     let tol = 0.03 + 0.01 * z;
@@ -125,7 +154,7 @@ fn bounce_unpack(t: vec4<f32>) -> vec3<f32> {
 //DX     }
 //DX     let size = vec2<i32>(textureDimensions(t_ao));
 //DX     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
-//DX     let f = frag * 0.5 - vec2<f32>(0.5);
+//DX     let f = frag / ao_divisor() - vec2<f32>(0.5);
 //DX     let base = vec2<i32>(floor(f));
 //DX     let fr = f - floor(f);
 //DX     let tol = 0.04 + 0.015 * z;
@@ -158,6 +187,11 @@ fn bounce_unpack(t: vec4<f32>) -> vec3<f32> {
 //DX     return vec4<f32>(select(best.r, sum / wsum, wsum > 0.02), bounce_unpack(best));
 //DX }
 
+// 1.25 is quarter-resolution raster AO, below the existing traced-lighting threshold.
+fn ao_divisor() -> f32 {
+    return select(2.0, 4.0, camera.clouds.w > 1.1 && camera.clouds.w < 1.5);
+}
+
 fn ao_traced_at(frag: vec2<f32>, world: vec3<f32>, traced: vec4<f32>) -> f32 {
     if (camera.clouds.w > 1.5) {
         return select(traced.x, 1.0, traced.w < 0.5);
@@ -171,65 +205,50 @@ fn bounce_at(frag: vec2<f32>, world: vec3<f32>) -> vec3<f32> {
     }
     let size = vec2<i32>(textureDimensions(t_ao));
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
-    let base = vec2<i32>(floor(frag * 0.5 - vec2<f32>(0.5)));
-    var best = base;
+    let base = vec2<i32>(floor(frag / ao_divisor() - vec2<f32>(0.5)));
+    var best = vec4<f32>(0.0);
     var best_d = 1e9;
     for (var j = 0; j < 2; j = j + 1) {
         for (var i = 0; i < 2; i = i + 1) {
             let c = clamp(base + vec2<i32>(i, j), vec2<i32>(0), size - vec2<i32>(1));
-            let dz = abs(textureLoad(t_ao, c, 0).g - z);
+            let sample = textureLoad(t_ao, c, 0);
+            let dz = abs(sample.g - z);
             if (dz < best_d) {
                 best_d = dz;
-                best = c;
+                best = sample;
             }
         }
     }
     if (best_d > (0.04 + 0.015 * z) * 1.5) {
         return vec3<f32>(0.0);
     }
-    return bounce_unpack(textureLoad(t_ao, best, 0));
+    return bounce_unpack(best);
 }
 
 fn ao_at(frag: vec2<f32>, world: vec3<f32>) -> f32 {
     if (camera.clouds.w > 1.5) {
-        let t = rt_at(frag, world);
+        let t = rt_lookup(frag, world);
         return select(t.x, 1.0, t.w < 0.5);
     }
     return ao_upsampled(frag, world);
 }
 
 fn ao_upsampled(frag: vec2<f32>, world: vec3<f32>) -> f32 {
-    let size = vec2<i32>(textureDimensions(t_ao));
+    let size = vec2<f32>(textureDimensions(t_ao));
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
-    let f = frag * 0.5 - vec2<f32>(0.5);
-    let base = vec2<i32>(floor(f));
-    let fr = f - floor(f);
     let tol = 0.04 + 0.015 * z;
-    var sum = 0.0;
-    var wsum = 0.0;
-    var best = 1.0;
-    var best_d = 1e9;
-    for (var j = 0; j < 2; j = j + 1) {
-        for (var i = 0; i < 2; i = i + 1) {
-            let c = clamp(base + vec2<i32>(i, j), vec2<i32>(0), size - vec2<i32>(1));
-            let s = textureLoad(t_ao, c, 0);
-            let bw = select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1);
-            let dz = abs(s.g - z);
-            let w = bw * (1.0 - smoothstep(0.0, tol, dz)) + 1e-4 * bw;
-            sum = sum + s.r * w;
-            wsum = wsum + w;
-            if (dz < best_d) {
-                best_d = dz;
-                best = s.r;
-            }
-        }
-    }
-    // no AO sample at this surface's depth: the surface is not in the depth prepass (a
-    // door or panel drawn in front of what the AO saw) - the AO behind it must not show
-    if (best_d > tol * 1.5) {
-        return 1.0;
-    }
-    return select(best, sum / wsum, wsum > 0.02);
+    let at = frag / ao_divisor();
+    // (two reads: four cost Apple's chips more than making the occlusion)
+    let mean = textureSampleLevel(t_ao, s_ao, at / size, 0.0).rg;
+    let own = textureLoad(t_ao, vec2<i32>(min(at, size - vec2<f32>(1.0))), 0).rg;
+    // At an edge the filtered read mixes two surfaces: the depths tell this one's share.
+    let apart = mean.g - own.g;
+    let k = (z - own.g) / select(apart, 1.0, abs(apart) < tol * 0.1);
+    let across = abs(apart) >= tol * 0.1 && k > 0.0 && k < 20.0;
+    // (1: a door or a panel that is not in the depth prepass, the AO behind it must not show)
+    var ao = select(1.0, clamp(own.r + (mean.r - own.r) * k, 0.0, 1.0), across);
+    ao = select(ao, own.r, abs(own.g - z) < tol * 1.5);
+    return select(ao, mean.r, abs(mean.g - z) < tol * 0.5);
 }
 // the tile light maps (`.map.LM.bmp`) of the 5x5 tiles around the camera, north up, and where
 // they lie: x, y the south-west corner (render-origin relative), z the side, w 1 when set
@@ -286,6 +305,25 @@ const CELL_CAP: u32 = 32u;
 // own texture to draw on) mark the clear glass with exactly 128: cut below one half, those
 // texels stayed and every window was the layer's black.
 const ALPHA_REF: f32 = 128.5 / 255.0;
+
+// How much sharper a road surface samples its texture than the pixel footprint asks for, from
+// the player's anisotropic setting (`pipelines/scene.rs`): 0 at 16x, and one mip level sharper
+// for every halving of it, up to two. A road's lane paint lies in a narrow band of its texture
+// and is seen at a grazing angle: with the footprint's own mip level the band averages into the
+// asphalt by 60-100 m and the marking is gone, while Omsi.exe (whose 16x anisotropic filtering
+// the launcher brings over) keeps it. The missing filtering taps are replaced by the sharper
+// level, which keeps a marking's contrast while it is a pixel wide.
+override ROAD_MIP_BIAS: f32 = 0.0;
+/// The bias of a surface draw: roads, their painted lines and the decals on them
+/// (`surface_instance_code` 0.9 to 1.5). Terrain materials are drawn as surface instances too
+/// (`[terrainmapping]`), but sample the ground's texture, so they keep the setting's filtering.
+fn road_mip_bias(surface_code: f32, terrain: bool) -> f32 {
+    return select(
+        0.0,
+        ROAD_MIP_BIAS,
+        surface_code > 0.9 && surface_code < 1.5 && !terrain,
+    );
+}
 
 @group(1) @binding(0) var t_diffuse: texture_2d<f32>;
 @group(1) @binding(1) var s_diffuse: sampler;
@@ -421,8 +459,10 @@ fn tex_address(uv: vec2<f32>) -> vec2<f32> {
 }
 
 fn reflection_mask(uv: vec2<f32>, diffuse_a: f32) -> f32 {
-    let mask = textureSampleBias(t_envmask, s_diffuse, uv, camera.lod.x).a;
-    return select(diffuse_a, mask, has_env_mask());
+    if (has_env_mask()) {
+        return textureSampleBias(t_envmask, s_diffuse, uv, camera.lod.x).a;
+    }
+    return diffuse_a;
 }
 
 // The D3DCOLOR Omsi.exe packs for its environment stage (0x7ff8ed): each channel the

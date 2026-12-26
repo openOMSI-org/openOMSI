@@ -199,7 +199,7 @@ struct KeyEditor: View {
                 assign(c, scan, chord)
             }
             .environment(store)
-            .font(.inter(14)).foregroundStyle(Theme.text).tint(Theme.accent).preferredColorScheme(.dark)
+            .font(.inter(14)).foregroundStyle(Theme.text).tint(Theme.accent).preferredColorScheme(.dark).padSheet()
         }
         .sheet(isPresented: $picker) {
             ActionPicker(bindings: kb ?? Keys.stockLists) { action in
@@ -207,9 +207,9 @@ struct KeyEditor: View {
                 filters["vehicles"] = action
                 capture = KeyCapture(sec: "vehicles", insert: kb?.vehicles.count ?? 0, action: action)
             }
-            .font(.inter(14)).foregroundStyle(Theme.text).tint(Theme.accent).preferredColorScheme(.dark)
+            .font(.inter(14)).foregroundStyle(Theme.text).tint(Theme.accent).preferredColorScheme(.dark).padSheet()
         }
-        .confirmationDialog("Reset to defaults", isPresented: $confirmReset) {
+        .confirm("Reset to defaults", isPresented: $confirmReset) {
             Button("Reset", role: .destructive) { persist(Keys.stockLists, keepLayout: true) }
         } message: {
             Text("Every key goes back to OMSI 2's own keyboard.cfg. Keys you added for a bus's own triggers are removed.")

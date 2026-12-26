@@ -24,6 +24,10 @@ pub struct Passing {
     /// Started from a standstill close behind the obstacle: the car edges out
     /// (`PULL_OUT_ACCEL`) until its front is past the obstacle's corner.
     pub creep: bool,
+    /// It goes round the player's bus or a LAN player's.
+    pub round_player: bool,
+    /// That bus drives off beside it: it stands at `hold`, still out, until the bus is by.
+    pub waits: bool,
 }
 
 impl Passing {
@@ -69,6 +73,17 @@ pub struct AiCar {
     /// A car it does not take for its lead until the time given: two that had each other
     /// for their lead (see `Traffic::break_lead_pairs`).
     pub ignore_lead: Option<(u64, f64)>,
+    /// It drives on through `ignore_lead` close ahead this step: at walking pace only
+    /// (`IGNORE_CREEP`), as OMSI lets the one of a blockade go first at 5 km/h.
+    pub ignoring: bool,
+    /// The lane beyond a red light it has come to a halt at, to turn on red there
+    /// (`TrafficLaws::turn_on_red`).
+    pub red_halted: Option<usize>,
+    /// Its own time gap to the car ahead (`AiState::headway` as its personality set it),
+    /// kept while the gap behind a bus or a lorry is longer (`manners`).
+    pub headway_own: Option<f32>,
+    /// Seconds its hazards stay on after it came fast up to standing traffic (`manners`).
+    pub jam_warn: f32,
     /// Seconds it has crept along below 1 m/s (a claim of one that crawls in a jam of its
     /// own is no car about to come either).
     pub crawl: f32,
@@ -85,6 +100,9 @@ pub struct AiCar {
     pub yielding: bool,
     /// It waited at its junction's line last frame for room on the exit.
     pub exit_wait: bool,
+    /// The lane of the stop sign it has halted at (#1941), and when (`TrafficSim::time`):
+    /// it goes on from there.
+    pub sign_halted: Option<(usize, f32)>,
     /// Stopped by a red light this frame.
     pub light_hold: bool,
     pub since_player_at_light: f32,
@@ -101,6 +119,12 @@ pub struct AiCar {
     pub fresh: f32,
     /// The car it lets go first at the next merge (by id).
     pub merge_after: Option<u64>,
+    /// The AI bus it lets out of its bay (by id, `TrafficSim::let_ai_bus_out`): once it has
+    /// begun to, it keeps braking for it though the gap falls below a comfortable stop.
+    pub letting_bus: Option<u64>,
+    /// The car it lets move over into its lane (by id, `TrafficSim::let_merger_in`), kept
+    /// as `letting_bus` is.
+    pub letting_in: Option<u64>,
     /// What holds it (`OMSI_DEBUG_TRAFFIC`, for cars standing for long).
     pub holding: Option<String>,
     /// What held the car back this frame (for OMSI_TRACE_AI): the constraint nearest ahead
@@ -178,6 +202,15 @@ pub struct AiCar {
     pub horn: super::horn::Horn,
     /// Making way for an emergency vehicle coming up behind (`emergency`).
     pub make_way: Option<super::emergency::MakeWay>,
+    /// Stopped (or stopping) in the road with its hazards on (`double_park`).
+    pub double_park: Option<super::double_park::DoublePark>,
+    /// A police car on its way to an accident: where it stops (route index, distance along
+    /// that lane; `police`).
+    pub police: Option<(usize, f32)>,
+    /// Making room for a honking bus at a junction (`horn_room`).
+    pub horn_room: Option<super::horn_room::HornRoom>,
+    /// A short, guarded reverse maneuver used to recover from a stationary road blockage.
+    pub recovery: super::reversing::Recovery,
 }
 
 /// A free parking space beside a lane that a car means to park in: the space of parked car
@@ -201,6 +234,20 @@ impl AiCar {
         self.bus.is_some()
     }
 
+    /// A timetable bus whose next stop is `stop`: standing there, it serves it, waits out its
+    /// layover at it or queues for its berth (the stop stays its front one until it leaves).
+    pub fn next_stop_is(&self, stop: i64) -> bool {
+        self.bus
+            .as_ref()
+            .and_then(|b| b.stops.front())
+            .is_some_and(|s| s.id == stop)
+    }
+
+    /// A timetable bus with no stop left on its trip: done, or past its last stop.
+    pub fn no_stop_ahead(&self) -> bool {
+        self.bus.as_ref().is_some_and(|b| b.stops.is_empty())
+    }
+
     /// Bound to rails (a train, a tram).
     pub fn is_rail(&self) -> bool {
         self.body.kind == MotionKind::Rail
@@ -209,6 +256,10 @@ impl AiCar {
     /// A train (`is_train`), which asks a level crossing from far off.
     pub fn is_train(&self) -> bool {
         is_train(&self.vehicle.ty.def)
+    }
+
+    pub fn is_tram(&self) -> bool {
+        self.is_rail() && is_tram(&self.vehicle.ty.def)
     }
 
     /// Boarding at a stop: the script is told to open the doors (`AI_Scheduled_AtStation`).
@@ -239,15 +290,17 @@ impl AiCar {
 
     /// The next stop: (route index, distance along that lane).
     pub fn next_stop(&self) -> Option<(usize, f32)> {
-        self.bus.as_ref()?.stops.front().map(|s| (s.ri, s.s))
+        let stop = self.bus.as_ref().and_then(|b| b.stops.front());
+        stop.map(|s| (s.ri, s.s)).or(self.police)
     }
 
     /// Seconds it will still stand at its stop.
     pub fn standing_for(&self, day_time: f64) -> f32 {
+        // (a car double-parked with its hazards on stands as long as it has left, #2372)
+        let parked = self.double_park.as_ref().map_or(0.0, |d| d.left);
         self.bus
             .as_ref()
-            .map(|b| b.standing_for(day_time))
-            .unwrap_or(0.0)
+            .map_or(parked, |b| b.standing_for(day_time))
     }
 }
 
@@ -280,7 +333,7 @@ pub fn car_foot(c: &AiCar, ahead: f32) -> Footprint {
         right,
         half_len: ((st.front + ahead + st.rear) * 0.5) as f64,
         half_w: c.half_width as f64,
-        speed: st.speed,
+        speed: st.signed_speed(),
         z: c.vehicle.position.z,
     }
 }
@@ -340,6 +393,11 @@ pub type PlayerBox = (DVec3, f64, f32, f32, f32);
 /// the lights on its rails within its own search range (`ai_search_range`).
 pub fn is_train(def: &omsi_vehicle::Vehicle) -> bool {
     matches!(def.kind, omsi_vehicle::VehicleKind::Other(2))
+}
+
+// (`is_train` says yes to a tram with `[type]` 2: the weight tells them apart)
+pub fn is_tram(def: &omsi_vehicle::Vehicle) -> bool {
+    def.rail_mode() == Some(omsi_cfg::transport::TransportMode::Tram)
 }
 
 /// How far ahead (m) an AI vehicle's path search runs, by its `[type]`: Omsi.exe's AI
@@ -631,7 +689,8 @@ pub fn personality(state: &mut AiState, seed: u64, heavy: bool, rowdy_factor: Op
     } else if heavy {
         (0.93 + 0.05 * rg(3)).clamp(0.8, 1.2)
     } else {
-        (1.01 + 0.11 * rg(3)).clamp(0.7, 1.3)
+        // (nobody well under the limit: the slowest leads the queue behind him, #4978)
+        (1.01 + 0.11 * rg(3)).clamp(0.95, 1.3)
     };
 
     let r_bias = rowdy.map(|r| r.clamp(-1.5, 1.5)).unwrap_or(0.0);
@@ -675,6 +734,35 @@ pub fn is_bicycle(def: &omsi_vehicle::Vehicle) -> bool {
             || part.contains("bicicleta")
             || matches!(part, "bike" | "bike.ovh")
     })
+}
+
+/// Small negative command tolerance (m/s²) so asymptotic car-following or speed-limit
+/// settling does not drop cruising bicycles back into coasting, while genuine mild
+/// deceleration still coasts.
+const BICYCLE_COAST_DECEL: f32 = -0.01;
+
+pub(super) fn script_pedals(state: &AiState) -> (f32, f32) {
+    let throttle = (state.cmd / state.accel.max(0.1)).clamp(0.0, 1.0);
+    let brake = if state.held && state.speed < 0.3 {
+        1.0
+    } else {
+        (-state.cmd / state.decel.max(0.5)).clamp(0.0, 1.0)
+    };
+    if !state.is_bicycle {
+        return (throttle, brake);
+    }
+    // A held or braking cyclist coasts. The planner still owns speed and braking;
+    // a rolling bicycle's script needs effort even with zero planned acceleration.
+    if state.held || state.cmd < BICYCLE_COAST_DECEL {
+        return (0.0, brake);
+    }
+    if state.speed > 0.05 {
+        // Script effort reported for TH_Fahrrad in OMSI 2 (#5007); suppress tiny
+        // asymptotic braking so scripts never see positive throttle and brake together.
+        (throttle.max(0.85), 0.0)
+    } else {
+        (throttle, brake)
+    }
 }
 
 #[cfg(test)]
@@ -815,9 +903,99 @@ mod bicycle_tests {
 }
 
 #[cfg(test)]
+mod pedal_tests {
+    use super::script_pedals;
+    use crate::traffic::AiState;
+
+    #[test]
+    fn only_a_rolling_bicycle_needs_cruise_effort() {
+        let mut state = AiState::new(0, 0.0, 42);
+        state.speed = 4.0;
+        assert_eq!(script_pedals(&state), (0.0, 0.0));
+        state.cmd = state.accel * 0.5;
+        assert_eq!(script_pedals(&state), (0.5, 0.0));
+        state.cmd = -0.02;
+        let (car_thr, car_brk) = script_pedals(&state);
+        assert_eq!(car_thr, 0.0);
+        assert!(car_brk > 0.0);
+
+        state.is_bicycle = true;
+        state.cmd = state.accel;
+        assert_eq!(script_pedals(&state), (1.0, 0.0));
+        state.cmd = 0.0;
+        assert_eq!(script_pedals(&state), (0.85, 0.0));
+
+        // Boundary sweep: genuine mild deceleration coasts without throttle, asymptotic
+        // settling keeps pedalling without simultaneous brake, and both are never positive.
+        for (cmd, expect_pedal) in [
+            (-0.1, false),
+            (-0.051, false),
+            (-0.05, false),
+            (-0.049, false),
+            (-0.02, false),
+            (-0.011, false),
+            (-0.01, true),
+            (-0.009, true),
+            (-0.001, true),
+            (0.0, true),
+            (0.25, true),
+            (state.accel, true),
+        ] {
+            state.cmd = cmd;
+            let (thr, brk) = script_pedals(&state);
+            assert!(
+                !(thr > 0.0 && brk > 0.0),
+                "cmd={cmd}: positive throttle ({thr}) and brake ({brk}) simultaneously"
+            );
+            if expect_pedal {
+                assert!(thr >= 0.85, "cmd={cmd}: expected pedalling, got thr={thr}");
+                assert_eq!(brk, 0.0, "cmd={cmd}: expected zero brake, got brk={brk}");
+            } else {
+                assert_eq!(thr, 0.0, "cmd={cmd}: expected coasting, got thr={thr}");
+                assert!(
+                    brk > 0.0,
+                    "cmd={cmd}: expected positive brake, got brk={brk}"
+                );
+            }
+        }
+
+        state.cmd = state.accel * 0.5;
+        state.held = true;
+        assert_eq!(script_pedals(&state), (0.0, 0.0));
+        state.speed = 0.0;
+        assert_eq!(script_pedals(&state), (0.0, 1.0));
+        state.held = false;
+        assert_eq!(script_pedals(&state), (0.5, 0.0));
+        state.cmd = 0.0;
+        assert_eq!(script_pedals(&state), (0.0, 0.0));
+        state.cmd = -0.005;
+        let (stop_thr, stop_brk) = script_pedals(&state);
+        assert_eq!(stop_thr, 0.0);
+        assert!(stop_brk > 0.0);
+    }
+}
+
+#[cfg(test)]
 mod personality_tests {
     use super::personality;
     use crate::traffic::AiState;
+
+    #[test]
+    fn no_ordinary_driver_leads_a_queue_well_under_the_limit() {
+        let mut fast = 0;
+        for seed in 1..500u64 {
+            let mut st = AiState::new(0, 0.0, seed);
+            personality(
+                &mut st,
+                seed.wrapping_mul(0x9e37_79b9_7f4a_7c15),
+                false,
+                None,
+            );
+            assert!(st.desire >= 0.95, "seed {seed}: {:.2}", st.desire);
+            fast += (st.desire > 1.05) as usize;
+        }
+        assert!(fast > 100, "they still differ: {fast}");
+    }
 
     #[test]
     fn rowdy_factor_influences_speed_desire_and_driving_personality() {
@@ -893,8 +1071,13 @@ impl TrafficSim {
         scheme: Option<usize>,
         id: Option<u64>,
         speed: Option<f32>,
-        bus: Option<BusSetup>,
+        mut bus: Option<BusSetup>,
     ) -> u64 {
+        let starter = bus
+            .as_ref()
+            .filter(|_| kind == LaneKind::Street)
+            .map(|_| super::bus_service::manual_doors::Starter::for_spawn(&vehicle))
+            .unwrap_or_default();
         let mut state = AiState::new(lane, s, seed);
         state.veh_type = if bus.is_some() {
             -1
@@ -919,6 +1102,13 @@ impl TrafficSim {
         // heavy vehicles (trucks, vans) cruise slower, which is what gets them overtaken
         let heavy = ty.def.mass > 6.0 || bus.is_some();
         personality(&mut state, seed, heavy, ty.def.rowdy_factor);
+        if bus.is_none()
+            && kind == LaneKind::Street
+            && !is_bicycle(&ty.def)
+            && random::event(seed, 0x5350_4545_4449_4e47, self.recklessness * 0.5)
+        {
+            state.desire *= 1.15;
+        }
         state.reaction = scale_reaction(state.reaction, self.reaction_factor);
         state.max_speed_kmh = if kind == LaneKind::Air {
             AIRCRAFT_KMH
@@ -931,6 +1121,7 @@ impl TrafficSim {
             // took 38-47 on every road, crawling along 80 km/h roads, #327)
             80.0 + (seed % 10) as f32
         } else if kind == LaneKind::Street && is_bicycle(&ty.def) {
+            state.is_bicycle = true;
             // Stock bicycles stay at 15-21 km/h (#327), without capping light motorbikes (#2959).
             15.0 + (seed % 7) as f32
         } else {
@@ -982,15 +1173,26 @@ impl TrafficSim {
         }
         // a bus put out at a stop stands there (in the bay, if it has one)
         let at_stop = bus
-            .as_ref()
-            .and_then(|b| b.stops.first())
+            .as_mut()
+            .and_then(|b| b.stops.first_mut())
             .filter(|st| st.ri == 0 && (st.s - s).abs() < 1.5);
         if let Some(st) = at_stop {
             state.speed = 0.0;
-            if st.bay.abs() > 0.01 {
-                state.lateral = st.bay;
-                state.lateral_target = st.bay;
-                state.lateral_ramp = (st.bay, st.bay, 0.0, 1.0);
+            // (short of a kerb, as it would have pulled in: `bus_service::kerb`; in its lane
+            // while some of that ground is not loaded)
+            use super::bus_service::kerb;
+            let bay = vehicle
+                .contact
+                .as_deref()
+                .and_then(|g| kerb::fit_stop(st, &state.route, &self.net, &ty, g))
+                .unwrap_or_else(|| kerb::bay_in_lane(st, &state.route, &self.net, &ty));
+            // the stop is served where the bus stands: standing, it cannot move across to
+            // a bay found later, and it gave the stop up after 8 s (`UNREACHABLE_AFTER`)
+            st.bay = bay;
+            if bay.abs() > 0.01 {
+                state.lateral = bay;
+                state.lateral_target = bay;
+                state.lateral_ramp = (bay, bay, 0.0, 1.0);
             }
         }
         let body = place_body(&self.net, &state, &mut vehicle, motion_kind(kind));
@@ -1026,12 +1228,21 @@ impl TrafficSim {
             stopped: 0.0,
             lead_car: None,
             ignore_lead: None,
+            ignoring: false,
+            red_halted: None,
+            headway_own: None,
+            jam_warn: 0.0,
             crawl: 0.0,
             progress: (0.0, 0.0),
-            bus: bus.map(|b| Box::new(BusService::new(b.stops))),
+            bus: bus.map(|b| {
+                let mut schedule = Box::new(BusService::new(b.stops));
+                schedule.starter = starter;
+                schedule
+            }),
             half_width,
             yielding: false,
             exit_wait: false,
+            sign_halted: None,
             light_hold: false,
             since_player_at_light: f32::MAX,
             reserved: Vec::new(),
@@ -1040,6 +1251,8 @@ impl TrafficSim {
             gone: false,
             fresh: 1.5,
             merge_after: None,
+            letting_bus: None,
+            letting_in: None,
             holding: None,
             why: ("", 0.0),
             held: false,
@@ -1067,6 +1280,10 @@ impl TrafficSim {
             courtesy: false,
             horn: Default::default(),
             make_way: None,
+            double_park: None,
+            police: None,
+            horn_room: None,
+            recovery: Default::default(),
             park: None,
             seed,
             scheme,
@@ -1087,5 +1304,21 @@ impl TrafficSim {
             }
         }
         id
+    }
+}
+
+#[cfg(test)]
+mod tram_tests {
+    #[test]
+    fn a_light_car_on_bogies_is_a_tram_even_with_type_2() {
+        let car = |mass| omsi_vehicle::Vehicle {
+            mass,
+            kind: omsi_vehicle::VehicleKind::Other(2),
+            boogies: Some(5.0),
+            ..Default::default()
+        };
+        assert!(super::is_train(&car(30.0)) && super::is_tram(&car(30.0)));
+        assert!(!super::is_tram(&car(70.0)));
+        assert!(!super::is_tram(&omsi_vehicle::Vehicle::default()));
     }
 }

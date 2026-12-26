@@ -596,7 +596,7 @@ pub fn encode_with_mips(img: &Image) -> Vec<u8> {
         (PixelFormat::Bc7, crate::bc7::encode(&img.rgba, w, h))
     };
     let mut levels = vec![top];
-    encode_levels(img.rgba.clone(), w, h, format, false, &mut levels);
+    encode_levels(img.rgba.clone(), w, h, format, false, true, &mut levels);
     let count = mip_count(w, h);
     let mut b = vec![0u8; 128];
     let mut put = |o: usize, v: u32| b[o..o + 4].copy_from_slice(&v.to_le_bytes());
@@ -655,7 +655,7 @@ mod encode_tests {
             let off = back.rgba.iter().zip(&src.rgba).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
             assert!(off < 32, "{off}");
             // the game takes every level from the file, none made again
-            let (t, _) = crate::gpu::load_gpu_bytes(&bytes, std::path::Path::new("x.dds"), crate::gpu::GpuOptions { bc: true, compress: false }).unwrap();
+            let (t, _) = crate::gpu::load_gpu_bytes(&bytes, std::path::Path::new("x.dds"), crate::gpu::GpuOptions { bc: true, ..Default::default() }).unwrap();
             assert_eq!(t.levels.len() as u32, crate::gpu::mip_count(8, 16));
             assert_eq!(t.format, if alpha == 255 { crate::gpu::PixelFormat::Bc1 } else { crate::gpu::PixelFormat::Bc7 });
         }
@@ -669,7 +669,7 @@ mod encode_tests {
         one[28..32].copy_from_slice(&1u32.to_le_bytes());
         one[8..12].copy_from_slice(&0x81007u32.to_le_bytes());
         one.truncate(148 + 8 * 16 / 16 * 16);
-        let (t, _) = crate::gpu::load_gpu_bytes(&one, std::path::Path::new("x.dds"), crate::gpu::GpuOptions { bc: true, compress: false }).unwrap();
+        let (t, _) = crate::gpu::load_gpu_bytes(&one, std::path::Path::new("x.dds"), crate::gpu::GpuOptions { bc: true, ..Default::default() }).unwrap();
         assert_eq!(t.format, crate::gpu::PixelFormat::Bc7);
         assert_eq!(t.levels.len() as u32, crate::gpu::mip_count(8, 16));
         // the next level is the picture's colour, not a misread of its blocks

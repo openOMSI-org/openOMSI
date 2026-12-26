@@ -180,59 +180,6 @@ fn a_note_becomes_a_notification_once_when_it_starts() {
     assert_eq!(list[0].kind, NoticeKind::Action);
 }
 
-/// The loading bar goes along the expected time evenly, never stands still or goes back,
-/// takes the real count when that is ahead, runs to its end in about a third of a second
-/// once the world is there, and then fades.
-#[test]
-fn the_loading_bar_follows_the_expected_time_and_fades() {
-    assert_eq!(time_progress(0.0), 0.0);
-    assert!((time_progress(1.0) - 0.92).abs() < 1e-6);
-    let mut prev = 0.0;
-    for k in 1..=60 {
-        let p = time_progress(k as f32 * 0.05);
-        assert!(p > prev && p < 0.98, "{k}: {p}");
-        prev = p;
-    }
-    // half the time: about half the bar
-    assert!((time_progress(0.5) - 0.53).abs() < 0.03);
-    // a load of 4 s expected, the count standing at none: the bar goes on evenly
-    let mut l = Loading {
-        expected: 4.0,
-        ..Default::default()
-    };
-    let mut shown = Vec::new();
-    for _ in 0..240 {
-        l.step(0.0, 1.0 / 60.0);
-        shown.push(l.shown());
-    }
-    assert!(shown.windows(2).all(|w| w[1] >= w[0]));
-    assert!(shown[119] > 0.4 && shown[119] < 0.65, "{}", shown[119]);
-    assert!(shown[239] > 0.8 && shown[239] <= 0.92, "{}", shown[239]);
-    // the count ahead of the time: the bar follows the count
-    l.step(0.97, 1.0);
-    assert!(l.shown() > 0.92);
-    // the world is there: the rest in about 0.35 s, then a moment, then the fade
-    l.finish();
-    let mut t = 0.0;
-    while l.shown() < 1.0 {
-        l.step(1.0, 1.0 / 60.0);
-        t += 1.0 / 60.0;
-    }
-    assert!(t < 0.4 + 1.0 / 60.0, "{t}");
-    assert_eq!(l.over_session(), Some(1.0));
-    for _ in 0..60 {
-        l.step(1.0, 1.0 / 60.0);
-    }
-    assert_eq!(l.over_session(), None);
-    // a map that needed no loading screen: nothing fades
-    let mut quiet = Loading::default();
-    quiet.finish();
-    assert_eq!(quiet.over_session(), None);
-    // the last three loads, averaged
-    assert_eq!(expected_of(&serde_json::json!([2.0, 4.0, 6.0])), Some(4.0));
-    assert_eq!(expected_of(&serde_json::json!([])), None);
-}
-
 #[test]
 fn centre_hud_moves_menu_controls_and_chat_hitboxes_together() {
     let mut ui = Ui::new().unwrap();
@@ -418,6 +365,29 @@ fn destinations_split_into_code_and_name() {
 }
 
 #[test]
+fn the_graphics_popup_buttons_answer_under_the_cursor() {
+    let rects: Vec<([f32; 4], Option<bool>)> = vec![
+        ([0.0, 0.0, 100.0, 40.0], None),
+        ([106.0, 0.0, 206.0, 40.0], Some(false)),
+        ([212.0, 0.0, 312.0, 40.0], Some(true)),
+    ];
+    assert_eq!(popup_choice_at(&rects, (50.0, 20.0)), Some(None));
+    assert_eq!(popup_choice_at(&rects, (150.0, 20.0)), Some(Some(false)));
+    assert_eq!(popup_choice_at(&rects, (260.0, 20.0)), Some(Some(true)));
+    assert_eq!(popup_choice_at(&rects, (103.0, 20.0)), None);
+    assert_eq!(popup_choice_at(&rects, (150.0, 60.0)), None);
+    assert_eq!(popup_choice_at(&[], (0.0, 0.0)), None);
+    // (the rects move with the panel, like every other hitbox)
+    let mut ui = Ui::new().unwrap();
+    ui.popup_rects = rects;
+    ui.shift_hitboxes(500.0);
+    assert_eq!(
+        popup_choice_at(&ui.popup_rects, (760.0, 20.0)),
+        Some(Some(true))
+    );
+}
+
+#[test]
 fn chat_filter_stars_out_swearing() {
     assert_ne!(
         filter_chat("you are a fucking idiot"),
@@ -427,4 +397,51 @@ fn chat_filter_stars_out_swearing() {
         filter_chat("next stop Rathaus Spandau"),
         "next stop Rathaus Spandau"
     );
+}
+
+/// With the interface moved to a part of the window (the 16:9 safe area, the centre screen)
+/// the volume slider of the MileZero card is where it is drawn.
+#[test]
+fn the_milezero_slider_moves_with_the_card() {
+    let mut ui = super::Ui::new().unwrap();
+    ui.mz.rect = Some([10.0, 0.0, 200.0, 90.0]);
+    ui.mz.volume = Some([20.0, 60.0, 120.0, 80.0]);
+    ui.shift_hitboxes(440.0);
+    assert_eq!(ui.mz.rect, Some([450.0, 0.0, 640.0, 90.0]));
+    assert_eq!(ui.mz.volume, Some([460.0, 60.0, 560.0, 80.0]));
+}
+
+#[test]
+fn a_tap_on_the_lesson_turns_or_folds_it() {
+    use super::LessonTap::*;
+    let mut ui = super::Ui::new().unwrap();
+    assert_eq!(ui.tutorial_tap(150.0, 60.0), None, "no lesson shown");
+    ui.tutorial_rects = [
+        Some([100.0, 50.0, 400.0, 250.0]),
+        Some([200.0, 50.0, 300.0, 90.0]),
+    ];
+    assert_eq!(ui.tutorial_tap(110.0, 60.0), Some(Back));
+    assert_eq!(ui.tutorial_tap(240.0, 200.0), Some(Back));
+    assert_eq!(ui.tutorial_tap(390.0, 60.0), Some(Next));
+    assert_eq!(ui.tutorial_tap(250.0, 60.0), Some(Fold));
+    assert_eq!(ui.tutorial_tap(390.0, 260.0), None, "under the card");
+    ui.shift_hitboxes(1000.0);
+    assert_eq!(ui.tutorial_tap(250.0, 60.0), None);
+    assert_eq!(ui.tutorial_tap(1250.0, 60.0), Some(Fold));
+}
+
+/// A kept width is the one measured, and each size and weight has its own.
+#[test]
+fn a_text_is_as_wide_the_second_time_it_is_measured() {
+    let text = super::TextCache::new().unwrap();
+    let measure = || {
+        [
+            text.width_raw("Krankenhaus", 14.0),
+            text.width_raw("Krankenhaus", 15.0),
+            text.width_bold("Krankenhaus", 14.0),
+        ]
+    };
+    let first = measure();
+    assert_eq!(first, measure());
+    assert!(first[0] < first[1] && first[0] < first[2], "{first:?}");
 }

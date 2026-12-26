@@ -39,10 +39,33 @@ pub(crate) struct MouseGrab {
     /// moved by putting it back (a graphics tablet's pen tells where it stands) never
     /// echoes, and every one of its reports was ignored - the wheel stood at full lock (#1945).
     stray: u8,
+    /// Where the cursor was reported when this side put it back in the middle (None when it
+    /// was caught or recentred from wherever it stood): a report from before the move lies
+    /// near there, the echo of the move near the middle.
+    warped_from: Option<(f32, f32)>,
     /// Where the system holds the cursor while it is locked (the middle it was put in):
     /// let go, the cursor is there - its reports go on from there.
     pub(crate) held_at: Option<(f32, f32)>,
+    /// A clear cursor that hides the kept one on Windows (`blank_cursor`).
+    pub(crate) blank: Option<winit::window::CustomCursor>,
+    /// The kept cursor shows `blank` now (the cursor's kind waits until it is let go).
+    pub(crate) blanked: bool,
 }
+
+/// A clear cursor of one pixel. Windows clips a hidden cursor held in the window to the one
+/// pixel in its middle (winit), and the kept cursor never moved, so nothing steered: it is
+/// hidden by this cursor instead, and confined to the whole window (#4633).
+#[cfg(windows)]
+pub(crate) fn blank_cursor(
+    event_loop: &winit::event_loop::ActiveEventLoop,
+) -> Option<winit::window::CustomCursor> {
+    let source = winit::window::CustomCursor::from_rgba(vec![0u8; 4], 1, 1, 0, 0).ok()?;
+    Some(event_loop.create_custom_cursor(source))
+}
+
+/// Reports in a row that are neither the echo of putting the cursor back nor nearer the
+/// middle after which it is put back again (the move or its echo was lost).
+const REWARP_AFTER: u8 = 3;
 
 /// A cursor event while the mouse steers.
 #[derive(Debug, PartialEq)]
@@ -86,15 +109,34 @@ impl MouseGrab {
         let outer = (x - centre.0).abs() > size.0 * 0.25 || (y - centre.1).abs() > size.1 * 0.25;
         let warping = self.mode == Some(GrabMode::Warp);
         if warping && self.warp_pending && outer {
-            self.stray = self.stray.saturating_add(1);
-            if self.stray > 60 {
-                self.warp_pending = false;
-                self.stray = 0;
-                self.at = Some((x, y));
-                self.last = Some((x, y));
-                return CursorStep::Absolute;
+            // The echo of the move to the middle comes with the hand's way since: at a low
+            // frame rate that way alone can reach the outer band (a quarter of the height is
+            // a short push on the pedals). Nearer the middle than the place the cursor left,
+            // it is the echo and counts; read as a report from before the move, every report
+            // after it was ignored and nothing put the cursor back - the steering cross stood
+            // still while the hand moved, until O was pressed.
+            let echo = self.warped_from.is_some_and(|(fx, fy)| {
+                (x - centre.0).hypot(y - centre.1) < (x - fx).hypot(y - fy)
+            });
+            if !echo {
+                self.stray = self.stray.saturating_add(1);
+                if self.stray > 60 {
+                    self.warp_pending = false;
+                    self.warped_from = None;
+                    self.stray = 0;
+                    self.at = Some((x, y));
+                    self.last = Some((x, y));
+                    return CursorStep::Absolute;
+                }
+                // (the move or its echo lost: put the cursor back again rather than wait
+                // for an echo that does not come; the way since it left is not counted)
+                if self.stray % REWARP_AFTER == 0 {
+                    self.last = Some(centre);
+                    self.warped_from = Some((x, y));
+                    return CursorStep::Moved { warp: true };
+                }
+                return CursorStep::Ignore;
             }
-            return CursorStep::Ignore;
         }
         self.warp_pending = false;
         self.stray = 0;
@@ -103,9 +145,11 @@ impl MouseGrab {
         if warping && outer {
             self.last = Some(centre);
             self.warp_pending = true;
+            self.warped_from = Some((x, y));
             CursorStep::Moved { warp: true }
         } else {
             self.last = Some((x, y));
+            self.warped_from = None;
             CursorStep::Moved { warp: false }
         }
     }
@@ -114,12 +158,14 @@ impl MouseGrab {
     pub(crate) fn pause(&mut self) {
         self.last = None;
         self.warp_pending = false;
+        self.warped_from = None;
     }
 
     /// Held (`mode`) with the cursor put at `centre` (None: it could not be moved).
     pub(crate) fn caught(&mut self, mode: GrabMode, centre: Option<(f32, f32)>) {
         self.mode = Some(mode);
         self.held_at = centre;
+        self.warped_from = None;
         if centre.is_some() {
             self.last = centre;
             self.warp_pending = mode == GrabMode::Warp;
@@ -135,6 +181,7 @@ impl MouseGrab {
     pub(crate) fn recentred(&mut self, centre: (f32, f32), moved: bool) {
         self.at = Some(centre);
         self.stray = 0;
+        self.warped_from = None;
         if moved {
             self.last = Some(centre);
             self.warp_pending = self.mode == Some(GrabMode::Warp);
@@ -173,6 +220,26 @@ impl MouseGrab {
 /// in tens of km/h - and less never: the pedals and the cursor's place keep the window.
 pub(crate) fn steer_reach(kmh: f32, sens: f32) -> f32 {
     ((kmh / 10.0).max(1.0) / sens.max(0.01)).max(1.0)
+}
+
+/// Whether the mouse's raw movement may steer (the cursor locked). Not on Windows: there the
+/// raw movement is the mouse's own counts, without the pointer speed and the "Enhance pointer
+/// precision" acceleration Windows gives the cursor, and Omsi.exe steers by the cursor - the
+/// same hand movement turned the wheel several times as far, a slow one most of all (#4633).
+/// winit locks the cursor on Windows too, so it is not asked to.
+const RAW_STEERS: bool = !cfg!(windows);
+
+/// How the cursor is held while the mouse steers: locked where `raw_steers` and the system
+/// `lock`s it, else kept in the window and put back in its middle when it could be moved
+/// there (`warped`), else left free.
+fn hold_mode(raw_steers: bool, lock: impl FnOnce() -> bool, warped: bool) -> GrabMode {
+    if raw_steers && lock() {
+        GrabMode::Locked
+    } else if warped {
+        GrabMode::Warp
+    } else {
+        GrabMode::Plain
+    }
 }
 
 impl App {
@@ -225,10 +292,12 @@ impl App {
             } else {
                 return;
             }
-            // (the cursor shows the four arrows where it stands; the steering's locked cursor
-            // stays hidden - it stands in the middle of the window, and the steering cross is
-            // the mouse's place meanwhile)
-            if self.input.look_lock == Some(true) {
+            // (the cursor shows the four arrows where it stands; the steering's held cursor
+            // stays hidden - it stands near the middle of the window, and the steering cross
+            // is the mouse's place meanwhile)
+            if self.input.look_lock == Some(true)
+                && self.input.mouse_grab.mode != Some(GrabMode::Warp)
+            {
                 win.set_cursor_visible(true);
                 self.set_cursor_kind(3);
             }
@@ -242,6 +311,13 @@ impl App {
                 if self.input.mouse_grab.mode == Some(GrabMode::Plain) && !self.settings.mouse_hold
                 {
                     self.confine_cursor();
+                }
+                // (the steering's kept cursor goes back in the window: the look's lock replaced
+                // its confinement)
+                if self.input.mouse_grab.mode == Some(GrabMode::Warp) {
+                    if let Some(win) = self.window.as_ref() {
+                        let _ = win.set_cursor_grab(winit::window::CursorGrabMode::Confined);
+                    }
                 }
             }
             Some(false) | None => {}
@@ -355,19 +431,24 @@ impl App {
                 centre.1 as f64,
             ))
             .is_ok();
-        let mode = if win
-            .set_cursor_grab(winit::window::CursorGrabMode::Locked)
-            .is_ok()
-        {
-            GrabMode::Locked
-        } else if warped {
+        let mode = hold_mode(
+            RAW_STEERS,
+            || {
+                win.set_cursor_grab(winit::window::CursorGrabMode::Locked)
+                    .is_ok()
+            },
+            warped,
+        );
+        if mode == GrabMode::Warp {
             let _ = win.set_cursor_grab(winit::window::CursorGrabMode::Confined);
-            GrabMode::Warp
-        } else {
-            GrabMode::Plain
-        };
-        if mode != GrabMode::Plain {
-            win.set_cursor_visible(false);
+        }
+        match (&g.blank, mode) {
+            (Some(blank), GrabMode::Warp) => {
+                win.set_cursor(blank.clone());
+                g.blanked = true;
+            }
+            (_, GrabMode::Plain) => {}
+            _ => win.set_cursor_visible(false),
         }
         g.caught(mode, warped.then_some(centre));
         log::info!("mouse steering: cursor held ({mode:?})");
@@ -380,6 +461,9 @@ impl App {
             return;
         };
         let _ = win.set_cursor_grab(winit::window::CursorGrabMode::None);
+        if std::mem::take(&mut self.input.mouse_grab.blanked) {
+            win.set_cursor(super::hover::cursor_icon(self.input.cursor_kind));
+        }
         if mode == GrabMode::Plain {
             return;
         }
@@ -443,6 +527,11 @@ impl App {
                 if let Some(win) = self.window.as_ref() {
                     let _ = win.set_cursor_grab(winit::window::CursorGrabMode::None);
                     win.set_cursor_visible(true);
+                    // (the clear cursor that hid the kept one goes: the free cursor is the
+                    // steering point now and nothing else draws it)
+                    if std::mem::take(&mut self.input.mouse_grab.blanked) {
+                        win.set_cursor(super::hover::cursor_icon(self.input.cursor_kind));
+                    }
                 }
                 self.input.mouse_grab.mode = Some(GrabMode::Plain);
                 log::info!(
@@ -494,9 +583,23 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{CursorStep, GrabMode, MouseGrab, steer_reach};
+    use super::{CursorStep, GrabMode, MouseGrab, RAW_STEERS, hold_mode, steer_reach};
 
     const SIZE: (f32, f32) = (1600.0, 900.0);
+
+    #[test]
+    fn windows_steers_by_the_cursor_not_the_raw_movement() {
+        // (#4633: the raw counts skip the pointer speed and its acceleration Omsi.exe steers by)
+        assert_eq!(RAW_STEERS, !cfg!(windows));
+        // not raw: the system is not even asked to lock the cursor
+        let no_lock = || -> bool { panic!("the cursor was locked") };
+        assert_eq!(hold_mode(false, no_lock, true), GrabMode::Warp);
+        assert_eq!(hold_mode(false, no_lock, false), GrabMode::Plain);
+        // raw: locked where the system can, else kept or left free as before
+        assert_eq!(hold_mode(true, || true, true), GrabMode::Locked);
+        assert_eq!(hold_mode(true, || false, true), GrabMode::Warp);
+        assert_eq!(hold_mode(true, || false, false), GrabMode::Plain);
+    }
 
     #[test]
     fn locked_movement_goes_on_past_the_window_edge_to_the_full_lock() {
@@ -560,12 +663,97 @@ mod tests {
         let reports: Vec<CursorStep> = (0..62)
             .map(|_| g.cursor_at(1500.0, 450.0, (800.0, 450.0), SIZE))
             .collect();
+        // (put back again every third report, in case the move was lost: the pen stays)
         assert_eq!(
             reports.iter().filter(|r| **r == CursorStep::Ignore).count(),
-            60
+            40
+        );
+        assert_eq!(
+            reports[..60]
+                .iter()
+                .filter(|r| **r == CursorStep::Moved { warp: true })
+                .count(),
+            20
         );
         assert_eq!(reports[60], CursorStep::Absolute);
         assert_eq!(g.at, Some((1500.0, 450.0)));
+    }
+
+    /// At a low frame rate the echo of putting the cursor back comes with the hand's way
+    /// since, already in the outer band (a push up to the throttle). It counts from the
+    /// middle and the cursor is put back again: it was taken for a report from before the
+    /// move, and every report after it was ignored - the steering cross stood still.
+    #[test]
+    fn an_echo_that_comes_back_out_in_the_outer_band_still_steers() {
+        let centre = (800.0, 450.0);
+        let mut g = MouseGrab::default();
+        g.caught(GrabMode::Warp, Some(centre));
+        g.at = Some(centre);
+        assert_eq!(
+            g.cursor_at(centre.0, centre.1, centre, SIZE),
+            CursorStep::Moved { warp: false }
+        );
+        // up into the outer band: counted, put back
+        assert_eq!(
+            g.cursor_at(800.0, 200.0, centre, SIZE),
+            CursorStep::Moved { warp: true }
+        );
+        assert_eq!(g.at, Some((800.0, 200.0)));
+        // a report from before the move (a little further up): no movement
+        assert_eq!(g.cursor_at(800.0, 190.0, centre, SIZE), CursorStep::Ignore);
+        // the echo with the way since: 300 px down from the middle, out in the band again
+        assert_eq!(
+            g.cursor_at(800.0, 750.0, centre, SIZE),
+            CursorStep::Moved { warp: true }
+        );
+        assert_eq!(g.at, Some((800.0, 500.0)));
+        // the next echo far from the middle again, next to where the cursor was put back
+        // from: it cannot be told from a report from before the move, but the cursor is put
+        // back within a few reports - the steering never stands still for good
+        let steps: Vec<CursorStep> = (0..3)
+            .map(|_| g.cursor_at(800.0, 760.0, centre, SIZE))
+            .collect();
+        assert!(
+            steps.contains(&CursorStep::Moved { warp: true }),
+            "{steps:?}"
+        );
+        // and a push nearer the middle than that counts at once
+        assert_eq!(
+            g.cursor_at(800.0, 600.0, centre, SIZE),
+            CursorStep::Moved { warp: false }
+        );
+        assert_eq!(g.at, Some((800.0, 650.0)));
+    }
+
+    /// A move to the middle that the system lost (or whose echo it dropped): the cursor
+    /// stays out in the band and is put back again after a few reports, instead of every
+    /// report being ignored until O is pressed.
+    #[test]
+    fn a_lost_move_to_the_middle_is_made_again() {
+        let centre = (800.0, 450.0);
+        let mut g = MouseGrab::default();
+        g.caught(GrabMode::Warp, Some(centre));
+        g.at = Some(centre);
+        g.cursor_at(centre.0, centre.1, centre, SIZE);
+        assert_eq!(
+            g.cursor_at(1250.0, 450.0, centre, SIZE),
+            CursorStep::Moved { warp: true }
+        );
+        // the cursor still out there, moving on a little
+        assert_eq!(g.cursor_at(1255.0, 450.0, centre, SIZE), CursorStep::Ignore);
+        assert_eq!(g.cursor_at(1260.0, 450.0, centre, SIZE), CursorStep::Ignore);
+        assert_eq!(
+            g.cursor_at(1265.0, 450.0, centre, SIZE),
+            CursorStep::Moved { warp: true }
+        );
+        // (the way it went meanwhile is not counted twice)
+        assert_eq!(g.at, Some((1250.0, 450.0)));
+        // this time the echo comes: steering goes on from the middle
+        assert_eq!(
+            g.cursor_at(850.0, 450.0, centre, SIZE),
+            CursorStep::Moved { warp: false }
+        );
+        assert_eq!(g.at, Some((1300.0, 450.0)));
     }
 
     /// Switching mouse steering off and on again leaves the cursor at the pedal it held.

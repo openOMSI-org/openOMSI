@@ -1,0 +1,4 @@
+wheel.png, gas.png and brake.png: cut from "SteeringWheel 02" and "Car Pedals 01"
+by looneybits (https://opengameart.org/content/steeringwheel-02,
+https://opengameart.org/content/car-pedals-01), released under CC0 1.0
+(public domain dedication, https://creativecommons.org/publicdomain/zero/1.0/).

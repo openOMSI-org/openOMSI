@@ -127,11 +127,9 @@ pub fn trust_cache_dir() {
 }
 
 fn cache_dir() -> Result<PathBuf> {
-    let home = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .ok_or_else(|| anyhow!("cannot locate the openOMSI user data folder"))?;
-    let dir = home.join(".openomsi").join("cache").join("schedules");
+    let dir = omsi_cfg::folders::cache_dir()
+        .ok_or_else(|| anyhow!("cannot locate the openOMSI user data folder"))?
+        .join("schedules");
     // (the bus is handed the sheet by its full path, outside the content folders)
     omsi_texture::trust_generated_dir(&dir);
     Ok(dir)
@@ -350,12 +348,11 @@ fn paper_content(
             Vec::new(),
         );
     };
-    let line = if trip.line.trim().is_empty() {
-        duty_line.trim()
-    } else {
-        trip.line.trim()
-    };
-    let title = format!("{line} - {} - {}", trip.terminus.trim(), duty_tour.trim());
+    let title = [trip.line.trim(), trip.terminus.trim(), duty_tour.trim()]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" - ");
 
     let mut rows = Vec::new();
     let Some(last) = trip.stops.len().checked_sub(1) else {
@@ -602,6 +599,17 @@ mod tests {
         };
         let (_, rows) = paper_content("76", "1", &[current, next], 0, ("Arrival ", "Depart. "));
         assert_eq!(rows.last().map(|r| r.time.as_str()), Some("12:10"));
+
+        let depot = PlannedTrip {
+            line: String::new(),
+            terminus: "Betriebsfahrt".into(),
+            departure: 0.0,
+            end: 0.0,
+            name: "depot".into(),
+            stops: Vec::new(),
+        };
+        let (title, _) = paper_content("13N", "1", &[depot], 0, ("Arrival ", "Depart. "));
+        assert_eq!(title, "Betriebsfahrt - 1");
     }
 
     #[test]

@@ -49,7 +49,8 @@ const TROLLEY: Color = Color::rgba(46, 184, 92, 1.0);
 const TRANSIT: Color = Color::rgba(52, 168, 83, 1.0);
 const TRANSIT_TEXT: Color = Color::rgba(80, 200, 110, 1.0);
 const BUS: Color = Color::rgba(226, 58, 52, 1.0);
-const TRAM: Color = Color::rgba(240, 190, 30, 1.0);
+const TRAM: Color = Color::rgba(226, 58, 52, 1.0);
+const TRAM_TEXT: Color = Color::rgba(255, 130, 120, 1.0);
 
 /// The other players of a LAN session or server: an arrow the way they face, with their name.
 const PLAYER: Color = Color::rgba(190, 96, 255, 1.0);
@@ -86,8 +87,9 @@ fn traffic_kind(c: &omsi_sim::ai_traffic::model::AiCar) -> (Color, Option<String
     (color, line)
 }
 /// The public transport's mark, as the city transport maps draw it: a green drop with a bus
-/// in it, its point the way the vehicle heads (`dir`, on the screen), and the line beside it
-/// in green on a dark tag where there is room (`taken`: what is drawn there already).
+/// in it (a red one with a tram for a tram), its point the way the vehicle heads (`dir`, on
+/// the screen), and the line beside it on a dark tag where there is room (`taken`: what is
+/// drawn there already).
 #[allow(clippy::too_many_arguments)]
 fn transit_drop(
     ui: &mut Painter,
@@ -96,6 +98,7 @@ fn transit_drop(
     p: Vec2,
     dir: Vec2,
     line: Option<&str>,
+    tram: bool,
     s: f32,
     taken: &mut Vec<Rect>,
     pal: &style::Palette,
@@ -116,8 +119,13 @@ fn transit_drop(
         pts
     };
     ui.convex(&drop(r + 1.6 * s), Color::rgba(255, 255, 255, 0.95));
-    ui.convex(&drop(r), TRANSIT);
-    ui.icon(atlas, "directions_bus", p, 11.5 * s, Color::WHITE);
+    let (fill, ink, icon) = if tram {
+        (TRAM, TRAM_TEXT, "tram")
+    } else {
+        (TRANSIT, TRANSIT_TEXT, "directions_bus")
+    };
+    ui.convex(&drop(r), fill);
+    ui.icon(atlas, icon, p, 11.5 * s, Color::WHITE);
     taken.push(Rect::new(p.x - r, p.y - r, 2.0 * r, 2.0 * r));
     let Some(line) = line.map(str::trim).filter(|l| !l.is_empty()) else {
         return;
@@ -140,16 +148,7 @@ fn transit_drop(
         }
         taken.push(tag);
         ui.rounded(tag, 4.0 * s, pal.card);
-        ui.text_in(
-            atlas,
-            fonts,
-            &l,
-            px,
-            Weight::Bold,
-            tag,
-            Align::Center,
-            TRANSIT_TEXT,
-        );
+        ui.text_in(atlas, fonts, &l, px, Weight::Bold, tag, Align::Center, ink);
         return;
     }
 }
@@ -157,12 +156,6 @@ fn transit_drop(
 const ON_TIME: Color = Color::rgba(110, 200, 120, 1.0);
 const WARN: Color = Color::rgba(235, 170, 60, 1.0);
 const STOP_REQUEST: Color = Color::hex(0xF0A030);
-
-pub fn stop_requested(vehicle: &omsi_sim::vehicle::VehicleInstance) -> bool {
-    ["haltewunsch", "haltewunschlampe"]
-        .iter()
-        .any(|name| vehicle.var(name).is_some_and(|v| v > 0.5))
-}
 
 fn stop_request_icon(
     ui: &mut Painter,
@@ -249,6 +242,7 @@ pub struct NavFrame<'a> {
     /// is held to 480 px, as before.
     pub follow_window: bool,
     pub dt: f32,
+    pub paused: bool,
     /// Where the information bar is (`ui::Ui::info_rect`): a navigator along the top keeps
     /// below it.
     pub info_rect: Option<[f32; 4]>,
@@ -303,6 +297,8 @@ struct Route {
     note: f32,
     /// Bumped whenever `lanes` or `progress` change (the cached route mesh).
     version: u64,
+    /// Bumped only when `lanes` itself is replaced (not on normal `progress` advances).
+    path_version: u64,
     /// `lanes` is a way to the next stop found by the navigator itself (the trip's own
     /// route is not there yet: its tiles still load); the trip's replaces it.
     provisional: bool,
@@ -372,6 +368,9 @@ pub struct Navigator {
     /// room the window leaves it across and down (`navigator_corner = at x,y`); None: the
     /// corner.
     pub at: Option<[f32; 2]>,
+    /// Dragged in this session: a phone's buttons round the top right corner otherwise
+    /// keep it there, whatever place was saved under its old layout.
+    dragged: bool,
     /// A press on the navigator: where it was (cursor and the panel's top-left) and whether
     /// it has moved far enough to be a drag rather than a click.
     panel_drag: Option<([f32; 2], [f32; 2], bool)>,
@@ -403,7 +402,10 @@ pub struct Navigator {
             Network,
             HashMap<i64, DVec3>,
             Streets,
-            Option<omsi_map::package::Package>,
+            (
+                Option<omsi_map::package::Package>,
+                Option<omsi_map::package::Package>,
+            ),
             NameHints,
         )>,
     >,
@@ -421,11 +423,15 @@ pub struct Navigator {
     entries: Vec<destination::EntryMarker>,
     route_mesh_history: [Option<(
         (u64, u64, DVec2, usize, u64, f32),
-        std::sync::Arc<[omsi_ui::paint::Vertex]>,
+        Vec<omsi_ui::paint::Vertex>,
         u32,
     )>; 2],
     route_mesh_generation: [u64; 2],
     route_mesh_uploaded: Option<(usize, u64)>,
+    /// The last picture's shapes, kept for their room.
+    painter: Painter,
+    /// The street lane the bus is on, where and in which networks it was looked for.
+    bus_lane: Option<(DVec3, (u64, u64), Option<usize>)>,
     completed_stops: Vec<NavStop>,
     trip_completed: bool,
     /// Per lane of the traffic: how congested it is (0 free … 1 standing), smoothed.
@@ -455,9 +461,15 @@ pub struct Navigator {
     /// The other (AI) vehicles are drawn on the maps (the `nav_ai` setting).
     pub show_ai: bool,
     pub show_cars: bool,
+    /// The timetable's buses all over the map on the city map, not only the traffic's near
+    /// the bus (the `nav_ai_all` setting, #3082).
+    pub show_ai_all: bool,
     /// The map's own surface (`Maps/<Map>/openomsi-realmap`), once read, and a number that changes
     /// when it arrives (the meshes are built again).
     surface: Option<std::sync::Arc<omsi_map::package::Package>>,
+    /// The lines panel's lines read from the map's timetable, where the package has none or
+    /// there is no package (`timetable_lines`, #3005).
+    timetable_lines: Option<std::sync::Arc<omsi_map::package::Package>>,
     surface_version: u64,
     /// The surface is drawn (the `nav_surface` setting).
     pub show_surface: bool,
@@ -536,6 +548,7 @@ pub struct Navigator {
     first: bool,
     screen: Option<Screen>,
     screen_state: screen::ScreenState,
+    live_prediction: live_prediction::LivePredictionState,
 }
 
 /// Screen position of a world point (relative to the anchor) in target pixels.
@@ -571,7 +584,7 @@ fn draw_every(now: u32, frame_dt: f32) -> u32 {
     if ideal > n - 1.0 - 0.08 && ideal <= n + 0.08 {
         return now;
     }
-    (ideal.ceil() as u32).clamp(1, 4)
+    (ideal.ceil() as u32).clamp(1, 8)
 }
 
 const MAX_ZOOM: f64 = 320.0;
@@ -631,6 +644,7 @@ impl Navigator {
             opacity: opacity.clamp(0.2, 1.0),
             corner: corner.to_string(),
             at: placed_at(corner),
+            dragged: false,
             panel_drag: None,
             panel_room: [0.0; 2],
             city: CityMap::default(),
@@ -658,6 +672,8 @@ impl Navigator {
             route_mesh_history: [None, None],
             route_mesh_generation: [0; 2],
             route_mesh_uploaded: None,
+            painter: Painter::new(),
+            bus_lane: None,
             completed_stops: Vec::new(),
             trip_completed: false,
             congestion: HashMap::new(),
@@ -676,7 +692,9 @@ impl Navigator {
             remote_pic: Default::default(),
             show_ai: true,
             show_cars: true,
+            show_ai_all: true,
             surface: None,
+            timetable_lines: None,
             surface_version: 0,
             show_surface: true,
             show_contours: false,
@@ -719,6 +737,7 @@ impl Navigator {
             first: true,
             screen: None,
             screen_state: Default::default(),
+            live_prediction: Default::default(),
         }
     }
 
@@ -737,6 +756,13 @@ impl Navigator {
                 // (the map's package: Maps/<Map>/openomsi-realmap, if it has one)
                 let surface = omsi_map::package::Package::open(&world.map_dir);
                 let m = world.navigation_map();
+                let lines = (surface.as_ref().is_none_or(|s| s.lines().is_empty()))
+                    .then(|| {
+                        timetable_lines::timetable_package(&world.map_dir, |id| {
+                            m.places.get(&id).copied()
+                        })
+                    })
+                    .flatten();
                 let mut net = Network {
                     lanes: m.lanes,
                     ..Default::default()
@@ -745,7 +771,7 @@ impl Navigator {
                 confirm_road_surfaces(&mut net, &m.road_surfaces);
                 probe_lanes(&net);
                 let streets = build_streets(&net, &m.signs, &m.names);
-                let _ = tx.send((net, m.places, streets, surface, (m.signs, m.names)));
+                let _ = tx.send((net, m.places, streets, (surface, lines), (m.signs, m.names)));
             })
             .ok();
         self.building = Some(rx);
@@ -912,6 +938,7 @@ impl Navigator {
             r.off_for = 0.0;
         }
         r.version += 1;
+        r.path_version += 1;
     }
 
     /// No duty: nothing to follow.
@@ -922,8 +949,59 @@ impl Navigator {
         if !r.key.is_empty() || !r.lanes.is_empty() {
             *r = Route {
                 version: r.version + 1,
+                path_version: r.path_version + 1,
                 ..Route::default()
             };
+        }
+    }
+
+    /// Advance, draw into the texture and put it on the screen.
+    fn poll_map_jobs(&mut self) {
+        if let Some(rx) = self.building.as_ref() {
+            match rx.try_recv() {
+                Ok((net, pos, streets, (surface, lines), hints)) => {
+                    self.name_hints = hints;
+                    log::info!(
+                        "navigator: the map's road network is there ({} lanes, {} streets named)",
+                        net.lanes.len(),
+                        streets.names.len()
+                    );
+                    self.streets = Some(std::sync::Arc::new(streets));
+                    self.set_surface(surface);
+                    self.timetable_lines = lines.map(std::sync::Arc::new);
+                    self.surface_version += 1;
+                    self.global = Some(std::sync::Arc::new(net));
+                    self.stop_pos = std::sync::Arc::new(pos);
+                    self.global_version += 1;
+                    self.building = None;
+                    // routes and roads again on the whole map
+                    self.roads = None;
+                    self.reset_navigation_network();
+                    self.route_mesh_history = [None, None];
+                    self.route_mesh_uploaded = None;
+                    self.route_jam.clear();
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) if self.streets.is_none() => {
+                    self.streets = Some(std::sync::Arc::new(Streets {
+                        names: Vec::new(),
+                        of_lane: Vec::new(),
+                        labels: Vec::new(),
+                    }));
+                }
+                Err(_) => {}
+            }
+        }
+        if let Some(rx) = self.layers_rx.as_ref() {
+            if let Ok(m) = rx.try_recv() {
+                log::info!(
+                    "navigator: the map's layers are there ({} houses, {} trees)",
+                    m.layers.buildings.len(),
+                    m.layers.trees.len()
+                );
+                self.map_data = Some(std::sync::Arc::new(m));
+                self.map_version += 1;
+                self.layers_rx = None;
+            }
         }
     }
 
@@ -968,7 +1046,11 @@ impl Navigator {
             && self.shown < 0.01
             && !self.screen_wants_frame()
         {
-            self.invalidate_next_stop_distance();
+            if self.live_prediction.enabled {
+                self.frame_live_prediction_only(f);
+            } else {
+                self.invalidate_next_stop_distance();
+            }
             return;
         }
         let target = if self.enabled { 1.0 } else { 0.0 };
@@ -979,50 +1061,7 @@ impl Navigator {
         self.time += f.dt;
         self.date = f.date;
         self.day_clock = (f.time, f.weekday);
-        if let Some(rx) = self.building.as_ref() {
-            match rx.try_recv() {
-                Ok((net, pos, streets, surface, hints)) => {
-                    self.name_hints = hints;
-                    log::info!(
-                        "navigator: the map's road network is there ({} lanes, {} streets named)",
-                        net.lanes.len(),
-                        streets.names.len()
-                    );
-                    self.streets = Some(std::sync::Arc::new(streets));
-                    self.set_surface(surface);
-                    self.global = Some(std::sync::Arc::new(net));
-                    self.stop_pos = std::sync::Arc::new(pos);
-                    self.global_version += 1;
-                    self.building = None;
-                    // routes and roads again on the whole map
-                    self.roads = None;
-                    self.reset_navigation_network();
-                    self.route_mesh_history = [None, None];
-                    self.route_mesh_uploaded = None;
-                    self.route_jam.clear();
-                }
-                Err(std::sync::mpsc::TryRecvError::Disconnected) if self.streets.is_none() => {
-                    self.streets = Some(std::sync::Arc::new(Streets {
-                        names: Vec::new(),
-                        of_lane: Vec::new(),
-                        labels: Vec::new(),
-                    }));
-                }
-                Err(_) => {}
-            }
-        }
-        if let Some(rx) = self.layers_rx.as_ref() {
-            if let Ok(m) = rx.try_recv() {
-                log::info!(
-                    "navigator: the map's layers are there ({} houses, {} trees)",
-                    m.layers.buildings.len(),
-                    m.layers.trees.len()
-                );
-                self.map_data = Some(std::sync::Arc::new(m));
-                self.map_version += 1;
-                self.layers_rx = None;
-            }
-        }
+        self.poll_map_jobs();
         // stops whose tiles are not loaded: their place from the map
         if omsi_cfg::flags::OMSI_DEBUG_NAV.is_set() && self.time < 0.15 {
             log::info!(
@@ -1095,6 +1134,7 @@ impl Navigator {
             );
         }
         self.update_congestion(f);
+        self.update_live_prediction(f);
         self.update_drawn_cars(f);
         self.poll_road_job();
         // camera: zoomed out with speed, turned with the bus (both eased)
@@ -1167,7 +1207,9 @@ impl Navigator {
             base.min(480.0)
         };
         // (the widget's own size on top: `nav_size`, dragged at its corner)
-        let pw = (base * f.ui_scale * self.size.clamp(0.6, 2.0))
+        // (a phone's a little smaller: it sits over the windscreen)
+        let touch_size = if f.touch { 0.85 } else { 1.0 };
+        let pw = (base * f.ui_scale * self.size.clamp(0.6, 2.0) * touch_size)
             .min((sh * 0.7).max(300.0) * self.size.clamp(1.0, 2.0))
             .min(sw * 0.92)
             .round();
@@ -1354,6 +1396,7 @@ impl<'a> NavFrame<'a> {
             ui_scale: self.ui_scale,
             follow_window: self.follow_window,
             dt: self.dt,
+            paused: self.paused,
             stop_requested: self.stop_requested,
             info_rect: self.info_rect,
             touch_gap: self.touch_gap,
@@ -1369,6 +1412,7 @@ mod orient;
 mod place;
 mod relief;
 mod surface;
+mod timetable_lines;
 pub use omsi_mapdraw as mapmesh;
 pub use omsi_mapdraw::style;
 mod panel;
@@ -1379,6 +1423,7 @@ pub use duty::duty_parts;
 mod build;
 mod follow;
 mod live;
+mod live_prediction;
 pub use build::{Built, MapGround};
 mod city_map;
 mod cull;

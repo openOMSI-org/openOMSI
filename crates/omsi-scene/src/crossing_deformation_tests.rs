@@ -128,6 +128,16 @@ fn staged(path: PathBuf, ot: Arc<ObjectType>, pose: Pose) -> StagedTile {
     }
 }
 
+fn ground_covers(p: &Prepared, x: f32, y: f32) -> bool {
+    let mesh = p.terrain.as_ref().unwrap();
+    let mut faces = omsi_geometry::DriveGrid::default();
+    for t in mesh.indices.chunks_exact(3) {
+        faces.push_ground([t[0], t[1], t[2]].map(|i| mesh.positions[i as usize]));
+    }
+    faces.build(tile_size() as f32);
+    faces.probe(x, y, f32::MAX).below.is_some()
+}
+
 #[test]
 fn aligned_ditch_preparation_keeps_a_solid_floor_without_an_alpha_hole() {
     let fixture = Fixture::new();
@@ -154,8 +164,8 @@ fn aligned_ditch_preparation_keeps_a_solid_floor_without_an_alpha_hole() {
             "an aligned ditch must not punch a raster hole in its solid backing"
         );
         assert!(
-            p.hole_walls.is_empty(),
-            "the shoulders are ground geometry, not vertical walls"
+            ground_covers(p, 44.0, 50.0),
+            "the shoulders are ground geometry"
         );
         // Inject a fitting error at the production result handler. The original
         // outline must still cut the saved ground, including a neighboring tile.
@@ -657,7 +667,6 @@ fn aligned_overhead_only_spline_keeps_saved_ground() {
     assert_eq!(actual.indices, expected.indices);
     assert_eq!(actual.normals, expected.normals);
     assert!(prepared[0].cut.is_none());
-    assert!(prepared[0].hole_walls.is_empty());
 }
 
 #[test]
@@ -674,7 +683,7 @@ fn aligned_spline_with_its_own_terrain_hole_profile_keeps_the_hole() {
     let p = &prepared[0];
     assert!(!p.splines.is_empty());
     assert!(
-        p.cut.is_some(),
+        !ground_covers(p, 40.0, 50.0) && ground_covers(p, 48.0, 50.0),
         "a [terrainholeprofile] cuts the ground away, as in Omsi.exe"
     );
 }
@@ -693,7 +702,7 @@ fn aligned_spline_drawn_with_alpha_textures_keeps_its_hole() {
     let p = &prepared[0];
     assert!(!p.splines.is_empty());
     assert!(
-        p.cut.is_some(),
+        !ground_covers(p, 40.0, 50.0) && ground_covers(p, 48.0, 50.0),
         "an aligned box cut drawn with alpha textures still cuts the ground"
     );
 }
@@ -811,4 +820,254 @@ fn editor_only_surface_with_a_render_mesh_stays_hidden() {
         prepared[0].objects.is_empty(),
         "an editor-only surface with a render mesh must not be placed"
     );
+}
+
+/// A bridge deck high over the ground under it (London Bridge over the Thames) is
+/// draped by its `[crossing_heightdeformation]` as one lying on the ground is: Omsi.exe
+/// does it in the object's own frame, wherever the map puts the object (#961).
+#[test]
+fn a_crossing_far_over_the_ground_is_draped_by_its_height_field() {
+    let dir = std::env::temp_dir().join(format!("openomsi-deck-warp-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("global.cfg"), "[name]\nDeck\n").unwrap();
+    std::fs::write(
+        dir.join("deck.sco"),
+        "[surface]\n[mesh]\ndeck.x\n[crossing_heightdeformation]\ndeck_def.x\n",
+    )
+    .unwrap();
+    // a 10 m square deck at 0, and its field 1 m higher at the far end (y up in a .x)
+    let quad = |name: &str, far: f32| {
+        format!(
+            "xof 0303txt 0032\nMesh {name} {{\n 4;\n 0;0;0;,\n 10;0;0;,\n 10;{far};10;,\n 0;{far};10;;\n 2;\n 3;0,2,1;,\n 3;0,3,2;;\n}}\n"
+        )
+    };
+    std::fs::write(dir.join("deck.x"), quad("deck", 0.0)).unwrap();
+    std::fs::write(dir.join("deck_def.x"), quad("field", 1.0)).unwrap();
+    let world = World::open(&dir, &dir.join("global.cfg"), 20261001).unwrap();
+    let ot = world.object_type("deck.sco").expect("the deck loads");
+    assert!(ot.deform.is_some());
+    let staged = |z: f64| StagedTile {
+        tx: 0,
+        ty: 0,
+        origin: DVec3::ZERO,
+        path: dir.join("tile_0_0.map"),
+        base_terrain: Terrain::flat(),
+        align: Vec::new(),
+        hole_rims: Vec::new(),
+        water: None,
+        bakes_light_map: false,
+        splines: Vec::new(),
+        meshes: Mutex::new(Some(Vec::new())),
+        drive: Vec::new(),
+        lanes: Mutex::new(Vec::new()),
+        street_points: Vec::new(),
+        sound_lines: Vec::new(),
+        objects: vec![StagedObject {
+            ot: ot.clone(),
+            id: 1,
+            place: Placement::Ground {
+                x: 100.0,
+                y: 100.0,
+                z,
+                rot: [0.0; 3],
+            },
+            rules: Vec::new(),
+            extra: Vec::new(),
+            lamp_parent: None,
+            parked: false,
+            map_object: true,
+            instance: 0,
+            key: 1,
+        }],
+        anchors: Vec::new(),
+        counts: LoadStats::default(),
+        resolved: std::sync::OnceLock::new(),
+    };
+    // On the ground and 20 m over it, alike. A tile loaded again shares the same model
+    // deformation rather than cloning and warping every vertex for every placement.
+    let shared = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..8)
+            .map(|_| scope.spawn(|| ot.deformed_meshes().unwrap()))
+            .collect();
+        workers
+            .into_iter()
+            .map(|w| w.join().unwrap())
+            .collect::<Vec<_>>()
+    });
+    assert!(shared.iter().all(|mesh| Arc::ptr_eq(mesh, &shared[0])));
+    // Deforming a shared copy must leave the original type's mesh unchanged.
+    assert!(ot.meshes[0].0.positions.iter().all(|p| p.z.abs() < 1e-6));
+    for z in [0.0, 20.0] {
+        let src: HashMap<(i32, i32), Arc<StagedTile>> =
+            [((0, 0), Arc::new(staged(z)))].into_iter().collect();
+        let warped = world.warp_crossings(&src[&(0, 0)], &src);
+        let deck = warped
+            .get(&0)
+            .unwrap_or_else(|| panic!("the deck {z} m over the ground is draped"));
+        assert!(Arc::ptr_eq(&shared[0], deck));
+        let top = deck[0]
+            .positions
+            .iter()
+            .map(|p| p.z)
+            .fold(f32::MIN, f32::max);
+        assert!(
+            (top - 1.0).abs() < 1e-3,
+            "its far end is raised by the field: {top}"
+        );
+    }
+    // A flat field does not retain a second copy of an unchanged model.
+    std::fs::write(dir.join("flat_def.x"), quad("flat", 0.0)).unwrap();
+    std::fs::write(
+        dir.join("flat.sco"),
+        "[surface]\n[mesh]\ndeck.x\n[crossing_heightdeformation]\nflat_def.x\n",
+    )
+    .unwrap();
+    let flat = world.object_type("flat.sco").unwrap();
+    assert!(flat.deformed_meshes().is_none());
+    assert!(matches!(flat.crossing_meshes.get(), Some(None)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_ground_stops_the_outside_camera_without_object_collisions() {
+    let fixture = Fixture::new();
+    fixture.write("global.cfg", "[name]\nFlat\n[map]\n0\n0\ntile_0_0.map\n");
+    let world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
+    world.data.update(|d| {
+        std::sync::Arc::make_mut(&mut d.ground)
+            .terrains
+            .insert((0, 0), std::sync::Arc::new(omsi_map::Terrain::flat()))
+    });
+    let pivot = glam::DVec3::new(100.0, 100.0, 1.5);
+    let back = glam::DVec3::new(0.0, -1.0, -0.3).normalize();
+    let right = glam::DVec3::X;
+    let skim = crate::camera_arm::over_ground(&world, pivot, back, 18.0);
+    let level = glam::DVec3::new(0.0, -1.0, 0.3).normalize();
+    assert_eq!(
+        crate::camera_arm::over_ground(&world, pivot, level, 18.0),
+        level
+    );
+    for (back, objects) in [(back, false), (back, true), (skim, false), (skim, true)] {
+        let free = crate::camera_arm::free_length(
+            &world,
+            pivot,
+            back,
+            right,
+            back.cross(right),
+            18.0,
+            objects,
+        );
+        let eye = pivot + back * free;
+        assert!(eye.z > 0.5, "objects {objects}: {eye}");
+        assert_eq!(free > 17.99, back == skim, "objects {objects}: {free}");
+    }
+}
+
+#[test]
+fn the_outside_camera_follows_a_slope() {
+    let fixture = Fixture::new();
+    fixture.write("global.cfg", "[name]\nSlope\n[map]\n0\n0\ntile_0_0.map\n");
+    let world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
+    // 15 % down towards the north
+    let mut slope = Terrain::flat();
+    let side = slope.cells + 1;
+    let step = 300.0 / slope.cells as f32;
+    for (i, h) in slope.heights.iter_mut().enumerate() {
+        *h = 45.0 - 0.15 * step * (i / side) as f32;
+    }
+    world.data.update(|d| {
+        Arc::make_mut(&mut d.ground)
+            .terrains
+            .insert((0, 0), Arc::new(slope))
+    });
+    let ground = |p: DVec3| world.ground_height(p.x, p.y).unwrap();
+    let pivot = DVec3::new(100.0, 100.0, 0.0);
+    let pivot = pivot.with_z(ground(pivot) + 1.5);
+    for (north, drop) in [(-1.0, 0.0), (-1.0, -0.3), (1.0, -0.3)] {
+        let back = DVec3::new(0.0, north, drop).normalize();
+        let raised = crate::camera_arm::over_ground(&world, pivot, back, 18.0);
+        let up = raised.cross(DVec3::X).normalize();
+        for objects in [false, true] {
+            let free =
+                crate::camera_arm::free_length(&world, pivot, raised, DVec3::X, up, 18.0, objects);
+            let eye = pivot + raised * free;
+            let over = eye.z - ground(eye);
+            assert!(free > 17.99, "north {north}, drop {drop}: {free}");
+            assert!(
+                (0.6..1.2).contains(&over),
+                "north {north}, drop {drop}: {over}"
+            );
+        }
+    }
+    let downhill = DVec3::new(0.0, 1.0, 0.0);
+    assert_eq!(
+        crate::camera_arm::over_ground(&world, pivot, downhill, 18.0),
+        downhill
+    );
+}
+
+#[test]
+fn the_outside_camera_keeps_to_its_own_side_of_a_bridge() {
+    let fixture = Fixture::new();
+    fixture.write("global.cfg", "[name]\nBridge\n[map]\n0\n0\ntile_0_0.map\n");
+    fixture.write(
+        "deck.sco",
+        "[onlyeditor]\n[surface]\n[collision_mesh]\ndeck.x\n",
+    );
+    fixture.write("deck.x", &strip(&[(0.0, 6.0), (40.0, 6.0)]));
+    fixture.write(
+        "tile_0_0.map",
+        "[version]\n14\n[object]\n0\ndeck.sco\n1\n100\n100\n0\n0\n0\n0\n0\n\n",
+    );
+    let world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
+    let (prepared, _) = world.prepare_tiles(&[(0, 0, fixture.0.join("tile_0_0.map"))]);
+    assert_eq!(prepared.len(), 1);
+    let back = DVec3::new(0.0, -1.0, -0.3).normalize();
+    // under the deck, coming out from under it, going in under it, and on it
+    for (y, floor) in [(130.0, 0.0), (110.0, 0.0), (150.0, 0.0), (130.0, 6.0)] {
+        let pivot = DVec3::new(100.0, y, floor + 1.5);
+        let raised = crate::camera_arm::over_ground(&world, pivot, back, 18.0);
+        let eye = pivot + raised * 18.0;
+        assert!(
+            (0.6..1.2).contains(&(eye.z - floor)),
+            "from y {y} over {floor}: {eye}"
+        );
+    }
+}
+
+/// The cap of the options leaves other spaces empty when a tile comes in again: the traffic
+/// is told which cars stand there now, or it stops for one that is gone.
+#[test]
+fn the_traffic_hears_of_the_parked_cars_of_a_tile_that_comes_in_again() {
+    use omsi_sim::world_data::TrafficArrivals;
+    let fixture = Fixture::new();
+    let tile = fixture.0.join("tile_0_0.map");
+    fixture.write(
+        "global.cfg",
+        "[name]\nArtificial car park\n[map]\n0\n0\ntile_0_0.map\n",
+    );
+    let spaces: String = (1..=40)
+        .map(|i| {
+            format!(
+                "[object]\n0\nspace.sco\n{i}\n{}\n100\n0\n0\n0\n0\n0\n\n",
+                i * 5
+            )
+        })
+        .collect();
+    fixture.write("tile_0_0.map", &format!("[version]\n14\n{spaces}"));
+    fixture.write("parklist_p.txt", "car.sco\n");
+    fixture.write("space.sco", "[carpark_p]\n[mesh]\ncar.x\n");
+    fixture.write("car.sco", "[mesh]\ncar.x\n");
+    fixture.write("car.x", &strip(&[(0.0, 0.1), (4.0, 0.1)]));
+    let mut world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
+    world.parked_max = 1000;
+    world.prepare_tiles(&[(0, 0, tile.clone())]);
+    let first = TrafficArrivals::gather(world.traffic_inbox.take()).parked;
+    assert!(first.len() > 20, "{} parked cars", first.len());
+
+    world.parked_max = first.len() as i64 + 5;
+    world.prepare_tiles(&[(0, 0, tile)]);
+    let again = TrafficArrivals::gather(world.traffic_inbox.take());
+    assert_eq!(again.parked_anew, [(0, 0)]);
+    assert_eq!(again.parked.len(), 5);
 }

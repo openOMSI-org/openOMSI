@@ -39,6 +39,16 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "flashlight", label: "Flashlight", default: "Alt+F" },
     Shortcut { id: "info_bar", label: "Information bar", default: "Shift+Y" },
     Shortcut { id: "timetable", label: "Timetable window", default: "Insert" },
+    // (#3115) the bus's timetable camera alone, without the window: no key at first
+    Shortcut { id: "timetable_camera", label: "Timetable camera", default: "" },
+    // (#1266) the passenger compartment to 20 °C at once: no key at first
+    Shortcut { id: "cabin_temperature", label: "Passenger compartment to 20 °C", default: "" },
+    // (#1920) the driver raises a hand to the drivers coming the other way: no key at first
+    Shortcut { id: "wave", label: "Wave to other drivers", default: "" },
+    // (#902) the last minutes of the drive again, recorded only while it has a key
+    Shortcut { id: "replay", label: "Replay", default: "" },
+    // (#1027) the bus drives its trip by itself: no key at first
+    Shortcut { id: "autopilot", label: "Autopilot", default: "" },
     Shortcut { id: "devtools", label: "Developer tools", default: "Ctrl+Shift+D" },
     Shortcut { id: "mirror_toggle", label: "Mirror panels", default: "Ctrl+M" },
     Shortcut { id: "mirror_edit", label: "Mirror panel editor", default: "Ctrl+Shift+M" },
@@ -52,6 +62,7 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "view_passenger", label: "Passenger view", default: "F2" },
     Shortcut { id: "view_outside", label: "Outside view", default: "F3" },
     Shortcut { id: "view_free", label: "Free camera", default: "F4" },
+    Shortcut { id: "view_cinematic", label: "Cinematic camera", default: "Ctrl+F3" },
     Shortcut { id: "service", label: "Put the bus into service", default: "Shift+U" },
     Shortcut { id: "pantograph", label: "Pantograph", default: "Shift+P" },
     Shortcut { id: "radio_next", label: "Next radio station", default: "Shift+R" },
@@ -68,7 +79,28 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "door_7", label: "Door 7", default: "Shift+7" },
     Shortcut { id: "door_8", label: "Door 8", default: "Shift+8" },
     Shortcut { id: "door_9", label: "Door 9", default: "Shift+9" },
+    // (#3719: a coin or note of the map's money by its value, whatever the bus's cash desk
+    // script hands out; unbound until the player gives them keys)
+    Shortcut { id: "give_change_0001", label: "Give change: 0.01", default: "" },
+    Shortcut { id: "give_change_0002", label: "Give change: 0.02", default: "" },
+    Shortcut { id: "give_change_0005", label: "Give change: 0.05", default: "" },
+    Shortcut { id: "give_change_0010", label: "Give change: 0.10", default: "" },
+    Shortcut { id: "give_change_0020", label: "Give change: 0.20", default: "" },
+    Shortcut { id: "give_change_0050", label: "Give change: 0.50", default: "" },
+    Shortcut { id: "give_change_0100", label: "Give change: 1.00", default: "" },
+    Shortcut { id: "give_change_0200", label: "Give change: 2.00", default: "" },
+    Shortcut { id: "give_change_0500", label: "Give change: 5.00", default: "" },
+    Shortcut { id: "give_change_1000", label: "Give change: 10.00", default: "" },
+    Shortcut { id: "give_change_2000", label: "Give change: 20.00", default: "" },
+    Shortcut { id: "give_change_5000", label: "Give change: 50.00", default: "" },
 ];
+
+/// The value a `give_change_<cents>` shortcut hands out (`give_change_0050`: 0.50).
+pub fn change_value(id: &str) -> Option<f32> {
+    let cents = id.strip_prefix("give_change_")?;
+    (cents.len() == 4).then_some(())?;
+    Some(cents.parse::<u32>().ok()? as f32 / 100.0)
+}
 
 /// A key and its Shift / Ctrl / Alt bits, as the game's input layer knows them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -221,6 +253,23 @@ impl Bindings {
         *self = Self::parse(&Self::render(&entries));
     }
 
+    /// [`Self::set`], with the chord taken from any other shortcut the player had given it to.
+    /// False, and nothing changed, when the settings file cannot hold the chord.
+    pub fn take(&mut self, id: &str, chord: Option<Chord>) -> bool {
+        if let Some(c) = chord {
+            if Chord::parse(&c.display()) != Some(c) {
+                return false;
+            }
+            for other in SHORTCUTS.iter().filter(|s| s.id != id) {
+                if self.changed(other.id) && self.chord(other.id) == Some(c) {
+                    self.set(other.id, None);
+                }
+            }
+        }
+        self.set(id, chord);
+        true
+    }
+
     /// One shortcut back to its old chord.
     pub fn clear(&mut self, id: &str) {
         let Some(i) = SHORTCUTS.iter().position(|s| s.id == id) else {
@@ -299,6 +348,20 @@ mod tests {
         assert!(!b.matches("where_am_i", scan("F11"), 0));
         assert!(b.chord("mirror_aim").is_none());
         assert!(b.chord("get_up").is_none());
+        assert!(b.chord("give_change_0050").is_none());
+    }
+
+    #[test]
+    fn a_change_shortcut_names_its_value() {
+        assert_eq!(change_value("give_change_0050"), Some(0.5));
+        assert_eq!(change_value("give_change_2000"), Some(20.0));
+        assert_eq!(change_value("give_change_50"), None);
+        assert_eq!(change_value("change_switch"), None);
+        let ids: Vec<_> = SHORTCUTS
+            .iter()
+            .filter_map(|s| change_value(s.id))
+            .collect();
+        assert_eq!(ids.len(), 12);
     }
 
     #[test]
@@ -321,6 +384,33 @@ mod tests {
         let b = Bindings::parse("pause=Ctrl+Q;editor=Ctrl+Q");
         assert!(b.matches("pause", scan("Q"), chord(false, true, false)));
         assert!(b.chord("editor").is_none());
+    }
+
+    #[test]
+    fn cinematic_camera_gives_way_to_a_players_ctrl_f3() {
+        let scan = |name: &str| keys::scan_code(name).unwrap();
+        let ctrl = chord(false, true, false);
+        assert!(Bindings::parse("").matches("view_cinematic", scan("F3"), ctrl));
+        let b = Bindings::parse("pause=Ctrl+F3");
+        assert!(b.matches("pause", scan("F3"), ctrl));
+        assert!(b.chord("view_cinematic").is_none());
+        let b = Bindings::parse("view_cinematic=Ctrl+F7");
+        assert!(b.matches("view_cinematic", scan("F7"), ctrl));
+        assert!(!b.matches("view_cinematic", scan("F3"), ctrl));
+    }
+
+    #[test]
+    fn a_taken_chord_leaves_the_shortcut_that_had_it() {
+        let f10 = Chord::parse("F10");
+        let mut b = Bindings::default();
+        assert!(b.take("timetable", f10));
+        assert!(b.take("give_change_0050", f10));
+        assert_eq!(b.chord("give_change_0050"), f10);
+        assert_eq!(b.chord("timetable"), None);
+        let before = b.clone();
+        assert!(!b.take("wave", Some(Chord::new(39, 0))), "';' separates");
+        assert!(!b.take("wave", Some(Chord::new(42, 0))), "a lone Shift");
+        assert_eq!(b, before);
     }
 
     #[test]

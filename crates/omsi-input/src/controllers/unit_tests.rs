@@ -118,6 +118,36 @@ mod tests {
     }
 
     #[test]
+    fn a_pad_gilrs_reads_is_not_read_as_a_direct_input_pad_as_well() {
+        let mut pad = super::Connected {
+            name: "Sony DualShock4 Gamepad".into(),
+            guid: None,
+            hardware_id: Some((0x054c, 0x09cc)),
+            axes: Vec::new(),
+            gamepad: true,
+            ff: false,
+            ff_capable: false,
+            buttons: 0,
+        };
+        assert!(!super::direct_input_sony(&pad));
+        pad.guid = Some("634fde30-007c-11f2-8001-444553540000".into());
+        assert!(super::direct_input_sony(&pad));
+        pad.hardware_id = Some((0x045e, 0x0b12));
+        assert!(super::direct_input_xbox(&pad));
+        pad.guid = None;
+        assert!(!super::direct_input_xbox(&pad));
+    }
+
+    #[test]
+    fn a_playstation_pad_without_a_report_presses_no_pedal() {
+        assert_eq!(super::sony_axes(&[]), [0.0; 6]);
+        let zero: Vec<_> = (0..6).map(|k| (k, 0.0)).collect();
+        assert_eq!(super::sony_axes(&zero)[4..], [0.0, 0.0]);
+        let held = [(0, 0.5), (1, 0.0), (2, 0.0), (3, -1.0), (4, 0.5), (5, 0.0)];
+        assert_eq!(super::sony_axes(&held), [0.5, 0.0, 0.0, 0.0, 0.0, 0.75]);
+    }
+
+    #[test]
     fn an_xbox_named_ff_wheel_stays_visible_in_the_launcher() {
         assert!(super::include_di_device(
             "G920 Driving Force Racing Wheel for Xbox One",
@@ -390,6 +420,7 @@ mod tests {
             pad_buttons,
             vec![(
                 "Xbox One Game Controller".to_string(),
+                None,
                 gilrs::Button::East,
                 Some(1),
                 false
@@ -432,6 +463,61 @@ mod tests {
         // a button whose number is unknown keeps the old rule
         assert!(!preset_applies(Some(&bound(8, "horn")), None));
         assert!(preset_applies(Some(&bound(8, "")), None));
+    }
+
+    #[test]
+    fn gamectrler_cfg_round_trips_openomsi_guid() {
+        let mut d = super::DeviceCfg {
+            name: "Side Panel".into(),
+            guid: Some("11111111-2222-3333-4444-555555555555".into()),
+            ..Default::default()
+        };
+        d.buttons.push(("horn".into(), "0".into()));
+        let text = super::cfg::cfg_text(&[d.clone()]);
+        assert!(text.contains("[openOMSI.GUID]\r\n11111111-2222-3333-4444-555555555555\r\n"));
+        let parsed = super::cfg::parse_cfg(&text);
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].guid, d.guid);
+    }
+
+    #[test]
+    fn identical_device_names_resolve_independently_by_guid() {
+        let mut panel_a = super::DeviceCfg {
+            name: "Heavy Equipment Side Panel".into(),
+            guid: Some("aaaaaaaa-0000-0000-0000-000000000001".into()),
+            ..Default::default()
+        };
+        panel_a.buttons.push(("horn".into(), "0".into()));
+        let mut panel_b = super::DeviceCfg {
+            name: "Heavy Equipment Side Panel".into(),
+            guid: Some("bbbbbbbb-0000-0000-0000-000000000002".into()),
+            ..Default::default()
+        };
+        panel_b.buttons.push(("door_1".into(), "0".into()));
+        let cfg = [panel_a, panel_b];
+
+        let got_a = super::find_device_cfg_for(
+            &cfg,
+            Some("aaaaaaaa-0000-0000-0000-000000000001"),
+            "Heavy Equipment Side Panel",
+        )
+        .expect("panel A");
+        let got_b = super::find_device_cfg_for(
+            &cfg,
+            Some("bbbbbbbb-0000-0000-0000-000000000002"),
+            "Heavy Equipment Side Panel",
+        )
+        .expect("panel B");
+        assert_eq!(got_a.buttons[0].0, "horn");
+        assert_eq!(got_b.buttons[0].0, "door_1");
+
+        // An unconfigured third panel with a different GUID must not hijack panel A's config.
+        let got_c = super::find_device_cfg_for(
+            &cfg,
+            Some("cccccccc-0000-0000-0000-000000000003"),
+            "Heavy Equipment Side Panel",
+        );
+        assert!(got_c.is_none());
     }
 }
 
@@ -977,6 +1063,7 @@ mod right_stick_look_tests {
         for assigned in [[0.0, 0.0], [0.5, -0.25]] {
             let mut analog = super::Analog {
                 steering: Some(0.3),
+                physical_wheel: None,
                 stick: true,
                 throttle: Some(0.8),
                 brake: Some(0.2),

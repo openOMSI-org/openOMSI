@@ -3,11 +3,36 @@
 
 use crate::*;
 
+impl Scene {
+    /// The textures of what is drawn within `radius` metres of any of `centers`.
+    pub fn textures_within(
+        &self,
+        centers: &[glam::DVec3],
+        radius: f64,
+    ) -> hashbrown::HashSet<TextureId> {
+        self.instances
+            .iter()
+            .filter(|i| {
+                let reach = radius + f64::from(i.object_radius);
+                (i.visible || i.mirror_only)
+                    && centers
+                        .iter()
+                        .any(|c| c.distance_squared(i.origin) < reach * reach)
+            })
+            .flat_map(|i| &i.materials)
+            .filter_map(|m| self.materials.get(*m))
+            .flat_map(|m| m.textures())
+            .flatten()
+            .collect()
+    }
+}
+
 impl Renderer {
     pub fn new_scene(&self) -> Scene {
         static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Scene {
             serial: SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            visibility_revision: std::sync::atomic::AtomicU64::new(0),
             meshes: Vec::new(),
             textures: Vec::new(),
             glass_slot: None,
@@ -36,6 +61,7 @@ impl Renderer {
             smoke_sent: Vec::new(),
             corona_runs: Vec::new(),
             draw_buf: None,
+            draw_sent: Vec::new(),
             camera_bind_group: None,
             ground_camera_bind_group: None,
             shadow_bind_group: None,
@@ -59,6 +85,7 @@ impl Renderer {
             bounds_users_stale: true,
             bounds_rescan: false,
             bounds_dirty: false,
+            view_spheres: Vec::new(),
             block_bounds: Vec::new(),
             block_dirty: Vec::new(),
             block_cursor: 0,
@@ -71,9 +98,11 @@ impl Renderer {
             last_grid: Vec::new(),
             grid_scratch: Vec::new(),
             grid_filled: Vec::new(),
+            grid_lights: Vec::new(),
             grid_sent: Vec::new(),
             grid_counts: Vec::new(),
             grid_strength: Vec::new(),
+            grid_rank: Vec::new(),
             grid_marks: Vec::new(),
             smoke_scratch: Default::default(),
             lamp_slots: Default::default(),
@@ -82,6 +111,7 @@ impl Renderer {
             cabin_places: Vec::new(),
             last_lights: Vec::new(),
             bind_groups: HashMap::new(),
+            next_material_slot: None,
             looks: hashbrown::HashMap::new(),
             pbr_maps: HashMap::new(),
             snow_textures: Default::default(),
@@ -114,6 +144,29 @@ impl Renderer {
         transform: Mat4,
         materials: Vec<MaterialId>,
     ) -> usize {
+        self.push_instance(scene, mesh, origin, transform, materials, false)
+    }
+
+    pub fn add_surface_instance(
+        &self,
+        scene: &mut Scene,
+        mesh: MeshId,
+        origin: DVec3,
+        transform: Mat4,
+        materials: Vec<MaterialId>,
+    ) -> usize {
+        self.push_instance(scene, mesh, origin, transform, materials, true)
+    }
+
+    fn push_instance(
+        &self,
+        scene: &mut Scene,
+        mesh: MeshId,
+        origin: DVec3,
+        transform: Mat4,
+        materials: Vec<MaterialId>,
+        surface: bool,
+    ) -> usize {
         let slots = scene.meshes[mesh]
             .ranges
             .iter()
@@ -126,6 +179,7 @@ impl Renderer {
         let key = crate::frame_plan::origin_key(origin);
         let alpha: Vec<_> = materials
             .iter()
+            .filter(|_| !surface)
             .map(|&id| {
                 scene
                     .materials
@@ -149,6 +203,7 @@ impl Renderer {
             slot_levels,
             slot_depth_floors,
             slot_depth_caps,
+            object_step: 0,
             mesh,
             transform,
             origin,
@@ -162,10 +217,10 @@ impl Renderer {
             interior_lamps: 0,
             base: 0,
             bounds: InstanceBounds::default(),
-            surface: false,
+            surface,
             presurface: false,
             render_phase: RenderPhase::Normal,
-            surface_bias: false,
+            surface_bias: surface,
             blend_sort_origin: None,
             lod: (0.0, f32::MAX),
             blob: false,
@@ -178,83 +233,7 @@ impl Renderer {
             mirror_only: false,
             omsi_caster: false,
             ordered: false,
-            casts_shadow: true,
-            shadow_owner: None,
-            roof: None,
-            roof_snow: None,
-        });
-        let idx = scene.instances.len() - 1;
-        if scene.bounds_known.get(mesh).copied().unwrap_or(false) {
-            scene.bounds_users.push(idx);
-        }
-        scene.update_active_film(idx);
-        idx
-    }
-
-    pub fn add_surface_instance(
-        &self,
-        scene: &mut Scene,
-        mesh: MeshId,
-        origin: DVec3,
-        transform: Mat4,
-        materials: Vec<MaterialId>,
-    ) -> usize {
-        let slots = scene.meshes[mesh]
-            .ranges
-            .iter()
-            .map(|r| r.2)
-            .max()
-            .map(|m| m as usize + 1)
-            .unwrap_or(1);
-        let draw_order = scene.next_instance_order;
-        scene.next_instance_order += 1;
-        let key = crate::frame_plan::origin_key(origin);
-        let (slot_levels, slot_depth_caps, slot_depth_floors) =
-            scene.object_run.levels_for_materials_with_depth_planes(
-                key,
-                draw_order,
-                mesh,
-                transform,
-                &scene.meshes[mesh].flats,
-                slots,
-                &[],
-                &scene.meshes[mesh].depth_normals,
-            );
-        scene.instances.push(Instance {
-            draw_order,
-            slot_levels,
-            slot_depth_floors,
-            slot_depth_caps,
-            mesh,
-            transform,
-            origin,
-            materials,
-            slot_alpha: vec![1.0; slots],
-            slot_light: vec![1.0; slots],
-            slot_night: vec![1.0; slots],
-            visible: true,
-            slot_uv: vec![[0.0; 2]; slots],
-            interior: 0.0,
-            interior_lamps: 0,
-            base: 0,
-            bounds: InstanceBounds::default(),
-            surface: true,
-            presurface: false,
-            render_phase: RenderPhase::Normal,
-            surface_bias: true,
-            blend_sort_origin: None,
-            lod: (0.0, f32::MAX),
-            blob: false,
-            ground_layer: false,
-            decal: false,
-            object_radius: 0.0,
-            detail: 1.0,
-            any_distance: false,
-            near_only: None,
-            mirror_only: false,
-            omsi_caster: false,
-            ordered: false,
-            casts_shadow: false,
+            casts_shadow: !surface,
             shadow_owner: None,
             roof: None,
             roof_snow: None,
@@ -388,6 +367,33 @@ impl Renderer {
         }
     }
 
+    /// How a scenery object (all its `instances`) is drawn over the objects of its tile it lies
+    /// on (see `object_layers`): one step for all of it, on top of the ones between its own
+    /// surfaces and never at the cost of their order.
+    pub fn set_object_layer(&self, scene: &mut Scene, instances: &[usize], layer: ObjectLayer) {
+        let own = instances
+            .iter()
+            .filter_map(|&i| scene.instances.get(i))
+            .filter(|i| !i.surface)
+            .flat_map(|i| i.slot_levels.iter().copied())
+            .max()
+            .unwrap_or(0);
+        let step = layer
+            .step
+            .min(crate::scene::overlay::MAX_LEVEL.saturating_sub(own));
+        for &instance in instances {
+            let Some(i) = scene.instances.get_mut(instance) else {
+                continue;
+            };
+            i.object_step = step;
+            if layer.pulled && !i.surface {
+                i.decal = true;
+                i.surface_bias = true;
+            }
+            Self::mark_changed(scene, instance);
+        }
+    }
+
     /// 淺層重疊支撐面最多提升一階；已覆蓋較高堆疊的支撐面保留原深度階數。
     pub fn limit_duplicate_support_depth(&self, scene: &mut Scene, instance: usize) {
         let Some(i) = scene.instances.get_mut(instance) else {
@@ -435,7 +441,12 @@ impl Renderer {
     /// Show an instance only in the mirrors (see [`Instance::mirror_only`]).
     pub fn set_mirror_only(&self, scene: &mut Scene, instance: usize, on: bool) {
         if let Some(i) = scene.instances.get_mut(instance) {
-            i.mirror_only = on;
+            if i.mirror_only != on {
+                scene
+                    .visibility_revision
+                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                i.mirror_only = on;
+            }
         }
     }
 
@@ -477,6 +488,7 @@ impl Renderer {
 
     /// Restrict an instance to a screen-size range (LOD levels).
     pub fn set_lod_range(&self, scene: &mut Scene, instance: usize, min: f32, max: f32) {
+        scene.invalidate_mirror_visibility();
         scene.instances[instance].lod = (min, max);
     }
 
@@ -496,6 +508,7 @@ impl Renderer {
         detail: f32,
         any_distance: bool,
     ) {
+        scene.invalidate_mirror_visibility();
         let i = &mut scene.instances[instance];
         i.object_radius = radius.max(0.0);
         i.detail = if detail > 0.0 { detail } else { 1.0 };
@@ -505,6 +518,7 @@ impl Renderer {
     /// Draw an instance only while the camera stands in `area` (world x0, y0, x1, y1 on the
     /// ground; None: wherever it is loaded).
     pub fn set_near_only(&self, scene: &mut Scene, instance: usize, area: Option<[f64; 4]>) {
+        scene.invalidate_mirror_visibility();
         scene.instances[instance].near_only = area;
     }
 
@@ -563,6 +577,9 @@ impl Renderer {
     }
 
     pub(crate) fn mesh_bounds_changed(scene: &mut Scene, mesh: MeshId) {
+        // Both CPU vertex uploads and future GPU poses pass through this hook.
+        // Equal bounds do not imply equal depth coverage.
+        scene.invalidate_mirror_visibility();
         scene.bounds_meshes.resize(scene.meshes.len(), false);
         scene.bounds_meshes[mesh] = true;
         scene.bounds_dirty = true;
@@ -575,6 +592,7 @@ impl Renderer {
 
     /// Slot `mesh` holds another mesh now (freed, or recycled): no longer a reshaped one.
     pub(crate) fn mesh_slot_replaced(scene: &mut Scene, mesh: MeshId) {
+        scene.invalidate_mirror_visibility();
         scene.bounds_meshes.resize(scene.meshes.len(), false);
         scene.bounds_meshes[mesh] = true;
         scene.bounds_dirty = true;
@@ -595,6 +613,19 @@ impl Renderer {
             .block_bounds
             .resize(blocks, (DVec3::splat(f64::MAX), DVec3::splat(f64::MIN)));
         scene.block_dirty.resize(blocks, false);
+        let origin = scene.render_origin;
+        let sphere = |i: &Instance| {
+            (
+                i.bounds.centre + (i.origin - origin).as_vec3(),
+                i.bounds.radius,
+            )
+        };
+        let refresh = scene.dirty
+            || scene.origin_moved
+            || scene.view_spheres.len() < scene.uploaded_instances;
+        scene
+            .view_spheres
+            .resize(scene.instances.len(), (Vec3::ZERO, 0.0));
         let grow = |bb: &mut (DVec3, DVec3), i: &Instance| {
             let c = i.origin + i.bounds.centre.as_dvec3();
             let r = i.bounds.radius as f64;
@@ -610,11 +641,13 @@ impl Renderer {
                 let i = &mut scene.instances[k];
                 i.bounds = InstanceBounds::new(&scene.meshes[i.mesh], i.transform);
                 grow(&mut scene.block_bounds[k / CULL_BLOCK], i);
+                scene.view_spheres[k] = sphere(i);
             }
             for &idx in &scene.changed {
                 if let Some(i) = scene.instances.get_mut(idx) {
                     i.bounds = InstanceBounds::new(&scene.meshes[i.mesh], i.transform);
                     grow(&mut scene.block_bounds[idx / CULL_BLOCK], i);
+                    scene.view_spheres[idx] = sphere(i);
                     scene.block_dirty[idx / CULL_BLOCK] = true;
                 }
             }
@@ -642,9 +675,15 @@ impl Renderer {
                     if scene.bounds_meshes.get(i.mesh).copied().unwrap_or(false) {
                         i.bounds = InstanceBounds::new(&scene.meshes[i.mesh], i.transform);
                         grow(&mut scene.block_bounds[k / CULL_BLOCK], i);
+                        scene.view_spheres[k] = sphere(i);
                         scene.block_dirty[k / CULL_BLOCK] = true;
                     }
                 }
+            }
+        }
+        if refresh {
+            for (dst, i) in scene.view_spheres.iter_mut().zip(&scene.instances) {
+                *dst = sphere(i);
             }
         }
         if scene.bounds_dirty {

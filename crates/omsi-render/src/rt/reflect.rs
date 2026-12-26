@@ -43,6 +43,7 @@ pub(super) fn denoise_pipelines(
                 },
                 count: None,
             },
+            texture_entry(14, unfilt),
         ],
     });
     let denoise_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -145,6 +146,12 @@ impl Renderer {
         queries: Option<&wgpu::QuerySet>,
         timed: &mut Vec<&'static str>,
     ) {
+        let motion_tex = self
+            .temporal
+            .as_ref()
+            .and_then(|d| d.targets.as_ref())
+            .map(|t| t.motion_view.clone());
+        let fallback_motion = self.black_texture.view.clone();
         let (Some(rt), Some(hdr), Some(ao), Some(probe)) = (
             self.rt.as_mut(),
             self.targets.hdr_targets.get(&(w, h)),
@@ -153,6 +160,10 @@ impl Renderer {
         ) else {
             return;
         };
+        let motion = motion_tex
+            .as_ref()
+            .filter(|_| rt.motion_on)
+            .unwrap_or(&fallback_motion);
         let Some(gbuf) = hdr.gbuf.as_ref() else {
             return;
         };
@@ -330,6 +341,7 @@ impl Renderer {
                             size: wgpu::BufferSize::new(16),
                         }),
                     },
+                    view(14, motion),
                 ],
             })
         };
@@ -341,6 +353,7 @@ impl Renderer {
                 rtg.hist[0].clone(),
                 rtg.moments[0].clone(),
                 rtg.a.clone(),
+                motion.clone(),
             ],
         );
         if rt.denoise_groups.as_ref().is_none_or(|g| g.0 != dkey) {

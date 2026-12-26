@@ -58,12 +58,22 @@ pub(crate) fn is_rail(def: &omsi_vehicle::Vehicle) -> bool {
 /// often gets a road one.
 const NEAR_TRACK: f64 = 100.0;
 
+/// How far (m) a vehicle placed away from any track is taken to the nearest one.
+const REACH: f64 = 3000.0;
+
+/// Where a rail vehicle was put: at what height, and whether it was moved there and the player
+/// not told yet if there is a track (see [`frame`]).
+pub(crate) struct Place {
+    pub(crate) z: f64,
+    pub(crate) moved: bool,
+}
+
 /// Put the vehicle on the rail lane nearest it (within `reach` m) that runs the way the
 /// vehicle faces: the two tracks of a tram street are both `RailKind::Rail` and a metre or
 /// two apart, so the nearest one is as often the one going the opposite way, and the whole
 /// consist is then laid out along it facing back the way it came.
 pub(crate) fn attach(p: &mut Player, net: &Network, reach: f64) -> Option<RailDrive> {
-    let pos = search_point(p.vehicle.position, p.rail_placed_z);
+    let pos = search_point(p.vehicle.position, p.rail_place.z);
     let heading = p.vehicle.heading;
     let (lane, s, dist) = track_for(net, pos, heading, reach)?;
     let (_, h) = net.lanes[lane].at(s);
@@ -113,8 +123,12 @@ fn search_point(at: DVec3, placed_z: f64) -> DVec3 {
 }
 
 pub(crate) fn placed(p: &mut Player, z: f64) {
-    p.rail_placed_z = z;
+    p.rail_place = Place { z, moved: true };
     p.rail = None;
+    // Off its track until `attach` finds one: the vehicle step sets a vehicle on rails down
+    // on the ground no more (#4559), so one moved where no track is would stay at the height
+    // it was put at.
+    p.vehicle.set_rail_env(None);
 }
 
 /// The rail lane to put a vehicle at `pos` on: the nearest one within `reach` that runs
@@ -485,11 +499,15 @@ impl RailDrive {
             (pos, heading, 0.0)
         };
 
+        // the track's cant (#4615): the car leans with it, the right side lower for a positive
+        // bank the way the lane runs - the other way along, the left
+        let lane_bank = net.lanes[self.lane].bank_at(self.s);
+        let track_bank = if self.along { lane_bank } else { -lane_bank };
         let v = &mut p.vehicle;
         v.position = pos;
         v.heading = heading;
         v.pitch = pitch;
-        v.bank = 0.0;
+        v.bank = track_bank;
         // the body rides on its springs: it leans out of bends, as every car does in Omsi.exe;
         // with the realistic physics it also dips under braking and bounces
         v.rail_sway = true;
@@ -504,7 +522,7 @@ impl RailDrive {
             let out = self
                 .body
                 .step(&params, dt, v.physics.speed, a_long, yaw.clamp(-1.0, 1.0));
-            v.bank = out.roll_deg * omsi_sim::rail::ROLL_SHOWN;
+            v.bank = track_bank + out.roll_deg * omsi_sim::rail::ROLL_SHOWN;
             if omsi_sim::rail::realistic() {
                 v.pitch += out.pitch_deg;
                 v.position.z += out.heave as f64;
@@ -897,25 +915,69 @@ fn blinker_of(v: &omsi_sim::VehicleInstance) -> u8 {
     }
 }
 
+/// The rail network a rail-bound vehicle is driven on this frame. Only a vehicle its track
+/// drives keeps the height the track gives it (#4559): without a network (or not rail-bound)
+/// it is off its rails, and the vehicle step sets it down on the ground.
+fn driven_on<'a>(p: &mut Player, net: Option<&'a Network>) -> Option<&'a Network> {
+    let net = net.filter(|_| p.rail_bound);
+    if net.is_none() {
+        p.vehicle.set_rail_env(None);
+    }
+    net
+}
+
+/// `attach`, leaving the vehicle off its rails (set down on the ground) while no track is
+/// found for it.
+fn attach_or_off(p: &mut Player, net: &Network) -> Option<RailDrive> {
+    let r = attach(p, net, REACH);
+    if r.is_none() {
+        p.vehicle.set_rail_env(None);
+    }
+    r
+}
+
+/// Whether a tile that is still to bring its tracks (`unread`) lies nearer to the vehicle than
+/// the nearest track read so far: moved across the map, a tram went onto the tracks of the
+/// place it came from (#5038).
+fn waits_for_track(p: &Player, net: &Network, unread: impl Fn((i32, i32)) -> bool) -> bool {
+    let at = p.vehicle.position;
+    let found = track_for(
+        net,
+        search_point(at, p.rail_place.z),
+        p.vehicle.heading,
+        REACH,
+    );
+    let d = found.map_or(NEAR_TRACK, |f| f.2.min(NEAR_TRACK));
+    [(-d, -d), (-d, d), (d, -d), (d, d)]
+        .iter()
+        .any(|(dx, dy)| unread(omsi_sim::world_data::tile_key(at.x + dx, at.y + dy)))
+}
+
 /// One frame of a rail-bound player vehicle after its own update: onto the track (first),
-/// then along it by the distance its speed covered.
+/// then along it by the distance its speed covered. Returns what to tell the player.
 pub(crate) fn frame(
     p: &mut Player,
-    net: Option<&Network>,
+    traffic: Option<&omsi_sim::ai_traffic::TrafficSim>,
     world: &World,
     scenery: &mut omsi_sim::scenery::SceneryState,
     dt: f32,
-) {
-    if !p.rail_bound {
-        return;
-    }
-    let Some(net) = net else { return };
+) -> Option<&'static str> {
+    let net = driven_on(p, traffic.map(|t| &t.net))?;
     if p.rail.is_none() {
-        if let Some(mut r) = attach(p, net, 3000.0) {
+        let unread =
+            |tile| traffic.is_some_and(|t| !t.lane_tiles.contains(&tile)) && world.has_tile(tile);
+        if waits_for_track(p, net, unread) {
+            p.vehicle.set_rail_env(None);
+            return None;
+        }
+        let from = p.vehicle.position.truncate();
+        if let Some(mut r) = attach_or_off(p, net) {
             r.advance(p, net, world, scenery, dt, 0.0, 0, 0);
             p.rail = Some(r);
         }
-        return;
+        let far = p.rail.is_none() || p.vehicle.position.truncate().distance(from) > NEAR_TRACK;
+        return (std::mem::take(&mut p.rail_place.moved) && far)
+            .then_some("No track near that point");
     }
     // The track's grade and curve go to the vehicle's own dynamics (`omsi_sim::rail`): its
     // drive and brakes - the scripts', or a class's typical ones for a vehicle scripted for the
@@ -958,6 +1020,7 @@ pub(crate) fn frame(
         r.advance(p, net, world, scenery, dt, ds, blinker, back_blinker);
         p.rail = Some(r);
     }
+    None
 }
 
 #[cfg(test)]

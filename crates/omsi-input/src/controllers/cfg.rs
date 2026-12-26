@@ -5,12 +5,17 @@ use super::{FfTune, Func};
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DeviceCfg {
     pub name: String,
+    /// `[openOMSI.GUID]`: unique DirectInput/system instance GUID for disambiguating
+    /// identical USB devices (None for legacy OMSI 2 entries matched by name).
+    pub guid: Option<String>,
     /// The line after the name (kept as the file has it).
     pub second: String,
     /// Per DirectInput axis: the function and whether it runs the other way.
     pub axes: [Option<(Func, bool)>; 8],
     /// Per axis the file's flags beyond bit 0 (kept as they are).
     pub axis_flags: [i32; 8],
+    /// Explicit physical steering wheel axis, using zero-based DirectInput slots.
+    pub wheel_axis: Option<usize>,
     /// Per button: the key action (empty: none) and the number after it.
     pub buttons: Vec<(String, String)>,
     /// `[FFScale]`: steering forces (centering and drag), then vibration strength.
@@ -200,6 +205,15 @@ pub fn parse_cfg(text: &str) -> Vec<DeviceCfg> {
                 }
                 i += 1 + given.len();
             }
+            "[openOMSI.WheelAxis]" => {
+                if let Some(d) = out.last_mut() {
+                    d.wheel_axis = lines.get(i + 1).and_then(|v| wheel_axis(v.parse().ok()?));
+                }
+                i += 1;
+                if lines.get(i).is_some_and(|v| !v.starts_with('[')) {
+                    i += 1;
+                }
+            }
             "[openOMSI.FFInvert]" => {
                 if let Some(d) = out.last_mut() {
                     d.ff_invert = lines.get(i + 1).and_then(|v| match *v {
@@ -210,10 +224,23 @@ pub fn parse_cfg(text: &str) -> Vec<DeviceCfg> {
                 }
                 i += 2;
             }
+            "[openOMSI.GUID]" => {
+                if let Some(d) = out.last_mut() {
+                    let g = lines.get(i + 1).unwrap_or(&"").trim();
+                    if !g.is_empty() && !g.starts_with('[') {
+                        d.guid = Some(g.to_string());
+                    }
+                }
+                i += 2;
+            }
             _ => i += 1,
         }
     }
     out
+}
+
+pub(super) fn wheel_axis(slot: u64) -> Option<usize> {
+    (slot < 8).then_some(slot as usize)
 }
 
 /// The file's text for `devices`, as OMSI writes it (CR LF).
@@ -255,6 +282,12 @@ pub fn cfg_text(devices: &[DeviceCfg]) -> String {
             .filter(|l| *l != tune_lines(FfTune::default()))
         {
             t.push_str(&format!("[openOMSI.FFTuning]\r\n{lines}\r\n"));
+        }
+        if let Some(guid) = d.guid.as_deref().map(str::trim).filter(|g| !g.is_empty()) {
+            t.push_str(&format!("[openOMSI.GUID]\r\n{guid}\r\n\r\n"));
+        }
+        if let Some(axis) = d.wheel_axis {
+            t.push_str(&format!("[openOMSI.WheelAxis]\r\n{axis}\r\n\r\n"));
         }
         if let Some(invert) = d.ff_invert {
             t.push_str(&format!("[openOMSI.FFInvert]\r\n{}\r\n\r\n", invert as u8));

@@ -1,8 +1,25 @@
 //! What the machine has and gives back: physical memory, the texture budget, and returning freed memory to the system.
 
 use super::*;
-pub(crate) use omsi_platform::memory::physical_memory;
-pub use omsi_platform::memory::release_free_memory;
+pub(crate) use omsi_platform::memory::{available_memory, physical_memory, process_memory};
+pub use omsi_platform::memory::{release_free_memory, short_of_memory};
+
+pub(crate) use omsi_scene::memory_recovery::{
+    keep_texture_budget_while_loading, react_to_out_of_memory,
+};
+
+/// A phone's system is short of memory and ends apps next: the textures give way, the far
+/// ones first, and the heap's free pages go back.
+#[cfg_attr(not(any(target_os = "android", target_os = "ios")), allow(dead_code))]
+pub(crate) fn system_short_of_memory(app: Option<&App>) {
+    log::warn!("the system is short of memory");
+    if let Some(a) = app
+        && let (Some(w), Some(r), Some(s)) = (&a.world, &a.renderer, &a.scene)
+    {
+        omsi_scene::memory_recovery::hold_card_memory(w, r.gpu_memory(s).total());
+    }
+    release_free_memory();
+}
 
 /// The textures' own budget in bytes: `OMSI_TEXTURE_MEMORY` (MB), else an eighth of the
 /// machine's memory (2 GB on a 16 GB Mac - Ahlheim's main station needs about 1.5). The
@@ -71,18 +88,15 @@ pub(crate) fn video_memory_limit(settings: &settings::Settings) -> u64 {
     let mb = omsi_cfg::flags::OMSI_VIDEO_MEMORY
         .parse::<u64>()
         .unwrap_or(settings.video_memory as u64);
-    let limit = if mb == 0 {
-        card
-    } else if card > 0 && mb * 1_000_000 > card {
+    let requested = mb.saturating_mul(1_000_000);
+    let limit = bounded_video_memory(requested, card);
+    if requested > limit && card > 0 {
         // (the "8 GB" choice on an 8 GB card: what it can hold, which is what was meant)
         log::info!(
             "video memory {mb} MB is more than the graphics card holds: {:.0} MB",
             card as f64 / 1e6
         );
-        card
-    } else {
-        mb * 1_000_000
-    };
+    }
     match omsi_cfg::flags::OMSI_SAFE_GPU
         .parse::<u32>()
         .filter(|n| *n > 0)
@@ -92,18 +106,74 @@ pub(crate) fn video_memory_limit(settings: &settings::Settings) -> u64 {
     }
 }
 
+/// Preserve the user's lower limit, and never exceed the known safe card capacity.
+fn bounded_video_memory(requested: u64, card: u64) -> u64 {
+    match (requested, card) {
+        (0, card) => card,
+        (requested, 0) => requested,
+        (requested, card) => requested.min(card),
+    }
+}
+
 /// The video memory (bytes) to start with again after the graphics device was lost `n`
 /// times: two thirds of the limit, or of what the card holds when automatic (from a fixed
 /// 1200 MB, an 8 GB card started again with 800 MB for everything on it), three quarters of
 /// that after a second loss; 1200 MB when the card's size is unknown.
 pub(crate) fn safe_video_memory(limit: u64, n: u32) -> u64 {
     let base = if limit == 0 { 1_200_000_000 } else { limit };
+    let first = base / 3 * 2 + base % 3 * 2 / 3;
     let safe = if n >= 2 {
-        base * 2 / 3 * 3 / 4
+        first / 4 * 3 + first % 4 * 3 / 4
     } else {
-        base * 2 / 3
+        first
     };
-    safe.max(400_000_000)
+    safe.max(400_000_000).min(base)
+}
+
+/// Discrete GPUs with at most this much dedicated VRAM (MB) match `Picture::Weak` in
+/// `omsi-render` and cannot safely hold full uncompressed textures during startup.
+const LOW_VRAM_TEXTURE_SAVER_MB: u64 = 2560;
+
+/// Whether the world should keep the texture memory saver enabled at startup.
+/// Precedence:
+/// 1. Explicit user setting (`requested == true`) always keeps it on.
+/// 2. Safe-GPU restarts after a lost device (`OMSI_SAFE_GPU > 0`) take precedence over
+///    `OMSI_FULL_GPU=1` and always keep it on for reliable device-loss recovery.
+/// 3. Low-VRAM discrete GPUs (`0 < vram_mb <= 2560 MB`) keep it on unless `OMSI_FULL_GPU=1`
+///    explicitly opts out, avoiding out-of-memory launch crashes (#4954).
+/// 4. GPUs with more than 2.5 GB of VRAM (or unknown/shared VRAM `0`) keep the user's setting.
+pub(crate) fn effective_texture_memory_saver(requested: bool) -> bool {
+    let vram_mb = omsi_render::ADAPTER_VRAM_MB.load(std::sync::atomic::Ordering::Relaxed);
+    let safe_gpu = omsi_cfg::flags::OMSI_SAFE_GPU.parse::<u32>().unwrap_or(0);
+    let full_gpu = omsi_cfg::flags::OMSI_FULL_GPU.is_set();
+    let active = effective_texture_memory_saver_for(requested, vram_mb, safe_gpu, full_gpu);
+    if active && !requested {
+        if safe_gpu > 0 {
+            log::warn!(
+                "keeping \"Lower texture quality to save video memory\" on after a lost graphics device ({safe_gpu})"
+            );
+        } else {
+            log::warn!(
+                "low-VRAM GPU ({vram_mb} MB): keeping \"Lower texture quality to save video memory\" on to prevent out-of-memory crashes on launch (OMSI_FULL_GPU=1 keeps it off)"
+            );
+        }
+    }
+    active
+}
+
+/// Pure helper for [`effective_texture_memory_saver`].
+/// `safe_gpu > 0` intentionally overrides `full_gpu` (`OMSI_FULL_GPU=1`) so safe-GPU restarts
+/// always force `texture_vram_saver` on during device-loss recovery.
+pub(crate) fn effective_texture_memory_saver_for(
+    requested: bool,
+    vram_mb: u64,
+    safe_gpu: u32,
+    full_gpu: bool,
+) -> bool {
+    if requested || safe_gpu > 0 {
+        return true;
+    }
+    !full_gpu && vram_mb > 0 && vram_mb <= LOW_VRAM_TEXTURE_SAVER_MB
 }
 
 #[cfg(test)]
@@ -124,6 +194,19 @@ mod tests {
     }
 
     #[test]
+    fn video_memory_respects_detected_capacity_and_manual_lower_limits() {
+        let card = (4096u64 << 20) / 10 * 9;
+        assert_eq!(super::bounded_video_memory(0, card), card);
+        assert_eq!(super::bounded_video_memory(4_000_000_000, card), card);
+        assert_eq!(super::bounded_video_memory(8_000_000_000, card), card);
+        let lower = 2_000_000_000;
+        let unknown_card = 4_000_000_000;
+        assert_eq!(super::bounded_video_memory(lower, card), lower);
+        assert_eq!(super::bounded_video_memory(unknown_card, 0), unknown_card);
+        assert_eq!(super::bounded_video_memory(0, 0), 0);
+    }
+
+    #[test]
     fn video_memory_after_a_lost_device_is_taken_from_the_card() {
         let card = (8192u64 << 20) / 10 * 9;
         assert_eq!(super::safe_video_memory(card, 1), card * 2 / 3);
@@ -131,5 +214,40 @@ mod tests {
         assert_eq!(super::safe_video_memory(0, 1), 800_000_000);
         assert_eq!(super::safe_video_memory(0, 2), 600_000_000);
         assert_eq!(super::safe_video_memory(500_000_000, 1), 400_000_000);
+        assert_eq!(super::safe_video_memory(250_000_000, 1), 250_000_000);
+        assert_eq!(super::safe_video_memory(250_000_000, 2), 250_000_000);
+    }
+
+    #[test]
+    fn low_vram_gpus_and_safe_gpu_restarts_keep_texture_memory_saver_on() {
+        // 2 GB discrete GPU (e.g. GTX 1050, 1962 MB): force saver on unless OMSI_FULL_GPU=1.
+        assert!(super::effective_texture_memory_saver_for(
+            false, 1962, 0, false
+        ));
+        assert!(super::effective_texture_memory_saver_for(
+            false, 2560, 0, false
+        ));
+        assert!(!super::effective_texture_memory_saver_for(
+            false, 1962, 0, true
+        ));
+        // Safe-GPU restart after a lost device always keeps the saver active.
+        assert!(super::effective_texture_memory_saver_for(
+            false, 8192, 1, false
+        ));
+        assert!(super::effective_texture_memory_saver_for(false, 0, 1, true));
+        // GPUs with ample VRAM (> 2.5 GB) or unknown/shared VRAM (0) preserve the user's choice.
+        assert!(!super::effective_texture_memory_saver_for(
+            false, 4096, 0, false
+        ));
+        assert!(!super::effective_texture_memory_saver_for(
+            false, 8192, 0, false
+        ));
+        assert!(!super::effective_texture_memory_saver_for(
+            false, 0, 0, false
+        ));
+        // Explicit opt-in always stays on.
+        assert!(super::effective_texture_memory_saver_for(
+            true, 8192, 0, true
+        ));
     }
 }

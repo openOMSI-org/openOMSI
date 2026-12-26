@@ -15,24 +15,24 @@ impl World {
             hashbrown::HashSet<usize>,
             hashbrown::HashSet<String>,
         ) = {
+            let mut types: hashbrown::HashSet<usize> = p
+                .objects
+                .iter()
+                .map(|o| Arc::as_ptr(&o.ot) as usize)
+                .collect();
+            let mut splines: hashbrown::HashSet<usize> = p
+                .splines
+                .iter()
+                .map(|(_, st, _, _, _)| Arc::as_ptr(st) as usize)
+                .collect();
+            let mut trees: hashbrown::HashSet<String> =
+                p.trees.iter().map(|t| t.1.to_ascii_lowercase()).collect();
+            // (each name once and nothing allocated: the thread that draws waits for this lock)
             let gpu = self.gpu.lock();
-            (
-                p.objects
-                    .iter()
-                    .map(|o| Arc::as_ptr(&o.ot) as usize)
-                    .filter(|k| gpu.types.contains_key(k))
-                    .collect(),
-                p.splines
-                    .iter()
-                    .map(|(_, st, _, _, _)| Arc::as_ptr(st) as usize)
-                    .filter(|k| gpu.splines.contains_key(k))
-                    .collect(),
-                p.trees
-                    .iter()
-                    .map(|t| t.1.to_ascii_lowercase())
-                    .filter(|k| gpu.trees.contains_key(k))
-                    .collect(),
-            )
+            types.retain(|k| gpu.types.contains_key(k));
+            splines.retain(|k| gpu.splines.contains_key(k));
+            trees.retain(|k| gpu.trees.contains_key(k));
+            (types, splines, trees)
         };
         let mut names: Vec<(String, Vec<PathBuf>)> = Vec::new();
         let push = |name: &str, dirs: &[PathBuf], out: &mut Vec<(String, Vec<PathBuf>)>| {
@@ -131,8 +131,7 @@ impl World {
             .paint_masks
             .iter()
             .map(|m| m.0)
-            .chain(p.paint.iter().map(|m| m.0))
-            .chain(p.wall_paint.iter().map(|m| m.0));
+            .chain(p.paint.iter().map(|m| m.0));
         for layer in layers {
             if let Some(gt) = self.global.ground_textures.get(layer) {
                 push(&gt.texture, &ground_dirs, &mut names);
@@ -142,18 +141,25 @@ impl World {
         names.sort();
         names.dedup();
         // find the files without the lock, then keep what the GPU does not have yet
+        // (on the pool: nothing is memoised at a start; serial, a winter first batch took 3.8 s)
         let found: Vec<(PathBuf, (String, Vec<PathBuf>))> = names
-            .into_iter()
+            .into_par_iter()
             .filter_map(|(name, dirs)| {
                 let dirs_ref: Vec<&Path> = dirs.iter().map(|d| d.as_path()).collect();
                 omsi_texture::find_texture(&name, &dirs_ref).map(|path| (path, (name, dirs)))
             })
             .collect();
-        let gpu = self.gpu.lock();
+        let wanted: Vec<bool> = {
+            let gpu = self.gpu.lock();
+            found
+                .iter()
+                .map(|(path, _)| !gpu.textures.contains_key(path))
+                .collect()
+        };
         found
             .into_iter()
-            .filter(|(path, _)| !gpu.textures.contains_key(path))
-            .map(|(_, n)| n)
+            .zip(wanted)
+            .filter_map(|((_, n), wanted)| wanted.then_some(n))
             .collect()
     }
 
@@ -323,7 +329,9 @@ impl World {
             terrain_slots: Vec::new(),
             terrain_rest: Vec::new(),
         };
-        for (mesh, o3d_mats, overrides) in &ot.meshes {
+        let deformed = ot.deformed_meshes();
+        for (mi, (original, o3d_mats, overrides)) in ot.meshes.iter().enumerate() {
+            let mesh = deformed.as_ref().map_or(original, |meshes| &meshes[mi]);
             let mut mats: Vec<MaterialId> = Vec::new();
             // (once a mesh: asked again for every slot, the 294 slots of a St-Servan crossing took 30 ms)
             let override_slots: Vec<Option<usize>> = overrides
@@ -549,6 +557,7 @@ impl World {
         let mut extra = material_extra(&slot_ov, env_mask, bump, specular);
         extra.pbr = mesh_pbr(extra.pbr, m);
         extra.ambient = Some(ambient);
+        extra.matt = true;
         extra.no_map_lights = ot.sco.no_map_lighting;
         // a route arrow ([helparrow]) is a guide over the world, not a light in it:
         // left out of the Enhanced picture's glow as the bus's own screens are (its
@@ -638,6 +647,7 @@ impl World {
             let mut it_extra = material_extra(&items, env_mask, bump, is);
             it_extra.pbr = mesh_pbr(it_extra.pbr, m);
             it_extra.ambient = Some(ia);
+            it_extra.matt = true;
             it_extra.night_switched = items.iter().any(|o| o.nightmap.is_some());
             it_extra.no_z_write |= extra.no_z_write;
             it_extra.no_z_check |= extra.no_z_check;
@@ -788,6 +798,7 @@ impl World {
         if let Some((tg, poles)) = orphan {
             self.poles.lock().retain(|k, _| !poles.contains(k));
             self.help_arrows.lock().remove(&key);
+            self.help_stops.lock().remove(&key);
             self.parked_objects.lock().retain(|_, p| p.tile != key);
             self.parked_held.lock().drop_tile(key);
             self.departed_objects

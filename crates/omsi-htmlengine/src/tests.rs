@@ -173,6 +173,18 @@ fn class_list_and_inner_html() {
 }
 
 #[test]
+fn an_element_made_again_is_the_one_found() {
+    let html = "<body><div id=b></div><script>var b = document.getElementById('b');\
+        b.innerHTML = '<p id=p>one</p>'; var old = document.getElementById('p');\
+        b.innerHTML = '<p id=p>two</p>'; document.querySelector('p').textContent = 'three';\
+        b.appendChild(old);</script></body>";
+    let r = EngineRenderer::new(20, 20, html);
+    assert_eq!(r.text_of("b").as_deref(), Some("threeone"));
+    let gone = "<body><div id=b><p id=p>x</p></div><script>document.getElementById('b').textContent = 'y';</script></body>";
+    assert_eq!(EngineRenderer::new(20, 20, gone).text_of("p"), None);
+}
+
+#[test]
 fn timers_fire_when_due_and_can_be_cleared() {
     let html = "<body><p id=o></p><script>var n = 0; var once = 0; var id = setInterval(function () { n++; document.getElementById('o').textContent = 'n' + n;\
         if (n == 3) clearInterval(id); }, 100); setTimeout(function () { once++; omsi.setVar('once', once); }, 250);</script></body>";

@@ -608,3 +608,8 @@ body.editing .w.sel { outline: 2px solid var(--accent); z-index: 3; }
 .pedal.combined .txt { position: absolute; left: 0; right: 0; text-align: center; }
 .pedal.combined .txt.top { top: 10px; }
 .pedal.combined .txt.bottom { bottom: 10px; }
+
+/* a vehicle's own screen (/screen) */
+body.screen-only { margin: 0; background: #000; overflow: hidden; }
+#screen { width: 100vw; height: 100vh; height: 100dvh; object-fit: contain; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#screen-back { position: fixed; left: 8px; bottom: env(safe-area-inset-bottom, 8px); color: #fff; opacity: .35; font: 12px sans-serif; text-decoration: none; }

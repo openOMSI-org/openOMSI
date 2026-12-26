@@ -30,6 +30,12 @@ const LOGITECH_HID_PEDALS: &[u16] = &[
     0xc26e, // G923 (Xbox)
 ];
 
+#[cfg(any(target_os = "android", test))]
+pub(crate) fn known_wheel(name: &str, (vendor, product): (u16, u16)) -> bool {
+    vendor == LOGITECH && LOGITECH_HID_PEDALS.contains(&product)
+        || name.to_ascii_lowercase().contains("wheel")
+}
+
 /// The set-up of a device nobody has set up, from its axes at rest (DirectInput slots:
 /// X, Y, Z, Rx, Ry, Rz and the two sliders, -1..1). None: nothing it could drive with.
 pub fn guess(
@@ -377,6 +383,7 @@ mod tests {
     fn a_shifter_listed_before_the_wheel_does_not_steer_and_without_a_motor_both_still_do() {
         let device = |name: &str, ff: bool| Connected {
             name: name.into(),
+            guid: None,
             hardware_id: None,
             axes: Vec::new(),
             gamepad: false,

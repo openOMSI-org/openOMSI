@@ -141,6 +141,7 @@ impl Command {
                 .filter_map(|x| x.parse().ok())
                 .collect::<Vec<f64>>()
         };
+        let in_range = |v: &[f64]| v.iter().all(|v| v.abs() <= 10_000_000.0);
         Some(match verb {
             "notify-seen" => Command::NotifySeen(arg.trim().to_string()),
             _ if !host => return None,
@@ -148,20 +149,19 @@ impl Command {
                 Some(v @ (0 | 60 | 75 | 80)) => Command::SpeedLimit(v),
                 _ => return None,
             },
-            "teleport" => match numbers(arg)[..] {
-                [x, y, z, heading] => Command::Teleport {
-                    at: DVec3::new(x, y, z),
-                    heading,
-                },
-                _ => return None,
-            },
+            "teleport" => {
+                let (at, heading) = crate::admin::parse_self_teleport(arg)?;
+                Command::Teleport { at, heading }
+            }
             "objedit" => match numbers(arg)[..] {
-                [id, x, y, z, turned, deleted] => Command::ObjectEdit {
-                    id: id as i64,
-                    moved: DVec3::new(x, y, z),
-                    turned,
-                    deleted: deleted > 0.5,
-                },
+                [id, x, y, z, turned, deleted] if in_range(&[x, y, z, turned]) => {
+                    Command::ObjectEdit {
+                        id: id as i64,
+                        moved: DVec3::new(x, y, z),
+                        turned,
+                        deleted: deleted > 0.5,
+                    }
+                }
                 _ => return None,
             },
             "objadd" => {
@@ -170,7 +170,7 @@ impl Command {
                     .filter_map(|_| it.next().and_then(|x| x.parse().ok()))
                     .collect();
                 let file = it.next().unwrap_or("").trim().to_string();
-                if n.len() != 6 || file.is_empty() {
+                if n.len() != 6 || !in_range(&n[1..5]) || file.is_empty() {
                     return None;
                 }
                 Command::ObjectAdd {
@@ -267,6 +267,14 @@ mod tests {
             "only the host moves our bus"
         );
         assert_eq!(Command::parse(1, "teleport 1 2 3"), None);
+        assert_eq!(Command::parse(1, "teleport 1 2 3 NaN"), None);
+        assert_eq!(Command::parse(1, "teleport 1 inf 3 90"), None);
+        assert_eq!(Command::parse(1, "objedit 7 1 NaN 3 45 0"), None);
+        assert_eq!(Command::parse(1, "objedit 7 1 2 3 1e300 0"), None);
+        assert_eq!(
+            Command::parse(1, "objadd 8 1 inf 3 90 0 Sceneryobjects/A/a.sco"),
+            None
+        );
         assert_eq!(
             Command::parse(1, "objedit 7 1 2 3 45 1"),
             Some(Command::ObjectEdit {

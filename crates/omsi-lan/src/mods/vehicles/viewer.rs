@@ -42,7 +42,8 @@ pub(crate) fn fonts_of(fp: &str) -> Option<SharedFonts> {
 pub(crate) enum Wanted {
     /// Being made sure of: (bytes here, bytes in all) once a download is under way.
     Pending(u64, u64),
-    /// This machine's own copy is that bus, file for file: loaded from its own place.
+    /// This machine's own copy is that bus, file for file, or stands for one that is sent to
+    /// nobody (`local_copy`): loaded from its own place.
     Local(PathBuf),
     /// Fetched by its content: loaded from its mount.
     Mounted(PathBuf),
@@ -128,6 +129,10 @@ pub(crate) fn hopeless(fp: &str) -> bool {
     viewer().hopeless(fp)
 }
 
+pub(crate) fn retry_failed() -> usize {
+    viewer().retry_failed()
+}
+
 pub(crate) fn audit(fp: &str, root: &Path, reads: &[PathBuf]) -> Vec<PathBuf> {
     viewer().audit(fp, root, reads)
 }
@@ -190,6 +195,26 @@ impl Viewer {
             }
             _ => false,
         }
+    }
+
+    /// The player asked for their buses again (#4386, the Online menu's Retry bus sync):
+    /// every bus that could not be had, and is not settled for the session, is asked for
+    /// again on the next frame, its failures counted from nothing (so one given up is tried
+    /// once more). The pieces it had stay (`pieces`): it goes on where it stopped. A
+    /// download under way, and a bus here, are left as they are. How many are asked again.
+    pub(crate) fn retry_failed(&self) -> usize {
+        let now = std::time::Instant::now();
+        // (asked long enough ago for `may_retry`, whatever the failure: `retry_after` never
+        // waits longer than `RETRY`)
+        let due = now.checked_sub(RETRY).unwrap_or(now);
+        let mut n = 0;
+        for (w, at, fails) in self.wanted().values_mut() {
+            if matches!(w, Wanted::Failed(why) if !why.settled()) {
+                (*at, *fails) = (due, 0);
+                n += 1;
+            }
+        }
+        n
     }
 
     /// `fp` was asked for at `at` (a test's way to have asked long ago).
@@ -355,9 +380,7 @@ impl Viewer {
             .spawn(move || {
                 let w = self.make_sure(&root, &fp, &bus, &paint, allow_server_fleet);
                 match &w {
-                    Wanted::Local(_) => {
-                        log::info!("vehicles: {bus} ({paint}) is the same here ({fp})")
-                    }
+                    Wanted::Local(_) => {}
                     Wanted::Mounted(_) => {
                         log::info!("vehicles: {bus} ({paint}) fetched by its content ({fp})")
                     }
@@ -599,7 +622,10 @@ pub(super) fn escapes(at: &Path, root: &Path, reads: &[PathBuf]) -> Vec<PathBuf>
 }
 
 /// This machine's copy of `bus`, if its files in `paint` - listed as its driver's game lists
-/// them (`bus_files`) - are the bus `fp`.
+/// them (`bus_files`) - are the bus `fp`. A copy that is kept back (`guard`) will do in another
+/// version too: its driver's game sends that bus to nobody, and no host can say so (it answers
+/// "no such bus" once it has waited for it). Its variables follow theirs only as far as the two
+/// variable tables agree (`game::sync_vars`).
 pub(super) fn local_copy(root: &Path, fp: &str, bus: &str, paint: &str) -> Result<PathBuf, String> {
     let rel = omsi_net::vehicle_path(bus).ok_or("no vehicle path")?;
     let path = omsi_cfg::find_in_roots(&rel)
@@ -615,6 +641,7 @@ pub(super) fn local_copy(root: &Path, fp: &str, bus: &str, paint: &str) -> Resul
     if named.is_some() {
         tries.push(None);
     }
+    let mut kept = None;
     for scheme in tries {
         let files = crate::mods::upload::listed(
             root,
@@ -624,9 +651,15 @@ pub(super) fn local_copy(root: &Path, fp: &str, bus: &str, paint: &str) -> Resul
             bus: rel.clone(),
             entries: crate::mods::upload::hashed(&files),
         };
-        if m.validated().is_ok_and(|m| m.fingerprint() == fp) {
+        if m.clone().validated().is_ok_and(|m| m.fingerprint() == fp) {
+            log::info!("vehicles: {bus} ({paint}) is the same here ({fp})");
             return Ok(path);
         }
+        kept = kept.or_else(|| crate::mods::guard::bus_kept(&files, &m.entries));
+    }
+    if let Some(why) = kept {
+        log::info!("vehicles: {bus} ({paint}) is another version here, never sent ({why})");
+        return Ok(path);
     }
     Err("the copy here is another version".into())
 }

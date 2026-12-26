@@ -2,11 +2,6 @@
 
 use super::*;
 
-/// A bus slower than this (m/s) within this far (m) of a layover bus's stand, on the
-/// stand's lanes, has the stand.
-const STAND_STILL: f32 = 0.5;
-const STAND_REACH: f64 = 30.0;
-
 /// Why a plugin's on-demand trip did not get a bus.
 fn placement_error(placed: Placed) -> &'static str {
     match placed {
@@ -142,7 +137,21 @@ impl Schedule {
                 }
             }
         }
-        self.sim.take_trip_on(i, ci, p, &mut traffic.sim, day_time)
+        // a bus with no way to its next trip but across a stand is put at its start only
+        // where nobody sees it jump there; looked for only then, as the sight tests cost
+        // and a hand-over has a way almost always (#3955 review)
+        let way = omsi_sim::timetable_run::tour_way(&traffic.sim, ci, &p.section);
+        let seen = match way {
+            omsi_sim::timetable_run::TourWay::Hop(_, to) => {
+                let c = &traffic.cars[ci];
+                let r = (c.state.front + c.state.rear).abs().max(4.0) as f64 + 2.0;
+                let from = c.vehicle.position;
+                !(traffic.hidden(world, from, r) && traffic.hidden(world, to, r))
+            }
+            _ => false,
+        };
+        self.sim
+            .take_trip_on(i, ci, p, &mut traffic.sim, day_time, way, seen)
     }
 
     /// A new bus for departure `i`, put on the road where the trip is now.
@@ -160,7 +169,7 @@ impl Schedule {
     ) -> Placed {
         let Placing {
             trip_name,
-            stations,
+            stations: _,
             departure,
             leave,
             steps,
@@ -258,6 +267,13 @@ impl Schedule {
             if d < 25.0 {
                 start_index = ri;
                 s = (ss - 0.5).max(0.0);
+            } else if let Some(at) = omsi_sim::timetable_run::drive_up_at(departure, d)
+                .filter(|&at| !rail && day_time < at)
+            {
+                // (put out for its whole layover it drove up at once and held the stop, #5037)
+                log::debug!("trip {trip_name}: it begins {d:.0} m before its first stop, later");
+                self.sim.put_out_later(i, at);
+                return Placed::Drop;
             }
         }
         let at_pos = traffic.net.lanes[section[start_index]].at(s).0;
@@ -277,22 +293,16 @@ impl Schedule {
         }
         // A bus on its layover waits at the stand only when no other bus stands there;
         // otherwise it tries again in a while, and comes at its departure time at the latest.
-        // (A stand shared by four lines had five buses queueing in the road for a quarter of
-        // an hour, and every bus serving the stop and every car behind them waiting as
-        // well.) Only a bus standing at the stand counts - on the stand's own lanes, at a
-        // standstill - not one driving past or one on the other side of the road: with
-        // those counted a busy terminus never had its buses before they left (#2593).
+        // Only a bus standing at the stand counts - on the stand's own lanes, at a
+        // standstill, for the same stop - not one driving past, one on the other side of the
+        // road or one of another line at its own stop nearby (`stand_taken`: #2593, #3484).
+        let first_stop = stops
+            .iter()
+            .find(|st| st.0 > start_index || (st.0 == start_index && st.1 > s))
+            .map(|st| st.4);
         let near_lanes =
             &section[start_index.saturating_sub(1)..(start_index + 3).min(section.len())];
-        if departure > day_time + 30.0
-            && traffic.cars.iter().any(|c| {
-                c.is_bus()
-                    && !c.gone
-                    && c.state.speed.abs() < STAND_STILL
-                    && near_lanes.contains(&c.state.lane)
-                    && (c.vehicle.position - at_pos).length() < STAND_REACH
-            })
-        {
+        if departure > day_time + 30.0 && traffic.stand_taken(near_lanes, at_pos, first_stop) {
             log::debug!("trip {trip_name}: a bus stands at its stand, it tries again in a while");
             self.sim.stand_taken(i, day_time);
             return Placed::Drop;
@@ -379,18 +389,14 @@ impl Schedule {
         }
         let names = self.sim.trip_stop_names(self.sim.trip_index(i));
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        let last_stop = trip_stations(&self.sim.trip_of(i)).last().copied();
+        let stations = trip_stations(&self.sim.trip_of(i));
+        let (first_stop, last_stop) = (stations.first().copied(), stations.last().copied());
         let (always, early, holds) = self.sim.special_stops(i);
         let car = &mut traffic.cars[ci];
-        // on its layover only when it stands at its first stop now (the trip's first station
-        // may lie on a part of the track that is not loaded): it waits there for its departure
+        // on its layover while the trip's first station is still ahead of it (it may lie on
+        // a part of the track that is not loaded): it waits there for its departure
         if let Some(b) = car.bus.as_mut() {
-            b.layover = departure > day_time
-                && b.stops
-                    .front()
-                    .map(|st| st.ri == 0 && (st.s - s).abs() < 2.0)
-                    .unwrap_or(false);
-            b.put_out = b.layover;
+            b.put_on_trip(first_stop, departure, day_time, s);
             b.route_open = end < slots.len();
             b.terminus = terminus.clone();
             b.last_stop = last_stop;

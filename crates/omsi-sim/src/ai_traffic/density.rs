@@ -51,45 +51,88 @@ impl TrafficSim {
         (self.rand() >> 11) as f64 / (1u64 << 53) as f64
     }
 
-    /// How much traffic group `g` makes now: its `unsched_trafficdens.txt` factor times its
-    /// curve for this day of the week (+1 Monday to Friday, +2 Saturday, +4 Sunday, 0 every
-    /// day).
+    /// How much traffic group `g` makes now: its curve of `extended_trafficdens.txt` for
+    /// today where the file has one (#2206), else its `unsched_trafficdens.txt` factor times
+    /// its curve for this day of the week (+1 Monday to Friday, +2 Saturday, +4 Sunday, 0
+    /// every day).
     pub fn group_density(&self, g: usize) -> f32 {
         let Some(gr) = self.groups.get(g) else {
             return 0.0;
         };
+        if let Some(d) = self.extended_density(g) {
+            return d;
+        }
         if !self.group_curves {
-            return 1.0;
+            // (beside a group the extended file gives a curve today, the others keep the
+            // map's own curve)
+            return if self.has_extended() {
+                gr.factor * self.map_curve()
+            } else {
+                1.0
+            };
         }
         let bit = match self.weekday {
             0..=4 => 1,
             5 => 2,
             _ => 4,
         };
-        let hour = (self.day_time.rem_euclid(86400.0) / 3600.0) as f32;
         match gr
             .densities
             .iter()
             .find(|(mask, _)| *mask == 0 || mask & bit != 0)
         {
-            Some((_, curve)) => gr.factor * omsi_map::global::curve_at(curve, hour).max(0.0),
+            Some((_, curve)) => gr.factor * omsi_map::global::curve_at(curve, self.hour()).max(0.0),
             None => 0.0,
         }
     }
 
+    /// Group `g`'s density now from `extended_trafficdens.txt`: its scale times its curve for
+    /// today (the day of the week, or a public holiday; in school holidays or not). None
+    /// where the file gives the group no curve for today.
+    pub fn extended_density(&self, g: usize) -> Option<f32> {
+        let e = self.extended.get(g)?.as_ref()?;
+        let day = omsi_map::extended_dens::day_number(self.weekday, self.holidays.0);
+        e.density(day, self.holidays.1, self.hour())
+    }
+
+    fn has_extended(&self) -> bool {
+        self.extended.iter().any(Option::is_some)
+    }
+
+    /// Group `g`'s weight in the street density: the scale of its curve now.
+    fn group_factor(&self, g: usize) -> f32 {
+        match self.extended.get(g).and_then(Option::as_ref) {
+            Some(e) if self.extended_density(g).is_some() => e.factor,
+            _ => self.groups[g].factor,
+        }
+    }
+
+    /// The hour of the day (0 .. 24).
+    fn hour(&self) -> f32 {
+        (self.day_time.rem_euclid(86400.0) / 3600.0) as f32
+    }
+
+    /// The map's own street density curve (global.cfg) now.
+    fn map_curve(&self) -> f32 {
+        omsi_map::global::curve_at(&self.density_curve, self.hour()).clamp(0.0, 2.0)
+    }
+
     /// The street traffic density now, 1 = the map's normal level, times the options' share
-    /// of random traffic.
+    /// of random traffic, the player's time-of-day schedule, the day's mood and the weather.
     pub fn street_density(&self) -> f32 {
-        self.street_density_map() * self.unsched_factor
+        let player_factor =
+            omsi_map::global::curve_at(&self.player_density_curve, self.hour()).clamp(0.0, 3.0);
+        let day = if self.varied_days {
+            self.mood.traffic(self.wet)
+        } else {
+            1.0
+        };
+        self.street_density_map() * self.unsched_factor * player_factor * day
     }
 
     pub fn street_density_map(&self) -> f32 {
-        if !self.group_curves {
-            return omsi_map::global::curve_at(
-                &self.density_curve,
-                (self.day_time.rem_euclid(86400.0) / 3600.0) as f32,
-            )
-            .clamp(0.0, 2.0);
+        if !self.group_curves && !self.has_extended() {
+            return self.map_curve();
         }
         let groups: Vec<usize> = (0..self.groups.len())
             .filter(|&g| {
@@ -98,7 +141,7 @@ impl TrafficSim {
                     .any(|t| t.3 == g && t.2 == LaneKind::Street)
             })
             .collect();
-        let factors: f32 = groups.iter().map(|&g| self.groups[g].factor).sum();
+        let factors: f32 = groups.iter().map(|&g| self.group_factor(g)).sum();
         if factors <= 0.0 {
             return 0.0;
         }
@@ -240,12 +283,68 @@ pub const SPAWN_DENSITY_FLOOR: f32 = 0.05;
 
 /// How many times the base street target the neighbourhood asks for, from the trafficdensity
 /// of each street lane starting near the player (0 for a no_cars lane): the count of lanes
-/// per about 250 (1 to 4) times their mean density (0 to 2).
-pub fn road_scale(near_density: &[f32]) -> f32 {
-    let road = (near_density.len() as f32 / 250.0).clamp(1.0, 4.0);
+/// per about 250 in a 400 m radius (1 to 4) times their mean density (0 to 2).
+pub fn road_scale(near_density: &[f32], radius: f64) -> f32 {
+    let area_scale = ((BASE_SPAWN_RADIUS / radius.max(BASE_SPAWN_RADIUS)) as f32).powi(2);
+    let road = (near_density.len() as f32 * area_scale / 250.0).clamp(1.0, 4.0);
     if near_density.is_empty() {
         return road;
     }
     let mean = near_density.iter().sum::<f32>() / near_density.len() as f32;
     road * mean.clamp(0.0, 2.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::scenario_tests::{Fixture, traffic};
+
+    #[test]
+    fn player_schedule_scales_the_maps_traffic_curve_over_time() {
+        let f = Fixture::new();
+        let mut sim = traffic(&f, crate::traffic::Network::default());
+        sim.density_curve = vec![(0.0, 0.8), (24.0, 0.8)];
+        sim.player_density_curve = vec![
+            (0.0, 0.5),
+            (6.0, 2.0),
+            (9.0, 1.0),
+            (15.0, 1.0),
+            (18.0, 0.5),
+            (24.0, 0.5),
+        ];
+
+        sim.day_time = 3.0 * 3600.0;
+        assert!((sim.street_density() - 1.0).abs() < 0.001);
+        sim.day_time = 12.0 * 3600.0;
+        assert!((sim.street_density() - 0.8).abs() < 0.001);
+        sim.day_time = 21.0 * 3600.0;
+        assert!((sim.street_density() - 0.4).abs() < 0.001);
+    }
+
+    #[test]
+    fn the_mood_and_rain_only_ever_thin_the_traffic_the_player_asked_for() {
+        let f = Fixture::new();
+        let mut sim = traffic(&f, crate::traffic::Network::default());
+        sim.density_curve = vec![(0.0, 1.0), (24.0, 1.0)];
+        let asked = sim.street_density();
+        println!("seed  dry    rain   (cars for 60 asked)");
+        let mut seen = std::collections::BTreeSet::new();
+        for seed in 1..=8 {
+            sim.mood = crate::day_mood::DayMood::from_seed(seed);
+            sim.varied_days = false;
+            sim.wet = true;
+            assert_eq!(sim.street_density(), asked, "the switch is off");
+            sim.varied_days = true;
+            sim.wet = false;
+            let dry = sim.street_density();
+            sim.wet = true;
+            let rain = sim.street_density();
+            println!("{seed:>4}  {:>4.0}  {:>5.0}", dry * 60.0, rain * 60.0);
+            assert!(rain < dry && dry <= asked, "{rain} {dry} {asked}");
+            seen.insert((dry * 60.0).round() as i32);
+        }
+        assert!(seen.len() > 1, "{seen:?}");
+        sim.set_lan_seed(7);
+        sim.wet = false;
+        assert_eq!(sim.street_density(), asked);
+    }
 }

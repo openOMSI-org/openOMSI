@@ -24,7 +24,7 @@ test('bare addresses use WS in Auto, explicit ports use UDP', () => {
 });
 
 test('web links, official alias and tunnels require WS', () => {
-  for (const address of ['https://play.example.org', 'http://play.example.org:27025', 'https://play.example.org:27015', 'ws://play.example.org/ws', 'wss://play.example.org/ws', 'openomsi', 'OpenOMSI', 'abc.trycloudflare.com', 'abc.trycloudflare.com/ws', 'abc.trycloudflare.com:443/ws', 'ABC.TryCloudflare.com/ws', 'me@abc.trycloudflare.com/ws']) {
+  for (const address of ['https://play.example.org', 'http://play.example.org:27025', 'https://play.example.org:27015', 'ws://play.example.org/ws', 'wss://play.example.org/ws', 'openomsi', 'OpenOMSI', 'p-0123456789abcdef.openomsi.net', 'abc.trycloudflare.com', 'abc.trycloudflare.com/ws', 'abc.trycloudflare.com:443/ws', 'ABC.TryCloudflare.com/ws', 'me@abc.trycloudflare.com/ws']) {
     assert.equal(serverJoinAddress(address, 'auto', info), address);
     assert.equal(serverJoinAddress(address, 'websocket', info), address);
     assert.throws(() => serverJoinAddress(address, 'udp', info), /UDP needs the game's address/);

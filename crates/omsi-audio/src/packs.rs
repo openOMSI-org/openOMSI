@@ -16,6 +16,10 @@
 //! starts, a trigger plays nothing, a `(T.F.)` sound neither (0x74f2e8 tests +0x34) -
 //! until it comes near enough again.
 //!
+//! For the stock 100/200 settings openOMSI grows the pack budget with nearby
+//! demand (up to 512 entries, or 1024 for large player vehicles). Explicit
+//! custom limits are retained. All packs are charged in full; no category quota.
+//!
 //! Here each [`crate::SoundSet`] is a pack: it says where it is when it is updated, and
 //! the engine sorts the frame's packs when the listener is set (once a frame), for the
 //! next frame's updates.
@@ -97,6 +101,28 @@ pub(crate) struct Pack {
     pub key: f32,
     /// How many `[sound]`/`[loopsound]` entries it has, `[onlyone]` ones left out.
     pub entries: usize,
+}
+
+/// Adapt stock limits to the sound entries within their nominal audible range.
+fn adaptive_limit(packs: &[Pack], configured: i32) -> i32 {
+    if !matches!(configured, 100 | 200) {
+        return configured;
+    }
+    let mut own = 0usize;
+    let mut nearby = 0usize;
+    for p in packs {
+        if p.key == 0.0 {
+            own = own.saturating_add(p.entries);
+        }
+        if p.key <= 1.0 {
+            nearby = nearby.saturating_add(p.entries);
+        }
+    }
+    let ceiling = if own >= 256 { 1024 } else { 512 };
+    // Round up in buckets rather than changing the limit for every entry.
+    let demand = nearby.min(ceiling);
+    let rounded = demand.div_ceil(64) * 64;
+    configured.max(rounded.min(ceiling) as i32)
 }
 
 /// The packs of a frame, sorted for `maxcount`.
@@ -209,7 +235,8 @@ impl Packs {
                 .collect();
         }
         let mut packs: Vec<Pack> = self.known.iter().map(|k| k.0).collect();
-        self.last = Sorted::of(&mut packs, maxcount);
+        let limit = adaptive_limit(&packs, maxcount);
+        self.last = Sorted::of(&mut packs, limit);
     }
 }
 
@@ -263,6 +290,30 @@ mod tests {
         // a second own vehicle past the limit still plays
         let packs = vec![pack(1, 0.0, 300), pack(2, 0.0, 10)];
         assert_eq!(cut(packs, 100), Vec::<u64>::new());
+    }
+
+    #[test]
+    fn stock_budget_grows_for_complex_buses_and_nearby_sounds() {
+        let mut packs = vec![
+            pack(1, 0.0, 350),
+            pack(2, 0.0, 350),
+            pack(3, 0.1, 30),
+            pack(4, 0.2, 80),
+            pack(5, 0.3, 30),
+        ];
+        let limit = adaptive_limit(&packs, 200);
+        assert_eq!(limit, 896);
+        assert!(Sorted::of(&mut packs, limit).too_far.is_empty());
+        assert_eq!(adaptive_limit(&packs, 512), 512);
+        assert_eq!(adaptive_limit(&packs, -1), -1);
+    }
+
+    #[test]
+    fn ordinary_demand_is_bounded_and_distant_packs_do_not_grow_it() {
+        let packs = vec![pack(1, 0.0, 100), pack(2, 0.2, 600), pack(3, 2.0, 900)];
+        assert_eq!(adaptive_limit(&packs, 200), 512);
+        assert_eq!(adaptive_limit(&[pack(3, 2.0, 900)], 200), 200);
+        assert_eq!(adaptive_limit(&[pack(1, 0.0, 2000)], 200), 1024);
     }
 
     #[test]

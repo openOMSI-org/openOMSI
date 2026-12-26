@@ -8,6 +8,10 @@ import { Button, Card, Search, Segmented, Select, Toggle, Notice, Empty, Spinner
 import { SettingRow, settingRow } from './settings.js';
 import { actionText, actionNamesVersion, padActions, useActionNames, useKeyCatalog, PAD_ACTION_GROUPS } from './actions.js';
 import { SetupWizard, FeedbackTest, useMoving, Meter } from './controller-setup.js';
+import { namesMatch, sameTarget, pressFor, findConnected, findDevice } from './device-match.js';
+import { zoneOf, withZone } from './dead-zones.js';
+
+export { namesMatch, findConnected };
 
 export const AXES = ['X axis', 'Y axis', 'Z axis', 'X rotation', 'Y rotation', 'Z rotation', 'Slider 1', 'Slider 2'];
 export const FUNCS = [
@@ -29,23 +33,39 @@ const SHAPES = [
 ];
 const CURVE = 4 | 8 | 0x10;
 const DEAD_ZONE = { type: 'slider', key: 'ctrl_deadzone', label: 'Dead zone', min: 0, max: 0.3, step: 0.01, def: 0, format: (v) => `${Math.round(v * 100)} %`, store: (v) => Math.round(v * 100) / 100 };
+// each axis's own dead zone (#1344); below nothing it follows the general one
+const zoneRow = (axis, label) => ({
+  type: 'slider',
+  key: `ctrl_deadzone_axes ${axis}`,
+  label,
+  help: 'This axis\'s own dead zone; "General" follows the dead zone above',
+  min: -0.01,
+  max: 0.3,
+  step: 0.01,
+  def: -0.01,
+  format: (v) => (v < -0.005 ? t('General') : `${Math.round(v * 100)} %`),
+  get: (s) => zoneOf(s.ctrl_deadzone_axes, axis) ?? -0.01,
+  put: (v, s) => ({ ctrl_deadzone_axes: withZone(s.ctrl_deadzone_axes, axis, v < -0.005 ? null : v) }),
+});
+const AXIS_DEAD_ZONES = [
+  zoneRow('steer', 'Steering dead zone'),
+  zoneRow('throttle', 'Throttle dead zone'),
+  zoneRow('brake', 'Brake dead zone'),
+  zoneRow('clutch', 'Clutch dead zone'),
+  zoneRow('throttlebrake', 'Combined pedals dead zone'),
+];
 const HATS = 128;
-const PAD_WORDS = new Set(['Cross', 'Circle', 'Square', 'Triangle', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Right stick click', 'View', 'Share']);
+const PAD_WORDS = new Set(['Cross', 'Circle', 'Square', 'Triangle', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Left stick click', 'Right stick click', 'View', 'Share']);
 const DIRS = ['Hat {n} up', 'Hat {n} right', 'Hat {n} down', 'Hat {n} left'];
 
-const norm = (s) => (s || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-export function namesMatch(a, b) {
-  const [x, y] = [norm(a), norm(b)];
-  return !!x && (x === y || x.includes(y) || y.includes(x));
-}
-export const findConnected = (list, name) => list.find((c) => c.name === name) || list.find((c) => namesMatch(c.name, name));
-const findDevice = (list, name) => list.find((d) => d.name === name) || list.find((d) => namesMatch(d.name, name));
+const deviceKey = (name, guid) => (guid ? `${name}\0${guid.trim().toLowerCase()}` : name);
 
 export function buttonName(n) {
   if (n >= HATS) return t(DIRS[(n - HATS) % 4], { n: Math.floor((n - HATS) / 4) + 1 });
   return t('Button {n}', { n: n + 1 });
 }
 
+const withGuid = (d, guid) => (guid ? { ...d, guid } : d);
 export const newDevice = (name) => ({ name, second: '0', axes: Array.from({ length: 8 }, () => [-1, false, 0]), buttons: [], ff_scale: null, ff_invert: null, ff_tune: null, latching: [], more: [] });
 // a wheel's force feedback tuning: multipliers of the self-centring, the damping and the parking
 // resistance, the minimum force (a share of full force) and the smoothing (seconds); none saved
@@ -94,7 +114,7 @@ function useControllers() {
             const st = await call('controllers_state', { off: off.current });
             if (!alive) break;
             setLive(st.connected || []);
-            for (const [name, n] of st.pressed || []) listeners.current.forEach((f) => f(name, n));
+            for (const [name, n, guid] of st.pressed || []) listeners.current.forEach((f) => f(name, n, guid));
             wait = 50;
           } catch {
             wait = 2000;
@@ -161,35 +181,36 @@ export function Controllers() {
   const offs = offList(s.settings || {});
   pads.off.current = offs;
   const list = [
-    ...devices.map((d) => ({ name: d.name, cfg: d, live: findConnected(pads.live, d.name) })),
-    ...pads.live.filter((c) => !devices.some((d) => namesMatch(d.name, c.name))).map((c) => ({ name: c.name, cfg: null, live: c })),
+    ...devices.map((d) => ({ name: d.name, cfg: d, live: findConnected(pads.live, d.name, d.guid) })),
+    ...pads.live.filter((c) => !findDevice(devices, c.name, c.guid)).map((c) => ({ name: c.name, cfg: null, live: c })),
   ];
-  const entry = list.find((e) => e.name === sel) || list[0];
+  const entry = list.find((e) => deviceKey(e.name, e.cfg?.guid || e.live?.guid) === sel) || list.find((e) => e.name === sel) || list[0];
 
   // a wheel, pedals or a joystick nobody set up is set up by itself from its axes at rest
   // (the game does the same when it meets one): the player only changes what is wrong
   useEffect(() => {
     if (!pads.cfg || pads.cfg.error || wizard) return;
-    const fresh = pads.live.filter((c) => c.auto && !findDevice(pads.devicesRef.current || [], c.name) && !offs.some((o) => namesMatch(o, c.name)));
+    const fresh = pads.live.filter((c) => c.auto && !findDevice(pads.devicesRef.current || [], c.name, c.guid) && !offs.some((o) => namesMatch(o, c.name)));
     if (!fresh.length) return;
     pads.setDevices([...(pads.devicesRef.current || []), ...fresh.map((c) => c.auto.device)]);
     for (const c of fresh) toast(t('{name} was set up by itself ({what}). Check it below and change what is wrong.', { name: c.name, what: c.auto.what }));
-    setSel(fresh[0].name);
+    setSel(deviceKey(fresh[0].name, fresh[0].guid));
   }, [pads.cfg, pads.live, wizard]);
 
   useEffect(() => {
-    const press = (name, n) => {
+    const press = (name, n, guid) => {
       const c = capture.current;
-      if (c && namesMatch(c.device, name)) {
+      if (c && pressFor(c.device, c.guid, name, guid)) {
         capture.current = null;
         setCapturing(null);
-        assign(c.device, n, c.action);
+        assign(c.device, n, c.action, c.guid);
         return;
       }
       if (c || wizard) return;
-      const hit = list.find((e) => e.cfg && namesMatch(e.name, name)) || list.find((e) => namesMatch(e.name, name));
-      if (hit) setSel(hit.name);
-      setLit({ name, n, at: Date.now() });
+      const of = (e) => pressFor(e.name, e.cfg?.guid || e.live?.guid, name, guid);
+      const hit = list.find((e) => e.cfg && of(e)) || list.find(of);
+      if (hit) setSel(deviceKey(hit.name, hit.cfg?.guid || hit.live?.guid));
+      setLit({ name, guid, n, at: Date.now() });
     };
     pads.listeners.current.add(press);
     return () => pads.listeners.current.delete(press);
@@ -208,15 +229,15 @@ export function Controllers() {
     return () => window.removeEventListener('keydown', k, true);
   }, [capturing]);
 
-  function pick(name) {
+  function pick(name, guid) {
     capture.current = null;
     setCapturing(null);
-    setSel(name);
+    setSel(deviceKey(name, guid));
   }
 
-  function change(name, f) {
+  function change(name, f, guid) {
     const next = (pads.devicesRef.current || []).map((d) => {
-      if (d.name !== name) return d;
+      if (!sameTarget(d, name, guid)) return d;
       const c = JSON.parse(JSON.stringify(d));
       f(c);
       return c;
@@ -224,8 +245,8 @@ export function Controllers() {
     pads.setDevices(next);
   }
 
-  function bind(name, n, action) {
-    const d = findDevice(pads.devicesRef.current || [], name);
+  function bind(name, n, action, guid) {
+    const d = findDevice(pads.devicesRef.current || [], name, guid);
     if (!d) return;
     const before = d.buttons[n]?.[0] || '';
     change(d.name, (c) => {
@@ -239,47 +260,48 @@ export function Controllers() {
       c.more = more;
       c.buttons[n] = [next, c.buttons[n][1] || '0'];
       if (!next) c.latching = c.latching.filter((b) => b !== n);
-    });
+    }, d.guid);
     if (action && before && before.toLowerCase() !== action.toLowerCase()) toast(t('{button} now does {action} instead of {old}', { button: buttonName(n), action: actionText(action), old: actionText(before) }), 'info', 6000);
   }
 
-  function assign(name, n, action) {
-    const d = findDevice(pads.devicesRef.current || [], name);
+  function assign(name, n, action, guid) {
+    const d = findDevice(pads.devicesRef.current || [], name, guid);
     if (!d) return;
     const has = [d.buttons[n]?.[0] || '', ...(d.more || []).filter(([b]) => b === n).map(([, a]) => a)].filter(Boolean);
-    if (!has.length) return bind(name, n, action);
+    if (!has.length) return bind(name, n, action, guid);
     if (has.some((a) => a.toLowerCase() === action.toLowerCase())) return;
-    change(d.name, (c) => (c.more = [...(c.more || []), [n, action]]));
+    change(d.name, (c) => (c.more = [...(c.more || []), [n, action]]), d.guid);
     toast(t('{button} now does {action} as well', { button: buttonName(n), action: actionText(action) }), 'info', 6000);
   }
 
-  function unbind(name, n, action) {
-    const d = findDevice(pads.devicesRef.current || [], name);
+  function unbind(name, n, action, guid) {
+    const d = findDevice(pads.devicesRef.current || [], name, guid);
     if (!d) return;
-    if ((d.buttons[n]?.[0] || '').toLowerCase() === action.toLowerCase()) return bind(name, n, '');
-    change(d.name, (c) => (c.more = (c.more || []).filter(([b, a]) => b !== n || a.toLowerCase() !== action.toLowerCase())));
+    if ((d.buttons[n]?.[0] || '').toLowerCase() === action.toLowerCase()) return bind(name, n, '', guid);
+    change(d.name, (c) => (c.more = (c.more || []).filter(([b, a]) => b !== n || a.toLowerCase() !== action.toLowerCase())), d.guid);
   }
 
-  function startCapture(device, action) {
-    capture.current = { device, action };
-    setCapturing({ device, action });
+  function startCapture(device, action, guid) {
+    capture.current = { device, guid, action };
+    setCapturing({ device, guid, action });
   }
 
-  function add(name) {
-    if (!findDevice(devices, name)) {
+  function add(name, guid) {
+    if (!findDevice(devices, name, guid)) {
       const d = newDevice(name);
-      const live = findConnected(pads.live, name);
+      if (guid) d.guid = guid;
+      const live = findConnected(pads.live, name, guid);
       if (live && !live.gamepad && live.axes.length > 1 && live.axes.some(([k]) => k === 0)) d.axes[0] = [0, false, 0];
       pads.setDevices([...(pads.devicesRef.current || []), d]);
     }
-    pick(name);
+    pick(name, guid);
   }
 
-  async function remove(name) {
+  async function remove(name, guid) {
     const ok = await ask({ title: 'Remove this device', text: 'Its axes and buttons are forgotten. While it is connected it can be set up again.', yes: 'Remove', danger: true });
     if (!ok) return;
-    pads.setDevices((pads.devicesRef.current || []).filter((d) => d.name !== name));
-    if (!findConnected(pads.live, name) && offs.some((o) => namesMatch(o, name))) setOn(name, true);
+    pads.setDevices((pads.devicesRef.current || []).filter((d) => !sameTarget(d, name, guid)));
+    if (!findConnected(pads.live, name, guid) && offs.some((o) => namesMatch(o, name))) setOn(name, true);
   }
 
   function setOn(name, on) {
@@ -292,12 +314,12 @@ export function Controllers() {
   }
   if (!pads.cfg) return html`<div class="row muted"><${Spinner} /></div>`;
 
-  const wizardDevice = wizard && (findDevice(devices, wizard) || newDevice(wizard));
+  const wizardDevice = wizard && (devices.find((d) => sameTarget(d, wizard.name, wizard.guid)) || withGuid(newDevice(wizard.name), wizard.guid));
 
   return html`<div class="pads">
     <${Card} class="pads-list" title="Devices" actions=${pads.saving && html`<span class="muted small row" style="gap:6px">${pads.saving === 'saving' ? html`<${Spinner} />` : html`<${Icon} name="check" size=${16} />${t('Saved')}`}</span>`}>
       ${list.length
-        ? html`<div class="list">${list.map((e) => html`<${DeviceRow} e=${e} on=${e === entry} off=${offs.some((o) => namesMatch(o, e.name))} onClick=${() => pick(e.name)} />`)}</div>`
+        ? html`<div class="list">${list.map((e) => html`<${DeviceRow} e=${e} on=${e === entry} off=${offs.some((o) => namesMatch(o, e.name))} onClick=${() => pick(e.name, e.cfg?.guid || e.live?.guid)} />`)}</div>`
         : html`<${Empty} icon="gamepad" text="No game controller is connected, and none is set up. Connect a wheel, pedals or a joystick; a gamepad works without setting up (left stick steers, the triggers are the pedals)." />`}
       ${pads.cfg.error && html`<div style="margin-top:12px"><${Notice} kind="warn">${pads.cfg.error}</${Notice}></div>`}
       ${pads.cfg.path && html`<div class="cfg-path muted small" title=${pads.cfg.path}><${Icon} name="file" size=${14} /><span class="ellipsis">${pads.cfg.path}</span></div>`}
@@ -311,37 +333,38 @@ export function Controllers() {
             off=${offs.some((o) => namesMatch(o, entry.name))}
             gears=${devices.some((x) => x.buttons.some(([a]) => /^kw_s_.+_fest$/.test(a)))}
             actions=${actions}
-            lit=${lit && namesMatch(lit.name, entry.name) ? lit : null}
-            capturing=${capturing && namesMatch(capturing.device, entry.name) ? capturing.action : null}
+            lit=${lit && pressFor(entry.name, entry.cfg.guid || entry.live?.guid, lit.name, lit.guid) ? lit : null}
+            capturing=${capturing && sameTarget(entry.cfg, capturing.device, capturing.guid) ? capturing.action : null}
             padButtons=${pads.cfg.pad_buttons}
-            change=${(f) => change(entry.cfg.name, f)}
-            bind=${(n, a) => bind(entry.cfg.name, n, a)}
-            assign=${(n, a) => assign(entry.cfg.name, n, a)}
-            unbind=${(n, a) => unbind(entry.cfg.name, n, a)}
-            startCapture=${(a) => startCapture(entry.cfg.name, a)}
+            change=${(f) => change(entry.cfg.name, f, entry.cfg.guid)}
+            bind=${(n, a) => bind(entry.cfg.name, n, a, entry.cfg.guid)}
+            assign=${(n, a) => assign(entry.cfg.name, n, a, entry.cfg.guid)}
+            unbind=${(n, a) => unbind(entry.cfg.name, n, a, entry.cfg.guid)}
+            startCapture=${(a) => startCapture(entry.cfg.name, a, entry.cfg.guid)}
             stopCapture=${() => ((capture.current = null), setCapturing(null))}
             setOn=${(on) => setOn(entry.cfg.name, on)}
-            setUp=${() => ((capture.current = null), setCapturing(null), setWizard(entry.cfg.name))}
-            remove=${() => remove(entry.cfg.name)}
+            setUp=${() => ((capture.current = null), setCapturing(null), setWizard({ name: entry.cfg.name, guid: entry.cfg.guid }))}
+            remove=${() => remove(entry.cfg.name, entry.cfg.guid)}
             paused=${pads.paused}
           />`
         : entry.live.gamepad
-          ? html`<${PadDetail} e=${entry} padButtons=${pads.cfg.pad_buttons} customise=${() => add(entry.name)} />`
-          : html`<${NewDevice} e=${entry} off=${offs.some((o) => namesMatch(o, entry.name))} setOn=${(on) => setOn(entry.name, on)} add=${() => add(entry.name)} setUp=${() => ((capture.current = null), setCapturing(null), setWizard(entry.name))} />`)}
+          ? html`<${PadDetail} e=${entry} padButtons=${pads.cfg.pad_buttons} customise=${() => add(entry.name, entry.live?.guid)} />`
+          : html`<${NewDevice} e=${entry} off=${offs.some((o) => namesMatch(o, entry.name))} setOn=${(on) => setOn(entry.name, on)} add=${() => add(entry.name, entry.live?.guid)} setUp=${() => ((capture.current = null), setCapturing(null), setWizard({ name: entry.name, guid: entry.live?.guid }))} />`)}
     </div>
     ${wizardDevice &&
     html`<${SetupWizard}
       device=${wizardDevice}
-      live=${findConnected(pads.live, wizardDevice.name)}
+      live=${findConnected(pads.live, wizard.name, wizard.guid)}
       paused=${pads.paused}
       onClose=${() => setWizard(null)}
       onDone=${(axes, ffInvert) => {
-        if (!findDevice(pads.devicesRef.current || [], wizardDevice.name)) pads.setDevices([...(pads.devicesRef.current || []), newDevice(wizardDevice.name)]);
-        pick(wizardDevice.name);
-        change(wizardDevice.name, (c) => {
+        const { name, guid } = wizard;
+        if (!(pads.devicesRef.current || []).some((d) => sameTarget(d, name, guid))) pads.setDevices([...(pads.devicesRef.current || []), withGuid(newDevice(name), guid)]);
+        pick(name, guid);
+        change(name, (c) => {
           c.axes = axes.map((a, k) => (a ? [a[0], a[1], c.axes[k][2] & ~1] : [-1, false, c.axes[k][2] & ~1]));
           if (ffInvert != null) c.ff_invert = ffInvert;
-        });
+        }, guid);
         setWizard(null);
       }}
     />`}
@@ -487,7 +510,7 @@ function AxesCard({ d, live, change, gamepad, setUp }) {
           </div>`;
         })}
       </div>
-      ${!gamepad && html`<div class="stack" style="gap:2px"><${SettingRow} row=${DEAD_ZONE} /><${SettingRow} row=${settingRow('pedal_throttle')} /><${SettingRow} row=${settingRow('pedal_brake')} /></div>`}
+      ${!gamepad && html`<div class="stack" style="gap:2px"><${SettingRow} row=${DEAD_ZONE} />${AXIS_DEAD_ZONES.map((row) => html`<${SettingRow} row=${row} />`)}<${SettingRow} row=${settingRow('pedal_throttle')} /><${SettingRow} row=${settingRow('pedal_brake')} /></div>`}
     </div>
   </${Card}>`;
 }
@@ -575,16 +598,21 @@ function ByAction({ actions, by, q, setQ, fresh, capturing, latching, startCaptu
 
 const HITS = 100;
 
-function SearchHits({ q, all, row }) {
+/** The installed buses' own triggers, those of `all` and the game's actions left out. */
+function useBusActions(all) {
   const kb = S.cache?.keys;
   const [cat] = useKeyCatalog((kb?.vehicles || []).map((b) => b.action), !!S.poll?.instances?.length);
-  const [rows, setRows] = useState(HITS);
-  useEffect(() => setRows(HITS), [q]);
-  const more = useMemo(() => {
+  return useMemo(() => {
     const ours = new Set(all.map((a) => a.toLowerCase()));
     const game = new Set((kb?.game || []).map((b) => b.action.toLowerCase()));
     return (cat?.options || []).map((o) => o.action).filter((a) => !ours.has(a.toLowerCase()) && !game.has(a.toLowerCase()) && !/^(vr_|chat_)/.test(a));
   }, [cat, all.join('\n'), kb]);
+}
+
+function SearchHits({ q, all, row }) {
+  const [rows, setRows] = useState(HITS);
+  useEffect(() => setRows(HITS), [q]);
+  const more = useBusActions(all);
   const query = q.trim().toLowerCase();
   const hits = useMemo(() => {
     const find = (a) => actionText(a).toLowerCase().includes(query) || a.toLowerCase().includes(query);
@@ -609,6 +637,8 @@ function ByButton({ d, live, actions, fresh, hats: seen, change, bind, assign, u
   const bound = [...d.buttons.map(([a], i) => (a ? i : -1)), ...(d.more || []).map(([b]) => b)].filter((i) => i >= HATS);
   const hats = [...new Set([...bound.map((i) => Math.floor((i - HATS) / 4)), ...seen])].sort((a, b) => a - b);
   const options = [['', t('Nothing')], ...actions.map((a) => [a, actionText(a)]).sort((x, y) => x[1].localeCompare(y[1]))];
+  const more = useBusActions(actions);
+  const found = useMemo(() => more.map((a) => [a, actionText(a)]).sort((x, y) => x[1].localeCompare(y[1])), [more, actionNamesVersion()]);
   const opts = (a) => (options.some(([v]) => v === a) ? options : [...options, [a, actionText(a)]]);
   const ref = useRef();
   useEffect(() => {
@@ -635,18 +665,18 @@ function ByButton({ d, live, actions, fresh, hats: seen, change, bind, assign, u
       <span class=${'kbd' + (n === fresh ? ' on' : '')}>${buttonName(n)}</span>
       <div class="button-actions">
         <div class="button-action">
-          <${Select} value=${a} options=${opts(a)} raw onChange=${(v) => bind(n, v)} />
+          <${Select} value=${a} options=${opts(a)} found=${found} raw onChange=${(v) => bind(n, v)} />
           <${Button} small kind="ghost" icon="plus" title="Add another action" disabled=${!a || adding === n} onClick=${() => setAdding(n)} />
         </div>
         ${more.map(
           (x) => html`<div class="button-action">
-            <${Select} value=${x} options=${opts(x)} raw onChange=${(v) => (unbind(n, x), v && assign(n, v))} />
+            <${Select} value=${x} options=${opts(x)} found=${found} raw onChange=${(v) => (unbind(n, x), v && assign(n, v))} />
             <${Button} small kind="ghost" icon="x" title="Remove" onClick=${() => unbind(n, x)} />
           </div>`,
         )}
         ${adding === n &&
         html`<div class="button-action">
-          <${Select} value="" options=${options.slice(1)} raw placeholder="Choose…" onChange=${(v) => (setAdding(null), v && assign(n, v))} />
+          <${Select} value="" options=${options.slice(1)} found=${found} raw placeholder="Choose…" onChange=${(v) => (setAdding(null), v && assign(n, v))} />
           <${Button} small kind="ghost" icon="x" title="Cancel" onClick=${() => setAdding(null)} />
         </div>`}
         <div class="button-switches">
@@ -770,7 +800,12 @@ function GamepadCard({ e, padButtons, change }) {
       ${S.settings?.pad_buttons !== false &&
       !custom &&
       html`<div class="pad-legend">
-        ${(padButtons || []).map((b) => html`<div><span class="kbd">${PAD_WORDS.has(b[kind]) ? t(b[kind]) : b[kind]}</span><span>${actionText(b.action)}</span></div>`)}
+        ${(padButtons || []).flatMap((b) => {
+          const name = PAD_WORDS.has(b[kind]) ? t(b[kind]) : b[kind];
+          const rows = [[name, b.action]];
+          if (b.held) rows.push([t('{button}, held down', { button: name }), b.held]);
+          return rows.map(([n, a]) => html`<div><span class="kbd">${n}</span><span>${actionText(a)}</span></div>`);
+        })}
       </div>`}
       <div class="section-title">${t('Sticks')}</div>
       <${SettingRow} row=${settingRow('pad_steer_speed')} />

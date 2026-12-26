@@ -50,7 +50,7 @@ impl BlindSpot {
         self.left.is_none() && self.right.is_none() && self.rear.is_none()
     }
 
-    /// The variables a bus's scripts read, in the order of [`BlindSpot::variables`].
+    /// The variables a bus's scripts read, in the order of [`BlindSpot::VARIABLES`].
     pub fn values(&self) -> [f32; 6] {
         [
             if self.left.is_some() { 1.0 } else { 0.0 },
@@ -63,7 +63,7 @@ impl BlindSpot {
     }
 
     /// The names of those variables (what a `[varlist]` has to declare to see them).
-    pub const variables: [&'static str; 6] = [
+    pub const VARIABLES: [&'static str; 6] = [
         "BSM_Left",
         "BSM_Left_Dist",
         "BSM_Right",
@@ -134,7 +134,7 @@ impl crate::vehicle::VehicleInstance {
     /// an undeclared variable does nothing - that is what keeps OMSI 2 add-ons working.
     pub fn apply_blind_spot(&mut self, spot: BlindSpot) -> usize {
         let mut written = 0;
-        for (name, value) in BlindSpot::variables.iter().zip(spot.values()) {
+        for (name, value) in BlindSpot::VARIABLES.iter().zip(spot.values()) {
             written += usize::from(self.set_var(name, value));
         }
         written
@@ -261,7 +261,7 @@ mod tests {
             rear: None,
         };
         assert_eq!(spot.values(), [0.0, 0.0, 1.0, 1.5, 0.0, 0.0]);
-        assert_eq!(BlindSpot::variables.len(), spot.values().len());
+        assert_eq!(BlindSpot::VARIABLES.len(), spot.values().len());
         assert!(BlindSpot::default().clear());
     }
 }

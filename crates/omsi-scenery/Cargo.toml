@@ -8,4 +8,3 @@ description = "Scenery object (.sco) and spline (.sli) definitions (units mc_com
 [dependencies]
 omsi-cfg = { path = "../omsi-cfg" }
 omsi-model = { path = "../omsi-model" }
-log.workspace = true

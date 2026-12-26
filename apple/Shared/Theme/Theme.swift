@@ -148,6 +148,17 @@ struct TightLabelStyle: LabelStyle {
     }
 }
 
+#if os(iOS)
+extension PrimitiveButtonStyle where Self == PadStyle<LauncherButtonStyle> {
+    static var primary: Self { launcher(.primary) }
+    static var secondary: Self { launcher(.plain) }
+    static var ghost: Self { launcher(.ghost) }
+    static var destructive: Self { launcher(.danger) }
+    static func launcher(_ kind: LauncherButtonStyle.Kind, big: Bool = false, small: Bool = false, wide: Bool = false) -> Self {
+        PadStyle(look: LauncherButtonStyle(kind: kind, big: big, small: small, wide: wide))
+    }
+}
+#else
 extension ButtonStyle where Self == LauncherButtonStyle {
     static var primary: LauncherButtonStyle { LauncherButtonStyle(kind: .primary) }
     static var secondary: LauncherButtonStyle { LauncherButtonStyle(kind: .plain) }
@@ -157,6 +168,7 @@ extension ButtonStyle where Self == LauncherButtonStyle {
         LauncherButtonStyle(kind: kind, big: big, small: small, wide: wide)
     }
 }
+#endif
 
 /// A small press feedback on a phone (nothing on a Mac).
 enum Haptics {

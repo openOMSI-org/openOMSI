@@ -50,6 +50,7 @@ use std::sync::{Arc, Mutex};
 #[cfg(test)]
 mod downgrade_tests;
 pub mod signed;
+mod stable;
 #[cfg(test)]
 mod tests;
 mod unpack;
@@ -519,12 +520,12 @@ fn latest_on(beta: bool) -> anyhow::Result<Option<Release>> {
     }
     let broken = crate::recovery::listed_broken();
     match fetch_text(&url).and_then(|t| Ok(serde_json::from_str::<serde_json::Value>(&t)?)) {
-        Ok(v) => stable_release(
+        Ok(v) => stable::offer(
             &v,
+            || Ok(serde_json::from_str(&fetch_text(NEWEST_API)?)?),
             current_version(),
             &broken,
             !cfg!(any(target_os = "android", target_os = "ios")),
-            crate::recovery::is_bad,
         ),
         // (the API: an address over its limit gets 403 for an hour, and some networks reach
         // github.com but not api.github.com - github.com says the latest tag as well)
@@ -868,7 +869,6 @@ pub fn downloaded(r: &Release) -> bool {
 /// in the middle (a timeout, a dropped connection) goes on from where it stopped, a few
 /// times, before the download counts as failed.
 fn download(r: &Release, to: &Path, status: &Mutex<Status>) -> anyhow::Result<()> {
-    use sha2::Digest;
     if downloaded(r) {
         return Ok(());
     }
@@ -879,14 +879,18 @@ fn download(r: &Release, to: &Path, status: &Mutex<Status>) -> anyhow::Result<()
         .and_then(|t| t.elapsed().ok())
         .is_some_and(|age| age < std::time::Duration::from_secs(15))
     {
-        anyhow::bail!(
-            "another download of openOMSI {} is under way; try again in a moment",
-            r.version
-        );
+        let v = &r.version;
+        anyhow::bail!("another download of openOMSI {v} is under way; try again in a moment");
     }
+    // (what a failed one leaves would count as another download still under way)
+    fetch(r, to, &part, status).inspect_err(|_| drop(std::fs::remove_file(&part)))
+}
+
+fn fetch(r: &Release, to: &Path, part: &Path, status: &Mutex<Status>) -> anyhow::Result<()> {
+    use sha2::Digest;
     let _ = std::fs::remove_file(checked_note(to));
     let mut hasher = sha2::Sha256::new();
-    let mut out = std::fs::File::create(&part)?;
+    let mut out = std::fs::File::create(part)?;
     let mut buf = vec![0u8; 256 * 1024];
     let mut done = 0u64;
     let mut total = r.size;
@@ -917,7 +921,7 @@ fn download(r: &Release, to: &Path, status: &Mutex<Status>) -> anyhow::Result<()
                     r.version
                 );
                 hasher = sha2::Sha256::new();
-                out = std::fs::File::create(&part)?;
+                out = std::fs::File::create(part)?;
                 done = 0;
             }
             if done == 0 {
@@ -984,11 +988,10 @@ fn download(r: &Release, to: &Path, status: &Mutex<Status>) -> anyhow::Result<()
             .map(|b| format!("{b:02x}"))
             .collect();
         if &got != want {
-            let _ = std::fs::remove_file(&part);
             anyhow::bail!("the downloaded file is damaged (SHA-256 {got}, GitHub lists {want})");
         }
     }
-    std::fs::rename(&part, to)?;
+    std::fs::rename(part, to)?;
     let _ = std::fs::write(
         checked_note(to),
         format!("{} {}", done, r.sha256.as_deref().unwrap_or("-")),
@@ -1236,6 +1239,7 @@ pub fn install_archive(
     install_archive_checked(zip, place, true, signed_files)
 }
 
+#[cfg(test)]
 pub(crate) fn install_archive_with(
     zip: &Path,
     place: &Place,

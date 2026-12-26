@@ -409,21 +409,6 @@ impl FontAtlas {
         out
     }
 
-    fn alignment_width(&self, text: &str, align: TextAlign) -> i32 {
-        let visible = text.trim_end();
-        // A padded single-glyph field uses its trailing spaces to place the symbol.
-        let padded_single_glyph = visible.chars().count() == 1 && visible.len() < text.len();
-        let measured = if matches!(align.orientation, 1 | 2)
-            || text.chars().next().is_some_and(char::is_whitespace)
-            || padded_single_glyph
-        {
-            text
-        } else {
-            visible
-        };
-        self.text_width(measured)
-    }
-
     fn render_unscaled_at(
         &self,
         text: &str,
@@ -437,9 +422,9 @@ impl FontAtlas {
         out: &mut [u8],
     ) {
         let glyph_h = self.font.height.max(1) as i32;
-        let mut x = line_x.unwrap_or_else(|| {
-            align.offset(w as i32, self.alignment_width(text, align), self.font.gap)
-        });
+        // Trailing spaces count: matrix scripts pad a field with them to place it (#4770).
+        let mut x =
+            line_x.unwrap_or_else(|| align.offset(w as i32, self.text_width(text), self.font.gap));
         for ch in text.chars() {
             // Explicit space glyphs can carry pixels in inverted bitmap fonts.
             let Some(g) = self.font.glyph(ch) else {

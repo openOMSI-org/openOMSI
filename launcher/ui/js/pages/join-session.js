@@ -51,7 +51,7 @@ export function JoinSessionDialog({ onClose }) {
             aria-describedby="multiplayer-code-help multiplayer-code-status" onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); confirm(); } }} />
           <${Button} kind="primary" label="Confirm session" icon="search" disabled=${!code.trim() || current?.busy} onClick=${confirm} />
         </div>
-        <span class="help" id="multiplayer-code-help">${t('Paste the complete code from your friend. Leading and trailing spaces are removed.')}</span>
+        <span class="help" id="multiplayer-code-help">${t('Paste the complete code from your friend.')}</span>
       </div>
       <div id="multiplayer-code-status" role="status" aria-live="polite">
         ${current?.busy && html`<div class="row muted small"><${Spinner} />${t('Checking the session...')}</div>`}

@@ -70,7 +70,7 @@ fn splash(vid: u32, s: u32) -> RainOut {
     let size = 28.0;
     let world_cam = camera.cam_pos.xy + camera.world_origin.xy;
     let lo = world_cam - vec2<f32>(0.5 * size);
-    let wxy = lo + (((h.xy * size - lo) % size) + size) % size;
+    let wxy = lo + (((field_xy(h.xy, s, u32(rp.ext.x) - u32(rp.view.w)) * size - lo) % size) + size) % size;
     let xy = wxy - camera.world_origin.xy;
     // (fewer further off, faded in and out by the distance alone)
     let fade_far = 1.0 - smoothstep(6.0, 14.0, length(xy - camera.cam_pos.xy));
@@ -118,8 +118,11 @@ fn vs_rain(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) -> 
     let n1 = u32(rp.fall.w);
     let layer = select(select(2u, 1u, k < n0 + n1), 0u, k < n0);
     let lh = RAIN_LAYERS[layer];
+    let first = select(select(n0 + n1, n0, layer == 1u), 0u, layer == 0u);
+    let held = select(select(u32(rp.view.w) - n0 - n1, n1, layer == 1u), n0, layer == 0u);
     let size = vec3<f32>(2.0 * lh.x, 2.0 * lh.x, lh.z - lh.y);
     let h1 = hash4(k * 2u + 3u);
+    let start = vec3<f32>(field_xy(h1.xy, k - first, held), h1.z);
     let h2 = hash4(k * 2u + 6007u);
     // the drop: its diameter (m), drawn by its cross-section from the rain's sizes, and
     // the speed it falls at
@@ -134,7 +137,7 @@ fn vs_rain(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) -> 
     let vel = vec3<f32>(rp.wind.xy, -fall);
     let lo = world_cam + vec3<f32>(-lh.x, -lh.x, lh.y);
     // (the field repeats every `size`: the place wrapped into one copy of it)
-    let wrapped = (h1.xyz * size + vel * t - lo) / size;
+    let wrapped = (start * size + vel * t - lo) / size;
     let q = lo + (wrapped - floor(wrapped)) * size;
     let p = q - vec3<f32>(camera.world_origin.xy, 0.0);
     // a denser layer thins out with the distance from the eye, over the whole of its reach,
@@ -274,8 +277,11 @@ fn rain_drop(vid: u32, k: u32) -> RainOutE {
         // Extend the sparse layer without thinning the two nearby fields.
         lh.x = 48.0;
     }
+    let first = select(select(n0 + n1, n0, layer == 1u), 0u, layer == 0u);
+    let held = select(select(u32(rp.view.w) - n0 - n1, n1, layer == 1u), n0, layer == 0u);
     let size = vec3<f32>(2.0 * lh.x, 2.0 * lh.x, lh.z - lh.y);
     let h1 = hash4(k * 2u + 3u);
+    let start = vec3<f32>(field_xy(h1.xy, k - first, held), h1.z);
     let h2 = hash4(k * 2u + 6007u);
     // the drop's diameter and speed, as `vs_rain` draws them
     let lambda = 3.67 / max(rp.fall.y, 1e-4);
@@ -284,7 +290,7 @@ fn rain_drop(vid: u32, k: u32) -> RainOutE {
     let t = rp.wind.w;
     let world_cam = camera.cam_pos.xyz + vec3<f32>(camera.world_origin.xy, 0.0);
     let lo = world_cam + vec3<f32>(-lh.x, -lh.x, lh.y);
-    let wrapped = (h1.xyz * size + vec3<f32>(rp.wind.xy, -fall) * t - lo) / size;
+    let wrapped = (start * size + vec3<f32>(rp.wind.xy, -fall) * t - lo) / size;
     let q0 = lo + (wrapped - floor(wrapped)) * size;
     // the gusts carry it on from its place in the field, and slant it as they blow
     let g = precip_gust(q0.xy, t, rp.wind.xy, rp.ext.z);
@@ -326,9 +332,14 @@ fn rain_drop(vid: u32, k: u32) -> RainOutE {
     let blur = sqrt(d * d + 0.0015 * 0.0015);
     let w = blur * px_per_m;
     let spread = clamp(6.0 * max(w, 1.0) / max(len, 1.0), 0.1, 1.0);
-    let cover = min(w, 1.0) * (d / blur) * spread * fade * near * rp.view.z * clamp(sqrt(d / 0.002), 0.5, 1.4);
-    let hw = max(0.5 * w, 0.4);
-    let pad = hw + 1.5;
+    // Short projected streaks must fade instead of accumulating as bright, round flakes.
+    let hw = clamp(0.5 * w, 0.35, 1.25);
+    let streak_share = min(1.0, len / max(2.0 * hw, 1.0));
+    let cover = min(w, 1.0) * (d / blur) * spread * fade * near * rp.view.z * clamp(sqrt(d / 0.002), 0.5, 1.4) * streak_share;
+    if (cover < 0.002) {
+        return out;
+    }
+    let pad = hw + 1.0;
     let clip = mix(ct, ch, c.y);
     let off = across * c.x * pad + dir * (c.y * 2.0 - 1.0) * pad;
     out.clip = vec4<f32>(clip.xy + off / half_px * clip.w, clip.zw);
@@ -355,7 +366,7 @@ fn rain_crown(vid: u32, s: u32) -> RainOutE {
     let size = 28.0;
     let world_cam = camera.cam_pos.xy + camera.world_origin.xy;
     let lo = world_cam - vec2<f32>(0.5 * size);
-    let wxy = lo + (((h.xy * size - lo) % size) + size) % size;
+    let wxy = lo + (((field_xy(h.xy, s, u32(rp.ext.x) - u32(rp.view.w)) * size - lo) % size) + size) % size;
     let xy = wxy - camera.world_origin.xy;
     let fade_far = 1.0 - smoothstep(7.0, 16.0, length(xy - camera.cam_pos.xy));
     let m = rp.roof;
@@ -414,7 +425,7 @@ fn drop_alpha(in: RainOutE) -> f32 {
     let hw = in.shape.x;
     let len = in.shape.y;
     // across: a soft line, as a lens draws a thin one - at least a pixel's blur
-    let s = max(hw * 0.85, 0.6);
+    let s = max(hw * 0.85, 0.45);
     let across = exp(-0.5 * in.uv.x * in.uv.x / (s * s));
     // along: the drop's way, its ends rounded as wide as the drop
     let e = hw + 0.7;

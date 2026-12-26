@@ -46,7 +46,7 @@ impl App {
 crate::app::stage_ctx!(
     /// The player's bus's step: its part of the game.
     PlayerStepCx {
-        reads: [sound, menus],
+        reads: [sound, menus, people],
         writes: [
             player,
             gfx,
@@ -133,12 +133,22 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
         }
         // (the developer tools' held variables: before the scripts and after them)
         crate::devtools::apply_holds(cx.ui.devtools.as_deref(), &mut p.vehicle);
+        // (the settings' announcement volume: what the scripts play with `(T.F.)`, #4402)
+        if let Some(ss) = p.sounds.as_mut() {
+            ss.set_announce_gain(cx.common.settings.vol_announce);
+        }
+        omsi_audio::soundset::set_wet_road_volume(cx.common.settings.vol_wet_road);
+        // (the settings' own bus volume: all of the bus's sounds, #4039)
+        if let Some(ss) = p.sounds.as_mut() {
+            ss.set_master(cx.common.settings.vol_own_bus);
+        }
         p.tick(
             dt,
             cx.sound.audio.as_ref(),
             cx.view.cam.in_cab,
             !matches!(cx.view.view.as_str(), "free" | "foot"),
             cx.common.settings.vol_traction,
+            cx.people.on_foot.is_none(),
         );
         crate::devtools::apply_holds(cx.ui.devtools.as_deref(), &mut p.vehicle);
         if let Some(n) = p.cruise_note.take() {
@@ -146,7 +156,7 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
         }
         if let Some(g) = p.vehicle.trolley.as_deref_mut() {
             if let Some(n) = g.rig.take_notes().pop() {
-                *cx.ui.service_msg = Some((n, 3.0));
+                *cx.ui.service_msg = Some((omsi_ui::tr(&n).into_owned(), 3.0));
             }
         }
         crate::plugins::plugin_impacts(&p.vehicle, &mut **cx.integrations);
@@ -195,13 +205,16 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
             p.move_head_idle(dt, idle, cx.common.settings.head_idle_pace);
         }
         if let Some(w) = cx.world.world.as_ref() {
-            crate::rail_drive::frame(
+            let told = crate::rail_drive::frame(
                 p,
-                cx.traffic.traffic.as_ref().map(|t| &t.net),
+                cx.traffic.traffic.as_deref(),
                 w,
                 &mut *cx.world.scenery,
                 dt,
             );
+            if let Some(told) = told {
+                *cx.ui.service_msg = Some((told.into(), 5.0));
+            }
         }
     } else if cx.input.dragging {
         // paused / no ground: still deliver held-switch `_drag` (was unconditional before)
@@ -322,7 +335,14 @@ pub(super) fn player_to_scene(cx: PlayerToSceneCx, dt: f32) {
     cx.perf
         .profile
         .add(crate::profile_keys::ProfKey::PlayerGlass, glass);
-    crate::scene::sync_vehicle_damage(r, scene, &mut p.vehicle, &mut p.render);
+    crate::scene::sync_vehicle_damage_within(
+        r,
+        scene,
+        &mut p.vehicle,
+        &mut p.render,
+        &mut p.trailer_renders,
+        crate::scene::DAMAGE_BUDGET,
+    );
     // from the driver's seat the figure stays in the mirrors
     // (from the driver's seat only the mirrors show him - while the camera is at his eyes:
     // the photo mode keeps the driver's view while its camera flies off, and taken from
@@ -334,6 +354,9 @@ pub(super) fn player_to_scene(cx: PlayerToSceneCx, dt: f32) {
                 || cx.view.camera.as_ref().is_none_or(|c| {
                     (c.position - crate::camera_util::driver_eye(p)).length() < 0.5
                 }));
+    if let Some(d) = p.driver.as_mut() {
+        d.show_body_in_cab = cx.common.settings.body_in_cab;
+    }
     p.sync_driver_hands(
         r,
         scene,
@@ -403,6 +426,18 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
             reverb_time,
             reverb_mix,
             surround: cx.common.settings.audio_surround,
+            headphones: cx.common.settings.audio_headphones,
+            acoustics: cx.common.settings.audio_acoustics,
+            echo: cx.sound.soundscape.as_ref().map_or([0.0; 2], |s| s.echo),
+            open: if cx.view.cam.heard_inside {
+                cx.player
+                    .player
+                    .as_ref()
+                    .and_then(|p| p.vehicle.var("Snd_OutsideVol"))
+                    .unwrap_or(0.0)
+            } else {
+                1.0
+            },
         });
     }
     // on foot without a bus of one's own: the vehicles one placed still stand, run
@@ -437,7 +472,11 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
         }
     }
     if let Some(a) = cx.sound.audio.as_ref() {
-        cx.sound.milezero.update(a, cx.common.settings.milezero);
+        cx.sound.milezero.update(
+            a,
+            cx.common.settings.milezero,
+            cx.common.settings.milezero_volume,
+        );
         if let Some(world) = cx.world.world.as_ref() {
             if let Some(net) = world.trolley_net.lock().clone() {
                 cx.sound.switch_sound.update(
@@ -470,6 +509,7 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
                     .radio
                     .set_map(&cx.common.args.root, &cx.common.args.map);
                 cx.sound.radio.fx = cx.common.settings.radio_fx;
+                cx.sound.radio.level = cx.common.settings.vol_radio;
                 if let Some(m) = cx.sound.radio.update(a, &p.vehicle, inside) {
                     *cx.ui.service_msg = Some((m, 6.0));
                 }

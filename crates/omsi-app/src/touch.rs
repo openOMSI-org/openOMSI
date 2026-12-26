@@ -16,6 +16,10 @@ use omsi_ui::paint::Align;
 use omsi_ui::{Atlas, Color, Draw, Fonts, Gpu, Layer, Painter, Rect, Weight};
 use winit::event::{Touch as Finger, TouchPhase};
 
+mod camera;
+mod composite;
+pub(crate) use composite::composite;
+mod editor;
 mod layout;
 mod paint;
 #[cfg(test)]
@@ -28,6 +32,8 @@ enum Btn {
     Pause,
     Camera,
     LookReset,
+    LookLeft,
+    LookRight,
     Map,
     Timetable,
     Panel,
@@ -56,10 +62,15 @@ enum Btn {
     /// The Q key, held: the bus's announcement or microphone, whatever its keys put there
     /// (#2107: a phone had no way to play the stop announcement).
     Announce,
+    /// The IBIS this many stops on, back when negative (#4529).
+    Stop(i32),
     Tilt,
     Info,
     Navigator,
     InteriorCam,
+    /// The cab panel's shortcuts to the side cameras and back to the front (#571).
+    CabCamLeft,
+    CabCamRight,
     Screenshot,
     CloseMenu,
     /// On foot: down on the knees and up again (C).
@@ -81,6 +92,9 @@ enum Btn {
     PhotoPanel,
     PhotoHide,
     PhotoShutter,
+    /// Into the editor of these controls, and the editor's own buttons.
+    Arrange,
+    Edit(editor::Do),
 }
 
 impl Btn {
@@ -97,6 +111,8 @@ impl Btn {
                 | Btn::VoiceRadio
                 | Btn::FlyUp
                 | Btn::FlyDown
+                | Btn::LookLeft
+                | Btn::LookRight
         )
     }
 }
@@ -125,7 +141,7 @@ fn direct_door_buttons<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<usiz
 }
 
 /// A control on the screen this frame.
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 struct Button {
     btn: Btn,
     rect: Rect,
@@ -164,6 +180,8 @@ enum Role {
     /// phone (#1138).
     Navigator,
     Panel,
+    /// The editor: the control under the finger, and how far its centre is from the finger.
+    Place(Option<(&'static str, Vec2)>),
 }
 
 struct Touched {
@@ -173,6 +191,12 @@ struct Touched {
     role: Role,
     moved: bool,
     since: Instant,
+}
+
+impl Touched {
+    fn tapped(&self) -> bool {
+        !self.moved && self.since.elapsed().as_secs_f32() < 0.45
+    }
 }
 
 use glam::Vec2;
@@ -195,6 +219,17 @@ pub struct Touch {
     pub(crate) voice_held: [bool; 2],
     panel: bool,
     hidden: bool,
+    /// ... by a gamepad in use, until the screen is touched or the pad leaves.
+    by_pad: bool,
+    /// The screen was touched since the gamepad was last at rest: a stick still held does not
+    /// put the controls away again.
+    touched: bool,
+    /// The wheel and the pedals are laid out this frame.
+    driving: bool,
+    /// The older look: the wheel, the pedals.
+    classic: [bool; 2],
+    edit: Option<editor::Edit>,
+    camera_offset: f32,
     /// The two fingers of a pinch: their last distance.
     pinch: Option<f32>,
     /// Keys the stick holds (free camera, on foot).
@@ -218,8 +253,10 @@ pub struct Touch {
     fonts: Option<Fonts>,
     atlas: Atlas,
     painter: Painter,
+    /// What `painter` holds was painted from (`paint::Painted`).
+    painted: Option<paint::Painted>,
     /// The gear button pressed last (the gearbox's variables differ from bus to bus).
-    gear: Option<&'static str>,
+    pub(crate) gear: Option<&'static str>,
     /// A word about what a button did (bottom middle), and how long it stays.
     note: Option<(String, f32)>,
     /// The room the information bar has (`ui::Frame::info_room`): between the buttons along
@@ -231,6 +268,26 @@ pub struct Touch {
 }
 
 impl Touch {
+    /// The driving controls step aside while a gamepad is used (`wanted`: one is connected and
+    /// the setting is on).
+    pub(crate) fn pad(&mut self, used: bool, wanted: bool) {
+        self.touched &= used;
+        if !wanted {
+            self.back_from_pad();
+        } else if used && self.enabled && !self.hidden && !self.touched && self.fingers.is_empty() {
+            self.hidden = true;
+            self.by_pad = true;
+            self.panel = false;
+        }
+    }
+
+    /// Show the controls a gamepad hid; true when it did.
+    fn back_from_pad(&mut self) -> bool {
+        let was = std::mem::take(&mut self.by_pad);
+        self.hidden &= !was;
+        was
+    }
+
     pub(crate) fn pointing(&self) -> bool {
         self.fingers
             .iter()
@@ -250,6 +307,12 @@ impl Touch {
             voice_held: [false; 2],
             panel: false,
             hidden: false,
+            by_pad: false,
+            touched: false,
+            driving: false,
+            classic: [false; 2],
+            edit: None,
+            camera_offset: 0.0,
             pinch: None,
             stick_keys: Vec::new(),
             stick_at: None,
@@ -269,6 +332,7 @@ impl Touch {
             fonts: None,
             atlas: Atlas::new(1024),
             painter: Painter::new(),
+            painted: None,
             note: None,
             gear: None,
             info_room: None,
@@ -278,13 +342,27 @@ impl Touch {
 
     fn button_at(&self, p: Vec2) -> Option<usize> {
         // (a round button takes a finger a little outside its circle)
+        let editing = self.editing();
         self.buttons.iter().position(|b| {
-            if b.round {
+            if editing && !matches!(b.btn, Btn::Edit(_)) {
+                false
+            } else if b.round {
                 p.distance(b.rect.center()) <= b.rect.w * 0.5 + 6.0 * self.u
             } else {
-                b.rect.pad(4.0 * self.u, 4.0 * self.u).contains(p)
+                b.rect.inset(-3.0 * self.u).contains(p)
             }
         })
+    }
+
+    fn on_the_wheel(&self, p: Vec2) -> bool {
+        !self.tilt && self.wheel_r > 0.0 && p.distance(self.wheel_c) <= self.wheel_r * 1.15
+    }
+
+    /// So close round or under the wheel that a finger there means the wheel, not the camera.
+    fn by_the_wheel(&self, p: Vec2) -> bool {
+        let d = p - self.wheel_c;
+        let near = self.wheel_r * 1.5;
+        !self.tilt && self.wheel_r > 0.0 && (d.length() <= near || (d.y > 0.0 && d.x.abs() <= near))
     }
 
     /// How far the stick on the screen is pushed (x right, y down, 0 .. 1 at the edge); nothing
@@ -305,6 +383,7 @@ impl Touch {
 
     /// The window's graphics went away (a phone put the app in the background).
     pub fn drop_gpu(&mut self) {
+        self.clear_camera_arrows();
         self.gpu = None;
         self.shot_gpu = None;
         self.atlas = Atlas::new(1024);
@@ -334,12 +413,16 @@ fn info_room(w: f32, pad: f32, left: f32, right: f32, bottom: f32, u: f32) -> [f
 fn panel_rects(n: usize, w: f32, h: f32, pad: f32, r: f32, u: f32) -> Vec<Rect> {
     let gap = 8.0 * u;
     let mut cw = 150.0 * u;
-    let ch = 64.0 * u;
     let room = (w - 2.0 * pad).max(cw.min(w));
-    let cols = (((room + gap) / (cw + gap)).floor() as usize).clamp(1, 4);
+    let cols = (((room + gap) / (cw + gap)).floor() as usize).clamp(1, 5);
     // (the columns share the width the screen leaves, a little wider than their own size at most)
     cw = ((room - (cols - 1) as f32 * gap) / cols as f32).min(cw * 1.3);
     let rows = n.div_ceil(cols).max(1);
+    // (the rows lower where they would run up into the top bar)
+    let below_bar = h - (pad + r * 2.0 + 16.0 * u) - pad;
+    let ch = (64.0 * u)
+        .min((below_bar - (rows - 1) as f32 * gap) / rows as f32)
+        .max(40.0 * u);
     let pw = cols as f32 * cw + (cols - 1) as f32 * gap;
     let ph = rows as f32 * ch + (rows - 1) as f32 * gap;
     let x0 = (w - pw) * 0.5;
@@ -400,6 +483,9 @@ impl App {
             return;
         }
         let p = Vec2::new(f.location.x as f32, f.location.y as f32);
+        if f.phase == TouchPhase::Started && self.touch_ends_pad() {
+            return;
+        }
         match f.phase {
             TouchPhase::Started => self.finger_down(event_loop, f.id, p),
             TouchPhase::Moved => self.finger_move(f.id, p),
@@ -408,14 +494,33 @@ impl App {
         }
     }
 
+    /// A finger brings back what a gamepad hid; true when that was all it did. A menu's or the
+    /// photo mode's buttons are on the screen all the while and take the touch.
+    fn touch_ends_pad(&mut self) -> bool {
+        self.input.touch.touched = true;
+        self.input.touch.back_from_pad() && !self.touch_menu_mode() && !self.photo_on()
+    }
+
     pub(crate) fn finger_down(&mut self, event_loop: &ActiveEventLoop, id: u64, p: Vec2) {
         self.input.touch.fingers.retain(|f| f.id != id);
-        let menu_mode = self.menus.game_menu.is_some()
-            || self.menus.chooser.is_some()
-            || self.menus.navigator.as_ref().is_some_and(|n| n.map_open());
+        self.shell.fling.hold(Instant::now());
+        let menu_mode = self.touch_menu_mode();
         let t = &self.input.touch;
-        let role = if let Some(k) = t.button_at(p) {
+        // (with the combined On-Foot layout the stick is out as well; a vehicle control
+        // is one that has a layout, not one that happens to be the only layout shown)
+        let vehicle = self.player.is_some() && !t.hidden && t.driving;
+        let pedal = |r: Rect| vehicle && r.w > 0.0 && r.inset(-6.0 * t.u).contains(p);
+        let near = vehicle && t.by_the_wheel(p);
+        let turn = {
+            let d = p - t.wheel_c;
+            Role::Wheel(d.y.atan2(d.x), d.length())
+        };
+        let role = if self.trip_report_shown() {
+            Role::Menu
+        } else if let Some(k) = t.button_at(p) {
             Role::Button(k, t.buttons[k].btn)
+        } else if t.editing() {
+            Role::Place(t.control_at(p))
         } else if let Some(ph) = self.photo.as_ref() {
             let in_sheet = ph.touch_panel
                 && !ph.hide_ui
@@ -435,37 +540,18 @@ impl App {
             Role::Mouse
         } else if t.stick_r > 0.0 && p.distance(t.stick_c) <= t.stick_r * 1.3 {
             Role::Stick
-        } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
-            && t.throttle_r.pad(6.0 * t.u, 6.0 * t.u).contains(p)
-        {
+        } else if pedal(t.throttle_r) {
             Role::Throttle
-        } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
-            && t.brake_r.pad(6.0 * t.u, 6.0 * t.u).contains(p)
-        {
+        } else if pedal(t.brake_r) {
             Role::Brake
-        } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
-            && t.clutch_r.w > 0.0
-            && t.clutch_r.pad(6.0 * t.u, 6.0 * t.u).contains(p)
-        {
+        } else if pedal(t.clutch_r) {
             Role::Clutch
-        } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
-            && !t.tilt
-            && p.distance(t.wheel_c) <= t.wheel_r * 1.15
-        {
-            {
-                let d = p - t.wheel_c;
-                Role::Wheel(d.y.atan2(d.x), d.length())
-            }
+        } else if vehicle && t.on_the_wheel(p) {
+            turn
         } else if self.game_panel_touch(p.x, p.y) {
             Role::Panel
+        } else if self.lesson_tap(p).is_some() {
+            Role::Look
         } else if self
             .menus
             .navigator
@@ -473,6 +559,8 @@ impl App {
             .is_some_and(|n| n.over_panel(p.x, p.y))
         {
             Role::Navigator
+        } else if near {
+            turn
         } else {
             // the cockpit's switch under the finger, else the camera's
             self.on_cursor(p.x, p.y);
@@ -515,6 +603,7 @@ impl App {
                 self.on_cursor(p.x, p.y)
             }
             Role::Wheel(..) => self.input.touch.steering = true,
+            Role::Place(control) => self.touch_edit_select(control.map(|c| c.0)),
             _ => {}
         }
         let moved = role == Role::Menu
@@ -617,8 +706,12 @@ impl App {
                     } else if da < -std::f32::consts::PI {
                         da += std::f32::consts::TAU;
                     }
+                    let gain = touch_steer_gain(
+                        self.player.as_ref().map_or(0.0, |p| p.axes.speed_kmh),
+                        self.settings.touch_steer_calm,
+                    );
                     self.input.touch.steer = (self.input.touch.steer
-                        + da / touch_lock_angle(&self.settings))
+                        + da * gain / touch_lock_angle(&self.settings))
                     .clamp(-1.0, 1.0);
                 }
                 self.input.touch.fingers[k].role = Role::Wheel(a, d.length());
@@ -648,6 +741,9 @@ impl App {
                     self.on_cursor(p.x, p.y);
                 }
             }
+            Role::Place(Some((id, grip))) if self.input.touch.fingers[k].moved => {
+                self.touch_edit_put(id, p + grip, 0.0)
+            }
             Role::Panel => {
                 self.input.cursor = (p.x, p.y);
                 self.game_panel_drag(p.x);
@@ -672,8 +768,9 @@ impl App {
                         // wheel to whichever scroll area was touched, including
                         // nested lists. Dragging upwards must scroll down.
                         self.shell.pointer(p.x, p.y);
-                        self.shell
-                            .wheel(touch_menu_scroll_lines(p.y - last.y, self.shell.scale));
+                        let lines = touch_menu_scroll_lines(p.y - last.y, self.shell.scale);
+                        self.shell.wheel(lines);
+                        self.shell.fling.drag(lines, Instant::now());
                     } else {
                         // Legacy UI / VR still uses menu_top, in rows rather than pixels.
                         self.on_cursor(-1e4, -1e4);
@@ -705,7 +802,10 @@ impl App {
                 if self.input.touch.pinch.is_some() {
                     return self.touch_pinch();
                 }
-                if self.input.touch.fingers[k].moved {
+                if self.input.touch.fingers[k].moved
+                    && (self.settings.touch_camera_mode != "arrows"
+                        || !matches!(self.view.as_str(), "driver" | "outside" | "pax"))
+                {
                     // (degrees for a point dragged: a full turn is a few swipes)
                     let k = 0.28 / u * self.settings.look_sens;
                     // (the view turns the way the finger moves: taken the other way round,
@@ -787,7 +887,15 @@ impl App {
                     .touch
                     .fingers
                     .iter()
-                    .any(|f| matches!(f.role, Role::Wheel(..)))
+                    .any(|f| matches!(f.role, Role::Wheel(..)));
+                // a tap in the room round the wheel is for the switch behind it
+                if !cancelled && f.tapped() && !self.input.touch.on_the_wheel(f.start) {
+                    self.on_cursor(p.x, p.y);
+                    if self.menus.hover.is_some() && self.view == "driver" {
+                        self.left_button(event_loop, true);
+                        self.left_button(event_loop, false);
+                    }
+                }
             }
             Role::Throttle => self.input.touch.throttle = 0.0,
             Role::Brake => self.input.touch.brake = 0.0,
@@ -799,6 +907,11 @@ impl App {
             Role::Cockpit | Role::Mouse => {
                 self.on_cursor(p.x, p.y);
                 self.left_button(event_loop, false);
+            }
+            Role::Place(control) => {
+                if control.is_some() && f.moved {
+                    self.touch_edit_keep("touch_layout");
+                }
             }
             Role::Panel => {
                 self.game_panel_click(false);
@@ -833,14 +946,12 @@ impl App {
                     // Only the legacy menu scrolls by whole rows; the shell's
                     // scroll areas retain their own smooth pixel positions.
                     self.menus.menu_top = self.menus.menu_top.map(f32::round);
+                } else {
+                    self.shell.fling.let_go(Instant::now());
                 }
             }
             Role::Photo => {
-                if !f.moved
-                    && !cancelled
-                    && f.since.elapsed().as_secs_f32() < 0.45
-                    && self.input.touch.fingers.is_empty()
-                {
+                if !cancelled && f.tapped() && self.input.touch.fingers.is_empty() {
                     let (w, h) = self.input.touch.size;
                     self.photo_request(crate::photo::Request::FocusAt(
                         p.x / w.max(1.0),
@@ -851,11 +962,8 @@ impl App {
             Role::Look => {
                 // a tap on the picture: a click there (a switch the finger missed by a hair
                 // is still found: the cursor's pick is generous)
-                if !f.moved
-                    && !cancelled
-                    && f.since.elapsed().as_secs_f32() < 0.45
-                    && self.input.touch.fingers.is_empty()
-                {
+                let tap = !cancelled && f.tapped() && !self.lesson_tapped(p);
+                if tap && self.input.touch.fingers.is_empty() {
                     self.on_cursor(p.x, p.y);
                     self.left_button(event_loop, true);
                     self.left_button(event_loop, false);
@@ -905,10 +1013,10 @@ impl App {
     }
 
     /// A vehicle action of `Inputs/keyboard.cfg` (the axes' own, or the scripts').
-    fn vehicle_action(&mut self, name: &str, down: bool) {
+    pub(crate) fn vehicle_action(&mut self, name: &str, down: bool) {
         if let Some(p) = self.player.as_mut() {
             if let Some(a) = omsi_sim::engine_action(name) {
-                p.axes.set(a, down);
+                p.engine_key(a, down);
             } else {
                 p.action(name, down);
             }
@@ -943,10 +1051,12 @@ impl App {
                 if self.menus.chooser.is_some() {
                     self.tap_key(event_loop, KeyCode::Escape, false, true);
                 } else {
-                    self.close_game_menu();
+                    self.close_game_menu_from_player();
                 }
             }
             Btn::Pause => self.toggle_pause(),
+            Btn::Arrange => self.touch_edit_start(),
+            Btn::Edit(what) => self.touch_edit_do(what),
             Btn::Kneel => self.kneel(),
             Btn::Sit => {
                 if down
@@ -1032,9 +1142,11 @@ impl App {
                 };
                 self.touch_note(v);
             }
+            Btn::LookLeft | Btn::LookRight => {} // The held fingers are read every frame.
             Btn::LookReset => {
+                self.input.touch.clear_camera_arrows();
                 self.game_action("view_reset_direction");
-                self.cam.orbit = ORBIT_DEFAULT;
+                self.cam.orbit = None;
             }
             Btn::Map => {
                 if let Some(n) = self.menus.navigator.as_mut() {
@@ -1046,6 +1158,7 @@ impl App {
             Btn::Panel => self.input.touch.panel = !self.input.touch.panel,
             Btn::Hide => {
                 self.input.touch.hidden = !self.input.touch.hidden;
+                self.input.touch.by_pad = false;
                 self.input.touch.panel = false;
             }
             Btn::Screenshot => self.take_screenshot(),
@@ -1110,8 +1223,9 @@ impl App {
                 self.vehicle_action("kw_fernlicht_toggle", false);
             }
             Btn::Wipers => {
-                self.vehicle_action("kw_wipermode_up", true);
-                self.vehicle_action("kw_wipermode_up", false);
+                if let Some(p) = self.player.as_mut() {
+                    p.next_wiper_step();
+                }
             }
             Btn::SaloonLights => {
                 self.tap_key(event_loop, KeyCode::KeyI, false, true);
@@ -1122,10 +1236,31 @@ impl App {
                 self.vehicle_action("ticket_give", false);
             }
             Btn::Announce => self.tap_key(event_loop, KeyCode::KeyQ, false, down),
+            Btn::Stop(by) => self.ibis_step(by),
             Btn::VoiceNearby => self.input.touch.voice_held[0] = down,
             Btn::VoiceRadio => self.input.touch.voice_held[1] = down,
             Btn::InteriorCam => {
                 self.game_action("view_interiorcam_plus");
+            }
+            Btn::CabCamLeft | Btn::CabCamRight => {
+                if down && self.view == "driver" {
+                    let right = b == Btn::CabCamRight;
+                    let next = self.player.as_ref().and_then(|p| p.next_cab_camera(right));
+                    let mut changed = false;
+                    if let (Some(p), Some(next)) = (self.player.as_mut(), next) {
+                        if p.cam_choice.0 != next {
+                            p.cam_choice.0 = next;
+                            changed = true;
+                        }
+                    }
+                    if changed {
+                        // (the held arrows' glance belongs to the camera left: as when the
+                        // view changes, it does not carry over - `sync_view_look` already
+                        // takes the new camera, so the frame would not see the change)
+                        self.input.touch.clear_camera_arrows();
+                        self.sync_view_look();
+                    }
+                }
             }
             Btn::Navigator => {
                 if let Some(n) = self.menus.navigator.as_mut() {
@@ -1152,10 +1287,14 @@ impl App {
         if !self.input.touch.enabled {
             return;
         }
+        let gain = touch_steer_gain(
+            self.player.as_ref().map_or(0.0, |p| p.axes.speed_kmh),
+            self.settings.touch_steer_calm,
+        );
         let t = &mut self.input.touch;
         if t.tilt {
             if let Some(s) = crate::platform::tilt_steering() {
-                t.steer = s;
+                t.steer = s * gain;
             }
         } else if !t.steering {
             // let go: back as the bus's wheel comes back by itself with the keys - the castor's
@@ -1184,6 +1323,7 @@ impl App {
             let a = &mut p.analog;
             if active {
                 a.steering = Some(steer);
+                a.physical_wheel = None;
             }
             if thr > 0.0 {
                 a.throttle = Some(a.throttle.unwrap_or(0.0).max(thr));
@@ -1202,11 +1342,13 @@ impl App {
     pub(crate) fn touch_prepare(&mut self, w: u32, h: u32) {
         if self.input.touch.enabled {
             self.touch_layout(w as f32, h as f32);
+            self.touch_customise(Vec2::new(w as f32, h as f32));
             self.touch_paint();
         } else if self.input.touch.cursor.is_some() {
             // (no controls to paint, but the cursor of this frame still goes into the painter,
             // which is cleared once a frame either way)
             self.input.touch.painter.clear();
+            self.input.touch.painted = None;
         }
         if let Some((kind, at, scale)) = self.input.touch.cursor {
             omsi_ui::cursor::paint(&mut self.input.touch.painter, kind, at, scale);
@@ -1277,100 +1419,6 @@ impl Touch {
         );
         r.queue.submit([enc.finish()]);
     }
-
-    /// The controls painted last as an RGBA picture (premultiplied) of `w` x `h`, for the
-    /// `shot` pictures of an input script.
-    pub(crate) fn picture(&mut self, r: &Renderer, w: u32, h: u32) -> Option<Vec<u8>> {
-        if !self.enabled || self.painter.is_empty() {
-            return None;
-        }
-        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
-        let size = self.atlas.size;
-        let gpu = self
-            .shot_gpu
-            .get_or_insert_with(|| Gpu::new(&r.device, format, 1, size));
-        gpu.upload(&r.device, &r.queue, 0, &self.painter.verts);
-        self.atlas.mark_all_dirty();
-        gpu.upload_atlas(&r.queue, &mut self.atlas);
-        // (the window's pipeline has the atlas sent again next frame)
-        self.atlas.mark_all_dirty();
-        let tex = r.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("touch shot"),
-            size: wgpu::Extent3d {
-                width: w,
-                height: h,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        });
-        let view = tex.create_view(&Default::default());
-        let layers = [Layer::flat([0.0, 0.0, w as f32, h as f32], 0.0, 1.0)];
-        let draws = [Draw {
-            buffer: 0,
-            range: 0..self.painter.len(),
-            layer: 0,
-            texture: 0,
-        }];
-        let mut enc = r.device.create_command_encoder(&Default::default());
-        gpu.render(
-            &r.device,
-            &r.queue,
-            &mut enc,
-            &view,
-            (w, h),
-            Some(wgpu::Color::TRANSPARENT),
-            &layers,
-            &draws,
-        );
-        let stride = (w * 4).div_ceil(256) * 256;
-        let buf = r.device.create_buffer(&wgpu::BufferDescriptor {
-            label: None,
-            size: (stride * h) as u64,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        enc.copy_texture_to_buffer(
-            tex.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buf,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(stride),
-                    rows_per_image: None,
-                },
-            },
-            wgpu::Extent3d {
-                width: w,
-                height: h,
-                depth_or_array_layers: 1,
-            },
-        );
-        r.queue.submit([enc.finish()]);
-        buf.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-        omsi_render::wait_gpu(&r.device, None).ok();
-        let data = buf.slice(..).get_mapped_range();
-        let mut out = vec![0u8; (w * h * 4) as usize];
-        for y in 0..h as usize {
-            let row = &data[y * stride as usize..y * stride as usize + w as usize * 4];
-            out[y * w as usize * 4..(y + 1) * w as usize * 4].copy_from_slice(row);
-        }
-        Some(out)
-    }
-}
-
-/// `over` (premultiplied RGBA) laid over `base` (RGBA), for a picture with the controls.
-pub(crate) fn composite(base: &mut [u8], over: &[u8]) {
-    for (b, o) in base.chunks_exact_mut(4).zip(over.chunks_exact(4)) {
-        let a = o[3] as f32 / 255.0;
-        for c in 0..3 {
-            b[c] = (o[c] as f32 + b[c] as f32 * (1.0 - a)).round().min(255.0) as u8;
-        }
-    }
 }
 
 /// How far the wheel on the screen turns from the middle to the full lock (rad): half the
@@ -1387,6 +1435,17 @@ fn touch_lock_angle(s: &crate::settings::Settings) -> f32 {
         s.wheel_range
     };
     (lock_to_lock.clamp(90.0, 2880.0) * 0.5).to_radians()
+}
+
+/// The share of a finger's or the tilt's turn the bus gets: a wheel's turn bends the path harder at speed.
+fn touch_steer_gain(speed_kmh: f32, calm: bool) -> f32 {
+    if !calm {
+        return 1.0;
+    }
+    let v = (speed_kmh.is_finite())
+        .then(|| speed_kmh.abs().min(100.0))
+        .unwrap_or(0.0);
+    1.0 / (1.0 + v / 80.0)
 }
 
 /// Convert a vertical finger drag (physical pixels, down positive) to the

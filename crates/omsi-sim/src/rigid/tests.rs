@@ -172,6 +172,123 @@ fn the_axle_steers_as_far_left_as_right() {
     );
 }
 
+#[test]
+fn three_axle_static_loads_follow_spring_rates() {
+    let mut def = bus();
+    def.mass = 14.2;
+    def.axles[0].long = 2.5821;
+    def.axles[0].spring = 280.0;
+    def.axles[1].long = -2.8251;
+    def.axles[1].spring = 450.0;
+    def.axles[1].driven = true;
+    let mut rear = def.axles[1].clone();
+    rear.long = -4.3226;
+    rear.spring = 150.0;
+    rear.driven = false;
+    def.axles.push(rear);
+
+    let loads = wheel_rest_loads(&def);
+    let total_weight = def.mass_kg() * 9.81;
+    let axle_loads: Vec<f32> = loads.iter().map(|load| 2.0 * load).collect();
+    let total_load: f32 = axle_loads.iter().sum();
+    let pitch_moment: f32 = axle_loads
+        .iter()
+        .zip(&def.axles)
+        .map(|(load, axle)| load * axle.long)
+        .sum();
+    let spring_compressions: Vec<f32> = loads
+        .iter()
+        .zip(&def.axles)
+        .map(|(load, axle)| load / (axle.spring * 1000.0))
+        .collect();
+    let slope = |i: usize, j: usize| {
+        (spring_compressions[j] - spring_compressions[i]) / (def.axles[j].long - def.axles[i].long)
+    };
+
+    assert!((total_load - total_weight).abs() < 1.0, "{total_load}");
+    assert!(pitch_moment.abs() < 1.0, "{pitch_moment}");
+    assert!(
+        (slope(0, 1) - slope(1, 2)).abs() < 1e-5,
+        "{spring_compressions:?}"
+    );
+}
+
+/// An axle the springs would have to pull down (a negative load) carries nothing, and the
+/// others still carry the whole weight, balanced about the centre of gravity.
+#[test]
+fn an_axle_that_would_pull_down_is_unloaded() {
+    let mut def = bus();
+    def.cog = None;
+    def.axles[0].long = -1.0;
+    def.axles[0].spring = 150.0;
+    def.axles[1].long = 1.0;
+    def.axles[1].spring = 450.0;
+    let mut third = def.axles[1].clone();
+    third.long = 3.0;
+    third.spring = 150.0;
+    def.axles.push(third);
+
+    let loads = wheel_rest_loads(&def);
+    let axle_loads: Vec<f32> = loads.iter().map(|load| 2.0 * load).collect();
+    let total_weight = def.mass_kg() * 9.81;
+    let total_load: f32 = axle_loads.iter().sum();
+    let pitch_moment: f32 = axle_loads
+        .iter()
+        .zip(&def.axles)
+        .map(|(load, axle)| load * axle.long)
+        .sum();
+
+    assert_eq!(axle_loads[2], 0.0, "{axle_loads:?}");
+    assert!(axle_loads.iter().all(|&l| l >= 0.0), "{axle_loads:?}");
+    assert!((total_load - total_weight).abs() < 1.0, "{total_load}");
+    assert!(pitch_moment.abs() < 1.0, "{pitch_moment}");
+}
+
+/// Loads stay finite, never negative, and carry the whole weight for extreme spring
+/// ratios, axles almost on one spot, and a centre of gravity outside the axles (there the
+/// nearest axle carries it all, as documented on `wheel_rest_loads`).
+#[test]
+fn rest_loads_hold_for_extreme_axle_layouts() {
+    let layouts: [(&str, [(f32, f32); 3]); 5] = [
+        ("stiff ratio", [(-2.0, 1.0), (1.0, 100_000.0), (3.0, 1.0)]),
+        (
+            "soft ratio",
+            [(-2.0, 100_000.0), (1.0, 1.0), (3.0, 100_000.0)],
+        ),
+        (
+            "almost one spot",
+            [(1.0, 150.0), (1.0001, 450.0), (1.0002, 150.0)],
+        ),
+        ("cog behind", [(1.0, 150.0), (2.5, 450.0), (4.0, 150.0)]),
+        ("cog ahead", [(-4.0, 150.0), (-2.5, 450.0), (-1.0, 150.0)]),
+    ];
+    for (name, axles) in layouts {
+        let mut def = bus();
+        def.cog = None;
+        let template = def.axles[1].clone();
+        def.axles = axles
+            .iter()
+            .map(|&(long, spring)| {
+                let mut a = template.clone();
+                a.long = long;
+                a.spring = spring;
+                a
+            })
+            .collect();
+        let loads = wheel_rest_loads(&def);
+        let total: f32 = loads.iter().map(|l| 2.0 * l).sum();
+        let weight = def.mass_kg() * 9.81;
+        assert!(
+            loads.iter().all(|l| l.is_finite() && *l >= 0.0),
+            "{name}: {loads:?}"
+        );
+        assert!(
+            (total - weight).abs() < weight * 1e-4,
+            "{name}: {total} of {weight}"
+        );
+    }
+}
+
 /// A brake stronger than the road takes locks the wheels (the ABS scripts see the
 /// wheel stand while the bus still moves); a brake the road takes keeps them turning.
 #[test]
@@ -295,55 +412,6 @@ fn rides_over_a_hump() {
     assert!(air < 16, "wheels off the road for {air} wheel-frames");
 }
 
-/// Drive at `torque` (N m) for `secs` from rest against the ground `g`; where the front
-/// axle ends up.
-fn climb(g: &dyn Fn(f64, f64, f64) -> GroundProbe, torque: f32, secs: f32) -> (RigidBody, f64) {
-    let mut rb = RigidBody::from_definition(&bus(), &[]);
-    rb.place(DVec3::ZERO, 0.0);
-    run(&mut rb, 1.0, 0.0, 5000.0, g);
-    run(&mut rb, secs, torque, 0.0, g);
-    let front = rb.origin().y + 3.238;
-    (rb, front)
-}
-
-/// A 15 cm kerb takes a firm push from a standstill (full torque: about 20 kN at the
-/// rear wheels) but not the idle creep of 3 kN; a lowered kerb of 3 cm the creep takes;
-/// a 60 cm wall stops the bus whatever it does.
-#[test]
-fn climbs_a_kerb_but_not_a_wall() {
-    let kerb = road(6.0, 0.15);
-    let (rb, front) = climb(&kerb, 9500.0, 10.0);
-    assert!(front > 9.0, "front axle at {front}");
-    assert!(
-        (rb.wheels[0].ground_z - 0.15).abs() < 0.01,
-        "front wheel on the kerb: {}",
-        rb.wheels[0].ground_z
-    );
-    let (_, front) = climb(&kerb, 1400.0, 10.0);
-    assert!(
-        front < 6.0,
-        "idle creep climbed the kerb: front axle at {front}"
-    );
-    let lowered = road(6.0, 0.03);
-    let (_, front) = climb(&lowered, 1400.0, 15.0);
-    assert!(
-        front > 7.0,
-        "idle creep stuck at a lowered kerb: front axle at {front}"
-    );
-
-    let mut rb = RigidBody::from_definition(&bus(), &[]);
-    rb.place(DVec3::ZERO, 0.0);
-    let wall = road(6.0, 0.6);
-    run(&mut rb, 1.0, 0.0, 5000.0, &wall);
-    run(&mut rb, 12.0, 6000.0, 0.0, &wall);
-    let front = rb.origin().y + 3.238;
-    assert!(front < 6.0 && front > 5.3, "front axle at {front}");
-    // and it backs off at once
-    let y0 = rb.origin().y;
-    run(&mut rb, 3.0, -6000.0, 0.0, &wall);
-    assert!(rb.origin().y < y0 - 1.0, "{} -> {}", y0, rb.origin().y);
-}
-
 /// A pusher's front section has no driven wheels: the push of the rear section's axle
 /// comes through the joint and moves it like the same torque on its own axle, the towed
 /// mass slows the start, and the brakes of either part hold the train.
@@ -359,11 +427,14 @@ fn pusher_front_section_is_pushed_through_the_joint() {
         radius: 0.47,
         driven_load: 70_000.0,
         brake: 0.0,
+        rolling: 0.0,
         load: 70_000.0,
         joint_load: 0.0,
+        lever: 0.0,
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
     };
     let g = road(1e9, 0.0);
     let start = |def: &Vehicle, parts: Vec<CoupledPart>| {
@@ -456,6 +527,52 @@ fn pusher_front_section_is_pushed_through_the_joint() {
     );
 }
 
+/// #4936: a pusher pulling away lifts its joint, as OMSI 2's does: the rear section's
+/// driven axle pushes at the road and the joint holds it above, which turns the section up
+/// about its axle and takes weight off the front section's tail. It used to dip instead.
+#[test]
+fn a_pushers_joint_lifts_as_it_pulls_away() {
+    let mut def = bus();
+    def.axles.iter_mut().for_each(|a| a.driven = false);
+    let rear = CoupledPart {
+        point: Vec3::new(0.0, -4.456, 0.503),
+        dir: Vec3::Y,
+        mass: 7200.0,
+        driven_wheels: 2,
+        radius: 0.47,
+        driven_load: 66_000.0,
+        brake: 0.0,
+        rolling: 0.0,
+        load: 66_000.0,
+        joint_load: 6000.0,
+        lever: 0.503 / 4.6,
+        spin: 0.0,
+        slipping: false,
+        inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
+    };
+    let g = road(1e9, 0.0);
+    for realistic in [false, true] {
+        let mut rb = RigidBody::from_definition(&def, &[]);
+        rb.realistic = realistic;
+        rb.coupled = vec![rear];
+        rb.place(DVec3::ZERO, 0.0);
+        run(&mut rb, 3.0, 0.0, 5000.0, &g);
+        let joint_z =
+            |rb: &RigidBody| (rb.origin() + rb.orientation.mul_vec3(rear.point).as_dvec3()).z;
+        let standing = joint_z(&rb);
+        let mut top = f64::MIN;
+        for _ in 0..60 {
+            run(&mut rb, 1.0 / 60.0, 12_000.0, 0.0, &g);
+            top = top.max(joint_z(&rb));
+        }
+        assert!(
+            top > standing + 0.004,
+            "realistic {realistic}: the joint went from {standing:.4} m up to {top:.4} m"
+        );
+    }
+}
+
 /// #1083: the driven axle of a pusher's rear section spins on ice as the bus's own driven
 /// wheels do (Omsi.exe runs the section as a vehicle of its own wheels): asked for more than
 /// the road gives, its wheels turn faster than the bus goes and push it with the sliding
@@ -472,11 +589,14 @@ fn a_pushers_driven_rear_axle_spins_on_ice() {
         radius: 0.47,
         driven_load: 70_000.0,
         brake: 0.0,
+        rolling: 0.0,
         load: 70_000.0,
         joint_load: 0.0,
+        lever: 0.0,
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
     };
     let g = road(1e9, 0.0);
     let mut rb = RigidBody::from_definition(&def, &[]);
@@ -518,11 +638,14 @@ fn towed_weight_on_a_grade() {
         radius: 0.47,
         driven_load: 0.0,
         brake: 0.0,
+        rolling: 0.0,
         load: 70_000.0,
         joint_load: 0.0,
+        lever: 0.0,
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
     };
     let mut rb = RigidBody::from_definition(&def, &[]);
     rb.coupled = vec![CoupledPart {
@@ -775,143 +898,6 @@ fn rolls_down_a_grade_at_its_own_pace() {
             "{pct} %: {accel} m/s², want {want}"
         );
     }
-}
-
-/// A step close to the tyre's radius (0.45 m on 0.47 m, which the hub-and-5-cm limit
-/// still climbed) is a wall, whatever the push or the run-up; one of 0.3 m is climbed
-/// with a run-up.
-#[test]
-fn a_step_near_the_radius_is_a_wall() {
-    let step = road(6.0, 0.45);
-    let (rb, front) = climb(&step, 9500.0, 10.0);
-    assert!(front < 6.0 - 0.4, "front axle at {front}");
-    assert!(
-        rb.wheels[0].ground_z.abs() < 0.01,
-        "on the step: {}",
-        rb.wheels[0].ground_z
-    );
-    let mut rb = RigidBody::from_definition(&bus(), &[]);
-    rb.place(DVec3::ZERO, 0.0);
-    run(&mut rb, 1.0, 0.0, 5000.0, &step);
-    rb.velocity = Vec3::new(0.0, 15.0 / 3.6, 0.0);
-    run(&mut rb, 5.0, 9500.0, 0.0, &step);
-    let front = rb.origin().y + 3.238;
-    assert!(front < 6.0 - 0.4, "front axle at {front} after a run-up");
-    let low = road(6.0, 0.3);
-    let mut rb = RigidBody::from_definition(&bus(), &[]);
-    rb.place(DVec3::ZERO, 0.0);
-    run(&mut rb, 1.0, 0.0, 5000.0, &low);
-    rb.velocity = Vec3::new(0.0, 15.0 / 3.6, 0.0);
-    run(&mut rb, 5.0, 9500.0, 0.0, &low);
-    assert!(
-        rb.origin().y > 6.0,
-        "stuck at {} before a 0.3 m step",
-        rb.origin().y
-    );
-    assert!(
-        rb.wheels.iter().all(|w| (w.ground_z - 0.3).abs() < 0.01),
-        "{:?}",
-        rb.wheels.iter().map(|w| w.ground_z).collect::<Vec<_>>()
-    );
-}
-
-/// A platform's face stops the front wheels at any speed and frame rate (the body has no
-/// collision box here: a spline's faces are not in the collision world), without
-/// throwing the bus about.
-#[test]
-fn a_face_stops_the_wheels_at_any_speed() {
-    let wall = road(6.0, 0.6);
-    for fps in [60.0f32, 30.0, 20.0] {
-        for kmh in [10.0f32, 30.0, 50.0, 80.0] {
-            let mut rb = RigidBody::from_definition(&bus(), &[]);
-            rb.place(DVec3::new(0.0, -10.0, 0.0), 0.0);
-            run(&mut rb, 1.0, 0.0, 5000.0, &wall);
-            rb.velocity = Vec3::new(0.0, kmh / 3.6, 0.0);
-            let kinetic = rb.kinetic_energy();
-            let (mut front, mut top, mut crash) = (f64::MIN, f64::MIN, 0.0);
-            for _ in 0..(fps * 6.0) as usize {
-                rb.step(1.0 / fps, 0.0, &[0.0; 4], 0.0, &wall);
-                front = front.max(rb.origin().y + 3.238);
-                top = top.max(rb.origin().z);
-                for hit in rb
-                    .wheel_impacts
-                    .iter()
-                    .filter(|h| h.speed > CRASH_SPEED && h.energy > 1000.0)
-                {
-                    assert!(
-                        hit.obstacle < 2 && hit.point.y > 3.238 && hit.point.z < 1.1,
-                        "{hit:?}"
-                    );
-                    crash += hit.energy;
-                }
-            }
-            // the crash is the wheels' (the bus has no box here), and it took most of the
-            // bus's motion
-            assert!(
-                crash > 0.5 * kinetic && crash < 1.05 * kinetic,
-                "{kmh} km/h at {fps} fps: crash of {crash} J for {kinetic} J"
-            );
-            assert!(
-                front < 6.0 - 0.47 + 0.03,
-                "{kmh} km/h at {fps} fps: front axle reached {front}"
-            );
-            assert!(top < 0.3, "{kmh} km/h at {fps} fps: thrown up to {top}");
-            // (a rebound of a metre or so: with the moments of inertia on Omsi.exe's axes
-            // the body's lower yaw inertia takes a little more of the blow back)
-            assert!(
-                rb.forward_speed().abs() < 1.5,
-                "{kmh} km/h at {fps} fps: still at {}",
-                rb.forward_speed()
-            );
-        }
-    }
-}
-
-/// Sliding sideways into a platform along the bus, the tyres stop at its face instead of
-/// running under it.
-#[test]
-fn a_face_beside_the_tyres_stops_a_slide() {
-    let platform = |x: f64, _y: f64, top: f64| {
-        let z = if x >= 1.5 { 0.6 } else { 0.0 };
-        if z <= top {
-            GroundProbe {
-                below: Some(z),
-                above: None,
-            }
-        } else {
-            GroundProbe {
-                below: Some(0.0),
-                above: Some(z),
-            }
-        }
-    };
-    let mut rb = RigidBody::from_definition(&bus(), &[]);
-    rb.place(DVec3::ZERO, 0.0);
-    run(&mut rb, 1.0, 0.0, 0.0, &platform);
-    rb.velocity = Vec3::new(8.0, 0.0, 0.0);
-    let mut right = f64::MIN;
-    for _ in 0..120 {
-        rb.step(1.0 / 30.0, 0.0, &[0.0; 4], 0.0, &platform);
-        for w in rb.wheels.iter().filter(|w| w.attach.x > 0.0) {
-            let hub = rb.position + rb.orientation.mul_vec3(w.attach - rb.cog).as_dvec3();
-            right = right.max(hub.x);
-        }
-    }
-    let limit = 1.5 - (HALF_WIDTH * 0.47) as f64;
-    assert!(
-        right < limit + 0.02,
-        "a right hub reached {right} (face at 1.5)"
-    );
-    assert!(
-        rb.wheels
-            .iter()
-            .filter(|w| w.attach.x > 0.0)
-            .all(|w| !w.walls.is_empty()),
-        "{:?}",
-        rb.wheels.iter().map(|w| &w.walls).collect::<Vec<_>>()
-    );
-    let (_, _, bank) = rb.heading_pitch_bank();
-    assert!(bank.abs() < 5.0, "banked {bank}");
 }
 
 /// On an 8 % slope the parking brake (rear wheels only) holds the bus; released, it rolls
@@ -1666,8 +1652,16 @@ fn the_weather_changes_the_drag_the_scripts_give() {
     );
 }
 
+mod anchor;
+mod ground_omsi;
+mod modes;
 mod pitch;
 mod resistance;
+mod sliding;
+mod standing;
+mod surface_grip;
+mod towing;
+mod walls;
 
 /// A tyre that leaves the ground or is put down anew starts without a lagging contact patch.
 #[test]
@@ -1983,27 +1977,4 @@ fn tag_steering_profile_fades_at_speed() {
     assert_eq!(p.multiplier_at(15.0), 1.5);
     assert!((p.multiplier_at(27.5) - 0.75).abs() < 1e-5);
     assert_eq!(p.multiplier_at(-40.0), 0.0);
-}
-/// #4014: with the people aboard as its load, a bus pulls away more slowly on the same drive.
-#[test]
-fn a_loaded_body_pulls_away_more_slowly() {
-    let speed_after = |loaded: bool| {
-        let mut rb = RigidBody::from_definition(&bus(), &[]);
-        rb.place(DVec3::ZERO, 0.0);
-        let g = road(1e9, 0.0);
-        run(&mut rb, 1.0, 0.0, 0.0, &g);
-        if loaded {
-            // 60 riders of 75 kg along the saloon
-            let loads: Vec<(f32, Vec3)> = (0..60)
-                .map(|k| (75.0, Vec3::new(0.0, -4.5 + k as f32 * 0.15, 1.2)))
-                .collect();
-            rb.set_load(&loads);
-            run(&mut rb, 1.0, 0.0, 0.0, &g);
-        }
-        run(&mut rb, 5.0, 3000.0, 0.0, &g);
-        rb.velocity.length()
-    };
-    let (empty, full) = (speed_after(false), speed_after(true));
-    assert!(empty > 1.0, "{empty}");
-    assert!(full < empty * 0.9, "empty {empty} m/s, full {full} m/s");
 }

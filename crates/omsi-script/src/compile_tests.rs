@@ -196,6 +196,22 @@ fn script_vars_track_varlists_distinct_from_builtins() {
     assert!(p.var("PAX_Exit0_Open").is_some());
 }
 
+/// `runs_store` sees only the stores the engine can reach: from `{init}`, `{frame}` or a
+/// trigger, through the macros they call; a macro no one calls never runs (#4398).
+#[test]
+fn runs_store_follows_the_calls_from_the_entry_blocks() {
+    let p = program_of(
+        "{init}\n(M.L.start)\n{end}\n{frame}\n(M.L.step)\n{end}\n{trigger:knob}\n1 (S.L.c)\n{end}\n\
+         {macro:start}\n1 (S.L.a)\n{end}\n{macro:step}\n(M.L.deeper)\n{end}\n\
+         {macro:deeper}\n2 (S.L.b)\n{end}\n{macro:unused}\n3 (S.L.d)\n{end}\n",
+    );
+    for (name, runs) in [("a", true), ("b", true), ("c", true), ("d", false)] {
+        let v = p.var(name).unwrap();
+        assert!(p.stores(v), "{name} is stored somewhere");
+        assert_eq!(p.runs_store(v), runs, "{name}");
+    }
+}
+
 /// `stores`/`reads` answer from the bits made once as the whole bytecode scan did, and
 /// a block added afterwards (programs put together by hand) is still seen.
 #[test]
@@ -256,4 +272,40 @@ fn a_macro_call_resolves_regardless_of_definition_order() {
     assert_eq!(frame[0], Op::Macro(p.macro_block("above").unwrap()));
     assert_eq!(frame[1], Op::Macro(p.macro_block("below").unwrap()));
     assert!(p.errors.is_empty(), "{:?}", p.errors);
+}
+
+#[test]
+fn undeclared_strings_follow_the_existing_variable_fallback_policy() {
+    let dir = std::env::temp_dir().join(format!("omsi-string-fallback-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let osc = dir.join("strings.osc");
+    std::fs::write(
+        &osc,
+        "{init}\n\"destination\" (S.$.Route) (L.$.route) (S.$.Copy)\n{end}\n",
+    )
+    .unwrap();
+    let input = CompileInput {
+        builtin_str_vars: vec!["ident".into()],
+        scripts: vec![osc],
+        ..Default::default()
+    };
+    let strict = compile(&input);
+    assert_eq!(strict.errors.len(), 3);
+    assert!(strict.str_var("route").is_none());
+    let p = compile(&CompileInput {
+        declare_unknown: true,
+        ..input
+    });
+    assert!(p.errors.is_empty(), "{:?}", p.errors);
+    assert_eq!(p.str_var("ident"), Some(0));
+    let route = p.str_var("route").unwrap();
+    assert_eq!(p.str_var("Route"), Some(route));
+    let mut state = crate::State::new(&p);
+    crate::Vm::new().run_init(&p, &mut state, &mut crate::NullHost);
+    assert_eq!(state.str_vars[route as usize], "destination");
+    assert_eq!(
+        state.str_vars[p.str_var("copy").unwrap() as usize],
+        "destination"
+    );
+    std::fs::remove_dir_all(dir).ok();
 }

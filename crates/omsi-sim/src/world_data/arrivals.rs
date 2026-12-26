@@ -2,6 +2,7 @@
 //! `crate::handover`): the light programs of its crossings as they are numbered, and its
 //! lanes and parked cars once it is placed for the first time.
 
+use super::tile_key;
 use crate::traffic::{Lane, TrafficLightController};
 use glam::DVec3;
 
@@ -21,6 +22,12 @@ pub enum TrafficArrival {
         lanes: Vec<Lane>,
         parked: Vec<(DVec3, f64)>,
     },
+    /// All the parked cars of a tile whose lanes came before: the options' cap can give other
+    /// spaces their cars each time the tile is loaded.
+    Parked {
+        tile: (i32, i32),
+        parked: Vec<(DVec3, f64)>,
+    },
 }
 
 /// What a take of the traffic's inbox brought, gathered.
@@ -31,6 +38,8 @@ pub struct TrafficArrivals {
     pub parked: Vec<(DVec3, f64)>,
     /// The tiles they came from.
     pub tiles: Vec<(i32, i32)>,
+    /// The tiles whose parked cars known so far `parked` replaces.
+    pub parked_anew: Vec<(i32, i32)>,
     /// New light programs: (number, owning object, program), by number.
     pub lights: Vec<(usize, i64, TrafficLightController)>,
 }
@@ -54,6 +63,11 @@ impl TrafficArrivals {
                     out.parked.extend(parked);
                     out.tiles.push(tile);
                 }
+                TrafficArrival::Parked { tile, parked } => {
+                    out.parked.retain(|(p, _)| tile_key(p.x, p.y) != tile);
+                    out.parked.extend(parked);
+                    out.parked_anew.push(tile);
+                }
             }
         }
         out
@@ -64,7 +78,7 @@ impl TrafficArrivals {
         list.iter()
             .flat_map(|a| match a {
                 TrafficArrival::Tile { lanes, .. } => lanes.as_slice(),
-                TrafficArrival::Light { .. } => &[],
+                _ => &[],
             })
             .cloned()
             .collect()

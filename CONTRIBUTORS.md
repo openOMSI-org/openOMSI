@@ -12,8 +12,9 @@ The original openOMSI codebase was created by usonskyyyy. We thank everyone who 
 | Repository maintainer (write access verified) | [@shamough1792](https://github.com/shamough1792) |
 | Repository maintainer (write access verified) | [@szambonurek-88](https://github.com/szambonurek-88) |
 | Repository maintainer (write access verified) | [@trolley813](https://github.com/trolley813) |
+| Repository maintainer (write access verified) | [@yazouv](https://github.com/yazouv) |
 
-Leadership follows [GOVERNANCE.md](GOVERNANCE.md). Repository permissions were checked on December 3, 2026 for the accounts above; this is a partial snapshot, not an exhaustive access roster. Merge eligibility remains subject to repository rules. Historical contributor credit is independent of current access.
+Leadership follows [GOVERNANCE.md](GOVERNANCE.md). Repository permissions were checked on December 3, 2026 for the accounts above (December 11, 2026 for @yazouv); this is a partial snapshot, not an exhaustive access roster. Merge eligibility remains subject to repository rules. Historical contributor credit is independent of current access.
 
 ## Recognized contributors
 

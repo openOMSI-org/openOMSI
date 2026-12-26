@@ -36,6 +36,10 @@ pub fn ceiling() -> Option<crate::gpu_memory::Ceiling> {
     update_ceiling(|c| *c)
 }
 
+pub fn gpu_error_count() -> u64 {
+    crate::pipelines::errors::GPU_ERRORS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The device runs on OpenGL (set in `Renderer::new`).
 pub(crate) static GL_BACKEND: auxiliary::AdapterBool = auxiliary::AdapterBool::new(0);
 pub(crate) static AMD_VULKAN: auxiliary::AdapterBool = auxiliary::AdapterBool::new(1);
@@ -767,3 +771,6 @@ impl TrackedTexture for wgpu::Device {
         self.create_texture(d)
     }
 }
+
+mod shadow_budget;
+pub(crate) use shadow_budget::ShadowBudget;

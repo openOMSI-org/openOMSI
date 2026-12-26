@@ -34,6 +34,9 @@ forbid omsi-cfg omsi-*
 # The independent publisher format has no game dependencies; cfg supplies its VFS adapter.
 allow omsi-cfg omsi-pack
 forbid omsi-pack omsi-*
+# (the run's measurements: frame times and their file, on the settings alone)
+forbid omsi-bench omsi-*
+allow omsi-bench omsi-cfg
 forbid omsi-o3d omsi-sim
 forbid omsi-o3d omsi-render
 forbid omsi-texture omsi-sim
@@ -165,6 +168,12 @@ forbid omsi-photo omsi-audio
 forbid omsi-photo omsi-ui
 forbid omsi-photo omsi-net
 forbid omsi-photo omsi-launcher-*
+
+# Measuring the computer needs a graphics device and nothing of the game.
+forbid omsi-probe omsi-*
+allow omsi-probe omsi-cfg
+allow omsi-probe omsi-platform
+allow omsi-probe omsi-render
 
 # The interface's machine translation knows omsi-ui's fallback hook and nothing of the game.
 forbid omsi-mt omsi-sim

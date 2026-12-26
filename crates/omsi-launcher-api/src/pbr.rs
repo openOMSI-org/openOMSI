@@ -6,6 +6,7 @@
 //!
 //! The page asks `pbr_status` every few seconds while it is open.
 
+use super::arg;
 use omsi_launcher_lib as core;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
@@ -37,6 +38,22 @@ struct Job {
 }
 
 static JOB: Mutex<Option<Job>> = Mutex::new(None);
+
+pub(super) fn answer(what: &str, args: &Value) -> Answer {
+    match what {
+        "status" => status(),
+        "make" => make(
+            &arg::<String>(args, "kind")?,
+            &arg::<String>(args, "target")?,
+            arg::<Option<u32>>(args, "size")?,
+            arg::<Option<bool>>(args, "redo")?.unwrap_or(false),
+            arg::<Option<bool>>(args, "fast")?.unwrap_or(false),
+        ),
+        "cancel" => cancel(),
+        "remove" => remove(&arg::<String>(args, "name")?),
+        other => Err(format!("unknown command pbr_{other}")),
+    }
+}
 
 fn with<T>(f: impl FnOnce(&mut Option<Job>) -> T) -> T {
     f(&mut JOB.lock().unwrap_or_else(|e| e.into_inner()))
@@ -99,7 +116,7 @@ fn folders() -> Vec<Value> {
     out
 }
 
-pub fn status() -> Answer {
+fn status() -> Answer {
     let job = with(|j| {
         j.as_ref().map(|j| {
             json!({
@@ -139,7 +156,7 @@ fn progress_of(line: &str) -> Option<(Option<usize>, Option<usize>)> {
 /// `.bus` of it or its folder). `size`: the largest side of a texture made (none: the
 /// game's own choice, 4096 for a vehicle and 2048 for a map).
 /// `fast`: the quick upscaler (`--pbr-fast`).
-pub fn make(kind: &str, target: &str, size: Option<u32>, redo: bool, fast: bool) -> Answer {
+fn make(kind: &str, target: &str, size: Option<u32>, redo: bool, fast: bool) -> Answer {
     let kind: &'static str = match kind {
         "map" => "map",
         "vehicle" => "vehicle",
@@ -241,7 +258,7 @@ pub fn make(kind: &str, target: &str, size: Option<u32>, redo: bool, fast: bool)
 }
 
 /// Stops a run; what it made so far stays (a next run goes on from there).
-pub fn cancel() -> Answer {
+fn cancel() -> Answer {
     let child = with(|j| {
         j.as_mut().filter(|j| j.state == "running").map(|j| {
             j.state = "cancelled";
@@ -257,7 +274,7 @@ pub fn cancel() -> Answer {
 }
 
 /// Deletes a folder a run made (`PBR - Berlin-Spandau`): only one in Mods with the note.
-pub fn remove(name: &str) -> Answer {
+fn remove(name: &str) -> Answer {
     if name.is_empty() || name.contains(['/', '\\']) || name.starts_with('.') {
         return Err(format!("not a folder name: {name}"));
     }

@@ -129,6 +129,36 @@ impl PanelLook {
     }
 }
 
+/// The panel's map as one picture shows it: its camera, relative to `anchor`.
+struct PanelView {
+    anchor: DVec2,
+    map: Rect,
+    zoom: f64,
+    heading: f64,
+    layer: Layer,
+}
+
+// The map shader expands a disc in the ground plane, using the larger of
+// the metre and pixel radii at its centre. Reject only if the entire outer
+// disc is beyond one clip plane. Round outwards to cover half-float packing.
+fn car_dot_visible(layer: &Layer, at: Vec3) -> bool {
+    let m = layer.view_proj;
+    let c = m * at.extend(1.0);
+    let radius = 2.0_f32.max(4.3 * c.w.max(0.01) * layer.px_scale);
+    let extent = (m.x_axis.abs() + m.y_axis.abs()) * radius;
+    c.x.abs() <= c.w + extent.x + extent.w && c.y.abs() <= c.w + extent.y + extent.w
+}
+
+impl PanelView {
+    fn rel(&self, p: DVec3) -> Vec3 {
+        (p.truncate() - self.anchor).as_vec2().extend(0.0)
+    }
+
+    fn on_screen(&self, p: DVec3) -> Option<Vec2> {
+        project(self.layer.view_proj, self.layer.viewport, self.rel(p))
+    }
+}
+
 // Measure from the last mesh build, not a bin boundary, to avoid jitter-triggered uploads.
 pub(super) fn route_position_changed(cached: f32, current: f32) -> bool {
     (current - cached).abs() >= 3.0
@@ -326,367 +356,58 @@ impl Navigator {
             None => (Rect::new(0.0, 0.0, pw, map_h), true, radius),
         };
         let framed = plugin_frame.is_some();
-        let vp = [map.x, map.y, map.w, map.h];
 
-        // --- the ground (buffer 0): built again when the bus went far, tiles brought lanes,
-        // the map's layers came or the look changed
         let own = self.own_net.clone();
         let global = self.global.clone();
         let net = global
             .as_deref()
             .or(f.traffic.map(|t| &t.net))
             .or(own.as_deref());
-        let lanes_now = net.map(|n| n.lanes.len()).unwrap_or(0);
-        let look_key = self.look_key();
-        let visible_reach =
-            super::build::view::panel_reach(zoom, map.w, map.h).unwrap_or(PANEL_REACH);
-        let reach =
-            super::build::view::panel_build_reach(map.w, map.h).unwrap_or(PANEL_REACH + 150.0);
-        let scaled_reach = super::build::view::panel_reach(MAX_ZOOM / look.map_scale, map.w, map.h)
-            .unwrap_or(visible_reach);
-        let reach = reach.max(scaled_reach + 150.0);
-        if remote {
-            self.remote_pic.reach = reach;
-        } else if !look.plugins {
-            self.screen_state.reach = reach;
-        }
-        let reach = reach
-            .max(self.remote_pic.reach)
-            .max(self.screen_state.reach);
-        let rebuild = match &self.roads {
-            None => lanes_now > 0 || self.map_data.is_some(),
-            Some(r) => {
-                r.look != look_key
-                    || super::build::view::panel_moved(
-                        r.reach,
-                        visible_reach,
-                        (r.anchor - f.bus.truncate()).length(),
-                    )
-                    || (r.lanes_seen != lanes_now && self.time - r.built_at > 1.5)
-            }
-        };
-        // (on a worker when the map's network is there; the picture keeps the old part meanwhile)
-        let mut built = None;
-        if let Some(job) = self.panel_job.as_ref() {
-            match job.poll() {
-                Ok(Some(mut b)) => {
-                    let (look, lanes, reach) = job.meta;
-                    let [_, houses @ ..] = b.counts;
-                    self.roads = Some(Roads {
-                        look,
-                        reach,
-                        anchor: b.anchor,
-                        lanes_seen: lanes,
-                        houses,
-                        runs: std::mem::take(&mut b.runs),
-                        built_at: self.time,
-                    });
-                    built = Some(b);
-                    self.panel_job = None;
-                }
-                Ok(None) => {}
-                Err(()) => self.panel_job = None,
-            }
-        }
-        if rebuild && self.panel_job.is_none() && built.is_none() {
-            let anchor = f.bus.truncate();
-            let mut parts = self.ground_parts(net, None);
-            let screen_zoomed_out = self.screen.is_some_and(|s| s.on && s.map_scale < 1.0);
-            parts.house_reach = Some(if look.map_scale < 1.0 || screen_zoomed_out {
-                reach.max(PANEL_REACH)
-            } else {
-                PANEL_REACH
-            });
-            // The older-style navigator needs only roads and route data.
-            // Skip terrain meshes, map packages, buildings and their shadows entirely.
-            if self.classic_2d {
-                parts.md = None;
-                parts.surface = None;
-            }
-            let look = if self.classic_2d {
-                GroundLook {
-                    surfaces: false,
-                    trees: false,
-                    dashes: false,
-                    tol: 1.0,
-                }
-            } else {
-                GroundLook {
-                    surfaces: true,
-                    trees: true,
-                    dashes: true,
-                    tol: 0.0,
-                }
-            };
-            let mpp =
-                (2.0 * zoom * (FOV.to_radians() as f64 * 0.5).tan() / map.h.max(1.0) as f64) as f32;
-            let paved = !self.classic_2d;
-            let models = (!self.classic_2d).then_some(PANEL_MODELS);
-            if self.global.is_some() {
-                let pal2 = pal;
-                let device = renderer.device.clone();
-                self.panel_job = Some(super::build::Job::start(
-                    (look_key, lanes_now, reach),
-                    move || {
-                        super::build::build(
-                            &parts, anchor, reach, &pal2, look, paved, models, true, mpp,
-                        )
-                        .made_on(&device)
-                    },
-                ));
-            } else {
-                let mut b = super::build::build(
-                    &parts, anchor, reach, &pal, look, paved, models, true, mpp,
-                );
-                let [_, houses @ ..] = b.counts;
-                self.roads = Some(Roads {
-                    look: look_key,
-                    reach,
-                    anchor,
-                    lanes_seen: lanes_now,
-                    houses,
-                    runs: std::mem::take(&mut b.runs),
-                    built_at: self.time,
-                });
-                built = Some(b);
-            }
-        }
-
-        // --- the camera (world relative to the anchor), behind and above the bus
+        let built = self.panel_ground(renderer, f.bus.truncate(), net, map, zoom, look, &pal);
         let anchor = self
             .roads
             .as_ref()
             .map(|r| r.anchor)
             .unwrap_or(f.bus.truncate());
-        let rel = |p: DVec3| Vec3::new((p.x - anchor.x) as f32, (p.y - anchor.y) as f32, 0.0);
-        let hd = camera_heading.to_radians();
-        let fwd = DVec2::new(hd.sin(), hd.cos());
-        let look_at = look.camera_target(f.bus.truncate() - anchor, fwd, zoom);
-        let pitch = (if self.classic_2d {
-            90.0
-        } else if self.show_3d {
-            PITCH
-        } else {
-            PITCH + 8.0
-        })
-        .to_radians();
-        let back = fwd * zoom * pitch.cos();
-        let eye = DVec3::new(look_at.x - back.x, look_at.y - back.y, zoom * pitch.sin());
-        let up = if self.classic_2d {
-            Vec3::new(fwd.x as f32, fwd.y as f32, 0.0)
-        } else {
-            Vec3::Z
+        let view = PanelView {
+            anchor,
+            map,
+            zoom,
+            heading: camera_heading,
+            layer: Layer::world(
+                self.panel_camera(f.bus.truncate() - anchor, zoom, camera_heading, look),
+                FOV.to_radians(),
+                [map.x, map.y, map.w, map.h],
+                [map.x, map.y, map.right(), map.bottom()],
+                map_radius,
+                1.0,
+            ),
         };
-        let view = Mat4::look_at_rh(
-            eye.as_vec3(),
-            Vec3::new(look_at.x as f32, look_at.y as f32, 0.0),
-            up,
-        );
-        let clip_panel = [0.0, 0.0, pw, ph];
-        let map_layer = Layer::world(
-            view,
-            FOV.to_radians(),
-            vp,
-            [map.x, map.y, map.right(), map.bottom()],
-            map_radius,
-            1.0,
-        );
-        let depth_layer = map_layer.with_depth();
-        let vpm = map_layer.view_proj;
-
-        // --- the route (buffers 1 and 9): rebuilt for route changes or three metres of progress
-        let mut route_verts: Option<(usize, u64, std::sync::Arc<[omsi_ui::paint::Vertex]>)> = None;
-        let mut route_count = 0;
         let history = look.show_history && self.destination.is_none();
-        let history_slot = usize::from(history);
-        let route_net = global.as_deref().or(f.traffic.map(|t| &t.net));
-        if let (Some(rn), true) = (route_net, !self.route.lanes.is_empty()) {
-            let first = self
-                .route
-                .lanes
-                .get(
-                    self.route
-                        .progress
-                        .min(self.route.lanes.len().saturating_sub(1)),
-                )
-                .copied();
-            let bus_lane = first.map(|l| lane_from_right(rn, l, f.bus)).unwrap_or(0);
-            let key = (
-                self.route.version,
-                self.jam_version,
-                anchor,
-                bus_lane,
-                look_key,
-                self.route.s,
-            );
-            let cached_route = self.route_mesh_history[history_slot].as_ref();
-            let route_changed = cached_route.is_none_or(|(cached, _, _)| {
-                built.is_some()
-                    || cached.0 != key.0
-                    || cached.1 != key.1
-                    || cached.2 != key.2
-                    || cached.3 != key.3
-                    || cached.4 != key.4
-                    || route_position_changed(cached.5, key.5)
-            });
-            if route_changed {
-                let mut p = Painter::new();
-                let route_reach = self
-                    .roads
-                    .as_ref()
-                    .map_or(PANEL_REACH, |r| r.reach.max(PANEL_REACH));
-                let style = RouteStyle {
-                    extra_m: -0.6,
-                    min_px: 5.0,
-                    arrows: Some((32.0, 900.0)),
-                    max_len: 12_000.0,
-                    near: Some((anchor, route_reach)),
-                };
-                if history {
-                    let lanes = if self.route.original_lanes.is_empty() {
-                        &self.route.lanes
-                    } else {
-                        &self.route.original_lanes
-                    };
-                    history_route(
-                        &mut p,
-                        rn,
-                        lanes,
-                        anchor,
-                        route_reach,
-                        &self.route_jam,
-                        &style,
-                        bus_lane,
-                        &pal,
-                    );
-                }
-                mapmesh::roads::build_route_to(
-                    &mut p,
-                    rn,
-                    &self.route.lanes[self.route.progress.min(self.route.lanes.len())..],
-                    anchor,
-                    self.route.s,
-                    &self.route_jam,
-                    &style,
-                    bus_lane,
-                    &pal,
-                    self.destination
-                        .as_ref()
-                        .and_then(|d| d.path.as_ref().map(|p| p.end_s)),
-                );
-                self.draw_waypoint_routes(&mut p, rn, anchor, &style, &pal);
-                let count = p.len();
-                self.route_mesh_history[history_slot] = Some((key, p.verts.into(), count));
-                self.route_mesh_generation[history_slot] =
-                    self.route_mesh_generation[history_slot].wrapping_add(1);
-            }
-            if let Some((_, verts, count)) = &self.route_mesh_history[history_slot] {
-                route_count = *count;
-                let generation = self.route_mesh_generation[history_slot];
-                if self.route_mesh_uploaded != Some((history_slot, generation)) {
-                    route_verts = Some((history_slot, generation, verts.clone()));
-                }
-            }
-        } else if self.route_mesh_history.iter().any(Option::is_some) {
-            route_verts = self
-                .route_mesh_uploaded
-                .map(|_| (usize::MAX, 0, std::sync::Arc::from([])));
-            self.route_mesh_history = [None, None];
-            self.route_mesh_uploaded = None;
-        }
-
+        let route_n = self.panel_route(renderer, f, anchor, history, built.is_some(), &pal);
         // --- the land colour under everything, the traffic, the vehicles
-        let mut bg = Painter::new();
+        let mut p = std::mem::take(&mut self.painter);
+        p.clear();
         if framed {
-            bg.rounded(panel, radius, self.frame_card.unwrap_or(pal.card));
-            bg.rounded(map, map_radius, pal.land);
+            p.rounded(panel, radius, self.frame_card.unwrap_or(pal.card));
+            p.rounded(map, map_radius, pal.land);
         } else {
-            bg.rounded(panel, radius, pal.land);
+            p.rounded(panel, radius, pal.land);
         }
-        let n_bg = bg.len();
-        let mut dy = Painter::new();
-        // other roads where the traffic is slow or stands: a band in its colour beside the
-        // road's middle (as a map service draws it)
-        if let Some(net) = f.traffic.map(|t| &t.net) {
-            for (&lane, &c) in &self.congestion {
-                let lv = level(c);
-                if lv < 2 {
-                    continue;
-                }
-                let Some(l) = net.lanes.get(lane) else {
-                    continue;
-                };
-                if (l.start() - f.bus).truncate().length() > 900.0 || l.kind != LaneKind::Street {
-                    continue;
-                }
-                let pts: Vec<Vec3> = l.points.iter().map(|p| rel(*p)).collect();
-                dy.ribbon(
-                    &pts,
-                    (l.width * 0.45).max(1.4),
-                    2.4,
-                    style::TRAFFIC[(lv - 1).min(3)],
-                    true,
-                );
-            }
-        }
-        // the public transport as drops with their lines (over the map's marks, on the screen);
-        // the map's own timetabled trains are left out
-        let mut transit: Vec<(DVec3, f64, Option<String>)> = Vec::new();
-        if let Some(t) = f.traffic.filter(|_| self.show_ai && !look.no_nav_ui) {
-            for c in &t.cars {
-                if c.gone
-                    || c.is_rail()
-                    || in_the_air(c, &t.net)
-                    || (c.vehicle.position - f.bus).truncate().length() > zoom * 3.5 + 150.0
-                {
-                    continue;
-                }
-                let (color, line) = traffic_kind(c);
-                let at = self.smoothed_position(c);
-                if color == DOT {
-                    if self.show_cars {
-                        car_dot(&mut dy, rel(at), self.light);
-                    }
-                } else {
-                    transit.push((at, c.vehicle.heading, line));
-                }
-            }
-        }
-        // (drawn over the route and the houses in their order, with no depth: a vehicle's edge,
-        // body and windscreen lie one on the other, and at a depth of their own they fought
-        // over it from far)
-        let dy_solid = dy.verts;
-
-        let mut ui = Painter::new();
+        let bg_end = p.len();
+        let transit = self.draw_traffic(&mut p, f, &view, look);
+        let traffic_end = p.len();
         // the far end of the map: a haze into the land's colour
-        ui.gradient(
+        p.gradient(
             Rect::new(map.x, map.y, map.w, map.h * 0.16),
             pal.land.alpha(0.7),
             pal.land.alpha(0.0),
         );
-        self.draw_map_marks(
-            &mut ui,
-            f,
-            map,
-            vpm,
-            vp,
-            anchor,
-            s,
-            camera_heading,
-            history,
-            transit,
-            &pal,
-        );
+        self.draw_map_marks(&mut p, f, &view, s, history, transit, &pal);
         if !look.no_nav_ui {
             self.draw_destination_markers(
-                &mut ui,
-                &|q| {
-                    project(
-                        vpm,
-                        vp,
-                        Vec3::new((q.x - anchor.x) as f32, (q.y - anchor.y) as f32, 0.0),
-                    )
-                },
+                &mut p,
+                &|q| view.on_screen(q.extend(0.0)),
                 map,
                 s,
                 false,
@@ -694,31 +415,33 @@ impl Navigator {
             );
         }
         // the package's places: its icons on the map, the municipality and the street under it
-        let icon_verts = self.minimap_icons(vpm, vp, anchor, f.bus.truncate(), map, s);
+        let icon_verts = self.minimap_icons(
+            view.layer.view_proj,
+            view.layer.viewport,
+            anchor,
+            f.bus.truncate(),
+            map,
+            s,
+        );
         // (the place row, the cards and the stop list: the plugin's panel has the rest of the
         // frame, and says whether the cards go over its map)
         if !framed && !remote && !look.no_nav_ui {
             let loc_h = self.place_row_height(s);
-            self.draw_place_row(
-                &mut ui,
-                Rect::new(0.0, map.bottom(), pw, loc_h),
-                10.0 * s,
-                s,
-            );
+            self.draw_place_row(&mut p, Rect::new(0.0, map.bottom(), pw, loc_h), 10.0 * s, s);
         }
         if cards && !look.no_nav_ui {
-            self.draw_cards(&mut ui, f, wd, net, map, s, &pal);
+            self.draw_cards(&mut p, f, wd, net, map, s, &pal);
         }
         if self.schedule && !framed && !remote && !look.no_nav_ui {
             let loc_h = self.place_row_height(s);
             let r = Rect::new(0.0, map.bottom() + loc_h, pw, ph - map.bottom() - loc_h);
             match self.board.filter(|_| look.plugins) {
                 // (a plugin's board: its panel is drawn over the card here)
-                Some(_) => ui.rect(r, pal.card.alpha(1.0)),
-                None => self.draw_schedule(&mut ui, f, r, s, &pal),
+                Some(_) => p.rect(r, pal.card.alpha(1.0)),
+                None => self.draw_schedule(&mut p, f, r, s, &pal),
             }
         }
-        Self::draw_grip(&mut ui, look, pw, ph, &pal);
+        Self::draw_grip(&mut p, look, pw, ph, &pal);
 
         // --- to the GPU
         let (Some(gpu), device, queue) = (self.gpu.as_mut(), &renderer.device, &renderer.queue)
@@ -728,94 +451,35 @@ impl Navigator {
         if let Some(b) = built {
             b.put(gpu, device, queue, [0, 12, 8, 13]);
         }
-        if let Some((slot, generation, v)) = route_verts {
-            let (solid, ghost) = solid_and_ghost(&v, 0.3);
-            gpu.upload(device, queue, 1, &solid);
-            gpu.upload(device, queue, 9, &ghost);
-            self.route_mesh_uploaded = (slot != usize::MAX).then_some((slot, generation));
-        }
-        let mut all = bg.verts;
-        let n_dy = dy_solid.len() as u32;
-        all.extend(dy_solid);
-        let n_ui_start = all.len() as u32;
-        all.extend(ui.verts);
-        gpu.upload(device, queue, 2, &all);
+        gpu.upload(device, queue, 2, &p.verts);
+        let end = p.len();
+        self.painter = p;
         let (icon_n, icon_tex) = self.place.upload(gpu, device, queue, 16, &icon_verts);
         gpu.upload_atlas(queue, &mut self.atlas);
-        let flat = Layer::flat(clip_panel, radius, 1.0);
-        let backdrop = Layer::flat(clip_panel, radius, look.backdrop);
+        let clip = [0.0, 0.0, pw, ph];
+        let depth_layer = view.layer.with_depth();
         let mut layers = [
-            flat,
-            map_layer,
-            map_layer.with_shadow(),
+            Layer::flat(clip, radius, 1.0),
+            view.layer,
+            view.layer.with_shadow(),
             depth_layer,
             depth_layer,
-            backdrop,
+            Layer::flat(clip, radius, look.backdrop),
         ];
         // The cockpit setting fades the map and its labels too; opaque map geometry
         // would otherwise cover the background whose opacity was changed.
         for l in layers.iter_mut() {
             l.opacity *= look.fade;
         }
-        let solid_n = self.roads.as_ref().map_or(0, |r| r.houses[1] as u32);
         let three = self.show_3d && !self.classic_2d;
-        let route_n = route_count;
-        let mpp = map_layer.px_scale * zoom as f32 * 4.0;
-        let seen = |part: usize, on: bool| match (&self.roads, on) {
-            (Some(r), true) => super::cull::visible(&r.runs[part], vpm, mpp),
-            _ => Vec::new(),
-        };
-        let mut draws = vec![Draw {
-            buffer: 2,
-            range: 0..n_bg,
-            layer: 5,
-            texture: 0,
-        }];
-        for (buffer, part, on, layer) in [
-            (0, 0, true, 1),
-            (13, 3, !three, 1),
-            (12, 1, three, 2),
-            (8, 2, three, 3),
-        ] {
-            draws.extend(seen(part, on).into_iter().map(|range| Draw {
-                buffer,
-                range,
-                layer,
-                texture: 0,
-            }));
-        }
-        draws.extend([
-            Draw {
-                buffer: 9,
-                range: 0..if three && solid_n > 0 { route_n } else { 0 },
-                layer: 1,
-                texture: 0,
-            },
-            Draw {
-                buffer: 1,
-                range: 0..route_n,
-                layer: 4,
-                texture: 0,
-            },
-            Draw {
-                buffer: 2,
-                range: n_bg..n_bg + n_dy,
-                layer: 1,
-                texture: 0,
-            },
-            Draw {
-                buffer: 16,
-                range: 0..icon_n,
-                layer: 0,
-                texture: icon_tex,
-            },
-            Draw {
-                buffer: 2,
-                range: n_ui_start..all.len() as u32,
-                layer: 0,
-                texture: 0,
-            },
-        ]);
+        let draws = panel_draws(
+            self.roads.as_ref(),
+            three,
+            &view,
+            [bg_end, traffic_end, end],
+            route_n,
+            (icon_n, icon_tex),
+        );
         let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("navigator"),
         });
@@ -853,6 +517,338 @@ impl Navigator {
         }
     }
 
+    /// The ground (buffer 0): built again when the bus went far, tiles brought lanes, the map's
+    /// layers came or the look changed. What has just arrived, to upload.
+    #[allow(clippy::too_many_arguments)]
+    fn panel_ground(
+        &mut self,
+        renderer: &Renderer,
+        bus: DVec2,
+        net: Option<&Network>,
+        map: Rect,
+        zoom: f64,
+        look: &PanelLook,
+        pal: &Palette,
+    ) -> Option<super::build::Built> {
+        let lanes_now = net.map(|n| n.lanes.len()).unwrap_or(0);
+        let look_key = self.look_key();
+        let visible_reach =
+            super::build::view::panel_reach(zoom, map.w, map.h).unwrap_or(PANEL_REACH);
+        let reach =
+            super::build::view::panel_build_reach(map.w, map.h).unwrap_or(PANEL_REACH + 150.0);
+        let scaled_reach = super::build::view::panel_reach(MAX_ZOOM / look.map_scale, map.w, map.h)
+            .unwrap_or(visible_reach);
+        let reach = reach.max(scaled_reach + 150.0);
+        if self.remote_pic.drawing {
+            self.remote_pic.reach = reach;
+        } else if !look.plugins {
+            self.screen_state.reach = reach;
+        }
+        let reach = reach
+            .max(self.remote_pic.reach)
+            .max(self.screen_state.reach);
+        let rebuild = match &self.roads {
+            None => lanes_now > 0 || self.map_data.is_some(),
+            Some(r) => {
+                r.look != look_key
+                    || super::build::view::panel_moved(
+                        r.reach,
+                        visible_reach,
+                        (r.anchor - bus).length(),
+                    )
+                    || (r.lanes_seen != lanes_now && self.time - r.built_at > 1.5)
+            }
+        };
+        // (on a worker when the map's network is there; the picture keeps the old part meanwhile)
+        let mut built = None;
+        if let Some(job) = self.panel_job.as_ref() {
+            match job.poll() {
+                Ok(Some(mut b)) => {
+                    let (look, lanes, reach) = job.meta;
+                    let [_, houses @ ..] = b.counts;
+                    self.roads = Some(Roads {
+                        look,
+                        reach,
+                        anchor: b.anchor,
+                        lanes_seen: lanes,
+                        houses,
+                        runs: std::mem::take(&mut b.runs),
+                        built_at: self.time,
+                    });
+                    built = Some(b);
+                    self.panel_job = None;
+                }
+                Ok(None) => {}
+                Err(()) => self.panel_job = None,
+            }
+        }
+        if rebuild && self.panel_job.is_none() && built.is_none() {
+            let anchor = bus;
+            let mut parts = self.ground_parts(net, None);
+            let screen_zoomed_out = self.screen.is_some_and(|s| s.on && s.map_scale < 1.0);
+            parts.house_reach = Some(if look.map_scale < 1.0 || screen_zoomed_out {
+                reach.max(PANEL_REACH)
+            } else {
+                PANEL_REACH
+            });
+            // The older-style navigator needs only roads and route data.
+            // Skip terrain meshes, map packages, buildings and their shadows entirely.
+            if self.classic_2d {
+                parts.md = None;
+                parts.surface = None;
+            }
+            let look = if self.classic_2d {
+                GroundLook {
+                    surfaces: false,
+                    trees: false,
+                    dashes: false,
+                    tol: 1.0,
+                }
+            } else {
+                GroundLook {
+                    surfaces: true,
+                    trees: true,
+                    dashes: true,
+                    tol: 0.0,
+                }
+            };
+            let mpp =
+                (2.0 * zoom * (FOV.to_radians() as f64 * 0.5).tan() / map.h.max(1.0) as f64) as f32;
+            let paved = !self.classic_2d;
+            let models = (!self.classic_2d).then_some(PANEL_MODELS);
+            if self.global.is_some() {
+                let pal2 = *pal;
+                let device = renderer.device.clone();
+                self.panel_job = Some(super::build::Job::start(
+                    (look_key, lanes_now, reach),
+                    move || {
+                        super::build::build(
+                            &parts, anchor, reach, &pal2, look, paved, models, true, mpp,
+                        )
+                        .made_on(&device)
+                    },
+                ));
+            } else {
+                let mut b =
+                    super::build::build(&parts, anchor, reach, pal, look, paved, models, true, mpp);
+                let [_, houses @ ..] = b.counts;
+                self.roads = Some(Roads {
+                    look: look_key,
+                    reach,
+                    anchor,
+                    lanes_seen: lanes_now,
+                    houses,
+                    runs: std::mem::take(&mut b.runs),
+                    built_at: self.time,
+                });
+                built = Some(b);
+            }
+        }
+        built
+    }
+
+    /// The camera behind and above the bus (`bus` and the camera relative to the anchor).
+    fn panel_camera(&self, bus: DVec2, zoom: f64, heading: f64, look: &PanelLook) -> Mat4 {
+        let hd = heading.to_radians();
+        let fwd = DVec2::new(hd.sin(), hd.cos());
+        let look_at = look.camera_target(bus, fwd, zoom);
+        let pitch = (if self.classic_2d {
+            90.0
+        } else if self.show_3d {
+            PITCH
+        } else {
+            PITCH + 8.0
+        })
+        .to_radians();
+        let back = fwd * zoom * pitch.cos();
+        let eye = DVec3::new(look_at.x - back.x, look_at.y - back.y, zoom * pitch.sin());
+        let up = if self.classic_2d {
+            Vec3::new(fwd.x as f32, fwd.y as f32, 0.0)
+        } else {
+            Vec3::Z
+        };
+        Mat4::look_at_rh(
+            eye.as_vec3(),
+            Vec3::new(look_at.x as f32, look_at.y as f32, 0.0),
+            up,
+        )
+    }
+
+    /// The route ahead (buffers 1 and 9), rebuilt for route changes or three metres of progress:
+    /// how many vertices of it to draw.
+    fn panel_route(
+        &mut self,
+        renderer: &Renderer,
+        f: &NavFrame,
+        anchor: DVec2,
+        history: bool,
+        ground_built: bool,
+        pal: &Palette,
+    ) -> u32 {
+        let history_slot = usize::from(history);
+        let global = self.global.clone();
+        let route_net = global.as_deref().or(f.traffic.map(|t| &t.net));
+        let (Some(rn), false) = (route_net, self.route.lanes.is_empty()) else {
+            self.route_mesh_history = [None, None];
+            self.route_mesh_uploaded = None;
+            return 0;
+        };
+        let first = self
+            .route
+            .lanes
+            .get(
+                self.route
+                    .progress
+                    .min(self.route.lanes.len().saturating_sub(1)),
+            )
+            .copied();
+        let bus_lane = first.map(|l| lane_from_right(rn, l, f.bus)).unwrap_or(0);
+        let key = (
+            self.route.version,
+            self.jam_version,
+            anchor,
+            bus_lane,
+            self.look_key(),
+            self.route.s,
+        );
+        let cached_route = self.route_mesh_history[history_slot].as_ref();
+        let route_changed = cached_route.is_none_or(|(cached, _, _)| {
+            ground_built
+                || cached.0 != key.0
+                || cached.1 != key.1
+                || cached.2 != key.2
+                || cached.3 != key.3
+                || cached.4 != key.4
+                || route_position_changed(cached.5, key.5)
+        });
+        if route_changed {
+            let mut p = Painter::new();
+            let route_reach = self
+                .roads
+                .as_ref()
+                .map_or(PANEL_REACH, |r| r.reach.max(PANEL_REACH));
+            let style = RouteStyle {
+                extra_m: -0.6,
+                min_px: 5.0,
+                arrows: Some((32.0, 900.0)),
+                max_len: 12_000.0,
+                near: Some((anchor, route_reach)),
+            };
+            if history {
+                let lanes = if self.route.original_lanes.is_empty() {
+                    &self.route.lanes
+                } else {
+                    &self.route.original_lanes
+                };
+                history_route(
+                    &mut p,
+                    rn,
+                    lanes,
+                    anchor,
+                    route_reach,
+                    &self.route_jam,
+                    &style,
+                    bus_lane,
+                    pal,
+                );
+            }
+            mapmesh::roads::build_route_to(
+                &mut p,
+                rn,
+                &self.route.lanes[self.route.progress.min(self.route.lanes.len())..],
+                anchor,
+                self.route.s,
+                &self.route_jam,
+                &style,
+                bus_lane,
+                pal,
+                self.destination
+                    .as_ref()
+                    .and_then(|d| d.path.as_ref().map(|p| p.end_s)),
+            );
+            self.draw_waypoint_routes(&mut p, rn, anchor, &style, pal);
+            let count = p.len();
+            self.route_mesh_history[history_slot] = Some((key, p.verts, count));
+            self.route_mesh_generation[history_slot] =
+                self.route_mesh_generation[history_slot].wrapping_add(1);
+        }
+        let generation = self.route_mesh_generation[history_slot];
+        let Some((_, verts, count)) = &self.route_mesh_history[history_slot] else {
+            return 0;
+        };
+        if self.route_mesh_uploaded != Some((history_slot, generation)) {
+            let (solid, ghost) = solid_and_ghost(verts, 0.3);
+            if let Some(gpu) = self.gpu.as_mut() {
+                gpu.upload(&renderer.device, &renderer.queue, 1, &solid);
+                gpu.upload(&renderer.device, &renderer.queue, 9, &ghost);
+                self.route_mesh_uploaded = Some((history_slot, generation));
+            }
+        }
+        *count
+    }
+
+    /// The roads where the traffic is slow and the cars: drawn over the route and the houses in
+    /// their order, with no depth (a vehicle's edge, body and windscreen lie one on the other,
+    /// and at a depth of their own they fought over it from far). The public transport is
+    /// returned: place, heading and line.
+    fn draw_traffic(
+        &self,
+        p: &mut Painter,
+        f: &NavFrame,
+        view: &PanelView,
+        look: &PanelLook,
+    ) -> Vec<(DVec3, f64, Option<String>, bool)> {
+        // other roads where the traffic is slow or stands: a band in its colour beside the
+        // road's middle (as a map service draws it)
+        if let Some(net) = f.traffic.map(|t| &t.net) {
+            for (&lane, &c) in &self.congestion {
+                let lv = level(c);
+                if lv < 2 {
+                    continue;
+                }
+                let Some(l) = net.lanes.get(lane) else {
+                    continue;
+                };
+                if (l.start() - f.bus).truncate().length() > 900.0 || l.kind != LaneKind::Street {
+                    continue;
+                }
+                let pts: Vec<Vec3> = l.points.iter().map(|q| view.rel(*q)).collect();
+                p.ribbon(
+                    &pts,
+                    (l.width * 0.45).max(1.4),
+                    2.4,
+                    style::TRAFFIC[(lv - 1).min(3)],
+                    true,
+                );
+            }
+        }
+        // the public transport as drops with their lines (over the map's marks, on the screen);
+        // the map's own timetabled trains are left out
+        let mut transit: Vec<(DVec3, f64, Option<String>, bool)> = Vec::new();
+        if let Some(t) = f.traffic.filter(|_| self.show_ai && !look.no_nav_ui) {
+            for c in &t.cars {
+                if c.gone
+                    || (c.is_rail() && !c.is_tram())
+                    || in_the_air(c, &t.net)
+                    || (c.vehicle.position - f.bus).truncate().length() > view.zoom * 3.5 + 150.0
+                {
+                    continue;
+                }
+                let (color, line) = traffic_kind(c);
+                let at = self.smoothed_position(c);
+                if color == DOT {
+                    let centre = view.rel(at);
+                    if self.show_cars && car_dot_visible(&view.layer, centre) {
+                        car_dot(p, centre, self.light);
+                    }
+                } else {
+                    transit.push((at, c.vehicle.heading, line, c.is_tram()));
+                }
+            }
+        }
+        transit
+    }
+
     /// The corner to pull for another size, on a navigator that is a widget.
     fn draw_grip(ui: &mut Painter, look: &PanelLook, pw: f32, ph: f32, pal: &Palette) {
         if !look.grip {
@@ -883,22 +879,19 @@ impl Navigator {
     ) {
         let (pw, ph) = (size.0 as f32, size.1 as f32);
         let radius = look.radius;
-        let mut bg = Painter::new();
-        bg.rounded(
+        let mut p = Painter::new();
+        p.rounded(
             Rect::new(0.0, 0.0, pw, ph),
             radius,
             self.frame_card.unwrap_or(pal.card),
         );
-        let n_bg = bg.len();
-        let mut ui = Painter::new();
-        Self::draw_grip(&mut ui, look, pw, ph, pal);
+        let n_bg = p.len();
+        Self::draw_grip(&mut p, look, pw, ph, pal);
         let (Some(gpu), device, queue) = (self.gpu.as_mut(), &renderer.device, &renderer.queue)
         else {
             return;
         };
-        let mut all = bg.verts;
-        all.extend(ui.verts);
-        gpu.upload(device, queue, 2, &all);
+        gpu.upload(device, queue, 2, &p.verts);
         let clip = [0.0, 0.0, pw, ph];
         let mut layers = [
             Layer::flat(clip, radius, 1.0),
@@ -916,7 +909,7 @@ impl Navigator {
             },
             Draw {
                 buffer: 2,
-                range: n_bg..all.len() as u32,
+                range: n_bg..p.len(),
                 layer: 0,
                 texture: 0,
             },
@@ -944,17 +937,13 @@ impl Navigator {
         &mut self,
         ui: &mut Painter,
         f: &NavFrame,
-        map: Rect,
-        vpm: Mat4,
-        vp: [f32; 4],
-        anchor: DVec2,
+        view: &PanelView,
         s: f32,
-        camera_heading: f64,
         history: bool,
-        mut transit: Vec<(DVec3, f64, Option<String>)>,
+        mut transit: Vec<(DVec3, f64, Option<String>, bool)>,
         pal: &Palette,
     ) {
-        let rel = |p: DVec3| Vec3::new((p.x - anchor.x) as f32, (p.y - anchor.y) as f32, 0.0);
+        let map = view.map;
         let n_stops = f.stops.len();
         let markers = spaced_markers(
             f.stops
@@ -962,7 +951,7 @@ impl Navigator {
                 .enumerate()
                 .filter(|_| !history || !self.trip_completed)
                 .filter_map(|(k, st)| {
-                    project(vpm, vp, rel(st.position))
+                    view.on_screen(st.position)
                         .filter(|p| map.contains(*p))
                         .map(|p| (k, p))
                 }),
@@ -979,7 +968,7 @@ impl Navigator {
                         } else {
                             st.position
                         };
-                        project(vpm, vp, rel(position))
+                        view.on_screen(position)
                             .filter(|p| map.contains(*p))
                             .map(|p| (k, p))
                     }),
@@ -1003,10 +992,10 @@ impl Navigator {
         transit.sort_by(|a, b| (a.0 - f.bus).length().total_cmp(&(b.0 - f.bus).length()));
         let mut taken: Vec<Rect> = Vec::new();
         for pl in &f.players {
-            let Some(p) = project(vpm, vp, rel(pl.position)).filter(|p| map.contains(*p)) else {
+            let Some(p) = view.on_screen(pl.position).filter(|p| map.contains(*p)) else {
                 continue;
             };
-            let a = (angle_diff(camera_heading, pl.heading) as f32).to_radians();
+            let a = (angle_diff(view.heading, pl.heading) as f32).to_radians();
             puck(ui, p, a, 7.5 * s, PLAYER);
             let px = 9.5 * s;
             let name = self.fonts.fit(&pl.name, px, Weight::Bold, 90.0 * s);
@@ -1028,13 +1017,12 @@ impl Navigator {
                 Color::WHITE,
             );
         }
-        for (pos, heading, line) in &transit {
-            let Some(p) = project(vpm, vp, rel(*pos)).filter(|p| map.contains(*p)) else {
+        for (pos, heading, line, tram) in &transit {
+            let Some(p) = view.on_screen(*pos).filter(|p| map.contains(*p)) else {
                 continue;
             };
             let h = heading.to_radians();
-            let Some(ahead) = project(vpm, vp, rel(*pos + DVec3::new(h.sin(), h.cos(), 0.0) * 5.0))
-            else {
+            let Some(ahead) = view.on_screen(*pos + DVec3::new(h.sin(), h.cos(), 0.0) * 5.0) else {
                 continue;
             };
             transit_drop(
@@ -1044,13 +1032,14 @@ impl Navigator {
                 p,
                 ahead - p,
                 line.as_deref(),
+                *tram,
                 s,
                 &mut taken,
                 pal,
             );
         }
-        if let Some(bp) = project(vpm, vp, rel(f.bus)) {
-            let a = (angle_diff(camera_heading, f.heading) as f32).to_radians();
+        if let Some(bp) = view.on_screen(f.bus) {
+            let a = (angle_diff(view.heading, f.heading) as f32).to_radians();
             puck(ui, bp, a, 10.0 * s, style::LIGHT.route);
         }
     }
@@ -1065,6 +1054,77 @@ impl Navigator {
             | (self.map_version << 20)
             | (self.roads_version << 36)
     }
+}
+
+/// The panel's draws in their order: the ground and houses in view, the route, the traffic,
+/// the icons and the cards. `ends` are where the background, the traffic and the cards end
+/// in buffer 2.
+fn panel_draws(
+    roads: Option<&Roads>,
+    three: bool,
+    view: &PanelView,
+    [bg_end, traffic_end, end]: [u32; 3],
+    route_n: u32,
+    (icon_n, icon_tex): (u32, usize),
+) -> Vec<Draw> {
+    let solid_n = roads.map_or(0, |r| r.houses[1] as u32);
+    let mpp = view.layer.px_scale * view.zoom as f32 * 4.0;
+    let seen = |part: usize, on: bool| match (roads, on) {
+        (Some(r), true) => super::cull::visible(&r.runs[part], view.layer.view_proj, mpp),
+        _ => Vec::new(),
+    };
+    let mut draws = vec![Draw {
+        buffer: 2,
+        range: 0..bg_end,
+        layer: 5,
+        texture: 0,
+    }];
+    for (buffer, part, on, layer) in [
+        (0, 0, true, 1),
+        (13, 3, !three, 1),
+        (12, 1, three, 2),
+        (8, 2, three, 3),
+    ] {
+        draws.extend(seen(part, on).into_iter().map(|range| Draw {
+            buffer,
+            range,
+            layer,
+            texture: 0,
+        }));
+    }
+    draws.extend([
+        Draw {
+            buffer: 9,
+            range: 0..if three && solid_n > 0 { route_n } else { 0 },
+            layer: 1,
+            texture: 0,
+        },
+        Draw {
+            buffer: 1,
+            range: 0..route_n,
+            layer: 4,
+            texture: 0,
+        },
+        Draw {
+            buffer: 2,
+            range: bg_end..traffic_end,
+            layer: 1,
+            texture: 0,
+        },
+        Draw {
+            buffer: 16,
+            range: 0..icon_n,
+            layer: 0,
+            texture: icon_tex,
+        },
+        Draw {
+            buffer: 2,
+            range: traffic_end..end,
+            layer: 0,
+            texture: 0,
+        },
+    ]);
+    draws
 }
 
 /// A stop on the map: a white pin with the bus sign, blue for the next, red with a flag for the

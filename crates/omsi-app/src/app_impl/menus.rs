@@ -1,9 +1,36 @@
 //! The game menu (Esc): its lines, its keys, the mouse wheel on it and what its lines do.
 
 use super::*;
+use crate::ui::LessonTap;
+use glam::Vec2;
 use std::borrow::Cow;
 
+fn turn_lesson(t: &mut crate::tutorial::Tutorial, tap: LessonTap) {
+    // (nothing comes after the last page: going on folds it)
+    let end = tap == LessonTap::Next && t.at + 1 >= t.pages.len();
+    t.hidden = !t.hidden && (end || tap == LessonTap::Fold);
+    match tap {
+        LessonTap::Next => t.next(),
+        LessonTap::Back => t.back(),
+        LessonTap::Fold => {}
+    }
+}
+
 impl App {
+    /// What a finger at `p` does to the tutorial's page.
+    pub(crate) fn lesson_tap(&self, p: Vec2) -> Option<LessonTap> {
+        self.ui.as_ref()?.tutorial_tap(p.x, p.y)
+    }
+
+    /// A tap at `p`: true when it was for the tutorial's page.
+    pub(crate) fn lesson_tapped(&mut self, p: Vec2) -> bool {
+        let (Some(tap), Some(t)) = (self.lesson_tap(p), self.menus.tutorial.as_mut()) else {
+            return false;
+        };
+        turn_lesson(t, tap);
+        true
+    }
+
     /// Open the game menu: the simulation pauses (not in a LAN session, which runs on
     /// for the other players).
     pub(crate) fn open_game_menu(&mut self) {
@@ -37,10 +64,47 @@ impl App {
         self.menus.menu_drag = None;
     }
 
+    /// A phone shows something else (a call, the control centre): the drive waits in the menu.
+    pub(crate) fn wait_in_menu(&mut self) {
+        let driving = self.player.is_some() && self.net.lan.is_none();
+        if crate::platform::MOBILE && driving && self.menus.game_menu.is_none() {
+            self.open_game_menu();
+        }
+    }
+
+    pub(super) fn toggle_game_menu(&mut self) {
+        if self.menus.game_menu.is_some() || self.menus.chooser.is_some() {
+            if self.menus.key_capture.is_some() {
+                self.cancel_key_capture();
+            }
+            if self.menus.game_menu.is_some() {
+                self.close_game_menu_from_player();
+                if self.menus.game_menu.is_some() {
+                    return;
+                }
+            }
+            self.menus.chooser = None;
+            self.menus.admin_list = None;
+            self.menus.list_kind = None;
+            self.menus.dropdown = None;
+        } else {
+            self.open_game_menu();
+        }
+    }
+
+    /// A direct dismissal (Resume, Esc, toggle) asks first when graphics edits are pending.
+    pub(crate) fn close_game_menu_from_player(&mut self) {
+        if self.menus.game_menu.is_some() && crate::game_lists::open_graphics_popup(self) {
+            return;
+        }
+        self.close_game_menu();
+    }
+
     pub(crate) fn close_game_menu(&mut self) {
         self.shell.clear_bus_preview();
         self.shell.ui.dismiss_popups();
         self.shell.pause_online.management = None;
+        self.menus.graphics_popup = None;
         // Never keep unconfirmed graphics changes after dismissing the entire menu.
         if self.menus.graphics_before.is_some() {
             crate::game_lists::cancel_graphics_changes(self);
@@ -79,8 +143,110 @@ impl App {
         }
     }
 
+    /// What a gamepad asked of the open menu, as the keys that do the same.
+    pub(crate) fn menu_pad_presses(&mut self, event_loop: &ActiveEventLoop) {
+        use omsi_input::pad_now::MenuPress;
+        for press in std::mem::take(&mut self.input.menu_presses) {
+            if self.trip_report_shown() {
+                if let MenuPress::Key(code @ (KeyCode::Enter | KeyCode::Escape)) = press {
+                    self.game_panel_key(code, None);
+                }
+                continue;
+            }
+            if self.menus.game_menu.is_none() && self.menus.chooser.is_none() {
+                if let MenuPress::Key(code) = press {
+                    crate::game_panels::quick_menu::pad(self, code);
+                }
+                continue;
+            }
+            if self.pad_while_a_key_is_asked(press) {
+                continue;
+            }
+            self.shell.pointer_rests();
+            let (code, shift) = match press {
+                MenuPress::Key(code) if self.pad_walks_cards(code) => continue,
+                MenuPress::Key(code) => (code, false),
+                MenuPress::Page(on) => (KeyCode::Tab, !on),
+                MenuPress::Leave => {
+                    self.toggle_game_menu();
+                    continue;
+                }
+            };
+            let had = shift && !self.input.keys.insert(KeyCode::ShiftLeft);
+            self.on_key(event_loop, code, true, false);
+            self.on_key(event_loop, code, false, false);
+            if shift && !had {
+                self.input.keys.remove(&KeyCode::ShiftLeft);
+            }
+        }
+    }
+
+    /// A key is being set: a gamepad has none to give, only B counts and cancels.
+    fn pad_while_a_key_is_asked(&mut self, press: omsi_input::pad_now::MenuPress) -> bool {
+        let asked = self.menus.key_capture.is_some();
+        if asked && press == omsi_input::pad_now::MenuPress::Key(KeyCode::Escape) {
+            self.cancel_key_capture();
+        }
+        asked
+    }
+
+    /// The pause menu's cards lie side by side: a gamepad moves among them as they lie, where the
+    /// keyboard's left and right turn the page.
+    fn pad_walks_cards(&mut self, code: KeyCode) -> bool {
+        let forward = match code {
+            KeyCode::ArrowDown | KeyCode::ArrowRight => true,
+            KeyCode::ArrowUp | KeyCode::ArrowLeft => false,
+            _ => return false,
+        };
+        let (Some(from), false) = (self.menus.game_menu, self.vr_active()) else {
+            return false;
+        };
+        if self.menus.chooser.is_some()
+            || self.menus.graphics_popup.is_some()
+            || self.shell.pause_online.management.is_some()
+            || self.shell.quick_edit
+        {
+            return false;
+        }
+        let cards = crate::shell::pause::quick_actions::indices(
+            self.shell.pause_category,
+            &self.game_menu_items(),
+            &self.settings.pause_quick_actions,
+        );
+        let columns = match code {
+            KeyCode::ArrowDown | KeyCode::ArrowUp => self.shell.card_columns,
+            _ => 1,
+        };
+        use crate::shell::pause::navigation::{Card, next_card};
+        self.menus.menu_kbd = true;
+        self.menus.menu_top = None;
+        self.menus.game_menu = Some(match next_card(&cards, from, columns, forward) {
+            Card::There(k) if !self.menu_item_off(k) => k,
+            Card::There(k) | Card::Past(k) => self.pause_menu_step(k, forward),
+        });
+        true
+    }
+
     pub(crate) fn menu_key(&mut self, event_loop: &ActiveEventLoop, code: KeyCode) {
         self.menus.menu_kbd = true;
+        // The graphics popup is modal: arrows switch Apply/Cancel, Enter answers, Esc keeps editing.
+        if let Some(apply) = self.menus.graphics_popup {
+            match code {
+                KeyCode::Escape => crate::game_lists::dismiss_graphics_popup(self),
+                KeyCode::ArrowUp
+                | KeyCode::ArrowDown
+                | KeyCode::ArrowLeft
+                | KeyCode::ArrowRight
+                | KeyCode::KeyW
+                | KeyCode::KeyS
+                | KeyCode::Tab => self.menus.graphics_popup = Some(!apply),
+                KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => {
+                    crate::game_lists::graphics_popup_choice(self, apply)
+                }
+                _ => {}
+            }
+            return;
+        }
         if self.shell.pause_online.management.is_some() {
             if code == KeyCode::Escape {
                 if let Some((_, stage)) = self
@@ -157,7 +323,7 @@ impl App {
             return;
         }
         match code {
-            // Pause changes only the simulation state, even while a menu is open.
+            // The pause key is no key of the menu's own (`toggle_pause` leaves the world still).
             _ if omsi_input::actions::is_pause_key(
                 &self.input.game_keys,
                 code,
@@ -169,7 +335,7 @@ impl App {
             {
                 self.toggle_pause()
             }
-            KeyCode::Escape => self.close_game_menu(),
+            KeyCode::Escape => self.close_game_menu_from_player(),
             KeyCode::ArrowUp | KeyCode::KeyW => {
                 self.menus.game_menu = Some(self.pause_menu_step(sel, false))
             }
@@ -292,6 +458,9 @@ impl App {
     /// The mouse wheel over the game menu: the chosen line moves (the menu scrolls with it),
     /// in a list the same; no wrapping round.
     pub(crate) fn menu_wheel(&mut self, amount: f32) {
+        if self.menus.graphics_popup.is_some() {
+            return;
+        }
         // (the pause menu of the launcher's toolkit scrolls what is under the mouse itself)
         if self.shell_takes_mouse() {
             self.menus.menu_kbd = false;
@@ -413,7 +582,7 @@ impl App {
             }
         }
         match id {
-            "resume" => self.close_game_menu(),
+            "resume" => self.close_game_menu_from_player(),
             "options" => self.open_list(crate::game_lists::ListKind::Options(0)),
             "controls" => self.open_list(crate::game_lists::ListKind::Controls),
             "camera" => {
@@ -533,8 +702,7 @@ impl App {
                         4.0,
                     ));
                 } else {
-                    // (as the launcher's bus step: the manufacturer, then the type)
-                    self.open_list(crate::game_lists::ListKind::PlaceMaker);
+                    crate::game_lists::place_list::show(self);
                 }
             }
             "couple" => {
@@ -591,6 +759,10 @@ impl App {
             "view_editor" => crate::game_panels::view_editor::open(self),
             "setvars" => crate::game_panels::setvar_editor::open(self),
             "refresh_now" => crate::admin::refresh_for_the_time(self),
+            "touch_edit" => {
+                self.close_game_menu();
+                self.touch_edit_start();
+            }
             "mirror_hud_edit" => {
                 self.close_game_menu();
                 self.view = "driver".into();
@@ -916,9 +1088,37 @@ pub(crate) const GAME_MENU: [(&str, &str); 17] = [
 ];
 
 #[cfg(test)]
+mod pad_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use clap::Parser;
+
+    #[test]
+    fn going_on_from_the_last_lesson_page_folds_it() {
+        use super::LessonTap::*;
+        let page = || crate::tutorial::Page {
+            title: String::new(),
+            text: String::new(),
+            image: None,
+        };
+        let mut t = crate::tutorial::Tutorial {
+            pages: vec![page(), page()],
+            at: 0,
+            hidden: false,
+        };
+        for (tap, at, hidden) in [
+            (Next, 1, false),
+            (Next, 1, true),
+            (Next, 1, false),
+            (Fold, 1, true),
+            (Back, 0, false),
+        ] {
+            super::turn_lesson(&mut t, tap);
+            assert_eq!((t.at, t.hidden), (at, hidden));
+        }
+    }
 
     #[test]
     fn websocket_server_menu_offers_the_players_tour_controls() {
@@ -951,6 +1151,26 @@ mod tests {
             assert!(menu.contains(&("duty", "Line and tour...")));
             assert!(menu.contains(&("endduty", "End the tour")));
             assert!(menu.contains(&("quit", "End the session")));
+        }
+    }
+
+    /// The pause key under the open game menu leaves the world standing, and closing the menu
+    /// gives back the state it was opened in (#5027).
+    #[test]
+    fn the_pause_key_does_not_set_the_world_going_behind_the_menu() {
+        for before in [false, true] {
+            let mut app = crate::assemble_app(Args::parse_from(["openomsi"]), Default::default());
+            app.paused = before;
+            app.open_game_menu();
+            app.menus.game_menu = Some(0);
+            assert!(app.paused);
+            app.toggle_pause();
+            assert!(app.paused, "still paused behind the menu");
+            app.close_game_menu();
+            assert_eq!(app.paused, before);
+            // and with the menu closed the key works as ever
+            app.toggle_pause();
+            assert_eq!(app.paused, !before);
         }
     }
 }

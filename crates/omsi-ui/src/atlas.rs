@@ -9,6 +9,7 @@ enum Key {
     Text(String, u32, Weight),
     Icon(String, u32),
     ColorIcon(String, u32),
+    Picture(&'static str, u32, u32),
 }
 
 /// Where something is in the atlas: texture coordinates, its size in pixels, and for text
@@ -206,37 +207,65 @@ impl Atlas {
         }
         let src = crate::icons::svg(name)?;
         let mut rgba = crate::icons::rasterize_rgba(src, size, size)?;
-        let original = rgba.clone();
-        for y in 0..size {
-            for x in 0..size {
-                let i = ((y * size + x) * 4) as usize;
-                if original[i + 3] != 0 {
-                    continue;
-                }
-                let mut rgb = [0u16; 3];
-                let mut count = 0u16;
-                for ny in y.saturating_sub(1)..=(y + 1).min(size - 1) {
-                    for nx in x.saturating_sub(1)..=(x + 1).min(size - 1) {
-                        let ni = ((ny * size + nx) * 4) as usize;
-                        if original[ni + 3] != 0 {
-                            for channel in 0..3 {
-                                rgb[channel] += original[ni + channel] as u16;
-                            }
-                            count += 1;
-                        }
-                    }
-                }
-                if count > 0 {
-                    for channel in 0..3 {
-                        rgba[i + channel] = (rgb[channel] / count) as u8;
-                    }
-                }
-            }
-        }
+        bleed(&mut rgba, size, size);
         Some(self.put_pixels(key, size, size, 0.0, |i| {
             let i = i * 4;
             [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
         }))
+    }
+
+    /// A PNG built into the game, in its own colours, cached at `w` x `h` pixels.
+    pub fn picture(&mut self, name: &'static str, png: &[u8], w: u32, h: u32) -> Option<Sprite> {
+        let key = Key::Picture(name, w, h);
+        if let Some(e) = self.entries.get_mut(&key) {
+            e.1 = self.frame;
+            return Some(e.0);
+        }
+        let img = image::load_from_memory(png).ok()?.to_rgba8();
+        let mut rgba = image::imageops::resize(
+            &img,
+            w.max(1),
+            h.max(1),
+            image::imageops::FilterType::Triangle,
+        )
+        .into_raw();
+        bleed(&mut rgba, w, h);
+        Some(self.put_pixels(key, w, h, 0.0, |i| {
+            let i = i * 4;
+            [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
+        }))
+    }
+}
+
+/// The colour of the clear texels next to the opaque ones: filtering at the edge of a
+/// picture otherwise pulls in black.
+fn bleed(rgba: &mut [u8], w: u32, h: u32) {
+    let original = rgba.to_vec();
+    for y in 0..h {
+        for x in 0..w {
+            let i = ((y * w + x) * 4) as usize;
+            if original[i + 3] != 0 {
+                continue;
+            }
+            let mut rgb = [0u16; 3];
+            let mut count = 0u16;
+            for ny in y.saturating_sub(1)..=(y + 1).min(h - 1) {
+                for nx in x.saturating_sub(1)..=(x + 1).min(w - 1) {
+                    let ni = ((ny * w + nx) * 4) as usize;
+                    if original[ni + 3] != 0 {
+                        for channel in 0..3 {
+                            rgb[channel] += original[ni + channel] as u16;
+                        }
+                        count += 1;
+                    }
+                }
+            }
+            if count > 0 {
+                for channel in 0..3 {
+                    rgba[i + channel] = (rgb[channel] / count) as u8;
+                }
+            }
+        }
     }
 }
 

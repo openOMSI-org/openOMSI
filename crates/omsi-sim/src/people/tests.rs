@@ -1866,6 +1866,57 @@ fn people_off_a_bus_without_a_pavement_step_away_from_the_door() {
     );
 }
 
+/// Nobody asks for the stop while a station the trip only passes lies before it (#5121).
+#[test]
+fn riders_ask_only_once_the_station_passed_without_stopping_is_behind() {
+    use super::ticket_hook_tests::{boarding, human_type, player_bus};
+    let ty = human_type("checkpoint");
+    let world = crate::world_data::WorldData::default();
+    let bus_ix: HashMap<BusId, usize> = [(BusId::Player, 0)].into_iter().collect();
+    let mut h = PeopleSim::new(Path::new("/nonexistent"), 200);
+    h.people = vec![boarding(&ty, 1, Task::SittingInBus)];
+    let p = h.pax_mut(0).unwrap();
+    p.inside = Some(BusId::Player);
+    p.stop_request_random = 1.0;
+    let mut bus = player_bus("checkpoint");
+    bus.speed = 15.0;
+    bus.entry_open = vec![false];
+    bus.exit_open = vec![false];
+    let mut task_at = |h: &mut PeopleSim, metres: f64| {
+        bus.next_stop = Some(RequestStop {
+            id: 5,
+            name: "Nový Bor".into(),
+            alias: String::new(),
+            pos: bus.pos + DVec3::Y * metres,
+        });
+        h.pax_task(
+            0,
+            0.1,
+            &world,
+            std::slice::from_ref(&bus),
+            &bus_ix,
+            &HashMap::new(),
+            None,
+            &mut false,
+            &mut Vec::new(),
+        );
+        h.pax(0).unwrap().task
+    };
+    h.player_passes_first = true;
+    assert_eq!(task_at(&mut h, 9000.0), Task::SittingInBus);
+    assert_eq!(task_at(&mut h, 600.0), Task::SittingInBus);
+    assert_eq!(h.pax(0).unwrap().stop_request_at, None);
+    let mut missed_it = h.pax(0).unwrap().clone();
+    h.player_passes_first = false;
+    assert_eq!(task_at(&mut h, 500.0), Task::InBusToExit);
+    // the bus went round that station: they ask near the stop all the same
+    missed_it.stop_request_at = None;
+    *h.pax_mut(0).unwrap() = missed_it;
+    h.player_passes_first = true;
+    assert_eq!(task_at(&mut h, 101.0), Task::SittingInBus);
+    assert_eq!(task_at(&mut h, 99.0), Task::InBusToExit);
+}
+
 /// A passenger of a timetable bus who gets off at the next stop asks for it on their own bus:
 /// the stop request is that bus's (once, however many ask), not the player's stop button.
 #[test]

@@ -285,6 +285,25 @@ fn the_route_follows_the_trips_stops() {
     assert_eq!(route(&[]), Some(7));
 }
 
+/// A line group's name holds the line's number as a word of its own ("OVR 7"): its trips
+/// get the routes and the line code of line 7, as a line named "7" (#3372).
+#[test]
+fn a_line_groups_name_types_the_routes_of_its_number() {
+    let hof = hafen_depot();
+    let stops = ["Schule", "Park", "Hafen"];
+    let plain = ibis_target(&hof, "7", "Hafen", &stops, None).expect("line 7 target");
+    for name in ["OVR 7", "Rennsteig-7", "Kessler Reisen 7"] {
+        let t = ibis_target(&hof, name, "Hafen", &stops, None).expect(name);
+        assert_eq!(t.route, plain.route, "{name}");
+        assert_eq!((t.line, t.suffix), (plain.line, plain.suffix), "{name}");
+    }
+    assert_eq!(line_number_digits("OVR 739"), "739");
+    // a lettered line keeps its letter: not the routes of its bare number
+    assert_eq!(line_number_digits("N 5"), "");
+    assert_eq!(line_number_digits("X10"), "10");
+    assert_eq!(omsi_vehicle::hof::line_number_word("Linie"), None);
+}
+
 #[test]
 fn the_ibis_stands_at_the_trips_first_stop_on_a_route_that_begins_before_it() {
     let hof = hafen_depot();
@@ -1174,4 +1193,30 @@ fn a_trip_asks_for_more_of_a_stops_people_as_it_draws_near() {
     assert!(near(pax_share(-30.0 * 60.0), 0.5));
     assert_eq!(pax_share(-40.0 * 60.0), 0.0);
     assert_eq!(pax_share(-60.0 * 60.0), 0.0);
+}
+
+#[test]
+fn a_station_passed_without_stopping_lies_before_the_next_call_until_it_is_left() {
+    let mut stops = planned(
+        0.0,
+        &[(0.0, 0.0, 0.0), (900.0, 60.0, 60.0), (9e3, 90.0, 90.0)],
+    )
+    .stops;
+    assert!((0..=3).all(|next| !passes_before_calling(&stops, next)));
+    stops[1].stops = false;
+    let before = |stops: &[PlannedStop]| -> Vec<bool> {
+        (0..=3)
+            .map(|next| passes_before_calling(stops, next))
+            .collect()
+    };
+    assert_eq!(before(&stops), [false, true, false, false]);
+    // a station whose place nobody knows is never seen to be passed
+    stops[1].position = None;
+    assert_eq!(before(&stops), [false; 4]);
+    // a works trip calls nowhere, a closed stop is no such station
+    stops.iter_mut().for_each(|s| s.stops = false);
+    assert_eq!(before(&stops), [false; 4]);
+    stops.iter_mut().for_each(|s| s.stops = true);
+    stops[1].closed = Some(String::new());
+    assert_eq!(before(&stops), [false; 4]);
 }

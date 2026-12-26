@@ -191,6 +191,7 @@ fn hello_id(s: &UdpSocket, host: &mut LanSession, name: &str, nonce: u64) -> Opt
 #[test]
 fn a_returning_player_is_known_by_its_nonce_not_its_name() {
     let mut host = LanSession::host(27870, "host", world("m"), true).unwrap();
+    host.plain = true;
     host.timeout = Duration::from_millis(100);
     host.load_timeout = Duration::from_millis(100);
     let first = hello_id(&raw(), &mut host, "alice", 0x1234).expect("welcomed");
@@ -444,8 +445,10 @@ fn sound_events_relay_between_clients_and_host_ai_without_echo_or_spoofing() {
 #[test]
 fn restarting_host_replaces_retained_versions_and_rejects_old_session_packets() {
     let mut host = LanSession::host(0, "host", world("m"), true).unwrap();
+    host.plain = true;
     let addr = SocketAddr::from(([127, 0, 0, 1], host.local_addr().unwrap().port()));
     let mut client = LanSession::join_addr(vec![addr], None, "client", world("m")).unwrap();
+    client.plain = true;
     let poses = [pose(100.0), pose(200.0)];
     pump(&mut [&mut host, &mut client], &poses, 100, |s| {
         s[1].connected && s[1].peers.contains_key(&1)
@@ -492,8 +495,10 @@ fn restarting_host_replaces_retained_versions_and_rejects_old_session_packets() 
     drop(host);
     // Keep peer 1: deliberately do not tick long enough for retention to expire.
     let mut host = LanSession::host(addr.port(), "host", world("m"), false).unwrap();
+    host.plain = true;
     client.connected = false;
     client.hello_acc = 10.0;
+    client.secure.get_mut().doubt(addr);
     pump(&mut [&mut host, &mut client], &poses, 150, |s| {
         s[1].connected && s[1].peers.contains_key(&1) && s[1].rebind_secret != Some(old_secret)
     });
@@ -735,4 +740,58 @@ fn a_player_who_left_and_came_back_is_heard_again() {
         1,
         "the returning player's new sound stream was refused"
     );
+}
+
+#[test]
+fn a_session_shows_nothing_to_whoever_carries_it() {
+    let mut host = LanSession::host(0, "host", world("m"), false).unwrap();
+    let at = SocketAddr::from((Ipv4Addr::LOCALHOST, host.local_addr().unwrap().port()));
+    let wire = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    wire.set_nonblocking(true).unwrap();
+    let through = wire.local_addr().unwrap();
+    let code = host.session;
+    let mut c = LanSession::join_addr(vec![through], Some(code), "secretname", world("m")).unwrap();
+    let player = to_client(&c);
+    let mut seen = Vec::new();
+    let mut buf = [0u8; 2048];
+    for i in 0..400 {
+        host.tick(0.05, &pose(1.0));
+        c.tick(0.05, &pose(2.0));
+        while let Ok((n, from)) = wire.recv_from(&mut buf) {
+            seen.push(buf[..n].to_vec());
+            let _ = wire.send_to(&buf[..n], if from == at { player } else { at });
+        }
+        if i == 100 {
+            c.say("secretword").unwrap();
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(c.connected && c.peer_count() == 1);
+    let plain: Vec<_> = seen.iter().filter(|d| d[0] != 0xEC).collect();
+    assert!(plain.iter().all(|d| {
+        let t = String::from_utf8_lossy(d);
+        t.starts_with("KEYED|") || t.contains("|KEYS|")
+    }));
+    assert!(seen.len() > plain.len() + 50);
+    for word in [&b"secretname"[..], b"secretword", b"WELCOME"] {
+        assert!(
+            !seen
+                .iter()
+                .any(|d| d.windows(word.len()).any(|w| w == word))
+        );
+    }
+}
+
+#[test]
+fn a_plain_hello_does_not_get_in() {
+    let mut host = LanSession::host(0, "host", world("m"), false).unwrap();
+    let s = raw();
+    let hello = format!("HELLO|{PROTOCOL}|-|p|Vehicles/x.bus|m|1989-05-30|32400|||||||wait-v1");
+    s.send_to(hello.as_bytes(), to_client(&host)).unwrap();
+    for _ in 0..5 {
+        host.tick(0.02, &pose(0.0));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(host.peer_count(), 0);
+    assert!(s.recv_from(&mut [0; 512]).is_err(), "no answer either");
 }

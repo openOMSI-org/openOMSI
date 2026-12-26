@@ -73,6 +73,8 @@ pub(crate) fn open_world(args: &Args) -> Result<(World, Camera, DVec3)> {
             folder
         );
         omsi_texture::set_season_folder(folder);
+        // what was installed since the last drive is found (texture misses trust the listings)
+        omsi_cfg::content_changed();
         // the plants' look: a phase's mix, or (by date) the map's variable season dates
         let start = start_clock(args);
         let mix = crate::season_phase::mix_on(args, &world.global, start.day_of_year, start.year);

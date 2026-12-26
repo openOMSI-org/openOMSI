@@ -221,7 +221,7 @@ function PublicServers({ onJoin, onAdd }) {
   return html`<${Card} title="Public servers">
     <div class="stack">
       <div class="row">
-        <div class="grow muted small">${t('Servers whose owners chose to list them. Names, messages and pictures are checked here before they are shown.')}</div>
+        <div class="grow muted small">${t('Servers whose owners chose to list them.')}</div>
         <${Button} icon="refresh" label=${list ? 'Refresh' : 'Show the public list'} disabled=${loading} onClick=${load} />
       </div>
       ${loading && html`<div class="row muted"><${Spinner} /></div>`}

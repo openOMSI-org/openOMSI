@@ -370,8 +370,11 @@ impl<'w> SurfaceState<'w> {
         on: bool,
     ) -> Option<temporal::FrameGeneration> {
         if !on || renderer.device_lost().is_some() {
-            if let Some(g) = self.generation.take() {
-                g.handle().wait();
+            // (not one block: the handle is uninhabited off Windows and macOS)
+            let handle = self.generation.as_ref().map(|g| g.handle());
+            if let Some(h) = handle {
+                h.wait();
+                self.generation = None;
                 log::info!("frame generation: off");
             }
             self.generation_refused = false;
@@ -475,24 +478,40 @@ impl<'w> SurfaceState<'w> {
             .then_some(t)
     }
 
-    /// Shows `frame`, drawn into [`Self::view`].
+    /// Shows `frame` before the renderer has been built, such as during startup.
     pub fn present(&self, device: &wgpu::Device, queue: &wgpu::Queue, frame: WindowFrame) {
+        if let Some(frame) = self.prepare_present(device, queue, frame) {
+            frame.present();
+        }
+    }
+
+    /// Shows `frame` with the active renderer's presentation callbacks.
+    pub fn present_with_renderer(&self, renderer: &mut Renderer, frame: WindowFrame) {
+        if let Some(frame) = self.prepare_present(&renderer.device, &renderer.queue, frame) {
+            renderer.present_surface(&self.surface, frame);
+        }
+    }
+
+    fn prepare_present(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frame: WindowFrame,
+    ) -> Option<wgpu::SurfaceTexture> {
         if let Some(own) = &self.own {
             own.present(device, queue, &frame.texture);
-            return;
+            return None;
         }
         if let Some(g) = &self.generation {
             if let Some(f) = frame.surface {
                 g.present(&self.surface, device, queue, f);
             }
-            return;
+            return None;
         }
         if let Some(e) = &self.encode {
             e.encode(device, queue, &frame.texture);
         }
-        if let Some(f) = frame.surface {
-            f.present();
-        }
+        frame.surface
     }
 
     pub fn resize(&mut self, renderer: &Renderer, width: u32, height: u32) {

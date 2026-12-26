@@ -43,6 +43,9 @@ impl Terminus {
     }
 }
 
+/// Most display strings taken for one destination or stop, whatever count the file gives.
+const MAX_STRINGS: i64 = 256;
+
 fn is_destination_image_path(s: &str) -> bool {
     let s = s.trim().to_ascii_lowercase();
     s.ends_with(".bmp") || s.ends_with(".tga") || s.ends_with(".png")
@@ -250,13 +253,13 @@ impl Hof {
                 h.string_count_terminus = f
                     .lines
                     .get(i + 1)
-                    .map(|s| omsi_cfg::parse_i64(s).max(0) as usize)
+                    .map(|s| omsi_cfg::parse_i64(s).clamp(0, MAX_STRINGS) as usize)
                     .unwrap_or(0);
             } else if w.eq_ignore_ascii_case("stringcount_busstop") {
                 h.string_count_busstop = f
                     .lines
                     .get(i + 1)
-                    .map(|s| omsi_cfg::parse_i64(s).max(0) as usize)
+                    .map(|s| omsi_cfg::parse_i64(s).clamp(0, MAX_STRINGS) as usize)
                     .unwrap_or(0);
             }
         }
@@ -815,6 +818,14 @@ mod tests {
     }
 
     #[test]
+    fn a_count_of_strings_beyond_reason_is_held() {
+        let text = "stringcount_terminus\n99999999999\n\n[addterminus]\n1\nZoo\nZOO\n";
+        let h = Hof::parse(&CfgFile::from_str("test.hof", text));
+        assert_eq!(h.termini[0].strings.len(), MAX_STRINGS as usize);
+        assert_eq!(h.termini[0].strings[0], "ZOO");
+    }
+
+    #[test]
     fn terminus_list_columns() {
         let text = "stringcount_terminus\r\n3\r\n\r\n[addterminus_list]\r\n{ALLEX}\t13\tBetriebsfahrt\tBETRIEBSFAHRT\t\tBETRIEBSFAHRT\t\t\r\n\t282\tU Ruhleben\tRUHLEBEN\tU-BAHNHOF\tRUHLEBEN  \t\t\t\r\n[end]\r\n";
         let h = Hof::parse(&CfgFile::from_str("test.hof", text));
@@ -1050,6 +1061,22 @@ pub fn trip_terminus(
     Some((ti, route))
 }
 
+/// The line's number when its name does not begin with it but holds it as a word of its
+/// own: a line group's names ("OVR 739", "Rennsteig-739": 739) run the same routes of the
+/// depot file as a line named "739" (#3372). None for a name that begins with its number,
+/// a lettered line ("X10", "N 5": the letter is part of the number), or one with no such word.
+pub fn line_number_word(line: &str) -> Option<&str> {
+    let t = line.trim();
+    let mut words = t
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty());
+    let first = words.next()?;
+    if first.starts_with(|c: char| c.is_ascii_digit()) || first.chars().count() == 1 {
+        return None;
+    }
+    words.find(|w| w.chars().all(|c| c.is_ascii_digit()))
+}
+
 fn encoded_hof_line(line: &str) -> Option<u32> {
     let s = line.trim();
     let mut chars = s.chars();
@@ -1074,7 +1101,10 @@ fn encoded_hof_line(line: &str) -> Option<u32> {
 /// route's line string says (Grundorf's 7601 to Krankenhaus has "TML").
 pub fn routes_to(hof: &Hof, line: &str, codes: &[i32]) -> Vec<usize> {
     let trimmed = line.trim();
-    let line_digits: String = trimmed.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let mut line_digits: String = trimmed.chars().take_while(|c| c.is_ascii_digit()).collect();
+    if line_digits.is_empty() {
+        line_digits = line_number_word(trimmed).unwrap_or_default().to_string();
+    }
     let line_number = line_digits.parse::<u32>().ok();
     let encoded = encoded_hof_line(trimmed);
     hof.info_trips

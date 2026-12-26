@@ -13,7 +13,8 @@
 //   GET  /v1/servers/<id>/icon.png
 
 import { DurableObject } from "cloudflare:workers";
-import { TTL_MS, MIN_BEAT_MS, REVERIFY_MS, MAX_LISTINGS, MAX_PER_SOURCE, REGISTERS_PER_HOUR, MAX_BODY, Limiter, ListingStore, checkRegistration, checkIcon, statusProves, sourceKey, hex } from "./logic.js";
+import { connect } from "cloudflare:sockets";
+import { TTL_MS, MIN_BEAT_MS, givenUp, expired, REVERIFY_MS, MAX_LISTINGS, MAX_PER_SOURCE, REGISTERS_PER_HOUR, MAX_BODY, Limiter, ListingStore, checkRegistration, checkIcon, statusProves, sourceKey, hex, readStatus, STATUS_TIMEOUT_MS } from "./logic.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -23,6 +24,15 @@ const CORS = {
 
 function json(body, status = 200, extra = {}) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...CORS, ...extra } });
+}
+
+async function tunnelStatus(address) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), STATUS_TIMEOUT_MS);
+  const r = await fetch(address + "/status", { redirect: "manual", signal: ctl.signal, headers: { "User-Agent": "openOMSI-serverlist/1" } });
+  clearTimeout(timer);
+  if (r.status !== 200) throw new Error("the status page answered " + r.status);
+  return (await r.text()).slice(0, 65536);
 }
 
 const randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
@@ -44,7 +54,7 @@ export class List extends DurableObject {
   }
 
   forget(now) {
-    for (const [id, l] of [...this.listings]) if (l.beat < now - TTL_MS) this.listings.delete(id).catch(() => {});
+    for (const [id, l] of [...this.listings]) if (expired(l, now)) this.listings.delete(id).catch(() => {});
     if (now - this.swept > 60000) { this.registers.sweep(now); this.swept = now; }
   }
 
@@ -74,26 +84,25 @@ export class List extends DurableObject {
     if (mine >= MAX_PER_SOURCE) return { status: 429, body: { error: `at most ${MAX_PER_SOURCE} servers per address` } };
     if (this.listings.size >= MAX_LISTINGS) return { status: 503, body: { error: "the list is full" } };
     const id = randomHex(8), token = randomHex(24), challenge = randomHex(16);
-    await this.listings.save({ id, tokenHash: await sha256(token), challenge, ...l, icon, source, players: 0, registered: now, beat: now, verified: false, verifiedAt: 0, lastTry: 0, error: "not checked yet" });
+    await this.listings.save({ id, tokenHash: await sha256(token), challenge, ...l, icon, source, players: 0, registered: now, beat: now, verified: false, verifiedAt: 0, lastTry: 0, tries: 0, error: "not checked yet" });
     return { status: 200, body: { id, token, challenge, ttl: TTL_MS / 1000, interval: 60 } };
   }
 
   async verify(l, now) {
     l.lastTry = now;
     try {
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 5000);
-      const r = await fetch(l.address + "/status", { redirect: "manual", signal: ctl.signal, headers: { "User-Agent": "openOMSI-serverlist/1" } });
-      clearTimeout(timer);
-      if (r.status !== 200) throw new Error("the status page answered " + r.status);
-      const text = (await r.text()).slice(0, 65536);
-      if (statusProves(JSON.parse(text), l.challenge, l.name)) { l.verified = true; l.verifiedAt = now; l.error = ""; return; }
+      const text = l.address.startsWith("https:") ? await tunnelStatus(l.address) : await readStatus(connect, l.address);
+      let status;
+      // (JSON.parse's own message quotes the page, and the error goes back to whoever registered)
+      try { status = JSON.parse(text); } catch { throw new Error("the status page is not JSON"); }
+      if (statusProves(status, l.challenge, l.name)) { l.verified = true; l.verifiedAt = now; l.tries = 0; l.error = ""; return; }
       l.verified = false;
       l.error = "the status page did not show the list's challenge (is public_server = 1 and the server running with it?)";
     } catch (e) {
       l.verified = false;
       l.error = "the service could not read " + l.address + "/status (" + (e && e.message ? String(e.message).slice(0, 60) : "failed") + "): the web port must be reachable from the internet, or use the tunnel";
     }
+    l.tries = (l.tries || 0) + 1;
   }
 
   async heartbeat(body) {
@@ -113,6 +122,7 @@ export class List extends DurableObject {
     // back from this stale copy)
     if (this.listings.get(l.id) !== l) return { status: 404, body: { error: "unknown listing" } };
     await this.listings.save(l);
+    if (givenUp(l)) return { status: 400, body: { verified: false, error: "tried again in 10 minutes: " + l.error } };
     return { status: 200, body: l.verified ? { verified: true } : { verified: false, error: l.error } };
   }
 

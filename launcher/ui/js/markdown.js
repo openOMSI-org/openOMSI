@@ -160,3 +160,18 @@ export function freshVersions(list, current, seen) {
   const fresh = list.filter((r) => seen && compareVersions(r.version, seen) > 0 && compareVersions(r.version, current) <= 0).map((r) => r.version);
   return fresh.length ? fresh : list.some((r) => r.version === current) ? [current] : list.slice(0, 1).map((r) => r.version);
 }
+
+/** The headlines of a release's notes: the bold start of each item (`- **Title**: ...`). */
+export function headlines(notes, most = 3) {
+  const out = [];
+  for (const b of blocks(notes || '')) {
+    if (b.kind !== 'list') continue;
+    for (const item of b.items) {
+      if (item.depth) continue;
+      const first = inline(item.text)[0];
+      if (first?.kind === 'bold' && first.text.trim()) out.push(first.text.trim());
+      if (out.length >= most) return out;
+    }
+  }
+  return out;
+}

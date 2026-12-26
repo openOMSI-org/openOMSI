@@ -52,9 +52,8 @@ impl Traffic {
         host.remote_sound_triggers = true;
         host.font_lib = Some(world.fonts.clone());
         host.hof = hof;
-        if let Some((_, wind, street)) = &self.script_environment {
-            host.wind = *wind;
-            host.street_cond = *street;
+        if let Some(environment) = &self.script_environment {
+            environment.apply_road(&mut host);
         }
         crate::lan_world::apply_ai_context(&mut host, context);
         let scheme = scheme.filter(|i| *i < ty.paint_schemes.len());
@@ -87,12 +86,17 @@ impl Traffic {
             stopped: 0.0,
             lead_car: None,
             ignore_lead: None,
+            ignoring: false,
+            red_halted: None,
+            headway_own: None,
+            jam_warn: 0.0,
             crawl: 0.0,
             progress: (0.0, 0.0),
             bus: (context.active > 0.5).then(|| Box::new(BusService::new(Vec::new()))),
             half_width,
             yielding: false,
             exit_wait: false,
+            sign_halted: None,
             light_hold: false,
             since_player_at_light: f32::MAX,
             reserved: Vec::new(),
@@ -101,6 +105,8 @@ impl Traffic {
             gone: false,
             fresh: 0.0,
             merge_after: None,
+            letting_bus: None,
+            letting_in: None,
             holding: None,
             why: ("", 0.0),
             held: false,
@@ -130,6 +136,10 @@ impl Traffic {
             courtesy: false,
             horn: Default::default(),
             make_way: None,
+            double_park: None,
+            police: None,
+            horn_room: None,
+            recovery: Default::default(),
             park: None,
             guard: Default::default(),
         });

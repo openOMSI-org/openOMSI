@@ -15,6 +15,7 @@ use std::sync::Arc;
 pub mod bc;
 pub mod bc7;
 pub mod blocks;
+mod cutout;
 pub mod dds;
 pub mod disk_cache;
 pub mod gpu;
@@ -200,6 +201,9 @@ pub fn decode_bytes(bytes: &[u8], path: &Path) -> Result<Image, TextureError> {
         return tga::decode(bytes).map_err(|e| TextureError::Decode(path.to_path_buf(), e));
     }
     let format = if bytes.starts_with(b"BM") {
+        if let Some(img) = bmp24(bytes) {
+            return Ok(img);
+        }
         image::ImageFormat::Bmp
     } else if bytes.starts_with(&[0xFF, 0xD8]) {
         image::ImageFormat::Jpeg
@@ -289,6 +293,49 @@ fn sniff_other(b: &[u8]) -> Option<image::ImageFormat> {
             return None;
         },
     )
+}
+
+/// Plain bottom-up BGR24 bitmaps can go straight from padded rows to RGBA.
+/// The general decoder otherwise copies every pixel to RGB first, even
+/// when a script switches a megapixel display in the middle of a frame.
+fn bmp24(bytes: &[u8]) -> Option<Image> {
+    use image::ImageDecoder;
+    // One plane, 24 bits, BI_RGB. A negative height means top-down.
+    let header = u32::from_le_bytes(bytes.get(14..18)?.try_into().ok()?);
+    if !matches!(header, 40 | 108 | 124)
+        || bytes.get(26..34)? != [1, 0, 24, 0, 0, 0, 0, 0]
+        || bytes[25] & 0x80 != 0
+    {
+        return None;
+    }
+    let decoder = image::codecs::bmp::BmpDecoder::new(std::io::Cursor::new(bytes)).ok()?;
+    let (width, height) = decoder.dimensions();
+    let (w, h) = (width as usize, height as usize);
+    if !(1..=MAX_DIMENSION).contains(&w) || !(1..=MAX_DIMENSION).contains(&h) {
+        return None;
+    }
+    let offset = u32::from_le_bytes(bytes[10..14].try_into().ok()?) as usize;
+    let stride = (w * 3).next_multiple_of(4);
+    let pixels = bytes.get(offset..)?.get(..stride * h)?;
+    let mut rgba = Vec::new();
+    image::Limits::default().reserve_usize(w * h * 4).ok()?;
+    rgba.try_reserve_exact(w * h * 4).ok()?;
+    rgba.resize(w * h * 4, 0);
+    for (src, dst) in pixels
+        .chunks_exact(stride)
+        .rev()
+        .zip(rgba.chunks_exact_mut(w * 4))
+    {
+        for (bgr, pixel) in src.chunks_exact(3).zip(dst.chunks_exact_mut(4)) {
+            pixel.copy_from_slice(&[bgr[2], bgr[1], bgr[0], 255]);
+        }
+    }
+    Some(Image {
+        width,
+        height,
+        rgba,
+        has_alpha: false,
+    })
 }
 
 /// A copy of a palette bitmap whose colour count (`biClrUsed`, `biClrImportant`) is cut to
@@ -453,7 +500,9 @@ pub fn find_texture(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
     found
 }
 
-fn find_texture_uncached(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
+/// As `find_texture`, without memoizing a speculative lookup before a script
+/// or external display generator has had a chance to create the file.
+pub fn find_texture_uncached(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
     // A name is looked for in the folders the model asks it from and the OMSI `Texture`
     // folder, as Omsi.exe looks for it: one that is nowhere there is missing and its slot is
     // drawn bare. Searching a same-named file in *another* folder (675f3d90, St-Servan's
@@ -470,6 +519,16 @@ fn find_texture_uncached(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
 }
 
 fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> Option<PathBuf> {
+    // (one look at each folder's time for the whole lookup: its seasons and folders share them)
+    in_season(name, dirs, season, &mut omsi_cfg::ListingsSeen::default())
+}
+
+fn in_season(
+    name: &str,
+    dirs: &[&Path],
+    season: Option<&str>,
+    seen: &mut omsi_cfg::ListingsSeen,
+) -> Option<PathBuf> {
     // a file named in full (a paint scheme's picture, resolved in its scheme's folder)
     let full = Path::new(name.trim());
     let remote = names_another_machine(name);
@@ -478,7 +537,7 @@ fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> O
             if let (Some(parent), Some(file)) =
                 (full.parent(), full.file_name().and_then(|f| f.to_str()))
             {
-                if let Some(found) = find_texture_in_dir(parent, file) {
+                if let Some(found) = find_texture_in_dir(parent, file, seen) {
                     return Some(found);
                 }
             }
@@ -528,7 +587,7 @@ fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> O
             if !stays_inside(dir, cand_name) {
                 continue;
             }
-            if let Some(found) = find_texture_in_dir(dir, cand_name) {
+            if let Some(found) = find_texture_in_dir(dir, cand_name, seen) {
                 return Some(found);
             }
         }
@@ -549,13 +608,13 @@ fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> O
                 if !stays_inside(&root, &rel) {
                     continue;
                 }
-                if let Some(found) = find_texture_in_dir(&root, &rel) {
+                if let Some(found) = find_texture_in_dir(&root, &rel, seen) {
                     return Some(found);
                 }
             }
         }
         if let Some(file) = parts.last() {
-            if let Some(p) = find_texture_in_season(file, &dirs, season) {
+            if let Some(p) = in_season(file, &dirs, season, seen) {
                 return Some(p);
             }
         }
@@ -634,15 +693,24 @@ fn stays_inside(dir: &Path, name: &str) -> bool {
 
 /// Prefer the authored DDS replacement within one search location. Folder/season
 /// precedence stays outside this function so a global DDS cannot override a local PNG.
-fn find_texture_in_dir(dir: &Path, name: &str) -> Option<PathBuf> {
+fn find_texture_in_dir(
+    dir: &Path,
+    name: &str,
+    seen: &mut omsi_cfg::ListingsSeen,
+) -> Option<PathBuf> {
     let stem = Path::new(name).with_extension("");
     let dds = format!("{}.dds", stem.display());
-    let p = omsi_cfg::resolve_path(dir, &dds);
-    if omsi_cfg::vfs::is_file(&p) {
+    let mut file = |rel: &str| {
+        if omsi_cfg::surely_missing(dir, rel, seen) {
+            return None;
+        }
+        let p = omsi_cfg::resolve_path(dir, rel);
+        omsi_cfg::vfs::is_file(&p).then_some(p)
+    };
+    if let Some(p) = file(&dds) {
         return Some(p);
     }
-    let p = omsi_cfg::resolve_path(dir, name);
-    if omsi_cfg::vfs::is_file(&p) {
+    if let Some(p) = file(name) {
         return Some(p);
     }
     // A DDS that is not there is missing, as in Omsi.exe: the stand-in only ever goes from
@@ -655,13 +723,10 @@ fn find_texture_in_dir(dir: &Path, name: &str) -> Option<PathBuf> {
     if asked_dds {
         return None;
     }
-    for ext in EXTENSIONS.into_iter().filter(|e| *e != "dds") {
-        let p = omsi_cfg::resolve_path(dir, &format!("{}.{}", stem.display(), ext));
-        if omsi_cfg::vfs::is_file(&p) {
-            return Some(p);
-        }
-    }
-    None
+    EXTENSIONS
+        .into_iter()
+        .filter(|e| *e != "dds")
+        .find_map(|ext| file(&format!("{}.{}", stem.display(), ext)))
 }
 
 /// Shared, thread-safe texture cache keyed by resolved path.
@@ -826,13 +891,24 @@ impl TextureCache {
     /// [`gpu::load_gpu_fast`]): what was read ahead if there is something, else read now.
     /// The flag says compressing it on a worker is worth it.
     pub fn get_gpu_fast(&self, path: &Path) -> Option<(Arc<TextureData>, bool)> {
+        self.get_gpu_fast_with::<()>(path, None)
+            .map(|(t, worth, _)| (t, worth))
+    }
+
+    /// As `get_gpu_fast` with an optional speculative decode and its source bytes.
+    /// Return the optional worker upload only when those exact pixels win.
+    pub fn get_gpu_fast_with<T>(
+        &self,
+        path: &Path,
+        ready: Option<(Vec<u8>, Image, Option<T>)>,
+    ) -> Option<(Arc<TextureData>, bool, Option<T>)> {
         if let Some(t) = self.gpu.lock().get(path) {
-            return Some((t.clone(), false));
+            return Some((t.clone(), false, None));
         }
-        match gpu::load_gpu_fast(path) {
-            Ok((t, worth)) => {
+        match gpu::load_fast_with(path, ready) {
+            Ok((t, worth, upload)) => {
                 self.alpha.lock().insert(path.to_path_buf(), t.has_alpha);
-                Some((Arc::new(t), worth))
+                Some((Arc::new(t), worth, upload))
             }
             Err(e) => {
                 let mut m = self.misses.lock();

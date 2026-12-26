@@ -169,6 +169,9 @@ struct Sender {
     next: u64,
     queue: VecDeque<Tx>,
     full: bool,
+    /// The stream's generation, in the low 16 bits of its epoch: a restart is a new stream
+    /// the peer's receiver tells from the old one, never old numbers counted again.
+    generation: u64,
 }
 struct Assembly {
     size: usize,
@@ -176,8 +179,33 @@ struct Assembly {
 }
 struct Receiver {
     epoch: u64,
+    /// The peer's sessions before this one (an epoch's high bits), whose late packets are
+    /// not taken for a new stream.
+    retired: Vec<u64>,
     next: u64,
     pending: BTreeMap<u64, Assembly>,
+}
+/// How many of a peer's earlier sessions a receiver remembers (one per reconnect).
+const RETIRED_SESSIONS: usize = 16;
+/// Whether `new` is a later stream of the peer than `cur`: a later generation of the same
+/// session (forward on the 16-bit circle, wrapping), or a session not retired before.
+fn newer_stream(cur: u64, new: u64, retired: &[u64]) -> bool {
+    if cur >> 16 == new >> 16 {
+        let ahead = new.wrapping_sub(cur) & 0xFFFF;
+        ahead != 0 && ahead < 0x8000
+    } else {
+        !retired.contains(&(new >> 16))
+    }
+}
+impl Sender {
+    /// Start the stream to the peer again from 1 (#2858). `new` gives it a new epoch, for a
+    /// receiver that still follows the old stream; a new receiver (the peer reconnected)
+    /// takes the old epoch from 1 as well.
+    fn restart(&mut self, new: bool) {
+        self.queue.clear();
+        self.next = 0;
+        self.generation = (self.generation + u64::from(new)) & 0xFFFF;
+    }
 }
 pub(crate) struct Sync {
     epoch: u64,
@@ -188,7 +216,7 @@ pub(crate) struct Sync {
 impl Default for Sync {
     fn default() -> Self {
         Self {
-            epoch: crate::random_session_id().max(1),
+            epoch: (crate::random_session_id() << 16).max(1 << 16),
             tx: HashMap::new(),
             rx: HashMap::new(),
             incoming: Vec::new(),
@@ -203,13 +231,17 @@ impl Sync {
         };
         for &peer in peers {
             let s = self.tx.entry(peer).or_default();
+            // 512 events nobody acknowledged: the peer's receiver no longer follows this
+            // stream. A new one (a new epoch) starts from 1, which its receiver takes at once;
+            // warned of once until an acknowledgement shows the peer following again (#2858).
             if s.queue.len() >= 512 {
                 if !std::mem::replace(&mut s.full, true) {
-                    log::warn!("LAN sound events awaiting acknowledgement from {peer}: queue full");
+                    log::warn!(
+                        "LAN sound events awaiting acknowledgement from {peer}: queue full, the stream starts again"
+                    );
                 }
-                continue;
+                s.restart(true);
             }
-            s.full &= s.queue.len() >= 256;
             s.next += 1;
             s.queue.push_back(Tx {
                 seq: s.next,
@@ -241,7 +273,7 @@ impl Sync {
                 t.tries += 1;
                 budget -= t.data.len().div_ceil(CHUNK);
                 for (part, data) in t.data.chunks(CHUNK).enumerate() {
-                    let mut v = header(proto, me, peer, self.epoch, t.seq, false);
+                    let mut v = header(proto, me, peer, self.epoch | s.generation, t.seq, false);
                     v[28..30].copy_from_slice(&(part as u16).to_le_bytes());
                     v[30..32].copy_from_slice(&(t.data.len().div_ceil(CHUNK) as u16).to_le_bytes());
                     v[32..36].copy_from_slice(&(t.data.len() as u32).to_le_bytes());
@@ -258,20 +290,45 @@ impl Sync {
             return None;
         }
         if p.ack {
-            if p.epoch == self.epoch {
-                if let Some(s) = self.tx.get_mut(&p.addr.from) {
-                    s.queue.retain(|t| t.seq != p.seq);
-                }
+            if let Some(s) = self.tx.get_mut(&p.addr.from)
+                && p.epoch == self.epoch | s.generation
+            {
+                s.queue.retain(|t| t.seq != p.seq);
+                s.full = false;
             }
             return None;
         }
         let r = self.rx.entry(p.addr.from).or_insert_with(|| Receiver {
             epoch: p.epoch,
+            retired: Vec::new(),
             next: 1,
             pending: BTreeMap::new(),
         });
-        // A peer's stream lives for the session. Old epochs cannot reset deduplication.
-        if r.epoch != p.epoch || p.seq >= r.next + WINDOW {
+        // Another epoch is the peer's stream started again (#2858), taken at the stream's
+        // start only. Within one session (the high bits) the generation (the low 16) only
+        // moves forward: one less than half the 16-bit circle ahead of ours, so it wraps
+        // from 0xFFFF to 0 and a delayed packet of an earlier generation is dropped. Another
+        // session is the peer's game reconnected, never one retired before: its receiver for
+        // our stream is new as well, so ours starts again too. (An older peer keeps one epoch
+        // for its whole session, so it never gets here.)
+        if r.epoch != p.epoch {
+            if p.seq >= WINDOW || !newer_stream(r.epoch, p.epoch, &r.retired) {
+                return None;
+            }
+            let old = std::mem::replace(&mut r.epoch, p.epoch);
+            r.next = 1;
+            r.pending.clear();
+            if old >> 16 != p.epoch >> 16 {
+                r.retired.push(old >> 16);
+                if r.retired.len() > RETIRED_SESSIONS {
+                    r.retired.remove(0);
+                }
+                if let Some(s) = self.tx.get_mut(&p.addr.from) {
+                    s.restart(false);
+                }
+            }
+        }
+        if p.seq >= r.next + WINDOW {
             return None;
         }
         if p.seq >= r.next {
@@ -403,6 +460,122 @@ mod tests {
         }
         assert!(b.take_incoming().is_empty());
         assert!(b.receive(11, 2, &packet).is_some());
+        assert_eq!(b.take_incoming().len(), 1);
+    }
+    /// Deliver every packet `a` sends now to `b`, and `b`'s acknowledgements back.
+    fn exchange(a: &mut Sync, b: &mut Sync, dt: f32) {
+        for v in a.tick(11, 1, dt) {
+            if let Some(ack) = b.receive(11, 2, &v) {
+                a.receive(11, 1, &ack);
+            }
+        }
+    }
+    #[test]
+    fn a_stream_moves_only_forward_within_a_session() {
+        let s = 7 << 16;
+        assert!(newer_stream(s | 3, s | 4, &[]));
+        assert!(
+            !newer_stream(s | 4, s | 3, &[]),
+            "a delayed earlier generation"
+        );
+        assert!(!newer_stream(s | 4, s | 4, &[]));
+        assert!(newer_stream(s | 0xFFFF, s, &[]), "wraps to 0");
+        assert!(!newer_stream(s, s | 0xFFFF, &[]));
+        assert!(newer_stream(s | 9, 8 << 16, &[]), "the peer reconnected");
+        assert!(!newer_stream(s | 9, 8 << 16 | 2, &[8]), "a retired session");
+    }
+    #[test]
+    fn an_overflowed_stream_starts_anew_and_its_events_are_played() {
+        let (mut a, mut b) = (Sync::default(), Sync::default());
+        for n in 0..100 {
+            a.publish(&[2], event(&format!("e{n}"), None));
+            exchange(&mut a, &mut b, 1.0);
+        }
+        assert_eq!(b.take_incoming().len(), 100);
+        // Nothing gets through for a while: 600 events overflow the queue (#2858).
+        for n in 0..600 {
+            a.publish(&[2], event(&format!("late{n}"), None));
+        }
+        assert!(a.tx[&2].full, "warned of");
+        for _ in 0..20 {
+            exchange(&mut a, &mut b, 3.0);
+        }
+        let played = b.take_incoming();
+        assert_eq!(played.len(), 600 - 512);
+        assert_eq!(played[0].event.trigger, "late512");
+        assert!(!a.tx[&2].full, "acknowledged again");
+        // b's own stream to a is not started again by a's new generation.
+        b.publish(&[1], event("b", None));
+        for v in b.tick(11, 2, 0.0) {
+            a.receive(11, 1, &v);
+        }
+        assert_eq!(a.take_incoming().len(), 1);
+    }
+    /// A peer whose game reconnected starts a new session: its stream is taken from
+    /// 1 at once, a late packet of the retired session arriving after it is dropped,
+    /// and our own stream to that peer starts again too (#2858).
+    #[test]
+    fn a_reconnecting_peers_stream_is_taken_from_its_start_and_its_late_packets_dropped() {
+        let (mut a, mut b) = (Sync::default(), Sync::default());
+        a.publish(&[2], event("before", None));
+        exchange(&mut a, &mut b, 1.0);
+        assert_eq!(b.take_incoming().len(), 1);
+        // our stream to the peer, so its restart at the reconnect can be seen
+        b.publish(&[1], event("reply", None));
+        assert_eq!(b.tick(11, 2, 0.0).len(), 1);
+        assert_eq!(b.tx[&1].next, 1);
+        // a packet of the old session, held back past the reconnect (reordered)
+        a.publish(&[2], event("stale", None));
+        let stale = a.tick(11, 1, 0.0).remove(0);
+
+        let mut back = Sync::default();
+        back.publish(&[2], event("back", None));
+        let packets = back.tick(11, 1, 0.0);
+        assert_eq!(packets.len(), 1);
+        let ack = b
+            .receive(11, 2, &packets[0])
+            .expect("the new session is taken");
+        assert!(
+            b.receive(11, 2, &stale).is_none(),
+            "a retired session's late packet is dropped, not even acknowledged"
+        );
+        let played: Vec<String> = b
+            .take_incoming()
+            .iter()
+            .map(|i| i.event.trigger.clone())
+            .collect();
+        assert_eq!(played, ["back"]);
+        assert_eq!(b.tx[&1].next, 0, "our stream to the peer starts again");
+        assert!(b.tx[&1].queue.is_empty());
+
+        back.receive(11, 1, &ack);
+        assert!(back.tx[&2].queue.is_empty(), "acknowledged");
+        back.publish(&[2], event("again", None));
+        exchange(&mut back, &mut b, 1.0);
+        let played: Vec<String> = b
+            .take_incoming()
+            .iter()
+            .map(|i| i.event.trigger.clone())
+            .collect();
+        assert_eq!(played, ["again"]);
+    }
+    /// A peer running the older build keeps one epoch for its session (no generation
+    /// in its low bits, its numbers counted from 1): its stream is taken as it comes
+    /// and its acknowledgements still clear our queue.
+    #[test]
+    fn a_legacy_peers_stream_is_taken_as_it_comes() {
+        let (mut a, mut b) = (Sync::default(), Sync::default());
+        a.epoch = 0x4d2a_9f31;
+        a.publish(&[2], event("door", None));
+        let packet = a.tick(11, 1, 0.0).remove(0);
+        let ack = b
+            .receive(11, 2, &packet)
+            .expect("the legacy stream is taken");
+        assert_eq!(b.take_incoming().len(), 1);
+        a.receive(11, 1, &ack);
+        assert!(a.tx[&2].queue.is_empty(), "acknowledged");
+        a.publish(&[2], event("horn", None));
+        exchange(&mut a, &mut b, 1.0);
         assert_eq!(b.take_incoming().len(), 1);
     }
 }

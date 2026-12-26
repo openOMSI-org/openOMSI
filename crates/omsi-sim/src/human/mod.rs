@@ -35,9 +35,11 @@ mod contact_tests;
 pub mod avatar;
 mod bones;
 pub mod clips;
+pub mod clothing;
 mod gesture;
 mod hail_look;
 mod hail_motion;
+pub use clothing::ClothingConditions;
 pub use gesture::accessory_hail_arm;
 pub use hail_look::{FullBusHail, HailLook, hail_look_target, visual_hail_action};
 pub use hail_motion::HailWrist;
@@ -47,11 +49,13 @@ mod rig;
 mod skin;
 #[cfg(test)]
 mod tests;
+mod wall;
 
 #[cfg(test)]
 use rig::split_feet;
 pub use rig::{HumanMesh, HumanType, Influence, Joints, Rig};
 pub use skin::{curl_hands, grip_centres, hand_slot, skin, skin_from, slots_from_omsi};
+pub use wall::hold_arms_inside;
 
 /// Engine bone ids of `[setbone]`.
 pub const BONE_OS_L: i32 = -2;

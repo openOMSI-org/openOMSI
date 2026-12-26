@@ -15,6 +15,7 @@ use std::sync::Mutex;
 mod arcs;
 mod crossings;
 mod radio;
+mod route;
 mod sounds;
 pub use arcs::ArcRule;
 pub use crossings::Crossing;
@@ -244,6 +245,9 @@ struct Dyn {
     branch: Vec<bool>,
     /// A switch holds its position this long after it was set (s).
     lock: Vec<f32>,
+    /// Who last set each switch for a route (a vehicle's id, `u64::MAX` for a contact plate) and
+    /// how far from the frog it was then (m).
+    holder: Vec<(u64, f64)>,
     since: Vec<f32>,
     switch_sounds: Vec<DVec3>,
 }
@@ -270,6 +274,9 @@ pub struct WireNet {
     /// How uneven the contact wire is (m): wear, ice, dirt. The shoe leaves it where it rises
     /// faster than the pole can follow.
     pub roughness: f32,
+    /// `one_way 1`: every span feeds only a vehicle running along it, from its first point to
+    /// its last. On a span drawn the other way the poles carry no current.
+    pub one_way: bool,
     /// When a shoe crossing a frog, or entering or leaving a section insulator, under current arcs.
     pub frog_arc: ArcRule,
     pub insulator_arc: ArcRule,
@@ -355,6 +362,7 @@ impl WireNet {
     /// voltage 600            nominal line voltage (V)
     /// spacing 0.6            default distance between the two wires (m)
     /// roughness 0.0012      unevenness of the contact wire (m)
+    /// one_way 0              1 = a span feeds only vehicles running in its direction
     /// frog_arc_chance 1      chance a frog crossed under current arcs (0..1)
     /// frog_arc_scale 1       scale of a frog arc's energy
     /// frog_arc_min_amps 3    least current a frog arcs with (A)
@@ -391,6 +399,7 @@ impl WireNet {
         let mut nominal = 600.0f32;
         let mut spacing = 0.6f32;
         let mut roughness = 0.0012f32;
+        let mut one_way = false;
         let (mut frog_arc, mut insulator_arc) = (ArcRule::default(), ArcRule::default());
         let mut sections: Vec<Section> = Vec::new();
         struct RawSpan {
@@ -488,6 +497,7 @@ impl WireNet {
                     "roughness" => {
                         roughness = n.first().copied().unwrap_or(0.0012).clamp(0.0, 0.05) as f32
                     }
+                    "one_way" => one_way = !matches!(first, "0" | "false" | "no" | "off"),
                     other => {
                         if let Some(rest) = other.strip_prefix("frog_arc_") {
                             frog_arc.set(rest, n.first().copied());
@@ -607,6 +617,7 @@ impl WireNet {
         let mut net = WireNet {
             nominal_volts: nominal,
             roughness,
+            one_way,
             frog_arc,
             insulator_arc,
             drawn_by_map: false,
@@ -625,6 +636,7 @@ impl WireNet {
                 accum: Vec::new(),
                 branch: Vec::new(),
                 lock: Vec::new(),
+                holder: Vec::new(),
                 since: Vec::new(),
                 switch_sounds: Vec::new(),
             }),
@@ -676,6 +688,7 @@ impl WireNet {
             accum: vec![0.0; net.sections.len()],
             branch: net.switches.iter().map(|s| s.initial_branch).collect(),
             lock: vec![0.0; net.switches.len()],
+            holder: vec![(u64::MAX, 0.0); net.switches.len()],
             since: vec![1.0e6; net.switches.len()],
             switch_sounds: Vec::new(),
         };
@@ -931,13 +944,10 @@ impl WireNet {
         let mut grid: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
         for (si, s) in self.spans.iter().enumerate() {
             for w in s.pts.windows(2) {
-                let (c0, c1) = (cell_of(w[0].min(w[1])), cell_of(w[0].max(w[1])));
-                for cx in c0.0..=c1.0 {
-                    for cy in c0.1..=c1.1 {
-                        let v = grid.entry((cx, cy)).or_default();
-                        if v.last() != Some(&(si as u32)) && !v.contains(&(si as u32)) {
-                            v.push(si as u32);
-                        }
+                for cell in crossings::cells_around(w[0], w[1], 0.0) {
+                    let v = grid.entry(cell).or_default();
+                    if v.last() != Some(&(si as u32)) && !v.contains(&(si as u32)) {
+                        v.push(si as u32);
                     }
                 }
             }
@@ -994,6 +1004,12 @@ impl WireNet {
 
     // ---- power ----
 
+    /// Whether the span at a contact may feed a vehicle going `way`: always, unless the
+    /// network's spans are one-way and this one runs the other way.
+    pub fn feeds_along(&self, c: &Contact, way: DVec3) -> bool {
+        !self.one_way || horizontal(self.wire_point(c).1).dot(horizontal(way)) >= 0.0
+    }
+
     /// Whether the wire at a contact is fed: its section is live and the point is not in the
     /// dead stretch around an insulator.
     pub fn is_live(&self, c: &Contact) -> bool {
@@ -1042,21 +1058,14 @@ impl WireNet {
         }
     }
 
-    /// The step's currents become the ones the voltage drop is worked out with.
-    pub fn end_step(&self, dt: f32) {
+    /// The step's currents become the ones the voltage drop is worked out with. (Every rig on the
+    /// net calls this, so nothing here may count time: see [`Self::step_switch_displays`].)
+    pub fn end_step(&self) {
         let mut d = self.dynamic.lock().unwrap();
-        let Dyn {
-            current,
-            accum,
-            lock,
-            ..
-        } = &mut *d;
+        let Dyn { current, accum, .. } = &mut *d;
         for (c, a) in current.iter_mut().zip(accum.iter_mut()) {
             *c = *a;
             *a = 0.0;
-        }
-        for l in lock.iter_mut() {
-            *l = (*l - dt).max(0.0);
         }
     }
 
@@ -1085,10 +1094,17 @@ impl WireNet {
 
     // ---- switches ----
 
-    /// Advance display timers once per scenery step, independently of the vehicles.
+    /// The net's one clock, advanced once per scenery step, independently of the vehicles: the
+    /// display timers run and the switches' holds count down. (Each rig calls `end_step`, so a
+    /// hold counted down there ran out in a third of the time with three trolleybuses.)
     pub fn step_switch_displays(&self, dt: f32) {
-        for since in &mut self.dynamic.lock().unwrap().since {
-            *since += dt.max(0.0);
+        let dt = dt.max(0.0);
+        let mut d = self.dynamic.lock().unwrap();
+        for since in &mut d.since {
+            *since += dt;
+        }
+        for l in &mut d.lock {
+            *l = (*l - dt).max(0.0);
         }
     }
 
@@ -1186,6 +1202,7 @@ impl WireNet {
             return false;
         }
         d.lock[sw] = 2.5;
+        d.holder[sw] = (u64::MAX, 0.0);
         d.move_switch(sw, want, self.nodes[self.switches[sw].node as usize].pos)
     }
 

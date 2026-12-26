@@ -137,7 +137,7 @@ These render to a file instead of opening a window, for tests and screenshots.
 | `--click x,y[,dx,dy]` | press (and drag) the cockpit switch at that pixel, and report it | |
 | `--look yaw,pitch` | turn the head or the outside camera by these degrees | |
 | `--exit-after <seconds>` | window mode: quit after this long | |
-| `--export-glb <bus.glb>` | write the vehicle (with `--bus`, `--paint`) as glTF, and end | |
+| `--export-glb <bus.glb>` | write the vehicle (with `--bus`, `--paint`) as glTF, and end; refused for a protected (payware) vehicle | |
 
 Example:
 
@@ -150,6 +150,7 @@ openomsi --offscreen shot.png --bus Vehicles/MAN_SD200/MAN_SD80.bus --drive 10 -
 | Command | What it does |
 | --- | --- |
 | `openomsi --check <file or folder> [--root <folder>] [--deep]` | load content as the game does and print every warning as JSON (see below) |
+| `openomsi --probe` | measure this computer in about a second (processor, memory, graphics card, screen) and print it as one JSON line; the launcher's *Set up my game* uses it |
 | `openomsi --export-diagnostics <file.zip>` | write a support package and end, without starting the game |
 | `openomsi --pbr-map <map> [--pbr-texture-size <px>]` | make PBR maps for a map's textures into `Mods/PBR - <map>`, and end (see [PBR](PBR.md#making-maps-for-a-map-or-a-bus)) |
 | `openomsi --pbr-vehicle <folder or .bus>` | the same for a vehicle: sharper textures and roughness, no relief |
@@ -227,6 +228,9 @@ close the game, it writes a summary: frame-time percentiles and the number of fr
 33.3, 50 and 100 ms, counted from 15 s after the map loaded. `OMSI_PROFILE_JSON=<file>` also
 writes the summary to a file.
 
+Set `OMSI_SEED=n` for runs you want to compare: it repeats the draws of the traffic and the
+passengers. Leave *Quiet and busy days* (`ai_varied_days`) off, or on in both runs.
+
 ```bash
 OMSI_PROFILE=1 openomsi --map maps/Grundorf/global.cfg --bus Vehicles/MAN_SD200/MAN_SD80.bus --exit-after 120
 ```
@@ -240,6 +244,7 @@ never need one. A few that matter outside testing:
 | --- | --- |
 | `OMSI_ROOT` | the OMSI 2 folder |
 | `OMSI_CONTENT` | another content folder |
+| `OMSI_USER_DIR` | another settings folder (instead of `~/.openomsi`) |
 | `OMSI_CONTENT_ZIP` | archives read in place, separated like `PATH` |
 | `OMSI_NO_UPDATE=1` | no update checks |
 | `OMSI_NO_PRESENCE=1` | not counted on the website's "playing now" |

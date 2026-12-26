@@ -38,6 +38,7 @@ fn parts(anchor: DVec2, crowded: bool) -> GroundParts {
         surface: None,
         contours: None,
         house_reach: None,
+        land: true,
     }
 }
 
@@ -100,6 +101,35 @@ fn dense_land_keeps_roads_and_background_after_a_pan() {
         let bytes = built.counts.iter().sum::<usize>() * std::mem::size_of::<Vertex>();
         assert!(bytes <= (MAX_GROUND_VERTS + 3 * MAX_HOUSE_VERTS) * std::mem::size_of::<Vertex>());
     }
+}
+
+/// The map surface switched off leaves the map's own woods, water and grass off too, not
+/// only the package's (#3082): the roads stay, on the plain background.
+#[test]
+fn the_map_surface_off_leaves_the_land_out() {
+    let pal = style::palette(false);
+    let mut parts = parts(DVec2::ZERO, false);
+    let at = |parts: &GroundParts, x: f32| {
+        let built = build(
+            parts,
+            DVec2::ZERO,
+            500.0,
+            pal,
+            look(),
+            false,
+            None,
+            true,
+            0.5,
+        );
+        color_at(&built.vertices()[0], glam::Vec2::new(x, 0.0))
+    };
+    let same = |c: Option<[f32; 4]>, want: Color| {
+        c.is_some_and(|c| c.iter().zip(want.0).all(|(a, b)| (*a - b).abs() < 1e-5))
+    };
+    assert!(same(at(&parts, 0.0), pal.grass));
+    parts.land = false;
+    assert!(!same(at(&parts, 0.0), pal.grass));
+    assert!(same(at(&parts, -250.0), pal.road));
 }
 
 #[test]
@@ -212,6 +242,7 @@ fn ground_cells_keep_large_triangles_crossing_the_view_from_distant_centres() {
         surface: None,
         contours: None,
         house_reach: None,
+        land: true,
     };
     let built = build(
         &parts,

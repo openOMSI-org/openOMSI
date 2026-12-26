@@ -40,7 +40,7 @@ pub fn city_roads(
         lanes,
         ..Default::default()
     };
-    net.link(1.5);
+    net.link_ends(1.5);
     confirm_road_surfaces(&mut net, surfaces);
     let roads = road_geometry(&net);
     (roads, net)

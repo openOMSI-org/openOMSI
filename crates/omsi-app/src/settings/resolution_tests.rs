@@ -42,3 +42,22 @@ fn the_custom_fullscreen_resolution_is_a_mac_only_scene_cap() {
     s.fullscreen = true;
     assert_eq!(s.fullscreen_scene_cap(true, true, window), None);
 }
+
+#[test]
+fn a_render_scale_over_one_is_kept_and_a_percentage_read() {
+    for (text, scale) in [
+        ("2", 2.0),
+        ("1.5", 1.5),
+        ("150%", 1.5),
+        ("75", 0.75),
+        ("900", 2.0),
+        ("auto", 0.0),
+    ] {
+        let s = super::Settings::from_text(&format!("render_scale={text}\n"));
+        assert_eq!(
+            super::Settings::from_text(&s.to_text()).render_scale,
+            scale,
+            "{text}"
+        );
+    }
+}

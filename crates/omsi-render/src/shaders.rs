@@ -38,6 +38,9 @@ pub(crate) const ENHANCED: &str = concat!(
     include_str!("shaders/enhanced/07_glass.wgsl"),
 );
 
+/// The compute pass that skins a human's mesh on the GPU (`render`).
+pub(crate) const SKIN: &str = include_str!("shaders/skin.wgsl");
+
 const SCENE_PARTS: [&str; 9] = [
     "shaders/scene/01_camera.wgsl",
     "shaders/scene/02_bindings.wgsl",
@@ -142,6 +145,46 @@ pub(crate) fn fsr1_raw_input(format: wgpu::TextureFormat) -> bool {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn skin_shader_parses_and_validates() {
+        let module =
+            naga::front::wgsl::parse_str(super::SKIN).expect("the skinning WGSL must parse");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("the skinning WGSL must validate");
+    }
+
+    #[test]
+    fn classic_encoded_diffuse_elides_roundtrip_within_subpixel_precision() {
+        fn encode(c: f32) -> f32 {
+            let c = c.max(0.0);
+            if c <= 0.0031308 {
+                c * 12.92
+            } else {
+                1.055 * c.powf(1.0 / 2.4) - 0.055
+            }
+        }
+        fn decode(c: f32) -> f32 {
+            let c = c.max(0.0);
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        for i in 0..=16384 {
+            let diffuse = i as f32 / 4096.0 - 0.5;
+            for specular in [0.0, 0.001, 0.02, 0.1, 0.5, 1.0] {
+                let previous = decode((encode(decode(diffuse)) + specular).min(1.0));
+                let current = decode((diffuse.max(0.0) + specular).min(1.0));
+                assert!((previous - current).abs() < 0.000002);
+            }
+        }
+    }
+
+    #[test]
     fn fsr1_shader_parses_and_validates() {
         // No GPU or OMSI installation required. Run even though FSR is off by default.
         // Both variants: an sRGB window (gamma 2.0 in and out) and one that is not.
@@ -183,7 +226,9 @@ mod tests {
     fn a_light_mapped_surface_keeps_addsmooths_day_night_factor() {
         let shader = super::ENHANCED.replace("\r\n", "\n");
         let lightmap = shader
-            .split_once("if (material.params2.x > 0.5 && !terrain && !glass) {")
+            .split_once(
+                "if (material.params2.x > 0.5 && !terrain && !glass && in.params2.x > 0.0) {",
+            )
             .expect("the enhanced shader must have a light-map branch")
             .1
             .split_once("    if (material.emissive.w < -1.5) {")
@@ -240,7 +285,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (160639, 2254454224278527864)
+            (170220, 6141579583423192141)
         );
     }
 
@@ -251,7 +296,7 @@ mod tests {
     fn mirror_early_return_applies_wet_film_before_it_leaves() {
         let shader = super::ENHANCED.replace("\r\n", "\n");
         let (_, after) = shader
-            .split_once("if (material.params.y > 0.5) {")
+            .split_once("if (!PANE && material.params.y > 0.5) {")
             .expect("the enhanced shader must have an unlit early-return branch");
         let branch = after
             .split_once("    let outside = weather_outside_n(")
@@ -420,6 +465,41 @@ mod tests {
     /// And the FILM override: the rain films' pipelines compile nothing but the film.
     /// And without `roof_dry`, which only ever returned 0.
     /// And no rain on the traffic's panes under a snow cover, `glass_water` left out there.
+    /// And classic puddle captures leave Enhanced-only textures out.
+    /// And empty paint fragments discarded in the classic picture too (`shade_vanilla`).
+    /// And the vanilla fragment path back to main's bodies (the layer-4 Vulkan regression).
+    /// And a roof hatch's drops moved by the airstream alone, not by their weight (#3490).
+    /// And the GLASS and WEATHER_GLASS overrides: no glass code in the opaque pipelines, no
+    /// pane rain nor condensation in the dry panes' slot.
+    /// And a texture-rain film's texture repeated three times, its drops a third the size (#5018).
+    /// And the DRY override: no rain, wet road or snow code in dry weather's pipelines, no
+    /// transparency's code on the classic picture's opaque surfaces, its colours encoded once.
+    /// And the environment map of the classic and plain pictures behind RICH.
+    /// And the LAMPS override: no lamps' code for the Enhanced surfaces none reaches.
+    /// And the SNOW override: no snow code in the rain's pipelines.
+    /// And puddles that mirror the street, one-material cars' windows as glass.
+    /// And the defroster on the classic pictures' snow (#4965).
+    /// And no condensation on the instruments' glass behind the windscreen (#4691).
+    /// And one shadow filter for the sun and the moon, the light summed before the lamps.
+    /// And Enhanced's snow leaves out with `SNOW`.
+    /// And that filter called before the surface's reflectance is worked out.
+    /// And the WET override: no rain in the shading of Enhanced's snow.
+    /// And a pane's own directions as two vectors: the matrix stayed zero on Direct3D 12 (#4924).
+    /// And the classic film keeping its test for the plain ambient occlusion, for Apple's compiler.
+    /// And the PANE override: a clear bus pane's own shading.
+    /// And the shadow tent read with four filtered comparisons.
+    /// And the ambient occlusion read twice, not four times.
+    /// And the ground's grain hashed without integer multiplications.
+    /// And the PANE override in the Enhanced picture too.
+    /// And a low sun's glint kept off dry roads.
+    /// And scenery matt whatever its specular power.
+    /// And no rain on the saloon of an articulated bus's rear section (#5118).
+    /// And no road dirt on the wheels (#5193).
+    /// And the paint on a pane lit as the body (#4882).
+    /// And a vehicle's lining past its box lit as the cabin (#2361).
+    /// And the WET override in the plain picture's snow too (#4964).
+    /// And no cabin lamps on the snow on a pane (#4965).
+    /// And a road pulled no harder from high above.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -428,10 +508,26 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (183228, 527439724156958790));
+        assert_eq!((scene.len(), fnv1a(&scene)), (204738, 8460203847042948216));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (160639, 2254454224278527864)
+            (170220, 6141579583423192141)
         );
+    }
+
+    /// No struct of the scene shaders holds a matrix of two rows: naga's HLSL writes one into
+    /// a struct through a function that takes the struct by value, so on Direct3D 12 it stayed
+    /// zero and the drops on the bus's own glass could not be seen (#4924).
+    #[test]
+    fn no_struct_holds_a_matrix_of_two_rows() {
+        for src in [super::SCENE, super::ENHANCED] {
+            for body in src.split("struct ").skip(1) {
+                let fields = body.split_once('{').map_or("", |b| b.1);
+                let fields = fields.split_once('}').map_or("", |f| f.0);
+                for column in ["mat2x2", "mat3x2", "mat4x2"] {
+                    assert!(!fields.contains(column), "{column} in: struct {body:.60}");
+                }
+            }
+        }
     }
 }

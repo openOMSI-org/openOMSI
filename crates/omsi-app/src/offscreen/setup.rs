@@ -52,6 +52,7 @@ impl<'a> Offscreen<'a> {
                     parse_time(&args.time),
                     // (the player is not there yet: no budget kept on the way)
                     &[],
+                    &mut None,
                 )
             });
             if let (Some(t), true) = (traffic.as_mut(), omsi_cfg::flags::OMSI_CHECK_TRIPS.is_set())
@@ -120,9 +121,9 @@ impl<'a> Offscreen<'a> {
             .map(|p| p.vehicle.position)
             .unwrap_or(DVec3::ZERO);
         // test harness for crashes, kerbs and reversing: OMSI_DRIVE_PROFILE="t throttle brake
-        // [steer]/ …" holds piecewise constant pedals from each t on, OMSI_DRIVE_V0 gives the
+        // [steer [km/h]]/ …" holds piecewise constant pedals from each t on, OMSI_DRIVE_V0 gives the
         // bus a speed (km/h) on the first frame, OMSI_DEBUG_PHYSICS=secs logs the pose
-        let drive_profile: Vec<[f32; 4]> = omsi_cfg::flags::OMSI_DRIVE_PROFILE
+        let drive_profile: Vec<[f32; 5]> = omsi_cfg::flags::OMSI_DRIVE_PROFILE
             .var()
             .unwrap_or_default()
             .split(['/', ';'])
@@ -131,7 +132,10 @@ impl<'a> Offscreen<'a> {
                     .split_whitespace()
                     .filter_map(|x| x.parse().ok())
                     .collect();
-                (v.len() >= 3).then(|| [v[0], v[1], v[2], v.get(3).copied().unwrap_or(0.0)])
+                (v.len() >= 3).then(|| {
+                    let or = |k: usize, none| v.get(k).copied().unwrap_or(none);
+                    [v[0], v[1], v[2], or(3, 0.0), or(4, f32::NAN)]
+                })
             })
             .collect();
         let drive_v0: Option<f32> = omsi_cfg::flags::OMSI_DRIVE_V0.parse();
@@ -156,6 +160,7 @@ impl<'a> Offscreen<'a> {
                     .as_ref(),
             );
             steps::set_ai_daylight(t, daylight);
+            t.wet = steps::precipitating(Some(&weather));
             t.populate(&world, center);
             crate::view_sync::apply_traffic(
                 t,
@@ -338,6 +343,7 @@ fn setup_weather_and_services(
         clouds: None,
         model,
         look: args.session_settings,
+        ..Default::default()
     };
     setup_sky(
         args,
@@ -409,13 +415,15 @@ fn new_traffic(
         || args.schedule
         || crate::rail_drive::args_rail(args)
         || args.lan_join.is_some());
+    t.trolley_source = Some(crate::trolley_net::Source::new(args));
     t.no_timetable_buses = args.no_timetable_buses;
-    t.drive_through_parked = args.ai_drive_through_parked;
+    t.drive_through_parked = traffic::drive_through_parked(t.drive_through_parked, args);
     if let Some(seed) = lan_seed {
         t.set_lan_seed(seed);
     }
     if args.traffic > 0 {
-        t.precache_random(world, renderer, scene);
+        // (the player is not there yet: no budget kept on the way)
+        t.precache_random(world, renderer, scene, &[], &mut None);
     }
     Ok(Some(t))
 }

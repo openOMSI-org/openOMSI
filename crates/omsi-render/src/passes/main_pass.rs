@@ -2,6 +2,7 @@
 //! picture itself with the sky, the smoke, the snowfall, the coronas and the cab.
 
 use super::*;
+use crate::precip_field::{self, whole_cells};
 
 /// Where the main pass draws, and how its targets start.
 struct MainTargets<'t> {
@@ -88,14 +89,58 @@ impl Renderer {
         // depth before cutouts/blends saved more hidden shading than the pass cost.
         let msaa_prepass = plan.msaa_prepass(self, f);
         let presurface_prefill = plan.presurface_prefill(self, f);
-        let parts = if !cfg!(any(target_os = "macos", target_os = "ios"))
-            && main_bundles.len() >= 2
-            && f.env.main_split
-        {
-            main_bundles.len().min(2)
-        } else {
-            1
-        };
+        // A discrete Vulkan GPU can keep the attachments between parts cheaply.
+        // Leave small views, tile renderers and the extra HDR attachments alone.
+        let mut parts = 1;
+        if main_bundles.len() >= 2 && !cfg!(target_vendor = "apple") && !crate::gl_backend() {
+            if f.env.main_split {
+                parts = 2;
+            } else if (f.with_overlays || f.exclude_texture.is_some())
+                && !f.masked_frame
+                && f.projection.is_none()
+                && plan.main_batches.len() >= if f.with_overlays { 2000 } else { 700 }
+                && self
+                    .encoding_pool
+                    .as_ref()
+                    .is_some_and(|p| p.current_num_threads() >= 4)
+            {
+                let info = self.device.adapter_info();
+                if info.backend == wgpu::Backend::Vulkan
+                    && info.device_type == wgpu::DeviceType::DiscreteGpu
+                {
+                    parts = (plan.main_batches.len() / if f.with_overlays { 1100 } else { 500 })
+                        .clamp(2, 5)
+                        .min(main_bundles.len());
+                }
+            }
+        }
+        let mut cuts = [0; 5];
+        if parts > 1 {
+            for i in 1..parts {
+                cuts[i] = i * main_bundles.len() / parts;
+            }
+            // The last part includes the cab. Glass and other blended
+            // surfaces also change materials much more often than terrain.
+            let mut balance = |cache: &super::batch::MainBundles| {
+                cache.split_points(
+                    &mut cuts[..parts],
+                    main_bundles.len(),
+                    plan.cab_batches.len(),
+                );
+            };
+            if f.projection.is_none() && !f.second_eye {
+                if f.with_overlays {
+                    if let Some(cache) = self.history.main_bundles.borrow().as_ref() {
+                        balance(cache);
+                    }
+                } else if let Some(texture) = f.exclude_texture {
+                    let mirrors = self.history.mirror_bundles.borrow();
+                    if let Some((_, cache)) = mirrors.iter().find(|m| m.0 == texture) {
+                        balance(cache);
+                    }
+                }
+            }
+        }
         let mut lead = (parts > 1).then(|| {
             self.device
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -180,7 +225,7 @@ impl Renderer {
                         }
                     }
                 };
-            let pp = self.main_pass(enhanced, f.reflection_frame, f.eye_color);
+            let pp = self.main_pass(f);
             // (a mirror of an Enhanced picture, plainly shaded: the window's sky, see
             // `sky_mirror_pipeline`)
             let sky_pipe = match &self.sky.sky_mirror_pipeline {
@@ -195,7 +240,6 @@ impl Renderer {
                 }
                 _ => &pp.sky_pipeline,
             };
-            let per_part = main_bundles.len().div_ceil(parts.max(1));
             let sky_clear = wgpu::LoadOp::Clear(wgpu::Color {
                 r: sky.x as f64,
                 g: sky.y as f64,
@@ -207,7 +251,7 @@ impl Renderer {
             } else {
                 wgpu::LoadOp::Clear(0.0)
             };
-            let tail = (parts - 1) * per_part;
+            let tail = cuts[parts - 1];
             let mt = MainTargets {
                 draw_view,
                 resolve_view,
@@ -221,7 +265,7 @@ impl Renderer {
                 // ambient occlusion, the fog and the rain films read the prepass's
                 // texture - so unless that is the buffer drawn into, a tile-based GPU
                 // need not flush a full-size (multisampled) depth buffer back)
-                depth_store: if share_depth {
+                depth_store: if share_depth || self.mirror_visibility.recording {
                     wgpu::StoreOp::Store
                 } else {
                     wgpu::StoreOp::Discard
@@ -240,30 +284,15 @@ impl Renderer {
                             label: Some("main part"),
                         })
                 });
-                // (OMSI_GPU_TIMERS: the first part timed too - the sky and the first bundles;
-                // ahead of every other timed pass, it was counted nowhere)
-                let stamp = if first {
-                    pass_timer(
-                        timers.set.as_ref(),
-                        &mut timers.timed,
-                        if f.with_overlays || f.xr_view {
-                            "main part"
-                        } else {
-                            "mirror part"
-                        },
-                    )
-                } else {
-                    None
-                };
                 self.encode_main_part(
                     &mut part,
                     scene,
                     f,
                     plan,
                     &mt,
-                    &main_bundles[g * per_part..((g + 1) * per_part).min(main_bundles.len())],
+                    &main_bundles[cuts[g]..cuts[g + 1]],
                     first,
-                    stamp,
+                    timers,
                 );
                 main_parts.push(part);
             }
@@ -365,7 +394,7 @@ impl Renderer {
         mt: &MainTargets,
         bundles: &[wgpu::RenderBundle],
         first: bool,
-        stamp: Option<wgpu::RenderPassTimestampWrites<'_>>,
+        timers: &mut PassTimers,
     ) {
         let MainTargets {
             draw_view,
@@ -434,6 +463,20 @@ impl Renderer {
                     },
                 }),
         ];
+        // Time the first part as well as the final part of the main pass.
+        let stamp = if first {
+            pass_timer(
+                timers.set.as_ref(),
+                &mut timers.timed,
+                if f.with_overlays || f.xr_view {
+                    "main part"
+                } else {
+                    "mirror part"
+                },
+            )
+        } else {
+            None
+        };
         let mut pass = part.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("main part"),
             color_attachments: if part_colors[2].is_some() {
@@ -461,6 +504,16 @@ impl Renderer {
         });
         pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
         if first {
+            let prefill_timer = if presurface_prefill || prefill.is_some() {
+                section_timer(
+                    &self.device,
+                    timers.set.as_ref(),
+                    &mut timers.timed,
+                    "subpass: main prefill",
+                )
+            } else {
+                None
+            };
             let sky_late = prefill.is_some() && f.exclude_texture.is_none();
             if !sky_late {
                 self.encode_sky(&mut pass, scene, sky_pipe);
@@ -473,6 +526,7 @@ impl Renderer {
                     &plan.main_batches[..plan.presurface_batch_end],
                     |pipe| main_pipeline(pp, pipe),
                 );
+                section_stamp(&mut pass, prefill_timer, false);
                 self.encode_prefill(
                     &mut pass,
                     scene,
@@ -480,16 +534,27 @@ impl Renderer {
                     &plan.msaa_safe_batches,
                     self.prepass_msaa_pipelines.as_ref().unwrap(),
                 );
+                section_stamp(&mut pass, prefill_timer, true);
             }
             if let Some((batches, pipes)) = prefill {
+                section_stamp(&mut pass, prefill_timer, false);
                 self.encode_prefill(&mut pass, scene, f, batches, pipes);
                 encode_masked(&mut pass, scene, masked);
+                section_stamp(&mut pass, prefill_timer, true);
             }
             if sky_late {
                 self.encode_sky(&mut pass, scene, sky_pipe);
             }
         }
+        let draw_timer = section_timer(
+            &self.device,
+            timers.set.as_ref(),
+            &mut timers.timed,
+            "subpass: main first draws",
+        );
+        section_stamp(&mut pass, draw_timer, false);
         pass.execute_bundles(bundles.iter());
+        section_stamp(&mut pass, draw_timer, true);
     }
 
     /// The main pass (the last part of a split one).
@@ -578,6 +643,11 @@ impl Renderer {
                 })
             });
         let [g0, g1] = gbuf_attachments.unwrap_or([None, None]);
+        // the sun's sight for its glow, counted after the scene and the cab (sun_glow.rs)
+        let sun_sight = self
+            .sun_sight
+            .as_ref()
+            .filter(|s| f.sun_glow && s.free() && pp.sun_probe.is_some());
         let colors = [main_attachment, mask_attachment, g0, g1];
         let colors = if colors[2].is_some() {
             &colors[..]
@@ -612,7 +682,7 @@ impl Renderer {
                     "mirror"
                 },
             ),
-            occlusion_query_set: None,
+            occlusion_query_set: sun_sight.map(|s| s.set()),
             multiview_mask: None,
         });
         pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
@@ -621,6 +691,16 @@ impl Renderer {
         // goes first, over the cleared depth, as it always did; and where a texture is left
         // out of the picture its depth is still in the prefill, with the sky to show there).
         let prefill = prefill.filter(|_| parts == 1);
+        let prefill_timer = if parts == 1 && (presurface_prefill || prefill.is_some()) {
+            section_timer(
+                &self.device,
+                timers.set.as_ref(),
+                &mut timers.timed,
+                "subpass: main prefill",
+            )
+        } else {
+            None
+        };
         let sky_late = prefill.is_some() && f.exclude_texture.is_none();
         if parts == 1 && !sky_late {
             self.encode_sky(&mut pass, scene, sky_pipe);
@@ -637,14 +717,29 @@ impl Renderer {
             // At 1x an excavation still prevents sharing the earlier prepass depth.
             // Refill ordinary scenery here, after its floor and cover have been coloured.
             let pipes = self.prefill_pipelines(f.eye_color).unwrap();
+            section_stamp(&mut pass, prefill_timer, false);
             self.encode_prefill(&mut pass, scene, f, &plan.msaa_safe_batches, pipes);
+            section_stamp(&mut pass, prefill_timer, true);
         } else if let Some((batches, pipes)) = prefill {
+            section_stamp(&mut pass, prefill_timer, false);
             self.encode_prefill(&mut pass, scene, f, batches, pipes);
             encode_masked(&mut pass, scene, masked);
+            section_stamp(&mut pass, prefill_timer, true);
             if sky_late {
                 self.encode_sky(&mut pass, scene, sky_pipe);
             }
         }
+        let draw_timer = section_timer(
+            &self.device,
+            timers.set.as_ref(),
+            &mut timers.timed,
+            if parts > 1 {
+                "subpass: main remaining draws"
+            } else {
+                "subpass: main draws"
+            },
+        );
+        section_stamp(&mut pass, draw_timer, false);
         if bundles.is_empty() {
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
             encode_batches(
@@ -663,7 +758,43 @@ impl Renderer {
             // a bundle leaves the pass without bind groups
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
         }
+        section_stamp(&mut pass, draw_timer, true);
+        let late_timer = section_timer(
+            &self.device,
+            timers.set.as_ref(),
+            &mut timers.timed,
+            "subpass: main overlays",
+        );
+        section_stamp(&mut pass, late_timer, false);
         self.encode_main_late(&mut pass, scene, f, plan, pp);
+        if let Some(s) = sun_sight {
+            self.encode_sun_sight(&mut pass, scene, pp, s);
+        }
+        section_stamp(&mut pass, late_timer, true);
+    }
+
+    /// The sun's sight for its glow (sun_glow.rs): the dome round the sun drawn writing
+    /// nothing, where no scenery covers it and everywhere, each counted by its query.
+    fn encode_sun_sight<'p>(
+        &self,
+        pass: &mut wgpu::RenderPass<'p>,
+        scene: &'p Scene,
+        pp: &'p PassPipelines,
+        sight: &crate::lighting::SunSight,
+    ) {
+        let (Some(probes), Some(sky)) = (pp.sun_probe.as_ref(), scene.sky_bind_group.as_ref())
+        else {
+            return;
+        };
+        for (k, pipe) in probes.iter().enumerate() {
+            pass.begin_occlusion_query(k as u32);
+            pass.set_pipeline(pipe);
+            pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
+            pass.set_bind_group(1, sky, &[]);
+            pass.draw(0..6, 0..1);
+            pass.end_occlusion_query();
+        }
+        sight.counted.set(true);
     }
 
     /// What the main pass draws after the batches: the smoke, the snowfall, the coronas
@@ -696,6 +827,16 @@ impl Renderer {
                 pass.draw(0..6, 0..scene.smoke_count);
             }
         }
+        let (at, origin) = ((f.camera.position - f.ro).as_vec3(), f.ro.truncate());
+        let eye = precip_field::Eye {
+            view_proj: match f.projection {
+                Some(p) => p * Mat4::look_to_rh(at, f.camera.forward(), f.camera.up()),
+                None => f.camera.view_proj(f.aspect, f.ro),
+            },
+            at,
+            // (as `CameraUniform::world_origin` has it)
+            world: at.truncate() + origin.map(|v| v.rem_euclid(1000.0)).as_vec2(),
+        };
         // the snowfall, every flake worked out on the GPU (snow.wgsl), over the world and
         // under the cab of the vehicle the camera is in
         if let Some(snow) = pp
@@ -703,12 +844,13 @@ impl Renderer {
             .as_ref()
             .filter(|_| particles && lighting.snowfall > 0.01 && !f.env.no_snowfall)
         {
+            let wind = lighting.wind.truncate();
             let (mut counts, mean) = snowfall_flakes(lighting.snowfall);
             // (the enhanced snowfall's flakes are drawn as their shapes, and as many as the
             // `rain_quality` setting asks for; beyond them its veil)
             let veil = if f.enhanced {
                 let k = [0.5, 0.75, 1.0][scene.rainfall.quality.min(2) as usize];
-                counts = counts.map(|n| (n as f32 * k) as u32);
+                counts = counts.map(|n| whole_cells((n as f32 * k) as u32));
                 veil_panels(scene.rainfall.quality)
             } else {
                 0
@@ -729,7 +871,24 @@ impl Renderer {
             pass.set_pipeline(snow);
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
             pass.set_bind_group(1, &self.lights.snow_bind_group, &[]);
-            pass.draw(0..6, 0..flakes + veil);
+            let layers = [(4.0, -2.5, 5.5), (10.0, -3.0, 9.0), (24.0, -3.0, 16.0)];
+            // (a flake's sway and flutter, its size, and the gusts)
+            let margin = 0.5 + 0.5 * wind.length();
+            let mut first = 0;
+            for ((half, bottom, top), count) in layers.into_iter().zip(counts) {
+                let layer = precip_field::Layer {
+                    drops: first..first + count,
+                    half,
+                    bottom,
+                    top,
+                    reach: f32::MAX,
+                    drift: wind * 0.6 * u.wind[3],
+                    margin,
+                };
+                precip_field::seen(&eye, &layer, |flakes| pass.draw(0..4, flakes));
+                first += count;
+            }
+            pass.draw(0..4, flakes..flakes + veil);
         }
         // the rainfall, as the snowfall (rain.wgsl)
         let rf = scene.rainfall;
@@ -738,6 +897,7 @@ impl Renderer {
             .as_ref()
             .filter(|_| particles && rf.rate > 0.001 && lighting.snowfall <= 0.01 && !f.env.no_rain)
         {
+            let wind = rf.wind.truncate();
             let counts = rainfall_drops(rf.rate, rf.quality);
             let veil = if f.enhanced {
                 veil_panels(rf.quality)
@@ -779,15 +939,44 @@ impl Renderer {
             pass.set_pipeline(rain);
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
             pass.set_bind_group(1, &self.lights.rain_bind_group, &[]);
-            pass.draw(0..4, 0..counts.iter().sum::<u32>() + veil);
+            let outer = if f.enhanced { 48.0 } else { 32.0 };
+            // (a streak's length and the gusts; the splashes stay where they land)
+            let margin = 0.5 + 0.75 * wind.length() + (rf.wind - rf.eye_velocity).length() / 70.0;
+            let still = glam::Vec2::ZERO;
+            let layers = [
+                (5.0, -2.5, 6.0, 5.0, wind, margin),
+                (14.0, -3.0, 12.0, 14.0, wind, margin),
+                (outer, -3.0, 22.0, f32::MAX, wind, margin),
+                (14.0, -300.0, 50.0, 16.0, still, 0.2),
+            ];
+            let mut first = 0;
+            for ((half, bottom, top, reach, wind, margin), count) in layers.into_iter().zip(counts)
+            {
+                let layer = precip_field::Layer {
+                    drops: first..first + count,
+                    half,
+                    bottom,
+                    top,
+                    reach,
+                    drift: wind * u.wind[3],
+                    margin,
+                };
+                precip_field::seen(&eye, &layer, |drops| pass.draw(0..4, drops));
+                first += count;
+            }
+            pass.draw(0..4, first..first + veil);
         }
         // light coronas, additive: the world's, then the vehicle the camera is in -
         // drawn over them as Omsi.exe draws it last (see `cab_items`) - then its own
         let coronas_on = scene.corona_count > 0 && !f.env.no_coronas;
         for late in [false, true] {
             if late && !cab_batches.is_empty() {
-                pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
-                encode_batches(pass, scene, cab_batches, |pipe| main_pipeline(pp, pipe));
+                if let Some(bundle) = &plan.cab_bundle {
+                    pass.execute_bundles(std::iter::once(bundle));
+                } else {
+                    pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
+                    encode_batches(pass, scene, cab_batches, |pipe| main_pipeline(pp, pipe));
+                }
             }
             if let Some(cb) = scene.corona_buf.as_ref().filter(|_| coronas_on) {
                 pass.set_pipeline(&pp.corona_pipeline);

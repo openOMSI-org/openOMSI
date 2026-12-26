@@ -5,12 +5,12 @@
 
 const T = {
   en: {
-    title: "Server administration", logout: "Log out", login: "Log in", password: "Admin or moderator password", enter: "Log in",
-    "login-hint": "The password of server.cfg (admin_password or moderator_password). It is sent to this server only, and kept nowhere in this page.",
+    title: "Server administration", logout: "Log out", login: "Log in", password: "Admin, moderator or dispatcher password", enter: "Log in",
+    "login-hint": "The password of server.cfg (admin_password, moderator_password or dispatcher_password). It is sent to this server only, and kept nowhere in this page.",
     overview: "Server", stale: "The server has not reported for a while: what you see may be old.", players: "Players",
     search: "Search by name or #number", "sel-gone": "This player is no longer on the server (or reconnected). Pick them again from the list.",
     reason: "Reason (the player reads it)", kick: "Send away", ban: "Send away for this run", tell: "A word for this player only", send: "Send",
-    announce: "Announcement", say: "A chat line to everybody", world: "World", "world-role": "A moderator leaves the world alone: these are for an admin.",
+    announce: "Announcement", say: "A chat line to everybody", world: "World", "world-role": "Your role leaves the world alone: these are for an admin.",
     clock: "Clock", "clock-lock": "The clock follows the server machine's real time (real_time = 1): it cannot be moved.", set: "Set", speed: "Speed",
     weather: "Weather", "weather-lock": "The weather follows the METAR report (metar_sync = 1): it cannot be changed.", next: "Next weather",
     "weather-file": "Or a weather file", traffic: "AI traffic", clear: "Clear the road", pax: "Passenger density",
@@ -18,7 +18,9 @@ const T = {
     "pax-off": "The server has no passengers (passengers = 0 in server.cfg).", events: "What happened", cancel: "Cancel", confirm: "Confirm",
     map: "Map", time: "Time", weatherNow: "Weather", playersNow: "Players", trafficNow: "AI traffic", pax2: "Passengers", version: "Version",
     waiting: "waiting", walking: "walking", aboard: "aboard", off: "off", density: "density", role: "Role",
-    driving: "driving", on_foot: "on foot", aboard_of: "aboard #", joining: "joining", admin: "admin", moderator: "moderator",
+    driving: "driving", on_foot: "on foot", aboard_of: "aboard #", joining: "joining", admin: "admin", moderator: "moderator", dispatcher: "dispatcher",
+    duty: "Duty", line: "Line", tour: "Tour", trip: "Trip of the tour (0 = first)", stop: "From stop (0 = first)", "duty-go": "Give the duty", "duty-off": "Take the duty back",
+    "duty-hint": "Names as in the map's timetable. The players' list shows the duty once the player's game has taken it.",
     online: "online", noPlayers: "Nobody found.", noEvents: "Nothing yet.",
     confirmKick: "Send away {name} (number {id}, connection {conn})?", confirmBan: "Send away {name} (number {id}, connection {conn}) for the rest of this server run?",
     confirmClear: "Take every AI car off the road?", unreachable: "The server does not answer. Trying again…",
@@ -32,12 +34,12 @@ const T = {
     confirmHwban: "Ban the machine of {name} (number {id}, connection {conn}) in {scope}, {span}?", confirmLift: "Lift the ban of {name}?",
   },
   pt: {
-    title: "Administração do servidor", logout: "Sair", login: "Entrar", password: "Senha de admin ou moderador", enter: "Entrar",
-    "login-hint": "A senha do server.cfg (admin_password ou moderator_password). Ela vai só para este servidor e não fica guardada nesta página.",
+    title: "Administração do servidor", logout: "Sair", login: "Entrar", password: "Senha de admin, moderador ou despachante", enter: "Entrar",
+    "login-hint": "A senha do server.cfg (admin_password, moderator_password ou dispatcher_password). Ela vai só para este servidor e não fica guardada nesta página.",
     overview: "Servidor", stale: "O servidor não responde há um tempo: o que você vê pode estar velho.", players: "Jogadores",
     search: "Buscar por nome ou #número", "sel-gone": "Este jogador não está mais no servidor (ou reconectou). Escolha de novo na lista.",
     reason: "Motivo (o jogador lê)", kick: "Expulsar", ban: "Expulsar até reiniciar", tell: "Uma mensagem só para este jogador", send: "Enviar",
-    announce: "Anúncio", say: "Uma linha no chat para todos", world: "Mundo", "world-role": "Moderador não mexe no mundo: isto é para admin.",
+    announce: "Anúncio", say: "Uma linha no chat para todos", world: "Mundo", "world-role": "Seu papel não mexe no mundo: isto é para admin.",
     clock: "Relógio", "clock-lock": "O relógio segue a hora real da máquina do servidor (real_time = 1): não dá para mudar.", set: "Aplicar", speed: "Velocidade",
     weather: "Clima", "weather-lock": "O clima segue o METAR (metar_sync = 1): não dá para mudar.", next: "Próximo clima",
     "weather-file": "Ou um arquivo de clima", traffic: "Tráfego de IA", clear: "Limpar as ruas", pax: "Densidade de passageiros",
@@ -45,7 +47,9 @@ const T = {
     "pax-off": "O servidor está sem passageiros (passengers = 0 no server.cfg).", events: "O que aconteceu", cancel: "Cancelar", confirm: "Confirmar",
     map: "Mapa", time: "Hora", weatherNow: "Clima", playersNow: "Jogadores", trafficNow: "Tráfego de IA", pax2: "Passageiros", version: "Versão",
     waiting: "esperando", walking: "andando", aboard: "a bordo", off: "desligado", density: "densidade", role: "Papel",
-    driving: "dirigindo", on_foot: "a pé", aboard_of: "a bordo do #", joining: "entrando", admin: "admin", moderator: "moderador",
+    driving: "dirigindo", on_foot: "a pé", aboard_of: "a bordo do #", joining: "entrando", admin: "admin", moderator: "moderador", dispatcher: "despachante",
+    duty: "Serviço", line: "Linha", tour: "Tabela", trip: "Viagem da tabela (0 = primeira)", stop: "A partir da parada (0 = primeira)", "duty-go": "Dar o serviço", "duty-off": "Retirar o serviço",
+    "duty-hint": "Nomes como nos horários do mapa. A lista de jogadores mostra o serviço quando o jogo do jogador o aceitar.",
     online: "online", noPlayers: "Ninguém encontrado.", noEvents: "Nada ainda.",
     confirmKick: "Expulsar {name} (número {id}, conexão {conn})?", confirmBan: "Expulsar {name} (número {id}, conexão {conn}) até o servidor reiniciar?",
     confirmClear: "Tirar todos os carros de IA das ruas?", unreachable: "O servidor não responde. Tentando de novo…",
@@ -171,7 +175,7 @@ async function refresh() {
   const run = (S.run = (S.run || 0) + 1);
   if (!document.hidden) {
     const q = encodeURIComponent($("search").value.trim());
-    const [st, pl, ev, bn] = await Promise.all([api("GET", "/api/admin/state"), api("GET", "/api/admin/players?q=" + q), api("GET", "/api/admin/events?audit_after=" + S.audit), api("GET", "/api/admin/bans")]);
+    const [st, pl, ev, bn] = await Promise.all([api("GET", "/api/admin/state"), api("GET", "/api/admin/players?q=" + q), api("GET", "/api/admin/events?audit_after=" + S.audit), may("moderate") ? api("GET", "/api/admin/bans") : null]);
     if (!S.token) return;
     if (st && st.status === 200) { S.session = st.data.session; S.server = st.data.server; S.age = st.data.age_ms; }
     if (pl && pl.status === 200) { S.players = pl.data.players; S.total = pl.data.total; }
@@ -220,6 +224,7 @@ function render() {
   $("clock-lock").hidden = !s.real_time;
   $("weather-lock").hidden = !s.metar;
   $("pax-off").hidden = s.passengers;
+  $("bans-card").hidden = !may("moderate");
   document.querySelectorAll("[data-perm]").forEach((b) => { b.disabled = !may(b.dataset.perm); });
   ["clock-go", "hour-back", "hour-on", "speed-go"].forEach((id) => { if (s.real_time) $(id).disabled = true; });
   ["weather-next", "weather-go"].forEach((id) => { if (s.metar) $(id).disabled = true; });
@@ -270,8 +275,9 @@ function playerLabel(p) {
 function playerMeta(p) {
   const what = p.state === "aboard" ? t("aboard_of") + p.aboard : t(p.state);
   const bus = p.vehicle ? " · " + p.vehicle.split("/").pop() : "";
+  const duty = p.tour ? " · " + t("duty") + " " + p.tour : p.line ? " · " + t("line") + " " + p.line : "";
   const role = p.admin ? " · " + t(p.admin) : "";
-  return what + bus + role + " · " + Math.floor(p.online_secs / 60) + " min";
+  return what + bus + duty + role + " · " + Math.floor(p.online_secs / 60) + " min";
 }
 
 function renderPlayers() {
@@ -311,8 +317,7 @@ function renderPlayers() {
   $("sel-name").textContent = playerLabel(S.selected);
   $("sel-facts").textContent = now ? playerMeta(now) : "";
   $("sel-gone").hidden = here;
-  ["kick", "ban", "tell", "hwban-session"].forEach((id) => { $(id).disabled = !may("moderate") || !here; });
-  $("hwban-all").disabled = !may("world") || !here;
+  box.querySelectorAll("[data-perm]").forEach((b) => { b.disabled = !may(b.dataset.perm) || !here; });
 }
 
 function renderEvents() {
@@ -402,6 +407,11 @@ function wire() {
   $("hwban-all").addEventListener("click", hwban("all"));
   $("kick").addEventListener("click", ask("kick"));
   $("ban").addEventListener("click", ask("ban"));
+  $("duty-go").addEventListener("click", () => {
+    const tg = target(), line = $("duty-line").value.trim(), tour = $("duty-tour").value.trim();
+    if (tg && line && tour) op({ op: "duty", target: tg, line, tour, trip: Number($("duty-trip").value), stop: Number($("duty-stop").value) });
+  });
+  $("duty-off").addEventListener("click", () => { const tg = target(); if (tg) op({ op: "duty_off", target: tg }); });
   $("tell").addEventListener("click", () => { const tg = target(); const text = $("tell-text").value.trim(); if (tg && text) { op({ op: "tell", target: tg, text }); $("tell-text").value = ""; } });
   $("say").addEventListener("click", () => { const text = $("say-text").value.trim(); if (text) { op({ op: "say", text }); $("say-text").value = ""; } });
   $("clock-go").addEventListener("click", () => { const v = $("clock").value; if (/^\d\d:\d\d$/.test(v)) { const [h, m] = v.split(":").map(Number); op({ op: "clock", seconds: h * 3600 + m * 60 }); } });

@@ -12,6 +12,7 @@ FILES = [
     "docs/optional-passengers/MAYCON-LICENSE.txt",
     "docs/NVIDIA_DLSS_THIRD_PARTY_NOTICES.txt",
     "crates/omsi-render/src/fsr1-LICENSE.txt",
+    "crates/omsi-audio/data/hrtf-LICENSE.txt",
     "assets/fonts/Inter-LICENSE.txt",
     "apple/Resources/Fonts/Inter-LICENSE.txt",
     "launcher/ui/fonts/Inter-LICENSE.txt",

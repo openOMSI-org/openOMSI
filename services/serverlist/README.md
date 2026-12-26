@@ -23,10 +23,14 @@ GET  /v1/servers/<id>/icon.png
   (`https://….trycloudflare.com`, a plain https host name) or **the address the request came
   from** plus the `web_port` it names - nobody can list an address that is not theirs, and
   the service fetches nothing anybody else chose except the https host name of a tunnel (no
-  redirects, 5 s, 64 KB). Addresses of private networks are refused.
+  redirects, 5 s, 64 KB). A server without a tunnel is read over a TCP socket
+  (`cloudflare:sockets`), because `fetch()` answers 403 (error 1003) for a bare IP address;
+  only public addresses and ports from 1024 up are connected to (5 s, 64 KB).
 * **Alive.** A listing is forgotten 3 minutes after its last heartbeat; heartbeats faster than
   every 10 s are refused. Updating needs the token the registration returned (kept as a
-  SHA-256 only).
+  SHA-256 only). A server whose page could not be read nine times in a row (3 minutes) gets a
+  400, after which the game asks every 10 minutes instead of every 20 s; its listing, never
+  shown, is then kept 15 minutes.
 * **Abuse.** At most 8 registrations an hour and 3 listings per source address, 2000 in all,
   bodies of 32 KB, an icon of 16 KB and 64x64 at most, names of 48 characters and messages of
   120 without hidden characters, addresses or invitations; `BLOCKED_TERMS` (a Worker variable,
@@ -36,7 +40,7 @@ GET  /v1/servers/<id>/icon.png
   and in the listing only as the server's address when it has no tunnel. The listings are
   kept in the Durable Object's storage (Cloudflare may evict the object from memory between
   requests, and its memory goes with it) and deleted with the listing: on unlist, or 3 minutes after
-  the last heartbeat.
+  the last heartbeat (15 for a server that could not be reached).
 * **The service is not the only check.** The server's name, message and icon pass the game's
   moderation (`crates/omsi-serverlist`) before it registers, and every launcher and game checks
   each listing again before showing it (a flagged text is covered, an icon is shown only if the
@@ -50,8 +54,6 @@ in this folder (at `https://servers.openomsi.org`). That address is `DEFAULT_SER
 `crates/omsi-serverlist/src/lib.rs`; a server can name another with `public_list_url`.
 `node --test logic.test.mjs` tries the rules.
 
-Open points for the first deploy: whether the Worker may fetch `http://<ip>:<web_port>/status`
-(a port that is not 80/443) on the plan in use - if not, only tunnelled servers (https, 443)
-get verified, which is what most hosts have anyway; and the free plan's 100 000 requests a
-day (a server's heartbeat is one request a minute, so about 60 servers around the clock leave
-room for the launchers' reads, which the 15 s edge cache keeps small).
+Open point: the free plan's 100 000 requests a day (a server's heartbeat is one request a
+minute, so about 60 servers around the clock leave room for the launchers' reads, which the
+15 s edge cache keeps small).

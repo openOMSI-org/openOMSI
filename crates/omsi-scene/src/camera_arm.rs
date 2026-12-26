@@ -403,10 +403,45 @@ pub fn lift_pivot(world: &World, pivot: DVec3) -> DVec3 {
     }
 }
 
+/// `dir` (unit, from `pivot` to the camera) raised just enough that an arm of `want` metres
+/// stays over the ground: the camera then skims the road at its distance instead of being
+/// pulled into the bus. The ground is followed outwards from the pivot, so a bridge or a roof
+/// overhead is not taken for it; a step too high to follow is left to [`free_length`].
+pub fn over_ground(world: &World, pivot: DVec3, dir: DVec3, want: f64) -> DVec3 {
+    let flat = dir.truncate();
+    let across = flat.length();
+    let Some(mut ground) = world.camera_ground(pivot.x, pivot.y, pivot.z) else {
+        return dir;
+    };
+    if across < 1e-3 {
+        return dir;
+    }
+    let flat = flat / across;
+    let asked = dir.z / across;
+    let mut slope = asked;
+    let mut s = 0.25;
+    while s <= want / (1.0 + slope * slope).sqrt() {
+        let p = pivot.truncate() + flat * s;
+        let Some(g) = world.camera_ground(p.x, p.y, ground + GROUND_CLEARANCE) else {
+            break;
+        };
+        ground = g;
+        // (a hair more than `free_length` asks for, growing from nothing at the pivot)
+        let spare = (0.02 * s).min(0.1);
+        slope = slope.max((g + GROUND_CLEARANCE + spare - pivot.z) / s);
+        s += 0.25;
+    }
+    if slope > asked {
+        flat.extend(slope).normalize()
+    } else {
+        dir
+    }
+}
+
 /// How far the camera may go from `pivot` along the unit vector `dir` (at most `want`):
 /// the nearest hit of the five rays with scenery, less the margin, and the point where the
 /// middle ray comes within [`GROUND_CLEARANCE`] of the ground. `right`/`up` span the plane
-/// the side rays are spread in.
+/// the side rays are spread in. Without `objects` only the ground stops it.
 pub fn free_length(
     world: &World,
     pivot: DVec3,
@@ -414,6 +449,7 @@ pub fn free_length(
     right: DVec3,
     up: DVec3,
     want: f64,
+    objects: bool,
 ) -> f64 {
     let reach = want + MARGIN;
     let offsets = [
@@ -432,7 +468,11 @@ pub fn free_length(
         lo = lo.min(*e);
         hi = hi.max(*e);
     }
-    let candidates = world.camera_blockers(lo.truncate(), hi.truncate());
+    let candidates = if objects {
+        world.camera_blockers(lo.truncate(), hi.truncate())
+    } else {
+        Vec::new()
+    };
     let mut free = reach;
     let mut what: Option<String> = None;
     for (ot, b) in &candidates {

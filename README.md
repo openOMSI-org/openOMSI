@@ -25,7 +25,7 @@ It loads the existing OMSI 2 maps, buses, scenery and mods as they are.
 
 > [!IMPORTANT]
 > **openOMSI needs an installed copy of OMSI 2.** It contains no game content of its own: it
-> plays on the maps, vehicles and other files of your OMSI 2 and **will not start without one**.
+> plays on the maps, vehicles and other files of your OMSI 2 and **no drive starts without one**.
 
 ## What you get
 
@@ -33,8 +33,8 @@ It loads the existing OMSI 2 maps, buses, scenery and mods as they are.
   HOF files, weather and plugins load the way OMSI 2.2.032 loads them. The OMSI 2 folder is
   never written to.
 * **A new engine** - 64-bit (no 2 GB limit), tiles and textures loaded on worker threads,
-  four graphics modes from *Vanilla* (looks like OMSI 2) to *Enhanced+* (physically based
-  lighting with ray-traced shadows and reflections).
+  three graphics modes from *Vanilla* (looks like OMSI 2) to *Enhanced* (physically based
+  lighting, with optional ray-traced shadows and reflections).
 * **A launcher** - pick a map, line, tour, bus and livery on one screen with a route map and a
   live bus preview; mods from a folder or a `.zip`/`.7z`/`.rar`; keys and game controllers
   (wheels, pedals, force feedback); updates on a Stable or Beta channel.
@@ -44,7 +44,7 @@ It loads the existing OMSI 2 maps, buses, scenery and mods as they are.
   overhead wire for trolleybuses ([docs/RAIL.md](docs/RAIL.md),
   [docs/TROLLEYBUS.md](docs/TROLLEYBUS.md)).
 * **Multiplayer** - LAN sessions and a dedicated server ([docs/SERVER.md](docs/SERVER.md)).
-* **Every platform** - Windows, macOS, Linux and Android; VR through OpenXR on Windows
+* **Every platform** - Windows, macOS, Linux, Android, iPhone and iPad; VR through OpenXR on Windows
   ([docs/VR.md](docs/VR.md)).
 * **More for modders** - PBR materials, larger textures, more lights, HTML textures, interface
   themes, and plugins in Lua or compiled `.oop` (Lua or WebAssembly), plus OMSI's own plugin
@@ -67,12 +67,17 @@ The newest stable version is always at
 [website](https://openomsi.org/download/). Newer, untested builds are published as
 *Pre-release* (beta) on the [Releases](https://github.com/openOMSI-org/openOMSI/releases) page.
 
+**On iPhone and iPad**, get openOMSI from the App Store (iOS 18.0 / iPadOS 18.0 or newer):
+
+<a href="https://apps.apple.com/app/id6846588736"><img alt="Download on the App Store" src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us" height="48"></a>
+
 | Platform | File |
 | --- | --- |
 | Windows x64 / ARM64 | `openOMSI-<version>-windows-x64-setup.exe` / `-windows-arm64-setup.exe` - installs openOMSI for you, no administrator rights (or the `.zip`: run `openomsi.exe`) |
 | macOS (Apple silicon / Intel), macOS 11+ | `openOMSI-<version>-macos-arm64.dmg` / `-macos-x64.dmg` - drag `openOMSI.app` onto Applications (or the `.zip`) |
 | Linux x64 / ARM64 | `openOMSI-<version>-linux-x64.zip` / `-linux-arm64.zip` - run `openomsi` |
 | Android 8.0+ (arm64) | `openOMSI-<version>-android-arm64.apk` - see [docs/ANDROID.md](docs/ANDROID.md) |
+| iPhone and iPad, iOS / iPadOS 18.0+ | [App Store](https://apps.apple.com/app/id6846588736) - see [docs/APPLE.md](docs/APPLE.md) |
 | Dedicated server | `openOMSI-<version>-server-<linux\|windows>-<x64\|arm64>.zip` - see [docs/SERVER.md](docs/SERVER.md) |
 
 `SHA256SUMS` in each release lists the checksums of all files.
@@ -101,8 +106,10 @@ You need **OMSI 2** installed (Steam or retail) with its stock content.
      **WebKitGTK 4.1** for the launcher window (`libwebkit2gtk-4.1-0` on Debian/Ubuntu,
      `webkit2gtk4.1` on Fedora, `webkit2gtk-4.1` on Arch; for the Steam Deck see
      [Troubleshooting](docs/TROUBLESHOOTING.md#linux-and-steam-deck)).
-   * **Android:** see [docs/ANDROID.md](docs/ANDROID.md) - the OMSI 2 folder is copied onto
-     the device first.
+   * **Android, iPhone and iPad:** openOMSI does not include the game: copy your own OMSI 2
+     folder (the one with `Omsi.exe`, `maps` and `Vehicles`, about 4 GB without add-ons) onto
+     the phone or tablet first - see [docs/ANDROID.md](docs/ANDROID.md) and
+     [docs/APPLE.md](docs/APPLE.md).
 3. **Find OMSI 2.** The launcher usually finds the installation by itself (Steam libraries and
    the usual folders). If not, open **Setup**, press **Browse…** beside *OMSI 2 folder*, pick
    the folder with `Omsi.exe`, `maps` and `Vehicles` in it (Steam:
@@ -158,6 +165,7 @@ The documentation is on the website, **https://openomsi.org/**, and in [`docs/`]
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | performance, failed starts, logs, bug reports |
 | [Playing together](docs/MULTIPLAYER.md) | hosting and joining a session |
 | [Android](docs/ANDROID.md) | the mobile version: install, touch controls, building the APK |
+| [iPhone, iPad and Mac app](docs/APPLE.md) | install, copying OMSI 2 onto the device, building |
 | [Virtual reality](docs/VR.md) | OpenXR headsets on Windows |
 | [Dedicated server](docs/SERVER.md) | hosting a multiplayer session without a window |
 | [Modding](docs/MODDING.md) | what openOMSI allows beyond OMSI 2: more lights, larger textures, additions OMSI 2 ignores |
@@ -202,14 +210,13 @@ openOMSI/
 │                  formats, scripts, simulation, renderer, sound, network, plugins, launcher data)
 ├── launcher/      the launcher window (Tauri; web UI in launcher/ui)
 ├── android/       the Android app wrapper
-├── apple/         the iPhone, iPad and Mac app wrapper (SwiftUI, not released yet)
+├── apple/         the iPhone, iPad and Mac app wrapper (SwiftUI)
 ├── services/      the "playing now" counter
 ├── tools/         omsi-check (format coverage), avatar and ambience pack builders, voice chat plugin
 ├── scripts/       build scripts for every platform, version.sh, release notes
 ├── assets/        fonts, icons, logos
 ├── docker/        container images of the dedicated server
 ├── docs/          documentation (also published on the website)
-├── site/          the website
 ├── release/       health.json: released versions known to be broken
 └── VERSION        MAJOR.MINOR of the next release
 ```
@@ -257,6 +264,9 @@ Questions, screenshots and mods are on [Discord](https://discord.gg/openomsi). R
 Some ideas and fixes in openOMSI date back to the public work of
 [neoOMSI](https://github.com/neoOMSI/neoOMSI): their reports and pull requests pointed at
 bugs and features that we then implemented in our own code. Thank you.
+
+Multiplayer relay [hosted on CubePath](https://cubepath.com/?utm_source=openomsi&utm_medium=referral&utm_campaign=opensource):<br>
+<a href="https://cubepath.com/?utm_source=openomsi&utm_medium=referral&utm_campaign=opensource"><img alt="CubePath" src="https://cdn.cubepath.com/img/uploads/c4a0164f-d147-4789-a6e2-018661a3f5d2.png" width="110"></a>
 
 ## License
 

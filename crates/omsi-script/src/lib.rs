@@ -9,6 +9,7 @@
 pub mod compat;
 pub mod compile;
 pub mod constfile;
+pub mod still;
 pub mod sysvar;
 pub mod vm;
 

@@ -943,6 +943,27 @@ fn the_same_copy_here_is_known_without_fetching() {
     assert!(local_copy(&root, &format!("v1-{}", "2".repeat(64)), bus, &paint).is_err());
 }
 
+/// Another version of a bus that is kept back (`guard`) never comes: this machine's copy of it
+/// is drawn at once. A free bus is still asked for by its content.
+#[test]
+fn a_bus_nobody_sends_is_drawn_from_the_other_version_here() {
+    let root = temp("kept-here");
+    for name in ["KeptHere", "FreeHere"] {
+        let dir = root.join("Vehicles").join(name);
+        std::fs::create_dir_all(dir.join("model")).unwrap();
+        std::fs::write(dir.join("b.bus"), "[model]\nmodel\\model.cfg\n").unwrap();
+        std::fs::write(dir.join("model/model.cfg"), "").unwrap();
+    }
+    std::fs::write(root.join("Vehicles/KeptHere/openomsi-noshare.txt"), "").unwrap();
+    omsi_cfg::add_content_root(root.clone());
+    let theirs = format!("v1-{}", "3".repeat(64));
+    let got = local_copy(&root, &theirs, "Vehicles/KeptHere/b.bus", "Their paint");
+    assert!(got.is_ok_and(|p| p.ends_with("Vehicles/KeptHere/b.bus")));
+    let free = local_copy(&root, &theirs, "Vehicles/FreeHere/b.bus", "Their paint");
+    assert_eq!(free, Err("the copy here is another version".to_string()));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn the_same_bytes_refused_under_another_name_do_not_cost_a_bus_its_own_file() {
     let store = temp("poison");
@@ -1003,6 +1024,9 @@ fn putting_a_file_together_waits_for_room_in_the_transfers_budget() {
         });
         assert_eq!(kept.put_piece_sent(&e, 0, &data), Ok(true));
     });
+    // (not served before its bus is kept; once it is, the file put together is the one sent)
+    assert!(kept.blob(&e.sha256).is_none());
+    kept.serve_for_test(&e);
     assert_eq!(kept.blob(&e.sha256).as_deref(), Some(&data[..]));
     assert!(kept.missing_pieces(&e).is_empty());
     assert_eq!(transfers().held(), 0);
@@ -1186,6 +1210,41 @@ fn a_bus_that_does_not_come_is_stood_in_for_until_it_does() {
     }
 }
 
+/// The Online menu's Retry bus sync (#4386): a bus given up is asked for again at once, from
+/// no failures; one settled for the session, one on its way and one here are left alone.
+#[test]
+fn retrying_asks_again_for_the_buses_that_could_not_be_had() {
+    use crate::mods::failure::Failure;
+    let v = Viewer::default();
+    let bad = "v1-retry-test-given-up";
+    for _ in 0..GIVE_UP {
+        v.set(bad, Wanted::Failed(Failure::from("bad list")));
+    }
+    let lost = "v1-retry-test-lost-a-moment-ago";
+    v.set(
+        lost,
+        Wanted::Failed(Failure::ConnectionLost("closed".into())),
+    );
+    let own = "v1-retry-test-own-buses-only";
+    v.set(own, Wanted::Failed(Failure::OwnBusesOnly));
+    let (on_its_way, here) = ("v1-retry-test-pending", "v1-retry-test-here");
+    v.set(on_its_way, Wanted::Pending(1, 2));
+    v.set(here, Wanted::Mounted(PathBuf::from("/data/x/b.bus")));
+    assert!(
+        !v.retry_due(bad) && !v.retry_due(lost),
+        "not before the button"
+    );
+    assert_eq!(v.retry_failed(), 2);
+    assert!(v.retry_due(bad), "given up, asked for again");
+    assert!(v.retry_due(lost), "asked for again at once");
+    assert!(!v.retry_due(own), "settled for the session");
+    assert_eq!(v.status(on_its_way), Some(Wanted::Pending(1, 2)));
+    assert!(v.ready(here));
+    // failing once more after the button is the first failure again, not given up
+    v.set(bad, Wanted::Failed(Failure::from("bad list")));
+    assert!(!v.hopeless(bad));
+}
+
 /// A bus whose files to fetch take more than a bus may (`MAX_BUS_DOWNLOAD`) is not fetched -
 /// any announced bus was downloaded, however large - and nothing of it is kept: another bus
 /// stands in for it as for one that cannot be had.
@@ -1217,5 +1276,39 @@ fn a_bus_too_large_to_fetch_is_not_fetched() {
     let why = Viewer::default().fetch(&fp).unwrap_err();
     assert!(why.to_string().contains("more than a bus may"), "{why}");
     assert!(manifest(&fp).is_none(), "nothing of it kept");
+    let _ = std::fs::remove_dir_all(&store);
+}
+
+#[test]
+fn files_served_last_are_let_go_once_nobody_asks_for_them() {
+    let store = temp("served-idle");
+    let kept = Buses::default();
+    kept.open_in(&store).unwrap();
+    let (a, b) = (vec![1u8; 3000], vec![2u8; 5000]);
+    let (ea, eb) = (
+        entry("Vehicles/Idle/a.dat", &a),
+        entry("Vehicles/Idle/b.dat", &b),
+    );
+    kept.put(&ea, &a).unwrap();
+    kept.put(&eb, &b).unwrap();
+    // (served once their bus is kept)
+    kept.serve_for_test(&ea);
+    kept.serve_for_test(&eb);
+    assert_eq!(kept.served(&ea.sha256).as_deref(), Some(&a));
+    assert_eq!(kept.served(&eb.sha256).as_deref(), Some(&b));
+    // (asked for a moment ago: held)
+    assert_eq!(
+        kept.forget_served(std::time::Duration::from_secs(3600)),
+        (0, 0)
+    );
+    // (nobody asks any more: let go, both, with their bytes)
+    assert_eq!(kept.forget_served(std::time::Duration::ZERO), (2, 8000));
+    assert_eq!(
+        kept.forget_served(std::time::Duration::ZERO),
+        (0, 0),
+        "nothing is left to let go"
+    );
+    // (and a file asked for again is read from the store again)
+    assert_eq!(kept.served(&ea.sha256).as_deref(), Some(&a));
     let _ = std::fs::remove_dir_all(&store);
 }

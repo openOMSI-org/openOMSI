@@ -1,0 +1,34 @@
+# Labels a pull request by what it is (fix, feature, ...) and by what its description has or
+# lacks: screenshots, the performance table, the template's sections. The rules are in
+# .github/scripts/pr_labels.py. It runs from main through workflow_run, so it can label a pull
+# request from a fork without running the fork's code. Started by hand it labels every open one.
+name: PR labels
+
+on:
+  workflow_run:
+    workflows: [PR description]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: pr-labels-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_BRANCH: ${{ github.event.workflow_run && format('{0}:{1}', github.event.workflow_run.head_repository.owner.login, github.event.workflow_run.head_branch) || '' }}
+          PR_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python3 .github/scripts/pr_labels.py

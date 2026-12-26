@@ -68,39 +68,15 @@ fn way_search(
 ) -> Option<(Vec<usize>, usize)> {
     use std::cmp::Ordering;
     use std::collections::BinaryHeap;
-    // the lane under the bus going its way; else (a depot, a car park, the grass) the
-    // nearest street lane that does not point back at the bus, else any near
-    let cands: Vec<(usize, f64, f64, f32)> = lanes_near(net, bus.truncate(), 90.0)
-        .into_iter()
-        .filter_map(|i| {
-            let l = net.lanes.get(i)?;
-            if l.kind != LaneKind::Street {
-                return None;
-            }
-            let (s, d) = l.nearest_point(bus)?;
-            let (_, h) = l.at(s);
-            Some((i, d, angle_diff(heading, h as f64).abs(), s))
-        })
-        .collect();
-    let pick = |max_d: f64, max_a: f64| {
-        cands
-            .iter()
-            .filter(|c| c.1 < max_d && c.2 < max_a)
-            .min_by(|a, b| (a.1 + a.2 * 0.1).total_cmp(&(b.1 + b.2 * 0.1)))
-            .copied()
-    };
-    let start = pick(14.0, 70.0)
-        .or_else(|| pick(80.0, 100.0))
-        .or_else(|| pick(80.0, 181.0));
+    let start = start_lane(net, bus, heading);
     if omsi_cfg::flags::OMSI_DEBUG_NAV.is_set() {
         log::info!(
-            "navigator: way search from {:?} ({} street lanes within 90 m) to {} route lanes",
+            "navigator: way search from {:?} to {} route lanes",
             start.map(|s| s.0),
-            cands.len(),
             ahead.len()
         );
     }
-    let (start, _, _, s0) = start?;
+    let (start, s0) = start?;
     let window = &ahead[..ahead.len().min(400)];
     // the route still to drive from each lane of it (s)
     let mut to_go = vec![0.0f32; window.len() + 1];
@@ -222,6 +198,164 @@ fn way_search(
         }
     }
     Some((out, k))
+}
+
+/// Distance to the stop along the road, including the rest of the route after joining it.
+pub fn duty_entry_distance(
+    net: &Network,
+    from: DVec3,
+    heading: f64,
+    route: &[usize],
+    stop_s: f32,
+) -> Option<f64> {
+    use std::{cmp::Ordering, collections::BinaryHeap};
+
+    let (&last, route_before_stop) = route.split_last()?;
+    // A lane can occur repeatedly. Keep its shortest valid suffix before the final
+    // occurrence separately: the final stop itself may be behind the point of entry.
+    let mut suffix = HashMap::new();
+    let mut metres = f64::from(stop_s);
+    for &lane in route_before_stop.iter().rev() {
+        metres += f64::from(net.lanes[lane].length());
+        suffix.entry(lane).or_insert(metres);
+    }
+    let remaining = |id, s: f32| {
+        if id == last && s <= stop_s + 1.0 {
+            Some(f64::from((stop_s - s).max(0.0)))
+        } else {
+            suffix.get(&id).map(|total| total - f64::from(s))
+        }
+    };
+
+    let mut aligned = None;
+    let mut nearest = None;
+    for id in lanes_near(net, from.truncate(), 6.0) {
+        let lane = &net.lanes[id];
+        if lane.kind != LaneKind::Street {
+            continue;
+        }
+        let Some((s, distance)) = lane.nearest_point(from) else {
+            continue;
+        };
+        if distance >= 6.0 {
+            continue;
+        }
+        if angle_diff(heading, f64::from(lane.at(s).1)).abs() < 70.0
+            && aligned.is_none_or(|(d, _, _)| distance < d)
+        {
+            aligned = Some((distance, id, s));
+        }
+        if nearest.is_none_or(|(d, _, _)| distance < d) {
+            nearest = Some((distance, id, s));
+        }
+    }
+    // A nearby aligned lane wins. Without one, trust the nearest lane's
+    // geometry even if the map's entry object points across the road.
+    let nearby = aligned.or(nearest).map(|(_, id, s)| (id, s));
+    if let Some(distance) = nearby.and_then(|(id, s)| remaining(id, s)) {
+        return Some(distance);
+    }
+
+    #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+    enum Arrival {
+        Entry,
+        Beginning,
+        Beside,
+    }
+
+    #[derive(PartialEq)]
+    struct Node(f64, usize, Arrival);
+    impl Eq for Node {}
+    impl Ord for Node {
+        fn cmp(&self, other: &Self) -> Ordering {
+            other.0.total_cmp(&self.0)
+        }
+    }
+    impl PartialOrd for Node {
+        fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+            Some(self.cmp(other))
+        }
+    }
+
+    let (start, start_s) = nearby.or_else(|| start_lane(net, from, heading))?;
+    let mut heap = BinaryHeap::from([Node(0.0, start, Arrival::Entry)]);
+    let mut dist: HashMap<_, _> = HashMap::from([((start, Arrival::Entry), 0.0)]);
+    let mut best = f64::INFINITY;
+    while let Some(Node(cost, id, arrival)) = heap.pop() {
+        if cost >= best || cost > 40_000.0 {
+            break;
+        }
+        if cost > dist[&(id, arrival)] {
+            continue;
+        }
+        let lane = &net.lanes[id];
+        let s = match arrival {
+            Arrival::Entry => start_s,
+            Arrival::Beginning => 0.0,
+            Arrival::Beside => lane.length() * 0.5,
+        };
+        if let Some(rest) = remaining(id, s) {
+            best = best.min(cost + rest);
+        }
+
+        let through = f64::from((lane.length() - s).max(0.0));
+        let mut visit = |next, arrival, cost| {
+            let old = dist.entry((next, arrival)).or_insert(f64::INFINITY);
+            if cost < *old {
+                *old = cost;
+                heap.push(Node(cost, next, arrival));
+            }
+        };
+        for &next in &lane.next {
+            if net.lanes[next].kind == LaneKind::Street {
+                visit(next, Arrival::Beginning, cost + through);
+            }
+        }
+        for next in [lane.left, lane.right].into_iter().flatten() {
+            let next_lane = &net.lanes[next];
+            if next_lane.kind == LaneKind::Street
+                && angle_diff(
+                    f64::from(next_lane.start_heading()),
+                    f64::from(lane.start_heading()),
+                )
+                .abs()
+                    <= 30.0
+            {
+                // Approximate the lane change halfway through the remaining lane.
+                visit(next, Arrival::Beside, cost + through * 0.5);
+            }
+        }
+    }
+    best.is_finite().then_some(best)
+}
+
+fn start_lane(net: &Network, bus: DVec3, heading: f64) -> Option<(usize, f32)> {
+    // the lane under the bus going its way; else (a depot, a car park, the grass) the
+    // nearest street lane that does not point back at the bus, else any near
+    let cands: Vec<(usize, f64, f64, f32)> = lanes_near(net, bus.truncate(), 90.0)
+        .into_iter()
+        .filter_map(|i| {
+            let l = net.lanes.get(i)?;
+            if l.kind != LaneKind::Street {
+                return None;
+            }
+            let (s, d) = l.nearest_point(bus)?;
+            let (_, h) = l.at(s);
+            Some((i, d, angle_diff(heading, h as f64).abs(), s))
+        })
+        .collect();
+    let pick = |max_d: f64, max_a: f64| {
+        cands
+            .iter()
+            .filter(|c| c.1 < max_d && c.2 < max_a)
+            .min_by(|a, b| (a.1 + a.2 * 0.1).total_cmp(&(b.1 + b.2 * 0.1)))
+            .copied()
+    };
+    let start = pick(14.0, 70.0)
+        .or_else(|| pick(80.0, 100.0))
+        .or_else(|| pick(80.0, 181.0))
+        .map(|(id, _, _, s)| (id, s));
+    start
 }
 
 /// Lanes with a point within `radius` of `c` (by the network's 50 m grid).

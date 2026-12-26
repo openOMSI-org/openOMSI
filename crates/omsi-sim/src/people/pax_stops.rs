@@ -84,10 +84,14 @@ impl PeopleSim {
                     None => p.bus == Some(b.id),
                 }
             })
+            // (a bus on its break comes after every other: nobody signals to it, #5006)
             .min_by(|a, b| {
-                (a.pos - self.people[i].position)
-                    .length_squared()
-                    .total_cmp(&(b.pos - self.people[i].position).length_squared())
+                let resting = |b: &BusNow| self.resting_buses.contains(&b.id);
+                resting(a).cmp(&resting(b)).then_with(|| {
+                    (a.pos - self.people[i].position)
+                        .length_squared()
+                        .total_cmp(&(b.pos - self.people[i].position).length_squared())
+                })
             })
             .map(|b| (b.id, b.speed.abs() > 0.08, b.pos))
     }
@@ -134,6 +138,21 @@ impl PeopleSim {
         }
     }
 
+    /// The duty goes on to trip `name` of `departure`. Where the people never saw the trip
+    /// before it end (the bus drove straight to the next trip's stand), it counts as over for
+    /// this frame, so that its riders get off, and this is true: the new trip comes next frame.
+    pub fn end_duty_trip_unseen(&mut self, name: &str, departure: f64) -> bool {
+        match &mut self.duty {
+            Some((trip, next, done @ false))
+                if *next > 0 && (trip.name != name || trip.departure != departure) =>
+            {
+                *done = true;
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// The stops as the buses see them this frame (sub_61f93c / sub_61f238), and the
     /// odometers of the buses.
     pub fn register_buses(&mut self, buses: &[BusNow], dt: f32) -> HashMap<BusId, BusAtStops> {
@@ -144,6 +163,9 @@ impl PeopleSim {
         let mut ids: Vec<i64> = self.stops.keys().copied().collect();
         ids.sort_unstable();
         for bn in buses {
+            if bn.speed.abs() >= 3.0 {
+                self.left_shut.remove(&bn.id);
+            }
             let km = self.odometer.entry(bn.id).or_insert(0.0);
             *km += bn.speed.abs() * dt as f64 / 1000.0;
             let mut reg = BusAtStops::default();

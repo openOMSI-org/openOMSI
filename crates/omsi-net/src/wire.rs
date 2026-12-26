@@ -432,6 +432,9 @@ fn put_tail(w: &mut BitWriter, pose: &Pose) {
     for r in more {
         put_part(w, pose, r);
     }
+    // later still: whether the bus may collide with other players'
+    w.put(1, 1);
+    w.put(pose.collisions as u64, 1);
 }
 
 /// A rear section from where the receiver will put the front (its rounded position).
@@ -515,15 +518,14 @@ fn get_tail(r: &mut BitReader, p: &mut Pose) {
         return;
     }
     let Some(n) = r.get(4) else { return };
-    if p.rear.len() < MAX_REAR_BODY {
+    let n = n as usize;
+    if n > MAX_REAR - MAX_REAR_BODY || (n > 0 && p.rear.len() < MAX_REAR_BODY) {
         return;
     }
-    let more: Option<Vec<PartPose>> = (0..(n as usize).min(MAX_REAR - MAX_REAR_BODY))
-        .map(|_| get_part(r, p))
-        .collect();
-    if let Some(more) = more {
-        p.rear.extend(more);
-    }
+    let more: Option<Vec<PartPose>> = (0..n).map(|_| get_part(r, p)).collect();
+    let Some(more) = more else { return };
+    p.rear.extend(more);
+    p.collisions = r.get(1).unwrap_or(0) == 1 && r.get(1).unwrap_or(0) == 1;
 }
 
 fn put_walker(w: &mut BitWriter, walker: Option<Walker>) {
@@ -792,6 +794,7 @@ mod tests {
         });
         p.sent_ms = 1234;
         p.radio_keyed = true;
+        p.collisions = true;
         let (_, _, q) = decode_state(&encode_state(&p, 3, 0), 3).unwrap();
         // 1/255 now, not the sixteen steps of the 4 bits before the tail
         for (a, b) in q.doors.iter().zip(&p.doors) {
@@ -799,7 +802,11 @@ mod tests {
         }
         let w = q.walker.unwrap();
         assert!((w.course - 100.0).abs() < 0.01 && (w.heading - 10.0).abs() < 0.01);
-        assert!(q.radio_keyed);
+        assert!(q.radio_keyed && q.collisions);
+        // (an older game's state ends before the last two bits)
+        let old = encode_state(&p, 3, 0);
+        let (_, _, q) = decode_state(&old[..old.len() - 1], 3).unwrap();
+        assert!(!q.collisions);
     }
 
     /// The NF6D: its eleven coupled parts all reach the others' games (the first three were
@@ -817,6 +824,7 @@ mod tests {
             .collect();
         let (_, _, q) = decode_state(&encode_state(&p, 3, 0), 3).unwrap();
         assert_eq!(q.rear.len(), 11);
+        assert!(!q.collisions);
         for (a, b) in q.rear.iter().zip(&p.rear) {
             assert!(
                 (a.x - b.x).abs() < 0.011 && (a.y - b.y).abs() < 0.011,

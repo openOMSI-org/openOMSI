@@ -16,6 +16,7 @@ use super::store::Store;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
 struct Vehicles {
@@ -59,8 +60,9 @@ pub(in crate::mods) struct Buses {
     /// None before the store is opened (`open`).
     kept: Mutex<Option<Vehicles>>,
     /// The files served last, unsealed (`served`): a file asked for piece by piece is opened
-    /// once, not once a piece. At most `SERVED_BYTES` of them.
-    served_last: Mutex<VecDeque<(String, Arc<Vec<u8>>)>>,
+    /// once, not once a piece. At most `SERVED_BYTES` of them, each with when it was last
+    /// asked for (`forget_served`).
+    served_last: Mutex<VecDeque<(String, Arc<Vec<u8>>, std::time::Instant)>>,
     /// One file is opened at a time to be served (`served`).
     opening: Mutex<()>,
     /// One file at a time is put together from its pieces (`finish`).
@@ -80,6 +82,12 @@ pub(in crate::mods) struct Buses {
     /// Files an upload under way holds (by SHA-256, how many uploads): a collection passes
     /// them by (`lease`).
     leases: Mutex<HashMap<String, u32>>,
+    /// The buses the store was opened with are not checked yet (`purge_kept_back`): set before
+    /// an opened store is seen, cleared once the check removed what it keeps back. Nothing
+    /// kept is served meanwhile (`vetted`).
+    unvetted: AtomicBool,
+    /// The check is under way (one at a time).
+    vetting: AtomicBool,
 }
 
 impl Default for Buses {
@@ -96,6 +104,8 @@ impl Default for Buses {
             recompressing: Mutex::default(),
             keep: Mutex::new(KEEP),
             leases: Mutex::default(),
+            unvetted: AtomicBool::new(false),
+            vetting: AtomicBool::new(false),
         }
     }
 }
@@ -144,8 +154,41 @@ pub use room::*;
 pub use viewer::SharedFonts;
 pub(crate) use viewer::*;
 
+/// What the player's Retry bus sync started (#4386).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Retried {
+    /// Other players' buses that could not be had, asked for again.
+    pub downloads: usize,
+    /// Our own bus is offered to the host again (or is on its way to it already).
+    pub upload: bool,
+}
+
+/// The Online menu's Retry bus sync (#4386): the other players' buses that could not be had
+/// are asked for again, going on with the pieces already here, and our own bus is offered to
+/// the host again. Nothing under way is started twice; the session goes on.
+pub fn retry_sync() -> Retried {
+    Retried {
+        downloads: retry_failed(),
+        upload: crate::mods::upload::retry_upload(),
+    }
+}
+
+/// The files a server keeps of what it served last: how many, and their bytes (its memory
+/// report, `kept::served`).
+pub fn served_files_held() -> (usize, usize) {
+    kept::served_held()
+}
+
 #[cfg(test)]
 pub(super) fn open_for_test(dir: &Path) {
+    buses().open_in(dir).unwrap();
+    // (a test's store is as the current version keeps it: checked)
+    buses().unvetted.store(false, Ordering::SeqCst);
+}
+
+/// The store opened as an upgraded server opens it: what it kept before is not checked yet.
+#[cfg(test)]
+pub(super) fn open_unvetted_for_test(dir: &Path) {
     buses().open_in(dir).unwrap();
 }
 

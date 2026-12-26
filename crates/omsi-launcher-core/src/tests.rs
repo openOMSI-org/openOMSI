@@ -45,6 +45,7 @@ fn the_games_options_survive_a_save() {
         ("remote_cockpit", json!(true)),
         ("remote_cockpit_port", json!(9000)),
         ("voice_enabled", json!(true)),
+        ("share_my_bus", json!(false)),
         ("voice_mode", json!("open")),
         ("voice_range", json!(120)),
         ("voice_mic_gain", json!(2.0)),
@@ -56,8 +57,10 @@ fn the_games_options_survive_a_save() {
         ("ff_enabled", json!(false)),
         ("head_tracking", json!(true)),
         ("collision_objects", json!(false)),
-        ("realistic_road_physics", json!(true)),
         ("realistic_damage", json!(false)),
+        ("damage_lamps", json!(false)),
+        ("damage_steering", json!(false)),
+        ("damage_engine", json!(false)),
         ("driver_like_omsi", json!(true)),
         ("led_mips", json!(2.5)),
         ("led_glow", json!(11)),
@@ -68,6 +71,7 @@ fn the_games_options_survive_a_save() {
         ("mouse_pedal_strength", json!(1.75)),
         ("head_idle", json!(0.35)),
         ("head_idle_pace", json!(1.5)),
+        ("cab_wheel_shake", json!(1.2)),
         ("seat_y", json!(-0.1)),
         ("seat_pitch_deg", json!(8.0)),
     ] {
@@ -97,6 +101,7 @@ fn the_games_options_survive_a_save() {
         "remote_cockpit",
         "remote_cockpit_port",
         "voice_enabled",
+        "share_my_bus",
         "voice_mode",
         "voice_range",
         "voice_mic_gain",
@@ -108,8 +113,10 @@ fn the_games_options_survive_a_save() {
         "ff_enabled",
         "head_tracking",
         "collision_objects",
-        "realistic_road_physics",
         "realistic_damage",
+        "damage_lamps",
+        "damage_steering",
+        "damage_engine",
         "driver_like_omsi",
         "led_mips",
         "led_glow",
@@ -120,6 +127,7 @@ fn the_games_options_survive_a_save() {
         "mouse_pedal_strength",
         "head_idle",
         "head_idle_pace",
+        "cab_wheel_shake",
         "seat_y",
         "seat_pitch_deg",
     ] {
@@ -139,6 +147,8 @@ fn the_games_options_survive_a_save() {
     assert!(settings_from_text(None)["launcher_rest"].as_bool().unwrap());
     // voice chat is off until switched on
     assert!(!settings_from_text(None)["voice_enabled"].as_bool().unwrap());
+    // our bus is shared unless the player turns it off
+    assert!(settings_from_text(None)["share_my_bus"].as_bool().unwrap());
     assert_eq!(
         settings_from_text(Some("voice_chat=1\n"))["voice_enabled"],
         json!(false)
@@ -167,6 +177,40 @@ fn the_games_options_survive_a_save() {
     assert_eq!(
         settings_from_text(Some(&saved))["discord_app_id"],
         json!("123456")
+    );
+}
+
+#[test]
+fn player_traffic_schedule_settings_round_trip_and_are_bounded() {
+    let mut settings = settings_from_text(None);
+    for (key, value) in [
+        ("ai_traffic_00", 75),
+        ("ai_traffic_06", 150),
+        ("ai_traffic_09", 200),
+        ("ai_traffic_15", 125),
+        ("ai_traffic_18", 50),
+    ] {
+        settings[key] = json!(value);
+    }
+
+    let saved = settings_to_text(&settings, None);
+    let loaded = settings_from_text(Some(&saved));
+    for (key, value) in [
+        ("ai_traffic_00", 75),
+        ("ai_traffic_06", 150),
+        ("ai_traffic_09", 200),
+        ("ai_traffic_15", 125),
+        ("ai_traffic_18", 50),
+    ] {
+        assert_eq!(loaded[key], json!(value));
+    }
+    assert_eq!(
+        settings_from_text(Some("ai_traffic_06=900\n"))["ai_traffic_06"],
+        json!(300)
+    );
+    assert_eq!(
+        settings_from_text(Some("ai_traffic_06=invalid\n"))["ai_traffic_06"],
+        json!(100)
     );
 }
 
@@ -1190,7 +1234,6 @@ fn the_doors_the_passengers_board_at_are_kept_in_the_settings_file() {
 }
 
 #[test]
-#[test]
 fn whether_the_ibis_follows_the_stops_is_kept_in_the_settings_file() {
     // (#2267) off by default - the driver presses the IBIS's "next stop" key, as in OMSI.
     let fresh = super::settings_from_text(None);
@@ -1207,6 +1250,25 @@ fn whether_the_ibis_follows_the_stops_is_kept_in_the_settings_file() {
         super::settings_to_text(&off, None)
             .lines()
             .any(|l| l.trim() == "ibis_auto_stop=0")
+    );
+}
+
+#[test]
+fn whether_the_ai_drives_through_parked_cars_is_kept_in_the_settings_file() {
+    // off by default: the AI stops behind a car standing in its lane and goes round it
+    let fresh = super::settings_from_text(None);
+    assert_eq!(fresh["ai_drive_through_parked"], serde_json::json!(false));
+    assert!(
+        super::settings_to_text(&fresh, None)
+            .lines()
+            .any(|l| l.trim() == "ai_drive_through_parked=0")
+    );
+    let on = super::settings_from_text(Some("ai_drive_through_parked=1\n"));
+    assert_eq!(on["ai_drive_through_parked"], serde_json::json!(true));
+    assert!(
+        super::settings_to_text(&on, None)
+            .lines()
+            .any(|l| l.trim() == "ai_drive_through_parked=1")
     );
 }
 
@@ -1318,6 +1380,16 @@ fn whether_the_stops_passengers_wait_for_a_standing_bus_is_kept_in_the_settings_
             .lines()
             .any(|l| l.trim() == "pax_board_when_stopped=0")
     );
+    // (#4331) standing still is enough: off by default, kept both ways, read by the game
+    assert_eq!(fresh["pax_board_at_standstill"], serde_json::json!(false));
+    let still = super::settings_from_text(Some("pax_board_at_standstill=1\n"));
+    assert_eq!(still["pax_board_at_standstill"], serde_json::json!(true));
+    let text = super::settings_to_text(&still, None);
+    assert!(
+        text.lines()
+            .any(|l| l.trim() == "pax_board_at_standstill=1"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -1349,5 +1421,41 @@ fn the_maps_own_passenger_numbers_reach_the_world_through_the_settings_file() {
                 .lines()
                 .any(|l| l.trim() == "pax_stop_numbers_exact=0")
         );
+    }
+}
+
+#[test]
+fn metar_sun_sync_survives_saving_settings() {
+    let mut values = settings_from_text(None);
+    assert_eq!(values["metar_sun_sync"], json!(false));
+    values["metar_sun_sync"] = json!(true);
+    let enabled = settings_to_text(&values, None);
+    let mut values = settings_from_text(Some(&enabled));
+    assert_eq!(values["metar_sun_sync"], json!(true));
+
+    values["metar_sun_sync"] = json!(false);
+    let disabled = settings_to_text(&values, Some(&enabled));
+    assert!(disabled.lines().any(|line| line == "metar_sun_sync=0"));
+    assert_eq!(
+        settings_from_text(Some(&disabled))["metar_sun_sync"],
+        json!(false)
+    );
+}
+
+#[test]
+fn the_added_switches_keep_their_defaults_and_read_as_switches() {
+    let d = settings_from_text(None);
+    let defaults = [
+        ("ssao_cheap", false),
+        ("share_my_bus", true),
+        ("sun_glow", true),
+        ("bench_log", false),
+    ];
+    for (key, on) in defaults {
+        assert_eq!(d[key], json!(on), "{key} default");
+        let flipped = settings_from_text(Some(&format!("{key}={}\n", if on { 0 } else { 1 })));
+        assert_eq!(flipped[key], json!(!on), "{key} read from the text");
+        let back = settings_from_text(Some(&settings_to_text(&flipped, None)));
+        assert_eq!(back[key], json!(!on), "{key} written and read back");
     }
 }

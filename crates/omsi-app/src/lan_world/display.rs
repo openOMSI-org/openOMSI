@@ -47,12 +47,20 @@ pub(crate) fn car_display(v: &omsi_sim::VehicleInstance) -> (String, String) {
     (line, format!("#{target}"))
 }
 
+/// Whether the host's bus of `meta` shows a destination our copy is to show too. A random
+/// traffic bus's service trip has no line, only its depot (`crate::traffic`'s `bus_hof`).
+pub(crate) fn names_a_destination(meta: &omsi_net::traffic_table::Meta) -> bool {
+    (!meta.line.is_empty() || !meta.hof.is_empty())
+        && meta.destination.starts_with('#')
+        && meta.destination != "#-1"
+}
+
 /// A host's timetable bus on our copy of it: line `line` and destination `destination`,
 /// the row of the depot file [`car_display`] names (`#<row>`) - that row itself. Looked up
 /// again by the row's sign text, it was the first row with that text anywhere on its sign:
 /// Spandau's buses to U Ruhleben (282) showed Machandelweg (194), whose second line reads
 /// RUHLEBEN.
-pub(super) fn show_car_destination(
+pub(crate) fn show_car_destination(
     v: &mut omsi_sim::VehicleInstance,
     hof: Option<&omsi_vehicle::Hof>,
     line: &str,

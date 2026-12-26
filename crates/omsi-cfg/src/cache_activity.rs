@@ -32,7 +32,8 @@ impl Drop for Game {
             return;
         };
         use crate::cache_budget::{self, Kind};
-        cache_budget::trim(&self.base.join("cache"), Kind::Local, self.limits.0);
+        let cache = crate::folders::cache_of(&self.base);
+        cache_budget::trim(&cache, Kind::Local, self.limits.0);
         cache_budget::trim(&self.base.join("lan-store"), Kind::ClientLan, self.limits.1);
     }
 }

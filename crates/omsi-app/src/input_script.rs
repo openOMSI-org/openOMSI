@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod commands;
+
 // (moved to `app_impl` with the methods they serve; kept reachable at their old path)
 pub(crate) use crate::app_impl::{
     cab_look_yaw, chase_orbit_step, ease_look, gate_gear_var, look_key_is, look_key_of, on_server,
@@ -39,6 +41,20 @@ impl App {
     }
 
     /// Whether a key press is the chord now bound to one of our own shortcuts (#930).
+    /// Is this key keyboard.cfg's `view_set_schedule` (with these modifiers)? It did the
+    /// timetable already then (`game_action`).
+    fn schedule_key(&self, code: KeyCode, shift: bool, ctrl: bool, alt: bool) -> bool {
+        let Some(scan) = keys::dik_code(code) else {
+            return false;
+        };
+        let chord = omsi_content::input::chord(shift, ctrl, alt);
+        self.input.game_keys.iter().any(|b| {
+            b.action.eq_ignore_ascii_case("view_set_schedule")
+                && b.scan_code == scan
+                && b.chord() == chord
+        })
+    }
+
     pub(crate) fn shortcut_hit(
         &self,
         id: &str,
@@ -88,7 +104,7 @@ impl App {
             return;
         }
         // the developer tools: Ctrl+Shift+D, and their text fields' keys
-        if self.devtools_key(code, pressed, repeat) {
+        if self.replay_key(code, pressed, repeat) || self.devtools_key(code, pressed, repeat) {
             return;
         }
         // The mirror panels (see mirror_hud.rs): Ctrl+M shows or hides them, Ctrl+Shift+M
@@ -637,18 +653,16 @@ impl App {
             if let Some(scan) = keys::dik_code(code).filter(|_| !ours && !flying && !mirror_aim) {
                 // (a Shift, Ctrl or Alt key is also OMSI's "both sides" code: the stock file has
                 // the quick menu on "Alt (both)"; a tap of one opens it, see `alt_tap`, #2392)
-                let action = self
-                    .input
-                    .game_keys
-                    .iter()
-                    .find(|b| {
+                // (every [game] action the key has, as all of a bus key's do: two on one key
+                // did only the first, #1686)
+                let actions =
+                    omsi_input::actions::key_actions(self.input.game_keys.iter().filter(|b| {
                         binding_is_key(b, code, scan, m)
                             && !b.action.starts_with("vr_")
                             && !(keys::both_code(code).is_some()
                                 && b.action.eq_ignore_ascii_case("open_menue"))
                             && !(plain_arrow && b.action.starts_with("view_interiorcam_"))
-                    })
-                    .map(|b| b.action.clone());
+                    }));
                 // (a key bound in [game] and in [vehicles] does both, as in Omsi.exe: the
                 // parking brake put on Space, the stock view_reset_all_directions key,
                 // reset the view and never reached the bus - #745)
@@ -657,7 +671,7 @@ impl App {
                     .as_ref()
                     .is_some_and(|p| p.bindings.iter().any(|b| binding_is_key(b, code, scan, m)));
                 log::debug!(
-                    "key {code:?} (DIK {scan}, chord {m}): [game] {action:?}, a key of the bus too: {vehicle_too}; [game] keys on it: {:?}",
+                    "key {code:?} (DIK {scan}, chord {m}): [game] {actions:?}, a key of the bus too: {vehicle_too}; [game] keys on it: {:?}",
                     self.input
                         .game_keys
                         .iter()
@@ -667,7 +681,7 @@ impl App {
                 // OMSI's `exit` (Ctrl+Q, or what the player put it on): the game ends as
                 // the menu's Quit ends it. It was no action here at all, so the key did
                 // nothing (#817)
-                if action.as_deref() == Some("exit") {
+                if actions.iter().any(|a| a == "exit") {
                     self.finish_vr_nav_edit();
                     self.menus.game_menu = None;
                     self.finish_session();
@@ -676,13 +690,15 @@ impl App {
                     }
                     return true;
                 }
-                if let Some(a) = action {
+                let mut used = false;
+                for a in &actions {
                     if a.eq_ignore_ascii_case("headlight_flash") {
                         self.input.headlight_flash_scan = Some(scan);
                     }
-                    if self.game_action_pressed(&a, true) && !vehicle_too {
-                        return true;
-                    }
+                    used |= self.game_action_pressed(a, true);
+                }
+                if used && !vehicle_too {
+                    return true;
                 }
             }
         }
@@ -832,17 +848,17 @@ impl App {
                     return true;
                 }
                 // OMSI's `view_set_schedule` (Insert: 210 / 1, the key's state every frame),
-                // only where keyboard.cfg has no entry for it: an entry is the player's
-                // binding, handled above, and one with scan code 0 is unbound - Insert opened
-                // the timetable all the same (#1245)
-                _ if bound!("timetable")
-                    && !self
-                        .input
-                        .game_keys
-                        .iter()
-                        .any(|b| b.action.eq_ignore_ascii_case("view_set_schedule")) =>
-                {
-                    self.menus.timetable = !self.menus.timetable;
+                // only where keyboard.cfg has no entry for it on this key: an entry is the
+                // player's binding, handled above (the window and the bus's timetable camera),
+                // and one with scan code 0 is unbound - Insert opened the timetable all the
+                // same (#1245). On a key of its own the window alone, the camera stays (#3115).
+                _ if bound!("timetable") && !self.schedule_key(code, shift_now, ctrl, alt) => {
+                    self.game_action("timetable");
+                    return true;
+                }
+                // (#3115) the bus's timetable camera alone, the window as it is
+                _ if bound!("timetable_camera") => {
+                    self.game_action("timetable_camera");
                     return true;
                 }
                 _ => {}
@@ -915,6 +931,14 @@ impl App {
                     }
                 }
             }
+            // (#3719) a coin or note by its value, in the map's money
+            let change = (omsi_input::shortcuts::SHORTCUTS.iter())
+                .filter(|s| s.id.starts_with("give_change_"))
+                .find(|s| bound!(s.id))
+                .and_then(|s| omsi_input::shortcuts::change_value(s.id));
+            let (cabin, wave) = (bound!("cabin_temperature"), bound!("wave"));
+            let (replay, autopilot) = (bound!("replay"), bound!("autopilot"));
+            self.shortcut_services(change, cabin, wave, replay, autopilot);
             // I by default: every saloon light circuit of the bus at once (OMSI has a
             // key for each: 7, 8, 9 - see Player::toggle_saloon_lights).
             if self.view != "free"
@@ -940,30 +964,16 @@ impl App {
                 _ if bound!("view_outside")
                     && self.input.key_left_free(code, "view_set_outside") =>
                 {
-                    self.view = "outside".into()
+                    self.game_action("view_set_outside");
                 }
+                _ if bound!("view_cinematic") && free!() => drop(self.game_action("view_cinema")),
                 _ if bound!("view_free") && self.input.key_left_free(code, "view_set_map") => {
                     // the free camera starts where the current view is looking
                     self.view = "free".into();
                     self.cam.ego = false;
                 }
                 _ if bound!("service") && free!() => {
-                    // Shift+U: toggle a bus's service state by itself (start a shut
-                    // bus, shut down a running one), and set its IBIS to the current
-                    // duty as the driver would do while putting it into service.
-                    if let Some(p) = self.player.as_mut() {
-                        let mut msg = p.start_up();
-                        if let Some(d) = self.session.duty.as_ref() {
-                            let (trip, stop) = d.trip_for_ibis();
-                            p.set_duty_destination(trip, stop);
-                            // (a plugin leaves the IBIS to the driver: said, so that an
-                            // empty IBIS does not look broken)
-                            if !p.ibis_auto() && p.putting_into_service() {
-                                msg = "Putting the vehicle into service ... A plugin leaves the IBIS for you to type.".to_string();
-                            }
-                        }
-                        self.service_msg = Some((msg, 6.0));
-                    }
+                    self.toggle_service();
                 }
 
                 _ if bound!("pantograph") && free!() => {
@@ -1074,14 +1084,14 @@ impl App {
             let bus_keys = self.view != "free" || self.input.camera_keys_off;
             if bus_keys && !repeat && !shift_held && !(ctrl_alt_held && pressed) {
                 if let Some(a) = fallback_action(code, wasd) {
-                    p.axes.set(a, pressed);
+                    p.engine_key(a, pressed);
                 }
             } else if !pressed {
                 // a driving key let go always lets go: released while Shift was held (or
                 // in the free view) it stayed "pressed", and the wheel went on turning to
                 // full lock until that key was pressed again (#1040, #1050, #1053)
                 if let Some(a) = fallback_action(code, wasd) {
-                    p.axes.set(a, false);
+                    p.engine_key(a, false);
                 }
             }
         }
@@ -1153,17 +1163,17 @@ impl App {
             if pressed { "down" } else { "up" }
         );
         if pressed {
-            let action = self
-                .input
-                .game_keys
-                .iter()
-                .find(|b| b.scan_code == scan && b.matches(m))
-                .map(|b| b.action.clone());
-            if let Some(a) = action {
+            let actions = omsi_input::actions::key_actions(
+                self.input
+                    .game_keys
+                    .iter()
+                    .filter(|b| b.scan_code == scan && b.matches(m)),
+            );
+            for a in &actions {
                 if a.eq_ignore_ascii_case("headlight_flash") {
                     self.input.headlight_flash_scan = Some(scan);
                 }
-                self.game_action_pressed(&a, true);
+                self.game_action_pressed(a, true);
             }
         } else if self.input.headlight_flash_scan == Some(scan) {
             self.release_headlight_flash();
@@ -1276,41 +1286,7 @@ impl App {
                 // `behind [m]`: the bus put that far (25 m) behind the nearest moving AI car
                 // within 400 m, on its heading; negative: ahead of it, facing it (a collision
                 // test, with `cruise`)
-                "behind" => {
-                    let back: f64 = arg.parse().unwrap_or(25.0);
-                    let near = self.player.as_ref().map(|p| p.vehicle.position);
-                    let car = near.zip(self.session.traffic.as_ref()).and_then(|(at, t)| {
-                        t.boxes(at, 400.0)
-                            .into_iter()
-                            .filter(|o| o.mass > 0.0 && o.velocity.length() > 3.0)
-                            .min_by(|a, b| {
-                                (a.center - at.truncate())
-                                    .length()
-                                    .total_cmp(&(b.center - at.truncate()).length())
-                            })
-                    });
-                    match car {
-                        Some(o) => {
-                            // (negative: that far ahead of it, facing it - head on)
-                            let dir = o.velocity.normalize();
-                            let at = o.center - dir * back;
-                            let face = if back < 0.0 { -dir } else { dir };
-                            let heading = face.x.atan2(face.y).to_degrees().rem_euclid(360.0);
-                            log::info!(
-                                "input script: behind the car at ({:.1}, {:.1}) going {:.1} km/h, heading {heading:.1}",
-                                o.center.x,
-                                o.center.y,
-                                o.velocity.length() * 3.6
-                            );
-                            crate::admin::teleport(
-                                self,
-                                glam::DVec3::new(at.x, at.y, (o.z0 + 0.0).max(0.0)),
-                                heading,
-                            );
-                        }
-                        None => log::info!("input script: behind - no moving AI car within 400 m"),
-                    }
-                }
+                "behind" => self.script_behind(arg.parse().unwrap_or(25.0)),
                 // `photo`: into the photo mode (OMSI_PHOTO sets it up)
                 "photo" => self.enter_photo(),
                 // `weather`: the next weather, as the admin menu's "Next weather"
@@ -1327,7 +1303,6 @@ impl App {
                     let (x, y) = self.input.cursor;
                     self.on_cursor(x + dx * scale, y + dy * scale);
                 }
-                // `look yaw,pitch`: turn the head, as a right-drag does
                 // `touch down|move|up x,y[,id]`: a finger (logical pixels), as the phone's
                 // screen gives it to the on-screen controls (OMSI_TOUCH=1 shows them)
                 "touch" => {
@@ -1337,9 +1312,10 @@ impl App {
                     let id = it.next().unwrap_or(0.0) as u64;
                     self.script_touch(event_loop, arg, x * scale, y * scale, id);
                 }
+                // `look yaw,pitch`: turn the head, as a right-drag does
                 "look" => self.cam.look = xy(),
                 // `orbit <m>`: how far the outside camera stands off, as the mouse wheel sets it
-                "orbit" => self.cam.orbit = xy().0.clamp(ORBIT_MIN, ORBIT_MAX),
+                "orbit" => self.cam.orbit = Some(xy().0.clamp(ORBIT_MIN, ORBIT_MAX)),
                 // `set name=value`: put a script variable somewhere (a switch half way)
                 "set" => {
                     if let (Some((k, v)), Some(p)) = (arg.split_once('='), self.player.as_mut()) {
@@ -1354,82 +1330,12 @@ impl App {
                     }
                 }
                 // `wheel <notches>`: the mouse wheel, where the placing and the menu take it
-                "wheel" => {
-                    let n = xy().0;
-                    if self.menus.editor.is_some() && self.menus.game_menu.is_none() {
-                        self.editor_wheel(n);
-                    } else if self.menus.placing.is_some() && self.menus.game_menu.is_none() {
-                        self.placing_wheel(n);
-                    } else if self.menus.game_menu.is_some() {
-                        self.menu_wheel(n);
-                    } else {
-                        self.wheel(n);
-                    }
-                    log::info!(
-                        "input script: wheel {n}: menu line {:?}, chooser {:?}, placing heading {:?}",
-                        self.menus.game_menu,
-                        self.menus.chooser,
-                        self.menus.placing.as_ref().map(|p| p.heading)
-                    );
-                }
+                "wheel" => self.script_wheel(xy().0),
                 // `click`: a left click where the cursor is, through the window's own path;
                 // `click down` / `click up` only press or let go (a drag in between)
-                "click" => {
-                    let (press, release) = (arg != "up", arg != "down");
-                    if self.game_panels_mouse() {
-                        // (on the game's panels as the window's button)
-                        if press {
-                            self.game_panel_click(true);
-                        }
-                        if release {
-                            self.game_panel_click(false);
-                        }
-                    } else if self.menus.placing.is_some() && self.menus.game_menu.is_none() {
-                        self.placing_click();
-                    } else if self.menus.game_menu.is_some()
-                        || self.shell_takes_mouse()
-                        || (self.devtools.is_some() && self.shell.over_ui)
-                    {
-                        // (on the menu as the window's button: its lines, its arrows)
-                        if press {
-                            self.left_button(event_loop, true);
-                        }
-                        if release {
-                            self.left_button(event_loop, false);
-                        }
-                    } else {
-                        if press {
-                            self.on_left(true);
-                        }
-                        if release {
-                            self.on_left(false);
-                        }
-                    }
-                    log::info!(
-                        "input script: click: placing {:?}, placed at {:?}",
-                        self.menus.placing.as_ref().map(|p| (p.at, p.blocked)),
-                        self.session
-                            .placed
-                            .last()
-                            .map(|q| (q.vehicle.position, q.vehicle.heading))
-                    );
-                }
+                "click" => self.script_click(event_loop, arg != "up", arg != "down"),
                 // `both down|up`: both mouse buttons held (OMSI's mouse zoom) or let go
-                "both" => {
-                    if arg == "down" {
-                        self.input.buttons_held = (true, true);
-                        let started = self.start_both_drag();
-                        log::info!("input script: both buttons: zoom drag {started}");
-                    } else {
-                        self.input.buttons_held = (false, false);
-                        self.input.both_drag = None;
-                        log::info!(
-                            "input script: both buttons up: zoom {:?}, orbit {:.1}",
-                            self.cam.view_zoom.get(&self.view),
-                            self.cam.orbit
-                        );
-                    }
-                }
+                "both" => self.script_both_buttons(arg == "down"),
                 // `right down|up`: the right mouse button, through the window's own path
                 "right" => {
                     self.on_right(arg == "down");
@@ -1438,7 +1344,7 @@ impl App {
                         self.input.both_drag.is_some(),
                         self.input.mouse_look,
                         self.cam.view_zoom.get(&self.view),
-                        self.cam.orbit
+                        self.cam.orbit_dist(self.player.as_ref())
                     );
                 }
                 "press" => {
@@ -1496,144 +1402,29 @@ impl App {
                         self.on_key(event_loop, code, false, false);
                     }
                 }
+                "log" if arg == "clock" => self.log_clock(),
                 // `log pose`: where the bus and the camera are, and whether the bus has ground
-                "log" if arg == "clock" => {
-                    let t = self.clock.time;
-                    log::info!(
-                        "input script: clock {:02}:{:02}:{:02} (day {}, sync {})",
-                        (t / 3600.0) as u32,
-                        (t / 60.0) as u32 % 60,
-                        t as u32 % 60,
-                        self.clock.day_of_year,
-                        self.real_time_locked()
-                    );
-                }
-                "log" if arg == "pose" => {
-                    let bus = self.player.as_ref().map(|p| {
-                        (
-                            p.vehicle.position,
-                            p.vehicle
-                                .ground
-                                .as_ref()
-                                .and_then(|g| g(p.vehicle.position.x, p.vehicle.position.y)),
-                        )
-                    });
-                    let tiles = self
-                        .world
-                        .as_ref()
-                        .map(|w| w.loaded_tiles().len())
-                        .unwrap_or(0);
-                    log::info!(
-                        "input script: bus at {:?} (ground {:?}), camera at {:?}, {tiles} tiles loaded",
-                        bus.map(|b| b.0),
-                        bus.and_then(|b| b.1),
-                        self.camera.as_ref().map(|c| c.position)
-                    );
-                    // the camera in the bus's own frame (x right, y forward, z up)
-                    if let (Some(p), Some(c)) = (self.player.as_ref(), self.camera.as_ref()) {
-                        let d = c.position - p.vehicle.position;
-                        let h = p.vehicle.heading.to_radians();
-                        let (fwd, right) = (
-                            glam::DVec2::new(h.sin(), h.cos()),
-                            glam::DVec2::new(h.cos(), -h.sin()),
-                        );
-                        log::info!(
-                            "input script: view {} camera in the bus ({:.2}, {:.2}, {:.2}), on foot {:?}",
-                            self.view,
-                            d.truncate().dot(right),
-                            d.truncate().dot(fwd),
-                            d.z,
-                            self.session.on_foot.as_ref().map(|f| f.pos)
-                        );
-                    }
-                }
+                "log" if arg == "pose" => self.log_pose(),
                 // `log mouse`: the mouse steering's state
-                "log" if arg == "mouse" => {
-                    log::info!(
-                        "input script: mouse steering {} look {} menu {:?} paused {} focused {} steer {:.3} at {:?} pedals {:.3},{:.3} held {:?}",
-                        self.input.mouse_drive,
-                        self.input.mouse_look,
-                        self.menus.game_menu,
-                        self.paused,
-                        self.input.window_focused,
-                        self.input.mouse_steer.0,
-                        self.input.mouse_grab.at,
-                        self.input.mouse_pedals.0,
-                        self.input.mouse_pedals.1,
-                        self.input.mouse_grab.mode
-                    );
-                }
-                "log" => {
-                    let v = self
-                        .player
-                        .as_ref()
-                        .map(|p| (p.vehicle.var(arg), p.vehicle.str_var(arg)));
-                    let names = describe::names(&self.args.root, &self.settings.language);
-                    let shown = self
-                        .menus
-                        .hover
-                        .as_deref()
-                        .map(|h| names.control(h))
-                        .or_else(|| self.menus.hover_part.as_deref().map(|p| names.part(p)));
-                    log::info!(
-                        "input script: {arg} = {:?}  hover {:?} / {:?} shown as {:?}",
-                        v,
-                        self.menus.hover,
-                        self.menus.hover_part,
-                        shown
-                    );
-                }
+                "log" if arg == "mouse" => self.log_mouse(),
+                "log" => self.log_variable(arg),
                 // `menu <what>`: a line of the game menu by its id (`menu remove`, `menu switch`),
                 // `menu pick:<n>`: line n of the list open
-                "menu" => {
-                    if let Some(n) = arg
-                        .strip_prefix("pick:")
-                        .and_then(|n| n.parse::<usize>().ok())
-                    {
-                        self.chooser_pick(n);
-                    } else {
-                        if self.menus.game_menu.is_none() {
-                            self.open_game_menu();
-                        }
-                        // (a line of the vehicle or world pages is done directly)
-                        match self.game_menu_items().iter().position(|m| m.0 == arg) {
-                            Some(k) => self.menu_choose(event_loop, k),
-                            None => {
-                                if !self.page_action(arg) {
-                                    log::warn!("input script: no menu line {arg}");
-                                }
-                            }
-                        }
-                    }
-                    let riders = self.session.humans.as_ref().map(|h| {
-                        (
-                            h.people_in(crate::humans::BusId::Player),
-                            self.session
-                                .placed
-                                .iter()
-                                .map(|q| {
-                                    h.people_in(crate::humans::BusId::Ai(
-                                        crate::humans::placed_bus_id(q.uid),
-                                    ))
-                                })
-                                .collect::<Vec<_>>(),
-                        )
-                    });
-                    log::info!(
-                        "input script: menu {arg}: player {:?}, on foot {:?}, placed {}, people in the bus / the placed ones {:?}",
-                        self.player.as_ref().map(|p| p.vehicle.position),
-                        self.session.on_foot.as_ref().map(|f| f.pos),
-                        self.session.placed.len(),
-                        riders
-                    );
-                }
+                "menu" => self.script_menu(event_loop, arg),
                 // `devtools <command>`: the developer tools (see `App::devtools_command`)
                 "devtools" => {
                     self.devtools_command(cmd.split_once(' ').map(|x| x.1.trim()).unwrap_or(""))
                 }
                 // `shot <file>`: the window's own view into a PNG, drawn from the scene the
                 // window is showing (the only way to see what the window path renders)
-                "shot" => self.perf.shot = Some((PathBuf::from(arg), true)),
+                "shot" => {
+                    // (a phone's relative path, as OMSI_PROFILE_JSON's: in the content folder)
+                    let file = match std::env::var_os("OMSI_CONTENT") {
+                        Some(c) if crate::platform::MOBILE => std::path::Path::new(&c).join(arg),
+                        _ => PathBuf::from(arg),
+                    };
+                    self.perf.shot = Some((file, true))
+                }
                 // `notify <id> <seconds> <kind> <text>`: a notification, as the server's
                 // `notify` sends one (to look at the cards)
                 "notify" => match cmd
@@ -1666,7 +1457,7 @@ impl App {
             for scan in held {
                 p.key(scan, 0, false);
             }
-            p.axes.release_all();
+            p.release_engine_keys();
             for fired in self
                 .input
                 .door_key_triggers
@@ -1700,6 +1491,7 @@ impl App {
             }
         }
         self.input.dragging = false;
+        self.milezero_drag_end();
         self.input.drag_delta = (0.0, 0.0);
         self.input.buttons_held = (false, false);
         self.input.both_drag = None;

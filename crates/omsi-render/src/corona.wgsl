@@ -84,16 +84,17 @@ const SIDE_GLOW: f32 = 0.07;
 
 @vertex
 fn vs_main(in: CoronaIn) -> CoronaOut {
-    return corona_vertex(in, 1.0, false);
+    return corona_vertex(in, in.iid, 1.0, false);
 }
 
 @vertex
 fn vs_enhanced(in: CoronaIn) -> CoronaOut {
     let compact = (u32(in.extra.z + 0.5) & VEHICLE_LAMP) != 0u;
-    return corona_vertex(in, glare_scale(compact), true);
+    return corona_vertex(in, in.iid, glare_scale(compact), true);
 }
 
-fn corona_vertex(in: CoronaIn, glare: f32, enhanced: bool) -> CoronaOut {
+// (`iid` read in the entry point: only there does naga add DX12's first instance to it)
+fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOut {
     var out: CoronaOut;
     let corners = array<vec2<f32>, 6>(vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, 1.0));
     let c = corners[in.vid % 6u];
@@ -124,7 +125,7 @@ fn corona_vertex(in: CoronaIn, glare: f32, enhanced: bool) -> CoronaOut {
             sout.clip.z = nearer.z / nearer.w * sout.clip.w;
         }
         sout.uv = c * 0.5 + 0.5;
-        let a = min(in.color.a, 1.0);
+        let a = in.color.a;
         sout.color = vec4<f32>(in.color.rgb, a);
         // Omsi.exe lets a puff sink on into the road, which cuts it off in a straight line
         // (under a wheel's spray: bright bands across the road); here it fades out over
@@ -309,7 +310,14 @@ fn corona_vertex(in: CoronaIn, glare: f32, enhanced: bool) -> CoronaOut {
     }
     // the spot moved towards the viewer by its z offset, so that a lamp inside its housing
     // shows (without one: half its size, at most half a metre)
-    let pull = select(min(size * 0.5, 0.5), in.extra.y, in.extra.y >= 0.0);
+    // Glare enlarges the quad, not the physical lamp housing or its depth offset.
+    var pull = select(min(size / max(glare, 1.0) * 0.5, 0.5), in.extra.y, in.extra.y >= 0.0);
+    if (enhanced && !streak && !flake) {
+        // The minimum pixel size is for visibility, not an offset in world space.
+        // Large legacy z offsets must not move a light through an unrelated vehicle.
+        let housing = select(clamp(own * 0.5, 0.08, 0.75), clamp(own * 0.5, 0.05, 0.35), compact);
+        pull = min(pull, housing);
+    }
     let wp = in.pos + (right * c.x * stretch.x + upv * c.y * stretch.y) * size + select(view_dir * min(pull, dist * 0.9), vec3<f32>(0.0), streak);
     out.clip = camera.view_proj * vec4<f32>(wp, 1.0);
     // A lamp's glare quad (Enhanced, *Glow of lights*) is `GLARE_K` times its sprite and flat,
@@ -324,15 +332,20 @@ fn corona_vertex(in: CoronaIn, glare: f32, enhanced: bool) -> CoronaOut {
     if (!streak && !flake && glare > 1.0) {
         let sight_size = textureDimensions(t_glare_sight);
         if (sight_size.x > 1u) {
-            let at = vec2<i32>(i32(in.iid % GLARE_SIGHT_ROW), i32(in.iid / GLARE_SIGHT_ROW));
+            let at = vec2<i32>(i32(iid % GLARE_SIGHT_ROW), i32(iid / GLARE_SIGHT_ROW));
             brightness = brightness * textureLoad(t_glare_sight, at, 0).r;
             // (in front of all but the nearest centimetres: the reversed depth's near end)
             out.clip.z = out.clip.w * 0.99999;
         } else {
-            let push = min(size / glare, dist * 0.9);
+            let push = min(min(own, 0.5), dist * 0.9);
             let nearer = camera.view_proj * vec4<f32>(wp + view_dir * push, 1.0);
             out.clip.z = nearer.z / nearer.w * out.clip.w;
         }
+    }
+    // the sun's glow (parameter bit 32, lighting/sun_glow.rs): Omsi.exe draws it with the
+    // depth test off, over the whole picture - whether the sun is in sight is decided apart
+    if ((u32(in.extra.z + 0.5) & 32u) != 0u) {
+        out.clip.z = out.clip.w * 0.99999;
     }
     out.uv = c * 0.5 + 0.5;
     out.color = vec4<f32>(in.color.rgb, brightness);

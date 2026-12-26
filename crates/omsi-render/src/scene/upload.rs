@@ -23,16 +23,17 @@ impl Renderer {
         let m =
             (Mat4::from_translation((i.origin - ro).as_vec3()) * i.transform).to_cols_array_2d();
         let vis = if i.visible { 1.0 } else { 0.0 };
-        let normal_matrix =
-            if mesh.depth_normals.is_empty() || !i.slot_levels.iter().any(|&level| level > 0) {
-                Mat4::IDENTITY
-            } else {
-                i.transform.inverse().transpose()
-            };
+        let normal_matrix = if mesh.depth_normals.is_empty()
+            || !(0..i.slot_alpha.len()).any(|k| slot_level(i, k) > 0)
+        {
+            Mat4::IDENTITY
+        } else {
+            i.transform.inverse().transpose()
+        };
         for (k, a) in i.slot_alpha.iter().enumerate() {
             let mut m = m;
             m[0][3] = draw_order_level(i, k);
-            let normal = if i.slot_levels.get(k).copied().unwrap_or(0) > 0 {
+            let normal = if slot_level(i, k) > 0 {
                 super::depth_plane::encode(
                     normal_matrix,
                     mesh.depth_normals.get(k).copied().unwrap_or(Vec3::ZERO),
@@ -89,6 +90,9 @@ impl Renderer {
     }
 
     pub fn prepare(&self, scene: &mut Scene) {
+        if scene.visibility_pending() {
+            scene.invalidate_mirror_visibility();
+        }
         Self::prepare_bounds(scene);
         scene.bind_groups.clear();
         let moved_z = std::mem::take(&mut scene.origin_moved_z);
@@ -238,7 +242,9 @@ impl Renderer {
                     // uploaded merged - the meshes of one vehicle or person sit next to each
                     // other, and neighbouring vehicles are sent together with whatever lies
                     // between them when that is not much.
-                    const MERGE_GAP: u32 = 4096;
+                    // Each unused slot costs 96 bytes of staging and PCIe traffic.
+                    // Bridge small holes but avoid copying whole static city blocks.
+                    const MERGE_GAP: u32 = 512;
                     scene.changed.sort_unstable_by_key(|&i| {
                         scene.instances.get(i).map(|x| x.base).unwrap_or(u32::MAX)
                     });
@@ -553,7 +559,8 @@ impl Renderer {
     /// Upload the frame's draw list, growing its buffer (and the bind groups that hold it)
     /// when it no longer fits.
     pub(crate) fn upload_draw_list(&self, scene: &mut Scene, list: &[u32]) {
-        let bytes: &[u8] = bytemuck::cast_slice(if list.is_empty() { &[0u32] } else { list });
+        let list = if list.is_empty() { &[0u32][..] } else { list };
+        let bytes: &[u8] = bytemuck::cast_slice(list);
         let fits = scene
             .draw_buf
             .as_ref()
@@ -570,10 +577,28 @@ impl Renderer {
             // (made again too when the snow track field has been made in place of its token)
             self.rebuild_camera_bind_group(scene);
         }
-        if let Some(b) = &scene.draw_buf {
+        // A draw list is read-only on the GPU. Compare exact values, not a hash;
+        // growing/replacing the buffer always forces an upload. Other views update
+        // the same cache, so a mirror cannot leave stale main-view indices.
+        if (!fits || scene.draw_sent != list)
+            && let Some(b) = &scene.draw_buf
+        {
             b.write(&self.queue, 0, bytes);
+            scene.draw_sent.clear();
+            scene.draw_sent.extend_from_slice(list);
         }
     }
+}
+
+/// The step of slot `slot` of `i`: its own over the object's earlier surfaces (none for what
+/// lies on the ground, but for a spline laid on another) and the whole object's.
+fn slot_level(i: &Instance, slot: usize) -> u8 {
+    let own = if i.surface && i.render_phase != crate::scene::RenderPhase::Spline {
+        0
+    } else {
+        i.slot_levels.get(slot).copied().unwrap_or(0)
+    };
+    (own + i.object_step).min(crate::scene::overlay::MAX_LEVEL)
 }
 
 /// The depth step of a draw (slot `slot` of `i`) for the vertex shader's `scene_clip`: of
@@ -603,13 +628,8 @@ pub(crate) fn draw_order_level(i: &Instance, slot: usize) -> f32 {
                 .unwrap_or(0)
         }
     });
-    let level = i.slot_levels.get(slot).copied().unwrap_or(0);
-    let spline = i.surface && i.render_phase == crate::scene::RenderPhase::Spline;
-    if mode == 3
-        || level == 0
-        || (i.surface && !spline)
-        || i.render_phase == crate::scene::RenderPhase::Terrain
-    {
+    let level = slot_level(i, slot);
+    if mode == 3 || level == 0 || i.render_phase == crate::scene::RenderPhase::Terrain {
         return 0.0;
     }
     let max = crate::scene::overlay::MAX_LEVEL as u64;

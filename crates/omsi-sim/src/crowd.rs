@@ -191,15 +191,43 @@ pub fn step(walkers: &mut [Walker], blocks: &[Block], params: &CrowdParams, dt: 
     if dt <= 0.0 || walkers.is_empty() {
         return;
     }
+    // Small crowds and mostly fixed passengers do not justify waking helpers.
+    // Leave low-load scenes serial until profiling establishes the crossover.
+    let helpers = if walkers.len() >= 128 {
+        let moving = walkers.iter().filter(|w| !w.fixed).count();
+        if moving >= 128 {
+            omsi_cfg::par::helpers_for(moving as f64 * 10e-6, 0.5e-3).min(4)
+        } else {
+            0
+        }
+    } else {
+        0
+    };
+    step_with_helpers(walkers, blocks, params, dt, helpers);
+}
+
+fn step_with_helpers(
+    walkers: &mut [Walker],
+    blocks: &[Block],
+    params: &CrowdParams,
+    dt: f64,
+    helpers: usize,
+) {
+    if dt <= 0.0 || walkers.is_empty() {
+        return;
+    }
     let mut grid: HashMap<(u64, i32, i32), Vec<usize>> = HashMap::new();
     for (i, w) in walkers.iter().enumerate() {
         grid.entry(cell_of(w.space, w.pos)).or_default().push(i);
     }
     let reach = (params.sense / CELL).ceil() as i32;
     let mut new_vel = vec![DVec2::ZERO; walkers.len()];
-    for (i, me) in walkers.iter().enumerate() {
+    // Every force reads the same pre-integration snapshot. No worker mutates a
+    // walker; each writes a disjoint velocity, with the original neighbour order.
+    let velocity = |i: usize| {
+        let me = &walkers[i];
         if me.fixed {
-            continue;
+            return DVec2::ZERO;
         }
         let mut force = (me.want - me.vel) / params.relax;
         let mut avoid = DVec2::ZERO;
@@ -261,8 +289,31 @@ pub fn step(walkers: &mut [Walker], blocks: &[Block], params: &CrowdParams, dt: 
         if vl > cap {
             v *= cap / vl;
         }
-        new_vel[i] = v;
+        v
+    };
+    if helpers == 0 {
+        for (i, v) in new_vel.iter_mut().enumerate() {
+            *v = velocity(i);
+        }
+    } else {
+        // Keep job descriptors on the stack. Sixteen chunks leave work for helpers
+        // to steal without a second allocation on every crowd update.
+        const JOBS: usize = 16;
+        let chunk_size = new_vel.len().div_ceil(JOBS);
+        let mut remaining = new_vel.as_mut_slice();
+        let mut chunks: [(usize, &mut [DVec2]); JOBS] = std::array::from_fn(|i| {
+            let len = chunk_size.min(remaining.len());
+            let (values, tail) = std::mem::take(&mut remaining).split_at_mut(len);
+            remaining = tail;
+            (i * chunk_size, values)
+        });
+        omsi_cfg::par::frame_each(&mut chunks, helpers, |(start, values)| {
+            for (offset, v) in values.iter_mut().enumerate() {
+                *v = velocity(*start + offset);
+            }
+        });
     }
+    // Integration and contact resolution retain their original serial order.
     for (i, w) in walkers.iter_mut().enumerate() {
         if w.fixed {
             continue;
@@ -708,6 +759,38 @@ mod tests {
             fixed: false,
             ghost: false,
             corridor: None,
+        }
+    }
+
+    #[test]
+    fn parallel_avoidance_matches_serial_contacts() {
+        let mut serial: Vec<_> = (0..96)
+            .map(|i| {
+                let mut w = walker(
+                    (i % 12) as f64 * 0.6,
+                    (i / 12) as f64 * 0.6,
+                    DVec2::new(if i % 2 == 0 { 0.8 } else { -0.8 }, 0.2),
+                );
+                w.fixed = i % 7 == 0;
+                w.ghost = i % 11 == 0;
+                w
+            })
+            .collect();
+        let mut parallel = serial.clone();
+        let blocks = [Block {
+            center: DVec2::new(4.0, 5.0),
+            half: DVec2::new(1.0, 2.0),
+            heading: 0.2,
+            vel: DVec2::ZERO,
+        }];
+        let params = CrowdParams::default();
+        for _ in 0..20 {
+            step_with_helpers(&mut serial, &blocks, &params, 1.0 / 30.0, 0);
+            step_with_helpers(&mut parallel, &blocks, &params, 1.0 / 30.0, 3);
+            for (a, b) in serial.iter().zip(&parallel) {
+                assert_eq!(a.pos, b.pos);
+                assert_eq!(a.vel, b.vel);
+            }
         }
     }
 

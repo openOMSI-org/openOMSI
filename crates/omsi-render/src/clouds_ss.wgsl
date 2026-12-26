@@ -73,6 +73,17 @@ fn fs_enhanced_cloud_trace(in: FsIn) -> TraceOut {
     if (cloud_covered(in.clip.xy)) {
         return TraceOut(vec4<f32>(0.0, 0.0, 0.0, 1.0), -1.0);
     }
+    return trace_cloud(in);
+}
+
+// GLSL cannot translate textureLoad on a depth texture. Keep the same cloud
+// integration and history on GL, without the optional depth-based work rejection.
+@fragment
+fn fs_enhanced_cloud_trace_gl(in: FsIn) -> TraceOut {
+    return trace_cloud(in);
+}
+
+fn trace_cloud(in: FsIn) -> TraceOut {
     let frame = cloud_frame();
     let uv = (in.clip.xy + trace_jitter(frame)) / cview.size.xy;
     let d = cloud_view_dir(uv);

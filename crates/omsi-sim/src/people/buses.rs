@@ -239,6 +239,7 @@ impl PeopleSim {
             .filter(|name| !name.trim().is_empty())
             .map(str::to_string)
             .or_else(|| loaded.map(|stop| stop.name.clone()))
+            .or_else(|| self.stop_names.as_ref()?.get(&id).cloned())
             .unwrap_or_else(|| id.to_string());
         let alias = loaded
             .map(|stop| {
@@ -310,6 +311,14 @@ impl PeopleSim {
         self.request_stop(*id, Some(name), None)
     }
 
+    /// Bus `id` goes on the list of those on their break if it `rests`. Only the raised hand
+    /// asks for that list: with signalling off it stays empty, and `rests` is not asked.
+    pub(super) fn note_rest(&mut self, id: BusId, rests: impl FnOnce() -> bool) {
+        if self.visual_hailing && rests() {
+            self.resting_buses.insert(id);
+        }
+    }
+
     /// The buses passengers deal with this frame.
     pub fn gather_buses(
         &mut self,
@@ -317,6 +326,10 @@ impl PeopleSim {
         bus: Option<&PlayerBusView>,
         traffic: Option<&TrafficSim>,
     ) -> Vec<BusNow> {
+        // (the waiting people's answer to the horns, once a step, #3440)
+        self.make_room(world, traffic.map(|t| &t.horns));
+        self.resting_buses.clear();
+        self.list_stops_anyway(traffic);
         let mut out = Vec::new();
         let stops: Vec<(i64, DVec3, f64)> =
             world.bus_stops().iter().map(|s| (s.0, s.1, s.2)).collect();
@@ -363,7 +376,9 @@ impl PeopleSim {
             };
             // Free drive still boards by the displayed terminus (Omsi.exe's sub_61c33c);
             // requiring a duty left everyone waiting with the doors open (#1627).
-            let takes = match &self.duty {
+            // (by the sign alone when so set - of a bus that says what it shows)
+            let by_sign = self.sign_only && b.terminus.is_some();
+            let takes = match self.duty.as_ref().filter(|_| !by_sign) {
                 Some((trip, next, done)) => Takes::Duty {
                     trip: trip.clone(),
                     next: *next,
@@ -428,6 +443,7 @@ impl PeopleSim {
                 })
                 .collect();
             let mut visits = HashMap::new();
+            let mut rider_seating = RiderSeating::new(AI_RIDERS_PER_FRAME);
             for c in t
                 .cars
                 .iter()
@@ -450,6 +466,9 @@ impl PeopleSim {
                 };
                 let speed = c.state.speed as f64;
                 let boarding = c.at_station() && speed.abs() < 0.3;
+                self.note_rest(BusId::Ai(c.id), || {
+                    speed.abs() < 0.3 && c.bus.as_ref().is_some_and(|b| b.rests())
+                });
                 // The timetable identifies the platform exactly. The closest stop object
                 // can belong to the other side of the road or a BRT platform across the
                 // median, and must not replace the service's actual stop (#3123).
@@ -489,6 +508,11 @@ impl PeopleSim {
                 self.seats
                     .entry(BusId::Ai(c.id))
                     .or_insert_with(|| vec![false; cabin.seats.len()]);
+                // (#4118) a timetable bus comes into sight with riders aboard, not empty
+                // (on a LAN guest they are the host's, `mirror`)
+                if c.is_bus() && !self.mirror && !self.avatar_only {
+                    self.seat_ai_riders(c.id, &c.vehicle, from_eye, &mut rider_seating, world);
+                }
                 let (half, centre) = bb_of(&c.vehicle);
                 let trailers = part_frames(&c.vehicle, &cabin);
                 out.push(BusNow {
@@ -554,6 +578,7 @@ impl PeopleSim {
                 BusId::Ai(id) => alive.contains(id),
                 BusId::Player => true,
             });
+            self.ai_riders_due.retain(|id, _| alive.contains(id));
         }
         for b in self.remote_now.iter().chain(self.placed_now.iter()) {
             self.seats
@@ -689,6 +714,10 @@ impl PeopleSim {
         }
         if let Some(v) = self.bus_motion.remove(&from) {
             self.bus_motion.insert(to, v);
+        }
+        // (the riders count the way they still have to go on it)
+        if let Some(km) = self.odometer.remove(&from) {
+            self.odometer.insert(to, km);
         }
     }
 

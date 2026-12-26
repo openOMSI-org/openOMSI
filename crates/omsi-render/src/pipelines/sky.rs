@@ -176,6 +176,63 @@ impl SkyPipelineBase {
             },
         )
     }
+
+    /// The sun's sight for its glow (sky.wgsl `vs_sun_probe`, lighting/sun_glow.rs): the
+    /// dome round the sun writing nothing, where no scenery covers it (`all`: everywhere).
+    pub(crate) fn sun_probe_for(
+        &self,
+        device: &wgpu::Device,
+        f: wgpu::TextureFormat,
+        msaa: u32,
+        surfaces: bool,
+        all: bool,
+    ) -> wgpu::RenderPipeline {
+        let (fs, compare) = if all {
+            ("fs_sun_probe_all", wgpu::CompareFunction::Always)
+        } else {
+            ("fs_sun_probe", wgpu::CompareFunction::GreaterEqual)
+        };
+        compile_pipeline(
+            device,
+            &wgpu::RenderPipelineDescriptor {
+                label: Some("sun probe"),
+                layout: Some(&self.pl),
+                vertex: wgpu::VertexState {
+                    module: &self.shader,
+                    entry_point: Some("vs_sun_probe"),
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    cull_mode: None,
+                    front_face: wgpu::FrontFace::Ccw,
+                    ..Default::default()
+                },
+                depth_stencil: Some(depth_test(compare)),
+                multisample: wgpu::MultisampleState {
+                    count: msaa,
+                    mask: !0,
+                    alpha_to_coverage_enabled: false,
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &self.shader,
+                    entry_point: Some(fs),
+                    targets: &color_targets_for(
+                        f,
+                        None,
+                        wgpu::ColorWrites::empty(),
+                        false,
+                        false,
+                        surfaces,
+                    ),
+                    compilation_options: Default::default(),
+                }),
+                multiview_mask: None,
+                cache: crate::pipeline_cache::get(device).as_ref(),
+            },
+        )
+    }
 }
 
 fn shader_source(enhanced: bool) -> String {
@@ -195,6 +252,20 @@ mod tests {
     use super::shader_source;
     use wgpu::naga;
 
+    /// The Enhanced sky (the stars' twinkle and the shooting star among it, #3642) parses and
+    /// validates.
+    #[test]
+    fn the_enhanced_sky_validates() {
+        let source = shader_source(true);
+        let module = naga::front::wgsl::parse_str(&source).expect("enhanced sky WGSL");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("enhanced sky validation");
+    }
+
     /// The fallback sky must actually omit the raymarch/probe entry points and remain
     /// valid on GLES, not merely refrain from drawing its enhanced pipelines.
     #[test]
@@ -212,7 +283,16 @@ mod tests {
             .iter()
             .map(|e| e.name.as_str())
             .collect();
-        assert_eq!(names, ["vs_main", "fs_main"]);
+        assert_eq!(
+            names,
+            [
+                "vs_main",
+                "fs_main",
+                "vs_sun_probe",
+                "fs_sun_probe",
+                "fs_sun_probe_all"
+            ]
+        );
         assert!(shader_source(true).contains("fn fs_sky_cube"));
         for version in [300, 310] {
             let options = naga::back::glsl::Options {

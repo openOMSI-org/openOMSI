@@ -6,8 +6,13 @@
 //! the game's renderer - it is asked through `Platform`.
 
 mod addons;
+mod auto_setup;
+mod folders;
+mod game_choices;
 pub mod i18n;
+mod lines;
 mod pbr;
+mod photos;
 mod plugin_catalog;
 mod steam;
 mod timetable;
@@ -44,6 +49,11 @@ pub trait Platform: Send + Sync {
     fn support_package(&self, _out: &Path) -> Option<Result<std::path::PathBuf, String>> {
         None
     }
+    /// What this device has and how fast it is, measured in this process (a phone: the game is
+    /// a library of the app). None: the game program is asked (`openomsi --probe`).
+    fn probe(&self) -> Option<Answer> {
+        None
+    }
     /// What ended the last game run, when it crashed and no launcher was there to see it
     /// (Android: the app itself went down with the game): what happened and the log's end.
     fn previous_run_crash(&self) -> Option<(String, String)> {
@@ -76,10 +86,7 @@ fn bootstrap(p: &dyn Platform) -> Answer {
         .unwrap_or("ENG")
         .to_string();
     let root = core::root_dir().map(|p| p.to_string_lossy().to_string());
-    let choice: Value = std::fs::read_to_string(core::data_dir().join("launcher-duty.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or(json!({}));
+    let choice = core::auto_setup::remembered_duty();
     let favourites: Vec<String> =
         std::fs::read_to_string(core::data_dir().join("favourite-buses.txt"))
             .map(|t| {
@@ -99,6 +106,7 @@ fn bootstrap(p: &dyn Platform) -> Answer {
     let crash = p
         .previous_run_crash()
         .map(|(what, tail)| crash_json(&what, &tail));
+    let content_dir = core::content_dir();
     Ok(json!({
         "crash": crash,
         "version": omsi_platform::VERSION,
@@ -107,8 +115,11 @@ fn bootstrap(p: &dyn Platform) -> Answer {
         "root": root.as_ref().ok(),
         "root_error": root.as_ref().err().map(err),
         "game": core::game_binary().map(|p| p.to_string_lossy().to_string()),
-        "content_dir": core::content_dir().map(|p| p.to_string_lossy().to_string()),
+        "content_dir": content_dir.as_ref().map(|p| p.to_string_lossy().to_string()),
+        "free_bytes": content_dir.as_deref().and_then(core::install::free_space),
         "data_dir": core::data_dir().to_string_lossy(),
+        "cache_dir": core::cache_dir().to_string_lossy(),
+        "folders": folders::view(),
         "settings": settings,
         "language": core::language_iso(&lang),
         "languages": languages,
@@ -128,12 +139,20 @@ fn translations(lang: String) -> Answer {
 
 /// The OMSI 2 folder and the game program (Setup).
 fn config_save(root: String, game: String) -> Answer {
-    let chosen = root.trim().to_string();
+    let mut chosen = root.trim().to_string();
     if !chosen.is_empty() {
-        let missing = omsi_cfg::missing_original_essentials(std::path::Path::new(&chosen));
-        if !missing.is_empty() {
+        let given = std::path::Path::new(&chosen);
+        let complete = |p: &std::path::PathBuf| {
+            p.is_dir() && omsi_cfg::missing_original_essentials(p).is_empty()
+        };
+        let Some(found) = omsi_cfg::install_search::root_guesses(given)
+            .into_iter()
+            .find(complete)
+        else {
+            let missing = omsi_cfg::missing_original_essentials(given);
             return Ok(json!({ "saved": false, "chosen": chosen, "missing": missing }));
-        }
+        };
+        chosen = found.to_string_lossy().to_string();
     }
     let mut c = core::load_config();
     c.root = chosen.clone();
@@ -217,8 +236,11 @@ fn custom_weather_text(w: Value) -> Answer {
     Ok(json!(c.encode()))
 }
 
+/// The lines of a map, each run of stops told once: `patterns` holds them as `[name, seconds
+/// after the departure]`, `runs` names one for every trip in order (a city's day is thousands of
+/// trips over a hundred runs of stops: `unpackLines` puts them together again).
 fn lines(map: String, date: String) -> Answer {
-    to_json(core::list_lines(&map, &date).map_err(err)?)
+    Ok(lines::pack(core::list_lines(&map, &date).map_err(err)?))
 }
 
 fn ibis(
@@ -386,6 +408,11 @@ fn optimise_arm(target: u32) -> Answer {
     Ok(core::optimise::status())
 }
 
+fn optimise_cancel() -> Answer {
+    core::optimise::disarm();
+    Ok(core::optimise::status())
+}
+
 fn optimise_restore() -> Answer {
     let _one = SETTINGS_WRITE.lock().unwrap_or_else(|e| e.into_inner());
     core::optimise::restore().map_err(err)
@@ -467,6 +494,10 @@ fn mod_remove(id: String) -> Answer {
 
 fn mod_remove_preview(id: String) -> Answer {
     to_json(core::mod_remove_preview(&id).map_err(err)?)
+}
+
+fn map_owner(file: String) -> Answer {
+    to_json(core::mods::map_owner::of_file(&file).map_err(err)?)
 }
 
 /// What installing `path` would take (size, room, whether it can be used in place).
@@ -559,10 +590,7 @@ fn servers_path() -> PathBuf {
 
 /// The saved servers, the official one first.
 fn servers_get() -> Answer {
-    let mut list: Vec<Value> = std::fs::read_to_string(servers_path())
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default();
+    let mut list: Vec<Value> = core::read_json(&servers_path()).map_err(err)?;
     if !list.iter().any(|s| {
         s.get("address")
             .and_then(|a| a.as_str())
@@ -577,11 +605,8 @@ fn servers_get() -> Answer {
 }
 
 fn servers_save(list: Value) -> Answer {
-    std::fs::write(
-        servers_path(),
-        serde_json::to_vec_pretty(&list).map_err(err)?,
-    )
-    .map_err(err)?;
+    let text = serde_json::to_vec_pretty(&list).map_err(err)?;
+    omsi_cfg::write_whole(&servers_path(), &text).map_err(err)?;
     Ok(json!(true))
 }
 
@@ -593,7 +618,12 @@ fn server_query(address: String) -> Answer {
         omsi_net::ws::query(&address, true)
     };
     let i = info?;
-    let icon = (!i.icon.is_empty()).then(|| format!("data:image/png;base64,{}", base64(&i.icon)));
+    let icon = (!i.icon.is_empty()).then(|| {
+        format!(
+            "data:image/png;base64,{}",
+            omsi_serverlist::publish::base64(&i.icon)
+        )
+    });
     Ok(json!({
         "name": i.name, "motd": i.motd, "map": i.map, "players": i.players, "max_players": i.max_players,
         "version": i.version, "icon": icon, "date": i.date, "time": i.time, "weather": i.weather, "password": i.password,
@@ -613,7 +643,7 @@ fn public_servers() -> Answer {
         .map(|e| json!({
             "id": e.id, "address": e.address, "name": e.name, "motd": e.motd, "map": e.map,
             "players": e.players, "max_players": e.max_players, "version": e.version, "covered": e.covered,
-            "icon": e.icon.as_deref().map(|i| format!("data:image/png;base64,{}", base64(i))),
+            "icon": e.icon.as_deref().map(|i| format!("data:image/png;base64,{}", omsi_serverlist::publish::base64(i))),
         }))
         .collect::<Vec<_>>()))
 }
@@ -621,29 +651,6 @@ fn public_servers() -> Answer {
 /// A code host's first responsive status endpoint, including its tunnel.
 fn host_status(code: &str) -> Result<omsi_net::ws::ServerInfo, String> {
     omsi_net::ws::query_session(code)
-}
-
-fn base64(bytes: &[u8]) -> String {
-    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for c in bytes.chunks(3) {
-        let n = (c[0] as u32) << 16
-            | (*c.get(1).unwrap_or(&0) as u32) << 8
-            | *c.get(2).unwrap_or(&0) as u32;
-        out.push(A[(n >> 18) as usize & 63] as char);
-        out.push(A[(n >> 12) as usize & 63] as char);
-        out.push(if c.len() > 1 {
-            A[(n >> 6) as usize & 63] as char
-        } else {
-            '='
-        });
-        out.push(if c.len() > 2 {
-            A[n as usize & 63] as char
-        } else {
-            '='
-        });
-    }
-    out
 }
 
 // --- what the page keeps ---------------------------------------------------------------
@@ -665,7 +672,8 @@ fn favourites_save(list: Vec<String>) -> Answer {
         .iter()
         .map(|l| format!("{}\n", l.replace('\\', "/").to_lowercase()))
         .collect();
-    std::fs::write(core::data_dir().join("favourite-buses.txt"), text).map_err(err)?;
+    let path = core::data_dir().join("favourite-buses.txt");
+    omsi_cfg::write_whole(&path, text.as_bytes()).map_err(err)?;
     Ok(json!(true))
 }
 
@@ -676,11 +684,8 @@ fn notes_path() -> PathBuf {
 }
 
 fn notes_get() -> Answer {
-    Ok(std::fs::read_to_string(notes_path())
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .filter(Value::is_object)
-        .unwrap_or_else(|| json!({})))
+    let notes: Value = core::read_json(&notes_path()).map_err(err)?;
+    Ok(if notes.is_object() { notes } else { json!({}) })
 }
 
 fn notes_save(key: String, text: String) -> Answer {
@@ -693,7 +698,8 @@ fn notes_save(key: String, text: String) -> Answer {
             o.insert(key, json!(text));
         }
     }
-    std::fs::write(notes_path(), serde_json::to_vec_pretty(&all).map_err(err)?).map_err(err)?;
+    let text = serde_json::to_vec_pretty(&all).map_err(err)?;
+    omsi_cfg::write_whole(&notes_path(), &text).map_err(err)?;
     Ok(json!(true))
 }
 
@@ -836,18 +842,19 @@ fn plate_seed() -> u64 {
 
 // --- the game's renderer: the bus preview and the city map (see `service`) -----------
 
-/// What the bus preview shows: the bus, its paint, and the map, weather, time and date that
-/// light it.
+/// What the bus preview shows: the bus, its paint and chosen `[setvar]`s, and the map, weather,
+/// time and date that light it.
 fn preview_look(
     p: &dyn Platform,
     bus: String,
     paint: String,
+    setvars: Option<std::collections::BTreeMap<String, String>>,
     map: String,
     weather: String,
     time: i32,
     date: String,
 ) -> Answer {
-    p.renderer(json!({ "cmd": "look", "bus": bus, "paint": paint, "map": map, "weather": weather, "time": time, "date": date }), Duration::from_secs(10))?;
+    p.renderer(json!({ "cmd": "look", "bus": bus, "paint": paint, "setvars": setvars.unwrap_or_default(), "map": map, "weather": weather, "time": time, "date": date }), Duration::from_secs(10))?;
     Ok(json!(true))
 }
 
@@ -992,6 +999,10 @@ fn arg<T: serde::de::DeserializeOwned>(args: &Value, name: &str) -> Result<T, St
 /// nothing there (#2513, #2526, #2567). No path: the shared storage (or the home folder).
 fn list_dir(path: Option<String>, archives: bool) -> Answer {
     let start = || {
+        // (the Google Play build may read nothing but its own folder)
+        if let Some(own) = core::content_dir().filter(|_| omsi_platform::updater::STORE_BUILD) {
+            return own;
+        }
         ["/storage/emulated/0", "/sdcard"]
             .iter()
             .map(std::path::PathBuf::from)
@@ -1035,6 +1046,11 @@ fn list_dir(path: Option<String>, archives: bool) -> Answer {
     }))
 }
 
+/// The AI Lists' layer (#3523): empty for the map, else a scenario's folder below `Chrono`.
+fn layer(args: &Value) -> Result<String, String> {
+    Ok(arg::<Option<String>>(args, "layer")?.unwrap_or_default())
+}
+
 pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
     answer(cmd, args, p).map_err(|e| core::i18n::tr(&e))
 }
@@ -1044,6 +1060,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "bootstrap" => bootstrap(p),
         "translations" => translations(arg::<String>(args, "lang")?),
         "config_save" => config_save(arg::<String>(args, "root")?, arg::<String>(args, "game")?),
+        "folders_save" => folders::save(args),
         "steam_status" => steam::status(),
         "steam_login" => steam::login(),
         "steam_login_cancel" => steam::login_cancel(),
@@ -1111,21 +1128,26 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             core::ai_lists::vehicles(arg::<Option<bool>>(args, "refresh")?.unwrap_or(false))
                 .map_err(err)?,
         ),
-        "ai_vehicle_paints" => {
-            to_json(core::ai_lists::paints(&arg::<String>(args, "file")?).map_err(err)?)
+        "ai_vehicle_paints" | "ai_vehicle_hofs" => {
+            let list =
+                [core::ai_lists::paints, core::ai_lists::hofs][cmd.ends_with("hofs") as usize];
+            to_json(list(&arg::<String>(args, "file")?).map_err(err)?)
         }
-        "ai_lists" => {
-            core::ai_lists::view(&arg::<String>(args, "map")?, &arg::<String>(args, "date")?)
-                .map_err(err)
-        }
+        "ai_lists" => core::ai_lists::view(
+            &arg::<String>(args, "map")?,
+            &arg::<String>(args, "date")?,
+            &layer(args)?,
+        )
+        .map_err(err),
         "ai_lists_save" => core::ai_lists::save(
             &arg::<String>(args, "map")?,
             &arg::<String>(args, "date")?,
+            &layer(args)?,
             &arg::<Vec<core::ai_lists::GroupJson>>(args, "groups")?,
             &arg::<Vec<core::ai_lists::RuleJson>>(args, "rules")?,
         )
         .map_err(err),
-        "ai_lists_reset" => core::ai_lists::reset(&arg::<String>(args, "map")?)
+        "ai_lists_reset" => core::ai_lists::reset(&arg::<String>(args, "map")?, &layer(args)?)
             .map(|_| json!({}))
             .map_err(err),
         "addons" => addons::list(),
@@ -1151,12 +1173,18 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         }
         "profile_delete" => profile_delete(arg::<String>(args, "name")?),
         "profile_select" => profile_select(arg::<String>(args, "name")?),
+        "achievements" => to_json(core::achievements::achievements()),
+        "leaderboard_scores" => to_json(core::achievements::scores(
+            arg::<u64>(args, "week")?,
+            arg::<u64>(args, "after")?,
+        )),
         "update_status" => Ok(updates::status()),
         "update_check" => Ok(updates::check(
             arg::<Option<bool>>(args, "again")?.unwrap_or(false),
         )),
         "update_install" => Ok(updates::install(p)),
         "update_dismiss" => Ok(updates::dismiss()),
+        "store_update" => Ok(json!(updates::in_store())),
         "storage_status" => to_json(core::storage::status()),
         "storage_cleanup" => to_json(core::storage::cleanup(
             &arg::<String>(args, "scope")?,
@@ -1174,23 +1202,12 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             arg::<Value>(args, "settings")?,
         ),
         "graphics_profile_delete" => graphics_profile_delete(arg::<String>(args, "name")?),
-        "pbr_status" => pbr::status(),
-        "pbr_make" => pbr::make(
-            &arg::<String>(args, "kind")?,
-            &arg::<String>(args, "target")?,
-            arg::<Option<u32>>(args, "size")?,
-            arg::<Option<bool>>(args, "redo")?.unwrap_or(false),
-            arg::<Option<bool>>(args, "fast")?.unwrap_or(false),
-        ),
-        "pbr_cancel" => pbr::cancel(),
-        "pbr_remove" => pbr::remove(&arg::<String>(args, "name")?),
         "optimise_status" => Ok(core::optimise::status()),
         "optimise_arm" => optimise_arm(arg::<u32>(args, "target")?),
-        "optimise_cancel" => {
-            core::optimise::disarm();
-            Ok(core::optimise::status())
-        }
+        "optimise_cancel" => optimise_cancel(),
         "optimise_restore" => optimise_restore(),
+        c if c.starts_with("auto_setup_") => auto_setup::answer(&c[11..], args, p),
+        c if c.starts_with("pbr_") => pbr::answer(&c[4..], args),
         "keybindings_get" => keybindings_get(),
         "input_profiles" => Ok(core::input_profiles::list()),
         "input_profile_create" => core::input_profiles::create(&arg::<String>(args, "name")?)
@@ -1247,6 +1264,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "mod_set_enabled" => mod_set_enabled(arg::<String>(args, "id")?, arg::<bool>(args, "on")?),
         "mod_remove" => mod_remove(arg::<String>(args, "id")?),
         "mod_remove_preview" => mod_remove_preview(arg::<String>(args, "id")?),
+        "map_owner" => map_owner(arg::<String>(args, "file")?),
         "mod_inspect" => mod_inspect(arg::<String>(args, "path")?),
         "mod_install" => mod_install(arg::<String>(args, "path")?, arg::<String>(args, "mode")?),
         "mod_cancel" => Ok(json!(core::install::cancel(arg::<u64>(args, "id")?))),
@@ -1299,6 +1317,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             p,
             arg::<String>(args, "bus")?,
             arg::<String>(args, "paint")?,
+            arg(args, "setvars")?,
             arg::<String>(args, "map")?,
             arg::<String>(args, "weather")?,
             arg::<i32>(args, "time")?,
@@ -1318,6 +1337,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             p,
             json!({ "lang": arg::<Option<String>>(args, "lang")?, "actions": arg::<Option<Vec<String>>>(args, "actions")?, "vehicles": arg::<Option<Vec<String>>>(args, "vehicles")?, "catalog": arg::<Option<bool>>(args, "catalog")?, "scan": arg::<Option<bool>>(args, "scan")?, "have": arg::<Option<String>>(args, "have")? }),
         ),
+        "app_shortcuts" | "setting_choices" | "ws_host" => game_choices::answer(cmd, args, p),
         "controllers_load" => controllers(p, "load", json!({}), 20),
         "controllers_state" => controllers(
             p,
@@ -1360,6 +1380,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
 /// Run a command that answers bytes (the bus preview's pictures).
 pub fn call_bytes(cmd: &str, args: &Value, p: &dyn Platform) -> Result<Vec<u8>, String> {
     match cmd {
+        "backdrop_photo" => photos::backdrop_photo(),
         "content_picture" => {
             content_picture(&arg::<String>(args, "path")?).ok_or_else(|| "not found".to_string())
         }
@@ -1394,31 +1415,7 @@ pub fn call_bytes(cmd: &str, args: &Value, p: &dyn Platform) -> Result<Vec<u8>, 
 }
 
 #[cfg(test)]
-mod setup_tests {
-    use super::*;
-
-    #[test]
-    fn a_folder_that_is_no_complete_omsi_2_is_not_saved() {
-        let home = std::env::temp_dir().join(format!("openomsi-setup-{}", std::process::id()));
-        let not_omsi = home.join("Downloads");
-        std::fs::create_dir_all(&not_omsi).unwrap();
-        let was = (std::env::var_os("HOME"), std::env::var_os("USERPROFILE"));
-        unsafe { std::env::set_var("HOME", &home) };
-        unsafe { std::env::set_var("USERPROFILE", &home) };
-        let r = config_save(not_omsi.to_string_lossy().to_string(), String::new()).unwrap();
-        let written = home.join(".openomsi").join("launcher.json").exists();
-        for (k, v) in [("HOME", was.0), ("USERPROFILE", was.1)] {
-            match v {
-                Some(v) => unsafe { std::env::set_var(k, v) },
-                None => unsafe { std::env::remove_var(k) },
-            }
-        }
-        assert_eq!(r["saved"], json!(false));
-        assert!(!r["missing"].as_array().unwrap().is_empty());
-        assert!(!written);
-        std::fs::remove_dir_all(&home).ok();
-    }
-}
+mod setup_tests;
 
 #[cfg(test)]
 mod settings_tests {
@@ -1519,45 +1516,56 @@ mod custom_weather_tests {
 
 // --- the model test (Troubleshooting) -------------------------------------------------
 
-/// The game program loads `path` - a vehicle, a scenery object, a spline, a human, a map, a
-/// mod's folder or zip - as it would for a drive (`openomsi --check`) and answers its
-/// loaders' warnings and errors and whatever it names that is not there as JSON. `deep`: a
-/// map's objects and splines are loaded whole (models, meshes, textures), not only read.
-fn content_check(path: String, deep: bool) -> Answer {
+/// The game program with `flag`, no window and no start guard.
+fn game_command(flag: &str) -> Result<std::process::Command, String> {
     let game = core::game_binary()
         .ok_or_else(|| "the game program was not found: set it under Setup".to_string())?;
-    let root = core::root_dir().map_err(err)?;
-    let mut cmd = std::process::Command::new(&game);
-    // (a mod's folders come one to a line)
-    cmd.arg("--check")
-        .args(path.lines().map(str::trim).filter(|l| !l.is_empty()))
-        .arg("--root")
-        .arg(&root)
-        .env("OMSI_NO_GUARD", "1");
-    if deep {
-        cmd.arg("--deep");
-    }
+    let mut cmd = std::process::Command::new(game);
+    cmd.arg(flag).env("OMSI_NO_GUARD", "1");
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    let out = cmd
-        .output()
-        .map_err(|e| format!("the game {} cannot start: {e}", game.display()))?;
-    let text = String::from_utf8_lossy(&out.stdout);
+    Ok(cmd)
+}
+
+fn cannot_start(cmd: &std::process::Command, e: &std::io::Error) -> String {
+    let game = cmd.get_program().to_string_lossy();
+    format!("the game {game} cannot start: {e}")
+}
+
+fn last_json(out: &[u8]) -> Option<Value> {
+    let text = String::from_utf8_lossy(out);
     let line = text
         .lines()
         .rev()
-        .find(|l| l.trim_start().starts_with('{'))
-        .ok_or_else(|| {
-            let last = String::from_utf8_lossy(&out.stderr);
-            format!(
-                "the game gave no answer ({})",
-                last.lines().last().unwrap_or("").trim()
-            )
-        })?;
-    let mut v: Value = serde_json::from_str(line).map_err(err)?;
+        .find(|l| l.trim_start().starts_with('{'))?;
+    serde_json::from_str(line).ok()
+}
+
+/// The game program loads `path` - a vehicle, a scenery object, a spline, a human, a map, a
+/// mod's folder or zip - as it would for a drive (`openomsi --check`) and answers its
+/// loaders' warnings and errors and whatever it names that is not there as JSON. `deep`: a
+/// map's objects and splines are loaded whole (models, meshes, textures), not only read.
+fn content_check(path: String, deep: bool) -> Answer {
+    let root = core::root_dir().map_err(err)?;
+    let mut cmd = game_command("--check")?;
+    // (a mod's folders come one to a line)
+    cmd.args(path.lines().map(str::trim).filter(|l| !l.is_empty()))
+        .arg("--root")
+        .arg(&root);
+    if deep {
+        cmd.arg("--deep");
+    }
+    let out = cmd.output().map_err(|e| cannot_start(&cmd, &e))?;
+    let mut v = last_json(&out.stdout).ok_or_else(|| {
+        let last = String::from_utf8_lossy(&out.stderr);
+        format!(
+            "the game gave no answer ({})",
+            last.lines().last().unwrap_or("").trim()
+        )
+    })?;
     for f in v
         .get_mut("findings")
         .and_then(Value::as_array_mut)

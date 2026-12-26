@@ -452,14 +452,24 @@ pub(crate) fn line_code_from_text(line: &str, route_code: Option<u32>) -> Option
 }
 
 /// The line's number: its leading digits, or the digits after a prefix letter ("X10" → 10).
+/// A line group's name holds it as a word of its own ("OVR 739" â†’ 739, #3372).
 pub(crate) fn line_number_digits(line: &str) -> String {
     match line_prefix(line) {
         Some((_, digits)) => digits.to_string(),
-        None => line
-            .trim()
-            .chars()
-            .take_while(|c| c.is_ascii_digit())
-            .collect(),
+        None => {
+            let lead: String = line
+                .trim()
+                .chars()
+                .take_while(|c| c.is_ascii_digit())
+                .collect();
+            if lead.is_empty() {
+                omsi_vehicle::hof::line_number_word(line)
+                    .unwrap_or_default()
+                    .to_string()
+            } else {
+                lead
+            }
+        }
     }
 }
 

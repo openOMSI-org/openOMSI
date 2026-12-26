@@ -45,7 +45,9 @@ impl Traffic {
                 v.heading,
                 v.pitch as f64,
                 v.bank as f64,
-                c.state.speed as f64,
+                // (negative while backing up: a client's wheels, odometer and the position it
+                // guesses between updates go backwards with it)
+                c.state.signed_speed() as f64,
                 c.body.steer as f64,
                 c.state.blinker.clamp(0, 3) as u8,
                 c.state.braking,
@@ -63,8 +65,11 @@ impl Traffic {
                     .map(|p| p.name.clone())
                     .unwrap_or_default(),
             };
+            // (a timetable bus's sign, or a random traffic bus's depot and service trip, which
+            // is no timetable bus: `bus_hof`, #3631)
+            let signed = c.is_bus() || v.host.hof.is_some();
             let meta = || {
-                if c.is_bus() {
+                if signed {
                     crate::lan_world::car_meta(v)
                 } else {
                     Meta::default()
@@ -73,7 +78,7 @@ impl Traffic {
             let Some(id) = self.table.upsert(c.id, kind, look, meta, row) else {
                 continue;
             };
-            if c.is_bus() && refresh {
+            if signed && refresh {
                 self.table.set_meta(id, &crate::lan_world::car_meta(v));
             }
         }

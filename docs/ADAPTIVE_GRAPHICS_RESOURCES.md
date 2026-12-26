@@ -1,0 +1,13 @@
+# Adaptive graphics resources
+
+Vanilla/Vanilla+ now omit Enhanced pass pipelines, the reflection probe and cloud resources on all backends, using the existing mode omission path. SSAO modules and pipelines are created only when enabled; Vanilla+ retains the two-channel AO path. At 1x MSAA the main and single-sampled film lists share pipeline handles. Temporal, FSR, DLSS and ray tracing initialization/fallback paths remain in place. Mode selection continues to follow the existing session/rebuild rules; no compilation is added to the draw loop. Fog-lamp layouts, uniforms and half-resolution targets are omitted entirely outside Enhanced; other shared layout/uniform compatibility resources remain allocated.
+
+Timestamp queries are requested automatically for Enhanced if supported. The main view asynchronously measures the actual lamp shadow interval (not solar shadows, queue gaps or the entire frame). Eight recent samples feed a 3 ms/1.5 ms hysteresis band; lowering requires eight pressure samples and recovery takes 32. Stale samples (two seconds) restore full capacity. Unsupported devices keep the original capacity and refresh rate. World/cube/other-vehicle tile admission scales with pressure; player headlamps and cabin admission stay prioritized. World foliage refresh periods scale from 3 to 12 frames. Changed caster/matrix keys, newly allocated tiles and explicit every-frame diagnostics always redraw immediately. Shadow map resolution, solar shadows, persistent settings and light intensity are unchanged.
+
+## Shared classic-mode options
+
+Rain/puddle reflections are shared with Vanilla and Vanilla+. Their scene pass and capture pipelines follow the reflection options independently of Enhanced. Classic vehicle capture uses a separate fragment entry point whose call graph never references Enhanced textures, so it retains reflections without creating probes, cloud textures or Enhanced pipelines. SSAO and reflections are tested in all four on/off combinations; Naga validates the classic reflection entry points against the omitted Enhanced texture bindings. FSR/temporal upscaler initialization remains independently option-driven.
+
+## Validation
+
+The standalone controller tests pass locally (pressure, recovery, invalid and stale samples). Formatting and diff checks run locally. The reduced Windows workflow compiles omsi-render and runs controller/resource tests with the Noop backend. Noop tests validate initialization and cannot establish visual correctness. Check day/night, mirrors, moving vehicles/foliage, tile reassignment, mode restarts and supported upscalers on physical hardware. Performance and visual comparisons remain unmeasured.

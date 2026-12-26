@@ -57,26 +57,35 @@ fn serve_with_accept(
         log::warn!("LAN mods: cannot make the listener interruptible: {e}");
         return None;
     }
-    let ready: Arc<Mutex<Option<Arc<(Manifest, Vec<PathBuf>)>>>> = Arc::new(Mutex::new(None));
     let state = Arc::new(State::default());
     // Fleet manifests are immutable for this session and shared by all request handlers.
     let fleet_cache: Arc<server_fleet::Cache> = Arc::new(Mutex::new(HashMap::new()));
     let fleet_root = args.root.clone();
     upload::open();
-    {
-        let (ready, state, args) = (ready.clone(), state.clone(), args.clone());
-        std::thread::Builder::new().name("lan-mods-list".into()).spawn(move || {
-            let manifest = if SHARE_MAPS.load(Ordering::Relaxed) {
-                collect(&args)
+    // (made in the background as before; made again without the host's bus once the player
+    // stops sharing it, `listing`)
+    let ready = {
+        let args = args.clone();
+        listing::Listing::new(args.bus.is_some(), move |sharing| {
+            if SHARE_MAPS.load(Ordering::Relaxed) {
+                collect(&args, sharing)
             } else {
-                log::info!("LAN mods: the map is not passed on (share_maps = 0): players need {} installed", args.map);
-                (Manifest { map: args.map.replace('\\', "/"), bus: String::new(), entries: Vec::new() }, Vec::new())
-            };
-            if !state.stopped.load(Ordering::Acquire) {
-                *ready.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(manifest));
+                log::info!(
+                    "LAN mods: the map is not passed on (share_maps = 0): players need {} installed",
+                    args.map
+                );
+                (
+                    Manifest {
+                        map: args.map.replace('\\', "/"),
+                        bus: String::new(),
+                        entries: Vec::new(),
+                    },
+                    Vec::new(),
+                )
             }
-        }).ok()?;
-    }
+        })
+    };
+    ready.current();
     log::info!("LAN mods: serving this session's mods on TCP port {port}");
     let serving = state.clone();
     let worker = std::thread::Builder::new()

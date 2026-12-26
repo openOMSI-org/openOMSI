@@ -60,15 +60,37 @@ git commit -am "Version 1.2" && git push -u origin version-1.2
 `scripts/version.sh` prints the version of the checked-out commit. The build
 (`crates/omsi-platform/build.rs`) uses the same rule; CI passes the result in `OPENOMSI_VERSION`.
 
+### Check the traffic
+
+Before a beta that changes the AI traffic, compare it with the last release on a computer with
+OMSI 2 (CI cannot: the maps are OMSI 2's):
+
+```bash
+python3 scripts/traffic-gate.py --base <last release's openomsi> --new <this build's openomsi> \
+    --root "/path/to/OMSI 2" --out <new folder>
+```
+
+It drives both builds through Berlin-Spandau and Grundorf with the same seeds
+(`scripts/traffic-compare.py`) and ends with status 1 when cars stand longer, wait for each other
+in circles, brake hard, give up, drive into each other, run red lights or cover less road, by more
+than 10 % and by more than chance. Do not publish on a failure without knowing why. Runs already in
+`--out` are used again, so give every build a new folder.
+
 ### Publish a beta
 
-A push to `main` builds every platform but publishes nothing.
+A push to `main` runs the tests and builds Windows x64. Every six hours `main` is built and tested
+for every platform, if it changed since. Neither publishes anything. A newer push replaces a
+build that still runs, so on a busy day the six-hourly run may be the first complete one.
 
 1. Open **Actions → Release → Run workflow** on GitHub and run it from `main`
    (or `gh workflow run release.yml --ref main`).
 2. The workflow (`.github/workflows/release.yml`) works out the version with `scripts/version.sh`.
 3. It builds Windows x64 and ARM64, macOS (Apple silicon and Intel), Linux x64 and ARM64 and
    Android, and packs the dedicated server from the Linux and Windows builds.
+   When a six-hourly build already made this version of that commit, its files are published
+   instead (waiting for that build if it still runs), and nothing is built twice. Commits since
+   then that only change `CHANGELOG.md` or the documentation do not matter
+   (`scripts/release/find-build.sh`).
 4. It creates the pre-release `v<version>`, tagged on that commit.
 
 The release carries:
@@ -93,6 +115,13 @@ folder, so only one of them should be used on a computer.
 The workflow has an **only** input (`windows`, `macos`, `linux` or `android`) to release a beta
 of one platform, for a fix only that platform needs. Such a beta never gets the other
 platforms' files, so it cannot be promoted.
+
+For an Android correction between full versions, choose **only: android** and fill in
+**Android-only hotfix summary** (`android_hotfix_notes`). The first hotfix after 0.3.60
+appears on GitHub as **openOMSI 0.3.60a (Android)**. Its tag and app version use
+`0.3.60.1` so existing Beta updaters can order it between 0.3.60 and 0.3.61. Further
+hotfixes increment the fourth number. The next full release is still 0.3.61. The hotfix
+uses the release APK signing key and the usual signed update manifest.
 
 ### Promote a beta to stable
 
@@ -141,7 +170,7 @@ against the public key built into the programs (`UPDATE_KEY` in
 `crates/omsi-platform/src/updater/signed.rs`). Without the secret, or with a key that does not
 match, the release job stops before anything is published.
 
-The updater installs a release newer than itself only when:
+The updater installs a release from 0.3.60 on (the first signed one) only when:
 
 1. the manifest is there and its signature holds against the built-in key;
 2. it names that version and this platform's file, with the size and SHA-256 GitHub lists;
@@ -150,9 +179,9 @@ The updater installs a release newer than itself only when:
 
 Then the files are swapped in as before (the old ones set aside, put back on any failure, the
 new program's self-test first). This holds when the GitHub API cannot be reached too: the
-manifest is then fetched from github.com by its name. Going back to an older stable release
-(when the installed one is listed as broken) may take a release made before the manifests; it
-still needs GitHub's SHA-256.
+manifest is then fetched from github.com by its name. It holds as well when going back to an
+older stable release (when the installed one is listed as broken); one made before 0.3.60 has no
+manifest and needs GitHub's SHA-256.
 
 To make a new key pair (replacing the key means a release with the new public key first,
 signed with the old one):
@@ -172,8 +201,14 @@ refused there and never offered again.
 
 ## Pull request test builds
 
-Pull requests build Windows x64, macOS (Apple silicon), Linux x64 and Android, without
-publishing. The label `ci:all-platforms` builds all seven platforms from the next push or run.
+Pull requests run the tests on Linux and Windows and build Windows x64, without publishing.
+
+- macOS (Apple silicon), Linux x64 and Android are built too when the pull request changes the
+  dependencies, the build scripts or code of one system (`target_os`, `cfg(windows)`...).
+- The label `ci:all-platforms` builds all seven platforms: add it, then push or choose
+  **Re-run all jobs** on the *Release* run.
+- Every push to `main` runs the tests and builds Windows x64; all seven are built and tested every
+  six hours.
 
 - `.github/workflows/pr_builds.yml` comments on the pull request with a download link per
   platform through [nightly.link](https://nightly.link) (no GitHub account needed), and
@@ -216,8 +251,9 @@ See [Troubleshooting](TROUBLESHOOTING.md) for what players can do themselves.
 
 ## The website
 
-`.github/workflows/pages.yml` builds `site/` from the Markdown files in `docs/` and publishes
-it to GitHub Pages (https://openomsi.org/) whenever they change on `main`.
+The website (https://openomsi.org/) lives in its own repository, [openOMSI-Website](https://github.com/openOMSI-org/openOMSI-Website).
+It is built from the Markdown files in `docs/` here. `.github/workflows/website.yml` asks it to
+rebuild when `docs/` or the logos change on `main`, and on every release event.
 
 - A documentation change is one edit in `docs/`. The build splits long documents into
   chapters, makes the menu, the search index and the links, and fails on a broken link.

@@ -38,6 +38,12 @@ pub struct SyncTable {
 }
 
 /// Engine variables every copy works out for itself (or that come in the pose).
+/// A rain film the sender's bus works out for itself (the windows' and, #3490, the roof
+/// hatch's): synced although `rain_` reads as engine-fed.
+fn rain_film(name: &str) -> bool {
+    omsi_sim::vehicle::is_rain_layer(name)
+}
+
 pub fn engine_fed(name: &str) -> bool {
     const PREFIXES: [&str; 12] = [
         "wheel_",
@@ -346,9 +352,9 @@ impl SyncTable {
                 value_names.extend(m.animations.iter().map(|a| a.variable.clone()));
             }
         }
-        // the water on the windows (the sender's wipers wipe it: another player's bus stood
-        // dry in the rain, its window films left out as engine-fed `rain_` variables)
-        let rain_film = |n: &str| n.trim().to_ascii_lowercase().starts_with("rain_window");
+        // the water on the windows and the roof hatch (the sender's wipers wipe it, the hatch
+        // opens on it: another player's bus stood dry in the rain, its films left out as
+        // engine-fed `rain_` variables)
         for m in types.iter().flat_map(|t| t.model.meshes.iter()) {
             value_names.extend(
                 m.materials
@@ -519,6 +525,19 @@ mod tests {
         let mut numeric = omsi_script::Program::default();
         numeric.declare_var("door_0");
         assert_ne!(var_table(&numeric).hash, var_table(&different_kind).hash);
+    }
+    #[test]
+    fn the_roof_hatch_film_syncs_like_the_windows() {
+        for n in [
+            "Rain_Window_Norm_Wetness",
+            "Rain_Roofhatch_Norm_Wetness",
+            " rain_window_l ",
+        ] {
+            assert!(rain_film(n), "{n}");
+        }
+        for n in ["Rain_Amount", "envir_rain", "Window_Open"] {
+            assert!(!rain_film(n), "{n}");
+        }
     }
     #[test]
     fn engine_fed_names() {

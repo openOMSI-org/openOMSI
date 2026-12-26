@@ -14,19 +14,22 @@
 //! (`bus_service`); making way for an emergency vehicle (`emergency::emergency_way`); the
 //! change the car's way requires; an emergency vehicle's corridor (`emergency_corridor`); a
 //! bus queueing for its own stop stays where it is; a change of the driver's own choosing;
-//! going round something that stands in the way; and else the middle of the lane, or a
-//! swerve round a car at the kerb.
+//! going round something that stands in the way; and else the middle of the lane, a small
+//! optional weave, or a swerve round a car at the kerb.
 
 use super::planning::lane_open_to;
 use super::*;
 
 /// Seconds a driver has to want a lane change of their own choosing before acting on it:
 /// conditions that flicker (a leader just under the speed that is worth overtaking) do not
-/// make the car twitch.
-pub const WISH_HOLD: f32 = 0.6;
+/// make the car twitch. The indicator is on meanwhile, and the lane has to stay clear the
+/// whole time: with `SIGNAL_BEFORE_CHANGE` after it, about three seconds of indicating
+/// before the car moves over. (It used to come on with the change itself, 1.2 s before.)
+pub const WISH_HOLD: f32 = 2.0;
 /// A change of the driver's own choosing back to the side of their last change is not
-/// started within this many seconds of it (no swinging from lane to lane).
-pub const NO_SWING_BACK: f32 = 8.0;
+/// started within this many seconds of it (no swinging from lane to lane: at 8 s a car
+/// that had overtaken one moved back and out again round the next).
+pub const NO_SWING_BACK: f32 = 15.0;
 /// Of the cars moving over into one lane, at most one starts within this distance of
 /// another in a step (m): the planners read the lanes as they were at the start of the step,
 /// so two that started together each took the gap for their own.
@@ -43,6 +46,13 @@ pub const CHANGE_ROOM: f32 = 13.0;
 /// Seconds a car whose route moves it over a lane waits for its gap before it moves over
 /// even where the two lanes no longer run side by side.
 pub const LATE_CHANGE_AFTER: f32 = 12.0;
+/// How far ahead parking looks for a car's chosen space.
+pub const PARK_IN_LOOK_AHEAD: f32 = 240.0;
+
+/// When to begin indicating and braking for a parking space, with room for a comfortable stop.
+pub fn park_approach_distance(speed: f32, decel: f32) -> f32 {
+    (speed.max(0.0).powi(2) / (2.0 * decel.max(1.0)) + 20.0).max(80.0)
+}
 
 /// Is the box (with its heights) in a scenery object's way? See `TrafficSim::scenery_probe`.
 pub type SceneryProbe = Arc<dyn Fn(&Obb) -> bool + Send + Sync>;
@@ -137,6 +147,8 @@ pub struct SideOut {
     pub park: Option<f32>,
     /// Where it waits, moved aside for an emergency vehicle.
     pub make_way: Option<f32>,
+    /// Where it waits, moved over for a honking bus (`horn_room`).
+    pub horn_room: Option<f32>,
 }
 
 impl TrafficSim {
@@ -187,8 +199,11 @@ impl TrafficSim {
             out.park = self.park_step(i);
         }
         self.pull_out_step(i, ts);
-        self.guard_pass(i, &ts.by_lane);
-        self.finish_pass(i);
+        if !self.overtake_step(i, ts) {
+            self.guard_pass(i, &ts.by_lane);
+            self.let_passed_bus_go(i);
+            self.finish_pass(i);
+        }
         let car = &self.cars[i];
         let mut why = if car.state.change.is_some() {
             "change"
@@ -210,6 +225,16 @@ impl TrafficSim {
             }
         } else {
             self.cars[i].make_way = None;
+        }
+        // (room for a honking bus: before anything the car wants itself)
+        if why.is_empty() {
+            if let Some(stop) = self.horn_room_way(i, ts, sc) {
+                why = "horn_room";
+                out.horn_room = stop;
+            }
+        } else {
+            // (any other sideways move ends it: resumed after one, its S-curve was stale)
+            self.cars[i].horn_room = None;
         }
         // the change the car's way requires
         let required = if why.is_empty() {
@@ -237,25 +262,28 @@ impl TrafficSim {
                 why = "choice";
             } else {
                 // going round what stands in the way: the lane beside, else the other
-                // half of the road. With `OMSI_AI_YIELD_OUT_CHANGE`, a bus indicating out of
-                // its stop is moved for at once, before the car has had to brake for it;
-                // only this game's player is known to be signalling, and `can_merge` still
-                // keeps every player's bus out of the lane moved into. Without the switch
-                // it stops and lets the bus out, as it always did.
-                let yield_out = if self.yield_out_lane_change
-                    && sc.player == self.player
-                    && sc.lead.is_some_and(|(_, who)| who == Some(usize::MAX))
-                {
-                    sc.player.and_then(|p| self.letting_out(i, &p))
-                } else {
-                    None
-                };
-                self.plan_bypass(i, sc.lead, sc.standing, yield_out, ts);
+                // half of the road. With `OMSI_AI_YIELD_OUT_CHANGE` or recklessness enabled,
+                // a bus indicating out of its stop may prompt an immediate lane change; only
+                // this game's player is known to be signalling, and `can_merge` keeps every
+                // player's bus out of the lane moved into. Otherwise it stops and lets the
+                // bus out.
+                let let_out = sc.player.filter(|_| sc.player == self.player);
+                let let_out = let_out.and_then(|p| self.letting_out(i, &p));
+                let yield_out = let_out.filter(|_| {
+                    (self.yield_out_lane_change || self.recklessness > 0.0)
+                        && sc.lead.is_some_and(|(_, who)| who == Some(usize::MAX))
+                });
+                if let_out.is_none() || yield_out.is_some() {
+                    self.plan_bypass(i, sc.lead, sc.standing, yield_out, ts);
+                }
                 if self.cars[i].state.change.is_some() {
                     why = "bypass";
-                } else {
+                } else if let_out.is_none() {
                     let way_now = self.way_lanes(&self.cars[i].state, 120.0);
                     self.plan_pass(i, sc, &way_now, ts);
+                    if self.cars[i].passing.is_none() {
+                        self.plan_overtake(i, sc, ts);
+                    }
                     if self.cars[i].passing.is_some() {
                         why = "pass";
                     }
@@ -264,7 +292,7 @@ impl TrafficSim {
         }
         // (aside for an emergency vehicle, or in its corridor, the place across the lane is
         // that move's)
-        if why != "emergency" && why != "corridor" {
+        if why != "emergency" && why != "corridor" && why != "horn_room" {
             self.set_in_lane(i, sc.kerb_swerve, ts.debug);
         }
         self.cars[i].sideways.why = if why.is_empty() { "lane" } else { why };
@@ -337,6 +365,10 @@ impl TrafficSim {
         for l in st.upcoming() {
             if d > CLOSING_LOOK {
                 return None;
+            }
+            // (planned for want of an open way on: it moves over where it can, #5129)
+            if !lane_open_to(&self.net.lanes[l], st) {
+                return self.open_neighbour(i, d).is_some().then_some(d);
             }
             d += self.net.lanes[l].length();
             last = l;
@@ -616,9 +648,9 @@ impl TrafficSim {
                         .map(|e| e.0),
                 );
             }
-            let net = &self.net;
-            let way = |d: f32| hyp.way_point(net, d);
-            self.ghost_blocked(i, &way, len, &ts.feet, &skip, &[])
+            let way = hyp.way(&self.net);
+            let way = |d: f32| way.point(d);
+            self.ghost_blocked(i, &way, (len, 1.0), &ts.feet, &skip, &[])
         };
         if let Some(what) = blocked {
             if ts.debug {
@@ -657,19 +689,31 @@ impl TrafficSim {
             car.sideways.wish = None;
             return false;
         };
-        match car.sideways.wish {
-            Some((w, _)) if w == to => {}
-            _ => {
-                car.sideways.wish = Some((to, now));
-                return false;
-            }
-        }
-        let since = car.sideways.wish.map(|w| w.1).unwrap_or(now);
         let swing_back = car
             .sideways
             .last
             .is_some_and(|(d, t)| d != dir && now - t < NO_SWING_BACK);
-        if now - since < WISH_HOLD - 1e-3 || swing_back || now < car.sideways.retry {
+        if swing_back {
+            // not indicating yet, so the hold starts once it may (else the change came
+            // `SIGNAL_BEFORE_CHANGE` after the indicator instead of `WISH_HOLD` more)
+            car.sideways.wish = None;
+            return false;
+        }
+        // (the same wish on the next piece of the lane beside: the lane it wished for runs on
+        // into `to` - restarted at every joint, on pieces of 10 m it never held)
+        let net = &self.net;
+        let held = car
+            .sideways
+            .wish
+            .filter(|&(w, _)| w == to || net.lanes[w].next.contains(&to));
+        let fresh = held.is_none();
+        car.sideways.wish = Some((to, held.map_or(now, |w| w.1)));
+        let since = car.sideways.wish.map(|w| w.1).unwrap_or(now);
+        // the indicator goes on while the driver makes sure of the gap, also while waiting
+        // for one (refreshed every step the wish holds: gone, it goes off a moment later)
+        car.state.signal = dir;
+        car.state.signal_time = car.state.signal_time.max(0.2);
+        if fresh || now < car.sideways.retry || now - since < WISH_HOLD - 1e-3 {
             return false;
         }
         if !self.try_change(i, to, dir, ChangeKind::Choice, ts, None) {
@@ -777,10 +821,12 @@ impl TrafficSim {
     /// A pass on the other half of the road: given up before it got out (held there for
     /// long), cleared once the car stands behind what it gave up going round, back into the
     /// lane once past.
-    fn finish_pass(&mut self, i: usize) {
+    pub(super) fn finish_pass(&mut self, i: usize) {
+        let siren = self.emergency.is_siren(self.cars[i].id);
         let car = &mut self.cars[i];
         let Some(mut p) = car.passing else { return };
         if !p.aborted
+            && !p.waits
             && car.stopped > 8.0
             && car.state.odometer < p.until
             && car.state.lateral.abs() < p.side * 0.5
@@ -798,7 +844,7 @@ impl TrafficSim {
             if car.state.speed < 0.1 && (car.state.odometer >= p.hold - 0.3 || car.stopped > 1.0) {
                 car.passing = None;
             }
-        } else if car.state.odometer >= p.until {
+        } else if car.state.odometer >= p.until && !p.waits {
             car.state.lateral_target = 0.0;
             let odo = car.state.odometer;
             let from = car.state.lateral;
@@ -807,7 +853,10 @@ impl TrafficSim {
                 // the speed it has here and the room ahead
                 car.state.lateral_ramp = (from, 0.0, odo, p.back);
             }
-            if car.state.lateral.abs() < 0.05 {
+            // (an emergency vehicle stopped behind the next car before it is quite straight)
+            if car.state.lateral.abs() < 0.05
+                || (siren && car.stopped > 1.0 && car.state.lateral.abs() < 1.6)
+            {
                 car.passing = None;
             }
         }
@@ -834,7 +883,9 @@ impl TrafficSim {
     /// Parking: stop beside the space, move over into it along the last metres and stand
     /// there. Returns where it stops (distance from its origin to its front).
     fn park_step(&mut self, i: usize) -> Option<f32> {
-        let way = self.way_lanes(&self.cars[i].state, 200.0);
+        // (as far as a space is chosen ahead, `Traffic::park_in`: a space on a lane beyond
+        // a shorter look kept no plan)
+        let way = self.way_lanes(&self.cars[i].state, PARK_IN_LOOK_AHEAD + 20.0);
         let car = &mut self.cars[i];
         let mut plan = car.park?;
         let st = &mut car.state;
@@ -847,7 +898,7 @@ impl TrafficSim {
             found => {
                 let dl = found.map(|w| w.1).unwrap_or(-st.s);
                 let d = dl + plan.s; // origin to the space's middle
-                if d < 80.0 {
+                if d < park_approach_distance(st.speed, st.decel) {
                     stop = Some(d + st.front + 0.3);
                     st.signal = 2;
                     st.signal_time = st.signal_time.max(1.0);
@@ -884,13 +935,27 @@ impl TrafficSim {
 
     /// The place across its lane of a car that is not out passing, parking or at the
     /// service of a timetable: round a car parked at the kerb (or a bus half in its bay),
-    /// else the middle. (A timetable bus's place is its service's, `bus_service`.)
+    /// else the middle, or a small optional weave. (A timetable bus's place is its service's,
+    /// `bus_service`.)
     fn set_in_lane(&mut self, i: usize, kerb_swerve: Option<f32>, debug: bool) {
         let car = &mut self.cars[i];
         if car.is_bus() || car.passing.is_some() || car.park.is_some() {
             return;
         }
-        let target = kerb_swerve.unwrap_or(0.0);
+        let target = if let Some(target) = kerb_swerve {
+            target
+        } else if self.recklessness > 0.0
+            && self.net.lanes[car.state.lane].kind == LaneKind::Street
+            && car.state.change.is_none()
+        {
+            let phase = (car.state.odometer / 36.0).floor() as u64;
+            // (within its lane: a wide vehicle in a narrow lane has little or no room)
+            let room = weave_room(self.net.lanes[car.state.lane].width, car.half_width);
+            let desired = weave_target(car.seed, phase, self.recklessness).clamp(-room, room);
+            stable_weave_target(car.state.lateral, car.state.lateral_ramp.1, desired)
+        } else {
+            0.0
+        };
         if debug && (target - car.state.lateral_target).abs() > 0.3 {
             log::info!(
                 "t={:.2}: car {} swerves to {target:+.2} (was {:+.2}, now at {:+.2})",
@@ -901,5 +966,28 @@ impl TrafficSim {
             );
         }
         car.state.lateral_target = target;
+    }
+}
+
+/// How far a weave may take a vehicle `half_width` wide from the middle of a lane `width`
+/// wide (m; an unknown width counts as 3 m): its side stays `WEAVE_MARGIN` inside the lane.
+pub(super) fn weave_room(width: f32, half_width: f32) -> f32 {
+    let width = if width > 0.0 { width } else { 3.0 };
+    (width * 0.5 - half_width - WEAVE_MARGIN).max(0.0)
+}
+
+const WEAVE_MARGIN: f32 = 0.05;
+
+fn weave_target(seed: u64, phase: u64, recklessness: f32) -> f32 {
+    let phase = random::draw(seed, 0x5745_4156_455f_5048 ^ phase) * std::f32::consts::TAU;
+    let amplitude = 0.08 + random::draw(seed, 0x5745_4156_455f_414d) * 0.12;
+    phase.sin() * amplitude * recklessness
+}
+
+pub(super) fn stable_weave_target(lateral: f32, ramp_target: f32, desired: f32) -> f32 {
+    if (lateral - ramp_target).abs() > 0.01 {
+        ramp_target
+    } else {
+        desired
     }
 }

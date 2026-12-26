@@ -36,6 +36,7 @@
 //! (`emergency_begin_step`), so neither the order the cars plan in nor the frame rate
 //! changes who makes way.
 
+use super::planning::PASS_SPEED;
 use super::*;
 use crate::traffic::{EMERGENCY_LIMIT_FACTOR, EMERGENCY_LIMIT_PLUS};
 
@@ -799,8 +800,8 @@ impl TrafficSim {
             return light;
         };
         let Some(r) = self.emergency.reservations.iter_mut().find(|r| {
-            (r.owner == id && r.movement.contains(&lane))
-                || (r.leaders.contains(&id) && r.group.binary_search(&lane).is_ok())
+            // (the light may be on a stop line's own path, before the movement)
+            (r.owner == id || r.leaders.contains(&id)) && r.group.binary_search(&lane).is_ok()
         }) else {
             return light;
         };
@@ -966,11 +967,11 @@ impl TrafficSim {
                 .map(|e| e.0)
                 .collect();
             let parked = self.parked_along(i, len + st.front + 2.0);
-            let net = &self.net;
+            let way = hyp.way(&self.net);
             if let Some(what) = self.ghost_blocked(
                 i,
-                &|d| hyp.way_point(net, d),
-                len + 1.0,
+                &|d| way.point(d),
+                (len + 1.0, 1.0),
                 &ts.feet,
                 &skip,
                 &parked,
@@ -1019,21 +1020,38 @@ impl TrafficSim {
     }
 
     /// The parked cars beside car `i`'s way within `len` m of its origin, as boxes.
-    fn parked_along(&self, i: usize, len: f32) -> Vec<Obb> {
-        let st = &self.cars[i].state;
-        let mut out = Vec::new();
-        for (l, d) in self.way_lanes(st, len) {
-            for &(s, lat) in self.parked.get(&l).map(|v| v.as_slice()).unwrap_or(&[]) {
-                if d + s < -6.0 || d + s > len + 6.0 {
-                    continue;
-                }
+    pub(super) fn parked_along(&self, i: usize, len: f32) -> Vec<Obb> {
+        let way = self.way_lanes(&self.cars[i].state, len);
+        self.parked_on_way(&way, -6.0, len + 6.0)
+            .map(|(l, s, lat, _)| {
                 let (q, h) = self.net.lanes[l].at(s);
                 let hr = (h as f64).to_radians();
                 let centre = q.truncate() + DVec2::new(hr.cos(), -hr.sin()) * lat as f64;
-                out.push(Obb::vehicle(centre, h as f64, 2.3, 2.3, 0.9));
-            }
-        }
-        out
+                Obb::vehicle(centre, h as f64, 2.3, 2.3, 0.9)
+            })
+            .collect()
+    }
+
+    /// The parked cars beside `way` (its lanes with the distance of their start from a car's
+    /// origin, `way_lanes`) between `from` and `to` m of that origin: (lane, place along it,
+    /// lateral place from its middle, distance from the origin). Nothing is gathered: the
+    /// lanes are walked as far as `to` reaches.
+    pub(super) fn parked_on_way<'a>(
+        &'a self,
+        way: &'a [(usize, f32)],
+        from: f32,
+        to: f32,
+    ) -> impl Iterator<Item = (usize, f32, f32, f32)> + 'a {
+        way.iter()
+            .take_while(move |&&(_, d)| d <= to)
+            .flat_map(move |&(l, d)| {
+                self.parked
+                    .get(&l)
+                    .map_or(&[][..], Vec::as_slice)
+                    .iter()
+                    .map(move |&(s, lat)| (l, s, lat, d + s))
+            })
+            .filter(move |p| (from..=to).contains(&p.3))
     }
 
     /// An emergency vehicle (car `i`) on a road of several lanes takes the corridor once a
@@ -1061,9 +1079,9 @@ impl TrafficSim {
             let mut hyp = st.clone();
             hyp.lateral_target = off;
             hyp.lateral_ramp = (st.lateral, off, st.odometer, len);
-            let net = &self.net;
+            let way = hyp.way(&self.net);
             if self
-                .ghost_blocked(i, &|d| hyp.way_point(net, d), len, &ts.feet, &[], &[])
+                .ghost_blocked(i, &|d| way.point(d), (len, 1.0), &ts.feet, &[], &[])
                 .is_some()
             {
                 return false;
@@ -1076,6 +1094,9 @@ impl TrafficSim {
     /// The length of road the cars standing aside for car `i` from car `j` on fill (m), for
     /// going round them as a whole.
     pub fn aside_queue(&self, j: usize, i: usize) -> f32 {
+        let st = &self.cars[i].state;
+        // the most room `plan_pass` asks for to get back in: less than that is no gap to use
+        let no_gap = st.length + 4.0 + PASS_SPEED * PASS_SPEED / (2.0 * st.decel.max(1.0));
         let mut k = j;
         let mut len = self.cars[j].state.front + self.cars[j].state.rear;
         for _ in 0..8 {
@@ -1085,7 +1106,7 @@ impl TrafficSim {
             let Some(&n) = self.index_of.get(&id) else {
                 break;
             };
-            if gap > 15.0
+            if gap > no_gap
                 || self.cars[n]
                     .make_way
                     .is_none_or(|w| w.from != self.cars[i].id)

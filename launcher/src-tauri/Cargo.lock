@@ -3061,6 +3061,7 @@ dependencies = [
  "omsi-cfg",
  "omsi-launcher-core",
  "omsi-net",
+ "omsi-photos",
  "omsi-platform",
  "omsi-serverlist",
  "omsi-steam",
@@ -3127,6 +3128,7 @@ dependencies = [
  "libc",
  "log",
  "omsi-cfg",
+ "omsi-relay",
  "ring",
  "serde",
  "serde_json",
@@ -3169,10 +3171,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "omsi-photos"
+version = "0.1.0"
+dependencies = [
+ "fastrand",
+ "image",
+ "log",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "ureq",
+ "webpki-roots 1.0.10",
+]
+
+[[package]]
 name = "omsi-platform"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "libc",
  "log",
  "omsi-cfg",
  "omsi-launcher-core",
@@ -3186,10 +3204,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "omsi-relay"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "ring",
+]
+
+[[package]]
 name = "omsi-scenery"
 version = "0.1.0"
 dependencies = [
- "log",
  "omsi-cfg",
  "omsi-model",
 ]
@@ -3201,20 +3226,16 @@ dependencies = [
  "hashbrown 0.17.2",
  "log",
  "omsi-cfg",
- "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "omsi-serverlist"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "image",
  "log",
  "rustrict",
- "serde",
  "serde_json",
- "sha2 0.11.1",
  "ureq",
 ]
 
@@ -3259,7 +3280,6 @@ dependencies = [
  "qrcodegen",
  "serde",
  "serde_json",
- "sha1",
  "tungstenite",
  "ureq",
  "zip",
@@ -3293,7 +3313,6 @@ dependencies = [
 name = "omsi-transit"
 version = "0.1.0"
 dependencies = [
- "log",
  "omsi-cfg",
 ]
 
@@ -3304,14 +3323,12 @@ dependencies = [
  "glam",
  "hashbrown 0.17.2",
  "log",
- "omsi-cfg",
 ]
 
 [[package]]
 name = "omsi-vehicle"
 version = "0.1.0"
 dependencies = [
- "log",
  "omsi-cfg",
  "omsi-trolley",
 ]
@@ -3369,6 +3386,8 @@ dependencies = [
  "serde_json",
  "tauri",
  "tauri-build",
+ "webview2-com",
+ "windows",
 ]
 
 [[package]]
@@ -4348,9 +4367,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",

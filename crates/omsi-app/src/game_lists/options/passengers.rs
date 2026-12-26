@@ -1,0 +1,36 @@
+use super::*;
+
+/// The passengers' switches the simulation keeps a copy of: whom they signal to, and what
+/// they go by when they board.
+pub(super) fn toggle_set_passengers(
+    app: &mut App,
+    id: &str,
+    on: bool,
+    bit: String,
+) -> Option<(&'static str, String)> {
+    match id {
+        "passenger_hailing" => {
+            app.settings.passenger_hailing = on;
+            if let Some(h) = app.session.humans.as_mut() {
+                h.visual_hailing = on && app.settings.passenger_animation == "enhanced";
+            }
+            Some(("passenger_hailing", bit))
+        }
+        "passenger_hailing_requests" => {
+            app.settings.passenger_hailing_requests = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.hail_requests_only = on);
+            Some(("passenger_hailing_requests", bit))
+        }
+        "pax_need_sign" => {
+            app.settings.pax_need_sign = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.sign_only = on);
+            Some(("pax_need_sign", bit))
+        }
+        "pax_make_way" => {
+            app.settings.pax_make_way = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.aisle_room = on);
+            Some(("pax_make_way", bit))
+        }
+        _ => None,
+    }
+}

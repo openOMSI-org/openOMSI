@@ -67,6 +67,7 @@ fn main() {
                 GpuOptions {
                     bc: true,
                     compress: true,
+                    ..GpuOptions::default()
                 },
             ) else {
                 println!("{}\tGPU-ERR", f.display());

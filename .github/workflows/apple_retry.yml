@@ -1,0 +1,47 @@
+# GitHub gives up on a job that finds no free Mac within about 15 minutes. This starts such jobs
+# of the Apple workflow again until a Mac takes them. It re-runs the same run, so the approval
+# stands; a build or an upload that really fails is left alone.
+name: Apple retry
+
+on:
+  workflow_run:
+    workflows: [Apple]
+    types: [completed]
+
+permissions:
+  actions: write
+
+concurrency:
+  group: apple-retry-${{ github.event.workflow_run.id }}
+
+jobs:
+  retry:
+    # (a run somebody cancelled ends as cancelled, not as failure)
+    if: github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Start the jobs no Mac took again
+        run: |
+          api="repos/$GH_REPO/actions/runs/$RUN"
+          while true; do
+            state=$(gh api "$api" --jq '"\(.status) \(.conclusion)"') || state=unknown
+            case "$state" in
+              "completed failure") ;;
+              completed*) echo "The run ended: $state"; exit 0 ;;
+              *) sleep 60; continue ;;
+            esac
+            jobs=$(gh api "$api/jobs" --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.name): \(.conclusion), runner: \(.runner_name // "")"')
+            printf '%s\n' "$jobs"
+            if printf '%s\n' "$jobs" | grep -qv ': cancelled, runner: $'; then
+              echo "A job failed for another reason: not started again." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            gh run rerun "$RUN" --failed
+            echo "- $(date -u +%H:%M) UTC: no Mac was free, started again" >> "$GITHUB_STEP_SUMMARY"
+            sleep 60
+          done

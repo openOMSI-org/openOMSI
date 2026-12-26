@@ -56,7 +56,7 @@ pub(crate) fn door_key(app: &mut App, n: usize) -> bool {
     let Some(p) = app.player.as_mut() else {
         return false;
     };
-    if n > crate::player::door_keys(&p.vehicle.ty).len() {
+    if n > p.door_groups.len() {
         return false;
     }
     let fired = p.door_key(n);
@@ -409,6 +409,23 @@ pub(crate) fn light_ahead(app: &App, reach: f64) -> Option<op::Light> {
             -1.0
         },
         distance: dist as f64,
+    })
+}
+
+/// The light at the start of the lane the player's bus is on (see `op::EnteredLight`).
+pub(crate) fn light_entered(app: &App) -> Option<op::EnteredLight> {
+    use omsi_sim::traffic::{Aspect, LaneKind, TrafficLightController};
+    let t = app.session.traffic.as_ref()?;
+    let v = veh(app)?;
+    let (lane, s, _) = t
+        .net
+        .lane_along(v.position, v.heading, LaneKind::Street, 4.0, 45.0)?;
+    let (c, li) = t.net.lanes[lane].traffic_light?;
+    let aspect = TrafficLightController::aspect(t.light_state(c, li)?.0);
+    Some(op::EnteredLight {
+        lane,
+        red: matches!(aspect, Aspect::Red | Aspect::RedYellow),
+        clear: s >= (t.net.lanes[lane].length() * 0.5).min(8.0),
     })
 }
 

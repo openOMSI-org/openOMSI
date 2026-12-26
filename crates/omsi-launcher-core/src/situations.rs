@@ -4,15 +4,26 @@ use omsi_content::situation::NAME_CHOSEN;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-/// The situation the game left on `map` last (`laststn.osn` in the map's folder: the
-/// content folder's copy first, then OMSI 2's own), if there is one.
+/// The situation the game left on `map` last (`laststn.osn` in the map's folder), if there is
+/// one: the newer of the content folder's and the fallback folder's (where the game saves when
+/// the first takes no file), before OMSI 2's own.
 pub fn last_situation(map: &str) -> Option<PathBuf> {
-    let dir = Path::new(&map.replace('\\', "/")).parent()?.to_path_buf();
-    content_dir()
-        .map(|c| c.join(&dir).join("laststn.osn"))
+    let map = map.replace('\\', "/");
+    let file = Path::new(&map).parent()?.join("laststn.osn");
+    let ours = content_dir()
         .into_iter()
-        .chain(root().ok().map(|r| r.join(&dir).join("laststn.osn")))
-        .find(|p| p.is_file())
+        .chain(std::iter::once(data_dir().join("content")))
+        .map(|base| base.join(&file));
+    newest(ours).or_else(|| {
+        let original = root().ok()?.join(&file);
+        original.is_file().then_some(original)
+    })
+}
+
+fn newest(files: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
+    files
+        .filter(|p| p.is_file())
+        .max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok())
 }
 
 /// A situation saved on a map to continue from: the file, its `[name]`, when it was written
@@ -23,40 +34,80 @@ pub struct SavedSituation {
     pub name: String,
     pub saved: u64,
     pub slot: bool,
+    pub editable: bool,
     #[serde(skip)]
     pub chosen: bool,
 }
 
 /// What can be continued on `map` (#341): the last situation, then the save slots the game
-/// writes into `Saves` of the map's folder in the content folder and the quicksave made on
-/// that map, the newest first.
+/// writes into `Saves` of the map's folder in the content folder, the original OMSI 2
+/// installation and the quicksave made on that map, the newest first.
 pub fn saved_situations(map: &str) -> Vec<SavedSituation> {
-    let mut out: Vec<SavedSituation> = last_situation(map)
-        .map(|f| SavedSituation {
-            saved: modified_secs(&f),
-            file: f,
+    let bases = situation_bases();
+    let last = last_situation(map).map(|file| (file, true));
+    let mut out = saved_situations_in(map, last, &bases);
+    // (every file is judged where it really lies, so a linked `Saves` or `Situations`
+    // folder, or a content folder in or around the installation, never opens an original
+    // save to a change)
+    let editable: Vec<PathBuf> = content_dir()
+        .into_iter()
+        .chain(std::iter::once(data_dir().join("content")))
+        .collect();
+    let original = root().ok();
+    for s in &mut out {
+        s.editable &= editable_file(&s.file, &editable, original.as_deref());
+    }
+    out
+}
+
+/// The folder or file as the file system names it (links and another spelling resolved).
+fn resolved(path: &Path) -> Option<PathBuf> {
+    std::fs::canonicalize(path).ok()
+}
+
+/// Whether the saved situation `file` may be renamed, deleted or saved over: where the file
+/// system puts it, it lies in one of the `editable` folders (the content folders) and not
+/// in the `original` OMSI 2 installation, unless that content folder itself is inside the
+/// installation. A file whose place cannot be resolved stays read-only (fail closed), as
+/// does one a link in a content folder leads into the installation.
+fn editable_file(file: &Path, editable: &[PathBuf], original: Option<&Path>) -> bool {
+    let Some(file) = resolved(file) else {
+        return false;
+    };
+    let original = original.and_then(resolved);
+    editable.iter().filter_map(|b| resolved(b)).any(|base| {
+        original.as_deref() != Some(base.as_path())
+            && file.starts_with(&base)
+            && original
+                .as_deref()
+                .is_none_or(|o| !file.starts_with(o) || base.starts_with(o))
+    })
+}
+
+fn saved_situations_in(
+    map: &str,
+    last: Option<(PathBuf, bool)>,
+    bases: &[(PathBuf, bool)],
+) -> Vec<SavedSituation> {
+    let mut out: Vec<SavedSituation> = last
+        .map(|(file, editable)| SavedSituation {
+            saved: modified_secs(&file),
+            file,
             name: "Last situation".into(),
             slot: false,
+            editable,
             chosen: false,
         })
         .into_iter()
         .collect();
     if let Some(dir) = Path::new(&map.replace('\\', "/")).parent() {
-        let c = content_dir();
-        // (and where the game saves when the content folder takes no file, #1673)
-        let fallback = data_dir().join("content");
-        let bases: Vec<PathBuf> = c
-            .iter()
-            .cloned()
-            .chain((c.as_deref() != Some(fallback.as_path())).then_some(fallback))
-            .collect();
-        for base in &bases {
-            out.extend(save_slots(&base.join(dir).join("Saves")));
+        for (base, editable) in bases {
+            out.extend(save_slots(&base.join(dir).join("Saves"), *editable));
         }
         // "Save the situation" (Ctrl+S) writes the game's one quicksave, for every map: it
         // is offered on the map it was made on. Left out, it was saved where nothing
         // offered it again and only a slot seemed to save (#1746).
-        for base in &bases {
+        for (base, editable) in bases {
             let f = base.join("Situations").join("quicksave.osn");
             if f.is_file() && situation_map(&f).is_some_and(|m| same_map(&m, map)) {
                 out.push(SavedSituation {
@@ -64,6 +115,7 @@ pub fn saved_situations(map: &str) -> Vec<SavedSituation> {
                     file: f,
                     name: "Quicksave".into(),
                     slot: false,
+                    editable: *editable,
                     chosen: false,
                 });
             }
@@ -74,11 +126,37 @@ pub fn saved_situations(map: &str) -> Vec<SavedSituation> {
     out
 }
 
+fn situation_bases() -> Vec<(PathBuf, bool)> {
+    let fallback = data_dir().join("content");
+    let candidates = content_dir()
+        .into_iter()
+        .map(|base| (base, true))
+        .chain(std::iter::once((fallback, true)))
+        .chain(root().ok().into_iter().map(|base| (base, false)));
+    merge_bases(candidates)
+}
+
+/// The folders saves are looked for in, each once: two names for one folder (another
+/// spelling, a link) are one, and read-only wins - a content folder that is the original
+/// OMSI 2 installation never makes its saves editable.
+fn merge_bases(candidates: impl IntoIterator<Item = (PathBuf, bool)>) -> Vec<(PathBuf, bool)> {
+    let mut bases: Vec<(PathBuf, PathBuf, bool)> = Vec::new();
+    for (base, editable) in candidates {
+        let key = resolved(&base).unwrap_or_else(|| base.clone());
+        if let Some((_, _, existing_editable)) = bases.iter_mut().find(|(_, k, _)| *k == key) {
+            *existing_editable &= editable;
+        } else {
+            bases.push((base, key, editable));
+        }
+    }
+    bases.into_iter().map(|(base, _, e)| (base, e)).collect()
+}
+
 /// Delete a saved situation of `map` (#2556): only one `saved_situations` lists for it - a
-/// slot, the quicksave made on it, its last situation - with the script textures saved
-/// beside it. Whether it was there to delete.
+/// slot, the quicksave made on it, its last situation - with the script textures and the
+/// journey's log saved beside it. Whether it was there to delete.
 pub fn delete_situation(map: &str, file: &Path) -> Result<bool> {
-    if listed(map, file).is_none() {
+    if !listed(map, file).is_some_and(|s| s.editable) {
         return Ok(false);
     }
     std::fs::remove_file(file)?;
@@ -88,6 +166,13 @@ pub fn delete_situation(map: &str, file: &Path) -> Result<bool> {
         .unwrap_or_default();
     tex.push(".scripttex");
     let _ = std::fs::remove_dir_all(file.with_file_name(tex));
+    // (and the journey's log kept beside it, #4638)
+    let mut log = file
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
+    log.push(".journey");
+    let _ = std::fs::remove_file(file.with_file_name(log));
     Ok(true)
 }
 
@@ -95,7 +180,7 @@ pub fn rename_situation(map: &str, file: &Path, name: &str) -> Result<bool> {
     let name = name.trim();
     if name.is_empty()
         || name.chars().any(char::is_control)
-        || !listed(map, file).is_some_and(|s| s.slot)
+        || !listed(map, file).is_some_and(|s| s.slot && s.editable)
     {
         return Ok(false);
     }
@@ -209,7 +294,7 @@ fn modified_secs(p: &Path) -> u64 {
 }
 
 /// The situations in a map's `Saves` folder, the newest first, by their `[name]`.
-fn save_slots(dir: &Path) -> Vec<SavedSituation> {
+fn save_slots(dir: &Path, editable: bool) -> Vec<SavedSituation> {
     let mut slots: Vec<SavedSituation> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -221,7 +306,7 @@ fn save_slots(dir: &Path) -> Vec<SavedSituation> {
             // situation holds every variable of every vehicle; the game writes them in
             // UTF-16, as OMSI does)
             let text = std::fs::read(&f)
-                .map(|b| omsi_cfg::decode_text(&b[..b.len().min(8192) & !1]))
+                .map(|b| omsi_cfg::decode_text(&b[..b.len().min(8192)]))
                 .unwrap_or_default();
             let chosen = text
                 .lines()
@@ -243,6 +328,7 @@ fn save_slots(dir: &Path) -> Vec<SavedSituation> {
                 file: f,
                 name,
                 slot: true,
+                editable,
                 chosen,
             }
         })
@@ -313,10 +399,54 @@ mod save_slot_tests {
         )
         .unwrap();
         std::fs::write(dir.join("notes.txt"), "not a situation").unwrap();
-        let mut names: Vec<String> = save_slots(&dir).into_iter().map(|s| s.name).collect();
+        let mut names: Vec<String> = save_slots(&dir, true).into_iter().map(|s| s.name).collect();
         names.sort();
         assert_eq!(names, ["Slot 1: SD202, 09:00", "Slot 2: NG272, 10:30"]);
-        assert!(save_slots(&dir.join("none")).is_empty());
+        assert!(save_slots(&dir.join("none"), true).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn original_omsi_saves_can_be_loaded_without_editing_them() {
+        let dir = std::env::temp_dir().join(format!("omsi_original_saves_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let content = dir.join("content");
+        let original = dir.join("omsi");
+        let map_dir = Path::new("maps/Grundorf");
+        for base in [&content, &original] {
+            std::fs::create_dir_all(base.join(map_dir).join("Saves")).unwrap();
+        }
+        std::fs::write(
+            content.join(map_dir).join("Saves/Slot 1.osn"),
+            "[name]\nMod save",
+        )
+        .unwrap();
+        std::fs::write(
+            original.join(map_dir).join("Saves/Slot 2.osn"),
+            "[name]\nOMSI save",
+        )
+        .unwrap();
+        std::fs::write(original.join(map_dir).join("laststn.osn"), "[name]\nLast").unwrap();
+
+        let bases = vec![(content.clone(), true), (original.clone(), false)];
+        let situations = saved_situations_in(
+            "maps/Grundorf/global.cfg",
+            Some((original.join(map_dir).join("laststn.osn"), false)),
+            &bases,
+        );
+        assert_eq!(situations.len(), 3);
+        assert!(!situations[0].editable);
+        assert_eq!(situations[0].name, "Last situation");
+        assert!(
+            situations
+                .iter()
+                .any(|s| s.name == "Mod save" && s.editable)
+        );
+        assert!(
+            situations
+                .iter()
+                .any(|s| s.name == "OMSI save" && !s.editable)
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -373,7 +503,7 @@ mod save_slot_tests {
             utf16("[name]\r\nSlot 4: SD202, 10:00\r\n"),
         )
         .unwrap();
-        let mut slots: Vec<(String, bool)> = save_slots(&dir)
+        let mut slots: Vec<(String, bool)> = save_slots(&dir, true)
             .into_iter()
             .map(|s| (s.name, s.chosen))
             .collect();
@@ -396,4 +526,30 @@ mod save_slot_tests {
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn the_newer_last_situation_is_continued() {
+        let dir = std::env::temp_dir().join(format!("omsi_newest_last_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (old, new) = (dir.join("old.osn"), dir.join("new.osn"));
+        for (file, age) in [(&old, 60), (&new, 0)] {
+            std::fs::write(file, "").unwrap();
+            let time = std::time::SystemTime::now() - std::time::Duration::from_secs(age);
+            let f = std::fs::File::options().write(true).open(file).unwrap();
+            f.set_modified(time).unwrap();
+        }
+        let missing = dir.join("missing.osn");
+        let files = [new.clone(), old.clone(), missing.clone()];
+        assert_eq!(newest(files.into_iter()), Some(new));
+        assert_eq!(
+            newest([old.clone(), missing.clone()].into_iter()),
+            Some(old)
+        );
+        assert_eq!(newest([missing].into_iter()), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
+
+#[cfg(test)]
+#[path = "situations/editable_tests.rs"]
+mod editable_tests;

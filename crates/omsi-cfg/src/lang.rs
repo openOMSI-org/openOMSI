@@ -65,6 +65,13 @@ pub const LANGUAGES: &[(&str, &str, &str, &[&str], &str)] = &[
         "kaz_Cyrl",
     ),
     (
+        "BGR",
+        "Български",
+        "bg",
+        &["bg", "bul", "bulgarian", "български"],
+        "bul_Cyrl",
+    ),
+    (
         "POL",
         "Polski",
         "pl",

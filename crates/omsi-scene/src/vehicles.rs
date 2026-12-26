@@ -3,7 +3,9 @@ use super::*;
 
 pub(crate) mod lods;
 mod night_coverage;
+mod slot_items;
 use night_coverage::{load_night, night_coverage, night_map_switched, static_diffuse};
+use slot_items::{Generated, ItemCx, ItemMaps, item_look, later_items};
 
 impl World {
     /// Upload a vehicle type's meshes and create render instances for one vehicle (the
@@ -18,6 +20,7 @@ impl World {
         // (the mirrors' glass is the player's bus's: what the last one left is forgotten)
         self.mirror_aspect.lock().clear();
         self.mirror_glass.lock().clear();
+        self.mirror_tier_below.lock().clear();
         let set = self.upload_vehicle(renderer, scene, vt, scheme, true, 0);
         self.player_textures.lock().clear();
         let mut render = self.instantiate_vehicle(renderer, scene, vt, &set, None, None, false);
@@ -78,7 +81,7 @@ impl World {
         use rayon::prelude::*;
         let p = self.vehicle_prefetch(renderer);
         sets.par_iter()
-            .for_each(|(vt, scheme)| p.prefetch(vt, *scheme));
+            .for_each(|(vt, scheme)| p.prefetch_wide(vt, *scheme));
         self.textures.held_bytes()
             + self
                 .vehicle_ready
@@ -93,6 +96,19 @@ impl World {
     /// compressed afterwards on the workers (a window: no frame waits for a compression).
     pub fn set_fast_texture_loads(&self, on: bool) {
         self.gpu.lock().fast_loads = on;
+    }
+
+    /// Off: no texture near a player loses resolution to save video memory - none halved while
+    /// it waits for its compressed whole, none shrunk by the texture budget. A card over its
+    /// memory still takes from what is 150 m away or more. Upgrades wait for the card's hard
+    /// room, and a real out-of-memory error turns it back on (see `react_to_out_of_memory`).
+    pub fn set_texture_memory_saver(&self, on: bool) {
+        self.gpu.lock().keep_whole = !on;
+    }
+
+    /// Whether near textures keep their full resolution whatever the memory (the saver is off).
+    pub fn keeps_textures_whole(&self) -> bool {
+        self.gpu.lock().keep_whole
     }
 
     /// Drop what was read ahead for vehicle sets and not uploaded.
@@ -275,6 +291,7 @@ impl World {
                             self.freetex_reloads.forget(e.0);
                             own_textures.push(e.0);
                             shared.remove(p);
+                            gpu.forget_vehicle_restore(p);
                         }
                     }
                 }
@@ -296,6 +313,7 @@ impl World {
                             self.freetex_reloads.forget(e.0);
                             own_textures.push(e.0);
                             shared.remove(&p);
+                            gpu.forget_vehicle_restore(&p);
                         }
                     }
                 }
@@ -388,6 +406,11 @@ impl World {
         name: &str,
         dirs: &[&Path],
     ) -> Option<TextureId> {
+        // (a dedicated server draws nothing: its players' buses were read, compressed and
+        // kept in pictures nobody saw, tens of MB a bus, see `omsi_render::no_device`)
+        if omsi_render::no_device(&renderer.device) {
+            return None;
+        }
         let path = omsi_texture::find_texture(name, dirs)?;
         if let Some(e) = tex_ids.get_mut(&path) {
             // (a copy read ahead for another set is not needed)
@@ -432,7 +455,11 @@ impl World {
         // the scenery's do: an articulated bus of big PNG and TGA textures put up whole as
         // RGBA took gigabytes for a moment, and a card with 3 GB lost its device while the
         // bus was loading, every start again, #921)
-        let img = if worth {
+        let full_size = (img.width, img.height);
+        let full_bytes = img.gpu_bytes();
+        let img = if worth && self.gpu.lock().keep_whole {
+            img
+        } else if worth {
             Arc::new(omsi_texture::gpu::halved_for_now(
                 Arc::try_unwrap(img).unwrap_or_else(|a| (*a).clone()),
             ))
@@ -446,6 +473,9 @@ impl World {
             let id = gpu.add_data(renderer, scene, &img);
             if worth {
                 gpu.wants_upgrade.push(path.clone());
+                if scene.texture_size_of(id) != Some(full_size) || scene.texture_bytes_of(id) == 0 {
+                    gpu.track_vehicle_restore(&path, id, full_size, full_bytes);
+                }
             }
             id
         };
@@ -506,6 +536,10 @@ impl World {
         name: &str,
         dirs: &[&Path],
     ) -> Option<TextureId> {
+        // (nor its height maps, see `vehicle_texture`)
+        if omsi_render::no_device(&renderer.device) {
+            return None;
+        }
         let key = bump_key(&omsi_texture::find_texture(name, dirs)?);
         if let Some(e) = tex_ids.get_mut(&key) {
             self.vehicle_ready.lock().textures.remove(&key);
@@ -793,7 +827,7 @@ impl World {
                     .unwrap_or(false);
                 renderer.set_omsi_caster(scene, i, casts);
                 // (the floor and seats under the roof stay out of the snow and the rain)
-                renderer.set_roof(scene, i, vt.def.bounding_box.map(|b| b[5] + b[2] * 0.5));
+                renderer.set_roof(scene, i, vt.body_box().map(|b| b[5] + b[2] * 0.5));
                 i
             };
             instances.push(if key.is_some() {
@@ -1007,7 +1041,8 @@ impl World {
             dyn_slots,
             ..
         } = up;
-        if !missing_tex.is_empty() {
+        // (a dedicated server reads no pictures at all: nothing is missing there)
+        if !missing_tex.is_empty() && !omsi_render::no_device(&renderer.device) {
             missing_tex.sort();
             missing_tex.dedup();
             log::warn!(
@@ -1118,42 +1153,17 @@ impl World {
                 r
             }};
         }
-        // [useTextTexture] replaces the material's texture by a generated one;
-        // after a [matl_change]'s [matl_item] it is the item's picture alone (the
-        // O530's ticket printer shows its text while the electrics are on, the
-        // plain field otherwise)
         let of_slot =
             |o: &&MaterialDef| omsi_sim::vehicle::override_slot(&vm.materials, o) == Some(slot);
-        let itemised = def.materials.iter().filter(of_slot).any(|o| o.item)
-            && def
-                .materials
-                .iter()
-                .filter(of_slot)
-                .any(|o| !o.item && o.change.is_some());
-        let text_of = |item: Option<bool>| {
-            def.materials
-                .iter()
-                .filter(of_slot)
-                .find(|o| o.use_text_texture.is_some() && item.is_none_or(|i| o.item == i))
-                .map(|o| o.use_text_texture.unwrap().max(0) as usize)
-        };
-        let script_of = |item: Option<bool>| {
-            def.materials
-                .iter()
-                .filter(of_slot)
-                .find(|o| o.use_script_texture.is_some() && item.is_none_or(|i| o.item == i))
-                .map(|o| o.use_script_texture.unwrap().max(0) as usize)
-        };
-        let (text_slot, script_slot) = (text_of(None), script_of(None));
-        let (text_base, script_base) = if itemised {
-            (text_of(Some(false)), script_of(Some(false)))
-        } else {
-            (text_slot, script_slot)
-        };
-        let (text_item, script_item) = (
-            text_of(Some(true)).or(text_base),
-            script_of(Some(true)).or(script_base),
-        );
+        let own_records: Vec<&MaterialDef> = def.materials.iter().filter(of_slot).collect();
+        let generated = Generated::of(&own_records);
+        let Generated {
+            text: text_slot,
+            script: script_slot,
+            text_base,
+            script_base,
+            ..
+        } = generated;
         let tex_name = subst(&m.texture);
         // The film of water on the glass (`[alphascale] Rain_Window_…`) wears
         // snow crystals while it snows, unless the vehicle brings a seasonal
@@ -1161,7 +1171,7 @@ impl World {
         let rain_layer = vm.overrides.iter().filter(of_slot).any(|o| {
             o.alphascale
                 .as_deref()
-                .is_some_and(|v| v.trim().to_ascii_lowercase().starts_with("rain_window"))
+                .is_some_and(omsi_sim::vehicle::is_rain_layer)
         });
         let tex = if is_null_texture(&m.texture)
             || text_base.is_some()
@@ -1174,7 +1184,13 @@ impl World {
             None
         } else if let Some(mi) = mirror_index(&tex_name) {
             if player {
-                self.note_mirror_aspect(mi, &vm.data, slot);
+                self.note_mirror_aspect(
+                    mi,
+                    &vm.data,
+                    slot,
+                    &def.file,
+                    def.visible_groups().cloned().collect(),
+                );
             }
             Some(self.mirror_texture(renderer, scene, own(mi)))
         } else if rain_layer && self.settings.snow() && !seasonal_texture(&tex_name, dirs_ref) {
@@ -1223,14 +1239,11 @@ impl World {
             dirs_ref,
             subst: &subst,
             settings: &self.settings,
-            alpha_masks: &self.alpha_masks,
+            // (a dedicated server reads no pictures, see `vehicle_texture`)
+            alpha_masks: (!omsi_render::no_device(&renderer.device)).then_some(&*self.alpha_masks),
         };
         let sa = slot_alpha(&cx, &ov, tex, transmap);
-        let SlotAlpha {
-            alpha,
-            repair_body_depth,
-            ..
-        } = sa;
+        let alpha = sa.alpha;
         // (a night or light map named as a [CTCTexture] is the paint scheme's
         // picture as well, like the diffuse texture and the transparency map:
         // looked up by the model's own name, a destination display lit by its own
@@ -1327,7 +1340,7 @@ impl World {
             || script_slot.is_some()
             || freetex
             || vt.texchange(&m.texture).is_some();
-        let (color, emissive, extra) = slot_extra(
+        let (color, emissive, mut extra) = slot_extra(
             &cx,
             &ov,
             &sa,
@@ -1342,6 +1355,16 @@ impl World {
             (script_slot, script_trans, rain_layer, transmap.is_some()),
             &lm_white,
         );
+        extra.wheel = turns_with_a_wheel(&vt.model.meshes, def);
+        // (the transmap shares the UVs: a custom mask would repeat with the drops)
+        extra.texture_rain =
+            rain_layer && !extra.rain_film && transmap.is_none() && !self.settings.snow();
+        extra.roof_hatch = extra.rain_film
+            && vm.overrides.iter().filter(of_slot).any(|o| {
+                o.alphascale
+                    .as_deref()
+                    .is_some_and(omsi_sim::vehicle::is_roof_hatch_layer)
+            });
         // Text textures repeat like any other (Direct3D's default): the D-series
         // Annax meshes address their lines at v = -0.85..-0.39, and clamped they
         // showed nothing but the empty top row. Number plates, whose UVs run far
@@ -1357,46 +1380,58 @@ impl World {
         // drawn as it is; shading it again by the glass's own normal (which
         // faces backwards, away from the sun) is what made mirrors look black
         let unlit = mirror_index(&tex_name).is_some();
-        // Each first [matl_change] item owns its maps/colours; round(x) selects it.
-        // Sharing hid door item 2 / leaked its maps (#352), and replaced item 1's
-        // boot picture with item 2's `\S:n` (#210). Later changes still merge into item 1.
-        let later_items: Vec<&MaterialDef> = {
-            let mut changes = 0;
-            let mut first = Vec::new();
-            for o in &ov_all {
-                if !o.item && o.change.is_some() {
-                    changes += 1;
-                } else if o.item && changes == 1 {
-                    first.push(*o);
-                }
-            }
-            first.into_iter().skip(1).collect()
+        let later_items = later_items(&ov_all);
+        let base_look = Look {
+            alpha,
+            color,
+            emissive,
+            unlit,
+            lit: script_base.is_some_and(|i| vt.model.html_page_lit(i)),
+            diffuse: None,
+            transmap,
+            night,
+            lightmap,
+            envmap,
+            extra,
+            dyn_tex: base_dyn,
         };
-        let mut item_look = |ov_item: &Vec<&MaterialDef>| -> Look {
+        let item_cx = ItemCx {
+            model: &vt.model,
+            m,
+            base: &base_look,
+            plain: &ov,
+            alpha: &sa,
+            generated,
+            textured,
+            static_diffuse,
+            env_mask,
+            bump,
+            lm_white: &lm_white,
+        };
+        let mut look_of = |ov_item: &[&MaterialDef]| -> Look {
             let mut find_tex = |t: &str| -> Option<TextureId> { tex!(t, &dirs_ref) };
-            let it_night_map = load_night(ov_item, &subst, |name| {
+            let night = load_night(ov_item, &subst, |name| {
                 Some((
                     find_tex(name)?,
                     self.textures.has_alpha(name, dirs_ref).unwrap_or(false),
                 ))
             })
             .or(night_map);
-            let it_night = it_night_map.map(|(id, _)| id);
-            let it_light = ov_item
+            let lightmap = ov_item
                 .iter()
                 .find_map(|o| o.lightmap.clone())
                 .and_then(|(t, _)| find_tex(&subst(&t)))
                 .or_else(|| glow_mask(ov_item).and_then(|t| find_tex(&subst(t))))
                 .or(lightmap);
             // the item's own transparency map, else the plain material's
-            let it_script_trans = match ov_item.iter().find_map(|o| o.transmap.clone()) {
+            let script_trans = match ov_item.iter().find_map(|o| o.transmap.clone()) {
                 Some(t) => t
                     .trim()
                     .strip_prefix("\\S:")
                     .and_then(|n| n.trim().parse::<usize>().ok()),
                 None => script_trans,
             };
-            let it_trans = ov_item
+            let transmap = ov_item
                 .iter()
                 .find_map(|o| o.transmap.clone())
                 .filter(|t| !t.trim().is_empty() && !t.trim().starts_with("\\S:"))
@@ -1406,110 +1441,22 @@ impl World {
                     Some((id, has_alpha))
                 })
                 .or(transmap);
-            // `[matl_item]` inherits the base alpha mode. A transmap only supplies
-            // the mask; it must not turn an otherwise opaque body variant into a
-            // blended mesh (which makes the whole shared slot look like glass).
-            // (An item block that never set `[matl_alpha]` carries OMSI's 0, not an
-            // alpha of its own: read as one, a K++ panel's item - the half the
-            // busbar switches to - was opaque, its `\S:n` mask cut nothing, and the
-            // whole matrix was lit.)
-            let it_alpha = if repair_body_depth {
-                AlphaMode::Opaque
-            } else {
-                ov_item
-                    .iter()
-                    .find(|o| o.alpha_set)
-                    .map(|o| alpha_mode(o.alpha))
-                    .unwrap_or(alpha)
+            let maps = ItemMaps {
+                night,
+                lightmap,
+                script_trans,
+                transmap,
             };
-            let (it_color, it_emissive, it_specular, it_ambient) = d3d_material(
-                m,
-                ov_item
-                    .iter()
-                    .find_map(|o| o.allcolor)
-                    .or(ov.iter().find_map(|o| o.allcolor)),
-                textured,
-            );
-            let mut it_extra = material_extra(&ov_item, env_mask, bump, it_specular);
-            it_extra.pbr = mesh_pbr(it_extra.pbr, m);
-            it_extra.ambient = Some(it_ambient);
-            // (an item with no light map or glow of its own keeps its base's)
-            it_extra.glow = if own_light_slot(ov_item) {
-                it_extra.glow
-            } else {
-                extra.glow
-            };
-            // (an item without a night map of its own keeps the plain one, lit the same way)
-            it_extra.night_switched = it_night.is_some();
-            it_extra.night_alpha = night_coverage(
-                it_alpha,
-                sa.cover,
-                static_diffuse,
-                it_night_map.is_some_and(|(_, a)| a),
-                it_trans.is_some()
-                    || it_script_trans.is_some()
-                    || it_extra.transmap_declared
-                    || extra.transmap_declared,
-                (text_item, script_item),
-            );
-            let it_page = script_item.and_then(|s| vt.model.html_page(s));
-            // (the item's `\S:n` - or a page's own dot mask - keeps it an LED panel: `MaterialExtra::led`)
-            (it_extra.led, it_extra.led_sign) = (
-                (it_script_trans.is_some() || (it_page.is_some() && it_trans.is_some()))
-                    && if ov_item.iter().any(|o| o.lightmap.is_some()) {
-                        lm_white(ov_item)
-                    } else {
-                        lm_white(&ov)
-                    },
-                it_page.is_some(),
-            );
-            // (a page's `lit` word reaches the item too: a surface, an LED page's dots apart)
-            it_extra.screen = (script_item.is_some() || it_script_trans.is_some())
-                && (it_extra.led || !it_page.is_some_and(|p| p.lit));
-            apply_led_glow_effect(
-                &mut it_extra,
-                if led_glow_effect(ov_item).is_some() {
-                    ov_item
-                } else {
-                    &ov
-                },
-            );
-            it_extra.no_z_write |= extra.no_z_write;
-            it_extra.no_z_check |= extra.no_z_check;
-            it_extra.glass |= extra.glass;
-            if repair_body_depth {
-                it_extra.no_z_check = false;
-            }
-            let it_dyn = DynTex {
-                text: text_item,
-                script: script_item,
-                script_trans: it_script_trans,
-                address,
-            };
-            Look {
-                alpha: it_alpha,
-                color: it_color,
-                emissive: it_emissive,
-                unlit: false,
-                lit: it_page.is_some_and(|p| p.lit),
-                diffuse: None,
-                transmap: it_trans,
-                night: it_night,
-                lightmap: it_light,
-                envmap,
-                extra: it_extra,
-                dyn_tex: it_dyn,
-            }
+            item_look(&item_cx, ov_item, maps)
         };
         let first_item: Vec<&MaterialDef> = ov_item
             .iter()
             .copied()
             .filter(|o| !later_items.iter().any(|l| std::ptr::eq(*l, *o)))
             .collect();
-        let item_spec =
-            (change_var.is_some() && !ov_item.is_empty()).then(|| item_look(&first_item));
+        let item_spec = (change_var.is_some() && !ov_item.is_empty()).then(|| look_of(&first_item));
         let more_items: Vec<Look> = if item_spec.is_some() {
-            later_items.iter().map(|o| item_look(&vec![*o])).collect()
+            later_items.iter().map(|o| look_of(&[*o])).collect()
         } else {
             Vec::new()
         };
@@ -1530,20 +1477,7 @@ impl World {
         // and must not write depth, or everything blended behind them is thrown
         // away and the window turns into a pale hole in the world
         let spec = SlotSpec {
-            base: Look {
-                alpha,
-                color,
-                emissive,
-                unlit,
-                lit: script_base.is_some_and(|i| vt.model.html_page_lit(i)),
-                diffuse: None,
-                transmap,
-                night,
-                lightmap,
-                envmap,
-                extra,
-                dyn_tex: base_dyn,
-            },
+            base: base_look,
             item: item_spec,
             more: more_items,
         };
@@ -1715,7 +1649,7 @@ pub(crate) fn shadow_blob(is_shadow: bool, positions: &[glam::Vec3]) -> bool {
 /// One material slot of a vehicle mesh being uploaded (see [`World::vehicle_slot_material`]).
 #[derive(Clone, Copy)]
 struct SlotCx<'s> {
-    alpha_masks: &'s crate::vehicle_materials::AlphaMasks,
+    alpha_masks: Option<&'s crate::vehicle_materials::AlphaMasks>,
     vt: &'s omsi_sim::VehicleType,
     mesh_index: usize,
     vm: &'s omsi_sim::vehicle::VehicleMesh,
@@ -1837,8 +1771,10 @@ fn slot_alpha(
         ov.iter().find_map(|o| o.transmap.as_deref()),
         &m.texture,
     ));
-    let coverage =
-        omsi_texture::find_texture(&coverage_tex, dirs_ref).and_then(|p| cx.alpha_masks.get(&p));
+    let coverage = (declared_alpha != AlphaMode::Opaque)
+        .then(|| omsi_texture::find_texture(&coverage_tex, dirs_ref))
+        .flatten()
+        .and_then(|p| cx.alpha_masks?.get(&p));
     // (an invisible cover: clear all over and writing its depth - no pane, it is
     // there to hide what comes after it, see `texture_is_clear`)
     let cover = declared_alpha == AlphaMode::Blend
@@ -1967,6 +1903,33 @@ fn slot_alpha(
     }
 }
 
+/// Whether a mesh rolls with a road wheel, by its own animation or by an `[animparent]`'s.
+pub(super) fn turns_with_a_wheel(meshes: &[MeshDef], def: &MeshDef) -> bool {
+    let rolls = |d: &MeshDef| {
+        let name = |a: &omsi_model::Animation| a.variable.trim().to_ascii_lowercase();
+        d.animations
+            .iter()
+            .any(|a| name(a).starts_with("wheel_rotation_"))
+    };
+    let mut at = Some(def);
+    // (a chain of parents may close in a loop)
+    for _ in 0..8 {
+        let Some(d) = at else { break };
+        if rolls(d) {
+            return true;
+        }
+        at = d.anim_parent.as_deref().and_then(|p| {
+            let named = |m: &&MeshDef| {
+                m.mesh_ident
+                    .as_deref()
+                    .is_some_and(|i| i.trim().eq_ignore_ascii_case(p.trim()))
+            };
+            meshes.iter().rfind(named)
+        });
+    }
+    false
+}
+
 /// The colours and the shader flags (`MaterialExtra`) of a vehicle's material slot.
 #[allow(clippy::type_complexity)]
 fn slot_extra(
@@ -2063,15 +2026,15 @@ fn slot_extra(
     // must remain overlays and must not reveal the cabin behind themselves.
     extra.glass =
         transparent_layer_hint && alpha == AlphaMode::Blend && !dirt_overlay && !rain_layer;
-    // (while it snows the film is the snow-crystal texture, drawn as it is)
-    // (all three graphics: OMSI 2's own rain, its texture sliding down the
-    // pane, looked like wet paper next to drops that bend the street)
-    // (rain quality Low: OMSI 2's own texture rain, no drops to simulate and no picture
-    // behind the glass to copy)
+    // (while it snows the film is the snow-crystal texture, drawn as it is; a custom
+    // transmap's clear areas belong to its script, as `WindowWipers::new` leaves them)
     extra.rain_film = rain_layer
         && !cx.settings.snow()
-        && !omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set()
-        && cx.settings.rain_quality() > 0;
+        && !has_transmap
+        && crate::window_wipers::procedural_wipers_enabled(
+            cx.settings.rain_quality(),
+            omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set(),
+        );
     // Some mod buses put [matl_noZcheck] on the complete body mesh.
     // That flag is for decals; on a body it disables depth writing and
     // lets the cabin bleed through the outside shell. Keep it on genuine

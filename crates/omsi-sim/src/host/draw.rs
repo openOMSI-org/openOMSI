@@ -85,7 +85,10 @@ impl VehicleHost {
                         let atlas = if font.trim().is_empty() {
                             None
                         } else {
-                            self.font_lib.as_ref().and_then(|l| l.lock().load(&font))
+                            self.font_lib.as_ref().and_then(|l| {
+                                l.lock()
+                                    .load_script_font(&font, self.font_fallback.as_deref())
+                            })
                         };
                         self.fonts.entries.push((font, atlas));
                         self.fonts.entries.len() - 1

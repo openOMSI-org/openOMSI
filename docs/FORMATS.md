@@ -149,6 +149,8 @@ Other openOMSI map files (`openomsi_weather.cfg`, `openomsi_climate.cfg`, `openo
 | `[standarddepot]`, `[moneysystem]`, `[ticketpack]` | Default depot, currency and ticket files |
 | `[repair_time_min]`, `[years]`, `[realyearoffset]` | Repair time, year range, year offset |
 | `[pax_late_tolerance_min] minutes` | How late a bus may be before boarders complain; overrides the player's setting, 0 off |
+| `[openomsi_traffic] country` | openOMSI: the traffic laws the AI keeps on top of OMSI's behaviour: `omsi` (default, also without the keyword or with an unknown code), `br`, `us` (right turn on red after a halt, when nothing comes; at an all-way stop the cars go in the order they halted), `de` and `gb` (cars let a bus indicating out of its stop pull out); see `ai_traffic/laws.rs` |
+| `[openomsi_flat] reach file` | openOMSI: a square of tiles, `reach` of them from tile (0, 0) in every direction (60 at most), all read from the one tile file `file`; a tile `[map]` lists before it keeps its own. The empty map openOMSI brings itself is made this way. OMSI 2 does not know the keyword |
 | `[backgroundimage]` | Editor background picture |
 | `[groundtex]` | A ground texture (below) |
 | `[addseason] kind start end` | Season by day of year (see [Seasons](#seasons)) |
@@ -297,7 +299,7 @@ file; at load the flag only makes the spline cut its outline out of the ground.
   Otherwise each point's third value moves it past the end.
 - A `.sli` without `[terrainholeprofile]` gets one per string of joined `[profile]`s: its ends
   3 cm in and 3 mm down, a bottom 10 cm under its lowest point reaching 0.5 m past both ends.
-- An outline that crosses itself cuts nothing.
+- An outline that crosses itself cuts nothing, nor does one that runs back along itself.
 
 > **Note:** openOMSI differs here. Where an aligned spline lies in a trough, it fills the
 > trough with solid ground instead of cutting. It cuts as OMSI does where the saved ground
@@ -309,6 +311,16 @@ lies next to its declaring file or in its `model` folder; a `.sco`'s declaration
 when it uses a separate `model.cfg`. Explicit cutters apply even to deep excavations. Without
 them the terrain stands over the carriageway, which from the driver's seat looks like a
 missing road.
+
+- The outline is the cutter's open rim, 3 cm in and 3 mm down. OMSI keeps it beside the mesh in
+  `<mesh>.o3d.hole` (openOMSI works it out from the mesh).
+- There is no rule of its own for a tunnel: a sheet leaning into the hill cuts the narrow strip
+  it covers from above.
+
+**The ground round a hole.** The ground's triangles are cut along the outline, and the new
+corners take the **outline's** height, not the ground's. So the ground comes down to the foot
+of a tunnel's entrance, or up to a kerb, within one cell of the 5 m grid. There are no walls.
+OMSI's own `.map.terrain_x.rdy` files hold the result.
 
 **Road surfaces.** Spline profiles are extruded as they are: a road's outer points sit at kerb
 height (0.25 m on the Marcel street splines) with no skirt down to the terrain. The terrain is
@@ -623,7 +635,10 @@ openOMSI adds `PAX_Entry8..15`, `PAX_Exit8..15` and `PAX_Entry{n}_Busy`/`PAX_Exi
 
 The engine fires `{trigger:collision}` on the vehicle after a crash. `coll_energy` is that
 crash's energy in kJ and reads the same however often the script asks. `coll_pos_*` is where
-the bodies met (vehicle frame, metres), down at the bumpers. The SD200/SD202/NL202 scripts add
+the bodies met (vehicle frame, metres), down at the bumpers. A hit on a rear section or a trailer is
+given in the front section's frame, the vehicle taken as straight. (The player's rear section with a
+single joint and without `[scriptshare]` is told in its own scripts instead, in its own frame.) The
+SD200/SD202/NL202 scripts add
 the energy to the engine's account only for a hit behind `coll_pos_y` < -4.70 and below
 `coll_pos_z` < 1.10.
 
@@ -660,6 +675,14 @@ offered.
 train. The stock jackknife protection brakes over 47° while reversing. The bellows are
 `[smoothskin]` meshes whose `[setbone]` ids are **the bone mesh's position in the model's
 first LOD**; the modelled pose is the straight one.
+
+openOMSI reads `articulation_<n>_damping` if the front section's scripts declare it in a varlist and set it: the
+joint's damping of the sections' turning against each other (N·m·s/rad), read once a frame.
+It is 0 by default, as OMSI 2 has no input for a joint's damping. A real joint's hydraulic
+damping grows with the rate and lessens with the angle; a script that follows such a curve sets
+the moment it wants over the joint's rate each frame (we have no measured figure to give). It
+acts where the rear section is a body of its own - the player's bus with a single joint - not
+on AI or remote buses, nor on buses with two joints.
 
 ### Passenger cabin
 
@@ -847,6 +870,31 @@ door_0
   fold, then +80.5° about the post).
 - OMSI evaluates rotations in its left-handed Direct3D frame. In a right-handed frame
   (x right, y forward, z up) every angle changes sign.
+
+For an openOMSI vehicle, add the standalone line `openomsi_cab_wheel` at column zero
+inside each `[newanim]` rotation that should follow the driver's physical wheel:
+
+```text
+[newanim]
+origin_from_mesh
+anim_rot
+Axle_Steering_0_L
+1450
+openomsi_cab_wheel
+```
+
+Keep the model's existing variable, origin and factor. The marked rotation uses the
+physical wheel's position only when its configured axis supplies steering. It returns
+to the scripted animation when the axis stops steering. The live position maps the full
+input range to the animation's axle-lock span, so use the marker
+on rotations authored with an axle angle in radians. Mark the rim and any separately
+animated parts that turn with it. Leave road wheels and other rotations as they are.
+During the regular animation tick, physical-wheel tracking bypasses `delay` and
+`maxspeed` on these rotations. The local player's marked meshes and their animation
+children use the usual model transforms. The configured cab rotation sets the span,
+or the model's axle-lock span when it is set to Automatic. To match physical degrees,
+set the cab range to the physical wheel's calibrated lock-to-lock range. The script
+variable and axle physics keep their normal values.
 
 ### Materials
 
@@ -1135,7 +1183,8 @@ A `$` word that is not a string operator compiles to nothing, silently (a lone `
 - Only `{end}` ends a block. A block without it runs on into the next block's code, across
   script files too (the Opel Manta's `antrieb_frame` into `calc_eng_M`), through the words
   before the next file's first header, at the same macro depth.
-- Block words are case-sensitive: `{End}` is not `{end}`.
+- Block words are case-insensitive: `{End}`, `{EndIf}` and `{Macro:name}` work as their lower-case
+  forms (as in openOMSI up to 0.3.58; 0.3.59 to 0.3.61 read them case-sensitively).
 - A `(M.L.name)` resolves a macro regardless of its definition order. An unknown macro
   produces `macroinvalid`, and the call does nothing.
 - `{if}` ... `{else}` ... `{endif}` tests `st[0] != 0` and does **not** pop it. The stock
@@ -1316,6 +1365,20 @@ How an entry plays:
   The sub-woofer gets nothing of it: the receiver's bass management feeds it. Off (the
   default, and on two speakers whatever the option), `[sound_stereo]` pans the sound
   across the pair as OMSI 2 does.
+* With *3D sound for headphones* on (`audio_headphones=1`, two channels), the loudest `[3d]`
+  sounds (32; 10 on phones) are heard through a head's own filters for their direction and the
+  delay between the ears instead of `[sound_stereo]`'s pan. A sound without `[3d]` has no place
+  and stays as it is. From inside the bus, the two channels of a stereo recording of its own are
+  placed left and right of its `[3d]` point (not on phones), and what is behind the head loses up
+  to 6 dB of treble: the engine is heard at the back. A door's sound (`door`, `tuer` or `tür` in
+  its file, trigger or curve variable) placed on the bus's middle line, as in the stock MANs, comes
+  from the nearest `[entry]` or `[exit]` of the player's bus instead, as loud as before.
+* With *Buildings and echoes* on (`audio_acoustics=1`), a `[3d]` sound behind a building is
+  quieter and duller, one far off loses its treble, and a tunnel, a street of houses or a
+  `[triggerbox_setreverb]` echoes it. An entry heard only from the cab (`[viewpoint]` with 2 and
+  without 1) is left alone. The inside of the bus answers the bus's own `[3d]` sounds with a short
+  echo of its own. The tunnel's and street's echoes come from the ambience's recordings; without them only
+  tunnels and trigger boxes echo.
 
 **Outside sounds heard in the cab.** The player's bus's outside entries (`[viewpoint]` without 2) come in at
 `Snd_OutsideVol` of their volume, as in OMSI. Traffic heard from the cab is at
@@ -1405,7 +1468,7 @@ Weekday
 | `[trip]` | Track (empty for a bus going by its station links), terminus, line |
 | `[trainreverse]` | The train runs reversed |
 | `[station_typ2] object-id` | A stop |
-| `[station]` | Old-style stop, 8 lines: object id, track entry index, name, tile index, four numbers |
+| `[station]` | Old-style stop, 8 lines: object id, track entry index, name, tile index, four numbers. OMSI 1's files have the first two alone |
 | `[profile] name minutes` | A time profile |
 | `[profile_man_arr_time]`, `[profile_man_dep_time]`, `[profile_otherstopping]` | Profile details |
 
@@ -1416,7 +1479,7 @@ and runs on the track its `[trip]` names ("1 Klisa-Liman I" → `1_Klisa-Liman1.
 
 - `.ttr`: `[track_entry] id path-index tile-index internal-path-no length 0`. `id` is the spline
   or object id in that tile, `path-index` the `[path]` index in its `.sli`/`.sco`. The internal
-  number is OMSI's per-tile path cache.
+  number is OMSI's per-tile path cache. OMSI 1's two-line entries name no tile and are left out.
 - `.ttl`: `[userallowed]`, `[priority]`, `[newtour] number ai-group extra`,
   `[addtrip] trip profile departure-minutes`.
 - `.ocu`: `[valid]`, `[line]`, `[onlytypes]` ... `[end]`, `[types_prefered]`, `[number_tour]`.
@@ -1577,5 +1640,23 @@ as UTF-16 with a byte-order mark.
   mask: 1 the action gets the key's state every frame (throttle, brake, steering), 2 Shift,
   4 Ctrl. openOMSI adds 8 for Alt, which OMSI ignores.
 - `gamectrler.cfg`: `ctrl`, `axis`, `buttons`, `FFScale`.
+- To enable physical-wheel tracking for an explicitly marked model, add a section
+  `[openOMSI.WheelAxis]` to the corresponding `[ctrl]` device record, followed by its
+  zero-based steering axis slot (0–7) on the next line. The slot must already be bound to
+  steering on a non-gamepad device. Use its exact reported device name in the `[ctrl]`
+  record. Identical connected device names are treated as ambiguous. This declaration
+  is optional and does not change the
+  steering curve, dead zone, or force feedback configuration. For example, a device
+  whose first axis is bound to steering uses:
+
+  ```text
+  [openOMSI.WheelAxis]
+  0
+  ```
+
 - `options.cfg`: the `[performance_*]` keys and others. openOMSI imports what it uses; see
   [Launcher and settings](LAUNCHER.md).
+
+### Replacement for missing vehicle fonts
+
+In single player, Vehicle options → Display and driver → Missing font replacement lets the driver select an installed OMSI bitmap font by its internal name. Existing working fonts take priority. The choice is stored locally per vehicle file and can be reset to Original. Text textures refresh on the next update, including on coupled sections. Script textures may need the vehicle reloaded if the script cached a missing font index at initialization; the adjacent Reload control applies the saved choice before the script initializes. Explicitly sized matrix fonts prefer a matching size in the selected family and otherwise adapt the replacement to the requested cell size. Rescan installed fonts discovers new `.oft` files in nested Fonts folders and clears cached missing-font results, while keeping working decoded fonts shared. Scanning happens on request, never every frame. No original content is changed.

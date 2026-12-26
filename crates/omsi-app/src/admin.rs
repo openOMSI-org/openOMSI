@@ -273,7 +273,8 @@ fn host_action(app: &mut App, action: &str) {
     let at = app
         .player
         .as_ref()
-        .map(|p| (p.vehicle.position, p.vehicle.heading));
+        .map(|p| (p.vehicle.position, p.vehicle.heading))
+        .or_else(|| app.session.on_foot.as_ref().map(|f| (f.pos, f.heading)));
     let notice_ok = |text: &str| crate::ui::Notice::parse(text).is_some();
     let admin = Admin {
         id: None,
@@ -418,6 +419,18 @@ pub(crate) fn clear_ai_traffic(app: &mut App) {
     }
 }
 
+/// The clock was set from the game menu: the people waiting at the stops go, and the stops
+/// fill again as the new time has them, as in OMSI 2's time dialog (#3541). The held
+/// Ctrl+Shift+Page Up/Down leave them.
+pub(crate) fn waiting_people_for_the_time(app: &mut App) {
+    if app.real_time_locked() {
+        return;
+    }
+    if let Some(h) = app.session.humans.as_mut() {
+        h.sim.clear_waiting();
+    }
+}
+
 pub(crate) fn refresh_for_the_time(app: &mut App) {
     if app.net.lan.as_ref().is_some_and(|l| l.role == Role::Client) {
         app.service_msg = Some(("In a LAN session the host sets the clock".into(), 3.0));
@@ -475,6 +488,7 @@ pub(crate) fn request_teleport(app: &mut App, at: glam::DVec3, heading: f64) -> 
             ));
             return false;
         }
+        app.net.asked_move = Some(at);
         if let Some(lan) = app.net.lan.as_mut() {
             lan.command(
                 1,
@@ -489,6 +503,11 @@ pub(crate) fn request_teleport(app: &mut App, at: glam::DVec3, heading: f64) -> 
     }
     teleport(app, at, heading);
     true
+}
+
+/// Whether the host's move to `at` is the one we asked for, which it sends back in millimetres.
+fn is_asked_move(asked: &mut Option<glam::DVec3>, at: glam::DVec3) -> bool {
+    asked.take_if(|p| p.distance(at) < 0.01).is_some()
 }
 
 /// Our bus put at `at` facing `heading` (stopped), with the walker back at its wheel.
@@ -531,6 +550,13 @@ pub(crate) fn teleport(app: &mut App, at: glam::DVec3, heading: f64) {
             at.x,
             at.y
         );
+    } else if let Some(f) = app.session.on_foot.as_mut() {
+        f.pos = glam::DVec3::new(at.x, at.y, z);
+        f.heading = heading;
+        f.seat = None;
+        f.inside = None;
+        f.transit = None;
+        f.eye = None;
     }
 }
 
@@ -541,8 +567,13 @@ pub(crate) fn carry_out(app: &mut App, from: u32, command: Command) {
         // (host → us) put our bus there
         Command::Teleport { at, heading } => {
             teleport(app, at, heading);
-            app.service_msg = Some(("The host brought you to them".into(), 4.0));
-            app.service_event("teleport", "host", None);
+            if is_asked_move(&mut app.net.asked_move, at) {
+                app.service_msg = None;
+                app.service_event("teleport", "player", None);
+            } else {
+                app.service_msg = Some(("The host brought you to them".into(), 4.0));
+                app.service_event("teleport", "host", None);
+            }
         }
         // (host → us) the host's object editor: a map object moved, turned or deleted…
         Command::ObjectEdit {
@@ -604,13 +635,15 @@ pub(crate) fn carry_out(app: &mut App, from: u32, command: Command) {
         }
         // (host → us) a service for our bus, or our bus back on its wheels
         Command::Service(kind) => {
-            app.run_service(&kind, "host");
-            let done = match kind.as_str() {
-                "refuel" => "The host refuelled your bus",
-                "wash" => "The host washed your bus",
-                _ => "The host repaired your bus",
-            };
-            app.service_msg = Some((done.into(), 3.0));
+            if app.player.is_some() {
+                app.run_service(&kind, "host");
+                let done = match kind.as_str() {
+                    "refuel" => "The host refuelled your bus",
+                    "wash" => "The host washed your bus",
+                    _ => "The host repaired your bus",
+                };
+                app.service_msg = Some((done.into(), 3.0));
+            }
         }
         Command::Unstick => {
             if let Some(p) = app.player.as_ref() {
@@ -823,6 +856,24 @@ pub(crate) fn guard_fall(app: &mut App, dt: f32) {
 }
 
 #[cfg(test)]
+mod service_tests {
+    use omsi_lan::commands::Command;
+
+    #[test]
+    fn a_service_is_told_only_to_who_has_a_bus() {
+        let args = <crate::Args as clap::Parser>::parse_from(["openomsi"]);
+        let mut app = crate::assemble_app(args, Default::default());
+        for kind in ["refuel", "wash", "repair"] {
+            super::carry_out(&mut app, 1, Command::Service(kind.into()));
+            assert!(app.service_msg.is_none(), "{kind} without a bus");
+        }
+        app.player = Some(crate::spawn::cabin_input_tests::player());
+        super::carry_out(&mut app, 1, Command::Service("refuel".into()));
+        assert!(app.service_msg.is_some());
+    }
+}
+
+#[cfg(test)]
 mod traffic_order_tests {
     use omsi_lan::admin::TrafficOrder;
 
@@ -867,5 +918,19 @@ mod traffic_order_tests {
         for bad in ["", "next", "-5", "2.5"] {
             assert_eq!(TrafficOrder::parse(bad, max), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn the_answer_to_our_own_request_is_not_the_hosts_move() {
+        let there = glam::DVec3::new(894_100.123_4, 4_195_790.567_8, 31.25);
+        let mut asked = Some(there);
+        assert!(!super::is_asked_move(
+            &mut asked,
+            there + glam::DVec3::X * 8.0
+        ));
+        let sent = format!("{:.3} {:.3} {:.3} 90", there.x, there.y, there.z);
+        let (back, _) = omsi_lan::admin::parse_self_teleport(&sent).unwrap();
+        assert!(super::is_asked_move(&mut asked, back));
+        assert!(!super::is_asked_move(&mut asked, back), "only once");
     }
 }

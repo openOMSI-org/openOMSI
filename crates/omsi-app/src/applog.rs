@@ -15,7 +15,35 @@ pub(crate) struct LogState {
     worst_dt: f32,
     /// The support snapshot of this game is kept (see `support_bundle::record`).
     support_recorded: bool,
-    pub(crate) frame_times: omsi_platform::diagnostics::Frames,
+    first_frame_logged: bool,
+    pub(crate) frame_times: GameFrames,
+}
+
+/// The game's frame times, and the same for each camera view (a phone slow only in the cab).
+#[derive(Default)]
+pub(crate) struct GameFrames {
+    all: omsi_platform::diagnostics::Frames,
+    by_view: std::collections::BTreeMap<String, omsi_platform::diagnostics::Frames>,
+}
+
+impl GameFrames {
+    fn add(&mut self, view: &str, dt: f32) {
+        self.all.add(dt);
+        match self.by_view.get_mut(view) {
+            Some(f) => f.add(dt),
+            None => self.by_view.entry(view.to_string()).or_default().add(dt),
+        }
+    }
+
+    pub(crate) fn to_json(&self) -> serde_json::Value {
+        let mut value = self.all.to_json();
+        value["by_view"] = self
+            .by_view
+            .iter()
+            .map(|(v, f)| (v.clone(), f.to_json()))
+            .collect();
+        value
+    }
 }
 
 /// The machine, the program and its settings, once at the start.
@@ -137,6 +165,18 @@ fn ask_os_version() -> String {
             return String::from_utf8_lossy(&o.stdout).trim().to_string();
         }
     }
+    #[cfg(target_os = "android")]
+    {
+        if let Ok(o) = std::process::Command::new("/system/bin/getprop")
+            .arg("ro.build.version.release")
+            .output()
+        {
+            let version = String::from_utf8_lossy(&o.stdout).trim().to_string();
+            if !version.is_empty() {
+                return format!("Android {version}");
+            }
+        }
+    }
     "version unknown".to_string()
 }
 
@@ -148,8 +188,15 @@ impl App {
             omsi_platform::diagnostics::start(crate::support_bundle::diagnostics(self));
             self.perf.log_state.support_recorded = true;
         }
+        if self.perf.total_frames > 0
+            && !self.perf.log_state.first_frame_logged
+            && let (Some(r), Some(scene)) = (self.renderer.as_ref(), self.scene.as_ref())
+        {
+            log_phone_memory("after the first frame", r, scene);
+            self.perf.log_state.first_frame_logged = true;
+        }
         if self.player.is_some() && !self.paused && !self.gfx.window_hidden {
-            self.perf.log_state.frame_times.add(dt);
+            self.perf.log_state.frame_times.add(&self.view, dt);
         }
         // (compared in place: the message was copied every frame it stood on the screen)
         if self.service_msg.as_ref().map(|m| &m.0) != self.perf.log_state.last_msg.as_ref() {
@@ -208,9 +255,13 @@ impl App {
         let time = self.clock.time;
         let gpu = match (self.renderer.as_ref(), self.scene.as_ref()) {
             (Some(r), Some(sc)) => format!(
-                ", GPU memory: textures {:.0} MB, meshes {:.0} MB",
+                ", GPU memory: textures {:.0} MB, meshes {:.0} MB{}",
                 r.texture_bytes(sc) as f64 / 1e6,
-                r.mesh_bytes(sc) as f64 / 1e6
+                r.mesh_bytes(sc) as f64 / 1e6,
+                self.world
+                    .as_ref()
+                    .map(|w| format!(", {}", w.texture_budget_summary(r, sc)))
+                    .unwrap_or_default()
             ),
             _ => String::new(),
         };
@@ -225,13 +276,61 @@ impl App {
         } else {
             String::new()
         };
+        let ram = ram_status();
         log::info!(
-            "status: {fps:.0} fps (worst frame {worst:.0} fps), {}, view {}, game time {:02}:{:02}, {traffic} AI vehicles{}{gpu}{texture_faults}",
+            "status: {fps:.0} fps (worst frame {worst:.0} fps), {}, view {}, game time {:02}:{:02}, {traffic} AI vehicles{}{gpu}{ram}{texture_faults}",
             bus.or(cam).unwrap_or_default(),
             self.view,
             (time / 3600.0) as i64 % 24,
             (time / 60.0) as i64 % 60,
             if self.paused { ", paused" } else { "" }
         );
+    }
+}
+
+/// The memory of a phone at one point of the start (Android ends an app without a word, often
+/// before the first status line, #5283).
+pub(crate) fn log_phone_memory(
+    at: &str,
+    renderer: &omsi_render::Renderer,
+    scene: &omsi_render::Scene,
+) {
+    if !cfg!(target_os = "android") {
+        return;
+    }
+    let mb = |b: Option<u64>| b.map_or_else(|| "?".to_string(), |b| (b / 1_000_000).to_string());
+    log::info!(
+        "memory {at}: {} MB of {} MB free, textures {} MB",
+        mb(crate::memory::available_memory()),
+        mb(crate::memory::physical_memory()),
+        renderer.texture_bytes(scene) / 1_000_000
+    );
+}
+
+/// The status line's memory: what the game holds in RAM (Linux) and what the system has
+/// left. With less than a twentieth of the machine's memory (at least 512 MB) left, a
+/// warning says so every minute: a game that ran a PC out of memory left no trace of which
+/// part of it grew (#4601).
+fn ram_status() -> String {
+    let mb = |b: u64| b / 1_000_000;
+    let game = crate::memory::process_memory();
+    let free = crate::memory::available_memory();
+    let low = free
+        .zip(crate::memory::physical_memory())
+        .filter(|(f, t)| *f < (t / 20).max(512_000_000));
+    if let Some((free, total)) = low {
+        log::warn!(
+            "memory: {} MB of {} MB left{}",
+            mb(free),
+            mb(total),
+            game.map(|g| format!(", the game holds {} MB", mb(g)))
+                .unwrap_or_default()
+        );
+    }
+    match (game, free) {
+        (Some(g), Some(f)) => format!(", RAM: game {} MB, {} MB free", mb(g), mb(f)),
+        (None, Some(f)) => format!(", RAM: {} MB free", mb(f)),
+        (Some(g), None) => format!(", RAM: game {} MB", mb(g)),
+        (None, None) => String::new(),
     }
 }

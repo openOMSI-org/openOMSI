@@ -4,6 +4,8 @@ import { Tours } from '../ui/js/pages/drive-duty.js';
 import { BusPicker, favKey } from '../ui/js/pages/bus-picker.js';
 import { MapPicker } from '../ui/js/pages/map-picker.js';
 import { continueIsPrimary } from '../ui/js/pages/drive-classic.js';
+import { openAutoSetup } from '../ui/js/pages/auto-setup.js';
+import { dropRoot } from '../ui/js/pages/first-start.js';
 import { S, set, remember } from '../ui/js/store.js';
 import { applyTheme, choose, curTour, duty, resolveTour, transportRefusal, CHOICE_DEFAULTS, LAUNCHER_LAYOUTS } from '../ui/js/data.js';
 
@@ -16,6 +18,7 @@ const OPTIONS = {
   'Custom fleet number': () => one('.page-drive input[placeholder="Custom"]'),
   'Number plate': () => field(/^Number plate$/),
   'Depot file': () => field(/^Depot file$/),
+  Setvars: () => field(/^vis_wimpel_invisible$/),
   'Free drive': () => labelled(/^Free drive$/),
   Line: () => one('.page-drive .line-row'),
   Tour: () => one('.page-drive .tour-row'),
@@ -489,13 +492,15 @@ async function mapPickerFavourites() {
     set({ maps: [a, b], favourites: [], choice: { ...S.choice, map: a.file, entry: 0, start_trip: null } });
     render(html`<${MapPicker} onClose=${() => closed++} />`, host);
     await settle();
-    const star = host.querySelectorAll('.tiles .tile-wrap')[1]?.querySelector('.tile-star');
+    const tileOf = (name) => [...host.querySelectorAll('.tiles .tile-wrap')].findIndex((w) => w.querySelector('.cap b')?.textContent.trim() === name);
+    const star = host.querySelectorAll('.tiles .tile-wrap')[tileOf('Test B')]?.querySelector('.tile-star');
     if (!star) issues.push('map picker: a map tile has no star');
     else {
       star.click();
       await settle();
       if (!S.favourites.includes(favKey(b.file))) issues.push('map picker: starring a map did not save it');
-      if (!host.querySelectorAll('.tiles .tile-wrap')[1]?.querySelector('.tile-star.on'))
+      if (tileOf('Test B') !== 0) issues.push('map picker: the starred map did not move first');
+      if (!host.querySelectorAll('.tiles .tile-wrap')[tileOf('Test B')]?.querySelector('.tile-star.on'))
         issues.push('map picker: the starred map is not marked on its tile');
     }
     const starred = [...host.querySelectorAll('.segmented button')].find((el) => el.textContent.trim() === 'Starred');
@@ -533,8 +538,8 @@ async function mobileContinuePrimary() {
   const phone = document.documentElement.classList.contains('phone');
   document.documentElement.classList.add('phone');
   root.style.height = '600px';
-  const slot = { name: 'Quicksave', file: 'q', saved: 1, slot: true };
-  const last = { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false };
+  const slot = { name: 'Quicksave', file: 'q', saved: 1, slot: true, editable: true };
+  const last = { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false, editable: true };
   const cases = [
     { name: 'no saves', situations: [], primary: 'Start', rows: [] },
     { name: 'slot-only save', situations: [slot], primary: 'Start', rows: ['Quicksave'] },
@@ -585,44 +590,119 @@ async function mobileContinuePrimary() {
   return issues;
 }
 
+async function autoSetup() {
+  const out = [];
+  const before = S.settings;
+  const press = async (name) => {
+    const button = [...document.querySelectorAll('.dialog button')].find((b) => label(b) === name);
+    if (!button || button.disabled) return out.push(`no "${name}" to press`);
+    button.click();
+    await settle(200);
+  };
+  openAutoSetup();
+  await settle(500);
+  if (document.querySelectorAll('.auto-level').length !== 3) out.push('a look without its level');
+  if (/\d fps/.test(document.querySelector('.dialog').textContent)) out.push('a look promises a frame rate');
+  document.querySelectorAll('.auto-choice')[2]?.click();
+  for (const step of ['Next', 'Next', 'Next']) await press(step);
+  if (document.querySelector('.auto-result b')?.textContent !== 'High') out.push('the summary is not of the look picked');
+  if (/\d fps/.test(document.querySelector('.dialog').textContent)) out.push('the summary promises a frame rate');
+  await press('Use these settings');
+  if (S.settings.min_fps !== 45 || document.querySelector('.dialog')) out.push('the settings were not taken');
+  set({ settings: before, autoSetup: false });
+  return out;
+}
+
+/** The first start on a computer: without OMSI 2 nothing goes on, with it every step to the first drive. */
+async function firstStart() {
+  const out = [];
+  const saved = { boot: S.boot, settings: S.settings, page: S.page };
+  const button = (name) => [...document.querySelectorAll('.fs button')].find((b) => label(b) === name);
+  const fits = (what) => {
+    const foot = document.querySelector('.fs-foot')?.getBoundingClientRect();
+    const body = document.querySelector('.fs-body');
+    if (!foot || foot.bottom > innerHeight + 1 || foot.right > innerWidth + 1) out.push(`${what}: the buttons are off the screen`);
+    if (body && body.scrollWidth > body.clientWidth + 1) out.push(`${what}: scrolls sideways`);
+  };
+  try {
+    set({ onboarding: true, boot: { ...S.boot, root: null } });
+    await settle(400);
+    if (!button('Next')?.disabled) out.push('goes on without OMSI 2');
+    if (document.querySelectorAll('.fs-way').length !== 3) out.push('not three ways to OMSI 2');
+    fits('no OMSI 2');
+    set({ boot: saved.boot });
+    await settle(400);
+    for (const step of ['OMSI 2', 'graphics', 'controls', 'driving']) {
+      fits(step);
+      const taken = dropRoot('/dropped');
+      if (!!taken !== (step === 'OMSI 2')) out.push(`${step}: a dropped folder is ${taken ? '' : 'not '}taken`);
+      await taken;
+      const next = button('Next');
+      if (!next || next.disabled) return [...out, `${step}: no way on`];
+      next.click();
+      await settle(200);
+    }
+    fits('start');
+    if (button('Start driving')?.disabled !== false) out.push('the first drive cannot start');
+    button('See the launcher first')?.click();
+    await settle(300);
+    if (S.onboarding || document.querySelector('.fs') || S.page !== 'home') out.push('does not end on the Home page');
+    if (S.settings.min_fps !== 45) out.push('the settings were not taken');
+  } finally {
+    set({ ...saved, onboarding: false, rootLook: null, toasts: [] });
+    await settle(200);
+  }
+  return out;
+}
+
 export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOUTS.map(([id]) => id), check = ['options', 'use'] } = {}) {
   const report = {};
-  for (const theme of themes) for (const layout of layouts) {
-    localStorage.setItem('theme', theme);
-    remember('launcher_layout', layout);
-    applyTheme();
-    set({ page: 'profile' });
-    await settle(100);
-    set({ page: 'drive' });
-    await settle(900);
-    const where = `${innerWidth}x${innerHeight} ${theme} ${layout}`;
-    const out = [];
-    if (check.includes('options') && theme === themes[0]) out.push(...(await options(where)));
-    if (check.includes('use')) {
-      const steps = [...document.querySelectorAll('.page-drive .drive-step')];
-      for (const step of steps.length ? steps : [null]) {
-        step?.click();
-        await settle(500);
-        const w = step ? `${where} (${label(step).replace(/^\d/, '')})` : where;
-        out.push(...scan(w), ...(await exercise(w)));
+  const clock = S.settings?.time_format;
+  try {
+    for (const theme of themes) for (const time_format of theme === themes[0] ? ['24h', '12h'] : ['24h']) for (const layout of layouts) {
+      localStorage.setItem('theme', theme);
+      remember('launcher_layout', layout);
+      applyTheme();
+      set({ page: 'profile' });
+      await settle(100);
+      set({ page: 'drive' });
+      await settle(100);
+      set({ settings: { ...S.settings, time_format } });
+      await settle(800);
+      const where = `${innerWidth}x${innerHeight} ${theme}${time_format === '12h' ? ' 12-hour' : ''} ${layout}`;
+      const out = [];
+      if (check.includes('options') && theme === themes[0] && time_format === '24h') out.push(...(await options(where)));
+      if (check.includes('use')) {
+        const steps = [...document.querySelectorAll('.page-drive .drive-step')];
+        for (const step of steps.length ? steps : [null]) {
+          step?.click();
+          await settle(500);
+          const w = step ? `${where} (${label(step).replace(/^\d/, '')})` : where;
+          out.push(...scan(w), ...(await exercise(w)));
+        }
       }
+      report[where] = [...new Set(out)];
     }
-    report[where] = [...new Set(out)];
+  } finally {
+    set({ settings: { ...S.settings, time_format: clock } });
   }
   report['duplicate tour numbers'] = await duplicateTourNumbers();
+  report['set up my game'] = await autoSetup();
+  report['first start'] = await firstStart();
   report['duty date'] = await dateOutsideTheMapsYears();
   report['transport modes'] = transportModes();
   const primaryCases = [
     [[], false],
-    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false }], false],
-    [[{ name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false }], true],
-    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false }, { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false }], true],
+    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false, editable: true }], false],
+    [[{ name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false, editable: true }], true],
+    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false, editable: true }, { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false, editable: true }], true],
   ];
   report['continue is primary for an active duty'] = primaryCases
     .filter(([list, want]) => continueIsPrimary(list) !== want)
     .map(([list]) => `unexpected primary state for ${list.map((x) => x.name).join(', ') || 'no saves'}`);
   report['mobile continue and start'] = await mobileContinuePrimary();
-  report['server-only bus picker'] = await serverOnlyBusPicker();
+  // (the launcher's window is at least 960 wide, and phones have a picker of their own)
+  if (innerWidth >= 960) report['server-only bus picker'] = await serverOnlyBusPicker();
   report['map picker favourites'] = await mapPickerFavourites();
   try { await hostLaunchStaysOnDrive(); report['host launch stays on Drive'] = []; }
   catch (e) { report['host launch stays on Drive'] = [e.message]; }

@@ -3,7 +3,7 @@ import { S, useStore, set, toast, remembered, remember } from '../store.js';
 import { t } from '../i18n.js';
 import { call, onPhone, inTauri } from '../api.js';
 import { Button, Select, Input, Toggle, Slider } from '../ui.js';
-import { saveSettings, applyTheme, fitWindow, launcherSize, LAUNCHER_SIZES, launcherLayout, LAUNCHER_LAYOUTS } from '../data.js';
+import { saveSettings, applyTheme, launcherSkin, fitWindow, launcherSize, LAUNCHER_SIZES, launcherLayout, LAUNCHER_LAYOUTS } from '../data.js';
 import { UpdateRow, checkUpdates } from '../updates.js';
 import { SETTINGS_TABS, GRAPHICS_PROFILE_KEYS } from './settings-schema.js';
 import { VersionsDialog } from './versions.js';
@@ -65,6 +65,8 @@ function Row({ row, ask, compact = false }) {
       return html`<${SelectRow} row=${row} compact=${compact} />`;
     case 'toggle':
       return html`<${ToggleRow} row=${row} compact=${compact} />`;
+    case 'text':
+      return html`<${TextRow} row=${row} compact=${compact} />`;
     case 'slider':
       return html`<${SliderRow} row=${row} compact=${compact} />`;
     case 'button':
@@ -81,14 +83,22 @@ function Name({ label, help, warn }) {
 
 function SelectRow({ row, compact }) {
   const s = S.settings;
-  const options = typeof row.options === 'function' ? row.options(s, S.boot) : row.options;
+  const [more, setMore] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    setMore([]);
+    if (row.choices) call('setting_choices', { key: row.key }).then((list) => alive && setMore(list), () => {});
+    return () => (alive = false);
+  }, [row.key]);
+  let options = typeof row.options === 'function' ? row.options(s, S.boot) : row.options;
+  if (row.choices) options = [...options.map(([v, l]) => [v, t(l)]), ...more];
   const cur = s[row.key];
   // the choice the value means ("4" for 4); a value written by hand shows as itself
   const match = options.find(([v]) => same(cur, v) || String(cur) === String(v));
   const value = match ? match[0] : row.unknown ?? (cur == null ? '' : typeof cur === 'boolean' ? (cur ? '1' : '0') : String(cur));
   return html`<div class="setting-row">
     <${Name} label=${row.label} help=${!compact && (typeof row.help === 'function' ? row.help(s) : row.help)} warn=${row.heavy?.(value, s) && 'Heavy: can cost many frames per second on most graphics cards'} />
-    <${Select} value=${value} options=${options} raw=${row.raw} always=${!match && row.unknown != null} onChange=${async (v) => (await saveSettings({ [row.key]: asStored(cur, v) })) && row.recheckUpdates && checkUpdates()} />
+    <${Select} value=${value} options=${options} raw=${row.raw || row.choices} always=${!match && row.unknown != null} onChange=${async (v) => (await saveSettings({ [row.key]: asStored(cur, v) })) && row.recheckUpdates && checkUpdates()} />
   </div>`;
 }
 
@@ -99,11 +109,32 @@ function ToggleRow({ row, compact }) {
   </div>`;
 }
 
+function TextRow({ row, compact }) {
+  const stored = S.settings[row.key] || '';
+  const [text, setText] = useState(stored);
+  useEffect(() => setText(stored), [stored]);
+  const keep = async () => {
+    if (text === stored) return;
+    try {
+      const kept = row.check ? await call(row.check, { text }) : text;
+      setText(kept);
+      if (kept !== stored) await saveSettings({ [row.key]: kept });
+    } catch (e) {
+      toast(e.message, 'error');
+      setText(stored);
+    }
+  };
+  return html`<div class="setting-row">
+    <${Name} label=${row.label} help=${!compact && row.help} />
+    <${Input} value=${text} placeholder=${row.placeholder} onInput=${setText} onBlur=${keep} onKeyDown=${(e) => e.key === 'Enter' && e.currentTarget.blur()} aria-label=${t(row.label)} />
+  </div>`;
+}
+
 /** A slider shows its value at once and saves it a moment after the hand stops (a save per
  * step would write settings.cfg dozens of times a drag). */
 function SliderRow({ row, compact }) {
   const key = typeof row.key === 'function' ? row.key(S.settings) : row.key;
-  const stored = num(S.settings[key]);
+  const stored = num(row.get ? row.get(S.settings) : S.settings[key]);
   const [shown, setShown] = useState(null);
   const pending = useRef(null);
   const timer = useRef(0);
@@ -120,7 +151,7 @@ function SliderRow({ row, compact }) {
   }, [key]);
   const onChange = (v) => {
     setShown(v);
-    pending.current = { [key]: row.store ? row.store(v) : v, ...(row.also || {}) };
+    pending.current = row.put ? row.put(v, S.settings) : { [key]: row.store ? row.store(v) : v, ...(row.also || {}) };
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       flush();
@@ -150,7 +181,7 @@ const CUSTOM = {
   preset: () => html`<${PresetRow} />`,
   optimise: () => html`<${OptimiseBlock} />`,
   nvidia_dlss_install: () => html`<${NvidiaDlssInstall} />`,
-  profiles: () => html`<${ProfilesBlock} />`,
+  profiles: ({ ask }) => html`<${ProfilesBlock} ask=${ask} />`,
   theme: () => html`<${ThemeRow} />`,
   launcher_layout: () => !onPhone && html`<${LauncherLayoutRow} />`,
   launcher_size: ({ compact }) => inTauri && html`<${LauncherSizeRow} compact=${compact} />`,
@@ -183,8 +214,7 @@ function NvidiaDlssInstall() {
   }, []);
   const open = (url) => call('open_url', { url }).catch((e) => toast(e.message, 'error'));
   const installed = !!status?.installed;
-  // (nothing to offer without an RTX card or beside no game)
-  if (status && !installed && (!status.rtx || !status.supported)) return null;
+  if (status && !status.supported) return null;
   const install = async () => {
     if (!accepted || busy || installed) return;
     setBusy(true);
@@ -202,8 +232,7 @@ function NvidiaDlssInstall() {
   return html`
     <div class="setting-row full">
       <div class="stack" style="gap:10px">
-        <${Name} label="NVIDIA DLSS runtime (optional)"
-          help="Not included with openOMSI. Installs NVIDIA's own DLLs only after your approval. Windows, NVIDIA RTX and a game restart required." />
+        <${Name} label="NVIDIA DLSS runtime (optional)" />
         <p class="muted small" style="margin:0">${t(status == null ? 'Checking NVIDIA DLSS files…'
           : installed ? 'NVIDIA DLSS runtime is installed.'
           : status.upscaling ? 'DLSS is installed without frame generation. Install again to add it.'
@@ -221,7 +250,7 @@ function NvidiaDlssInstall() {
           </label>
           <${Button} kind="primary" icon="download"
             label=${busy ? 'Downloading and verifying NVIDIA DLSS…' : 'Install NVIDIA DLSS'}
-            disabled=${busy || !accepted || !status?.supported || !status?.rtx}
+            disabled=${busy || !accepted || !status?.supported}
             onClick=${install} />
         `}
         ${problem && html`<p class="warn-fg small" role="alert">${problem}</p>`}
@@ -231,7 +260,7 @@ function NvidiaDlssInstall() {
 
 /** The quality presets, Low to Ultra: the one the settings match, else "Custom". A preset sets
  * the graphics mode too (Low is Vanilla, Ultra Enhanced with everything on). */
-function PresetRow() {
+export function PresetRow() {
   const [presets, setPresets] = useState([]);
   useEffect(() => {
     let gone = false;
@@ -253,7 +282,7 @@ function PresetRow() {
 }
 
 /** Save, load, share and delete the graphics settings as named profiles. */
-function ProfilesBlock() {
+function ProfilesBlock({ ask }) {
   const [names, setNames] = useState(null);
   const [sel, setSel] = useState('');
   const [name, setName] = useState('');
@@ -284,7 +313,7 @@ function ProfilesBlock() {
     setMsg(t('Loaded "{name}".', { name: sel }));
   };
   const remove = async () => {
-    if (!sel) return;
+    if (!sel || !(await ask({ title: 'Delete', text: `"${sel}"`, yes: 'Delete', danger: true }))) return;
     try {
       await call('graphics_profile_delete', { name: sel });
       setMsg(t('Deleted "{name}".', { name: sel }));
@@ -354,16 +383,18 @@ function ProfilesBlock() {
 /** The shared UI look; the game stores the resolved look so both UIs follow it. */
 function ThemeRow() {
   const s = useStore();
-  const [theme, setTheme] = useState(() => remembered('theme', 'dark'));
+  const pick = () => (launcherSkin() === 'v2' && remembered('theme', 'dark') === 'dark' ? 'v2' : remembered('theme', 'dark'));
+  const [theme, setTheme] = useState(pick);
   useEffect(() => {
-    const pick = remembered('theme', 'dark');
-    if (pick !== theme) setTheme(pick);
+    const now = pick();
+    if (now !== theme) setTheme(now);
   }, [s.settings?.ui_theme]);
   return html`<div class="setting-row">
     <${Name} label="Launcher theme" />
-    <${Select} value=${theme} options=${[['dark', 'Dark'], ['light', 'Light theme'], ['system', 'System']]} onChange=${async (v) => {
+    <${Select} value=${theme} options=${[['dark', 'Dark'], ['light', 'Light theme'], ['system', 'System'], ['v2', 'openOMSI V2']]} onChange=${async (v) => {
       setTheme(v);
-      remember('theme', v);
+      remember('skin', v === 'v2' ? 'v2' : 'default');
+      remember('theme', v === 'v2' ? 'dark' : v);
       try {
         await applyTheme();
       } catch {
@@ -399,19 +430,20 @@ function LauncherSizeRow({ compact }) {
 
 const CORNERS = [
   ['top-left', 'Top left'],
+  ['top-center', 'Centre'],
   ['top-right', 'Top right'],
   ['bottom-left', 'Bottom left'],
   ['bottom-right', 'Bottom right'],
 ];
 
-/** Where the navigator sits: a little screen with four corners to click. */
+/** Where the navigator sits: a little screen with its places to click. */
 function CornerRow() {
   const cur = S.settings.navigator_corner || 'bottom-left';
   return html`<div class="setting-row">
     <${Name} label="Corner" />
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;width:110px;height:64px;padding:5px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2)">
+    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:110px;height:64px;padding:5px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2)">
       ${CORNERS.map(([v, label]) => html`<button type="button" title=${t(label)} aria-label=${t(label)} aria-pressed=${cur === v}
-        style=${`border:0;border-radius:3px;cursor:pointer;background:${cur === v ? 'var(--accent)' : 'var(--surface-3)'}`}
+        style=${`grid-column:span ${v.startsWith('top') ? 2 : 3};border:0;border-radius:3px;cursor:pointer;background:${cur === v ? 'var(--accent)' : 'var(--surface-3)'}`}
         onClick=${() => saveSettings({ navigator_corner: v })}></button>`)}
     </div>
   </div>`;

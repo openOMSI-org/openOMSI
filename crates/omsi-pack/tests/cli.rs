@@ -5,11 +5,10 @@ use std::{
 };
 
 use omsi_pack::{
-    AssetInput, Dependency, PackMetadata, SigningKey, create_licensed_pack, create_pack,
-    random_content_key,
+    AssetInput, PackMetadata, SigningKey, create_licensed_pack, create_pack, random_content_key,
 };
 #[cfg(any(target_os = "macos", windows))]
-use omsi_pack::{SystemKeyStore, TrustedPublishers, forget_unlock};
+use omsi_pack::{Dependency, SystemKeyStore, TrustedPublishers, forget_unlock};
 use sha2::Digest;
 
 fn hash(bytes: &[u8]) -> String {

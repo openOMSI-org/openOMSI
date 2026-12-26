@@ -46,7 +46,10 @@ impl Schedule {
     /// The texture budget is kept between the sets (`centers`: where the player starts): the
     /// whole fleet went up in one stage of the loading with no look at it, and 131 sets took
     /// an 8 GB card past its memory before the first frame, every texture after that one
-    /// refused (1451 of them).
+    /// refused (1451 of them). The card running out of memory on the way is answered between
+    /// the sets too, not at the first frame (`cut_at`: when the budget was cut last; see
+    /// [`crate::memory::keep_texture_budget_while_loading`]).
+    #[allow(clippy::too_many_arguments)]
     pub fn precache(
         &mut self,
         world: &World,
@@ -55,6 +58,7 @@ impl Schedule {
         traffic: Option<&mut crate::traffic::Traffic>,
         day_time: f64,
         centers: &[glam::DVec3],
+        cut_at: &mut Option<std::time::Instant>,
     ) {
         let t0 = std::time::Instant::now();
         let Some(t) = traffic else { return };
@@ -68,7 +72,9 @@ impl Schedule {
             for (ty, scheme) in chunk {
                 world.precache_vehicle(renderer, scene, ty, *scheme);
             }
-            shrunk += world.update_texture_budget(renderer, scene, centers, true);
+            shrunk += crate::memory::keep_texture_budget_while_loading(
+                world, renderer, scene, centers, cut_at,
+            );
             renderer.flush_uploads();
         }
         if shrunk > 0 {
@@ -87,6 +93,17 @@ impl Schedule {
             for (tr, _) in t.trailer_chain(ty) {
                 if seen.insert(tr.def.path.clone()) {
                     crate::traffic::warm_up(world, &tr, None);
+                }
+            }
+        }
+        // (a train's further cars bring the cars of their own units, towards both ends: read
+        // when the first such trip came near, they were a frame of 40 to 120 ms on a phone)
+        for (ty, rev) in self.sim.train_cars() {
+            for toward_back in [false, true] {
+                for (part, _) in t.coupled_chain(ty, *rev, toward_back) {
+                    if seen.insert(part.def.path.clone()) {
+                        crate::traffic::warm_up(world, &part, None);
+                    }
                 }
             }
         }

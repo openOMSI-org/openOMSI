@@ -413,6 +413,27 @@ fn a_text_texture_glows_as_its_slot_does() {
         text_material_key("k".into(), &[], Some(&plain))
     );
 }
+
+#[test]
+fn a_text_texture_writes_depth_as_its_slot_does() {
+    let sheet = MaterialDef {
+        alpha: 2,
+        alpha_set: true,
+        no_z_write: true,
+        ..Default::default()
+    };
+    let solid = MaterialDef {
+        no_z_write: false,
+        ..sheet.clone()
+    };
+    assert!(text_extra(&[&sheet]).no_z_write);
+    assert!(!text_extra(&[&solid]).no_z_write);
+    assert_ne!(
+        text_material_key("k".into(), &[&sheet], None),
+        text_material_key("k".into(), &[&solid], None)
+    );
+}
+
 /// A `[matl_alpha] 2` slot's picture decides how the slot is drawn: nothing to blend by
 /// (opaque), a cut-out (the parked HK buses' bodies, drawn alpha-tested so the object writes
 /// depth), or real partial transparency (a soft shadow blob, a translucent side: a blend).
@@ -659,4 +680,30 @@ fn emission_of_a_slot() {
         .unwrap();
     assert!(!e.textured && !e.dimmed);
     assert_eq!(glow_mask(&[&lit]), None);
+}
+
+/// The road wheels, and the hubs that hang on them, take no road dirt (#5193).
+#[test]
+fn a_part_that_rolls_with_a_wheel_is_known() {
+    let mesh = |ident: &str, parent: Option<&str>, variable: &str| MeshDef {
+        mesh_ident: Some(ident.into()),
+        anim_parent: parent.map(Into::into),
+        animations: vec![omsi_model::Animation {
+            variable: variable.into(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let meshes = [
+        mesh("tyre", None, "Wheel_Rotation_0_L"),
+        mesh("hub", Some("Tyre "), ""),
+        mesh("body", None, "Axle_Suspension_0_L"),
+        mesh("a", Some("b"), ""),
+        mesh("b", Some("a"), ""),
+    ];
+    let rolls: Vec<bool> = meshes
+        .iter()
+        .map(|m| crate::vehicles::turns_with_a_wheel(&meshes, m))
+        .collect();
+    assert_eq!(rolls, [true, true, false, false, false]);
 }

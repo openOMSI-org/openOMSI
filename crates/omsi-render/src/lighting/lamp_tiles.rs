@@ -54,6 +54,12 @@ pub(crate) struct TileWants {
     own_marked: Vec<u32>,
 }
 
+fn budget_limit(total: usize, budget: u8) -> usize {
+    total
+        .saturating_mul(usize::from(budget.clamp(1, 4)))
+        .div_ceil(4)
+}
+
 impl TileWants {
     /// One of the player's headlamps, light `idx` of the buffer.
     pub(crate) fn own_headlamp(&mut self, idx: u32, p: Vec3, l: &PointLight) {
@@ -155,14 +161,15 @@ impl TileWants {
         eye: &LightEye,
         own: Option<passes::VehicleBox>,
         gpu_lights: &mut [GpuPointLight],
+        budget: u8,
     ) -> Vec<LampShadow> {
         let mut tiles: Vec<LampShadow> = Vec::new();
         let mut tiled: Vec<(u32, usize)> = Vec::new();
         if eye.level > 0 {
-            let cubed = self.cube_tiles(scene, &mut tiles, &mut tiled);
+            let cubed = self.cube_tiles(scene, &mut tiles, &mut tiled, budget);
             self.world.retain(|w| !cubed.contains(&w.2));
-            self.world_tiles(scene, &mut tiles, &mut tiled);
-            self.vehicle_tiles(eye.cam_rel, own, &mut tiles, &mut tiled);
+            self.world_tiles(scene, &mut tiles, &mut tiled, budget);
+            self.vehicle_tiles_budgeted(eye.cam_rel, own, &mut tiles, &mut tiled, budget);
         }
         for &(idx, slot) in &tiled {
             if let Some(g) = gpu_lights.get_mut(idx as usize) {
@@ -201,6 +208,7 @@ impl TileWants {
         scene: &mut Scene,
         tiles: &mut Vec<LampShadow>,
         tiled: &mut Vec<(u32, usize)>,
+        budget: u8,
     ) -> Vec<u32> {
         for c in self.cubes.iter_mut() {
             if scene.cube_slots.keys.contains(&Some(c.1)) {
@@ -208,7 +216,12 @@ impl TileWants {
             }
         }
         self.cubes.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let wants: Vec<LampKey> = self.cubes.iter().map(|c| c.1).collect();
+        let wants: Vec<LampKey> = self
+            .cubes
+            .iter()
+            .take(budget_limit(CUBE_BLOCKS, budget))
+            .map(|c| c.1)
+            .collect();
         let mut had = Vec::new();
         for (w, block) in scene.cube_slots.assign(&wants) {
             let (_, _, idx, lamp) = self.cubes[w];
@@ -233,13 +246,19 @@ impl TileWants {
         scene: &mut Scene,
         tiles: &mut Vec<LampShadow>,
         tiled: &mut Vec<(u32, usize)>,
+        budget: u8,
     ) {
         self.world.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let wants: Vec<LampKey> = self.world.iter().map(|w| w.1).collect();
+        let wants: Vec<LampKey> = self
+            .world
+            .iter()
+            .take(budget_limit(WORLD_SLOTS.len(), budget))
+            .map(|w| w.1)
+            .collect();
         let fresh = if scene.lamp_slots.is_cold() {
             usize::MAX
         } else {
-            NEW_LAMPS_PER_FRAME
+            budget_limit(NEW_LAMPS_PER_FRAME, budget)
         };
         for (w, slot) in scene.lamp_slots.assign(&wants, fresh) {
             let (_, _, idx, mut lamp) = self.world[w];
@@ -251,12 +270,24 @@ impl TileWants {
 
     /// The vehicles' headlamps are given the vehicle run in order of strength, the player's pair
     /// first (a pair of lamps shares one map, which looks along the road from between them).
+    #[cfg(test)]
     fn vehicle_tiles(
         &mut self,
         cam_rel: Vec3,
         own: Option<passes::VehicleBox>,
         tiles: &mut Vec<LampShadow>,
         tiled: &mut Vec<(u32, usize)>,
+    ) {
+        self.vehicle_tiles_budgeted(cam_rel, own, tiles, tiled, 4);
+    }
+
+    fn vehicle_tiles_budgeted(
+        &mut self,
+        cam_rel: Vec3,
+        own: Option<passes::VehicleBox>,
+        tiles: &mut Vec<LampShadow>,
+        tiled: &mut Vec<(u32, usize)>,
+        budget: u8,
     ) {
         let mut next = VEHICLE_SLOTS.start;
         if let Some(mut map) =
@@ -267,8 +298,9 @@ impl TileWants {
             tiled.extend(self.own_marked.iter().map(|&i| (i, map.slot)));
             tiles.push(map);
         }
+        let limit = next + budget_limit(VEHICLE_SLOTS.end - next, budget);
         for g in group_spots(&mut self.spots) {
-            if next >= VEHICLE_SLOTS.end {
+            if next >= limit {
                 break;
             }
             let range = g.range.min(passes::HEADLAMP_SHADOW_REACH);
@@ -390,6 +422,14 @@ fn cabin_tiles(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn adaptive_budget_preserves_full_capacity_and_scales_down() {
+        assert_eq!(budget_limit(20, 4), 20);
+        assert_eq!(budget_limit(20, 1), 5);
+        assert_eq!(budget_limit(7, 1), 2);
+        assert_eq!(budget_limit(0, 1), 0);
+    }
 
     fn headlamp(at: Vec3, direction: Vec3) -> PointLight {
         PointLight {

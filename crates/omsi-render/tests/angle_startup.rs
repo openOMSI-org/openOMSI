@@ -39,9 +39,15 @@ fn angle_d3d11_compiles_and_draws_on_warp() {
             } else {
                 command.env_remove("OMSI_BASIC_PIPELINES");
             }
-            let status = command.status().expect("ANGLE regression process");
-            if !status.success() {
-                failures.push(format!("{case}: {status}"));
+            // Repeat the normal full set after saving its cache; separate processes
+            // distinguish persistent program binaries from in-process reuse.
+            let repeats = if !basic && no_enhanced { 2 } else { 1 };
+            for run in 0..repeats {
+                command.env("ANGLE_TEST_RUN", run.to_string());
+                let status = command.status().expect("ANGLE regression process");
+                if !status.success() {
+                    failures.push(format!("{case}, run {run}: {status}"));
+                }
             }
         }
     }
@@ -73,6 +79,7 @@ fn run_case(basic: bool, no_enhanced: bool) {
         assert_eq!(info.device_type, wgpu::DeviceType::Cpu, "expected WARP");
     }
     eprintln!("ANGLE WARP: basic={basic}, no_enhanced={no_enhanced}");
+    let compile_started = std::time::Instant::now();
     let mut renderer = pollster::block_on(omsi_render::Renderer::new_with(
         &instance,
         None,
@@ -85,6 +92,11 @@ fn run_case(basic: bool, no_enhanced: bool) {
         },
     ))
     .expect("ANGLE renderer");
+    eprintln!(
+        "ANGLE renderer initialization: basic={basic}, no_enhanced={no_enhanced}, run={}, {:?}",
+        std::env::var("ANGLE_TEST_RUN").unwrap_or_default(),
+        compile_started.elapsed()
+    );
     if !basic {
         assert!(
             !omsi_render::basic_pipelines(),
@@ -116,4 +128,5 @@ fn run_case(basic: bool, no_enhanced: bool) {
     assert_eq!(pixels.len(), 16 * 16 * 4);
     assert!(pollster::block_on(scope.pop()).is_none());
     assert!(renderer.device_lost().is_none());
+    omsi_render::pipeline_cache::save();
 }

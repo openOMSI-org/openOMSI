@@ -76,7 +76,21 @@ impl WiperField {
 pub(crate) struct DirtState {
     pub(crate) list: std::cell::RefCell<Vec<VehicleDirt>>,
     classic: std::cell::Cell<bool>,
+    /// The dirt's bytes the enhanced uniform holds: each view's are the same as a rule.
+    sent: std::cell::RefCell<Vec<u8>>,
 }
+
+impl DirtState {
+    /// The whole enhanced uniform was written, its dirt with it.
+    pub(crate) fn sent_whole(&self, u: &EnhancedUniform) {
+        let mut sent = self.sent.borrow_mut();
+        sent.clear();
+        sent.extend_from_slice(&bytemuck::bytes_of(u)[DIRT_AT..]);
+    }
+}
+
+/// Where the dirt starts in the enhanced uniform: it is the uniform's last part.
+const DIRT_AT: usize = std::mem::offset_of!(EnhancedUniform, dirt_n);
 
 /// One vehicle's road dirt as the picture lays it out.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -154,6 +168,40 @@ impl VehicleDirt {
     /// Whether there is anything to draw.
     pub fn any(&self) -> bool {
         self.spray + self.film + self.dust + self.wet > 1e-3
+    }
+}
+
+/// Which vehicles the frame's road dirt can lie on: one dirty bus down the street must not put
+/// every other vehicle, the cab round the camera first, through the shading with the dirt.
+pub(crate) struct DirtReach {
+    /// The roads are wet: every body has the rain's drops.
+    wet: bool,
+    /// The dirty bodies: where, and how far from there their dirt reaches.
+    bodies: Vec<(DVec3, f64)>,
+}
+
+impl DirtReach {
+    pub(crate) fn new(list: &[VehicleDirt], wet: bool) -> DirtReach {
+        let far = |v: &VehicleDirt| v.min.abs().max(v.max.abs()).length() + 2.0 * BOX_MARGIN;
+        DirtReach {
+            wet,
+            bodies: (list.iter().filter(|v| v.any()))
+                .map(|v| (v.origin, far(v) as f64))
+                .collect(),
+        }
+    }
+
+    /// Whether any may lie on the instance.
+    pub(crate) fn on(&self, inst: &crate::Instance) -> bool {
+        inst.vehicle_part() && (self.wet || self.reaches(inst.origin, inst.object_radius))
+    }
+
+    /// Whether a dirty body reaches an object of `radius` metres about `origin` (0: unknown).
+    fn reaches(&self, origin: DVec3, radius: f32) -> bool {
+        self.bodies.iter().any(|(at, far)| {
+            let r = far + radius as f64;
+            radius <= 0.0 || at.distance_squared(origin) < r * r
+        })
     }
 }
 
@@ -318,21 +366,38 @@ impl Renderer {
     /// `DIRT_VEHICLES_CLASSIC` of them); the rest of the uniform is the enhanced picture's.
     pub(crate) fn write_vehicle_dirt(&self, lighting: &Lighting, ro: DVec3) {
         let p = pack_all(&self.vehicle_dirt.list.borrow(), ro, dirt_weather(lighting));
-        let mut bytes =
-            Vec::with_capacity(16 * (2 + p.rows.len() + p.wipe.len() + p.grid.cells.len()));
+        let mut bytes = Vec::with_capacity(size_of::<EnhancedUniform>() - DIRT_AT);
         bytes.extend_from_slice(bytemuck::bytes_of(&p.n));
         bytes.extend_from_slice(bytemuck::cast_slice(&p.rows));
         bytes.extend_from_slice(bytemuck::cast_slice(&p.wipe));
         bytes.extend_from_slice(bytemuck::bytes_of(&p.grid.at));
         bytes.extend_from_slice(bytemuck::cast_slice(&p.grid.cells));
-        let at = std::mem::offset_of!(EnhancedUniform, dirt_n) as u64;
-        self.queue.write_buffer(&self.tone.enh_buf, at, &bytes);
+        let sent = &self.vehicle_dirt.sent;
+        self.write_changed(&self.tone.enh_buf, DIRT_AT as u64, &bytes, sent);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dirty_bus_down_the_street_leaves_the_others_their_plain_shading() {
+        let bus = |dust, y| VehicleDirt {
+            origin: DVec3::new(0.0, y, 0.0),
+            min: Vec3::new(-1.25, -6.0, 0.0),
+            max: Vec3::new(1.25, 6.0, 3.0),
+            dust,
+            ..Default::default()
+        };
+        let reach = DirtReach::new(&[bus(0.5, 100.0), bus(0.0, 0.0)], false);
+        let at = |y| DVec3::new(0.0, y, 0.0);
+        assert!(reach.reaches(at(100.0), 7.0), "itself");
+        assert!(reach.reaches(at(88.0), 7.0), "the one right behind it");
+        assert!(!reach.reaches(at(0.0), 7.0), "the clean one far off");
+        assert!(reach.reaches(at(0.0), 0.0), "one of unknown size");
+        assert!(!DirtReach::new(&[bus(0.0, 0.0)], false).reaches(at(0.0), 0.0));
+    }
 
     #[test]
     fn only_dirty_vehicles_up_to_the_limit() {

@@ -5,7 +5,7 @@ import { useStore, set, S, remembered, remember } from './store.js';
 import { t, plainText } from './i18n.js';
 import { Icon } from './icons.js';
 import { Spinner } from './ui.js';
-import { boot, installMod, jobRunning, fitWindow } from './data.js';
+import { boot, installMod, jobRunning, fitWindow, launcherLayout } from './data.js';
 import { DrivePage } from './pages/drive.js';
 import { DepotPage } from './pages/depot.js';
 import { MultiplayerPage } from './pages/multiplayer.js';
@@ -20,18 +20,23 @@ import { TutorialsPage } from './pages/tutorials.js';
 import { AddonsPage } from './pages/addons.js';
 import { TimetablePage } from './pages/timetable.js';
 import { SetupPage } from './pages/setup.js';
+import { FirstStart, dropRoot } from './pages/first-start.js';
 import { MobileApp } from './mobile/mobile.js';
+import { Onboarding } from './mobile/onboarding.js';
+import { AutoSetupDialog } from './pages/auto-setup.js';
 import { GameEndDialogs, watchGameEnds } from './crash.js';
-import { UpdateDialog, startUpdates } from './updates.js';
+import { StoreUpdateDialog, UpdateDialog, startUpdates } from './updates.js';
 import { ChangelogDialog } from './changelog.js';
-import { onPhone, onDrop } from './api.js';
+import { HomePage } from './pages/home.js';
+import { Backdrop, restPhotos } from './backdrop.js';
+import { onPhone, onDrop, inTauri, call } from './api.js';
 
 // (the phone app, or `?phone` for a look at it in a browser)
 const PHONE = onPhone || new URLSearchParams(location.search).has('phone');
 if (PHONE) document.documentElement.classList.add('phone');
 
 const GROUPS = [
-  ['Play', [['drive', 'Drive', 'bus', DrivePage], ['depot', 'Depot', 'garage', DepotPage], ['multiplayer', 'Servers', 'globe', MultiplayerPage], ['games', 'Running games', 'gamepad', GamesPage]]],
+  ['Play', [['home', 'Home', 'home', HomePage], ['drive', 'Drive', 'bus', DrivePage], ['depot', 'Depot', 'garage', DepotPage], ['multiplayer', 'Servers', 'globe', MultiplayerPage], ['games', 'Running games', 'gamepad', GamesPage]]],
   ['Content', [['mods', 'Mods', 'puzzle', ModsPage], ['plugins', 'Plugins', 'power', PluginsPage], ['timetable', 'Timetable', 'clock', TimetablePage], ['addons', 'Add-ons', 'globe', AddonsPage]]],
   ['Options', [['settings', 'Settings', 'sliders', SettingsPage], ['controls', 'Controls', 'keyboard', ControlsPage], ['setup', 'Setup', 'folder', SetupPage]]],
   ['Help', [['tutorials', 'Tutorials', 'book', TutorialsPage], ['troubleshoot', 'Troubleshooting', 'alert', TroubleshootPage]]],
@@ -51,7 +56,7 @@ function Sidebar() {
     remember('sidebar', icons ? 'full' : 'icons');
   };
   return html`<nav class=${'sidebar' + (icons ? ' icons' : '')}>
-    <div class="brand"><img src="logo.svg" alt="" /><div><b>openOMSI</b><small>${t('Launcher')} ${s.boot?.version || ''}</small></div></div>
+    <div class="brand"><img src="logo.svg" alt="" /><img class="wordmark" src="wordmark.svg" alt="openOMSI" /><div><b>open<em>OMSI</em></b><small>${t('Launcher')} ${s.boot?.version || ''}</small></div></div>
     ${GROUPS.map(([title, pages]) => html`<div class="nav-group" role="group" aria-label=${t(title)}>
       <div class="nav-title">${t(title)}</div>
       ${pages.map(([id, label, icon]) => {
@@ -98,16 +103,20 @@ function App() {
   if (!s.ready) {
     return html`<div class="splash">${s.errors.boot ? html`<div class="notice danger" style="max-width:520px">${s.errors.boot}</div>` : html`<${Spinner} />`}</div>`;
   }
-  if (PHONE) return html`<${MobileApp} /><${GameEndDialogs} /><${UpdateDialog} /><${Toasts} />`;
+  if (PHONE) return html`${s.onboarding ? html`<${Onboarding} />` : html`<${MobileApp} />`}<${AutoSetupDialog} /><${GameEndDialogs} /><${UpdateDialog} /><${StoreUpdateDialog} /><${Toasts} />`;
+  if (s.onboarding) return html`<${FirstStart} /><${Toasts} />`;
   const page = PAGES.find((x) => x && x[0] === s.page) || PAGES[0];
   const Page = page[3];
   const resting = !s.boot?.selftest && s.settings?.launcher_rest !== false && s.poll.instances?.length > 0 && !focused;
+  restPhotos(resting);
   return html`<div class="shell">
     <${Sidebar} />
     <main class="main">
+      <${Backdrop} hidden=${resting || page[0] === 'home' || (page[0] === 'drive' && launcherLayout() === 'v2')} />
       <div class=${'page page-' + page[0]} key=${s.page} hidden=${resting}><${Page} /></div>
       ${resting && html`<div class="splash resting"><${Icon} name="bus" size=${40} /><p>${t('The launcher rests while you drive, so that the game has the graphics card to itself. It is back as soon as the game ends.')}</p></div>`}
     </main>
+    <${AutoSetupDialog} />
     <${GameEndDialogs} />
     <${UpdateDialog} />
     <${ChangelogDialog} />
@@ -123,9 +132,12 @@ addEventListener('resize', () => {
   fitting = setTimeout(fitWindow, 100);
 });
 render(html`<${App} />`, document.getElementById('app'));
+// (the launcher's watch for a window that stays empty waits for this first frame, #2713)
+if (inTauri) requestAnimationFrame(() => call('page_ready').catch(() => {}));
 watchGameEnds();
 onDrop(
   (paths) => {
+    if (S.onboarding) return dropRoot(paths[0]);
     if (!S.ready || S.page === 'setup') return;
     set({ page: 'mods' });
     paths.forEach(installMod);

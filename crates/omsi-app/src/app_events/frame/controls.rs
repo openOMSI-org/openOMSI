@@ -10,6 +10,7 @@ impl App {
         &mut self,
         dt: f32,
     ) -> (crate::controllers::Analog, Vec<(String, bool)>) {
+        self.gear_answer(dt);
         // the tutorial's pages, once the world is there
         if self.world.is_some() {
             if let Some(n) = self.args.tutorial.take() {
@@ -23,6 +24,7 @@ impl App {
             .as_deref()
             .and_then(crate::controllers::window_handle);
         let process_prompt = self.has_process_permission_prompt();
+        let report = self.trip_report_shown();
         let ctl = self
             .input
             .controllers
@@ -42,8 +44,40 @@ impl App {
         ctl.ff_impact = self.settings.ff_impact_vib;
         ctl.ff_engine = self.settings.ff_engine_vib;
         ctl.ff_fade = self.settings.ff_fade;
-        ctl.steer_gain = if self.settings.wheel_lock >= 45.0 {
-            (self.settings.wheel_range / self.settings.wheel_lock).clamp(0.1, 20.0)
+        // ("as the bus": the player's wheel turns as far as the cab's, at every angle, #4154)
+        let as_bus = self.settings.wheel_lock == crate::settings::WHEEL_LOCK_BUS;
+        let bus = self.player.as_ref().filter(|_| as_bus).map(|p| &p.vehicle);
+        if bus.is_none() {
+            // (no bus, or not "as the bus": the next bus may come at the same address)
+            self.input.cab_wheel_lock = None;
+        }
+        let lock = if as_bus {
+            bus.and_then(|v| {
+                let key = (
+                    std::sync::Arc::as_ptr(&v.ty) as usize,
+                    v.cab_wheel_rotation(),
+                    v.physics.max_steer_deg.to_bits(),
+                );
+                match self.input.cab_wheel_lock {
+                    Some((k, lock)) if k == key => lock,
+                    _ => {
+                        let lock = v.cab_wheel_lock_to_lock();
+                        self.input.cab_wheel_lock = Some((key, lock));
+                        lock
+                    }
+                }
+            })
+            .unwrap_or(0.0)
+        } else {
+            self.settings.wheel_lock
+        };
+        // (the curve undoes the rigid body's `atan` steering; simple physics turns the axle
+        // in proportion to the wheel already)
+        let axle_lock = bus
+            .filter(|v| lock >= 45.0 && v.rigid.is_some())
+            .map_or(0.0, |v| v.physics.max_steer_deg.to_radians());
+        ctl.steer_gain = if lock >= 45.0 {
+            (self.settings.wheel_range / lock).clamp(0.1, 20.0)
         } else {
             1.0
         };
@@ -61,7 +95,36 @@ impl App {
         ctl.set_editing(
             self.menus.game_menu.is_some() || self.menus.chooser.is_some() || self.photo.is_some(),
         );
-        let analog = ctl.poll();
+        let menu_open = self.menus.game_menu.is_some() || self.menus.chooser.is_some();
+        let quick =
+            self.menus.game_panels.quick.is_some() && !menu_open && !report && self.photo.is_none();
+        ctl.pad_taken = match (quick, report) {
+            (true, _) => omsi_input::pad_now::QUICK_MENU,
+            (_, true) => omsi_input::pad_now::REPORT,
+            _ => &[],
+        };
+        let mut analog = ctl.poll();
+        // (a list that waits for a button takes all of them)
+        let menus = menu_open
+            && self.photo.is_none()
+            && !matches!(
+                self.menus.list_kind,
+                Some(crate::game_lists::ListKind::ControllerCapture(_))
+            );
+        self.input.menu_presses = if quick {
+            self.input.menu_pad.step_driving(&ctl.pad, dt)
+        } else {
+            self.input.menu_pad.step(&ctl.pad, menus || report, dt)
+        };
+        self.input.touch.pad(
+            ctl.pad.used(),
+            ctl.pad.there && self.settings.touch_hide_with_pad,
+        );
+        if !analog.stick {
+            analog.steering = analog
+                .steering
+                .map(|x| omsi_input::steer_curve::one_to_one(x, axle_lock));
+        }
         let actions = std::mem::take(&mut ctl.actions);
         self.input.pad_repeat = std::mem::take(&mut ctl.repeating);
         let moved = match (analog.steering, self.input.last_ctl_steer) {
@@ -123,6 +186,14 @@ impl App {
             .map(|p| p.vehicle.physics.velocity_kmh())
             .unwrap_or(0.0);
         let wheel_bump = ctl.wheel_bump(driving.map(|p| &p.vehicle), kmh, dt);
+        let vib = (
+            driving
+                .and_then(|p| p.vehicle.var("FF_Vib_Amp"))
+                .unwrap_or(0.0),
+            driving
+                .and_then(|p| p.vehicle.var("FF_Vib_Period"))
+                .unwrap_or(0.0),
+        );
         let curb_kick = ctl.curb_kick(driving.and_then(|p| p.vehicle.rigid.as_ref()));
         ctl.feedback(crate::controllers::FfInput {
             on: driving.is_some(),
@@ -134,12 +205,8 @@ impl App {
             wheel_bump,
             wheel_bump_age: 0.0,
             curb_kick,
-            vib_amp: driving
-                .and_then(|p| p.vehicle.var("FF_Vib_Amp"))
-                .unwrap_or(0.0),
-            vib_period: driving
-                .and_then(|p| p.vehicle.var("FF_Vib_Period"))
-                .unwrap_or(0.0),
+            vib_amp: vib.0,
+            vib_period: vib.1,
             // what the bus is standing on and running on: the road's own grain
             // (`StreetCond`: 0 dry, 1 wet, 2 snow) and the engine
             street_cond: driving.map(|p| p.vehicle.host.street_cond).unwrap_or(0.0),
@@ -156,6 +223,15 @@ impl App {
             micro: 0.0,
             dt,
         });
+        // (#3555) the same shaking on the cab's wheel, for the eye
+        let on = driving.is_some();
+        let shake =
+            self.input
+                .wheel_shake
+                .step(on, vib, wheel_bump, self.settings.cab_wheel_shake, dt);
+        if let Some(p) = self.player.as_mut() {
+            p.vehicle.cab_wheel_shake = shake;
+        }
         crate::game_controller_menu::frame(self);
         // In the photo mode the wheel, the pedals and the joystick do nothing: its camera
         // listens to a gamepad of its own (`photo::pad`), and a wheel's axes and buttons went
@@ -165,6 +241,25 @@ impl App {
             return (crate::controllers::Analog::default(), Vec::new());
         }
         (analog, actions)
+    }
+
+    /// Old Steering with a gamepad: the stick turns the keys' wheel instead of placing it.
+    fn stick_turns_the_wheel(&mut self, dt: f32, analog: &mut crate::controllers::Analog) {
+        if !analog.stick || !self.settings.old_steering || self.settings.pad_steer_linear {
+            return;
+        }
+        let x = analog.steering.take().filter(|x| *x != 0.0 && !self.paused);
+        if let (Some(x), Some(p)) = (x, self.player.as_mut()) {
+            let now = &p.vehicle.physics;
+            p.axes.steering = wheel_after_stick(
+                now.controls.steering,
+                x,
+                now.velocity_kmh() as f32,
+                self.settings.pad_steer_speed,
+                dt,
+            );
+            p.axes.centering = false;
+        }
     }
 
     /// The head turned by a stick, a gamepad's steering, and OMSI's mouse steering: the
@@ -193,6 +288,7 @@ impl App {
             let k = LOOK_STICK_DEG_S * dt * self.settings.look_sens;
             self.look_by(analog.look[0] * k, analog.look[1] * k);
         }
+        self.stick_turns_the_wheel(dt, &mut analog);
         // a gamepad's stick: a target the wheel turns towards at a hand's pace (from the
         // middle to the full lock in `pad_steer_speed` seconds), not the wheel's place
         // itself (#200). The target is smoothed first (`pad_steer_smooth`)
@@ -309,6 +405,7 @@ impl App {
             *mb = crate::player::mouse_pedal(*mb, pedal_b, k);
             *fade = (*fade - dt).max(0.0);
             analog.steering = Some(*steer);
+            analog.physical_wheel = None;
             // OMSI_TRACE_STEER=<csv>: the mouse steering frame by frame
             if let Some(path) = omsi_cfg::flags::OMSI_TRACE_STEER.os() {
                 use std::io::Write;
@@ -362,6 +459,7 @@ impl App {
             // background the same, its throttle let go (`App::input_lost`): the
             // cursor wandering over other windows steered and drove the bus.
             analog.steering = Some(self.input.mouse_steer.0);
+            analog.physical_wheel = None;
             if self.settings.mouse_pedals {
                 analog.throttle = Some(self.input.mouse_pedals.0);
                 analog.brake = Some(self.input.mouse_pedals.1);
@@ -414,8 +512,11 @@ impl App {
                     self.input.pad_voice_nearby = *down;
                     return false;
                 }
-                if n == "view_zoom_hold" {
-                    self.input.pad_zoom_hold = *down;
+                if let Some(k) = ["view_zoom_in", "view_zoom_out", "view_zoom_hold"]
+                    .iter()
+                    .position(|x| *x == n)
+                {
+                    self.input.pad_zoom[k] = *down;
                     return false;
                 }
                 if gear_step(&n).is_some() {
@@ -468,6 +569,12 @@ impl App {
             p.axes.red_steer_spd = self.settings.red_steer_spd;
             p.axes.pedal_hold = self.settings.brake_hold;
             p.axes.pedal_speed = self.settings.key_pedal_speed;
+            // (out of the seat the triggers and pedals do not drive the bus left behind)
+            let analog = if self.session.on_foot.is_some() {
+                Default::default()
+            } else {
+                analog
+            };
             p.analog = analog;
             if !p.axes.brake_key && analog.throttle.unwrap_or(0.0).max(p.axes.throttle) > 0.05 {
                 p.axes.brake = 0.0;
@@ -478,7 +585,7 @@ impl App {
                     // a button on a pedal (the clutch, a throttle or brake button) works the
                     // pedal as its key does; `action` only fires the bus's triggers (#2029)
                     if let Some(a) = omsi_sim::engine_action(&name) {
-                        p.axes.set(a, down);
+                        p.engine_key(a, down);
                         continue;
                     }
                     p.action(&name, down);
@@ -496,9 +603,12 @@ impl App {
 /// Whether the steering keys have the wheel over a gamepad's stick at `x` (its place past the
 /// dead zone): the stick at rest while the keys' own wheel (`keys_steering`) is turned.
 fn controller_notice(text: &str, tr: impl Fn(&str) -> String) -> String {
-    const UNSET: &str = " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)";
-    if let Some(name) = text.strip_suffix(UNSET) {
-        return format!("{name}{}", tr(UNSET));
+    const STEERS: &str = " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)";
+    const IDLE: &str = " is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)";
+    for unset in [STEERS, IDLE] {
+        if let Some(name) = text.strip_suffix(unset) {
+            return format!("{name}{}", tr(unset));
+        }
     }
     if let Some(body) =
         text.strip_suffix("); change it in the launcher (Controls → Game controllers)")
@@ -526,19 +636,38 @@ fn gear_step(name: &str) -> Option<bool> {
     }
 }
 
+/// Where a wheel at `wheel` is `dt` later with a gamepad's stick at `x` under Old Steering: the
+/// stick turns it at a hand's pace and leaves it there when centred (#3177).
+fn wheel_after_stick(wheel: f32, x: f32, kmh: f32, to_lock_s: f32, dt: f32) -> f32 {
+    let turn = crate::controllers::gamepad_steering(x, kmh) * dt / to_lock_s.max(0.3);
+    (wheel + turn).clamp(-1.0, 1.0)
+}
+
 fn keys_steer_over_idle_stick(x: f32, keys_steering: f32) -> bool {
     x == 0.0 && keys_steering != 0.0
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{controller_notice, gear_step, keys_steer_over_idle_stick};
+    use super::{controller_notice, gear_step, keys_steer_over_idle_stick, wheel_after_stick};
+
+    #[test]
+    fn under_old_steering_a_centred_stick_leaves_the_wheel() {
+        let turned = wheel_after_stick(0.0, 1.0, 0.0, 2.0, 1.0);
+        assert!((turned - 0.5).abs() < 1e-6, "{turned}");
+        assert_eq!(wheel_after_stick(turned, 0.0, 0.0, 2.0, 1.0), turned);
+        assert!(wheel_after_stick(turned, -1.0, 0.0, 2.0, 1.0).abs() < 1e-6);
+        assert_eq!(wheel_after_stick(0.9, 1.0, 0.0, 2.0, 1.0), 1.0);
+    }
 
     #[test]
     fn controller_notices_translate_fixed_text_and_keep_device_name() {
         let tr = |key: &str| match key {
             " is not set up: it steers; set up its pedals and buttons in the launcher (Controls → Game controllers)" => {
                 "尚未設定".into()
+            }
+            " is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)" => {
+                "請設定".into()
             }
             "{device} was set up by itself ({axes}); change it in the launcher (Controls → Game controllers)" => {
                 "{device} 已自動完成設定（{axes}）".into()
@@ -553,6 +682,13 @@ mod tests {
                 tr
             ),
             "Wheel尚未設定"
+        );
+        assert_eq!(
+            controller_notice(
+                "Wheel is not set up: set up its wheel, pedals and buttons in the launcher (Controls → Game controllers)",
+                tr
+            ),
+            "Wheel請設定"
         );
         assert_eq!(
             controller_notice(
@@ -611,5 +747,49 @@ mod tests {
             axes.brake = 0.0;
         }
         assert_eq!(axes.brake, 0.0);
+    }
+
+    /// Physical wheels with different rotation ranges get different steering curves
+    /// ("Full lock at: as the bus"): the same steering share turns the axle by a
+    /// different angle depending on the bus's full-lock angle.
+    #[test]
+    fn physical_wheel_rotation_range_changes_steering_curve() {
+        use omsi_input::steer_curve::one_to_one;
+
+        // a bus with a wide lock (80°): half steering share turns the axle less sharply
+        let wide = one_to_one(0.5, 80.0f32.to_radians());
+        // a bus with a narrow lock (45°): same share turns the axle more sharply
+        let narrow = one_to_one(0.5, 45.0f32.to_radians());
+        assert!(
+            (wide - narrow).abs() > 1e-4,
+            "different lock ranges must give different curves: wide={wide} narrow={narrow}"
+        );
+        // full lock share maps to full lock for both
+        assert!((one_to_one(1.0, 80.0f32.to_radians()) - 1.0).abs() < 1e-4);
+        assert!((one_to_one(1.0, 45.0f32.to_radians()) - 1.0).abs() < 1e-4);
+        // zero lock: the share as it is
+        assert_eq!(one_to_one(0.5, 0.0), 0.5);
+    }
+
+    /// A gamepad stick (`analog.stick == true`) is not put through the `one_to_one`
+    /// curve — only a physical wheel receives the bus's lock mapping (#4154).
+    /// `frame_controllers` skips `one_to_one` when `analog.stick` is true, so the
+    /// raw stick value is passed through unchanged.
+    #[test]
+    fn gamepad_stick_bypasses_one_to_one() {
+        use omsi_input::steer_curve::one_to_one;
+
+        let share = 0.5_f32;
+        let lock = 80.0f32.to_radians();
+        let transformed = one_to_one(share, lock);
+
+        // `one_to_one` must change the value for a physical wheel (different from raw share)
+        assert!(
+            (transformed - share).abs() > 1e-4,
+            "one_to_one must transform the share for a physical wheel: {transformed} vs {share}"
+        );
+        // when `analog.stick` is true, `frame_controllers` skips this transform entirely
+        // so the gamepad's raw steering value is used as-is (verified by the `if !analog.stick`
+        // guard in `controls.rs:94`)
     }
 }

@@ -163,10 +163,23 @@ impl PreparedPlayer {
     /// Make its meshes and textures in paint `paint` with `prefetch` (a placement's own,
     /// `World::placement_prefetch`: given to the world only when the vehicle is put down).
     pub(crate) fn prefetch(&mut self, prefetch: scene::VehiclePrefetch, paint: Option<&str>) {
+        self.prefetch_with(prefetch, paint, scene::VehiclePrefetch::prefetch);
+    }
+
+    fn prefetch_with(
+        &mut self,
+        prefetch: scene::VehiclePrefetch,
+        paint: Option<&str>,
+        read: fn(&scene::VehiclePrefetch, &omsi_sim::VehicleType, Option<usize>),
+    ) {
         let scheme = paint_scheme(&self.ty, paint);
-        prefetch.prefetch(&self.ty, scheme);
+        read(&prefetch, &self.ty, scheme);
         for (ty, _) in &self.parts {
-            prefetch.prefetch(ty, scheme.filter(|i| *i < ty.paint_schemes.len()));
+            read(
+                &prefetch,
+                ty,
+                scheme.filter(|i| *i < ty.paint_schemes.len()),
+            );
         }
         self.staged = Some(prefetch);
     }
@@ -263,7 +276,13 @@ pub(crate) fn spawn_player(
     if args.bus.is_none() {
         return Ok(None);
     }
-    spawn_player_prepared(args, world, renderer, scene, PreparedPlayer::load(args)?)
+    let mut prepared = PreparedPlayer::load(args)?;
+    prepared.prefetch_with(
+        world.placement_prefetch(renderer),
+        args.paint.as_deref(),
+        scene::VehiclePrefetch::prefetch_wide,
+    );
+    spawn_player_prepared(args, world, renderer, scene, prepared)
 }
 
 /// `spawn_player` with the vehicle read already (`PreparedPlayer`).
@@ -300,18 +319,12 @@ pub(crate) fn spawn_player_prepared(
         vt.program.blocks.len(),
         vt.program.var_names.len()
     );
-    let doors = crate::player::door_keys(&vt);
-    if !doors.is_empty() {
-        let keys: Vec<String> = doors
-            .iter()
-            .enumerate()
-            .map(|(i, g)| format!("Shift+{} = {}", i + 1, g.join(" + ")))
-            .collect();
-        log::info!("door keys: {}", keys.join(", "));
-    }
     let mut host = vehicle_host(args, world, &vt);
     // (before the scripts' {init}, which asks for its fonts: one not found then stays not found)
     host.font_lib = Some(fonts.clone());
+    if args.lan_host.is_none() && args.lan_join.is_none() && args.server.is_none() {
+        host.font_fallback = crate::game_lists::saved_font(&vt.def.path);
+    }
     let mut vehicle = omsi_sim::VehicleInstance::new(vt.clone(), host);
     // place at the entry point
     place_at_entry_point(args, world, &mut vehicle);
@@ -398,6 +411,9 @@ pub(crate) fn spawn_player_prepared(
                 .map(|i| (i.width, i.height, i.rgba))
         });
     }
+    if let Some(font) = vehicle.host.font_fallback.clone() {
+        vehicle.set_font_fallback(Some(font));
+    }
     // number / ident were installed before {init}; do not rewrite them here.
     // ground following through the loaded tiles (road surfaces first, then terrain)
     let data = world.data.clone();
@@ -412,17 +428,18 @@ pub(crate) fn spawn_player_prepared(
                 return Some(h as f64);
             }
         }
-        let terrain = d.ground.terrains.get(&(tx, ty))?;
-        Some(terrain.sample(lx, ly) as f64)
+        d.ground.terrain_height(x, y)
     }));
     // what the wheels stand on: the faces of the roads and surface objects themselves,
     // and the terrain where it is not cut away under them (the streamer keeps both maps to
     // the loaded tiles, and the bus is one of its centres)
     vehicle.contact = Some(std::sync::Arc::new(scene::LiveGround(world.data.clone())));
     let loaded = crate::settings::Settings::load();
-    // (the road model of new bodies: the setting, or `OMSI_REALISTIC_ROAD=1`)
-    omsi_sim::rigid::set_realistic_default(loaded.realistic_road_physics);
-    omsi_sim::vehicle::set_realistic_damage(loaded.realistic_damage);
+    // (the road model of new bodies: OMSI 2's. The "Realistic road physics" setting is
+    // withdrawn, and a `realistic_road_physics=1` saved by an older build is not read:
+    // only the developer flag `OMSI_REALISTIC_ROAD=1` still selects the other model)
+    omsi_sim::rigid::set_realistic_default(false);
+    loaded.apply_damage();
     // (the cab's steering wheel turned as far as the player's own, if asked: this bus only)
     vehicle.set_cab_wheel_rotation(loaded.cab_wheel_rotation);
     let objects = loaded.collision_objects;
@@ -561,6 +578,8 @@ pub(crate) fn spawn_player_prepared(
         matches!(args.view.as_str(), "driver" | "pax"),
         world.settings.rain_quality(),
     );
+    p.render
+        .prepare_displays(world, renderer, scene, &p.vehicle);
     // The sounds the scripts asked for while the bus was being set up ({init}, the state it
     // is put in - cold, ready, the situation's) are not played: the first frame played them
     // all, an engine stopping as every session began (#1198). Omsi.exe puts a bus down silent.
@@ -576,7 +595,7 @@ pub(crate) fn spawn_player_prepared(
         .pending_cabin_temperature
         .swap(false, std::sync::atomic::Ordering::Relaxed)
     {
-        p.vehicle.set_cabin_temperature(22.0);
+        crate::duty_start::apply_starting_state(args, &mut p.vehicle);
     }
     Ok(Some(p))
 }
@@ -616,7 +635,7 @@ fn vehicle_host(
     let (number, ident) = player_identity(args, world, &vt);
     host.initial_number = number;
     host.initial_ident = ident;
-    // (the paint scheme's variables are there for the scripts' {init})
+    // (the paint scheme's number is there for the scripts' {init})
     host.paint_scheme = Some(paint_scheme(&vt, args.paint.as_deref()));
     // the variables the launcher chose for this bus (its onboard computer: IBIS, a ticket
     // printer, a door type) are there for {init} as well, and stay over the scheme's
@@ -713,6 +732,11 @@ fn place_at_entry_point(args: &Args, world: &World, vehicle: &mut omsi_sim::Vehi
 fn log_rigid_body(vehicle: &omsi_sim::VehicleInstance) {
     let rb = vehicle.rigid.as_ref().unwrap();
     log::info!(
+        "physics: {}; new bodies take {}",
+        rb.road_model(),
+        omsi_sim::rigid::road_model_choice()
+    );
+    log::info!(
         "rigid body: mass {:.0} kg, inertia {:?}, cog {:.2} m, {} wheels, loads {:?}",
         rb.mass,
         rb.inertia,
@@ -751,7 +775,20 @@ fn new_player(
     vt: &Arc<omsi_sim::VehicleType>,
 ) -> Player {
     static NEXT_UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-    let rail_placed_z = vehicle.position.z;
+    // Cache the groups for this vehicle so button presses never rescan frame scripts.
+    let doors = crate::player::door_keys(vt);
+    if !doors.is_empty() {
+        let keys: Vec<String> = doors
+            .iter()
+            .enumerate()
+            .map(|(i, g)| format!("Shift+{} = {}", i + 1, g.join(" + ")))
+            .collect();
+        log::info!("door keys: {}", keys.join(", "));
+    }
+    let rail_place = crate::rail_drive::Place {
+        z: vehicle.position.z,
+        moved: false,
+    };
     Player {
         uid: NEXT_UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
         vehicle,
@@ -775,17 +812,21 @@ fn new_player(
         startup_at: None,
         give_ticket: false,
         give_change: false,
+        change_values: Vec::new(),
+        door_groups: doors,
         door_buttons: hashbrown::HashMap::new(),
         pending_trigger_frames: hashbrown::HashSet::new(),
         queued_trigger_releases: Vec::new(),
+        kneel_held: None,
         high_beam_flash_skipped: false,
         cam_before_special: None,
         held_keys: Default::default(),
         held_repeat: Default::default(),
+        engine_repeat: Default::default(),
         hand_coupled: 0,
         rail_bound,
         rail: None,
-        rail_placed_z,
+        rail_place,
         head: Vec3::ZERO,
         head_vel: Vec3::ZERO,
         head_omega: Vec3::ZERO,
@@ -812,6 +853,7 @@ fn new_player(
         blind_pick: None,
         ibis_typist: None,
         duty_typed: false,
+        ibis_hint: None,
         duty_trip_pending: false,
         ibis_shown: None,
         ibis_auto_stop: crate::settings::Settings::load().ibis_auto_stop,
@@ -825,7 +867,7 @@ fn new_player(
         panto_fx: Default::default(),
         plugin_hold: None,
         trolley_sound: Default::default(),
-        announce: crate::auto_announce::AutoAnnounce::new(),
+        announce: omsi_sim::timetable_run::auto_announce::AutoAnnounce::new(),
     }
 }
 
@@ -861,7 +903,7 @@ pub(crate) fn test_player(
 }
 
 #[cfg(test)]
-mod cabin_input_tests;
+pub(crate) mod cabin_input_tests;
 
 #[cfg(test)]
 mod setvar_args_tests;

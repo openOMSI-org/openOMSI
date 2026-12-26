@@ -3,7 +3,64 @@
 
 use super::*;
 
+/// A section of a vehicle for [`TrafficSim::tail_lights`]: its position, heading (deg)
+/// and how far its body reaches behind its position (m).
+pub type TailPart = (DVec3, f64, f32);
+
+/// The sections of `v` behind its front: its own rear, and each coupled section's middle
+/// and rear (an articulated bus's rear section, a towed trailer, a train's cars).
+pub fn tail_parts(v: &crate::VehicleInstance, rear: f32) -> Vec<TailPart> {
+    std::iter::once((v.position, v.heading, rear))
+        .chain(
+            v.trailers
+                .iter()
+                .map(|t| (t.position, t.heading, model::extents(&t.ty, 12.0).1)),
+        )
+        .collect()
+}
+
+/// How long after it comes on a red still counts as late for a reckless driver (s).
+const LATE_RED_SECONDS: f64 = 1.0;
+
 impl TrafficSim {
+    /// The lights of the lanes a vehicle's sections still stand on (#3248): asked until its
+    /// last section has left a light's lane, not only while its front is on it - the
+    /// barrier closed on an articulated bus's rear section, a level crossing opened under a
+    /// train's last cars. The lane under each section's middle and rear, of `kind`; on the
+    /// rails either way along the track.
+    pub fn tail_lights(&self, parts: &[TailPart], kind: LaneKind) -> Vec<(usize, usize)> {
+        let mut out = Vec::new();
+        for &(pos, heading, rear) in parts {
+            let h = heading.to_radians();
+            let back = DVec3::new(h.sin(), h.cos(), 0.0) * rear.max(0.0) as f64;
+            for p in [pos, pos - back] {
+                let turns: &[f64] = if kind == LaneKind::Rail {
+                    &[0.0, 180.0]
+                } else {
+                    &[0.0]
+                };
+                let lane = turns
+                    .iter()
+                    .find_map(|t| self.net.lane_along(p, heading + t, kind, 2.5, 45.0));
+                if let Some(light) = lane.and_then(|(l, ..)| self.net.lanes[l].traffic_light) {
+                    if !out.contains(&light) {
+                        out.push(light);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// Ask the lights of [`Self::tail_lights`].
+    pub(super) fn request_tail(&mut self, parts: &[TailPart], kind: LaneKind) {
+        for (ci, li) in self.tail_lights(parts, kind) {
+            if let Some(r) = self.lights.get_mut(ci).and_then(|c| c.request.get_mut(li)) {
+                *r = true;
+            }
+        }
+    }
+
     pub fn red_ahead(&self, i: usize) -> Option<f32> {
         let st = &self.cars[i].state;
         let way = self.way_lanes(st, 200.0);
@@ -59,11 +116,15 @@ impl TrafficSim {
     /// red-and-yellow or yellow (0x710ee0 marks its path 1, 3 or 4 from the phase byte
     /// 0x688a58 derives) holds a car whose front has not reached the light's path yet, at
     /// the path's start; once its front is on the path the light no longer holds it.
-    /// There is no choice at yellow: the car brakes for it as for red, and one too close
-    /// to stop goes on only because its front gets over the line first. (openOMSI had a
+    /// With recklessness off, there is no choice at yellow: the car brakes for it as for
+    /// red, and one too close to stop goes on only because its front gets over the line
+    /// first. (openOMSI had a
     /// comfortable stop at yellow with a random few going on, a memory that carried a car
     /// that went on yellow through the red, and a car that could not stop at 6.4 m/s² ran
-    /// the red - AI cars ran red lights, #818.) The light of the lane the car is on does
+    /// the red - AI cars ran red lights, #818.) At higher settings selected street cars
+    /// may proceed close to the line;
+    /// junction claims and collision avoidance still govern the movement. The light of the
+    /// lane the car is on does
     /// not hold it (the search's first segment, 0x716970 `local_1b1`).
     pub fn light_stop(&mut self, i: usize, way: &[(usize, f32)]) -> Option<f32> {
         let front = self.cars[i].state.front;
@@ -81,7 +142,31 @@ impl TrafficSim {
                 continue;
             };
             let aspect = TrafficLightController::aspect(ctl.state(li));
-            if light_holds(aspect, d - front) {
+            let gap = d - front;
+            let car = &self.cars[i];
+            // Calculate the probability of a reckless driver running yellow or late red lights based on vehicle type, lane kind, and distance gap.
+            let reckless_probability = if car.bus.is_none()
+                && self.net.lanes[car.state.lane].kind == LaneKind::Street
+                && (0.0..=12.0).contains(&gap)
+            {
+                match aspect {
+                    Aspect::Yellow => self.recklessness * 0.15,
+                    // only a red that has just come on, never one that has stood a while
+                    // or red-and-yellow before the green
+                    Aspect::Red
+                        if self.recklessness > 0.0
+                            && ctl.turned_red_within(li, LATE_RED_SECONDS) =>
+                    {
+                        self.recklessness * 0.025
+                    }
+                    _ => 0.0,
+                }
+            } else {
+                0.0
+            };
+            let event_id = 0x5245_444c_4947_4854 ^ ((c as u64) << 32) ^ (li as u64);
+            let runs_light = random::event(car.seed, event_id, reckless_probability);
+            if light_holds(aspect, gap) && !runs_light {
                 stop = Some(d);
                 break;
             }
@@ -434,19 +519,20 @@ impl TrafficSim {
             .filter(|(_, c)| ctls.binary_search(c).is_ok())
             .filter_map(|(obj, c)| {
                 let ctl = self.lights.get(*c)?;
-                Some((*obj, ctl.time, ctl.held))
+                Some((*obj, ctl.mirror_snapshot_time(), ctl.held))
             })
             .collect()
     }
 
     /// Where the host's light program of crossing `object` stands (client).
-    pub fn set_light_state(&mut self, object: i64, time: f64, held: bool) {
+    pub fn set_light_state(&mut self, object: i64, time: f64, held: bool, late: f64) {
         if let Some(ctl) = self
             .controller_of_object
             .get(&object)
             .and_then(|c| self.lights.get_mut(*c))
         {
             set_mirror_light_clock(ctl, time, held);
+            ctl.advance_mirror_clock(late);
         }
     }
 }
@@ -455,9 +541,7 @@ pub fn mirror_light_tick(ctl: &mut TrafficLightController, dt: f32, day_time: f6
     ctl.request.fill(false);
     ctl.select_time_program(day_time);
     ctl.start(day_time);
-    if !ctl.held {
-        ctl.time = (ctl.time + dt.max(0.0) as f64).rem_euclid(ctl.cycle_len());
-    }
+    ctl.advance_mirror_clock(f64::from(dt));
 }
 
 pub fn set_mirror_light_clock(ctl: &mut TrafficLightController, time: f64, held: bool) {
@@ -501,7 +585,7 @@ pub fn light_holds(aspect: Aspect, gap: f32) -> bool {
 /// every car that came in on that stub's green was held mid-junction for the other light's
 /// red. A real second stop line has a lane to drive up in - the signalled footpath of a BRT
 /// lane.
-const SECOND_STOP_MIN_GAP: f32 = 3.0;
+pub const SECOND_STOP_MIN_GAP: f32 = 3.0;
 
 /// The light that holds a car at the start of `way[k]`.
 ///

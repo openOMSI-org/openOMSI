@@ -1,8 +1,7 @@
-// The "playing now" counter of openOMSI: a running game says every three minutes that it is
-// being played (crates/omsi-app/src/presence.rs; every ten minutes, every three in games
-// before 0.1.1552), the website and the README badge read how many are. One Durable Object
+// The "playing now" counter of openOMSI: a running game says every twenty minutes that it
+// is being played (crates/omsi-platform/src/presence.rs; every ten in games up to 0.3.60), the website and the README badge read how many are. One Durable Object
 // keeps the sessions in memory (a random id each, its system and the game's version, the time of its
-// last word) and forgets one 25 minutes after that. Everything has to fit the free plan's
+// last word) and forgets one 45 minutes after that. Everything has to fit the free plan's
 // 100 000 requests a day: over it Cloudflare answers every request with error 1027 until
 // midnight UTC.
 // No address and nothing else about a player is kept.
@@ -15,7 +14,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 
-const ALIVE_MS = 25 * 60 * 1000;
+const ALIVE_MS = 45 * 60 * 1000;
 // The count is taken once every ten minutes, on the clock (:00, :10, :20, ...), and the
 // website and the badge both show that one: each read it at its own moment, through caches
 // of its own (Cloudflare's per place, shields.io's, GitHub's), and showed other numbers.
@@ -30,7 +29,7 @@ const MAX_SESSIONS = 50_000;
 const FORGET_EVERY_MS = 60 * 1000;
 
 export class Presence extends DurableObject {
-  // (in memory, not in the object's storage: a session lives 25 minutes, so a restarted
+  // (in memory, not in the object's storage: a session lives 45 minutes, so a restarted
   // object is right again within one ping period, and nothing is read or written per ping)
   constructor(ctx, env) {
     super(ctx, env);

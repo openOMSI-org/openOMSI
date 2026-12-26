@@ -10,7 +10,7 @@ pub(crate) struct Freed {
     pub(crate) vertex_buf: wgpu::Buffer,
     pub(crate) index_buf: wgpu::Buffer,
     pub(crate) bind_group: wgpu::BindGroup,
-    pub(crate) buf: wgpu::Buffer,
+    pub(crate) buf: MaterialSlot,
 }
 
 /// Letting go of scene resources again (tile streaming). Ids stay stable: a freed mesh,
@@ -70,11 +70,19 @@ impl Renderer {
         m.base_vertex = 0;
         m.first_index = 0;
         m.vertex_offset = 0;
+        m.skin_offset = 0;
         m.vertex_bytes = 0;
         m.index_bytes = 0;
         m.ranges.clear();
         m.bounds_center = Vec3::ZERO;
         m.bounds_radius = 0.0;
+        m.skin = None;
+        self.pending_skin
+            .borrow_mut()
+            .retain(|queued| *queued != id);
+        self.pending_meshes
+            .borrow_mut()
+            .retain(|(queued, _)| *queued != id);
         Self::mesh_slot_replaced(scene, id);
     }
 
@@ -108,6 +116,7 @@ impl Renderer {
             (f.bind_group.clone(), f.buf.clone())
         };
         let look = scene.intern_look(0);
+        let uniform = <MaterialUniform as bytemuck::Zeroable>::zeroed();
         scene.materials[id] = Material {
             texture: None,
             alpha: AlphaMode::Opaque,
@@ -125,7 +134,8 @@ impl Renderer {
             emissive: [0.0; 3],
             transmap: None,
             address: TexAddressing::Wrap,
-            uniform: <MaterialUniform as bytemuck::Zeroable>::zeroed(),
+            plain: plain_looks(&uniform),
+            uniform,
             buf,
             bind_group,
             look,

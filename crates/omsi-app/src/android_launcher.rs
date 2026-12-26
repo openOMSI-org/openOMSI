@@ -54,6 +54,16 @@ fn bridge(name: &str, args: &[&str]) {
     std::mem::forget(class);
 }
 
+/// Whether the page has called in yet: until then it cannot be told to step aside.
+pub(crate) fn page_ready() -> bool {
+    BRIDGE.get().is_some()
+}
+
+/// A session started without the page (`OMSI_AUTOSTART`): it steps aside.
+pub(crate) fn launched() {
+    bridge("launched", &[]);
+}
+
 /// The session ended: the launcher page comes back (and hears that no game runs any more).
 pub(crate) fn session_ended() {
     bridge("sessionEnded", &[]);
@@ -82,6 +92,9 @@ impl omsi_launcher_api::Platform for Phone {
             crate::support_bundle::export(&out, &value).map_err(|e| format!("{e:#}"))?;
             Ok(out)
         })())
+    }
+    fn probe(&self) -> Option<Result<Value, String>> {
+        Some(Ok(omsi_probe::measure(&crate::startup::graphics_instance())))
     }
     // (the game runs in this app: a crash took the launcher down with it)
     fn previous_run_crash(&self) -> Option<(String, String)> {
@@ -127,7 +140,7 @@ pub extern "system" fn Java_org_openomsi_game_LauncherBridge_call<'a>(
 #[rustfmt::skip]
 pub extern "system" fn Java_org_openomsi_game_LauncherBridge_bytes<'a>(
     mut env: JNIEnv<'a>,
-    class: JClass<'a>,
+    _class: JClass<'a>,
     cmd: JString<'a>,
     args: JString<'a>,
 ) -> jbyteArray {
@@ -138,4 +151,14 @@ pub extern "system" fn Java_org_openomsi_game_LauncherBridge_bytes<'a>(
         Err(e) => [&[0u8][..], e.as_bytes()].concat(),
     };
     env.byte_array_from_slice(&out).map(JByteArray::into_raw).unwrap_or(std::ptr::null_mut())
+}
+
+/// `LauncherBridge.pads(list)`: the gamepads connected now.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_openomsi_game_LauncherBridge_pads<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    list: JString<'a>,
+) {
+    omsi_input::android_pads::set_devices(&take(&mut env, &list));
 }

@@ -185,6 +185,8 @@ struct UpView {
 #[derive(Default)]
 pub struct LanWorld {
     views: HashMap<u32, View>,
+    /// Host: the AI cars' trips as last laid out (`context::Trips`, #4019).
+    trips: context::Trips,
     mirror: Mirror,
     ups: HashMap<u32, Upstream>,
     up_view: UpView,
@@ -654,6 +656,7 @@ impl LanWorld {
         }
         self.views
             .retain(|id, _| players.iter().any(|p| p.0 == *id));
+        self.trips.tick(dt);
         let players_at = players.clone();
         let lan_me_pos = me;
         for (id, at) in players {
@@ -681,14 +684,14 @@ impl LanWorld {
                     };
                     cars.insert(tid.raw());
                     let sent = view.context_pages.entry(tid.raw()).or_default();
-                    let context = ai_context(&c.vehicle.host);
-                    let Some(pages) = context.pages() else {
+                    let Some(trip) = self.trips.of(tid.raw(), &c.vehicle.host) else {
                         continue;
                     };
-                    if !sent.due(MOVING_EVERY_S, c.is_bus(), pages) {
+                    if !sent.due(MOVING_EVERY_S, c.is_bus(), trip.pages()) {
                         continue;
                     }
-                    if let Some(packet) = context.packet(
+                    if let Some(packet) = trip.packet(
+                        &context::live(&c.vehicle.host),
                         omsi_net::PROTOCOL as u8,
                         tid.raw(),
                         lan.stamp_ms(),
@@ -1135,9 +1138,9 @@ impl Mirror {
             }
             if let Some(t) = traffic.as_deref_mut() {
                 for l in &f.lights {
-                    // (the light programs ran on at the host while the datagram travelled)
+                    // Compensate travel time through the same bounded prediction as a client tick.
                     let late = ((m.offset.unwrap_or(off) + arrived) - ms).max(0.0) / 1000.0;
-                    t.set_light_state(l.object, l.time + if l.held { 0.0 } else { late }, l.held);
+                    t.set_light_state(l.object, l.time, l.held, late);
                 }
             }
             if let Some((complete, keys)) = &f.parked {
@@ -1430,9 +1433,10 @@ impl Mirror {
                 }
             }
             let (line, destination) = (&meta.line, &meta.destination);
-            if !line.is_empty() && destination.starts_with('#') && destination != "#-1" {
+            if names_a_destination(meta) {
                 let hof = mirror_hof(&mut m.hofs, world, &car.vehicle.ty, &meta.hof);
-                if let Some(k) = car.vehicle.ty.program.str_var("Linie") {
+                if let (false, Some(k)) = (line.is_empty(), car.vehicle.ty.program.str_var("Linie"))
+                {
                     car.vehicle.state.str_vars[k as usize] = line.clone();
                 }
                 show_car_destination(&mut car.vehicle, hof.as_deref(), line, destination);
@@ -1770,10 +1774,10 @@ fn mirror_hof(
         || crate::find_hof_named(named, world, ty),
     )
 }
-pub(crate) use display::car_meta;
-use display::show_car_destination;
+pub(crate) use display::{car_meta, names_a_destination, show_car_destination};
 
 mod context;
 mod lifecycle;
+#[cfg(test)]
 use context::ai_context;
 pub(crate) use context::apply_ai_context;

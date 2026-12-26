@@ -148,7 +148,64 @@ fn log_projection(text: &str) -> String {
                     })
                     .unwrap_or_default()
             };
-            out.push_str(&format!("{} {} {:?}\n", line_index + 1, event, numbers));
+            let numbers = if private || !numbers.is_empty() {
+                numbers
+            } else {
+                status_numbers(line)
+            };
+            let details = if private {
+                String::new()
+            } else {
+                known_words(line)
+            };
+            out.push_str(&format!(
+                "{} {} {:?}{details}\n",
+                line_index + 1,
+                event,
+                numbers
+            ));
+        }
+    }
+    out
+}
+
+/// A status line's frame rate and worst frame (`status: 52 fps (worst frame 8 fps), ...`).
+fn status_numbers(line: &str) -> Vec<f64> {
+    let Some((_, rest)) = line.split_once("status: ") else {
+        return vec![];
+    };
+    let words: Vec<_> = rest.split_whitespace().take(5).collect();
+    if words.len() != 5 || words[1] != "fps" || words[2] != "(worst" || words[3] != "frame" {
+        return vec![];
+    }
+    [words[0], words[4]]
+        .iter()
+        .filter_map(|w| w.parse::<f64>().ok().filter(|n| n.is_finite() && *n >= 0.0))
+        .collect()
+}
+
+/// The camera view and the stages a stutter's time went to: only names the game itself
+/// writes (the views, `ProfKey` names), each with its whole milliseconds.
+fn known_words(line: &str) -> String {
+    const VIEWS: [&str; 5] = ["driver", "pax", "outside", "free", "foot"];
+    let mut out = String::new();
+    if let Some(view) = line
+        .split(['(', ',', ';', ')'])
+        .filter_map(|p| p.trim().strip_prefix("view "))
+        .find(|v| VIEWS.contains(&v.trim()))
+    {
+        out.push_str(&format!(" view={}", view.trim()));
+    }
+    if let Some((_, stages)) = line.split_once(" ms (") {
+        for part in stages.split([',', ';', ')']) {
+            if let Some((name, ms)) = part.trim().rsplit_once(' ')
+                && omsi_cfg::profile_keys::ProfKey::ALL
+                    .iter()
+                    .any(|k| k.name() == name)
+                && let Ok(ms) = ms.parse::<u32>()
+            {
+                out.push_str(&format!(" {name}={ms}"));
+            }
         }
     }
     out
@@ -244,14 +301,20 @@ pub fn export(out: &Path, value: &Value) -> anyhow::Result<()> {
         .filter(|i| i.slot > 1 && i.slot <= 128)
         .map(|i| format!("game-{}.log", i.slot))
         .unwrap_or_else(|| "game.log".into());
-    let logs: Vec<_> = [game_log.as_str(), "launcher.log", "crash.log"]
-        .iter()
-        .filter_map(|name| {
-            tail(&dir.join(name))
-                .ok()
-                .map(|text| (name.to_string(), text))
-        })
-        .collect();
+    // (a phone starts a new game.log each time the app opens: the run before is game-prev.log)
+    let logs: Vec<_> = [
+        game_log.as_str(),
+        "game-prev.log",
+        "launcher.log",
+        "crash.log",
+    ]
+    .iter()
+    .filter_map(|name| {
+        tail(&dir.join(name))
+            .ok()
+            .map(|text| (name.to_string(), text))
+    })
+    .collect();
     to_the_day(&mut value);
     archive(out, &value, &logs, &history())
 }
@@ -365,6 +428,12 @@ const HISTORY_KEYS: &[&str] = &[
     "thread",
     "panics",
     "frame_times",
+    "by_view",
+    "driver",
+    "pax",
+    "outside",
+    "free",
+    "foot",
     "frames",
     "seconds",
     "average_fps",
@@ -507,6 +576,31 @@ mod tests {
             assert!(!out.contains(private), "{out}");
         }
         assert!(out.contains("stutter [42.0, 100.0]"));
+    }
+
+    #[test]
+    fn log_projection_keeps_the_view_and_the_stages_of_slow_frames() {
+        let input = "stutter: frame 42 took 140 ms (render 80, mirrors 30, isaac 9; outside the stages 20 ms; view driver)\n\
+            status: 8 fps (worst frame 2 fps), bus at (1.0, 2.0, 3.0) heading 90, 40 km/h, view driver, game time 08:00\n\
+            status: 52 fps (worst frame 20 fps), camera at (1, 2, 3), view outside, game time 08:01\n";
+        let out = log_projection(input);
+        assert!(
+            out.contains("stutter [42.0, 140.0] view=driver render=80 mirrors=30"),
+            "{out}"
+        );
+        assert!(out.contains("status [8.0, 2.0] view=driver"), "{out}");
+        assert!(out.contains("status [52.0, 20.0] view=outside"), "{out}");
+        let mut record = json!({"frame_times": {"average_fps": 30.0,
+            "by_view": {"driver": {"average_fps": 8.0}, "outside": {"average_fps": 52.0}, "Isaac": {}}}});
+        filter_keys(&mut record, &[SNAPSHOT_KEYS, HISTORY_KEYS].concat());
+        assert_eq!(
+            record["frame_times"]["by_view"],
+            json!({"driver": {"average_fps": 8.0}, "outside": {"average_fps": 52.0}})
+        );
+        assert!(
+            !out.contains("isaac") && !out.contains("08:00") && !out.contains("heading"),
+            "{out}"
+        );
     }
 
     #[test]

@@ -100,12 +100,7 @@ pub fn get(root: &Path, path: &Path, paint: &str) -> Got {
     let key = (path.to_path_buf(), paint.to_ascii_lowercase());
     let mut g = BUSES.lock().unwrap_or_else(|e| e.into_inner());
     let map = g.get_or_insert_with(HashMap::new);
-    // (the buses nobody drives any more go; one that failed is tried again)
-    map.retain(|_, s| match s {
-        State::Ready(ty, _, at) => Arc::strong_count(ty) > 1 || at.elapsed() < KEEP,
-        State::Failed(_, at) => at.elapsed() < RETRY,
-        State::Reading => true,
-    });
+    let_go_of_unused(map);
     match map.get_mut(&key) {
         Some(State::Ready(ty, reads, at)) => {
             *at = Instant::now();
@@ -147,6 +142,37 @@ pub fn get(root: &Path, path: &Path, paint: &str) -> Got {
             );
     }
     Got::Reading
+}
+
+/// The buses nobody drives any more go; one that failed is tried again.
+fn let_go_of_unused(map: &mut HashMap<(PathBuf, String), State>) -> usize {
+    let before = map.len();
+    map.retain(|_, s| match s {
+        State::Ready(ty, _, at) => Arc::strong_count(ty) > 1 || at.elapsed() < KEEP,
+        State::Failed(_, at) => at.elapsed() < RETRY,
+        State::Reading => true,
+    });
+    before - map.len()
+}
+
+/// Let go of the buses nobody drives any more (asked once a minute): `get` did it only
+/// when a bus was asked for, so the last players' buses stayed read - meshes and all - for
+/// as long as nobody else came.
+pub fn let_go() {
+    let mut g = BUSES.lock().unwrap_or_else(|e| e.into_inner());
+    let gone = g.as_mut().map_or(0, let_go_of_unused);
+    if gone > 0 {
+        log::info!("LAN: {gone} buses no player drives any more let go");
+    }
+}
+
+/// How many of the other players' buses are read and held now (a server's memory report).
+pub fn held() -> usize {
+    BUSES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .map_or(0, |m| m.len())
 }
 
 /// Read the bus and its paint (on the bus's own thread).

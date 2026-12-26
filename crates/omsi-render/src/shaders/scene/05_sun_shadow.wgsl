@@ -33,20 +33,20 @@ fn shadow_receiver_slope(lvp: mat4x4<f32>, n: vec3<f32>) -> vec2<f32> {
     return clamp(g, vec2<f32>(-2.0), vec2<f32>(2.0));
 }
 
-// The filter's half width in texels. A tent of 2 texels covers 4 x 4 texels, two gathers a
-// side - four in all, fewer texture reads than the Poisson kernel's five (sixteen on an
+// The filter's half width in texels. A tent of 2 texels covers 4 x 4 texels, two filtered
+// comparisons a side - four in all, fewer texture reads than the Poisson kernel's five (sixteen on an
 // edge) - and spreads an edge about as the old kernel did in the near and close cascades
 // (0.82 of a texel's standard deviation against 0.9 and 1.0; a fifth sharper in the far one).
 const SHADOW_TENT: f32 = 2.0;
 // Percentage-closer filtering with a tent of `SHADOW_TENT` texels, every texel of the map
-// under it compared and weighted by the tent at its centre: four gathers of 2 x 2 texels,
+// under it compared and weighted by the tent at its centre: four comparisons of 2 x 2 texels,
 // the whole 4 x 4 footprint read. The sparse Poisson kernel this replaces (16 bilinear taps
 // 1.6 to 2.2 texels apart, and only its 5 outermost-and-middle taps when those agreed)
 // sampled the map coarser than its texels: a lit gap between leaves, a few texels wide, came
 // out as a copy of the kernel - an X of five magnified texels - and a feature lying between
 // the taps vanished and reappeared as the receiver moved by a texel, which made the shadows
 // shimmer. Read in full, the result is a continuous function of the receiver's position.
-// `widen` (Enhanced: a veil of high cloud enlarging the sun) spreads the four gathers that
+// `widen` (Enhanced: a veil of high cloud enlarging the sun) spreads the four that
 // many texels apart, a tent as much wider, without reading more.
 // `uv`: the receiver in the cascade's own 0..1; `size`: the cascade's texels a side;
 // `origin`: where its first texel lies in the texture; `slope`: its receiver plane (per uv).
@@ -67,48 +67,51 @@ fn shadow_tent_place(uv: vec2<f32>, size: f32, widen: f32) -> vec4<f32> {
     return vec4<f32>(p, lo);
 }
 
-// The tent's weights of a gather's four texels starting at `t0` (gather order: (0, 1),
-// (1, 1), (1, 0), (0, 0) of the quad).
-fn shadow_tent_weights(t0: vec2<f32>, p: vec2<f32>, r: f32) -> vec4<f32> {
-    let w0 = max(vec2<f32>(0.0), vec2<f32>(1.0) - abs(t0 - p) / r);
-    let w1 = max(vec2<f32>(0.0), vec2<f32>(1.0) - abs(t0 + vec2<f32>(1.0) - p) / r);
-    return vec4<f32>(w0.x * w1.y, w1.x * w1.y, w1.x * w0.y, w0.x * w0.y);
+// The tent over the two pairs of texels an axis reads, from the texels' places `t0` and the
+// pairs' distance `d`: xy each pair's weight, zw where between its two texels the hardware's
+// linear comparison gives them their shares. Four comparisons then are the sixteen texels'.
+fn shadow_tent_axis(t0: f32, p: f32, r: f32, d: f32) -> vec4<f32> {
+    let t = vec2<f32>(t0, t0 + d) - p;
+    let a = max(vec2<f32>(0.0), vec2<f32>(1.0) - abs(t) / r);
+    let b = max(vec2<f32>(0.0), vec2<f32>(1.0) - abs(t + vec2<f32>(1.0)) / r);
+    let w = a + b;
+    return vec4<f32>(w, b / max(w, vec2<f32>(1e-6)));
 }
 
 fn shadow_tent_near(uv: vec2<f32>, size: f32, origin: vec2<f32>, z: f32, slope: vec2<f32>, widen: f32, bias: f32) -> f32 {
     let dims = vec2<f32>(2.0, 1.0) * shadow_map_size();
-    let pl = shadow_tent_place(uv, size, widen);
     let k = max(1.0, floor(widen + 0.5));
-    let r = SHADOW_TENT * k;
-    var sum = 0.0;
-    var wsum = 0.0;
-    for (var q = 0; q < 4; q = q + 1) {
-        let t0 = pl.zw + vec2<f32>(f32(q & 1), f32(q >> 1u)) * 2.0 * k;
-        let a = (origin + t0 + vec2<f32>(1.0)) / dims;
-        let zr = z + dot(slope, (t0 + vec2<f32>(0.5) - pl.xy) / size) - bias;
-        let w = shadow_tent_weights(t0, pl.xy, r);
-        sum = sum + dot(textureGatherCompare(t_shadow, s_shadow, a, zr), w);
-        wsum = wsum + w.x + w.y + w.z + w.w;
-    }
-    return sum / max(wsum, 1e-6);
+    let pl = shadow_tent_place(uv, size, widen);
+    let x = shadow_tent_axis(pl.z, pl.x, SHADOW_TENT * k, 2.0 * k);
+    let y = shadow_tent_axis(pl.w, pl.y, SHADOW_TENT * k, 2.0 * k);
+    let lo = origin + pl.zw + vec2<f32>(0.5);
+    let apart = 2.0 * k;
+    // (each quad compares at the receiver's depth in its middle)
+    let ds = slope * apart / size;
+    let z0 = z + dot(slope, (pl.zw + vec2<f32>(0.5) - pl.xy) / size) - bias;
+    let s = x.x * y.x * textureSampleCompareLevel(t_shadow, s_shadow, (lo + vec2<f32>(x.z, y.z)) / dims, z0)
+        + x.y * y.x * textureSampleCompareLevel(t_shadow, s_shadow, (lo + vec2<f32>(apart + x.w, y.z)) / dims, z0 + ds.x)
+        + x.x * y.y * textureSampleCompareLevel(t_shadow, s_shadow, (lo + vec2<f32>(x.z, apart + y.w)) / dims, z0 + ds.y)
+        + x.y * y.y * textureSampleCompareLevel(t_shadow, s_shadow, (lo + vec2<f32>(apart + x.w, apart + y.w)) / dims, z0 + ds.x + ds.y);
+    return s / max((x.x + x.y) * (y.x + y.y), 1e-6);
 }
 
 fn shadow_tent_far(uv: vec2<f32>, size: f32, z: f32, slope: vec2<f32>, widen: f32, bias: f32) -> f32 {
     let dims = vec2<f32>(shadow_map_size(), camera.lamp_atlas.z);
-    let pl = shadow_tent_place(uv, size, widen);
     let k = max(1.0, floor(widen + 0.5));
-    let r = SHADOW_TENT * k;
-    var sum = 0.0;
-    var wsum = 0.0;
-    for (var q = 0; q < 4; q = q + 1) {
-        let t0 = pl.zw + vec2<f32>(f32(q & 1), f32(q >> 1u)) * 2.0 * k;
-        let a = (t0 + vec2<f32>(1.0)) / dims;
-        let zr = z + dot(slope, (t0 + vec2<f32>(0.5) - pl.xy) / size) - bias;
-        let w = shadow_tent_weights(t0, pl.xy, r);
-        sum = sum + dot(textureGatherCompare(t_shadow_far, s_shadow, a, zr), w);
-        wsum = wsum + w.x + w.y + w.z + w.w;
-    }
-    return sum / max(wsum, 1e-6);
+    let pl = shadow_tent_place(uv, size, widen);
+    let x = shadow_tent_axis(pl.z, pl.x, SHADOW_TENT * k, 2.0 * k);
+    let y = shadow_tent_axis(pl.w, pl.y, SHADOW_TENT * k, 2.0 * k);
+    let lo = pl.zw + vec2<f32>(0.5);
+    let apart = 2.0 * k;
+    // (each quad compares at the receiver's depth in its middle)
+    let ds = slope * apart / size;
+    let z0 = z + dot(slope, (pl.zw + vec2<f32>(0.5) - pl.xy) / size) - bias;
+    let s = x.x * y.x * textureSampleCompareLevel(t_shadow_far, s_shadow, (lo + vec2<f32>(x.z, y.z)) / dims, z0)
+        + x.y * y.x * textureSampleCompareLevel(t_shadow_far, s_shadow, (lo + vec2<f32>(apart + x.w, y.z)) / dims, z0 + ds.x)
+        + x.x * y.y * textureSampleCompareLevel(t_shadow_far, s_shadow, (lo + vec2<f32>(x.z, apart + y.w)) / dims, z0 + ds.y)
+        + x.y * y.y * textureSampleCompareLevel(t_shadow_far, s_shadow, (lo + vec2<f32>(apart + x.w, apart + y.w)) / dims, z0 + ds.x + ds.y);
+    return s / max((x.x + x.y) * (y.x + y.y), 1e-6);
 }
 
 // The near map is an atlas two cascades wide: the near cascade in its left half, the close

@@ -123,6 +123,29 @@ impl VehicleHost {
             // --- the bus radio (openOMSI): the station and its song as strings
             Some(Cb::GetRadioName) => stacks.push_str(self.radio_name.clone()),
             Some(Cb::GetRadioSong) => stacks.push_str(self.radio_song.clone()),
+            // --- vehicle orientation & road gradient (#4352). The consist index OMSI puts on
+            // the stack is accepted, but only the vehicle running the script is supported:
+            // every part reads this vehicle's pose and gradient.
+            Some(Cb::GetRoll) => {
+                let _ = arg_i32(stacks.pop());
+                stacks.push(self.vehicle_angles[0]);
+            }
+            Some(Cb::GetPitch) => {
+                let _ = arg_i32(stacks.pop());
+                stacks.push(self.vehicle_angles[1]);
+            }
+            Some(Cb::GetYaw) => {
+                let _ = arg_i32(stacks.pop());
+                stacks.push(self.vehicle_angles[2]);
+            }
+            Some(Cb::GetRoadGradientAngle) => {
+                let _ = arg_i32(stacks.pop());
+                stacks.push(self.road_gradient);
+            }
+            Some(Cb::GetRoadGradientPercent) => {
+                let _ = arg_i32(stacks.pop());
+                stacks.push(self.road_gradient.tan() * 100.0);
+            }
             // --- timetable callbacks
             Some(Cb::GetTTLineString) => stacks.push_str(self.tt_line.clone()),
             Some(Cb::GetTTDelay) => stacks.push(self.tt_delay),

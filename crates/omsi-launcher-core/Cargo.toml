@@ -45,3 +45,4 @@ rfd.workspace = true
 
 [dev-dependencies]
 serde-saphyr = "2.2"
+omsi-script = { path = "../omsi-script" }

@@ -19,7 +19,9 @@ pub fn ws_url(target: &str) -> Option<String> {
     let mut url = parsed.as_url().clone();
     if bare {
         let host = url.host_str()?;
-        let name = host.strip_suffix(".trycloudflare.com")?;
+        let name = host
+            .strip_suffix(".trycloudflare.com")
+            .or_else(|| host.strip_suffix(".openomsi.net"))?;
         if !name.split('.').all(|label| {
             !label.is_empty()
                 && label
@@ -191,7 +193,12 @@ mod tests {
             ws_url("me@abc.trycloudflare.com/ws").as_deref(),
             Some("wss://me@abc.trycloudflare.com/ws")
         );
+        assert_eq!(
+            ws_url("p-0123456789abcdef.openomsi.net").as_deref(),
+            Some("wss://p-0123456789abcdef.openomsi.net/ws")
+        );
         for bogus in [
+            "openomsi.net",
             "play.example.org/abc.trycloudflare.com/",
             "play.example.org?abc.trycloudflare.com",
             "play.example.org#abc.trycloudflare.com",

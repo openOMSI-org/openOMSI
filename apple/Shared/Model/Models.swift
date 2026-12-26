@@ -242,7 +242,20 @@ struct Profile: Decodable {
     var rating_comfort: Double
     var rating_tickets: Double
     var sessions: [Session]
+    var records: [Trip]
+    var trips: [Trip]
     var exists: Bool
+}
+
+struct Trip: Decodable {
+    var time: UInt64
+    var line: String
+    var tour: String
+    var terminus: String
+    var map: String
+    var bus: String
+    var total: Double
+    var grade: String
 }
 
 struct Session: Decodable, Hashable {

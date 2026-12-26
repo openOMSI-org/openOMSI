@@ -25,14 +25,13 @@ struct PostParams {
     // tunnel, a dark cab) the eye makes up. Nothing anchors it as white anchors a surplus (a
     // snow field stays white), so it follows far more of it than of a surplus.
     // y strength of the glow around surfaces lit by a night map (the main view only);
-    // z, w unused.
+    // z user brightness after exposure metering, w AgX's extra saturation (none by day).
     e: vec4<f32>,
     // The colour grade of the moment (lighting/grade.rs `ColorGrade`, from the sun's height and
     // the weather): f xyz the white balance's gains on the scene light, w the saturation;
     // g xyz what the shadows are lifted to (display terms: a night's dark keeps a trace of
     // the sky's blue instead of crushing to black), w the tone curve (0 the old natural
-    // curve, 1 AgX, 2 Khronos PBR Neutral); h xyz the highlights' tint, w how much of the
-    // light beyond white keeps its hue (0: it bleaches as on film)
+    // curve, 1 AgX, 2 Khronos PBR Neutral); h xyz the highlights' tint, w grade strength.
     f: vec4<f32>,
     g: vec4<f32>,
     h: vec4<f32>,
@@ -305,10 +304,13 @@ fn soft_shoulder(x: vec3<f32>) -> vec3<f32> {
 // mapping leaves a sunny street grey and flat, with lifted shadows and no white in it;
 // above the knee the highlights roll off softly, partly per channel (a low sun's sky
 // near the disc runs to a warm white, as on film) and partly by the brightest channel
-// (a lit yellow bus stays yellow), and what lies far above white bleaches out.
+// (a lit yellow bus stays yellow), and what lies far above white bleaches out. Over the two
+// stops under mid grey most of the contrast eases off: the shade keeps its drawing.
 fn natural_tone(color: vec3<f32>, contrast: f32) -> vec3<f32> {
-    let x = max(color, vec3<f32>(0.0));
-    let y = 0.18 * pow(x / 0.18 + vec3<f32>(1e-7), vec3<f32>(contrast));
+    let u = log2(max(color, vec3<f32>(0.0)) / 0.18 + vec3<f32>(1e-7));
+    let under = max(-u, vec3<f32>(0.0));
+    let ease = vec3<f32>(1.0) - min(under * 0.5, vec3<f32>(1.0));
+    let y = 0.18 * exp2(contrast * u + 0.75 * max(contrast - 1.0, 0.0) * (under - vec3<f32>(1.0) + ease * ease));
     let peak = max(y.r, max(y.g, y.b));
     if (peak <= KNEE) {
         return y;
@@ -322,7 +324,7 @@ fn natural_tone(color: vec3<f32>, contrast: f32) -> vec3<f32> {
 
 // Enhanced+'s grade: the natural curve, the light a shade warmer.
 fn filmic_grade(c: vec3<f32>) -> vec3<f32> {
-    return tone_curve(c * vec3<f32>(1.015, 1.0, 0.985), max(p.d.w, 1.0));
+    return tone_curve(c * mix(vec3<f32>(1.0), vec3<f32>(1.015, 1.0, 0.985), p.h.w), max(p.d.w, 0.5));
 }
 
 // AgX (Troy Sobotka; the polynomial fit of Benjamin Wrensch, 2023): the scene light is taken
@@ -335,7 +337,6 @@ fn agx_sigmoid(x: vec3<f32>) -> vec3<f32> {
     let x4 = x2 * x2;
     return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
 }
-const AGX_SAT: f32 = 1.22;
 const AGX_POWER: f32 = 1.1;
 const AGX_MID: f32 = -2.4739311883;
 const AGX_LO: f32 = -12.47393;
@@ -357,9 +358,9 @@ fn agx_tone(c: vec3<f32>, contrast: f32) -> vec3<f32> {
     v = clamp(v * scale + bias, vec3<f32>(0.0), vec3<f32>(1.0));
     v = agx_sigmoid(v);
     // (the "punchy" look: AgX's base is a neutral, rather flat film; a camera's picture has
-    // more bite in the middle tones and more colour)
+    // more bite in the middle tones, and at night more colour in what is lit)
     let lv = dot(v, vec3<f32>(0.2126, 0.7152, 0.0722));
-    v = max(vec3<f32>(lv) + (v - vec3<f32>(lv)) * AGX_SAT, vec3<f32>(0.0));
+    v = max(vec3<f32>(lv) + (v - vec3<f32>(lv)) * mix(1.0, p.e.w, p.h.w), vec3<f32>(0.0));
     v = pow(v, vec3<f32>(AGX_POWER));
     v = outset * v;
     return pow(clamp(v, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(2.2));
@@ -414,7 +415,16 @@ fn grade_scene(c: vec3<f32>) -> vec3<f32> {
     var x = c * p.f.xyz;
     let l = luma(x);
     x = max(vec3<f32>(l) + (x - vec3<f32>(l)) * p.f.w, vec3<f32>(0.0));
-    return x;
+    // (foliage reads neon under a bright sun, and a clear sky needs depth overhead: by day
+    // the greens give up a quarter of their colour and a tenth of their light, the blues a
+    // tenth of their light - the zenith, bluest, goes deeper than the whitish horizon; `day` is
+    // the exposure's own day-to-night fade, read back from AgX's saturation, never a pixel's
+    // brightness: a lit sign at night keeps its colour)
+    let day = (1.0 - clamp((p.e.w - 1.0) / 0.22, 0.0, 1.0)) * p.h.w;
+    let green = clamp((x.g - max(x.r, x.b)) / max(l, 1e-4), 0.0, 1.0);
+    let blue = clamp((x.b - max(x.r, x.g)) / max(l, 1e-4), 0.0, 1.0);
+    x = mix(x, vec3<f32>(l) + (x - vec3<f32>(l)) * 0.75, green * day);
+    return x * (1.0 - day * (0.1 * green + 0.1 * blue));
 }
 
 // ... and after it, in display terms: the highlights' tint and the shadows' lift (what a
@@ -423,7 +433,7 @@ fn grade_scene(c: vec3<f32>) -> vec3<f32> {
 fn grade_display(e: vec3<f32>) -> vec3<f32> {
     let hi = e * mix(vec3<f32>(1.0), p.h.xyz, e * e);
     let shade = (vec3<f32>(1.0) - hi) * (vec3<f32>(1.0) - hi);
-    return clamp(hi + p.g.xyz * shade, vec3<f32>(0.0), vec3<f32>(1.0));
+    return clamp(hi + p.g.xyz * shade * min(p.e.z, 1.0), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 // What a misted pane shows of what lies behind it: half the light its film scatters is
@@ -496,7 +506,7 @@ fn tone_of(x: vec3<f32>, ev: f32) -> vec3<f32> {
     if (p.c.y > 0.0) {
         c = night_vision(c, p.c.y, p.c.z);
     }
-    c = tone_curve(grade_scene(c) * exp2(ev), max(p.d.w, 0.5));
+    c = tone_curve(grade_scene(c) * p.e.z * exp2(ev), max(p.d.w, 0.5));
     return grade_display(to_srgb(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))));
 }
 
@@ -532,7 +542,7 @@ fn graded(in: VsOut) -> vec3<f32> {
         if (p.c.y > 0.0) {
             c = night_vision(c, p.c.y, p.c.z);
         }
-        c = filmic_grade(grade_scene(c) * exp2(exposure_ev()));
+        c = filmic_grade(grade_scene(c) * p.e.z * exp2(exposure_ev()));
         // the lens: the corners a little darker
         let q = in.uv * 2.0 - vec2<f32>(1.0);
         c = c * (1.0 - p.d.y * pow(clamp(dot(q, q) * 0.5, 0.0, 1.0), 1.6));

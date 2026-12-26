@@ -19,6 +19,7 @@ fn one_ip_cannot_fill_the_whole_waiting_queue() {
 #[test]
 fn legacy_client_is_told_to_retry_instead_of_silently_ignoring_wait() {
     let mut host = LanSession::host(0, "host", world("m"), false).unwrap();
+    host.plain = true;
     host.waiting_joins
         .push_back((SocketAddr::from(([127, 0, 0, 2], 10000)), Instant::now()));
     let client = raw();
@@ -34,6 +35,7 @@ fn legacy_client_is_told_to_retry_instead_of_silently_ignoring_wait() {
 #[test]
 fn configured_player_capacity_limits_new_remote_peers() {
     let mut host = LanSession::host(0, "dedicated", world("m"), false).unwrap();
+    host.plain = true;
     host.set_peer_limit(1);
     assert_eq!(host.max_peers, 1);
     let at = to_client(&host);
@@ -61,6 +63,7 @@ fn configured_player_capacity_limits_new_remote_peers() {
 #[test]
 fn too_many_loading_players_wait() {
     let mut host = LanSession::host(28180, "host", world("m"), true).unwrap();
+    host.plain = true;
     let at = SocketAddr::from((Ipv4Addr::LOCALHOST, host.local_addr().unwrap().port()));
     let hello = format!("HELLO|{PROTOCOL}|-|p|Vehicles/x.bus|m|1989-05-30|32400|||||||wait-v1");
     let players: Vec<UdpSocket> = (0..MAX_JOINING + 1).map(|_| raw()).collect();
@@ -88,6 +91,7 @@ fn too_many_loading_players_wait() {
 #[test]
 fn twenty_simultaneous_hellos_eventually_admit_every_player() {
     let mut host = LanSession::host(0, "dedicated", world("m"), false).unwrap();
+    host.plain = true;
     host.set_peer_limit(20);
     let at = to_client(&host);
     let hello = format!("HELLO|{PROTOCOL}|-|p|Vehicles/x.bus|m|1989-05-30|32400|||||||wait-v1");
@@ -180,6 +184,7 @@ fn unrecognized_source_cannot_inject_wait_reject_or_welcome() {
         Duration::from_secs(10),
     )
     .unwrap();
+    client.plain = true;
     let target = to_client(&client);
     for text in [
         format!("WAIT|{PROTOCOL}|2"),
@@ -206,6 +211,7 @@ fn a_busy_host_keeps_the_client_waiting_without_permanent_rejection() {
         Duration::from_secs(10),
     )
     .unwrap();
+    client.plain = true;
     let from = to_client(&client);
     host.send_to(format!("WAIT|{PROTOCOL}|2").as_bytes(), from)
         .unwrap();
@@ -224,6 +230,7 @@ fn a_busy_host_keeps_the_client_waiting_without_permanent_rejection() {
         Duration::from_secs(10),
     )
     .unwrap();
+    fresh.plain = true;
     other
         .send_to(format!("WAIT|{PROTOCOL}|2").as_bytes(), to_client(&fresh))
         .unwrap();
@@ -271,6 +278,7 @@ fn a_silent_loader_holds_no_loading_slot() {
 #[test]
 fn a_server_loading_its_world_lets_nobody_new_in() {
     let mut host = LanSession::host(0, "dedicated", world("m"), false).unwrap();
+    host.plain = true;
     host.set_starting(true);
     let client = raw();
     let from = SocketAddr::from((Ipv4Addr::LOCALHOST, client.local_addr().unwrap().port()));

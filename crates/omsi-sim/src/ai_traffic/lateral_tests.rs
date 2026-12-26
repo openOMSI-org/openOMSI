@@ -10,14 +10,117 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 const DT: f32 = super::fixed_step::SIM_DT;
 
+#[test]
+fn parking_approach_leaves_room_for_comfortable_braking() {
+    assert_eq!(lateral::park_approach_distance(0.0, 3.0), 80.0);
+    assert_eq!(lateral::park_approach_distance(15.0, 3.0), 80.0);
+    assert!((lateral::park_approach_distance(22.0, 3.0) - 100.666_67).abs() < 0.01);
+    assert_eq!(lateral::park_approach_distance(22.0, 0.0), 262.0);
+}
+
+/// A space chosen far ahead on the next lane (235 m, past the old 200 m look): the car
+/// keeps its plan, indicates before it moves over, and stops in the space, not past it.
+#[test]
+fn a_car_parks_in_a_space_far_ahead_on_the_next_lane() {
+    let f = Fixture::new();
+    let net = net_of(
+        vec![street(0.0, 0.0, 0.0, 250.0), street(0.0, 250.0, 0.0, 300.0)],
+        &[],
+    );
+    let mut t = traffic(&f, net);
+    let me = add_car(&mut t, &f, 0, 20.0, 0xb0b, Some(12.0));
+    set_route(&mut t, me, vec![0, 1], 20.0);
+    car_mut(&mut t, me).park = Some(ParkPlan {
+        key: 7,
+        lane: 1,
+        s: 5.0,
+        lat: 2.5,
+        ramped: false,
+        done: false,
+    });
+    let mut signalled = false;
+    let mut parked = false;
+    for _ in 0..(60.0 / DT) as usize {
+        t.tick(DT, None);
+        let c = car(&t, me).expect("the car is still there");
+        let plan = c.park.expect("the car dropped its parking plan");
+        signalled |= c.state.signal == 2;
+        if c.state.lateral > 0.3 {
+            assert!(signalled, "it moved over before indicating");
+        }
+        assert!(
+            c.state.lane == 0 || c.state.s < 9.0,
+            "it drove past the space: lane {} s {}",
+            c.state.lane,
+            c.state.s
+        );
+        if plan.done {
+            parked = true;
+            break;
+        }
+    }
+    assert!(parked, "it did not park in the space");
+}
+
+/// The same space approached faster and with weak brakes: the plan holds, the indicator,
+/// once on, stays on until the car is in the space, and it never passes the space.
+#[test]
+fn a_fast_car_with_weak_brakes_keeps_its_parking_plan_and_signal() {
+    for (speed, decel) in [(16.0, 3.0), (19.0, 1.5), (12.0, 1.0)] {
+        let f = Fixture::new();
+        let net = net_of(
+            vec![street(0.0, 0.0, 0.0, 250.0), street(0.0, 250.0, 0.0, 300.0)],
+            &[],
+        );
+        let mut t = traffic(&f, net);
+        let me = add_car(&mut t, &f, 0, 20.0, 0xb0c, Some(speed));
+        set_route(&mut t, me, vec![0, 1], speed);
+        car_mut(&mut t, me).state.decel = decel;
+        car_mut(&mut t, me).park = Some(ParkPlan {
+            key: 7,
+            lane: 1,
+            s: 5.0,
+            lat: 2.5,
+            ramped: false,
+            done: false,
+        });
+        let mut signalled = false;
+        let mut parked = false;
+        for _ in 0..(90.0 / DT) as usize {
+            t.tick(DT, None);
+            let c = car(&t, me).expect("the car is still there");
+            let plan = c
+                .park
+                .unwrap_or_else(|| panic!("{speed} m/s, {decel} m/s²: the plan was dropped"));
+            if signalled && !plan.done {
+                assert_eq!(
+                    c.state.signal, 2,
+                    "{speed} m/s, {decel} m/s²: the indicator went off"
+                );
+            }
+            signalled |= c.state.signal == 2;
+            assert!(
+                c.state.lane == 0 || c.state.s < 9.0,
+                "{speed} m/s, {decel} m/s²: past the space at s {}",
+                c.state.s
+            );
+            if plan.done {
+                parked = true;
+                break;
+            }
+        }
+        assert!(parked, "{speed} m/s, {decel} m/s²: it did not park");
+    }
+}
+
 /// A vehicle type with no model and no scripts, in a folder of its own.
-struct Fixture {
+pub(crate) struct Fixture {
     dir: std::path::PathBuf,
     ty: Arc<VehicleType>,
 }
 
 impl Fixture {
-    fn new() -> Fixture {
+    pub(crate) fn new() -> Fixture {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
             "omsi-traffic-lateral-{}-{}",
@@ -30,6 +133,11 @@ impl Fixture {
         let ty = Arc::new(VehicleType::load_ai(&dir, &dir.join("car.bus")).unwrap());
         Fixture { dir, ty }
     }
+
+    pub(crate) fn vehicle(&self) -> VehicleInstance {
+        let host = crate::VehicleHost::new(crate::SimClock::default());
+        VehicleInstance::new(self.ty.clone(), host)
+    }
 }
 
 impl Drop for Fixture {
@@ -38,7 +146,7 @@ impl Drop for Fixture {
     }
 }
 
-fn traffic(f: &Fixture, mut net: Network) -> TrafficSim {
+pub(crate) fn traffic(f: &Fixture, mut net: Network) -> TrafficSim {
     net.build_grid();
     net.compute_reach();
     let random = RandomTypes {
@@ -61,7 +169,7 @@ fn traffic(f: &Fixture, mut net: Network) -> TrafficSim {
     )
 }
 
-fn add_car(
+pub(crate) fn add_car(
     t: &mut TrafficSim,
     f: &Fixture,
     lane: usize,
@@ -87,7 +195,7 @@ fn add_car(
     )
 }
 
-fn street(x: f64, y: f64, heading: f64, length: f64) -> Lane {
+pub(crate) fn street(x: f64, y: f64, heading: f64, length: f64) -> Lane {
     LaneBuilder::arc(
         DVec3::new(x, y, 0.0),
         heading,
@@ -106,7 +214,7 @@ fn bus_lane(mut l: Lane) -> Lane {
     l
 }
 
-fn net_of(lanes: Vec<Lane>, beside: &[(usize, usize)]) -> Network {
+pub(crate) fn net_of(lanes: Vec<Lane>, beside: &[(usize, usize)]) -> Network {
     let mut net = Network {
         lanes,
         ..Default::default()
@@ -120,11 +228,11 @@ fn net_of(lanes: Vec<Lane>, beside: &[(usize, usize)]) -> Network {
     net
 }
 
-fn car(t: &TrafficSim, id: u64) -> Option<&AiCar> {
+pub(super) fn car(t: &TrafficSim, id: u64) -> Option<&AiCar> {
     t.cars.iter().find(|c| c.id == id)
 }
 
-fn car_mut(t: &mut TrafficSim, id: u64) -> &mut AiCar {
+pub(super) fn car_mut(t: &mut TrafficSim, id: u64) -> &mut AiCar {
     t.cars.iter_mut().find(|c| c.id == id).unwrap()
 }
 
@@ -315,6 +423,7 @@ fn a_wish_to_change_lanes_holds_before_the_car_moves_over() {
     car_mut(&mut t, slow).state.max_speed_kmh = 15.0;
     car_mut(&mut t, me).state.change_cooldown = 0.0;
     let (mut wished, mut moved) = (None, None);
+    let (mut blinks, mut sideways, mut dark) = (None, None, false);
     for _ in 0..(20.0 / DT) as usize {
         t.tick(DT, None);
         let c = car(&t, me).unwrap();
@@ -324,6 +433,14 @@ fn a_wish_to_change_lanes_holds_before_the_car_moves_over() {
         if moved.is_none() && c.state.change.is_some() {
             moved = Some(t.time);
         }
+        // the indicator from the wish on, without a break, until the car moves sideways
+        if blinks.is_none() && c.state.blinker == 1 {
+            blinks = Some(t.time);
+        }
+        if sideways.is_none() && c.state.change.is_some_and(|x| x.t > 0.0) {
+            sideways = Some(t.time);
+        }
+        dark |= blinks.is_some() && sideways.is_none() && c.state.blinker != 1;
     }
     let (w, m) = (
         wished.expect("it wants to overtake"),
@@ -334,6 +451,13 @@ fn a_wish_to_change_lanes_holds_before_the_car_moves_over() {
         "it moved over {:.2} s after it wished to",
         m - w
     );
+    let (b, s) = (blinks.expect("it indicates"), sideways.expect("it moves"));
+    assert!(
+        s - b >= 3.0,
+        "it indicated {:.2} s before it moved sideways",
+        s - b
+    );
+    assert!(!dark, "the indicator went off before the move");
 }
 
 #[test]
@@ -413,17 +537,29 @@ fn a_car_overtakes_on_a_road_built_of_short_pieces() {
     // two lanes north made of 40 m spline pieces: the move carries on across the joints,
     // so a car stuck behind a slow one closes up and goes past it (held to the end of each
     // piece, it never found the room)
+    overtakes_on_pieces(40.0, 40, 15.0);
+}
+
+/// Greptile on #4943: on pieces of 10 m the wish to overtake holds across the joints (the
+/// lane beside on the next piece is the same lane): restarted on each piece (behind one at
+/// 30 km/h, a piece every 1.2 s), it never held for `WISH_HOLD` and the car stayed behind.
+#[test]
+fn a_car_overtakes_on_a_road_of_ten_metre_pieces() {
+    overtakes_on_pieces(10.0, 160, 30.0);
+}
+
+fn overtakes_on_pieces(len: f64, n: usize, slow_kmh: f32) {
     let f = Fixture::new();
     let mut lanes = Vec::new();
-    for k in 0..40 {
-        lanes.push(street(-3.5, k as f64 * 40.0, 0.0, 40.0));
-        lanes.push(street(0.0, k as f64 * 40.0, 0.0, 40.0));
+    for k in 0..n {
+        lanes.push(street(-3.5, k as f64 * len, 0.0, len));
+        lanes.push(street(0.0, k as f64 * len, 0.0, len));
     }
-    let pairs: Vec<(usize, usize)> = (0..40).map(|k| (2 * k, 2 * k + 1)).collect();
+    let pairs: Vec<(usize, usize)> = (0..n).map(|k| (2 * k, 2 * k + 1)).collect();
     let mut t = traffic(&f, net_of(lanes, &pairs));
     let slow = add_car(&mut t, &f, 3, 10.0, 0x515, Some(4.0));
     let me = add_car(&mut t, &f, 1, 10.0, 0x616, Some(10.0));
-    car_mut(&mut t, slow).state.max_speed_kmh = 15.0;
+    car_mut(&mut t, slow).state.max_speed_kmh = slow_kmh;
     let mut past = false;
     for _ in 0..(40.0 / DT) as usize {
         t.tick(DT, None);
@@ -437,6 +573,46 @@ fn a_car_overtakes_on_a_road_built_of_short_pieces() {
         );
     }
     assert!(past, "it stayed behind the slow car");
+}
+
+#[test]
+fn a_car_kept_from_swinging_back_indicates_as_long_before_it_moves() {
+    // the car moved over the other way a moment ago: it may not swing back yet, and the
+    // time it wanted to meanwhile does not count as indicating once it may
+    let f = Fixture::new();
+    let lanes = vec![
+        street(-3.5, 0.0, 0.0, 1500.0),
+        street(0.0, 0.0, 0.0, 1500.0),
+    ];
+    let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
+    let slow = add_car(&mut t, &f, 1, 60.0, 0x505, Some(4.0));
+    let me = add_car(&mut t, &f, 1, 25.0, 0x606, Some(12.0));
+    car_mut(&mut t, slow).state.max_speed_kmh = 15.0;
+    car_mut(&mut t, me).state.change_cooldown = 0.0;
+    car_mut(&mut t, me).sideways.last = Some((-1, 4.0 - lateral::NO_SWING_BACK));
+    let (mut blinks, mut sideways, mut dark) = (None, None, false);
+    for _ in 0..(20.0 / DT) as usize {
+        t.tick(DT, None);
+        let c = car(&t, me).unwrap();
+        if blinks.is_none() && c.state.blinker == 1 {
+            blinks = Some(t.time);
+        }
+        if sideways.is_none() && c.state.change.is_some_and(|x| x.t > 0.0) {
+            sideways = Some(t.time);
+        }
+        dark |= blinks.is_some() && sideways.is_none() && c.state.blinker != 1;
+    }
+    let (b, s) = (blinks.expect("it indicates"), sideways.expect("it moves"));
+    assert!(
+        b >= 4.0 - 0.05,
+        "it indicated at {b:.2} s, while it could not move over"
+    );
+    assert!(
+        s - b >= 3.0,
+        "it indicated {:.2} s before it moved sideways",
+        s - b
+    );
+    assert!(!dark, "the indicator went off before the move");
 }
 
 #[test]
@@ -623,7 +799,7 @@ fn a_required_change_comes_before_an_optional_way_round() {
 
 /// A road with a lane each way: lane 0 north along x = 0, lane 1 south along x = `apart`
 /// to the west - or along `oncoming` when given (the points of the southbound lane).
-fn two_way(apart: f64, oncoming: Option<Vec<DVec3>>) -> Network {
+pub(super) fn two_way(apart: f64, oncoming: Option<Vec<DVec3>>) -> Network {
     let north = street(0.0, 0.0, 0.0, 400.0);
     let south = match oncoming {
         Some(points) => LaneBuilder::polyline(points, LaneKind::Street, 3.0),
@@ -649,7 +825,7 @@ fn passes_parked(t: &mut TrafficSim, me: u64, secs: f32) -> bool {
     false
 }
 
-fn parked_scene(f: &Fixture, net: Network) -> (TrafficSim, u64) {
+pub(super) fn parked_scene(f: &Fixture, net: Network) -> (TrafficSim, u64) {
     let mut t = traffic(f, net);
     t.parked.entry(0).or_default().push((100.0, 0.0));
     let me = add_car(&mut t, f, 0, 40.0, 0xa0a, Some(6.0));

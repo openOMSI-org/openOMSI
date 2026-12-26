@@ -218,8 +218,12 @@ fn fallback_fonts() -> &'static [(&'static str, FontVec)] {
 /// The system font that draws `c` when Inter has it not: one meant for the interface's
 /// language first, then any. For the game's own texts as much as the launcher's.
 pub fn fallback_font(c: char) -> Option<&'static FontVec> {
+    crate::i18n::with_language(|lang| fallback_font_in(lang, c))
+}
+
+/// [`fallback_font`] for the interface language `lang`.
+pub fn fallback_font_in(lang: &str, c: char) -> Option<&'static FontVec> {
     let fonts = fallback_fonts();
-    let lang = crate::i18n::language();
     let has = |f: &FontVec| f.glyph_id(c).0 != 0;
     if !lang.is_empty() {
         if let Some((_, f)) = fonts.iter().find(|(l, f)| *l == lang && has(f)) {

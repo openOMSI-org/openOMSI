@@ -23,7 +23,8 @@ added_since() {
 if [ -z "$since" ]; then
   changes=$(awk -v v="## $version" 'index($0, v) == 1 && (length($0) == length(v) || substr($0, length(v) + 1, 1) == " ") {f = 1; next} f && /^## / {exit} f {print}' CHANGELOG.md)
   if ! printf '%s' "$changes" | grep -q '[^[:space:]]'; then
-    prev=$(git tag -l 'v*' --sort=-v:refname | grep -vx "v$version" | head -1)
+    # A platform-only hotfix does not advance the baseline for full release notes.
+    prev=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vx "v$version" | head -1)
     [ -n "$prev" ] && changes=$(added_since "$prev" HEAD)
   fi
 else

@@ -240,8 +240,8 @@ pub(crate) fn listed(root: &Path, own: Vec<PathBuf>) -> Vec<(String, PathBuf)> {
     let mut seen = HashSet::new();
     let mut out: Vec<(String, PathBuf)> = Vec::new();
     for p in own {
-        if let Some(rel) = crate::mods::bus_files::relative(root, &p)
-            .filter(|r| crate::mods::refuse_path(r).is_none())
+        if let Some(rel) =
+            crate::mods::bus_files::relative(root, &p).filter(|r| crate::mods::listed_path(r))
         {
             if crate::mods::identity::key(&rel).is_some_and(|k| seen.insert(k)) {
                 out.push((rel, p));
@@ -399,9 +399,7 @@ pub(super) fn files_of(root: &Path, bus: &str) -> Vec<(String, PathBuf)> {
         }
     }
     let mut seen = HashSet::new();
-    out.retain(|(rel, _)| {
-        crate::mods::refuse_path(rel).is_none() && seen.insert(rel.to_lowercase())
-    });
+    out.retain(|(rel, _)| crate::mods::listed_path(rel) && seen.insert(rel.to_lowercase()));
     out.sort_by(|a, b| a.0.cmp(&b.0));
     out
 }

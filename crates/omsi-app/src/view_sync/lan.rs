@@ -232,6 +232,14 @@ pub(crate) fn apply_lan(
             &mut v.trailer_renders,
             inside,
         );
+        scene::sync_vehicle_damage_within(
+            r,
+            scene,
+            rv.vehicle_mut(),
+            &mut v.render,
+            &mut v.trailer_renders,
+            scene::DAMAGE_BUDGET,
+        );
     }
 }
 
@@ -344,6 +352,7 @@ fn sound_remote(
                     omsi_audio::SoundSet::new(audio, &c.chosen_for(&number), d),
                 );
             }
+            ss.set_doors(&omsi_sim::people::cabin::door_points(rv.vehicle()));
             view.inside_sounds = Some(ss);
         }
         if let Some(ss) = view.inside_sounds.as_mut() {

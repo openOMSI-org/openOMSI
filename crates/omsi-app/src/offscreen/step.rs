@@ -218,6 +218,18 @@ impl Offscreen<'_> {
             log::info!("server: stopping");
             return false;
         }
+        // what the server holds, every ten minutes: one that grew with every new bus until
+        // the kernel stopped it is told apart by which of these grows
+        if i > 0 && i.is_multiple_of(super::steps_in(600.0)) {
+            let (served, served_bytes) = omsi_lan::mods::vehicles::served_files_held();
+            log::info!(
+                "server memory: {:.0} MB in use; {} players' buses read and held; {served} files served last held ({:.0} MB); textures {:.0} MB",
+                crate::memory::process_memory().unwrap_or(0) as f64 / 1e6,
+                omsi_lan::remote_load::held(),
+                served_bytes as f64 / 1e6,
+                renderer.texture_bytes(scene) as f64 / 1e6,
+            );
+        }
         if i.is_multiple_of(super::steps_in(1.0)) {
             if let Some(l) = lan_off.as_mut() {
                 crate::server::enforce_vehicles(l);
@@ -321,6 +333,7 @@ impl Offscreen<'_> {
                 player.as_ref(),
                 &renderer.options,
             );
+            steps::traffic_day(t, world, run_clock);
             let daylight = omsi_sim::Daylight::compute(run_clock, envir.as_ref());
             steps::set_ai_environment(
                 t,
@@ -431,6 +444,7 @@ impl Offscreen<'_> {
                 c.vehicle.host.capture_sound_triggers = capture;
             }
             t.table_on = capture;
+            crate::trolley_net::Source::prepare_ai(t, world);
             steps::traffic_tick(
                 t,
                 world,
@@ -586,6 +600,7 @@ impl Offscreen<'_> {
             }
         }
         steps::deliver_player_impacts(player, self.traffic.as_mut());
+        trace::drive(&player.vehicle, t_s + dt);
         self.drive_diagnostics(i, t_s);
     }
 
@@ -671,6 +686,10 @@ impl Offscreen<'_> {
                 steering: step[3],
                 ..Default::default()
             };
+            if step[4].is_finite() {
+                let speed = player.vehicle.physics.velocity_kmh();
+                controls.throttle = ((step[4] - speed) / 10.0).clamp(0.0, 1.0);
+            }
         }
         // OMSI_AUTOPILOT=<km/h>: the player's bus follows the road network's lanes at
         // that speed (a steering wheel on a pure-pursuit point 12 m ahead, a throttle
@@ -796,7 +815,7 @@ impl Offscreen<'_> {
                 t.place_pivot(c - DVec3::new(h.sin(), h.cos(), 0.0) * t.pivot_length() as f64);
             }
         }
-        crate::rail_drive::frame(player, traffic.as_ref().map(|t| &t.net), world, scenery, dt);
+        crate::rail_drive::frame(player, traffic.as_deref(), world, scenery, dt);
         // (the autopilot's log: where the bus is against the ground under it, twice a
         // second, and at once when the ground is not under it any more)
         if omsi_cfg::flags::OMSI_AUTOPILOT.is_set() {
@@ -969,7 +988,7 @@ impl Offscreen<'_> {
             // a low hourly density at the start time)
             // (a dedicated server's own passenger density, which its admins may change)
             let density = srv_admin.passenger_density.unwrap_or(settings.pax_density);
-            steps::humans_by_hour(h, world, run_clock.time, density, duty.as_ref());
+            steps::humans_by_hour(h, world, run_clock, density, duty.as_ref());
             // populate stops near every LAN player every 2 seconds, as app_events.rs
             // does every 2 s near the local player.  At startup `center` is ZERO (no
             // player bus on a headless server), so stops on the actual map - which can
@@ -999,13 +1018,8 @@ impl Offscreen<'_> {
             );
             h.set_remote_buses(remotes_off.remotes.iter().map(|(id, r)| (*id, r.vehicle())));
             h.set_duty(duty.as_ref());
-            h.set_player_next_stop(duty.as_ref().and_then(|d| {
-                let stops = &d.trip().stops;
-                stops.get(omsi_sim::timetable_run::next_calling_stop(
-                    stops,
-                    d.next_stop,
-                ))
-            }));
+            h.set_player_next_stop(duty.as_ref());
+            steps::set_human_clothing_conditions(h, world, &self.run_clock, Some(&self.weather));
             let took = steps::tick_humans(
                 h,
                 &mut sim_view.people,
@@ -1058,7 +1072,7 @@ impl Offscreen<'_> {
 
     /// The LAN session's step (with the clock a host tells the others).
     pub(super) fn lan_step(&mut self) {
-        let (args, dt) = (self.args, self.dt);
+        let (args, dt, server) = (self.args, self.dt, self.server);
         let Self {
             ref mut lan_off,
             ref camera,
@@ -1076,6 +1090,7 @@ impl Offscreen<'_> {
             ref mut humans_off,
             ref mut schedule,
             ref mut real_time,
+            ref settings,
             ..
         } = *self;
         if let Some(l) = lan_off.as_mut() {
@@ -1102,6 +1117,7 @@ impl Offscreen<'_> {
                 walker: None,
                 inside_of: None,
                 radio_keyed: false,
+                collisions: settings.player_collisions,
                 figure: player
                     .as_ref()
                     .and_then(|p| p.driver.as_ref())
@@ -1188,6 +1204,13 @@ impl Offscreen<'_> {
                 traffic.as_ref().map(|t| &t.net),
                 &frame,
             );
+            // (a dedicated server's wait for its next `server_step`: it has no bus to run into)
+            if !server {
+                for (from, text) in l.take_commands() {
+                    let bus = player.as_mut().map(|p| &mut p.vehicle);
+                    lan::collisions::on_command(remotes_off, bus, from, &text);
+                }
+            }
             crate::view_sync::apply_lan(
                 remotes_off,
                 &mut sim_view.lan,
@@ -1231,6 +1254,8 @@ impl Offscreen<'_> {
             ref weather,
             ref humans_off,
             ref settings,
+            ref run_clock,
+            ref envir,
             ..
         } = *self;
         if let Some(p) = player.as_ref() {
@@ -1257,17 +1282,31 @@ impl Offscreen<'_> {
         // for its detail: the followed car's, else the player's bus): the puddles and the wet
         // asphalt the renderer draws (none under snow, OMSI_WETNESS as the picture takes it).
         // A dedicated server's picture (a 64x36 offscreen one) is never looked at: no spray
-        // to throw for every AI car in the rain
+        // to throw for every AI car in the rain. Dry dirt and snow as in the window (#1620)
         let spray_wet = puddles::road_wetness(*wetness, weather.snow);
         let snowing = weather.snow || weather.snow_on_road || precip_of(weather).0 == 2;
         omsi_sim::particles::set_road_water(
             (!snowing).then(|| puddles::road_water_hook(world, spray_wet)),
         );
         let server = crate::server::SERVER_MODE.load(std::sync::atomic::Ordering::Relaxed);
-        if !server
-            && (spray_wet > 0.0 || !spray.is_empty())
-            && !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()
-        {
+        let rain_quality = world.settings.rain_quality();
+        let work = steps::offscreen_spray_work(
+            server,
+            settings.tyre_dust,
+            snowing,
+            spray_wet,
+            !spray.is_empty(),
+            || {
+                steps::any_dusty_tyre(
+                    world,
+                    player.as_ref(),
+                    traffic.as_ref(),
+                    remotes_off,
+                    rain_quality,
+                )
+            },
+        );
+        if let Some(dust) = work.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) {
             let eye = traffic
                 .as_ref()
                 .and_then(|t| follow_id(args, Some(t)).and_then(|id| follow_camera(Some(t), id)))
@@ -1287,10 +1326,20 @@ impl Offscreen<'_> {
                 steps::spray_wind(weather),
                 world,
                 spray_wet,
-                world.settings.rain_quality(),
+                rain_quality,
+                dust,
             );
         }
-        *wetness = crate::weather_setup::road_wetness(precip_of(weather).1, dt as f64, *wetness);
+        // (the air and the sun dry the road as in the window; no snow cover kept here to melt)
+        let sun = omsi_sim::Daylight::compute(run_clock, envir.as_ref()).altitude_deg;
+        let air = crate::weather_setup::DryingAir::of(weather, sun);
+        *wetness = crate::weather_setup::road_wetness(
+            precip_of(weather).1,
+            dt as f64,
+            *wetness,
+            &air,
+            0.0,
+        );
         let (v, eye) = (
             omsi_scene::road_snow::vehicles(
                 player.as_ref().map(|p| &p.vehicle),

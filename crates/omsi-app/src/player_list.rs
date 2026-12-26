@@ -157,6 +157,8 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 ),
                 "vall".into(),
             )];
+            // (#4386) the buses that could not be sent or fetched, tried again now
+            out.push((tr("Retry bus sync"), "resync".into()));
             for p in &list {
                 let you = if p.id == my_id {
                     format!(" ({})", tr("you"))
@@ -425,15 +427,13 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKi
         }
         // (#2859) our bus's conductor: named by us alone, and told to the session
         "crew" => {
-            let t = target()?;
-            let (what, tg) = arg.split_once(' ')?;
-            let peer = Target::parse_tag(tg)?.id;
+            let Some((take, t)) = crew_args(arg) else {
+                log::warn!("LAN: crew command not understood: {arg:?}");
+                return Some(kind.clone());
+            };
+            let peer = t.id;
             let driver = app.net.lan.as_ref().map_or(0, |l| l.my_id);
-            if !app
-                .net
-                .crew
-                .assign(driver, (what == "take").then_some(peer))
-            {
+            if !app.net.crew.assign(driver, take.then_some(peer)) {
                 log::warn!("LAN: player {peer} cannot be the conductor of our own bus");
                 return Some(ListKind::PlayerPage(t));
             }
@@ -489,6 +489,26 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKi
                 "voice_all_off",
                 &(app.settings.voice_all_off as u8).to_string(),
             );
+            Some(ListKind::PlayerList)
+        }
+        // (#4386) the other players' buses that could not be had, and our own, tried again;
+        // what is under way goes on, and the session with it
+        "resync" => {
+            let r = omsi_lan::mods::vehicles::retry_sync();
+            log::info!(
+                "LAN: retry bus sync: {} buses asked for again, ours offered: {}",
+                r.downloads,
+                r.upload
+            );
+            app.service_msg = Some((
+                omsi_ui::tr(if r.downloads > 0 || r.upload {
+                    "Bus sync: trying again"
+                } else {
+                    "Bus sync: every bus is here or on its way"
+                })
+                .into_owned(),
+                4.0,
+            ));
             Some(ListKind::PlayerList)
         }
         "bans" => Some(ListKind::BanList),
@@ -547,9 +567,31 @@ pub(crate) fn tick(app: &mut App) {
     }
 }
 
+/// A player page's `crew take <tag>` / `crew none <tag>` (#4913): whether the player is taken
+/// as the conductor, and who. The tag is the second word: the first is the verb.
+fn crew_args(arg: &str) -> Option<(bool, Target)> {
+    let (what, tg) = arg.split_once(' ')?;
+    let take = match what {
+        "take" => true,
+        "none" => false,
+        _ => return None,
+    };
+    Some((take, Target::parse_tag(tg)?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_conductor_line_names_the_player_after_its_verb() {
+        let t = Target { id: 2, conn: 7 };
+        assert_eq!(crew_args(&format!("take {}", t.tag())), Some((true, t)));
+        assert_eq!(crew_args(&format!("none {}", t.tag())), Some((false, t)));
+        assert_eq!(crew_args("take"), None);
+        assert_eq!(crew_args("take nobody"), None);
+        assert_eq!(crew_args(&format!("give {}", t.tag())), None);
+    }
 
     #[test]
     fn the_reasons_cycle_and_start_with_none() {

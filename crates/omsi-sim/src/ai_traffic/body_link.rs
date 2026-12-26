@@ -24,6 +24,7 @@ pub const WINDOW_BACK: f32 = 10.0;
 pub const WINDOW_AHEAD: f32 = 4.0;
 /// Spacing of the way's samples the window is searched by (m).
 const SAMPLE: f32 = 0.5;
+const SAMPLES: usize = ((WINDOW_BACK + WINDOW_AHEAD) / SAMPLE) as usize + 1;
 /// The body is refused as off its way further than this beyond the edge of its lane (m),
 /// turned more than `MAX_TURN` degrees from the way there, or more than `MAX_RISE` metres
 /// above or below it.
@@ -55,13 +56,13 @@ pub fn project(
 ) -> Option<Projection> {
     let rot = body.rotation_long();
     let at = body.rotation_at();
-    let point = |d: f32| state.way_point(net, rot + d);
+    let way = state.way(net);
+    let point = |d: f32| way.point(rot + d);
     // the nearest sample, then the nearest point of the pieces on either side of it
-    let n = ((WINDOW_BACK + WINDOW_AHEAD) / SAMPLE).round() as usize;
+    let n = SAMPLES - 1;
     let mut best = (f64::MAX, 0usize);
-    let samples: Vec<DVec3> = (0..=n)
-        .map(|k| point(-WINDOW_BACK + k as f32 * SAMPLE))
-        .collect();
+    let samples: [DVec3; SAMPLES] =
+        std::array::from_fn(|k| point(-WINDOW_BACK + k as f32 * SAMPLE));
     for (k, p) in samples.iter().enumerate() {
         let d = (p.truncate() - at).length_squared();
         if d < best.0 {

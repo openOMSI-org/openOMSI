@@ -58,6 +58,11 @@ impl std::ops::DerefMut for Humans {
 }
 
 impl Humans {
+    /// Apply the session's outside weather and season to pedestrian clothing.
+    pub fn set_clothing_conditions(&mut self, conditions: omsi_sim::human::ClothingConditions) {
+        self.sim.set_clothing_conditions(conditions);
+    }
+
     /// The passenger settings, handed over the same way wherever the people are made (single
     /// player, LAN, online room, offscreen) and when the options change in the game.
     /// `transfers` says whether connections are allowed in this session at all. `map` lets a
@@ -77,16 +82,23 @@ impl Humans {
             0.0
         };
         self.visual_hailing = s.passenger_hailing && enhanced;
+        self.hail_requests_only = s.passenger_hailing_requests;
         self.visual_full_bus_reaction = s.passenger_full_bus_reaction && enhanced;
         self.bad_driving = s.pax_bad_driving;
+        self.varied_days = s.ai_varied_days;
+        self.sign_only = s.pax_need_sign;
+        self.stand_near_stop = s.pax_stand_near_stop;
+        self.aisle_room = s.pax_make_way;
         self.entry_doors = EntryDoors::from_setting(&s.pax_entry_doors);
         self.no_ticket = s.pax_no_ticket;
         let late_min = map.map_or(s.pax_late_tolerance_min, |g| {
             g.late_tolerance_min(s.pax_late_tolerance_min)
         });
         self.late_tolerance = (late_min.max(0.0) as f64 * 60.0).max(0.0);
+        self.stamp_reject = (s.pax_stamp_reject_percent / 100.0).clamp(0.0, 0.1);
         self.free_drive_fill = FreeDriveFill::from_setting(&s.pax_free_drive);
         self.board_when_stopped = s.pax_board_when_stopped;
+        self.board_at_standstill = s.pax_board_at_standstill;
         self.boarding = s.boarding.clone();
         self.rear_door_boarding = s.rear_door_boarding;
         self.stand_chance = s.standing_chance;
@@ -189,7 +201,11 @@ impl Humans {
     }
 
     /// The stop the player's duty is due at next (see `PeopleSim::set_player_next_stop`).
-    pub fn set_player_next_stop(&mut self, stop: Option<&crate::schedule::PlannedStop>) {
+    pub fn set_player_next_stop(&mut self, duty: Option<&crate::schedule::PlayerDuty>) {
+        use omsi_sim::timetable_run::{next_calling_stop, passes_before_calling};
+        let at = duty.map(|d| (&d.trip().stops, d.next_stop));
+        self.sim.player_passes_first = at.is_some_and(|(s, next)| passes_before_calling(s, next));
+        let stop = at.and_then(|(s, next)| s.get(next_calling_stop(s, next)));
         self.sim
             .set_player_next_stop(stop.map(|s| (s.object_id, s.name.as_str(), s.position)));
     }
@@ -203,12 +219,56 @@ impl Humans {
         };
         // the trip the IBIS is given: on a works trip from the depot the next one with a line
         let (t, next) = d.trip_for_ibis();
+        if self.sim.end_duty_trip_unseen(&t.name, t.departure) {
+            return;
+        }
         let done = std::ptr::eq(t, d.trip()) && d.trip_done();
         let trip = match self.sim.duty.take() {
             Some((trip, ..)) if trip.name == t.name && trip.departure == t.departure => trip,
-            _ => Arc::new(DutyTrip::of(&trip_plan(t), self.sim.stop_names.as_ref())),
+            _ => {
+                let mut trip = DutyTrip::of(&trip_plan(t), self.sim.stop_names.as_ref());
+                // (what the display shows at the terminus until it is set for this trip: the
+                // terminus of the trip with a line before it, #4407)
+                let at = if std::ptr::eq(t, d.trip()) {
+                    d.trip_index
+                } else {
+                    d.trips
+                        .iter()
+                        .position(|x| std::ptr::eq(x, t))
+                        .unwrap_or(d.trip_index)
+                };
+                let last = d.trips[..at]
+                    .iter()
+                    .rev()
+                    .find(|x| !x.line.trim().is_empty());
+                trip.previous_terminus = last.map(|x| x.terminus.trim().to_string());
+                // (and where it ended: the arrival stand, named as this trip's stops are)
+                trip.previous_end = last.and_then(|x| {
+                    let plan = DutyTrip::of(&trip_plan(x), self.sim.stop_names.as_ref());
+                    plan.stops
+                        .into_iter()
+                        .rev()
+                        .find(|(_, _, stops)| *stops)
+                        .map(|(id, name, _)| (id, name))
+                });
+                Arc::new(trip)
+            }
         };
         self.sim.duty = Some((trip, next, done));
+    }
+
+    /// Where the player's trip stops whoever wants it or not (`PeopleSim::hail_requests_only`),
+    /// looked up once per trip.
+    pub fn note_duty_stops(&mut self, schedule: Option<&omsi_sim::timetable_run::ScheduleSim>) {
+        let trip = (self.sim.duty.as_ref()).filter(|_| self.sim.hail_requests_only);
+        let (Some((trip, ..)), Some(schedule)) = (trip, schedule) else {
+            return;
+        };
+        let known = self.sim.duty_stops_anyway.as_ref();
+        if known.is_none_or(|k| k.0 != trip.name || k.1 != trip.departure) {
+            let stops = schedule.stops_anyway(&trip.name, trip.departure);
+            self.sim.duty_stops_anyway = Some((trip.name.clone(), trip.departure, stops));
+        }
     }
 
     /// The footsteps taken since the last call, for the environment sounds (see

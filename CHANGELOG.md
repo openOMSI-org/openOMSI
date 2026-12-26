@@ -1,208 +1,930 @@
 # Changelog
 
-<!-- Renderer removal follow-up -->
-- Preserve the selected graphics API when the game saves settings.
-- Update the wgpu fork to revision 2c7697d2, including its GLES program-cache deadlock fix.
-
 Releases are started by hand from `main` as the beta `MAJOR.MINOR.PATCH`, and tested betas are
 promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the downloads are on the
 [Releases](https://github.com/openOMSI-org/openOMSI/releases) page.
 
 ## Unreleased
 
-### Renderer integration
-
-The mX integration is temporarily removed from the game. wgpu is the only integrated
-renderer; existing graphics API and player preferences are kept. Older mX entries below
-describe historical releases and do not apply to current builds.
-
 ### New and improved
 
-- **AI traffic can be told how patient its drivers are before they honk**: the new
-  `ai_honk_factor` setting scales the 20–45 s a driver waits behind a vehicle that just stands,
-  and the 15–30 s between later honks; 100 % keeps today's timing
-  ([#3439](https://github.com/openOMSI-org/openOMSI/issues/3439)).
-- **A configurable momentary full-beam flash**: the unbound `headlight_flash` action holds the
-  high beams on while its key or button is down and restores the previous state on release,
-  without taking `F` or the player's `Alt+F` flashlight
-  ([#2184](https://github.com/openOMSI-org/openOMSI/issues/2184)).
-- **Opt-in rain reflections for pathless roads and painted asphalt**: `[wet]` in a `.sli` or a texture sidecar gives a sealed surface the same wet sheen and puddles as a pathed road; a paint layer's brush mask weights the film where it opted in, while existing `[moisture]` paint keeps its former film and soil, grass and gravel stay matte
-  ([#4323](https://github.com/openOMSI-org/openOMSI/issues/4323)).
-- **Realistic damage**: a vehicle that runs into something now crumples round the blow
-  (every panel it reaches by the same amount, so the seams stay closed), is scratched where it
-  slid along a wall or another vehicle, and its glass breaks as real glass does: the windscreen
-  cracks in a web and stays in, side windows crumble and fall out. Where the engine's place is
-  known (`[damage_engine]`, or the bus's placed engine sounds), a blow near it makes the engine
-  give less drive, misfire and smoke. The player's bus takes it as the AI cars do. It is on by
-  default (Options, Simulation, **Realistic damage**); off is as in OMSI 2. Modders tune it with
-  the `.bus` file's `[damage_*]` keywords and read or set it through the `Damage_*` script
-  variables (see [Modding](docs/MODDING.md#damage)).
-- **Brightness lives in the Graphics settings**: it is one player preference for every map and
-  weather instead of a value in World options and custom weather, which had to be set again and
-  again. The old `br=` in custom weather is still read and written, but no longer changes the
-  light
-  ([#2052](https://github.com/openOMSI-org/openOMSI/issues/2052)).
-- **Ticket and change notes can sit on the right** (off by default): instead of a notice that
-  comes and goes on the left, the passenger's request, payment and change stay in one panel at
-  the right edge, for drivers using head tracking on maps with the ticket machine on that side
-  ([#2273](https://github.com/openOMSI-org/openOMSI/issues/2273)).
-- **Ultrawide window sizes are offered**: 3440 x 1440 (21:9) and 5120 x 1440 (32:9) join the
-  Display settings. The 3D view keeps the window's own aspect and the HUD stays edge to edge,
-  as in OMSI 2; the new desktop-only `hud_safe_area` option centres it in a 16:9 area
-  ([#3322](https://github.com/openOMSI-org/openOMSI/issues/3322)).
-- **An optional Inno Setup build for Windows**: maintainers can now make the per-user installer
-  with Inno Setup as well as NSIS, from the same release folder and without extra binary assets;
-  it creates the Start menu and desktop shortcuts, updates an older install in place, and leaves
-  player content alone on uninstall. The Release workflow has an `innosetup` input for it
-  ([#2013](https://github.com/openOMSI-org/openOMSI/issues/2013)).
-- **Plugins can read the host's session details in a LAN game**: `omsi.lan.session()` gives the host's name, map, date, clock, weather and season as announced on joining, so an RP launcher can show the server it is connected to. It is read only and needs the `lan` permission
-  ([#2536](https://github.com/openOMSI-org/openOMSI/issues/2536)).
-- **AI traffic can change lanes to let the player's bus out of a stop**: with `OMSI_AI_YIELD_OUT_CHANGE=1`, a car coming up behind a bus indicating out moves to a free neighbouring lane at once. By default it still stops and lets the bus out, as in OMSI 2
-  ([#3436](https://github.com/openOMSI-org/openOMSI/issues/3436)).
-- **Map makers can set how late a bus may be before passengers complain about punctuality**:
-  a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
-  keep the player's setting and its 5-minute default
-  ([#2718](https://github.com/openOMSI-org/openOMSI/issues/2718)).
-- **Plugins can put an extra AI bus on a timetable trip on demand**:
-  `omsi.traffic.spawn_on_trip(line, tour, trip)` starts a bus on an existing route at the
-  trip's beginning, using the tour's vehicle and the ordinary AI driving; the id it returns
-  can be given to `omsi.traffic.remove`
-  ([#3981](https://github.com/openOMSI-org/openOMSI/issues/3981)).
-- **Driving motion blur can be switched on in Graphics**: the view streaks away from the centre
-  as the player bus gains speed, with the HUD kept sharp, and a strength slider sets how much.
-  Mirrors, headset views and extra screens stay sharp, and very slow movement leaves FSR 1 alone
-  ([#3743](https://github.com/openOMSI-org/openOMSI/issues/3743)).
-- **Dedicated servers can share the AI timetable buses' positions** with a live map: `share_ai = 1`
-  in `server.cfg` turns on `GET /buses` on the web port, with line, tour, trip, next stop, delay
-  and position, refreshed every second and with the same CORS header as `GET /players`. It is
-  off by default and tells nothing about players
-  ([#1336](https://github.com/openOMSI-org/openOMSI/issues/1336)).
+- **An empty map for trying vehicles out**: *openOMSI Test Area* is always in the list of maps. Flat
+  ground, 18 km from edge to edge, without roads, traffic, passengers or a timetable (#712).
+- **A setup assistant for the first start** on Windows, Linux and Mac: OMSI 2 is found by itself (or
+  chosen, dropped on the window, or downloaded from your Steam account), three questions set the
+  game up for your computer, and one button starts the first drive or the first tutorial. Players who
+  have driven already do not see it; *Setup → Start the setup assistant* opens it at any time.
+- **The OMSI 2 folder is easier to choose** on Windows, Linux and Android: the folder around it (a
+  Steam library's `common`) or one inside it (`maps`) is understood too.
+- **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
+  also for everybody who played before. When a drive falls under it, the game lowers the costly
+  graphics for that drive, says so, and raises them again when there is room. It keeps only what
+  made the game faster: where the processor is the limit, the picture ends as you saved it. Your
+  settings, keys, wheels and graphics stay as they are; a game that keeps 30 fps draws as before. If
+  you had chosen *Off*, choose it once more to keep it. With *Lighten the picture when the card is
+  slow* off, nothing is lowered.
+- **Passengers knock on the door**: somebody who wants to get on and stands at the shut door of your
+  bus knocks after 2 to 5 seconds, and at once when you pull away without them. How soon goes by the
+  map's ticket pack (`whinge_prop`); it is silent there with 0, or with *Passenger voices* set to
+  anything but *Greetings and tickets* (#4986).
+- **3D sound for headphones** (*Settings → Sound*, off at first): each sound comes from where it is,
+  behind you too - your bus's engine at the back, the car overtaking, the rear door, the bus leaving
+  the stop across the road.
+- **Buildings and echoes** (*Settings → Sound*, off at first): a building hides the sounds behind
+  it, far sounds are duller, tunnels and built-up streets echo, from recordings of real ones, and
+  the inside of your bus sounds like the long room it is.
+- **Collisions between players in multiplayer**: *Settings → Interface → Collisions with other
+  players*, off at first. The buses of two players who both turned it on crash into each other with
+  the push of any other collision and visible damage on both, more on the one that was run into. Only
+  the driver who ran into the other loses points for it. For 10 seconds after you appear or are moved
+  to another place nobody can hit you.
+- **Quiet and busy days** (*Settings → Traffic*, off at first; *Set up my game* turns it on for
+  *Relaxed* and *Realistic*): each start of the game has a quieter or a busier day, and rain or snow
+  brings fewer cars and more people at the stops. There are never more cars than your traffic setting
+  asks for.
+- **Other passengers at each start**: the same people no longer wait at the same stops every time you
+  start the game.
+- **Set up my game**: the launcher measures your computer in a second, asks what matters most
+  (beautiful, smooth, or a bit of both), what you drive with and how you like to drive, and chooses
+  every setting. It shows the quality chosen and what changes, your next drive corrects it, and
+  one button brings your own settings back. The game's first start uses the same measurement.
+- **The three styles of *Set up my game* also set the world around the bus**: with *Relaxed* the
+  arrival announcements play by themselves and cars go past a slow bus; *As in OMSI 2* leaves traffic
+  and passengers as they were there; with *Realistic* some drivers are careless, cars double-park,
+  bus drivers differ in patience and passengers change lines.
+- **A new player's first bus is ready to drive**: *Bus ready to go* is on until you switch it off.
+- **A real report at the end of each trip**: once the bus stands at the terminus, the trip's report
+  opens over the whole window. The bus runs along your line, each stop takes the colour of how you
+  served it, and the verdict climbs with the mark out of 100: *Off course*, *Bumpy ride*,
+  *Right on track* or *First class*. Below it are the five things the mark is made of, what cost you
+  points and a tip for the next trip; *Stops* shows the timetable. On phones and tablets the driving
+  controls leave the screen while it is open. A tap skips the animation, driving on closes it.
+- **Fairer marks for a trip**: a stop served late costs more the later you are, instead of all or
+  nothing after three minutes. Jolts count by how hard they were and by the kilometres driven with
+  passengers, so a long trip is no longer ruined by three of them. One grumbling passenger in an
+  empty bus no longer means 0 %. Stops a diversion closed, or that lay before the point where you
+  took the duty over, are not held against you. Leaving out much of the line, a collision or an
+  injured pedestrian limits the verdict. The ratings in the driver's personnel file are unchanged.
+- **Your marks are kept**: the driver's *Profile* in the launcher lists the last trips with their
+  mark and verdict, and the best mark of each line and tour. Every
+  kilometre gives experience, and the stops of a finished trip give more the better its mark, so
+  finishing a trip never earns less than leaving it. In a run without a finished trip, free driving
+  included, stops and tickets earn no experience. Standing still earns nothing. Runs driven before
+  this version keep the experience they gave.
+- **Launcher: choose a bus's setvars**: *Vehicle settings & details* lists the variables the bus's
+  repaints set (doors, mirrors, grilles…), each with the values they use or one you type. The bus
+  preview shows the choice. On phones it is the *Setvars* row under *Drive*.
+- **iPhone and iPad: Game Center**: twelve achievements, for kilometres, stops, tickets, hours and
+  levels, a run on time and a smooth run, and three leaderboards: the most stops on time in one run,
+  the kilometres of the week and the experience. On iOS 26 you can challenge your friends to the
+  most stops on time. *Profile → Game Center* shows them all; the runs you have already driven on
+  the device count.
+- **Passengers get up near their stop**, as an option: on a long leg nobody rings and stands up
+  more than 500 m before their stop. Off, as before (#5120).
+- **Dedicated servers: a dispatcher's desk**: the web panel gives a player a duty, takes it back and
+  shows who drives which one. The new `dispatcher_password` of `server.cfg` opens the panel for
+  somebody who may only do that and write to the players. When the player's game cannot take the duty,
+  the panel says why.
+- **LAN games: the host may let others move their own bus**, with the map or a start point, as
+  dedicated servers can. Off unless the host turns it on (#3412).
+- **Character models: Mixed**: half of the people drawn with the high quality avatars, half as
+  the map's own (#3510).
+- **More frames on small computers, phones and Macs**: clear bus windows, sun shadows, ambient
+  occlusion, flat ground and its grain take less work, for the same picture. A MacBook Air M3 draws
+  34 % more frames in Vanilla+ and 13 % more in Enhanced, a Redmi Note 15 31 % more, a slow
+  integrated Radeon 24 % more with the Medium preset and 14 % more in Enhanced.
+- **More frames on slower processors**: signals, sounds and other scenery whose script would only
+  repeat its last answer no longer run it every frame, and AI cars find their way with less work.
+  In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
+- **Lighter on your other programs**: while another window has the focus, the game draws at most 30
+  frames a second, as it already did when minimised, and goes back to full speed when you return.
+  With *Keep driving in the background* on, or in VR, it keeps its full frame rate.
+- **App Store and Google Play: told about a new version**: when the store you installed openOMSI from
+  has a newer version, the launcher says so when it starts and takes you to its page.
+- **Rain, snow and fog cost fewer frames in Enhanced**: the light of the headlights in the air is
+  worked out only where the beams are. In the rain at 1440p a Radeon RX 7900 XT draws about 10 %
+  more frames at noon, 15 % more in the morning and 12 % more at night.
+- **Buildings are matt** (Enhanced): walls and other scenery no longer shine like satin paint because
+  of their 3D exporter's default highlight. Scenery with an environment map or PBR maps keeps its
+  reflections.
+- **Autosave: choose how often, or turn it off**: *Gameplay → Simulation → Autosave* saves the
+  drive every minute, every 3, 5 (as before) or 10 minutes, or when the bus stops. *Off* saves only
+  when you leave the game. If you turned the autosave off in OMSI 2, it starts off here too.
+- **More of the game's settings in the launcher**: the microphone, the theme pack, the information bar,
+  driving motion blur, tyre dust, the smoothing and dead zone of a Tobii tracker, the airport of the METAR
+  report, the parked buses of a server and others could only be changed in the game or in the
+  settings file.
+- **Trees in sunlight** (Enhanced): a crown no longer has black wedges with straight edges where
+  one of its pictures shaded the next, and its far side keeps the light its leaves let through.
+- **Dry roads and pavements are matt** (Enhanced): a low sun in front of the bus no longer turns them
+  white. Wet roads and puddles shine as before.
+- **Clean asphalt and paving** (Enhanced and Vanilla+): the grain laid over the ground to hide
+  repeating textures is much fainter; it looked like clouds of smoke on the road.
+- **Puddles look like water** (Enhanced): they mirror the sky and the street and lie about as bright
+  as the wet road round them, instead of dark stains like oil.
+- **Car windows look like glass** (Enhanced): the stock cars' windows let you see through them and
+  mirror a little, instead of a white or grey sheet.
+- **Phones and tablets: arrange the driving controls yourself**: *Arrange the controls* (in the
+  cab panel, or in the game menu under *Controls*) lets you drag every control to where you want
+  it, make it smaller or larger, take it off the screen, or put any button of the cab panel
+  straight onto it. The arrangement is kept on the device.
+- **Phones and tablets: the older wheel and pedals are back as a choice**: *Settings → Driving →
+  Touch controls → Older screen wheel* and *Older screen pedals*, each on its own. The older wheel
+  has its horn button beside it again. The current look stays the default.
+- **Outside view: farther back for longer buses**: F3 starts far enough away to show the
+  whole tail of a 15, 18 or 21 m bus, instead of hanging over its rear section. The cinematic
+  camera's chase and orbit shots back away too. 12 m buses look as before.
+- **Phones: larger menus with room for their content**: texts and buttons of the game menu are a
+  fifth larger. Held across, the settings use the whole screen: their pages stand in a list on the
+  left, the search is in the title's row, and descriptions are no longer cut short. Drop-down
+  lists open over the middle of the screen, lists run on after a swipe, and a slider's knob is
+  easier to take.
+- **Cinematic camera**: `Ctrl+F3` films your bus like a TV crew: static cameras beside the road ahead
+  that pan as the bus passes, low chase shots, and a slow orbit while it stands at a stop, with a
+  cut every few seconds. The cameras keep out of buildings and the ground.
+- **The outside view (F3) stays above the ground**, also with *Camera collisions* switched off. Turned
+  too low, the camera skims the road and keeps its distance instead of moving into the bus.
+- **The police come to an accident**: *Call the police* now sends a police car. It sets off out of
+  sight, the traffic makes way for it, and it stops short of the scene with its hazard lights on.
+  The vehicles you hit stay where they are until it is done (about 45 seconds), then everybody
+  drives on; you may leave as soon as you have called. The car is the map's own police car where
+  its traffic has one, else the VW T3 police van of OMSI 2 (which has no siren sound and a blue
+  light that does not flash). Without either, or when no car can get there, the accident is
+  cleared as before. In LAN play every player sees the car the host sends.
+- **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
+  or 60 fps; 30 on computers, Off on phones). Under that rate, the game lowers
+  the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light
+  shadows, cloud shadows, fog, light glow, street light, ambient occlusion, cloud and rain quality,
+  then the render scale - and raises them again, last step first, once the frame rate has had room
+  for three readings in a row, counting what the step had brought in the same weather and light (a step that is taken back waits
+  twice as long, up to ten minutes, so it does not flicker). Up to three steps are tried together: unless they bring 5 %
+  more frames they go back, and stay so until the weather or the light changes. When the game waits
+  for the processor and not for the graphics card, only the mirrors are lowered. Your saved settings are never changed; the next start
+  begins from them, and a setting you change in the menu starts the steps over from it. It
+  pauses while *Optimise for my PC* measures.
+- **An articulated bus's rear section is a rigid body of its own**: it runs on its own wheels,
+  springs and tyres, held at the front by the joint. What it runs into stops or turns it with
+  its own weight, and the front feels it through the joint
+  ([#3160](https://github.com/openOMSI-org/openOMSI/issues/3160)). A pusher's rear section pushes the
+  front through the joint, and it stands level on its springs as the front does. Scripts read its
+  wheels, springs and spring factor as before; a script may damp the joint with
+  `articulation_<n>_damping`. AI and online players' buses keep the old rear section, and so do
+  buses with two joints (double-articulated).
+- **openOMSI V2, a new launcher theme**: *Settings → General → Interface → Launcher theme* now
+  offers *openOMSI V2* beside Dark, Light and System. It is a deeper graphite look with the
+  orange of the openOMSI wordmark for the main action and the current page, hairline edges round
+  panels, buttons and fields, and the openOMSI wordmark at the top of the menu. Behind the pages
+  lies a dimmed photo, chosen as the loading screen chooses its own: your photos in
+  `LoadingBackgrounds` when there are any, else the community catalog (checked, and the last
+  three kept for a start offline), else the photos built in, each once, with its author in the
+  corner. A new photo fades in every 20 seconds until there is none left, and none is read while
+  the launcher rests during a drive. The loading screen is unchanged; it now reads its photos
+  from the same place as the launcher. The game sees the theme as dark; switching the game to
+  light takes the launcher back to Light.
+- **A Home page in the launcher**: the launcher now opens on *Home*, in every theme. At the top
+  is a large photo, picked the way the loading screen picks its photos, with the map, the bus,
+  the line and tour, the time and the weather, and *Drive*, *Continue* and *Start the duty*.
+  Under it are the number of maps, buses and lines, shortcuts to the other pages, the headlines
+  of the installed release (*Show all* opens What's new) and the graphics quality preset. Drive
+  is one click away in the menu, as before; the phone app still opens on Drive.
+- **openOMSI V2 Drive layout**: *Settings → General → Interface → Launcher layout* has a fifth
+  layout, *openOMSI V2*, in every theme: the photo of the moment at the top left with the map and
+  the bus by name, the line and the tour under it, the route map and the roadbook beside them,
+  the bus, the time, the date and the weather under the map, and the start bar along the foot.
+- **MileZero in the launcher, with a volume slider**: the launcher's Sound settings now have the
+  *MileZero integration* switch at the top of the Radio stations column, so the MileZero card can
+  be turned on before you drive, and a *MileZero volume* slider under it (80 % at first). The same
+  slider is in the game's Sound options, and the MileZero card has its own: hover over the card
+  and drag it, or click anywhere along it; the volume is kept for the next game. Before, the
+  stream always played at full loudness. The Radio page of the documentation now opens with MileZero.
+- **MileZero song requests carry the driver's name**: a request from the MileZero card reaches the studio as the driver who sent it, for example `Richie (openOMSI)`, instead of just `openOMSI`. The request box shows the name before it is sent, and Tab sends it anonymously.
+- **Cab camera shortcuts on touch screens**: the cab panel now has left and right arrows that
+  jump to the side cameras and back to the front, so a junction can be checked without
+  dragging the view and looking for the reset button. They work beside the held camera arrows:
+  a tap chooses a camera, holding an arrow looks around
+  ([#571](https://github.com/openOMSI-org/openOMSI/issues/571)).
+- **The Alt menu's route arrows tile switches both kinds of arrows**, and so does its key: the dynamic
+  ones and the ones the map's author placed. It switched the dynamic ones only.
+- ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms
+  forward, in front of the wheel. The hands were down between the legs. The option stays off by default.
+- **Paid add-ons are no longer passed on in multiplayer**: a bus or map with protected (payware)
+  models, with an author's `openomsi-noshare.txt` in its folder, or from a protected publisher
+  pack is no longer sent to the server, kept by it, or passed on to other players. Servers remove
+  such buses they kept before when they start. A new setting, *Share my bus with other players*
+  (on by default), lets you keep your own bus to yourself. See
+  [Sharing and paid content](docs/MULTIPLAYER.md#sharing-and-paid-content).
+- **Vanilla and Vanilla+ draw faster**: the painted ground (roads and pavements painted on the
+  tiles) no longer shades the parts its paint leaves empty. The picture is the same; on an
+  RX 7900 XT a frame takes 5-20 % less time than in 0.3.62, most on graphics-bound machines.
+- **Pedestrians dress for the weather**: when the installed human models offer such variants,
+  people wear warm clothes at 15 °C or below, cold-weather clothes at 5 °C or below, rain clothes
+  while it rains and winter clothes in winter. Without such variants nothing changes.
+- **Traffic jams no longer pile up**: while the cars near you stand or crawl, fewer new cars are
+  added there, a lane takes no more once it is three quarters full, and jammed cars left behind out
+  of range disappear after a while. Traffic comes back once the jam clears.
+- **More frames on weak processors**: on a computer, the traffic, the people and the scenery's scripts
+  now step on a thread of their own beside the drawing (*Simulation on its own thread*, on by default;
+  phones are unchanged). Settings saved by an earlier version, where the launcher had written its old
+  default, are read as on; you can switch it off again. The driver in the mirrors, the smoke and the
+  scenery's sounds cost less per frame too. The picture is the same.
+- **A steadier view while driving**: the game steps 60 times a second, and between two steps the bus was
+  drawn on its way but the driver's head, the steering wheel, the needles, the wipers, the doors and the
+  view on foot stood still. On a screen faster than 60 Hz they moved in small jerks; they now move in
+  every picture.
+- **With V-sync the game moves in whole screen refreshes**, so small errors in the measured time no longer
+  show as uneven motion.
+- **More frames in dry weather, most on integrated graphics**: while it neither rains nor snows, the
+  game draws with shaders that leave out the rain's and the snow's code. They are prepared in the
+  background when a drive starts, so the gain can come a few seconds later. On an integrated Radeon at
+  1280x720, Vanilla went from 43 to 67 fps, Vanilla+ from 27 to 34 and Enhanced from 15 to 19; on an
+  RX 7900 XT, Enhanced at 1440p went from 324 to 375 fps. The picture is meant to be the same.
+- **Render scale: 150 % and 200 %** on computers, for a strong graphics card: the picture is drawn
+  larger than the window and scaled down, which smooths edges, fences and leaves. It costs about as
+  much as a screen with that many more pixels
+  ([#2779](https://github.com/openOMSI-org/openOMSI/issues/2779)).
+- **Phones: a light mode for slow chips** (*Light mode*: Auto, On, Off). On Auto, a phone that
+  cannot hold its frame rate gets it from the next drive: a lower render scale, cheaper roads and
+  decals, no sun shadows and a shorter view distance while driving. On a Mali-G57 phone the drive
+  went from about 9 to 29 fps. Fast phones are not touched.
+- **Android and iOS: sound without delay**: doors, buttons, horn and engine follow the touch; on
+  Android the game uses the system's low-latency audio output, on iOS sounds come about 30 ms
+  sooner. On an iPad or iPhone that cannot quite hold the frame limit, frames are evener, and an
+  iPad drives in landscape as phones do.
+- **Android (Google Play): OMSI 2 can be copied without a computer**: Android's Files app shows
+  openOMSI's folder in its side menu, so an OMSI 2 folder on the phone, an SD card or a USB drive
+  can be copied into it. The first start lists every way (Files app, USB cable, Steam, another file
+  manager) with what each one needs.
+- **Android (Google Play): the game's files go in `Android/data/<package>/files`**, where the
+  system no longer refuses textures copied from a computer. An existing install in `Android/media`
+  keeps working until it is moved (its `README.txt` says how).
+- **More frames in Enhanced, by day, at night and in the rain**: surfaces that no lamp reaches leave the
+  lamps' work out, by day a headlamp counts only where its light can be seen, the rain is drawn
+  without the snow's work, and the graphics card no longer keeps room for ray tracing where it is off.
+  Most helped are integrated graphics.
+- **More frames at night in Vanilla and Vanilla+**: each lamp takes less work per pixel. On an integrated
+  Radeon at 1280x720, a night drive in Vanilla went from 27 to 33 fps.
+- **The first start after an update waits less for its shaders**: those of the puddles' reflections in
+  Vanilla and Vanilla+ are made in the background, instead of before the first picture in every mode,
+  and up to sixteen cores work on the others. On an RX 7900 XT with a 24-thread processor the wait went
+  from 31 to 18 seconds in Enhanced and from 15 to 6 in Vanilla.
+- **More frames in the rain in Vanilla and Vanilla+**: only what the rain wets is drawn with the wet
+  shading. On the same Radeon, a rainy drive in Vanilla went from 25 to 29 fps.
+- **No long frame every minute**: the drive's record for *Optimise for my PC* is written beside the
+  game instead of holding the picture until the disk was done.
+- **No long frame when another bus changes its destination**: its new sign is read from the disk beside
+  the game; the bus shows the old one a moment longer.
+- **Lighter rain and snow in every graphics mode**: the drops and flakes behind the camera and beside
+  the picture are no longer worked out, and the drops on the glass and the puddles take less work.
+- **"Place a vehicle..." takes fewer steps**: *Place a vehicle* puts it down as soon as the bus is
+  chosen (a random livery, the map's depot file, an automatic number plate), the buses starred in the
+  launcher come first, the liveries can be searched, and *Back* returns to the step before.
+- **Small graphics cards: no more slideshow when the textures do not fit.** With *Lower texture
+  quality to save video memory* off, textures filled the card past its memory and the driver moved
+  them back and forth. Now what is 150 m away or more is made smaller when the card is full,
+  at 256 pixels no less, and comes back whole as you get near. What is near you is never touched.
+- **Dirt on one bus no longer costs frames on all the others**: only vehicles in reach of a dirty one
+  are drawn with the dirt's shading.
+- **The buses to place stand under their makes, as in the launcher**: *Place a vehicle* opens a make in
+  place to its models and versions, in the launcher's order, with your depot and your starred buses in
+  sections of their own above. A search shows what it found under the makes, and *Back* from the livery
+  finds the list as you left it.
+- **The same settings in the game and in the launchers**: the game's menu has the touch pedals and
+  doors, the AI drivers, rear door boarding, the shadow distance and the navigator's size; the
+  launcher has the game's sound, cab, announcement and downpour settings; the Mac, iPhone and iPad
+  launcher has the units, time format, passengers, traffic and volumes it lacked. Deleting a graphics
+  profile asks first.
+- **The launcher shows a map sooner**: the roads come without waiting for the trip's route, the
+  lines without waiting for the weather, and a map already read is read again only when its files
+  change. Changing the date or coming back to a map takes a fraction of the time it took.
+- **The city map's ground is worked out in about half the time** the first time a map is opened.
+- **Bus previews appear a little sooner**: a texture's transparency is read only where the model
+  uses it.
+- **The game starts sooner**: the timetable's vehicles, your bus and its textures are read side
+  by side on all cores, and the puddles' shaders are prepared the same way.
+- **Blue hour in Enhanced**: the sky after sunset is blue over a yellow and orange horizon, as in
+  reality, instead of pink and purple, and the streets under it lose their mauve cast.
+- **Shade with detail in Enhanced**: by day the darkest parts of the picture - hedges, the cab's
+  pillars, the ground under trees - keep their drawing instead of running to black. Sunlit surfaces
+  and nights are unchanged.
+- **Lighter bad weather in Enhanced**: noon under snowfall or heavy rain is a grey day again, not a
+  dusk; snow on the ground looks whiter.
+- **Mirrors lit as the street in Enhanced**: the plainly drawn mirrors take the light of the sky
+  you see through the windows. At dusk and at night the road in them was bright and violet, and in
+  snow it was too dark.
+- **Passengers complain when you drive past their stop**: whoever stands at the door after asking for
+  a stop says so when the bus leaves it behind with its doors shut, three times at most (#3462).
+  Ticket packs whose passengers never grumble stay quiet.
+- **Trolleybuses: one-way overhead wires**: a map's `trolley.txt` can set `one_way 1` under
+  `[trolley_net]`. A wire then feeds only a trolleybus running in the direction it is drawn in:
+  with the poles on the wire of the opposite direction there is no power until they are put on the
+  right one, a message says so, and raising the poles picks the wire of your direction where one is
+  in reach. AI trolleybuses that end up on the wire of the opposite direction stop and put their
+  poles on the right one as well. Off by default; maps without the line behave as before.
+- **AI trams on the navigator**: they show there with their line, as on the city map, and both maps
+  now give a tram a red drop with a tram in it. Trains stay off the navigator.
+- **Work out the change yourself**: *Notes: work out the change* switches off the change due in the notes; the ticket asked for and the money paid stay. On by default (#3111).
+- **Wet road noise**: a volume of its own for the hiss of the tyres on a wet road, in *Sound* (#5189).
+- **AI bus drivers can greet you**: with *Gameplay → Traffic → AI bus drivers greet you*, drivers of
+  timetable buses coming the other way raise a hand to you as you meet; not every driver does. They
+  greet each other the same way (#4651). Off by default (#1074).
+- **A volume for the passengers' voices**: *Sound → Passengers*, in the game and in the launcher (#4875).
+- **A dead zone per axis**: steering and each pedal of a wheel can have their own dead zone, in the game menu and the launcher (#1344).
+- **Head tracking**: the UDP port opentrack sends to can be changed, when another program needs 4242 (#5174).
 
 ### Fixes
 
-- **Realistic road physics: a braking bus no longer dips too far**: the
-  tyres' pull already pitches the body about the centre of gravity's height over the road; the
-  wheels' drive and brake torques were added on top, as Omsi.exe does, and a braking bus dipped
-  as if its centre of gravity stood a wheel's radius higher: about half as much again as its
-  springs carry, up to three quarters, and as much too far back when it pulls away. With
-  Realistic road physics off the pitch stays OMSI 2's.
-- **Blank lines in `registrations.txt` now give a blank number plate**: a whitespace-only line
-  is a selectable empty plate in the vehicle menu and leaves a free-registration vehicle's
-  plate empty, as in OMSI
-  ([#1751](https://github.com/openOMSI-org/openOMSI/issues/1751)).
-- **The camera keeps its angle and zoom when the driver gets back into the bus**: sitting down
-  no longer resets the head to straight ahead after getting up, so a cab adjusted with the
-  mouse stays as the player left it
-  ([#3922](https://github.com/openOMSI-org/openOMSI/issues/3922)).
-- **AI cars no longer stand in the middle of a junction at a map's short stop-line stub**: a
-  second stop line of a crossing object only holds a car when there is room to drive up to it,
-  so a stub of a fraction of a metre tagged with another movement's light no longer stops
-  every car that came in on green for the other light's red (the Tai Po junction of New
-  Territories East v2).
-- **A mod's own lights show in Vanilla and Vanilla+ too**: a material with `[matl_glow]` or
-  `[matl_emissive]` (a lamp, an LED, a display a mod lights itself) stayed dark outside Enhanced,
-  and a `[matl_basecolor]` was left out, so such parts were the wrong colour. Vanilla and Vanilla+
-  now lay the material's own light on as a light map (at its full colour, without Enhanced's
-  glow) and take the base colour. Stock content has none of these keywords and looks as before.
-- **Vertical kerbs no longer push the ground up through the road**: where a spline profile has a
-  kerb face straight up and down (two profile points at the same x), the fitted ground along it
-  could take the pavement's height and show as grass spikes on the carriageway, mostly in bends;
-  the ground now keeps the road's height on the kerb line and rises under the kerb top
-  ([#4451](https://github.com/openOMSI-org/openOMSI/issues/4451)).
-- **mX Graphics keeps to the video memory setting again**: it now goes by the driver's own count
-  of the graphics memory the game holds, as the classic renderer has done since 0.3.41. That count
-  includes the free room inside the memory blocks, which builds up as textures are made smaller
-  and loaded again over a long drive. mX counted only the game's own textures and meshes, so the
-  card could fill well past the setting and start paging. On Vulkan it also had no driver budget
-  at all ([#3206](https://github.com/openOMSI-org/openOMSI/issues/3206),
-  [#2903](https://github.com/openOMSI-org/openOMSI/issues/2903)).
-- **mX Graphics on Vulkan and DirectX 12 keeps fewer idle command and descriptor pools**: mX now
-  keeps at most 16 of each for reuse and frees the rest once the GPU is done with them, instead
-  of keeping every pool a burst of work ever needed for the rest of the session. That memory is
-  the driver's, in the computer's RAM, and a long drive on a complex map could run it out
-  ("out of memory for a command buffer: ERROR_OUT_OF_HOST_MEMORY",
-  [#4263](https://github.com/openOMSI-org/openOMSI/issues/4263)).
-- **A windscreen's wiper field no longer shows its own dirt beside the road dirt**: with road
-  dirt on the vehicles, a bus whose wiper field carries a `Dirt_Wiped` overlay showed that
-  overlay as a sharp hazy patch on dry glass; it is hidden like the `Dirt_Norm` ones
-  ([#4425](https://github.com/openOMSI-org/openOMSI/issues/4425)).
-- **mX no longer runs out of buffer slots while loading vehicles**: the material table is read
-  through one uniform bind group at a dynamic offset, not through a buffer view for every row,
-  so a large map with many AI vehicles keeps rendering
-  ([#4379](https://github.com/openOMSI-org/openOMSI/issues/4379)).
-- **Enhanced clouds no longer get more expensive with every pixel of a large window**: with
-  DLSS or FSR 3 they are traced from the window's size up to the pixels of a 2560x1440 one,
-  so a 4K or 5K window no longer pays for its full size in overcast and rainy weather
-  ([#4400](https://github.com/openOMSI-org/openOMSI/issues/4400)).
-- **Enhanced+ mirrors show the shadows of vehicles and solid scenery again**: solid casters are
-  no longer left out of the near and close shadow maps when mirror shadows are enabled, because
-  mirror pictures read those maps instead of tracing their own rays
-  ([#3157](https://github.com/openOMSI-org/openOMSI/issues/3157)).
-- **DLSS and AMD FSR 3 no longer shimmer on what stands still**: the motion of the last frame
-  is taken without the depth plane each part carries since 0.3.57, so a still picture has no
-  motion again ([#4221](https://github.com/openOMSI-org/openOMSI/issues/4221)).
-- **Mirror refresh settings cap every mirror picture again**: a mirror shown in another mirror is
-  drawn with the mirror that shows it, instead of also taking its own redraw turn. The pictures
-  drawn for another mirror now count against the Economical, Full and VR redraw budgets, so
-  mirrors no longer refresh faster than the setting allows, and the driver's view keeps its frame
-  rate with mirrors enabled
-  ([#4341](https://github.com/openOMSI-org/openOMSI/issues/4341)).
-- **Articulated buses' third axle now springs with the rest of the rear section**: a two-axle
-  rear section samples the road under both axles, instead of only the axle farthest from the
-  joint, so a bump under the third axle moves the body instead of leaving that spring rigid
-  ([#2945](https://github.com/openOMSI-org/openOMSI/issues/2945)).
-- **Instrument panels no longer wash out by day**: a static vehicle night map fades in with
-  the night again, so the O560 III's dashboard is not greyish-white in Enhanced+
-  ([#3195](https://github.com/openOMSI-org/openOMSI/issues/3195)). Lamps switched by
-  `[visible]` and slots drawing a script's text or texture still glow by day ([#497](https://github.com/openOMSI-org/openOMSI/issues/497)).
-- **Enhanced+ reflections on polished curved metal**
-  ([#3144](https://github.com/openOMSI-org/openOMSI/issues/3144)): a ray meeting another traced
-  surface now restores the probe reflection the picture had there, so a headlamp's concave
-  reflector no longer wears black or grey patches that move with the camera.
-- **Passengers turn up on a duty with no trip due**: when the map's timetable has no trip due
-  anywhere at the chosen time or on that day, the stops fill by their own numbers again,
-  instead of leaving the whole map empty
-  ([#3841](https://github.com/openOMSI-org/openOMSI/issues/3841)).
-- **Mouse steering works the pedals again after it is switched off and on**: a cursor report
-  queued before the steering point was centred stays stale until the echo of that move arrives,
-  while the first deliberate move after it is counted - and a refused cursor move no longer
-  pretends the physical cursor reached the middle
-  ([#4346](https://github.com/openOMSI-org/openOMSI/issues/4346)).
-- **Android: buses and maps with HTML displays no longer crash the game**: the displays' scripts
-  now run on phones that tag their memory pointers, where the game stopped with "this platform
-  is not compatible with a nan-boxed `JsValueInner`"
-  ([#4382](https://github.com/openOMSI-org/openOMSI/issues/4382)).
-- **`[onlyone]` sounds no longer count towards the sound limit**: as in OMSI 2, a vehicle's or
-  object's `[onlyone]` entries are left out when `[sound_maxcount]` adds up the nearest sound
-  packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
-  OMSI does.
-- **Sun shadows are independent of the graphics preset**: the switch is now offered in every mode,
-  including Vanilla and Real-Time Ray Tracing, and an explicit Off turns the drawn or traced sun
-  shadows off; Low starts them off and the other presets on
-  ([#2743](https://github.com/openOMSI-org/openOMSI/issues/2743)).
+- **Shadows inside the bus with DLSS, FSR 3 or MetalFX** and ray tracing: the floor, the seats and
+  other parts behind a window pane keep their fine shadows, instead of losing them or getting coarse
+  ones from some views (#3809).
+- **Passengers' arms stay in the bus**: the elbow of somebody sitting beside a window no longer comes
+  out through the side of the bus ([#4979](https://github.com/openOMSI-org/openOMSI/issues/4979)).
+- **Clean wiper blades in the rain**: the drops on the glass before a wiper no longer show as white
+  specks on the black blade, and the edge of the wiped field is smooth instead of stepped.
+- **Frosted and misted windows without squares**: the ice on a cold bus's windows grows as feathers,
+  with the view blurred behind it, instead of square grains and stepped bands where the wipers pass.
+  The drops running down a misted windscreen draw straight, unbroken tracks.
+- **Multiplayer: the conductor button does something**: *Make them the conductor of my bus*, and
+  taking the role back, now work in the window *Manage player* of the multiplayer menu
+  ([#5301](https://github.com/openOMSI-org/openOMSI/issues/5301)).
+- **Multiplayer: the host's services reach the other buses**: *repair and refuel their bus* fills the
+  tank too, and refuelling or washing everybody's bus works wherever it stands. The players were
+  told it was done when it was not.
+- **Multiplayer: bring here and go to on foot**: a host without a bus brings the others to where they
+  stand, and a player without a bus is moved too.
+- **Dedicated server: Change traffic amount** starts again from none once it has reached the top.
+- **Footways and signs painted on the road stay whole seen from above**: from the outside view or the
+  free camera, the road covered part of the footways, kerbs and markings laid on it, more the higher
+  the camera was, and they came back as it went down.
+- **Change of driver during a run**: the comfort and ticket selling marks of the second driver's run
+  no longer include the first driver's passengers.
+- **Phones and tablets: a drive is no longer lost when the system closes openOMSI in the background**:
+  the driver's kilometres, stops, tickets and hours are saved each time you leave the app. Coming
+  back goes on with the same drive, which still counts once.
+- **Phones and tablets: tutorials can be read by touch**: a tap on the right half of a page turns to
+  the next one, a tap on the left half goes back, and a tap on the page number folds it away. The
+  page stands in the middle, clear of the driving controls, with its whole text on most pages.
+- **Phones and tablets: the first start says how much space OMSI 2 takes**, and warns before you copy
+  it when the device has too little left.
+- **Stops stand where they are on the route map**: on a map put together from others, such as Berlin
+  186, a stop could share its number with a sign elsewhere. The launcher's route map then drew it
+  there, on the far side of the map
+  ([#5001](https://github.com/openOMSI-org/openOMSI/issues/5001)).
+- **Tickets mark**: a sale with no change to give now counts as a good one, so paying with the exact
+  fare no longer pulls the mark down to almost nothing. With *Pay and take the ticket*, where the
+  game sells, tickets are no longer marked at all.
+- **Your files stay yours**: the caches go into a folder `openOMSI-cache` inside the cache folder you
+  choose, so that cleaning them up never touches anything else there. An older cache left in that
+  folder is no longer used and can be deleted by hand. The OMSI 2 download from Steam refuses a
+  folder that has other files in it, instead of writing over a game with mods.
+- **Settings, mods and key profiles** are no longer replaced by the defaults when their file cannot be
+  read for a moment. A damaged list of mods or profiles is kept beside the new one as `.damaged`.
+- **A train or bus still on its way at midnight** no longer appears a second time at its start once
+  it has left the area around you: it stood there for its departure of the next evening.
+- **A late train or bus that arrives after midnight** runs again the next evening; that departure was
+  left out for a day.
+- **Timetable with the clock sped up**: buses that leave between two looks at the timetable come out
+  too; at x30 most first trips of a tour never did. A trip that starts before midnight and ends after
+  it keeps its bus, and runs again the next evening.
+- **Slow computers and phones**: a game under 60 fps counts as started well. Two crashes, however long
+  after the start, could make the launcher change the version or turn the plugins off.
+- **Android**: the launcher comes back when a game could not start, instead of a black screen. On
+  phones, being turned away by a server is now noticed every time, not only the first.
+- **Scripts without end**: a Lua coroutine, a WebAssembly plugin's own events or a display's web page
+  that never finish are stopped instead of freezing the game. What plugins save in their data folder
+  is never loaded as a plugin.
+- **Display web pages**: an element made again with `innerHTML` is the one `getElementById` finds; the
+  old, invisible one was updated.
+- **Object editor**: saving a second time no longer moves the objects again or adds the copies twice.
+- **Damaged or unusual content**: a day name such as `piątek` in a line's `days`, a time without end, a
+  huge string count in a `.hof` and a weather report with accents no longer stop the game. Neither do
+  a glTF picture without a source, a TGA whose header asks for gigabytes, a row of objects that starts
+  far before its road, a very fine `[patchwork_chain]` or a trolley wire without its decimal point.
+- **Career**: the personnel file is also written at each autosave and when a phone puts the game into
+  the background, not only on a clean exit.
+- **Old setting names** (`rt=`, `maxfps=`, `renderer=`, ...) kept in `settings.cfg` no longer undo what
+  is chosen in the launcher.
+- **Radio stations, notes, servers, starred buses, views and timetables** are written whole or not at
+  all, so a full disk no longer empties them.
+- **Plates, names and lines that begin with a dash** (`-BUS-`) no longer keep the game from starting.
+- **Trains**: block signals and points wait for the last car, not only for the first. A script's
+  invalid number for one frame no longer stops a train, a tram or an animation for good.
+- **On foot**, triggers and pedals no longer drive the bus left behind. On Linux, a button held while
+  its button box is unplugged is let go.
+- **Launcher**: when the buses cannot be read, the bus list says why instead of "No bus is installed."
+  A Swedish text about H-pattern gears was wrong.
+- **Updates**: a download that failed can be tried again at once.
+- **City map**: a map driven in another chrono year no longer shows the drawing of the year before.
+- **Passengers** keep count of the way they still have to ride when the player changes buses.
+- **Protected (payware) buses**: `--export-glb` no longer writes them out as a plain glTF file.
+- **Launcher on a hard disk**: looking for the buses skips the picture and sound folders, and a
+  start no longer asks thousands of repaint files one by one whether they changed (#3942).
+- **AI buses** pull out of bays more smoothly near junctions and merging lanes. Cars behind them
+  react sooner when a bus starts moving into their lane.
+- **Ambience in a closed cab**: sounds more than 300 m away and thunder came in brighter than near
+  ones; the cab dulls them all alike.
+- **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
+  measure as 59.9, and the next start then lowered the view distance, the mirrors or the ray tracing
+  for nothing.
+- **Phones: the whole bus shows in the launcher**: the sign with the line or *Free drive* no longer covers
+  the lower half of the previewed bus, and the buttons no longer cover its inside/outside switch.
+- **Mac, iPhone and iPad launcher**: a message such as *Your previous settings are back* leaves the
+  screen after a few seconds instead of staying until something else changed.
+- **A bus preview can no longer change the map being driven**: on phones the launcher runs beside the
+  game, and a preview that opened its own map just after a drive had started gave the driven map the
+  tile size, the side of the road and the sun of the other one. A map with world coordinates such as
+  Berlin-Spandau was then laid out at the wrong size.
+- **Android: *No preview of this bus***: an app closed while its bus was still being drawn, or closed
+  during the drive after it, showed that bus without a preview until the next version. The text is no
+  longer covered by the buttons either.
+- **iPhone and iPad: the bus preview stays closed during a drive**: the launcher behind the game opened
+  it again while the map was loading, with a second copy of the bus and its own graphics engine, which
+  took memory from the game.
+- **Your bus stays in small mirrors**: a bus whose model asks to be left out early when it is small
+  (a large `[detail_factor]`) lost its whole body in mirrors that take little room on the screen,
+  while its passengers stayed.
+- **Android: OpenGL starts on phones with a Mali chip**: its renderer could not be made on a
+  Mali-G52, so the drive that starts on OpenGL after one that closed by itself was back on Vulkan
+  (#5283).
+- **Paint and stickers on windows are lit at night** (Enhanced): a livery's paint over the glass was
+  black in the dark beside the lit body.
+- **No dark band under the roof and along the walls inside buses** (Enhanced): where a bus's lining lies
+  a little outside the box its files give, it took the light of the street.
+- **Road dirt no longer covers the wheels**: it was laid out over the turning
+  wheels as over the body and hid the rims and tyres. The rain still wets them.
+- **Clouds no longer move in jerks** (Enhanced): in most winds the whole sky moved in
+  steps of over a metre, a few times a second.
+- **Misted windows clear again**: after an hour with many passengers in a cold cabin, the water on
+  the glass took one to two hours to dry, even with every door open at the terminus. It now takes
+  about 20 minutes, less with the heating on.
+- **Cars no longer cut into your bus as you leave a stop**: a car going round your standing bus on the
+  other side of the road stops when you drive off beside it, lets you by and moves back in behind
+  you. With your indicator on towards the road, the cars behind you no longer start to go round you
+  (for up to 20 seconds while you stand).
+- **Mac App Store: a drive starts.** The game was closed by macOS the moment the launcher started
+  it. iPhone, iPad and the Mac download were not affected.
+- **Passengers ask for far stops in time**: on maps whose `Busstops.cfg` does not list every stop,
+  the passengers for a stop still far away when you left the one before pressed the button only at
+  the stop, or after it (#5040).
+- **Stations a trip only passes hold back the stop request**: where the timetable sets a station to
+  be passed without stopping, nobody asks for the stop after it until that station is behind you, as
+  mappers use it in OMSI 2 on long legs (#5121).
+- **Rear door boarding: the queue goes to the open door together**: passengers leave a door that
+  stays shut after 6 seconds instead of 12 when another one is open, and the others follow at once
+  instead of each waiting at the shut door (#5190).
+- **The last drive is kept when the game's folder takes no file** (Program Files, for example): it
+  is saved in the settings folder instead, like the other saves, and the launcher finds it there.
+- **The police come when you call them on more buses and maps**: on buses whose scripts have no
+  hazard switch of the stock name (the Citaro C2 among them) the call was refused with the hazard
+  lights on, and on maps whose streets are laid as invisible lanes (St-Servan) no police car was
+  ever sent. When none can get there, you are now told that the accident is cleared.
+- **The navigator and the information bar show a stop request on more buses**: on buses whose
+  scripts keep it under a name of their own (the Citaro C2 among them) the sign never came up.
+- **Shattered side windows**: the white haze over the cracks is much lighter, and a pane's inner and
+  outer faces fall out together. Often one of them stayed behind as a white sheet.
+- **No rain sound on a snowy road in a frost**: a snowfall soaked the road as rain does, at -7 °C
+  too, so buses and cars rolled over snow with the hiss of a wet road. At or below 0 °C they are now
+  quiet, as in OMSI 2; in a thaw the slush still hisses.
+- **The MileZero volume slider in the game answers where it is drawn**, also with the interface moved to a
+  part of the window.
+- **Passengers keep quiet at red lights**: somebody at the door for the next stop complained about the
+  shut doors wherever the bus stood. They now do so only at a stop.
+- **The launcher lists the app shortcuts** (#5094): the timetable window and camera, giving change by its
+  value and waving to other drivers get their keys under *Controls → Keyboard → App shortcuts*; they
+  were only in the game's own menu.
+- **Give change works from a controller button** (#5092), and so do the timetable window and camera,
+  the zoom and the views picked in the game's button list, which did nothing.
+- **Zoom, looking around, the radio, the route arrows and the free camera's keys can be given a key** in
+  the launcher; a key it had taken for the radio without effect now works.
+- **Trams and trains driven by their own scripts pull and brake as in OMSI 2** (#5204, #5059, #3435):
+  they crept up a slope, took far too long to reach their speed and to stop, and their wheels turned
+  too fast on some models. The force their scripts ask for now moves the whole train, as OMSI 2 does,
+  and each car's own wheel brakes count. As there, such a train feels no slope and no bend.
+- **Gamepads work on phones and tablets**: on Android, iPhone and iPad the game never saw a
+  connected gamepad. It now steers, drives and has the same buttons as on a computer, also when it
+  is connected during a drive. On a Mac an Xbox controller gets the default buttons too.
+- **Mac: the right trigger of an Xbox controller is the throttle** and the left one the brake, as on
+  every other system; they were the other way round. Triggers you set up yourself stay as they are.
+- **The game's menus can be used with a gamepad**: the D-pad and the left stick move, A chooses, B goes
+  back, LB and RB turn the page. On a phone the touch controls step aside while a gamepad is used and
+  come back when you touch the screen or the gamepad leaves (switch: Hide the touch controls while a
+  gamepad is used). Photo mode takes a gamepad on phones and on the Mac too.
+- **More on a gamepad without setting it up**: LB and RB move an automatic gearbox between R, N and D,
+  the left stick click is the horn, Y held down the parking brake and the right stick click held down
+  the headlights. What the buttons did before stays the same.
+- **iPhone and iPad: the launcher works with a gamepad**: the D-pad or the left stick moves a ring from
+  control to control, A presses, B goes back, LB and RB change the page and Menu starts the drive.
+- **Android: the Back key opens and closes the game menu**; it did nothing while driving.
+- **The bus's switches on a gamepad**: hold View (Share on a PlayStation pad) and the quick menu opens
+  with wipers, hazard lights, stop brake, kneeling, tickets, battery, engine and lights. The D-pad
+  chooses, A presses, B closes, and you keep driving meanwhile. The same page is in the quick menu
+  of the keyboard and mouse, and a controller button can now be set to open it.
+- **Linux and Mac: the D-pad of a gamepad works without setting it up**, for the indicators and the views.
+- **Two gamepads at once**: the triggers of the one you drive with count, also when another one lies
+  beside it; they were ignored when the other one was connected first.
+- **PlayStation gamepads on Windows**: the bus no longer brakes and accelerates at half when one is
+  unplugged or plugged in again, and short presses count at a low frame rate too.
+- **Two devices under one entry of `gamectrler.cfg` no longer hold a pedal down** (#4876): a wheel that
+  Windows lists twice gave full throttle or brake as soon as a map was loaded. The second one now
+  counts once its axis has moved.
+- **Enhanced+ on a card short of video memory** (#5117): when the ray tracing's own textures do not
+  fit, the game goes on in Enhanced at once.
+- **The buses' own triggers are found for controller buttons in the launcher** (#5095): typing in a
+  button's list searches them too, and a key filter that finds nothing leads to the same search.
+- **A crash no longer whitens the windscreen or bends the dashboard**: on buses whose windows are all
+  one mesh (the MAN EN92 among them) the windscreen was taken for a side window: it went milky over
+  the driver's view and fell out a second later. It now cracks where it was struck and stays. The
+  steering wheel and the dashboard keep their shape however hard and often the bus is hit; the body
+  round them still dents. The picture no longer stops for a moment at a heavy impact.
+- **Small collisions mark the paint**: a light knock at the rear or a brush along the side now leaves
+  a dark rub mark, 20 to 40 cm long and different each time (realistic damage on).
+- **The rear section of an articulated bus and trailers collide**: on the road they went through
+  walls, posts and cars. They now stop or turn at them, push the front section through the joint,
+  and take their own dents, scratches and broken panes. The rear section of an AI articulated bus
+  shows its marks too.
+- **A crash can leave lamps out and the steering bent**: a headlamp, an indicator or a tail lamp hit
+  close by flickers or goes out, only that one. After a hard blow at the front the steering pulls to
+  the side that was hit, turns slower and less far, and jams once wrecked. The workshop's repair mends
+  both. Each has its own switch under **Realistic damage**, **Lamps that fail** and **Steering
+  damage**, both on.
+- **The cab is no longer pitch dark under a street lamp in Vanilla and Vanilla+**: since 0.3.58
+  a pole's lamp was taken for a vehicle's headlight there, so it no longer lit the inside of the
+  bus and lit the road a second time. Both are as they were in 0.3.57.
+- **The sun no longer shines through the bus's roof in Vanilla and Vanilla+**
+  ([#5058](https://github.com/openOMSI-org/openOMSI/issues/5058)): its glow kept the strength it had
+  when the sun was last in the picture.
+- **AI cars no longer circle a roundabout for ever**: a car does not turn back onto a lane it has
+  just driven while another way is open, and where the ways on are equally empty it draws one
+  instead of always taking the first
+  ([#5067](https://github.com/openOMSI-org/openOMSI/issues/5067)).
+- **No more endless people at a stop when the bus drives into them**: after somebody waiting is
+  knocked down, nobody new comes to that stop for 10 to 15 seconds
+  ([#4952](https://github.com/openOMSI-org/openOMSI/issues/4952)).
+- **A timetable's bus or train put on the road no longer stops the picture for a moment**: its body was
+  built, dressed and given its signs within one frame, and a train's cars were read from storage in it.
+  That work is now spread over a few frames, and signs, train cars and the bus's driver are read ahead
+  (a phone stood still for up to a tenth of a second).
+- **Phones and tablets: turning the wheel no longer turns the camera**: a thumb that came down just
+  beside or below the wheel took the camera. That room now belongs to the wheel; a short tap there
+  still presses the switch behind it.
+- **Phones and tablets: *look straight ahead* is a button at the top again**, beside the camera
+  button; it had moved into the cab panel.
+- **Touch settings changed in the game menu are kept**: the camera mode, the camera's return and
+  the calmer wheel went back to what they were at the next start.
+- **AI cars no longer brake because your bus follows them closely**: in a tight turn and where two
+  lanes join, a car took the bus right behind it for one in its way.
+- **Cars leave the bus U-turn at Altstadt Spandau to the buses**: a car whose lane leads only into
+  lanes the map gives no traffic moves over to the lane beside in time.
+- **The H over the stops of your route is back** with the route arrows, on maps that put up none of
+  their own (Berlin-Spandau, Grundorf). Where the map shows one, there is still only one.
+- **Emergency vehicles at red lights**: at junctions whose light hangs on a stop line path of its
+  own, as in Spandau, an ambulance with its siren on waited for green. It now crosses the red
+  carefully, as at the other junctions.
+- **No hitch when the first passengers get on**: the sound of their steps was read from the disk
+  while the picture waited (29 ms in the log of #4964). It is read in the background now.
+- **Puddles reflect the scene again in Vanilla and Vanilla+**: since 0.3.60 the water on a wet road
+  showed only a flat sky colour, without the trees, buildings and vehicles around it.
+- **Rain on the bus glass looks like rain again in Vanilla and Vanilla+**: at rain quality Medium
+  and High the panes show small drops and runners again instead of big hollow rings; at Low the
+  bus's own rain texture stays, with drops a third the size.
+- **Mirrors**: with mirror refresh on Full, a mirror showing another mirror keeps its full rate,
+  and two mirrors in view no longer drop to a few frames a second (CW Iveco, MB O530). Mirrors no
+  longer stay blurry in the cab after a look from outside or from the passenger view.
+- **AI cars use every lane before a crossing with lights**: where the map lays the lanes of an
+  approach as roads of their own, all the cars queued in one and left the other empty
+  ([#5181](https://github.com/openOMSI-org/openOMSI/issues/5181)).
+- **AI cars drive at the speed limit**: a car whose file says nothing about its driver no longer
+  leads a queue at up to 30 % under the limit.
+- **Cars enter a roundabout while a bus stands at its stop on it**, instead of waiting for it to
+  leave.
+- **AI buses no longer block their first stop for the whole layover**: a bus put out short of the
+  stop comes a minute before its departure.
+- **No more mound of earth in a tunnel's entrance**: round a hole in the ground (tunnels,
+  junctions, sunken roads) the ground now comes down to the edge of the hole, as in OMSI 2, for
+  the wheels too. It stood at the hill's old height up to the edge, with a wall of earth
+  ([#4848](https://github.com/openOMSI-org/openOMSI/issues/4848)).
+- **Snow on the windscreen stays see-through with the cab or saloon lights on**: the lamps lit
+  the snow lying on the outside of a pane as a wall of the cabin, and it hid the road
+  ([#4965](https://github.com/openOMSI-org/openOMSI/issues/4965)).
+- **Passengers get off at the last stop when the duty is already on its next trip**: where the bus
+  drives straight to the stand the next trip leaves from, as on circular lines, they stayed on board (#5225).
+- **Passengers no longer stand behind an open door**: on buses whose door wings share one place in the
+  passenger cabin, they waited for the first wing even when only the second one opened (#5056).
+- **AI cars do not overtake between posts on the centre line**, where the posts have a collision box.
+- **The last car at a red light no longer backs up when it turns green**: it rolled back four metres
+  before it followed the others, so that fewer cars got through; the last one at a give-way line
+  did the same (#4075).
+- **Fewer AI buses wait at the first stop of their trip**: after you load a map or drive to another
+  part of it, a bus on its break stood there for up to half an hour even when its last trip had
+  ended at another stop. It now comes in time for its departure (#5037).
+- **Emergency vehicles get past cars that make way**: with 15 to 40 m between those cars, they
+  stood behind the first one for half a minute at a time.
+- **Glow of lights on DirectX 12**: lamps hidden behind a building, a bus or a tree no longer
+  shine through it as bright dots.
+- **F3 and F4 cameras are back to how they were before 0.3.62**: the F4 view is smooth and free
+  to move again.
+- **Grand Paris-Moulon: the SAE login works again**: after the driver PIN and VALIDER, the SAE goes
+  on to the service screen instead of jumping back to the first one.
+- **Detailed trees no longer end in a straight line that moves along ahead of the bus**: leaves
+  seen from the side thin out little by little instead of being cut at one angle.
+- **Detailed trees no longer have a black underside**: under a high sun the lower half of a crown
+  was black, cut off along a hard line.
+- **Multiplayer: moving your own bus no longer says that the host brought you to them**.
+- **Multiplayer: impossible positions from the network are refused**: a host's command to move a bus
+  or an object with a number that is none, or far outside any map, is left out, and a bus always
+  faces a heading between 0 and 360 degrees.
+- **A server without a tunnel can appear in the public server list**: the list service could not
+  read the status page of a server listed by its IP address and reported that it answered 403.
+  It now reads it directly. Nothing to update on the server.
+- **Snow on the bus's glass is seen from both sides again**: panes modelled as two faces showed it
+  from outside only or from the cab only
+  ([#5020](https://github.com/openOMSI-org/openOMSI/issues/5020)).
+- **Clear snow**: side windows cleared by hand no longer show rain drops in the frost, and the snow
+  gathers on them little by little instead of coming back at once.
+- **The windscreen heater thins the snow on the glass in Vanilla and Vanilla+ too**, as it does in
+  Enhanced ([#4965](https://github.com/openOMSI-org/openOMSI/issues/4965)).
+- **Glow of lights**: a lamp just outside the picture no longer throws its glare in through a wall,
+  nor does the glare jump as the lamp comes into the picture
+  ([#5023](https://github.com/openOMSI-org/openOMSI/issues/5023)).
+- **VR and triple screens: the glow of lights is the same in both eyes and on all screens**; the
+  left eye's flickered and showed through houses
+  ([#5048](https://github.com/openOMSI-org/openOMSI/issues/5048)).
+- **Android: no "app not responding" while a drive loads**, and a fix Google Play asked for
+  (intent redirection) is in.
+- **A friend's paid bus is drawn at once when you have it too**, also when your copy differs by a
+  file or a paint: it was a grey box for three minutes, then a stand-in without doors and
+  animations. Paid buses are still never passed on
+  ([#5076](https://github.com/openOMSI-org/openOMSI/issues/5076)).
+- **The launcher has the *Driver's body in the cab view* switch**, beside the one for the hands
+  ([#4922](https://github.com/openOMSI-org/openOMSI/issues/4922)).
+- **Old maps' timetables keep all their stops**: the stops of OMSI 1's trip files have two lines
+  instead of eight, and each one swallowed the next ones and the trip's time profiles
+  ([#1595](https://github.com/openOMSI-org/openOMSI/issues/1595)).
+- **Plugins: `red_light` is heard only when the bus drove past the red light**, not when the light
+  was merely lost from sight, at a fork or as the bus swung out
+  ([#5182](https://github.com/openOMSI-org/openOMSI/issues/5182)).
+- **Launcher: a repaint whose .cti file was edited is read again**: the list of repaints stayed as
+  it was until a file was added to the folder or taken from it
+  ([#4107](https://github.com/openOMSI-org/openOMSI/issues/4107)).
+- **City map: crossings no longer have holes** where the names of their textures say nothing the
+  game knows: road where a car lane runs over them, else green or paved by their colour
+  ([#3909](https://github.com/openOMSI-org/openOMSI/issues/3909)).
+- **The OMSI 2 folder chosen in setup.exe counts when its path has accents or Cyrillic letters**;
+  a folder noted by an older installer is read too.
+- **A readable `game.log` with a video memory limit above the card's**: the line that says so was
+  written in every frame, 55,000 times in 17 minutes. It is now written once, when a map opens.
+- **Updates**: releases from 0.3.60 on are checked against their signed list also when going back.
 
-### New and improved
+- **Online sessions no longer depend on Cloudflare's free quick tunnels alone**: when the address of
+  a host's quick tunnel does not answer, as for everybody on 15 December 2026, the game opens a
+  backup tunnel at `https://p-….openomsi.net` and gives that one to the joining players.
+- **Objects laid on each other no longer change places as you move**: of two footway plates or signs
+  in one plane the one the map placed later is seen, as in OMSI 2, instead of a mix of both that
+  changed with the camera. A sticker a millimetre in front of another object's sign no longer goes
+  behind it from some 30 m away, and a low footway on a road plate no longer disappears when it is
+  seen from above ([#5019](https://github.com/openOMSI-org/openOMSI/issues/5019),
+  [#4974](https://github.com/openOMSI-org/openOMSI/issues/4974),
+  [#3385](https://github.com/openOMSI-org/openOMSI/issues/3385)).
+- **The public server list gets a server's tunnel address**: a server registered before its tunnel
+  had an address, and kept being listed, or refused, at its web port
+  ([#4620](https://github.com/openOMSI-org/openOMSI/issues/4620)).
+- **OMSI 2's road physics reads the ground as Omsi.exe does**: a wheel stands on the highest face
+  up to 3 m over one point under it, and the face's normal splits the spring's force, so a kerb is
+  driven onto without the tyre hanging at its edge and a chamfer or a ramp pushes the bus down its
+  slope. A face stops a wheel only through Omsi.exe's sideways ray: a tyre running nearly along a
+  stop's kerb on its right bounces off it, and a face met across the wheel's path is driven onto.
+  Collisions with objects are unchanged, and the realistic model (development only) keeps its own
+  kerbs and walls.
+- **Realistic road model (development only): a sliding wheel rubs against its slide**: a locked
+  or spinning wheel's friction acts against the way it slides, and the wheel's own turning takes
+  the same force. With the parking brake pulled at 40 km/h on ice, the NL202 no longer spins like a
+  cardboard box (50 °/s before, 29 °/s now; a single-track model with its data: 30 °/s), a step
+  towards bringing the setting back. OMSI 2's road physics are unchanged.
+- **A bus standing braked on a grade no longer reports an acceleration to its scripts**:
+  `A_Trans_*` is the change of the body's velocity over the frame, as in OMSI 2, so it reads 0
+  standing still on a slope. It reported the grade's pull instead (−0.59 m/s² on 6 %): the stock
+  scripts that read it (the rattle and the swinging driver's door) saw a phantom acceleration.
+- **Force feedback: the steering wheel feels the front wheels' bumps fully, the rear wheels'
+  softer**: only the front axle counts as the one the steering turns. On a bus whose rear axle
+  lies a few centimetres off its turning line (the NL202), the rear wheels' bumps reached the
+  steering wheel at full strength while it was turned, and with the steering centred every bus's
+  front bumps came through at 0.55. With the realistic model's developer flag, a rear wheel's
+  kerb hit no longer kicks the steering wheel either.
+- **Passengers on a tour of another day**: driving a tour on a date it does not run left every stop
+  of the line empty when no tour of that day makes the same trips (Grundorf's line 76, tour 2 on a
+  weekday). People now wait for it, also when another player drives it in multiplayer.
+- **A duty picked in the game without a timetable**: in a session started without the timetable, the
+  stops already loaded stayed empty for the duty chosen from the game menu. They now get its
+  passengers.
+- **Your own stops fill first**: with few people allowed on the map, or at bus stations where
+  neighbouring stops share their waiting places (U Ruhleben in Spandau), the other stops could take
+  everything and leave the one you drive to empty.
+- **A note when passengers are switched off**: the launcher remembers its *Passengers* switch, and
+  nothing in the game said why every stop was empty. A note now says so at the start, and game.log
+  has a line about it.
+- **A trip without a route number shows none**: the information bar, the timetable window, the
+  navigator, the printed timetable, the trip report and the telemetry showed the name of the
+  timetable's `.ttl` file in its place ("RB", or "Monday - Friday" on some maps).
+- **Less graphics memory on DirectX 12**: when a texture was made smaller or replaced to save memory, the
+  materials that had shared one set of bindings each got a set of their own, at 64 KB apiece. They share it
+  again (#5063).
+- **Fewer hitches when new people appear**: the pictures of the other clothes of the map's people are now
+  read in the background too, not only those of their default ones. The first person in new clothes held the
+  game up for 5 to 11 ms on a fast computer (#4968).
+- **Wipers clean snow properly**: the glass a blade has passed is clean, without stripes that never went
+  away, and the blade no longer pushes a thick white bar across the windscreen (#5191).
+- **More frames in snow in Vanilla+**: while it snows on covered ground, the game draws with shaders
+  that leave out the rain's code, as Enhanced already did. The picture is the same (#4964).
+- **Mirrors on slow computers**: when the game runs slowly, it draws one mirror a frame where it rounded
+  up to two, which slowed it further. Each mirror still gets at least 8 pictures a second (#5151, #4794).
+- **Trams moved to another place of the map**: a tram put far from where it stood could end up on the
+  tracks it came from, up to 3 km from the place chosen. It now waits until the tracks of the new place
+  are read, and a note says so when there is no track near that place (#5038).
+- **Move the bus on the map**: near the edge of the loaded area the bus went to a loaded street up to
+  300 m from the point clicked, not to the one beside it. On maps more than 300 m above sea level it said
+  *No street near that point*. A tram now goes straight to the track nearest the point.
+- **Parked cars that are gone**: with a limit on parked cars in the options, the AI cars could stop for
+  cars that had stood in a street before you drove away and came back, and did not see the ones there now.
+- **F1**: switching from your seat view to a mirror or another view no longer starts with a lunge: the camera glides from where your eye was (#5178).
+- **Passengers board through the open wing of a double door**: with the other wing locked, they no longer stand in front of the shut one when it is the one they would take, by its button or by the *Entry doors* setting (#5113).
+- **Information bar**: the route shows the name of the trip's last stop instead of the depot file's name for the destination, which on some maps is a code (#5123).
+- A crash report is no longer titled after the harmless warning that a frame took long to reach the graphics card (#4765).
+- **Old Steering with a gamepad**: the stick turns the wheel, and the wheel stays where it is when the stick is let go, as it does with the keys (#3177).
 
-- **Maps can be starred in the launcher**: the map picker has a star on each tile and a *Starred*
-  filter, using the same favourites list as buses, so the maps you drive most are one click away
-  ([#4116](https://github.com/openOMSI-org/openOMSI/issues/4116)).
-- **Continue is the main button when the map has a last situation**: when the selected map has a
-  *Last situation* (the game left `laststn.osn` there), the yellow action is *Continue* instead of
-  *Start*, so an unsaved timetable is not lost by starting fresh
-  ([#3180](https://github.com/openOMSI-org/openOMSI/issues/3180)).
-- **Cruise control's key can be chosen in the launcher**: the Controls page now lists
-  `cruise_control` under *The game*, so a player who needs Num0 for something else can give it
-  another key (or bind a controller button) without editing `keyboard.cfg` by hand. Until then
-  Num0 still works, and buses that use Num0 themselves keep it
-  ([#4344](https://github.com/openOMSI-org/openOMSI/issues/4344)).
-- **Model test shows what makes content heavy**: a bus, scenery object, human or mesh is checked
-  with its total triangles, the `.o3d` with the most triangles, the one with the most materials
-  and the largest texture file, so a modder can see which asset to work on first
-  ([#2710](https://github.com/openOMSI-org/openOMSI/issues/2710)).
-- **A key can show and hide the route arrows**: bind *Show / hide the route arrows* in the
-  launcher and press it to flip the dynamic arrows without opening the Alt quick menu; the map
-  arrows stay as they are and the setting is saved as before
-  ([#3118](https://github.com/openOMSI-org/openOMSI/issues/3118)).
+### Fixes
+
+- **A force feedback wheel no longer stays stiff after, or while, another window is in front, with
+  "Keep driving in the background" on**: Windows gives the wheel its own centring spring back when
+  the game's window loses the front, and the game, which keeps the wheel in that mode, never
+  switched it off again - a Logitech G29 stayed stiff until the game was restarted. The game now
+  takes the wheel again at once when its window loses the front, a tenth of a second, half a
+  second and two and a half seconds after that, and at once when it returns: centring off, its
+  steering force and shaking started again. A steering force stopped because the wheel had to be
+  taken again after a failed read is started again as well.
+- **The indicator button works at the first press after a turn on the Citaro C2 and the
+  Urbino II**: when the bus had cancelled the indicator itself, the button that switches it on and
+  off had to be pressed twice. The game now reads the lever of these buses' scripts.
+
+## 0.3.60
+
+**Driving feels closer to OMSI 2.** Tyre grip now responds more accurately to the road
+surface and weather, buses stay put under braking, and articulated buses behave more
+naturally in turns. This beta also brings a new loading screen, rendering optimizations
+that reduce unnecessary work, lower memory use in testing, and fixes across the game.
+
+**0.3.60 marks the start of a shift in how we release openOMSI.** We aim to ship smaller,
+more frequent updates as testing allows, so players can get fixes sooner. We'll test each
+update before making it available.
+
+### Before you update
+
+- **wgpu is the only integrated renderer.** The experimental mX integration has been
+  temporarily removed. Your selected graphics API and player preferences are preserved.
+- **Road vehicles use the OMSI 2 physics model.** The experimental **Realistic road physics**
+  switch is no longer offered in the launcher or game options. A value saved by an older
+  build does not enable it; the experimental model remains available to developers only.
+- This is a beta. Keep a copy of important saves before updating. An original OMSI 2
+  installation is still required; openOMSI does not include OMSI 2 game content.
+
+### Loading screen
+
+- A redesigned loading screen replaces the old startup/loading presentation while keeping
+  the original openOMSI branding and an animated loading symbol.
+- Progress and status follow the work being done. Stages without a measurable total use an
+  indeterminate indicator instead of a made-up percentage.
+- Session preparation and heavy graphics changes use asynchronous loading, with the window
+  continuing to process events. Graphics confirmation and automatic reversion are preserved.
+- Translated loading tips return. Community photos rotate in a random order and credit their
+  authors; three photos are kept locally for offline use.
+- Loading-only decoded images and animation resources are released when the operation ends.
+
+### Rendering and memory
+
+- Reduced CPU-side rendering work and specialized shader paths for Vanilla, Vanilla+ and
+  Enhanced. Plain materials avoid work intended for more complex surfaces.
+- Improved recovery of nearby scenery textures and vehicle mipmaps, memory-pressure handling,
+  and the persistent DirectX 12 cache.
+- Windows tests recorded lower RAM and peak VRAM use with both Vulkan and DirectX 12.
+- Enhanced uses a cheaper glass path when panes are dry and clear. Daytime lighting avoids
+  unnecessary work from map lamps, and shadow handling is more consistent at low frame rates.
+- Road markings remain clearer at a distance with low anisotropic filtering. Corrections also
+  cover mirror refresh budgets, mirror shadows, polished-metal reflections and overbright
+  dashboards.
+- Mod materials can use their base colour, emissive light and PBR inputs in Vanilla and
+  Vanilla+ where supported by those modes. Procedural road dirt is available in the plain
+  modes too; wipers clear the appropriate glass areas and cabin floors/seats stay clean.
+- Added configurable night-map glow, Enhanced ground detail, driving motion blur, ultrawide
+  resolutions and an optional centred HUD area. Sun shadows can be switched independently
+  of the graphics preset. macOS also gains a fullscreen render-resolution setting.
+- Added FSR 3 and DLSS frame-generation paths for supported Windows x64 DirectX 12
+  configurations. Temporal motion fixes reduce shimmer on stationary surfaces with DLSS/FSR 3.
+- DLSS availability is left to NVIDIA Streamline rather than an extra game-side GPU-vendor
+  restriction. Showing the option does not guarantee support on a particular GPU. NVIDIA
+  DLSS binaries are not bundled; the launcher offers the explicit SDK download.
+- DirectX 12 can start without DXC again. The wgpu update includes a GLES program-cache
+  deadlock fix, and Vulkan presentation performs Streamline housekeeping.
+
+### Physics, collisions and vehicles
+
+- Tyres use OMSI 2-style grip for the surface beneath each wheel. Wetness, standing water,
+  snow and ice now produce more consistent results; snow without a wet film is not treated
+  as black ice.
+- Standing water follows rain and snowmelt and falls as the road dries. Puddle grip reads
+  the current wetness rather than only the conditions at session start.
+- A braked bus stays stopped without creeping, including with the wheels turned or on ice.
+  Suspension settling and excessive braking pitch have also been corrected.
+- Articulated buses no longer gain speed from their rear section while coasting through a
+  bend. Rear-section grip, sliding and joint forces have been improved.
+- Passenger weight is enabled by default, as in OMSI 2, and affects vehicle mass without
+  shifting the centre of gravity or moments of inertia.
+- A bus can push an AI car at low speed without repeatedly adding energy to it. Accidents
+  can knock traffic off its route, with the hazard-light/police flow and personnel record.
+- Configurable realistic damage adds dents, scratches, different windscreen/side-window
+  breakage and engine damage where the vehicle defines an engine location.
+- Other fixes cover articulated axle suspension, configurable tag-axle steering, vertical
+  kerb terrain spikes and missing destination-display fonts. Bus scripts can also read
+  traffic in the vehicle's blind spots.
+
+### Weather and lighting
+
+- Sunrise and sunset use map or METAR coordinates. The METAR solar-sync setting survives
+  restarting, and station/location lookups are cached.
+- Wet roads dry according to air conditions, sun and wind. Added frost on cold bus windows,
+  manual snow removal and configurable seasonal change dates.
+- Fixed natural-weather loading hangs at certain start times, condensation on mild dry
+  days and defroster behavior on buses with script-controlled cabin conditions.
+- Roof-hatch glass can read its own wetness value. Eligible pathless roads and painted asphalt
+  can opt into rain reflections, without making soil, grass and gravel reflective.
+- Clear night skies gain twinkling stars and occasional shooting stars.
+
+### Passengers, timetables and AI
+
+- Fixed passenger spawning when no timetable trip is due, unloading after restoring a save,
+  and preserving already-served stops when continuing a journey.
+- Passengers can thank the driver after running for a bus, complain about doors staying shut
+  or closing on them, and start moving to leave once the bus stops. Maps can configure the
+  lateness tolerance used for punctuality complaints.
+- Improved layovers near the next departure and stop-stand availability for other lines.
+  Stuck timetable buses can give up instead of blocking the road indefinitely.
+- Traffic density can vary by weekday and holiday. AI horn patience is configurable, and an
+  opt-in lane-change behavior lets cars move aside for a bus leaving a stop.
+- Fixed short crossing stop lines, lane transitions and traffic-light requests for articulated
+  vehicles. Traffic-light programs can vary with the time of day. AI trolleybus poles track
+  their contact wires more reliably.
+- AI/depot lists support more convenient multi-selection and Chrono editing. Vehicle placement
+  can ask for a number plate, and blank OMSI number plates are accepted.
+
+### Controls, interface and audio
+
+- Camera arrows support holding to look and an optional return. Players can keep the chosen
+  glance direction, and reboarding preserves the cab view's angle and zoom.
+- More game shortcuts can be rebound, including cruise control, route arrows and separate
+  timetable-window/camera actions. Multiple actions assigned to one key all run, and throttle
+  and steering keys reach vehicle script triggers correctly.
+- Added optional cab-wheel animation matching a physical steering wheel and a separate
+  impact-vibration strength setting.
+- Navigator/map and timetable views can be placed on another monitor. Ticket/change notes
+  can remain on the right, while timetable delay and manual IBIS entry notes are clearer.
+- Added 5.1 surround support and separate own-bus, radio and announcement volume controls.
+  Volume adjustment uses 1% steps and sound-pack budgeting adapts to the available resources.
+- Audio-device failures no longer flood the log and playback can recover. OMSI `[onlyone]`
+  sounds are excluded from the ordinary sound-pack limit.
+
+### Launcher, content and multiplayer
+
+- Maps can be starred, the bus picker can choose a random bus, and **Continue** is the primary
+  action when a last situation exists. The launcher also identifies buses whose arrival
+  announcements remain silent.
+- Settings and content folders can be selected per installation. Saving settings is more
+  robust when the system drive is full, and Linux has a fallback when the launcher page
+  fails to draw.
+- Native Steam downloads for owned OMSI 2 content are restored. Steamworks initialization
+  failures are logged without making non-fatal initialization errors fatal.
+- Mod replacement/uninstallation restores files belonging to another mod. Content roots and
+  override reporting have also been improved.
+- Dedicated-server traffic and lights run more smoothly with multiple players. Joining games
+  can bypass a dead tunnel when downloading host content; AI visibility follows the players
+  rather than only their parked vehicles.
+- Plugins gain additional APIs, including timetable-trip AI spawning, LAN-session details and
+  configurable WebSocket-feed access. Expanded plugin access covers meshes, lights, textures,
+  objects and traffic, with full access requiring explicit consent. Servers can opt into
+  exposing AI timetable-bus positions.
+- Model testing reports heavy meshes, material counts and large textures to help content
+  authors identify expensive assets.
+
+### Android and distribution
+
+- Vulkan is optional on Android, with an OpenGL ES fallback. Fixed crashes in HTML displays
+  on devices with tagged memory pointers and improved relaunching after an update.
+- Touch controls, photo controls and menus respect camera cut-outs/safe areas. The vehicle
+  HUD remains available on foot, and a selected mobile 30 FPS limit is retained.
+- Windows installer improvements include bundled WebView2 setup and an optional Inno Setup
+  package. The normal `-setup.exe` remains the default Windows installer.
+- New releases use a signed update manifest, archive-file hashes and `SHA256SUMS`. The release
+  workflow verifies the manifest signature before publication; the updater verifies downloads
+  before replacing installed files.
+
+Thanks to everyone who contributed code, reviews, screenshots and testing.
+[Full changes since 0.3.59](https://github.com/openOMSI-org/openOMSI/compare/v0.3.59...88e0a31dd520dabce50b77a64752af76103c2d0b).
 
 ## 0.3.59 - 2026-11-26
 

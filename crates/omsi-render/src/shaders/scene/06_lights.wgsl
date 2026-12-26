@@ -18,28 +18,36 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
     let y = i32(floor(f.y));
     if (x >= 0 && y >= 0 && x < i32(side) && y < i32(side)) {
         let base = (u32(y) * side + u32(x)) * CELL_CAP;
+        var receiver = vec3<f32>(0.0);
+        if (camera.inside_c.w >= 1.5) {
+            receiver = fn_box_local(p);
+        }
         for (var j = 0u; j < CELL_CAP; j = j + 1u) {
             let li = grid[base + j];
             if (li == 0xffffffffu) {
                 break;
             }
-            let l = lights[li];
             // A light-mapped road or a `[nomaplighting]` surface takes none of the map's lamps.
             // The grid lists every spot and classic headlight stand-in ahead of them
             // (lights.rs `classic_road_light`), so the first lamp that does take `map_k` ends
             // the walk. Without this, every pixel of a city's roads worked through eight night
             // lamps it could not use (#3723).
-            if (map_k <= 0.0 && !(l.dir.w >= -1.5 || (l.dir.x > 0.5 && l.dir.w < -1.5))) {
+            let dir = lights[li].dir;
+            if (map_k <= 0.0 && dir.w < -1.5 && dir.x <= 0.5) {
                 break;
             }
-            let d = l.pos.xyz - p;
-            let dist = length(d);
-            if (dist >= l.pos.w) {
+            // (the rest of the lamp is read once it is known to reach the point)
+            let at = lights[li].pos;
+            let d = at.xyz - p;
+            let dist2 = dot(d, d);
+            if (dist2 >= at.w * at.w) {
                 continue;
             }
-            if (!(l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks(p, l.pos.xyz)) {
+            if (!(dir.w < -1.5 && dir.z < -0.5) && own_vehicle_blocks_local(receiver, at.xyz)) {
                 continue;
             }
+            let l = lights[li];
+            let dist = sqrt(dist2);
             if (l.dir.w >= -1.5 && l.extra.z != 0.0) {
                 // a Direct3D spot of the classic picture (lights.rs `push_classic_spot`): a
                 // vehicle's [spotlight] (its range negative) is the player's alone, lit by

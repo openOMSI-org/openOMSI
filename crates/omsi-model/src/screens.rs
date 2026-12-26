@@ -5,6 +5,14 @@ use super::*;
 
 pub const NAVIGATOR_TEXTURE_MAX: i32 = 4096;
 
+// (two sides of this size at four bytes a pixel still count in a `u32`)
+const SCRIPT_TEXTURE_MAX: i32 = 16384;
+
+/// A script, text or web texture's side as the file gives it.
+pub(super) fn texture_side(r: &mut CfgReader<'_>) -> i32 {
+    r.i32().min(SCRIPT_TEXTURE_MAX)
+}
+
 /// An openOMSI extension: Omsi.exe leaves such a slot an empty script texture.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavigatorTextureDef {
@@ -170,6 +178,20 @@ mod tests {
             m.script_textures,
             vec![(NAVIGATOR_TEXTURE_MAX, 1)],
             "the slot is made at that size too"
+        );
+    }
+
+    #[test]
+    fn a_script_or_text_textures_bytes_can_be_counted() {
+        let m = parse(
+            "[scripttexture]\n100000\n100000\n[htmltexture]\n2000000000\n64\nx.html\n[texttexture]\nv\nf\n100000\n32\n0\n255\n255\n255\n",
+        );
+        let max = SCRIPT_TEXTURE_MAX;
+        assert!((max as u32).checked_mul(max as u32 * 4).is_some());
+        assert_eq!(m.script_textures, vec![(max, max), (max, 64)]);
+        assert_eq!(
+            (m.text_textures[0].width, m.text_textures[0].height),
+            (max, 32)
         );
     }
 

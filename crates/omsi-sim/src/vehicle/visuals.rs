@@ -126,6 +126,14 @@ impl VehicleInstance {
 
     /// Animations and per-mesh material properties after the scripts ran.
     pub(super) fn update_visuals(&mut self, dt: f32) {
+        self.update_visuals_with_physical_wheel(dt, None);
+    }
+
+    pub(super) fn update_visuals_with_physical_wheel(
+        &mut self,
+        dt: f32,
+        wheel: Option<(u64, f32)>,
+    ) {
         // coupled vehicles come first, because they write the joint's angles this vehicle's
         // plates and bellows turn with (a frame late, the joint lagged behind the rear section)
         if !std::mem::take(&mut self.trailers_stepped) {
@@ -140,8 +148,10 @@ impl VehicleInstance {
                 std::mem::replace(&mut self.state.vars[id as usize], v),
             )
         });
+        let wheel = self.cab_wheel.step(wheel, self.physics.max_steer_deg, dt);
+        let shake = self.cab_wheel_shake;
         for (i, a) in self.animators.iter_mut().enumerate() {
-            self.mesh_transforms[i] = a.update(dt, &self.state.vars);
+            self.mesh_transforms[i] = a.update_shaken(dt, &self.state.vars, wheel, shake);
         }
         if let Some((id, v)) = raw {
             self.state.vars[id] = v;
@@ -251,7 +261,11 @@ impl VehicleInstance {
                         Some(src) => src.value(vars, 0.0),
                         None => value(part, &l.variable),
                     };
-                    let target = (v * if l.factor > 0.0 { l.factor } else { 1.0 }).clamp(0.0, 2.0);
+                    // (a factor of 0 keeps the lamp dark, as in OMSI: #3716)
+                    let mut target = (v * l.factor).clamp(0.0, 2.0);
+                    if part.is_none() {
+                        target *= self.lamp_level(k);
+                    }
                     // (a NaN stays NaN through clamp: the lamp's glow was drawn black on Windows)
                     let target = if target.is_finite() { target } else { 0.0 };
                     if fades.len() <= k {
@@ -316,6 +330,7 @@ impl VehicleInstance {
             for (t, set) in self.trailers.iter_mut().zip(parts) {
                 t.particles = set;
             }
+            self.blacken_smoke();
         }
     }
 

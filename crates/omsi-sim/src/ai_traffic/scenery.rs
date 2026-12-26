@@ -427,10 +427,19 @@ impl SceneryGuard {
         contact: Option<&dyn crate::rigid::Ground>,
     ) -> crate::traffic::BodyLink {
         let before = self.watching(body.kind).then(|| body.clone());
-        if before.is_some() {
+        if before.is_some() && state.reverse_target.is_none() {
             self.pick_horizon(body, way, state.speed);
+        } else if state.reverse_target.is_some() {
+            body.look_scale = 1.0;
         }
-        body.step(dt, state.speed, way, ground, contact);
+        body.step(dt, state.signed_speed(), way, ground, contact);
+        // a tram or train leans with the track's cant (#4615); it runs the lane's way
+        if body.kind == MotionKind::Rail {
+            body.bank_deg = net
+                .lanes
+                .get(state.lane)
+                .map_or(0.0, |l| l.bank_at(state.s));
+        }
         match before {
             Some(b) => self.after_step(b, body, dt),
             None => self.rejected = false,
@@ -522,6 +531,9 @@ impl TrafficSim {
         stop_at: Option<f32>,
         why: (&'static str, f32),
     ) -> (Option<f32>, (&'static str, f32)) {
+        // (and where it stops in the road with its hazards on, #2372)
+        let (stop_at, why) = self.double_park_stop(i, ts, (stop_at, why));
+        let (stop_at, why) = self.police_stop(i, (stop_at, why));
         let Some(world) = self.occluders.clone() else {
             return (stop_at, why);
         };
@@ -608,7 +620,8 @@ impl TrafficSim {
         let st = &car.state;
         let road_z = car.body.position.z;
         let (shape, poses) = Shape::of(&car.vehicle, (st.front, st.rear, car.half_width), road_z);
-        let way = |d: f32| st.way_point(&self.net, d);
+        let way = st.way(&self.net);
+        let way = |d: f32| way.point(d);
         // (further than a standing car looks: its reach covers only the first few pieces)
         let mut left: Vec<Obb> = self
             .scenery_near_way(i, world, RUN_MAX)
@@ -664,11 +677,12 @@ impl TrafficSim {
         let road_z = car.body.position.z;
         let (shape, poses) = Shape::of(&car.vehicle, (st.front, st.rear, car.half_width), road_z);
         let reach = scenery_reach(st);
+        let way = st.way(net);
         let hit = first_contact(
             &car.body,
             &shape,
             &poses,
-            &|d| st.way_point(net, d),
+            &|d| way.point(d),
             road_z,
             st.speed,
             reach,
@@ -724,7 +738,12 @@ impl TrafficSim {
     /// The scenery along car `i`'s way within `reach` and beside it by what a body can
     /// swing out, less what the traffic drives through and the parked cars (which it
     /// passes as parked cars).
-    fn scenery_near_way(&self, i: usize, world: &CollisionWorld, reach: f32) -> Vec<Obb> {
+    pub(super) fn scenery_near_way(
+        &self,
+        i: usize,
+        world: &CollisionWorld,
+        reach: f32,
+    ) -> Vec<Obb> {
         let car = &self.cars[i];
         let st = &car.state;
         let height = car
@@ -754,13 +773,11 @@ impl TrafficSim {
             })
             .collect();
         let mut out: Vec<Obb> = Vec::new();
+        let way = st.way(&self.net);
         let behind = -(st.rear + 2.0 + 12.0 * car.vehicle.trailers.len() as f32);
         let mut d = behind;
         while d < reach + st.front {
-            let (p, q) = (
-                st.way_point(&self.net, d),
-                st.way_point(&self.net, d + 10.0),
-            );
+            let (p, q) = (way.point(d), way.point(d + 10.0));
             let along = (q - p).truncate();
             let chunk = Obb {
                 center: (p.truncate() + q.truncate()) * 0.5,
@@ -773,6 +790,10 @@ impl TrafficSim {
             for o in world.obstacles_near(&chunk) {
                 if out.iter().any(|x| same(x, &o))
                     || self.scenery_through.iter().any(|x| same(x, &o))
+                    // its own stop's object: the bus pulls up with its flank past the
+                    // middle of that box (Omsi.exe 0x7dac5e), where the pole stands - it
+                    // stood there for `PATIENCE` and then drove through it
+                    || car.bus.as_ref().is_some_and(|b| b.at_own_stop(o.id))
                     || parked
                         .iter()
                         .any(|p| (*p - o.center).length() < PARKED_NEAR)
@@ -840,7 +861,8 @@ impl TrafficSim {
             }
             let mut alt = st.clone();
             alt.nudge_to(to, ramp);
-            let way = |d: f32| alt.way_point(&self.net, d);
+            let way = alt.way(&self.net);
+            let way = |d: f32| way.point(d);
             let clear = first_contact(
                 &car.body, shape, poses, &way, road_z, st.speed, reach, near, false,
             )
@@ -867,7 +889,7 @@ impl TrafficSim {
 
 /// How far ahead a car looks for the scenery (m): its stopping distance at its comfortable
 /// braking, a second and a half more and a car's length, 10 to 60 m.
-fn scenery_reach(st: &AiState) -> f32 {
+pub(super) fn scenery_reach(st: &AiState) -> f32 {
     let v = st.speed.max(0.0);
     (v * v / (2.0 * st.decel.max(1.0)) + 1.5 * v + 8.0).clamp(10.0, 60.0)
 }

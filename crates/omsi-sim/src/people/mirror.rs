@@ -280,7 +280,8 @@ impl PeopleSim {
             return false;
         }
         let state = State::Idle;
-        let Some(i) = self.spawn_as(world, pose.pos, pose.heading, state, Some(ty)) else {
+        let Some(i) = self.spawn_dressed(world, pose.pos, pose.heading, state, Some(ty), true)
+        else {
             return false;
         };
         self.next_id -= 1;

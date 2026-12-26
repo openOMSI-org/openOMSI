@@ -22,13 +22,21 @@ fn the_fog_gather_skips_only_when_all_sixteen_rays_are_dark() {
     });
     assert!((edge - 0.082).abs() < 0.01, "{edge}");
     assert_eq!(tent((0.25, 0.25), &|_, _| 0.0), 0.0);
-    // the shader scans every one of the sixteen taps before it returns zero
+    // the shader's four filtered reads, each between four texels, see all sixteen
+    let mut seen = std::collections::BTreeSet::new();
+    for k in 0..4 {
+        let (cx, cy) = ((k & 1) * 2, (k >> 1) * 2);
+        seen.extend([(-1, -1), (0, -1), (-1, 0), (0, 0)].map(|(x, y)| (cx + x, cy + y)));
+    }
+    let all: std::collections::BTreeSet<_> = (0..16).map(|k| ((k & 3) - 1, (k >> 2) - 1)).collect();
+    assert_eq!(seen, all);
     let src = include_str!("../fog_lamps.wgsl");
     let gather = &src[src.find("fn gathered_air_light").unwrap()..];
     let scan = &gather[..gather.find("if (!lit)").unwrap()];
-    assert_eq!(scan.matches("for (var k = 0; k < 16;").count(), 1);
+    assert_eq!(scan.matches("for (var k = 0; k < 4;").count(), 1);
     assert!(
-        scan.contains("lit = lit || any(textureLoad(t_fog, clamp(base + o,"),
+        scan.contains("base + vec2<i32>(k & 1, k >> 1) * 2")
+            && scan.contains("lit = lit || any(textureSampleLevel(t_fog, s_light, at4, 0.0)"),
         "{scan}"
     );
     assert!(

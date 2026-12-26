@@ -29,6 +29,7 @@ impl ScheduleSim {
         };
         let mut steps: Vec<Step> = Vec::new();
         if let Some(track) = self.data.tracks.iter().find(|t| {
+            !t.entries.is_empty() &&    // a .ttr file without any entry is ignored.
             t.path
                 .file_stem()
                 .map(|s| s.to_string_lossy().eq_ignore_ascii_case(track_name))
@@ -216,6 +217,38 @@ impl ScheduleSim {
                 .collect(),
             complete,
         )
+    }
+
+    /// The lanes a trip is driven on, as far as the tiles have brought them: `trip_route` with
+    /// its gaps bridged, as the traffic's buses have theirs.
+    pub fn trip_way(
+        &self,
+        world: &dyn TimetableWorld,
+        traffic: &mut TrafficSim,
+        trip_name: &str,
+    ) -> Vec<usize> {
+        let Some(trip) = self.data.trips.iter().find(|x| x.is_named(trip_name)) else {
+            return Vec::new();
+        };
+        let (steps, _) = self.steps_of(trip_name, &trip_stations(trip));
+        add_twins(traffic, &steps);
+        let slots = self.slots(world, traffic, &steps, None);
+        let mut out = Vec::new();
+        for run in slots.split(|s| *s == Slot::Waiting) {
+            let lanes: Vec<usize> = run
+                .iter()
+                .filter_map(|s| {
+                    if let Slot::Lane(l) = s {
+                        Some(*l)
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            add_connectors(traffic, &lanes);
+            out.extend(bridge_gaps(&traffic.net, &lanes).0);
+        }
+        out
     }
 
     /// The lanes a trip runs on in `net` - the navigator's network of the whole map, which
@@ -436,5 +469,77 @@ impl ScheduleSim {
         log::info!(
             "check trips: {trips} trips on loaded lanes ({partial} not wholly loaded): {joints} joints, {linked} joined, {changes} lane changes, {gaps} gaps, {wrong} taken the wrong way round; {bad_length} lanes not as long as the file says"
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use omsi_timetable::{StnLink, StnLinkEntry, Track, TrackEntry, Trip};
+
+    /// Trip `T` from stop 101 to 102 on a map of tiles (0, 0) and (3, 4), the station link
+    /// between them over splines 7 and 8 of tile (3, 4), and `track` as its track `T.ttr`.
+    fn schedule_with(track: Vec<TrackEntry>) -> ScheduleSim {
+        let mut s = super::super::boards::tests::schedule();
+        s.tile_coords = vec![(0, 0), (3, 4)];
+        s.data.trips = vec![Trip {
+            name: "T".into(),
+            stations: vec![101, 102],
+            ..Default::default()
+        }];
+        let entry = |spline: f64| StnLinkEntry {
+            values: [spline, 0.0, 1.0, 40.0, 0.0, 0.0, 0.0],
+        };
+        s.data.stn_links = vec![StnLink {
+            length: 80.0,
+            from_id: 101,
+            to_id: 102,
+            entries: vec![entry(7.0), entry(8.0)],
+            ..Default::default()
+        }];
+        s.data.tracks = vec![Track {
+            path: "T.ttr".into(),
+            entries: track,
+        }];
+        s
+    }
+
+    /// A track file without any entry is no route: the trip goes by its station links.
+    #[test]
+    fn an_empty_track_falls_back_to_the_station_links() {
+        let s = schedule_with(Vec::new());
+        let (steps, is_track) = s.steps_of("T", &[101, 102]);
+        assert!(!is_track);
+        let key = |id| {
+            Some(LaneKey {
+                tile: (3, 4),
+                id,
+                path: 0,
+            })
+        };
+        assert_eq!(
+            steps.iter().map(|st| (st.key, st.leg)).collect::<Vec<_>>(),
+            vec![(key(7), 0), (key(8), 0)]
+        );
+    }
+
+    /// A track with entries is the trip's route, not its station links.
+    #[test]
+    fn a_track_with_entries_is_the_route() {
+        let s = schedule_with(vec![TrackEntry {
+            values: vec![42.0, 1.0, 0.0, 0.0, 55.0],
+        }]);
+        let (steps, is_track) = s.steps_of("T", &[101, 102]);
+        assert!(is_track);
+        assert_eq!(steps.len(), 1);
+        assert_eq!(
+            steps[0].key,
+            Some(LaneKey {
+                tile: (0, 0),
+                id: 42,
+                path: 1,
+            })
+        );
+        assert_eq!(steps[0].length, 55.0);
     }
 }

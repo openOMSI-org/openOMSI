@@ -1,5 +1,6 @@
 ; The installer's own texts (MUI2 brings its pages' texts in every language it lists).
 ; A language without a text here shows the English one.
+!pragma warning disable 6040
 
 LangString SEC_STARTMENU ${LANG_ENGLISH} "Start menu shortcut"
 LangString SEC_DESKTOP ${LANG_ENGLISH} "Desktop shortcut"

@@ -382,6 +382,7 @@ impl ScheduleSim {
     pub(super) fn find_twins(&mut self) {
         self.player_twins.clear();
         let mut twins = HashSet::new();
+        let mut stood_in = HashSet::new();
         let own = |s: &Self, i: usize| {
             s.is_player_tour(i)
                 && !s.lan_tours.iter().any(|t| {
@@ -404,10 +405,29 @@ impl ScheduleSim {
                     && self.runs(j)
                 {
                     twins.insert(j);
+                    stood_in.insert(p);
                 }
             }
         }
         self.player_twins = twins;
+        let mut driven = HashSet::new();
+        let mut add = |mine: Vec<usize>| {
+            let idle = !mine.iter().any(|&i| self.runs(i));
+            driven.extend(mine.into_iter().filter(|&i| {
+                (idle || !self.departures[i].yesterday) && !self.runs(i) && !stood_in.contains(&i)
+            }));
+        };
+        let all = || (0..self.departures.len()).filter(|&i| !self.departures[i].one_off);
+        add(all().filter(|&i| own(self, i)).collect());
+        for (line, tour) in &self.lan_tours {
+            add(all()
+                .filter(|&i| {
+                    let d = &self.departures[i];
+                    d.line.eq_ignore_ascii_case(line) && d.tour.eq_ignore_ascii_case(tour)
+                })
+                .collect());
+        }
+        self.off_day_driven = driven;
     }
 
     /// LAN play (host): the tours the other players drive now. A tour taken leaves the
@@ -420,6 +440,7 @@ impl ScheduleSim {
         let added: Vec<(String, String)> = tours.difference(&self.lan_tours).cloned().collect();
         let removed: Vec<(String, String)> = self.lan_tours.difference(&tours).cloned().collect();
         self.lan_tours = tours;
+        self.find_twins();
         // (a tour given up and taken again starts over)
         let mut kept = std::mem::take(&mut self.lan_progress);
         kept.0.retain(|_, (departure, _)| {

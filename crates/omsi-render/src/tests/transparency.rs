@@ -180,7 +180,7 @@ fn an_invisible_pane_hides_what_its_model_draws_behind_it_later() {
     };
     for (c, case) in behind_an_invisible_pane(blue, false, false) {
         assert!(
-            c[1] > 100 && c[2] < 40,
+            c[1] > 100 && c[2].saturating_sub(c[0]) < 40,
             "the blue layer showed through the invisible pane: {c:?}; {case}"
         );
     }
@@ -190,7 +190,7 @@ fn an_invisible_pane_hides_what_its_model_draws_behind_it_later() {
     };
     for (c, case) in behind_an_invisible_pane(red, true, false) {
         assert!(
-            c[1] > 100 && c[0] < 40,
+            c[1] > 100 && c[0].saturating_sub(c[2]) < 40,
             "the disc showed through the invisible cover: {c:?}; {case}"
         );
     }
@@ -220,7 +220,8 @@ fn an_invisible_cover_in_its_own_mesh_hides_the_sun_blind_and_not_the_street() {
     };
     for (c, case) in behind_an_invisible_pane(blind, true, true) {
         assert!(
-            c[1] > 100 && c[0] < 40,
+            // (against the blue: Enhanced's tone curve pales a bright green alike in both)
+            c[1] > 100 && c[0].saturating_sub(c[2]) < 40,
             "the sun blind or the clear colour showed through the cover: {c:?}; {case}"
         );
     }

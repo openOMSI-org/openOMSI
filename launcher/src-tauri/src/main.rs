@@ -17,6 +17,8 @@ mod discord;
 mod nvidia_dlss;
 mod protocol;
 mod service;
+mod webkit;
+mod webview2;
 
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
@@ -111,12 +113,20 @@ fn open_window(
     } else {
         profile
     };
+    // (wry's own defaults are replaced by these, so they are repeated)
+    let args = safe.then_some("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu --disable-gpu-compositing");
+    #[cfg(windows)]
+    {
+        let dir = (profile.clone()).or_else(|| app.path().app_local_data_dir().ok());
+        if let Some(env) = dir.and_then(|dir| webview2::environment(&dir, args)) {
+            builder = builder.with_environment(env);
+        }
+    }
     if let Some(dir) = profile {
         builder = builder.data_directory(dir);
     }
-    if safe {
-        // (wry's own defaults are replaced by these, so they are repeated)
-        builder = builder.additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu --disable-gpu-compositing");
+    if let Some(args) = args {
+        builder = builder.additional_browser_args(args);
     }
     builder
         .title("openOMSI")
@@ -147,13 +157,15 @@ fn open_window(
 
 /// The web view cannot show the launcher: said in the log, then the launcher ends with
 /// `code`. Started by the game (`OPENOMSI_BIN`), the game reads the code and tells the
-/// player; started on its own, it starts the game program with the reason, which does the
-/// same (and offers the game's own menu) - nobody is left with a program that ended silently.
+/// player; started on its own, or as a later try of `webkit::watch_first_frame` (whose game no
+/// longer waits for it), it starts the game program with the reason, which does the same (and
+/// offers the game's own menu) - nobody is left with a program that ended silently.
 fn webview_failed(code: i32, why: &str) -> ! {
     use omsi_launcher_lib::launcher_exit::FAILED_ENV;
     omsi_launcher_lib::log_to_file(&format!("the launcher's window could not open: {why}"));
     eprintln!("the launcher's window could not open: {why}");
-    if std::env::var_os("OPENOMSI_BIN").is_none() && std::env::var_os(FAILED_ENV).is_none() {
+    let game_waits = std::env::var_os("OPENOMSI_BIN").is_some() && !env_on(RETRY_ENV);
+    if !game_waits && std::env::var_os(FAILED_ENV).is_none() {
         if let Some(game) = game_program() {
             omsi_launcher_lib::log_to_file(&format!("handing over to {}", game.display()));
             let _ = std::process::Command::new(&game)
@@ -175,26 +187,15 @@ fn game_program() -> Option<std::path::PathBuf> {
     game.is_file().then_some(game)
 }
 
-/// Linux: WebKitGTK's DMA-BUF renderer draws nothing on a number of drivers and
-/// compositors (#2713: an empty launcher window on Zorin OS, the first release with this
-/// launcher being 0.2.35), not only on NVIDIA's, where the Tauri fork already turns it off.
-/// The shared-memory path costs a launcher page nothing noticeable, so it is the default;
-/// `WEBKIT_DISABLE_DMABUF_RENDERER=0` brings DMA-BUF back. `OPENOMSI_WEBVIEW_SAFE=1` also
-/// turns WebKit's accelerated compositing off, for a window still blank with that.
-fn webkit_defaults() {
-    if !cfg!(target_os = "linux") {
-        return;
-    }
-    let set = |k: &str| {
-        if std::env::var_os(k).is_none() {
-            // SAFETY: called first thing in main, before any other thread exists
-            unsafe { std::env::set_var(k, "1") };
-        }
-    };
-    set("WEBKIT_DISABLE_DMABUF_RENDERER");
-    if std::env::var_os("OPENOMSI_WEBVIEW_SAFE").is_some_and(|v| !v.is_empty() && v != "0") {
-        set("WEBKIT_DISABLE_COMPOSITING_MODE");
-    }
+/// The page drew its first frame (`page_ready`, from `ui/js/app.js`).
+pub(crate) static PAGE_READY: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Set on a launcher started again by `webkit::watch_first_frame`.
+const RETRY_ENV: &str = "OPENOMSI_WEBVIEW_RETRY";
+
+fn env_on(k: &str) -> bool {
+    std::env::var_os(k).is_some_and(|v| !v.is_empty() && v != "0")
 }
 
 /// What a report needs to tell why the window stayed away, into the log once per start.
@@ -271,7 +272,6 @@ fn check_webview2() {
 }
 
 fn main() {
-    webkit_defaults();
     // A panic ends the launcher with code 101, and on Windows it has no console to say why:
     // the start guard only saw "ended on an error before its first frames" (#2574). Its
     // message and place go into launcher.log, which the support package carries.
@@ -297,6 +297,8 @@ fn main() {
         default_hook(info);
     }));
     omsi_cfg::migrate_legacy_data_dir();
+    // (after the move: `webkit::defaults` reads the data folder, which makes it)
+    webkit::defaults();
     omsi_launcher_lib::adopt_own_inputs();
     let args: Vec<String> = std::env::args().collect();
     // (the terminal commands of the old launcher binary work here too)
@@ -346,6 +348,7 @@ fn main() {
                 let _ = window.set_icon(icon);
             }
             remember_screen(&window.as_ref().window());
+            webkit::watch_first_frame();
             commands::start_watch(app.handle().clone());
             if !selftest() {
                 discord::start();
