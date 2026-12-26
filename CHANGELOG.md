@@ -67,6 +67,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   lines, by the length of your bus and by how hard it should be: 121 to 124 for 10 to 12 m and double
   deckers, 151 to 154 for 15 m, 181 to 184 for 18 m; the last figure is easy, medium, hard or old town.
   Line 100 is a calm tour of the city centre.
+  At its terminus the buses wait in a lane of their own, and there is more to see: a big wheel by the
+  lake, wind turbines, solar panels, hot-air balloons, a bus wash and a 4.2 m height gate.
 - **An openOMSI livery for the buses of OMSI 2**: *openOMSI Test Bus*, white and graphite, for every
   MAN SD200, SD202, NL202 and NG272, and for the Citaro Facelift mods (`GPM_MB_Citaro_Facelift` and
   the 12 m `MB_O530_Facelift`) of players who have them. On the NL202 and NG272 the display becomes a
@@ -617,11 +619,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
-- **Snow on the whole bus**: in a snowfall the flakes settle at the same pace on all the windows, the
-  doors, the vent windows and, outside Vanilla, the body, on both sections of an articulated bus and
-  on the traffic. Before, some windows went opaque within seconds while the rear section and the
-  doors showed only drops or nothing. You can still see through the snowy windows; the wipers clear
-  the windscreen as before.
+- **Buses without a depot file no longer get the test track's**: on every other map too, such a bus in
+  the traffic showed *Service trip*, the sign of *openOMSI Test Track*, and your own started with that
+  depot. Now only a map that names the depot gives it to a bus by itself; it stays in the list to choose.
 - **A new content folder keeps your keys and your wheel**: after choosing a *Content folder* in the
   launcher's Setup, the keys, the game controllers and the controls profiles seemed to be gone. The
   new folder now starts with those you had set before you chose a content folder.
@@ -655,6 +655,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   out through the side of the bus ([#4979](https://github.com/openOMSI-org/openOMSI/issues/4979)).
 - **Clean wiper blades in the rain**: the drops on the glass before a wiper no longer show as white
   specks on the black blade, and the edge of the wiped field is smooth instead of stepped.
+- **Snow on the whole bus**: in a snowfall the flakes settle at the same pace on all the windows, the
+  doors, the vent windows and, outside Vanilla, the body, on both sections of an articulated bus and
+  on the traffic. Before, some windows went opaque within seconds while the rear section and the
+  doors showed only drops or nothing. You can still see through the snowy windows; the wipers clear
+  the windscreen as before.
 - **Frosted and misted windows without squares**: the ice on a cold bus's windows grows as feathers,
   with the view blurred behind it, instead of square grains and stepped bands where the wipers pass.
   The drops running down a misted windscreen draw straight, unbroken tracks.
