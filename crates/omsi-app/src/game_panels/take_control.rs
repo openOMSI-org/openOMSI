@@ -11,7 +11,7 @@ pub(crate) fn panel(name: &str, follow: Option<Element>, pal: Palette) -> Panel 
         0.0,
         0.0,
         380.0,
-        if follow.is_some() { 290 } else { 236 },
+        236,
         pal,
         [
             title(&omsi_ui::tr("Take control of this bus?")),
