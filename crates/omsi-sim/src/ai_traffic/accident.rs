@@ -521,6 +521,7 @@ impl TrafficSim {
             blinker: 3,
             brake: true,
             lights: night,
+            high_beam: false,
             at_station: 0,
             at_station_side: 0.0,
             priority_warning: false,

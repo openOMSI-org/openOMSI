@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **AI bus drivers can flash their headlights** at you and at each other as you meet (off by default),
+  beside the wave of the hand that was there already.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.

@@ -1530,6 +1530,7 @@ fn drive_remote(rv: &mut RemoteVehicle, pose: &Pose, dt: f32, exact: bool, every
         blinker: pose.blinker as i32,
         brake: pose.flags & omsi_net::FLAG_BRAKE != 0 || pose.brake > 0.1,
         lights: pose.head >= 2,
+        high_beam: false,
         at_station: if doors_open { 1 } else { -1 },
         // Their stop's side is not on the wire: their doors are pinned to the openings
         // they send (see `doors` above), so which side the player's own script opened is

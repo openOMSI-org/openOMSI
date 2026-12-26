@@ -4056,3 +4056,5 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "情報バー、次の停留所、フレームレート、ナビゲーターを好きな場所に移動し、大きさを変えます"
 "Drag a panel to move it, pull its corner to resize it": "パネルをドラッグして移動、角を引いて大きさを変更"
 "Backspace: everything back in its place. Esc: done": "Backspace：すべて元の位置に戻す。Esc：完了"
+"AI bus drivers flash their headlights": "AI バスの運転士がパッシングする"
+"Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does": "時刻表のバスの運転士が、すれ違うときにあなたや互いにハイビームで合図します。全員がするわけではありません"

@@ -112,6 +112,8 @@ pub struct AiFrame {
     pub blinker: i32,
     pub brake: bool,
     pub lights: bool,
+    /// `AI_Light` 2, which the scripts take for the high beam.
+    pub high_beam: bool,
     /// `AI_Scheduled_AtStation` as OMSI hands it to the script: 1 = standing at a stop, open
     /// the doors; -1 = time to go, close them (the script answers with 0 once they are
     /// shut); 0 = not at a stop (a script still closing its doors is told -1 until it
