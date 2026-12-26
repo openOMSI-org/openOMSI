@@ -237,16 +237,16 @@ fn main() {
     let (mut ticks, host_bytes) = host.join().expect("host");
     all.latency_us.sort_unstable();
     ticks.sort_unstable();
-    // (of players more than 650 m apart the host passes on one state in five)
+    // (of players more than 2 km apart the host passes on one state in five)
     let pairs = n * n.saturating_sub(1);
     let near = (0..n)
         .flat_map(|i| (0..n).map(move |j| i.abs_diff(j)))
-        .filter(|d| *d > 0 && *d as f64 * apart <= 650.0)
+        .filter(|d| *d > 0 && *d as f64 * apart <= 2000.0)
         .count();
     let expected = 20.0 * measured * (near as f64 + (pairs - near) as f64 / 5.0);
     let l = &all.latency_us;
     println!(
-        "players {n}, {measured:.0} s, {vars} variables a bus, {apart} m apart ({near} of {pairs} pairs within 650 m), names {} bytes",
+        "players {n}, {measured:.0} s, {vars} variables a bus, {apart} m apart ({near} of {pairs} pairs within 2 km), names {} bytes",
         names.1.len()
     );
     println!(

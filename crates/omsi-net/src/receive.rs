@@ -375,8 +375,8 @@ impl LanSession {
 }
 
 /// How long a host that waits for its step (`LanSession::sleep`) keeps the first datagram to
-/// come: passed on at once, each of 64 players' states left alone, in 63 datagrams.
-const GATHER: Duration = Duration::from_millis(1);
+/// come: at 1 ms, 64 players' states left in half-empty bundles and the slowest came later.
+const GATHER: Duration = Duration::from_millis(5);
 
 /// Waits for a datagram on `socket`: false when none came until a millisecond before `until`
 /// (the rest is slept), and anywhere but on Unix, whose `poll` wakes on time.
