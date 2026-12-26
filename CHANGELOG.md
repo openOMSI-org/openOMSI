@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **AMD FSR 4 upscaling** (experimental, Windows, Radeon RX 6000 and newer and some Ryzen AI chips):
+  *Settings → Graphics → Upscaling* now offers *AMD FSR 4* beside *AMD FSR 3*, on DirectX 12 and
+  Vulkan. FSR 4 looks better, FSR 3 is faster. The frame rate's corner names the one that runs. On
+  these cards *AMD FSR 3* could already start FSR 4 without saying so; it is now always FSR 3, so
+  choose *AMD FSR 4* to keep that picture.
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
   also for everybody who played before. When a drive falls under it, the game lowers the costly
   graphics for that drive, says so, and raises them again when there is room. It keeps only what

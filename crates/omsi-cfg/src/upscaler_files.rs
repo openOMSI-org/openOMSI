@@ -12,11 +12,11 @@ const DLSS: [&str; 4] = [
     "sl.dlss.dll",
     "nvngx_dlss.dll",
 ];
-const FSR3_DX12: [&str; 2] = [
+const FSR_DX12: [&str; 2] = [
     "amd_fidelityfx_loader_dx12.dll",
     "amd_fidelityfx_upscaler_dx12.dll",
 ];
-const FSR3_VULKAN: [&str; 2] = [
+const FSR_VULKAN: [&str; 2] = [
     "amd_fidelityfx_loader_vk.dll",
     "amd_fidelityfx_upscaler_vk.dll",
 ];
@@ -53,8 +53,8 @@ pub fn program_dir() -> PathBuf {
 pub fn files(upscaler: &str, api: Api) -> &'static [&'static str] {
     match (upscaler, api) {
         ("dlss", _) => &DLSS,
-        ("fsr3", Api::Dx12) => &FSR3_DX12,
-        ("fsr3", Api::Vulkan) => &FSR3_VULKAN,
+        ("fsr3" | "fsr4", Api::Dx12) => &FSR_DX12,
+        ("fsr3" | "fsr4", Api::Vulkan) => &FSR_VULKAN,
         _ => &[],
     }
 }
@@ -85,6 +85,33 @@ pub fn rtx_present() -> bool {
         adapters()
             .iter()
             .any(|(vendor, name)| rtx_candidate(*vendor, name))
+    })
+}
+
+/// The launcher's preliminary check for FSR 4, by the cards AMD lists: RX 6000 and newer, and the
+/// Ryzen AI chips' Radeon 880M, 890M and 8000S. AMD's runtime decides when the game starts, and
+/// runs FSR 3 where it cannot.
+pub fn fsr4_candidate(vendor: u32, name: &str) -> bool {
+    let name = name.to_ascii_uppercase();
+    let rx = name.split_whitespace().any(|w| w == "RX");
+    vendor == 0x1002
+        && name.split_whitespace().any(|word| {
+            let digits = word.trim_end_matches(|c: char| !c.is_ascii_digit());
+            let suffix = &word[digits.len()..];
+            digits.parse::<u32>().is_ok_and(|n| {
+                (rx && n >= 6000)
+                    || (suffix == "S" && (8000..9000).contains(&n))
+                    || (suffix == "M" && (880..900).contains(&n))
+            })
+        })
+}
+
+pub fn fsr4_present() -> bool {
+    static FSR4: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *FSR4.get_or_init(|| {
+        adapters()
+            .iter()
+            .any(|(vendor, name)| fsr4_candidate(*vendor, name))
     })
 }
 
@@ -127,13 +154,13 @@ pub fn metalfx_present() -> bool {
 }
 
 pub fn available(dir: &Path) -> Vec<&'static str> {
-    offered(dir, cfg!(windows), metalfx_present())
+    offered(dir, cfg!(windows), metalfx_present(), fsr4_present())
 }
 
-fn offered(dir: &Path, windows: bool, metalfx: bool) -> Vec<&'static str> {
-    let files = ["dlss", "fsr3"]
+fn offered(dir: &Path, windows: bool, metalfx: bool, fsr4: bool) -> Vec<&'static str> {
+    let files = ["dlss", "fsr4", "fsr3"]
         .into_iter()
-        .filter(|u| windows && present(dir, u));
+        .filter(|u| windows && present(dir, u) && (fsr4 || *u != "fsr4"));
     files.chain(metalfx.then_some("metalfx")).collect()
 }
 
@@ -148,6 +175,7 @@ pub fn label(upscaler: &str) -> &'static str {
     match upscaler {
         "dlss" => "NVIDIA DLSS (experimental)",
         "metalfx" => "Apple MetalFX (experimental)",
+        "fsr4" => "AMD FSR 4 (experimental)",
         _ => "AMD FSR 3 (experimental)",
     }
 }
@@ -181,7 +209,7 @@ pub fn quality_word(s: &str) -> &'static str {
     }
 }
 
-/// The graphics interface to ask for first with DLSS or FSR 3: Vulkan where that is the choice
+/// The graphics interface to ask for first with DLSS or FSR: Vulkan where that is the choice
 /// and the upscaler's DLLs for it are in `dir`, else DirectX 12.
 pub fn first_api(chosen: &str, upscaler: &str, dir: &Path) -> &'static str {
     let vulkan = missing(dir, upscaler, Api::Vulkan).is_empty();
@@ -203,7 +231,7 @@ pub fn menu_help(offered: bool) -> &'static str {
     } else if cfg!(target_os = "macos") {
         "Standard Catmull-Rom or AMD FSR 1 change at once; Apple MetalFX takes the place of the anti-aliasing and the render scale, from the next start"
     } else {
-        "Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start"
+        "Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 / 4 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start. FSR 4 looks better, FSR 3 is faster"
     }
 }
 
@@ -298,7 +326,7 @@ pub fn frame_generation_menu(choices: &[&str]) -> Vec<(&'static str, &'static st
 /// The Frame generation row's help text, as the in-game menu shows it.
 pub fn frame_generation_help() -> &'static str {
     if cfg!(windows) {
-        "AMD FSR 3 requires DLSS or FSR 3 upscaling; NVIDIA DLSS frame generation requires DLSS upscaling. Both require DirectX 12 and the vendor runtime; supported cards and multipliers are checked by that runtime"
+        "AMD FSR 3 requires DLSS or FSR 3 / 4 upscaling; NVIDIA DLSS frame generation requires DLSS upscaling. Both require DirectX 12 and the vendor runtime; supported cards and multipliers are checked by that runtime"
     } else {
         "Shows a generated frame between every two drawn ones: smoother motion for a little more input lag. Needs Apple MetalFX upscaling and works best from 30 drawn frames a second; with V-sync the game draws half the display's rate"
     }
@@ -344,16 +372,19 @@ mod tests {
     #[test]
     fn an_upscaler_needs_all_of_its_files() {
         let dir = scratch("all");
-        assert_eq!(missing(&dir, "fsr3", Api::Dx12), FSR3_DX12);
-        assert!(offered(&dir, true, false).is_empty());
-        std::fs::write(dir.join(FSR3_DX12[0]), b"").unwrap();
-        assert_eq!(missing(&dir, "fsr3", Api::Dx12), [FSR3_DX12[1]]);
-        assert!(offered(&dir, true, false).is_empty());
-        std::fs::write(dir.join(FSR3_DX12[1]), b"").unwrap();
+        assert_eq!(missing(&dir, "fsr3", Api::Dx12), FSR_DX12);
+        assert!(offered(&dir, true, false, false).is_empty());
+        std::fs::write(dir.join(FSR_DX12[0]), b"").unwrap();
+        assert_eq!(missing(&dir, "fsr3", Api::Dx12), [FSR_DX12[1]]);
+        assert!(offered(&dir, true, false, false).is_empty());
+        std::fs::write(dir.join(FSR_DX12[1]), b"").unwrap();
         assert!(missing(&dir, "fsr3", Api::Dx12).is_empty());
-        assert_eq!(missing(&dir, "fsr3", Api::Vulkan), FSR3_VULKAN);
-        assert_eq!(offered(&dir, true, false), ["fsr3"]);
-        assert!(offered(&dir, false, false).is_empty(), "Windows only");
+        assert_eq!(missing(&dir, "fsr3", Api::Vulkan), FSR_VULKAN);
+        assert_eq!(offered(&dir, true, false, false), ["fsr3"]);
+        assert!(
+            offered(&dir, false, false, false).is_empty(),
+            "Windows only"
+        );
         assert_eq!(missing(&dir, "dlss", Api::Vulkan), DLSS);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -361,11 +392,46 @@ mod tests {
     #[test]
     fn fsr3_on_vulkan_alone() {
         let dir = scratch("vk");
-        for f in FSR3_VULKAN {
+        for f in FSR_VULKAN {
             std::fs::write(dir.join(f), b"").unwrap();
         }
-        assert_eq!(offered(&dir, true, false), ["fsr3"]);
+        assert_eq!(offered(&dir, true, false, false), ["fsr3"]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn fsr4_is_offered_beside_fsr3_on_the_cards_that_run_it() {
+        let dir = scratch("fsr4");
+        assert!(offered(&dir, true, false, true).is_empty(), "no DLL");
+        for f in FSR_DX12 {
+            std::fs::write(dir.join(f), b"").unwrap();
+        }
+        assert_eq!(offered(&dir, true, false, true), ["fsr4", "fsr3"]);
+        assert!(offered(&dir, false, false, true).is_empty(), "Windows only");
+        assert_eq!(first_api("auto", "fsr4", &dir), "dx12");
+        assert_eq!(label("fsr4"), "AMD FSR 4 (experimental)");
+        let _ = std::fs::remove_dir_all(&dir);
+        for name in [
+            "AMD Radeon RX 7900 XT",
+            "AMD Radeon RX 6500 XT",
+            "AMD Radeon RX 6800M",
+            "AMD Radeon RX 7700S",
+            "AMD Radeon RX 9060 XT",
+            "AMD Radeon(TM) 890M Graphics",
+            "AMD Radeon(TM) 8060S Graphics",
+        ] {
+            assert!(fsr4_candidate(0x1002, name), "{name}");
+        }
+        for name in [
+            "AMD Radeon RX 5700 XT",
+            "Radeon RX 580 Series",
+            "AMD Radeon HD 7970",
+            "AMD Radeon(TM) Graphics",
+            "AMD Radeon 780M Graphics",
+        ] {
+            assert!(!fsr4_candidate(0x1002, name), "{name}");
+        }
+        assert!(!fsr4_candidate(0x10de, "NVIDIA GeForce RTX 5080"));
     }
 
     #[test]
@@ -374,7 +440,7 @@ mod tests {
         for file in ["libxess.dll", "libxess_fg.dll", "libxell.dll"] {
             std::fs::write(dir.join(file), b"").unwrap();
         }
-        assert!(offered(&dir, true, false).is_empty());
+        assert!(offered(&dir, true, false, false).is_empty());
         assert_eq!(frame_generation_word("xess"), "off");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -382,11 +448,11 @@ mod tests {
     #[test]
     fn dlss_is_offered_with_its_runtime_on_windows() {
         let dir = scratch("rtx");
-        for f in DLSS.iter().chain(&FSR3_DX12) {
+        for f in DLSS.iter().chain(&FSR_DX12) {
             std::fs::write(dir.join(f), b"").unwrap();
         }
-        assert_eq!(offered(&dir, true, false), ["dlss", "fsr3"]);
-        assert!(offered(&dir, false, false).is_empty());
+        assert_eq!(offered(&dir, true, false, false), ["dlss", "fsr3"]);
+        assert!(offered(&dir, false, false, false).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -395,14 +461,14 @@ mod tests {
     #[test]
     fn metalfx_needs_no_files_and_only_a_mac_has_it() {
         let dir = scratch("metalfx");
-        assert_eq!(offered(&dir, false, true), ["metalfx"]);
-        assert!(offered(&dir, false, false).is_empty());
-        for f in DLSS.iter().chain(&FSR3_DX12) {
+        assert_eq!(offered(&dir, false, true, false), ["metalfx"]);
+        assert!(offered(&dir, false, false, false).is_empty());
+        for f in DLSS.iter().chain(&FSR_DX12) {
             std::fs::write(dir.join(f), b"").unwrap();
         }
-        assert_eq!(offered(&dir, true, false), ["dlss", "fsr3"]);
+        assert_eq!(offered(&dir, true, false, false), ["dlss", "fsr3"]);
         assert_eq!(
-            offered(&dir, false, true),
+            offered(&dir, false, true, false),
             ["metalfx"],
             "the DLLs are of no use on a Mac"
         );
