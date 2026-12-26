@@ -118,11 +118,16 @@ impl TrafficSim {
     }
 
     /// The street traffic density now, 1 = the map's normal level, times the options' share
-    /// of random traffic and the player's time-of-day schedule.
+    /// of random traffic, the player's time-of-day schedule, the day's mood and the weather.
     pub fn street_density(&self) -> f32 {
         let player_factor =
             omsi_map::global::curve_at(&self.player_density_curve, self.hour()).clamp(0.0, 3.0);
-        self.street_density_map() * self.unsched_factor * player_factor
+        let day = if self.varied_days {
+            self.mood.traffic(self.wet)
+        } else {
+            1.0
+        };
+        self.street_density_map() * self.unsched_factor * player_factor * day
     }
 
     pub fn street_density_map(&self) -> f32 {
@@ -313,5 +318,33 @@ mod tests {
         assert!((sim.street_density() - 0.8).abs() < 0.001);
         sim.day_time = 21.0 * 3600.0;
         assert!((sim.street_density() - 0.4).abs() < 0.001);
+    }
+
+    #[test]
+    fn the_mood_and_rain_only_ever_thin_the_traffic_the_player_asked_for() {
+        let f = Fixture::new();
+        let mut sim = traffic(&f, crate::traffic::Network::default());
+        sim.density_curve = vec![(0.0, 1.0), (24.0, 1.0)];
+        let asked = sim.street_density();
+        println!("seed  dry    rain   (cars for 60 asked)");
+        let mut seen = std::collections::BTreeSet::new();
+        for seed in 1..=8 {
+            sim.mood = crate::day_mood::DayMood::from_seed(seed);
+            sim.varied_days = false;
+            sim.wet = true;
+            assert_eq!(sim.street_density(), asked, "the switch is off");
+            sim.varied_days = true;
+            sim.wet = false;
+            let dry = sim.street_density();
+            sim.wet = true;
+            let rain = sim.street_density();
+            println!("{seed:>4}  {:>4.0}  {:>5.0}", dry * 60.0, rain * 60.0);
+            assert!(rain < dry && dry <= asked, "{rain} {dry} {asked}");
+            seen.insert((dry * 60.0).round() as i32);
+        }
+        assert!(seen.len() > 1, "{seen:?}");
+        sim.set_lan_seed(7);
+        sim.wet = false;
+        assert_eq!(sim.street_density(), asked);
     }
 }

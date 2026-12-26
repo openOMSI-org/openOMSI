@@ -11,6 +11,7 @@
 use omsi_plugin::ui::{Align, Element, Kind, Panel, Rgba, RowAlign, UiState, Weight};
 use omsi_ui::theme::Palette;
 
+mod bus_tiles;
 mod dest_form;
 mod move_here;
 mod multiplayer;

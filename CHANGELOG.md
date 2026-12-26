@@ -10,6 +10,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **An empty map for trying vehicles out**: *openOMSI Test Area* is always in the list of maps. Flat
   ground, 18 km from edge to edge, without roads, traffic, passengers or a timetable (#712).
+- **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
+  also for everybody who played before. When a drive falls under it, the game lowers the costly
+  graphics for that drive, says so, and raises them again when there is room. It keeps only what
+  made the game faster: where the processor is the limit, the picture ends as you saved it. Your
+  settings, keys, wheels and graphics stay as they are; a game that keeps 30 fps draws as before. If
+  you had chosen *Off*, choose it once more to keep it. With *Lighten the picture when the card is
+  slow* off, nothing is lowered.
 - **Passengers knock on the door**: somebody who wants to get on and stands at the shut door of your
   bus knocks after 2 to 5 seconds, and at once when you pull away without them. How soon goes by the
   map's ticket pack (`whinge_prop`); it is silent there with 0, or with *Passenger voices* set to
@@ -25,6 +32,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the push of any other collision and visible damage on both, more on the one that was run into. Only
   the driver who ran into the other loses points for it. For 10 seconds after you appear or are moved
   to another place nobody can hit you.
+- **Quiet and busy days** (*Settings → Traffic*, off at first; *Set up my game* turns it on for
+  *Relaxed* and *Realistic*): each start of the game has a quieter or a busier day, and rain or snow
+  brings fewer cars and more people at the stops. There are never more cars than your traffic setting
+  asks for.
+- **Other passengers at each start**: the same people no longer wait at the same stops every time you
+  start the game.
 - **Set up my game**: the launcher measures your computer in a second, asks what matters most
   (beautiful, smooth, or a bit of both), what you drive with and how you like to drive, and chooses
   every setting. It shows the quality chosen and what changes, your next drive corrects it, and
@@ -133,12 +146,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   light that does not flash). Without either, or when no car can get there, the accident is
   cleared as before. In LAN play every player sees the car the host sends.
 - **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
-  or 60 fps; Off by default, and then nothing changes). Under the rate you chose, the game lowers
+  or 60 fps; 30 on computers, Off on phones). Under that rate, the game lowers
   the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light
   shadows, cloud shadows, fog, light glow, street light, ambient occlusion, cloud and rain quality,
   then the render scale - and raises them again, last step first, once the frame rate has had room
-  for three readings in a row (a step that the next reading takes back waits twice as long, up to
-  two minutes, so it does not flicker). Your saved settings are never changed; the next start
+  for three readings in a row (a step that the next readings take back waits twice as long, up to
+  two minutes, so it does not flicker). Up to three steps are tried together: unless they bring 5 %
+  more frames they go back, and stay so until the weather or the light changes. When the game waits
+  for the processor and not for the graphics card, only the mirrors are lowered. Your saved settings are never changed; the next start
   begins from them, and a setting you change in the menu starts the steps over from it. It
   pauses while *Optimise for my PC* measures.
 - **An articulated bus's rear section is a rigid body of its own**: it runs on its own wheels,
@@ -304,16 +319,29 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Work out the change yourself**: *Notes: work out the change* switches off the change due in the notes; the ticket asked for and the money paid stay. On by default (#3111).
 - **Wet road noise**: a volume of its own for the hiss of the tyres on a wet road, in *Sound* (#5189).
 - **AI bus drivers can greet you**: with *Gameplay → Traffic → AI bus drivers greet you*, drivers of
-  timetable buses coming the other way raise a hand to you as you meet; not every driver does. Off
-  by default (#1074).
+  timetable buses coming the other way raise a hand to you as you meet; not every driver does. They
+  greet each other the same way (#4651). Off by default (#1074).
 - **A volume for the passengers' voices**: *Sound → Passengers*, in the game and in the launcher (#4875).
 - **A dead zone per axis**: steering and each pedal of a wheel can have their own dead zone, in the game menu and the launcher (#1344).
 - **Head tracking**: the UDP port opentrack sends to can be changed, when another program needs 4242 (#5174).
 
 ### Fixes
 
+- **Clean wiper blades in the rain**: the drops on the glass before a wiper no longer show as white
+  specks on the black blade, and the edge of the wiped field is smooth instead of stepped.
+- **Frosted and misted windows without squares**: the ice on a cold bus's windows grows as feathers,
+  with the view blurred behind it, instead of square grains and stepped bands where the wipers pass.
+  The drops running down a misted windscreen draw straight, unbroken tracks.
 - **Change of driver during a run**: the comfort and ticket selling marks of the second driver's run
   no longer include the first driver's passengers.
+- **Phones and tablets: a drive is no longer lost when the system closes openOMSI in the background**:
+  the driver's kilometres, stops, tickets and hours are saved each time you leave the app. Coming
+  back goes on with the same drive, which still counts once.
+- **Phones and tablets: tutorials can be read by touch**: a tap on the right half of a page turns to
+  the next one, a tap on the left half goes back, and a tap on the page number folds it away. The
+  page stands in the middle, clear of the driving controls, with its whole text on most pages.
+- **Phones and tablets: the first start says how much space OMSI 2 takes**, and warns before you copy
+  it when the device has too little left.
 - **Stops stand where they are on the route map**: on a map put together from others, such as Berlin
   186, a stop could share its number with a sign elsewhere. The launcher's route map then drew it
   there, on the far side of the map
@@ -374,6 +402,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Optimise for my PC**: with V-sync on, a screen kept at 60 fps counts as on target. It could
   measure as 59.9, and the next start then lowered the view distance, the mirrors or the ray tracing
   for nothing.
+- **Phones: the whole bus shows in the launcher**: the sign with the line or *Free drive* no longer covers
+  the lower half of the previewed bus, and the buttons no longer cover its inside/outside switch.
 - **Mac, iPhone and iPad launcher**: a message such as *Your previous settings are back* leaves the
   screen after a few seconds instead of staying until something else changed.
 - **A bus preview can no longer change the map being driven**: on phones the launcher runs beside the
@@ -389,6 +419,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Your bus stays in small mirrors**: a bus whose model asks to be left out early when it is small
   (a large `[detail_factor]`) lost its whole body in mirrors that take little room on the screen,
   while its passengers stayed.
+- **Android: OpenGL starts on phones with a Mali chip**: its renderer could not be made on a
+  Mali-G52, so the drive that starts on OpenGL after one that closed by itself was back on Vulkan
+  (#5283).
 - **Paint and stickers on windows are lit at night** (Enhanced): a livery's paint over the glass was
   black in the dark beside the lit body.
 - **No dark band under the roof and along the walls inside buses** (Enhanced): where a bus's lining lies
@@ -456,6 +489,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the left stick click is the horn, Y held down the parking brake and the right stick click held down
   the headlights. What the buttons did before stays the same.
 - **Android: the Back key opens and closes the game menu**; it did nothing while driving.
+- **The bus's switches on a gamepad**: hold View (Share on a PlayStation pad) and the quick menu opens
+  with wipers, hazard lights, stop brake, kneeling, tickets, battery, engine and lights. The D-pad
+  chooses, A presses, B closes, and you keep driving meanwhile. The same page is in the quick menu
+  of the keyboard and mouse, and a controller button can now be set to open it.
 - **Linux and Mac: the D-pad of a gamepad works without setting it up**, for the indicators and the views.
 - **Two gamepads at once**: the triggers of the one you drive with count, also when another one lies
   beside it; they were ignored when the other one was connected first.

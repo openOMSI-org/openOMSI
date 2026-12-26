@@ -718,6 +718,7 @@ impl App {
         }
         let renderer = self.renderer.take().expect("renderer");
         let mut scene = renderer.new_scene();
+        applog::log_phone_memory("as the map starts to load", &renderer, &scene);
         self.session.envir = omsi_content::Envir::load(&self.args.root.join("envir.cfg")).ok();
         // the weather cycle: a first weather that suits the month, the others after it
         if crate::weather_cycle::is_cycle(self.args.weather.as_deref()) {
@@ -869,6 +870,7 @@ impl App {
                 self.started.elapsed().as_secs_f64(),
                 w.loaded_tiles().len()
             );
+            applog::log_phone_memory("with the map loaded", &renderer, &scene);
             self.begin_session_setup(event_loop, SessionEntry::Streamed(w, cam), renderer, scene);
             return false;
         };

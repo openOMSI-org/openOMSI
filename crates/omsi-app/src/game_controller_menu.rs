@@ -268,7 +268,7 @@ fn tuned(t: FfTune) -> Option<FfTune> {
 
 /// The family the gamepad's buttons are named for: the setting, else the first pad found,
 /// else Xbox (what most players hold).
-fn pad_kind(app: &App, connected: &[crate::controllers::Connected]) -> PadKind {
+pub(crate) fn pad_kind(app: &App, connected: &[crate::controllers::Connected]) -> PadKind {
     PadKind::from_setting(&app.settings.pad_type)
         .or_else(|| {
             connected

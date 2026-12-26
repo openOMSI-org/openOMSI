@@ -43,13 +43,15 @@ fn update_wetness_pixels(
     let uniform = (unwiped * 255.0).round() as u8;
     let uniform_alpha = encode_wetness(unwiped);
     let (mut first, mut last) = (SIZE, 0);
+    let soft = soften(spans, wet);
     let mut spans = spans.iter().peekable();
     for (y, pixels) in pixels.chunks_exact_mut(SIZE * 4).enumerate() {
         let mut alpha = [uniform_alpha; SIZE];
         while let Some(&(_, x0, x1)) = spans.next_if(|s| s.0 as usize == y) {
             let (x0, x1) = (x0 as usize, x1 as usize);
-            for (a, &w) in alpha[x0..x1].iter_mut().zip(&wet[y * SIZE + x0..]) {
-                *local |= w != unwiped;
+            let row = y * SIZE + x0..y * SIZE + x1;
+            *local |= wet[row.clone()].iter().any(|&w| w != unwiped);
+            for (a, &w) in alpha[x0..x1].iter_mut().zip(&soft[row]) {
                 *a = encode_wetness(w);
             }
         }
@@ -65,6 +67,25 @@ fn update_wetness_pixels(
         }
     }
     (first < SIZE).then(|| [0, first as u32, SIZE as u32, (last + 1 - first) as u32])
+}
+
+/// `wet` blended with its neighbours on the pane. A cell is two centimetres of a windscreen,
+/// and the wiped field's edge showed as a staircase of them.
+fn soften(spans: &[(u16, u16, u16)], wet: &[f32]) -> Vec<f32> {
+    // (NaN: no glass, with a row of it above and below)
+    let mut across = vec![f32::NAN; SIZE * (SIZE + 2)];
+    for &(y, x0, x1) in spans {
+        let (at, len) = (y as usize * SIZE + x0 as usize, (x1 - x0) as usize);
+        let row = &wet[at..at + len];
+        for (i, out) in across[at + SIZE..][..len].iter_mut().enumerate() {
+            let (left, right) = (row[i.saturating_sub(1)], row[(i + 1).min(len - 1)]);
+            *out = (left + right + 2.0 * row[i]) / 4.0;
+        }
+    }
+    let or = |w: f32, own: f32| if w.is_nan() { own } else { w };
+    let rows = across.iter().zip(&across[SIZE..]).zip(&across[2 * SIZE..]);
+    rows.map(|((&above, &own), &below)| (or(above, own) + or(below, own) + 2.0 * own) / 4.0)
+        .collect()
 }
 
 fn advance_wetness(wet: f32, rate: f32, dt: f32) -> f32 {

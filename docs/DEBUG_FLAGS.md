@@ -54,7 +54,7 @@ The list is kept in `crates/omsi-cfg/src/flags.rs`. A test there fails when the 
 | `OMSI_GRAPHICS` | `vanilla`, `vanilla_plus` or `enhanced`; default: the setting | Use another renderer for this run. |
 | `OMSI_ENHANCED` | flag | Enhanced graphics for this run. |
 | `OMSI_ENHANCED_PLUS` | flag | Enhanced with Real-Time Ray Tracing for this run. |
-| `OMSI_BACKEND` | `vulkan`, `dx12`, `metal`, `gl`, `angle` (Windows: also `dx11`, `d3d11`); default: the setting | The graphics API tried first. The launcher and Android set it at runtime. |
+| `OMSI_BACKEND` | `vulkan`, `dx12`, `metal`, `gl`, `angle` (Windows: also `dx11`, `d3d11`), `noop`; default: the setting | The graphics API tried first; `noop` runs without any graphics and leaves the pictures empty (tests). The launcher and Android set it at runtime. |
 | `OMSI_ADAPTER` | part of a card's name, any case; default: the graphics card, then the processor's graphics | The graphics cards whose name holds this text are tried first. |
 | `OMSI_PRESENT_MODE` | `fifo`, `fifo_relaxed`, `mailbox`, `immediate` or `auto`; default `auto` | How frames reach the screen. `fifo` is vsync. A mode the screen does not support falls back to `auto`. |
 | `OMSI_FSR1` | `1`, `true` or `on`; unset: off | Experimental FSR 1 spatial upscaling (EASU + RCAS) for scaled window views. Needs a restart. |
@@ -381,7 +381,7 @@ Hooks for automated tests, map checks and offscreen pictures. Most act only in a
 | `OMSI_AUTOPILOT` | number | Offscreen: the player's bus follows the lanes at this speed in km/h (finds where it falls through or leaves the road). |
 | `OMSI_DRIVE_PROFILE` | text | Offscreen: "t throttle brake [steer [km/h]]/..." piecewise constant pedals (crash/kerb tests); with a speed the throttle holds it. |
 | `OMSI_DRIVE_V0` | number | Offscreen: the bus's speed in km/h on the first frame. |
-| `OMSI_SEED` | number; default: random | Seed of the scripts' random numbers (repeat a session). |
+| `OMSI_SEED` | number; default: random | Seed of the session's random numbers: scripts, traffic, passengers, the day's mood (repeat a session). |
 | `OMSI_JOINT_ANGLE` | number | Degrees: the rear section of an articulated bus held at that angle. |
 | `OMSI_SPOT_SELECT` | number | Turn on spotlight n (headlight pictures). |
 | `OMSI_FLASHLIGHT` | flag | Offscreen: the player's flashlight is on (in the window it is Alt+F). |
@@ -509,6 +509,7 @@ Read only by `cargo test` and the examples, never by the game.
 | `OMSI_SUN_GLOW_SHOT` | text | Test only: a folder the sun glow tests write their pictures to (`cargo test -p omsi-render sun_glow -- --ignored`, with `OMSI_ROOT` for the stock pictures). |
 | `OMSI_TEST_CLIPS` | text | Test only: a folder of Rocketbox motion clips (`f_walk_neutral_01.fbx`, ...) for the clip test (`cargo test -p omsi-sim rocketbox_clips -- --ignored`, with `OMSI_TEST_AVATAR`). |
 | `OMSI_TEST_PACKAGE_MAP` | text | Test only: the global.cfg of a map that carries a package, for the launcher route map test (`cargo test -p omsi-launcher-model the_package_of_a_real_map_is_exported -- --ignored`). |
+| `OMSI_TEST_NEEDS_FRAME` | flag | Test only: the free content test fails where no graphics adapter can draw its picture, instead of leaving the picture out (set by the CI jobs). |
 | `OMSI_TEST_WINE_DIR` | text | Plugin demo test: folder holding omsi-plugin-host.exe for Wine. |
 | `OMSI_TEST_LEGACY_TROLLEY_DRIVE` | flag | Test only: set by the trolley test on the child process it starts to run itself with the realistic physics on. |
 | `OMSI_TEST_REUSE_RICH_SCENE_VARIANTS` | flag | Test only: share full-feature scene pipelines in the DX12 WARP pixel test; production builds ignore this flag. |

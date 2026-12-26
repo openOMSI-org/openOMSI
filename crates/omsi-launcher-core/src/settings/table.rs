@@ -509,7 +509,7 @@ pub(super) static SETTINGS: &[Setting] = &[
         |page| onoff(page_on(page, "gpu_texture_compression", true)),
     ),
     switch("ssao_cheap", false),
-    whole("min_fps", 0, 0, 240, |x| cut(x).clamp(0, 240)),
+    whole("min_fps", 30, 0, 240, |x| cut(x).clamp(0, 240)),
     word("cloud_quality", "high", cloud_quality),
     word("street_light", "off", street_light),
     word("light_mode", "auto", light_mode),
@@ -651,6 +651,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("ai_overtake_buses", false),
     // the drivers of timetable buses wave first (#1074)
     switch("ai_greet", false),
+    // each session its own busy or quiet day, and what rain and snow change
+    switch("ai_varied_days", false),
     // the AI drives on through a parked car standing in its lane, as Omsi.exe's does, for maps
     // with cars left in the lane where there is no way round (off: it stops behind it and
     // goes round it)
