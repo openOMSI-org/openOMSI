@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **AI cars join a road more boldly**: a car on a slip road or turning into a main road takes the gap
+  it has when the traffic behind can simply follow it, instead of stopping for a bus far away. Once in,
+  it speeds up briskly, and cars on the road no longer brake for one that joins well ahead of them.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.

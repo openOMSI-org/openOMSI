@@ -345,6 +345,12 @@ impl TrafficSim {
             at_stop,
         } = rival;
         let (st, me_id, l, m) = (&ap.car.state, ap.car.id, mt.l, mt.m);
+        // Where the two run into one lane, one that goes in well ahead is followed, and
+        // needs no more than that of the other either (see `joining`).
+        let (mine, other) = ((ap.i, l, mt.my_room), (j, m, theirs));
+        if mt.c.merge && (claimed || is_on) && !waits_short && self.follows_in(mine, other) {
+            return;
+        }
         if is_on && theirs <= 0.3 {
             // in the meeting place right now: unless this car is further in
             // already (then it is the other one that has to wait)
@@ -364,6 +370,9 @@ impl TrafficSim {
             return;
         }
         let o_prio = self.emergency.is_siren(o.id);
+        if mt.c.merge && !o_prio && self.joins_ahead(mine, other) {
+            return;
+        }
         // (see `too_close_to_pull_out`)
         if ap.jn.inside
             && !ap.committed

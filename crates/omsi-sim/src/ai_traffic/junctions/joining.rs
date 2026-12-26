@@ -1,0 +1,290 @@
+//! Running into a road from a slip road or a side road that gives way to it (#4975): the two
+//! ways do not cross, they become one. The driver on the road only has to be able to follow
+//! the one who joins without braking for it, so what counts is the room left behind it once
+//! it is in and how much slower it still is then - not a fixed number of seconds, which kept
+//! a car rolling at the road's own speed waiting for a bus far off.
+
+use super::*;
+
+/// Only a vehicle rolling at this speed or more (m/s) is followed in: behind one that stands
+/// or creeps at the joint the next one waits short of it, out of its way.
+const JOIN_SPEED: f32 = 2.0;
+/// A joining car is counted on to be at most this much faster at the joint than now (m/s):
+/// its way there may bend.
+const JOIN_GAIN: f32 = 3.0;
+/// Metres a driver who has joined pulls away briskly for, to get up to the road's speed.
+pub const JOIN_BRISK: f32 = 120.0;
+/// A vehicle on the road is counted on to come at this speed at least (m/s): one of a queue
+/// just moving off is about to be faster, and gets no car put in front of it for being slow.
+const ROAD_SPEED: f32 = 7.0;
+
+/// What a driver wants left behind the first of two at a joint: a time gap (s), and the
+/// braking (m/s²) the second may need to come down to the first one's speed.
+#[derive(Debug, Clone, Copy)]
+pub struct Spare {
+    headway: f32,
+    brake: f32,
+}
+
+/// The one who gives way and joins ahead of a vehicle on the road: comfortable for that one.
+pub const JOINING: Spare = Spare {
+    headway: 0.9,
+    brake: 1.5,
+};
+/// The one that follows the other in. Less than `JOINING`: nobody stops for a car which
+/// went in on the edge of that.
+pub const FOLLOWING: Spare = Spare {
+    headway: 0.5,
+    brake: 2.5,
+};
+
+/// The first of two on their way to a joint: metres from its front to where the two ways
+/// meet (negative once in there), speed, acceleration, seconds until it moves off, length.
+#[derive(Debug, Clone, Copy)]
+pub struct First {
+    pub room: f32,
+    pub speed: f32,
+    pub accel: f32,
+    pub wait: f32,
+    pub len: f32,
+}
+
+impl First {
+    fn new(c: &AiCar, room: f32) -> First {
+        let st = &c.state;
+        First {
+            room,
+            speed: st.speed,
+            accel: st.accel,
+            wait: if st.speed < 0.1 { st.reaction } else { 0.0 },
+            len: st.front + c.tail,
+        }
+    }
+
+    /// With the second one `room` metres before the joint at `speed` m/s: is there the room
+    /// `spare` asks for between the two when the first gets there?
+    pub fn leaves_room(&self, (room, speed): (f32, f32), spare: Spare) -> bool {
+        let t = time_to(self.room, self.speed, self.accel) + self.wait;
+        let at_joint = (self.speed.powi(2) + 2.0 * self.accel * self.room.max(0.0))
+            .sqrt()
+            .min(self.speed + JOIN_GAIN);
+        let gap = room - speed * t - self.room.min(0.0) - self.len;
+        let closing = (speed - at_joint).max(0.0);
+        gap > 2.0 + spare.headway * speed + closing * closing / (2.0 * spare.brake)
+    }
+}
+
+impl TrafficSim {
+    /// Does lane `a` run into the same lane as `b`, one of them giving way (no roundabout:
+    /// there the ring goes first, whatever the room)?
+    fn joins(&self, a: usize, b: usize) -> bool {
+        self.net.lanes[a].ring == self.net.lanes[b].ring
+            && self.net.must_yield(a, b) != self.net.must_yield(b, a)
+    }
+
+    /// Car `i`, `room` m before the joint on lane `l`, gives way to car `j` (`theirs` m
+    /// before it on lane `m`): may it go in ahead of it all the same?
+    pub(super) fn joins_ahead(
+        &self,
+        (i, l, room): (usize, usize, f32),
+        (j, m, theirs): (usize, usize, f32),
+    ) -> bool {
+        let speed = self.cars[j].state.speed;
+        speed > JOIN_SPEED
+            && self.joins(l, m)
+            && self.net.must_yield(l, m)
+            && First::new(&self.cars[i], room).leaves_room((theirs, speed.max(ROAD_SPEED)), JOINING)
+    }
+
+    /// Car `i`, `room` m before the joint on lane `l`: does car `j` (`theirs` m before it on
+    /// lane `m`), which has decided to go, go in so far ahead that this one simply follows?
+    pub(super) fn follows_in(
+        &self,
+        (i, l, room): (usize, usize, f32),
+        (j, m, theirs): (usize, usize, f32),
+    ) -> bool {
+        let o = &self.cars[j];
+        // (one that gives way and can still stop has not decided yet)
+        let decided = !self.net.must_yield(m, l) || !stops_before(o.state.speed, theirs);
+        decided
+            && o.state.speed > JOIN_SPEED
+            && !o.yielding
+            && !o.light_hold
+            && self.joins(l, m)
+            && First::new(o, theirs).leaves_room((room, self.cars[i].state.speed), FOLLOWING)
+    }
+
+    /// `lead`, or nearer, the car on a lane that runs into car `i`'s which this one follows
+    /// in (`follows_in`): it keeps behind it as if that one were in its own lane already.
+    pub(in crate::ai_traffic) fn joining_lead(
+        &self,
+        i: usize,
+        lead: LeadOf,
+        by_lane: &ByLane,
+    ) -> LeadOf {
+        let st = &self.cars[i].state;
+        if st.change.is_some() || self.cars[i].is_rail() {
+            return lead;
+        }
+        let mut best = lead;
+        let mut from = st.lane;
+        let mut before = self.net.lanes[from].length() - st.s;
+        for next in st.upcoming().take(2) {
+            if before > LOOK_AHEAD {
+                break;
+            }
+            for c in self.net.crossings[from].iter().filter(|c| c.merge) {
+                for &(j, s, _, foreign) in by_lane.get(&c.other).into_iter().flatten() {
+                    let o = &self.cars[j];
+                    if j == i || foreign || o.state.planned_next != Some(next) {
+                        continue;
+                    }
+                    let theirs = self.net.lanes[c.other].length() - s;
+                    let gap = before - theirs - o.tail - st.front;
+                    if gap < 0.0 || best.is_some_and(|(l, _)| l.gap <= gap) {
+                        continue;
+                    }
+                    let mine = (i, from, before - st.front);
+                    if o.reserved.contains(&c.other)
+                        && self.follows_in(mine, (j, c.other, theirs - o.state.front))
+                    {
+                        let (speed, acc) = (o.state.speed, o.state.acc);
+                        best = Some((Lead { gap, speed, acc }, Some(j)));
+                    }
+                }
+            }
+            before += self.net.lanes[next].length();
+            from = next;
+        }
+        best
+    }
+
+    /// Car `i` goes into junction `jn`: where its way runs into one it gives way to, it
+    /// pulls away briskly until it is some way down that road (`AiState::brisk_until`).
+    pub(super) fn joins_briskly(&mut self, i: usize, jn: &Junction) {
+        let joint = jn.lanes.iter().find(|&&(l, _)| {
+            self.net.crossings[l]
+                .iter()
+                .any(|c| c.merge && self.joins(l, c.other) && self.net.must_yield(l, c.other))
+        });
+        if let Some(&(l, d)) = joint {
+            let st = &mut self.cars[i].state;
+            st.brisk_until = st.odometer + d + self.net.lanes[l].length() + JOIN_BRISK;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ai_traffic::scenario_tests::{Fixture, add_car, street, traffic};
+    use crate::traffic::{LaneBuilder, LaneKey};
+
+    /// A main road north (lanes 0, the junction's 1, 2) and a slip road beside it (3), which
+    /// runs into it over 40 m (4), `[rule]` priorities as the stock maps set them.
+    fn slip_road() -> Network {
+        let object = |mut lane: crate::traffic::Lane, path: u16, priority: f32| {
+            lane.source = 2;
+            lane.priority = priority;
+            lane.key = Some(LaneKey {
+                tile: (0, 0),
+                id: 3,
+                path,
+            });
+            lane
+        };
+        let slip = vec![DVec3::new(5.0, 170.0, 0.0), DVec3::new(0.0, 210.0, 0.0)];
+        let slip = LaneBuilder::polyline(slip, LaneKind::Street, 3.0);
+        let mut net = Network {
+            lanes: vec![
+                street(DVec3::ZERO, 0.0, 170.0),
+                object(street(DVec3::new(0.0, 170.0, 0.0), 0.0, 40.0), 0, 192.0),
+                street(DVec3::new(0.0, 210.0, 0.0), 0.0, 300.0),
+                street(DVec3::new(5.0, 70.0, 0.0), 0.0, 100.0),
+                object(slip, 1, 64.0),
+            ],
+            ..Default::default()
+        };
+        net.link(1.5);
+        net
+    }
+
+    /// A car on the slip road and one on the main road `behind` m behind it, both at the
+    /// road's speed: (did the slip road's go in first, its slowest speed on the way, the
+    /// main road's hardest braking).
+    fn joining(behind: f32) -> (bool, f32, f32) {
+        let f = Fixture::new();
+        let mut t = traffic(&f, slip_road());
+        assert!(t.net.crossings[4].iter().any(|c| c.other == 1 && c.merge));
+        let side = add_car(&mut t, &f, 3, 60.0, 0x61, Some(12.0));
+        let main = add_car(&mut t, &f, 0, 130.0 - behind, 0x62, Some(12.0));
+        let (mut first, mut slowest, mut hardest) = (None, f32::MAX, 0.0f32);
+        for _ in 0..400 {
+            t.tick(0.05, None);
+            for c in &t.cars {
+                if c.state.lane == 2 && first.is_none() {
+                    first = Some(c.id);
+                }
+                if c.id == side && c.state.lane != 2 {
+                    slowest = slowest.min(c.state.speed);
+                } else if c.id == main {
+                    hardest = hardest.min(c.state.acc);
+                }
+            }
+        }
+        (first == Some(side), slowest, hardest)
+    }
+
+    #[test]
+    fn a_car_at_speed_joins_ahead_of_one_with_room_behind_it() {
+        let (first, slowest, hardest) = joining(45.0);
+        assert!(first, "the slip road's car waited for one 45 m behind it");
+        assert!(slowest > 7.0, "it slowed down to {slowest:.1} m/s");
+        assert!(hardest > -2.5, "the road's car braked at {hardest:.1} m/s²");
+    }
+
+    #[test]
+    fn a_car_does_not_join_beside_one_on_the_road() {
+        let (first, _, hardest) = joining(0.0);
+        assert!(!first, "the slip road's car went in beside the road's");
+        assert!(hardest > -2.5, "the road's car braked at {hardest:.1} m/s²");
+    }
+
+    fn rolling(room: f32, speed: f32) -> First {
+        First {
+            room,
+            speed,
+            accel: 1.5,
+            wait: if speed < 0.1 { 0.8 } else { 0.0 },
+            len: 4.5,
+        }
+    }
+
+    #[test]
+    fn a_car_at_the_roads_speed_needs_little_room() {
+        // 20 m before the joint at 45 km/h, the road's car 50 m before it at 50 km/h
+        assert!(rolling(20.0, 12.5).leaves_room((50.0, 14.0), JOINING));
+        // side by side there is none
+        assert!(!rolling(20.0, 12.5).leaves_room((22.0, 14.0), JOINING));
+    }
+
+    #[test]
+    fn a_car_from_a_standstill_waits_for_a_fast_one_but_not_for_one_far_off() {
+        assert!(!rolling(3.0, 0.0).leaves_room((50.0, 14.0), JOINING));
+        assert!(rolling(3.0, 0.0).leaves_room((130.0, 14.0), JOINING));
+    }
+
+    #[test]
+    fn whoever_let_one_in_goes_on_following_it() {
+        // whatever room the joining driver takes is enough for the one behind
+        for v in [0.0, 5.0, 12.0] {
+            for theirs in 5..150 {
+                let second = (theirs as f32, 13.0);
+                let first = rolling(10.0, v);
+                assert!(
+                    !first.leaves_room(second, JOINING) || first.leaves_room(second, FOLLOWING)
+                );
+            }
+        }
+    }
+}

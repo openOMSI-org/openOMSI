@@ -59,8 +59,10 @@ pub(super) type Body = Option<(f32, f32)>;
 impl TrafficSim {
     /// What car `i` keeps behind out of courtesy, if nearer than `lead`: an AI bus pulling
     /// out of its bay where the map's laws say so (`let_ai_bus_out`), a car waiting to move
-    /// over into its lane (`let_merger_in`).
+    /// over into its lane (`let_merger_in`) - or, no courtesy, one joining its road ahead of
+    /// it (`joining_lead`).
     pub(super) fn courtesy_lead(&mut self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
+        let lead = self.joining_lead(i, lead, by_lane);
         let lead = self.let_ai_bus_out(i, lead, by_lane);
         self.let_merger_in(i, lead, by_lane)
     }

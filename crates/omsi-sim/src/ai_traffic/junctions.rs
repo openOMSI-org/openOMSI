@@ -19,6 +19,7 @@ pub const COURTESY_SPEED: f32 = 6.0;
 
 mod courtesy;
 mod crossings;
+pub mod joining;
 use courtesy::{is_long_waiter, long_waiter_may_be_let_in, ring_queue_blocks};
 
 #[cfg(test)]
@@ -601,8 +602,14 @@ pub fn way_user_verdict(
     {
         return (Verdict::Free, t_j, t_clear);
     }
-    // the gap a driver takes in the main road's traffic (as for the cars)
-    let verdict = if t_j < (st.accept_gap + 2.0).max(t_clear + 1.0) * patience {
+    // the gap a driver takes in the main road's traffic (as for the cars: a shorter one
+    // where the two run into one lane)
+    let gap = if c.merge {
+        st.accept_gap.max(t_mine + 3.0)
+    } else {
+        (st.accept_gap + 2.0).max(t_clear + 1.0)
+    };
+    let verdict = if t_j < gap * patience {
         Verdict::Ruled
     } else {
         Verdict::Free
@@ -955,6 +962,7 @@ impl TrafficSim {
             self.cars[i].courtesy = false;
             return None;
         }
+        self.joins_briskly(i, jn);
         // claim the way through, and the room on the exit
         book.claim(i, &lanes);
         let car = &mut self.cars[i];
