@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn walker() -> OnFoot {
+pub(crate) fn walker() -> OnFoot {
     OnFoot {
         pos: DVec3::ZERO,
         heading: 0.0,

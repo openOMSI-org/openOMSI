@@ -107,11 +107,11 @@ pub(crate) fn from_app(app: &crate::App) -> View {
         } else {
             app.settings.metar_sync
         },
+        // (round to none at the top, as the host's own steps go)
         traffic_next: if remote {
-            format!(
-                "traffic {}",
-                traffic.unwrap_or(0).saturating_add(10).min(limit)
-            )
+            let now = traffic.unwrap_or(0);
+            let next = if now >= limit { 0 } else { (now + 10).min(limit) };
+            format!("traffic {next}")
         } else {
             "traffic next".into()
         },

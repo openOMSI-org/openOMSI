@@ -273,7 +273,8 @@ fn host_action(app: &mut App, action: &str) {
     let at = app
         .player
         .as_ref()
-        .map(|p| (p.vehicle.position, p.vehicle.heading));
+        .map(|p| (p.vehicle.position, p.vehicle.heading))
+        .or_else(|| app.session.on_foot.as_ref().map(|f| (f.pos, f.heading)));
     let notice_ok = |text: &str| crate::ui::Notice::parse(text).is_some();
     let admin = Admin {
         id: None,
@@ -549,6 +550,13 @@ pub(crate) fn teleport(app: &mut App, at: glam::DVec3, heading: f64) {
             at.x,
             at.y
         );
+    } else if let Some(f) = app.session.on_foot.as_mut() {
+        f.pos = glam::DVec3::new(at.x, at.y, z);
+        f.heading = heading;
+        f.seat = None;
+        f.inside = None;
+        f.transit = None;
+        f.eye = None;
     }
 }
 

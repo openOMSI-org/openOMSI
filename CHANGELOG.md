@@ -319,6 +319,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Multiplayer: the conductor button does something**: *Make them the conductor of my bus*, and
+  taking the role back, now work in the window *Manage player* of the multiplayer menu
+  ([#5301](https://github.com/openOMSI-org/openOMSI/issues/5301)).
+- **Multiplayer: the host's services reach the other buses**: *repair and refuel their bus* fills the
+  tank too, and refuelling or washing everybody's bus works wherever it stands. The players were
+  told it was done when it was not.
+- **Multiplayer: bring here and go to on foot**: a host without a bus brings the others to where they
+  stand, and a player without a bus is moved too.
+- **Dedicated server: Change traffic amount** starts again from none once it has reached the top.
 - **Change of driver during a run**: the comfort and ticket selling marks of the second driver's run
   no longer include the first driver's passengers.
 - **Phones and tablets: a drive is no longer lost when the system closes openOMSI in the background**:
