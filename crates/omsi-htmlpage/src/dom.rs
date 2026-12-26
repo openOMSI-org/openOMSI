@@ -22,6 +22,8 @@ pub(crate) struct Node {
     /// Every attribute as written (lower-case names), for attribute selectors and
     /// `getAttribute`.
     pub(crate) attrs: Vec<(String, String)>,
+    /// A script has had this element: it may keep it, and put it back after it left the page.
+    pub(crate) taken: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -105,6 +107,8 @@ pub(crate) struct ScriptMeta {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Dom {
     pub(crate) nodes: Vec<Node>,
+    /// Places in `nodes` whose element is gone, for the next ones.
+    free: Vec<usize>,
     pub(crate) rules: Vec<Rule>,
     pub(crate) scripts: Vec<String>,
     /// Per script: whether to run it, whether it is a module, and the file it came from.
@@ -293,32 +297,59 @@ impl Dom {
                 return;
             }
         }
-        let t = self.nodes.len();
-        self.nodes.push(Node {
+        self.drop_kids(idx);
+        let t = self.add(Node {
             tag: "#text".into(),
             text: Some(s),
             parent: Some(idx),
             ..Node::default()
         });
-        self.drop_kids(idx);
         self.nodes[idx].kids = vec![t];
         self.generation += 1;
     }
 
-    /// The node's children leave the page (a script may still hold them).
+    fn add(&mut self, n: Node) -> usize {
+        match self.free.pop() {
+            Some(i) => {
+                self.nodes[i] = n;
+                i
+            }
+            None => {
+                self.nodes.push(n);
+                self.nodes.len() - 1
+            }
+        }
+    }
+
+    /// The node's children leave the page. A child is forgotten with all below it, unless a
+    /// script had any of them: from one it reaches the others.
+    // shortcut: what a script had is kept until the page ends, let it go with the script's own
+    // objects (a FinalizationRegistry) should pages that look up each new element grow too large
     fn drop_kids(&mut self, idx: usize) {
         for k in std::mem::take(&mut self.nodes[idx].kids) {
             self.nodes[k].parent = None;
+            let mut gone = vec![k];
+            let mut at = 0;
+            while let Some(&i) = gone.get(at) {
+                gone.extend(&self.nodes[i].kids);
+                at += 1;
+            }
+            if gone.iter().any(|&i| self.nodes[i].taken || i == self.body) {
+                continue;
+            }
+            for &i in &gone {
+                self.nodes[i] = Node::default();
+            }
+            self.free.extend(gone);
         }
     }
 
     /// A new element that hangs nowhere yet (`document.createElement`).
     pub(crate) fn create(&mut self, tag: &str) -> usize {
-        self.nodes.push(Node {
+        self.add(Node {
             tag: tag.to_string(),
             ..Node::default()
-        });
-        self.nodes.len() - 1
+        })
     }
 
     pub(crate) fn detach(&mut self, idx: usize) {
@@ -326,11 +357,6 @@ impl Dom {
             self.nodes[p].kids.retain(|&k| k != idx);
             self.generation += 1;
         }
-    }
-
-    /// Is the node part of the page (under the root), not a detached piece?
-    pub(crate) fn is_attached(&self, idx: usize) -> bool {
-        self.is_inside(idx, 0)
     }
 
     pub(crate) fn is_inside(&self, mut idx: usize, ancestor: usize) -> bool {
@@ -349,8 +375,7 @@ impl Dom {
         let mut n = src.nodes[s].clone();
         n.parent = Some(parent);
         n.kids.clear();
-        let idx = self.nodes.len();
-        self.nodes.push(n);
+        let idx = self.add(n);
         self.nodes[parent].kids.push(idx);
         for &k in &src.nodes[s].kids {
             self.copy_from(src, k, idx);
@@ -369,10 +394,9 @@ impl Dom {
     }
 
     pub(crate) fn by_id(&self, id: &str) -> Option<usize> {
-        (0..self.nodes.len()).find(|&i| {
-            let n = &self.nodes[i];
-            n.text.is_none() && !n.id.is_empty() && n.id == id && self.is_attached(i)
-        })
+        self.descendants(0)
+            .into_iter()
+            .find(|&i| !id.is_empty() && self.nodes[i].id == id)
     }
 
     pub(crate) fn matches(&self, idx: usize, chain: &Chain) -> bool {
@@ -542,12 +566,11 @@ impl Dom {
     }
 
     pub(crate) fn create_text(&mut self, text: &str) -> usize {
-        self.nodes.push(Node {
+        self.add(Node {
             tag: "#text".into(),
             text: Some(text.to_string()),
             ..Node::default()
-        });
-        self.nodes.len() - 1
+        })
     }
 
     /// `parent.insertBefore(child, before)`; `before` None appends. A node cannot go into itself.
@@ -615,8 +638,8 @@ impl Dom {
         let mut n = self.nodes[idx].clone();
         n.parent = None;
         n.kids.clear();
-        let copy = self.nodes.len();
-        self.nodes.push(n);
+        n.taken = false;
+        let copy = self.add(n);
         if deep {
             for k in self.nodes[idx].kids.clone() {
                 let kc = self.clone_node(k, true);
