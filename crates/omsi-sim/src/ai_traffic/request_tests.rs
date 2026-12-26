@@ -126,7 +126,10 @@ fn a_light_for_buses_hears_no_cars_and_one_for_late_buses_only_those() {
     let bus = vehicle_type(&f, "bus.bus", "[ai_veh_type]\n2\n");
     let rule = |who, min_delay| LightAskers { who, min_delay };
     let asks = |ty: &Arc<VehicleType>, late: Option<f32>, rule: LightAskers| {
-        let mut t = traffic(&f, road_to_light(120.0));
+        let mut net = road_to_light(120.0);
+        // (a vehicle of the bus kind only drives where buses are let through)
+        net.lanes.iter_mut().for_each(|l| l.rule_bus = true);
+        let mut t = traffic(&f, net);
         let mut c = program(Some(50.0));
         c.set_askers(vec![rule]);
         t.lights = vec![c];
