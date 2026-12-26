@@ -174,6 +174,16 @@ impl SceneBase {
         } else {
             source
         };
+        let dashboard = options.light && !crate::gl_backend();
+        let source = if dashboard {
+            source
+                + &crate::shaders::hot_wgsl(
+                    include_str!("../shaders/scene/10_dashboard.wgsl"),
+                    "shaders/scene/10_dashboard.wgsl",
+                )
+        } else {
+            source
+        };
         let shader = compile_shader(
             device,
             wgpu::ShaderModuleDescriptor {
@@ -190,7 +200,16 @@ impl SceneBase {
                 array_layout_entry(10, wgpu::ShaderStages::VERTEX, false),
             ],
         });
-        let camera_entries = camera_layout_entries(array_path(), omit_enhanced);
+        let mut camera_entries = camera_layout_entries(array_path(), omit_enhanced);
+        if dashboard {
+            // (its lamps are worked out at the vertices)
+            for e in camera_entries
+                .iter_mut()
+                .filter(|e| matches!(e.binding, 3 | 4))
+            {
+                e.visibility |= wgpu::ShaderStages::VERTEX;
+            }
+        }
         let camera_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("camera"),
             entries: &camera_entries,
@@ -414,6 +433,76 @@ impl SceneBase {
                 cache: crate::pipeline_cache::get(device).as_ref(),
             },
         )
+    }
+
+    /// The inside of the bus (10_dashboard.wgsl) by `dashboard_pipe`; none outside the light mode.
+    pub(crate) fn dashboard_pipelines(
+        &self,
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+    ) -> Vec<wgpu::RenderPipeline> {
+        if !self.light || crate::gl_backend() {
+            return Vec::new();
+        }
+        (0..24u8)
+            .map(|i| {
+                let (cull, surface, depth_only) = (i & 2 != 0, i & 1 != 0, i >= 16);
+                let kind = i % 16 / 4;
+                let bias = if surface { self.bias } else { 0 };
+                let flag = |on: bool| if on { 1.0 } else { 0.0 };
+                compile_pipeline(
+                    device,
+                    &wgpu::RenderPipelineDescriptor {
+                        label: Some("dashboard"),
+                        layout: Some(&self.layout),
+                        vertex: wgpu::VertexState {
+                            module: &self.shader,
+                            entry_point: Some("vs_dashboard"),
+                            buffers: &[self.vertex_layout.clone()],
+                            compilation_options: Default::default(),
+                        },
+                        primitive: one_sided_primitive(cull),
+                        depth_stencil: Some(wgpu::DepthStencilState {
+                            depth_write_enabled: Some(kind != PIPE_BLEND_NO_WRITE),
+                            bias: wgpu::DepthBiasState {
+                                constant: -bias,
+                                slope_scale: -bias.signum() as f32 * 2.0,
+                                clamp: 0.0,
+                            },
+                            ..depth_test(wgpu::CompareFunction::GreaterEqual)
+                        }),
+                        multisample: Default::default(),
+                        fragment: Some(wgpu::FragmentState {
+                            module: &self.shader,
+                            entry_point: Some(if depth_only && kind == PIPE_OPAQUE {
+                                "fs_dashboard_depth"
+                            } else {
+                                "fs_dashboard"
+                            }),
+                            targets: &[Some(wgpu::ColorTargetState {
+                                format,
+                                blend: (kind >= PIPE_BLEND)
+                                    .then_some(wgpu::BlendState::ALPHA_BLENDING),
+                                write_mask: if depth_only {
+                                    wgpu::ColorWrites::empty()
+                                } else {
+                                    wgpu::ColorWrites::ALL
+                                },
+                            })],
+                            compilation_options: wgpu::PipelineCompilationOptions {
+                                constants: &[
+                                    ("ALPHA_TEST", flag(kind == PIPE_ALPHA_TEST)),
+                                    ("OPAQUE_SCENE", flag(kind == PIPE_OPAQUE)),
+                                ],
+                                ..Default::default()
+                            },
+                        }),
+                        multiview_mask: None,
+                        cache: crate::pipeline_cache::get(device).as_ref(),
+                    },
+                )
+            })
+            .collect()
     }
 
     pub(crate) const PIPELINES: usize = PIPE_KINDS as usize * 16;

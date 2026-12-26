@@ -1,6 +1,5 @@
 use super::*;
 use crate::passes::glass_picture_needed;
-
 mod classic_spot;
 mod depth_metadata;
 mod freetex_reload;
@@ -2170,6 +2169,7 @@ fn flares_show_through_the_glass_of_the_vehicle_the_camera_is_in() {
 mod adaptive_modes;
 mod bundles;
 mod coplanar;
+mod dashboard;
 mod dry_shading;
 mod fog;
 mod fsr;
