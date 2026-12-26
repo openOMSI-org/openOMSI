@@ -17,6 +17,11 @@ pub(crate) struct AutoDrive {
     /// The indicator it has set.
     indicator: u8,
     steering: f32,
+    /// How far the ramp and the lift are out while it drives (`ramp_travel`): nothing, or what
+    /// the bus's scripts say of ones put away.
+    ramp_rest: f32,
+    /// It has said that it waits for the ramp.
+    ramp_told: bool,
 }
 
 impl App {
@@ -38,6 +43,8 @@ impl App {
                     due: None,
                     indicator: 0,
                     steering: 0.0,
+                    ramp_rest: 0.0,
+                    ramp_told: false,
                 });
             }
             "Autopilot on"
@@ -46,7 +53,7 @@ impl App {
     }
 
     /// The driver has the bus again: the wheel is where the autopilot had it.
-    fn autopilot_off(&mut self) {
+    pub(crate) fn autopilot_off(&mut self) {
         let Some(a) = self.input.autopilot.take() else {
             return;
         };
@@ -86,6 +93,11 @@ impl App {
         } else {
             (false, None)
         };
+        let ramp = omsi_sim::people::ramp_travel(&p.vehicle);
+        if !a.pilot.at_a_stop() {
+            (a.ramp_rest, a.ramp_told) = (ramp, false);
+        }
+        let ramp_out = ramp > a.ramp_rest + 0.05;
         let p = &*p;
         let wheel = desk_wheel(&p.analog, self.input.mouse_drive, self.input.last_ctl_steer);
         if self.session.on_foot.is_some() || driver_acts(p, wheel, a.wheel_at) {
@@ -99,9 +111,14 @@ impl App {
         ) else {
             return Err("The autopilot needs a timetable trip");
         };
-        let bus = Bus::of(&p.vehicle, player_outline(p), doors_open, doors);
+        let bus = Bus::of(&p.vehicle, player_outline(p), doors_open, doors, ramp_out);
         let people = self.session.humans.as_ref();
         let busy = people.is_some_and(|h| at_the_doors(&h.sim));
+        if ramp_out && !busy && !a.ramp_told {
+            a.ramp_told = true;
+            let text = "The autopilot waits until the ramp is back in";
+            self.service_msg = Some((omsi_ui::tr(text).into_owned(), 6.0));
+        }
         let ending = a.due.and_then(|s| s.ending(d.trip_index, busy));
         if ending.is_some() && !a.pilot.at_a_stop() {
             return Err(ARRIVED);

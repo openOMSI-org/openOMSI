@@ -28,6 +28,9 @@ pub struct MapObject {
     pub var_parent: Option<i64>,
     /// `[rule]` / `[kill_rule]` lines that follow the object: they apply to its `[path]`s.
     pub rules: Vec<MapRule>,
+    /// How much the map can do without the object: 0 the most important, up to 3 (OMSI's
+    /// *Max. complexity* of the map leaves out the records above it).
+    pub detail: u8,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -127,6 +130,8 @@ pub struct SplineAttachment {
     /// `[spline_terrain_align]` after the record (the editor's flag on the attachment; it
     /// says nothing about the spline the objects stand on).
     pub terrain_align: bool,
+    /// As `MapObject::detail`.
+    pub detail: u8,
 }
 
 /// Chrono patch: `[selobject]` / `[selspline]` name an object or spline **by id** (838 of
@@ -324,9 +329,7 @@ impl Tile {
                     // level and its coordinates for IDs, and its objects hung on the wrong
                     // parents.
                     let attach = k == "attachobj";
-                    if has(t.version, 9) {
-                        let _detail = r.line();
-                    }
+                    let detail = detail_level(&mut r, t.version);
                     let file_name = r.str().to_string();
                     let id = if has(t.version, 6) {
                         r.i64()
@@ -403,6 +406,7 @@ impl Tile {
                         attach_index,
                         var_parent: None,
                         rules: Vec::new(),
+                        detail,
                     };
                     if attach {
                         t.attach_objects.push(o);
@@ -729,6 +733,15 @@ fn read_spline(t: &mut Tile, r: &mut omsi_cfg::CfgReader, k: &str, auto: &mut us
     });
 }
 
+/// A record's first line from tile version 9 on: its detail level.
+fn detail_level(r: &mut omsi_cfg::CfgReader, version: i32) -> u8 {
+    if has(version, 9) {
+        r.i32().clamp(0, 255) as u8
+    } else {
+        0
+    }
+}
+
 /// A `[splineAttachement]` (or its `_repeater`, keyword `k`) record, read as the tile's
 /// `[version]` writes it, added to `t`'s spline attachments and its id to `records`.
 fn read_spline_attachment(
@@ -739,9 +752,7 @@ fn read_spline_attachment(
     records: &mut Vec<i64>,
 ) {
     // (the detail level from version 9 on, the IDCode from 6 on, as for objects)
-    if has(t.version, 9) {
-        let _detail = r.line();
-    }
+    let detail = detail_level(r, t.version);
     let repeater = if k.ends_with("repeater") {
         let tile = r.i64().max(0) as usize;
         let first = r.i64().max(0) as usize;
@@ -788,6 +799,7 @@ fn read_spline_attachment(
         var_parent: None,
         rules: Vec::new(),
         terrain_align: false,
+        detail,
     });
 }
 
@@ -877,6 +889,18 @@ Object Nr. 3\n[splineAttachement_repeater]\n0\n12\n5\nSceneryobjects\\lamp.sco\n
         );
         assert_eq!(o.extra, vec!["first".to_string(), "second".to_string()]);
         assert_eq!((t.objects[1].rot, t.objects[1].flag), ([45.0, 0.0, 0.0], 0));
+    }
+
+    /// The first line of a record is its detail level, from tile version 9 on.
+    #[test]
+    fn a_record_says_how_much_it_matters() {
+        let t = tile(
+            "[version]\n14\n\n[object]\n2\nSceneryobjects\\bin.sco\n5\n1\n2\n0\n0\n0\n0\n0\n\n[object]\n0\nSceneryobjects\\x.sco\n6\n1\n2\n0\n0\n0\n0\n0\n",
+        );
+        assert_eq!((t.objects[0].detail, t.objects[1].detail), (2, 0));
+        assert_eq!((t.objects[0].id, t.objects[1].id), (5, 6));
+        let old = tile("[version]\n8\n\n[object]\nSceneryobjects\\bin.sco\n5\n1\n2\n0\n0\n0\n");
+        assert_eq!((old.objects[0].detail, old.objects[0].id), (0, 5));
     }
 
     /// Labels are a count and exactly that many lines: an empty one in the middle and one

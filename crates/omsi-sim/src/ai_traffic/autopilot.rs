@@ -85,6 +85,8 @@ pub struct Bus {
     pub key_doors_open: bool,
     /// The door release with its stop brake is on; none: the doors need none.
     pub released: Option<bool>,
+    /// The ramp or the lift is out, or on its way out or in.
+    pub ramp_out: bool,
 }
 
 /// The stop the duty is due at.
@@ -109,6 +111,7 @@ impl Bus {
         outline: PlayerBox,
         doors_open: bool,
         (key_doors_open, released): (bool, Option<bool>),
+        ramp_out: bool,
     ) -> Bus {
         let (centre, heading, half_len, half_width, _) = outline;
         let h = heading.to_radians();
@@ -128,6 +131,7 @@ impl Bus {
             doors_open,
             key_doors_open,
             released,
+            ramp_out,
         }
     }
 }
@@ -523,16 +527,21 @@ impl Autopilot {
                 if let Some(due) = due {
                     self.served = Some(due.call);
                     let busy = due.busy && secs < PATIENCE;
-                    if due.last && secs > DWELL && !busy {
+                    if due.last && secs > DWELL && !busy && !bus.ramp_out {
                         return Err(Over::Arrived);
                     }
                 }
                 let wait = due.is_some_and(|d| (d.busy && secs < PATIENCE) || d.leaves_in > 0.0);
-                if secs > DWELL && !wait {
+                // (the ramp is the driver's: whoever is on it is not left there, nor is it driven on)
+                if secs > DWELL && !wait && !bus.ramp_out {
                     self.phase = Phase::Shut(0.0);
                     self.no_doors = 0.0;
                     self.door_wait = 0.0;
                 }
+            }
+            Phase::Shut(_) if bus.ramp_out => {
+                self.phase = Phase::Shut(0.0);
+                self.no_doors = 0.0;
             }
             Phase::Shut(secs) => {
                 let released = bus.released == Some(true);

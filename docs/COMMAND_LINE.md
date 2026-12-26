@@ -2,7 +2,7 @@
 
 Every command-line flag of the game program (`openomsi`, `openomsi.exe`), and the developer tools
 inside the game window. You need this for shortcuts that skip the launcher, scripted test runs,
-offscreen screenshots and dedicated servers. For everyday play the launcher does all of it.
+offscreen screenshots and LAN sessions. For everyday play the launcher does all of it.
 
 ## How the game starts
 
@@ -117,8 +117,7 @@ Details in [Playing together](MULTIPLAYER.md) and [Dedicated server](SERVER.md).
 | `--lan-ws-fallback <url>` | a gateway to try when a direct UDP join gets no answer |
 | `--allow-server-fleet` | allow the server's own bus or repaint downloads for this run |
 | `--session-buses <list>` | when hosting: the buses allowed, separated by `;` (folders or `.bus` files). Empty: every bus |
-| `--server <server.cfg>` | dedicated server: no window, no sound, no graphics card. A missing file is written with defaults |
-| `--server-map <map>` | the server's map instead of `server.cfg`'s `map` |
+| `--server <server.cfg>` | the dedicated server, a program of its own now ([openomsi-server and its launcher](DEDICATED-SERVER.md)): starts it where it lies beside the game, with `--root`, `--server-map <map>` and `--list-maps`, else says where to get it and ends |
 | `--list-maps` | print the installed maps, one a line, and end |
 | `--pack-map <map> --pack-to <folder or .zip>` | pack a map with everything it uses for a server, and end |
 

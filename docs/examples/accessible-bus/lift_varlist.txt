@@ -1,0 +1,7 @@
+lift_pos_x
+lift_pos_z
+lift_pos_z_limit
+lift_out
+lift_down
+wheelchair_call
+PAX_Ramp_Req

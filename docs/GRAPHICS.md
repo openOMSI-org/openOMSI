@@ -40,6 +40,8 @@ Enhanced uses high-range lighting with energy-conserving diffuse light and GGX r
   sunset its colour, different every evening;
 - clouds lit by the sun at their own height, so they glow pink after sunset; high veils dim the
   sun, and a passing cumulus takes it away from the street;
+- daylight in the saloon that comes through the windows: each seat, wall and ceiling panel is lit
+  by what it sees of the panes on both sides and at both ends, in the sky's colour there;
 - the moon where it really is, with its real phase; stars where the sky is dark enough; a city's
   lamps lighting its own haze and clouds;
 - contact-hardening sun shadows, aerial perspective and height fog;
@@ -206,7 +208,8 @@ turns it off when the graphics card is the limit.
   roads and ground in Enhanced, wet roads included. Daylight is not changed.
 - **Traffic headlight brightness** (`traffic_headlights`, 0–200 %): other vehicles' headlamp
   glow and beams on the road, in every mode. Your bus and street lamps are not changed.
-- **Night brightness** (`night_brightness`): lifts the night in Enhanced.
+- **Night brightness** (`night_brightness`): lifts the night in Enhanced, on top of the 1.4 stops
+  it is always shown brighter than the eye would see it.
 - **Nightmap glow** (`nightmap_glow`, Off to 4): soft glow and blur around surfaces lit by a
   night map in the main view of Enhanced, like an exterior display, but not a light map or an
   LED panel's own glow. Off by default; mirrors, photos, off-screen pictures and headset eyes
@@ -435,7 +438,19 @@ build). With ANGLE the log names the adapter `ANGLE (…Direct3D11…)`.
 - **Compress textures on loading**: loose pictures compressed to BC1–BC3.
 - **DXT/BC textures stay compressed on the GPU**: off decodes them to RGBA, for a driver that
   mishandles block formats, at four to eight times the memory.
-- **View distance**: how far round the camera tiles stay loaded (1200 m by default).
+- **Far textures**: a compressed texture only tiles 400 m away or more use goes up without its
+  finest one or two levels (never under 256 texels a side or eight texels a metre of what it is
+  drawn on) and comes back whole as the bus nears or a camera zooms in on it, the idea of OMSI 2's
+  `_#low` copies. One the bus
+  has left 500 m behind for 20 seconds loses the same levels again. This does not
+  depend on how full the card is; a full card also takes from what is 150 m away or more, and gives
+  it back beside the bus or when there is room. `OMSI_NO_FAR_TEXTURES=1` turns it off.
+- **View distance**: how far round the camera tiles stay loaded (1200 m by default), as a
+  square of OMSI 2's neighbouring tiles: 9 at 300 m, 25 at 600 and 900 m, 49 at 1200 m, 225 at
+  2500 m. A tile left behind stays until it is a tile and a half beyond that, or until there are
+  more than 81 tiles in all (121, 225 and 289 at 1500, 2000 and 2500 m): then the farthest of
+  those left behind go first. While the game runs under 20 fps, or the card is nearly full, a ring
+  of tiles goes, and it comes back once there is room.
 - **Object distance** and **Small objects**: how far and how small objects are still drawn.
 
 ## Mirrors

@@ -19,6 +19,19 @@ impl Renderer {
         self.update_display(scene, id, (img.width, img.height), &img.rgba, true)
     }
 
+    /// Update a dynamic picture and immediately rebind its materials if its allocation changed.
+    /// For multiple updates, use `update_texture_mips` and batch the rebinds instead.
+    pub fn update_texture_mips_rebound(
+        &self,
+        scene: &mut Scene,
+        id: TextureId,
+        img: &omsi_texture::Image,
+    ) {
+        if self.update_texture_mips(scene, id, img) {
+            self.rebind_textures(scene, &[id]);
+        }
+    }
+
     /// [`Self::update_texture_mips`] for an `[htmltexture]` page (`MipAverage::Screen`).
     pub fn update_page_texture(
         &self,
@@ -54,10 +67,14 @@ impl Renderer {
         average: Option<MipAverage>,
     ) -> bool {
         let mipmaps = average.is_some();
-        self.invalidate_texture_visibility(scene, id);
-        let Some(old) = scene.textures.get(id) else {
+        let need = (width as usize)
+            .saturating_mul(height as usize)
+            .saturating_mul(4);
+        if id >= scene.textures.len() || need == 0 || rgba.len() < need {
             return false;
-        };
+        }
+        self.invalidate_texture_visibility(scene, id);
+        let old = &scene.textures[id];
         let max = self.device.limits().max_texture_dimension_2d;
         let fitted = fit_rgba(width, height, rgba, true, max);
         let (width, height, rgba) = fitted
@@ -67,7 +84,12 @@ impl Renderer {
         let levels = average.map_or(1, |mode| mode.levels(width, height));
         if mipmaps && (old.size != (width, height) || old.texture.mip_level_count() != levels) {
             let average = average.unwrap_or(MipAverage::Independent);
-            scene.textures[id] = self.upload_rgba_mips_with(width, height, rgba, average);
+            let replacement = self.upload_rgba_mips_with(width, height, rgba, average);
+            // (a failed allocation does not put a stand-in over a working display)
+            if replacement.bytes == 0 {
+                return false;
+            }
+            scene.textures[id] = replacement;
             return true;
         }
         self.write_pixels(old, width, height, rgba);

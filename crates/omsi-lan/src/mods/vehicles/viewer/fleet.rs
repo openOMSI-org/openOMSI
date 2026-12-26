@@ -49,7 +49,7 @@ impl Viewer {
         {
             return Err(format!("{}: refused", bad.path).into());
         }
-        let missing = missing(&manifest);
+        let missing = buses().take_own(&manifest)?;
         let total = missing
             .iter()
             .try_fold(0u64, |n, &k| n.checked_add(manifest.entries[k].size))
@@ -72,11 +72,6 @@ impl Viewer {
         let progress = Progress::new(self, fp, 0, total);
         for &k in &missing {
             let e = &manifest.entries[k];
-            if let Some(bytes) = buses().own_copy(e) {
-                put(e, &bytes)?;
-                progress.add(e.size);
-                continue;
-            }
             writeln!(out, "GET {k}")
                 .and_then(|_| out.flush())
                 .map_err(|err| err.to_string())?;

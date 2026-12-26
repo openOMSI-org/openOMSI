@@ -810,11 +810,15 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // inside the player's vehicle the light comes in through the windows and off the
     // cabin's own walls: less of it, and neither as blue nor as directional as the sky's
     let in_cab = 1.0 - outside;
-    // The cab's light is one even ambient already (cab_e below); the screen-space occlusion
-    // on top of it went black in the hollow under the windscreen - the steering wheel and
-    // the dashboard stood dark beside a brightly lit cash desk. Inside the cab it is taken
-    // at a third of its strength.
-    ao = mix(ao, 1.0 - (1.0 - ao) * 0.35, in_cab);
+    // (`in_cab` takes in the seats and bonnets of every vehicle, the windows are the player's)
+    let cab_p = fn_box_local(in.world);
+    let own_cab = in_cab > 0.5 && camera.inside_c.w > 0.5
+        && all(abs(cab_p) < camera.inside_b.yzw + vec3<f32>(0.3, 0.3, 0.6));
+    // The cab's light is dim already, in the player's by its windows (`window_light`), elsewhere
+    // evenly; the screen-space occlusion in full on top of it went black in the hollow under the
+    // windscreen - the steering wheel and the dashboard stood dark beside a brightly lit cash
+    // desk. Inside the cab it is taken at a part of its strength.
+    ao = mix(ao, 1.0 - (1.0 - ao) * select(0.35, 0.6, own_cab), in_cab);
     let avg_e = enh.fog_color.rgb * (PI / 0.9);
     let cab_e = vec3<f32>(dot(avg_e, vec3<f32>(0.2126, 0.7152, 0.0722))) * vec3<f32>(1.0, 0.98, 0.95);
     // (the sun the clouds scatter: shadowless, a light of the sky's kind)
@@ -822,7 +826,11 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     if (beam < 0.999 && enh.lights.w > 0.0) {
         sky_e = sky_e + sun_scattered(n, enh.sun.rgb * cloud * (1.0 - beam));
     }
-    var e_amb = mix(sky_e, cab_e * CAB_AMBIENT, 0.6 * in_cab) * ao_bounce(ao, ambient_albedo)
+    var in_e = mix(sky_e, cab_e * CAB_AMBIENT, 0.6 * in_cab);
+    if (own_cab) {
+        in_e = cab_e * CAB_BOUNCE + window_light(cab_p, n);
+    }
+    var e_amb = in_e * ao_bounce(ao, ambient_albedo)
         + flash_irradiance(n) * ao * (1.0 - 0.7 * in_cab);
     // Experimental (`rt_gi`, camera.clouds.w 3): the traced global illumination in place of
     // the guesses above. The sky lights the point as far as its rays saw it (within 40 m, not

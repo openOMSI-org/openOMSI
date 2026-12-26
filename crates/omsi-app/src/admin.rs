@@ -23,8 +23,8 @@
 use crate::App;
 use omsi_net::Role;
 
+pub(crate) use omsi_lan::admin::duty_arg;
 use omsi_lan::admin::{Action, Admin, Done, WeatherAction, act_on_session, answer, beside};
-pub(crate) use omsi_lan::admin::{LOCAL_ADMIN, ServerAdmin, duty_arg};
 use omsi_lan::commands::Command;
 
 /// The clock speeds offered.
@@ -784,20 +784,6 @@ pub(crate) fn carry_out(app: &mut App, from: u32, command: Command) {
         | Command::VoiceAsked
         | Command::Voice(_)
         | Command::VoiceMuted(_) => {}
-    }
-}
-
-/// What of the game a dedicated server's administration goes by (`metar`: its weather
-/// follows a METAR report).
-pub(crate) fn server_rules(metar: bool) -> omsi_lan::admin::ServerRules<'static> {
-    fn notice_ok(text: &str) -> bool {
-        crate::ui::Notice::parse(text).is_some()
-    }
-    omsi_lan::admin::ServerRules {
-        real_time: crate::real_time::server_real(),
-        traffic_max: crate::game_lists::TRAFFIC_MAX,
-        notice_ok: &notice_ok,
-        metar,
     }
 }
 

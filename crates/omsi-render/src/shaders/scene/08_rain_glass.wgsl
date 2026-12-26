@@ -696,7 +696,12 @@ fn glass_snow_with(in: FsIn, cover: f32, defrost: f32, fz: f32) -> vec4<f32> {
         let low = 1.0 - (fz * 0.5 + 0.5);
         drift = ahead * smoothstep(0.5, 0.75, low + 0.12 * (lumps - 0.5)) * smoothstep(0.1, 0.6, cover);
     }
-    let c = cover * (0.8 + 0.4 * lumps) * (1.0 - 0.3 * heat) + drift * 0.9;
+    // Where the defroster's warm air has got to, from the bottom up as it melts the frost
+    // (`glass_frost_at`), the settled snow runs off and only the flakes just landed stay: it
+    // thinned by a third at most, and a windscreen once snowed over stayed white (#4965).
+    let reach = clamp(defrost / 0.85, 0.0, 1.0) * 2.4 - 1.2;
+    let melted = ahead * (1.0 - smoothstep(reach - 0.2, reach + 0.2, fz + 0.15 * (lumps - 0.5))) * smoothstep(0.0, 0.05, defrost);
+    let c = (cover * (0.8 + 0.4 * lumps) * (1.0 - 0.3 * heat) + drift * 0.9) * (1.0 - melted);
     let sheet = smoothstep(0.65, 1.25, c) * 0.72 + smoothstep(1.05, 1.7, c) * 0.22;
     let white = mix(vec3<f32>(0.9, 0.92, 0.96), vec3<f32>(0.97, 0.98, 1.0), smoothstep(1.0, 1.8, c));
     let solid = max(flakes * 0.9, sheet);
@@ -791,9 +796,10 @@ fn glass_frost_at(in: FsIn) -> f32 {
 }
 
 // The pale blue-white of ice on glass: bluer while it is thin, nearly white where it closes
-// over the pane.
-fn glass_frost_color(amount: f32) -> vec3<f32> {
-    return mix(vec3<f32>(0.68, 0.76, 0.86), vec3<f32>(0.95, 0.98, 1.0), amount);
+// over the pane, in the light `lit` that falls on it. (Drawn at its own colour whatever the
+// light, it stood in the windows like a lit screen at night, #4965.)
+fn glass_frost_color(amount: f32, lit: vec3<f32>) -> vec3<f32> {
+    return mix(vec3<f32>(0.68, 0.76, 0.86), vec3<f32>(0.95, 0.98, 1.0), amount) * lit;
 }
 
 // Ice `ice` (cover `f`) over the wet glass's `col` (cover `a`): the water weighs by its own

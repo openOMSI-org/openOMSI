@@ -28,8 +28,10 @@ impl Renderer {
         // (the brightening is for what the light model cannot know by day - a dark cab,
         // an underpass; by night the picture is dark because the night is, and the eye's
         // adaptation to it is the light model's already: lifted by the meter on top, a
-        // lamp-lit street came out most of a stop brighter than any eye sees it)
+        // lamp-lit street came out most of a stop brighter than any eye sees it; `night_lift`
+        // is the one lift meant for the screen)
         let mut m = meter_tuning();
+        m[4] += night_lift(self.tone.exposure.unwrap_or(0.0));
         let after_sunset = self
             .sky
             .sky_state

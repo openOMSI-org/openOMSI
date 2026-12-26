@@ -162,6 +162,7 @@ struct OwedPeople {
     dt: f32,
     world: Arc<WorldData>,
     bus: Option<PlayerBusView>,
+    bus_numbers: u32,
 }
 
 /// The people back from their ticks on the sim thread: whether a passenger took the printed
@@ -209,7 +210,9 @@ impl SimJob {
             let after_traffic = Instant::now();
             self.traffic_secs += (after_traffic - t).as_secs_f64();
             if let Some((people, owed, took)) = self.people.as_mut() {
-                if let Some(owed) = owed.get(k) {
+                // (a bus taken over since would be missing, and its riders be taken away)
+                let current = |o: &&OwedPeople| o.bus_numbers == people.bus_numbers;
+                if let Some(owed) = owed.get(k).filter(current) {
                     people.tick_stages.clear();
                     let traffic = self.traffic.as_ref().map(|(sim, _)| &**sim);
                     *took |= people.tick_inner(owed.dt, &*owed.world, owed.bus.as_ref(), traffic);
@@ -387,8 +390,20 @@ impl Pipeline {
 
     /// The humans stage's step of a tick: `dt`, the map as the step reads it, the player's
     /// bus as it stands now. Made after the same tick's traffic step (`owe_traffic`).
-    pub fn owe_people(&mut self, dt: f32, world: Arc<WorldData>, bus: Option<PlayerBusView>) {
-        self.owed_people.push(OwedPeople { dt, world, bus });
+    /// `bus_numbers`: the people's own, as it is now.
+    pub fn owe_people(
+        &mut self,
+        dt: f32,
+        world: Arc<WorldData>,
+        bus: Option<PlayerBusView>,
+        bus_numbers: u32,
+    ) {
+        self.owed_people.push(OwedPeople {
+            dt,
+            world,
+            bus,
+            bus_numbers,
+        });
     }
 
     /// The people came back from a step on the sim thread whose results (the people who

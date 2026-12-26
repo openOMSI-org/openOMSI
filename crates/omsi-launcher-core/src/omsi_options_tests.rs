@@ -74,3 +74,23 @@ fn an_autosave_turned_off_in_omsi_stays_off() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// OMSI's two complexity limits (objects and map) come over as one: the one that keeps more.
+#[test]
+fn the_object_complexity_is_taken_from_omsi() {
+    let root = std::env::temp_dir().join(format!("omsi-complexity-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    for (text, want) in [
+        (
+            "[maxcomplexity]\r\n1\r\n\r\n[maxcomplexity_map]\r\n2\r\n",
+            serde_json::json!(2),
+        ),
+        ("[maxcomplexity]\r\n0\r\n", serde_json::json!(0)),
+        ("[sound_doppler]\r\non\r\n", serde_json::Value::Null),
+    ] {
+        std::fs::write(root.join("options.cfg"), text).unwrap();
+        let o = super::omsi_options(&root).unwrap();
+        assert_eq!(o.settings["object_complexity"], want, "{text}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -80,7 +80,7 @@ impl PeopleSim {
                     world
                         .waiting_places()
                         .iter()
-                        .map(|w| w.1.truncate())
+                        .map(|w| w.pos.truncate())
                         .collect()
                 });
                 let c = DVec2::new((key.0 as f64 + 0.5) * CELL, (key.1 as f64 + 0.5) * CELL);
