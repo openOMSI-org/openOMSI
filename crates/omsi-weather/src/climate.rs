@@ -30,8 +30,9 @@ impl ClimateStats {
     pub fn cache_file_path(map: &str, root: &Path) -> Option<PathBuf> {
         Path::new(map).parent().map(|dir| {
             let rel = dir.strip_prefix(root).unwrap_or(&dir);
+            const CLIMATE_CFG: &'static str = "openomsi_climate.cfg";
             const CLIMATE_CACHE_CFG: &'static str = "openomsi_climate_cache.cfg";
-            omsi_cfg::find_in_roots(&rel.join(CLIMATE_CACHE_CFG).to_string_lossy())
+            omsi_cfg::find_in_roots(&rel.join(CLIMATE_CFG).to_string_lossy())
                 .map(|x| x.1)
                 .unwrap_or_else(|| dir.join(CLIMATE_CACHE_CFG))
         })
