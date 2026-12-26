@@ -6,7 +6,7 @@ import { Button, Notice, useConfirm } from '../ui.js';
 import { choose, curMap, curBus, curLine, curTour, pickedTrip, start, loadSituations, weatherName, mapName, noServerBus, askJoined, transportRefusal, serverFleetSelection, canPreviewBus } from '../data.js';
 import { call } from '../api.js';
 import { BusPreview } from '../preview.js';
-import { BusList, BusOptions, withoutMaker } from './bus-list.js';
+import { BusList, BusOptions, SetvarField, withoutMaker } from './bus-list.js';
 import { DayStep } from './drive-day.js';
 import { DutyStep, DutyStage } from './drive-duty.js';
 import { depotRun, tripAt, hms, entryName } from './drive.js';
@@ -54,7 +54,7 @@ export function BusStage() {
   const v = curBus();
   if (!v) return html`<div class="stage-empty"><${Icon} name="bus" size=${40} /></div>`;
   return html`<div class="bus-stage">
-    ${!canPreviewBus(v, c.paint) ? html`<div class="stage-empty"><${Icon} name="bus" size=${40} /><span>${t('Server bus: preview is available after verified download')}</span></div>` : html`<${BusPreview} class="stage" look=${{ bus: v.file, paint: c.paint, setvars: c.setvars, map: c.map, weather: c.weather, time: c.time, date: c.date }} />`}
+    ${!canPreviewBus(v, c.paint) ? html`<div class="stage-empty"><${Icon} name="bus" size=${40} /><span>${t('Server bus: preview is available after verified download')}</span></div>` : html`<${BusPreview} class="stage" variables=${v.variables} editor=${SetvarField} look=${{ bus: v.file, paint: c.paint, setvars: c.setvars, map: c.map, weather: c.weather, time: c.time, date: c.date }} />`}
     <div class="stage-caption">
       <b>${withoutMaker(v.name, v.manufacturer)}</b>
       <span>${[v.manufacturer, c.paint || v.default_paint].filter(Boolean).join(' | ')}</span>

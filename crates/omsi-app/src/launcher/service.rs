@@ -297,6 +297,13 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                     || req.get("force").and_then(Value::as_bool).unwrap_or(false);
                 match (new, showroom.picture()) {
                     (true, Some(tex)) => {
+                        let mut head = head;
+                        if let Some(names) = req.get("pins").and_then(Value::as_array)
+                            && !showroom.busy
+                        {
+                            head["pins"] =
+                                json!(showroom.setvar_pins(names.iter().filter_map(Value::as_str)));
+                        }
                         // (lighter while it turns: the still picture after it is the sharp one)
                         let quality = f("quality", 90.0).clamp(40.0, 95.0) as u8;
                         // The card's pixels are read here; the JPEG is made on its own thread

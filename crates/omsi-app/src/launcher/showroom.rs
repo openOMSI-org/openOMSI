@@ -14,6 +14,8 @@ use glam::DVec3;
 use omsi_render::{Camera, Lighting, Renderer, Scene};
 use std::sync::mpsc::{Receiver, channel};
 
+mod pins;
+
 /// What the showroom shows.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Look {
@@ -127,6 +129,8 @@ impl Shown {
 }
 
 pub struct Showroom {
+    // Project against the picture actually drawn, not the orbit's next target.
+    outside_projection: Option<glam::Mat4>,
     shown: Option<Shown>,
     loaders: Vec<std::thread::JoinHandle<()>>,
     wanted: Option<Look>,
@@ -297,6 +301,7 @@ impl Showroom {
 
     pub fn new() -> Showroom {
         Showroom {
+            outside_projection: None,
             shown: None,
             loaders: Vec::new(),
             wanted: None,
@@ -727,6 +732,7 @@ impl Showroom {
     }
 
     fn render(&mut self, renderer: &mut Renderer, target: &wgpu::TextureView, w: u32, h: u32) {
+        self.outside_projection = None;
         let (yaw, pitch, zoom, focus) = (self.yaw, self.pitch, self.zoom, self.focus_now);
         let Some(s) = self.shown.as_mut() else { return };
         if let (Some(v), Some(r)) = (s.vehicle.as_mut(), s.render.as_mut()) {
@@ -787,6 +793,7 @@ impl Showroom {
         };
         s.scene.overlays.clear();
         let _ = &s.weather;
+        self.outside_projection = Some(cam.view_proj(aspect, DVec3::ZERO));
         renderer.render(&mut s.scene, target, w, h, &cam, &s.lighting);
     }
 
