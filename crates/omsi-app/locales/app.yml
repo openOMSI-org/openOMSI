@@ -10408,3 +10408,15 @@ _version: 2
   en: "Drag a panel to move it, pull its corner to resize it"
 "Backspace: everything back in its place. Esc: done":
   en: "Backspace: everything back in its place. Esc: done"
+"Payment":
+  en: "Payment"
+"As the ticket pack says":
+  en: "As the ticket pack says"
+"Cash only":
+  en: "Cash only"
+"Cash and card":
+  en: "Cash and card"
+"Card only":
+  en: "Card only"
+"What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due":
+  en: "What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due"

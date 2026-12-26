@@ -303,8 +303,11 @@ impl PeopleSim {
                 .payment
                 .filter(|amount| amount.is_finite())
                 .map(|amount| amount.max(value));
+            let by_card = self.card_offered(payment.is_some());
             if let Some(m) = self.money.as_mut() {
-                let coins = if auto {
+                let coins = if by_card {
+                    vec![super::card_payment::CARD]
+                } else if auto {
                     m.exact_coins_for(value)
                 } else if let Some(payment) = payment {
                     m.exact_coins_for(payment)
@@ -314,7 +317,9 @@ impl PeopleSim {
                     m.omsi_coins_for(value)
                 };
                 // Real payment made by the passenger, which may be different from the ticket price.
-                paid = m.value_of(&coins);
+                if !by_card {
+                    paid = m.value_of(&coins);
+                }
                 if let Some((pos, var, parent)) = point {
                     let coin_count = m
                         .currency

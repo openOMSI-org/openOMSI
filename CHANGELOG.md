@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Fares by card**: passengers can pay with a card, which lies on the cash desk and is clicked like the
+  coins. *Payment* in the launcher's passenger settings chooses cash, card or both; a ticket pack can
+  say it itself with `[payment]`.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.

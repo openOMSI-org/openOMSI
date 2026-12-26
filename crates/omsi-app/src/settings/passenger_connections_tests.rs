@@ -125,6 +125,23 @@ fn passenger_hailing_requests_is_off_at_first_and_survives_both_settings_writers
     }
 }
 
+#[test]
+fn what_fares_are_paid_with_is_the_ticket_packs_until_set() {
+    assert_eq!(Settings::from_text("version=1\n").pax_payment, "pack");
+    for word in ["cash", "both", "card", "pack"] {
+        let settings = Settings {
+            pax_payment: word.into(),
+            ..Default::default()
+        };
+        let native = settings.to_text();
+        let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), false);
+        assert_eq!(launcher["pax_payment"], word);
+        let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+        assert_eq!(Settings::from_text(&text).pax_payment, word);
+    }
+    assert_eq!(Settings::from_text("pax_payment=gold").pax_payment, "pack");
+}
+
 /// Off unless asked for, and kept by the game's and the launcher's writer alike.
 #[test]
 fn pax_need_sign_is_off_at_first_and_survives_both_settings_writers() {
