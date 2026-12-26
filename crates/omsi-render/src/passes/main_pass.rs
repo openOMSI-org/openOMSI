@@ -814,6 +814,11 @@ impl Renderer {
         // in each of a frame's mirrors were the costliest part of a mirror in a snowfall,
         // for a few pixels of them; see also `prepare_smoke` in `begin_frame`)
         let particles = f.exclude_texture.is_none();
+        if !f.reflection_frame {
+            encode_batches(pass, scene, &plan.sharp.held, |pipe| {
+                main_pipeline(pp, pipe)
+            });
+        }
         // (the smoke a mirror is given is the window's of the frame before: the mirrors are drawn
         // ahead of the picture, and `prepare_smoke` is not run for them)
         let smoke = particles || self.options.mirror_particles;

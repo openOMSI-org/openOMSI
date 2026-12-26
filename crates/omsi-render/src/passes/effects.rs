@@ -25,6 +25,7 @@ impl Renderer {
         if rt_frame {
             self.encode_rt_reflections(
                 encoder,
+                scene,
                 width,
                 height,
                 timers.set.as_ref(),

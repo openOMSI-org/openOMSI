@@ -1066,6 +1066,7 @@ impl Renderer {
             !leave_out_enhanced,
         );
         report(3);
+        let dashboard = scene.dashboard_pipelines(&device, format);
         let (overlay_pipeline_1x, xr_ui_pipeline) = overlays.single_sampled(&device, format);
         let upscale = upscale::build(
             &device,
@@ -1253,7 +1254,10 @@ impl Renderer {
             adapter_name,
             camera_layout: scene.camera_layout,
             material_layout: scene.material_layout,
-            pass: passes.pass,
+            pass: PassPipelines {
+                dashboard,
+                ..passes.pass
+            },
             hdr_pass: passes.hdr_pass,
             dry_shading: passes.dry_shading,
             hdr_eye_pass: passes.hdr_eye_pass,

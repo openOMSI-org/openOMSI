@@ -215,7 +215,7 @@ without setting up (see [Driving](DRIVING.md#gamepad)).
 | Minimum force | lifts small forces above a belt or gear wheel's dead zone (0–20 %) | 0 % |
 | Smoothing | softens grainy steps in the force (0–50 ms) | 0 ms |
 | Vibration | shakes, kerb jolts, road and engine tremble | 100 % |
-| Invert force feedback | for a wheel that pushes the wrong way | off |
+| Invert force feedback | for a wheel that pushes the wrong way | off (on for a Logitech G27 or G29 on Windows) |
 
 **Test the direction** checks the direction (take your hands off the wheel). A Logitech G923 is
 turned round by itself. **Reset tuning** puts the tuning back. Changes are saved in

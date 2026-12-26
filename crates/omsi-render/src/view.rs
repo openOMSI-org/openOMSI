@@ -156,6 +156,8 @@ pub struct Lighting {
     /// The player's vehicle (origin, heading in degrees, `[boundingbox]` w l h cx cy cz):
     /// no rain sheen or snow cover is shaded inside it.
     pub inside: Option<(DVec3, f64, [f32; 6])>,
+    /// The player looks from the driver's seat of `inside`.
+    pub driver_view: bool,
     /// `inside`'s box as the shaders tell the vehicle's own panes by: its ends moved out to
     /// the panes that stand beyond them (`VehicleInstance::glazed_box`, #4924). Whether the eye is
     /// in the vehicle still goes by `inside`: a mirror's eye just ahead of a short box was
@@ -348,6 +350,7 @@ impl Default for Lighting {
             enhanced: false,
             classic: false,
             inside: None,
+            driver_view: false,
             inside_glass: None,
             inside_rotation: None,
             puddle_ground: None,
