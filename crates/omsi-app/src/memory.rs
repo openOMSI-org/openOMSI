@@ -1,8 +1,8 @@
 //! What the machine has and gives back: physical memory, the texture budget, and returning freed memory to the system.
 
 use super::*;
-pub use omsi_platform::memory::short_of_memory;
 pub(crate) use omsi_platform::memory::{available_memory, physical_memory};
+pub use omsi_platform::memory::{release_free_memory, short_of_memory};
 
 pub(crate) use omsi_scene::memory_recovery::{
     keep_texture_budget_while_loading, react_to_out_of_memory,
@@ -52,14 +52,20 @@ pub(crate) fn process_memory() -> Option<u64> {
     }
 }
 
-/// Give freed memory back to the system: the allocator keeps it, for each thread on its own.
-pub fn release_free_memory() {
-    omsi_platform::memory::release_free_memory();
+/// For the memory watch only: the allocator keeps freed memory for each thread on its own, and
+/// each thread stops for about a millisecond to give it back.
+pub(crate) fn give_back_all_freed_memory() {
+    release_free_memory();
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         // SAFETY: only returns memory nobody holds
         let collect = || unsafe { mi_collect(true) };
+        let t = std::time::Instant::now();
         collect();
+        log::info!(
+            "memory: freed memory given back, {:.1?} on this thread",
+            t.elapsed()
+        );
         rayon::spawn_broadcast(move |_| collect());
         omsi_scene::threads::background_pool().spawn_broadcast(move |_| collect());
     }

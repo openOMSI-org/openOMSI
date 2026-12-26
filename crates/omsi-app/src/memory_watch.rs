@@ -101,7 +101,7 @@ impl App {
             log::warn!("memory: {} MB read ahead let go", ahead / 1_000_000);
         }
         if short || grown.is_some() {
-            crate::release_free_memory();
+            crate::memory::give_back_all_freed_memory();
         }
         let mb = |b: usize| b / 1_000_000;
         format!(

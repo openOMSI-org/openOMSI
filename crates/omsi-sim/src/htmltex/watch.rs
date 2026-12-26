@@ -9,6 +9,8 @@ const EVERY: Duration = Duration::from_secs(60);
 /// A page's scripts and elements; the pictures have a budget of their own.
 const PAGE_LIMIT: usize = 64 * 1024 * 1024;
 const MOST_RESTARTS: u32 = 3;
+/// A page that lasted this long since it was started again has its restarts back.
+const HELD_WELL: Duration = Duration::from_secs(30 * 60);
 
 static PAGES: AtomicUsize = AtomicUsize::new(0);
 static PAGE_BYTES: AtomicUsize = AtomicUsize::new(0);
@@ -36,6 +38,7 @@ pub(super) struct PageWatch {
     counted: PageMemory,
     next: Instant,
     restarts: u32,
+    restarted: Option<Instant>,
 }
 
 /// The same text once for all the vehicles that show it.
@@ -65,6 +68,7 @@ impl PageWatch {
             counted: PageMemory::default(),
             next: Instant::now() + EVERY,
             restarts: 0,
+            restarted: None,
         }
     }
 
@@ -96,8 +100,11 @@ impl Drop for PageWatch {
 }
 
 impl HtmlTexture {
-    pub(super) fn watch_memory(&mut self) {
-        let now = Instant::now();
+    pub(crate) fn watch_memory(&mut self) {
+        self.watch_memory_at(Instant::now());
+    }
+
+    pub(crate) fn watch_memory_at(&mut self, now: Instant) {
         if now < self.watch.next {
             return;
         }
@@ -110,6 +117,9 @@ impl HtmlTexture {
         let mb = held.page / 1_000_000;
         let name = self.watch.name();
         self.watch.count(PageMemory::default());
+        if self.watch.restarted.is_some_and(|t| now - t >= HELD_WELL) {
+            self.watch.restarts = 0;
+        }
         if self.watch.restarts == MOST_RESTARTS {
             log::warn!(
                 "memory: the display page of {name} held {mb} MB again: it is stopped and keeps its last picture"
@@ -118,6 +128,7 @@ impl HtmlTexture {
             return;
         }
         self.watch.restarts += 1;
+        self.watch.restarted = Some(now);
         log::warn!("memory: the display page of {name} held {mb} MB: it is started again");
         let html = self.watch.html.clone();
         self.renderer = make_renderer(self.width, self.height, &html, self.watch.api);
@@ -128,6 +139,13 @@ impl HtmlTexture {
         self.last_env = None;
         self.last_departures = None;
         self.started = false;
+    }
+}
+
+#[cfg(test)]
+impl HtmlTexture {
+    pub(crate) fn look_at_the_next_update(&mut self) {
+        self.watch.next = Instant::now();
     }
 }
 
@@ -156,16 +174,27 @@ mod tests {
     #[test]
     fn a_page_that_fills_the_memory_starts_again_then_stops() {
         let mut page = HtmlTexture::new(0, 4, 4, "<p>x</p>");
-        for restarts in 1..=MOST_RESTARTS + 1 {
+        let mut now = Instant::now();
+        page.renderer = Box::new(Greedy);
+        page.started = true;
+        page.watch_memory_at(now);
+        assert!(page.started, "looked at before its minute");
+        let mut fill = |page: &mut HtmlTexture, wait: Duration| {
             page.renderer = Box::new(Greedy);
             page.started = true;
-            page.watch_memory();
-            assert!(page.started, "looked at before its minute");
-            page.watch.next = Instant::now();
-            page.watch_memory();
-            assert_eq!(page.watch.restarts, restarts.min(MOST_RESTARTS));
-            assert_eq!(page.started, restarts > MOST_RESTARTS);
+            now += wait;
+            page.watch_memory_at(now);
             assert_eq!(page.renderer.memory(), PageMemory::default());
+            !page.started
+        };
+        for _ in 0..MOST_RESTARTS {
+            assert!(fill(&mut page, EVERY));
+        }
+        assert!(!fill(&mut page, EVERY), "stopped");
+
+        let mut slow = HtmlTexture::new(0, 4, 4, "<p>x</p>");
+        for _ in 0..MOST_RESTARTS * 3 {
+            assert!(fill(&mut slow, HELD_WELL), "a slow leak never stops a page");
         }
     }
 }

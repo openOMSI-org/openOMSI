@@ -471,7 +471,6 @@ pub(crate) fn drive_pages(
 ) -> PageOutput {
     let mut out = PageOutput::default();
     for t in pages.iter_mut() {
-        t.watch_memory();
         let api_changed = api.is_some_and(|a| t.last_api.as_ref() != Some(a));
         let env_changed = t.last_env.as_ref() != Some(env);
         let departures_changed = departures.is_some_and(|d| t.last_departures.as_ref() != Some(d));
@@ -680,6 +679,10 @@ impl VehicleInstance {
         if self.host.remote_script_textures || self.html_textures.is_empty() {
             return;
         }
+        // (before the depot is made ready: a page started again needs it too)
+        self.html_textures
+            .iter_mut()
+            .for_each(HtmlTexture::watch_memory);
         // the depot file, for the pages that start now
         let depot = if self.html_textures.iter().any(|t| !t.started) {
             match self.host.hof.as_ref() {
