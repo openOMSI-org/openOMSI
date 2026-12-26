@@ -475,8 +475,6 @@ fn put(scene: &mut Scene, l: &Label, x: f32, cy: f32) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn the_look_is_kept_between_sessions() {
         use crate::settings::Settings;

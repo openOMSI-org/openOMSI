@@ -6,7 +6,6 @@
 //! Every text is rendered once into a small texture and kept while it is shown; the
 //! overlays are rectangles in physical pixels (`Scene::overlays`).
 
-use ab_glyph::{Font, FontVec, PxScale, ScaleFont, VariableFont};
 use omsi_render::{Renderer, Scene, TextureId};
 
 mod arrange;
@@ -25,6 +24,7 @@ pub(crate) use omsi_hud::look::{PLACE_KEYS, place_at, place_text};
 pub use omsi_hud::text::TextCache;
 mod mz;
 pub use information_bar::{InfoBar, InfoItem, InfoItemStyle};
+#[cfg(test)]
 use menu::*;
 pub use mz::{MzState, MzView};
 use omsi_hud::look::*;
