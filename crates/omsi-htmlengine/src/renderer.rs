@@ -368,6 +368,7 @@ impl HtmlRenderer for EngineRenderer {
         self.clock();
         self.store_vars(num, strs);
         self.call_update(num, strs);
+        self.js.tidy();
     }
 
     fn set_vehicle(&mut self, api: &omsi_sim::vehicle_api::ApiValue) {
@@ -405,11 +406,14 @@ impl HtmlRenderer for EngineRenderer {
             }
             PointerKind::Move => self.dispatch(node, "mousemove", x, y),
         }
+        self.js.tidy();
     }
 
     fn poll_frame(&mut self) -> Option<Vec<u8>> {
         self.clock();
-        self.run_timers();
+        if self.run_timers() {
+            self.js.tidy();
+        }
         if !self.dirty && self.js.dom.generation == self.rendered_gen {
             return None;
         }
