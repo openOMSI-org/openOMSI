@@ -40,6 +40,8 @@ Enhanced uses high-range lighting with energy-conserving diffuse light and GGX r
   sunset its colour, different every evening;
 - clouds lit by the sun at their own height, so they glow pink after sunset; high veils dim the
   sun, and a passing cumulus takes it away from the street;
+- daylight in the saloon that comes through the windows: each seat, wall and ceiling panel is lit
+  by what it sees of the panes on both sides and at both ends, in the sky's colour there;
 - the moon where it really is, with its real phase; stars where the sky is dark enough; a city's
   lamps lighting its own haze and clouds;
 - contact-hardening sun shadows, aerial perspective and height fog;
@@ -206,7 +208,8 @@ turns it off when the graphics card is the limit.
   roads and ground in Enhanced, wet roads included. Daylight is not changed.
 - **Traffic headlight brightness** (`traffic_headlights`, 0–200 %): other vehicles' headlamp
   glow and beams on the road, in every mode. Your bus and street lamps are not changed.
-- **Night brightness** (`night_brightness`): lifts the night in Enhanced.
+- **Night brightness** (`night_brightness`): lifts the night in Enhanced, on top of the 1.4 stops
+  it is always shown brighter than the eye would see it.
 - **Nightmap glow** (`nightmap_glow`, Off to 4): soft glow and blur around surfaces lit by a
   night map in the main view of Enhanced, like an exterior display, but not a light map or an
   LED panel's own glow. Off by default; mirrors, photos, off-screen pictures and headset eyes
