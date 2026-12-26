@@ -333,6 +333,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Shadows inside the bus with DLSS, FSR 3 or MetalFX** and ray tracing: the floor, the seats and
+  other parts behind a window pane keep their fine shadows, instead of losing them or getting coarse
+  ones from some views (#3809).
 - **Passengers' arms stay in the bus**: the elbow of somebody sitting beside a window no longer comes
   out through the side of the bus ([#4979](https://github.com/openOMSI-org/openOMSI/issues/4979)).
 - **Clean wiper blades in the rain**: the drops on the glass before a wiper no longer show as white

@@ -27,6 +27,7 @@ use meshes::{geometry_record, new_blas};
 mod gi;
 mod meshes;
 mod reflect;
+mod whole_depth;
 
 /// How far from the camera meshes are traced (m): beyond it the shadow map holds.
 pub(super) const RT_RANGE: f32 = 420.0;
@@ -177,6 +178,8 @@ pub(super) struct Targets {
     out_tex: wgpu::Texture,
     /// What the main pass reads (camera bind group binding 8 in place of the SSAO).
     pub(super) out: wgpu::TextureView,
+    /// See `encode_rt_whole_depth`: made in the first frame that needs it.
+    whole_depth: Option<(wgpu::Texture, wgpu::TextureView)>,
 }
 
 pub(super) struct RayTracer {
@@ -238,6 +241,8 @@ pub(super) struct RayTracer {
     denoise_groups: Option<(RtBindKey, [wgpu::BindGroup; 6])>,
     /// True when this frame's prepass wrote motion vectors matching the RT targets.
     motion_on: bool,
+    /// Whether this frame's rays start from `Targets::whole_depth`.
+    whole_depth_on: bool,
     /// Experimental: the traced global illumination (`gi.rs`) - on this frame, its
     /// textures, pipelines (made when first asked for) and kept bind groups.
     pub(super) gi_on: bool,
@@ -629,6 +634,7 @@ impl RayTracer {
             step_stride,
             denoise_groups: None,
             motion_on: false,
+            whole_depth_on: false,
             gi_on: false,
             gi: None,
             gi_pipes: None,
@@ -708,6 +714,7 @@ impl RayTracer {
             tmp,
             out_tex,
             out,
+            whole_depth: None,
         });
         self.prev = None;
         self.prev_jitter = [0.0, 0.0];
@@ -1270,9 +1277,10 @@ impl Renderer {
             .filter(|_| rt.motion_on)
             .unwrap_or(&fallback_motion);
         rt.tex.encode_uvs(&self.device, &self.queue, encoder);
-        let Some(depth) = self.targets.ao.as_ref().map(|a| &a.depth_view) else {
+        let Some(depth) = self.targets.ao.as_ref().map(|a| rt.depth_view(a).clone()) else {
             return;
         };
+        let depth = &depth;
         let Some(t) = rt.targets.as_ref() else { return };
         if !rt.to_build.is_empty() || !rt.tlas_built {
             let entries: Vec<wgpu::BlasBuildEntry> = rt
