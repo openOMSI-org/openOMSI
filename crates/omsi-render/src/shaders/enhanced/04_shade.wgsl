@@ -809,16 +809,25 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     let fr = f_schlick(f0, nv);
     // inside the player's vehicle the light comes in through the windows and off the
     // cabin's own walls: less of it, and neither as blue nor as directional as the sky's
-    let in_cab = 1.0 - outside;
+    var in_cab = 1.0 - outside;
     // (`in_cab` takes in the seats and bonnets of every vehicle, the windows are the player's)
     let cab_p = fn_box_local(in.world);
     let own_cab = in_cab > 0.5 && camera.inside_c.w > 0.5
         && all(abs(cab_p) < camera.inside_b.yzw + vec3<f32>(0.3, 0.3, 0.6));
+    // an articulated bus's rear section: a saloon like the front one
+    // (a call of its own below: one call with the box picked here cost a rigid bus 2 ms a frame)
+    var rear_cab = false;
+    if (camera.inside2_c.w > 0.5) {
+        rear_cab = !own_cab && rear_section_open(in.world, n, in.params2.w) < 0.5;
+        if (rear_cab) {
+            in_cab = 1.0;
+        }
+    }
     // The cab's light is dim already, in the player's by its windows (`window_light`), elsewhere
     // evenly; the screen-space occlusion in full on top of it went black in the hollow under the
     // windscreen - the steering wheel and the dashboard stood dark beside a brightly lit cash
     // desk. Inside the cab it is taken at a part of its strength.
-    ao = mix(ao, 1.0 - (1.0 - ao) * select(0.35, 0.6, own_cab), in_cab);
+    ao = mix(ao, 1.0 - (1.0 - ao) * select(0.35, 0.6, own_cab || rear_cab), in_cab);
     let avg_e = enh.fog_color.rgb * (PI / 0.9);
     let cab_e = vec3<f32>(dot(avg_e, vec3<f32>(0.2126, 0.7152, 0.0722))) * vec3<f32>(1.0, 0.98, 0.95);
     // (the sun the clouds scatter: shadowless, a light of the sky's kind)
@@ -828,7 +837,14 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     }
     var in_e = mix(sky_e, cab_e * CAB_AMBIENT, 0.6 * in_cab);
     if (own_cab) {
-        in_e = cab_e * CAB_BOUNCE + window_light(cab_p, n);
+        in_e = cab_e * CAB_BOUNCE + window_light(cab_p, n, camera.inside_a.w, camera.inside_b);
+    }
+    if (rear_cab) {
+        let d = in.world - camera.inside2_a.xyz;
+        let sh = camera.inside2_a.w;
+        let ch = camera.inside2_b.x;
+        let p = vec3<f32>(d.x * ch - d.y * sh, d.x * sh + d.y * ch, d.z) - camera.inside2_c.xyz;
+        in_e = cab_e * CAB_BOUNCE + window_light(p, n, sh, camera.inside2_b);
     }
     var e_amb = in_e * ao_bounce(ao, ambient_albedo)
         + flash_irradiance(n) * ao * (1.0 - 0.7 * in_cab);
@@ -1127,7 +1143,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // (the snow on a pane lies outside: lit as a wall of the cabin it hid the road, #4965)
     let lamp_code = select(in.params2.z, 0.0, !PANE && is_snow_pane());
     if (painted > 0.0) {
-        if (in_cab > 0.5 && camera.lamp_atlas.w > 0.5 && (lamp_code > 0.0 || display_lightmap)) {
+        // (not on the walls of a rear section: there it cost 16 % of the frames at night)
+        if (outside < 0.5 && camera.lamp_atlas.w > 0.5 && (lamp_code > 0.0 || display_lightmap)) {
             cabin_vis = cabin_visibility(in.world, n);
         }
         cabin_light = interior_lamps_area(in.world, n, lamp_code) * cabin_vis;

@@ -3594,6 +3594,7 @@ dependencies = [
  "omsi-content",
  "omsi-geometry",
  "omsi-guard",
+ "omsi-hud",
  "omsi-input",
  "omsi-lan",
  "omsi-launcher-api",
@@ -3796,6 +3797,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "omsi-hud"
+version = "0.1.0"
+dependencies = [
+ "ab_glyph",
+ "hashbrown 0.17.2",
+ "omsi-render",
+ "omsi-texture",
+ "omsi-ui",
+]
+
+[[package]]
 name = "omsi-input"
 version = "0.1.0"
 dependencies = [
@@ -3837,6 +3849,7 @@ dependencies = [
  "omsi-model",
  "omsi-net",
  "omsi-o3d",
+ "omsi-pack",
  "omsi-script",
  "omsi-serverlist",
  "omsi-sim",
@@ -4071,6 +4084,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "unicode-normalization",
+ "ureq",
  "windows",
  "zeroize",
 ]

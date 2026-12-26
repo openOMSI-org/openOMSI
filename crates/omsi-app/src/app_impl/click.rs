@@ -13,6 +13,9 @@ impl App {
         if self.menus.game_menu.is_none() && self.editor_mouse(pressed) {
             return;
         }
+        if self.hud_arranging() {
+            return self.hud_arrange_button(pressed);
+        }
         // the MileZero card's volume slider let go: the volume is kept for the next game
         if !pressed && self.sound.milezero.dragging {
             self.milezero_drag_end();
@@ -133,7 +136,7 @@ impl App {
     }
 
     /// A part of the interface pulled at its corner to size it: let go, or taken.
-    fn hud_grip_button(&mut self, pressed: bool) -> bool {
+    pub(super) fn hud_grip_button(&mut self, pressed: bool) -> bool {
         let (x, y) = self.input.cursor;
         if !pressed {
             if let Some((k, ..)) = self.menus.hud_resize.take() {
@@ -156,10 +159,11 @@ impl App {
 
     /// A click on the navigator opens the city map; while it is open the mouse is the map's
     /// (a click outside closes it).
-    fn navigator_button(&mut self, pressed: bool) -> bool {
+    pub(super) fn navigator_button(&mut self, pressed: bool) -> bool {
         let (x, y) = self.input.cursor;
         let clean = self.clean_screen_shown();
         let vr_active = self.vr_active();
+        let arranging = self.hud_arranging();
         let Some(n) = self.menus.navigator.as_mut() else {
             return false;
         };
@@ -177,6 +181,7 @@ impl App {
             return false;
         }
         match n.panel_release() {
+            Some(false) if arranging => {}
             Some(false) => n.toggle_map(),
             Some(true) => {
                 let at = n.placement();

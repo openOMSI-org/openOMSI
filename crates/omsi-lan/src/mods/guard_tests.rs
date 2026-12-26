@@ -250,3 +250,28 @@ fn a_protected_object_keeps_its_textures_and_sco_back() {
     assert!(!kept.contains_key("sceneryobjects/free"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_bus_from_an_encrypted_pack_is_never_sent() {
+    let content = temp("encrypted-pack");
+    let pack = crate::test_packs::vehicle_pack(&content, "Vehicles/GuardPackBus/bus.bus", true);
+    let mounts = omsi_cfg::publisher::mount_vehicle_packs_with(&content, &[], &pack.keys);
+    // by the content roots, as the game finds a bus
+    let rel = "Vehicles/GuardPackBus/bus.bus";
+    let (_, source) = omsi_cfg::find_in_roots(rel).unwrap();
+    let sha = omsi_pack::sha256_hex(b"not in any catalog");
+    let held = kept(
+        [File {
+            rel,
+            source: &source,
+            sha256: &sha,
+        }],
+        &Packs::default(),
+    );
+    assert!(matches!(held.values().next(), Some(Kept::Pack(_))));
+    for m in &mounts {
+        omsi_cfg::remove_content_root(m);
+        omsi_cfg::vfs::unmount_sealed(m);
+    }
+    std::fs::remove_dir_all(content).unwrap();
+}

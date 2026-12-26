@@ -937,6 +937,14 @@ struct InfoLineData {
     fuel: Option<f32>,
 }
 
+/// How the information bar is shown: the settings `hud_style` and `info_bar_detail`, and whether
+/// the navigator is on the screen beside it.
+#[derive(Clone, Copy)]
+struct InfoLook {
+    hud: crate::ui::HudLook,
+    navigator_texts: bool,
+}
+
 fn info_bar(data: InfoLineData) -> crate::ui::InfoBar {
     use crate::ui::InfoItemStyle;
     let item = crate::ui::InfoItem::new;
@@ -1000,6 +1008,44 @@ fn info_bar(data: InfoLineData) -> crate::ui::InfoBar {
     info
 }
 
+/// The bar of the thin glass look: no labels, and nothing the navigator already shows.
+fn thin_info_bar(data: InfoLineData, navigator: bool) -> crate::ui::InfoBar {
+    use crate::ui::InfoItemStyle::*;
+    let words = |text: &str, value: String| omsi_ui::tr(text).replace("{value}", &value);
+    let mut kept = InfoLineData {
+        next_stop: None,
+        distance: None,
+        odometer: None,
+        temperatures: None,
+        passengers: None,
+        fuel: None,
+        ..data
+    };
+    if navigator {
+        kept.speed = None;
+        kept.speed_limit = None;
+    }
+    let mut info = info_bar(kept);
+    info.secondary = [
+        data.passengers.map(|(_, n)| words("{value} passengers", n)),
+        data.fuel
+            .map(|fuel| words("{value} fuel", format!("{:.0} %", fuel * 100.0))),
+        data.temperatures.map(|(outside, cabin)| {
+            [
+                words("{value} outside", outside),
+                words("{value} on board", cabin),
+            ]
+            .join(", ")
+        }),
+        data.distance,
+    ]
+    .into_iter()
+    .flatten()
+    .map(|value| crate::ui::InfoItem::new("", value, Detail))
+    .collect();
+    info
+}
+
 /// The information bar's driving details and vehicle data, kept as translated labels and live values.
 fn info_line(
     clock: &omsi_sim::SimClock,
@@ -1008,6 +1054,7 @@ fn info_line(
     passengers: Option<usize>,
     metres: f64,
     speed_limit: Option<f32>,
+    look: InfoLook,
 ) -> crate::ui::InfoBar {
     let t = clock.time;
     let mut data = InfoLineData {
@@ -1068,7 +1115,15 @@ fn info_line(
             }
         }
     }
-    info_bar(data)
+    let mut info = if look.hud.glass {
+        thin_info_bar(data, look.navigator_texts)
+    } else {
+        info_bar(data)
+    };
+    if !look.hud.detailed {
+        info.secondary.clear();
+    }
+    info
 }
 
 /// Where the trip goes: its last stop's name. `terminus` is only what the depot file calls the
@@ -1188,6 +1243,43 @@ mod info_tests {
         assert_eq!(super::route_end(&trip), "Porto");
         trip.stops.clear();
         assert_eq!(super::route_end(&trip), "Arriva 100 Porto");
+    }
+
+    #[test]
+    fn the_thin_bar_leaves_the_speed_to_the_navigator() {
+        let data = || super::InfoLineData {
+            time: "09:00".into(),
+            speed: Some("48 km/h".into()),
+            speed_limit: Some("50".into()),
+            stop_requested: true,
+            route: Some(("76".into(), "Central".into())),
+            next_stop: Some("Market".into()),
+            delay: Some("+2:14".into()),
+            distance: Some("12.3 km".into()),
+            temperatures: Some(("15 °C".into(), "20 °C".into())),
+            passengers: Some(("Passengers", "4/65".into())),
+            fuel: Some(0.8),
+            ..Default::default()
+        };
+        crate::with_test_language("ENG", || {
+            let labels = |navigator| {
+                let info = super::thin_info_bar(data(), navigator);
+                info.primary.iter().map(|i| i.label).collect::<Vec<_>>()
+            };
+            assert_eq!(labels(true), ["Route", "Time", "Stop requested", "Delay"]);
+            assert!(labels(false).contains(&"Speed limit"));
+            let info = super::thin_info_bar(data(), true);
+            let details: Vec<_> = info.secondary.iter().map(|i| i.value.as_str()).collect();
+            assert_eq!(
+                details,
+                [
+                    "4/65 passengers",
+                    "80 % fuel",
+                    "15 °C outside, 20 °C on board",
+                    "12.3 km",
+                ]
+            );
+        });
     }
 
     #[test]

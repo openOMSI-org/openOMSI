@@ -30,3 +30,6 @@ __pycache__/
 # Secrets of `wrangler dev`
 .dev.vars
 .wrangler/
+
+# The private list key of the licence list server
+tools/revocation-worker/*.jwk

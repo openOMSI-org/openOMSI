@@ -597,6 +597,8 @@ struct SettingsPage: View {
             if !phone { SettingToggle(label: "Name of the button under the mouse", key: "tooltips", fallback: true) }
             SettingToggle(label: "Frame rate in the corner", key: "show_fps")
             SettingSelect(label: "Performance details", key: "perf_overlay", options: [("off", "Off"), ("compact", "Compact"), ("detailed", "Detailed")])
+            if !phone { SettingSelect(label: "Style of the on-screen panels", key: "hud_style", options: [("glass", "Thin glass"), ("classic", "Classic")], help: "Thin glass: small see-through panels that step back while you drive. Classic: the former, larger panels", fallback: "glass") }
+            SettingSelect(label: "Information bar content", key: "info_bar_detail", options: [("simple", "Simple"), ("detailed", "Detailed")], help: "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance", fallback: "detailed")
             SettingToggle(label: "Notes in the top-left corner", key: "notes", fallback: true)
             SettingToggle(label: "Notes: why the bus does not move", key: "notes_driving", fallback: true)
             SettingToggle(label: "Notes: the bus's own messages", key: "notes_script", fallback: true)

@@ -422,6 +422,8 @@ fn paper_base() -> Image {
     let dirs = omsi_cfg::content_dirs("Texture");
     let refs: Vec<&Path> = dirs.iter().map(PathBuf::as_path).collect();
     omsi_texture::find_texture("Schedule.bmp", &refs)
+        // (the paper is cached on disk: an encrypted pack's picture is not drawn on)
+        .filter(|path| !omsi_cfg::vfs::is_sealed(path))
         .and_then(|path| omsi_texture::decode_file(&path).ok())
         .unwrap_or_else(|| Image {
             width: 1024,

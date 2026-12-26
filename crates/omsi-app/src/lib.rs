@@ -575,6 +575,10 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
         omsi_cfg::vfs::mount_dir_zips(&c.join("Archives"));
     }
     omsi_cfg::add_content_root(args.root.clone());
+    // vehicles in installed publisher packs: their own folders only, searched after all else
+    if let Some(c) = content_dir() {
+        omsi_cfg::publisher::mount_vehicle_packs(&c, &omsi_cfg::content_roots());
+    }
     // openOMSI's own content last: the empty test map (#712)
     if let Some(own) = omsi_cfg::builtin::content_root() {
         omsi_cfg::add_content_root(own);
@@ -882,6 +886,8 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             timetable: false,
             clean_screen: false,
             hud_resize: None,
+            hud_arrange: false,
+            hud_drag: None,
             notices: Vec::new(),
             note_watch: Default::default(),
             menu_edit: None, load_request: None,

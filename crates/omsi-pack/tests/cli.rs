@@ -264,3 +264,119 @@ fn command_line_issue_names_the_licence_id_the_pack_was_built_for() {
     assert!(result.status.success(), "issuer failed for a shared pack");
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn command_line_creates_a_list_key_once_and_takes_all_three_revocation_options_or_none() {
+    let root = std::env::temp_dir().join(format!("omsi-pack-cli-list-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let binary = env!("CARGO_BIN_EXE_omsi-pack");
+    let key = root.join("list-key.jwk");
+    let create = || {
+        Command::new(binary)
+            .arg("revocation-key")
+            .arg(&key)
+            .output()
+            .unwrap()
+    };
+    let first = create();
+    assert!(first.status.success());
+    let public = String::from_utf8(first.stdout).unwrap();
+    assert_eq!(public.trim().len(), 64);
+    let jwk: serde_json::Value = serde_json::from_slice(&std::fs::read(&key).unwrap()).unwrap();
+    assert_eq!(
+        (&jwk["kty"], &jwk["crv"]),
+        (&"OKP".into(), &"Ed25519".into())
+    );
+    // 32 bytes of base64url without padding
+    assert_eq!(jwk["d"].as_str().unwrap().len(), 43);
+    assert_eq!(jwk["x"].as_str().unwrap().len(), 43);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&key).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+    let before = std::fs::read(&key).unwrap();
+    assert!(!create().status.success(), "the key was overwritten");
+    assert_eq!(std::fs::read(&key).unwrap(), before);
+    let partial = Command::new(binary)
+        .args(["issue", "p", "k", "c", "1", "o", "--revocation-id", "a"])
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&partial.stderr).contains("go together"));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn command_line_builds_a_pack_from_a_folder() {
+    let root = std::env::temp_dir().join(format!("omsi-pack-cli-build-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let folder = root.join("content/Vehicles/Test Bus");
+    std::fs::create_dir_all(folder.join("Model")).unwrap();
+    std::fs::write(folder.join("test.bus"), "[friendlyname]\n").unwrap();
+    std::fs::write(folder.join("Model/body.o3d"), [1, 2, 3]).unwrap();
+    for skipped in [".DS_Store", "Thumbs.db", "desktop.ini"] {
+        std::fs::write(folder.join(skipped), "x").unwrap();
+    }
+    let binary = env!("CARGO_BIN_EXE_omsi-pack");
+    let signing = root.join("signing.pk8");
+    let trust = root.join("Publishers.json");
+    let run = |args: &[&str]| {
+        Command::new(binary)
+            .current_dir(&root)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    assert!(
+        run(&["keygen", "signing.pk8", "Publishers.json", "maker"])
+            .status
+            .success()
+    );
+    assert!(signing.exists() && trust.exists());
+    let build = [
+        "build",
+        "content",
+        "bus.oopp",
+        "signing.pk8",
+        "maker",
+        "test-bus",
+        "1.0.0",
+        "--encrypt",
+        "pack-key.bin",
+    ];
+    let first = run(&build);
+    assert!(first.status.success(), "{:?}", first.stderr);
+    let key = std::fs::read(root.join("pack-key.bin")).unwrap();
+    assert_eq!(key.len(), 32);
+    let trusted = omsi_pack::TrustedPublishers::load_file(&trust).unwrap();
+    let pack = omsi_pack::VerifiedPack::open_for_authoring(
+        &root.join("bus.oopp"),
+        &trusted,
+        Some(key.clone().try_into().unwrap()),
+    )
+    .unwrap();
+    let paths: Vec<&str> = pack.assets().iter().map(|a| a.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "Vehicles/Test Bus/Model/body.o3d",
+            "Vehicles/Test Bus/test.bus"
+        ]
+    );
+    // neither the pack nor the key is overwritten
+    assert!(!run(&build).status.success());
+    let mut again = build;
+    again[2] = "other.oopp";
+    assert!(!run(&again).status.success());
+    assert_eq!(std::fs::read(root.join("pack-key.bin")).unwrap(), key);
+    // too big a file is named, and no key is left behind
+    let big = std::fs::File::create(folder.join("big.dds")).unwrap();
+    big.set_len(64 * 1024 * 1024 + 1).unwrap();
+    again[8] = "other-key.bin";
+    let refused = run(&again);
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("big.dds is larger than 64 MiB"));
+    assert!(!root.join("other-key.bin").exists() && !root.join("other.oopp").exists());
+    std::fs::remove_dir_all(root).unwrap();
+}

@@ -109,7 +109,7 @@ impl App {
         }
         // The mirror panels (see mirror_hud.rs): Ctrl+M shows or hides them, Ctrl+Shift+M
         // starts and ends their editor; in the editor Insert, Delete, C and Esc are its keys.
-        if self.mirror_hud_key(code, pressed, repeat) {
+        if self.hud_arrange_key(code, pressed) || self.mirror_hud_key(code, pressed, repeat) {
             return;
         }
         // Escape closes the city map first (it would end the session)
@@ -1493,6 +1493,7 @@ impl App {
         self.input.buttons_held = (false, false);
         self.input.both_drag = None;
         self.menus.hud_resize = None;
+        self.menus.hud_drag = None;
         self.input.mouse_look = false;
         self.input.steer_cursor = None;
         self.input.mouse_pedals.0 = 0.0;
@@ -1552,6 +1553,10 @@ impl App {
 /// Write a vehicle's `[scripttexture]` images and `[texttexture]` pictures (with the text
 /// they show in the log) into `dir`, to check destination displays and the IBIS.
 pub(crate) fn dump_display_textures(vehicle: &omsi_sim::VehicleInstance, dir: &Path) {
+    if omsi_cfg::vfs::is_sealed(&vehicle.ty.def.path) {
+        log::warn!("display textures of a bus of an encrypted pack are not written out");
+        return;
+    }
     let _ = std::fs::create_dir_all(dir);
     for (i, st) in vehicle.host.script_textures.iter().enumerate() {
         let _ = image::save_buffer(

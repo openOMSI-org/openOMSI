@@ -281,7 +281,11 @@ impl World {
                 log::info!("tile ({tx}, {ty}): terrain cut under flush surfaces");
             }
             let rgba = ts.mask_image(&terrain_at, surface_flush());
-            if let Some(dir) = omsi_cfg::flags::OMSI_DUMP_CUT.var() {
+            // (not with an encrypted pack in play: the map may be its)
+            if let Some(dir) = omsi_cfg::flags::OMSI_DUMP_CUT
+                .var()
+                .filter(|_| omsi_cfg::vfs::protected_reads() == 0)
+            {
                 let a: Vec<u8> = rgba.chunks_exact(4).map(|p| p[3]).collect();
                 if let Some(img) = image::GrayImage::from_raw(ts.size as u32, ts.size as u32, a) {
                     let _ = image::imageops::flip_vertical(&img)

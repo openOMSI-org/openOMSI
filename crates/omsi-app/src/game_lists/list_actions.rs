@@ -67,7 +67,7 @@ pub(super) fn settings_page(
             crate::game_panels::view_editor::open(app);
             return None;
         }
-        "mirror_hud_edit" | "touch_edit" => {
+        "hud_arrange" | "mirror_hud_edit" | "touch_edit" => {
             app.page_action(verb);
             return None;
         }

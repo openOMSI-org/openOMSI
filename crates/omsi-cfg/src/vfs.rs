@@ -24,9 +24,10 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
 mod sealed;
+pub(crate) use sealed::in_publisher_pack;
 pub use sealed::{
-    SEALED_OVERHEAD, SealKey, SealedFile, is_sealed, mount_publisher, mount_sealed,
-    protected_reads, random_key, seal, sealed_len, unmount_sealed, unseal,
+    SEALED_OVERHEAD, SealKey, SealedFile, in_encrypted_pack, is_sealed, mount_publisher,
+    mount_sealed, protected_reads, random_key, seal, sealed_len, unmount_sealed, unseal,
 };
 
 /// One file inside an archive.
@@ -598,10 +599,12 @@ fn memory_file(path: &Path) -> Option<Arc<[u8]>> {
 }
 
 /// Whether every file lies where a folder listing shows it: nothing in memory, no sealed
-/// store, every archive mounted as a content root of its own.
+/// store but a publisher pack that is a content root, every archive mounted as a content root
+/// of its own.
 pub(crate) fn listings_cover_all(roots: &[PathBuf]) -> bool {
     MEMORY.read().unwrap().as_ref().is_none_or(|m| m.is_empty())
-        && !sealed::any_mounted()
+        // (a publisher pack mounted as a root of its own is listed like any folder)
+        && sealed::listed_in(roots)
         && MOUNTS
             .read()
             .unwrap()

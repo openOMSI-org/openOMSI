@@ -172,7 +172,7 @@ impl App {
                 self.session.duty.as_ref(),
                 "Last situation",
             ),
-            textures: (p.vehicle.host.script_textures.iter())
+            textures: (crate::situation::saved_script_textures(&p.vehicle).iter())
                 .map(|st| (st.rgba.clone(), st.width, st.height))
                 .collect(),
             journey: self.session.journey.as_ref().map(|j| j.saved_text()),

@@ -31,6 +31,7 @@ pub(crate) fn run_export(args: &Args, out: &PathBuf) -> Result<()> {
         .clone()
         .ok_or_else(|| anyhow!("--export-glb needs --bus"))?;
     let path = player_bus_path(&args.root, &bus)?;
+    let protected = omsi_cfg::vfs::protected_reads();
     let vt = Arc::new(omsi_sim::VehicleType::load(&args.root, &path)?);
     let scheme = paint_scheme(&vt, args.paint.as_deref());
     preview_weather();
@@ -43,7 +44,7 @@ pub(crate) fn run_export(args: &Args, out: &PathBuf) -> Result<()> {
     for _ in 0..3 {
         vehicle.update(1.0 / 30.0);
     }
-    export::export_glb(&args.root, &vt, &vehicle, scheme, out)
+    export::export_glb(&args.root, &vt, &vehicle, scheme, protected, out)
 }
 
 /// Does the vehicle's box overlap one of the loaded `[petrolstation]` or `[depot]` objects?
@@ -65,7 +66,14 @@ pub(crate) fn at_petrol_station(world: &World, v: &omsi_sim::VehicleInstance) ->
     let stations = &data.lists.petrol_stations;
     if omsi_cfg::flags::OMSI_DEBUG_SERVICES.is_set() {
         for p in stations.iter() {
-            log::info!("petrol station box at ({:.1}, {:.1}) {:.1} x {:.1} m: bus {:.1} m away", p.center.x, p.center.y, p.half.x * 2.0, p.half.y * 2.0, me.separation(p));
+            log::info!(
+                "petrol station box at ({:.1}, {:.1}) {:.1} x {:.1} m: bus {:.1} m away",
+                p.center.x,
+                p.center.y,
+                p.half.x * 2.0,
+                p.half.y * 2.0,
+                me.separation(p)
+            );
         }
     }
     stations.iter().any(|p| me.separation(p) < 0.0)
@@ -113,7 +121,9 @@ pub(crate) fn run_services(
                 out.push(if at_station {
                     format!("repaired: {mins:.0} min of work")
                 } else {
-                    format!("repaired: {mins:.0} min of work + {travel:.0} min for the team to get here")
+                    format!(
+                        "repaired: {mins:.0} min of work + {travel:.0} min for the team to get here"
+                    )
                 });
             }
             None if v.repair() => out.push("repaired".into()),
@@ -129,7 +139,11 @@ mod tests {
 
     /// A vehicle of `script` alone, with the variables `vars`.
     fn scripted(script: &str, vars: &str) -> omsi_sim::VehicleInstance {
-        let dir = std::env::temp_dir().join(format!("omsi_services_{}_{}", std::process::id(), vars.len()));
+        let dir = std::env::temp_dir().join(format!(
+            "omsi_services_{}_{}",
+            std::process::id(),
+            vars.len()
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("main.osc"), script).unwrap();
         std::fs::write(dir.join("vars.txt"), vars).unwrap();
@@ -161,14 +175,24 @@ mod tests {
     #[test]
     fn a_bus_without_a_repair_time_is_repaired_at_once() {
         // (the NEOMAN Overhaul: a `malfunction_reset` and no `malfunction_gettime`)
-        let mut v = scripted("{trigger:malfunction_reset}\n0 (S.L.Fail_Gelenk_true)\n{end}\n", "Fail_Gelenk_true\n");
+        let mut v = scripted(
+            "{trigger:malfunction_reset}\n0 (S.L.Fail_Gelenk_true)\n{end}\n",
+            "Fail_Gelenk_true\n",
+        );
         v.set_var("Fail_Gelenk_true", 1.0);
-        let args = Args { repair: true, ..Args::parse_from(["openomsi"]) };
+        let args = Args {
+            repair: true,
+            ..Args::parse_from(["openomsi"])
+        };
         let mut clock = omsi_sim::SimClock::default();
         let msg = run_services(&args, &mut v, &mut clock, 30.0, false);
         assert_eq!(msg, vec!["repaired".to_string()]);
         assert_eq!(v.var("Fail_Gelenk_true"), Some(0.0));
-        assert_eq!(clock.time, omsi_sim::SimClock::default().time, "no team to wait for");
+        assert_eq!(
+            clock.time,
+            omsi_sim::SimClock::default().time,
+            "no team to wait for"
+        );
     }
 
     #[test]
@@ -178,7 +202,10 @@ mod tests {
             "broken\n",
         );
         v.set_var("broken", 1.0);
-        let args = Args { repair: true, ..Args::parse_from(["openomsi"]) };
+        let args = Args {
+            repair: true,
+            ..Args::parse_from(["openomsi"])
+        };
         let mut clock = omsi_sim::SimClock::default();
         let was = clock.time;
         let msg = run_services(&args, &mut v, &mut clock, 30.0, false);
