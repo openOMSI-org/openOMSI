@@ -18,6 +18,8 @@ pub const JOIN_BRISK: f32 = 120.0;
 /// A vehicle on the road is counted on to come at this speed at least (m/s): one of a queue
 /// just moving off is about to be faster, and gets no car put in front of it for being slow.
 const ROAD_SPEED: f32 = 7.0;
+/// A driver slowing down by more than this (m/s²) is braking.
+const BRAKES: f32 = -0.3;
 
 /// What a driver wants left behind the first of two at a joint: a time gap (s), and the
 /// braking (m/s²) the second may need to come down to the first one's speed.
@@ -51,12 +53,15 @@ pub struct First {
 }
 
 impl First {
+    /// One that brakes is not counted on to pull away before the joint: it may be about to
+    /// stop short of it.
     fn new(c: &AiCar, room: f32) -> First {
         let st = &c.state;
+        let brakes = st.speed > 0.5 && st.acc < BRAKES;
         First {
             room,
             speed: st.speed,
-            accel: st.accel,
+            accel: if brakes { 0.0 } else { st.accel },
             wait: if st.speed < 0.1 { st.reaction } else { 0.0 },
             len: st.front + c.tail,
         }
@@ -85,10 +90,19 @@ impl TrafficSim {
     /// before it on lane `m`): may it go in ahead of it all the same?
     pub(super) fn joins_ahead(
         &self,
-        (i, l, room): (usize, usize, f32),
+        mine: (usize, usize, f32),
         (j, m, theirs): (usize, usize, f32),
     ) -> bool {
-        let speed = self.cars[j].state.speed;
+        self.joins_ahead_of(mine, (m, theirs, self.cars[j].state.speed))
+    }
+
+    /// The same for any vehicle at `speed`, `theirs` m before the joint on lane `m`: the
+    /// player's bus and the other players' get the room an AI car gets.
+    pub(super) fn joins_ahead_of(
+        &self,
+        (i, l, room): (usize, usize, f32),
+        (m, theirs, speed): (usize, f32, f32),
+    ) -> bool {
         speed > JOIN_SPEED
             && self.joins(l, m)
             && self.net.must_yield(l, m)
@@ -247,6 +261,70 @@ mod tests {
         let (first, _, hardest) = joining(0.0);
         assert!(!first, "the slip road's car went in beside the road's");
         assert!(hardest > -2.5, "the road's car braked at {hardest:.1} m/s²");
+    }
+
+    /// A bus at 80 km/h on the main road, `behind` m behind a car on the slip road and driven
+    /// by the player or by another one: the room in front of the bus when the car comes into
+    /// its lane, and how much faster the bus is then; None if the bus went first.
+    fn ahead_of_a_bus(behind: f64, remote: bool) -> Option<(f32, f32)> {
+        const BUS: f32 = 22.2;
+        let f = Fixture::new();
+        let mut t = traffic(&f, slip_road());
+        let side = add_car(&mut t, &f, 3, 60.0, 0x61, Some(12.0));
+        let mut y = 130.0 - behind;
+        for _ in 0..600 {
+            y += BUS as f64 * 0.05;
+            let bus = (DVec3::new(0.0, y, 0.0), 0.0, 6.0, 1.25, BUS);
+            if remote {
+                t.others = vec![(7, bus)];
+                t.tick(0.05, None);
+            } else {
+                t.tick(0.05, Some(bus));
+            }
+            let c = t.cars.iter().find(|c| c.id == side)?;
+            if c.state.lane == 2 {
+                let room = (c.vehicle.position.y - y) as f32 - 6.0;
+                return (room > 0.0).then_some((room, BUS - c.state.speed));
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn a_fast_bus_is_given_room_whoever_drives_it() {
+        for remote in [false, true] {
+            for behind in (0..=200).step_by(20) {
+                if let Some((room, closing)) = ahead_of_a_bus(behind as f64, remote) {
+                    let brake = closing.max(0.0).powi(2) / (2.0 * room);
+                    assert!(
+                        brake < 3.5,
+                        "{behind} m behind (remote: {remote}): {room:.0} m left, {closing:.1} m/s faster"
+                    );
+                }
+            }
+            assert!(
+                ahead_of_a_bus(400.0, remote).is_some(),
+                "a bus far off holds nobody up (remote: {remote})"
+            );
+        }
+    }
+
+    #[test]
+    fn a_car_that_starts_or_brakes_needs_more_room() {
+        let f = Fixture::new();
+        let mut t = traffic(&f, slip_road());
+        add_car(&mut t, &f, 3, 60.0, 0x61, Some(12.0));
+        let mut goes = |speed: f32, acc: f32, room: f32, bus: (f32, f32)| {
+            let st = &mut t.cars[0].state;
+            (st.speed, st.acc, st.accel, st.reaction) = (speed, acc, 1.5, 0.8);
+            t.joins_ahead_of((0, 4, room), (1, bus.0, bus.1))
+        };
+        // from a standstill in front of a bus at 80 km/h: three seconds are not enough
+        assert!(!goes(0.0, 0.0, 3.0, (70.0, 22.2)));
+        assert!(goes(0.0, 0.0, 3.0, (400.0, 22.2)));
+        // rolling up to the joint, and the same while braking for it
+        assert!(goes(5.0, 0.0, 10.0, (48.0, 12.0)));
+        assert!(!goes(5.0, -2.0, 10.0, (48.0, 12.0)));
     }
 
     fn rolling(room: f32, speed: f32) -> First {

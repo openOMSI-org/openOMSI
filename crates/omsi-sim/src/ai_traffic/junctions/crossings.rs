@@ -535,6 +535,12 @@ impl TrafficSim {
                 (mt.must_yield, mt.equals),
                 ap.patience,
             );
+            // (where the two run into one lane: ahead of it with the room an AI car gets)
+            let theirs = dm + mt.c.other_at - mt.c.other_before - u.half_len;
+            let ahead = || self.joins_ahead_of((ap.i, l, mt.my_room), (m, theirs, u.speed));
+            if verdict == Verdict::Ruled && mt.c.merge && !u.prio && ahead() {
+                continue;
+            }
             // (in the way, or only having the right of way)
             let by_rule = match verdict {
                 Verdict::Free => continue,

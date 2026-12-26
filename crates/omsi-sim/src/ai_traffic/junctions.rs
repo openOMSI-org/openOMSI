@@ -602,14 +602,8 @@ pub fn way_user_verdict(
     {
         return (Verdict::Free, t_j, t_clear);
     }
-    // the gap a driver takes in the main road's traffic (as for the cars: a shorter one
-    // where the two run into one lane)
-    let gap = if c.merge {
-        st.accept_gap.max(t_mine + 3.0)
-    } else {
-        (st.accept_gap + 2.0).max(t_clear + 1.0)
-    };
-    let verdict = if t_j < gap * patience {
+    // the gap a driver takes in the main road's traffic (as for the cars)
+    let verdict = if t_j < (st.accept_gap + 2.0).max(t_clear + 1.0) * patience {
         Verdict::Ruled
     } else {
         Verdict::Free
