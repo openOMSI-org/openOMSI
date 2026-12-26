@@ -2483,6 +2483,7 @@
 "invalid Tomorrow.io JSON": "Tomorrow.io の JSON が無効です"
 "Tomorrow.io response has no weather values": "Tomorrow.io の応答に気象データがありません"
 "The graphics card cannot keep up: {what} for this drive": "グラフィックカードが追いつきません: この運転では{what}"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "{n} fps 未満: この運転ではグラフィックを軽くします。保存した設定はそのままです"
 "frame generation off": "フレーム生成をオフ"
 "shadows off": "影をオフ"
 "ambient occlusion (SSAO) off": "環境遮蔽 (SSAO) をオフ"
