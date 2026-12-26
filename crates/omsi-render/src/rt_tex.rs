@@ -45,6 +45,69 @@ struct UvJob {
     job: [u32; 4],
 }
 
+/// Packed free-list allocator for atlas tile slots with LRU eviction.
+struct TileSlots {
+    /// Texture id -> (tile slot, last frame used).
+    tiles: hashbrown::HashMap<usize, (u32, u64)>,
+    top: u32,
+    free: Vec<u32>,
+}
+
+impl TileSlots {
+    fn new() -> Self {
+        Self {
+            tiles: hashbrown::HashMap::new(),
+            top: 0,
+            free: Vec::new(),
+        }
+    }
+
+    fn touch(&mut self, t: usize, frame: u64) {
+        if let Some((_, used)) = self.tiles.get_mut(&t) {
+            *used = frame;
+        }
+    }
+
+    fn alloc(&mut self, wanted: &[usize], frame: u64, max_tiles: usize) -> Vec<Option<u32>> {
+        let mut slots = Vec::with_capacity(wanted.len());
+        for &t in wanted {
+            if let Some(&mut (slot, ref mut used)) = self.tiles.get_mut(&t) {
+                *used = frame;
+                slots.push(Some(slot));
+                continue;
+            }
+            let slot = self.free.pop().or_else(|| {
+                if (self.top as usize) < max_tiles {
+                    let s = self.top;
+                    self.top += 1;
+                    Some(s)
+                } else {
+                    None
+                }
+            });
+            if let Some(s) = slot {
+                self.tiles.insert(t, (s, frame));
+            }
+            slots.push(slot);
+        }
+        slots
+    }
+
+    fn retain(&mut self, frame: u64) -> Vec<usize> {
+        let mut evicted = Vec::new();
+        let free = &mut self.free;
+        self.tiles.retain(|&tex, &mut (slot, used)| {
+            let keep = frame.saturating_sub(used) < 1200;
+            if !keep {
+                free.push(slot);
+                evicted.push(tex);
+            }
+            keep
+        });
+        evicted
+    }
+}
+
 pub(super) struct TexStore {
     atlas: wgpu::Texture,
     /// The atlas as the reflections sample it (sRGB, filtered in linear light) and as the
@@ -58,10 +121,7 @@ pub(super) struct TexStore {
     uv_top: u64,
     uv_free: Vec<(u64, u64)>,
     meshes: hashbrown::HashMap<MeshId, MeshUv>,
-    /// Packed atlas tile slots: texture id -> (tile slot, last frame used).
-    tiles: hashbrown::HashMap<usize, (u32, u64)>,
-    tile_top: u32,
-    tile_free: Vec<u32>,
+    tile_slots: TileSlots,
     jobs: Vec<UvJob>,
     /// Uniforms read with dynamic offsets: the copies' jobs and the texture means' tiles.
     job_buf: wgpu::Buffer,
@@ -187,9 +247,7 @@ impl TexStore {
             uv_top: 0,
             uv_free: Vec::new(),
             meshes: hashbrown::HashMap::new(),
-            tiles: hashbrown::HashMap::new(),
-            tile_top: 0,
-            tile_free: Vec::new(),
+            tile_slots: TileSlots::new(),
             jobs: Vec::new(),
             job_buf: uniforms("rt texture coordinates jobs", UV_BUDGET),
             tile_buf: uniforms("rt texture tiles", AVG_BUDGET),
@@ -286,35 +344,12 @@ impl TexStore {
 
     /// Mark a texture's tile slot as used on this frame so LRU eviction keeps it alive.
     pub(super) fn touch_tile(&mut self, t: usize, frame: u64) {
-        if let Some((_, used)) = self.tiles.get_mut(&t) {
-            *used = frame;
-        }
+        self.tile_slots.touch(t, frame);
     }
 
     /// Allocate or reuse packed atlas tile slots for `wanted` textures.
     pub(super) fn alloc_tiles(&mut self, wanted: &[usize], frame: u64) -> Vec<Option<u32>> {
-        let mut slots = Vec::with_capacity(wanted.len());
-        for &t in wanted {
-            if let Some(&mut (slot, ref mut used)) = self.tiles.get_mut(&t) {
-                *used = frame;
-                slots.push(Some(slot));
-                continue;
-            }
-            let slot = self.tile_free.pop().or_else(|| {
-                if (self.tile_top as usize) < MAX_TILES {
-                    let s = self.tile_top;
-                    self.tile_top += 1;
-                    Some(s)
-                } else {
-                    None
-                }
-            });
-            if let Some(s) = slot {
-                self.tiles.insert(t, (s, frame));
-            }
-            slots.push(slot);
-        }
-        slots
+        self.tile_slots.alloc(wanted, frame, MAX_TILES)
     }
 
     /// Let the coordinates and atlas tile slots of meshes/textures not traced for a while go,
@@ -329,17 +364,7 @@ impl TexStore {
             }
             keep
         });
-        let mut evicted = Vec::new();
-        let tile_free = &mut self.tile_free;
-        self.tiles.retain(|&tex, &mut (slot, used)| {
-            let keep = frame - used < 1200;
-            if !keep {
-                tile_free.push(slot);
-                evicted.push(tex);
-            }
-            keep
-        });
-        evicted
+        self.tile_slots.retain(frame)
     }
 
     /// Whether the buffer was made anew since the bind groups were (then they are made again).
@@ -497,5 +522,34 @@ pub(super) fn address_mode(a: TexAddressing) -> u32 {
         TexAddressing::Mirror => 1,
         TexAddressing::Clamp => 2,
         TexAddressing::MirrorOnce => 3,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tile_slots_pack_sparse_ids_evict_lru_and_fallback_when_full() {
+        let mut slots = TileSlots::new();
+        // Sparse texture IDs far past MAX_TILES pack tightly into slots 0..3.
+        assert_eq!(
+            slots.alloc(&[20_000, 50_000, 99_999], 10, 3),
+            vec![Some(0), Some(1), Some(2)]
+        );
+        // Existing ID returns its slot; a 4th texture past cap falls back to None (mean color).
+        assert_eq!(slots.alloc(&[50_000, 100_000], 20, 3), vec![Some(1), None]);
+        // Touch texture 20_000 later so only 50_000 and 99_999 expire at frame 1220.
+        slots.touch(20_000, 500);
+        let mut evicted = slots.retain(1220);
+        evicted.sort_unstable();
+        assert_eq!(evicted, vec![50_000, 99_999]);
+        // Freed slots are recycled for new textures while active 20_000 keeps slot 0.
+        let reused = slots.alloc(&[20_000, 100_000, 100_001, 100_002], 1221, 3);
+        assert_eq!(reused[0], Some(0));
+        assert!(matches!(reused[1], Some(1) | Some(2)));
+        assert!(matches!(reused[2], Some(1) | Some(2)));
+        assert_ne!(reused[1], reused[2]);
+        assert_eq!(reused[3], None);
     }
 }

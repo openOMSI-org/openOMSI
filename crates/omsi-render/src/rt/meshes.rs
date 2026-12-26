@@ -223,3 +223,33 @@ impl RayTracer {
         self.records_sent.clone_from(&self.records);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::RangeBits;
+
+    #[test]
+    fn range_bits_handles_more_than_64_ranges() {
+        let mut bits = RangeBits::empty();
+        assert!(bits.is_empty());
+        bits.set(0);
+        bits.set(63);
+        assert!(matches!(bits, RangeBits::Small(_)));
+        assert!(bits.contains(0));
+        assert!(bits.contains(63));
+        assert!(!bits.contains(64));
+
+        // Setting range >= 64 promotes to heap-backed storage without losing low bits.
+        bits.set(64);
+        bits.set(70);
+        bits.set(130);
+        assert!(matches!(bits, RangeBits::Large(_)));
+        assert!(!bits.is_empty());
+        for expected in [0, 63, 64, 70, 130] {
+            assert!(bits.contains(expected), "missing range {expected}");
+        }
+        for absent in [1, 62, 65, 69, 129, 200] {
+            assert!(!bits.contains(absent), "unexpected range {absent}");
+        }
+    }
+}

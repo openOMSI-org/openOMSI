@@ -707,6 +707,153 @@ fn rt_gi_workgroup_tile_handles_odd_resolution_and_camera_motion() {
     assert!(hi > lo + 30, "a flat picture: {lo}..{hi}");
 }
 
+/// A mesh with more than 64 material ranges must still trace ranges at index >= 64
+/// (previously silently truncated by the 64-bit range bitmask).
+#[test]
+#[ignore = "needs a GPU adapter (rt_check.yml)"]
+fn rt_mesh_above_64_ranges_casts_shadow() {
+    let measure_ratio = |with_mesh: bool| {
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        let mut renderer = pollster::block_on(Renderer::new_with(
+            &instance,
+            None,
+            Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+            RenderOptions {
+                msaa: 1,
+                ssao: false,
+                shadow_size: 512,
+                fxaa: false,
+                render_scale: 1.0,
+                ray_tracing: true,
+                no_enhanced: false,
+                ..Default::default()
+            },
+        ))
+        .expect("renderer");
+        assert!(
+            renderer
+                .device
+                .features()
+                .contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY),
+            "test needs a ray-tracing adapter"
+        );
+        let mut scene = renderer.new_scene();
+        let floor_mat = renderer.add_material(
+            &mut scene,
+            None,
+            AlphaMode::Opaque,
+            [0.85, 0.85, 0.85, 1.0],
+            false,
+        );
+        let dark_mat = renderer.add_material(
+            &mut scene,
+            None,
+            AlphaMode::Opaque,
+            [0.15, 0.15, 0.15, 1.0],
+            false,
+        );
+        let floor = renderer.add_mesh(
+            &mut scene,
+            &box_mesh(Vec3::new(0.0, 0.0, -0.5), Vec3::new(30.0, 30.0, 0.5)),
+        );
+        renderer.add_instance(
+            &mut scene,
+            floor,
+            DVec3::ZERO,
+            Mat4::IDENTITY,
+            vec![floor_mat],
+        );
+
+        if with_mesh {
+            let mut mesh = MeshData {
+                positions: Vec::new(),
+                normals: Vec::new(),
+                uvs: Vec::new(),
+                indices: Vec::new(),
+                ranges: Vec::new(),
+                one_sided: false,
+            };
+            for r in 0..70u32 {
+                // Ranges 0..64 sit off to the side; range 68 is a canopy casting a shadow
+                // onto the center floor patch while leaving the left floor patch sunlit.
+                let b = if r == 68 {
+                    box_mesh(Vec3::new(0.0, 4.0, 5.0), Vec3::new(2.2, 2.2, 0.25))
+                } else {
+                    box_mesh(
+                        Vec3::new(20.0 + r as f32 * 0.15, 0.0, 1.0),
+                        Vec3::splat(0.1),
+                    )
+                };
+                let base_v = mesh.positions.len() as u32;
+                let first_i = mesh.indices.len() as u32;
+                mesh.positions.extend_from_slice(&b.positions);
+                mesh.normals.extend_from_slice(&b.normals);
+                mesh.uvs.extend_from_slice(&b.uvs);
+                mesh.indices.extend(b.indices.iter().map(|&i| i + base_v));
+                mesh.ranges.push((first_i, b.indices.len() as u32, r));
+            }
+            let mesh_id = renderer.add_mesh(&mut scene, &mesh);
+            renderer.add_instance(
+                &mut scene,
+                mesh_id,
+                DVec3::ZERO,
+                Mat4::IDENTITY,
+                vec![dark_mat; 70],
+            );
+        }
+
+        let camera = Camera {
+            position: DVec3::new(0.0, -4.0, 4.0),
+            yaw: 0.0,
+            pitch: -26.0,
+            roll: 0.0,
+            fov_deg: 65.0,
+            near: 0.1,
+            far: 500.0,
+        };
+        let lighting = Lighting {
+            enhanced: true,
+            shadows: true,
+            sun_dir: Vec3::new(0.0, 0.0, 1.0),
+            ..Default::default()
+        };
+        let mut last = Vec::new();
+        for _ in 0..4 {
+            last = renderer
+                .render_to_image(&mut scene, 160, 160, &camera, &lighting)
+                .expect("frame");
+        }
+        let patch_luma = |x0: usize, x1: usize, y0: usize, y1: usize| {
+            let mut sum = 0.0f64;
+            let mut n = 0u64;
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let i = (y * 160 + x) * 4;
+                    sum += 0.2126 * last[i] as f64
+                        + 0.7152 * last[i + 1] as f64
+                        + 0.0722 * last[i + 2] as f64;
+                    n += 1;
+                }
+            }
+            sum / n as f64
+        };
+        let center = patch_luma(70, 90, 80, 100);
+        let side = patch_luma(10, 30, 80, 100);
+        (center, side, center / side.max(1.0))
+    };
+
+    let (no_c, no_s, no_r) = measure_ratio(false);
+    let (sh_c, sh_s, sh_r) = measure_ratio(true);
+    println!(
+        "range 68 shadow test: without=(center={no_c:.2}, side={no_s:.2}, ratio={no_r:.3}), with=(center={sh_c:.2}, side={sh_s:.2}, ratio={sh_r:.3})"
+    );
+    assert!(
+        sh_r < no_r * 0.80,
+        "range 68 (>64 cap) did not cast an RT shadow: without ratio={no_r:.3}, with ratio={sh_r:.3}"
+    );
+}
+
 /// RENDER_SMOKE_PNG=<folder>: the last frame written there as PNG (CI keeps it, to compare
 /// the backends and the two renderers by eye)
 fn save_picture(name: &str, w: u32, h: u32, rgba: &[u8]) {
