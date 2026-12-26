@@ -750,18 +750,29 @@ mod tests {
                 hof: None,
             }],
         };
-        let groups = [depot("North", "a.bus", &["1", "2", "3"]), depot("South", "b.bus", &["9"])];
+        let groups = [
+            depot("North", "a.bus", &["1", "2", "3"]),
+            depot("South", "b.bus", &["9"]),
+        ];
         let tour = |number: &str, group: &str| omsi_timetable::Tour {
             number: number.into(),
             ai_group: group.into(),
             extra: String::new(),
             trips: Vec::new(),
         };
-        let tours = [tour("01", "north"), tour("01", "north"), tour("02", "South"), tour("03", "North")];
+        let tours = [
+            tour("01", "north"),
+            tour("01", "north"),
+            tour("02", "South"),
+            tour("03", "North"),
+        ];
         let numbers: Vec<String> = ["9", "2", "1", "3"].map(String::from).to_vec();
         let (pairs, types) = own_buses(&numbers, &tours, &groups);
         let pairs: Vec<(&str, &str)> = pairs.iter().map(|(n, t)| (&**n, &**t)).collect();
-        assert_eq!(pairs, [("2", "01"), ("9", "02"), ("1", "03"), ("3", NO_TOUR)]);
+        assert_eq!(
+            pairs,
+            [("2", "01"), ("9", "02"), ("1", "03"), ("3", NO_TOUR)]
+        );
         assert_eq!(types, ["a.bus", "b.bus"]);
 
         let text = "[line]\r\n5\r\n\r\n[number_tour]\r\n2\t01\r\n3\t-\r\n[end]\r\n";
@@ -769,7 +780,10 @@ mod tests {
         std::fs::write(&file, text).unwrap();
         let rule = rule_of(&CarUse::load(&file).unwrap()).unwrap();
         let _ = std::fs::remove_file(&file);
-        assert_eq!((rule.mode.as_str(), rule.numbers), ("own", vec!["2".to_string(), "3".to_string()]));
+        assert_eq!(
+            (rule.mode.as_str(), rule.numbers),
+            ("own", vec!["2".to_string(), "3".to_string()])
+        );
     }
 
     #[test]
