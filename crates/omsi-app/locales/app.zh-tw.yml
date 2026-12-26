@@ -5150,4 +5150,4 @@
 "Drag a panel to move it, pull its corner to resize it": "拖曳面板可移動，拉動邊角可調整大小"
 "Backspace: everything back in its place. Esc: done": "Backspace：全部恢復原位。Esc：完成"
 "Its own buses": "專屬車輛"
-"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses.": "本路線的班次依此順序使用這些車輛，保留其車隊編號、車牌和塗裝。其餘班次使用同車型的其他車輛。編號和塗裝在車場車輛中設定。"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "本路線的班次依此順序使用這些車輛，保留其車隊編號、車牌和塗裝。其餘班次使用同車型的其他車輛。編號和塗裝在車場車輛中設定。每天都由這些車跑當天最前面的班次。"

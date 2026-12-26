@@ -4057,4 +4057,4 @@
 "Drag a panel to move it, pull its corner to resize it": "パネルをドラッグして移動、角を引いて大きさを変更"
 "Backspace: everything back in its place. Esc: done": "Backspace：すべて元の位置に戻す。Esc：完了"
 "Its own buses": "専用のバス"
-"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses.": "この路線の運用は、この順番でこれらのバスを使い、車両番号・ナンバープレート・塗装もそのままです。残りの運用には同じ車種の別のバスが入ります。番号と塗装は車庫のバスで設定します。"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "この路線の運用は、この順番でこれらのバスを使い、車両番号・ナンバープレート・塗装もそのままです。残りの運用には同じ車種の別のバスが入ります。番号と塗装は車庫のバスで設定します。どの日も、その日の最初の運用から順に入ります。"

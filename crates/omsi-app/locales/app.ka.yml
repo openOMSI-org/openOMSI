@@ -5150,4 +5150,4 @@
 "Drag a panel to move it, pull its corner to resize it": "გადაათრიეთ პანელი გადასაადგილებლად, მოქაჩეთ კუთხე ზომის შესაცვლელად"
 "Backspace: everything back in its place. Esc: done": "Backspace: ყველაფერი თავის ადგილას. Esc: მზადაა"
 "Its own buses": "საკუთარი ავტობუსები"
-"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses.": "ამ ხაზის გასვლები ამ ავტობუსებს ამ თანმიმდევრობით იღებს, თავისი ნომრით, სანომრე ნიშნითა და შეღებვით. დანარჩენ გასვლებს იმავე ტიპის სხვა ავტობუსები ერგება. ნომრები და შეღებვა დეპოს ავტობუსებში ყენდება."
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "ამ ხაზის გასვლები ამ ავტობუსებს ამ თანმიმდევრობით იღებს, თავისი ნომრით, სანომრე ნიშნითა და შეღებვით. დანარჩენ გასვლებს იმავე ტიპის სხვა ავტობუსები ერგება. ნომრები და შეღებვა დეპოს ავტობუსებში ყენდება. ყოველდღე ისინი იმ დღის პირველ გასვლებზე გადიან."

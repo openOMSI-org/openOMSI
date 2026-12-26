@@ -328,7 +328,7 @@ function OwnBuses({ line, rule }) {
   const text = (b) => [nameOf(b.file), b.paint].filter(Boolean).join(', ');
   const free = buses.filter((b) => !numbers.some((n) => same(n, b.number)));
   return html`<div class="ail-rows">
-    <p class="muted">${t('The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses.')}</p>
+    <p class="muted">${t('The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.')}</p>
     ${numbers.map((n, i) => {
       const b = buses.find((x) => same(x.number, n));
       return html`<div class=${'ail-row' + (b && focused(b.file) ? ' on' : '')} key=${n} onClick=${() => b && focusOn(b.file, b.paint)}>
