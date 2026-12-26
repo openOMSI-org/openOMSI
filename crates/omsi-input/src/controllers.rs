@@ -35,6 +35,8 @@ use shared_entry::{AxisStart, axis_started, share_an_entry};
 mod ffb;
 #[cfg(windows)]
 use ffb::VIB_SHARE;
+#[cfg(windows)]
+pub(crate) use ffb::starts_inverted;
 #[cfg(test)]
 use ffb::wheel_force;
 use ffb::{FF_FADE, Micro, ScriptVib, tuned_wheel_force};
@@ -2201,18 +2203,23 @@ impl Controllers {
                 let cfg = find_device_cfg_for(&self.cfg, self.steer_guid.as_deref(), name);
                 let (steering, vibration) = cfg.and_then(|d| d.ff_scale).unwrap_or((1.0, 1.0));
                 #[cfg(windows)]
-                let axis_reversed = self
-                    .devices
-                    .di
-                    .as_ref()
-                    .is_some_and(|di| force_axis_reversed(cfg, di.force_axis(name)));
+                let (axis_reversed, default) =
+                    self.devices
+                        .di
+                        .as_ref()
+                        .map_or((false, self.ff_invert), |di| {
+                            (
+                                force_axis_reversed(cfg, di.force_axis(name)),
+                                self.ff_invert || di.starts_inverted(name),
+                            )
+                        });
                 #[cfg(not(windows))]
-                let axis_reversed = calibrated_steering_reversed(cfg);
+                let (axis_reversed, default) = (calibrated_steering_reversed(cfg), self.ff_invert);
                 let tune = cfg.and_then(|d| d.ff_tune).unwrap_or_default();
                 log::info!(
                     "force feedback: steering source {name}, effect available: {effect}, config: {}, steering force: {steering:.2}, vibration: {vibration:.2}, invert: {}, tuning: {tune:?}",
                     cfg.map(|d| d.name.as_str()).unwrap_or("none"),
-                    feedback_inverted(cfg, self.ff_invert, axis_reversed)
+                    feedback_inverted(cfg, default, axis_reversed)
                 );
             }
         }
@@ -2253,8 +2260,8 @@ impl Controllers {
             // The wheel force is calculated from the steering axis after its configured
             // reversal, while DirectInput sends forces in the physical axis direction.
             let axis_reversed = force_axis_reversed(cfg, di.force_axis(&name));
-            let inverted =
-                feedback_inverted(cfg, self.ff_invert, axis_reversed) ^ di.force_flipped(&name);
+            let default = self.ff_invert || di.starts_inverted(&name);
+            let inverted = feedback_inverted(cfg, default, axis_reversed) ^ di.force_flipped(&name);
             let force = if inverted { -force } else { force };
             crate::dinput::trace_ffb(&f, x, x0, inverted, force);
             if di.set_force(&name, force) {

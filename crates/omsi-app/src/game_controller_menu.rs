@@ -709,7 +709,9 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                     let on_step = |v: f32| (v * 20.0).round().clamp(0.0, 40.0) as usize;
                     out.push(slider("Steering force", &format!("{:.0} %", ff.0 * 100.0), "Overall strength of the steering forces on this wheel; lower it on a strong direct-drive base, raise it on a weak wheel.", "force".into(), on_step(ff.0), 41));
                     out.push(slider("Vibration", &format!("{:.0} %", ff.1 * 100.0), "Overall strength of shakes, kerb jolts and the road and engine tremble on this wheel.", "vibration".into(), on_step(ff.1), 41));
-                    let invert = d.ff_invert.unwrap_or(app.settings.ff_invert);
+                    let invert = d.ff_invert.unwrap_or(
+                        app.settings.ff_invert || live.is_some_and(|c| c.ff_starts_inverted()),
+                    );
                     out.push((
                         crate::game_lists::row(
                             "Invert force feedback",
@@ -1049,6 +1051,11 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str, mv: Move) -> Opt
     }
     let mut devices = configurations(app);
     let (guid, dev_name) = parse_controller_id(name);
+    let inverted = app.settings.ff_invert
+        || app.input.controllers.as_ref().is_some_and(|cs| {
+            crate::controllers::find_connected_for(&cs.connected(), guid, dev_name)
+                .is_some_and(|c| c.ff_starts_inverted())
+        });
     let duplicate_name = app.input.controllers.as_ref().is_some_and(|cs| {
         cs.connected()
             .iter()
@@ -1128,9 +1135,7 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str, mv: Move) -> Opt
             d.ff_tune = tuned(t);
         }
         "reset_tuning" if matches!(mv, Move::Next) => d.ff_tune = None,
-        "force_invert" => {
-            d.ff_invert = Some(switched(d.ff_invert.unwrap_or(app.settings.ff_invert), mv))
-        }
+        "force_invert" => d.ff_invert = Some(switched(d.ff_invert.unwrap_or(inverted), mv)),
         "continuous" => {
             if let Some(b) = arg
                 .parse::<usize>()
