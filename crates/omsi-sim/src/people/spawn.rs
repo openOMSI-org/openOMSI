@@ -197,6 +197,7 @@ impl PeopleSim {
             lan_population_boost: 1.0,
             varied_days: false,
             mood: crate::day_mood::DayMood::of_session(),
+            today: Default::default(),
             wet: false,
             time_of_day: 12.0 * 3600.0,
             delay: 0.0,

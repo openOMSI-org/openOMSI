@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Weekends, holidays and Fridays differ in the traffic**, with the *Quiet and busy days* option on:
+  Saturdays, Sundays and holidays are quieter, above all in the morning, and on Fridays the afternoon
+  rush comes earlier. A map with its own traffic by day of the week keeps it.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.

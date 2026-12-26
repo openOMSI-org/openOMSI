@@ -234,12 +234,20 @@ pub(crate) fn humans_by_hour(
 ) {
     let time = clock.time;
     let hour = (time / 3600.0) as f32;
+    let k = world.day_kind(clock);
     let extended = world.extended_density().and_then(|e| {
         let pax = e.passenger.as_ref()?;
-        let k = world.day_kind(clock);
         let day = omsi_map::extended_dens::day_number(clock.weekday(), k.holiday);
         pax.density(day, k.school_holiday, hour)
     });
+    h.today = Default::default();
+    if extended.is_none() {
+        h.today = omsi_sim::day_shape::Today {
+            weekday: clock.weekday(),
+            holiday: k.holiday,
+            school_holiday: k.school_holiday,
+        };
+    }
     let by_hour = extended.unwrap_or_else(|| world.global.passenger_density(hour));
     h.density = by_hour * pax_density;
     h.time_of_day = time;
