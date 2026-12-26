@@ -762,7 +762,7 @@ fn enhanced_sky(in: VsOut, screen: bool) -> vec4<f32> {
 // the enhanced shader in a small picture), but their sky is this one, tone-mapped here
 // with the window's curve (post.wgsl `natural_tone`): the plain envir.cfg sky showed a blue
 // dusk in the mirrors over the window's grey one, or the other way round (#1754, #1449).
-// The meter's correction is left out (by day a few tenths of a stop at most).
+// The metering's correction is in `glass_ext.x`, which the mirror's glass takes off again.
 fn mirror_tone(color: vec3<f32>, contrast: f32) -> vec3<f32> {
     let knee = 0.66;
     let u = log2(max(color, vec3<f32>(0.0)) / 0.18 + vec3<f32>(1e-7));
@@ -784,8 +784,8 @@ fn mirror_tone(color: vec3<f32>, contrast: f32) -> vec3<f32> {
 
 @fragment
 fn fs_enhanced_mirror(in: VsOut) -> @location(0) vec4<f32> {
-    let hdr = enhanced_sky(in, false).rgb;
-    return vec4<f32>(clamp(mirror_tone(hdr, max(enh.debug.w, 1.0)), vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+    let hdr = enhanced_sky(in, false).rgb * enh.glass_ext.x;
+    return vec4<f32>(clamp(mirror_tone(hdr, enh.glass_ext.y), vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
 }
 
 fn star_hash(c: vec3<i32>) -> vec4<f32> {

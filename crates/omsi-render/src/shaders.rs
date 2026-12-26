@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (169943, 14880870871118376273)
+            (170950, 11365402879843907945)
         );
     }
 
@@ -489,6 +489,7 @@ mod tests {
     /// And the WET override in the plain picture's snow too (#4964).
     /// And no cabin lamps on the snow on a pane (#4965).
     /// And a road pulled no harder from high above.
+    /// And a mirror's glass as bright as the street in it.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -500,7 +501,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (204738, 8460203847042948216));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (169943, 14880870871118376273)
+            (170950, 11365402879843907945)
         );
     }
 
