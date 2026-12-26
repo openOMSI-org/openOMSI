@@ -3810,6 +3810,7 @@
 "AI bus drivers greet you": "AIバスの運転士があいさつする"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "対向してくる時刻表バスの運転士が、すれ違うときに手を上げてあいさつします。しない運転士もいます"
 "Quiet and busy days": "静かな日と混雑する日"
+"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "ゲームを起動するたびに、静かな日か混雑する日かが決まり、雨や雪のときは車が減って停留所の人が増えます。交通量が選んだ密度を超えることはありません。オフ：OMSI 2 と同じ"
 "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "週末と祝日は交通量が少なく、金曜日は午後のラッシュが早く始まります。ゲームを起動するたびに、静かな日か混雑する日かが決まり、雨や雪のときは車が減って停留所の人が増えます。交通量が選んだ密度を超えることはありません。オフ：OMSI 2 と同じ"
 "AI drives through cars parked in its lane": "AIが自車線に駐車している車をすり抜ける"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "OMSI 2と同じ: 道路の真ん中に車が置かれていて避けられないマップ向け。オフの場合、AIはその車の後ろで止まり、避けて通る"
