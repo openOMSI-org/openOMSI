@@ -139,7 +139,7 @@ struct BusPreview: View {
                             .background(on ? Theme.accent : Theme.bg.opacity(0.72), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .opacity(can.contains(v.id) ? 1 : 0.4)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.padPlain)
                     .disabled(!can.contains(v.id))
                     .help(v.label)
                     .accessibilityLabel(Text(v.label))

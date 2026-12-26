@@ -59,6 +59,8 @@ pub(crate) struct TrafficView {
     pub(crate) waved: Option<(glam::DVec3, glam::DVec2)>,
     /// The buses near whose driver has had the player to greet (`TrafficSim::drivers_greet`).
     greeted: HashSet<u64>,
+    /// The pairs of buses near whose drivers have met (the smaller id first).
+    met: HashSet<(u64, u64)>,
     /// The parts of a timetable's bus are built one picture after it was put on the road,
     /// and first brought up to date one later: all in one picture was a hitch on a phone.
     pub(crate) spread: bool,
@@ -116,6 +118,24 @@ const WAVE_SEEN: f64 = 60.0;
 /// once for as long as the bus stays near.
 fn greets(greeted: &mut HashSet<u64>, id: u64, met: bool) -> bool {
     met && greeted.insert(id) && id % 3 != 0
+}
+
+/// The drivers who raise a hand to each other now (#4651), of the buses `buses` (id, place,
+/// the way it drives): each pair once for as long as both are near, two pairs in three.
+fn greet_each_other(
+    met: &mut HashSet<(u64, u64)>,
+    buses: &[(u64, glam::DVec3, glam::DVec2)],
+) -> HashSet<u64> {
+    let mut waving = HashSet::new();
+    for (k, a) in buses.iter().enumerate() {
+        for b in &buses[k + 1..] {
+            let pair = (a.0.min(b.0), a.0.max(b.0));
+            if meets(a.1, a.2, b.1, b.2) && met.insert(pair) && (pair.0 ^ pair.1) % 3 != 0 {
+                waving.extend([a.0, b.0]);
+            }
+        }
+    }
+    waving
 }
 
 /// Whether the driver of a bus at `bus`, driving towards `way`, has somebody who waves from
@@ -367,6 +387,20 @@ impl Traffic {
             let h = p.1.to_radians();
             (p.0, glam::DVec2::new(h.sin(), h.cos()))
         });
+        let way_of = |bus: &omsi_sim::view_events::DriverFrame| {
+            bus.rotation.y_axis.truncate().as_dvec3().truncate()
+        };
+        let mut waving = HashSet::new();
+        if self.sim.drivers_greet {
+            // (only those whose driver is drawn: a handful round the camera)
+            let drawn: Vec<_> = snap
+                .driver_buses()
+                .iter()
+                .filter(|b| view.drivers.contains_key(&b.id))
+                .map(|b| (b.id, b.position, way_of(b)))
+                .collect();
+            waving = greet_each_other(&mut view.met, &drawn);
+        }
         for bus in snap.driver_buses() {
             let car = crate::driver::SnapshotBus { snap, bus };
             keep.insert(bus.id);
@@ -399,11 +433,12 @@ impl Traffic {
                 }
             }
             if let (Some(f), Some(r)) = (view.drivers.get_mut(&bus.id), view.cars.get(&bus.id)) {
-                let way = bus.rotation.y_axis.truncate().as_dvec3().truncate();
+                let way = way_of(bus);
                 let seen = |by: Option<(glam::DVec3, glam::DVec2)>| {
                     by.is_some_and(|(from, heading)| meets(from, heading, bus.position, way))
                 };
-                if seen(waved) || greets(&mut view.greeted, bus.id, seen(player)) {
+                let greets_player = greets(&mut view.greeted, bus.id, seen(player));
+                if seen(waved) || greets_player || waving.contains(&bus.id) {
                     // (a moment to see it and wave back)
                     f.wave(0.4 + (bus.id % 5) as f32 * 0.1);
                 }
@@ -423,6 +458,8 @@ impl Traffic {
             }
         }
         view.greeted.retain(|id| keep.contains(id));
+        view.met
+            .retain(|(a, b)| keep.contains(a) && keep.contains(b));
     }
 
     pub(super) fn sync(
@@ -1109,6 +1146,23 @@ mod tests {
         assert!(!greets(&mut greeted, 1, true), "greeted already");
         let friendly = (0..300).filter(|&id| greets(&mut HashSet::new(), id, true));
         assert_eq!(friendly.count(), 200);
+    }
+
+    /// Two drivers who meet raise a hand to each other, once; one driving behind another or a
+    /// bus far off gets none (#4651).
+    #[test]
+    fn drivers_who_meet_greet_each_other_once() {
+        use glam::{DVec2, DVec3};
+        let north = (1, DVec3::ZERO, DVec2::Y);
+        let south = (4, DVec3::new(-3.5, 40.0, 0.0), -DVec2::Y);
+        let behind = (6, DVec3::new(0.0, -20.0, 0.0), DVec2::Y);
+        let mut met = HashSet::new();
+        let both: HashSet<u64> = [1, 4].into_iter().collect();
+        assert_eq!(greet_each_other(&mut met, &[north, south]), both);
+        assert!(greet_each_other(&mut met, &[north, south]).is_empty());
+        assert!(greet_each_other(&mut HashSet::new(), &[north, behind]).is_empty());
+        let far = (4, DVec3::new(-3.5, 90.0, 0.0), -DVec2::Y);
+        assert!(greet_each_other(&mut HashSet::new(), &[north, far]).is_empty());
     }
 
     /// Bus 1 has no driver's seat, and comes first in every frame.

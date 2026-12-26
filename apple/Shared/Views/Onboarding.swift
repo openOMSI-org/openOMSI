@@ -206,7 +206,7 @@ struct Onboarding: View {
                 .padding(.horizontal, 14).padding(.vertical, 12)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.padPlain)
             if open {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(steps.indices, id: \.self) { i in

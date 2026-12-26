@@ -29,6 +29,7 @@ impl Renderer {
             adapter,
             mesh_pages,
             temporal_kept: upscaler,
+            vulkan_for_fsr4: self.vulkan_for_fsr4,
             frame_generation,
             nightmap_glow,
             upscaler_retry,

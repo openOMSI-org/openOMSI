@@ -1,9 +1,11 @@
 //! The game itself on the free content of `tools/test-support/free-content`: it loads the map,
 //! drives the bus round a bend and draws a picture, on a computer without OMSI 2.
 
+use omsi_net::{LanSession, Pose, WorldInfo};
 use std::io::Write;
+use std::net::{TcpListener, UdpSocket};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus};
+use std::process::{Child, Command, ExitStatus};
 use std::time::{Duration, Instant};
 
 fn copy_tree(from: &Path, to: &Path) {
@@ -189,4 +191,92 @@ fn a_picture_shows_the_bus_on_the_free_map() {
         red > 1000 && green > 1000,
         "the picture shows no bus on a green ground"
     );
+}
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// Through the server's own loop: nothing in it may take a game's command away unread.
+#[test]
+fn a_dedicated_server_receives_what_a_game_sends() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("free-content-server");
+    let _ = std::fs::remove_dir_all(&dir);
+    let (root, home) = (dir.join("root"), dir.join("home"));
+    install(&root);
+    std::fs::create_dir_all(home.join("user")).unwrap();
+    // (below the ports the system hands out, which another program could get in between)
+    let first = 20000 + (std::process::id() % 1000) as u16 * 10;
+    let mut free = (first..).filter(|&p| {
+        let at = ("0.0.0.0", p);
+        UdpSocket::bind(at).is_ok() && TcpListener::bind(at).is_ok()
+    });
+    let (port, web) = (free.next().unwrap(), free.next().unwrap());
+    let cfg = dir.join("server.cfg");
+    std::fs::write(
+        &cfg,
+        format!(
+            "map = maps/Loop/global.cfg\nweather = Weather/Clear.owt\nport = {port}\nweb_port = {web}\n\
+             tunnel = 0\npublic_address = off\nspeed_limit_kmh = 60\n"
+        ),
+    )
+    .unwrap();
+    let log = std::fs::File::create(dir.join("server.log")).unwrap();
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_openomsi"))
+            .arg("--root")
+            .arg(&root)
+            .arg("--server")
+            .arg(&cfg)
+            .env("RUST_LOG", "info")
+            .env("OMSI_NO_BRIDGE", "1")
+            .env("OMSI_NO_UPDATE", "1")
+            .env("OMSI_BACKGROUND", "1")
+            .env("HOME", &home)
+            .env("OMSI_USER_DIR", home.join("user"))
+            .env("OMSI_CONTENT", home.join("content"))
+            .stdout(log.try_clone().unwrap())
+            .stderr(log)
+            .spawn()
+            .unwrap(),
+    );
+    let said = || std::fs::read_to_string(dir.join("server.log")).unwrap_or_default();
+    let started = Instant::now();
+    while !said().contains("server: running") {
+        assert!(
+            server.0.try_wait().unwrap().is_none() && started.elapsed() < LIMIT,
+            "the server did not start:\n{}",
+            said()
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+
+    let mut game = LanSession::join(
+        &format!("127.0.0.1:{port}"),
+        "Driver",
+        WorldInfo::default(),
+        Duration::from_millis(10),
+    )
+    .unwrap();
+    let started = Instant::now();
+    let mut asked = 0;
+    let mut answer = None;
+    while answer.is_none() && started.elapsed() < Duration::from_secs(20) {
+        game.tick(0.05, &Pose::default());
+        // (once a second: a datagram may be lost)
+        if game.connected && started.elapsed().as_secs() >= asked {
+            game.command(1, "speed-limit?");
+            asked = started.elapsed().as_secs() + 1;
+        }
+        let heard = game.take_commands().into_iter().map(|(_, text)| text);
+        answer = heard.into_iter().find(|t| t.starts_with("speed-limit "));
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(game.connected, "the game never got in:\n{}", said());
+    assert_eq!(answer.as_deref(), Some("speed-limit 60"), "{}", said());
 }

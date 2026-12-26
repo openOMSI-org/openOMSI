@@ -106,13 +106,13 @@ fn distance(s: &Value, key: &str, auto: f64) -> f64 {
     }
 }
 
-/// DLSS, FSR 3 or MetalFX at work: the MSAA and the render scale are not in use, nothing to gain there.
+/// DLSS, FSR 3 or 4 or MetalFX at work: the MSAA and the render scale are not in use, nothing to gain there.
 fn upscaler_takes_over(s: &Value) -> bool {
     let word = text(s, "upscaler", "default");
-    (word == "dlss" || word == "fsr3" || word == "metalfx")
+    matches!(word, "dlss" | "fsr3" | "fsr4" | "metalfx")
         && s.get("temporal_upscalers")
             .and_then(Value::as_array)
-            .is_none_or(|list| list.iter().any(|u| u.as_str() == Some(&*word)))
+            .is_none_or(|list| list.iter().any(|u| u.as_str() == Some(word)))
 }
 
 /// The saved render scale as a fraction, 0 for automatic; a percentage (75) reads as 0.75, as in the game.

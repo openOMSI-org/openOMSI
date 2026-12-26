@@ -27,8 +27,10 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     let dist = length(v);
     let vn = v / max(dist, 1e-4);
     let in_cab = inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) > 0.5;
-    let g = glass_water(in.world, in.local, in.normal, water, camera.post.y, in_cab, roof_hatch());
+    // (frozen, the water is no drops any more)
     let frost = glass_frost_at(in);
+    let icy = smoothstep(0.03, 0.25, frost);
+    let g = glass_water(in.world, in.local, in.normal, water * (1.0 - icy), camera.post.y, in_cab, roof_hatch());
     if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001 && frost <= 0.001) {
         return vec4<f32>(0.0);
     }
@@ -40,7 +42,8 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     // the view through the wet glass between the drops: softened by the film of water
     // (a running film scatters the light by a fraction of a degree: some 0.7 % of the
     // picture's height in a downpour, a third of that in a drizzle)
-    let veil_lod = log2(max(dims.y * mix(0.002, 0.006, clamp(g.veil / 0.3, 0.0, 1.0)), 1.0));
+    // (ice scatters it more than the water does)
+    let veil_lod = log2(max(dims.y * (mix(0.002, 0.006, clamp(g.veil / 0.3, 0.0, 1.0)) + 0.012 * icy), 1.0));
     var behind = mist_col;
     if (has_picture) {
         behind = finite_or(glass_blur(uv0, veil_lod), mist_col);
@@ -66,18 +69,15 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
             // test below kept it off - which a slow card runs without, the frame rate
             // governor having turned the ambient occlusion off: the drops came out black)
             var shift = -o * dims;
-            let most = clamp(g.size_px * 6.0, 3.0, dims.y * 0.025);
+            let most = drop_reach(g.size_px, dims.y);
             shift = shift * min(1.0, most / max(length(shift), 1e-4));
             var uv = clamp(uv0 + shift / dims, vec2<f32>(0.001), vec2<f32>(0.999));
             // (only what lies beyond the glass: where the bent way lands on the cab's own
             // dashboard or pillar, in front of the pane, the drop shows what is straight
-            // behind it instead)
+            // behind it instead; so does a drop before a wiper lying against the glass, which
+            // the sky beside the black blade filled with white specks)
             if (camera.clouds.w > 0.5 && camera.clouds.w < 1.5) {
-                let asz = vec2<f32>(textureDimensions(t_ao));
-                let z = textureLoad(t_ao, min(vec2<i32>(uv * asz), vec2<i32>(asz) - vec2<i32>(1)), 0).g;
-                let zg = (camera.view_proj * vec4<f32>(in.world, 1.0)).w;
-                let beyond = select(smoothstep(zg + 0.05, zg + 0.4, z), 1.0, z <= 0.0);
-                uv = mix(uv0, uv, beyond);
+                uv = mix(uv0, uv, min(beyond_glass(uv, in.world), beyond_glass(uv0, in.world)));
             }
             seen = finite_or(glass_blur(uv, 0.8 + 1.5 * g.mist), behind);
         }
@@ -108,6 +108,9 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     if (g.veil > 0.001 && has_picture) {
         a_veil = g.veil * (1.0 - smoothstep(25.0, 60.0, dist));
     }
+    if (has_picture) {
+        a_veil = max(a_veil, 0.9 * icy);
+    }
     let a_under = a_veil + a_mist * (1.0 - a_veil);
     let under = (behind * a_veil + mix(mist_col, behind, 0.9) * a_mist * (1.0 - a_veil)) / max(a_under, 1e-4);
     var a = a_drop + a_under * (1.0 - a_drop);
@@ -129,7 +132,7 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
         // Ice over the drops and the condensation: the same pale sheet, already metered for
         // the enhanced picture, closing over the pane the thicker it grows.
         let f = clamp(frost, 0.0, 1.0);
-        return vec4<f32>(mix(col, glass_frost_color(f) * pre, f), a + f * (1.0 - a));
+        return frost_over(col, a, glass_frost_color(f) * pre, f);
     }
     return vec4<f32>(col, a);
 }
@@ -265,10 +268,9 @@ fn glass_condensation(world: vec3<f32>, n: vec3<f32>) -> f32 {
     if (depth <= 0.001) {
         return 0.0;
     }
-    // the pane's own frame in metres: across, and up the glass
-    let up0 = vec3<f32>(0.0, 0.0, 1.0) - nl * nl.z;
-    let up = select(vec3<f32>(1.0, 0.0, 0.0), normalize(up0), dot(up0, up0) > 0.04);
-    let s = vec2<f32>(dot(l, cross(up, nl)), dot(l, up));
+    // metres across and up the glass, by the bus's axes: a frame turned with the normal of a
+    // curved windscreen bent the trickles sideways
+    let s = vec2<f32>(select(l.y, l.x, abs(nl.y) > 0.55), l.z);
     let fz = clamp(l.z / max(h.z, 0.1), -1.0, 1.0);
     let low = 1.0 - clamp(fz * 0.5 + 0.5, 0.0, 1.0);
     let n1 = snow_noise(s * 3.0 + vec2<f32>(11.0, 3.0));
@@ -299,15 +301,22 @@ fn glass_condensation(world: vec3<f32>, n: vec3<f32>) -> f32 {
         if (h1.x < clamp((depth - 1.4) * 0.35, 0.0, 0.6)) {
             let h2 = rain_hash(vec2<f32>(lane, 13.0));
             let x0 = (lane + 0.3 + 0.4 * h2.x) * 0.03 + 0.003 * sin(s.y * 40.0 + h2.y * 6.283185);
-            let period = 90.0 + 120.0 * h1.y;
-            let tau = fract(camera.post.y / period + h2.y) * period;
-            let start = h.z * (0.75 - 0.9 * h2.x);
-            let end = start - min(tau * 0.004, 0.6);
-            let fade = smoothstep(0.0, 5.0, tau) * (1.0 - smoothstep(period - 10.0, period, tau));
             let dx = abs(s.x - x0);
-            let in_track = step(end, s.y) * step(s.y, start) * (1.0 - smoothstep(0.0012, 0.0025, dx));
-            let head = 1.0 - smoothstep(0.0018, 0.0028, length(vec2<f32>(dx, s.y - end)));
-            amount = amount * (1.0 - 0.8 * max(in_track, head) * fade);
+            if (dx < 0.012) {
+                let period = 90.0 + 120.0 * h1.y;
+                let tau = fract(camera.post.y / period + h2.y) * period;
+                let start = h.z * (0.75 - 0.9 * h2.x);
+                let end = start - min(tau * 0.004, 0.6);
+                let fade = smoothstep(0.0, 5.0, tau) * (1.0 - smoothstep(period - 10.0, period, tau));
+                // (never under a pixel wide, a thousandth of the distance, only fainter: thinner
+                // ones broke into dots)
+                let thin = 0.001 * distance(world, camera.cam_pos.xyz);
+                let wide = max(0.0018, 0.75 * thin);
+                let soft = max(0.0007, 0.5 * thin);
+                let in_track = step(end, s.y) * step(s.y, start) * (1.0 - smoothstep(wide - soft, wide + soft, dx));
+                let head = 1.0 - smoothstep(wide, wide + 2.0 * soft, length(vec2<f32>(dx, s.y - end)));
+                amount = amount * (1.0 - 0.8 * max(in_track, head) * fade * 0.0018 / wide);
+            }
         }
     }
     if (front && enh.condensation.w > 0.02) {

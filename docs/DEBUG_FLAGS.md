@@ -381,7 +381,7 @@ Hooks for automated tests, map checks and offscreen pictures. Most act only in a
 | `OMSI_AUTOPILOT` | number | Offscreen: the player's bus follows the lanes at this speed in km/h (finds where it falls through or leaves the road). |
 | `OMSI_DRIVE_PROFILE` | text | Offscreen: "t throttle brake [steer [km/h]]/..." piecewise constant pedals (crash/kerb tests); with a speed the throttle holds it. |
 | `OMSI_DRIVE_V0` | number | Offscreen: the bus's speed in km/h on the first frame. |
-| `OMSI_SEED` | number; default: random | Seed of the scripts' random numbers (repeat a session). |
+| `OMSI_SEED` | number; default: random | Seed of the session's random numbers: scripts, traffic, passengers, the day's mood (repeat a session). |
 | `OMSI_JOINT_ANGLE` | number | Degrees: the rear section of an articulated bus held at that angle. |
 | `OMSI_SPOT_SELECT` | number | Turn on spotlight n (headlight pictures). |
 | `OMSI_FLASHLIGHT` | flag | Offscreen: the player's flashlight is on (in the window it is Alt+F). |

@@ -198,12 +198,16 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             }
         }
         // A mirror (params.y 0.9) is no display: its picture is the street drawn a moment
-        // ago, dark at night. Brightened like a display by the metering (up to 1.6 in the
-        // dark) it showed a street far brighter than the one through the windscreen.
-        let lift = select(display_dim(enh.exposure.y), min(enh.exposure.y, 1.0), material.params.y < 0.95);
+        // ago, and shows as bright as the street does (`mirror_level`).
         // (no [matl_glow] here: an unlit slot is drawn at its own brightness already, and
         // reading the light map's slot in this branch failed Metal's shader compiler)
-        let c = display_level(t) * lift;
+        var c = vec3<f32>(0.0);
+        if (is_mirror) {
+            // (the material's grey left out, its tint kept)
+            c = mirror_level(t / max(max(material.color.r, max(material.color.g, material.color.b)), 0.01));
+        } else {
+            c = display_level(t) * display_dim(enh.exposure.y);
+        }
         return vec4<f32>(c * aer.a + aer.rgb * pre, alpha);
     }
     let base_normal = safe_normal(in.normal);

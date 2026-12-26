@@ -1,0 +1,16 @@
+# Takes no runner: its end starts pr_labels.yml, also when only the title or the description
+# was edited. A pull request from a fork cannot be labelled from here, its token only reads.
+name: PR description
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  changed:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"

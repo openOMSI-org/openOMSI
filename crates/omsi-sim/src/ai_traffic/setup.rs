@@ -36,6 +36,7 @@ impl TrafficSim {
     pub fn set_lan_seed(&mut self, seed: u64) {
         self.rng = seed | 1;
         self.scheme_salt = seed;
+        self.mood = Default::default();
         self.scheme_sets
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -194,6 +195,9 @@ impl TrafficSim {
             density_curve,
             player_density_curve: Vec::new(),
             unsched_factor,
+            varied_days: false,
+            mood: crate::day_mood::DayMood::of_session(),
+            wet: false,
             max_scheduled,
             early_waits: Default::default(),
             queue_styles: false,

@@ -136,7 +136,7 @@ impl SceneBase {
             log::info!("renderer: DX12 direct optimized scene vertex path");
             scene_shader_dx12(array_path())
         } else if adapter_name.ends_with(" (Vulkan)")
-            && device.limits().max_inter_stage_shader_variables >= 12
+            && device.limits().max_inter_stage_shader_variables >= 10
         {
             // Packing unrelated classic varyings is a suspected Vulkan regression.
             // Restore the previous interface; retain the optimized Enhanced path.

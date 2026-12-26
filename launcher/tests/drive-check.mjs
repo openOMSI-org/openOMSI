@@ -7,7 +7,20 @@ import { fileURLToPath } from 'node:url';
 
 const launcher = fileURLToPath(new URL('..', import.meta.url));
 const fixtures = join(launcher, 'tests', 'fixtures');
-const sizes = (process.env.DRIVE_CHECK_SIZES || '400x820,1280x720,1920x1080,3440x1440').split(',').map((s) => s.split('x').map(Number));
+if (!process.env.DRIVE_CHECK_SIZES) {
+  // the check mostly waits for the page: every window size at once, each in a browser of its own
+  const codes = await Promise.all(['400x820', '1280x720', '1920x1080', '3440x1440'].map((size) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url)], { env: { ...process.env, DRIVE_CHECK_SIZES: size }, stdio: ['ignore', 'pipe', 'inherit'] });
+    let out = '';
+    child.stdout.setEncoding('utf8').on('data', (d) => (out += d));
+    child.on('close', (code) => {
+      console.log(`${size}\n${out}`);
+      resolve(code);
+    });
+  })));
+  process.exit(codes.every((code) => code === 0) ? 0 : 1);
+}
+const sizes = process.env.DRIVE_CHECK_SIZES.split(',').map((s) => s.split('x').map(Number));
 const chrome = process.env.CHROME || 'google-chrome';
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.bin': 'application/octet-stream' };
 
