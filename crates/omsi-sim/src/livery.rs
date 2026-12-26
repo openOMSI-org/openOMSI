@@ -2,7 +2,7 @@
 //! its plate. The AI's buses of the same file leave them alone (#3477): a bus of one's own
 //! repaint standing at the next stop with one's own plate reads as a copy of one's own bus.
 
-use std::collections::HashMap;
+use hashbrown::HashMap;
 use std::path::{Path, PathBuf};
 
 /// What a vehicle shows to tell it from the others of its type: the file (as the vehicle
