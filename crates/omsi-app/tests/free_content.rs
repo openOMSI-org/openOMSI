@@ -210,11 +210,13 @@ fn a_dedicated_server_receives_what_a_game_sends() {
     let (root, home) = (dir.join("root"), dir.join("home"));
     install(&root);
     std::fs::create_dir_all(home.join("user")).unwrap();
-    let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
-    let tcp = TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = udp.local_addr().unwrap().port();
-    let web = tcp.local_addr().unwrap().port();
-    drop((udp, tcp));
+    // (below the ports the system hands out, which another program could get in between)
+    let first = 20000 + (std::process::id() % 1000) as u16 * 10;
+    let mut free = (first..).filter(|&p| {
+        let at = ("0.0.0.0", p);
+        UdpSocket::bind(at).is_ok() && TcpListener::bind(at).is_ok()
+    });
+    let (port, web) = (free.next().unwrap(), free.next().unwrap());
     let cfg = dir.join("server.cfg");
     std::fs::write(
         &cfg,
