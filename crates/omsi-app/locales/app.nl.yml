@@ -4374,3 +4374,5 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "Zet de informatiebalk, de volgende haltes, de framesnelheid en de navigator waar je wilt en wijzig hun grootte"
 "Drag a panel to move it, pull its corner to resize it": "Sleep een paneel om het te verplaatsen, trek aan de hoek om de grootte te wijzigen"
 "Backspace: everything back in its place. Esc: done": "Backspace: alles terug op zijn plaats. Esc: klaar"
+"Its own buses": "Eigen bussen"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses.": "De diensten van deze lijn nemen deze bussen in deze volgorde, met hun wagennummer, kenteken en beschildering. Verdere diensten krijgen andere bussen van dezelfde types. Nummers en beschilderingen stel je in bij de bussen van de remise."
