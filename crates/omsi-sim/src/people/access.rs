@@ -247,7 +247,7 @@ impl PeopleSim {
             && self.access_door_open(i, bn)
             && ready
             && !self.wheelchair_on_the_way(i, bn)
-            && !self.wheelchair_queued_ahead(i, bn)
+            && self.wheelchairs_ahead(i, bn).next().is_none()
             && !(self.access_door_point_of(i, bn)).is_some_and(|p| self.leaving_by(p, bn))
     }
 

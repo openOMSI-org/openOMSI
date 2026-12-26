@@ -420,6 +420,7 @@ impl PeopleSim {
         let mut access_path = p0.access_path.clone();
         let mut access_via = p0.access_via.clone();
         let mut on_deck = false;
+        let row = self.waits_in_row(i, bn_t);
         match st {
             5 if via.is_some() => {
                 if dist <= 0.1 {
@@ -459,7 +460,7 @@ impl PeopleSim {
                 }
             }
             1 => {
-                if dist <= 0.7 && p0.short {
+                if dist <= row.map_or(0.7, |_| 0.15) && p0.short {
                     st = 2;
                 } else if dist <= 0.1 {
                     st = 3;
@@ -545,6 +546,8 @@ impl PeopleSim {
             head_des = p.target_yaw;
         } else if st == 9 {
             head_des = yaw_of(d.truncate());
+        } else if let (2, Some(to_bus)) = (st, row) {
+            head_des = yaw_of(to_bus);
         }
         if st == 0 {
             // standing: still on the ground under the feet, as Omsi.exe asks for it every
@@ -670,6 +673,7 @@ impl PeopleSim {
         let my_bus = (me.task == Task::WalkingToBus)
             .then(|| me.bus.and_then(|b| bus_ix.get(&b)).map(|k| &buses[*k]))
             .flatten();
+        let in_row = self.waits_in_row(i, my_bus).is_some();
         let (mut block, mut free_r, mut free_l) = (0u8, true, true);
         for j in among {
             let o = &self.people[j];
@@ -695,6 +699,11 @@ impl PeopleSim {
             }
             let d = o.position - my_pos;
             if d.z >= 2.0 || d.truncate().length() >= 0.6 {
+                continue;
+            }
+            // (each has a place of their own in the row: two that met on the way there
+            // would each wait for the other)
+            if in_row && o_bus == me.bus && self.waits_in_row(j, my_bus).is_some() {
                 continue;
             }
             // (at a door the nearer one goes first, and waits for nobody behind)

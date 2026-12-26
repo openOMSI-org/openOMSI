@@ -10,8 +10,10 @@ use super::ramp_doors::crossing_system;
 use super::*;
 
 /// How far out of the doorway they wait for the ramp or lift, clear of where it comes
-/// down (m): a waiting person stops up to 0.7 m short.
+/// down (m).
 const WAIT_OUT: f32 = 2.1;
+/// From one waiting wheelchair to the next, in a row along the bus (m).
+const WAIT_APART: f32 = 1.2;
 /// The foot of a ramp, and the middle of a platform whose mesh is not known, out of the
 /// doorway (m).
 const RAMP_FOOT: f32 = 0.9;
@@ -88,10 +90,27 @@ impl PeopleSim {
         let Some(way) = self.access_way(i, bn) else {
             return;
         };
-        let ready = self.access_board_ready(i, bn);
+        let to = if self.access_board_ready(i, bn) {
+            way.start
+        } else {
+            let ahead = self.wheelchairs_ahead(i, bn).count();
+            way.wait - Vec3::Y * (WAIT_APART * ahead as f32)
+        };
         let p = self.pax_mut(i).unwrap();
-        p.target = if ready { way.start } else { way.wait }.as_dvec3();
+        p.target = to.as_dvec3();
         p.target_bus = true;
+    }
+
+    /// The way to the bus (world) for a wheelchair user in the row before its ramp or lift:
+    /// each goes right to their own place there and turns to the bus.
+    pub(super) fn waits_in_row(&self, i: usize, bn: Option<&BusNow>) -> Option<DVec2> {
+        let p = self.pax(i)?;
+        if p.access_phase != AccessPhase::WaitingRampBoard || p.inside.is_some() {
+            return None;
+        }
+        let bn = bn?;
+        let way = self.access_way(i, bn)?;
+        Some((bn.world(way.sill) - bn.world(way.wait)).truncate())
     }
 
     /// Passenger `i` stands on the platform or at the foot of the ramp, in `bn`'s frame by
@@ -181,26 +200,26 @@ impl PeopleSim {
         p.access_anchor = Some(anchor_offset(anchor, p.pos.as_vec3()));
     }
 
-    /// Whether another wheelchair user waiting at the same door of `bn` is nearer to it than
+    /// The other wheelchair users waiting at the same door of `bn` who are nearer to it than
     /// passenger `i`: they go first, one at a time.
-    pub(super) fn wheelchair_queued_ahead(&self, i: usize, bn: &BusNow) -> bool {
-        let Some(point) = self.access_door_point_of(i, bn) else {
-            return false;
-        };
-        let Some(door) = door_at(bn, point).map(|d| d.inside) else {
-            return false;
-        };
-        let far = |x: &Pax| bn.to_local(x.pos).truncate().distance(door.truncate());
-        let mine = (far(self.pax(i).unwrap()), i);
-        self.wheelchair_users().any(|(k, _)| {
+    pub(super) fn wheelchairs_ahead<'a>(
+        &'a self,
+        i: usize,
+        bn: &'a BusNow,
+    ) -> impl Iterator<Item = usize> + 'a {
+        let point = self.access_door_point_of(i, bn);
+        let door = point.and_then(|point| door_at(bn, point)).map(|d| d.inside);
+        let far = |x: &Pax, door: Vec3| bn.to_local(x.pos).truncate().distance(door.truncate());
+        let mine = door.map(|door| (door, (far(self.pax(i).unwrap(), door), i)));
+        self.wheelchair_users().map(|(k, _)| k).filter(move |&k| {
             k != i
-                && self.pax(k).is_some_and(|x| {
+                && mine.zip(self.pax(k)).is_some_and(|((door, mine), x)| {
                     x.bus == Some(bn.id)
                         && x.inside.is_none()
                         && x.task == Task::WalkingToBus
                         && x.access_phase == AccessPhase::WaitingRampBoard
-                        && self.access_door_point_of(k, bn) == Some(point)
-                        && (far(x), k) < mine
+                        && self.access_door_point_of(k, bn) == point
+                        && (far(x, door), k) < mine
                 })
         })
     }

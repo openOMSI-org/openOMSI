@@ -213,6 +213,7 @@ fn board(
         );
     }
     let (mut t, mut order, mut rolling) = (0.0, Vec::new(), Vec::new());
+    let mut inside = HashMap::<(usize, usize), f64>::new();
     while t < limit {
         t += DT;
         for k in 0..leaves {
@@ -266,6 +267,27 @@ fn board(
             let back = p.task == Task::WalkingToBusstop;
             assert!(!back, "{tag}: {k} turns round at {t:.1} s, {}", p.pos);
         }
+        // (they pass one another on the way to their place in the row before the door, no more)
+        let row: Vec<_> = (0..carry.len())
+            .filter(|k| h.people[*k].carry == Carry::Wheelchair)
+            .filter_map(|k| Some((k, h.pax(k)?)))
+            .filter(|(_, x)| x.access_phase == access::AccessPhase::WaitingRampBoard)
+            .collect();
+        let mut close = HashMap::new();
+        for (k, (a, p)) in row.iter().enumerate() {
+            for (b, q) in &row[k + 1..] {
+                if (p.pos - q.pos).length() < 0.8 {
+                    let s = inside.get(&(*a, *b)).unwrap_or(&0.0) + DT;
+                    assert!(
+                        s < 8.0,
+                        "{tag}: {a} and {b} stand in one another at {}",
+                        p.pos
+                    );
+                    close.insert((*a, *b), s);
+                }
+            }
+        }
+        inside = close;
         rolling.extend((0..carry.len()).filter(|k| h.pax(*k).is_some_and(|x| x.access_turn)));
         for k in 0..carry.len() + d.off {
             // (in, or off and away)
