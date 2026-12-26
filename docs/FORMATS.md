@@ -454,6 +454,42 @@ reproduces the `prev`/`next` spline chains and the `[splinehelper]` connections 
   can be used together. OMSI 2 skips the two lines, so there every vehicle asks.
   People on foot can still ask a light they cross at.
 
+  A light that turns green for a timetable bus at least a minute late, asked from 80 m, and that
+  stays red while nobody asks (the clock waits at 0.1 s; the light is index 0 in its crossing):
+
+  ```
+  [traffic_light]
+  bus
+  [phase]
+  0
+  5
+  [phase]
+  3
+  1
+  [phase]
+  6
+  10
+  [phase]
+  8
+  3
+  [phase]
+  0
+  0
+  [approachdist]
+  80
+  [approachdist_for]
+  scheduled
+  [approach_min_delay]
+  60
+
+  [traffic_light_stop]
+  0
+  0.1
+  1
+  ```
+
+  A light only for buses needs a path of its own that is open to buses and closed to cars.
+
 How stops and jumps work:
 
 - A stop holds the clock **just before** its time, so the phase that ends there stays shown.
