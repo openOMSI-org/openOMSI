@@ -1,6 +1,6 @@
-//! Temporal upscaling: NVIDIA DLSS, AMD FSR 3 or Apple MetalFX draw the picture smaller, take
+//! Temporal upscaling: NVIDIA DLSS, AMD FSR 3 or 4 or Apple MetalFX draw the picture smaller, take
 //! the last frames' pixels along by each pixel's motion and bring it up to the window. DLSS and
-//! FSR 3 on Windows, on DirectX 12 or Vulkan; MetalFX on a Mac with Apple silicon, on Metal.
+//! FSR on Windows, on DirectX 12 or Vulkan; MetalFX on a Mac with Apple silicon, on Metal.
 //! (The `upscaler` setting's other choices, Catmull-Rom and FSR 1, work on one frame and need
 //! none of this: `encode_upscale`.)
 //!
@@ -85,7 +85,7 @@ impl FrameGenerationKind {
         }
     }
 
-    /// The setting's frame generation where it can run: AMD FSR 3 with DLSS or FSR 3 on (it takes
+    /// The setting's frame generation where it can run: AMD FSR 3 with DLSS or FSR on (it takes
     /// their motion), NVIDIA DLSS with DLSS on (DLSS hands it its inputs); DirectX 12 and the
     /// vendor's DLLs either way.
     pub fn runnable(
@@ -110,12 +110,10 @@ impl FrameGenerationKind {
     }
 
     /// Whether it runs with this upscaler, whose depth and motion vectors it takes: AMD's with
-    /// DLSS or FSR 3, NVIDIA's with DLSS, Apple's with MetalFX.
+    /// DLSS or FSR, NVIDIA's with DLSS, Apple's with MetalFX.
     pub fn takes(self, upscaler: TemporalUpscaler) -> bool {
         match self {
-            FrameGenerationKind::Fsr3 => {
-                matches!(upscaler, TemporalUpscaler::Dlss | TemporalUpscaler::Fsr3)
-            }
+            FrameGenerationKind::Fsr3 => upscaler == TemporalUpscaler::Dlss || upscaler.is_fsr(),
             FrameGenerationKind::Dlss(_) => upscaler == TemporalUpscaler::Dlss,
             FrameGenerationKind::MetalFx => upscaler == TemporalUpscaler::MetalFx,
         }
@@ -209,6 +207,8 @@ impl GenerationWindow {
 pub enum TemporalUpscaler {
     Dlss,
     Fsr3,
+    /// FSR 4 where the card runs it, else FSR 3.
+    Fsr4,
     MetalFx,
 }
 
@@ -217,6 +217,7 @@ impl TemporalUpscaler {
         match s.trim().to_ascii_lowercase().as_str() {
             "dlss" => Some(TemporalUpscaler::Dlss),
             "fsr3" => Some(TemporalUpscaler::Fsr3),
+            "fsr4" => Some(TemporalUpscaler::Fsr4),
             "metalfx" => Some(TemporalUpscaler::MetalFx),
             _ => None,
         }
@@ -226,8 +227,13 @@ impl TemporalUpscaler {
         match self {
             TemporalUpscaler::Dlss => "dlss",
             TemporalUpscaler::Fsr3 => "fsr3",
+            TemporalUpscaler::Fsr4 => "fsr4",
             TemporalUpscaler::MetalFx => "metalfx",
         }
+    }
+
+    pub(crate) fn is_fsr(self) -> bool {
+        matches!(self, TemporalUpscaler::Fsr3 | TemporalUpscaler::Fsr4)
     }
 
     /// The name the frame rate's corner shows.
@@ -235,6 +241,7 @@ impl TemporalUpscaler {
         match self {
             TemporalUpscaler::Dlss => "DLSS",
             TemporalUpscaler::Fsr3 => "FSR 3",
+            TemporalUpscaler::Fsr4 => "FSR 4",
             TemporalUpscaler::MetalFx => "MetalFX",
         }
     }
@@ -244,7 +251,9 @@ impl TemporalUpscaler {
     pub(crate) fn glass_mask_entry(self) -> &'static str {
         match self {
             TemporalUpscaler::Dlss => "fs_glass_mask",
-            TemporalUpscaler::Fsr3 | TemporalUpscaler::MetalFx => "fs_glass_mask_fsr",
+            TemporalUpscaler::Fsr3 | TemporalUpscaler::Fsr4 | TemporalUpscaler::MetalFx => {
+                "fs_glass_mask_fsr"
+            }
         }
     }
 
@@ -419,8 +428,14 @@ mod fidelityfx {
 
     impl Upscaler {
         pub(crate) fn wait(&mut self) {}
-        pub fn load(_device: &wgpu::Device) -> Result<Upscaler> {
-            anyhow::bail!("FSR 3 upscaling is Windows-only (DirectX 12)")
+        pub(crate) fn newest(&self) -> bool {
+            false
+        }
+        pub(crate) fn label(&self) -> Option<&'static str> {
+            None
+        }
+        pub fn load(_device: &wgpu::Device, _newest: bool) -> Result<Upscaler> {
+            anyhow::bail!("FSR upscaling is Windows-only")
         }
         pub fn upscale(
             &mut self,
@@ -428,7 +443,7 @@ mod fidelityfx {
             _inputs: &Inputs,
             _c: &FrameConstants,
         ) -> Result<()> {
-            anyhow::bail!("FSR 3 upscaling is Windows-only (DirectX 12)")
+            anyhow::bail!("FSR upscaling is Windows-only")
         }
     }
 }

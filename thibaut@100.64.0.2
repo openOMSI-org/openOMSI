@@ -1,0 +1,40 @@
+$dir = 'E:\neoomsi-0.4.0'
+Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices;
+public static class P {
+ [DllImport("kernel32",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr LoadLibraryExW(string p, IntPtr h, uint f);
+ [DllImport("kernel32",CharSet=CharSet.Ansi)] static extern IntPtr GetProcAddress(IntPtr m, string n);
+ [DllImport("dxgi")] static extern int CreateDXGIFactory1(ref Guid g, out IntPtr f);
+ [DllImport("d3d12")] static extern int D3D12CreateDevice(IntPtr a, int lvl, ref Guid g, out IntPtr d);
+ delegate int Enum1(IntPtr t, uint i, out IntPtr a); delegate int GetDesc(IntPtr t, IntPtr d);
+ delegate uint Create(ref IntPtr c, IntPtr d, IntPtr m); delegate uint Destroy(ref IntPtr c, IntPtr m);
+ delegate uint QueryC(ref IntPtr c, IntPtr d); delegate uint QueryN(IntPtr c, IntPtr d);
+ static T V<T>(IntPtr o, int i){ return (T)(object)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(o), i*IntPtr.Size), typeof(T)); }
+ static T F<T>(IntPtr m, string n){ return (T)(object)Marshal.GetDelegateForFunctionPointer(GetProcAddress(m,n), typeof(T)); }
+ static IntPtr Z(int n){ IntPtr p=Marshal.AllocHGlobal(n); for(int i=0;i<n;i++) Marshal.WriteByte(p,i,0); return p; }
+ public static void Run(string dir){
+  IntPtr m=LoadLibraryExW(dir+"\\amd_fidelityfx_loader_dx12.dll",IntPtr.Zero,0x1100);
+  if(m==IntPtr.Zero){ Console.WriteLine("loader error "+Marshal.GetLastWin32Error()); return; }
+  Guid gf=new Guid("770aae78-f26f-4dba-a829-253c83d1b387"), gd=new Guid("189819f1-1db6-4b57-be54-1821339b85f7");
+  IntPtr f; CreateDXGIFactory1(ref gf,out f);
+  for(uint i=0;i<4;i++){ IntPtr a; if(V<Enum1>(f,12)(f,i,out a)!=0) break;
+   IntPtr ds=Z(512); V<GetDesc>(a,8)(a,ds); string name=Marshal.PtrToStringUni(ds);
+   IntPtr dev; int hr=D3D12CreateDevice(a,0xb000,ref gd,out dev); Console.WriteLine("== "+name+" hr="+hr); if(hr!=0) continue;
+   IntPtr n=Z(8), ids=Z(8*32), names=Z(8*32), q=Z(56);
+   Marshal.WriteInt64(q,0,4); Marshal.WriteInt64(q,16,0x10000); Marshal.WriteIntPtr(q,24,dev); Marshal.WriteIntPtr(q,32,n);
+   QueryN qn=F<QueryN>(m,"ffxQuery"); uint r=qn(IntPtr.Zero,q); long c=Marshal.ReadInt64(n);
+   Marshal.WriteIntPtr(q,40,ids); Marshal.WriteIntPtr(q,48,names); if(c>32) c=32; Marshal.WriteInt64(n,c); r=qn(IntPtr.Zero,q);
+   Console.WriteLine("versions ret="+r+" count="+c);
+   for(int k=0;k<c;k++) Console.WriteLine("  "+Marshal.PtrToStringAnsi(Marshal.ReadIntPtr(names,8*k))+"  id=0x"+Marshal.ReadInt64(ids,8*k).ToString("x"));
+   IntPtr b=Z(24), v=Z(24), u=Z(48);
+   Marshal.WriteInt64(b,0,2); Marshal.WriteIntPtr(b,16,dev);
+   Marshal.WriteInt64(v,0,0x1000b); Marshal.WriteIntPtr(v,8,b); Marshal.WriteInt32(v,16,(4<<22)|(1<<12)|2);
+   Marshal.WriteInt64(u,0,0x10000); Marshal.WriteIntPtr(u,8,v); Marshal.WriteInt32(u,16,(1<<3)|(1<<8));
+   Marshal.WriteInt32(u,20,2560); Marshal.WriteInt32(u,24,1440); Marshal.WriteInt32(u,28,2560); Marshal.WriteInt32(u,32,1440);
+   IntPtr ctx=IntPtr.Zero; r=F<Create>(m,"ffxCreateContext")(ref ctx,u,IntPtr.Zero); Console.WriteLine("create ret="+r);
+   if(r==0){ IntPtr g=Z(32); Marshal.WriteInt64(g,0,6); r=F<QueryC>(m,"ffxQuery")(ref ctx,g);
+    Console.WriteLine("CHOSEN: "+Marshal.PtrToStringAnsi(Marshal.ReadIntPtr(g,24))+" ret="+r+" id=0x"+Marshal.ReadInt64(g,16).ToString("x"));
+    F<Destroy>(m,"ffxDestroyContext")(ref ctx,IntPtr.Zero); }
+  } } }
+"@
+[P]::Run($dir)

@@ -9,6 +9,7 @@ This is the test plan a tester runs before NVIDIA DLSS, AMD FSR 3 and Apple Meta
 | DLSS / FSR 3, runs 1–5 | Done on an RTX 5080 |
 | DLSS, tester reports | RTX 5070 Ti, RTX 3060 Laptop, RTX 2070 |
 | FSR 3, tester reports | RX 580, GTX 1050 |
+| FSR 4 and FSR 3, runs 6, 7, 9 and 10 | Done on an RX 7900 XT; RX 6000 and RX 9000 not tried yet |
 | Intel cards | Not tried yet |
 | MetalFX upscaling, run 1 | Done on an Apple M2 (macOS 27.2) |
 
@@ -38,11 +39,13 @@ Every further result counts, a failure as much as a success.
 | 1 | NVIDIA RTX | DirectX 12 | DLSS | Quality | `DLSS: Streamline 2.14.1 ... (DirectX 12)`, `dlss upscaling (quality) running` |
 | 2 | NVIDIA RTX | DirectX 12 | DLSS | Native (DLAA) | As 1, the window's size drawn |
 | 3 | NVIDIA RTX | Vulkan | DLSS | Quality | `DLSS on Vulkan: the device is made with ...`, `(Vulkan)` |
-| 4 | NVIDIA RTX | DirectX 12 | FSR 3 | Balanced | `FSR 3 upscaling: AMD FidelityFX for Dx12 loaded` |
-| 5 | NVIDIA RTX | Vulkan | FSR 3 | Balanced | `FSR 3 upscaling: AMD FidelityFX for Vulkan loaded` |
+| 4 | NVIDIA RTX | DirectX 12 | FSR 3 | Balanced | `FSR upscaling: AMD FidelityFX for Dx12 loaded`, `FSR upscaling: 3.` |
+| 5 | NVIDIA RTX | Vulkan | FSR 3 | Balanced | `FSR upscaling: AMD FidelityFX for Vulkan loaded`, `FSR upscaling: 3.` |
 | 6 | AMD or Intel | DirectX 12 | FSR 3 | Quality | As 4; DLSS is not in the list at all |
 | 7 | AMD or Intel | Vulkan | FSR 3 | Performance | As 5 |
-| 8 | NVIDIA GTX (no RTX) | any | – | – | DLSS is not in the list; FSR 3 is |
+| 8 | NVIDIA GTX (no RTX) | any | – | – | DLSS is not in the list; FSR 3 is, FSR 4 is not |
+| 9 | Radeon RX 6000 or newer | DirectX 12 | FSR 4 | Quality | `FSR upscaling: 4.`; the frame rate's corner says `FSR 4` |
+| 10 | Radeon RX 6000 or newer | Vulkan | FSR 4 | Quality | As 9, and `FSR 4 on Vulkan: the device is made with` |
 
 Run 3 may end with `dlss upscaling is off: ...` instead. That line (Streamline asking for a Vulkan feature, queue or extension the game's device does not have) is the result to report, not a failure of the test.
 
@@ -64,7 +67,7 @@ Per run, send:
 - works / fails;
 - the frame rates with and without the upscaler;
 - the screenshot;
-- `game.log`, or at least its lines with `DLSS`, `Streamline`, `FSR 3`, `FidelityFX`, `upscaling` and `opening graphics device`.
+- `game.log`, or at least its lines with `DLSS`, `Streamline`, `FSR`, `FidelityFX`, `upscaling` and `opening graphics device`.
 
 ## macOS: MetalFX upscaling
 

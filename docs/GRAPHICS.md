@@ -311,10 +311,11 @@ Upscaling** (`upscaler`):
 | **Standard (Catmull-Rom)** (`default`) | everywhere | at once, with the render scale |
 | **AMD FSR 1** (`fsr1`) | everywhere | at once; *FSR quality* and *FSR sharpness* |
 | **NVIDIA DLSS** (`dlss`) | Windows, NVIDIA RTX, DirectX 12 or Vulkan | next start |
+| **AMD FSR 4** (`fsr4`) | Windows, Radeon RX 6000 and newer and some Ryzen AI chips, DirectX 12 or Vulkan | next start |
 | **AMD FSR 3** (`fsr3`) | Windows, any card, DirectX 12 or Vulkan | next start |
 | **Apple MetalFX** (`metalfx`) | Mac with Apple silicon, macOS 13+ | next start |
 
-The temporal upscalers (DLSS, FSR 3, MetalFX) use the last frames and take the place of the
+The temporal upscalers (DLSS, FSR 3 and 4, MetalFX) use the last frames and take the place of the
 anti-aliasing and the render scale. Set them with **Upscaling quality** (`upscale_quality`):
 *Native* (only smooths edges), *Quality*, *Balanced*, *Performance*, *Ultra performance*. They are
 not used with a headset or a triple screen. Where one cannot start, `game.log` says why and the
@@ -335,7 +336,16 @@ checks its SHA-256 and each DLL's NVIDIA signature, and installs only `sl.interp
 `sl.common.dll`, `sl.dlss.dll`, `nvngx_dlss.dll` and their licences. It then restarts to show
 DLSS. NVIDIA's runtime still checks the card and driver when it starts.
 
-### AMD FSR 3
+### AMD FSR 3 and FSR 4
+
+FSR 4 rebuilds the picture with a neural network: it is steadier and keeps more detail than FSR 3,
+and takes more of the graphics card's time for it. Choose FSR 3 when the frame rate matters more.
+
+FSR 4 is offered on the cards AMD lists: Radeon RX 6000 and newer, and the Radeon 880M, 890M and
+8000S of the Ryzen AI chips. AMD's runtime has the last word when the game starts: where FSR 4
+cannot run, FSR 3 takes its place. The frame rate's corner names the one that runs, and `game.log`
+gives its exact version (`FSR upscaling: 4.1.2 for 2560x1440`). A newer FSR 4 in AMD's driver is
+used by itself. FSR 3 stays FSR 3 on every card.
 
 The Windows x64 package includes AMD's four FidelityFX SDK 2.4.0 DLLs, which AMD's licence lists
 as MIT-licensed. FSR 3 is offered on any vendor's card where the runtime supports it.

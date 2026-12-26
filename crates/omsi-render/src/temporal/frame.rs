@@ -84,7 +84,7 @@ struct TemporalPrev {
 
 pub(crate) enum Runtime {
     Dlss(streamline::Runtime),
-    Fsr3(fidelityfx::Upscaler),
+    Fsr(fidelityfx::Upscaler),
     MetalFx(metalfx::Upscaler),
 }
 
@@ -249,7 +249,7 @@ impl Renderer {
         let mut d = self.temporal.take()?;
         match &mut d.runtime {
             Runtime::Dlss(r) => r.wait(),
-            Runtime::Fsr3(r) => r.wait(),
+            Runtime::Fsr(r) => r.wait(),
             Runtime::MetalFx(r) => r.wait(),
         }
         Some(d.runtime)
@@ -327,15 +327,20 @@ impl Renderer {
         else {
             return false;
         };
+        let fsr4 = asked.upscaler == TemporalUpscaler::Fsr4
+            && crate::gpu::upscaler_device::runs_fsr4(&self.device);
+        if asked.upscaler == TemporalUpscaler::Fsr4 && !fsr4 {
+            log::info!("FSR 4 on Vulkan starts with the game: FSR 3 until then");
+        }
         let loaded = match (asked.upscaler, self.temporal_kept.take()) {
             (TemporalUpscaler::Dlss, Some(r @ Runtime::Dlss(_)))
-            | (TemporalUpscaler::Fsr3, Some(r @ Runtime::Fsr3(_)))
             | (TemporalUpscaler::MetalFx, Some(r @ Runtime::MetalFx(_))) => Ok(r),
+            (u, Some(Runtime::Fsr(r))) if u.is_fsr() && r.newest() == fsr4 => Ok(Runtime::Fsr(r)),
             (TemporalUpscaler::Dlss, _) => {
                 streamline::Runtime::load(&self.device).map(Runtime::Dlss)
             }
-            (TemporalUpscaler::Fsr3, _) => {
-                fidelityfx::Upscaler::load(&self.device).map(Runtime::Fsr3)
+            (TemporalUpscaler::Fsr3 | TemporalUpscaler::Fsr4, _) => {
+                fidelityfx::Upscaler::load(&self.device, fsr4).map(Runtime::Fsr)
             }
             (TemporalUpscaler::MetalFx, _) => {
                 metalfx::Upscaler::load(&self.device).map(Runtime::MetalFx)
@@ -375,6 +380,14 @@ impl Renderer {
                 self.temporal_failed = true;
                 false
             }
+        }
+    }
+
+    /// The FSR that runs, which the card and its driver decide.
+    pub(crate) fn fsr_label(&self) -> Option<&'static str> {
+        match &self.temporal.as_ref()?.runtime {
+            Runtime::Fsr(r) => r.label(),
+            _ => None,
         }
     }
 
@@ -774,7 +787,7 @@ impl Renderer {
         let clock = std::time::Instant::now();
         let result = match &mut d.runtime {
             Runtime::Dlss(r) => r.evaluate(&self.queue, quality, &inputs, &constants),
-            Runtime::Fsr3(r) => r.upscale(&self.queue, &inputs, &constants),
+            Runtime::Fsr(r) => r.upscale(&self.queue, &inputs, &constants),
             Runtime::MetalFx(r) => r.upscale(&self.queue, &inputs, &constants),
         };
         let upscaled = clock.elapsed();
@@ -809,7 +822,7 @@ impl Renderer {
         let sharpen = match d.runtime {
             Runtime::Dlss(_) => self.options.dlss_sharpness.clamp(0.0, 1.0),
             Runtime::MetalFx(_) => METALFX_SHARPEN,
-            Runtime::Fsr3(_) => 0.0,
+            Runtime::Fsr(_) => 0.0,
         };
         self.queue.write_buffer(
             &d.blit_buf,
