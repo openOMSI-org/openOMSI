@@ -60,6 +60,7 @@ impl VehicleInstance {
             precip: self.host.falling_precip().clamp(0.0, 1.0),
             snow: self.host.precip_type as i32 == 2,
             offroad: self.host.offroad,
+            temperature: self.host.temperature,
         }
     }
 
@@ -102,8 +103,7 @@ impl VehicleInstance {
         // rain soaks the glass in a few seconds; without it the film dries in twenty seconds.
         // Snow builds the film up the same way: `rain.osc` only ever adds `PrecipRate *
         // Timegap` and clamps at 1 - it never asks what is falling - so in the original the
-        // glass gets as covered in a snowfall as in a shower and the wipers clear it. (The
-        // film wears snow crystals then, see `rain::snow_on_glass`.) Held to a fifth for a
+        // glass gets as covered in a snowfall as in a shower and the wipers clear it. Held to a fifth for a
         // "haze", the panes stayed clear in the thickest snowfall and the wipers had
         // nothing to do (#883).
         self.set_engine_ev(Ev::PrecipRate, glass_precip_rate(rain));

@@ -325,6 +325,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Snow on the whole bus**: in a snowfall the flakes settle at the same pace on all the windows, the
+  doors, the vent windows and, outside Vanilla, the body, on both sections of an articulated bus and
+  on the traffic. Before, some windows went opaque within seconds while the rear section and the
+  doors showed only drops or nothing. You can still see through the snowy windows; the wipers clear
+  the windscreen as before.
 - **Clean wiper blades in the rain**: the drops on the glass before a wiper no longer show as white
   specks on the black blade, and the edge of the wiped field is smooth instead of stepped.
 - **Frosted and misted windows without squares**: the ice on a cold bus's windows grows as feathers,

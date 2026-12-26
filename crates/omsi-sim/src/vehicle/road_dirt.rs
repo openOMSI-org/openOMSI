@@ -51,6 +51,8 @@ pub struct RoadDirt {
     pub mud: f32,
     /// How wet it is now (0 dry and matt, 1 freshly sprayed and glossy).
     pub wet: f32,
+    /// The snow that clings to the sides, the ends and the glass.
+    pub snow: f32,
 }
 
 /// What the vehicle drives through this frame.
@@ -65,6 +67,8 @@ pub struct DirtWeather {
     pub snow: bool,
     /// The wheels' share off the road (`VehicleHost::offroad`).
     pub offroad: f32,
+    /// The air (degC).
+    pub temperature: f32,
 }
 
 /// Seconds of driving at 50 km/h on a wet road for the spray to cover its zone to 63 %: a
@@ -78,6 +82,11 @@ const WASH_DUST_SECS: f32 = 300.0;
 const WASH_SPRAY_SECS: f32 = 5400.0;
 /// A wet body dries in ten minutes or so.
 const DRY_SECS: f32 = 600.0;
+/// A heavy snowfall whitens the sides in a minute; the airstream at 50 km/h takes that off in
+/// a quarter of an hour, a thaw in two minutes.
+const SNOW_SECS: f32 = 60.0;
+const SNOW_BLOW_SECS: f32 = 900.0;
+const SNOW_THAW_SECS: f32 = 120.0;
 
 /// What the vehicle drives through, and what the wheels and the air lay on in it (per second,
 /// on the scale of `SPRAY_SECS`, `FILM_SECS` and `DUST_SECS`).
@@ -146,7 +155,7 @@ impl RoadDirt {
 
     /// Whether nothing is on the body.
     pub fn clean(&self) -> bool {
-        self.spray + self.film + self.dust < 1e-3
+        self.spray + self.film + self.dust + self.snow < 1e-3
     }
 
     /// `dt` seconds of driving through `w`.
@@ -197,6 +206,13 @@ impl RoadDirt {
             self.dust *= (-dt * rain / WASH_DUST_SECS).exp();
             self.spray *= (-dt * rain / WASH_SPRAY_SECS).exp();
             self.film *= (-dt * rain / WASH_SPRAY_SECS).exp();
+        }
+        if w.temperature > 0.0 {
+            self.snow *= (-dt * (1.0 + 4.0 * rain) / SNOW_THAW_SECS).exp();
+        } else if w.snow && w.precip > 0.0 {
+            self.snow = (self.snow + dt * w.precip.min(1.0) / SNOW_SECS).min(1.0);
+        } else {
+            self.snow *= (-dt * speed / SNOW_BLOW_SECS).exp();
         }
         // wet while it rains or the wheels spray, drying otherwise
         let wetting = (rain + speed * (wet_road + snowy) * 0.5).clamp(0.0, 1.0);
@@ -285,6 +301,34 @@ mod tests {
         }
         assert!(d.dust < 0.1, "{d:?}");
         assert!(d.spray > 0.4, "{d:?}");
+    }
+
+    #[test]
+    fn snow_clings_in_the_frost_and_thaws() {
+        let falling = DirtWeather {
+            precip: 1.0,
+            snow: true,
+            temperature: -3.0,
+            ..Default::default()
+        };
+        let mut d = drive(2.0, falling);
+        assert_eq!(d.snow, 1.0);
+        assert!(!d.clean());
+        let after = |d: &mut RoadDirt, w| (0..600).for_each(|_| d.step(1.0, w));
+        after(
+            &mut d,
+            DirtWeather {
+                temperature: -3.0,
+                ..Default::default()
+            },
+        );
+        assert_eq!(d.snow, 1.0, "a parked bus keeps it");
+        let warm = DirtWeather {
+            temperature: 2.0,
+            ..falling
+        };
+        after(&mut d, warm);
+        assert!(d.snow < 0.01, "{d:?}");
     }
 
     #[test]

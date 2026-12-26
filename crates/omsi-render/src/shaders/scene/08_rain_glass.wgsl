@@ -626,22 +626,23 @@ fn glass_tap(uv: vec2<f32>, lod: f32) -> vec4<f32> {
 // `defrost` how far the windscreen's defroster has cleared it (0..0.85), `fz` the height on
 // the glass in the bus's frame (-1 its bottom, 1 its top), for the drift along the bottom.
 fn glass_snow_with(in: FsIn, cover: f32, defrost: f32, fz: f32) -> vec4<f32> {
-    if (cover <= 0.0) {
-        return vec4<f32>(1.0, 1.0, 1.0, 0.0);
-    }
     // (laid out on the glass as the drops are, `pane_proj`: the film's own coordinates
     // drew the crystals and the drifts out long on the windscreen)
     let b = pane_base(in.world, in.local, in.normal, false);
     let an = abs(b.nl);
     let roof = an.z > max(an.x, an.y) * 2.0;
     let axis = select(select(1, 0, an.y >= an.x), 2, roof);
-    let m = pane_proj(b, axis).q;
-    let t = camera.post.y;
     // The defroster warms the glass that faces ahead on the panes the wipers sweep. By the
     // pane's facing and not by its film's slot: a windscreen is several slots, a side one
     // among them at its wrapped corner, and the slot's flag melted the snow on one and kept it
     // on the next, a straight seam across the glass.
-    let ahead = select(smoothstep(-0.12, 0.12, an.y - an.x), 0.0, roof) * select(0.0, 1.0, material.wipe_bounds.z != 0.0);
+    let ahead = select(smoothstep(-0.12, 0.12, an.y - an.x), 0.0, roof);
+    // (the side windows take the whole body's snow, `snow_dust`)
+    if (cover * ahead <= 0.0) {
+        return vec4<f32>(1.0, 1.0, 1.0, 0.0);
+    }
+    let m = pane_proj(b, axis).q;
+    let t = camera.post.y;
     let heat = mix(0.15, 0.45 + 0.55 * clamp(defrost / 0.85, 0.0, 1.0), ahead);
     // The flakes as they land: soft clumps of a few millimetres (sharp six-armed stars a
     // centimetre across were each a star drawn on the street behind), each staying a while
@@ -704,7 +705,7 @@ fn glass_snow_with(in: FsIn, cover: f32, defrost: f32, fz: f32) -> vec4<f32> {
     let wet = melt_water * 0.16 * (1.0 - solid);
     let alpha = clamp(solid + wet, 0.0, 0.97);
     let col = (white * solid + vec3<f32>(0.5, 0.55, 0.6) * wet) / max(solid + wet, 1e-4);
-    return vec4<f32>(col, alpha);
+    return vec4<f32>(col, alpha * ahead);
 }
 
 // Ice crystals on the glass at `q` (metres, y down; `px` a pixel there): 0 between them, 1 on
