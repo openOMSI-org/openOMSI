@@ -160,8 +160,8 @@ struct Params {
     vehicle_prev: [f32; 4],
     vehicle_box: [f32; 4],
     vehicle_centre: [f32; 4],
-    sky: [f32; 4],
-    sun_light: [f32; 4],
+    vehicle_tilt_now: [f32; 4],
+    vehicle_tilt_prev: [f32; 4],
     light_grid: [f32; 4],
     gi: [f32; 4],
     jitter: [f32; 4],
@@ -220,8 +220,9 @@ pub(super) struct RayTracer {
     params: wgpu::Buffer,
     pub(super) targets: Option<Targets>,
     frame: u64,
-    /// Last frame's view-projection, render origin and player vehicle (origin, heading deg).
-    prev: Option<(Mat4, DVec3, Option<(DVec3, f64)>)>,
+    /// Last frame's view-projection, render origin, camera (world pos, forward) and player vehicle
+    /// (origin, heading deg, pane_tilt).
+    prev: Option<(Mat4, DVec3, (DVec3, Vec3), Option<(DVec3, f64, [f32; 4])>)>,
     /// Last frame's temporal upscaler sub-pixel jitter (render pixels), for unjittered motion vectors.
     prev_jitter: [f32; 2],
     /// Which structures to build this frame.
@@ -1069,6 +1070,7 @@ impl Renderer {
             &self.queue,
             rt,
             scene,
+            camera,
             lighting,
             cam,
             view_proj,
@@ -1089,6 +1091,7 @@ impl Renderer {
         queue: &wgpu::Queue,
         rt: &mut RayTracer,
         scene: &Scene,
+        camera: &Camera,
         lighting: &Lighting,
         cam: Vec3,
         view_proj: Mat4,
@@ -1105,25 +1108,41 @@ impl Renderer {
         // --- the parameters
         let sun = lighting.sun_dir.normalize_or_zero();
         let sun_on = lighting.casts_sun_shadows();
-        let vehicle = lighting.inside.map(|(o, h, _)| (o, h));
+        let cam_pose = (camera.position, camera.forward());
+        let vehicle = lighting.inside.map(|(o, h, _)| (o, h, lighting.pane_tilt));
         let (prev_vp, history) = match rt.prev {
-            Some((vp, prev_ro, _)) => (
-                vp * Mat4::from_translation((ro - prev_ro).as_vec3()),
-                dt < 3.0 && !temporal_reset,
-            ),
+            Some((vp, prev_ro, (prev_pos, prev_fwd), _)) => {
+                let jumped =
+                    (prev_pos - cam_pose.0).length() > 30.0 || prev_fwd.dot(cam_pose.1) < 0.8;
+                (
+                    vp * Mat4::from_translation((ro - prev_ro).as_vec3()),
+                    dt < 3.0 && !temporal_reset && !jumped,
+                )
+            }
             None => (view_proj, false),
         };
         let vrel = |o: DVec3| (o - ro).as_vec3();
-        let (vehicle_now, vehicle_prev, vehicle_box, vehicle_centre) =
-            match (lighting.inside, rt.prev.and_then(|p| p.2)) {
-                (Some((o, hdg, bb)), Some((po, ph))) => (
-                    vrel(o).extend((hdg as f32).to_radians()).to_array(),
-                    vrel(po).extend((ph as f32).to_radians()).to_array(),
-                    [bb[0] * 0.5, bb[1] * 0.5, bb[2] * 0.5, 1.0],
-                    [bb[3], bb[4], bb[5], 0.0],
-                ),
-                _ => ([0.0; 4], [0.0; 4], [0.0; 4], [0.0; 4]),
-            };
+        let level_tilt = [0.0, 1.0, 0.0, 1.0];
+        let (
+            vehicle_now,
+            vehicle_prev,
+            vehicle_box,
+            vehicle_centre,
+            vehicle_tilt_now,
+            vehicle_tilt_prev,
+        ) = match (lighting.inside, rt.prev.and_then(|p| p.3)) {
+            (Some((o, hdg, bb)), Some((po, ph, ptilt))) => (
+                vrel(o).extend((hdg as f32).to_radians()).to_array(),
+                vrel(po).extend((ph as f32).to_radians()).to_array(),
+                [bb[0] * 0.5, bb[1] * 0.5, bb[2] * 0.5, 1.0],
+                [bb[3], bb[4], bb[5], 0.0],
+                lighting.pane_tilt,
+                ptilt,
+            ),
+            _ => (
+                [0.0; 4], [0.0; 4], [0.0; 4], [0.0; 4], level_tilt, level_tilt,
+            ),
+        };
         let debug = omsi_cfg::flags::OMSI_DEBUG_RT.parse::<f32>().unwrap_or(0.0);
         // The sun's disc as the shadow rays see it (tangent of its radius): its own 0.27
         // degrees, so that a shadow is as sharp at its caster's foot and as soft away from it
@@ -1154,8 +1173,8 @@ impl Renderer {
             vehicle_prev,
             vehicle_box,
             vehicle_centre,
-            sky: [0.0; 4],
-            sun_light: [0.0; 4],
+            vehicle_tilt_now,
+            vehicle_tilt_prev,
             light_grid: gi::light_grid(scene, grid),
             gi: gi::frame_params(rt, history, frame),
             jitter: [
@@ -1168,7 +1187,7 @@ impl Renderer {
         queue.write_buffer(&rt.params, 0, bytemuck::bytes_of(&p));
         // (the reflections' a-trous passes' steps, `reflect::refl_steps`)
         queue.write_buffer(&rt.steps, 0, &reflect::refl_steps(rt.step_stride));
-        rt.prev = Some((view_proj, ro, vehicle));
+        rt.prev = Some((view_proj, ro, cam_pose, vehicle));
         rt.prev_jitter = cur_jitter;
     }
 

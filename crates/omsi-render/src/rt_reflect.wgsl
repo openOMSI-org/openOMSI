@@ -324,7 +324,7 @@ fn mesh_light(pt: vec3<f32>, d: vec3<f32>, h: Hit, texel: vec4<f32>, nh: vec3<f3
     if (dot(nh, nh) > 0.5) {
         nf = select(nh, -nh, dot(nh, d) > 0.0);
     }
-    let in_veh = gi_in_vehicle(pt);
+    let in_veh = in_vehicle_box(pt);
     if (!in_veh) {
         let up = smoothstep(0.78, 0.95, nf.z);
         if (enh.weather.y > 0.01 && up > 0.0) {
