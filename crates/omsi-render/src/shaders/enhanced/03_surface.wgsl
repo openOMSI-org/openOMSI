@@ -555,9 +555,12 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
         var snow = enh.dirt[b + 3].w;
         if (snow > 0.0 && (pane || camera.sky_color.w < 0.5)) {
             let ahead = smoothstep(-0.12, 0.12, abs(ln.y) - abs(ln.x)) * step(mid.y, p.y);
-            // (on what is not glass, the skin alone: the dashboard and the pillars' flanks too
-            // are near it)
-            let skin = max(smoothstep(0.35, 0.2, to_side) * smoothstep(0.1, 0.4, side_out), smoothstep(0.35, 0.2, to_end) * smoothstep(0.1, 0.4, end_out));
+            // (on what is not glass the skin alone, and from aboard only what sticks out of the
+            // box, the mirrors: the dashboard and the pillars stand as near its sides)
+            let e = camera.cam_pos.xyz - o.xyz;
+            let ep = vec3<f32>(dot(e, r.xyz), dot(e, f.xyz), dot(e, u));
+            let deep = select(vec2<f32>(0.35, 0.2), vec2<f32>(0.05, -0.05), all(ep > lo) && all(ep < hi));
+            let skin = max(smoothstep(deep.x, deep.y, to_side) * smoothstep(0.1, 0.4, side_out), smoothstep(deep.x, deep.y, to_end) * smoothstep(0.1, 0.4, end_out));
             snow = snow * outside * select(skin, 0.7 * mix(1.0, enh.dirt[b + 4].w, ahead), pane);
             // (along the side or across the end: `q` runs along neither on a corner)
             let along = select(p.x, p.y, abs(ln.x) > abs(ln.y));
