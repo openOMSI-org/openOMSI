@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Lines by their number** (Launcher → Drive → *Line*): on maps that keep something else in their
+  lines, such as the kind of day or the company, *Line number* lists the lines the buses show, and
+  the tours that run the one you choose. *Map lines* is the list as before. A tour now shows its
+  own first and last time, with its next trip below.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.
