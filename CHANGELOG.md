@@ -327,6 +327,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Passengers' arms stay in the bus**: the elbow of somebody sitting beside a window no longer comes
+  out through the side of the bus ([#4979](https://github.com/openOMSI-org/openOMSI/issues/4979)).
 - **Clean wiper blades in the rain**: the drops on the glass before a wiper no longer show as white
   specks on the black blade, and the edge of the wiped field is smooth instead of stepped.
 - **Frosted and misted windows without squares**: the ice on a cold bus's windows grows as feathers,
