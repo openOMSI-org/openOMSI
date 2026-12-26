@@ -374,7 +374,10 @@ pub fn session_files(
     weather: Option<&str>,
     original: Option<&Path>,
 ) -> (Vec<(String, PathBuf)>, Vec<String>) {
-    let original = original.map(Path::to_path_buf);
+    // (a map's own base is on no other machine: its files go along like a mod's)
+    let original = original
+        .filter(|root| omsi_cfg::own_base::declared(root).is_none())
+        .map(Path::to_path_buf);
     let mut missing: Vec<String> = Vec::new();
     // (lower-case relative path) -> (spelling, source)
     let mut files: HashMap<String, (String, PathBuf)> = HashMap::new();

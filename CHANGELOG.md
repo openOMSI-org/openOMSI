@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Maps that bring everything themselves run without OMSI 2.** A folder with an `openomsi-base.cfg`
+  that says whose work it is can be chosen under *Setup* in place of OMSI 2's folder. OMSI 2 maps,
+  buses and mods still need OMSI 2, and openOMSI never picks such a folder by itself. For map authors:
+  [A map that needs no OMSI 2](docs/MODDING.md#a-map-that-needs-no-omsi-2).
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.

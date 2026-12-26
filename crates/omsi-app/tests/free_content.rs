@@ -18,26 +18,13 @@ fn copy_tree(from: &Path, to: &Path) {
     }
 }
 
-/// The free content as an installation the game starts on: empty stand-ins for the original's
-/// files it asks for, and pictures of one colour.
+/// The free content as a base of its own (`omsi_cfg::own_base`), with pictures of one colour.
 fn install(root: &Path) {
     let content = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../tools/test-support/free-content"
     );
     copy_tree(Path::new(content), root);
-    for rel in omsi_cfg::ORIGINAL_ESSENTIALS {
-        let p = root.join(rel);
-        if p.exists() {
-            continue;
-        }
-        if p.extension().is_some() {
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, "").unwrap();
-        } else {
-            std::fs::create_dir_all(p).unwrap();
-        }
-    }
     for (file, colour) in [
         ("Texture/grass.bmp", [70, 120, 50]),
         ("Texture/sky.bmp", [120, 170, 230]),
@@ -51,6 +38,7 @@ fn install(root: &Path) {
             .save(p)
             .unwrap();
     }
+    assert_eq!(omsi_cfg::missing_essentials(root), [] as [&str; 0]);
 }
 
 const LIMIT: Duration = Duration::from_secs(300);

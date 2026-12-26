@@ -147,14 +147,13 @@ fn config_save(root: String, game: String) -> Answer {
     let mut chosen = root.trim().to_string();
     if !chosen.is_empty() {
         let given = std::path::Path::new(&chosen);
-        let complete = |p: &std::path::PathBuf| {
-            p.is_dir() && omsi_cfg::missing_original_essentials(p).is_empty()
-        };
+        let complete =
+            |p: &std::path::PathBuf| p.is_dir() && omsi_cfg::missing_essentials(p).is_empty();
         let Some(found) = omsi_cfg::install_search::root_guesses(given)
             .into_iter()
             .find(complete)
         else {
-            let missing = omsi_cfg::missing_original_essentials(given);
+            let missing = omsi_cfg::missing_essentials(given);
             return Ok(json!({ "saved": false, "chosen": chosen, "missing": missing }));
         };
         chosen = found.to_string_lossy().to_string();

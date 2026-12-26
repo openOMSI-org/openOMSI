@@ -5,7 +5,8 @@
 //! every Steam library (Steam's `libraryfolders.vdf` on Windows, macOS and Linux), the usual
 //! Windows install folders on every drive, Wine/CrossOver/Whisky bottles, and finally a shallow
 //! look through the user's own folders (Desktop, Documents, Downloads, Games ...). Only a
-//! complete installation counts ([`crate::missing_original_essentials`] is empty).
+//! complete installation counts ([`crate::missing_original_essentials`] is empty), or, among the
+//! places the caller names, a base of its own ([`crate::own_base`]).
 
 use std::path::{Path, PathBuf};
 
@@ -248,8 +249,8 @@ pub fn root_guesses(given: &Path) -> Vec<PathBuf> {
     v
 }
 
-/// The first complete installation among `first` (the caller's own guesses, in order) and
-/// then every usual place.
+/// The first complete installation, or base of its own, among `first` (the caller's own guesses,
+/// in order), and then the first installation in every usual place.
 pub fn find_original_install(first: &[PathBuf]) -> Option<PathBuf> {
     let mut seen = std::collections::HashSet::new();
     // (the usual places only when the given ones hold none: making that list looks at every
@@ -257,9 +258,14 @@ pub fn find_original_install(first: &[PathBuf]) -> Option<PathBuf> {
     first
         .iter()
         .flat_map(|p| root_guesses(p))
-        .chain(std::iter::once_with(candidates).flatten())
-        .filter(|p| !p.as_os_str().is_empty() && seen.insert(p.clone()))
-        .find(|p| is_install(p))
+        .filter(|p| !p.as_os_str().is_empty())
+        .find(|p| p.is_dir() && crate::missing_essentials(p).is_empty())
+        .or_else(|| {
+            candidates()
+                .into_iter()
+                .filter(|p| !p.as_os_str().is_empty() && seen.insert(p.clone()))
+                .find(|p| is_install(p))
+        })
         .or_else(shallow_scan)
 }
 

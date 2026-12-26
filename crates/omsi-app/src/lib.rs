@@ -529,8 +529,9 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
         } else {
             // openOMSI plays on the original game's content: without a complete
             // installation of it there is nothing to play on, and every player must have
-            // the same base whatever copy of OMSI 2 they own
-            let missing = omsi_cfg::missing_original_essentials(&args.root);
+            // the same base whatever copy of OMSI 2 they own. (A map that brings its whole
+            // base itself, and says so, is one too: `omsi_cfg::own_base`)
+            let missing = omsi_cfg::missing_essentials(&args.root);
             let text = omsi_ui::tr(MISSING_ORIGINAL).replace("{folder}", &args.root.display().to_string()).replace("{missing}", &missing.join(", "));
             if args.list_maps {
                 eprintln!("{text}");
