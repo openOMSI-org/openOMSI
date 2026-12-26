@@ -397,6 +397,45 @@ fn a_script_without_end_does_not_hold_the_game() {
     assert!(t.elapsed().as_secs() < 5);
 }
 
+/// An element a script made is kept until the page ends: a display that runs all day must use
+/// its own again.
+#[test]
+fn the_built_in_display_makes_no_new_elements_as_it_runs() {
+    let file = |name: &str| {
+        let dir = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../omsi-cfg/src/builtin/Vehicles/MAN_NL_NG/Texture/openOMSI_display/"
+        );
+        std::fs::read_to_string(format!("{dir}{name}")).unwrap()
+    };
+    let html = ["glyphs.js", "display.js"]
+        .iter()
+        .fold(file("display.html"), |html, name| {
+            html.replace(
+                &format!("<script src=\"{name}\"></script>"),
+                &format!("<script>{}</script>", file(name)),
+            )
+        });
+    let r = EngineRenderer::new(1024, 256, &html);
+    let run = |line: &str, destination: &str| {
+        r.run_js(&format!(
+            "omsi.update({{ vehicle: {{ route: {{ line: '{line}', destination: '{destination}' }}, electrics: {{ on: true }} }} }});\
+             for (let i = 0; i < 1500; i++) strips.forEach((s) => s.tick());"
+        ))
+        .unwrap();
+    };
+    let round = || {
+        for (line, destination) in [("124", "Market Square"), ("", ""), ("", "Free ride")] {
+            run(line, destination);
+        }
+        r.node_count()
+    };
+    // (two rows take turns, each grows to its longest text once)
+    let full = (0..6).map(|_| round()).max().unwrap();
+    assert!(full > 50, "the page runs: {full} elements");
+    assert_eq!((0..6).map(|_| round()).max(), Some(full));
+}
+
 /// A display that writes its rows anew at each update, for a whole evening.
 #[test]
 fn a_page_that_rewrites_its_markup_does_not_grow() {
