@@ -805,9 +805,11 @@ fn toggle_set_gameplay(
             app.settings.passenger_mass = on;
             Some(("passenger_mass", bit))
         }
-        "cash_till" | "passenger_hailing" | "passenger_hailing_requests" | "pax_need_sign" | "pax_make_way" => {
-            toggle_set_passengers(app, id, on, bit)
-        }
+        "cash_till"
+        | "passenger_hailing"
+        | "passenger_hailing_requests"
+        | "pax_need_sign"
+        | "pax_make_way" => toggle_set_passengers(app, id, on, bit),
         "passenger_full_bus_reaction" => {
             app.settings.passenger_full_bus_reaction = on;
             if let Some(h) = app.session.humans.as_mut() {
