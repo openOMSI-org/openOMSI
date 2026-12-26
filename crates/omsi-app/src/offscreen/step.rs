@@ -1072,7 +1072,7 @@ impl Offscreen<'_> {
 
     /// The LAN session's step (with the clock a host tells the others).
     pub(super) fn lan_step(&mut self) {
-        let (args, dt) = (self.args, self.dt);
+        let (args, dt, server) = (self.args, self.dt, self.server);
         let Self {
             ref mut lan_off,
             ref camera,
@@ -1204,10 +1204,12 @@ impl Offscreen<'_> {
                 traffic.as_ref().map(|t| &t.net),
                 &frame,
             );
-            // (a dedicated server has taken its commands already, see `server_step`)
-            for (from, text) in l.take_commands() {
-                let bus = player.as_mut().map(|p| &mut p.vehicle);
-                lan::collisions::on_command(remotes_off, bus, from, &text);
+            // (a dedicated server's wait for its next `server_step`: it has no bus to run into)
+            if !server {
+                for (from, text) in l.take_commands() {
+                    let bus = player.as_mut().map(|p| &mut p.vehicle);
+                    lan::collisions::on_command(remotes_off, bus, from, &text);
+                }
             }
             crate::view_sync::apply_lan(
                 remotes_off,

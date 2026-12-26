@@ -1,9 +1,36 @@
 //! The game menu (Esc): its lines, its keys, the mouse wheel on it and what its lines do.
 
 use super::*;
+use crate::ui::LessonTap;
+use glam::Vec2;
 use std::borrow::Cow;
 
+fn turn_lesson(t: &mut crate::tutorial::Tutorial, tap: LessonTap) {
+    // (nothing comes after the last page: going on folds it)
+    let end = tap == LessonTap::Next && t.at + 1 >= t.pages.len();
+    t.hidden = !t.hidden && (end || tap == LessonTap::Fold);
+    match tap {
+        LessonTap::Next => t.next(),
+        LessonTap::Back => t.back(),
+        LessonTap::Fold => {}
+    }
+}
+
 impl App {
+    /// What a finger at `p` does to the tutorial's page.
+    pub(crate) fn lesson_tap(&self, p: Vec2) -> Option<LessonTap> {
+        self.ui.as_ref()?.tutorial_tap(p.x, p.y)
+    }
+
+    /// A tap at `p`: true when it was for the tutorial's page.
+    pub(crate) fn lesson_tapped(&mut self, p: Vec2) -> bool {
+        let (Some(tap), Some(t)) = (self.lesson_tap(p), self.menus.tutorial.as_mut()) else {
+            return false;
+        };
+        turn_lesson(t, tap);
+        true
+    }
+
     /// Open the game menu: the simulation pauses (not in a LAN session, which runs on
     /// for the other players).
     pub(crate) fn open_game_menu(&mut self) {
@@ -127,7 +154,10 @@ impl App {
                 continue;
             }
             if self.menus.game_menu.is_none() && self.menus.chooser.is_none() {
-                break;
+                if let MenuPress::Key(code) = press {
+                    crate::game_panels::quick_menu::pad(self, code);
+                }
+                continue;
             }
             if self.pad_while_a_key_is_asked(press) {
                 continue;
@@ -1064,6 +1094,31 @@ mod pad_tests;
 mod tests {
     use super::*;
     use clap::Parser;
+
+    #[test]
+    fn going_on_from_the_last_lesson_page_folds_it() {
+        use super::LessonTap::*;
+        let page = || crate::tutorial::Page {
+            title: String::new(),
+            text: String::new(),
+            image: None,
+        };
+        let mut t = crate::tutorial::Tutorial {
+            pages: vec![page(), page()],
+            at: 0,
+            hidden: false,
+        };
+        for (tap, at, hidden) in [
+            (Next, 1, false),
+            (Next, 1, true),
+            (Next, 1, false),
+            (Fold, 1, true),
+            (Back, 0, false),
+        ] {
+            super::turn_lesson(&mut t, tap);
+            assert_eq!((t.at, t.hidden), (at, hidden));
+        }
+    }
 
     #[test]
     fn websocket_server_menu_offers_the_players_tour_controls() {
