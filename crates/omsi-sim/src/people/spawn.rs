@@ -242,6 +242,7 @@ impl PeopleSim {
             visual_full_bus_reaction: false,
             bad_driving: true,
             sign_only: false,
+            ask_early: false,
             aisle_room: false,
             asides: 0,
             entry_doors: Default::default(),

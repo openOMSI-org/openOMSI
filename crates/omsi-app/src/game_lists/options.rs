@@ -672,6 +672,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "exact_fare" => s.exact_fare,
         "pax_bad_driving" => s.pax_bad_driving,
         "pax_need_sign" => s.pax_need_sign,
+        "pax_ask_early" => s.pax_ask_early,
         "pax_make_way" => s.pax_make_way,
         "pax_stop_numbers_exact" => s.pax_stop_numbers_exact,
         "auto_announce" => s.auto_announce,
@@ -804,7 +805,8 @@ fn toggle_set_gameplay(
             app.settings.passenger_mass = on;
             Some(("passenger_mass", bit))
         }
-        "passenger_hailing" | "passenger_hailing_requests" | "pax_need_sign" | "pax_make_way" => {
+        "passenger_hailing" | "passenger_hailing_requests" | "pax_need_sign" | "pax_make_way"
+        | "pax_ask_early" => {
             toggle_set_passengers(app, id, on, bit)
         }
         "passenger_full_bus_reaction" => {

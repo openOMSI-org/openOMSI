@@ -4056,3 +4056,5 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "情報バー、次の停留所、フレームレート、ナビゲーターを好きな場所に移動し、大きさを変えます"
 "Drag a panel to move it, pull its corner to resize it": "パネルをドラッグして移動、角を引いて大きさを変更"
 "Backspace: everything back in its place. Esc: done": "Backspace：すべて元の位置に戻す。Esc：完了"
+"Passengers ask for their stop early": "乗客が早めに降車ボタンを押す"
+"Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it": "全員が次の停留所までの前半で押します。オフでは100 m手前で初めて押す人もいます"

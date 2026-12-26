@@ -24,7 +24,8 @@ mod tests {
         };
         let mut rider = Pax::new(1.1, 0.999);
         rider.dest = Some("Far".into());
-        let mut asks = |m: f64| rider.wants_stop_at(&stop, seen_from(DVec3::Y * m, stop.pos), true);
+        let mut asks =
+            |m: f64| rider.wants_stop_at(&stop, seen_from(DVec3::Y * m, stop.pos), true, false);
         assert!(!asks(17_000.0));
         assert!(!asks(501.0));
         assert!(asks(499.0));

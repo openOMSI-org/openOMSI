@@ -87,6 +87,7 @@ impl Humans {
         self.bad_driving = s.pax_bad_driving;
         self.varied_days = s.ai_varied_days;
         self.sign_only = s.pax_need_sign;
+        self.ask_early = s.pax_ask_early;
         self.stand_near_stop = s.pax_stand_near_stop;
         self.aisle_room = s.pax_make_way;
         self.entry_doors = EntryDoors::from_setting(&s.pax_entry_doors);

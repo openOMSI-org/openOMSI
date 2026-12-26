@@ -753,11 +753,12 @@ impl PeopleSim {
                             } else {
                                 bn.pos
                             };
+                            let early = self.ask_early;
                             if arrived
                                 || self
                                     .pax_mut(i)
                                     .unwrap()
-                                    .wants_stop_at(stop, seen, departing)
+                                    .wants_stop_at(stop, seen, departing, early)
                             {
                                 self.set_task(i, Task::InBusToExit, buses, bus_ix, world);
                             }
