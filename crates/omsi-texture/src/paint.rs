@@ -9,10 +9,25 @@ const SUFFIX: &str = ".paint.png";
 /// Part of the name of the finished pictures: raise it when `lay` draws differently.
 const VERSION: u32 = 1;
 
+fn is_paint(file: &Path) -> bool {
+    file.file_name().is_some_and(|n| {
+        let n = n.to_string_lossy();
+        n.to_ascii_lowercase().ends_with(SUFFIX)
+    })
+}
+
+/// A paint file and the texture it is laid over, for whoever sends the bus on (what
+/// `find_texture` answers is a picture of this computer's cache); empty for other textures.
+pub fn sources(name: &str, dirs: &[&Path]) -> Vec<PathBuf> {
+    crate::find_as_it_is(name, dirs)
+        .filter(|p| is_paint(p))
+        .map(|p| base_of(&p).into_iter().chain([p]).collect())
+        .unwrap_or_default()
+}
+
 /// The finished picture of a paint file; any other file is its own.
 pub(crate) fn finished(found: PathBuf) -> Option<PathBuf> {
-    let name = found.file_name()?.to_string_lossy().to_ascii_lowercase();
-    if !name.ends_with(SUFFIX) {
+    if !is_paint(&found) {
         return Some(found);
     }
     match finish(&found) {

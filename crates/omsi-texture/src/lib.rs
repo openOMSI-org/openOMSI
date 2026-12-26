@@ -21,6 +21,7 @@ pub mod disk_cache;
 pub mod gpu;
 pub mod ktx;
 mod paint;
+pub use paint::sources as paint_sources;
 pub mod tga;
 
 #[cfg(test)]
@@ -510,13 +511,16 @@ pub fn find_texture_uncached(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
     // the GG2 gantries with the pack's stock sign, the Grundorf Island `Sign` plates and
     // tunnel signs with the `Road` folder's road textures, the `Generic` objects with a
     // London bus stop's `text.bmp` - so it is not done.
-    let found = find_texture_in_season(name, dirs, season_folder().as_deref()).or_else(|| {
+    find_as_it_is(name, dirs).and_then(paint::finished)
+}
+
+fn find_as_it_is(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
+    find_texture_in_season(name, dirs, season_folder().as_deref()).or_else(|| {
         // a picture that came with a glTF / FBX / OBJ model, beside it or packed into it
         let bare = name.trim().replace('\\', "/");
         let bare = bare.rsplit('/').next().unwrap_or(&bare);
         omsi_cfg::model_texture(bare).filter(|p| omsi_cfg::vfs::is_file(p))
-    });
-    found.and_then(paint::finished)
+    })
 }
 
 fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> Option<PathBuf> {
