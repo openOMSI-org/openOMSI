@@ -5,7 +5,8 @@ const record = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
 export function readDictionary(text) {
   const raw = JSON.parse(text.replace(/^\uFEFF/, ''));
-  if (!record(raw) || (!record(raw.global) && !record(raw.vehicles))) throw new Error('JSON');
+  if (!record(raw) || (!raw.global && !raw.vehicles) ||
+      ['global', 'vehicles'].some(k => k in raw && !record(raw[k]))) throw new Error('JSON');
   const entries = (obj) => new Map(Object.entries(record(obj) ? obj : {}).map(([k,v]) => [normal(k),v]));
   return { global: entries(raw.global), vehicles: new Map([...entries(raw.vehicles)].map(([k,v]) => [k,entries(v)])) };
 }
@@ -37,3 +38,43 @@ export function pinGroups(pins, width, height) {
   }
   return groups;
 }
+
+// One dictionary covers the entire fleet. Keep a session copy if storage is
+// unavailable or full. Never replace a working dictionary on a failed import.
+export function dictionaryStore(storage = () => window.localStorage) {
+  const key = 'setvar-dictionary-v1';
+  const limit = 2 * 1024 * 1024;
+  let current;
+  let revision = 0;
+  const get = () => {
+    if (!current) {
+      current = { dictionary: null };
+      try {
+        const text = storage().getItem(key);
+        if (text && text.length <= limit) current.dictionary = readDictionary(text);
+      } catch { /* Missing storage or corrupt cached data. */ }
+    }
+    return current;
+  };
+  async function load(file) {
+    const id = ++revision;
+    if (file?.size > limit) return { ...get(), error: 'size' };
+    let text, dictionary = null;
+    if (file) {
+      try { text = await file.text(); }
+      catch { return { ...get(), error: 'read' }; }
+      if (revision !== id) return get();
+      try { dictionary = readDictionary(text); }
+      catch { return { ...get(), error: 'format' }; }
+    }
+    current = { dictionary };
+    try {
+      if (file) storage().setItem(key, text);
+      else storage().removeItem(key);
+    } catch { current.temporary = true; }
+    return current;
+  }
+  return { get, load };
+}
+
+export const dictionaries = dictionaryStore();

@@ -3899,3 +3899,7 @@
 "Mark": "Адзнака"
 "The copy takes about {size}, more with add-ons.": "Копія займае каля {size}, з дадаткамі больш."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Недастаткова вольнага месца для OMSI 2. Вызваліце яшчэ прынамсі {size}, перш чым капіраваць."
+"The file exceeds 2 MiB.": "Файл перавышае 2 МіБ."
+"The file could not be read.": "Не ўдалося прачытаць файл."
+"Expected JSON with a global or vehicles object.": "Патрэбны JSON з аб’ектам global або vehicles."
+"Changes apply only to this session.": "Змены дзейнічаюць толькі ў гэтым сеансе."

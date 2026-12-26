@@ -3900,3 +3900,7 @@
 "Mark": "अंक"
 "The copy takes about {size}, more with add-ons.": "कॉपी लगभग {size} लेती है, ऐड-ऑन के साथ ज़्यादा।"
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "OMSI 2 के लिए खाली जगह कम है। कॉपी करने से पहले कम से कम {size} और खाली करें।"
+"The file exceeds 2 MiB.": "फ़ाइल 2 MiB से बड़ी है।"
+"The file could not be read.": "फ़ाइल पढ़ी नहीं जा सकी।"
+"Expected JSON with a global or vehicles object.": "JSON में global या vehicles ऑब्जेक्ट होना चाहिए।"
+"Changes apply only to this session.": "बदलाव सिर्फ़ इस सत्र के लिए हैं।"

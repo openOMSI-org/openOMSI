@@ -64,6 +64,41 @@ the page is laid out:
   turn it, scroll to zoom.
 - **Add a note**: your own note on a bus, kept on this computer.
 
+### Part names and Setvars
+
+In the desktop exterior preview, open **Setvars** to show pins for editable parts.
+Click a numbered pin repeatedly to cycle through nearby parts. Use the list for
+settings without a pin. **Automatic** restores the livery's value. If the button
+is missing, enlarge the preview or choose a bus with editable Setvars.
+
+**Import JSON** reads a local UTF-8 file up to 2 MiB. Start with this example:
+
+```json
+{
+  "global": {
+    "vis_grill_invisible": {
+      "label": "Grille frame",
+      "description": "Show or hide the trim around the grille.",
+      "options": { "0": "Visible", "1": "Hidden" }
+    }
+  },
+  "vehicles": {
+    "MAN_SD200": { "vis_grill_invisible": { "label": "Front grille frame" } }
+  }
+}
+```
+
+Supply at least one of the objects `global` and `vehicles`. The vehicle folder
+overrides global fields, then a full relative path such as `Vehicles/Test/Example.bus`
+overrides the folder. Keys ignore case and accept either path separator. Labels and
+option names are limited to 80 characters, descriptions to 240. The dictionary only
+names existing variables and values.
+
+The launcher keeps a local copy across buses and restarts. Import again to replace
+it or select **Reset JSON** to remove it without changing the bus settings. A failed
+read or invalid JSON leaves the previous dictionary in place. If local storage is
+unavailable, changes last only until the launcher closes.
+
 ### Day and weather
 
 - **Start time** and **Date**. The clock button sets the current time, the calendar button

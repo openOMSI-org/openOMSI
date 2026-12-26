@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Pick parts on the bus preview.** Open *Setvars* in the desktop exterior view and select
+  a pin to edit a part. Import an optional [local dictionary](docs/LAUNCHER.md#part-names-and-setvars)
+  to see readable names and descriptions across buses and launcher restarts.
+
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
   also for everybody who played before. When a drive falls under it, the game lowers the costly
   graphics for that drive, says so, and raises them again when there is room. It keeps only what

@@ -10204,3 +10204,11 @@ _version: 2
   en: "The copy takes about {size}, more with add-ons."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.":
   en: "Not enough free space for OMSI 2. Free up at least {size} more before you copy it."
+"The file exceeds 2 MiB.":
+  en: "The file exceeds 2 MiB."
+"The file could not be read.":
+  en: "The file could not be read."
+"Expected JSON with a global or vehicles object.":
+  en: "Expected JSON with a global or vehicles object."
+"Changes apply only to this session.":
+  en: "Changes apply only to this session."

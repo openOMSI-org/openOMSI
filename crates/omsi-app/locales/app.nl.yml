@@ -4271,3 +4271,7 @@
 "Mark": "Cijfer"
 "The copy takes about {size}, more with add-ons.": "De kopie neemt ongeveer {size} in, met add-ons meer."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Niet genoeg vrije ruimte voor OMSI 2. Maak nog minstens {size} vrij voordat je het kopieert."
+"The file exceeds 2 MiB.": "Het bestand is groter dan 2 MiB."
+"The file could not be read.": "Het bestand kon niet worden gelezen."
+"Expected JSON with a global or vehicles object.": "JSON met een object global of vehicles is vereist."
+"Changes apply only to this session.": "De wijzigingen gelden alleen voor deze sessie."

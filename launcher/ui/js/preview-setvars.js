@@ -1,26 +1,22 @@
 import { html, useRef, useState } from '../vendor/preact-htm.js';
 import { t } from './i18n.js';
-import { describe, pinGroups, readDictionary } from './setvar-pins.js';
+import { describe, pinGroups, dictionaries } from './setvar-pins.js';
 
 const stop = (event) => event.stopPropagation();
 
 export function PreviewSetvars({ bus, variables, values, pins, size, editor: Editor, open, toggle }) {
   const [name, select] = useState('');
-  const [dictionary, setDictionary] = useState(null);
-  const [error, setError] = useState(false);
+  const [{ dictionary, error, temporary }, update] = useState(dictionaries.get);
   const input = useRef();
   const load = async (e) => {
     const file = e.target.files[0];
-    if (!file) return;
     e.target.value = '';
-    try {
-      if (file.size > 2 * 1024 * 1024) throw new Error('JSON');
-      setDictionary(readDictionary(await file.text()));
-      setError(false);
-    } catch {
-      setError(true);
-    }
+    if (file) update(await dictionaries.load(file));
   };
+  const message = error === 'size' ? t('The file exceeds 2 MiB.')
+    : error === 'read' ? t('The file could not be read.')
+    : error === 'format' ? t('Expected JSON with a global or vehicles object.')
+    : temporary ? t('Changes apply only to this session.') : '';
   const variable = variables.find((v) => v.name === name);
   const entry = (v) => describe(dictionary, bus, v);
   const current = variable && entry(variable);
@@ -46,10 +42,13 @@ export function PreviewSetvars({ bus, variables, values, pins, size, editor: Edi
             <option value="">${t('Choose…')}</option>
             ${variables.map((v) => html`<option key=${v.name} value=${v.name}>${entry(v).label}</option>`)}
           </select>
+        </div>
+        <div class="sv-row">
           <input hidden type="file" accept=".json,application/json" ref=${input} onChange=${load} />
           <button type="button" class="sv-import" title="setvar-dictionary.json" onClick=${() => input.current.click()}>${t('Import')} JSON</button>
+          ${dictionary && html`<button type="button" class="sv-import" onClick=${async () => update(await dictionaries.load(null))}>${t('Reset')} JSON</button>`}
         </div>
-        ${error && html`<div role="alert">JSON · ${t('failed')}</div>`}
+        ${message && html`<div role="alert">${message}</div>`}
         ${current && html`<div class="sv-detail">
           ${current.description && html`<div class="sv-description">${current.description}</div>`}
           <${Editor} key=${name} variable=${variable} labels=${current.options} />

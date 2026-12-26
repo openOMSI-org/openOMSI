@@ -3915,3 +3915,7 @@
 "Mark": "Hodnocení"
 "The copy takes about {size}, more with add-ons.": "Kopie zabere asi {size}, s doplňky více."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Pro OMSI 2 není dost volného místa. Před kopírováním uvolněte ještě alespoň {size}."
+"The file exceeds 2 MiB.": "Soubor přesahuje 2 MiB."
+"The file could not be read.": "Soubor nelze přečíst."
+"Expected JSON with a global or vehicles object.": "Je vyžadován JSON s objektem global nebo vehicles."
+"Changes apply only to this session.": "Změny platí jen pro tuto relaci."

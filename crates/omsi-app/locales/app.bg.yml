@@ -2090,3 +2090,7 @@
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Няма достатъчно свободно място за OMSI 2. Освободете още поне {size}, преди да копирате."
 "No track near that point": "Няма релси близо до тази точка"
 "Under {n} fps: lighter graphics for this drive, your settings stay saved": "Под {n} кадъра/с: по-лека графика за това пътуване, настройките ви остават запазени"
+"The file exceeds 2 MiB.": "Файлът надвишава 2 MiB."
+"The file could not be read.": "Файлът не може да бъде прочетен."
+"Expected JSON with a global or vehicles object.": "Изисква се JSON с обект global или vehicles."
+"Changes apply only to this session.": "Промените важат само за тази сесия."

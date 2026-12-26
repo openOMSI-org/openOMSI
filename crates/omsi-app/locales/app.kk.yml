@@ -3898,3 +3898,7 @@
 "Mark": "Баға"
 "The copy takes about {size}, more with add-ons.": "Көшірме шамамен {size} орын алады, қосымшалармен көбірек."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "OMSI 2 үшін бос орын жеткіліксіз. Көшірмес бұрын тағы кемінде {size} босатыңыз."
+"The file exceeds 2 MiB.": "Файл көлемі 2 МиБ-тан асады."
+"The file could not be read.": "Файлды оқу мүмкін болмады."
+"Expected JSON with a global or vehicles object.": "JSON ішінде global немесе vehicles нысаны болуы керек."
+"Changes apply only to this session.": "Өзгерістер тек осы сеанста қолданылады."

@@ -3609,3 +3609,7 @@
 "Mark": "Marka"
 "The copy takes about {size}, more with add-ons.": "Humigit-kumulang {size} ang kopya, mas malaki kung may mga add-on."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Kulang ang libreng espasyo para sa OMSI 2. Magbakante pa ng hindi bababa sa {size} bago ito kopyahin."
+"The file exceeds 2 MiB.": "Lampas sa 2 MiB ang file."
+"The file could not be read.": "Hindi mabasa ang file."
+"Expected JSON with a global or vehicles object.": "Kailangan ng JSON na may object na global o vehicles."
+"Changes apply only to this session.": "Sa session na ito lang ang mga pagbabago."

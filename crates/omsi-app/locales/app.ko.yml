@@ -3661,3 +3661,7 @@
 "Mark": "점수"
 "The copy takes about {size}, more with add-ons.": "복사본은 약 {size}를 차지하며, 애드온이 있으면 더 커집니다."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "OMSI 2를 위한 여유 공간이 부족합니다. 복사하기 전에 최소 {size}를 더 확보하세요."
+"The file exceeds 2 MiB.": "파일이 2 MiB를 초과합니다."
+"The file could not be read.": "파일을 읽을 수 없습니다."
+"Expected JSON with a global or vehicles object.": "global 또는 vehicles 객체가 포함된 JSON이 필요합니다."
+"Changes apply only to this session.": "변경 사항은 이번 세션에만 적용됩니다."

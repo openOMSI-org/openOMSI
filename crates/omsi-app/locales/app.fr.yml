@@ -5046,3 +5046,7 @@
 "Mark": "Note"
 "The copy takes about {size}, more with add-ons.": "La copie prend environ {size}, davantage avec des extensions."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Pas assez d'espace libre pour OMSI 2. Libérez encore au moins {size} avant de le copier."
+"The file exceeds 2 MiB.": "Le fichier dépasse 2 Mio."
+"The file could not be read.": "Impossible de lire le fichier."
+"Expected JSON with a global or vehicles object.": "Le fichier JSON doit contenir un objet global ou vehicles."
+"Changes apply only to this session.": "Les modifications ne valent que pour cette session."

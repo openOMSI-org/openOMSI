@@ -3913,3 +3913,7 @@
 "Mark": "Puan"
 "The copy takes about {size}, more with add-ons.": "Kopya yaklaşık {size} yer kaplar, eklentilerle daha fazla."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "OMSI 2 için yeterli boş alan yok. Kopyalamadan önce en az {size} daha boşaltın."
+"The file exceeds 2 MiB.": "Dosya 2 MiB sınırını aşıyor."
+"The file could not be read.": "Dosya okunamadı."
+"Expected JSON with a global or vehicles object.": "JSON içinde global veya vehicles nesnesi olmalıdır."
+"Changes apply only to this session.": "Değişiklikler yalnızca bu oturum için geçerlidir."

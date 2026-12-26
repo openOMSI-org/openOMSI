@@ -3901,3 +3901,7 @@
 "Mark": "Értékelés"
 "The copy takes about {size}, more with add-ons.": "A másolat kb. {size} helyet foglal, kiegészítőkkel többet."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Nincs elég szabad hely az OMSI 2-höz. Másolás előtt szabadíts fel még legalább {size} helyet."
+"The file exceeds 2 MiB.": "A fájl mérete meghaladja a 2 MiB-ot."
+"The file could not be read.": "A fájl nem olvasható."
+"Expected JSON with a global or vehicles object.": "A JSON-nak global vagy vehicles objektumot kell tartalmaznia."
+"Changes apply only to this session.": "A módosítások csak erre a munkamenetre érvényesek."

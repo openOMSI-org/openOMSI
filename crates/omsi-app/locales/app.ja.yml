@@ -3953,3 +3953,7 @@
 "Mark": "評価"
 "The copy takes about {size}, more with add-ons.": "コピーには約 {size} 必要です。アドオンがあるとさらに増えます。"
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "OMSI 2 のための空き容量が足りません。コピーする前に、あと {size} 以上空けてください。"
+"The file exceeds 2 MiB.": "ファイルが 2 MiB を超えています。"
+"The file could not be read.": "ファイルを読み込めませんでした。"
+"Expected JSON with a global or vehicles object.": "global または vehicles オブジェクトを含む JSON が必要です。"
+"Changes apply only to this session.": "変更は今回のセッションでのみ有効です。"

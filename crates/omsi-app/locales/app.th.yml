@@ -3610,3 +3610,7 @@
 "Mark": "คะแนน"
 "The copy takes about {size}, more with add-ons.": "สำเนาใช้พื้นที่ประมาณ {size} และมากกว่านั้นหากมีส่วนเสริม"
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "พื้นที่ว่างไม่พอสำหรับ OMSI 2 โปรดเพิ่มพื้นที่ว่างอีกอย่างน้อย {size} ก่อนคัดลอก"
+"The file exceeds 2 MiB.": "ไฟล์มีขนาดเกิน 2 MiB"
+"The file could not be read.": "ไม่สามารถอ่านไฟล์ได้"
+"Expected JSON with a global or vehicles object.": "ต้องใช้ JSON ที่มีออบเจ็กต์ global หรือ vehicles"
+"Changes apply only to this session.": "การเปลี่ยนแปลงมีผลเฉพาะเซสชันนี้"

@@ -5046,3 +5046,7 @@
 "Mark": "შეფასება"
 "The copy takes about {size}, more with add-ons.": "ასლი დაახლოებით {size}-ს იკავებს, დამატებებით მეტს."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "OMSI 2-სთვის თავისუფალი ადგილი არ კმარა. კოპირებამდე გაათავისუფლეთ კიდევ მინიმუმ {size}."
+"The file exceeds 2 MiB.": "ფაილის ზომა 2 MiB-ს აღემატება."
+"The file could not be read.": "ფაილის წაკითხვა ვერ მოხერხდა."
+"Expected JSON with a global or vehicles object.": "JSON უნდა შეიცავდეს ობიექტს global ან vehicles."
+"Changes apply only to this session.": "ცვლილებები მხოლოდ ამ სესიაში მოქმედებს."

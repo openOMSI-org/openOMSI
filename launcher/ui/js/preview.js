@@ -25,6 +25,7 @@ const VIEWS = [['outside', 'Outside view', 'bus'], ['passenger', 'Passenger view
 
 export function BusPreview({ look, class: cls = '', variables, editor }) {
   const [pinMode, setPinMode] = useState(false);
+  const [size, setSize] = useState([0, 0]);
   const [pins, setPins] = useState([]);
   const settings = (variables || []).filter((v) => !v.onboard_computer);
   const host = useRef();
@@ -131,7 +132,12 @@ export function BusPreview({ look, class: cls = '', variables, editor }) {
         else await new Promise((res) => (st.wake = res));
       }
     })();
-    const ro = new ResizeObserver(() => host.current?.clientWidth && wake(true));
+    const ro = new ResizeObserver(() => {
+      const el = host.current;
+      if (!el) return;
+      setSize([el.clientWidth, el.clientHeight]);
+      if (el.clientWidth) wake(true);
+    });
     ro.observe(host.current);
     const off = on('games-ended', () => wake(true));
     const visible = () => { if (!document.hidden) wake(true); };
@@ -154,7 +160,7 @@ export function BusPreview({ look, class: cls = '', variables, editor }) {
 
   const last = useRef(null);
   const [now, can] = views.split('|');
-  const editable = editor && settings.length > 0 && now === 'outside' && host.current?.clientHeight >= 265;
+  const editable = editor && settings.length > 0 && now === 'outside' && size[1] >= 265;
   const names = editable && pinMode ? JSON.stringify(settings.map((v) => v.name)) : null;
   useEffect(() => {
     const st = r.current;
@@ -199,7 +205,7 @@ export function BusPreview({ look, class: cls = '', variables, editor }) {
     ${state === 'ok' && !(editable && pinMode) && html`<div class="hint">${t('Drag to turn, scroll to zoom')}</div>`}
     ${editable && (state === 'ok' || state === 'switching') && html`<${PreviewSetvars}
       key=${look.bus} bus=${look.bus} editor=${editor} variables=${settings} values=${look.setvars}
-      pins=${state === 'ok' ? pins : []} size=${[host.current?.clientWidth, host.current?.clientHeight]}
+      pins=${state === 'ok' ? pins : []} size=${size}
       open=${pinMode} toggle=${() => setPinMode(!pinMode)} />`}
     ${state !== 'failed' && available.length > 1 && html`<div class="preview-views" onPointerDown=${(e) => e.stopPropagation()} onWheel=${(e) => e.stopPropagation()}>
       ${VIEWS.map(([id, label, icon]) => html`<button type="button" class=${id === now ? 'on' : ''} aria-pressed=${id === now} disabled=${!available.includes(id)} title=${t(label)} onClick=${() => pick(id)}>

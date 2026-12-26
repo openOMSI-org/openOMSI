@@ -4495,3 +4495,7 @@
 "Mark": "Betyg"
 "The copy takes about {size}, more with add-ons.": "Kopian tar ungefär {size}, mer med tillägg."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Inte tillräckligt med ledigt utrymme för OMSI 2. Frigör minst {size} till innan du kopierar det."
+"The file exceeds 2 MiB.": "Filen är större än 2 MiB."
+"The file could not be read.": "Filen kunde inte läsas."
+"Expected JSON with a global or vehicles object.": "JSON med ett objekt som heter global eller vehicles krävs."
+"Changes apply only to this session.": "Ändringarna gäller bara under denna session."

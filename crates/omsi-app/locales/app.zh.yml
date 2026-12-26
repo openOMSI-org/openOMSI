@@ -5078,3 +5078,7 @@
 "Mark": "评分"
 "The copy takes about {size}, more with add-ons.": "复制约需 {size}，有附加内容时更多。"
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "可用空间不足以放入 OMSI 2。复制前请至少再腾出 {size}。"
+"The file exceeds 2 MiB.": "文件大小超过 2 MiB。"
+"The file could not be read.": "无法读取文件。"
+"Expected JSON with a global or vehicles object.": "JSON 必须包含 global 或 vehicles 对象。"
+"Changes apply only to this session.": "更改仅在本次会话中有效。"

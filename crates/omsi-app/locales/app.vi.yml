@@ -3610,3 +3610,7 @@
 "Mark": "Điểm"
 "The copy takes about {size}, more with add-ons.": "Bản sao chiếm khoảng {size}, nhiều hơn nếu có add-on."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Không đủ dung lượng trống cho OMSI 2. Hãy giải phóng thêm ít nhất {size} trước khi sao chép."
+"The file exceeds 2 MiB.": "Tệp vượt quá 2 MiB."
+"The file could not be read.": "Không thể đọc tệp."
+"Expected JSON with a global or vehicles object.": "Cần JSON chứa đối tượng global hoặc vehicles."
+"Changes apply only to this session.": "Thay đổi chỉ áp dụng cho phiên này."

@@ -3610,3 +3610,7 @@
 "Mark": "Nilai"
 "The copy takes about {size}, more with add-ons.": "Salinannya memakan sekitar {size}, lebih banyak dengan add-on."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Ruang kosong tidak cukup untuk OMSI 2. Kosongkan setidaknya {size} lagi sebelum menyalinnya."
+"The file exceeds 2 MiB.": "Ukuran berkas melebihi 2 MiB."
+"The file could not be read.": "Berkas tidak dapat dibaca."
+"Expected JSON with a global or vehicles object.": "JSON harus berisi objek global atau vehicles."
+"Changes apply only to this session.": "Perubahan hanya berlaku untuk sesi ini."
