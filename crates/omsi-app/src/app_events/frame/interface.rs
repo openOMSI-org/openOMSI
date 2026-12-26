@@ -951,7 +951,8 @@ impl App {
                     .menus
                     .tutorial
                     .as_ref()
-                    .filter(|t| !t.hidden && self.menus.game_menu.is_none())
+                    .filter(|t| !t.hidden || crate::platform::touch_controls())
+                    .filter(|_| self.menus.game_menu.is_none())
                     .and_then(|t| {
                         t.page().map(|p| {
                             (
@@ -963,6 +964,7 @@ impl App {
                             )
                         })
                     }),
+                tutorial_folded: self.menus.tutorial.as_ref().is_some_and(|t| t.hidden),
                 chat,
                 chat_size: self.settings.chat_size,
                 tags,

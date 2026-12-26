@@ -1,5 +1,5 @@
 //! An OMSI 2 plugin that plays the manoeuvres of `docs/CONFORMANCE.md` on the pedals and
-//! writes what the bus does to `openomsi-capture/<manoeuvre>.csv` beside the game's program.
+//! writes what the bus does to `openomsi-capture/<manoeuvre>-<n>.csv` beside the game's program.
 //! It uses the public plugin interface alone.
 
 use std::fs::File;
@@ -144,7 +144,10 @@ impl Capture {
 
     fn open(&self, manoeuvre: usize) -> Option<Run> {
         std::fs::create_dir_all(&self.folder).ok()?;
-        let path = self.folder.join(format!("{}.csv", MANOEUVRES[manoeuvre].0));
+        let name = MANOEUVRES[manoeuvre].0;
+        let path = (1..)
+            .map(|n| self.folder.join(format!("{name}-{n}.csv")))
+            .find(|p| !p.exists())?;
         let mut out = BufWriter::new(File::create(path).ok()?);
         writeln!(out, "{HEADER}").ok()?;
         Some(Run {
@@ -351,9 +354,21 @@ mod tests {
         v[BRAKE] = 0.3;
         assert_eq!(play(&mut c, None, v), (0.0, 0.3));
         assert!(c.run.is_none());
-        let rows = rows(&c, "brake.csv");
+        let rows = rows(&c, "brake-1.csv");
         assert_eq!(rows[0].join(","), HEADER);
         assert_eq!(rows.len(), 5);
+        std::fs::remove_dir_all(&c.folder).unwrap();
+    }
+
+    #[test]
+    fn a_manoeuvre_played_again_keeps_the_first_recording() {
+        let mut c = capture("again");
+        play(&mut c, Some(0), [0.0; VARS]);
+        play(&mut c, None, [1.0; VARS]);
+        play(&mut c, Some(0), [2.0; VARS]);
+        c.run = None;
+        assert_eq!(rows(&c, "accelerate-1.csv").len(), 2);
+        assert_eq!(rows(&c, "accelerate-2.csv").len(), 1);
         std::fs::remove_dir_all(&c.folder).unwrap();
     }
 
@@ -370,7 +385,7 @@ mod tests {
             play(&mut c, None, v);
         }
         c.run = None;
-        let rows = rows(&c, "turn.csv");
+        let rows = rows(&c, "turn-1.csv");
         let last = rows.last().unwrap();
         let cell = |k: usize| last[k].parse::<f64>().unwrap();
         assert!((cell(2) - 20.0).abs() < 0.3, "half round: {last:?}");

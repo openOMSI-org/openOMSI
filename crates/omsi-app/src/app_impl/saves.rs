@@ -42,15 +42,7 @@ impl App {
         self.settle_depot_switch(true);
         self.save_last_situation();
         self.save_career();
-        let bus = self.args.bus.clone().unwrap_or_default();
-        if let Err(e) = self.session.career.write_session(
-            &self.args.map,
-            &bus,
-            self.args.line.as_deref(),
-            self.args.tour.as_deref(),
-        ) {
-            log::warn!("writing the session summary: {e}");
-        }
+        self.save_session();
         if let (Some(id), Some(p)) = (self.args.depot.as_deref(), self.player.as_ref()) {
             let outing = crate::depot_bus::outing_since(
                 &self.session.career,
@@ -60,6 +52,22 @@ impl App {
             crate::depot_bus::record(&p.vehicle, id, &outing);
         }
         self.session.career.seconds = 0.0;
+    }
+
+    /// The session summary so far; the drive can go on after it.
+    pub(crate) fn save_session(&mut self) {
+        if self.player.is_none() || self.session.career.seconds <= 0.0 {
+            return;
+        }
+        let bus = self.args.bus.clone().unwrap_or_default();
+        if let Err(e) = self.session.career.write_session(
+            &self.args.map,
+            &bus,
+            self.args.line.as_deref(),
+            self.args.tour.as_deref(),
+        ) {
+            log::warn!("writing the session summary: {e}");
+        }
     }
 
     pub(crate) fn quicksave_file(&self) -> Option<PathBuf> {
