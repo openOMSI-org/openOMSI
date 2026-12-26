@@ -43,13 +43,15 @@ struct Record {
     // bit 0: alpha-tested (stochastic), bit 1: unlit (shows its own colour), bit 2: the
     // coverage is the transmap's alpha, bits 3-4 how its textures are addressed (rt_tex.rs
     // `address_mode`), bit 5: opaque all the same (a transmap whose alpha is not taken),
-    // bit 6: a see-through pane
+    // bit 6: a see-through pane, bit 7: `trans` holds an emissive/night/lightmap texture
+    // (when bit 2 is 0), bit 8: modulate emissive by diffuse colour, bit 9: emissive in
+    // physical units (`enh.exposure.x`) rather than artistic screen units (`enh.exposure.z`)
     flags: u32,
     // its first triangle's texture coordinates (rt_tex.rs; 0xffffffff: none yet)
     uvs: u32,
     color: vec4<f32>,
     // the diffuse texture's coordinates: (uv + yz) * x (a texcoordtrans offset, the ground's
-    // repeat)
+    // repeat); w: off-screen emissive strength (> 0 when self-lit)
     uvt: vec4<f32>,
 };
 

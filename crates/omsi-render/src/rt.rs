@@ -724,6 +724,7 @@ impl RayTracer {
         scene: &Scene,
         camera: &Camera,
         omsi_shadow_casters: bool,
+        night: f32,
     ) -> Vec<TlasItem> {
         let frame = self.frame;
         let ro = scene.render_origin;
@@ -862,7 +863,7 @@ impl RayTracer {
                         continue;
                     };
                     self.records
-                        .push(geometry_record(inst, mat, *slot, *first, kind, uvs));
+                        .push(geometry_record(inst, mat, *slot, *first, kind, uvs, night));
                 }
                 chosen.push((entry.blas.clone(), rows, base, mask));
             }
@@ -1020,11 +1021,16 @@ impl Renderer {
                 }
             }
         }
+        let night = lighting
+            .night_maps
+            .unwrap_or(lighting.night)
+            .clamp(0.0, 1.0);
         let chosen = rt.gather(
             &self.device,
             scene,
             camera,
             self.options.omsi_shadow_casters,
+            night,
         );
         rt.set_top_level(&self.device, chosen);
         if rt.tex.grown() {
