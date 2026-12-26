@@ -60,6 +60,22 @@ git commit -am "Version 1.2" && git push -u origin version-1.2
 `scripts/version.sh` prints the version of the checked-out commit. The build
 (`crates/omsi-platform/build.rs`) uses the same rule; CI passes the result in `OPENOMSI_VERSION`.
 
+### Check the traffic
+
+Before a beta that changes the AI traffic, compare it with the last release on a computer with
+OMSI 2 (CI cannot: the maps are OMSI 2's):
+
+```bash
+python3 scripts/traffic-gate.py --base <last release's openomsi> --new <this build's openomsi> \
+    --root "/path/to/OMSI 2" --out <new folder>
+```
+
+It drives both builds through Berlin-Spandau and Grundorf with the same seeds
+(`scripts/traffic-compare.py`) and ends with status 1 when cars stand longer, wait for each other
+in circles, brake hard, give up, drive into each other, run red lights or cover less road, by more
+than 10 % and by more than chance. Do not publish on a failure without knowing why. Runs already in
+`--out` are used again, so give every build a new folder.
+
 ### Publish a beta
 
 A push to `main` builds and tests every platform but publishes nothing. A newer push replaces a

@@ -41,6 +41,10 @@ impl PadNow {
         self.held.contains(&button)
     }
 
+    pub fn any_held(&self) -> bool {
+        !self.held.is_empty()
+    }
+
     /// Someone has the pad in their hands.
     pub fn used(&self) -> bool {
         self.there && (!self.presses.is_empty() || self.axes.iter().any(|a| a.abs() > 0.4))
@@ -54,10 +58,20 @@ const HELD: std::time::Duration = std::time::Duration::from_millis(600);
 pub(crate) struct Held(Option<(&'static str, Instant)>);
 
 impl Held {
-    pub(crate) fn press(&mut self, button: Button, down: bool, now: Instant) {
-        if let Some(action) = crate::gamepad_profile::held_action(button) {
-            self.0 = down.then_some((action, now));
+    /// True when the button was let go before its second action was due.
+    pub(crate) fn press(&mut self, button: Button, down: bool, now: Instant) -> bool {
+        let Some(action) = crate::gamepad_profile::held_action(button) else {
+            return false;
+        };
+        if down {
+            self.0 = Some((action, now));
+            return false;
         }
+        let tapped = self.0.is_some_and(|(held, _)| held == action);
+        if tapped {
+            self.0 = None;
+        }
+        tapped
     }
 
     /// The action, once, when it has been held long enough.
@@ -92,6 +106,18 @@ pub enum MenuPress {
     Leave,
 }
 
+/// The buttons that answer the trip's report, and those that work the quick menu: while it is
+/// open they do nothing else, the others and the sticks go on driving.
+pub const REPORT: &[Button] = &[Button::South, Button::East];
+pub const QUICK_MENU: &[Button] = &[
+    Button::South,
+    Button::East,
+    Button::DPadUp,
+    Button::DPadDown,
+    Button::DPadLeft,
+    Button::DPadRight,
+];
+
 const FIRST_REPEAT: f32 = 0.4;
 const REPEAT: f32 = 0.11;
 
@@ -105,8 +131,17 @@ pub struct MenuPad {
 
 impl MenuPad {
     pub fn step(&mut self, pad: &PadNow, open: bool, dt: f32) -> Vec<MenuPress> {
+        self.walk(pad, open, dt, false)
+    }
+
+    /// The same with only the `QUICK_MENU` buttons.
+    pub fn step_driving(&mut self, pad: &PadNow, dt: f32) -> Vec<MenuPress> {
+        self.walk(pad, true, dt, true)
+    }
+
+    fn walk(&mut self, pad: &PadNow, open: bool, dt: f32, driving: bool) -> Vec<MenuPress> {
         let mut out = Vec::new();
-        let way = direction(pad, self.going.map(|g| g.0));
+        let way = direction(pad, self.going.map(|g| g.0), driving);
         if !open || !self.open {
             // (the stick that steered as the menu opened does not walk through it)
             self.open = open;
@@ -114,7 +149,7 @@ impl MenuPad {
             return out;
         }
         for (button, down) in &pad.presses {
-            if !down {
+            if !down || driving && !QUICK_MENU.contains(button) {
                 continue;
             }
             out.push(match button {
@@ -162,9 +197,10 @@ fn arrow(button: Button) -> Option<KeyCode> {
     })
 }
 
-fn direction(pad: &PadNow, going: Option<KeyCode>) -> Option<KeyCode> {
-    if let Some(key) = pad.held.iter().rev().find_map(|b| arrow(*b)) {
-        return Some(key);
+fn direction(pad: &PadNow, going: Option<KeyCode>, driving: bool) -> Option<KeyCode> {
+    let key = pad.held.iter().rev().find_map(|b| arrow(*b));
+    if key.is_some() || driving {
+        return key;
     }
     let [x, y, ..] = pad.axes;
     let key = match (x.abs() > y.abs(), x > 0.0, y > 0.0) {
@@ -276,6 +312,33 @@ mod tests {
         assert_eq!(h.due(later(900)), None);
         h.press(Button::South, true, t);
         assert_eq!(h.due(later(900)), None);
+    }
+
+    #[test]
+    fn a_button_let_go_in_time_was_a_tap() {
+        let (mut h, t) = (Held::default(), Instant::now());
+        let later = |ms| t + std::time::Duration::from_millis(ms);
+        h.press(Button::Select, true, t);
+        assert!(h.press(Button::Select, false, later(200)));
+        h.press(Button::Select, true, t);
+        assert_eq!(h.due(later(650)), Some("open_menue"));
+        assert!(!h.press(Button::Select, false, later(700)));
+        h.press(Button::RightThumb, true, t);
+        assert!(!h.press(Button::Select, false, later(100)));
+        assert_eq!(h.due(later(650)), Some("kw_scheinwerfer_toggle"));
+    }
+
+    #[test]
+    fn the_quick_menu_leaves_the_stick_and_the_shoulders_to_the_driving() {
+        let mut m = open();
+        let presses = [Button::RightTrigger, Button::Start, Button::DPadRight];
+        let driving = pad([1.0, 0.0], &presses.map(|b| (b, true)));
+        let right = MenuPress::Key(KeyCode::ArrowRight);
+        assert_eq!(m.step_driving(&driving, DT), [right]);
+        let mut m = open();
+        for _ in 0..20 {
+            assert!(m.step_driving(&pad([1.0, 0.0], &[]), DT).is_empty());
+        }
     }
 
     #[test]

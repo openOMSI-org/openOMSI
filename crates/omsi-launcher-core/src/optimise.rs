@@ -16,8 +16,8 @@ const FIRST_SETTLE_S: f32 = 8.0;
 const MEASURE_S: f32 = 5.0;
 const MIN_FRAMES: usize = 90;
 const MAX_STEPS: u32 = 8;
-const GPU_SHARE: f32 = 0.2;
-const WORTH: f32 = 1.05;
+pub const GPU_SHARE: f32 = 0.2;
+pub(crate) const WORTH: f32 = 1.05;
 const RAISE_FROM: f32 = 1.5;
 const RAISE_KEEPS: f32 = 1.2;
 

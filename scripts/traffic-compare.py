@@ -20,13 +20,15 @@ a switch on (`--base X --new X --new-env OMSI_NO_WHEEL_SLIP=1`).
 
 The default scenes are Berlin-Spandau and Grundorf at 08:00 and at 17:00 with the
 timetable. Every run gets a fresh, empty $HOME. Runs already in --out are reused (delete
-the folder to measure again).
+the folder to measure again). `runs.csv` in --out gets every run's figures, for
+scripts/traffic-gate.py.
 """
 
 from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import csv
 import os
 import random
 import re
@@ -103,10 +105,11 @@ def figures(log: Path) -> dict[str, float] | None:
     return out
 
 
-def interval(diffs: list[float], rounds: int = 4000) -> tuple[float, float]:
+def interval(diffs: list[float], rounds: int = 4000, level: float = 0.95) -> tuple[float, float]:
     rng = random.Random(12345)
     means = sorted(statistics.fmean(rng.choices(diffs, k=len(diffs))) for _ in range(rounds))
-    return means[int(0.025 * rounds)], means[int(0.975 * rounds) - 1]
+    tail = (1 - level) / 2
+    return means[round(tail * rounds)], means[round((1 - tail) * rounds) - 1]
 
 
 def main() -> int:
@@ -135,6 +138,12 @@ def main() -> int:
             logs[futs[fut]] = fut.result()
             print(f"\r{done}/{len(jobs)} runs", end="", file=sys.stderr, flush=True)
     print(file=sys.stderr)
+    with open(out / "runs.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["scene", "seed", "side", *(label for _, label, _ in FIGURES)])
+        for (side, s, k), log in sorted(logs.items()):
+            fig = figures(log) or {}
+            w.writerow([s.split("=", 1)[0], k, side, *(fig.get(label, "") for _, label, _ in FIGURES)])
     faults = 0
     for s in scenes:
         name = s.split("=", 1)[0]

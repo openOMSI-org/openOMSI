@@ -121,9 +121,9 @@ impl<'a> Offscreen<'a> {
             .map(|p| p.vehicle.position)
             .unwrap_or(DVec3::ZERO);
         // test harness for crashes, kerbs and reversing: OMSI_DRIVE_PROFILE="t throttle brake
-        // [steer]/ …" holds piecewise constant pedals from each t on, OMSI_DRIVE_V0 gives the
+        // [steer [km/h]]/ …" holds piecewise constant pedals from each t on, OMSI_DRIVE_V0 gives the
         // bus a speed (km/h) on the first frame, OMSI_DEBUG_PHYSICS=secs logs the pose
-        let drive_profile: Vec<[f32; 4]> = omsi_cfg::flags::OMSI_DRIVE_PROFILE
+        let drive_profile: Vec<[f32; 5]> = omsi_cfg::flags::OMSI_DRIVE_PROFILE
             .var()
             .unwrap_or_default()
             .split(['/', ';'])
@@ -132,7 +132,10 @@ impl<'a> Offscreen<'a> {
                     .split_whitespace()
                     .filter_map(|x| x.parse().ok())
                     .collect();
-                (v.len() >= 3).then(|| [v[0], v[1], v[2], v.get(3).copied().unwrap_or(0.0)])
+                (v.len() >= 3).then(|| {
+                    let or = |k: usize, none| v.get(k).copied().unwrap_or(none);
+                    [v[0], v[1], v[2], or(3, 0.0), or(4, f32::NAN)]
+                })
             })
             .collect();
         let drive_v0: Option<f32> = omsi_cfg::flags::OMSI_DRIVE_V0.parse();
