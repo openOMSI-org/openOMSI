@@ -23,22 +23,24 @@ struct LauncherRoot: View {
         .font(.inter(14))
         .foregroundStyle(Theme.text)
         .tint(Theme.accent)
-        .overlay { Dialogs() }
+        .overlay { Dialogs().environment(\.padLevel, 3) }
         .modifier(AutoSetupFirstTime())
         .overlay {
             if store.starting {
-                StartingOverlay()
+                StartingOverlay().padLayer(4)
             }
         }
         .animation(.easeOut(duration: 0.15), value: store.starting)
-        #if os(iOS)
         .overlay {
             if store.onboarding {
-                Onboarding().transition(.opacity)
+                #if os(iOS)
+                Onboarding().padLayer(2).transition(.opacity)
+                #else
+                FirstStart().transition(.opacity)
+                #endif
             }
         }
         .animation(.easeOut(duration: 0.25), value: store.onboarding)
-        #endif
         .sheet(item: Bindable(store).picker) { p in
             Group {
                 switch p {
@@ -52,6 +54,7 @@ struct LauncherRoot: View {
             .tint(Theme.accent)
             .preferredColorScheme(.dark)
             .presentationSizing(.page)
+            .padSheet()
         }
     }
 }
@@ -100,6 +103,11 @@ struct DesktopLauncher: View {
             StatusToast().padding(20)
         }
         .animation(.easeOut(duration: 0.16), value: store.status?.text)
+        .padTarget(PadActions(tabs: { step in
+            let pages = Page.main + Page.more
+            let i = pages.firstIndex(of: store.page) ?? 0
+            store.page = pages[(i + step + pages.count) % pages.count]
+        }))
     }
 }
 
@@ -197,7 +205,7 @@ struct SidebarItem: View {
             .background(on ? Theme.surface3 : .clear, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
         .help(Text(page.title))
     }
 
@@ -236,7 +244,7 @@ struct DriverChip: View {
             .surface()
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 

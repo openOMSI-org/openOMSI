@@ -18,7 +18,12 @@ The menu on the left groups the pages:
 The driver's **Profile** is at the foot of the menu. The arrow at the bottom collapses the menu to
 icons. A folder or a `.zip`, `.7z` or `.rar` dropped on the window is installed as a mod.
 
-The launcher opens on **Drive**, or on **Setup** when it cannot find OMSI 2. While a game runs
+The very first start on a computer opens the setup assistant, whose steps are the stops of a bus
+line: OMSI 2 (found by itself, or chosen, dropped on the window, or downloaded from your Steam
+account), graphics, controls, driving style, and the first drive or the first tutorial. **Not now**
+leaves it; **Setup → Start the setup assistant** opens it again.
+
+The launcher opens on **Home**, or on **Setup** when it cannot find OMSI 2. While a game runs
 and the launcher is not in front, it rests (shows nothing) so that the game has the graphics card
 to itself.
 
@@ -73,7 +78,7 @@ the page is laid out:
 - **Cars around**: AI traffic, 0 (*None*) to 300 (120 on phones).
 - **Passengers**: people wait at the stops and ride along.
 - **Timetable buses**: other buses of the timetable drive their lines.
-- **Bus ready to go**: engine running, doors and lights set.
+- **Bus ready to go**: engine running, doors and lights set. On at first for a new player.
 - **Start on foot**: walk to the bus, or place one later from the menu.
 - **Weather**: see [Weather and seasons](WEATHER.md).
 - **Start with a comfortable cabin temperature**: the cabin is set to 22 °C (72 °F) at the start
@@ -210,7 +215,7 @@ without setting up (see [Driving](DRIVING.md#gamepad)).
 | Minimum force | lifts small forces above a belt or gear wheel's dead zone (0–20 %) | 0 % |
 | Smoothing | softens grainy steps in the force (0–50 ms) | 0 ms |
 | Vibration | shakes, kerb jolts, road and engine tremble | 100 % |
-| Invert force feedback | for a wheel that pushes the wrong way | off |
+| Invert force feedback | for a wheel that pushes the wrong way | off (on for a Logitech G27 or G29 on Windows) |
 
 **Test the direction** checks the direction (take your hands off the wheel). A Logitech G923 is
 turned round by itself. **Reset tuning** puts the tuning back. Changes are saved in
@@ -225,7 +230,7 @@ Where things are.
 
 | Field | What it is |
 | --- | --- |
-| **OMSI 2 folder** | the folder with `Omsi.exe`, `maps` and `Vehicles`. Empty: the usual places are searched (Steam libraries, Wine bottles) |
+| **OMSI 2 folder** | the folder with `Omsi.exe`, `maps` and `Vehicles`; the folder around it or one inside it does as well. Empty: the usual places are searched (Steam libraries, Wine bottles) |
 | **Game program** | the `openomsi` program the duties start. Empty: the one beside the launcher |
 
 Press **Save**. The page also shows the content folder (mods), the settings and logs folder
@@ -255,7 +260,8 @@ content = D:\openOMSI-test\content
 
 `cache = <folder>` moves only the caches (textures, map pictures, the shader cache: the many
 files that may take gigabytes) out of the settings folder, e.g. off the system drive (the
-**Cache folder** of the Setup page).
+**Cache folder** of the Setup page). They go into a folder `openOMSI-cache` inside it: cleaning
+them up deletes the oldest files, and the folder may hold others.
 
 `OMSI_USER_DIR`, `OMSI_CONTENT` and `OMSI_CACHE_DIR` win over the file. A game the launcher starts is given the
 launcher's folders, also when the **Game program** is somewhere else.
@@ -282,9 +288,16 @@ They come from OMSI 2's `Tutorials` folder.
 ## Profile
 
 The driver whose personnel file the game writes: hours, kilometres, punctuality, tickets,
-experience and level, and the recent runs. Create, choose or delete a driver here. The figures
+experience and level, the best mark of each line and tour, the marks of the last trips and the
+recent runs. Create, choose or delete a driver here,
+and set their sex and date of birth. The figures
 come from OMSI's `.odr` personnel files and the session summaries the game writes to
 `~/.openomsi/sessions`.
+
+Experience: a point per 100 m, and for each stop of a finished trip 5 points times the trip's mark
+(10 km with 20 stops: 200 at a mark of 100, 140 at 40, 100 when the trip is left before its end). A
+run without a finished trip loses 20 per crash, 50 per pedestrian hurt and 1 per jolt; in a finished
+trip these are part of the mark. Runs from before trips were kept have their older formula.
 
 ## Settings
 
@@ -316,9 +329,9 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Set up my game | chooses every setting for this device and the way you drive (see [Graphics](GRAPHICS.md)) | |
 | Optimise for my PC | measures your next drive and adjusts the graphics | |
 | Anti-aliasing (`msaa`) | Off, 2x, 4x, 8x MSAA | 2x |
-| Upscaling (`upscaler`) | Standard (Catmull-Rom), AMD FSR 1, and DLSS / FSR 3 / MetalFX where available | Standard |
+| Upscaling (`upscaler`) | Standard (Catmull-Rom), AMD FSR 1, and DLSS / FSR 4 / FSR 3 / MetalFX where available | Standard |
 | NVIDIA DLSS runtime | Windows with RTX: installs NVIDIA's DLLs after you accept their terms | |
-| Upscaling quality (`upscale_quality`) | DLSS / FSR 3 / MetalFX: Native to Ultra performance | Quality |
+| Upscaling quality (`upscale_quality`) | DLSS / FSR 4 / FSR 3 / MetalFX: Native to Ultra performance | Quality |
 | Frame generation (`frame_generation`) | DLSS / FSR 3 / MetalFX: generated frames between the drawn ones | Off |
 | FSR quality (`fsr_quality`) | FSR 1: Ultra Quality (77 %) to Performance (50 %), Automatic, or the render scale | Quality (67 %) |
 | FSR sharpness (`fsr_sharpness`) | FSR 1's sharpening | 80 % |
@@ -368,9 +381,9 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | 16:9 HUD safe area (`hud_safe_area`) | desktop only: centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout | off |
 | V-sync (`vsync`) | | on |
 | Simulation on its own thread (`sim_thread`) | | on (off on phones) |
-| Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited | screen refresh rate |
-| Minimum frame rate (`min_fps`) | Off, 30, 45, 50, 60 fps: under it the game lowers the costly graphics step by step during the drive (mirrors, light shadows, fog, glow, street light, ambient occlusion, clouds, rain, render scale) and raises them again with room; the saved settings are not changed | Off |
-| Lighten the picture when the card is slow (`auto_lighten`) | at the smallest render scale, ambient occlusion and frame generation go off for the drive | on |
+| Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited; at most 30 fps while another window has the focus | screen refresh rate |
+| Minimum frame rate (`min_fps`) | Off, 30, 45, 50, 60 fps: under it the game lowers the costly graphics step by step during the drive (FSR 3 or 4 quality down to Performance without frame generation, mirrors, light shadows, fog, glow, street light, ambient occlusion, clouds, rain, render scale) and raises them again with room; steps that do not make the game faster go back, and only the mirrors are lowered when the processor is the limit; nothing is lowered with `auto_lighten` off; the saved settings are not changed | 30 fps (Off on phones) |
+| Lighten the picture when the card is slow (`auto_lighten`) | at the smallest render scale, ambient occlusion and frame generation go off for the drive; off, the minimum frame rate lowers nothing either | on |
 | Draw the mouse cursor in the game (`software_cursor`) | for a G-SYNC screen that stutters when the mouse moves | off |
 | Graphics API (`graphics_api`) | Windows: Automatic, Vulkan, DirectX 12, DirectX 11 (through ANGLE), OpenGL; Linux/Android: Automatic, Vulkan, OpenGL; not on a Mac | Automatic |
 
@@ -378,9 +391,11 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| View distance (`view_distance`) | how far tiles stay loaded, 300 to 2500 m | 1200 m |
+| View distance (`view_distance`) | how far tiles stay loaded, 300 to 2500 m; tiles load as OMSI 2's neighbouring tiles, a square around you: 9 tiles at 300 m, 25 at 600 and 900 m, 49 at 1200 m, 81 at 1500 m, 169 at 2000 m, 225 at 2500 m (a free camera or LAN players elsewhere add nine each, and more only up to 64 tiles in all, 100, 196 and 256 above 1200 m; with the tiles left behind up to 81, 121, 225 and 289, the farthest going first), fewer while the game runs under 20 fps or the card is nearly full | 1200 m |
+| Force minimum loading (`force_minimum_loading`) | on: only the tile you are on and its eight neighbours stay loaded (9 tiles), whatever the view distance says, never adapting up; the least memory and loading work possible | off |
 | Object distance (`max_obj_dist`) | Automatic, 300 to 3000 m | Automatic |
 | Small objects (`min_obj_size`) | All, Normal, Fewer, Few | Normal |
+| Object complexity (`object_complexity`) | All (3), Normal (2), Fewer (1), Few (0): OMSI 2's *Max. complexity* - decoration that its `.sco` (`[complexity]`) or its record on the map marks above this is neither drawn nor run into; roads, stops, signals, waiting places and what makes a sound always stay; from the next start | All (1 in the *Low* preset) |
 | Mirrors (`mirror_size`) | Off, 128, 256, 512, 1024 | 256 |
 | Bus mirror refresh (`mirror_refresh`) | None (frozen), Economical, Full, Every frame | Full |
 | Mirror quality (`mirror_quality`) | Enhanced: Standard, or As the picture | Standard |
@@ -439,7 +454,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | H-pattern shifter: return to neutral (`momentary_gears`) | for a shifter with no neutral button | off |
 | Arrow keys switch the cameras with a wheel too (`arrows_switch_cams`) | off: with a wheel the arrows turn the view | off |
 | The arrows’ view stays (`arrow_look_stays`) | when camera switching is off: keep the view instead of returning to the road | on |
-| Keep driving in the background (`ctrl_background`) | controllers work while the window is not in front | off |
+| Keep driving in the background (`ctrl_background`) | controllers work and the frame rate stays full while the window is not in front | off |
 | Gamepad type (`pad_type`) | Automatic, Xbox, PlayStation 4, PlayStation 5 | Automatic |
 | Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, horn, menu, pause | on |
 | Stick steering speed (`pad_steer_speed`) | 0.8–5 s | 2.0 s |
@@ -499,6 +514,7 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | --- | --- | --- |
 | Camera collisions (`camera_collision`) | outside view: objects stop the camera (the ground always does) | on |
 | Driver at the wheel (`driver`) | outside views | on |
+| Driver's character (`driver_character`) | who you are at the wheel and on foot, seen by the other players too: one of 58 of the high quality people, or the map's driver. Not on phones | the map's driver |
 | Head tracking (`head_tracking`) | TrackIR / opentrack, natively | off |
 | Head tracking with (`head_tracking_source`) | Automatic, Tobii eye tracker, opentrack (UDP 4242) | Automatic |
 | Look further at the screen's edges (`tobii_edges`) | Tobii | off |
@@ -579,6 +595,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Passengers add weight to the bus (`passenger_mass`) | each rider's weight on the bus's physics, as in OMSI 2, see below | on |
 | Passenger weight (`passenger_weight_kg`) | for passengers whose `.hum` gives no `[mass]`, 40–120 kg | 75 kg |
 | Short rides stand by a door (`pax_short_rides_stand`) | | off |
+| Passengers with luggage and mobility aids (`pax_belongings`) | bags, backpacks, suitcases, canes, rollators, prams and wheelchairs; prams and wheelchairs press the pram button (`door_kinderwagenwunsch`) | on |
 | Arrival announcements at the stop (`auto_announce`) | depot files with two recordings per stop | off |
 | How many passengers (`pax_density`) | 0–200 % | 100 % |
 | Read the map's passenger numbers exactly (`pax_stop_numbers_exact`) | a stop's numbers as the map writes them, not rounded as in OMSI 2 | off |
@@ -590,8 +607,15 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox) with living faces:
 they blink, look about, smile when they pay and move their lips. It is drawn on your computer
 only; where people go, sit and pay does not change, and in multiplayer the others see their own
-people. The avatars are downloaded once (about 310 MB, into `~/.openomsi/avatars`); until then
+people. The avatars are downloaded once (about 250 MB, into `~/.openomsi/avatars`); until then
 the people stay the content's own.
+
+**Passengers with luggage and mobility aids** gives some people a bag, a backpack, a briefcase or
+a suitcase, and a few a cane, a rollator, a pram or a wheelchair, in several colours. They walk
+slower; a pram or a wheelchair rides in a standing place by a door, and a wheelchair waits for
+the next bus when there is none (the SD200 double-deckers have none). There are
+three models of each in the game; more of them, or others in their place, go into
+`~/.openomsi/props` ([how to make them](MODDING.md#passenger-prop-models)).
 
 ### Traffic
 
@@ -604,10 +628,12 @@ the people stay the content's own.
 | Timetable vehicles (`ai_max_scheduled`) | All, or at most 10, 25, 50 | All |
 | Parked cars (`ai_max_parked`) | None, Every space, at most 35, 100, 250 | Every space |
 | People at once (`ai_max_humans`) | 50 to 1000 | 200 |
+| Drive as an extra bus (`extra_bus`) | off: the timetable leaves your tour to you; on: its own bus of the tour runs as well, OMSI 2's "Driving as Amplifyer" (in a LAN game, as the host has it) | off |
 | Parked buses on a server (`parked_buses_drawn`) | Automatic, None, at most 5, 10 or 25 | Automatic |
 | Timetable buses ahead of time wait only at timed stops (`ai_wait_timed_stops_only`) | off: an early bus waits at every stop, as in OMSI | off |
 | AI cars overtake a slow bus (`ai_overtake_buses`) | on: on a road with one lane each way a car goes past a slow bus on the move when the other side is free for long enough; off: it goes past only a bus that stands | off |
 | AI bus drivers greet you (`ai_greet`) | on: drivers of timetable buses coming the other way raise a hand to you as you meet, though not every driver does; off: they wave back only when you wave | off |
+| Quiet and busy days (`ai_varied_days`) | on: each start of the game draws a day with 80 to 100 % of the random traffic you chose and 85 to 115 % of the people at the stops; while rain or snow falls 10 % fewer cars and 10 % more people; off: as in OMSI 2 | off |
 | AI drives through cars parked in its lane (`ai_drive_through_parked`) | on: as in OMSI 2, for maps with cars left in the lane where there is no way round; off: the AI stops behind such a car and goes round it | off |
 
 The time-of-day settings multiply the map's own traffic schedule, so leaving them at 100 %
@@ -649,7 +675,7 @@ openOMSI starts the first time.
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Launcher theme | Dark, Light, System; the game follows it | Dark |
+| Launcher theme | openOMSI V2 (dark, light or as the system) and the look before it (Dark, Light, System); the game follows dark or light | openOMSI V2: Dark |
 | Launcher layout | Big Map, Control Room, Classic+, Classic | Big Map |
 | Launcher size | Smallest to Largest | Normal |
 | Language (`language`) | the interface's language | English |

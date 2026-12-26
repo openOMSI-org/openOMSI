@@ -32,10 +32,10 @@ fn the_ai_driving_through_parked_cars_reaches_the_traffic() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// Greptile on #4943: a dedicated server's `server.cfg` decides alone - its 0 holds against
-/// the host's launcher setting - while elsewhere the command line only turns it on as well.
+/// Greptile on #4943: the command line only turns driving through parked cars on as well,
+/// never off against the launcher's setting.
 #[test]
-fn the_servers_switch_decides_alone_whether_the_ai_drives_through_parked_cars() {
+fn the_command_line_only_turns_driving_through_parked_cars_on() {
     use crate::traffic::drive_through_parked;
     let plain = crate::Args::parse_from(["openomsi"]);
     let on = crate::Args {
@@ -44,14 +44,5 @@ fn the_servers_switch_decides_alone_whether_the_ai_drives_through_parked_cars() 
     };
     assert!(drive_through_parked(true, &plain) && drive_through_parked(false, &on));
     assert!(!drive_through_parked(false, &plain));
-    let server = crate::Args {
-        server: Some("server.cfg".into()),
-        ..plain.clone()
-    };
-    assert!(!drive_through_parked(true, &server), "the server's 0 holds");
-    let server_on = crate::Args {
-        ai_drive_through_parked: true,
-        ..server
-    };
-    assert!(drive_through_parked(false, &server_on));
+    assert!(drive_through_parked(true, &on));
 }

@@ -47,6 +47,10 @@ impl ClothingConditions {
         }
     }
 
+    pub fn raining(&self) -> bool {
+        self.raining
+    }
+
     /// As `new`, but the temperature has to pass a band's edge by `WARMTH_MARGIN` before
     /// the warmth leaves `previous`'s: a temperature hovering round 5 or 15 C does not dress
     /// the crowd back and forth.

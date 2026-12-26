@@ -193,7 +193,8 @@ pub(super) fn walker_remote(game: &mut LanGame, pose: &Pose) -> RemoteVehicle {
         animations,
         animation_time: None,
         texture_subscription: None,
-        script_wait: 0.0,
+        script_wait: (0, 0.0),
+        string_names: None,
     }
 }
 
@@ -458,13 +459,15 @@ fn slash_command_queue_limit_reports_error_and_drops_excess() {
 
 #[test]
 fn a_dedicated_server_runs_a_players_bus_scripts_every_fourth_step_with_their_time() {
-    let mut wait = 0.0;
+    let mut wait = (0, 0.0);
     // a game: every step, with that step's time
-    assert_eq!(scripts_due(&mut wait, 0.016, false), Some(0.016));
-    assert_eq!(wait, 0.0);
+    assert_eq!(scripts_due(&mut wait, 0.016, 1), Some(0.016));
+    assert_eq!(wait, (0, 0.0));
     // a server: once every SERVER_SCRIPT_EVERY steps, with the time of all of them
     let dt = 1.0 / 60.0;
-    let ran: Vec<Option<f32>> = (0..8).map(|_| scripts_due(&mut wait, dt, true)).collect();
+    let server = script_every(true, Some(10.0), true, false, true);
+    assert_eq!(server, SERVER_SCRIPT_EVERY);
+    let ran: Vec<Option<f32>> = (0..8).map(|_| scripts_due(&mut wait, dt, server)).collect();
     let every = SERVER_SCRIPT_EVERY as usize;
     for (i, r) in ran.iter().enumerate() {
         if (i + 1) % every == 0 {
@@ -474,6 +477,73 @@ fn a_dedicated_server_runs_a_players_bus_scripts_every_fourth_step_with_their_ti
             assert_eq!(*r, None, "step {i}");
         }
     }
-    // behind its clock, its steps are four times as long: in each of them
-    assert_eq!(scripts_due(&mut wait, dt * 4.0, true), Some(dt * 4.0));
+}
+
+/// In a game, another player's bus runs its scripts every frame close by, every 4 frames
+/// out to 500 m and every 12 beyond, twice as far apart with the game struggling; the bus we
+/// ride in, a game with no camera and `OMSI_REMOTE_SCRIPTS_FULL` run them every frame.
+#[test]
+fn a_players_bus_far_from_the_camera_runs_its_scripts_less_often() {
+    let every = |d: f64, struggling| script_every(false, Some(d), false, struggling, false);
+    assert_eq!(every(0.0, false), 1);
+    assert_eq!(every(REMOTE_SCRIPTS_NEAR, false), 1);
+    assert_eq!(every(REMOTE_SCRIPTS_NEAR, true), 1);
+    assert_eq!(every(121.0, false), 4);
+    assert_eq!(every(REMOTE_SCRIPTS_MID, false), 4);
+    assert_eq!(every(501.0, false), 12);
+    assert_eq!(every(5000.0, false), 12);
+    assert_eq!(every(300.0, true), 8);
+    assert_eq!(every(5000.0, true), 24);
+    // the bus we ride in, never
+    assert_eq!(script_every(false, Some(5000.0), true, true, false), 1);
+    // no camera (an offscreen game), or the scripts asked for in full
+    assert_eq!(script_every(false, None, false, true, false), 1);
+    assert_eq!(script_every(false, Some(5000.0), false, true, true), 1);
+}
+
+/// A bus whose scripts wait runs them with all the time that passed meanwhile, also when it
+/// comes close and runs every frame again.
+#[test]
+fn scripts_that_wait_run_with_the_time_that_passed() {
+    let dt = 1.0 / 60.0;
+    let mut wait = (0, 0.0);
+    let mut ran = 0.0;
+    for _ in 0..24 {
+        ran += scripts_due(&mut wait, dt, 12).unwrap_or(0.0);
+    }
+    assert!((ran - 24.0 * dt).abs() < 1e-5, "{ran}");
+    assert_eq!(wait, (0, 0.0));
+    // five frames waited far away; the sixth, close by, runs with all six
+    for _ in 0..5 {
+        assert_eq!(scripts_due(&mut wait, dt, 12), None);
+    }
+    let t = scripts_due(&mut wait, dt, 1).expect("close by: every frame");
+    assert!((t - 6.0 * dt).abs() < 1e-6, "{t}");
+    assert_eq!(scripts_due(&mut wait, dt, 1), Some(dt));
+}
+
+/// A remote bus's display variables are worked out once and kept: the same names as working
+/// them out anew, the second time without looking at the bus again.
+#[test]
+fn a_remote_bus_keeps_its_display_variables_once_worked_out() {
+    let mut game = LanGame::default();
+    let mut rv = walker_remote(&mut game, &Pose::default());
+    let mut ty = (*rv.vehicle.ty).clone();
+    ty.model.text_textures = ["Line", "line", "Destination"]
+        .map(|v| omsi_model::TextTexture {
+            variable: v.into(),
+            ..Default::default()
+        })
+        .to_vec();
+    rv.vehicle.ty = Arc::new(ty);
+    let fresh = (display_vars(&rv.vehicle), freetex_names(&rv.vehicle.ty));
+    assert_eq!(fresh.0, ["Line", "Destination"]);
+    let first = {
+        let (d, f) = string_names(&mut rv.string_names, &rv.vehicle);
+        (d.to_vec(), f.to_vec())
+    };
+    assert_eq!(first, fresh);
+    let kept = rv.string_names.as_ref().map(|n| n.0.as_ptr());
+    let (d, _) = string_names(&mut rv.string_names, &rv.vehicle);
+    assert_eq!(Some(d.as_ptr()), kept, "the second time is the kept list");
 }

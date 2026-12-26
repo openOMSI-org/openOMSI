@@ -500,6 +500,15 @@ impl EntityRef {
     }
 }
 
+/// What tells a person from another of the same figure, as the game that has them says:
+/// codes of what they carry and of their everyday clothes. (A game from before this does not
+/// send it, and leaves it out when it reads a description.)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Look {
+    pub carries: u8,
+    pub clothes: u8,
+}
+
 /// What a person is, told once per client (and again when it asks, `WANT`):
 ///
 /// ```text
@@ -511,14 +520,21 @@ impl EntityRef {
 /// with the car's row, see `traffic_table`; `DESC|c|…` was protocol 14's.)
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Desc {
-    Person { id: u32, file: String },
+    Person {
+        id: u32,
+        file: String,
+        look: Option<Look>,
+    },
 }
 
 impl Desc {
     pub fn encode(&self) -> String {
         match self {
-            Desc::Person { id, file } => {
-                format!("DESC|p|{id}|{}", crate::clean_text(file, 260))
+            Desc::Person { id, file, look } => {
+                let look = look
+                    .map(|l| format!("|{}|{}", l.carries, l.clothes))
+                    .unwrap_or_default();
+                format!("DESC|p|{id}|{}{look}", crate::clean_text(file, 260))
             }
         }
     }
@@ -537,6 +553,11 @@ impl Desc {
             "p" => Some(Desc::Person {
                 id,
                 file: content_file(parts[3], &["hum"])?,
+                look: parts
+                    .get(4)
+                    .zip(parts.get(5))
+                    .and_then(|(c, v)| c.trim().parse().ok().zip(v.trim().parse().ok()))
+                    .map(|(carries, clothes)| Look { carries, clothes }),
             }),
             _ => None,
         }
@@ -796,6 +817,7 @@ mod tests {
         let p = Desc::Person {
             id: 5,
             file: "Humans\\Generic\\m1.hum".into(),
+            look: None,
         };
         let text = p.encode();
         let parts: Vec<&str> = text.split('|').collect();
@@ -803,9 +825,31 @@ mod tests {
             Desc::decode(&parts).unwrap(),
             Desc::Person {
                 id: 5,
-                file: "Humans/Generic/m1.hum".into()
+                file: "Humans/Generic/m1.hum".into(),
+                look: None,
             }
         );
+        // with their looks; what a game cannot read of them is as if it were not there
+        let look = |tail: &str| {
+            let text = format!("DESC|p|5|Humans/a.hum{tail}");
+            let Desc::Person { look, .. } =
+                Desc::decode(&text.split('|').collect::<Vec<_>>()).unwrap();
+            look
+        };
+        let l = Look {
+            carries: 10,
+            clothes: 4,
+        };
+        assert_eq!(look("|10|4"), Some(l));
+        let d = Desc::Person {
+            id: 5,
+            file: "Humans/a.hum".into(),
+            look: Some(l),
+        };
+        assert_eq!(d.encode(), "DESC|p|5|Humans/a.hum|10|4");
+        for bad in ["", "|10", "|x|4", "|10|999"] {
+            assert_eq!(look(bad), None, "{bad}");
+        }
         let refs = vec![
             EntityRef {
                 person: false,

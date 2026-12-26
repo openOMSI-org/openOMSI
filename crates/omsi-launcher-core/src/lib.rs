@@ -27,6 +27,7 @@ pub mod index;
 pub mod input_profiles;
 pub mod install;
 pub mod instances;
+mod logbook;
 pub mod map_uses;
 pub mod min_fps;
 pub mod mods;
@@ -38,6 +39,7 @@ mod settings;
 pub mod storage;
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
 pub use graphics_profiles::*;
+use logbook::xp_of;
 pub use settings::*;
 mod situations;
 mod trip_paths;
@@ -434,6 +436,10 @@ fn register_roots(content: &Path) {
     // looked for once, at the start, and a folder set later was never a root)
     if let Some(r) = find_root(&load_config_raw().root) {
         omsi_cfg::add_content_root(r);
+        // openOMSI's own content after it, as the game has it (#712)
+        if let Some(own) = omsi_cfg::builtin::content_root() {
+            omsi_cfg::add_content_root(own);
+        }
     }
 }
 
@@ -490,6 +496,28 @@ fn archive_roots(content: &Path) -> Vec<PathBuf> {
     v
 }
 
+/// A JSON file of the player's, its default when there is none. A damaged one is copied to
+/// `<name>.damaged` before it counts as none: the next save writes over it.
+pub fn read_json<T: Default + serde::de::DeserializeOwned>(p: &Path) -> Result<T> {
+    let bytes = match std::fs::read(p) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(T::default()),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", p.display())),
+    };
+    serde_json::from_slice(&bytes).or_else(|e| {
+        let mut name = p.file_name().unwrap_or_default().to_os_string();
+        name.push(".damaged");
+        let copy = p.with_file_name(name);
+        std::fs::write(&copy, &bytes).with_context(|| format!("writing {}", copy.display()))?;
+        log_to_file(&format!(
+            "{} is damaged ({e}), kept as {}",
+            p.display(),
+            copy.display()
+        ));
+        Ok(T::default())
+    })
+}
+
 fn load_config_raw() -> Config {
     std::fs::read_to_string(config_path())
         .ok()
@@ -524,6 +552,7 @@ fn bases() -> Vec<PathBuf> {
     }
     if let Ok(r) = root() {
         v.push(r);
+        v.extend(omsi_cfg::builtin::content_root());
     }
     v
 }
@@ -1918,14 +1947,16 @@ pub struct WeatherInfo {
     pub snow: bool,
     #[serde(default)]
     pub installed: bool,
+    /// Saved by the player: it can be replaced and deleted.
+    #[serde(default)]
+    pub own: bool,
 }
 
 pub use omsi_content::weather_choice::metar_airports;
-mod airports;
 mod announce_keys;
-pub use airports::nearest_airport;
+pub use omsi_map::airports::nearest_airport;
 mod custom_weather;
-pub use custom_weather::{CustomWeather, custom_weather};
+pub use custom_weather::{CustomWeather, custom_weather, delete_weather, save_weather};
 
 pub fn list_weather() -> Result<Vec<WeatherInfo>> {
     root()?;
@@ -2030,6 +2061,7 @@ fn read_weather(f: &Path, lang: &str) -> Option<WeatherInfo> {
         precip,
         snow: w.snow,
         installed: in_content(f),
+        own: w.own && in_content(f),
     })
 }
 
@@ -2624,6 +2656,8 @@ pub struct Session {
     pub driving: f64,
     pub comfort: f64,
     pub ticketing: f64,
+    /// The trips finished; none in a file written before they were kept.
+    pub trips: Option<Vec<logbook::Trip>>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -2646,6 +2680,9 @@ pub struct Profile {
     pub rating_comfort: f64,
     pub rating_tickets: f64,
     pub sessions: Vec<Session>,
+    /// The best marked trip of each line and tour, and the last trips.
+    pub records: Vec<logbook::Trip>,
+    pub trips: Vec<logbook::Trip>,
     pub exists: bool,
 }
 
@@ -2654,25 +2691,16 @@ fn sessions() -> Vec<Session> {
     let mut out: Vec<Session> = std::fs::read_dir(&dir)
         .map(|rd| {
             rd.flatten()
-                .filter_map(|e| std::fs::read_to_string(e.path()).ok())
+                .map(|e| e.path())
+                // (not a copy left beside its file by a game that was killed while writing)
+                .filter(|p| p.extension().is_some_and(|e| e == "json"))
+                .filter_map(|p| std::fs::read_to_string(p).ok())
                 .filter_map(|t| serde_json::from_str::<Session>(&t).ok())
                 .collect()
         })
         .unwrap_or_default();
     out.sort_by(|a, b| b.time.cmp(&a.time));
     out
-}
-
-/// Experience: a point per hundred metres, five per stop served on time, two per ticket,
-/// minus twenty per crash and fifty per pedestrian; the level grows with the square root.
-fn xp_of(s: &Session) -> i64 {
-    let on_time = (s.stops - s.early - s.late).max(0) as i64;
-    let xp =
-        (s.metres / 100.0) as i64 + on_time * 5 + s.tickets as i64 * 2 + (s.seconds / 60.0) as i64
-            - s.crashes as i64 * 20
-            - s.hurt as i64 * 50
-            - s.jolts as i64;
-    xp.max(0)
 }
 
 fn level_of(xp: i64) -> (i64, i64) {
@@ -2746,6 +2774,9 @@ pub fn get_profile(name: &str) -> Result<Profile> {
         .filter(|s| s.driver.eq_ignore_ascii_case(name))
         .collect();
     let xp: i64 = mine.iter().map(xp_of).sum();
+    let mut trips = logbook::trips_of(&mine);
+    let records = logbook::records(&trips);
+    trips.truncate(20);
     let (level, next) = level_of(xp);
     let hours = mine.iter().map(|s| s.seconds).sum::<f64>() / 3600.0;
     let (km, stops, early, late, tickets, cash, crashes, hurt, rating) = match &driver {
@@ -2803,6 +2834,8 @@ pub fn get_profile(name: &str) -> Result<Profile> {
         rating_comfort: rating[1],
         rating_tickets: rating[2],
         sessions: mine.into_iter().take(40).collect(),
+        records,
+        trips,
         exists: driver.is_some(),
     })
 }
@@ -2828,6 +2861,7 @@ pub fn create_profile(name: &str, sex: &str) -> Result<Profile> {
             } else {
                 sex.trim().to_string()
             },
+            employ_date: personnel::today(),
             ..Default::default()
         };
         d.save(&file)?;
@@ -2888,8 +2922,10 @@ pub fn delete_profile(name: &str) -> Result<()> {
     delete_profile_sessions(&data_dir().join("sessions"), name)
 }
 
+mod personnel;
 #[cfg(test)]
 mod profile_cleanup_tests;
+pub use personnel::{DriverDetails, driver_details, save_driver_details};
 
 // ---------------------------------------------------------------------------------------
 // key bindings: the newer of ~/.openomsi/Inputs/keyboard.cfg and the content folder's once

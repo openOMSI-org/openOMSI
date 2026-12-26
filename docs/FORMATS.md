@@ -150,6 +150,7 @@ Other openOMSI map files (`openomsi_weather.cfg`, `openomsi_climate.cfg`, `openo
 | `[repair_time_min]`, `[years]`, `[realyearoffset]` | Repair time, year range, year offset |
 | `[pax_late_tolerance_min] minutes` | How late a bus may be before boarders complain; overrides the player's setting, 0 off |
 | `[openomsi_traffic] country` | openOMSI: the traffic laws the AI keeps on top of OMSI's behaviour: `omsi` (default, also without the keyword or with an unknown code), `br`, `us` (right turn on red after a halt, when nothing comes; at an all-way stop the cars go in the order they halted), `de` and `gb` (cars let a bus indicating out of its stop pull out); see `ai_traffic/laws.rs` |
+| `[openomsi_flat] reach file` | openOMSI: a square of tiles, `reach` of them from tile (0, 0) in every direction (60 at most), all read from the one tile file `file`; a tile `[map]` lists before it keeps its own. The empty map openOMSI brings itself is made this way. OMSI 2 does not know the keyword |
 | `[backgroundimage]` | Editor background picture |
 | `[groundtex]` | A ground texture (below) |
 | `[addseason] kind start end` | Season by day of year (see [Seasons](#seasons)) |
@@ -693,7 +694,8 @@ on AI or remote buses, nor on buses with two joints.
 | `[linkToNextVeh]`, `[linkToPrevVeh]` | Path points that join two coupled cabins |
 | `[stamper]` | Ticket validator |
 | `[ticket_sale]`, `[ticket_sale_money_point]`, `[ticket_sale_change_point]` (and `_2`) | Cash desk |
-| `[passpos] x y z seat-height rot` | A place |
+| `[passpos] x y z seat-height rot` | A place; a `{wheelchair}` line after a standing one (seat height 0) marks it a wheelchair bay, a `{preferential}` line after a seated one a preferential seat (openOMSI) |
+| `[wheelchair_path] n` then n points | The dedicated way from the accessible door to a bay, door first (openOMSI) |
 | `[drivpos]` | The driver's place |
 | `[illumination_interior]` | Interior lamps |
 
@@ -702,6 +704,17 @@ on AI or remote buses, nor on buses with two joints.
   it (see [Modding overview](MODDING.md)).
 - `{noticketsale}`: passengers using that door walk straight to a seat. `{noticketsale}` and
   `{withbutton}` are lines of their own that mark the entry read last, wherever they stand.
+- `{wheelchair}` marks the `[passpos]` read last, and only straight after it (its two script
+  variable lines may stand before the mark); on a seated place it is ignored with a warning.
+  `{preferential}` marks it the same way as a preferential seat; on a standing place it is
+  ignored with a warning.
+  A `[wheelchair_path]` is checked where the cabin is put together - at least two points, all
+  in the section's `paths.cfg`, consecutive points at most 3 m apart, the first an `[entry]` or
+  `[exit]` point of the section, the last within 1.5 m of a bay of the section - and a path
+  that fails is warned about and ignored, its bay served by the ordinary network. The `.bus`
+  side (`[accessible]`, `[accessible_ramp]` 0 step-free / 1 ramp / 2 lift,
+  `[accessible_platform]`, `[accessible_ramp_trigger]`) and the `PAX_Ramp_Req` /
+  `PAX_Ramp_Ready` handshake are in [Modding](MODDING.md#accessible-buses).
 - Coupled sections: the rear section's seats and exits are numbered after the front's. OMSI
   joins two cabins only where both give link points. openOMSI also crosses a bus joint without
   them, between the ends of the aisles, but not a trailer on a lorry's hitch
@@ -1417,6 +1430,7 @@ model\man01.cfg
 | `[walk_param]` | Walking parameters |
 | `[mass]` | Mass |
 | `[age]` | Age |
+| `[priority_seat]` | No value: a preferential seat is for them (openOMSI, see [Modding overview](MODDING.md#accessible-buses)) |
 
 - `[links]` are for the right side, model frame x right / y forward / z up. The mesh is stored
   in a T-pose. Left is −x in every mesh checked.
@@ -1614,7 +1628,7 @@ The personnel file, UTF-16 LE with a BOM.
 
 | Keyword | Contents |
 | --- | --- |
-| `[ident]` | Name, sex, date of birth, date of hire |
+| `[ident]` | Name, sex (`M`/`F`), date of birth, date of hire (both as the number `YYYYMMDD`) |
 | `[busstops]` | Stops served, of those reached too late, and left too early |
 | `[hektom]` | Distance driven in hectometres |
 | `[crashs]` | Crashes, hurt pedestrians, abscondings, and of those the heavy ones |

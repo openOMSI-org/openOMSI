@@ -255,13 +255,17 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     let tree_unlamped = classic_picture() && material.params.y > 0.1 && material.params.y < 0.2;
     let map_lamps = select(1.0, 0.0, (material.params.y > 0.2 && material.params.y < 0.3) || lm_only || tree_unlamped);
     let lamp_light = point_lights(in.world, n, map_lamps);
-    // The headlight is lit at the vertices: see `classic_spot`.
-    var light = diffuse + lamp_light + in.spot_diffuse + in.spot_ambient;
+    // (never on our own body or cabin)
+    var spot = array<vec3<f32>, 2>(vec3<f32>(0.0), vec3<f32>(0.0));
+    if (camera.spot[0].w > 0.0 && !(in.params2.w < -500.0 && near_player_vehicle(in.world) > 0.5)) {
+        spot = classic_spot(in.world, n);
+    }
+    var light = diffuse + lamp_light + spot[0] + spot[1];
     // D3D lights the material's diffuse colour with the sun, the light from above and the
     // lamps, and its ambient colour with the ambient light (C) and the headlight's ambient
     // light. Omsi.exe makes every o3d slot's ambient white (0x7c62f8), so a white sign
     // texture on a green material shows white in the shade, not green.
-    let ambient_light = camera.ambient.xyz * ao + in.spot_ambient;
+    let ambient_light = camera.ambient.xyz * ao + spot[1];
     let mat_light = material.color.rgb * (light - ambient_light) + material.ambient.rgb * ambient_light;
     let light_mapped = !PANE && material.params2.x > 0.5 && material.extra.x < 0.5;
     // The low-range Vanilla+ target has no exposure/tonemapping. Saturate the
@@ -366,7 +370,10 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // [interiorlight]: the saloon lamps on the meshes and passengers they illuminate (in
     // a light-mapped material's vertex light already, above)
     if (!light_mapped && !classic) {
-        lit = lit + tex.rgb * interior_lamps(in.world, n, lamp_code);
+        // (the material's colour in it, as the classic picture has it: an
+        // untextured tinted mesh - a passenger's prop - took the lamps'
+        // white whole and washed to white inside the bus)
+        lit = lit + tex.rgb * material.color.rgb * interior_lamps(in.world, n, lamp_code);
     }
     // (Vanilla+: the map's lamps light the ground, as they light the roads)
     if (!PANE && material.extra.w > 0.5 && !terrain_map) {
@@ -667,8 +674,10 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     let dist = length(v);
     let vn = v / max(dist, 1e-4);
     let in_cab = inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) > 0.5;
-    let g = glass_water(in.world, in.local, in.normal, water, camera.post.y, in_cab, roof_hatch());
+    // (frozen, the water is no drops any more)
     let frost = glass_frost_at(in);
+    let icy = smoothstep(0.03, 0.25, frost);
+    let g = glass_water(in.world, in.local, in.normal, water * (1.0 - icy), camera.post.y, in_cab, roof_hatch());
     if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001 && frost <= 0.001) {
         return vec4<f32>(0.0);
     }
@@ -677,7 +686,8 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     let uv0 = in.clip.xy / dims;
     let mist_col = rain_env_vanilla(vec3<f32>(0.0, 0.0, 0.5)) * 0.9;
     // the view through the wet glass between the drops, softened by the film of water
-    let veil_lod = log2(max(dims.y * mix(0.002, 0.006, clamp(g.veil / 0.3, 0.0, 1.0)), 1.0));
+    // (ice scatters it more than the water does)
+    let veil_lod = log2(max(dims.y * (mix(0.002, 0.006, clamp(g.veil / 0.3, 0.0, 1.0)) + 0.012 * icy), 1.0));
     var behind = mist_col;
     if (has_picture) {
         behind = finite_or(glass_blur(uv0, veil_lod), mist_col);
@@ -701,18 +711,16 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
             // the same six metres spread over many times the pixels and every drop low on
             // the windscreen looked onto the dashboard below it, a black blot, #4258)
             let shift = (uv - uv0) * dims;
-            let most = clamp(g.size_px * 6.0, 3.0, dims.y * 0.025);
+            let most = drop_reach(g.size_px, dims.y);
             uv = uv0 + shift * min(1.0, most / max(length(shift), 1e-4)) / dims;
             // (only what lies beyond the glass, where the depth prepass tells it: on the cab's
             // own pillar or dashboard the drop shows what is straight behind it, as the
             // enhanced film does, enhanced/07_glass.wgsl)
             // (`<=`: `without_traced` must leave this test, Apple's compiler crashes on the cut-outs without it)
             if (camera.clouds.w > 0.5 && camera.clouds.w <= 1.5) {
-                let asz = vec2<f32>(textureDimensions(t_ao));
-                let z = textureLoad(t_ao, min(vec2<i32>(uv * asz), vec2<i32>(asz) - vec2<i32>(1)), 0).g;
-                let zg = (camera.view_proj * vec4<f32>(in.world, 1.0)).w;
-                let beyond = select(smoothstep(zg + 0.05, zg + 0.4, z), 1.0, z <= 0.0);
-                uv = mix(uv0, uv, beyond);
+                // (nor for a wiper lying against the glass: the sky beside it filled the drops
+                // before the black blade with white specks)
+                uv = mix(uv0, uv, min(beyond_glass(uv, in.world), beyond_glass(uv0, in.world)));
             }
             let inside = smoothstep(0.0, 0.06, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
             let far = finite_or(glass_blur(clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999)), 0.8 + 1.5 * g.mist), behind);
@@ -736,13 +744,16 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     if (g.veil > 0.001 && has_picture) {
         a_veil = g.veil * (1.0 - smoothstep(25.0, 60.0, dist));
     }
+    if (has_picture) {
+        a_veil = max(a_veil, 0.9 * icy);
+    }
     let a_under = a_veil + a_mist * (1.0 - a_veil);
     let under = (behind * a_veil + mix(mist_col, behind, 0.9) * a_mist * (1.0 - a_veil)) / max(a_under, 1e-4);
     let a = a_drop + a_under * (1.0 - a_drop);
     if (a <= 1e-4) {
         if (frost > 0.001) {
             let f = clamp(frost, 0.0, 1.0);
-            return vec4<f32>(min(glass_frost_color(f), vec3<f32>(1.5)), f);
+            return vec4<f32>(min(glass_frost_color(f, mist_col / 0.9), vec3<f32>(1.5)), f);
         }
         return vec4<f32>(0.0);
     }
@@ -750,7 +761,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     if (frost > 0.001) {
         // Ice lies over the drops: a pale sheet on top, opaque where it closes over the pane.
         let f = clamp(frost, 0.0, 1.0);
-        return vec4<f32>(min(mix(col, glass_frost_color(f), f), vec3<f32>(1.5)), a + f * (1.0 - a));
+        return min(frost_over(col, a, glass_frost_color(f, mist_col / 0.9), f), vec4<f32>(1.5));
     }
     return vec4<f32>(min(col, vec3<f32>(1.5)), a);
 }
@@ -918,8 +929,8 @@ fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, 
         let l = lights[li];
         var c = vec3<f32>(0.0);
         if (l.dir.w >= -1.5 && l.extra.z != 0.0) {
-            // a Direct3D spot of the classic picture (`d3d_spot`): the player's own is lit at
-            // the vertices, and has no highlight here
+            // a Direct3D spot of the classic picture (`d3d_spot`): the player's own
+            // (`classic_spot`) has no highlight here
             if (l.extra.z < 0.0) {
                 continue;
             }

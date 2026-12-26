@@ -257,12 +257,12 @@ fn relayed_riders_follow_bus_not_walker() {
     let mut up = Upstream::default();
     up.tracks.insert(7, track);
     up.ids.insert(7, (1 << 29) + 7);
-    up.files.insert(7, "test.hum".into());
+    up.files.insert(7, ("test.hum".into(), None));
     let mut ups = HashMap::new();
     ups.insert(owner, up);
 
     let mut others = Vec::new();
-    gather_relayed_people(
+    looks::gather_relayed_people(
         &ups,
         &vehicle_positions,
         2,
@@ -270,7 +270,8 @@ fn relayed_riders_follow_bus_not_walker() {
         &mut others,
     );
     assert_eq!(others.len(), 1);
-    let (state, file) = &others[0];
+    let (state, Desc::Person { file, id, .. }) = &others[0];
+    assert_eq!(*id, state.id);
     assert_eq!(state.id, RELAYED | 7);
     assert_eq!(file.as_str(), "test.hum");
     assert!(matches!(state.activity, NetActivity::Sit));
@@ -291,7 +292,7 @@ fn relayed_riders_follow_bus_not_walker() {
     }
 
     others.clear();
-    gather_relayed_people(
+    looks::gather_relayed_people(
         &ups,
         &vehicle_positions,
         3,

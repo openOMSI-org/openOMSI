@@ -122,6 +122,8 @@ WEATHER_PRECIP = {"clear": 0, "rain": 1, "snow": 2}
 FIXED_SETTINGS = {
     "resolution": "1280x720", "fullscreen": "0", "vsync": "0", "max_fps": "1000",
     "frame_generation": "off", "video_memory": "0",
+    # (not 0: in a settings file older than version 8 that means the default, 30 fps)
+    "min_fps": "1",
     "update_check": "0", "update_notify": "0", "update_auto": "0", "presence": "0",
     "discord_status": "0", "remote_cockpit": "0", "voice_enabled": "0",
     "time_sync": "0", "metar_sync": "0", "show_fps": "0", "perf_overlay": "off",

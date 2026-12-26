@@ -147,7 +147,12 @@ pub(crate) fn set_ai_environment(
         host.snow_on_road = crate::weather_setup::snow_on_road(w);
         host.standing_water = crate::weather_setup::standing_water(wetness);
     }
+    t.wet = precipitating(weather);
     t.set_script_environment(&host);
+}
+
+pub(crate) fn precipitating(weather: Option<&omsi_content::weather::Weather>) -> bool {
+    weather.is_some_and(|w| precip_of(w).1 > 0.0)
 }
 
 /// The AI's lights (and a bus's saloon lamps, which its scripts switch with them): on while
@@ -388,6 +393,7 @@ pub(crate) fn set_human_clothing_conditions(
         omsi_sim::human::ClothingConditions::new(temp, rain, winter)
     };
     h.set_clothing_conditions(conditions);
+    h.wet = precipitating(weather);
 }
 
 /// What follows the people's step `started` then (here, or on the sim thread with
@@ -405,88 +411,37 @@ pub(crate) fn humans_after_step(
     scene: &mut Scene,
     started: Instant,
 ) {
-    let mut traffic = traffic;
     // what the step did, drawn (people who came and went, coins on the desk)
     let mark = Instant::now();
     crate::view_sync::apply_people(h, view, world, r, scene);
     h.tick_done(dt, world, started, mark.elapsed().as_secs_f64() * 1000.0);
-    // validators used: the bus's `ev_Stamper` sound (every validator, as in OMSI 2) and
-    // `ev_StamperN` for the one used, with the script triggers `PAX_Stamper_Used` and
-    // `PAX_StamperN_Used`
-    // (#1435: a rejected scan has `ev_Stamper_Reject` and `PAX_Stamper(N)_Rejected` instead)
+    if let Some(t) = traffic {
+        h.ask_traffic(&mut t.sim);
+    }
+    // (what is left is the player's bus's)
     for (bus, stamper, ok) in h.take_stamped() {
-        let vehicle = match bus {
-            None => player.as_deref_mut().map(|p| &mut p.vehicle),
-            Some(id) => traffic
-                .as_deref_mut()
-                .and_then(|t| t.cars.iter_mut().find(|c| c.id == id))
-                .map(|c| &mut c.vehicle),
-        };
-        let Some(v) = vehicle else { continue };
-        let (sound, done) = if ok {
-            ("", "Used")
-        } else {
-            ("_Reject", "Rejected")
-        };
-        v.host
-            .fired_triggers
-            .push(format!("ev_Stamper{sound}").into());
-        v.trigger(&format!("PAX_Stamper_{done}"));
-        if let Some(k) = stamper {
-            v.host
-                .fired_triggers
-                .push(format!("ev_Stamper{k}{sound}").into());
-            v.trigger(&format!("PAX_Stamper{k}_{done}"));
+        if let (None, Some(p)) = (bus, player.as_deref_mut()) {
+            omsi_sim::people::report::fire_stamper(&mut p.vehicle, stamper, ok);
         }
     }
     for (bus, event) in h.take_sale_events() {
-        let (trigger, ticket_type) = match event {
-            SaleEvent::PassengerGaveMoney => ("ev_ticketsale_givemoney", None),
-            SaleEvent::PassengerTookTicket(ticket_type) => {
-                ("ev_ticketsale_taketicket", Some(ticket_type))
-            }
-        };
+        if bus.is_some() {
+            continue;
+        }
         // The player's passenger has taken the ticket from the desk.
-        if bus.is_none() {
-            if let Some(ticket_type) = ticket_type {
-                if let Some(blocks) = view.ticket_blocks.as_mut() {
-                    if !blocks.take_ticket(ticket_type, r, scene) {
-                        log::warn!(
-                            "Passenger took ticket type {ticket_type}, \
-                            but no matching ticket was found on the desk"
-                        );
-                    }
+        if let SaleEvent::PassengerTookTicket(ticket_type) = event {
+            if let Some(blocks) = view.ticket_blocks.as_mut() {
+                if !blocks.take_ticket(ticket_type, r, scene) {
+                    log::warn!(
+                        "Passenger took ticket type {ticket_type}, \
+                        but no matching ticket was found on the desk"
+                    );
                 }
             }
         }
-        match bus {
-            None => {
-                if let Some(p) = player.as_deref_mut() {
-                    p.vehicle.host.fired_triggers.push(trigger.into());
-                }
-            }
-            Some(id) => {
-                if let Some(c) = traffic
-                    .as_deref_mut()
-                    .and_then(|t| t.cars.iter_mut().find(|c| c.id == id))
-                {
-                    c.vehicle.host.fired_triggers.push(trigger.into());
-                }
-            }
-        }
-    }
-    if let Some(t) = traffic {
-        let (alighting, waiting) = h.stop_wishes();
-        t.set_stop_wishes(alighting, waiting);
-        t.bus_loads = h.bus_loads();
-        for (id, stop, secs) in h.take_holds() {
-            t.hold_boarding(id, stop, secs);
-        }
-        for (id, doors) in h.take_ai_requests() {
-            t.set_pax_requests(id, &doors);
-        }
-        for id in h.take_ai_stop_requests() {
-            t.sim.request_stop(id);
+        if let Some(p) = player.as_deref_mut() {
+            let trigger = omsi_sim::people::report::sale_trigger(event);
+            p.vehicle.host.fired_triggers.push(trigger.into());
         }
     }
 }
@@ -596,9 +551,12 @@ pub(crate) fn duty_step(
                 .and_then(|t| t.stops.get(stop))
                 .is_some_and(|s| s.closed.is_some())
         };
-        j.trip_ended(f.index, career.trip_tally(f.run), closed, |km| {
+        let done = j.trip_ended(f.index, career.trip_tally(f.run), closed, |km| {
             omsi_ui::units::Units::now().long_distance(km, 1)
         });
+        if let Some(s) = done {
+            career.log_trip(f.run, &d.line, &d.tour, &crate::game_lists::seat_key(p), s);
+        }
     }
     if let Some(events) = plugin_events {
         use omsi_plugin::InfoValue::{Num, Text};

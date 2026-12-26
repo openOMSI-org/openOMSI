@@ -4,9 +4,9 @@ A dedicated server hosts an openOMSI multiplayer session that stays on, with no 
 This page is for server owners: setup, every `server.cfg` key, administration, bans and the public server list.
 To join a server as a player, see [Playing together](MULTIPLAYER.md).
 
-The server is the game itself (`openomsi`) started with `--server`. It has no window, no sound and needs no graphics card.
-It simulates the world, the AI traffic, the timetable buses and the people exactly as a hosting player's game does, and draws nothing.
-Its AI traffic and timetable buses run only within 1.5 km of a player, where somebody can meet them: a bus comes back at the place its timetable gives it when a player gets near. With `share_ai = 1` they all stay on the road.
+The server is `openomsi-server`, a program of its own (`openomsi --server` from before [still starts it](DEDICATED-SERVER.md#start-scripts-services-and-containers-from-before)). It has no window, no sound and needs no graphics card.
+It simulates the world, the AI traffic, the timetable's buses, trams and trains and the people exactly as a hosting player's game does, and draws nothing.
+`openomsi-server-launcher` starts it and keeps it running: see [openomsi-server and its launcher](DEDICATED-SERVER.md).
 
 ## Quick start
 
@@ -26,31 +26,14 @@ Put the server's mods into the OMSI 2 folder's `Vehicles`, `maps`, `Sceneryobjec
 
 To build the same package yourself on Linux: `scripts/build-server.sh [folder]` (into `dist/server` by default).
 
-### 2. Run the guided start script
+### 2. Start it with the launcher
 
-The easiest way is the script that asks:
+- Windows: double-click `run-server.cmd` (or `openomsi-server-launcher.exe`).
+- Linux with a desktop: run `./run-server.sh`.
 
-- Windows: double-click `run-server.cmd`.
-- Linux: run `./run-server.sh`.
+A page opens in your browser, on this machine only. Choose the OMSI 2 folder (it must be a complete original installation: the launcher and the server refuse anything else), pick the map, change the main settings and press **Start**. The server's output shows on the page and goes to `server.log` beside `server.cfg`.
 
-1. The first time, it asks for the OMSI 2 folder and checks that it is a complete installation.
-2. It asks for the main settings: name, maximum players, UDP port, web port, the tunnel and the admin password (typed hidden, at least 12 characters).
-   The current value is shown in brackets. `Enter` keeps it.
-3. Every time, it lists the installed maps by number. The last one is marked; `Enter` takes it.
-4. It starts the server on that map. Output goes to the window and to `server.log`.
-5. Once per map it offers to create `start-<map>.cmd` (or `.sh`), which starts that map again with no questions.
-
-| Option | Does |
-|---|---|
-| `run-server.cmd -Setup` / `run-server.sh --setup` | Ask for the folder and settings again. |
-| `run-server.cmd -Map maps/<folder>/global.cfg` / `run-server.sh --map …` | Start this map with no questions. |
-
-The script remembers the folder, the last map and its shortcuts in `run-server.conf`.
-It does not change `map` in `server.cfg`. It speaks Portuguese on a Portuguese system and English otherwise.
-It needs no administrator rights. On Windows it runs in the built-in Windows PowerShell.
-When the server stops on an error, the script says what the exit code means.
-
-### 3. Or start it directly
+### 3. Or start it in a terminal
 
 ```bash
 ./start.sh /path/to/OMSI2 [server.cfg]
@@ -60,14 +43,14 @@ When the server stops on an error, the script says what the exit code means.
 start.cmd C:\path\to\OMSI2 [server.cfg]
 ```
 
-Both run:
+Both run the launcher's terminal mode, which starts the server again after a crash:
 
 ```bash
-openomsi --root /path/to/OMSI2 --server /path/to/server.cfg
+openomsi-server-launcher --cli --root /path/to/OMSI2 --config /path/to/server.cfg
 ```
 
+The server alone is `openomsi-server /path/to/OMSI2 /path/to/server.cfg`.
 A missing `server.cfg` is written with its defaults and a comment for every key on the first start.
-`start.sh` writes the output to `server.log` too. `start.cmd` shows it in its window only.
 
 ### 4. Minimal configuration
 
@@ -135,7 +118,7 @@ Two defaults are given when they differ: the value in a newly written file, and 
 | Key | Default | What it sets |
 |---|---|---|
 | `traffic` | `30` | Random AI cars. Capped at the game's own maximum. |
-| `timetable` | `1` | Timetable buses. |
+| `timetable` | `1` | The timetable's vehicles: buses, trams and trains with all their cars, as far as the map allows the means of transport. |
 | `passengers` | `1` | People at the stops and on the pavements, on or off for the whole run. A number is not a count: `passengers = 50` reads as off. |
 | `passenger_density` | `1` (missing: the machine's `settings.cfg`) | How many people, as a factor on the map's own demand ([below](#passenger-density)). 0 to 3. |
 | `ai_drive_through_parked` | `0` | `1`: the AI drives on through a parked car standing in its lane, as OMSI 2's does. `0` stops behind it and goes round when it can. Use `1` on maps where a parked car blocks a lane with no way round. |
@@ -184,8 +167,18 @@ Admins change it while the server runs with `passengers <factor>`. Nobody alread
 | `web_port` | `27025` | TCP port of the web gateway: status, icon, WebSocket players, web panel. If it is taken, the server picks another and logs which. |
 | `max_players` | `16` | Player limit, 1 to 64. |
 | `tunnel` | `1` | Start a free Cloudflare quick tunnel in front of the web port and print its `https://….trycloudflare.com` address. The game downloads `cloudflared` if needed. If the address does not answer, the server prints a backup one (`https://p-….openomsi.net`), where the web panel does not work. |
+| `relay` | `0` | `1`: put the public address on [openOMSI's own relay](RELAY.md) instead of a quick tunnel; `host:port`: on a relay of your own that you trust ([below](#relay)). Needs `tunnel = 1`. |
 | `public_address` | empty | Where players reach the web port without the tunnel ([below](#public-address)). |
 | `gateway_proxy_header` | `x-forwarded-for` | How a reverse proxy on this machine names a WebSocket player's address: `x-forwarded-for` or `cf-connecting-ip` ([below](#behind-a-reverse-proxy)). |
+
+#### Relay
+
+With `relay = 1` players who cannot reach the server's ports come in through openOMSI's relay. It carries the game's UDP datagrams, so a lost one does not hold up the others, as it does in a quick tunnel.
+
+- The relay is in Barcelona. Far from there, the quick tunnel may be the shorter way.
+- Its places and its monthly traffic are limited. When it takes no session or does not answer, the server uses the quick tunnel.
+- The web panel does not work at the relay's address.
+- The address changes when the server starts again.
 
 #### Public address
 
@@ -202,12 +195,12 @@ The address is shown to whoever asks the server's status.
 | Key | Default | What it sets |
 |---|---|---|
 | `vehicles` | empty | The buses players may drive, separated by `;` ([below](#allowed-buses)). Empty: every bus on the server (and with `accept_uploads = 1`, any bus a player has). |
-| `accept_uploads` | `1` | Take the buses of players who drive one the server lacks, and pass them on ([Uploads](#uploads)). |
+| `accept_uploads` | `1` (missing: `0`) | Take the buses of players who drive one the server lacks, and pass them on ([Uploads](#uploads)). |
 | `uploads_keep_days` | `30` | Days an uploaded bus nobody drives is kept, 1 to 3650. |
 | `parked_buses` | `0` | How many uploaded buses stand parked in the world for any player to take ([below](#parked-buses)). 0 to 536. Needs `accept_uploads = 1`. |
-| `share_maps` | `0` (missing: `1`) | A player who joins without the server's map gets it from the server, with everything it uses ([below](#sharing-the-map)). |
+| `share_maps` | `0` | A player who joins without the server's map gets it from the server, with everything it uses ([below](#sharing-the-map)). |
 | `share_positions` | `0` | `GET /players` on the web port tells anyone the players' names, buses, lines and positions ([below](#web-endpoints)). |
-| `share_ai` | `0` | `GET /buses` on the web port tells anyone where the AI timetable buses are, with line, tour, trip and destination ([below](#web-endpoints)). No player data. The server then keeps every AI vehicle on the road, not only those near a player: more CPU. |
+| `share_ai` | `0` | `GET /buses` on the web port tells anyone where the AI timetable buses are, with line, tour, trip and destination ([below](#web-endpoints)). No player data. |
 | `allow_player_teleport` | `0` | `1`: every player may teleport their **own** bus (F4 map, navigator map, start points). `0`: only admins and moderators. It never moves another player. |
 | `plugins` | empty | Plugins of the openOMSI plugin catalog the server suggests, by their catalog ids, separated by `;` ([below](#suggested-plugins)). |
 
@@ -258,12 +251,13 @@ A game is told only the ones near its player. Players on an older release see th
 |---|---|---|
 | `admin_password` | empty | Password of the admin role. At least 12 characters. Empty: no admin. |
 | `moderator_password` | empty | Password of the moderator role. At least 12 characters. Empty: no moderators. One equal to `admin_password` gives the admin role. |
+| `dispatcher_password` | empty | Password of the dispatcher role, for the [web panel](#web-panel) only. At least 12 characters. Empty: no dispatchers. One equal to another role's password gives that role. |
 | `admin_web` | `local` (missing: `off`) | Who reaches the web panel: `local`, `remote` or `off` ([Web panel](#web-panel)). |
 | `admin_web_origins` | empty | Other `https://` sites whose pages may use the admin API, separated by `;`. |
 | `admin_trusted_proxies` | empty (this machine) | Proxies whose word about a request's source is believed, separated by `;`. |
 | `admin_proxy_header` | `x-forwarded-for` | The header those proxies name the client in: `x-forwarded-for` (last address), `x-real-ip` or `cf-connecting-ip`. |
 
-A shorter password lets nobody in, and the log says so. With `admin_web = remote`, both passwords need 16 characters, or the panel stays `local`.
+A shorter password lets nobody in, and the log says so. With `admin_web = remote`, every password needs 16 characters, or the panel stays `local`.
 
 ### Voice chat
 
@@ -293,7 +287,7 @@ Old keys `voice_server_uid`, `voice_channel` and `voice_channel_password` are ig
 | `log_keep` | `5` | Earlier `server.log` files kept (`server.1.log` is the newest). `0` keeps none. |
 | `log_max_mb` | `20` | A new `server.log` is begun past this size. `0`: no limit. |
 
-`log_keep` and `log_max_mb` are applied by `run-server` and `start.sh`. See [What the server keeps](#what-the-server-keeps).
+`log_keep` and `log_max_mb` are applied by `run-server`, `start.sh` and the [server's launcher](DEDICATED-SERVER.md#stopping-and-the-log). See [What the server keeps](#what-the-server-keeps).
 
 ## Uploads
 
@@ -327,11 +321,12 @@ Every bus is a list of files in `lan-store/vehicles/<fingerprint>.json`. Two ver
 
 ## Administration
 
-The server has two roles. The role comes from the password given, and the server alone decides it. Every operation is checked on the server.
+The server has three roles. The role comes from the password given, and the server alone decides it. Every operation is checked on the server.
 
 | Role | May |
 |---|---|
-| Moderator | See the server and its players. Send players away and ban them for the session (not admins). Chat, private words and notices. Duties, services, `unstick`, `goto`. Mute a player's voice. |
+| Dispatcher | In the web panel only: see the server and its players, give a duty and take it back, write to one player or to everybody. Nothing else: nobody sent away, no bans, no world. |
+| Moderator | Everything a dispatcher may. See the server and its players. Send players away and ban them for the session (not admins). Chat, private words and notices. Duties, services, `unstick`, `goto`. Mute a player's voice. |
 | Admin | Everything a moderator may, plus the world: clock, its speed, weather, traffic, passengers. `bring` and `bringall`. Bans in all your sessions, and lifting bans. |
 
 There are four ways to administer. All go through the same checks and the same audit log:
@@ -404,7 +399,7 @@ Every operation, whichever way it comes, is done by the server's own loop and re
 |---|---|
 | `queued` | Taken, not done yet. Refused if not done within 30 s. |
 | `applied` | Done: the player is gone, the clock reads the new time. |
-| `pending` | The server did its part; the rest is a player's game (a word or duty sent to it). |
+| `pending` | The server did its part; the rest is a player's game (a word or duty sent to it). A duty given in the web panel becomes `applied` or `rejected` when the game answers. |
 | `rejected` | Not done, with the reason: no such player, a different connection, not allowed for the role, real time or METAR in control, weather not installed, number out of range. |
 
 A game that asked gets `admin-result <record> <status> <message>`.
@@ -415,14 +410,18 @@ Texts are values, never commands: a line break in a reason becomes a space, and 
 `http://127.0.0.1:<web_port>/admin/` (with the final slash) on the server machine. It is part of the server: nothing to install.
 
 1. Open the address in a browser on the server machine.
-2. Log in with the admin or moderator password. It is sent to the server only and kept nowhere.
+2. Log in with the admin, moderator or dispatcher password. It is sent to the server only and kept nowhere.
 3. The session token lives in that browser tab until you close it or log out.
 
-The panel shows the server (map, players, clock and speed, weather, traffic, passenger density, people waiting, walking and riding), the players with a search (by name or `#number`), actions on the player picked (send away, ban for this run, a word, a machine ban), announcements, the world controls, and the result of each operation.
+The panel shows the server (map, players, clock and speed, weather, traffic, passenger density, people waiting, walking and riding), the players with a search (by name or `#number`), actions on the player picked (a duty, a word, send away, ban for this run, a machine ban), announcements, the world controls, and the result of each operation.
 Controls a role may not use are disabled with the reason.
+
+To give a duty, pick the player and write the line and the tour as the map's timetable names them, the trip of the tour and the stop to start from, both counted from 0. The players' list shows the duty once the player's game has taken it. When the game cannot take it (a tour it does not know), **What happened** says why.
+A dispatcher does not see the bans, and sees the results of their own requests only.
+
 It refreshes every 3 seconds while the tab is visible. It is in English and Portuguese, for desktop and phone.
 
-A login session ends after 30 minutes unused, after 12 hours, at logout or when the server stops. At most 16 run at once; a moderator's login never pushes out an admin's.
+A login session ends after 30 minutes unused, after 12 hours, at logout or when the server stops. At most 16 run at once; a login never pushes out a higher role's.
 
 #### Who can reach the panel
 
@@ -469,14 +468,15 @@ All JSON on the web port. The login token goes in `Authorization: Bearer <token>
 | `GET /api/admin/players?q=<search>` | `200 {"players", "total", "age_ms"}` |
 | `POST /api/admin/ops` (an operation) | `202 {"op"}` queued. `400` invalid, `403` not for this role, `503` too many waiting. |
 | `GET /api/admin/ops/<id>` | `200 {"op"}`. `404` no longer kept (the audit log has it). |
-| `GET /api/admin/bans` | `200 {"bans": [{"id", "name", "reason", "by", "at", "until", "scope"}], "age_ms"}`. No identifiers. |
-| `GET /api/admin/events?audit_after=<seq>` | `200 {"ops": the last 50 records, "audit": entries after seq}` |
+| `GET /api/admin/bans` | `403` for a dispatcher. `200 {"bans": [{"id", "name", "reason", "by", "at", "until", "scope"}], "age_ms"}`. No identifiers. |
+| `GET /api/admin/chat?after=<seq>` | `200 {"chat": [{"seq", "at", "id", "name", "text"}]}`: the last 300 lines after `seq`; `id` is null for the server's own. |
+| `GET /api/admin/events?audit_after=<seq>` | `200 {"ops": the last 50 records, "audit": entries after seq}`. A dispatcher gets their own records and no audit entries. |
 
 Objects:
 
-- `session`: `{"role": "admin"|"moderator", "permissions": ["view", "moderate", "world"], "actor": "web#2 (address)", "expires_in": seconds}`.
+- `session`: `{"role": "admin"|"moderator"|"dispatcher", "permissions": ["view", "dispatch", "moderate", "world"], "actor": "web#2 (address)", "expires_in": seconds}`.
 - `server`: `{"name", "map", "version", "players", "max_players", "time": "HH:MM", "clock", "clock_speed", "real_time", "weather", "metar", "traffic", "traffic_max", "timetable", "passengers", "passenger_density", "passenger_density_max", "waiting", "walking", "aboard", "cars", "buses"}`, as published about a second ago (`age_ms`).
-- A player: `{"id", "conn", "name", "state": "joining"|"driving"|"on_foot"|"aboard", "vehicle", "line", "tour", "aboard", "online_secs", "admin"}`. No position, no address.
+- A player: `{"id", "conn", "name", "state": "joining"|"driving"|"on_foot"|"aboard", "vehicle", "line", "tour", "aboard", "online_secs", "voice_muted", "admin"}`. No position, no address, and no delay or next stop: only the player's own game knows those.
 - An operation record: `{"id", "actor", "op", "summary", "target": {"id", "conn"} or null, "target_name", "status", "message", "at"}`.
 
 Operations for `POST /api/admin/ops`:
@@ -487,7 +487,9 @@ Operations for `POST /api/admin/ops`:
 | `{"op": "ban", "target": {…}, "reason": "…"}` (this server run) | moderator |
 | `{"op": "hwban", "target": {…}, "reason": "…", "scope": "session"\|"all", "hours": 24}` | moderator for `session`, admin for `all` |
 | `{"op": "unban", "id": "0badf00d"}` | admin |
-| `{"op": "say", "text": "…"}` / `{"op": "tell", "target": {…}, "text": "…"}` (160 characters) | moderator |
+| `{"op": "say", "text": "…"}` / `{"op": "tell", "target": {…}, "text": "…"}` (160 characters) | dispatcher |
+| `{"op": "duty", "target": {…}, "line": "12", "tour": "A", "trip": 0, "stop": 0}` (`trip` and `stop` count from 0 and default to it) | dispatcher |
+| `{"op": "duty_off", "target": {…}}` | dispatcher |
 | `{"op": "clock", "seconds": 30600}` (0 to 86400) / `{"op": "shift", "seconds": -3600}` / `{"op": "speed", "factor": 2}` (1 to 30) | admin |
 | `{"op": "weather", "next": true}` / `{"op": "weather", "file": "Weather/#CAVOK.owt"}` | admin |
 | `{"op": "traffic", "density": 40}` / `{"op": "traffic", "clear": true}` | admin |
@@ -750,14 +752,14 @@ Other problems:
 
 ### Helper flags
 
-For your own launcher or scripts:
+For your own launcher or scripts (flags of the game, `openomsi`):
 
 | Flag | Does |
 |---|---|
 | `--root <folder> --list-maps` | Print the installed maps, one per line, as `server.cfg` names them (content folder included), and end. Exit code 1 with the missing files when the folder is not a complete OMSI 2. |
-| `--root <folder> --server <server.cfg> --list-maps` | The same, and write a missing `server.cfg` with its defaults. |
-| `--server-map maps/<folder>/global.cfg` | Start on this map instead of `server.cfg`'s. |
 | `--pack-map <map> --pack-to <folder or .zip>` | Pack a map with everything it uses ([above](#sharing-the-map)). |
+
+`openomsi-server-launcher --help` lists the launcher's own options ([openomsi-server and its launcher](DEDICATED-SERVER.md)).
 
 Paths with spaces or accents are passed as they are, quoted. Maps are named relative to the OMSI 2 folder.
 More flags are in [Command line](COMMAND_LINE.md).

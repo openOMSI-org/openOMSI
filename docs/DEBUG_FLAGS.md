@@ -53,8 +53,8 @@ The list is kept in `crates/omsi-cfg/src/flags.rs`. A test there fails when the 
 | --- | --- | --- |
 | `OMSI_GRAPHICS` | `vanilla`, `vanilla_plus` or `enhanced`; default: the setting | Use another renderer for this run. |
 | `OMSI_ENHANCED` | flag | Enhanced graphics for this run. |
-| `OMSI_ENHANCED_PLUS` | flag | Enhanced+ (ray traced) graphics for this run. |
-| `OMSI_BACKEND` | `vulkan`, `dx12`, `metal`, `gl`, `angle` (Windows: also `dx11`, `d3d11`); default: the setting | The graphics API tried first. The launcher and Android set it at runtime. |
+| `OMSI_ENHANCED_PLUS` | flag | Enhanced with Real-Time Ray Tracing for this run. |
+| `OMSI_BACKEND` | `vulkan`, `dx12`, `metal`, `gl`, `angle` (Windows: also `dx11`, `d3d11`), `noop`; default: the setting | The graphics API tried first; `noop` runs without any graphics and leaves the pictures empty (tests). The launcher and Android set it at runtime. |
 | `OMSI_ADAPTER` | part of a card's name, any case; default: the graphics card, then the processor's graphics | The graphics cards whose name holds this text are tried first. |
 | `OMSI_PRESENT_MODE` | `fifo`, `fifo_relaxed`, `mailbox`, `immediate` or `auto`; default `auto` | How frames reach the screen. `fifo` is vsync. A mode the screen does not support falls back to `auto`. |
 | `OMSI_FSR1` | `1`, `true` or `on`; unset: off | Experimental FSR 1 spatial upscaling (EASU + RCAS) for scaled window views. Needs a restart. |
@@ -100,7 +100,7 @@ Values for looking at and comparing pictures. The defaults are what the game use
 | `OMSI_TEXTURE_MEMORY` | MB; default: the setting | Texture budget. |
 | `OMSI_SIM_THREAD` | `0`/`false`/`off`/`no`, or anything else; default: the `sim_thread` setting (on; off on phones) | Run the AI traffic, people and scenery scripts on their own thread while the picture is drawn (one frame later). The offscreen run ignores it. |
 | `OMSI_FIXED_SCALE` | flag | Keep the render scale fixed (no dynamic resolution). |
-| `OMSI_FULL_GPU` | flag | Keep the requested settings on a small or shared graphics chip, and 8x MSAA with Enhanced+. |
+| `OMSI_FULL_GPU` | flag | Keep the requested settings on a small or shared graphics chip, and 8x MSAA with Real-Time Ray Tracing. |
 | `OMSI_INTEL_FULL_GPU` | flag | Keep the requested settings on an Intel Vulkan adapter. |
 | `OMSI_BASIC_PIPELINES` | flag | Use the reduced (basic) render pipelines, as after a driver failed to build the full ones. |
 | `OMSI_NO_DRY_SHADING` | flag | Draw dry weather with the full shading, the rain's and the snow's code in it (A/B). |
@@ -178,12 +178,15 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 | `OMSI_LAN_IP` | `a.b.c.d[,e.f.g.h]` | LAN addresses to offer first, when the detection gets them wrong. |
 | `OMSI_LAN_JOIN_TIMEOUT` | seconds; default: built-in | How long to wait when joining a LAN game. |
 | `OMSI_MOD_UPLOAD_KIB_PER_SEC` | KiB/s; default `10240`; `0` disables the limit | Aggregate encrypted mod-upload rate shared by all workers. Positive values are clamped to `64`–`1048576`; invalid values use the default. Read when the first mod frame is sent; restart to change it. Gameplay UDP uses a separate transport. |
+| `OMSI_NET_STATS` | seconds | A game hosting a session, or the dedicated server: log every this many seconds what it sent and received, by kind of message (the ten largest each way, KB/s and datagrams/s). The measure for the relay (see [the dedicated server](DEDICATED-SERVER.md)). |
 | `OMSI_NO_BRIDGE` | flag | LAN: leave the internet alone - no rendezvous bridge, no tunnel (tests, LAN parties). |
+| `OMSI_NO_STATE_BATCH` | flag | LAN: the game asks the host for each datagram on its own, as before the bundles (A/B). |
 | `OMSI_NO_TUNNEL` | flag | LAN: no tunnel. |
 | `OMSI_CLOUDFLARED` | path | The `cloudflared` program for the LAN tunnel. Searched after the game's folder and before the `PATH`. |
 | `OMSI_NO_LAN_MODS` | flag | LAN: do not exchange mods. |
 | `OMSI_NO_LAN_UPLOADS` | flag | LAN: a game hosting a session takes no buses from the players who join. |
 | `OMSI_NO_VAR_SYNC` | flag | LAN: no variable sync. |
+| `OMSI_REMOTE_SCRIPTS_FULL` | flag | LAN: every other player's bus runs its scripts every frame, far from the camera too (A/B). Without it they run every 4 frames from 120 m and every 12 beyond 500 m. |
 | `OMSI_NO_HARDWARE_ID` | flag | LAN: the game sends no hardware identifier (a host can then turn the player away, and cannot ban the machine). |
 | `OMSI_OFFICIAL_KEY` | file | The official server's signing key. |
 | `OMSI_NO_PRESENCE` | flag | No presence ("playing now") service. |
@@ -318,6 +321,7 @@ frame by frame.
 | `OMSI_DUMP_GROUND` | text | File: every loaded tile's final terrain and road cut as text. |
 | `OMSI_DUMP_SCENERY_TEXT` | text | Directory: write the scenery objects' text textures as drawn. |
 | `OMSI_DUMP_SCRIPTTEX` | text | Directory: write the player's bus's script (display) textures. |
+| `OMSI_DRIVE_TRACE` | text | Offscreen CSV: the driven bus at every tick, in the columns of `tools/conformance` (see [CONFORMANCE.md](CONFORMANCE.md)). |
 | `OMSI_GROUND_GAP` | text | Offscreen CSV (or -): how far every drawn tyre stands over or sinks into the ground. |
 | `OMSI_GROUND_GAP_RADIUS` | number; default `150` | With `OMSI_GROUND_GAP`: the radius in metres. |
 | `OMSI_LAN_TRACE` | text | LAN CSV file: where the host's people are drawn. |
@@ -360,6 +364,8 @@ Hooks for automated tests, map checks and offscreen pictures. Most act only in a
 | `OMSI_CAM_SWEEP` | text | yaw[,jump]: the offscreen warm frames come from a camera turning yaw degrees a frame and ending in the picture's pose; with a jump (m), from a place that far to the side (a cut). For checking what reads the last frame. |
 | `OMSI_FOLLOW_CAM` | text | right,ahead,up,yaw,pitch: a camera in the followed car's frame. |
 | `OMSI_ORBIT_DIST` | number; default `18` | Offscreen: the outside camera's distance from the vehicle in metres. |
+| `OMSI_PROPS_DIR` | folder; default: `props` in the user folder | Folder of the models of what people carry (`<piece>.glb`). |
+| `OMSI_PAX_CARRY` | text | What every new person carries (`handbag`, `shoppingbag`, `shoppingbags`, `backpack`, `briefcase`, `suitcase`, `cane`, `rollator`, `pram`, `wheelchair`), or `all`: each of them in turn. |
 | `OMSI_PAX_CAM` | number | Offscreen `--view` pax: the n-th passenger camera. |
 | `OMSI_PHOTO` | text | Photo mode settings for a test, key=value by commas: orbit (dist, around, up), kmh (the bus moving), focal (mm), dof, fstop (f-number), focus (m; none: on the bus), motion, shutter (1/s), filter (0..10), vignette, grain, exposure (EV), aspect (0..7), grid (0..3), quality (0..3). |
 | `OMSI_WARM_FRAMES` | number; default `0` | Offscreen: frames drawn before the picture. |
@@ -378,9 +384,9 @@ Hooks for automated tests, map checks and offscreen pictures. Most act only in a
 | Variable | Values / default | What it does |
 | --- | --- | --- |
 | `OMSI_AUTOPILOT` | number | Offscreen: the player's bus follows the lanes at this speed in km/h (finds where it falls through or leaves the road). |
-| `OMSI_DRIVE_PROFILE` | text | Offscreen: "t throttle brake [steer]/..." piecewise constant pedals (crash/kerb tests). |
+| `OMSI_DRIVE_PROFILE` | text | Offscreen: "t throttle brake [steer [km/h]]/..." piecewise constant pedals (crash/kerb tests); with a speed the throttle holds it. |
 | `OMSI_DRIVE_V0` | number | Offscreen: the bus's speed in km/h on the first frame. |
-| `OMSI_SEED` | number; default: random | Seed of the scripts' random numbers (repeat a session). |
+| `OMSI_SEED` | number; default: random | Seed of the session's random numbers: scripts, traffic, passengers, the day's mood (repeat a session). |
 | `OMSI_JOINT_ANGLE` | number | Degrees: the rear section of an articulated bus held at that angle. |
 | `OMSI_SPOT_SELECT` | number | Turn on spotlight n (headlight pictures). |
 | `OMSI_FLASHLIGHT` | flag | Offscreen: the player's flashlight is on (in the window it is Alt+F). |
@@ -508,6 +514,7 @@ Read only by `cargo test` and the examples, never by the game.
 | `OMSI_SUN_GLOW_SHOT` | text | Test only: a folder the sun glow tests write their pictures to (`cargo test -p omsi-render sun_glow -- --ignored`, with `OMSI_ROOT` for the stock pictures). |
 | `OMSI_TEST_CLIPS` | text | Test only: a folder of Rocketbox motion clips (`f_walk_neutral_01.fbx`, ...) for the clip test (`cargo test -p omsi-sim rocketbox_clips -- --ignored`, with `OMSI_TEST_AVATAR`). |
 | `OMSI_TEST_PACKAGE_MAP` | text | Test only: the global.cfg of a map that carries a package, for the launcher route map test (`cargo test -p omsi-launcher-model the_package_of_a_real_map_is_exported -- --ignored`). |
+| `OMSI_TEST_NEEDS_FRAME` | flag | Test only: the free content test fails where no graphics adapter can draw its picture, instead of leaving the picture out (set by the CI jobs). |
 | `OMSI_TEST_WINE_DIR` | text | Plugin demo test: folder holding omsi-plugin-host.exe for Wine. |
 | `OMSI_TEST_LEGACY_TROLLEY_DRIVE` | flag | Test only: set by the trolley test on the child process it starts to run itself with the realistic physics on. |
 | `OMSI_TEST_REUSE_RICH_SCENE_VARIANTS` | flag | Test only: share full-feature scene pipelines in the DX12 WARP pixel test; production builds ignore this flag. |
@@ -550,6 +557,7 @@ comparing the two.
 | `OMSI_NO_DRAW_ORDER_DEPTH` | flag | An object's surfaces in one plane, two objects of a tile in one plane, and a spline laid on an earlier one at its height, without the draw order's depth step (A/B). |
 | `OMSI_NO_ENHANCED` | flag | Enhanced settings drawn with the plain path. |
 | `OMSI_NO_ENVMAP` | flag | No environment maps. |
+| `OMSI_NO_FAR_TEXTURES` | flag | Far tiles' textures go up whole, without holding back the levels nobody sees from there (A/B). |
 | `OMSI_NO_FSR_MIP_BIAS` | flag | FSR 1 without its textures' mip bias (to compare). |
 | `OMSI_NO_FXAA` | flag | No FXAA. |
 | `OMSI_NO_GLARE` | flag | No sun glare. |
@@ -576,9 +584,9 @@ comparing the two.
 | `OMSI_NO_PUDDLE_VEHICLE` | flag | No vehicles in puddle reflections. |
 | `OMSI_NO_RAIN` | flag | No rainfall. |
 | `OMSI_NO_RENDER_POOL` | flag | No encoding thread pool for rendering. |
-| `OMSI_NO_RT` | flag | No ray queries (Enhanced+ draws as Enhanced). |
+| `OMSI_NO_RT` | flag | No ray queries (Real-Time Ray Tracing is left out). |
 | `OMSI_NO_RT_FRAME` | flag | Ray queries kept but nothing traced. |
-| `OMSI_NO_RT_GRADE` | flag | Enhanced+ without its colour grade. |
+| `OMSI_NO_RT_GRADE` | flag | Real-Time Ray Tracing without its colour grade. |
 | `OMSI_NO_SHADOWS` | flag | No shadows. |
 | `OMSI_NO_SMOKE` | flag | No smoke. |
 | `OMSI_NO_SNOWFALL` | flag | No snowfall. |
@@ -612,7 +620,7 @@ comparing the two.
 | `OMSI_NO_SURF` | flag | Every road as smooth as before (no surface texture) (A/B). |
 | `OMSI_NO_WHEEL_SLIP` | flag | Every wheel grips, as before wheels turned on their own (A/B). |
 | `OMSI_OLD_WORLD_GRID` | flag | Maps with world coordinates take the one tile size of 371.9 m (comparison). |
-| `OMSI_RELAY` | host:port | An openOMSI relay (`relay.openomsi.net:27000`): a hosted session is reached through it before a Cloudflare tunnel is tried. |
+| `OMSI_RELAY` | host:port | An openOMSI relay (`relay.openomsi.net:27000`): a hosted session is reached through it before a Cloudflare tunnel is tried. Over a dedicated server's `relay`. |
 | `OMSI_ROAD_CUT` | flag | Take the ground away under every road surface (Omsi.exe does not). |
 | `OMSI_TERRAIN_ALIGN` | flag | Align the terrain to the splines again at load (A/B; Omsi.exe does not). |
 | `OMSI_TUNNEL_URL` | URL; default: built-in | Base URL of the service that opens a backup tunnel when the quick tunnel does not answer. |

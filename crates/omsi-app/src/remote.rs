@@ -31,7 +31,7 @@ impl App {
     }
 
     fn remote_switch(&mut self) {
-        let wanted = self.settings.remote_cockpit && self.args.server.is_none();
+        let wanted = self.settings.remote_cockpit;
         let port = self.settings.remote_cockpit_port;
         if self.integrations.remote.must_stop(wanted, port) {
             for c in self.integrations.remote.stop() {

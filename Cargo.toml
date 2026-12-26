@@ -40,6 +40,7 @@ members = [
     "crates/omsi-launcher-model",
     "crates/omsi-steam",
     "crates/omsi-admin",
+    "crates/omsi-server",
     "crates/omsi-lan",
     "crates/omsi-serverlist",
     "crates/omsi-remote",

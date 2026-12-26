@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const source = await readFile(new URL('../ui/js/mobile/onboarding.js', import.meta.url), 'utf8');
 
-async function copyStep() {
+async function copyStep(free_bytes) {
   const calls = [];
   const pending = [];
   const effects = [];
@@ -16,7 +16,7 @@ async function copyStep() {
     useState: (initial) => [initial, () => {}],
     useRef: (current) => ({ current }),
     useEffect: (fn) => effects.push(fn),
-    S: { config: {}, boot: { content_dir: '/storage/emulated/10/openOMSI' } },
+    S: { config: {}, boot: { content_dir: '/storage/emulated/10/openOMSI', free_bytes } },
     set: (patch) => calls.push(['set', patch]),
     remember: () => {},
     t: (text) => text,
@@ -24,7 +24,7 @@ async function copyStep() {
     call: (cmd, args) => {
       calls.push([cmd, args]);
       if (cmd === 'list_dir') return new Promise((resolve, reject) => pending.push({ resolve, reject }));
-      return Promise.resolve({ saved: true, root: args.root, config: {} });
+      return Promise.resolve({ saved: true, root: args?.root, config: {} });
     },
     loadContent: () => calls.push(['loadContent']),
   };
@@ -47,9 +47,9 @@ async function copyStep() {
   });
   await module.evaluate();
   let foundCount = 0;
-  module.namespace.Copy({ back: () => {}, later: () => {}, found: () => foundCount++ });
+  const page = module.namespace.Copy({ back: () => {}, later: () => {}, found: () => foundCount++ });
   const cleanup = effects[0]();
-  return { calls, pending, cleanup, wake: () => wake(), found: () => foundCount, ways: module.namespace.ways };
+  return { calls, pending, cleanup, wake: () => wake(), found: () => foundCount, text: JSON.stringify(page), ways: module.namespace.ways };
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -70,7 +70,7 @@ test('a second search waits for the first one', async () => {
   assert.equal(step.pending.length, 1);
   step.pending[0].resolve();
   await settle();
-  assert.deepEqual(step.calls.map((c) => c[0]), ['list_dir', 'config_save', 'set', 'loadContent']);
+  assert.deepEqual(step.calls.map((c) => c[0]), ['list_dir', 'bootstrap', 'config_save', 'set', 'loadContent']);
   assert.equal(step.found(), 1);
 });
 
@@ -95,4 +95,13 @@ test('the store build offers the Files app and Android/media, the APK a file man
   assert.deepEqual(Array.from(store, (w) => w.id), ['files', 'usb', 'steam', 'media']);
   assert.equal(store[3].steps[0][1].path, 'Android/media/org.openomsi.game');
   assert.deepEqual(Array.from(ways('openOMSI', false), (w) => w.id), ['usb', 'drive', 'steam']);
+});
+
+test('the size of the copy is told, and a lack of space before it starts', async () => {
+  const short = /Not enough free space/;
+  const small = await copyStep(3e9);
+  assert.match(small.text, /The copy takes about/);
+  assert.match(small.text, short);
+  assert.doesNotMatch((await copyStep(20e9)).text, short);
+  assert.doesNotMatch((await copyStep(undefined)).text, short, 'free space unknown');
 });

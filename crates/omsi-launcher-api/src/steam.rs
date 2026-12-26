@@ -284,6 +284,11 @@ pub fn download(folder: String, language: String, dlc: Vec<u32>) -> Answer {
     } else {
         PathBuf::from(folder.trim())
     };
+    // (our own folder, perhaps filled before downloads were marked)
+    if folder == default_folder() {
+        omsi_steam::download::mark(&folder).map_err(err)?;
+    }
+    omsi_steam::download::check_target(&folder).map_err(err)?;
     let progress = Arc::new(Progress::default());
     let busy = with(|s| {
         if s.download
@@ -359,6 +364,9 @@ fn run_download(
     let report =
         omsi_steam::download::download(&cdn, &jobs, folder, threads, progress).map_err(err)?;
     // the folder becomes the OMSI 2 the launcher plays
+    let _one = crate::CONFIG_WRITE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let mut c = core::load_config();
     c.root = folder.to_string_lossy().into_owned();
     core::save_config(&c).map_err(err)?;

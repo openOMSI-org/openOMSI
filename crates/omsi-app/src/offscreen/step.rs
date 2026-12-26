@@ -1,24 +1,13 @@
 //! The stages of the offscreen run's step (a tick of the fixed step, 1/60 s; their order is
-//! `stages::OFFSCREEN_STEP`): the server's work, the traffic, the player's bus, the people, the
+//! `stages::OFFSCREEN_STEP`): the clock, the traffic, the player's bus, the people, the
 //! LAN, the spray and the snapshots due.
 
 use super::*;
 use crate::view_sync::{self, ViewSync};
 
-/// A dedicated server's AI scripts run this often (s): nobody sees or hears its traffic.
-const SERVER_AI_SCRIPTS_EVERY: f32 = 0.06;
-
-/// A dedicated server keeps traffic this near a player (m): beyond the traffic table's reach.
-const SERVER_LIVE_WITHIN: f64 = 1500.0;
-
-/// A dedicated server behind its clock takes steps of up to this many 1/60 s.
-const SERVER_STEP_TICKS: u32 = 4;
-
 impl Offscreen<'_> {
-    /// One step, the `i`-th (false: a server was told to stop).
+    /// One step, the `i`-th (false: a stage stopped the run).
     pub(super) fn step(&mut self, i: usize) -> Result<bool> {
-        self.step_ticks = std::mem::replace(&mut self.next_ticks, 1);
-        self.dt = super::run_dt() * self.step_ticks as f32;
         let mut step = stages::Step { run: self, i };
         Ok(crate::frame_stages::run(&mut step, stages::OFFSCREEN_STEP)?
             == crate::frame_stages::Flow::Go)
@@ -36,15 +25,11 @@ impl Offscreen<'_> {
         }
     }
 
-    /// The clock of this moment (`t_s` into the run; a dedicated server's own), and what the
+    /// The clock of this moment (`t_s` into the run), and what the
     /// bus's scripts are told of it, as the window's `frame_weather` has them.
     pub(super) fn clock_step(&mut self, t_s: f32) {
         let mut clock = start_clock(self.args);
-        if self.server {
-            clock.advance((self.srv_clock + self.srv_admin.shift) as f32);
-        } else {
-            clock.advance(t_s + self.service_seconds as f32);
-        }
+        clock.advance(t_s + self.service_seconds as f32);
         self.run_clock = clock;
         let daylight = omsi_sim::Daylight::compute(&self.run_clock, self.envir.as_ref());
         if let Some(p) = self.player.as_mut() {
@@ -58,259 +43,10 @@ impl Offscreen<'_> {
         }
     }
 
-    /// A dedicated server's clock, its METAR weather, its administration and its status
-    /// (false: it was told to stop).
-    pub(super) fn server_step(&mut self, i: usize) -> bool {
-        let (args, dt, ticks) = (self.args, self.dt, self.step_ticks);
-        let Self {
-            ref mut srv_clock,
-            ref mut srv_wall,
-            ref mut srv_admin,
-            ref srv_metar,
-            ref mut srv_metar_due,
-            ref mut srv_metar_rx,
-            ref mut srv_weather_name,
-            ref mut lan_off,
-            ref remotes_off,
-            ref mut traffic,
-            ref mut schedule,
-            ref world,
-            ref renderer,
-            ref mut scene,
-            ref mut sim_view,
-            ref humans_off,
-            ref mut real_time,
-            ref settings,
-            ..
-        } = *self;
-        // (the world clock follows the wall, not the steps: see `omsi_sim::world_clock`)
-        *srv_clock += srv_wall.step(
-            Instant::now(),
-            dt as f64,
-            lan_off
-                .as_ref()
-                .map(|l| l.clock_speed as f64)
-                .unwrap_or(1.0),
-        );
-        // a server on the real time (server.cfg): its clock reads this machine's
-        if super::beat(i, ticks, 1.0) && crate::real_time::server_real() {
-            if let Some(n) = crate::real_time::now() {
-                let have =
-                    (parse_time(&args.time) + *srv_clock + srv_admin.shift).rem_euclid(86400.0);
-                let off = (n.secs - have + 43_200.0).rem_euclid(86_400.0) - 43_200.0;
-                if off.abs() > 0.5 {
-                    srv_admin.shift += off;
-                }
-            }
-        }
-        if let (Some(icao), Some(l)) = (srv_metar.as_ref(), lan_off.as_mut()) {
-            if srv_metar_rx.is_some() {
-                let got = srv_metar_rx.as_ref().map(|rx| rx.try_recv());
-                match got {
-                    Some(Ok(report)) => {
-                        *srv_metar_rx = None;
-                        // (a failed download is tried again in a minute)
-                        let wait = if report.is_some() { 600 } else { 60 };
-                        *srv_metar_due =
-                            std::time::Instant::now() + std::time::Duration::from_secs(wait);
-                        if let Some(w) = report {
-                            if let Some(wire) = crate::weather_setup::report_wire(&w) {
-                                if wire != l.weather() {
-                                    log::info!(
-                                        "server: weather now the METAR report of {icao}: {wire}"
-                                    );
-                                    l.set_weather(&wire);
-                                }
-                                *srv_weather_name = w.name.clone();
-                            }
-                        }
-                    }
-                    Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => {
-                        *srv_metar_rx = None;
-                        *srv_metar_due =
-                            std::time::Instant::now() + std::time::Duration::from_secs(60);
-                    }
-                    _ => {}
-                }
-            } else if std::time::Instant::now() >= *srv_metar_due {
-                let (tx, rx) = std::sync::mpsc::channel();
-                *srv_metar_rx = Some(rx);
-                let icao = icao.clone();
-                std::thread::spawn(move || {
-                    let _ = tx.send(crate::weather_setup::try_metar(&icao));
-                });
-            }
-        }
-        if let Some(l) = lan_off.as_mut() {
-            let positions = |id: u32| {
-                remotes_off
-                    .remotes
-                    .get(&id)
-                    .map(|r| (r.vehicle().position, r.vehicle().heading))
-            };
-            srv_admin.prune(l);
-            omsi_lan::bans::sync_host(l);
-            // the administration, whatever way it came (see `omsi_lan::admin::exec`): the
-            // players' games, a tool on this machine (POST /admin, checked by the gateway: an
-            // admin of its own), the web panel's requests
-            let hub = omsi_lan::admin::hub().map(|h| &**h);
-            let rules = crate::admin::server_rules(srv_metar.is_some());
-            for (from, text) in l.take_commands() {
-                if !omsi_lan::parked::server_command(l, from, &text) {
-                    omsi_lan::admin::server_command(
-                        l, from, &text, srv_admin, &positions, &rules, hub,
-                    );
-                }
-            }
-            omsi_lan::parked::server_tick(l, dt as f32);
-            for text in crate::lan::take_local_admin() {
-                if omsi_lan::parked::server_admin(&text, &|x, y, near| {
-                    crate::server::parked_floor(world, x, y, near)
-                }) {
-                    continue;
-                }
-                srv_admin
-                    .admins
-                    .insert(crate::admin::LOCAL_ADMIN, omsi_admin::Role::Admin);
-                omsi_lan::admin::server_command(
-                    l,
-                    crate::admin::LOCAL_ADMIN,
-                    &format!("admin {text}"),
-                    srv_admin,
-                    &positions,
-                    &rules,
-                    hub,
-                );
-            }
-            if let Some(h) = hub {
-                for job in h.take(16) {
-                    omsi_lan::admin::run_job(l, srv_admin, job, &positions, &rules, h);
-                }
-            }
-            // and their part on the server's own world
-            let jobs = srv_admin.take_world();
-            if !jobs.is_empty() {
-                let resync = |t: &mut crate::traffic::Traffic| {
-                    view_sync::apply_traffic(t, &mut sim_view.traffic, world, renderer, scene)
-                };
-                let mut cars = traffic.as_mut().map(|t| AdminTraffic(t, resync));
-                let mut w = omsi_lan::admin::world::ServerWorld {
-                    lan: l,
-                    shift: &mut srv_admin.shift,
-                    passenger_density: &mut srv_admin.passenger_density,
-                    clock: parse_time(&args.time) + *srv_clock,
-                    traffic: cars
-                        .as_mut()
-                        .map(|c| c as &mut dyn omsi_lan::admin::world::ServerTraffic),
-                    traffic_max: crate::game_lists::TRAFFIC_MAX,
-                };
-                for job in jobs {
-                    let out = omsi_lan::admin::world::apply(&mut w, &job.action);
-                    omsi_lan::admin::report(w.lan, hub, &job.actor, job.record, &out);
-                }
-            }
-        }
-        if let Some(t) = traffic.as_mut() {
-            let (day_time, jump) = follow_server_clock(
-                t.day_time,
-                parse_time(&args.time) + *srv_clock + srv_admin.shift,
-            );
-            t.day_time = day_time;
-            if let (Some(s), Some(jump)) = (schedule.as_mut(), jump) {
-                log::info!(
-                    "server: clock moved {:+.0} min, the timetable buses put out again",
-                    jump / 60.0
-                );
-                s.restart(t, day_time);
-                view_sync::apply_traffic(t, &mut sim_view.traffic, world, renderer, scene);
-            }
-        }
-        if quit::requested().is_some() {
-            log::info!("server: stopping");
-            return false;
-        }
-        // what the server holds, every ten minutes: one that grew with every new bus until
-        // the kernel stopped it is told apart by which of these grows
-        if i > 0 && super::beat(i, ticks, 600.0) {
-            let (served, served_bytes) = omsi_lan::mods::vehicles::served_files_held();
-            log::info!(
-                "server memory: {:.0} MB in use; {} players' buses read and held; {served} files served last held ({:.0} MB); textures {:.0} MB",
-                crate::memory::process_memory().unwrap_or(0) as f64 / 1e6,
-                omsi_lan::remote_load::held(),
-                served_bytes as f64 / 1e6,
-                renderer.texture_bytes(scene) as f64 / 1e6,
-            );
-        }
-        if super::beat(i, ticks, 1.0) {
-            if let Some(l) = lan_off.as_mut() {
-                crate::server::enforce_vehicles(l);
-                crate::server::tick_status(
-                    l,
-                    parse_time(&args.time) + *srv_clock + srv_admin.shift,
-                    srv_weather_name.as_str(),
-                );
-                // where the AI timetable buses are, for GET /buses when share_ai is on
-                if let (Some(s), Some(t)) = (schedule.as_ref(), traffic.as_ref()) {
-                    omsi_lan::gateway::update_server_ai_buses(&s.ai_bus_rows(&t.sim));
-                }
-                // the shared world, counted for GET /status
-                let (cars, buses, dormant, parked) =
-                    traffic.as_ref().map(|t| t.counts()).unwrap_or_default();
-                let (walking, waiting, aboard) =
-                    humans_off.as_ref().map(|h| h.counts()).unwrap_or_default();
-                let target = traffic.as_ref().map(|t| t.target).unwrap_or(0);
-                let (passengers, passenger_density) = (
-                    humans_off.is_some(),
-                    srv_admin.passenger_density.unwrap_or(settings.pax_density),
-                );
-                crate::lan::update_server_world(omsi_net::ws::WorldCounts {
-                    cars,
-                    buses,
-                    dormant,
-                    parked,
-                    walking,
-                    waiting,
-                    aboard,
-                    traffic: target,
-                    passengers,
-                    passenger_density,
-                });
-                // and for the admins' panels
-                if let Some(h) = omsi_lan::admin::hub() {
-                    let time = parse_time(&args.time) + *srv_clock + srv_admin.shift;
-                    let state = crate::server::admin_state(
-                        time,
-                        l.clock_speed,
-                        srv_weather_name,
-                        srv_metar.as_deref(),
-                        omsi_net::ws::WorldCounts {
-                            cars,
-                            buses,
-                            dormant,
-                            parked,
-                            walking,
-                            waiting,
-                            aboard,
-                            traffic: target,
-                            passengers,
-                            passenger_density,
-                        },
-                    );
-                    omsi_lan::admin::publish(h, l, srv_admin, state);
-                }
-            }
-        }
-        if lan_off.is_none() {
-            std::thread::sleep(real_time.wait(Instant::now(), super::run_dt()));
-        }
-        true
-    }
-
     /// The AI traffic's step (and with it the timetable's departures).
     pub(super) fn traffic_step(&mut self, i: usize, t_s: f32) -> Result<()> {
         let (args, out, w, h, dt, center) =
             (self.args, self.out, self.w, self.h, self.dt, self.center);
-        let (server, ticks) = (self.server, self.step_ticks);
         let Self {
             ref mut traffic,
             ref mut schedule,
@@ -356,7 +92,7 @@ impl Offscreen<'_> {
                 false,
                 settings.auto_clutch,
             );
-            if super::beat(i, ticks, 2.0) {
+            if i.is_multiple_of(super::steps_in(2.0)) {
                 // (following a car, the population goes with the camera)
                 let pc = if args.follow.is_some() {
                     view_cam.position
@@ -427,7 +163,7 @@ impl Offscreen<'_> {
             if let Some(s) = schedule.as_mut() {
                 // at start, pick up trips that left within the last 20 minutes (a few per
                 // frame until they are all out, as the window does)
-                if super::beat(i, ticks, 2.0) || s.pending() > 0 {
+                if i.is_multiple_of(super::steps_in(2.0)) || s.pending() > 0 {
                     // no timetable vehicle is put into the player's bus or a LAN player's
                     steps::set_keep_clear(t, player.as_ref(), remotes_off);
                     steps::schedule_tick(
@@ -457,12 +193,6 @@ impl Offscreen<'_> {
             }
             t.table_on = capture;
             crate::trolley_net::Source::prepare_ai(t, world);
-            if server {
-                t.scripts_every = SERVER_AI_SCRIPTS_EVERY;
-                // (`share_ai` shows every timetable bus: there they all stay)
-                let all = crate::server::SHARES_AI.load(std::sync::atomic::Ordering::Relaxed);
-                t.live_within = (!all).then_some(SERVER_LIVE_WITHIN);
-            }
             steps::traffic_tick(
                 t,
                 world,
@@ -543,7 +273,7 @@ impl Offscreen<'_> {
     /// The `--drive` test's step while it runs.
     pub(super) fn drive_stage(&mut self, i: usize) {
         if self.player.is_some() && i < self.drive_frames {
-            self.drive_step(i, i as f32 * super::run_dt());
+            self.drive_step(i, i as f32 * self.dt);
         }
     }
 
@@ -618,6 +348,7 @@ impl Offscreen<'_> {
             }
         }
         steps::deliver_player_impacts(player, self.traffic.as_mut());
+        trace::drive(&player.vehicle, t_s + dt);
         self.drive_diagnostics(i, t_s);
     }
 
@@ -684,6 +415,34 @@ impl Offscreen<'_> {
                 })
             })
             .unwrap_or(0.0);
+        // `drive_doors_at=S`: every door key pressed once at S (the doors opened at a stop);
+        // `drive_doors_switch=T`: a trigger a second before, as the stop brake (`bus_dooraft`)
+        // that the SD200's and the NL202's doors wait for
+        let setvar = |key: &str| {
+            args.setvar.as_ref().and_then(|s| {
+                s.split(',')
+                    .find_map(|kv| kv.strip_prefix(key).map(str::to_string))
+            })
+        };
+        if let Some(at) = setvar("drive_doors_at=").and_then(|v| v.parse::<f32>().ok()) {
+            let now = |at: f32| t_s >= at && t_s - dt < at;
+            let mut keys = Vec::new();
+            if now(at - 1.0) {
+                keys.extend(setvar("drive_doors_switch="));
+            }
+            if now(at) {
+                let switch = setvar("drive_doors_switch=");
+                keys.extend(
+                    omsi_sim::door_keys::door_keys(&player.vehicle.ty.clone())
+                        .concat()
+                        .into_iter()
+                        .filter(|k| Some(k) != switch.as_ref()),
+                );
+            }
+            for name in keys {
+                player.vehicle.trigger(&name);
+            }
+        }
         let braking = t_s >= brake_at || t_s < brake_until;
         let throttle = if braking || t_s < throttle_from {
             0.0
@@ -703,6 +462,10 @@ impl Offscreen<'_> {
                 steering: step[3],
                 ..Default::default()
             };
+            if step[4].is_finite() {
+                let speed = player.vehicle.physics.velocity_kmh();
+                controls.throttle = ((step[4] - speed) / 10.0).clamp(0.0, 1.0);
+            }
         }
         // OMSI_AUTOPILOT=<km/h>: the player's bus follows the road network's lanes at
         // that speed (a steering wheel on a pure-pursuit point 12 m ahead, a throttle
@@ -828,7 +591,7 @@ impl Offscreen<'_> {
                 t.place_pivot(c - DVec3::new(h.sin(), h.cos(), 0.0) * t.pivot_length() as f64);
             }
         }
-        crate::rail_drive::frame(player, traffic.as_ref().map(|t| &t.net), world, scenery, dt);
+        crate::rail_drive::frame(player, traffic.as_deref(), world, scenery, dt);
         // (the autopilot's log: where the bus is against the ground under it, twice a
         // second, and at once when the ground is not under it any more)
         if omsi_cfg::flags::OMSI_AUTOPILOT.is_set() {
@@ -975,12 +738,10 @@ impl Offscreen<'_> {
     /// The people: their step, and what it means for the buses and the personnel file.
     pub(super) fn humans_step(&mut self, i: usize) {
         let (args, w, h, dt, view_aspect) = (self.args, self.w, self.h, self.dt, self.view_aspect);
-        let ticks = self.step_ticks;
         let Self {
             ref mut humans_off,
             ref world,
             ref settings,
-            ref srv_admin,
             ref run_clock,
             ref remotes_off,
             ref lan_off,
@@ -1000,15 +761,14 @@ impl Offscreen<'_> {
             // (stop_target = enter_mean * density; without this it stays at the startup
             // value and the new formula returns 0 for the whole session when the map has
             // a low hourly density at the start time)
-            // (a dedicated server's own passenger density, which its admins may change)
-            let density = srv_admin.passenger_density.unwrap_or(settings.pax_density);
+            let density = settings.pax_density;
             steps::humans_by_hour(h, world, run_clock, density, duty.as_ref());
             // populate stops near every LAN player every 2 seconds, as app_events.rs
             // does every 2 s near the local player.  At startup `center` is ZERO (no
             // player bus on a headless server), so stops on the actual map - which can
             // be thousands of metres away - fall outside the 600 m filter in
             // `populate_with` and are never seeded without this loop.
-            if super::beat(i, ticks, 2.0) {
+            if i.is_multiple_of(super::steps_in(2.0)) {
                 let player_centers: Vec<glam::DVec3> = lan_off
                     .as_ref()
                     .into_iter()
@@ -1081,19 +841,22 @@ impl Offscreen<'_> {
                     p.vehicle.trigger("int_haltewunsch");
                 }
             }
-        }
-    }
-
-    /// After a long stage: what the players sent meanwhile goes on to the others now.
-    pub(super) fn lan_pass_on(&mut self) {
-        if let Some(l) = self.lan_off.as_mut() {
-            l.pass_on();
+            if std::mem::take(&mut h.pram_request) {
+                if let Some(p) = player.as_mut() {
+                    p.vehicle.trigger(omsi_sim::people::belongings::PRAM_BUTTON);
+                }
+            }
+            for trigger in std::mem::take(&mut h.ramp_request) {
+                if let Some(p) = player.as_mut() {
+                    omsi_sim::people::access_signals::fire_access_trigger(&mut p.vehicle, &trigger);
+                }
+            }
         }
     }
 
     /// The LAN session's step (with the clock a host tells the others).
     pub(super) fn lan_step(&mut self) {
-        let (args, dt, server) = (self.args, self.dt, self.server);
+        let (args, dt) = (self.args, self.dt);
         let Self {
             ref mut lan_off,
             ref camera,
@@ -1111,7 +874,6 @@ impl Offscreen<'_> {
             ref mut humans_off,
             ref mut schedule,
             ref mut real_time,
-            ref mut next_ticks,
             ref settings,
             ..
         } = *self;
@@ -1127,8 +889,7 @@ impl Offscreen<'_> {
                     ..Default::default()
                 });
             }
-            // a host tells the others its clock (a client here keeps the one it started with;
-            // a server's runs at its speed, moved by its admins)
+            // a host tells the others its clock (a client here keeps the one it started with)
             let clock = (l.role == omsi_net::Role::Host).then_some(run_clock);
             let frame = lan::LanInput {
                 listener,
@@ -1145,6 +906,7 @@ impl Offscreen<'_> {
                     .and_then(|p| p.driver.as_ref())
                     .map(|d| d.human_type().def.path.clone()),
                 drawn: true,
+                struggling: false,
             };
             let config = args.lan_config();
             let host = lan::AppLanHost {
@@ -1250,17 +1012,10 @@ impl Offscreen<'_> {
                 }
             }
             if let (Some(h), Some(s)) = (humans_off.as_mut(), schedule.as_mut()) {
-                crate::app_impl::lan_duties::lan_tour_progress(l, &mut h.sim, &mut s.sim);
+                omsi_lan::duties::progress(l, &mut h.sim, &mut s.sim);
             }
             // the other games run in real time (see `RealTime`)
-            let most = if server && player.is_none() {
-                SERVER_STEP_TICKS
-            } else {
-                1
-            };
-            let (wait, ticks) = real_time.wait_taking(Instant::now(), super::run_dt(), most);
-            *next_ticks = ticks;
-            l.sleep(wait);
+            std::thread::sleep(real_time.wait(Instant::now(), dt));
         }
     }
 
@@ -1308,17 +1063,14 @@ impl Offscreen<'_> {
         // the tyres' spray, frame by frame as the window throws it (the camera that matters
         // for its detail: the followed car's, else the player's bus): the puddles and the wet
         // asphalt the renderer draws (none under snow, OMSI_WETNESS as the picture takes it).
-        // A dedicated server's picture (a 64x36 offscreen one) is never looked at: no spray
-        // to throw for every AI car in the rain. Dry dirt and snow as in the window (#1620)
+        // Dry dirt and snow as in the window (#1620)
         let spray_wet = puddles::road_wetness(*wetness, weather.snow);
         let snowing = weather.snow || weather.snow_on_road || precip_of(weather).0 == 2;
         omsi_sim::particles::set_road_water(
             (!snowing).then(|| puddles::road_water_hook(world, spray_wet)),
         );
-        let server = crate::server::SERVER_MODE.load(std::sync::atomic::Ordering::Relaxed);
         let rain_quality = world.settings.rain_quality();
         let work = steps::offscreen_spray_work(
-            server,
             settings.tyre_dust,
             snowing,
             spray_wet,
@@ -1437,59 +1189,5 @@ impl Offscreen<'_> {
             }
         }
         Ok(())
-    }
-}
-
-/// The server's AI traffic for its admins' operations (`omsi_lan::admin::world`), its look
-/// brought up to date after cars were taken off the road.
-struct AdminTraffic<'a, F: FnMut(&mut crate::traffic::Traffic)>(&'a mut crate::traffic::Traffic, F);
-
-impl<F: FnMut(&mut crate::traffic::Traffic)> omsi_lan::admin::world::ServerTraffic
-    for AdminTraffic<'_, F>
-{
-    fn set_density(&mut self, n: usize) {
-        self.0.target = n;
-    }
-    fn clear_cars(&mut self) -> usize {
-        let ids: Vec<u64> = self
-            .0
-            .cars
-            .iter()
-            .filter(|c| !c.is_bus())
-            .map(|c| c.id)
-            .collect();
-        for id in &ids {
-            self.0.remove_car(*id);
-        }
-        (self.1)(self.0);
-        ids.len()
-    }
-}
-
-fn follow_server_clock(day_time: f64, want: f64) -> (f64, Option<f64>) {
-    let jump = want - day_time;
-    (want, (jump.abs() >= 120.0).then_some(jump))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::follow_server_clock;
-
-    #[test]
-    fn the_traffic_follows_the_servers_clock_and_a_jump_restarts_the_timetable() {
-        assert_eq!(follow_server_clock(54_000.0, 54_000.5), (54_000.5, None));
-        assert_eq!(follow_server_clock(54_000.0, 54_119.0), (54_119.0, None));
-        let (t, jump) = follow_server_clock(54_000.0, 94_560.0);
-        assert_eq!(
-            (t, jump),
-            (94_560.0, Some(40_560.0)),
-            "15:00 set to 02:16 the next day"
-        );
-        let (t, jump) = follow_server_clock(54_000.0 + 3_600.0, 54_000.0 + 7_200.0);
-        assert_eq!(
-            (t, jump),
-            (61_200.0, Some(3_600.0)),
-            "an hour at x2 caught up"
-        );
     }
 }

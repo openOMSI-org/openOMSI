@@ -165,6 +165,12 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("1500", "1500 m"),
             ("3000", "3000 m"),
         ],
+        "object_complexity" => vec![
+            ("3", "All"),
+            ("2", "Normal"),
+            ("1", "Fewer (faster)"),
+            ("0", "Few (fastest)"),
+        ],
         "min_obj_size" => vec![
             ("0.005", "All"),
             ("0.013", "Normal"),

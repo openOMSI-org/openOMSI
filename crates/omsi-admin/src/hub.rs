@@ -18,6 +18,8 @@ use std::time::{Duration, Instant};
 const QUEUE: usize = 64;
 /// Records kept.
 const RECORDS: usize = 200;
+/// Chat lines kept, in memory only.
+const CHAT: usize = 300;
 /// A request the loop has not come to in this long is refused (the server was stuck).
 const STALE: Duration = Duration::from_secs(30);
 
@@ -153,6 +155,12 @@ pub struct ServerState {
     pub version: String,
     pub players: usize,
     pub max_players: usize,
+    /// Completed simulation ticks per wall-clock second; None while warming up.
+    pub tps: Option<f64>,
+    /// Configured simulation tick frequency (not the number measured).
+    pub target_tps: f64,
+    /// Opt-in CPU-stage timing report; never includes player or network identifiers.
+    pub profiler: Option<crate::profiler::ProfileReport>,
     /// `HH:MM` and seconds of the day.
     pub time: String,
     pub clock: f64,
@@ -191,6 +199,19 @@ pub struct BanView {
     pub scope: String,
 }
 
+/// A line of the session's chat, for the panels.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ChatLine {
+    /// Counted up from 1 for this server run (`after=` of the chat).
+    pub seq: u64,
+    /// Seconds since 1970.
+    pub at: u64,
+    /// Who wrote it (None: the server itself).
+    pub id: Option<u32>,
+    pub name: String,
+    pub text: String,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
     pub server: ServerState,
@@ -201,12 +222,46 @@ pub struct Snapshot {
     pub at: Option<Instant>,
 }
 
+/// A bounded request from the authenticated admin panel; consumed by the server loop.
+#[derive(Debug, Clone, Copy)]
+pub enum ProfileAction {
+    Start,
+    Stop,
+    Reset,
+}
+
+impl ProfileAction {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "start" => Some(Self::Start),
+            "stop" => Some(Self::Stop),
+            "reset" => Some(Self::Reset),
+            _ => None,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Start => "start",
+            Self::Stop => "stop",
+            Self::Reset => "reset",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ProfileRequest {
+    pub actor: Actor,
+    pub action: ProfileAction,
+}
+
 pub struct Hub {
+    profile_queue: Mutex<VecDeque<ProfileRequest>>,
     auth: Mutex<Auth>,
     audit: Mutex<Audit>,
     snapshot: Mutex<Arc<Snapshot>>,
     queue: Mutex<VecDeque<Job>>,
     records: Mutex<VecDeque<OpRecord>>,
+    chat: Mutex<VecDeque<ChatLine>>,
     next: AtomicU64,
 }
 
@@ -217,13 +272,51 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 impl Hub {
     pub fn new(auth: Auth, audit: Audit) -> Hub {
         Hub {
+            profile_queue: Mutex::new(VecDeque::new()),
             auth: Mutex::new(auth),
             audit: Mutex::new(audit),
             snapshot: Mutex::new(Arc::new(Snapshot::default())),
             queue: Mutex::new(VecDeque::new()),
             records: Mutex::new(VecDeque::new()),
+            chat: Mutex::new(VecDeque::new()),
             next: AtomicU64::new(1),
         }
+    }
+
+    /// Queue a command without allowing HTTP threads to mutate simulation state.
+    /// Only the server owner/admin may profile a live instance.
+    pub fn submit_profile(&self, actor: Actor, action: ProfileAction) -> Result<(), String> {
+        if actor.role != Role::Admin {
+            self.note(
+                &actor.label,
+                Some(actor.role),
+                "profiler",
+                "refused",
+                "admin only",
+            );
+            return Err("only an administrator may control profiling".into());
+        }
+        let mut queue = lock(&self.profile_queue);
+        if queue.len() >= 16 {
+            return Err("profiler command queue is full".into());
+        }
+        queue.push_back(ProfileRequest {
+            actor: actor.clone(),
+            action,
+        });
+        drop(queue);
+        self.note(
+            &actor.label,
+            Some(actor.role),
+            "profiler",
+            "queued",
+            action.name(),
+        );
+        Ok(())
+    }
+
+    pub fn take_profiles(&self) -> Vec<ProfileRequest> {
+        lock(&self.profile_queue).drain(..).collect()
     }
 
     pub fn auth(&self) -> MutexGuard<'_, Auth> {
@@ -376,6 +469,27 @@ impl Hub {
         );
     }
 
+    /// The word of a player's game on the operation `op` it was sent: the oldest one still
+    /// waiting for it (the answers come in order; a game that never answers is not waited
+    /// for longer than `STALE`). Without one, nothing is kept: a player cannot fill the log.
+    pub fn answered(&self, player: &str, target: Target, op: &str, outcome: &Outcome) {
+        let now = crate::unix_now();
+        let mut records = lock(&self.records);
+        let Some(r) = records.iter_mut().find(|r| {
+            r.op == op
+                && r.target == Some(target)
+                && r.status == Status::Pending
+                && now.saturating_sub(r.at) <= STALE.as_secs()
+        }) else {
+            return;
+        };
+        r.status = outcome.status;
+        r.message = crate::op::clean(&outcome.message, 200);
+        let detail = format!("{}: {}", r.summary, r.message);
+        drop(records);
+        self.note(player, None, op, outcome.status.name(), &detail);
+    }
+
     pub fn record(&self, id: u64) -> Option<OpRecord> {
         lock(&self.records).iter().find(|r| r.id == id).cloned()
     }
@@ -400,6 +514,28 @@ impl Hub {
             .collect()
     }
 
+    /// A chat line said in the session (the loop, as it comes to it).
+    pub fn chat(&self, id: Option<u32>, name: &str, text: &str) {
+        let mut v = lock(&self.chat);
+        if v.len() >= CHAT {
+            v.pop_front();
+        }
+        let seq = v.back().map_or(1, |l| l.seq + 1);
+        v.push_back(ChatLine {
+            seq,
+            at: crate::unix_now(),
+            id,
+            name: crate::op::clean(name, 64),
+            text: crate::op::clean(text, 400),
+        });
+    }
+
+    /// The chat lines after `seq`, oldest first.
+    pub fn chat_since(&self, seq: u64) -> Vec<ChatLine> {
+        let v = lock(&self.chat);
+        v.iter().filter(|l| l.seq > seq).cloned().collect()
+    }
+
     pub fn publish(&self, snap: Snapshot) {
         *lock(&self.snapshot) = Arc::new(snap);
     }
@@ -412,6 +548,7 @@ impl Hub {
 fn perm_name(p: Perm) -> &'static str {
     match p {
         Perm::View => "view",
+        Perm::Dispatch => "dispatch",
         Perm::Moderate => "moderate",
         Perm::World => "world",
     }
@@ -429,11 +566,30 @@ mod tests {
                 Passwords {
                     admin: "admin-secret".into(),
                     moderator: "mod-secret".into(),
+                    dispatcher: String::new(),
                 },
                 AuthCfg::default(),
             ),
             Audit::new(None, 0),
         )
+    }
+
+    #[test]
+    fn profiler_commands_require_admin_and_are_bounded() {
+        let hub = hub();
+        assert!(
+            hub.submit_profile(actor(Role::Moderator), ProfileAction::Start)
+                .is_err()
+        );
+        assert!(hub.take_profiles().is_empty());
+        assert!(
+            hub.submit_profile(actor(Role::Admin), ProfileAction::Start)
+                .is_ok()
+        );
+        let pending = hub.take_profiles();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].action.name(), "start");
+        assert!(hub.take_profiles().is_empty());
     }
 
     fn actor(role: Role) -> Actor {
@@ -446,6 +602,21 @@ mod tests {
 
     /// The role decides, whatever the panel showed: a moderator's world operation is refused
     /// and noted, and never reaches the loop.
+    #[test]
+    fn the_chat_is_kept_for_the_panels_and_only_so_much_of_it() {
+        let h = hub();
+        for n in 0..CHAT + 5 {
+            h.chat(Some(3), "Ana\n", &format!("line {n}"));
+        }
+        h.chat(None, "Server", "hello");
+        let all = h.chat_since(0);
+        assert_eq!(all.len(), CHAT);
+        assert_eq!((all[0].seq, all[0].name.as_str()), (7, "Ana"));
+        let last = h.chat_since(CHAT as u64 + 5);
+        assert_eq!(last.len(), 1);
+        assert_eq!((last[0].id, last[0].text.as_str()), (None, "hello"));
+    }
+
     #[test]
     fn a_request_needs_its_permission() {
         let h = hub();

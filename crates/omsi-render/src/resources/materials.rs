@@ -969,7 +969,9 @@ impl Renderer {
         let no_z_write = extra.no_z_write || screen_no_z_write;
         // a mirror's glass shows a picture this renderer drew (`add_render_texture`): the
         // enhanced shader must not brighten it as it does a display (see enhanced.wgsl)
+        // (a bus's own navigator is drawn by the game as well, but it is a screen)
         let mirror = unlit
+            && !extra.screen
             && texture
                 .and_then(|t| scene.textures.get(t))
                 .is_some_and(|t| {

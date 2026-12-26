@@ -18,6 +18,7 @@ pub(crate) use mouse::ClickTarget;
 mod part_sounds;
 mod picking;
 mod rp_speed_limit;
+mod switches;
 
 pub(crate) use cameras::*;
 pub(crate) use doors::*;
@@ -249,6 +250,8 @@ pub(crate) struct Player {
     /// Releases held until the next real frame, so the frame script runs with a positive
     /// `Timegap` before the `_off` clears the flag (#3800, #3905).
     pub(crate) queued_trigger_releases: Vec<QueuedTriggerRelease>,
+    /// The kneeling button the quick menu holds down, and for how many seconds more.
+    pub(crate) kneel_held: Option<(String, f32)>,
     /// A flash press ignored because the high beam was already on: its release must not
     /// undo the bus's own high beam (#2184).
     pub(crate) high_beam_flash_skipped: bool,
@@ -258,7 +261,7 @@ pub(crate) struct Player {
     /// Bound to the rails (see `rail_drive`), and where on them once it is placed.
     pub(crate) rail_bound: bool,
     pub(crate) rail: Option<crate::rail_drive::RailDrive>,
-    pub(crate) rail_placed_z: f64,
+    pub(crate) rail_place: crate::rail_drive::Place,
     /// The driver camera chosen before the timetable or ticket desk camera took over.
     pub(crate) cam_before_special: Option<usize>,
     /// The actions a key started, by its scan code: its release lets go of the same ones,
@@ -839,7 +842,7 @@ impl Player {
     }
 
     /// How many of the model's `[interiorlight]` lamps are lit now.
-    fn saloon_lamps_lit(&self) -> usize {
+    pub(crate) fn saloon_lamps_lit(&self) -> usize {
         self.vehicle
             .ty
             .model
@@ -1443,22 +1446,7 @@ impl Player {
         );
         self.vehicle.update_with_physical_wheel(dt, wheel);
         self.settle_click();
-        // The frame has now seen any flag a key pressed this frame set, with a real Timegap.
-        self.pending_trigger_frames.clear();
-        for release in std::mem::take(&mut self.queued_trigger_releases) {
-            match release {
-                QueuedTriggerRelease::Action(name) => {
-                    self.action(&name, false);
-                }
-                QueuedTriggerRelease::Door(names) => {
-                    for name in names {
-                        self.fire_queued_trigger_off(&name);
-                    }
-                }
-                QueuedTriggerRelease::Engine(a) => self.fire_queued_trigger_off(a.name()),
-                QueuedTriggerRelease::HighBeamFlash => self.high_beam_flash(false),
-            };
-        }
+        self.let_go_after_frame(dt);
         if let Some(keep) = kept_indicator(
             self.blinker_cancel,
             lever,

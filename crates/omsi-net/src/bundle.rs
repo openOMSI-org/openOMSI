@@ -1,14 +1,17 @@
 //! Several datagrams for one player in one. A host passes on what each player sends to all the
 //! others: with a datagram of its own for each, 64 players' states were 80 000 system calls a
 //! second, more than the host's step has time for, and each cost the wire 53 bytes (IP, UDP,
-//! encryption) around a state of 60. Host to client only, inside the encryption:
+//! encryption) around a state of 60. Host to client only, to the games whose hello says
+//! `BUNDLE_V1` (the others get each datagram on its own), inside the encryption:
 //!
 //! ```text
 //! 0xE9 (<length, 2 bytes LE> <datagram>)*
 //! ```
 
-use super::{LanSession, Peer, interest, session_sync, voice_net};
+use super::*;
 
+/// The hello's word for a game that reads bundles.
+pub const BUNDLE_V1: &str = "bundle-v1";
 pub const MAGIC: u8 = 0xE9;
 /// What a bundle may weigh: encrypted, it passes where 1280 bytes do (IPv6's least, a VPN's).
 pub const ROOM: usize = 1200;
@@ -53,13 +56,13 @@ pub fn datagrams(bundle: &[u8]) -> impl Iterator<Item = &[u8]> {
 
 impl LanSession {
     /// Host: `data`, which the player `from` sent, for each of the others that `wanted` says
-    /// yes to (the player, and whether it is far from `from`: `interest`). It leaves with the
+    /// yes to (the player, and how far it is from `from`: `interest`). It leaves with the
     /// bundles of this `receive` (`flush_relays`), in the order it came.
-    pub(super) fn relay(&mut self, data: &[u8], from: u32, wanted: impl Fn(&Peer, bool) -> bool) {
+    pub(super) fn relay(&mut self, data: &[u8], from: u32, wanted: impl Fn(&Peer, f64) -> bool) {
         let at = |p: &Peer| voice_net::place_of(&p.pose);
         let sender = self.peers.get(&from).and_then(at);
         self.bundle(data, |id, peer| {
-            id != from && wanted(peer, interest::far(sender, at(peer)))
+            id != from && wanted(peer, interest::apart(sender, at(peer)))
         });
     }
 
@@ -70,50 +73,78 @@ impl LanSession {
 
     fn bundle(&mut self, data: &[u8], wanted: impl Fn(u32, &Peer) -> bool) {
         let bound = session_sync::session_bound(data);
-        let plain = self.keyless();
-        let Self {
-            peers,
-            socket,
-            secure,
-            sent,
-            ..
-        } = self;
-        let secure = secure.get_mut();
+        let (peers, mut out) = self.outgoing();
         for (id, peer) in peers.iter_mut() {
             let Some(to) = peer.addr.filter(|_| wanted(*id, peer)) else {
                 continue;
             };
             let framed = [&[0xEA][..], &peer.secret[..], data];
             let parts = if bound { &framed[..] } else { &framed[2..] };
-            if push(&mut peer.outbox, parts) {
+            if peer.bundles && push(&mut peer.outbox, parts) {
                 continue;
             }
             if !peer.outbox.is_empty() {
-                session_sync::post(socket, secure, sent, plain, wire(&peer.outbox), to);
+                out.send(wire(&peer.outbox), to);
                 peer.outbox.clear();
             }
             // (larger than a bundle: alone, as it always went)
-            if !push(&mut peer.outbox, parts) {
-                session_sync::post(socket, secure, sent, plain, &parts.concat(), to);
+            if !peer.bundles || !push(&mut peer.outbox, parts) {
+                out.send(&parts.concat(), to);
             }
         }
     }
 
     pub(super) fn flush_relays(&mut self) {
-        let plain = self.keyless();
-        let Self {
-            peers,
-            socket,
-            secure,
-            sent,
-            ..
-        } = self;
-        let secure = secure.get_mut();
+        let (peers, mut out) = self.outgoing();
         for peer in peers.values_mut() {
             if let (Some(to), false) = (peer.addr, peer.outbox.is_empty()) {
-                session_sync::post(socket, secure, sent, plain, wire(&peer.outbox), to);
+                out.send(wire(&peer.outbox), to);
                 peer.outbox.clear();
             }
+        }
+    }
+
+    /// The players, and what sends to them while they are borrowed.
+    fn outgoing(&mut self) -> (&mut HashMap<u32, Peer>, Outgoing<'_>) {
+        let plain = self.keyless();
+        let out = Outgoing {
+            socket: &self.socket,
+            secure: self.secure.get_mut(),
+            sent: &self.sent,
+            stats: self.stats.get_mut(),
+            plain,
+        };
+        (&mut self.peers, out)
+    }
+
+    /// Whether to ask the host for bundles (on unless OMSI_NO_STATE_BATCH; before joining:
+    /// the hello asks).
+    pub fn set_reads_batches(&mut self, on: bool) {
+        self.reads_batches = on;
+    }
+
+    /// The other players' states taken in since the session began.
+    pub fn states_in(&self) -> u64 {
+        self.states_in
+    }
+}
+
+struct Outgoing<'a> {
+    socket: &'a UdpSocket,
+    secure: &'a mut secure::Secure,
+    sent: &'a Cell<u64>,
+    stats: &'a mut traffic_stats::TrafficStats,
+    plain: bool,
+}
+
+impl Outgoing<'_> {
+    fn send(&mut self, data: &[u8], to: SocketAddr) {
+        let bytes = session_sync::post(self.socket, self.secure, self.sent, self.plain, data, to);
+        if bytes > 0 {
+            // (by its kind, without the secret in front)
+            let framed = data[0] == 0xEA && data.len() > 17;
+            self.stats
+                .count_sent(if framed { &data[17..] } else { data }, bytes);
         }
     }
 }

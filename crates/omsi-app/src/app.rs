@@ -718,6 +718,7 @@ impl App {
         }
         let renderer = self.renderer.take().expect("renderer");
         let mut scene = renderer.new_scene();
+        applog::log_phone_memory("as the map starts to load", &renderer, &scene);
         self.session.envir = omsi_content::Envir::load(&self.args.root.join("envir.cfg")).ok();
         // the weather cycle: a first weather that suits the month, the others after it
         if crate::weather_cycle::is_cycle(self.args.weather.as_deref()) {
@@ -766,8 +767,8 @@ impl App {
                         .args
                         .view_distance
                         .or_else(settings::view_distance)
-                        .unwrap_or(1200.0)
-                        .max(omsi_map::tile_size());
+                        .unwrap_or(tiles::DEFAULT_VIEW_DISTANCE)
+                        .clamp(omsi_map::tile_size(), tiles::MAX_VIEW_DISTANCE);
                     w.set_fast_texture_loads(true);
                     let video = video_memory_limit(&self.settings);
                     let textures = texture_budget(video);
@@ -785,7 +786,7 @@ impl App {
                         w.clone(),
                         &start_centers(&self.args, &cam, Some(&w)),
                         distance,
-                        700.0,
+                        self.settings.force_minimum_loading,
                         crate::release_free_memory,
                     ));
                     self.world = Some(w);
@@ -869,6 +870,7 @@ impl App {
                 self.started.elapsed().as_secs_f64(),
                 w.loaded_tiles().len()
             );
+            applog::log_phone_memory("with the map loaded", &renderer, &scene);
             self.begin_session_setup(event_loop, SessionEntry::Streamed(w, cam), renderer, scene);
             return false;
         };
@@ -1210,9 +1212,28 @@ pub(crate) fn streaming(cx: StreamingCx) {
         Some(Instant::now() + std::time::Duration::from_millis(2)),
     );
     r.trim_targets_for_budget(scene, w.video_memory_limit_bytes());
+    w.set_camera_view(cx.view.camera.as_ref().map(|c| {
+        let yaw = (c.yaw as f64).to_radians();
+        ((yaw.sin(), yaw.cos()), c.fov_deg)
+    }));
     w.update_texture_budget(r, scene, &centers, false);
     if centers.is_empty() {
         return;
+    }
+    {
+        let strain = omsi_scene::card_strain(
+            video_memory_limit(&cx.common.settings),
+            r.gpu_memory(scene),
+        );
+        if cx.gfx.gfx.window_hidden {
+            streamer.pause_pressure();
+        } else {
+            let limit = cx.common.settings.max_fps;
+            streamer.note_pressure(
+                strain,
+                (1..1000).contains(&limit).then_some(limit as f32),
+            );
+        }
     }
     let changed = streamer.update(
         r,

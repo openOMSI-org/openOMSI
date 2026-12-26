@@ -18,6 +18,8 @@ One App ID covers iPhone, iPad and Mac. The app is free and holds no game conten
 
 The app's Documents folder is the content folder. The Files app shows it as **openOMSI**. On first start the launcher walks you through these ways:
 
+**Video:** [Install OMSI 2 on iPhone and iPad](https://youtu.be/VZTSd5qt8XM) (2:09).
+
 **From a Mac**
 
 1. Connect the iPhone or iPad to the Mac with a cable.
@@ -64,6 +66,18 @@ The Drive page has the **Map**, **Bus**, **Duty**, **Time and weather** and **On
 - lines, tours, trips and start places, beside the route map
 - time and date, set by steps
 - weather
+
+**With a gamepad (iPhone and iPad).** The launcher works without touching the screen:
+
+| Button | What it does |
+|---|---|
+| D-pad, left stick | move a white ring from control to control; left and right change a slider |
+| A | press the control with the ring |
+| B | go back: close a sheet, leave a page of More |
+| LB / RB | previous / next page |
+| Menu / Options | start the drive |
+
+Touching the screen puts the ring away; the next press on the gamepad brings it back. Typing a text, moving on the maps, opening a mod's list of files and the system's own windows (Files, for example) still take a finger or a keyboard.
 
 ## Playing
 

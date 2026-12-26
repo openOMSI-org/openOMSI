@@ -4,6 +4,7 @@ use super::*;
 #[path = "texture_budget.rs"]
 mod texture_budget;
 pub(super) use texture_budget::BudgetMemo;
+pub use texture_budget::card_strain;
 use texture_budget::*;
 
 #[cfg(test)]
@@ -168,11 +169,14 @@ impl World {
             })
             .collect();
         let mut n = 0;
+        let mut tiles = hashbrown::HashSet::new();
         for k in keys {
-            if self.depart_parked(renderer, scene, k).is_some() {
+            if let Some(p) = self.depart_parked(renderer, scene, k) {
                 n += 1;
+                tiles.insert(p.tile);
             }
         }
+        self.tell_parked(&tiles);
         n
     }
 
@@ -1205,6 +1209,7 @@ impl World {
         centers: &[DVec3],
         force: bool,
     ) -> usize {
+        self.tend_far_textures(renderer, scene, centers);
         self.texture_budget_pass(
             renderer,
             scene,
@@ -1237,7 +1242,6 @@ impl World {
         centers: &[DVec3],
         pass: BudgetPass,
     ) -> usize {
-        const NEAR: f64 = 150.0;
         const RESTORE: f64 = 400.0;
         const MIN_SIDE: u32 = 64;
         // (from `NEAR` on, 256 pixels are as sharp on a house as the full picture)
@@ -1254,6 +1258,9 @@ impl World {
         // (no texture budget of their own: the card's alone bounds them)
         let limit = if limit == 0 { u64::MAX / 4 } else { limit };
         let mut memo = self.budget_checked.lock();
+        if memo.near_left && self.gpu.lock().wants_restore.is_empty() {
+            (memo.near_left, memo.resume) = (false, true);
+        }
         {
             let since = memo
                 .checked
@@ -1414,6 +1421,8 @@ impl World {
         let (near_restores, blocked) =
             queue_near_restores(&mut gpu, &pending, &entries, NEAR, rooms, t0);
         restoring += near_restores;
+        // (somebody put down among houses held back until then sees them all at once)
+        memo.near_left = near_restores >= NEAR_RESTORES;
         let near_vehicles = if whole && (usage > limit || !gpu.vehicle_restores.is_empty()) {
             scene.textures_within(centers, NEAR)
         } else {
@@ -1547,13 +1556,19 @@ impl World {
                 if (*d > RESTORE && !whole) || restoring >= 16 {
                     break;
                 }
-                if pending.contains(p) || gpu.wants_restore.contains(p) {
+                // (one held back for its distance has nothing to come back for until it is due)
+                let whole_or_held =
+                    |e: &TexEntry| e.dropped == 0 || matches!(e.far, FarHold::Held(_));
+                if gpu.textures.get(p).is_none_or(whole_or_held)
+                    || pending.contains(p)
+                    || gpu.wants_restore.contains(p)
+                {
                     continue;
                 }
                 let Some(e) = gpu.textures.get_mut(p) else {
                     continue;
                 };
-                if e.dropped == 0 || e.tries.parked() || e.retry_after.is_some_and(|t| t > t0) {
+                if e.tries.parked() || e.retry_after.is_some_and(|t| t > t0) {
                     continue;
                 }
                 let needed = texture_restore_cost(e);

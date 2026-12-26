@@ -207,6 +207,10 @@ struct DateChooser: View {
             .tint(Theme.accent)
             .padding(12)
             .frame(minWidth: 300)
+            .padTarget(PadActions(adjust: { days, _ in
+                guard let d = f.date(from: store.choice.date) else { return }
+                store.act("date", ["date": f.string(from: d.addingTimeInterval(days * 86400))])
+            }))
     }
 }
 
@@ -217,6 +221,7 @@ extension View {
             .foregroundStyle(Theme.text)
             .tint(Theme.accent)
             .preferredColorScheme(.dark)
+            .padSheet()
     }
 }
 

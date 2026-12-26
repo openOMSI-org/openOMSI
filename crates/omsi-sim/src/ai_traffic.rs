@@ -22,6 +22,7 @@ mod body_tests;
 pub mod bus_service;
 #[cfg(test)]
 mod closing_tests;
+pub mod consist;
 pub mod control;
 pub mod deadlock;
 pub mod density;
@@ -33,6 +34,8 @@ mod emergency_tests;
 pub mod fixed_step;
 #[cfg(test)]
 mod follow_tests;
+#[cfg(test)]
+mod followed_tests;
 pub mod foot_grid;
 #[cfg(test)]
 mod give_way_tests;
@@ -273,6 +276,11 @@ pub struct TrafficSim {
     pub player_density_curve: Vec<(f32, f32)>,
     /// The options' `[AIUnschedFactor]`: the share of the random traffic.
     pub unsched_factor: f32,
+    /// The `ai_varied_days` setting: `mood` and `wet` weigh on the random traffic.
+    pub varied_days: bool,
+    pub mood: crate::day_mood::DayMood,
+    /// Rain or snow is falling (set by the app).
+    pub wet: bool,
     /// The options' `[AIMaxCountScheduled]` (0 = no limit).
     pub max_scheduled: u32,
     /// Where an early timetable bus waits for its departure: the `ai_wait_timed_stops_only`
@@ -298,6 +306,10 @@ pub struct TrafficSim {
     pub no_timetable_buses: bool,
     /// Where the player looks from (set every frame).
     pub viewer: Option<Viewer>,
+    /// The car the player is in, standing or seated (set every frame).
+    pub aboard: Option<u64>,
+    /// A bus the player gave has come to a halt where its road ends: for the message.
+    pub road_ended: Option<u64>,
     /// Buildings that hide what is behind them (the player's collision world).
     pub occluders: Option<Arc<crate::collision::CollisionWorld>>,
     /// Pedestrians on the footpaths: (lane, distance along it), for giving way at crossings
@@ -423,8 +435,6 @@ pub struct TrafficSim {
     /// LAN play: where the other players look from (host): what they could see, the
     /// population may not be seen doing either (see `TrafficSim::unseen`).
     pub lan_eyes: Vec<Viewer>,
-    /// A dedicated server's traffic lives only this near a player (m; None: everywhere).
-    pub live_within: Option<f64>,
     /// Cars the last `tick` took off the road (their ids): their sounds and pictures are
     /// for the game to let go (see omsi-app's `Traffic::tick`).
     pub retired: Vec<u64>,
@@ -453,9 +463,6 @@ pub struct TrafficSim {
     pub scripts_due: bool,
     /// The step running now runs the scripts (see `scripts_due`).
     pub step_scripts: bool,
-    /// The scripts run at most this often (s; 0: every frame), with the time since.
-    pub scripts_every: f32,
-    scripts_waited: f32,
     /// How far this frame's picture is from the step before the last to the last (0..1).
     pub frame_alpha: f32,
     /// Every car's parts as they stood before the last step, by id (see `fixed_step`).

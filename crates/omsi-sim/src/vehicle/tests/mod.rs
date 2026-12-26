@@ -19,6 +19,7 @@ mod rear_section_moved;
 mod rear_section_wheels;
 mod scripts_acceleration;
 mod scripts_props;
+mod stock_ramp;
 mod trams;
 mod zweiachser;
 

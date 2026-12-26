@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn walker() -> OnFoot {
+pub(crate) fn walker() -> OnFoot {
     OnFoot {
         pos: DVec3::ZERO,
         heading: 0.0,
@@ -395,6 +395,12 @@ fn walker_pose_follows_moving_bus() {
     let local = glam::Vec3::new(0.5, 2.0, 1.0);
 
     let cabin = Arc::new(Cabin {
+        accessible: false,
+        ramp_mode: Default::default(),
+        platform_mesh: None,
+        ramp_trigger: String::new(),
+        ramp_trigger_declared: false,
+        wheelchair_paths: Vec::new(),
         data: Default::default(),
         graph: omsi_sim::crowd::PathGraph::new(vec![local], &[]),
         links: Vec::new(),
@@ -413,6 +419,9 @@ fn walker_pose_follows_moving_bus() {
             switch_var: None,
             taken_var: None,
             group: 0,
+            wheelchair: false,
+            preferential: false,
+            part: 0,
         }],
         parts: Vec::new(),
         groups: 1,
@@ -424,6 +433,9 @@ fn walker_pose_follows_moving_bus() {
         money_point: None,
         money_var: None,
         change_point: None,
+        access_signals: Default::default(),
+        access_entry: None,
+        access_exit: None,
     });
 
     let mut people = PeopleSim::new(std::path::Path::new("/nonexistent"), 0);
@@ -448,6 +460,10 @@ fn walker_pose_follows_moving_bus() {
         takes: Takes::Nobody,
         next_stop: None,
         places_off: Vec::new(),
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         served: None,
         route: None,
     });
@@ -491,6 +507,12 @@ fn walker_pose_follows_moving_bus() {
     let aboard = pose.aboard.unwrap();
     assert_eq!(aboard.owner, owner);
     assert_eq!(aboard.seat, None);
+
+    // Standing in a traffic bus: the others leave the figure out.
+    app.session.on_foot.as_mut().unwrap().inside = Some((BusId::Ai(42), local));
+    let pose = app.walker_pose().unwrap();
+    assert!(pose.seated && pose.aboard.is_none());
+    app.session.on_foot.as_mut().unwrap().inside = Some((bus, local));
 
     // Without the bus snapshot, keep the original walker position.
     let humans = app.session.humans.as_mut().unwrap();

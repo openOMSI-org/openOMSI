@@ -218,6 +218,10 @@ struct ProfilePage: View {
                     StatTile(icon: "ticket.fill", value: "\(Int(p.rating_tickets)) %", label: "ticket selling")
                     StatTile(icon: "gamecontroller.fill", value: "\(p.sessions.count)", label: "runs")
                 }
+                if !p.trips.isEmpty {
+                    trips("Best mark per line and tour", p.records.prefix(20))
+                    trips("Marks of the last trips", p.trips.prefix(20))
+                }
                 runs(p.sessions)
             } else {
                 Card { EmptyState(icon: "person.fill", title: "No driver yet", text: "Create a driver to start a personnel file.") }
@@ -233,7 +237,7 @@ struct ProfilePage: View {
                     SelectField(options: store.snapshot.profiles.map { (value: $0, label: $0) }, selection: store.snapshot.config.profile, onChange: { store.act("profile", ["name": $0]) }, placeholder: "Choose a driver")
                     Button { confirmDelete = true } label: { Image(systemName: "trash") }.buttonStyle(.destructive).help("Delete this driver")
                         .disabled(store.snapshot.config.profile.isEmpty)
-                        .confirmationDialog("Delete this driver?", isPresented: $confirmDelete) {
+                        .confirm("Delete this driver?", isPresented: $confirmDelete) {
                             Button("Delete", role: .destructive) { store.act("profile_delete", ["name": store.snapshot.config.profile]) }
                         } message: {
                             Text(tr("The personnel file of {name} is deleted with all its figures.", ["name": store.snapshot.config.profile]))
@@ -253,6 +257,28 @@ struct ProfilePage: View {
         guard !newName.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         store.act("profile_create", ["name": newName, "sex": sex])
         newName = ""
+    }
+
+    private func trips(_ title: LocalizedStringKey, _ trips: ArraySlice<Trip>) -> some View {
+        Card(title) {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(trips.indices, id: \.self) { i in
+                    let t = trips[i]
+                    HStack(spacing: 10) {
+                        LineBadge(line: t.line)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("/ \(t.tour)  \(t.terminus)").font(.inter(14, .medium)).lineLimit(1)
+                            Text("\(ago(t.time)) - \(t.bus.stem) - \(mapName(t.map))").font(.inter(12.5)).foregroundStyle(Theme.muted).lineLimit(1)
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("\(Int(t.total.rounded()))").font(.inter(16, .bold)).monospacedDigit()
+                            Text(LocalizedStringKey(t.grade)).font(.inter(12.5)).foregroundStyle(Theme.muted).lineLimit(1)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private func runs(_ sessions: [Session]) -> some View {
@@ -414,9 +440,9 @@ struct GamesPage: View {
                 try? await Task.sleep(for: .seconds(2))
             }
         }
-        .confirmationDialog("Stop this game?", isPresented: Binding(get: { stopPid != nil }, set: { if !$0 { stopPid = nil } })) {
-            Button("Stop", role: .destructive) { if let p = stopPid { store.act("stop", ["pid": p]) }; stopPid = nil }
-        } message: {
+        .confirm("Stop this game?", item: $stopPid) { p in
+            Button("Stop", role: .destructive) { store.act("stop", ["pid": p]) }
+        } message: { _ in
             Text("The game ends as if Escape and Quit were chosen; an unsaved session is lost.")
         }
     }
@@ -480,7 +506,7 @@ struct ModsPage: View {
         .onAppear { store.act("mods") }
         .onDrop(of: dropTypes, isTargeted: $dropOver, perform: drop)
         .fileImporter(isPresented: $choosingHofs, allowedContentTypes: [UTType(filenameExtension: "hof") ?? .data], allowsMultipleSelection: true, onCompletion: addHofs)
-        .confirmationDialog("Delete this mod?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { m in
+        .confirm("Delete this mod?", item: $removing) { m in
             Button("Delete", role: .destructive) { store.act("mod_remove", ["id": m.id]) }
         } message: { m in
             Text(tr("{name} and its files are deleted from the content folder. Switch it off instead to keep it.", ["name": m.name]))
@@ -806,6 +832,7 @@ struct SetupPage: View {
                     if !store.snapshot.data_dir.isEmpty {
                         Button { NSWorkspace.shared.open(URL(fileURLWithPath: store.snapshot.data_dir)) } label: { Label("Open the settings folder", systemImage: "folder") }.buttonStyle(.secondary)
                     }
+                    Button { store.onboarding = true } label: { Label("Start the setup assistant", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }.buttonStyle(.secondary)
                     #endif
                 }
             }

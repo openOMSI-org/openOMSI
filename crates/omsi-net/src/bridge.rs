@@ -18,6 +18,7 @@
 //! (see docs/SERVER.md) or a VPN is the way there.
 
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, ToSocketAddrs, UdpSocket};
+use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -63,6 +64,8 @@ pub struct Mapping {
 pub struct Bridge {
     pub shared: Arc<Mutex<Shared>>,
     stun: Vec<SocketAddr>,
+    /// The STUN servers' addresses as the name service answers.
+    stun_found: Receiver<SocketAddr>,
     stun_acc: f32,
     txn: [u8; 12],
     /// Addresses being punched towards, until when.
@@ -139,6 +142,26 @@ fn verified(session: u64, msg: &str) -> Option<&str> {
 /// At most this many joining games' addresses are punched towards at a time.
 const MAX_PUNCH: usize = 32;
 
+/// The servers' addresses, one after the other as they are found. Looked up on a thread of
+/// their own: a name service that does not answer held up the game for ten seconds and more.
+fn resolve(servers: &'static [&'static str]) -> Receiver<SocketAddr> {
+    let (found, addresses) = channel();
+    let _ = std::thread::Builder::new()
+        .name("lan stun lookup".into())
+        .spawn(move || {
+            for s in servers {
+                let address = s
+                    .to_socket_addrs()
+                    .ok()
+                    .and_then(|mut a| a.find(SocketAddr::is_ipv4));
+                if address.is_some_and(|a| found.send(a).is_err()) {
+                    return;
+                }
+            }
+        });
+    addresses
+}
+
 /// Whether a datagram belongs to the bridge (a STUN answer or a punch), not the game.
 pub fn is_bridge_packet(data: &[u8]) -> bool {
     data.starts_with(PUNCH)
@@ -180,18 +203,10 @@ impl Bridge {
         if spawned.is_err() {
             return None;
         }
-        // (resolved once; the servers' addresses do not change during a session)
-        let stun: Vec<SocketAddr> = STUN_SERVERS
-            .iter()
-            .filter_map(|s| {
-                s.to_socket_addrs()
-                    .ok()
-                    .and_then(|mut a| a.find(|x| x.is_ipv4()))
-            })
-            .collect();
         Some(Bridge {
             shared,
-            stun,
+            stun: Vec::new(),
+            stun_found: resolve(STUN_SERVERS),
             stun_acc: STUN_EVERY,
             txn: {
                 let r = crate::random_session_id().to_le_bytes();
@@ -209,7 +224,10 @@ impl Bridge {
     /// Every tick of the session: keep the NAT mapping, punch towards the players that asked.
     pub fn tick(&mut self, dt: f32, socket: &UdpSocket) {
         self.stun_acc += dt;
-        if self.stun_acc >= STUN_EVERY {
+        // (one that has only just been found is asked with the others at once)
+        let known = self.stun.len();
+        self.stun.extend(self.stun_found.try_iter());
+        if self.stun_acc >= STUN_EVERY || self.stun.len() > known {
             self.stun_acc = 0.0;
             let mut req = Vec::with_capacity(20);
             req.extend_from_slice(&0x0001u16.to_be_bytes()); // binding request
@@ -853,6 +871,36 @@ fn upnp_remove(m: &Mapping) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_server_found_late_is_asked_at_once() {
+        let (found, stun_found) = channel();
+        let mut bridge = Bridge {
+            shared: Default::default(),
+            stun: Vec::new(),
+            stun_found,
+            stun_acc: STUN_EVERY,
+            txn: [7; 12],
+            punching: Vec::new(),
+            punch_acc: 0.0,
+            stop: Default::default(),
+        };
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let server = UdpSocket::bind("127.0.0.1:0").unwrap();
+        server
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        bridge.tick(0.05, &socket);
+        found.send(server.local_addr().unwrap()).unwrap();
+        bridge.tick(0.05, &socket);
+        let mut asked = [0; 64];
+        assert_eq!(server.recv(&mut asked).unwrap(), 20);
+        assert_eq!(asked[8..20], [7; 12]);
+        // and not at every tick after
+        bridge.tick(0.05, &socket);
+        server.set_nonblocking(true).unwrap();
+        assert!(server.recv(&mut asked).is_err());
+    }
 
     #[test]
     fn stun_answer_is_read() {

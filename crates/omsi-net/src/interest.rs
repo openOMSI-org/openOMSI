@@ -10,12 +10,13 @@
 use super::{Peer, traffic_table};
 use std::time::{Duration, Instant};
 
-/// Players this near each other (m) are passed on everything: as far as each is told of the
-/// host's traffic. Farther apart, one state in `FAR_STATES` (four a second of a moving bus,
-/// for the map and the horizon) and no script variables: their key frames bring them within
-/// seconds to who comes near.
-const NEAR: f64 = traffic_table::server::DEFAULT_RADIUS_IN;
+/// Players farther apart than this (m) are passed on one state in `FAR_STATES` (four a second
+/// of a moving bus, for the map and the horizon).
+pub(super) const NEAR_STATES: f64 = 2_000.0;
 pub(super) const FAR_STATES: u16 = 5;
+/// Farther apart than this (m; as far as each is told of the host's traffic), neither sounds
+/// nor script variables: their key frames bring them within seconds to who comes near.
+pub(super) const NEAR_DETAILS: f64 = traffic_table::server::DEFAULT_RADIUS_IN;
 /// How long a player is taken to hold a long string it acknowledged. Then its fragments are
 /// passed on to it until it acknowledges one again: the first, when it still holds the
 /// string, and if it lost it (its owner out of its sight for a while) it gets it back.
@@ -23,11 +24,12 @@ const HELD_FOR: Duration = Duration::from_secs(30);
 /// (what a player can make the host remember of it)
 const HELD_MAX: usize = 512;
 
-/// Are players at `a` and `b` far from each other? Not when one of them is nowhere (still
-/// loading, or a server without a bus of its own).
-pub(super) fn far(a: Option<[f64; 3]>, b: Option<[f64; 3]>) -> bool {
-    a.zip(b)
-        .is_some_and(|(a, b)| (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>() > NEAR * NEAR)
+/// How far apart players at `a` and `b` are (m): not at all when one of them is nowhere
+/// (still loading, or a server without a bus of its own).
+pub(super) fn apart(a: Option<[f64; 3]>, b: Option<[f64; 3]>) -> f64 {
+    a.zip(b).map_or(0.0, |(a, b)| {
+        (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
+    })
 }
 
 /// A long string as its fragments and acknowledgements name it: its owner's connection, the
@@ -68,12 +70,14 @@ mod tests {
     use crate::Pose;
 
     #[test]
-    fn players_are_far_apart_beyond_the_traffic_range_and_never_from_nowhere() {
+    fn players_are_as_far_apart_as_they_stand_and_never_from_nowhere() {
         let at = |x: f64| Some([x, 0.0, 0.0]);
-        assert!(!far(at(0.0), at(NEAR)));
-        assert!(far(at(0.0), at(NEAR + 1.0)));
-        assert!(far(Some([0.0, 0.0, 0.0]), Some([500.0, 500.0, 0.0])));
-        assert!(!far(None, at(5000.0)) && !far(at(5000.0), None));
+        assert_eq!(apart(at(100.0), at(5100.0)), 5000.0);
+        assert_eq!(apart(Some([0.0; 3]), Some([300.0, 400.0, 0.0])), 500.0);
+        assert_eq!(
+            (apart(None, at(5000.0)), apart(at(5000.0), None)),
+            (0.0, 0.0)
+        );
     }
 
     #[test]

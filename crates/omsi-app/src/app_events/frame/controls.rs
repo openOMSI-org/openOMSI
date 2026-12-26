@@ -95,16 +95,27 @@ impl App {
         ctl.set_editing(
             self.menus.game_menu.is_some() || self.menus.chooser.is_some() || self.photo.is_some(),
         );
-        ctl.pad_answers = report;
+        let menu_open = self.menus.game_menu.is_some() || self.menus.chooser.is_some();
+        let quick =
+            self.menus.game_panels.quick.is_some() && !menu_open && !report && self.photo.is_none();
+        ctl.pad_taken = match (quick, report) {
+            (true, _) => omsi_input::pad_now::QUICK_MENU,
+            (_, true) => omsi_input::pad_now::REPORT,
+            _ => &[],
+        };
         let mut analog = ctl.poll();
         // (a list that waits for a button takes all of them)
-        let menus = (self.menus.game_menu.is_some() || self.menus.chooser.is_some())
+        let menus = menu_open
             && self.photo.is_none()
             && !matches!(
                 self.menus.list_kind,
                 Some(crate::game_lists::ListKind::ControllerCapture(_))
             );
-        self.input.menu_presses = self.input.menu_pad.step(&ctl.pad, menus || report, dt);
+        self.input.menu_presses = if quick {
+            self.input.menu_pad.step_driving(&ctl.pad, dt)
+        } else {
+            self.input.menu_pad.step(&ctl.pad, menus || report, dt)
+        };
         self.input.touch.pad(
             ctl.pad.used(),
             ctl.pad.there && self.settings.touch_hide_with_pad,
@@ -558,6 +569,12 @@ impl App {
             p.axes.red_steer_spd = self.settings.red_steer_spd;
             p.axes.pedal_hold = self.settings.brake_hold;
             p.axes.pedal_speed = self.settings.key_pedal_speed;
+            // (out of the seat the triggers and pedals do not drive the bus left behind)
+            let analog = if self.session.on_foot.is_some() {
+                Default::default()
+            } else {
+                analog
+            };
             p.analog = analog;
             if !p.axes.brake_key && analog.throttle.unwrap_or(0.0).max(p.axes.throttle) > 0.05 {
                 p.axes.brake = 0.0;

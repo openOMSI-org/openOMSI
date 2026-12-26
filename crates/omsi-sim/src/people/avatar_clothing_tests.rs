@@ -42,7 +42,7 @@ impl World for FlatWorld {
     fn bus_stops(&self) -> &[(i64, DVec3, f64, String)] {
         &[]
     }
-    fn waiting_places(&self) -> &[(i64, DVec3, f64, f32)] {
+    fn waiting_places(&self) -> &[crate::world_data::WaitingPlace] {
         &[]
     }
     fn object_positions(&self) -> &crate::world_data::ObjectPlaces {
@@ -90,20 +90,19 @@ fn an_avatar_made_in_the_cold_wears_everyday_clothes() {
 
     // a pedestrian made now dresses for the cold
     let i = p
-        .spawn_dressed(&world, DVec3::ZERO, 0.0, State::Idle, Some(0), true)
+        .spawn_dressed(
+            &world,
+            DVec3::ZERO,
+            0.0,
+            State::Idle,
+            Some(0),
+            Dress::ForWeather(None),
+        )
         .unwrap();
     assert_eq!(p.people[i].variant, weather);
 
     // the avatar, made in the same cold, does not
-    let cmd = AvatarCmd {
-        pos: DVec3::new(100.0, 0.0, 0.0),
-        heading: 0.0,
-        vel: DVec2::ZERO,
-        lift: 0.0,
-        seat: None,
-        floor: None,
-        aboard: None,
-    };
+    let cmd = AvatarCmd::standing(DVec3::new(100.0, 0.0, 0.0), 0.0);
     p.avatar(7, &world, cmd, 0);
     let id = p.avatars[&7];
     let a = p.people.iter().find(|q| q.id == id).unwrap();

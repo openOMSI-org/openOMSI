@@ -55,10 +55,13 @@
 //! TRAF (binary, see `traffic_table`)             host → client: the AI traffic around the
 //!                                                client, as rows of a table
 //! TACK (binary, see `traffic_table::wire`)       client → host: which TRAF datagrams it heard
-//! DESC|p|<id>|<file>                             either way: what a person is
+//! DESC|p|<id>|<file>[|<carries>|<clothes>]       either way: what a person is
 //! WANT|<id>|p<id>,…                              client → host: descriptions lost on the way
 //! CLAIM|<id>|<person>,…                          client → host: waiting people its bus takes
 //! GRANT|<person>,… / DENY|<person>,…             host → client: handed over, or not
+//! PAXRETURN|<id>|<person>,…                      client → host: return granted people never boarded
+//! PAXBOARD|<id>|<person>,…                       client → host: passenger physically entered its bus
+//! PAXACK|<person>,…                              host → client: return accepted (safe to stop retrying)
 //! ```
 //!
 //! `<footprints>` are the vehicles standing near the place a client's bus was put at
@@ -109,12 +112,13 @@ pub mod sounds;
 pub mod var_schema;
 pub mod vars;
 pub mod voice_net;
+mod walker;
 pub use voice_net::{VoiceIn, VoicePolicy};
-mod bundle;
+pub mod bundle;
+pub use walker::{Aboard, Walker};
 mod discovery;
 mod host_ports;
 pub mod hostkey;
-mod interest;
 pub mod official;
 mod player_badge;
 pub mod remote_text;
@@ -163,8 +167,7 @@ pub use wire::{
 /// 19: the AI script context carries 25 system values (a 136-byte header under its own magic,
 /// `ai_context::MAGIC`): a game of 18 would drop the whole context, so it is turned away (#4352).
 /// 20: every datagram of a session is encrypted (`secure`).
-/// 21: the host passes on what the players send in bundles (`bundle`).
-pub const PROTOCOL: u32 = 21;
+pub const PROTOCOL: u32 = 20;
 /// (omsi-plugin's `MULTIPLAYER_PORTS` keeps `omsi.send` off this one and the `PORT_RANGE` after it.)
 pub const DEFAULT_PORT: u16 = 27015;
 /// Ports a host tries after the default one when that is taken (a second session on the
@@ -184,7 +187,8 @@ pub const RECONNECT_TIMEOUT: Duration = Duration::from_secs(60);
 /// A player who joined but has sent no state yet is loading the map: it may stay silent
 /// this long.
 pub const LOAD_TIMEOUT: Duration = Duration::from_secs(120);
-/// A player without a vehicle sends its empty state this often (s), to stay in the session.
+/// A player with no vehicle and not on foot sends its empty state this often (s), to stay in
+/// the session.
 pub const HEARTBEAT: f32 = 1.0;
 /// Seconds between two INFO messages of a player whose info has not changed.
 pub const INFO_EVERY: f32 = 2.0;
@@ -232,11 +236,15 @@ const STRING_ACK_RATE: (f32, f32) = (240.0, 960.0);
 use voice_net::VOICE_RATE;
 const MESSAGE_RATE: (f32, f32) = (10.0, 20.0);
 const CHAT_RATE: (f32, f32) = (1.0, 3.0);
+mod interest;
 mod join_queue;
 mod parked;
+mod pax_protocol;
+use pax_protocol::PAX_ESCROW_V1;
 mod receive;
 mod receive_budget;
 mod receive_world;
+pub mod traffic_stats;
 pub use join_queue::LOADING_ALIVE;
 pub use parked::{FIRST_PARKED_ID, is_parked};
 // ---------------------------------------------------------------------------------------
@@ -854,34 +862,6 @@ pub struct Pose {
     pub collisions: bool,
 }
 
-/// A player on foot: where, facing where, how fast, and whether sitting in some bus.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct Walker {
-    pub x: f64,
-    pub y: f64,
-    pub z: f64,
-    /// Where the body faces (degrees).
-    pub heading: f32,
-    pub speed: f32,
-    /// Which way the walker goes (degrees): not where the body faces when stepping
-    /// sideways or backwards (NaN from an older game: along `heading`).
-    pub course: f32,
-    pub seated: bool,
-    /// Aboard a player's bus: that player's id, the place in its cabin (bus frame, m) and
-    /// the seat taken (the others draw the walker in that bus, not at a world point that
-    /// lags behind it).
-    pub aboard: Option<Aboard>,
-}
-
-/// Where a walker is in a player's bus.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct Aboard {
-    /// The bus's player (the host is 1).
-    pub owner: u32,
-    pub local: [f32; 3],
-    pub seat: Option<u16>,
-}
-
 impl Pose {
     /// Does this pose carry a vehicle (rather than being a player's heartbeat)?
     pub fn has_vehicle(&self) -> bool {
@@ -1284,6 +1264,8 @@ pub struct Peer {
     pub conn: u64,
     /// When the player joined.
     pub joined: Instant,
+    /// The player's game reads bundles (its hello said `bundle::BUNDLE_V1`; host side).
+    bundles: bool,
 }
 
 /// The connections counted (`Peer::conn`, from 1).
@@ -1324,6 +1306,7 @@ impl Peer {
             settled: false,
             conn: CONNECTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1,
             joined: now,
+            bundles: false,
         }
     }
 
@@ -1411,6 +1394,8 @@ pub struct LanSession {
     /// turned away at the door (`REJECT`), with its message. Unlike a lost connection
     /// (`rejected` alone, the game plays on and may `/reconnect`), the game ends on it.
     pub turned_away: Option<String>,
+    /// `turned_away` was taken note of (a phone plays every session in one process).
+    pub turned_away_told: std::sync::atomic::AtomicBool,
     /// What the host said when it let us in (the latest welcome after a reconnect).
     pub welcome: Option<Welcome>,
     /// Counts the welcomes after which the connection was (re)made: the game takes the
@@ -1447,6 +1432,12 @@ pub struct LanSession {
     /// Bytes sent and received so far.
     sent: Cell<u64>,
     pub received: u64,
+    /// The same by kind of message (see `traffic_stats`; logged with OMSI_NET_STATS).
+    stats: RefCell<traffic_stats::TrafficStats>,
+    /// States taken in (each player's newest, wherever they came from).
+    states_in: u64,
+    /// Whether the hello asks the host for bundles (`bundle::BUNDLE_V1`).
+    reads_batches: bool,
     recv_budget_hits: u32,
     recv_budget_last_log: Option<Instant>,
     /// Who left while the host waited (`sleep`): the next `tick` tells.
@@ -1483,8 +1474,16 @@ pub struct LanSession {
     own_place: Option<[f64; 3]>,
     descs: Vec<world::Desc>,
     wants: Vec<(u32, Vec<world::EntityRef>)>,
-    claims: Vec<(u32, Vec<u32>)>,
-    grants: Vec<(Vec<u32>, bool)>,
+    /// (player, people, asks for escrow)
+    claims: Vec<(u32, Vec<u32>, bool)>,
+    /// (people, granted, the host keeps them in escrow)
+    grants: Vec<(Vec<u32>, bool, bool)>,
+    /// Client explicitly returns unboarded grants; host validates peer and escrow.
+    pax_returns: Vec<(u32, Vec<u32>)>,
+    /// Client has physically boarded granted people (release host escrow).
+    pax_boarded: Vec<(u32, Vec<u32>)>,
+    /// Returns the host accepted (client).
+    pax_acks: Vec<u32>,
     world_seq: u16,
     /// People on foot of the clients' own (boarding and leaving their buses), as they send
     /// them up (host): (player, when it came, frame); and their descriptions.
@@ -1591,6 +1590,7 @@ impl LanSession {
             connected: role == Role::Host,
             rejected: None,
             turned_away: None,
+            turned_away_told: Default::default(),
             welcome: None,
             welcomes: 0,
             warnings: Vec::new(),
@@ -1617,6 +1617,9 @@ impl LanSession {
             recv_budget_hits: 0,
             recv_budget_last_log: None,
             gone_asleep: Vec::new(),
+            stats: Default::default(),
+            states_in: 0,
+            reads_batches: !omsi_cfg::flags::OMSI_NO_STATE_BATCH.is_set(),
             world_in: Vec::new(),
             traffic: Default::default(),
             var_sender: vars::VarSender::default(),
@@ -1642,6 +1645,9 @@ impl LanSession {
             wants: Vec::new(),
             claims: Vec::new(),
             grants: Vec::new(),
+            pax_returns: Vec::new(),
+            pax_boarded: Vec::new(),
+            pax_acks: Vec::new(),
             world_seq: 0,
             world_up: Vec::new(),
             descs_up: Vec::new(),
@@ -1844,6 +1850,12 @@ impl LanSession {
     /// Bytes sent so far.
     pub fn sent(&self) -> u64 {
         self.sent.get()
+    }
+
+    /// What was sent and received by kind of message since the last call (see
+    /// `traffic_stats`).
+    pub fn take_traffic_stats(&self) -> traffic_stats::TrafficStats {
+        self.stats.borrow_mut().take()
     }
 
     /// The weather the session runs with.
@@ -2257,32 +2269,6 @@ impl LanSession {
         }
     }
 
-    /// Ask the host for the people waiting at a stop who are about to board our bus
-    /// (client): it answers with `GRANT` for those it hands over (they leave its world and
-    /// become ours) and `DENY` for the others (they boarded another bus meanwhile).
-    pub fn claim(&self, people: &[u32]) {
-        if let (Role::Client, Some(h), true) = (self.role, self.host, self.connected) {
-            for chunk in people.chunks(64) {
-                let ids: Vec<String> = chunk.iter().map(|i| i.to_string()).collect();
-                self.send(
-                    format!("CLAIM|{}|{}", self.my_id, ids.join(",")).as_bytes(),
-                    h,
-                );
-            }
-        }
-    }
-
-    /// Answer a player's claim (host).
-    pub fn answer_claim(&self, id: u32, granted: &[u32], denied: &[u32]) {
-        let Some(to) = self.peer_addr(id) else { return };
-        for (word, list) in [("GRANT", granted), ("DENY", denied)] {
-            for chunk in list.chunks(64).filter(|c| !c.is_empty()) {
-                let ids: Vec<String> = chunk.iter().map(|i| i.to_string()).collect();
-                self.send(format!("{word}|{}", ids.join(",")).as_bytes(), to);
-            }
-        }
-    }
-
     /// World frames that came since the last call, with when they came (client).
     pub fn take_world(&mut self) -> Vec<(Instant, world::WorldFrame)> {
         std::mem::take(&mut self.world_in)
@@ -2296,16 +2282,6 @@ impl LanSession {
     /// Players asking what something is (host).
     pub fn take_wants(&mut self) -> Vec<(u32, Vec<world::EntityRef>)> {
         std::mem::take(&mut self.wants)
-    }
-
-    /// Players claiming waiting passengers (host).
-    pub fn take_claims(&mut self) -> Vec<(u32, Vec<u32>)> {
-        std::mem::take(&mut self.claims)
-    }
-
-    /// The host's answers to our claims: (people, granted) (client).
-    pub fn take_grants(&mut self) -> Vec<(Vec<u32>, bool)> {
-        std::mem::take(&mut self.grants)
     }
 
     /// Bytes of the shared world sent so far (host).
@@ -2375,8 +2351,15 @@ impl LanSession {
             let extended = endpoint.map(|ep| format!("{msg}|badge-v2|{ep}"));
             let hello = extended
                 .as_deref()
-                .filter(|m| m.len() <= MAX_DATAGRAM)
+                .filter(|m| m.len() + 1 + bundle::BUNDLE_V1.len() <= MAX_DATAGRAM)
                 .unwrap_or(&msg);
+            // (last: a host that does not know the word reads the fields before it alone)
+            let bundles = if self.reads_batches {
+                bundle::BUNDLE_V1
+            } else {
+                "-"
+            };
+            let hello = format!("{hello}|{bundles}");
             self.send(hello.as_bytes(), h);
         }
     }
@@ -2515,6 +2498,7 @@ impl LanSession {
             self.send_own(dt, mine);
         }
         self.receive(&mut gone);
+        self.log_traffic_stats();
         self.traffic_flush();
         let peers: Vec<u32> = self.peers.keys().copied().collect();
         self.script_textures.retain_peers(&peers);
@@ -2724,8 +2708,8 @@ impl LanSession {
         } else {
             self.unchanged = 0.0;
         }
-        // a heartbeat without a vehicle, the full rate while anything changes, less when not
-        let interval = if p.flags & FLAG_VEHICLE == 0 {
+        // a heartbeat with nothing to show, the full rate while anything changes, less when not
+        let interval = if p.flags & FLAG_VEHICLE == 0 && p.walker.is_none() {
             self.heartbeat
         } else if self.unchanged > 1.0 {
             1.0 / IDLE_RATE_HZ
@@ -2937,9 +2921,10 @@ impl LanSession {
         }
         peer.history.push_back((now, state.clone()));
         peer.pose.set_state(state);
+        self.states_in += 1;
         if self.role == Role::Host {
-            self.relay(data, id, |_, far| {
-                !far || seq.is_multiple_of(interest::FAR_STATES)
+            self.relay(data, id, |_, apart| {
+                apart <= interest::NEAR_STATES || seq.is_multiple_of(interest::FAR_STATES)
             });
         }
     }
@@ -3337,6 +3322,7 @@ impl LanSession {
             if p.hwid.is_none() {
                 p.hwid = hwid;
             }
+            p.bundles = parts.iter().skip(15).any(|f| *f == bundle::BUNDLE_V1);
         }
         self.send_welcome(
             id,

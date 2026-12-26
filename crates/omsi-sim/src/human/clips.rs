@@ -191,8 +191,33 @@ impl Pose {
             self.phase,
             if self.gait { self.walk } else { 0.0 },
             self.sit,
-            self.reach.max(self.grip).max(self.hold),
+            (self.reach.max(self.grip).max(self.hold)).max(self.own_way()),
         )
+    }
+
+    /// How far the body has a way of its own the recorded clips know nothing of (0 … 1):
+    /// running, arms crossed, hands in the pockets or on a phone, and a man's hands on
+    /// thighs further apart than the recorded ones (they fell beside them onto the seat).
+    fn own_way(&self) -> f32 {
+        let mixed = |from: bool, to: bool, m: f32| {
+            let m = smoothstep(0.0, 1.0, m);
+            from as u8 as f32 * (1.0 - m) + to as u8 as f32 * m
+        };
+        let runs = run_factor(self.speed) * self.walk;
+        let stands = mixed(
+            self.idle_from != Idle::Hang,
+            self.idle_to != Idle::Hang,
+            self.idle_mix,
+        ) * self.at_rest(0).max(self.at_rest(1))
+            * (1.0 - self.sit);
+        let recorded = |w: Seated| w == Seated::Thighs && (self.manner.female || self.manner.child);
+        let sits = mixed(
+            !recorded(self.seated_from),
+            !recorded(self.seated_to),
+            self.seated_mix,
+        ) * smoothstep(0.35, 1.0, self.sit);
+        let low = self.kneels().max(self.bends()).max(self.low.air());
+        runs.max(stands).max(sits).max(low)
     }
 }
 

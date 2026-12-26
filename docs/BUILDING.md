@@ -121,7 +121,7 @@ The scripts build three programs:
 - No arguments: it opens `openomsi-launcher-app` beside it. If that is missing, or its window
   cannot open, the game says so.
 - Session arguments: it starts a session directly. See [Command line](COMMAND_LINE.md).
-- `--server server.cfg`: it runs as the dedicated server.
+- The dedicated server is a program of its own: `openomsi-server` (see below).
 
 `openomsi-launcher --cli <command> [json]` runs one launcher command in a terminal, for example
 `openomsi-launcher --cli maps` or `--cli install '{"path":"mod.zip"}'`. Without `--cli` it starts
@@ -201,10 +201,11 @@ sets the Mac architectures (`"arm64 x86_64"` for a release). See [iPhone, iPad a
 scripts/build-server.sh [folder]
 ```
 
-The server is the game program started with `--server`. The folder (default `dist/server/`)
-gets `start.sh`, `run-server.sh` (which asks for the folder, the settings and the map) and a
-copy of [Dedicated server](SERVER.md) as `README.md`. `server.cfg` is written with its defaults on the
-first start.
+The server is `openomsi-server` (crate `omsi-server`), kept running by
+`openomsi-server-launcher`. The folder (default `dist/server/`) gets both, `start.sh` (the
+terminal), `run-server.sh` (a window in the browser), [openomsi-server and its
+launcher](DEDICATED-SERVER.md) as `README.md` and [Dedicated server](SERVER.md). `server.cfg`
+is written with its defaults on the first start.
 
 ### 32-bit plugin host
 
@@ -247,6 +248,12 @@ installer in CI as an extra artifact beside the default NSIS one.
 ```bash
 cargo test --workspace
 ```
+
+One of them (`cargo test -p omsi-app --test free_content`) runs the game itself on the small free
+map and bus in `tools/test-support/free-content`. Loading them and driving round a bend needs no
+graphics. The picture it also draws needs a graphics driver: without one, the test says that the
+picture was not drawn and passes, unless `OMSI_TEST_NEEDS_FRAME=1` is set, as in CI. On Linux without
+a graphics card, Mesa's software driver (`mesa-vulkan-drivers`) draws it.
 
 Tests that read the original OMSI 2 installation are ignored by default. Run them with the
 install's path:

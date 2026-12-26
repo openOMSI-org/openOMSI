@@ -10,13 +10,16 @@ Choose the mode in **Settings → Graphics → Graphics** (`graphics` in `settin
 
 | Mode | What it draws |
 | --- | --- |
-| **Vanilla** (`vanilla`) | as OMSI 2 draws it by default: sun shadows off, no ambient occlusion, detail grain, snow cover or rain drops of openOMSI's own |
+| **Vanilla** (`vanilla`) | as OMSI 2 draws it by default, with a finer sky: sun shadows off, no ambient occlusion, detail grain, snow cover or rain drops of openOMSI's own |
 | **Vanilla+** (`vanilla_plus`, default) | the same renderer with those extras |
 | **Enhanced** (`enhanced`) | openOMSI's physically based renderer |
 | **Enhanced + Real-Time Ray Tracing** | Enhanced with hardware ray tracing (the old name: Enhanced+) |
 
 `--enhanced` and `--enhanced-plus` choose a mode for one game from the command line. A settings
 file with `graphics=enhanced_plus` reads as Enhanced with ray tracing on.
+
+Vanilla and Vanilla+ show OMSI 2's own sky and cloud pictures, but light the clouds better than
+OMSI 2 (white in the sun, pink at sunset, frayed edges) and add stars on clear nights.
 
 Vanilla and Vanilla+ draw the sun's glow as OMSI 2 does with *Sun glow* on: a glow and a star
 round the sun, over the whole picture, while the sun is in sight. A building, a tree, a vehicle
@@ -37,6 +40,8 @@ Enhanced uses high-range lighting with energy-conserving diffuse light and GGX r
   sunset its colour, different every evening;
 - clouds lit by the sun at their own height, so they glow pink after sunset; high veils dim the
   sun, and a passing cumulus takes it away from the street;
+- daylight in the saloon that comes through the windows: each seat, wall and ceiling panel is lit
+  by what it sees of the panes on both sides and at both ends, in the sky's colour there;
 - the moon where it really is, with its real phase; stars where the sky is dark enough; a city's
   lamps lighting its own haze and clouds;
 - contact-hardening sun shadows, aerial perspective and height fog;
@@ -145,6 +150,12 @@ only comes with *Beautiful*:
 
 These are aims, not promises: the map, the bus, the traffic and the weather all count.
 
+Where FSR 3 or MetalFX is available, the setup turns it on at *Quality* if that reaches a higher
+preset from Low or Medium, or ray tracing with *Beautiful*, and off again when it is no longer
+needed. It leaves DLSS, FSR 4 and FSR 1 as you chose them, and does nothing about upscaling in VR or
+on three screens. Upscaling starts with the next start of the game. The very first start of the game
+never turns it on.
+
 The next drive then checks the real frame rate, as *Optimise for my PC* does. **Restore my previous
 settings** beside it brings every setting back. Asked again later, it also goes by the frame rates
 of your last drives, so it learns what your computer really does on the maps you drive. The very first start of the game uses the same
@@ -197,7 +208,8 @@ turns it off when the graphics card is the limit.
   roads and ground in Enhanced, wet roads included. Daylight is not changed.
 - **Traffic headlight brightness** (`traffic_headlights`, 0–200 %): other vehicles' headlamp
   glow and beams on the road, in every mode. Your bus and street lamps are not changed.
-- **Night brightness** (`night_brightness`): lifts the night in Enhanced.
+- **Night brightness** (`night_brightness`): lifts the night in Enhanced, on top of the 1.4 stops
+  it is always shown brighter than the eye would see it.
 - **Nightmap glow** (`nightmap_glow`, Off to 4): soft glow and blur around surfaces lit by a
   night map in the main view of Enhanced, like an exterior display, but not a light map or an
   LED panel's own glow. Off by default; mirrors, photos, off-screen pictures and headset eyes
@@ -270,7 +282,7 @@ weather's own road snow of OMSI 2 is used.
 
 ### Road dirt
 
-**Road dirt on the vehicles** (`procedural_dirt`, on by default, Enhanced and Enhanced+ only):
+**Road dirt on the vehicles** (`procedural_dirt`, on by default, Enhanced only):
 every bus, including stock, DLC and old mod buses, gathers road dirt where it would land, with
 no dirt texture of its own needed. It takes the place of the bus's own dirt overlay (OMSI's
 `Dirt_Norm` layer): with the setting on the overlay is hidden, off the overlay shows as in OMSI 2,
@@ -311,10 +323,11 @@ Upscaling** (`upscaler`):
 | **Standard (Catmull-Rom)** (`default`) | everywhere | at once, with the render scale |
 | **AMD FSR 1** (`fsr1`) | everywhere | at once; *FSR quality* and *FSR sharpness* |
 | **NVIDIA DLSS** (`dlss`) | Windows, NVIDIA RTX, DirectX 12 or Vulkan | next start |
+| **AMD FSR 4** (`fsr4`) | Windows, Radeon RX 6000 and newer and some Ryzen AI chips, DirectX 12 or Vulkan | next start |
 | **AMD FSR 3** (`fsr3`) | Windows, any card, DirectX 12 or Vulkan | next start |
 | **Apple MetalFX** (`metalfx`) | Mac with Apple silicon, macOS 13+ | next start |
 
-The temporal upscalers (DLSS, FSR 3, MetalFX) use the last frames and take the place of the
+The temporal upscalers (DLSS, FSR 3 and 4, MetalFX) use the last frames and take the place of the
 anti-aliasing and the render scale. Set them with **Upscaling quality** (`upscale_quality`):
 *Native* (only smooths edges), *Quality*, *Balanced*, *Performance*, *Ultra performance*. They are
 not used with a headset or a triple screen. Where one cannot start, `game.log` says why and the
@@ -335,7 +348,31 @@ checks its SHA-256 and each DLL's NVIDIA signature, and installs only `sl.interp
 `sl.common.dll`, `sl.dlss.dll`, `nvngx_dlss.dll` and their licences. It then restarts to show
 DLSS. NVIDIA's runtime still checks the card and driver when it starts.
 
-### AMD FSR 3
+### AMD FSR 3 and FSR 4
+
+FSR 4 rebuilds the picture with a neural network: it is steadier and keeps more detail than FSR 3,
+and takes more of the graphics card's time for it. Choose FSR 3 when the frame rate matters more.
+
+FSR 4 is offered on the cards AMD lists: Radeon RX 6000 and newer, and the Radeon 880M, 890M and
+8000S of the Ryzen AI chips. AMD's runtime has the last word when the game starts: where FSR 4
+cannot run, FSR 3 takes its place. The frame rate's corner names the one that runs, and `game.log`
+gives its exact version (`FSR upscaling: 4.1.2 for 2560x1440`). A newer FSR 4 in AMD's driver is
+used by itself. FSR 3 stays FSR 3 on every card.
+
+With both FSR backends installed, **Automatic** follows the usual Radeon choice of
+[graphics API](#graphics-api). Frame generation needs DirectX 12.
+
+For a 60 fps target, start with *Quality*, set **Minimum frame rate** to 60 and leave
+**Lighten the picture when the card is slow** on. If the graphics card falls behind while
+driving, the game tries *Balanced* and then *Performance*. At *Balanced* it can try
+*Performance* directly. It measures the gain and restores quality when there is room.
+Only the 3D scene changes size. The HUD stays at the window resolution and the saved
+preset stays as chosen.
+
+These FSR steps are skipped with frame generation, a fixed-scale override or a CPU
+bottleneck. *Native* and *Ultra performance* remain manual choices. For a fixed FSR
+quality, turn off **Minimum frame rate**. A busy simulation can limit the frame rate
+even at the lowest resolution.
 
 The Windows x64 package includes AMD's four FidelityFX SDK 2.4.0 DLLs, which AMD's licence lists
 as MIT-licensed. FSR 3 is offered on any vendor's card where the runtime supports it.
@@ -345,8 +382,8 @@ as MIT-licensed. FSR 3 is offered on any vendor's card where the runtime support
 openOMSI's own source, DLSS and FSR integration included, is AGPLv3. NVIDIA's and AMD's
 binaries keep their own licences; installing NVIDIA's DLLs yourself gives you only the rights
 NVIDIA grants. Details: [Upscaler licensing](UPSCALER_THIRD_PARTY_LICENSING.md)
-and [NVIDIA DLL license scope](NVIDIA_DLL_LICENSE_SCOPE.md). DLSS and FSR 3 still need testing
-on more graphics cards; see [Testing DLSS and FSR 3](UPSCALING_TESTS.md).
+and [NVIDIA DLL license scope](NVIDIA_DLL_LICENSE_SCOPE.md). For the hardware test plan, see
+[Testing DLSS and FSR 3 and 4](UPSCALING_TESTS.md).
 
 ### Apple MetalFX
 
@@ -401,7 +438,19 @@ build). With ANGLE the log names the adapter `ANGLE (…Direct3D11…)`.
 - **Compress textures on loading**: loose pictures compressed to BC1–BC3.
 - **DXT/BC textures stay compressed on the GPU**: off decodes them to RGBA, for a driver that
   mishandles block formats, at four to eight times the memory.
-- **View distance**: how far round the camera tiles stay loaded (1200 m by default).
+- **Far textures**: a compressed texture only tiles 400 m away or more use goes up without its
+  finest one or two levels (never under 256 texels a side or eight texels a metre of what it is
+  drawn on) and comes back whole as the bus nears or a camera zooms in on it, the idea of OMSI 2's
+  `_#low` copies. One the bus
+  has left 500 m behind for 20 seconds loses the same levels again. This does not
+  depend on how full the card is; a full card also takes from what is 150 m away or more, and gives
+  it back beside the bus or when there is room. `OMSI_NO_FAR_TEXTURES=1` turns it off.
+- **View distance**: how far round the camera tiles stay loaded (1200 m by default), as a
+  square of OMSI 2's neighbouring tiles: 9 at 300 m, 25 at 600 and 900 m, 49 at 1200 m, 225 at
+  2500 m. A tile left behind stays until it is a tile and a half beyond that, or until there are
+  more than 81 tiles in all (121, 225 and 289 at 1500, 2000 and 2500 m): then the farthest of
+  those left behind go first. While the game runs under 20 fps, or the card is nearly full, a ring
+  of tiles goes, and it comes back once there is room.
 - **Object distance** and **Small objects**: how far and how small objects are still drawn.
 
 ## Mirrors

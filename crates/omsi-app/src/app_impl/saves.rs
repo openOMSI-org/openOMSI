@@ -34,17 +34,24 @@ impl App {
         if let Some(mut p) = self.integrations.plugins.take() {
             p.finalize();
         }
-        if self.player.is_none() || self.session.career.seconds <= 0.0 {
+        // (without a bus now - the AI drives it, or it was removed - what was driven counts)
+        if self.session.career.seconds <= 0.0 {
             return;
         }
         // the situation to continue next time (OMSI writes it when a map is left; once, as
         // the rest: `career.seconds` is zero after the first time)
         self.settle_depot_switch(true);
         self.save_last_situation();
-        if self.session.career.path.is_some() {
-            if let Err(e) = self.session.career.save() {
-                log::warn!("writing the personnel file: {e}");
-            }
+        self.save_career();
+        self.save_session();
+        self.record_depot_bus();
+        self.session.career.seconds = 0.0;
+    }
+
+    /// The session summary so far; the drive can go on after it.
+    pub(crate) fn save_session(&mut self) {
+        if self.session.career.seconds <= 0.0 {
+            return;
         }
         let bus = self.args.bus.clone().unwrap_or_default();
         if let Err(e) = self.session.career.write_session(
@@ -55,15 +62,6 @@ impl App {
         ) {
             log::warn!("writing the session summary: {e}");
         }
-        if let (Some(id), Some(p)) = (self.args.depot.as_deref(), self.player.as_ref()) {
-            let outing = crate::depot_bus::outing_since(
-                &self.session.career,
-                &self.args,
-                &self.session.depot_base,
-            );
-            crate::depot_bus::record(&p.vehicle, id, &outing);
-        }
-        self.session.career.seconds = 0.0;
     }
 
     pub(crate) fn quicksave_file(&self) -> Option<PathBuf> {
@@ -135,6 +133,14 @@ impl App {
                 drove: false,
             };
             self.autosave_last_situation();
+            self.save_career();
+        }
+    }
+
+    /// The personnel file so far (each save adds only what is new since the last).
+    pub(crate) fn save_career(&mut self) {
+        if let Err(e) = self.session.career.save() {
+            log::warn!("writing the personnel file: {e}");
         }
     }
 

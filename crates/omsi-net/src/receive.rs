@@ -54,6 +54,7 @@ impl LanSession {
                 self.host_seen = Instant::now();
             }
             if self.role == Role::Client && data[0] == bundle::MAGIC {
+                self.stats.get_mut().count_received(&data, n);
                 for datagram in bundle::datagrams(&data) {
                     self.dispatch(datagram.to_vec(), from, datagram.len(), gone);
                 }
@@ -85,6 +86,7 @@ impl LanSession {
         } else if session_sync::session_bound(&data) {
             return;
         }
+        self.stats.get_mut().count_received(&data, n);
         if data[0] == 0xEB {
             self.on_string_ack(&data, from);
             return;
@@ -274,7 +276,8 @@ impl LanSession {
                         .take(64)
                         .collect();
                     if !list.is_empty() && self.claims.len() < 64 {
-                        self.claims.push((id, list));
+                        self.claims
+                            .push((id, list, field(&parts, 3) == PAX_ESCROW_V1));
                     }
                 }
             }
@@ -307,16 +310,11 @@ impl LanSession {
                     }
                 }
             }
-            ("GRANT", Role::Client) | ("DENY", Role::Client) => {
-                let list: Vec<u32> = field(&parts, 1)
-                    .split(',')
-                    .filter_map(|x| x.trim().parse().ok())
-                    .take(64)
-                    .collect();
-                if !list.is_empty() {
-                    self.grants.push((list, parts[0] == "GRANT"));
-                }
+            ("GRANT", Role::Client) | ("DENY", Role::Client) => self.on_grant(&parts),
+            ("PAXRETURN", Role::Host) | ("PAXBOARD", Role::Host) => {
+                self.on_pax_message(&parts, from)
             }
+            ("PAXACK", Role::Client) => self.on_pax_ack(&parts, from),
             ("SAY", Role::Client) => {
                 let (Some(id), name, text) = (
                     field(&parts, 1).parse::<u32>().ok(),

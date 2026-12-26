@@ -220,6 +220,7 @@ struct SettingsPage: View {
             SettingSelect(label: "View distance", key: "view_distance", options: Choices.viewDistance, heavy: { (Double($0) ?? 0) >= 2000 })
             SettingSelect(label: "Object distance", key: "max_obj_dist", options: Choices.objectDistance, heavy: { (Double($0) ?? 0) >= 1500 })
             SettingSelect(label: "Small objects", key: "min_obj_size", options: Choices.smallObjects)
+            SettingSelect(label: "Object complexity", key: "object_complexity", options: Choices.objectComplexity, help: "Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start", fallback: "3")
             SettingSelect(label: "Mirrors", key: "mirror_size", options: Choices.mirrorSize)
             SettingSelect(label: "Bus mirror refresh", key: "mirror_refresh", options: Choices.mirrorRefresh, fallback: "full", heavy: { $0 == "every" && mirrors != "0" })
             if phone {
@@ -492,7 +493,7 @@ struct SettingsPage: View {
             SettingSelect(label: "Stops fill up in free drive", key: "pax_free_drive", options: [("auto", "Auto"), ("on", "Always"), ("off", "Only for due trips")], fallback: "auto")
             SettingSelect(label: "Standing passengers", key: "standing_chance", options: [("0", "Never"), ("5", "5%"), ("10", "10%"), ("25", "25%"), ("50", "50%"), ("100", "Always")], fallback: "5")
             SettingSelect(label: "Passenger animations", key: "passenger_animation", options: [("original", "Original OMSI"), ("enhanced", "Natural (procedural)")])
-            SettingSelect(label: "Character models", key: "character_models", options: [("original", "Original"), ("improved", "High quality (improved)"), ("mixed", "Mixed (original and high quality)")], help: "High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 310 MB).")
+            SettingSelect(label: "Character models", key: "character_models", options: [("original", "Original"), ("improved", "High quality (improved)"), ("mixed", "Mixed (original and high quality)")], help: "High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 250 MB).")
             SettingToggle(label: "Passengers pay the exact fare", key: "exact_fare", fallback: false)
             SettingToggle(label: "Passengers get up near their stop", key: "pax_stand_near_stop", help: "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way")
             SettingToggle(label: "Passengers react to bad driving", key: "pax_bad_driving", fallback: true)
@@ -538,9 +539,12 @@ struct SettingsPage: View {
             SettingToggle(label: "Timetable buses ahead of time wait only at timed stops", key: "ai_wait_timed_stops_only")
             SettingToggle(label: "Timetable buses ahead of time never wait on their way", key: "ai_never_wait_early")
             SettingToggle(label: "Bus drivers differ in how long they queue for a stop", key: "ai_queue_styles", help: "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less")
+            SettingToggle(label: "AI cars overtake a slow bus", key: "ai_overtake_buses", help: "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops")
             SettingToggle(label: "AI bus drivers greet you", key: "ai_greet", help: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does")
+            SettingToggle(label: "Quiet and busy days", key: "ai_varied_days", help: "Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2")
             SettingToggle(label: "AI drives through cars parked in its lane", key: "ai_drive_through_parked", help: "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it")
             SettingSlider(label: "Cars double-parked with their hazards on", key: "ai_double_parking", range: 0 ... 100, step: 5, fallback: 0, help: "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little") { $0 > 0 ? String(format: "%.0f %%", $0) : off }
+            SettingSlider(label: "AI driver recklessness", key: "ai_recklessness", range: 0 ... 100, step: 5, fallback: 0, help: "Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded") { $0 > 0 ? String(format: "%.0f %%", $0) : off }
         }
     }
 
@@ -645,7 +649,7 @@ struct SettingsPage: View {
             HStack {
                 Button { confirmReset = true } label: { Label("Reset all settings...", systemImage: "arrow.counterclockwise") }
                     .buttonStyle(.destructive)
-                    .confirmationDialog("Reset every setting?", isPresented: $confirmReset) {
+                    .confirm("Reset every setting?", isPresented: $confirmReset) {
                         Button("Reset", role: .destructive, action: resetAll)
                     } message: {
                         Text("Graphics, sound, controllers and game settings go back to how they came. The language, the drivers, the key bindings and the game folder stay.")
@@ -721,18 +725,20 @@ enum Choices {
         return names.compactMap(\.string).compactMap { name in
             switch name {
             case "metalfx": return (name, "Apple MetalFX (experimental)")
+            case "fsr4": return (name, "AMD FSR 4 (experimental)")
             case "fsr3": return (name, "AMD FSR 3 (experimental)")
             case "dlss": return (name, "NVIDIA DLSS (experimental)")
             default: return nil
             }
         }
     }
-    static let everyTemporal = temporal(.array([.string("metalfx"), .string("fsr3"), .string("dlss")]))
+    static let everyTemporal = temporal(.array([.string("metalfx"), .string("fsr4"), .string("fsr3"), .string("dlss")]))
     static let shadowSize = [("256", "256"), ("512", "512"), ("1024", "1024"), ("2048", "2048"), ("4096", "4096")]
     static let cloudQuality = [("high", "High"), ("low", "Low")]
     static let rainQuality = [("high", "High"), ("medium", "Medium"), ("low", "Low")]
     static let viewDistance = [("auto", "Default (1200 m)"), ("300", "300 m"), ("600", "600 m"), ("900", "900 m"), ("1200", "1200 m"), ("1500", "1500 m"), ("2000", "2000 m"), ("2500", "2500 m")]
     static let objectDistance = [("auto", "Automatic"), ("300", "300 m"), ("500", "500 m"), ("750", "750 m"), ("900", "900 m"), ("1500", "1500 m"), ("3000", "3000 m")]
+    static let objectComplexity = [("3", "All"), ("2", "Normal"), ("1", "Fewer (faster)"), ("0", "Few (fastest)")]
     static let smallObjects = [("0.005", "All"), ("0.013", "Normal"), ("0.02", "Fewer (faster)"), ("0.03", "Few (fastest)")]
     static let mirrorSize = [("0", "Off"), ("128", "Low (128)"), ("256", "Normal (256)"), ("512", "High (512)"), ("1024", "Very high (1024)")]
     static let lightMode = [("auto", "Auto"), ("on", "On"), ("off", "Off")]
@@ -741,11 +747,12 @@ enum Choices {
     static let rows: [String: (label: String, options: [(String, String)])] = [
         "max_fps": ("Frame limit", maxFps), "min_fps": ("Minimum frame rate", minFps), "msaa": ("Anti-aliasing", msaa), "render_scale": ("Render scale", renderScale), "shadow_size": ("Shadow map", shadowSize),
         "cloud_quality": ("Cloud quality", cloudQuality), "rain_quality": ("Rain quality", rainQuality), "view_distance": ("View distance", viewDistance),
-        "max_obj_dist": ("Object distance", objectDistance), "min_obj_size": ("Small objects", smallObjects), "mirror_size": ("Mirrors", mirrorSize),
+        "max_obj_dist": ("Object distance", objectDistance), "min_obj_size": ("Small objects", smallObjects), "object_complexity": ("Object complexity", objectComplexity), "mirror_size": ("Mirrors", mirrorSize),
         "mirror_refresh": ("Bus mirror refresh", mirrorRefresh), "ssao": ("Ambient occlusion", []), "shadows": ("Sun shadows", []),
         "light_mode": ("Light mode for slower phones", lightMode), "sim_thread": ("Simulation on its own thread", []),
         "graphics": ("Graphics", graphics),
         "upscaler": ("Upscaling", upscaler + everyTemporal),
+        "upscale_quality": ("Upscaling quality", upscaleQuality),
         "anisotropy": ("Anisotropic", anisotropy),
         "light_shadows": ("Light has shadows", lightShadows),
         "street_light": ("Street light", lightMode),
@@ -756,6 +763,11 @@ enum Choices {
         "auto_lighten": ("Lighten the picture when the card is slow", []), "mouse_steering": ("Steering with the mouse", []),
         "pax_need_sign": ("Passengers board by the destination sign only", []),
         "ai_max_humans": ("People at once", []),
+        "ai_double_parking": ("Cars double-parked with their hazards on", []),
+        "ai_overtake_buses": ("AI cars overtake a slow bus", []),
+        "ai_queue_styles": ("Bus drivers differ in how long they queue for a stop", []),
+        "ai_recklessness": ("AI driver recklessness", []),
+        "auto_announce": ("Arrival announcements at the stop", []),
         "auto_shift": ("Automated manual gearbox (shifts a manual gearbox for you by the engine speed)", []),
         "blinker_cancel": ("Indicators cancel themselves (as the bus's script does)", []),
         "brake_hold": ("The keyboard brake stays on until the throttle (as in OMSI)", []),
@@ -776,6 +788,7 @@ enum Choices {
         "old_steering": ("Old Steering (the wheel stays, turn it back yourself)", []),
         "pad_buttons": ("Default gamepad buttons (indicators, doors, views, gears, menu, pause)", []),
         "pad_steer_linear": ("Stick steers like a wheel (a wheel seen as a gamepad)", []),
+        "passenger_connections": ("Passenger connections between lines", []),
         "passenger_mass": ("Passengers add weight to the bus", []),
         "pax_bad_driving": ("Passengers react to bad driving", []),
         "pax_late_tolerance_min": ("Accepted lateness", []),
@@ -789,6 +802,7 @@ enum Choices {
         "steering_linear": ("Steering linearity (keys at OMSI's steady pace)", []),
         "traffic_headlights": ("Traffic headlight brightness", []),
         "volumetric_fog": ("Volumetric fog", []),
+        "ai_varied_days": ("Quiet and busy days", []),
         "vsync": ("V-sync", []),
         "windy_trees": ("Windy trees", []),
     ]
@@ -824,7 +838,7 @@ struct CornerRow: View {
         Button { store.set("navigator_corner", value) } label: {
             RoundedRectangle(cornerRadius: 3, style: .continuous).fill(cur == value ? Theme.accent : Theme.surface3)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
         .accessibilityLabel(Text(label))
         .accessibilityAddTraits(cur == value ? .isSelected : [])
         .help(Text(label))
@@ -896,7 +910,7 @@ struct GraphicsProfiles: View {
             }
         }
         .onAppear(perform: reload)
-        .confirmationDialog("Delete", isPresented: $confirmDelete) {
+        .confirm("Delete", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) { store.act("graphics_profile_delete", ["name": selected]); reload() }
         } message: {
             Text(verbatim: selected)

@@ -119,6 +119,7 @@ fn staged(path: PathBuf, ot: Arc<ObjectType>, pose: Pose) -> StagedTile {
             lamp_parent: None,
             parked: false,
             map_object: true,
+            detail: 0,
             instance: 0,
             key: 1,
         }],
@@ -876,6 +877,7 @@ fn a_crossing_far_over_the_ground_is_draped_by_its_height_field() {
             lamp_parent: None,
             parked: false,
             map_object: true,
+            detail: 0,
             instance: 0,
             key: 1,
         }],
@@ -1033,4 +1035,41 @@ fn the_outside_camera_keeps_to_its_own_side_of_a_bridge() {
             "from y {y} over {floor}: {eye}"
         );
     }
+}
+
+/// The cap of the options leaves other spaces empty when a tile comes in again: the traffic
+/// is told which cars stand there now, or it stops for one that is gone.
+#[test]
+fn the_traffic_hears_of_the_parked_cars_of_a_tile_that_comes_in_again() {
+    use omsi_sim::world_data::TrafficArrivals;
+    let fixture = Fixture::new();
+    let tile = fixture.0.join("tile_0_0.map");
+    fixture.write(
+        "global.cfg",
+        "[name]\nArtificial car park\n[map]\n0\n0\ntile_0_0.map\n",
+    );
+    let spaces: String = (1..=40)
+        .map(|i| {
+            format!(
+                "[object]\n0\nspace.sco\n{i}\n{}\n100\n0\n0\n0\n0\n0\n\n",
+                i * 5
+            )
+        })
+        .collect();
+    fixture.write("tile_0_0.map", &format!("[version]\n14\n{spaces}"));
+    fixture.write("parklist_p.txt", "car.sco\n");
+    fixture.write("space.sco", "[carpark_p]\n[mesh]\ncar.x\n");
+    fixture.write("car.sco", "[mesh]\ncar.x\n");
+    fixture.write("car.x", &strip(&[(0.0, 0.1), (4.0, 0.1)]));
+    let mut world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
+    world.parked_max = 1000;
+    world.prepare_tiles(&[(0, 0, tile.clone())]);
+    let first = TrafficArrivals::gather(world.traffic_inbox.take()).parked;
+    assert!(first.len() > 20, "{} parked cars", first.len());
+
+    world.parked_max = first.len() as i64 + 5;
+    world.prepare_tiles(&[(0, 0, tile)]);
+    let again = TrafficArrivals::gather(world.traffic_inbox.take());
+    assert_eq!(again.parked_anew, [(0, 0)]);
+    assert_eq!(again.parked.len(), 5);
 }

@@ -13,7 +13,7 @@ pub use words::{
 };
 
 use crate::{data_dir, find_game, load_config_raw, root};
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
 use std::fmt::Write as _;
 use std::path::Path;
@@ -24,7 +24,7 @@ use table::SETTINGS;
 pub const DLSS_SHARPNESS: f64 = 0.25;
 
 pub fn get_settings() -> Result<Value> {
-    let text = std::fs::read_to_string(data_dir().join("settings.cfg")).ok();
+    let text = settings_file(&data_dir().join("settings.cfg"))?;
     let mut v = settings_from_text(text.as_deref());
     // (what the page may offer beside the upscalers that are always there; not a setting)
     let game_dir =
@@ -55,9 +55,19 @@ pub fn get_settings() -> Result<Value> {
     Ok(v)
 }
 
+/// The settings file's text, None when there is none. One that cannot be read just now is an
+/// error: taken for none, the next save put the defaults in its place.
+fn settings_file(p: &Path) -> Result<Option<String>> {
+    match std::fs::read(p) {
+        Ok(b) => Ok(Some(String::from_utf8_lossy(&b).into_owned())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e).with_context(|| format!("reading {}", p.display())),
+    }
+}
+
 pub fn save_settings(v: &Value) -> Result<()> {
     let p = data_dir().join("settings.cfg");
-    let old = std::fs::read_to_string(&p).ok();
+    let old = settings_file(&p)?;
     omsi_cfg::write_whole(&p, settings_to_text(v, old.as_deref()).as_bytes())?;
     Ok(())
 }
@@ -74,6 +84,27 @@ const SETTING_ALIASES: &[(&str, &str)] = &[
     ("texmemlimit", "texture_memory"),
     ("navigator_opacity", "ui_opacity"),
     ("gear_buttons_hold", "momentary_gears"),
+    ("performance_minobjsize", "min_obj_size"),
+    ("performance_maxobjdist", "max_obj_dist"),
+    ("maxfps", "max_fps"),
+    ("renderer", "graphics"),
+    ("mouseover", "tooltips"),
+    ("nametags", "name_tags"),
+    ("fps", "show_fps"),
+    ("rt", "ray_tracing"),
+    ("aipassfactor", "pax_density"),
+    ("sound_doppler", "doppler"),
+    ("performance_realreflexions", "mirror_refresh"),
+    ("wear_lifespan", "maintenance"),
+    ("aiunschedfactor", "ai_unsched_factor"),
+    ("aimaxcountscheduled", "ai_max_scheduled"),
+    ("aimaxhumans", "ai_max_humans"),
+    ("aimaxcountparked", "ai_max_parked"),
+    ("driverview_moving", "head_movement"),
+    ("real_time_sync", "time_sync"),
+    ("envmap", "reflections"),
+    ("window_size", "resolution"),
+    ("automatic_clutch", "auto_clutch"),
 ];
 
 /// Keys of before that are dropped when the file is written again: `texture_memory=` (and
@@ -150,7 +181,7 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
         let preset = json!({
             "graphics": graphics[i], "ray_tracing": i == 5, "msaa": msaa[i], "anisotropy": anisotropy[i],
             "shadow_size": shadow[i], "clouds": true, "rain_quality": rain[i], "windy_trees": !low, "detailed_trees": !low,
-            "view_distance": view[i], "min_obj_size": obj_size[i], "max_obj_dist": obj_dist[i],
+            "view_distance": view[i], "min_obj_size": obj_size[i], "max_obj_dist": obj_dist[i], "object_complexity": if low { 1 } else { 3 },
             "mirror_size": mirror[i], "mirror_refresh": refresh[i], "mirror_quality": mirror_quality[i], "render_scale": scale[i],
             "detail_textures": !low, "ssao": !low, "shadows": !low, "reflections": 1.0, "road_glare": 1.0, "traffic_headlights": 1.0,
             "light_shadows": light_shadows[i], "cloud_shadows": i >= 3, "light_glow": i >= 3, "volumetric_fog": true,
@@ -194,7 +225,7 @@ pub fn route_arrows_from_text(text: &str) -> (bool, bool) {
 }
 
 /// A phone's defaults where they are not a computer's.
-fn phone_defaults() -> [(&'static str, Value); 11] {
+fn phone_defaults() -> [(&'static str, Value); 12] {
     [
         ("anisotropy", json!(4)),
         ("ssao", json!(false)),
@@ -207,6 +238,7 @@ fn phone_defaults() -> [(&'static str, Value); 11] {
         ("mirror_refresh", json!("eco")),
         ("detail_textures", json!(false)),
         ("sim_thread", json!(false)),
+        ("min_fps", json!(0)),
     ]
 }
 
@@ -247,13 +279,17 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         let Some((key, x)) = line.split_once('=') else {
             continue;
         };
-        let (key, x) = (setting_key(key), x.trim());
+        // (as the game: OMSI's limit of 30 brought along from a PC is not a phone's)
+        let pc_limit = phone && key.trim().eq_ignore_ascii_case("maxfps");
+        let x = match x.trim() {
+            x if pc_limit && x.parse::<f32>().is_ok_and(|fps| fps as u32 == 30) => "60",
+            x => x,
+        };
+        let key = setting_key(key);
         match key.as_str() {
             "version" => version = x.parse::<i64>().unwrap_or(0),
-            "graphics" | "renderer" => graphics = Some(graphics_mode(x)),
+            "graphics" => graphics = Some(graphics_mode(x)),
             "ui_theme" => theme = Some(words::ui_theme(x)),
-            "rt" => v["ray_tracing"] = json!(words::on(x)),
-            "window_size" => v["resolution"] = json!(resolution_text(x)),
             "nav_light" => v["nav_light"] = json!(words::on(x)),
             "discord_app_id" => v["discord_app_id"] = json!(x),
             // (no number leaves it as it was)
@@ -314,12 +350,16 @@ fn migrate(v: &mut Value, version: i64, phone: bool) {
     if version < 7 && !phone {
         v["sim_thread"] = json!(true);
     }
+    // before version 8 the launcher wrote its default `min_fps=0` for everybody
+    if version < 8 && !phone && v["min_fps"] == 0 {
+        v["min_fps"] = json!(30);
+    }
 }
 
 /// The `settings.cfg` text for the page's values `v`; the lines of the `old` file that the
 /// page does not manage (keys of newer games, hand-written switches) are kept.
 pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
-    let mut text = "# openOMSI settings (written by the launcher)\nversion=7\n".to_string();
+    let mut text = "# openOMSI settings (written by the launcher)\nversion=8\n".to_string();
     for setting in SETTINGS {
         let _ = writeln!(text, "{}={}", setting.key, setting.write(v));
     }
@@ -348,3 +388,45 @@ mod touch_tests;
 
 #[cfg(test)]
 mod colour_tests;
+
+#[cfg(test)]
+mod file_tests {
+    use super::{settings_file, settings_from_text_on, settings_to_text};
+
+    #[test]
+    fn an_old_name_does_not_undo_the_players_choice() {
+        let old = "version=7\nrt=1\nmaxfps=30\nfuture=1\n";
+        let mut page = settings_from_text_on(Some(old), false);
+        assert_eq!(
+            (&page["ray_tracing"], &page["max_fps"]),
+            (&true.into(), &30.into())
+        );
+        page["ray_tracing"] = false.into();
+        page["max_fps"] = 60.into();
+        let text = settings_to_text(&page, Some(old));
+        assert!(text.contains("\nray_tracing=0\n") && text.contains("\nmax_fps=60\n"));
+        assert!(!text.contains("\nrt=") && !text.contains("\nmaxfps="));
+        assert!(text.contains("\nfuture=1\n"));
+    }
+
+    #[test]
+    fn a_pcs_limit_of_30_is_60_on_a_phone() {
+        let read = |text, phone| settings_from_text_on(Some(text), phone)["max_fps"].clone();
+        assert_eq!(read("maxfps=30\n", true), 60);
+        assert_eq!(read("maxfps=30\n", false), 30);
+        assert_eq!(read("maxfps=45\n", true), 45);
+        assert_eq!(read("max_fps=30\n", true), 30, "chosen on the phone");
+    }
+
+    #[test]
+    fn only_a_missing_settings_file_counts_as_none() {
+        let d = std::env::temp_dir().join(format!("openomsi_settings_{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("settings.cfg");
+        assert!(settings_file(&f).unwrap().is_none());
+        std::fs::write(&f, b"name=J\xfcrgen\nfov=60\n").unwrap();
+        assert!(settings_file(&f).unwrap().unwrap().contains("fov=60"));
+        assert!(settings_file(&d).is_err(), "there, but not readable");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+}

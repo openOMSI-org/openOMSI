@@ -8,7 +8,6 @@ use crate::profile_keys::{ProfKey, ProfileTimes};
 /// The offscreen run's stages, in the order of [`OFFSCREEN_STEP`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum OffscreenStage {
-    Server,
     Clock,
     Traffic,
     Startup,
@@ -22,12 +21,11 @@ pub(crate) enum OffscreenStage {
     Record,
 }
 
-/// One step of the offscreen run: the server's work, the traffic, the player's bus, the
+/// One step of the offscreen run: the clock, the traffic, the player's bus, the
 /// people, the LAN, the spray and the snapshots due.
 pub(crate) const OFFSCREEN_STEP: &[OffscreenStage] = {
     use OffscreenStage::*;
     &[
-        Server,
         Clock,
         Traffic,
         Startup,
@@ -68,13 +66,6 @@ impl frame_stages::Stage for OffscreenStage {
         use Phase as P;
         use ProfKey as K;
         match self {
-            Server => stage(
-                K::Server,
-                P::Housekeeping,
-                Role::Own,
-                &[G::Net, G::Clock, G::Traffic, G::People],
-                &[G::Net, G::Clock, G::Traffic, G::Gfx],
-            ),
             Clock => stage(
                 K::Clock,
                 P::Sim,
@@ -185,26 +176,15 @@ impl frame_stages::Host<OffscreenStage> for Step<'_, '_> {
     fn run_stage(&mut self, stage: OffscreenStage) -> Result<Flow> {
         use OffscreenStage::*;
         let (run, i) = (&mut *self.run, self.i);
-        let t_s = i as f32 * super::run_dt();
+        let t_s = i as f32 * run.dt;
         match stage {
-            Server => {
-                if run.server && !run.server_step(i) {
-                    return Ok(Flow::Stop);
-                }
-            }
             Clock => run.clock_step(t_s),
-            Traffic => {
-                run.traffic_step(i, t_s)?;
-                run.lan_pass_on();
-            }
+            Traffic => run.traffic_step(i, t_s)?,
             Startup => run.startup_step(),
             Duty => run.duty_step(),
             Drive => run.drive_stage(i),
             GroundGap => run.ground_gap_step(t_s),
-            Humans => {
-                run.humans_step(i);
-                run.lan_pass_on();
-            }
+            Humans => run.humans_step(i),
             Lan => run.lan_step(),
             Surroundings => run.surroundings_step(),
             Snapshot => run.snapshot_step(t_s)?,

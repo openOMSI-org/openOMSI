@@ -150,19 +150,15 @@ fn spray_work(
 }
 
 /// `spray_work` for the offscreen run's spray pass, with the window's dry-dirt and snow policy:
-/// a dry dirt road starts dust there too, snow stops new dust. A dedicated server never runs
-/// the pass (its 64x36 picture is never looked at) and never asks for the tyres' surfaces.
+/// a dry dirt road starts dust there too, snow stops new dust.
 pub(crate) fn offscreen_spray_work(
-    server: bool,
     tyre_dust: bool,
     snowy: bool,
     wetness: f32,
     active: bool,
     dusty: impl FnOnce() -> bool,
 ) -> Option<bool> {
-    (!server)
-        .then(|| spray_work(tyre_dust, snowy, wetness, active, dusty))
-        .flatten()
+    spray_work(tyre_dust, snowy, wetness, active, dusty)
 }
 
 /// The tyres' spray, and with `tyre_dust` on their dust off a dry dirt road (#1620), into
@@ -425,6 +421,8 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                         false
                     });
                 }
+                let vol = cx.common.settings.vol_passengers;
+                play_knocks(cx.people.humans.as_mut(), a, vol);
                 let inside = cx.view.cam.heard_inside;
                 let __tm = Instant::now();
                 // openOMSI's ambience; with its recordings the street's rain is its own
@@ -702,5 +700,18 @@ fn scene_light(l: &omsi_plugin::api::visuals::PluginLight) -> omsi_scene::plugin
         direction: l.direction,
         cone: l.cone,
         on_bus: l.frame == omsi_plugin::api::visuals::LightFrame::Bus,
+    }
+}
+
+/// The passengers' knocking on the shut door of the player's bus (#4986), where they stand.
+fn play_knocks(humans: Option<&mut crate::humans::Humans>, a: &omsi_audio::AudioEngine, gain: f32) {
+    for at in humans.map(|h| h.take_knocks()).unwrap_or_default() {
+        let params = omsi_audio::VoiceParams {
+            gain,
+            position: Some(at.as_vec3()),
+            range: 3.0,
+            ..Default::default()
+        };
+        a.play(omsi_audio::knock::on_door(), params);
     }
 }

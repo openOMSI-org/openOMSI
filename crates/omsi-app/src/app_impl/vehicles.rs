@@ -1,6 +1,7 @@
 //! Placing, swapping, reloading and switching the vehicles in the world.
 
 use super::*;
+use omsi_sim::traffic::{LaneKind, Network};
 
 impl App {
     /// Put the vehicle file `bus` down beside the camera or the bus driven, in `paint` (a
@@ -89,6 +90,19 @@ impl App {
             );
             (self.args.depot, self.args.bus) = sw.prev;
         }
+    }
+
+    /// The depot bus driven, written into the depot as it is now; its next outing counts from
+    /// here.
+    pub(crate) fn record_depot_bus(&mut self) {
+        if let (Some(id), Some(p)) = (self.args.depot.as_deref(), self.player.as_ref()) {
+            let (career, base) = (&self.session.career, &self.session.depot_base);
+            let outing = crate::depot_bus::outing_since(career, &self.args, base);
+            if outing.seconds > 0.0 {
+                crate::depot_bus::record(&p.vehicle, id, &outing);
+            }
+        }
+        self.session.depot_base = crate::depot_bus::base_now(&self.session.career);
     }
 
     pub(crate) fn repaint_driven(&mut self, scheme: Option<usize>) {
@@ -214,16 +228,7 @@ impl App {
             (self.args.depot, self.args.bus) = (before.0, before.1);
             return;
         };
-        let c = &self.session.career;
-        let base = omsi_launcher_lib::depot::Outing {
-            metres: c.metres,
-            seconds: c.seconds,
-            stops: c.stops[0],
-            tickets: c.tickets.0,
-            takings: c.tickets.1,
-            crashes: c.crashes[0],
-            ..Default::default()
-        };
+        let base = crate::depot_bus::base_now(&self.session.career);
         self.session.depot_prev = Some(crate::depot_bus::DepotSwitch {
             prev: (before.0, before.1),
             old_uid,
@@ -388,16 +393,12 @@ impl App {
         }
         let top = glam::DVec3::new(at.x, at.y, 3000.0);
         let street_height = || {
-            let p = glam::DVec3::new(at.x, at.y, 0.0);
             let nets = [
                 self.session.traffic.as_ref().map(|t| &t.net),
                 self.menus.navigator.as_ref().and_then(|n| n.map_net()),
             ];
-            nets.into_iter().flatten().find_map(|net| {
-                net.nearest_lane(p, omsi_sim::traffic::LaneKind::Street)
-                    .filter(|(_, _, d)| *d <= 300.0)
-                    .map(|(l, s, _)| net.lanes[l].at(s).0.z)
-            })
+            lane_near(nets.into_iter().flatten(), LaneKind::Street, at, None)
+                .map(|(net, l, s)| net.lanes[l].at(s).0.z)
         };
         let ground = self
             .world
@@ -439,25 +440,25 @@ impl App {
     }
 
     pub(crate) fn place_bus_facing(&mut self, at: glam::DVec2, facing: Option<f64>) {
-        let p = glam::DVec3::new(at.x, at.y, 0.0);
-        // the traffic's lanes (the tiles loaded around the bus), else the navigator's of the
-        // whole map: a street far off on a big map was "no street" until the bus had been
-        // flown there (#235). (the height of the point does not matter: the nearest by the
-        // ground plan)
+        // (the traffic's lanes are those of the tiles loaded around the bus, the navigator's
+        // those of the whole map, #235)
         let nets = [
             self.session.traffic.as_ref().map(|t| &t.net),
             self.menus.navigator.as_ref().and_then(|n| n.map_net()),
         ];
-        let Some((net, (lane, s, _))) = nets.into_iter().flatten().find_map(|net| {
-            let along = facing.and_then(|h| {
-                net.lane_along(p, h, omsi_sim::traffic::LaneKind::Street, 25.0, 75.0)
-            });
-            along
-                .or_else(|| net.nearest_lane(p, omsi_sim::traffic::LaneKind::Street))
-                .filter(|(_, _, d)| *d <= 300.0)
-                .map(|f| (net, f))
-        }) else {
-            self.service_msg = Some(("No street near that point".into(), 3.0));
+        let rail = self.player.as_ref().is_some_and(|p| p.rail_bound);
+        let kind = if rail {
+            LaneKind::Rail
+        } else {
+            LaneKind::Street
+        };
+        let Some((net, lane, s)) = lane_near(nets.into_iter().flatten(), kind, at, facing) else {
+            let none = if rail {
+                "No track near that point"
+            } else {
+                "No street near that point"
+            };
+            self.service_msg = Some((none.into(), 3.0));
             return;
         };
         let l = &net.lanes[lane];
@@ -471,6 +472,29 @@ impl App {
             self.service_event("teleport", "player", None);
         }
     }
+}
+
+/// The lane of `kind` within 300 m of the map point `at`, nearest by the ground plan: one
+/// beside it that runs the way `facing` if there is one, else whichever is nearest.
+fn lane_near<'a>(
+    nets: impl Iterator<Item = &'a Network>,
+    kind: LaneKind,
+    at: glam::DVec2,
+    facing: Option<f64>,
+) -> Option<(&'a Network, usize, f32)> {
+    let lanes = nets.flat_map(|net| net.lanes.iter().enumerate().map(move |l| (net, l)));
+    lanes
+        .filter(|(_, (_, l))| l.kind == kind)
+        .filter_map(|(net, (i, l))| {
+            let (s, _) = l.nearest_point(at.extend(l.points.first()?.z))?;
+            let (pos, heading) = l.at(s);
+            let d = (pos.truncate() - at).length();
+            let turn = |h: f64| (heading as f64 - h + 540.0).rem_euclid(360.0) - 180.0;
+            let along = d <= 25.0 && facing.is_some_and(|h| turn(h).abs() <= 75.0);
+            (d <= 300.0).then_some((!along, d, (net, i, s)))
+        })
+        .min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)))
+        .map(|(_, _, found)| found)
 }
 
 crate::app::stage_ctx!(
@@ -535,8 +559,8 @@ fn replace_driven_vehicle(q: Player, cx: &mut PlacementCx) {
                 &w,
             );
         }
-        if let Some(mut d) = old.driver.take() {
-            d.hide(r, scene);
+        if let Some(d) = old.driver.take() {
+            d.release(r, scene);
         }
         w.release_vehicle(r, scene, old.render);
         for t in old.trailer_renders {
@@ -784,5 +808,40 @@ mod identity_tests {
         assert_eq!(args.number.as_deref(), Some("4711"));
         assert_eq!(args.plate.as_deref(), Some("OLD 123"));
         assert_eq!(args.depot.as_deref(), Some("old-depot"));
+    }
+}
+
+#[cfg(test)]
+mod place_tests {
+    use super::*;
+
+    fn street(x: f64, z: f64) -> Network {
+        let pts = vec![glam::DVec3::new(x, 0.0, z), glam::DVec3::new(x, 200.0, z)];
+        let lane = omsi_sim::traffic::LaneBuilder::polyline(pts, LaneKind::Street, 3.0);
+        Network {
+            lanes: vec![lane],
+            prev: vec![vec![]],
+            ..Default::default()
+        }
+    }
+
+    fn x_of(nets: &[&Network], x: f64) -> Option<f64> {
+        let at = glam::DVec2::new(x, 100.0);
+        let found = lane_near(nets.iter().copied(), LaneKind::Street, at, None);
+        found.map(|(net, i, s)| net.lanes[i].at(s).0.x)
+    }
+
+    /// A bus put by hand near the edge of the loaded tiles goes to the street beside the
+    /// point, not to the nearest of those loaded.
+    #[test]
+    fn a_street_beside_the_point_wins_over_a_loaded_one_further_off() {
+        let (loaded, whole_map) = (street(0.0, 30.0), street(250.0, 30.0));
+        assert_eq!(x_of(&[&loaded, &whole_map], 240.0), Some(250.0));
+    }
+
+    /// The point has no height: a street high above the sea is as near as any other.
+    #[test]
+    fn the_height_of_the_street_does_not_count() {
+        assert_eq!(x_of(&[&street(0.0, 450.0)], 10.0), Some(0.0));
     }
 }

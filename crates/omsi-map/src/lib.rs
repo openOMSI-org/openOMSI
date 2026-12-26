@@ -3,6 +3,7 @@
 //! A tile is 300 m × 300 m; the terrain grid has 61 × 61 samples (5 m spacing).
 
 pub mod ailists;
+pub mod airports;
 pub mod calendar;
 pub mod extended_dens;
 pub mod global;
@@ -82,10 +83,13 @@ pub fn world_coordinates() -> bool {
 /// How much a tile of row `ty` is scaled onto the map's grid across (x) and along (y): its
 /// width at mid-height and its height against the grid's tile size (1 for a plain map).
 pub fn world_tile_scale(ty: i32) -> (f64, f64) {
-    if !world_coordinates() {
+    scale_on((tile_size(), world_coordinates()), ty)
+}
+
+fn scale_on((s, world): (f64, bool), ty: i32) -> (f64, f64) {
+    if !world {
         return (1.0, 1.0);
     }
-    let s = tile_size();
     let (w0, w1) = (world_row_width(ty), world_row_width(ty + 1));
     (s / ((w0 + w1) / 2.0), s / w1)
 }
@@ -95,15 +99,72 @@ pub fn world_tile_scale(ty: i32) -> (f64, f64) {
 /// situation too, which runs before the world (with 300 m a Spandau situation put the bus
 /// kilometres off the map). `OMSI_OLD_WORLD_GRID`: the one size of 371.9 m for comparison.
 pub fn configure_grid(global: &GlobalCfg) {
+    let (size, world) = grid_of(global);
+    let changed = !grid_is_of(global);
+    set_tile_size(size);
+    set_world_coordinates(world);
+    if changed {
+        GRID_CHANGES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+static GRID_CHANGES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How often the grid became another one: the same number before and after a long reading
+/// means one grid all through, also when another map set its own and the first came back.
+pub fn grid_changes() -> u64 {
+    GRID_CHANGES.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+fn grid_of(global: &GlobalCfg) -> (f64, bool) {
     let old_grid = omsi_cfg::flags::OMSI_OLD_WORLD_GRID.live_os().is_some();
-    set_tile_size(if global.world_coordinates && !old_grid {
+    let size = if global.world_coordinates && !old_grid {
         world_tile_size(global.tiles.iter().map(|t| t.y))
     } else if global.world_coordinates {
         WORLD_TILE_SIZE
     } else {
         TILE_SIZE
-    });
-    set_world_coordinates(global.world_coordinates && !old_grid);
+    };
+    (size, global.world_coordinates && !old_grid)
+}
+
+static DRIVEN: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
+
+fn driven_maps() -> std::sync::MutexGuard<'static, usize> {
+    DRIVEN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// A map open to be driven: until it is dropped, the grid is not a preview's to set.
+pub struct DrivenMap(());
+
+impl DrivenMap {
+    pub fn open(global: &GlobalCfg) -> DrivenMap {
+        let mut maps = driven_maps();
+        *maps += 1;
+        configure_grid(global);
+        DrivenMap(())
+    }
+}
+
+impl Drop for DrivenMap {
+    fn drop(&mut self) {
+        *driven_maps() -= 1;
+    }
+}
+
+/// [`configure_grid`] for a map only looked at (a preview, the launcher's map). False, and
+/// nothing is set, while a map is driven.
+pub fn configure_grid_aside(global: &GlobalCfg) -> bool {
+    let maps = driven_maps();
+    if *maps == 0 {
+        configure_grid(global);
+    }
+    *maps == 0
+}
+
+/// Whether the grid in force is the one `global` needs.
+pub fn grid_is_of(global: &GlobalCfg) -> bool {
+    (tile_size(), world_coordinates()) == grid_of(global)
 }
 
 /// World metres (x east, y north) of a point given in tile (tx, ty)'s own frame, as the

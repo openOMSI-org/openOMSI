@@ -105,10 +105,15 @@ fn cs_trace(@builtin(global_invocation_id) gid: vec3<u32>) {
         // caster that close throws a shadow longer than the gap anyway)
         let rise = max(dot(n, sd), 0.04);
         let t0 = min(0.02 / rise, 0.5);
-        vis = select(1.0, 0.0, ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_SHADOW, t0, 2000.0, o, sd).kind != RAY_QUERY_INTERSECTION_NONE);
-        if (vis > 0.0) {
-            // through a bus's or a car's window: tinted glass lets only part of it in
-            vis = select(1.0, 0.45, ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_GLASS, t0, 200.0, o, sd).kind != RAY_QUERY_INTERSECTION_NONE);
+        // (both in one ray: only where it meets a pane is a second one needed, past the panes)
+        let h = ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_SHADOW | MASK_GLASS, t0, 2000.0, o, sd);
+        if (h.kind != RAY_QUERY_INTERSECTION_NONE) {
+            vis = 0.0;
+            if ((records[h.instance_custom_data + h.geometry_index].flags & 64u) != 0u) {
+                // through a bus's or a car's window: tinted glass lets only part of it in
+                let solid = ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_SHADOW, t0, 2000.0, o, sd).kind != RAY_QUERY_INTERSECTION_NONE;
+                vis = select(select(1.0, 0.45, h.t <= 200.0), 0.0, solid);
+            }
         }
     }
     // --- the sky's occlusion

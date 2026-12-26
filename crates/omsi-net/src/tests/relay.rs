@@ -19,9 +19,14 @@ pub(super) fn heard(s: &UdpSocket) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// A socket joins `host` by hand: its id, and the secret its variables are bound to.
+/// A socket joins `host` by hand, as a game that reads bundles: its id, and the secret its
+/// variables are bound to.
 pub(super) fn join(s: &UdpSocket, host: &mut LanSession, nonce: u64) -> (u32, [u8; 16]) {
-    let hello = format!("HELLO|{PROTOCOL}|-|p||m|1989-05-30|32400|||{nonce:016x}");
+    join_reading(s, host, nonce, bundle::BUNDLE_V1)
+}
+
+fn join_reading(s: &UdpSocket, host: &mut LanSession, nonce: u64, reads: &str) -> (u32, [u8; 16]) {
+    let hello = format!("HELLO|{PROTOCOL}|-|p||m|1989-05-30|32400|||{nonce:016x}|||||{reads}");
     let mut buf = [0u8; 1500];
     for _ in 0..40 {
         s.send_to(hello.as_bytes(), to_client(host)).unwrap();
@@ -92,6 +97,27 @@ fn what_players_send_within_a_step_reaches_the_others_in_one_datagram_and_in_ord
     let to_c = drain(&c);
     assert!(to_c.contains(&of_b), "{to_c:?}");
     assert!(to_c.iter().all(|d| d[0] != bundle::MAGIC));
+}
+
+#[test]
+fn a_game_that_does_not_ask_for_bundles_gets_each_datagram_on_its_own() {
+    let mut host = LanSession::host(0, "host", world("m"), true).unwrap();
+    host.plain = true;
+    let at = SocketAddr::from((Ipv4Addr::LOCALHOST, host.local_addr().unwrap().port()));
+    let (a, b, old) = (raw(), raw(), raw());
+    let [ia, ib] = [(&a, 1), (&b, 2)].map(|(s, nonce)| join(s, &mut host, nonce).0);
+    join_reading(&old, &mut host, 3, "-");
+    let none = Pose::default();
+    host.tick(0.001, &none);
+    drain(&old);
+    let (of_a, of_b) = (state(ia, 10.0, 1), state(ib, 20.0, 1));
+    a.send_to(&of_a, at).unwrap();
+    b.send_to(&of_b, at).unwrap();
+    std::thread::sleep(Duration::from_millis(20));
+    host.tick(0.001, &none);
+    let got = drain(&old);
+    assert!(got.contains(&of_a) && got.contains(&of_b), "{got:?}");
+    assert!(got.iter().all(|d| d[0] != bundle::MAGIC));
 }
 
 #[test]

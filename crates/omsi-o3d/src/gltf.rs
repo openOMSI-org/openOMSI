@@ -3,7 +3,7 @@
 //! beside it or packed into the file), its skin and its morph targets.
 
 use crate::import::{Builder, base64, embedded_texture, from_rh, percent_decode, texture_name};
-use crate::{Bone, BoneWeight, Joint, Material, Mesh, Morph, O3dError};
+use crate::{Bone, BoneWeight, Joint, Material, Mesh, Morph, O3dError, Part};
 use glam::{Mat4, Vec2, Vec3};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -38,7 +38,15 @@ pub fn parse_glb_or_gltf(bytes: &[u8], path: &Path) -> Result<Mesh, O3dError> {
     }
     // the pictures as texture names
     let mut images: Vec<String> = Vec::new();
-    for img in gltf.images() {
+    for (img, json) in gltf.images().zip(&gltf.as_json().images) {
+        // (the library panics on a picture that names neither, or a view without its type)
+        if match json.buffer_view {
+            Some(_) => json.mime_type.is_none(),
+            None => json.uri.is_none(),
+        } {
+            images.push(String::new());
+            continue;
+        }
         let name = match img.source() {
             ::gltf::image::Source::View { view, .. } => {
                 let buf = &buffers[view.buffer().index()];
@@ -93,6 +101,7 @@ pub fn parse_glb_or_gltf(bytes: &[u8], path: &Path) -> Result<Mesh, O3dError> {
     let mut joint_rest: HashMap<usize, Vec3> = HashMap::new();
     for node in &order {
         let Some(mesh) = node.mesh() else { continue };
+        let first = b.mesh.vertices.len() as u32;
         let skin = node.skin();
         // a skinned mesh is drawn where its joints put it (the node's own transform does
         // not count); a plain one where its node is
@@ -228,6 +237,13 @@ pub fn parse_glb_or_gltf(bytes: &[u8], path: &Path) -> Result<Mesh, O3dError> {
                     }
                 }
             }
+        }
+        if let (Some(name), None) = (node.name(), &skin) {
+            b.mesh.parts.push(Part {
+                name: name.to_string(),
+                origin: from_rh(xf.w_axis.truncate()),
+                vertices: first..b.mesh.vertices.len() as u32,
+            });
         }
     }
     if used_default || b.mesh.materials.is_empty() {
@@ -397,6 +413,17 @@ mod tests {
         let json = br#"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"children":[0,1,1]},{"children":[0,1]}]}"#;
         let e = parse_glb_or_gltf(json, Path::new("loop.gltf")).unwrap_err();
         assert!(e.to_string().contains("no triangles"), "{e}");
+    }
+
+    #[test]
+    fn a_picture_without_a_source_is_no_texture() {
+        for image in ["{}", r#"{"mimeType":"image/png"}"#] {
+            let json = format!(
+                r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{}}],"images":[{image}]}}"#
+            );
+            let e = parse_glb_or_gltf(json.as_bytes(), Path::new("bare.gltf")).unwrap_err();
+            assert!(e.to_string().contains("no triangles"), "{e}");
+        }
     }
 
     #[test]

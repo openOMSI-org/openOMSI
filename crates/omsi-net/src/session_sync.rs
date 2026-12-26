@@ -41,7 +41,9 @@ impl LanSession {
         let peers: Vec<u32> = self
             .peers
             .iter()
-            .filter(|(_, p)| !interest::far(at, voice_net::place_of(&p.pose)))
+            .filter(|(_, p)| {
+                interest::apart(at, voice_net::place_of(&p.pose)) <= interest::NEAR_DETAILS
+            })
             .map(|(id, _)| *id)
             .collect();
         self.sounds.publish(&peers, event);
@@ -355,7 +357,7 @@ impl LanSession {
                         self.relay(&packet, v.id, |peer, _| !peer.holds(string));
                     }
                     None if schema => self.relay(&packet, v.id, |_, _| true),
-                    None => self.relay(&packet, v.id, |_, far| !far),
+                    None => self.relay(&packet, v.id, |_, apart| apart <= interest::NEAR_DETAILS),
                 }
             }
             Role::Client => {
@@ -537,10 +539,13 @@ impl LanSession {
             framed.extend_from_slice(&secret);
             framed.extend_from_slice(data);
         }
-        let data = if framed.is_empty() { data } else { &framed };
-        let plain = self.may_be_plain(data);
+        let wire = if framed.is_empty() { data } else { &framed };
+        let plain = self.may_be_plain(wire);
         let secure = &mut self.secure.borrow_mut();
-        post(&self.socket, secure, &self.sent, plain, data, to);
+        let bytes = post(&self.socket, secure, &self.sent, plain, wire, to);
+        if bytes > 0 {
+            self.stats.borrow_mut().count_sent(data, bytes);
+        }
     }
 
     /// The answer to a search, and a game of another version turned away (`secure`).
@@ -558,15 +563,19 @@ impl LanSession {
         false
     }
 
-    pub(super) fn send_plain(&self, data: &[u8], to: SocketAddr) {
-        if self.socket.send_to(data, to).is_ok() {
-            self.sent.set(self.sent.get() + data.len() as u64);
+    /// Returns the bytes sent (0: the system refused).
+    pub(super) fn send_plain(&self, data: &[u8], to: SocketAddr) -> usize {
+        if self.socket.send_to(data, to).is_err() {
+            return 0;
         }
+        self.sent.set(self.sent.get() + data.len() as u64);
+        data.len()
     }
 }
 
 /// Encrypts `data` for `to` and sends it; `plain`: as it is where `to` has no keys. The
-/// session's parts one by one, for where its players are borrowed (`bundle`).
+/// session's parts one by one, for where its players are borrowed (`bundle`). The bytes sent
+/// (0: none).
 pub(super) fn post(
     socket: &UdpSocket,
     secure: &mut secure::Secure,
@@ -574,16 +583,18 @@ pub(super) fn post(
     plain: bool,
     data: &[u8],
     to: SocketAddr,
-) {
+) -> usize {
     let sealed = secure.seal(data, to);
     let out = match &sealed {
         Some(sealed) => sealed,
         None if plain => data,
-        None => return,
+        None => return 0,
     };
-    if socket.send_to(out, to).is_ok() {
-        sent.set(sent.get() + out.len() as u64);
+    if socket.send_to(out, to).is_err() {
+        return 0;
     }
+    sent.set(sent.get() + out.len() as u64);
+    out.len()
 }
 
 impl LanSession {

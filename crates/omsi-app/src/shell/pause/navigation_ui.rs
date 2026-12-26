@@ -603,6 +603,7 @@ fn action_hint(id: &str) -> &'static str {
         "plugin" => "Open this add-on's tools",
         "skipstop" | "endduty" => "Manage the current tour",
         "tobus" => "Return to your own vehicle",
+        "ai" => "Hand the bus over and back, with everybody aboard",
         "photo" | "shot" => "Capture the current scene",
         "players" | "copycode" | "admin" => "Manage the multiplayer session",
         _ => "Open this tool",

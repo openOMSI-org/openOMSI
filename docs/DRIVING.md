@@ -171,7 +171,7 @@ Unbound by default, for you to give a key on the Controls page: **Zoom while hel
 | Key | What it does |
 | --- | --- |
 | `Esc` | game menu (pauses, except in multiplayer) |
-| `Alt` (tap) | quick menu |
+| `Alt` (tap) | quick menu: a page of buttons for the bus, the AI driver, your character, the clock, the weather and the rest |
 | `P` | pause |
 | `Ctrl+Q` | end the game |
 | `Ctrl+S` or `Alt+S` | quick save |
@@ -193,7 +193,7 @@ Unbound by default, for you to give a key on the Controls page: **Zoom while hel
 | `Ctrl+Shift+D` | developer tools (see [Command line](COMMAND_LINE.md#developer-tools)) |
 | `Ctrl+F11` | show the camera's position and tile |
 
-In a tutorial, `Enter` or `Page Down` turns its page, `Page Up` goes back and `Ctrl+T` hides it.
+In a tutorial, `Enter` or `Page Down` turns its page, `Page Up` goes back and `Ctrl+T` hides it. On a touch screen, tap the right half of the page to go on and the left half to go back; the page number folds the page and opens it again.
 
 ### Multiplayer
 
@@ -253,11 +253,16 @@ buttons** on (Settings → Driving, the default) the buttons do this:
 | D-pad left / right | left / right indicator |
 | D-pad up / down | next / previous interior camera |
 | Menu / Options | open or close the game menu |
-| View / Share | pause |
+| View / Share | pause; held down: quick menu |
 | Left stick click | horn |
 | Right stick click | reset all view directions; held down: headlights |
 
 In the menus the D-pad and the left stick move, A chooses, B goes back, LB and RB turn the page.
+
+The quick menu opens on a page with the bus's switches: wipers, hazard lights, stop brake,
+kneeling, ticket, battery, engine and lights. The D-pad moves, A works the switch, B closes the
+menu. The game goes on, and the sticks, the triggers and the other buttons keep driving. What the
+bus does not have is grey.
 
 Change the buttons on **Controls → Game controllers**. Wheels, pedals and button boxes are set up
 there too (see [Launcher and settings](LAUNCHER.md#game-controllers)).
@@ -424,6 +429,30 @@ bus back on its wheels and moves it on the map.
 
 On a server the menu is shorter: the clock and the weather are the server's, and **Leave the
 server** replaces *End the session*.
+
+### Giving the bus to the AI
+
+The robot in the quick menu (`Alt`), and **Give the bus to the AI** in the game menu, let the AI
+drive your bus on from where it is, with everybody aboard. As in OMSI 2 there are three cases:
+
+- on your trip's route: it drives the trip on to its end, stop by stop, and the later trips of the
+  tour are the AI's again;
+- on a street away from the route: it drives on as a service trip, stopping nowhere, and your tour
+  ends;
+- without a timetable: a service trip as well.
+
+It has to be on a street (or on its trip's way), facing along it; a rail vehicle can only be given
+away on its trip's route. Then you stand beside the driver's seat and ride along. The same button
+takes the wheel again: the bus keeps its passengers, its switches and its place. It works in any
+AI bus you ride in; from the free camera, click the bus instead. On somebody else's server the
+buses are the server's, and neither is possible.
+
+**Autopilot**, in the same question while your bus is on its trip's route, is the other way: you stay in
+the driver's seat and the bus drives the trip by itself, with its own physics. Start the engine,
+put a gear in and release the parking brake first. It keeps to the route, the limits and the lights, calls at the
+stops, works the doors and waits for the passengers and the departure. While a ramp or a lift is out it
+waits until you have brought it back in. A pedal, the wheel or the same button gives you the bus back;
+at the trip's last stop it hands it back by itself. A key for it is under *Controls*, *Autopilot* (none at first).
 
 ## Navigator and city map
 

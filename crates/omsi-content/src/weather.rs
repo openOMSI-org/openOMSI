@@ -31,6 +31,8 @@ pub struct Weather {
     /// A thunderstorm the report names, 0..1 (`None`: the weather says nothing about one,
     /// as an `.owt` file never does).
     pub storm: Option<f32>,
+    /// A weather the player saved (`own_weather`), which no other computer has.
+    pub own: bool,
 }
 
 impl Weather {
@@ -71,6 +73,10 @@ impl Weather {
                 "groundwet" => w.ground_wet = r.f32s::<3>(),
                 "snow" => w.snow = true,
                 "snowonroad" => w.snow_on_road = true,
+                crate::own_weather::MARK => {
+                    w.own = true;
+                    w.cloud_cover = Some(r.f32().clamp(0.0, 1.0));
+                }
                 _ => {}
             }
         }
@@ -108,6 +114,18 @@ pub fn absolute_humidity(temp: f32, dew: f32) -> f32 {
         (7.5, 237.3)
     };
     6.1078 * 216.69 * 10f32.powf(a * dew / (b + dew)) / (273.15 + temp)
+}
+
+/// The dew point of air at `temp` °C that holds `humidity` g/m³: [`absolute_humidity`] the
+/// other way round.
+pub fn dew_point(temp: f32, humidity: f32) -> f32 {
+    let (a, b) = if temp < 0.0 {
+        (7.6, 240.7)
+    } else {
+        (7.5, 237.3)
+    };
+    let e = (humidity.max(1.0e-4) * (273.15 + temp) / (6.1078 * 216.69)).log10();
+    b * e / (a - e)
 }
 
 /// OMSI 2's current weather (`[currWeather_ICAO]`): a weather made from an airport's METAR
@@ -153,7 +171,7 @@ pub fn from_metar(station: &str, text: &str) -> Weather {
             continue;
         }
         // wind: dddff(Gff)KT / MPS
-        if (t.ends_with("KT") || t.ends_with("MPS")) && t.len() >= 7 {
+        if (t.ends_with("KT") || t.ends_with("MPS")) && t.len() >= 7 && t.is_ascii() {
             // VRB: a light wind from no one direction; a range after it (dddVddd) says
             // where it comes from, else any direction is as right as another
             variable_wind = t.starts_with("VRB");
@@ -551,6 +569,12 @@ mod metar_tests {
             "{:?}",
             open.clouds
         );
+    }
+
+    #[test]
+    fn a_wind_group_that_is_not_ascii_is_passed_over() {
+        let w = super::from_metar("EDDB", "EDDB 121150Z é€€KT 9999 12/08 Q1013");
+        assert_eq!(w.fog.0, 50_000.0, "the rest of the report is read");
     }
 
     /// A variable wind (VRB) blows from the middle of the range the report gives, which

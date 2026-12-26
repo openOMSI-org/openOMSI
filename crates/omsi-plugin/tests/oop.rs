@@ -168,6 +168,30 @@ fn a_wasm_oop_calls_the_api_and_hears_events() {
     plugins.finalize();
 }
 
+/// A handler that sends its own event again does not hold the game: the plugin is stopped.
+#[test]
+fn a_wasm_handler_that_calls_itself_for_ever_is_stopped() {
+    let d = dir("wasm-loop");
+    let (pong, ping) = (
+        "(i32.const 0) (i32.const 7) (i32.const 160)",
+        "(i32.const 128) (i32.const 4) (i32.const 144)",
+    );
+    // (its allocator hands out the same place, so that it never runs out of memory)
+    let grow = "(global.set $next (i32.add (global.get $next) (local.get $len)))";
+    assert!(GUEST.contains(pong) && GUEST.contains(grow));
+    let guest = GUEST.replace(pong, ping).replace(grow, "");
+    let oop = OopBuilder::new(header("org.test.loop", Kind::Wasm, "plugin.wasm", &["ui"]))
+        .file("plugin.wasm", guest)
+        .write()
+        .unwrap();
+    std::fs::write(d.join("loop.oop"), oop).unwrap();
+    let mut plugins = Plugins::load(std::slice::from_ref(&d), &HostConfig::default());
+    let t = std::time::Instant::now();
+    plugins.frame(&mut Game::default());
+    assert!(t.elapsed().as_secs() < 5);
+    assert!(plugins.wasm[0].disabled);
+}
+
 /// A file changed after it was built is refused, and nothing of it runs.
 #[test]
 fn a_changed_oop_is_refused() {

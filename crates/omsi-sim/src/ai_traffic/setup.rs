@@ -36,6 +36,7 @@ impl TrafficSim {
     pub fn set_lan_seed(&mut self, seed: u64) {
         self.rng = seed | 1;
         self.scheme_salt = seed;
+        self.mood = Default::default();
         self.scheme_sets
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -194,6 +195,9 @@ impl TrafficSim {
             density_curve,
             player_density_curve: Vec::new(),
             unsched_factor,
+            varied_days: false,
+            mood: crate::day_mood::DayMood::of_session(),
+            wet: false,
             max_scheduled,
             early_waits: Default::default(),
             queue_styles: false,
@@ -204,6 +208,8 @@ impl TrafficSim {
             drivers_greet: false,
             no_timetable_buses: false,
             viewer: None,
+            aboard: None,
+            road_ended: None,
             occluders: None,
             walkers: Vec::new(),
             people: Vec::new(),
@@ -254,7 +260,6 @@ impl TrafficSim {
             count_near: None,
             lan_centers: Vec::new(),
             lan_eyes: Vec::new(),
-            live_within: None,
             retired: Vec::new(),
             accident: Default::default(),
             honked: Vec::new(),
@@ -263,8 +268,6 @@ impl TrafficSim {
             sim_accum: 0.0,
             scripts_due: true,
             step_scripts: true,
-            scripts_every: 0.0,
-            scripts_waited: 0.0,
             frame_alpha: 1.0,
             poses: Default::default(),
             replayed: Default::default(),

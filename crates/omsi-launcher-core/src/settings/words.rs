@@ -38,6 +38,7 @@ pub fn upscaler_word(s: &str) -> &'static str {
         "fsr1" => "fsr1",
         "dlss" => "dlss",
         "fsr3" => "fsr3",
+        "fsr4" => "fsr4",
         "metalfx" => "metalfx",
         _ => "default",
     }
@@ -232,5 +233,17 @@ pub(super) fn units(v: &str) -> &'static str {
         "uk" | "british" => "uk",
         "us" | "american" | "imperial" => "us",
         _ => "metric",
+    }
+}
+
+/// The player's driver character as it is spelled (`Male_Adult_03`); the game knows which
+/// there are.
+pub(super) fn character(x: &str) -> &str {
+    let x = x.trim();
+    let name = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    if x.len() <= 40 && x.chars().all(name) {
+        x
+    } else {
+        ""
     }
 }

@@ -869,7 +869,6 @@ pub fn downloaded(r: &Release) -> bool {
 /// in the middle (a timeout, a dropped connection) goes on from where it stopped, a few
 /// times, before the download counts as failed.
 fn download(r: &Release, to: &Path, status: &Mutex<Status>) -> anyhow::Result<()> {
-    use sha2::Digest;
     if downloaded(r) {
         return Ok(());
     }
@@ -880,14 +879,18 @@ fn download(r: &Release, to: &Path, status: &Mutex<Status>) -> anyhow::Result<()
         .and_then(|t| t.elapsed().ok())
         .is_some_and(|age| age < std::time::Duration::from_secs(15))
     {
-        anyhow::bail!(
-            "another download of openOMSI {} is under way; try again in a moment",
-            r.version
-        );
+        let v = &r.version;
+        anyhow::bail!("another download of openOMSI {v} is under way; try again in a moment");
     }
+    // (what a failed one leaves would count as another download still under way)
+    fetch(r, to, &part, status).inspect_err(|_| drop(std::fs::remove_file(&part)))
+}
+
+fn fetch(r: &Release, to: &Path, part: &Path, status: &Mutex<Status>) -> anyhow::Result<()> {
+    use sha2::Digest;
     let _ = std::fs::remove_file(checked_note(to));
     let mut hasher = sha2::Sha256::new();
-    let mut out = std::fs::File::create(&part)?;
+    let mut out = std::fs::File::create(part)?;
     let mut buf = vec![0u8; 256 * 1024];
     let mut done = 0u64;
     let mut total = r.size;
@@ -918,7 +921,7 @@ fn download(r: &Release, to: &Path, status: &Mutex<Status>) -> anyhow::Result<()
                     r.version
                 );
                 hasher = sha2::Sha256::new();
-                out = std::fs::File::create(&part)?;
+                out = std::fs::File::create(part)?;
                 done = 0;
             }
             if done == 0 {
@@ -985,11 +988,10 @@ fn download(r: &Release, to: &Path, status: &Mutex<Status>) -> anyhow::Result<()
             .map(|b| format!("{b:02x}"))
             .collect();
         if &got != want {
-            let _ = std::fs::remove_file(&part);
             anyhow::bail!("the downloaded file is damaged (SHA-256 {got}, GitHub lists {want})");
         }
     }
-    std::fs::rename(&part, to)?;
+    std::fs::rename(part, to)?;
     let _ = std::fs::write(
         checked_note(to),
         format!("{} {}", done, r.sha256.as_deref().unwrap_or("-")),

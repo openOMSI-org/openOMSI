@@ -79,6 +79,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             cx.player.player.as_ref(),
             &r.options,
         );
+        t.sim.aboard = cx.people.on_foot.as_ref().and_then(|f| f.bus_aboard());
         steps::traffic_day(t, w, &*cx.clock.clock);
         let daylight = omsi_sim::Daylight::compute_with_location(
             &*cx.clock.clock,
@@ -154,6 +155,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
                     .chain(t.sim.lan_centers.iter().copied())
                     .collect();
                 let __t6 = Instant::now();
+                cx.gfx.gfx.sim_view.traffic.spread = !first && !t.loading_phase();
                 steps::schedule_tick(s, w, t, &mut cx.gfx.gfx.sim_view.traffic, r, scene, first);
                 cx.perf.profile.add(
                     crate::profile_keys::ProfKey::TrafficSchedule,

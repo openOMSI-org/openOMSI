@@ -23,11 +23,13 @@
 
 use std::path::{Path, PathBuf};
 
+pub mod builtin;
 pub mod cache_activity;
 pub mod cache_budget;
 pub mod codepage;
 pub mod collate;
 pub mod copied_install;
+pub mod disk_space;
 pub mod flags;
 pub mod folders;
 pub mod install_search;
@@ -894,6 +896,28 @@ pub fn read_dir_merged(rel: &str) -> Vec<PathBuf> {
         }
     }
     out
+}
+
+/// Whether `dir`, inside a `plugins` folder, holds what a plugin saved (`<name>.data`, or `data`
+/// beside its `main.lua` or `plugin.native.*`): nothing in it is loaded as a plugin.
+pub fn is_plugin_data(dir: &Path) -> bool {
+    let lower = |p: &Path| {
+        p.file_name()
+            .map(|n| n.to_string_lossy().to_ascii_lowercase())
+            .unwrap_or_default()
+    };
+    let name = lower(dir);
+    if name != "data" {
+        return name.ends_with(".data");
+    }
+    dir.parent()
+        .and_then(|p| std::fs::read_dir(p).ok())
+        .is_some_and(|rd| {
+            rd.flatten().any(|e| {
+                let n = lower(&e.path());
+                n == "main.lua" || n.starts_with("plugin.native.")
+            })
+        })
 }
 
 /// The file a content file names (`rel`, relative to the folder `base`), found the way

@@ -1,6 +1,7 @@
 //! Placing a staged tile: crossings warped onto the ground, final ground, objects.
 use super::*;
 use omsi_render::{LayerObject, ObjectFlats};
+use omsi_sim::world_data::TrafficArrival;
 
 impl World {
     /// The crossings of `st` warped onto the ground: object index → its own meshes.
@@ -206,7 +207,6 @@ impl World {
         } else {
             Vec::new()
         };
-        let mut parked_cars: Vec<(DVec3, f64)> = Vec::new();
         // (the options' cap as a chance per space, as Omsi.exe fills its spaces: see
         // `parked_share`)
         let parked_chance =
@@ -272,9 +272,9 @@ impl World {
             if o.parked && !held {
                 state.parked_count += 1;
             }
-            if o.parked && !held && first_load {
+            if o.parked {
                 // on the ground: the lane match of the traffic is by distance in 3D
-                parked_cars.push((pos, heading));
+                state.parked_cars.push((o.key, pos, heading));
             }
             if ot.sco.is_bus_stop {
                 state.bus_stops.push((
@@ -294,13 +294,13 @@ impl World {
                     .map(|d| d.to_path_buf())
                     .unwrap_or_default();
                 if let Some(cabin) = self.waiting_cabin(&omsi_cfg::resolve_path(&dir, rel)) {
-                    for pp in &cabin.pass_positions {
-                        let p = pos + xf.transform_vector3(glam::Vec3::from(pp.pos)).as_dvec3();
-                        state
-                            .waiting_places
-                            .push((o.id, p, heading + pp.rot as f64, pp.height));
-                    }
+                    state
+                        .waiting_places
+                        .extend(waiting_places(&cabin, o.id, pos, xf, heading));
                 }
+            }
+            if crate::complexity::left_out(o, self.settings.object_complexity()) {
+                continue;
             }
             if let Some(mut tree) = tree_of(&ot, o, pos, heading) {
                 // (a season's phase: this tree's own look)
@@ -497,15 +497,18 @@ impl World {
         set_object_layers(&mut objects, st.origin);
         self.data
             .update(|d| Arc::make_mut(&mut d.objects).place(key, placed_at));
+        let parked = self.parked_standing(&state);
         if first_load {
             omsi_sim::traffic::mark_stop_signs(&mut lanes, &stop_signs);
             // (together: see `TrafficArrival::Tile`)
+            self.traffic_inbox.push(TrafficArrival::Tile {
+                tile: key,
+                lanes,
+                parked,
+            });
+        } else if self.parked_max > 0 {
             self.traffic_inbox
-                .push(omsi_sim::world_data::TrafficArrival::Tile {
-                    tile: key,
-                    lanes,
-                    parked: parked_cars,
-                });
+                .push(TrafficArrival::Parked { tile: key, parked });
         }
         note_place_stats(stats, &st, &res, objects.len());
         self.tile_state.lock().insert(key, state);
@@ -565,7 +568,7 @@ impl World {
                 // over under the lock, so the programs arrive in the order of their numbers)
                 let idx = numbers.len();
                 numbers.insert(o.id, idx);
-                self.traffic_inbox.push(omsi_sim::world_data::TrafficArrival::Light { index: idx, object: o.id, controller: c });
+                self.traffic_inbox.push(TrafficArrival::Light { index: idx, object: o.id, controller: c });
                 if omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set() {
                     log::info!("traffic light program {idx}: object {} {} at ({:.1}, {:.1}) cycle {:?} lights {}", o.id, ot.sco.path.display(), pos.x, pos.y, ot.sco.traffic_lights_group, ot.sco.traffic_lights.len());
                 }
@@ -943,6 +946,28 @@ impl World {
         let splines = batch_static_splines(splines);
         (splines, ground_splines)
     }
+}
+
+/// The waiting places of an object's cabin file (`[passpos]`, in the object's own frame) on the map.
+fn waiting_places(
+    cabin: &omsi_vehicle::PassengerCabin,
+    object: i64,
+    origin: DVec3,
+    xf: Mat4,
+    heading: f64,
+) -> Vec<omsi_sim::world_data::WaitingPlace> {
+    let on_map = |p| origin + xf.transform_vector3(glam::Vec3::from(p)).as_dvec3();
+    cabin
+        .pass_positions
+        .iter()
+        .map(|pp| omsi_sim::world_data::WaitingPlace {
+            object,
+            origin,
+            pos: on_map(pp.pos),
+            face: heading + pp.rot as f64,
+            height: pp.height,
+        })
+        .collect()
 }
 
 /// Of two objects of a tile in one plane the one placed later is seen (`object_layers`).
@@ -1529,6 +1554,7 @@ mod embedded_light_tests {
             camera: Default::default(),
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
+            mesh_spheres: Default::default(),
             crossing_meshes: Default::default(),
         }
     }
@@ -1818,6 +1844,7 @@ mod hidden_script_tests {
             camera: Default::default(),
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
+            mesh_spheres: Default::default(),
             crossing_meshes: Default::default(),
         })
     }
@@ -1837,6 +1864,7 @@ mod hidden_script_tests {
             lamp_parent: parent,
             parked: false,
             map_object: true,
+            detail: 0,
             instance: 0,
             key: 11,
         }
@@ -1931,6 +1959,7 @@ mod script_lamp_tests {
             camera: Default::default(),
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
+            mesh_spheres: Default::default(),
             crossing_meshes: Default::default(),
         }
     }
