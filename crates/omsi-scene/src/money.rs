@@ -4,7 +4,7 @@
 use crate::World;
 use glam::{DVec3, Mat4, Vec3};
 use omsi_geometry::mesh_from_o3d;
-use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene};
+use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene, TextureId};
 use omsi_sim::VehicleInstance;
 use std::path::{Path, PathBuf};
 
@@ -167,6 +167,10 @@ pub struct TicketBlocks {
     desk_tickets: Vec<DeskTicket>,
     /// Ticket instances waiting to be removed by a mouse click.
     pending_ticket_removals: Vec<usize>,
+    /// Made for these blocks alone: they go with them.
+    meshes: Vec<MeshId>,
+    mats: Vec<MaterialId>,
+    textures: Vec<TextureId>,
 }
 
 impl TicketBlocks {
@@ -188,6 +192,7 @@ impl TicketBlocks {
         let dir = pack.parent().map(Path::to_path_buf).unwrap_or_default();
         let mut blocks = Vec::new();
         let mut single_meshes = Vec::new();
+        let (mut meshes, mut all_mats, mut textures) = (Vec::new(), Vec::new(), Vec::new());
         for (n, a) in bus.ty.def.attachments.iter().enumerate() {
             let file = dir.join(format!("Ticket_{n}_block.o3d"));
             if !omsi_cfg::vfs::is_file(&file) {
@@ -205,11 +210,14 @@ impl TicketBlocks {
                     let tex = omsi_texture::find_texture(&mat.texture, &dirs_ref)
                         .and_then(|p| world.textures.get_gpu_fast(&p))
                         .map(|(img, _)| renderer.add_texture_data(scene, &img));
+                    textures.extend(tex);
                     renderer.add_material(scene, tex, AlphaMode::Test, [1.0; 4], false)
                 })
                 .collect();
             let data = mesh_from_o3d(&m);
             let id = renderer.add_mesh(scene, &data);
+            meshes.push(id);
+            all_mats.extend(&mats);
             let inst = renderer.add_instance(scene, id, DVec3::ZERO, Mat4::IDENTITY, mats);
             let local = omsi_world::map_index::attachment_matrix(&omsi_scenery::sco::Attachment {
                 ops: a.ops.clone(),
@@ -232,13 +240,15 @@ impl TicketBlocks {
                             let tex = omsi_texture::find_texture(&mat.texture, &dirs_ref)
                                 .and_then(|p| world.textures.get_gpu_fast(&p))
                                 .map(|(img, _)| renderer.add_texture_data(scene, &img));
-
+                            textures.extend(tex);
                             renderer.add_material(scene, tex, AlphaMode::Test, [1.0; 4], false)
                         })
                         .collect();
 
                     let data = mesh_from_o3d(&single);
                     let mesh = renderer.add_mesh(scene, &data);
+                    meshes.push(mesh);
+                    all_mats.extend(&mats);
                     single_meshes.push((n, mesh, mats, data));
                     log::info!("Loaded individual ticket model: {}", file.display());
                 }
@@ -263,6 +273,9 @@ impl TicketBlocks {
             pending_tickets: Vec::new(),
             desk_tickets: Vec::new(),
             pending_ticket_removals: Vec::new(),
+            meshes,
+            mats: all_mats,
+            textures,
         }
     }
 
@@ -302,6 +315,15 @@ impl TicketBlocks {
         }
         for ticket in &self.desk_tickets {
             renderer.remove_instance(scene, ticket.instance);
+        }
+        for m in &self.meshes {
+            renderer.free_mesh(scene, *m);
+        }
+        for m in &self.mats {
+            renderer.free_material(scene, *m);
+        }
+        for t in &self.textures {
+            renderer.free_texture(scene, *t);
         }
     }
 

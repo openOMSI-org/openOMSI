@@ -851,6 +851,9 @@ impl App {
             if let Some(d) = p.driver.take() {
                 d.release(r, scene);
             }
+            if let Some(mut tv) = p.trolley_view.take() {
+                tv.release(r, scene);
+            }
             w.release_vehicle(r, scene, p.render);
             for t in p.trailer_renders {
                 w.release_vehicle(r, scene, t);
