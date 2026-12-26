@@ -720,8 +720,7 @@ impl VehicleType {
             );
             take_model_poles(&mut model, &meshes, &mesh_boxes, &def.trolley);
             def.trolley.set_model_poles(&settings);
-            // the drive a trolleybus's traction motors would have, kept for when the bus script's
-            // gears and interlocks have an adapter: `TrolleyGear::for_type` leaves it unused
+            // the drive its traction motors would have (`TrolleyGear::for_type`: not used yet)
             if !def.trolley.poles.is_empty()
                 && def.trolley.drive.is_none()
                 && def.trolley.typical_drive.is_none()
@@ -738,8 +737,7 @@ impl VehicleType {
                     {
                         md.animations
                             .extend(pole_animations(k + 1, p.base, p.work_angle));
-                        // (the animations look their variables up in the program: declared here,
-                        // written by the gear every step)
+                        // (the animations look them up in the program; the gear writes them)
                         for n in [
                             format!("Trolley_Pole{}_Elev", k + 1),
                             format!("Trolley_Pole{}_Azim", k + 1),
