@@ -1261,6 +1261,7 @@ mod streets;
 pub(crate) use dropdowns::*;
 pub(crate) use duty::*;
 pub(crate) use graphics::*;
+pub(crate) use list_rows::labelled_depot_files;
 pub(crate) use menu_pages::*;
 pub(crate) use options::*;
 pub(crate) use rows::*;

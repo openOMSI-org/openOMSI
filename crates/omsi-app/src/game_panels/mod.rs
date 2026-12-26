@@ -591,6 +591,10 @@ impl crate::App {
             return true;
         }
         let gp = &mut self.menus.game_panels;
+        // (a list in the destination form goes back to the form)
+        if gp.quick.is_none() && gp.dest.as_mut().is_some_and(|d| d.list.take().is_some()) {
+            return true;
+        }
         if gp.quick.take().is_some()
             || gp.move_to.take().is_some()
             || gp.take.take().is_some()
