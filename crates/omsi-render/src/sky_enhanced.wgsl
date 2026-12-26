@@ -786,7 +786,7 @@ fn enhanced_sky(in: VsOut, screen: bool) -> vec4<f32> {
         let t = sky_fog_through(d, h0);
         sun_px = enh.sun_disc.rgb / (PI * r * r) * disc * limb * (1.0 - cover) * enh.lights.w * t;
     }
-    col = col + night_sky(d, cover, fwidth(d));
+    col = col + night_sky(d, cover, fwidth(d), screen);
     // lightning (not part of the accumulated clouds: a flash lasts a tenth of a second):
     // the cloud lit from inside, the haze lit a little, and the channel
     if (enh.flash.x > 0.0) {
@@ -848,7 +848,7 @@ fn star_hash(c: vec3<i32>) -> vec4<f32> {
 // covers them. The stars are a few thousand points
 // fixed in the sky, of a few magnitudes, slightly coloured; they show only where the sky
 // behind them is dark - a lit city's glow and the haze leave the brightest few.
-fn night_sky(d: vec3<f32>, cover: f32, pix: vec3<f32>) -> vec3<f32> {
+fn night_sky(d: vec3<f32>, cover: f32, pix: vec3<f32>, screen: bool) -> vec3<f32> {
     var col = vec3<f32>(0.0);
     if (d.z < -0.01) {
         return col;
@@ -885,6 +885,8 @@ fn night_sky(d: vec3<f32>, cover: f32, pix: vec3<f32>) -> vec3<f32> {
     if (vis > 0.0 && d.z > 0.0) {
         let way = milky_way(d) * vis;
         var light = way.rgb;
+        // (a mirror's coarse pixel holds more sky: the same star is paler in it, not bigger)
+        let fine = select(min(0.0018 / max(length(pix), 1e-5), 1.0), 1.0, screen);
         let cells = 230.0;
         let c = vec3<i32>(floor(d * cells));
         let h = star_hash(c);
@@ -905,10 +907,10 @@ fn night_sky(d: vec3<f32>, cover: f32, pix: vec3<f32>) -> vec3<f32> {
                 // units): a dark country sky shows thousands, a city's glow the few dozen
                 // brightest, a twilight none
                 let sky_l = dot(sky_table(d), vec3<f32>(0.2126, 0.7152, 0.0722)) * enh.exposure.x;
-                let limit = clamp(sky_l * 25.0 + (1.0 - vis), 0.0, 1.2);
+                let limit = clamp(sky_l * 25.0 + max(sky_l - 0.002, 0.0) * 400.0 + (1.0 - vis), 0.0, 1.2);
                 let shows = smoothstep(limit, limit + 0.15, b) * (1.0 - smoothstep(0.03, 0.1, sky_l));
                 let grain = min(way.a * 4.0, 1.0) * (0.05 + 0.25 * h.y * h.y);
-                light = light + tint * max((0.06 + 1.6 * b) * shows, grain) * spot * twinkle(h, d.z);
+                light = light + tint * max((0.06 + 1.6 * b) * shows, grain) * spot * fine * fine * twinkle(h, d.z);
             }
         }
         col = col + light * smoothstep(0.0, 0.2, d.z) * through * (1.0 - covered) / max(enh.exposure.x, 1e-6);

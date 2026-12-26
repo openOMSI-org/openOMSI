@@ -254,10 +254,12 @@ fn vanilla_stars(d: vec3<f32>, pix: f32) -> vec3<f32> {
     let bright = pow(1.0 - pick / 0.045, 3.0);
     let size = clamp(pix * (0.5 + 0.4 * bright), 1e-5, 0.004);
     let off = distance(d, s);
+    // (a mirror's coarse pixel holds more sky: the same star is paler in it, not bigger)
+    let fine = min(0.0025 / max(pix, 1e-5), 1.0);
     if (off > 2.5 * size || max(rim.x, max(rim.y, rim.z)) > 0.38) {
         return vec3<f32>(0.0);
     }
-    return mix(vec3<f32>(1.0, 0.85, 0.7), vec3<f32>(0.8, 0.9, 1.0), at.x) * ((0.2 + 0.8 * bright) * exp(-off * off / (size * size)) * night);
+    return mix(vec3<f32>(1.0, 0.85, 0.7), vec3<f32>(0.8, 0.9, 1.0), at.x) * ((0.2 + 0.8 * bright) * exp(-off * off / (size * size)) * fine * fine * night);
 }
 
 // The v of the sky textures towards elevation `e` (rad), as Omsi.exe's dome
