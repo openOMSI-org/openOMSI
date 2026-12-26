@@ -34,7 +34,7 @@ const CLOUD_SIGMA: f32 = 0.05;
 // of 70 km (lib.rs `CLOUD_ORIGIN_PERIOD`), or the clouds would jump where it wraps.
 const WEATHER_PERIOD: f32 = 35000.0;
 const BASE_PERIOD: f32 = 5000.0;
-const DETAIL_PERIOD: f32 = 625.0;
+const DETAIL_PERIOD: f32 = 350.0;
 const CURL_PERIOD: f32 = 3500.0;
 // How far the curl map twists the detail (in the detail's periods).
 const CURL_STRENGTH: f32 = 0.35;
@@ -175,62 +175,75 @@ fn cloud_profile(h: f32, kind: f32, tall: f32) -> f32 {
     return bottom * (1.0 - linearstep(top * mix(0.75, 0.35, kind), top, h));
 }
 
-// The cloud's density (0..1) at p (h: 0 at the base, 1 at the top of the layer); `lod` the
-// base volume's level for the pixel's footprint; without `fine` the detail is taken off on
-// average (the sky cube, and the light's far steps).
-fn cloud_density(p: vec3<f32>, h: f32, lod: f32, sky: CloudSky, fine: bool) -> f32 {
-    if (h <= 0.0 || h >= 1.0) {
-        return 0.0;
-    }
-    let w = textureSampleLevel(t_cloud_weather, s_cloud, (p.xy + cloud_drift()) / WEATHER_PERIOD, max(lod - 0.5, 0.0));
+// What the weather map puts over the ground point p: the coverage, the cloud type and how tall
+// the clouds grow there, and the map's own field.
+struct CloudPlace {
+    cov: f32,
+    kind: f32,
+    tall: f32,
+    field: f32,
+};
+
+fn cloud_place(p: vec2<f32>, lod: f32, sky: CloudSky, bias: f32) -> CloudPlace {
+    let w = textureSampleLevel(t_cloud_weather, s_cloud, (p + cloud_drift()) / WEATHER_PERIOD, max(lod - 0.5, 0.0));
     let f = w.r * 0.7 + w.a * 0.3;
-    var cov = clamp(sky.cover + (f - 0.5) * COVER_SPREAD + cloud_picture_bias(p.xy), 0.0, 1.0);
-    cov = mix(cov, 1.0, sky.deck);
-    if (cov <= 0.001) {
-        return 0.0;
-    }
+    let cov = clamp(sky.cover + (f - 0.5) * COVER_SPREAD + bias, 0.0, 1.0);
     let kind = clamp(sky.kind + (w.g - 0.5) * 0.5 * (1.0 - sky.deck), 0.0, 1.0);
-    let prof = cloud_profile(h, kind, max(w.b, sky.storm));
-    if (prof <= 0.0 && sky.storm < 0.05) {
+    return CloudPlace(mix(cov, 1.0, sky.deck), kind, max(w.b, sky.storm), f);
+}
+
+// The cloud's body (0..1) at p (h: 0 at the base, 1 at the top of the layer) before the detail
+// erodes it; `lod` the base volume's level for the pixel's footprint.
+fn cloud_body(p: vec3<f32>, h: f32, lod: f32, sky: CloudSky, at: CloudPlace) -> f32 {
+    if (h <= 0.0 || h >= 1.0 || at.cov <= 0.001) {
         return 0.0;
     }
-    let bxy = p.xy + cloud_drift() * BASE_DRIFT;
-    let bz = h * (cloud_top() - cloud_bottom());
-    let b = textureSampleLevel(t_cloud_base, s_cloud, vec3<f32>(bxy, bz) / BASE_PERIOD, lod).r;
+    let prof = cloud_profile(h, at.kind, at.tall);
+    // (the base volume is 1 at most: where the profile alone falls short there is no cloud)
+    if (prof <= 1.0 - at.cov && sky.storm < 0.05) {
+        return 0.0;
+    }
+    let q = vec3<f32>(p.xy + cloud_drift() * BASE_DRIFT, h * (cloud_top() - cloud_bottom()));
+    let b = textureSampleLevel(t_cloud_base, s_cloud, q / BASE_PERIOD, lod).r;
     // (a deck keeps the base volume's picture in its underside, but no holes)
     let base = mix(b, 0.5 + 0.5 * b, sky.deck);
-    var m = clamp((base * prof - (1.0 - cov)) / max(cov, 1e-3), 0.0, 1.0) * cov;
+    var m = clamp((base * prof - (1.0 - at.cov)) / max(at.cov, 1e-3), 0.0, 1.0) * at.cov;
     if (sky.storm > 0.05) {
         // the storm's anvil: under the tropopause the tower spreads into a flat sheet of ice,
         // wide as the coarse picture of the weather round it, which the upper wind pulls
         // downwind; thin and torn at its edges
         let wide = textureSampleLevel(t_cloud_weather, s_cloud, (p.xy + cloud_drift() + vec2<f32>(1500.0, 800.0) * (h - 0.8)) / WEATHER_PERIOD, lod + 3.0).r;
-        let spread = smoothstep(0.35, 0.7, mix(wide, f, 0.5));
+        let spread = smoothstep(0.35, 0.7, mix(wide, at.field, 0.5));
         let anvil = sky.storm * smoothstep(0.74, 0.86, h) * (1.0 - smoothstep(0.9, 1.0, h)) * spread * spread;
         m = max(m, anvil * (0.15 + 0.85 * b));
     }
+    return m;
+}
+
+// Extinction (1/m) of a body m at p, its edges eroded by the detail; without `fine` the detail
+// is taken off on average (the sky cube, and the light's far steps). `fine_lod` is the
+// footprint in levels of the base volume, below 0 where it is finer than its texels.
+fn cloud_sigma(m: f32, p: vec3<f32>, h: f32, fine_lod: f32, sky: CloudSky, fine: bool) -> f32 {
     if (m <= 0.0) {
         return 0.0;
     }
     var e = DETAIL_MEAN * sky.erode;
-    if (fine) {
+    // (the detail's texel is 11 m, the base's 39 m)
+    let dl = max(fine_lod + 1.8, 0.0);
+    let keep = 1.0 - smoothstep(1.5, 3.0, dl);
+    if (fine && keep > 0.0) {
         // the detail, twisted by the curl map (more under a cloud, where the wind tears it)
-        let curl = textureSampleLevel(t_cloud_curl, s_cloud, bxy / CURL_PERIOD, max(lod + 0.5, 0.0)).rg * 2.0 - vec2<f32>(1.0);
-        let q = vec3<f32>(p.xy + cloud_drift() * DETAIL_DRIFT, bz) / DETAIL_PERIOD + vec3<f32>(curl * CURL_STRENGTH * (1.0 - h), 0.0);
-        // (the detail texel is half the base's: one level coarser; read too sharp, a
-        // repeating 625 m volume drew moire arcs over the sky)
-        let dl = max(lod + 1.0, 0.0);
+        let bxy = p.xy + cloud_drift() * BASE_DRIFT;
+        let curl = textureSampleLevel(t_cloud_curl, s_cloud, bxy / CURL_PERIOD, max(fine_lod + 0.5, 0.0)).rg * 2.0 - vec2<f32>(1.0);
+        let q = vec3<f32>(p.xy + cloud_drift() * DETAIL_DRIFT, h * (cloud_top() - cloud_bottom())) / DETAIL_PERIOD + vec3<f32>(curl * CURL_STRENGTH * (1.0 - h), 0.0);
         let dn = textureSampleLevel(t_cloud_detail, s_cloud, q, dl).r;
         // (wispy at the base, billowy higher up; its mean where it can no longer be resolved)
         let ed = mix(dn, 1.0 - dn, clamp(h * 4.0, 0.0, 1.0));
-        e = mix(ed, DETAIL_MEAN, smoothstep(1.5, 3.0, dl)) * sky.erode;
+        e = mix(DETAIL_MEAN, ed, keep) * sky.erode;
     }
-    return clamp((m - e) / (1.0 - e), 0.0, 1.0);
-}
-
-// Extinction (1/m) at p.
-fn cloud_sigma(p: vec3<f32>, h: f32, lod: f32, sky: CloudSky, fine: bool) -> f32 {
-    return cloud_density(p, h, lod, sky, fine) * CLOUD_SIGMA * sky.dens;
+    let thin = 1.0 - clamp((m - e) / (1.0 - e), 0.0, 1.0);
+    // (a heap is dense right behind its edge, cloud_field.rs `edge_density` alike; a deck is not)
+    return (1.0 - thin * mix(thin, 1.0, max(sky.deck, 0.4))) * CLOUD_SIGMA * sky.dens;
 }
 
 // The clouds along d: the light they scatter towards the camera (radiance, the air's
@@ -275,37 +288,66 @@ fn cloud_march(d: vec3<f32>, below: vec3<f32>, steps: i32, jitter: f32, pix: f32
     let sky_top = sh_irradiance(vec3<f32>(0.0, 0.0, 1.0)) / PI;
     let ground = sh_irradiance(vec3<f32>(0.0, 0.0, -1.0)) / PI;
     let deep = max(sky.deck, sky.storm);
-    let shade = mix(0.20, 0.03, deep);
+    let shade = mix(0.32, 0.03, deep);
     let tau_deck = max(enh.clouds_ext2.x, 1.0);
     // (a texel of the base volume, m)
     let texel = BASE_PERIOD / f32(textureDimensions(t_cloud_base).x);
+    let bias = cloud_picture_bias(cloud_ground(d, t0));
     var trans = 1.0;
     var acc = vec3<f32>(0.0);
     var hit = 0.0;
     var hit_w = 0.0;
+    var od = 0.0;
+    var lit = false;
+    // (clear air is crossed in double steps; a double step that lands in a cloud goes back one)
+    var clear = 0;
     var t = t0 + ds * jitter;
-    for (var i = 0; i < n; i = i + 1) {
+    for (var i = 0; i < n + n / 4 && t < t1; i = i + 1) {
         let p = vec3<f32>(cloud_ground(d, t), cloud_height(d, t));
         let h = (p.z - cloud_bottom()) / (cloud_top() - cloud_bottom());
         // (the step's length counts as the footprint too: a long step through a sharp volume
         // reads it as contour lines)
-        let lod = log2(max(max(t * pix, 0.5 * ds) / texel, 1.0));
-        let sigma = cloud_sigma(p, h, lod, sky, fine);
+        let fine_lod = log2(max(t * pix, 0.25 * ds) / texel);
+        let lod = max(fine_lod + 1.0, 0.0);
+        let at = cloud_place(p.xy, lod, sky, bias);
+        let body = cloud_body(p, h, lod, sky, at);
+        if (body <= 0.0) {
+            clear = clear + 1;
+            t = t + select(ds, 2.0 * ds, clear > 2);
+            continue;
+        }
+        if (clear > 2) {
+            clear = 0;
+            t = t - ds;
+            continue;
+        }
+        clear = 0;
+        let sigma = cloud_sigma(body, p, h, fine_lod, sky, fine);
         if (sigma > 1e-6) {
             // the key light reaching p through the cloud towards it, in steps growing 1.9
-            // times (2 km in all; the detail in the first three only)
-            var od = 0.0;
-            var ls = 40.0;
-            var lt = 0.0;
-            for (var k = 0; k < 6; k = k + 1) {
-                let q = p + ld * (lt + fract(jitter + 0.61803399 * f32(k + 1)) * ls);
-                let hq = (q.z - cloud_bottom()) / (cloud_top() - cloud_bottom());
-                if (hq >= 1.0 || hq <= 0.0) {
-                    break;
+            // times (2 km in all; the detail in the first only, the weather map read again
+            // once they are longer than its texels). Behind most of a cloud every other step
+            // keeps the depth of the one before it.
+            if (!lit || trans > 0.35 || (i & 1) == 0) {
+                lit = true;
+                od = 0.0;
+                var ls = 40.0;
+                var lt = 0.0;
+                var there = at;
+                for (var k = 0; k < 6; k = k + 1) {
+                    let q = p + ld * (lt + fract(jitter + 0.61803399 * f32(k + 1)) * ls);
+                    let hq = (q.z - cloud_bottom()) / (cloud_top() - cloud_bottom());
+                    if (hq >= 1.0 || hq <= 0.0) {
+                        break;
+                    }
+                    let ll = lod + 0.5 + f32(k) * 0.5;
+                    if (k > 2) {
+                        there = cloud_place(q.xy, ll, sky, bias);
+                    }
+                    od = od + cloud_sigma(cloud_body(q, hq, ll, sky, there), q, hq, fine_lod + 0.5, sky, fine && k == 0) * ls;
+                    lt = lt + ls;
+                    ls = ls * 1.9;
                 }
-                od = od + cloud_sigma(q, hq, lod + 0.5 + f32(k) * 0.5, sky, fine && k < 3) * ls;
-                lt = lt + ls;
-                ls = ls * 1.9;
             }
             let key = select(cloud_sun_at(p.z), enh.moon_disc.rgb, night);
             var direct = vec3<f32>(0.0);
@@ -313,7 +355,7 @@ fn cloud_march(d: vec3<f32>, below: vec3<f32>, steps: i32, jitter: f32, pix: f32
             var b = 1.0;
             for (var o = 0; o < 3; o = o + 1) {
                 direct = direct + key * (a * phase[o] * exp(-od * b));
-                a = a * 0.5;
+                a = a * 0.62;
                 b = b * 0.4;
             }
             // the powder term: seen away from the light, a cloud's thin outer edge facing
@@ -338,7 +380,7 @@ fn cloud_march(d: vec3<f32>, below: vec3<f32>, steps: i32, jitter: f32, pix: f32
             hit = hit + t * trans * (1.0 - dt);
             hit_w = hit_w + trans * (1.0 - dt);
             trans = trans * dt;
-            if (trans < 0.005) {
+            if (trans < 0.01) {
                 trans = 0.0;
                 break;
             }
@@ -355,23 +397,11 @@ fn cloud_march(d: vec3<f32>, below: vec3<f32>, steps: i32, jitter: f32, pix: f32
     return out;
 }
 
-// Fractal value noise with its octaves faded out where they get finer than the pixel's
-// footprint `fp` (in p's units): left in, the fine octaves of a distant layer alias into a
-// marbled pattern of contour lines; faded to their mean, the layer softens into the haze it
-// is at that distance.
-fn hc_fbm(p: vec2<f32>, fp: f32, octaves: i32) -> f32 {
-    var v = 0.0;
-    var a = 0.5;
-    var q = p;
-    var f = fp;
-    for (var i = 0; i < octaves; i = i + 1) {
-        let keep = 1.0 - smoothstep(0.1, 0.35, f);
-        v = v + a * mix(0.5, vnoise(q), keep);
-        q = q * 2.03 + vec2<f32>(17.0, 9.0);
-        f = f * 2.03;
-        a = a * 0.5;
-    }
-    return v / (1.0 - 2.0 * a);
+// Smooth noise about 0.5 with cells of one unit of p, from the weather map: its mip level for
+// the pixel's footprint `fp` (in p's units) softens a far layer into the haze it is there.
+fn hc_noise(p: vec2<f32>, fp: f32) -> f32 {
+    let v = textureSampleLevel(t_cloud_weather, s_cloud, p * 0.2, log2(max(fp * 0.2 * 512.0, 1.0))).b;
+    return 0.5 + (v - 0.5) * 0.7;
 }
 
 // The high layers over the cumulus, analytic (drawn at the picture's own resolution, `pix`
@@ -412,7 +442,7 @@ fn high_clouds(d: vec3<f32>, bg: vec3<f32>, pix: f32) -> vec4<f32> {
         // patches, and in a field the cloudlets close up towards its middle. (Cut at the
         // cells alone, a thin cover left their highest points all over the sky: a sprinkle of
         // small pale flecks over every gap between the cumulus.)
-        let fields = hc_fbm(pa / 15000.0 + vec2<f32>(6.3, 2.1), fa / 15000.0, 3);
+        let fields = hc_noise(pa / 15000.0 + vec2<f32>(6.3, 2.1), fa / 15000.0);
         let field = smoothstep(0.7 - 0.45 * alto_cover, 0.85 - 0.35 * alto_cover, fields);
         let dens = cells * 0.5 + rolls * 0.25 + fine * 0.25;
         let thr = 0.78 - 0.4 * field;
@@ -434,14 +464,14 @@ fn high_clouds(d: vec3<f32>, bg: vec3<f32>, pix: f32) -> vec4<f32> {
     // cirrus: how much of the sky it may take - the veil of a coming front, and a few
     // wisps of fair weather over the heaps (none in a clear sky's dry air)
     let veil = enh.cloud_sun[0].w;
-    let amount = clamp(0.7 * veil + 0.45 * smoothstep(0.1, 0.45, sky.cover) * (1.0 - sky.deck), 0.0, 1.0) * (1.0 - closed);
+    let amount = clamp(0.7 * veil + 0.36 * smoothstep(0.1, 0.45, sky.cover) * (1.0 - sky.deck), 0.0, 1.0) * (1.0 - closed);
     var hi_cover = 0.0;
     if (amount > 0.01 && camera.cam_pos.z < 8000.0) {
         let t_hi = (8000.0 - camera.cam_pos.z) / max(d.z, 0.02);
         let ph = cloud_ground(d, t_hi) + drift * 1.7;
         let fp = t_hi * pix / max(d.z, 0.05);
         // (where: patches of some 20 km)
-        let field = hc_fbm(ph / 22000.0 + vec2<f32>(3.1, 7.7), fp / 22000.0, 3);
+        let field = hc_noise(ph / 22000.0 + vec2<f32>(3.1, 7.7), fp / 22000.0);
         let patchy = smoothstep(0.62 - 0.3 * amount, 0.85 - 0.2 * amount, field);
         if (patchy > 0.001) {
             // Rotate the field once and bend it with the bounded offsets below. A
@@ -451,8 +481,8 @@ fn high_clouds(d: vec3<f32>, bg: vec3<f32>, pix: f32) -> vec4<f32> {
             let r = vec2<f32>(dot(ph, ax), dot(ph, vec2<f32>(-ax.y, ax.x)));
             // (the wisps: soft elongated tufts some kilometres long, their edges fading over
             // hundreds of metres - real cirrus has no hard rim)
-            let warp = hc_fbm(r / vec2<f32>(12000.0, 6000.0) + vec2<f32>(1.7, 4.2), fp / 6000.0, 2) - 0.5;
-            let body = hc_fbm((r + vec2<f32>(0.0, 1500.0 * warp)) / vec2<f32>(14000.0, 2600.0) + vec2<f32>(5.3, 1.9), fp / 2600.0, 4);
+            let warp = hc_noise(r / vec2<f32>(12000.0, 6000.0) + vec2<f32>(1.7, 4.2), fp / 6000.0) - 0.5;
+            let body = hc_noise((r + vec2<f32>(0.0, 1500.0 * warp)) / vec2<f32>(14000.0, 2600.0) + vec2<f32>(5.3, 1.9), fp / 2600.0);
             // (its edge kept some pixels wide: low towards the horizon a wisp seen across its
             // width is only a few pixels high, and an edge sharpened to the noise drew thin
             // bright lines there; further down it is taken at its mean, an even sheen)
@@ -464,9 +494,9 @@ fn high_clouds(d: vec3<f32>, bg: vec3<f32>, pix: f32) -> vec4<f32> {
             // contour lines over the sky.)
             // (a finer field of its own lets the strands part and gather like hair, not run
             // side by side as one bent comb)
-            let comb = hc_fbm(r / vec2<f32>(3500.0, 1400.0) + vec2<f32>(8.1, 2.6), fp / 1400.0, 2) - 0.5;
+            let comb = hc_noise(r / vec2<f32>(3500.0, 1400.0) + vec2<f32>(8.1, 2.6), fp / 1400.0) - 0.5;
             let f = vec2<f32>(r.x / 2600.0, (r.y + 1500.0 * warp + 500.0 * comb) / 450.0);
-            let fib = hc_fbm(f, 2.0 * fp / 450.0, 4);
+            let fib = hc_noise(f, 2.0 * fp / 450.0);
             // (what the footprint has blurred out: the grain evens out into the wisp's sheen
             // well before a strand narrows to a pixel)
             let lost = smoothstep(0.05, 0.45, fp / 450.0);
@@ -584,15 +614,25 @@ struct CloudView {
 // and the sky low over it whitens, but a fair sky stays blue overhead and an overcast one
 // keeps the shapes of its deck - a uniform grey sheet hid them; only a real fog (some tens
 // of metres) still hides the sky.
-fn sky_air(d: vec3<f32>, h0: f32) -> vec4<f32> {
-    let k = 0.16;
-    let tau_fog = layer_depth(enh.fog.x * k, enh.fog.y, h0, h0 + 30000.0 * max(d.z, 0.0), 30000.0);
-    if (tau_fog < 1e-5) {
+fn sky_fog_through(d: vec3<f32>, h0: f32) -> f32 {
+    return exp(-layer_depth(enh.fog.x * 0.16, enh.fog.y, h0, h0 + 30000.0 * max(d.z, 0.0), 30000.0));
+}
+
+// The same fog: rgb the light it scatters over the sky `bg` towards d, a what it lets through.
+fn sky_air(d: vec3<f32>, h0: f32, bg: vec3<f32>) -> vec4<f32> {
+    let t = sky_fog_through(d, h0);
+    if (t > 0.99999) {
         return vec4<f32>(0.0, 0.0, 0.0, 1.0);
     }
-    let t = exp(-tau_fog);
     let fog_in = enh.fog_color.rgb + enh.sun.rgb * hg_phase(dot(d, camera.sun_dir.xyz), 0.55) * 0.9;
-    return vec4<f32>(fog_in * (1.0 - t), t);
+    // (a thin fog glows with the sky low behind it: in the average light of the whole sky it
+    // lay as a dark band over a bright horizon)
+    var low = bg;
+    if (d.z < 0.05) {
+        low = sky_table(normalize(vec3<f32>(d.xy, 0.05)));
+    }
+    let thin = 1.0 - smoothstep(0.002, 0.01, enh.fog.x);
+    return vec4<f32>(mix(fog_in, max(low, fog_in * 0.8), 0.8 * thin) * (1.0 - t), t);
 }
 
 // The screen's clouds towards d, and whether there are any (a < 0: none - not traced, or
@@ -710,7 +750,8 @@ fn enhanced_sky(in: VsOut, screen: bool) -> vec4<f32> {
     var col = vec3<f32>(0.0);
     var cover = 0.0;
     if (ss.a >= 0.0) {
-        let hi = high_clouds(d, sky_table(d), pix);
+        let bg = sky_table(d);
+        let hi = high_clouds(d, bg, pix);
         col = hi.rgb * ss.a + ss.rgb * enh.ground.w;
         cover = 1.0 - ss.a * (1.0 - hi.a);
         // the rain far off, in front of the clouds and the sky behind it: what lies behind
@@ -724,7 +765,7 @@ fn enhanced_sky(in: VsOut, screen: bool) -> vec4<f32> {
         // the weather's fog along the whole way to the horizon (the clear air is in the
         // table already: taken again, it whitened the whole sky)
         let h0 = camera.cam_pos.z - enh.fog.z;
-        let a = sky_air(d, h0);
+        let a = sky_air(d, h0, bg);
         col = col * a.a + a.rgb;
     } else {
         let p = textureSampleLevel(t_env_probe, s_lin, vec3<f32>(d.x, d.z, d.y), 0.0);
@@ -742,7 +783,7 @@ fn enhanced_sky(in: VsOut, screen: bool) -> vec4<f32> {
         let disc = 1.0 - smoothstep(0.85, 1.1, x);
         let limb = 1.0 - 0.6 * (1.0 - sqrt(max(1.0 - min(x, 1.0) * min(x, 1.0), 0.0)));
         let h0 = camera.cam_pos.z - enh.fog.z;
-        let t = sky_air(d, h0).a;
+        let t = sky_fog_through(d, h0);
         sun_px = enh.sun_disc.rgb / (PI * r * r) * disc * limb * (1.0 - cover) * enh.lights.w * t;
     }
     col = col + night_sky(d, cover, fwidth(d));
@@ -813,7 +854,7 @@ fn night_sky(d: vec3<f32>, cover: f32, pix: vec3<f32>) -> vec3<f32> {
         return col;
     }
     let h0 = camera.cam_pos.z - enh.fog.z;
-    let through = sky_air(d, h0).a * (1.0 - cover);
+    let through = sky_fog_through(d, h0) * (1.0 - cover);
     if (through < 0.01) {
         return col;
     }
@@ -838,35 +879,63 @@ fn night_sky(d: vec3<f32>, cover: f32, pix: vec3<f32>) -> vec3<f32> {
         face = face * min(1.0, 0.55 * enh.exposure.y / max(peak, 1e-6));
         col = col + face * f.x * covered;
     }
-    // the stars: one candidate in some of the cells of a grid on the sphere
+    // the stars: one candidate in some of the cells of a grid on the sphere, many more of them
+    // faint in the Milky Way
     let vis = enh.moon_disc.w;
     if (vis > 0.0 && d.z > 0.0) {
-        let cells = 140.0;
-        let g = d * cells;
-        let c = vec3<i32>(floor(g));
+        let way = milky_way(d) * vis;
+        var light = way.rgb;
+        let cells = 230.0;
+        let c = vec3<i32>(floor(d * cells));
         let h = star_hash(c);
-        let density = 0.014;
-        if (h.x < density) {
-            let p = (vec3<f32>(c) + vec3<f32>(0.25) + h.yzw * 0.5) / cells;
-            let sd = normalize(p);
-            let ang = acos(clamp(dot(d, sd), -1.0, 1.0));
-            // a point of light about a pixel across
-            let size = clamp(length(pix) * 0.6, 1e-5, 0.004);
-            let spot = exp(-ang * ang / (size * size));
+        let density = 0.045;
+        if (h.x < density + 0.6 * way.a) {
+            let sd = normalize(vec3<f32>(c) + vec3<f32>(0.25) + h.yzw * 0.5);
+            // (one whose point on the sphere is at the rim of its cell would be cut off there)
+            let rim = abs(sd * cells - vec3<f32>(c) - vec3<f32>(0.5));
             // brightness: many faint ones, a few bright (a power law of the magnitudes)
-            let b = pow(1.0 - h.x / density, 4.0);
-            let tint = mix(vec3<f32>(1.0, 0.86, 0.72), vec3<f32>(0.8, 0.88, 1.0), h.w);
-            // the faintest that shows against the sky behind it (in the picture's own
-            // units): a dark country sky shows thousands, a city's glow the few dozen
-            // brightest, a twilight none
-            let sky_l = dot(sky_table(d), vec3<f32>(0.2126, 0.7152, 0.0722)) * enh.exposure.x;
-            let limit = clamp(sky_l * 90.0 + (1.0 - vis), 0.0, 1.2);
-            let shows = smoothstep(limit, limit + 0.15, b) * (1.0 - smoothstep(0.03, 0.1, sky_l));
-            col = col + tint * (0.04 + 1.4 * b) * spot * shows * through * (1.0 - covered) / max(enh.exposure.x, 1e-6) * smoothstep(0.0, 0.15, d.z) * twinkle(h, d.z);
+            let b = pow(max(1.0 - h.x / density, 0.0), 7.0);
+            // a point of light about a pixel across, the brightest a little wider
+            let size = clamp(length(pix) * (0.5 + 0.45 * b), 1e-5, 0.004);
+            let ang = distance(d, sd);
+            if (ang < 2.5 * size && max(rim.x, max(rim.y, rim.z)) < 0.36) {
+                let spot = exp(-ang * ang / (size * size));
+                let tint = mix(vec3<f32>(1.0, 0.74, 0.5), vec3<f32>(0.66, 0.8, 1.0), smoothstep(0.1, 0.6, h.w));
+                // the faintest that shows against the sky behind it (in the picture's own
+                // units): a dark country sky shows thousands, a city's glow the few dozen
+                // brightest, a twilight none
+                let sky_l = dot(sky_table(d), vec3<f32>(0.2126, 0.7152, 0.0722)) * enh.exposure.x;
+                let limit = clamp(sky_l * 25.0 + (1.0 - vis), 0.0, 1.2);
+                let shows = smoothstep(limit, limit + 0.15, b) * (1.0 - smoothstep(0.03, 0.1, sky_l));
+                let grain = min(way.a * 4.0, 1.0) * (0.05 + 0.25 * h.y * h.y);
+                light = light + tint * max((0.06 + 1.6 * b) * shows, grain) * spot * twinkle(h, d.z);
+            }
         }
+        col = col + light * smoothstep(0.0, 0.2, d.z) * through * (1.0 - covered) / max(enh.exposure.x, 1e-6);
         col = col + shooting_star(d, pix) * through * (1.0 - covered);
     }
     return col;
+}
+
+// The Milky Way: a pale band round the sky, clumped and split by its dark dust, over a sky with
+// no city's glow in it (rgb in the picture's own units; a: how thick the faint stars stand).
+fn milky_way(d: vec3<f32>) -> vec4<f32> {
+    let pole = vec3<f32>(0.62, -0.48, 0.6208);
+    let b = dot(d, pole);
+    let dark = 1.0 - smoothstep(0.008, 0.03, dot(enh.fog_color.rgb, vec3<f32>(0.2126, 0.7152, 0.0722)) * enh.exposure.x);
+    if (dark <= 0.0 || abs(b) > 0.32) {
+        return vec4<f32>(0.0);
+    }
+    let u = vec3<f32>(0.6122, 0.7907, 0.0);
+    // (how far round the band, -0.5..0.5: near enough to the angle, without its arc tangent)
+    let q = vec2<f32>(dot(d, u), dot(d, vec3<f32>(-0.4909, 0.3801, 0.7841)));
+    let l = 0.25 * sign(q.y) * (1.0 - q.x / (abs(q.x) + abs(q.y)));
+    let n = textureSampleLevel(t_cloud_weather, s_cloud, vec2<f32>(l * 4.0, b * 1.1), 0.0);
+    let core = exp(-b * b / 0.006);
+    let dust = smoothstep(0.42, 0.66, n.b) * core;
+    let halo = 0.35 * (1.0 - smoothstep(0.0, 0.32, abs(b)));
+    let band = (halo + 0.65 * core * (0.4 + 0.9 * n.g)) * (0.6 + 0.8 * n.r) * (1.0 - 0.85 * dust) * dark;
+    return vec4<f32>(mix(vec3<f32>(0.62, 0.78, 1.0), vec3<f32>(1.0, 0.84, 0.72), core * n.g) * band * 0.034, band);
 }
 
 // How bright a star is this moment against its mean (#3642, `stars_twinkle`, clouds_ext2.z):
@@ -892,7 +961,8 @@ fn shooting_star(d: vec3<f32>, pix: vec3<f32>) -> vec3<f32> {
     let period = 25.0;
     let t = camera.post.y;
     let win = floor(t / period);
-    let a = star_hash(vec3<i32>(i32(win), 7, 31));
+    // (no hash: every pixel of the sky comes through here)
+    let a = fract(win * vec4<f32>(0.7549, 0.5698, 0.6180, 0.3247));
     let dur = 0.5 + 0.6 * a.y;
     let age = t - win * period - a.z * (period - dur);
     if (a.x > 0.35 || age < 0.0 || age > dur) {
@@ -1072,7 +1142,7 @@ fn fs_sky_cube(in: FsIn) -> @location(0) vec4<f32> {
     let c = cloud_march(d, bg, CUBE_CLOUD_STEPS, jitter, pix, false);
     var col = hi.rgb * c.trans + c.light;
     let h0 = camera.cam_pos.z - enh.fog.z;
-    let a = sky_air(d, h0);
+    let a = sky_air(d, h0, bg);
     col = col * a.a + a.rgb;
     return vec4<f32>(col / max(enh.ground.w, 1e-8), 1.0 - c.trans * (1.0 - hi.a));
 }

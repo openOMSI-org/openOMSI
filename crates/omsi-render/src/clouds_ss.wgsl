@@ -88,7 +88,7 @@ fn trace_cloud(in: FsIn) -> TraceOut {
     let uv = (in.clip.xy + trace_jitter(frame)) / cview.size.xy;
     let d = cloud_view_dir(uv);
     // (where the weather's fog leaves less than a hundredth of them, the dome shows its fog)
-    if (sky_air(d, camera.cam_pos.z - enh.fog.z).a < 0.01) {
+    if (sky_fog_through(d, camera.cam_pos.z - enh.fog.z) < 0.01) {
         return TraceOut(vec4<f32>(0.0, 0.0, 0.0, 1.0), 1e6);
     }
     let ign = fract(52.9829189 * fract(dot(floor(in.clip.xy), vec2<f32>(0.06711056, 0.00583715))));
@@ -97,7 +97,9 @@ fn trace_cloud(in: FsIn) -> TraceOut {
     // on by four times the golden ratio - 0.47, nearly half a step - its own rays' start
     // points came in pairs and never spread over the step; what the history kept of them was
     // the interleaved gradient's pattern, a grid of diamonds over the clouds' shaded parts)
-    let jitter = fract(ign + floor(frame * 0.25) * 0.61803399);
+    // (each of the four rounds from a point of its own, or the pattern shows as rows of dots)
+    let quarter = u32(frame) % 4u;
+    let jitter = fract(ign + floor(frame * 0.25) * 0.61803399 + 0.75 * f32(quarter) + 0.125 * f32(quarter / 2u));
     let bg = sky_table(d);
     let c = cloud_march(d, bg, i32(cview.frame.w), jitter, cview.params.z, true);
     return TraceOut(vec4<f32>(c.light / max(enh.ground.w, 1e-8), c.trans), c.dist);

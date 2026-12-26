@@ -5,7 +5,7 @@
 //! the land is a patchwork of lit and shaded ground that moves with the wind. The field
 //! here is that patchwork: the share of the sun that reaches the cloud layer's middle at
 //! every point of a square some nine kilometres wide, worked out with the sky shader's own
-//! clouds (`cloud_density` in sky_enhanced.wgsl: the weather map, the cloud type's height
+//! clouds (`cloud_sigma` in sky_enhanced.wgsl: the weather map, the cloud type's height
 //! profile and the base volume, with the detail's erosion taken on average) along the sun's
 //! direction through the layer. It is indexed by *cloud space* - the world plus the clouds'
 //! drift - so the wind moves the shadows without the field being drawn again; only a sun
@@ -202,7 +202,14 @@ pub(crate) fn layer_sigma(
     let base = b + (0.5 + 0.5 * b - b) * c.deck;
     let m = ((base * prof - (1.0 - cov)) / cov.max(1e-3)).clamp(0.0, 1.0) * cov;
     let e = DETAIL_MEAN * c.erode;
-    ((m - e) / (1.0 - e)).clamp(0.0, 1.0) * CLOUD_SIGMA * c.dens
+    edge_density((m - e) / (1.0 - e), c.deck) * CLOUD_SIGMA * c.dens
+}
+
+/// The density (0..1) of a cloud eroded to `m`: a heap is dense right behind its edge
+/// (sky_enhanced.wgsl `cloud_sigma`).
+fn edge_density(m: f32, deck: f32) -> f32 {
+    let thin = 1.0 - m.clamp(0.0, 1.0);
+    1.0 - thin * (thin + (1.0 - thin) * deck.max(0.4))
 }
 
 /// What a field is made from; a new one is made when this has moved on.
@@ -432,6 +439,16 @@ mod tests {
     fn cpu() -> CloudCpu {
         let n = clouds::noise();
         CloudCpu::new(&n.weather[1], &n.base[1])
+    }
+
+    #[test]
+    fn a_heap_is_denser_behind_its_edge_than_a_deck() {
+        for deck in [0.0, 1.0] {
+            assert_eq!(edge_density(-0.5, deck), 0.0);
+            assert_eq!(edge_density(1.5, deck), 1.0);
+        }
+        assert!((edge_density(0.3, 1.0) - 0.3).abs() < 1e-6);
+        assert!(edge_density(0.3, 0.0) > 0.4);
     }
 
     #[test]

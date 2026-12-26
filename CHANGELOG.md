@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A finer sky in Enhanced graphics, at a lower cost**: fair weathers have a blue sky again instead
+  of a grey one, clouds have crisp, billowing edges and take the colours of the sunset, wisps of
+  high cloud cross the sky, the dots in overcast skies are gone, and the Milky Way shows on dark
+  nights. The clouds take less of the graphics card's time than before.
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
   also for everybody who played before. When a drive falls under it, the game lowers the costly
   graphics for that drive, says so, and raises them again when there is room. It keeps only what
