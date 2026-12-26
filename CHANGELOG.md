@@ -622,6 +622,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   on the traffic. Before, some windows went opaque within seconds while the rear section and the
   doors showed only drops or nothing. You can still see through the snowy windows; the wipers clear
   the windscreen as before.
+- **A new content folder keeps your keys and your wheel**: after choosing a *Content folder* in the
+  launcher's Setup, the keys, the game controllers and the controls profiles seemed to be gone. The
+  new folder now starts with those you had set before you chose a content folder.
 - **HTML displays no longer fill the memory**: a display or a tablet that writes its page anew at
   each update kept every element it ever made, for as long as the bus was there. This holds for
   elements the page's script made or looked up as well. With the built-in HTML engine it also kept
@@ -1113,6 +1116,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The session is saved also when you have no bus at the end**: after *Remove this vehicle* the hours, the
   kilometres and the tickets were lost.
 - **Multiplayer, on foot**: a player who has no bus of their own is seen walking smoothly by the others, no longer in steps of a second.
+- **Multiplayer: the host's mods arrive through its tunnel or relay again**: when the host's TCP port was
+  out of reach, a player who joined by code or address asked for the host at a wrong address, took its
+  tunnel for a dead one, and the other players' buses and the host's map were never downloaded (since 0.3.62).
 
 ### Fixes
 
