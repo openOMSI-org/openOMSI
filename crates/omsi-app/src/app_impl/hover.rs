@@ -155,6 +155,10 @@ impl App {
         } else {
             (found, hand)
         };
+        let (found, hand) = match self.ride_button_at_cursor() {
+            Some(button) if found.is_none() => (Some((button.2, true)), true),
+            _ => (found, hand),
+        };
         // a ticket block or the change on the tray: they are clicked too (#2399)
         let hand = hand || (found.is_none() && self.over_desk_money());
         self.menus.hover_hand = hand;

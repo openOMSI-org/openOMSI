@@ -61,6 +61,10 @@ impl App {
         if self.scenery_object_click_event(pressed) {
             return;
         }
+        // a stop button of the AI bus the player rides in
+        if self.ride_button_click(pressed) {
+            return;
+        }
         // on foot: the own bus's switches, doors and flaps from inside it or standing by it
         if self.view == "foot" && !self.foot_reaches_bus() {
             return;

@@ -388,6 +388,9 @@ inside the bus you ride in. The request stays until the door opens, or until you
 point, change buses or step through a door. AI buses and other players' buses answer it; an exit
 request also makes an AI bus serve its next stop.
 
+Riding in an AI bus you can also click its **stop buttons** within reach (2 m), where the bus has
+them: the button works in the bus as for its riders, and it serves its next stop.
+
 ### The journey log
 
 On a duty the game keeps a **journey log** in the content folder's `Journeys` folder: one text

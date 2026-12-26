@@ -15,6 +15,7 @@ mod door_requests;
 mod ground;
 mod others;
 mod parked;
+mod ride_buttons;
 mod wheel;
 pub(crate) use others::remote_walkers;
 pub(crate) use parked::{ParkedTransfer, parked_drawn};
@@ -115,6 +116,8 @@ pub(crate) struct OnFoot {
     /// How far down the eyes are on their way (0 standing .. 1 kneeling).
     pub crouch: f32,
     pub door_request: Option<omsi_sim::people::DoorRequest>,
+    /// The stop button held down in the AI bus ridden in.
+    pub(crate) held_button: Option<ride_buttons::HeldButton>,
     pub door_request_send: f32,
     /// Height of the last ground the walker stood on that was not too steep to walk; None
     /// out of a bus or the cab until the ground stepped onto gives it.
@@ -681,6 +684,7 @@ impl App {
             kneel: false,
             crouch: 0.0,
             door_request: None,
+            held_button: None,
             door_request_send: 0.0,
             footing: None,
             bus_turn: None,
@@ -896,6 +900,7 @@ impl App {
             kneel: false,
             crouch: 0.0,
             door_request: None,
+            held_button: None,
             door_request_send: 0.0,
             footing: None,
             bus_turn: None,

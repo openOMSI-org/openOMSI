@@ -26,6 +26,7 @@ pub(crate) fn walker() -> OnFoot {
         kneel: false,
         crouch: 0.0,
         door_request: None,
+        held_button: None,
         door_request_send: 0.0,
         footing: None,
         bus_turn: None,
