@@ -10,6 +10,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **An empty map for trying vehicles out**: *openOMSI Test Area* is always in the list of maps. Flat
   ground, 18 km from edge to edge, without roads, traffic, passengers or a timetable (#712).
+- **A setup assistant for the first start** on Windows, Linux and Mac: OMSI 2 is found by itself (or
+  chosen, dropped on the window, or downloaded from your Steam account), three questions set the
+  game up for your computer, and one button starts the first drive or the first tutorial. Players who
+  have driven already do not see it; *Setup → Start the setup assistant* opens it at any time.
+- **The OMSI 2 folder is easier to choose** on Windows, Linux and Android: the folder around it (a
+  Steam library's `common`) or one inside it (`maps`) is understood too.
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
   also for everybody who played before. When a drive falls under it, the game lowers the costly
   graphics for that drive, says so, and raises them again when there is room. It keeps only what

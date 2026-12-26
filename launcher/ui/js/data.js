@@ -17,13 +17,14 @@ export const CHOICE_DEFAULTS = {
 
 export async function boot() {
   const b = await call('bootstrap');
+  const newcomer = !onPhone && !b.selftest && !remembered('onboarded') && (await call('auto_setup_status').catch(() => null));
   await setLanguage(b.language);
   const choice = { ...CHOICE_DEFAULTS, ...(b.choice || {}) };
   // (a server joined in an earlier session is not joined again by itself)
   if (choice.lan_mode === 'join') Object.assign(choice, { lan_mode: 'off', lan_ws_fallback: null });
   if (choice.version < 2) Object.assign(choice, { entry: -1, version: 2 });
   Object.assign(choice, clockPatch(choice, b.settings));
-  set({ boot: b, settings: b.settings, config: b.config, choice, favourites: b.favourites || [], ready: true, page: b.root ? 'home' : 'setup', onboarding: onPhone && !b.root && !remembered('onboarded') });
+  set({ boot: b, settings: b.settings, config: b.config, choice, favourites: b.favourites || [], ready: true, page: b.root ? 'home' : 'setup', onboarding: onPhone ? !b.root && !remembered('onboarded') : !!newcomer?.new_player && !newcomer.done });
   if (b.crash) set({ crash: b.crash });
   reconcileTheme(b.settings);
   await applyTheme();

@@ -832,6 +832,7 @@ struct SetupPage: View {
                     if !store.snapshot.data_dir.isEmpty {
                         Button { NSWorkspace.shared.open(URL(fileURLWithPath: store.snapshot.data_dir)) } label: { Label("Open the settings folder", systemImage: "folder") }.buttonStyle(.secondary)
                     }
+                    Button { store.onboarding = true } label: { Label("Start the setup assistant", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }.buttonStyle(.secondary)
                     #endif
                 }
             }
