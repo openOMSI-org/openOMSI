@@ -72,28 +72,20 @@ fn update_wetness_pixels(
 /// `wet` blended with its neighbours on the pane. A cell is two centimetres of a windscreen,
 /// and the wiped field's edge showed as a staircase of them.
 fn soften(spans: &[(u16, u16, u16)], wet: &[f32]) -> Vec<f32> {
-    let mut across = vec![f32::NAN; SIZE * SIZE];
-    let cells = |s: &(u16, u16, u16)| {
-        let row = s.0 as usize * SIZE;
-        row + s.1 as usize..row + s.2 as usize
-    };
-    for s in spans {
-        let row = &wet[cells(s)];
-        for (i, out) in across[cells(s)].iter_mut().enumerate() {
-            let (left, right) = (row[i.saturating_sub(1)], row[(i + 1).min(row.len() - 1)]);
+    // (NaN: no glass, with a row of it above and below)
+    let mut across = vec![f32::NAN; SIZE * (SIZE + 2)];
+    for &(y, x0, x1) in spans {
+        let (at, len) = (y as usize * SIZE + x0 as usize, (x1 - x0) as usize);
+        let row = &wet[at..at + len];
+        for (i, out) in across[at + SIZE..][..len].iter_mut().enumerate() {
+            let (left, right) = (row[i.saturating_sub(1)], row[(i + 1).min(len - 1)]);
             *out = (left + right + 2.0 * row[i]) / 4.0;
         }
     }
-    let mut soft = across.clone();
-    for i in spans.iter().flat_map(cells) {
-        let own = across[i];
-        let other = |j: Option<usize>| {
-            let w = j.and_then(|j| across.get(j)).copied().unwrap_or(f32::NAN);
-            if w.is_nan() { own } else { w }
-        };
-        soft[i] = (other(i.checked_sub(SIZE)) + other(Some(i + SIZE)) + 2.0 * own) / 4.0;
-    }
-    soft
+    let or = |w: f32, own: f32| if w.is_nan() { own } else { w };
+    let rows = across.iter().zip(&across[SIZE..]).zip(&across[2 * SIZE..]);
+    rows.map(|((&above, &own), &below)| (or(above, own) + or(below, own) + 2.0 * own) / 4.0)
+        .collect()
 }
 
 fn advance_wetness(wet: f32, rate: f32, dt: f32) -> f32 {
