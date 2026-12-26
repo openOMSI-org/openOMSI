@@ -302,7 +302,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   dusk; snow on the ground looks whiter.
 - **Mirrors lit as the street in Enhanced**: the plainly drawn mirrors take the light of the sky
   you see through the windows. At dusk and at night the road in them was bright and violet, and in
-  snow it was too dark.
+  snow it was too dark. The glass then shows that picture as bright as the street beside it at every
+  hour, with *Brightness* and *Night brightness* changed too: by day the sky in it was too dark.
 - **Passengers complain when you drive past their stop**: whoever stands at the door after asking for
   a stop says so when the bus leaves it behind with its doors shut, three times at most (#3462).
   Ticket packs whose passengers never grumble stay quiet.

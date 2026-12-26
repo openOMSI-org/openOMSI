@@ -1044,8 +1044,15 @@ impl Renderer {
             vol_fog,
             vol_fog2,
             precip_ext: crate::precip::precip_ext(lighting),
-            // (free)
-            glass_ext: [0.0; 4],
+            glass_ext: [
+                (self.tone.exposure_log.as_ref().map_or(0.0, |l| l.ev)
+                    + lighting.night_brightness * after_sunset(st.input.sun_dir))
+                .exp2()
+                    * lighting.brightness.clamp(0.0, 2.0),
+                (tone_contrast(log_exposure) * lighting.colour_contrast.clamp(0.5, 1.5)).max(0.5),
+                0.0,
+                0.0,
+            ],
             // x the share of the sun's light through the clouds that still comes as a beam and
             // casts a shadow (enhanced/01_brdf_shadow.wgsl `sun_scattered` takes the rest as a
             // shadowless light from the sky): a thickening stratus deck and a veil of high cloud
@@ -1084,6 +1091,11 @@ impl Renderer {
     }
 }
 
+/// How far the sun is down, 0 while it is up and 1 in the night: `night_brightness` counts so much.
+pub(crate) fn after_sunset(sun_dir: Vec3) -> f32 {
+    ((0.052 - sun_dir.normalize_or_zero().z) / 0.157).clamp(0.0, 1.0)
+}
+
 /// What the plain shading multiplies an encoded texture by (envir.cfg's kind of light) to show
 /// a surface of this irradiance as the window's exposure and tone curve show it; right for a
 /// quarter-white surface.
@@ -1107,8 +1119,9 @@ impl Renderer {
     /// shaded mirror of an Enhanced picture, from the window's own sky: with envir.cfg's, a
     /// dusk street stood bright and violet in the mirror beside the dark one it is.
     pub(crate) fn mirror_light(&self, lighting: &Lighting) -> Option<[Vec3; 4]> {
-        let (st, log_pre) = (self.sky.sky_state.as_ref()?, self.tone.exposure?);
-        let (pre, contrast) = (log_pre.exp(), tone_contrast(log_pre));
+        let st = self.sky.sky_state.as_ref()?;
+        let [lift, contrast, ..] = self.tone.enh_last.glass_ext;
+        let pre = self.tone.exposure?.exp() * lift;
         // (a quarter of a lit street's level: the ground between the lamps, whose light the
         // plain shading draws too weak for this exposure)
         let lamps = Vec3::splat(0.25 * atmosphere::ARTIFICIAL * st.input.city_glow.clamp(0.0, 1.0));
