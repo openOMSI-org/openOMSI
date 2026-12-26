@@ -1,9 +1,10 @@
 # Builds openOMSI for Windows and Linux (x64, ARM64), macOS (Apple silicon, Intel) and Android
 # (plus the dedicated server for Linux and Windows) when a maintainer runs it from main
 # (Actions -> Release -> Run workflow) and publishes them as the beta (pre-release)
-# v<MAJOR.MINOR.PATCH>; promote.yml makes a tested beta the stable release. A push to main
-# builds every platform and publishes nothing; a release of that commit publishes those files
-# instead of building them again (scripts/release/find-build.sh). See docs/VERSIONING.md.
+# v<MAJOR.MINOR.PATCH>; promote.yml makes a tested beta the stable release. A push to main runs
+# the tests and builds Windows x64. Every six hours main is built for every platform, if it
+# changed, and nothing is published; a release of that commit publishes those files instead of
+# building them again (scripts/release/find-build.sh). See docs/VERSIONING.md.
 # Pull requests run the tests on Linux and Windows and build Windows x64, without publishing. One
 # that changes dependencies, build scripts or code of one system also builds macOS (Apple silicon),
 # Linux x64 and Android; the label ci:all-platforms builds all seven (from the next push or re-run).
@@ -15,6 +16,8 @@ on:
   push:
     branches: [main]
     paths-ignore: ["docs/**", "*.md", "services/**", ".github/ISSUE_TEMPLATE/**"]
+  schedule:
+    - cron: "17 */6 * * *"
   workflow_dispatch:
     # (a beta of one platform alone, to test a fix only that platform needs; a published
     # release keeps its files, so the others never join it, and it cannot be promoted)
@@ -35,7 +38,7 @@ on:
 
 concurrency:
   group: release-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 # The builds (and the actions they use) only read the repository; `release` alone writes,
 # with its own permission below.
@@ -57,6 +60,7 @@ jobs:
       built: ${{ steps.built.outputs.run }}
       every_os: ${{ steps.platforms.outputs.every_os }}
       arches: ${{ steps.platforms.outputs.arches }}
+      renderer: ${{ steps.renderer.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -93,6 +97,9 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           every_os=true arches='["x64", "arm64"]'
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            every_os= arches='["x64"]'
+          fi
           # (the label is asked for: a re-run keeps the event of the first run, with its labels)
           if [ -n "$PR" ] && ! gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name' | grep -qx ci:all-platforms; then
             arches=
@@ -103,49 +110,90 @@ jobs:
           fi
           echo "every_os=$every_os" >> "$GITHUB_OUTPUT"
           echo "arches=$arches" >> "$GITHUB_OUTPUT"
-      - name: Note the version of this build
-        if: github.event_name == 'push'
-        uses: actions/upload-artifact@v7
-        with:
-          retention-days: 14
-          name: version-${{ steps.v.outputs.version }}
-          path: VERSION
-      - name: Look for the build of the push to main
+      - name: Renderer changed
+        id: renderer
+        if: github.event_name == 'pull_request'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          dirs=$(python3 - <<'EOF'
+          import json, os, subprocess
+          # (--no-deps: the crates of this repository alone, without fetching the others)
+          m = json.loads(subprocess.check_output(["cargo", "metadata", "--format-version", "1", "--no-deps", "--locked"]))
+          pkgs = {os.path.dirname(p["manifest_path"]): p for p in m["packages"]}
+          todo = [d for d, p in pkgs.items() if p["name"] == "omsi-render"]
+          seen = set()
+          while todo:
+              d = todo.pop()
+              if d not in seen:
+                  seen.add(d)
+                  todo += [x["path"] for x in pkgs[d]["dependencies"] if x.get("path")]
+          for d in sorted(seen):
+              print(os.path.relpath(d, m["workspace_root"]))
+          EOF
+          )
+          [ -n "$dirs" ] || { echo "No crate found for omsi-render."; exit 1; }
+          # Only skip on a verified PR merge checkout; otherwise run the regression test.
+          # (base.sha can be days older than the main the merge is built on: check the merge's second parent)
+          if [ "$(git rev-parse -q --verify HEAD^2)" = "$PR_HEAD" ] && git diff --quiet HEAD^1 HEAD -- $dirs Cargo.toml Cargo.lock .github/workflows/release.yml; then
+            echo "The renderer and its crates are not changed: the WARP test is skipped."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Look for a build of this commit
         id: built
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.only == 'all' && !inputs.innosetup
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.only == 'all' && !inputs.innosetup
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.v.outputs.version }}
         run: |
           run=$(sh scripts/release/find-build.sh "$VERSION") || run=
           echo "run=$run" >> "$GITHUB_OUTPUT"
-          echo "${run:+Publishing the files of run }${run:-Building every platform}" >> "$GITHUB_STEP_SUMMARY"
+          echo "${run:+Already built: run }${run:-Building every platform}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Note the version of this build
+        if: github.event_name == 'schedule' && !steps.built.outputs.run
+        uses: actions/upload-artifact@v7
+        with:
+          retention-days: 14
+          name: version-${{ steps.v.outputs.version }}
+          path: VERSION
 
-  windows:
-    needs: version
-    if: ${{ !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'windows') }}
+  # A pull request's x64 build does not wait for `version`: it would queue for a runner twice.
+  windows-pr:
+    name: windows
+    if: github.event_name == 'pull_request'
     timeout-minutes: 90
-    runs-on: windows-latest
+    # (four whole cores instead of two shared ones: a third less time for the same x64 build)
+    runs-on: windows-11-arm
     strategy:
-      fail-fast: false
       matrix:
-        # ARM64 (Snapdragon laptops): built on the x64 runner with its ARM64 tools
-        arch: ${{ fromJSON(needs.version.outputs.arches || '["x64"]') }}
+        arch: [x64]
     env:
-      OPENOMSI_VERSION: ${{ needs.version.outputs.version }}
-      TARGET: ${{ matrix.arch == 'arm64' && 'aarch64-pc-windows-msvc' || 'x86_64-pc-windows-msvc' }}
-    steps:
+      TARGET: x86_64-pc-windows-msvc
+    steps: &windows-steps
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
+      - name: Version of a pull request's build
+        if: github.event_name == 'pull_request' && matrix.arch == 'x64'
+        shell: bash
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          tags="refs/tags/v$(tr -d ' \r\n' < VERSION).*"
+          # (the first builds of a new VERSION have no tag yet, and git fetch fails then)
+          found=$(git ls-remote origin "$tags")
+          [ -z "$found" ] || git fetch -q --depth 1 --filter=tree:0 origin "$tags:$tags"
+          version=$(sh scripts/version.sh)
+          echo "OPENOMSI_VERSION=$version-pr$PR" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ env.TARGET }}
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ env.TARGET }}
+          shared-key: ${{ env.TARGET }}-windows
           # only what pull requests restore: every system's cache exceeds GitHub's 10 GB
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.arch == 'x64' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
           workspaces: |
             . -> target
             launcher/src-tauri -> target
@@ -172,7 +220,8 @@ jobs:
       # openOMSI-org/angle-openomsi, taken by its release tag and checked against the
       # SHA-256 recorded here (and the DLLs against the release's own SHA256SUMS). x64 only:
       # there is no ARM64 build, and the game skips the option without the DLLs.
-      - name: ANGLE (DirectX 11)
+      - &angle
+        name: ANGLE (DirectX 11)
         if: matrix.arch == 'x64'
         shell: pwsh
         env:
@@ -243,9 +292,9 @@ jobs:
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
           $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\${{ matrix.arch }}\Microsoft.VC*.CRT" -Directory -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
-          $dir = if ($crt) { $crt.FullName } elseif ("${{ matrix.arch }}" -eq "x64") { "$env:SystemRoot\System32" } else { throw "no ARM64 Visual C++ runtime in $vs" }
+          if (-not $crt) { throw "no ${{ matrix.arch }} Visual C++ runtime in $vs" }
           foreach ($dll in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") {
-            Copy-Item (Join-Path $dir $dll) dist/windows/
+            Copy-Item (Join-Path $crt.FullName $dll) dist/windows/
           }
           Get-ChildItem dist/windows
       - name: Package
@@ -269,6 +318,8 @@ jobs:
           Compress-Archive -Path dist/server/* -DestinationPath "out/openOMSI-$env:OPENOMSI_VERSION-server-windows-${{ matrix.arch }}.zip"
       - name: Installer
         shell: bash
+        env:
+          NSIS_COMPRESSOR: ${{ github.event_name == 'pull_request' && 'bzip2' || '' }}
         run: |
           export PATH="/c/Program Files (x86)/NSIS:$PATH"
           for i in 1 2 3 4 5; do
@@ -353,43 +404,23 @@ jobs:
           path: |
             out/*.zip
             out/*.exe
-      # The WARP test takes about 15 minutes: only when the pull request changes the renderer,
-      # a crate it is built from, the dependencies or this workflow (which fetches ANGLE).
-      - name: Renderer changed
-        id: renderer
-        if: matrix.arch == 'x64' && github.event_name == 'pull_request'
-        env:
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-        shell: bash
-        run: |
-          dirs=$(python - <<'EOF'
-          import json, os, subprocess
-          m = json.loads(subprocess.check_output(["cargo", "metadata", "--format-version", "1", "--locked"]))
-          pkgs = {p["id"]: p for p in m["packages"]}
-          nodes = {n["id"]: n["deps"] for n in m["resolve"]["nodes"]}
-          todo = [i for i, p in pkgs.items() if p["name"] == "omsi-render"]
-          seen = set()
-          while todo:
-              i = todo.pop()
-              if i in seen or pkgs[i]["source"] is not None:
-                  continue
-              seen.add(i)
-              todo += [d["pkg"] for d in nodes[i]]
-          for i in sorted(seen):
-              print(os.path.relpath(os.path.dirname(pkgs[i]["manifest_path"]), m["workspace_root"]).replace("\\", "/"))
-          EOF
-          )
-          [ -n "$dirs" ] || { echo "No crate found for omsi-render."; exit 1; }
-          # Only skip on a verified PR merge checkout; otherwise run the regression test.
-          # (base.sha can be days older than the main the merge is built on: check the merge's second parent)
-          if [ "$(git rev-parse -q --verify HEAD^2)" = "$PR_HEAD" ] && git diff --quiet HEAD^1 HEAD -- $dirs Cargo.toml Cargo.lock .github/workflows/release.yml; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "The renderer and its crates are not changed: the WARP test is skipped."
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
+
+  # Only when the pull request changes the renderer, a crate it is built from, the
+  # dependencies or this workflow (which fetches ANGLE).
+  angle-startup:
+    needs: version
+    if: needs.version.outputs.renderer
+    timeout-minutes: 60
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [x64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: mkdir dist/windows
+      - *angle
       - name: ANGLE DirectX 11 startup regression (WARP)
-        if: matrix.arch == 'x64' && github.event_name == 'pull_request' && steps.renderer.outputs.changed == 'true'
         # WARP compiles shaders on the CPU in four isolated processes after the cold test build.
         timeout-minutes: 40
         shell: pwsh
@@ -398,25 +429,42 @@ jobs:
         run: |
           cargo test --locked --release --target x86_64-pc-windows-msvc -p omsi-render --test angle_startup -- --ignored --nocapture
 
-  windows-tests:
+  windows:
     needs: version
-    if: ${{ !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'windows') }}
+    if: ${{ !needs.version.outputs.built && (github.event_name != 'pull_request' || needs.version.outputs.arches) && (!inputs.only || inputs.only == 'all' || inputs.only == 'windows') }}
+    timeout-minutes: 90
+    # (a push fills the cache of the pull requests' builds, so it uses their runner)
+    runs-on: ${{ github.event_name == 'push' && 'windows-11-arm' || 'windows-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # ARM64 (Snapdragon laptops): built on the x64 runner with its ARM64 tools
+        arch: ${{ fromJSON(github.event_name == 'pull_request' && '["arm64"]' || needs.version.outputs.arches) }}
+    env:
+      OPENOMSI_VERSION: ${{ needs.version.outputs.version }}
+      TARGET: ${{ matrix.arch == 'arm64' && 'aarch64-pc-windows-msvc' || 'x86_64-pc-windows-msvc' }}
+    steps: *windows-steps
+
+  # (a release and the six-hourly build first ask `version` whether it is done already: `windows-tests-release`)
+  windows-tests:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     timeout-minutes: 90
     runs-on: windows-latest
-    env:
+    env: &windows-tests-env
       CARGO_PROFILE_DEV_DEBUG: 0
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
-    steps:
+    steps: &windows-tests-steps
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
+          shared-key: windows-tests
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Workspace regression tests
         env:
           # (Windows brings a software renderer, WARP)
           OMSI_TEST_NEEDS_FRAME: 1
-        run: cargo test --locked --workspace --no-fail-fast
+        run: cargo test --config .github/ci-tests.toml --locked --workspace --no-fail-fast
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -427,6 +475,15 @@ jobs:
             target/tmp/free-content-*/frame.png
             target/tmp/free-content-*/game.log
             target/tmp/free-content-*/trace.csv
+
+  windows-tests-release:
+    name: windows-tests (release)
+    needs: version
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'windows') }}
+    timeout-minutes: 90
+    runs-on: windows-latest
+    env: *windows-tests-env
+    steps: *windows-tests-steps
 
   macos:
     needs: version
@@ -532,18 +589,18 @@ jobs:
           path: out/*.zip
 
   linux-tests:
-    needs: version
-    if: ${{ !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'linux') }}
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     timeout-minutes: 90
     runs-on: ubuntu-22.04
-    env:
+    env: &linux-tests-env
       CARGO_PROFILE_DEV_DEBUG: 0
       RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=lld"
-    steps:
+    steps: &linux-tests-steps
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
+          shared-key: linux-tests
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - *linux-libraries
       # (the runners have no graphics card, and OMSI_TEST_NEEDS_FRAME asks for a picture)
@@ -552,7 +609,7 @@ jobs:
       - name: Workspace regression tests
         env:
           OMSI_TEST_NEEDS_FRAME: 1
-        run: cargo test --locked --workspace --no-fail-fast
+        run: cargo test --config .github/ci-tests.toml --locked --workspace --no-fail-fast
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -563,6 +620,15 @@ jobs:
             target/tmp/free-content-*/frame.png
             target/tmp/free-content-*/game.log
             target/tmp/free-content-*/trace.csv
+
+  linux-tests-release:
+    name: linux-tests (release)
+    needs: version
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !needs.version.outputs.built && (!inputs.only || inputs.only == 'all' || inputs.only == 'linux') }}
+    timeout-minutes: 90
+    runs-on: ubuntu-22.04
+    env: *linux-tests-env
+    steps: *linux-tests-steps
 
   android:
     needs: version
@@ -635,7 +701,7 @@ jobs:
   release:
     # (the platforms not asked for, or built by the push already, are skipped, not failed)
     if: ${{ !cancelled() && !failure() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
-    needs: [version, windows, windows-tests, macos, linux, linux-tests, android]
+    needs: [version, windows, windows-tests-release, macos, linux, linux-tests-release, android]
     runs-on: ubuntu-latest
     permissions:
       actions: read
