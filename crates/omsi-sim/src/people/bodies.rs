@@ -71,6 +71,15 @@ pub const CLOTHING_SETTLE: f64 = 20.0;
 pub const CLOTHING_CHANGES_PER_CALL: usize = 12;
 
 impl PeopleSim {
+    /// Whether it rains on the people outside, as the weather was last given (their clothes
+    /// follow only once it has lasted, their umbrellas at once).
+    pub fn rains(&self) -> bool {
+        let last = self
+            .clothing_wanted
+            .map_or(self.clothing_conditions, |w| w.0);
+        self.clothing_known && last.raining()
+    }
+
     /// Change weather clothing on existing people and queue the corresponding view updates.
     /// New conditions count once they have lasted `CLOTHING_SETTLE` seconds; then at most
     /// `CLOTHING_CHANGES_PER_CALL` people change at a call (each a retire and a spawn for the
@@ -248,6 +257,7 @@ mod clothing_settle_tests {
             why: "",
             puppet,
             remote,
+            carry: Carry::None,
         };
         let mut p = PeopleSim::new(std::path::Path::new("/nonexistent"), 200);
         p.set_clothing_conditions(ClothingConditions::new(20.0, false, false));

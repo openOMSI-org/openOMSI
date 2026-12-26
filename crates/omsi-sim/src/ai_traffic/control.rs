@@ -247,6 +247,7 @@ impl TrafficSim {
     /// Let timetable bus `ci` go at the end of its trip: it drives on as other traffic and
     /// is taken off as soon as nobody sees it.
     pub fn release(&mut self, ci: usize) {
+        let kept = self.kept(ci);
         let net = &self.net;
         let car = &mut self.cars[ci];
         let st = &mut car.state;
@@ -258,7 +259,7 @@ impl TrafficSim {
         if let Some(b) = car.bus.as_mut() {
             b.restart(Vec::new(), false);
         }
-        car.gone = true;
+        car.gone = !kept;
         let id = car.id;
         self.berths.release_car(id);
         let car = &mut self.cars[ci];
@@ -413,12 +414,41 @@ impl TrafficSim {
         }
     }
 
+    /// Tell the scheduled buses' scripts who wants in or out (`PAX_Entry<i>_Req`,
+    /// `PAX_Exit<i>_Req`) and who stands in its doorways (`_Busy`): the stock AI door
+    /// scripts open the rear doors only for a stop request, which comes from the exit
+    /// requests.
+    pub fn set_pax_requests(&mut self, wants: Vec<(u64, crate::people::DoorWants)>) {
+        let wants: hashbrown::HashMap<_, _> = wants.into_iter().collect();
+        for c in &mut self.cars {
+            if let Some(doors) = wants.get(&c.id) {
+                crate::people::PeopleSim::write_door_requests(&mut c.vehicle, doors);
+                c.vehicle.stock_ramp.wanted = doors.ramp_req;
+            }
+        }
+    }
+
     /// A passenger of the timetable bus `id` asked for its next stop: its script gets the same
     /// vehicle trigger as the player's bus (`int_haltewunsch`), which the stock AI door scripts
     /// open the doors for.
     pub fn request_stop(&mut self, id: u64) {
         if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {
             c.vehicle.trigger("int_haltewunsch");
+        }
+    }
+
+    /// A rider of the timetable bus `id` with a pram or a wheelchair pressed the pram button.
+    pub fn request_pram(&mut self, id: u64) {
+        if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {
+            c.vehicle.trigger(crate::people::belongings::PRAM_BUTTON);
+        }
+    }
+
+    /// A wheelchair user of the timetable bus `id` asked for its ramp or lift: the
+    /// trigger the bus declares (`[accessible_ramp_trigger]`, `ramplift_wunsch`).
+    pub fn request_ramp(&mut self, id: u64, trigger: &str) {
+        if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {
+            crate::people::access_signals::fire_access_trigger(&mut c.vehicle, trigger);
         }
     }
 }

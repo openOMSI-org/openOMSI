@@ -386,6 +386,7 @@ flags! {
     OMSI_NAV_ORIENT: Text, Test, Use, "map", "Offscreen: how the city map is turned: map (as it is drawn), north (real north up, where the package says it lies) or heading (the bus's heading up).";
     OMSI_NAV_PROBE: Text, Test, Use, "-", "x,y[,r]: the network lanes that start or end within r of that point.";
     OMSI_NAV_SCHEDULE: Bool, Test, Use, "off", "Navigation map shows the schedule.";
+    OMSI_NET_STATS: Num, Debug, Use, "-", "LAN host or dedicated server: log what the session sends and receives by kind of message every this many seconds.";
     OMSI_NOZCHECK_BIAS: Bool, Switch, Use, "off", "The old reading of [matl_noZcheck] (A/B).";
     OMSI_NO_ADAPTIVE_GPU_TIMERS: Bool, Debug, Use, "off", "Disable automatic shadow-budget GPU timing (explicit profiling still works).";
     OMSI_NO_ANIMPARENT: Bool, Switch, Use, "off", "Every mesh animated on its own, without [animparent] (A/B).";
@@ -408,6 +409,7 @@ flags! {
     OMSI_NO_DRY_SHADING: Bool, Switch, Use, "off", "Draw dry weather with the full shading, the rain's and the snow's code in it (A/B).";
     OMSI_NO_ENHANCED: Bool, Switch, Frame, "off", "Enhanced settings drawn with the plain path.";
     OMSI_NO_ENVMAP: Bool, Switch, Use, "off", "No environment maps.";
+    OMSI_NO_FAR_TEXTURES: Bool, Switch, Use, "off", "Far tiles' textures go up whole, without holding back the levels nobody sees from there (A/B).";
     OMSI_NO_FSR_MIP_BIAS: Bool, Switch, Frame, "off", "FSR 1 without its textures' mip bias (to compare).";
     OMSI_NO_FXAA: Bool, Switch, Frame, "off", "No FXAA.";
     OMSI_NO_GLARE: Bool, Switch, Frame, "off", "No sun glare.";
@@ -451,6 +453,7 @@ flags! {
     OMSI_NO_SPLINE_BATCHING: Bool, Switch, Use, "off", "No spline batching.";
     OMSI_NO_SPLINE_HOLES: Bool, Switch, Use, "off", "Keep the unfitted terrain mesh beneath aligned splines.";
     OMSI_NO_SPRAY: Bool, Switch, Use, "off", "No tyre spray.";
+    OMSI_NO_STATE_BATCH: Bool, Switch, Use, "off", "LAN: the game asks the host for one datagram per state, as before the batches (A/B).";
     OMSI_NO_SURF: Bool, Switch, Once, "off", "Every road as smooth as before (no surface texture) (A/B).";
     OMSI_NO_TEXCOMPRESS: Bool, Switch, Use, "off", "No runtime texture compression.";
     OMSI_NO_TEXTURE_CACHE: Bool, Switch, Once, "off", "Compress every texture at each start (no ~/.openomsi/cache/textures).";
@@ -473,6 +476,7 @@ flags! {
     OMSI_PARK_IN: Num, Tuning, Use, "0.04", "Chance per step a car parks.";
     OMSI_PAX_ANIMATION: Text, Tuning, Use, "settings", "Override the passenger animation for a game session: original (OMSI) or enhanced (procedural IK).";
     OMSI_PAX_CAM: Num, Test, Use, "-", "Offscreen --view pax: the n-th passenger camera.";
+    OMSI_PAX_CARRY: Text, Test, Use, "-", "What every new person carries (handbag, shoppingbag, shoppingbags, backpack, briefcase, suitcase, cane, rollator, pram, wheelchair), or all: each of them in turn.";
     OMSI_PAX_CROSS: Text, Test, Use, "-", "x,y: send pedestrians across the signalised crossing nearest that point.";
     OMSI_PAX_WAITING: Num, Test, Use, "-", "Number of passengers waiting at each stop.";
     OMSI_PHONE_SHADOWS: Bool, Switch, Once, "off", "The phones' sun shadow filter on a computer: one hardware 2x2 comparison instead of the soft tent (A/B).";
@@ -489,12 +493,14 @@ flags! {
     OMSI_PROFILE: Bool, Debug, Use, "off", "Time per stage of the frame, logged; the session summary comes after --exit-after or when the game is closed.";
     OMSI_PROFILE_GPU: Bool, Debug, Use, "off", "Profile: wait for the GPU so its time shows as a stage of its own.";
     OMSI_PROFILE_JSON: Text, Debug, Use, "-", "With OMSI_PROFILE: the session summary written after --exit-after or when the game is closed (after the 15 s warm-up) as JSON into this file, see scripts/compare-performance.py.";
+    OMSI_PROPS_DIR: Text, Setup, Use, "props in the user folder", "Folder of the models of what people carry (<piece>.glb).";
     OMSI_PUDDLE_F0: Num, Tuning, Use, "0.08", "Puddle reflectance at normal incidence (0.02 to 0.2).";
     OMSI_PUDDLE_THICKNESS: Num, Tuning, Use, "0.12", "Puddle water film thickness.";
     OMSI_REALISTIC_ROAD: Bool, Switch, Use, "off", "Developer only: drive with the withdrawn realistic road model (slip-angle tyres, surfaces, road roughness, wind) instead of OMSI 2's; not supported for play.";
     OMSI_RECORD: Num, Test, Use, "-", "Offscreen --drive: a picture every 1/this second into <out>_frames/ and the run's mixed sound into <out>.wav (films with sound).";
     OMSI_RECORD_FROM: Num, Test, Use, "0", "With OMSI_RECORD: start the film this many seconds into the drive.";
-    OMSI_RELAY: Text, Setup, Use, "-", "host:port of an openOMSI relay (relay.openomsi.net:27000): a hosted session is reached through it before a Cloudflare tunnel is tried.";
+    OMSI_RELAY: Text, Setup, Use, "-", "host:port of an openOMSI relay (relay.openomsi.net:27000): a hosted session is reached through it before a Cloudflare tunnel is tried. Over a dedicated server's `relay`.";
+    OMSI_REMOTE_SCRIPTS_FULL: Bool, Switch, Use, "off", "LAN: every other player's bus runs its scripts every frame, far from the camera too (A/B).";
     OMSI_RENDER_CLOCK: Num, Test, Use, "0", "Seconds the animation clock starts on (offscreen pictures).";
     OMSI_RENDER_OCCLUDED: Bool, Test, Use, "off", "Draw frames into a texture while the window is hidden (macOS gives none).";
     OMSI_REPAIR_BODY_DEPTH: Bool, Switch, Use, "off", "The old guess for [matl_alpha] 2 vehicle bodies (A/B).";

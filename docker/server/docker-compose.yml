@@ -12,6 +12,8 @@ services:
     image: openomsi-server
     container_name: openomsi-server
     restart: unless-stopped
+    # (tini as the first process: `docker stop` reaches the launcher and the server)
+    init: true
     ports:
       - "27015:27015/udp"
       - "27015:27015/tcp"
@@ -21,7 +23,7 @@ services:
       - "${OMSI_DIR:?set OMSI_DIR in .env to your OMSI 2 folder}:/omsi:ro"
       # server.cfg (written with its defaults on the first start when missing)
       - ./config:/server
-      # maps put on the server (`openomsi --pack-map`): searched before the installation,
+      # maps put on the server (packed with `openomsi --pack-map`): searched before the installation,
       # and passed on to players who join without them
       - ./content:/content
       # the players' buses, kept by their content, and the logs

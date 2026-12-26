@@ -294,13 +294,13 @@ impl World {
                     .map(|d| d.to_path_buf())
                     .unwrap_or_default();
                 if let Some(cabin) = self.waiting_cabin(&omsi_cfg::resolve_path(&dir, rel)) {
-                    for pp in &cabin.pass_positions {
-                        let p = pos + xf.transform_vector3(glam::Vec3::from(pp.pos)).as_dvec3();
-                        state
-                            .waiting_places
-                            .push((o.id, p, heading + pp.rot as f64, pp.height));
-                    }
+                    state
+                        .waiting_places
+                        .extend(waiting_places(&cabin, o.id, pos, xf, heading));
                 }
+            }
+            if crate::complexity::left_out(o, self.settings.object_complexity()) {
+                continue;
             }
             if let Some(mut tree) = tree_of(&ot, o, pos, heading) {
                 // (a season's phase: this tree's own look)
@@ -948,6 +948,28 @@ impl World {
     }
 }
 
+/// The waiting places of an object's cabin file (`[passpos]`, in the object's own frame) on the map.
+fn waiting_places(
+    cabin: &omsi_vehicle::PassengerCabin,
+    object: i64,
+    origin: DVec3,
+    xf: Mat4,
+    heading: f64,
+) -> Vec<omsi_sim::world_data::WaitingPlace> {
+    let on_map = |p| origin + xf.transform_vector3(glam::Vec3::from(p)).as_dvec3();
+    cabin
+        .pass_positions
+        .iter()
+        .map(|pp| omsi_sim::world_data::WaitingPlace {
+            object,
+            origin,
+            pos: on_map(pp.pos),
+            face: heading + pp.rot as f64,
+            height: pp.height,
+        })
+        .collect()
+}
+
 /// Of two objects of a tile in one plane the one placed later is seen (`object_layers`).
 fn set_object_layers(objects: &mut [PlacedObject], origin: DVec3) {
     if omsi_cfg::flags::OMSI_NO_DRAW_ORDER_DEPTH.is_set() {
@@ -1532,6 +1554,7 @@ mod embedded_light_tests {
             camera: Default::default(),
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
+            mesh_spheres: Default::default(),
             crossing_meshes: Default::default(),
         }
     }
@@ -1821,6 +1844,7 @@ mod hidden_script_tests {
             camera: Default::default(),
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
+            mesh_spheres: Default::default(),
             crossing_meshes: Default::default(),
         })
     }
@@ -1840,6 +1864,7 @@ mod hidden_script_tests {
             lamp_parent: parent,
             parked: false,
             map_object: true,
+            detail: 0,
             instance: 0,
             key: 11,
         }
@@ -1934,6 +1959,7 @@ mod script_lamp_tests {
             camera: Default::default(),
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
+            mesh_spheres: Default::default(),
             crossing_meshes: Default::default(),
         }
     }

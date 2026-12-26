@@ -75,6 +75,9 @@ impl Traffic {
                     Meta::default()
                 }
             };
+            if c.is_rail() {
+                omsi_lan::coupled::renew(&mut self.table, c.id, &look().file);
+            }
             let Some(id) = self.table.upsert(c.id, kind, look, meta, row) else {
                 continue;
             };
@@ -82,6 +85,13 @@ impl Traffic {
                 self.table.set_meta(id, &crate::lan_world::car_meta(v));
             }
         }
+        omsi_lan::coupled::write_trains(
+            &mut self.table,
+            &mut self.sim,
+            root,
+            refresh,
+            crate::lan_world::car_meta,
+        );
         for id in self.table.finish() {
             log::debug!("traffic table: row {id} is over");
         }

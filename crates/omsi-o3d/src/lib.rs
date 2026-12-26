@@ -74,6 +74,17 @@ pub struct Mesh {
     pub joints: Vec<Joint>,
     /// Blend shapes (morph targets) of an import: offsets of some vertices.
     pub morphs: Vec<Morph>,
+    /// The named nodes of a glTF that have a mesh of their own (not a skinned one).
+    pub parts: Vec<Part>,
+}
+
+/// A node of a model (see [`Mesh::parts`]): its name, where its origin is in the mesh frame,
+/// and its vertices.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Part {
+    pub name: String,
+    pub origin: Vec3,
+    pub vertices: std::ops::Range<u32>,
 }
 
 /// A joint of a skeleton (see [`Mesh::joints`]).

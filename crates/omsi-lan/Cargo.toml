@@ -8,6 +8,7 @@ description = "openOMSI's multiplayer on top of omsi-net: the host's mods for jo
 [dependencies]
 omsi-model = { path = "../omsi-model" }
 omsi-cfg = { path = "../omsi-cfg" }
+omsi-content = { path = "../omsi-content" }
 omsi-admin = { path = "../omsi-admin" }
 # the public server list: moderation of its names and icons, the service's client
 omsi-serverlist = { path = "../omsi-serverlist" }

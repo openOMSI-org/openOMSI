@@ -13,10 +13,12 @@ pub mod i18n;
 mod lines;
 mod photos;
 mod plugin_catalog;
+mod profiles;
 mod steam;
 mod timetable;
 mod updates;
 mod versions;
+mod weather;
 
 pub use versions::installing;
 
@@ -136,6 +138,10 @@ fn translations(lang: String) -> Answer {
     to_json(&*crate::i18n::table(&lang))
 }
 
+/// One read, change and save of the launcher's configuration at a time: the folder and the
+/// profile chosen together would lose one of them.
+pub(crate) static CONFIG_WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// The OMSI 2 folder and the game program (Setup).
 fn config_save(root: String, game: String) -> Answer {
     let mut chosen = root.trim().to_string();
@@ -153,6 +159,7 @@ fn config_save(root: String, game: String) -> Answer {
         };
         chosen = found.to_string_lossy().to_string();
     }
+    let _one = CONFIG_WRITE.lock().unwrap_or_else(|e| e.into_inner());
     let mut c = core::load_config();
     c.root = chosen.clone();
     c.game = game.trim().to_string();
@@ -196,43 +203,6 @@ fn weather() -> Answer {
 fn nearest_airport(map: String) -> Answer {
     let root = core::root_dir().map_err(err)?;
     Ok(json!(core::nearest_airport(&root.to_string_lossy(), &map)))
-}
-
-/// The airports whose METAR the current weather can take (OMSI's `Weather/ICAO.txt`).
-fn metar_airports() -> Answer {
-    let root = core::root_dir().map_err(err)?;
-    Ok(json!(core::metar_airports(&root)))
-}
-
-fn custom_weather(weather: String) -> Answer {
-    let c = core::custom_weather(&weather).map_err(err)?;
-    Ok(json!({
-        "visibility_m": c.visibility_m, "brightness": c.brightness, "wind_dir": c.wind_dir, "wind_speed": c.wind_speed, "temp_c": c.temp_c, "humidity": c.humidity, "pressure": c.pressure,
-        "cloud_cover": c.cloud_cover, "cloud_base_m": c.cloud_base_m, "precip": c.precip, "precip_intensity": c.precip_intensity, "road_wetness": c.road_wetness, "snow_cover": c.snow_cover, "snow_on_road": c.snow_on_road,
-    }))
-}
-
-fn custom_weather_text(w: Value) -> Answer {
-    let d = core::CustomWeather::default();
-    let n = |k: &str, or: f32| w.get(k).and_then(Value::as_f64).map_or(or, |x| x as f32);
-    let on = |k: &str| w.get(k).and_then(Value::as_bool).unwrap_or(false);
-    let c = core::CustomWeather {
-        visibility_m: n("visibility_m", d.visibility_m),
-        brightness: n("brightness", d.brightness),
-        wind_dir: n("wind_dir", d.wind_dir),
-        wind_speed: n("wind_speed", d.wind_speed),
-        temp_c: n("temp_c", d.temp_c),
-        humidity: n("humidity", d.humidity),
-        pressure: n("pressure", d.pressure),
-        cloud_cover: n("cloud_cover", d.cloud_cover),
-        cloud_base_m: n("cloud_base_m", d.cloud_base_m),
-        precip: n("precip", d.precip as f32).round() as i32,
-        precip_intensity: n("precip_intensity", d.precip_intensity),
-        road_wetness: n("road_wetness", d.road_wetness),
-        snow_cover: on("snow_cover"),
-        snow_on_road: on("snow_on_road"),
-    };
-    Ok(json!(c.encode()))
 }
 
 /// The lines of a map, each run of stops told once: `patterns` holds them as `[name, seconds
@@ -318,33 +288,6 @@ fn tutorials() -> Answer {
             .map(|(n, title, text)| json!({ "number": n, "title": title, "text": text }))
             .collect::<Vec<_>>()
     ))
-}
-
-// --- profiles --------------------------------------------------------------------------
-
-fn profiles() -> Answer {
-    to_json(core::list_profiles().map_err(err)?)
-}
-
-fn profile(name: String) -> Answer {
-    to_json(core::get_profile(&name).map_err(err)?)
-}
-
-fn profile_create(name: String, sex: String) -> Answer {
-    to_json(core::create_profile(&name, &sex).map_err(err)?)
-}
-
-fn profile_delete(name: String) -> Answer {
-    core::delete_profile(&name).map_err(err)?;
-    Ok(json!(true))
-}
-
-/// The driver the next duty is driven by.
-fn profile_select(name: String) -> Answer {
-    let mut c = core::load_config();
-    c.profile = name;
-    core::save_config(&c).map_err(err)?;
-    to_json(c)
 }
 
 // --- settings --------------------------------------------------------------------------
@@ -1089,9 +1032,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             .map(|(file, paint, number)| json!({ "file": file, "paint": paint, "number": number }))
             .collect::<Vec<_>>()
         )),
-        "metar_airports" => metar_airports(),
-        "custom_weather" => custom_weather(arg::<String>(args, "weather")?),
-        "custom_weather_text" => custom_weather_text(arg::<Value>(args, "custom")?),
+        c if weather::COMMANDS.contains(&c) => weather::answer(c, args),
         "lines" => lines(arg::<String>(args, "map")?, arg::<String>(args, "date")?),
         "ibis" => ibis(
             arg::<String>(args, "bus")?,
@@ -1165,13 +1106,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             arg::<timetable::TripNew>(args, "trip")?,
             arg::<Option<String>>(args, "date")?,
         ),
-        "profiles" => profiles(),
-        "profile" => profile(arg::<String>(args, "name")?),
-        "profile_create" => {
-            profile_create(arg::<String>(args, "name")?, arg::<String>(args, "sex")?)
-        }
-        "profile_delete" => profile_delete(arg::<String>(args, "name")?),
-        "profile_select" => profile_select(arg::<String>(args, "name")?),
+        c if profiles::COMMANDS.contains(&c) => profiles::answer(c, args),
         "achievements" => to_json(core::achievements::achievements()),
         "leaderboard_scores" => to_json(core::achievements::scores(
             arg::<u64>(args, "week")?,
@@ -1482,33 +1417,6 @@ mod game_end_tests {
         stopped.stopping = Some(1);
         assert!(game_ended(&stopped).is_none());
         std::fs::remove_dir_all(&dir).ok();
-    }
-}
-
-#[cfg(test)]
-mod custom_weather_tests {
-    use super::*;
-
-    #[test]
-    fn a_weather_edited_on_the_page_keeps_every_value() {
-        let mut w = custom_weather("custom:vis=800;t=-5;pt=2;pi=200;cb=900;p=990".into()).unwrap();
-        w["wind_speed"] = json!(12.5);
-        w["precip"] = json!(1);
-        w["snow_on_road"] = json!(true);
-        let text = custom_weather_text(w).unwrap();
-        let back = core::CustomWeather::parse(text.as_str().unwrap()).unwrap();
-        let want = core::CustomWeather {
-            visibility_m: 800.0,
-            temp_c: -5.0,
-            precip: 1,
-            precip_intensity: 200.0,
-            cloud_base_m: 900.0,
-            pressure: 990.0,
-            wind_speed: 12.5,
-            snow_on_road: true,
-            ..Default::default()
-        };
-        assert_eq!(back, want);
     }
 }
 

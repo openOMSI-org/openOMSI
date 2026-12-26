@@ -749,7 +749,7 @@ impl Traffic {
                             if let Some(rgba) = st.pending.take() {
                                 let (w, h) =
                                     (st.def.width.max(1) as u32, st.def.height.max(1) as u32);
-                                renderer.update_texture_mips(
+                                renderer.update_texture_mips_rebound(
                                     scene,
                                     *tex,
                                     &omsi_texture::Image {
@@ -980,7 +980,9 @@ fn show_looks(
     let text = |renderer: &Renderer, scene: &mut Scene, render: &VehicleRender, part: u32| {
         for (_, i, width, height, rgba) in looks.text_uploads.iter().filter(|u| u.0 == part) {
             if let Some(Some(tex)) = render.text_textures.get(*i) {
-                renderer.update_display(scene, *tex, (*width, *height), rgba, true);
+                if renderer.update_display(scene, *tex, (*width, *height), rgba, true) {
+                    renderer.rebind_textures(scene, &[*tex]);
+                }
             }
         }
     };

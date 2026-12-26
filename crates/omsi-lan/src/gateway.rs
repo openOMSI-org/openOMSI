@@ -92,6 +92,9 @@ pub(crate) fn replace_join_transport(client: Option<(omsi_net::ws::WsClient, Str
     set_path(client.map(|(client, url)| WsPath::new(None, Some(client), Some(url))));
 }
 
+/// How the line that says a session's address on the internet begins.
+pub const REACHABLE_LINE: &str = "tunnel: the session is reachable at ";
+
 /// The public address the session is reached at through the tunnel (host), once it is
 /// meant to work: checked from outside, or published after the checks could not tell. None
 /// while it starts or a failed one is being replaced (an old address is not shown).
@@ -253,7 +256,7 @@ impl tunnel_watch::Env for LiveTunnel {
     }
 
     fn start(&mut self, transport: omsi_net::tunnel::Transport) -> Result<(), String> {
-        if omsi_cfg::flags::OMSI_RELAY.live_os().is_some() {
+        if omsi_net::tunnel::relay().is_some() {
             match omsi_net::tunnel::Tunnel::start_relay(self.game, self.port) {
                 Ok(t) => return self.adopt(t),
                 Err(e) => log::warn!("relay: {e}; a Cloudflare tunnel instead"),
@@ -306,7 +309,7 @@ impl tunnel_watch::Env for LiveTunnel {
     fn publish(&mut self, url: &str) -> bool {
         let ok = omsi_net::bridge::post_tunnel(&self.key, url);
         if ok {
-            log::info!("tunnel: the session is reachable at {url}");
+            log::info!("{REACHABLE_LINE}{url}");
         }
         ok
     }

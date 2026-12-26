@@ -1969,6 +1969,7 @@ fn scenery_mouseevent_hit_and_trigger() {
         mesh_casts: vec![false],
         has_mouse_events: true,
         embedded_lights: Default::default(),
+        mesh_spheres: Default::default(),
         crossing_meshes: Default::default(),
         program: None,
         lower_lods: Vec::new(),
@@ -2018,6 +2019,12 @@ fn scenery_mouseevent_hit_and_trigger() {
     // 2. Raycast in opposite direction should miss
     let miss = world.scenery_object_hit(DVec3::ZERO, -glam::Vec3::Y, 50.0, 0.0);
     assert!(miss.is_none());
+    // (nor is a switch beyond the reach found, with the rays round the cursor or without;
+    // within it they find it as the middle ray does)
+    let beyond = |spread| world.scenery_object_hit(DVec3::ZERO, glam::Vec3::Y, 4.9, spread);
+    assert!(beyond(0.0).is_none() && beyond(0.01).is_none());
+    let ring = world.scenery_object_hit(DVec3::ZERO, glam::Vec3::Y, 50.0, 0.01);
+    assert!(ring.is_some_and(|h| h.map_id == 42 && (h.t - 5.0).abs() < 1e-3));
 
     // 3. Test click triggers toggle_switch: Switch was 0, becomes 1 (the simulation's list
     // takes the placed object from the world's inbox first)
@@ -2066,6 +2073,7 @@ fn every_object_a_scenery_step_shows_finds_its_view_behind_a_silenced_one() {
         mesh_casts: Vec::new(),
         has_mouse_events: false,
         embedded_lights: Default::default(),
+        mesh_spheres: Default::default(),
         crossing_meshes: Default::default(),
         program: None,
         lower_lods: Vec::new(),

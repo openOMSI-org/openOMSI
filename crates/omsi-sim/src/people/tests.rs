@@ -108,6 +108,9 @@ fn seats_counted_by_the_scripts_numbers() {
         switch_var: None,
         taken_var: None,
         group: 0,
+        wheelchair: false,
+        preferential: false,
+        part: 0,
     };
     // the driver's place is seat 0, a second section's numbers follow the first's
     let seats = [seat(1), seat(2), seat(4), seat(6)];
@@ -590,6 +593,10 @@ fn articulated_cabins_are_joined_through_the_bellows() {
         speed: 0.0,
         entry_open: Vec::new(),
         exit_open: Vec::new(),
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         interior: 0.0,
         air: CabinAir::default(),
@@ -1165,7 +1172,7 @@ fn places_follow_their_own_variables() {
     .unwrap();
     let ty = std::sync::Arc::new(crate::VehicleType::load(&dir, &dir.join("test.bus")).unwrap());
     let def = omsi_vehicle::Vehicle::load(&dir.join("test.bus")).unwrap();
-    let cabin = Cabin::load_train(&[(&def, Vec3::ZERO, f32::INFINITY, false)]).expect("cabin");
+    let mut cabin = Cabin::load_train(&[(&def, Vec3::ZERO, f32::INFINITY, false)]).expect("cabin");
     std::fs::remove_dir_all(&dir).ok();
     let mut v = VehicleInstance::new(ty, crate::VehicleHost::new(Default::default()));
     v.set_var("layout_long", 0.0);
@@ -1255,10 +1262,34 @@ fn places_follow_their_own_variables() {
     let mut pathless = door.clone();
     pathless.point = None;
     assert_eq!(
-        h.reserve_by_a_door(BusId::Player, &cabin.seats, &[false; 4], &[pathless]),
+        h.reserve_by_a_door(
+            BusId::Player,
+            &cabin.seats,
+            &[false; 4],
+            std::slice::from_ref(&pathless)
+        ),
         None,
         "nor one with no path to it"
     );
+    let exits = std::mem::take(&mut cabin.exits);
+    let entries = std::mem::replace(&mut cabin.entries, vec![pathless]);
+    let cab = &cabin;
+    let a = h.reserve_room(Carry::Pram, BusId::Player, &cabin.seats, &[false; 4], cab);
+    let b = h.reserve_room(Carry::Pram, BusId::Player, &cabin.seats, &[false; 4], cab);
+    assert_eq!(
+        (a.min(b), a.max(b)),
+        (Some(2), Some(3)),
+        "a pram stands even with no door reachable"
+    );
+    assert_eq!(
+        h.reserve_room(Carry::Pram, BusId::Player, &cabin.seats, &[false; 4], cab),
+        None,
+        "never on a seat"
+    );
+    cabin.exits = exits;
+    cabin.entries = entries;
+    h.free_seat(BusId::Player, 2);
+    h.free_seat(BusId::Player, 3);
     assert!(super::pax_task::short_ride(None, 2.0));
     assert!(!super::pax_task::short_ride(None, 5.0));
     assert!(
@@ -1281,6 +1312,10 @@ fn places_follow_their_own_variables() {
         speed: 0.0,
         entry_open: vec![false],
         exit_open: Vec::new(),
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         interior: 0.0,
         air: CabinAir::default(),
@@ -1325,12 +1360,7 @@ fn places_follow_their_own_variables() {
         7,
         AvatarCmd {
             seat: Some((BusId::Player, 1)),
-            pos: DVec3::ZERO,
-            heading: 0.0,
-            vel: DVec2::ZERO,
-            lift: 0.0,
-            floor: None,
-            aboard: None,
+            ..AvatarCmd::standing(DVec3::ZERO, 0.0)
         },
     );
     assert_eq!(h.seat_counts()[sat], 1);
@@ -1338,12 +1368,7 @@ fn places_follow_their_own_variables() {
         8,
         AvatarCmd {
             seat: Some((BusId::Ai(2), 1)),
-            pos: DVec3::ZERO,
-            heading: 0.0,
-            vel: DVec2::ZERO,
-            lift: 0.0,
-            floor: None,
-            aboard: None,
+            ..AvatarCmd::standing(DVec3::ZERO, 0.0)
         },
     );
     assert_eq!(
@@ -1379,6 +1404,10 @@ fn riders_get_off_at_a_timetable_stop_the_nearby_stops_do_not_have() {
         speed: 0.0,
         entry_open: vec![true],
         exit_open: vec![true],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         interior: 0.0,
         air: CabinAir::default(),
@@ -1464,6 +1493,10 @@ fn a_doorway_is_busy_while_somebody_stands_in_it() {
         speed: 0.0,
         entry_open: vec![true],
         exit_open: vec![true],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         interior: 0.0,
         air: CabinAir::default(),
@@ -1638,6 +1671,10 @@ fn walking_can_find_a_biarticulated_bus_at_its_last_section() {
         speed: 0.0,
         entry_open: vec![true],
         exit_open: Vec::new(),
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         interior: 0.0,
         air: CabinAir::default(),
@@ -1708,6 +1745,10 @@ fn riders_are_drawn_on_the_bus_where_it_is_drawn() {
         speed: 10.0,
         entry_open: vec![false],
         exit_open: vec![false],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         interior: 0.0,
         air: CabinAir::default(),
@@ -1850,7 +1891,7 @@ fn people_off_a_bus_without_a_pavement_step_away_from_the_door() {
     let (out, along) = (DVec3::X, DVec3::Y);
     let mut places = Vec::new();
     for id in 1..40u32 {
-        let p = super::pax_task::away_point(door, out, along, id);
+        let p = super::pax_stops::away_point(door, out, along, id);
         let d = p - door;
         assert!((2.5..=5.0).contains(&d.x), "{id}: {d:?} out from the door");
         assert!(d.y.abs() <= 7.0, "{id}: {d:?} along the bus");
