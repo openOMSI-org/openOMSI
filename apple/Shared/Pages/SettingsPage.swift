@@ -400,17 +400,29 @@ struct SettingsPage: View {
                     }
                     patch(v)
                 }
-                SectionTitle("Triple screen").padding(.top, 8)
-                SettingToggle(label: "Three screen projections", key: "triple_screen")
-                SettingToggle(label: "Span three monitors at startup", key: "triple_span", fallback: true)
+                SectionTitle("Two or three screens").padding(.top, 8)
+                let layout = store.setting("triple_layout")?.string ?? "three"
+                SettingToggle(label: "Two or three screens", key: "triple_screen", help: "A projection of its own for each screen; OpenXR takes priority")
+                if store.flag("triple_screen") {
+                    SettingSelect(label: "Screens in the row", key: "triple_layout", options: [("three", "Three screens"), ("left", "Main screen and left screen"), ("right", "Main screen and right screen")], help: "Which screens stand beside the main one", fallback: "three")
+                }
+                SettingToggle(label: "Span the monitors at startup", key: "triple_span", fallback: true)
                 SettingToggle(label: "HUD on centre screen", key: "triple_hud_center", fallback: true)
                 if store.flag("triple_screen") {
-                    note("Three equal screens in a horizontal row. OpenXR takes priority.")
+                    if layout == "left" || layout == "right" {
+                        note("Two equal screens side by side. OpenXR takes priority.")
+                    } else {
+                        note("Three equal screens in a horizontal row. OpenXR takes priority.")
+                    }
                     SettingSlider(label: "Visible width of one panel", key: "triple_width_mm", range: 200 ... 2000, step: 10, fallback: 600) { mm($0) }
                     SettingSlider(label: "Eye to centre screen", key: "triple_distance_mm", range: 200 ... 3000, step: 10, fallback: 650, also: ["triple_fov_deg": 0]) { mm($0) }
                     SettingSlider(label: "Both frames at each join", key: "triple_bezel_mm", range: 0 ... 100, step: 1, fallback: 0) { mm($0) }
-                    SettingSlider(label: "Left screen inward angle", key: "triple_left_angle_deg", range: 0 ... 90, step: 1, fallback: 45) { deg($0) }
-                    SettingSlider(label: "Right screen inward angle", key: "triple_right_angle_deg", range: 0 ... 90, step: 1, fallback: 45) { deg($0) }
+                    if layout != "right" {
+                        SettingSlider(label: "Left screen inward angle", key: "triple_left_angle_deg", range: 0 ... 90, step: 1, fallback: 45) { deg($0) }
+                    }
+                    if layout != "left" {
+                        SettingSlider(label: "Right screen inward angle", key: "triple_right_angle_deg", range: 0 ... 90, step: 1, fallback: 45) { deg($0) }
+                    }
                     SettingSlider(label: "Eye above screen centre", key: "triple_eye_height_mm", range: -500 ... 500, step: 1, fallback: 0) { mm($0) }
                 }
             }

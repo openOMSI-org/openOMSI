@@ -2655,8 +2655,6 @@ _version: 2
   en: "Shows the launcher or your map, bus, line and multiplayer status in Discord."
 "Snow":
   en: "Snow"
-"Span three monitors at startup":
-  en: "Span three monitors at startup"
 "Swap":
   en: "Swap"
 "Swap for another vehicle":
@@ -2675,16 +2673,12 @@ _version: 2
   en: "The launcher rests while a game runs (gives the graphics card to the game)"
 "Three equal screens in a horizontal row. OpenXR takes priority.":
   en: "Three equal screens in a horizontal row. OpenXR takes priority."
-"Three screen projections":
-  en: "Three screen projections"
 "Tools":
   en: "Tools"
 "Top left":
   en: "Top left"
 "Top right":
   en: "Top right"
-"Triple screen":
-  en: "Triple screen"
 "triple screen: the window spans three monitors, fullscreen is left alone":
   en: "triple screen: the window spans three monitors, fullscreen is left alone"
 "Vertical eye offset":
