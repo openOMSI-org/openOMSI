@@ -159,7 +159,11 @@ impl ScheduleSim {
 
     /// The part of the route around the bus that the network has, with the trip's stops
     /// placed on it.
-    fn route_section(world: &dyn TimetableWorld, traffic: &mut TrafficSim, r: OnRoute) -> Placing {
+    pub(super) fn route_section(
+        world: &dyn TimetableWorld,
+        traffic: &mut TrafficSim,
+        r: OnRoute,
+    ) -> Placing {
         let OnRoute {
             trip_name,
             stations,
@@ -277,20 +281,20 @@ impl ScheduleSim {
 }
 
 /// Where on its route a departure's bus is now (`ScheduleSim::locate_departure`).
-struct OnRoute {
-    trip_name: String,
-    stations: Vec<i64>,
-    departure: f64,
-    tt: TripTimes,
-    leave: Vec<f64>,
-    steps: Vec<Step>,
-    track: bool,
-    station_steps: Vec<Option<usize>>,
-    slots: Vec<Slot>,
-    leg: usize,
-    frac: f64,
-    at: usize,
-    offset: f64,
+pub(super) struct OnRoute {
+    pub(super) trip_name: String,
+    pub(super) stations: Vec<i64>,
+    pub(super) departure: f64,
+    pub(super) tt: TripTimes,
+    pub(super) leave: Vec<f64>,
+    pub(super) steps: Vec<Step>,
+    pub(super) track: bool,
+    pub(super) station_steps: Vec<Option<usize>>,
+    pub(super) slots: Vec<Slot>,
+    pub(super) leg: usize,
+    pub(super) frac: f64,
+    pub(super) at: usize,
+    pub(super) offset: f64,
 }
 
 /// The part of the route a departure's bus is put on, with its stops (`ScheduleSim::route_section`).

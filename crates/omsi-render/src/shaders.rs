@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (173664, 17805053914098136199)
+            (173879, 11937407320926433902)
         );
     }
 
@@ -469,11 +469,15 @@ mod tests {
     /// And puddles that mirror the street, one-material cars' windows as glass.
     /// And the defroster on the classic pictures' snow (#4965).
     /// And no condensation on the instruments' glass behind the windscreen (#4691).
+    /// And the saloon lamps taking the material's colour, so an untextured tinted prop
+    /// keeps its colour inside the bus instead of washing to white (#484).
     /// And one shadow filter for the sun and the moon, the light summed before the lamps.
     /// And Enhanced's snow leaves out with `SNOW`.
     /// And that filter called before the surface's reflectance is worked out.
     /// And the WET override: no rain in the shading of Enhanced's snow.
     /// And a pane's own directions as two vectors: the matrix stayed zero on Direct3D 12 (#4924).
+    /// And the frost lit as the ice it is, no light of its own, the defroster on the snow in
+    /// every picture (#4965).
     /// And the classic film keeping its test for the plain ambient occlusion, for Apple's compiler.
     /// And the PANE override: a clear bus pane's own shading.
     /// And the shadow tent read with four filtered comparisons.
@@ -499,10 +503,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (203902, 6892560663631957871));
+        assert_eq!((scene.len(), fnv1a(&scene)), (204816, 4557675535545654655));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (173664, 17805053914098136199)
+            (173879, 11937407320926433902)
         );
     }
 

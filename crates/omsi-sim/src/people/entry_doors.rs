@@ -1,4 +1,9 @@
-//! Which doors of the player's bus passengers may board through (#3124).
+//! Which doors of the player's bus passengers may board through (#3124),
+//! which entry a passenger walks to (`choose_entry`), and whether a
+//! doorway stands open (`door_point_open`).
+
+use super::pax_stops::entry_on_platform;
+use super::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EntryDoors {
@@ -40,6 +45,271 @@ impl EntryDoors {
             EntryDoors::Last => count > 0 && k + 1 == count,
         }
     }
+}
+
+impl PeopleSim {
+    /// sub_625b98: the entry to walk to, every frame on the way (the nearest open one or
+    /// one with a button; one selling tickets for a buyer), and its index for the request.
+    pub fn choose_entry(&mut self, i: usize, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) {
+        let p = self.pax(i).unwrap().clone();
+        let Some(bn) = p.bus.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k])) else {
+            return;
+        };
+        let here = match p.inside {
+            Some(_) => p.pos.as_vec3(),
+            None => bn.to_local(p.pos),
+        };
+        // (the doors of the sections of the place reserved)
+        let group = p.seat.and_then(|k| bn.cabin.seats.get(k)).map(|s| s.group);
+        let side = p
+            .stop
+            .and_then(|stop| self.preferred_entry_side(stop, bn, p.pos));
+        // Never select the opposite doors just because they are closer or open:
+        // on central BRT platforms this sent people straight through the bus.
+        // (#3124) the doors the player's bus lets the passengers in through, and none
+        // other - a line boarding at the front door only leaves the rest of them shut to
+        // the people, however near or however open they are. AI and remote buses keep
+        // their own door choices.
+        let is_player = bn.id == BusId::Player;
+        let is_inspector = p.is_inspector;
+        // a wheelchair user boards by the accessible door only (the bay
+        // path's, or the ramp/lift door); a pram in the bay likewise
+        let in_bay = p
+            .seat
+            .and_then(|k| bn.cabin.seats.get(k))
+            .is_some_and(|s| s.wheelchair);
+        let access_door = self.wheelchair(i) || (self.people[i].carry == Carry::Pram && in_bay);
+        // a ramp at each side: the one at the side they board by, and its door
+        let ramp_point = (self.wheelchair(i) && bn.cabin.access_signals.picks_door())
+            .then(|| {
+                self.pick_ramp_door(i, bn);
+                self.pax(i).unwrap().access_door_point
+            })
+            .flatten();
+        let access_point = access_door
+            .then(|| ramp_point.or_else(|| bn.cabin.accessible_door_point(p.seat)))
+            .flatten();
+        let access_entry = access_door
+            .then(|| match ramp_point {
+                Some(point) => bn.cabin.entries.iter().position(|d| d.point == Some(point)),
+                None => bn.cabin.accessible_entry(p.seat),
+            })
+            .flatten();
+        // the accessible door declared an exit only: board by that door
+        // point all the same - the chosen system's door, not a nearer
+        // entry the ramp or lift does not serve
+        if access_door && access_entry.is_none() {
+            if let Some(point) = access_point {
+                let p = self.pax_mut(i).unwrap();
+                if let Some(q) = bn.cabin.graph.points.get(point) {
+                    p.target = q.as_dvec3();
+                    p.target_bus = true;
+                }
+                p.door = bn.cabin.exits.iter().position(|d| d.point == Some(point));
+                p.access_door_point = Some(point);
+                if p.access_phase == AccessPhase::WaitingRampBoard {
+                    p.access_door = p.door;
+                }
+                self.aim_at_way(i, bn);
+                return;
+            }
+        }
+        // while a wheelchair crossing uses the ramp/lift door, nobody else
+        // boards through it: another door, or the queue waits at this one
+        let busy_door = if access_door {
+            None
+        } else {
+            // (who is nearer than a wheelchair user waiting outside is in before them)
+            let own = p.door.and_then(|k| bn.cabin.entries.get(k)?.point);
+            let busy = super::access::kept_clear(&bn.cabin.entries, self.access_entry_busy(bn));
+            busy.filter(|d| {
+                own != Some(*d)
+                    || !self
+                        .door_kept(bn)
+                        .is_some_and(|(_, who)| self.comes_after(who, i, bn))
+            })
+        };
+        let doors = self.entry_doors;
+        let entry_count = bn.cabin.entries.len();
+        let group_entries = bn.cabin.in_group(bn.cabin.entry_points(), group);
+        // (a shut wing gives way to the open one beside it, #5113)
+        let other_wing = |k: usize| bn.cabin.open_wing_beside(k, &bn.entry_open);
+        let allowed = |k: usize| {
+            doors.allows(k, entry_count)
+                || (0..entry_count)
+                    .any(|j| doors.allows(j, entry_count) && other_wing(j) == Some(k))
+        };
+        let has_allowed = group_entries.iter().enumerate().any(|(k, point)| {
+            point.is_some()
+                && bn
+                    .cabin
+                    .entries
+                    .get(k)
+                    .is_some_and(|door| entry_on_platform(side, door.side))
+                && (is_inspector || allowed(k))
+        });
+        let list: Vec<_> = group_entries
+            .into_iter()
+            .enumerate()
+            .map(|(k, point)| {
+                if access_door && access_point.is_some() {
+                    return (access_entry == Some(k)).then_some(point).flatten();
+                }
+                if busy_door.is_some() && busy_door == point {
+                    return None;
+                }
+                if bn
+                    .cabin
+                    .entries
+                    .get(k)
+                    .is_some_and(|door| entry_on_platform(side, door.side))
+                    && other_wing(k).is_none()
+                    && (!is_player || is_inspector || !has_allowed || allowed(k))
+                {
+                    point
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let flags = bn.cabin.entry_flags();
+        let open: Vec<bool> = (0..list.len())
+            .map(|k| bn.entry_open.get(k).copied().unwrap_or(false))
+            .collect();
+        // on the bay's path the ticket is already dealt with (see `set_task`)
+        let is_buying = p.ticket == TICKET_BUY
+            && !(access_point.is_some()
+                || (self.wheelchair(i) && p.seat.is_some_and(|k| bn.cabin.bay_path(k).is_some())));
+        // A buyer skips the `{noticketsale}` doors only as `omsi_nearest` does (sub_625b98
+        // asks sub_72506c to avoid them for a passenger in state 3): with every door that sells shut and no
+        // button, Omsi.exe searches again without it and the buyer walks to an open door
+        // that sells none (#3759: they went to the shut front door while the rear stood
+        // open). Only the player's own door set (#3124, not Omsi.exe's) keeps them off
+        // those doors for good.
+        let restrict_noticketsale = is_buying && is_player && doors != EntryDoors::AsBus;
+        let search_list: Vec<_> = if restrict_noticketsale {
+            list.iter()
+                .enumerate()
+                .map(|(k, pt)| {
+                    if flags.get(k).is_some_and(|f| f.0) {
+                        None
+                    } else {
+                        *pt
+                    }
+                })
+                .collect()
+        } else {
+            list.clone()
+        };
+        // ... unless that leaves the buyer no door at all (`last` on a bus whose rear door
+        // sells no tickets): then they go to an allowed door as anybody else would, instead
+        // of never boarding.
+        let search_list = if restrict_noticketsale && search_list.iter().all(Option::is_none) {
+            list.clone()
+        } else {
+            search_list
+        };
+        // Rear door boarding (#4055): the doors past the front one count too, open or shut,
+        // so the nearest one wins instead of the queue filing to the front. A door that stays
+        // shut while another of the bus is open - a bus whose script never opens it - sends
+        // the passenger back to the open doors after `OTHER_DOOR_AFTER`, and the others with
+        // them (#5190), so the option cannot leave anybody standing at a door that will not
+        // open.
+        let pt = if self.rear_door_boarding {
+            let fallback = p
+                .door_since
+                .is_some_and(|since| self.time - since > OTHER_DOOR_AFTER);
+            let own = p.door;
+            let entry = |fallback| {
+                bn.cabin
+                    .entry_nearest(here, &search_list, is_buying, &flags, &open, fallback)
+            };
+            let is_shut = |d: &usize| !open.get(*d).copied().unwrap_or(false);
+            let door_of =
+                |pt: Option<usize>| pt.and_then(|t| list.iter().position(|e| *e == Some(t)));
+            let left_shut = self.left_shut.entry(bn.id).or_default();
+            left_shut.retain(is_shut);
+            let pt = entry(fallback);
+            let door = door_of(pt);
+            if fallback {
+                if let Some(d) = own.filter(|d| door.is_some_and(|k| !is_shut(&k)) && is_shut(d)) {
+                    if !left_shut.contains(&d) {
+                        left_shut.push(d);
+                    }
+                }
+                pt
+            } else if door.is_some_and(|d| left_shut.contains(&d)) {
+                entry(true)
+            } else {
+                pt
+            }
+        } else {
+            bn.cabin
+                .omsi_nearest(
+                    here,
+                    &search_list,
+                    is_buying,
+                    false,
+                    Some(&flags),
+                    Some(&open),
+                )
+                .or_else(|| {
+                    bn.cabin
+                        .omsi_nearest(here, &search_list, is_buying, false, Some(&flags), None)
+                })
+        };
+        let p = self.pax_mut(i).unwrap();
+        if let Some(q) = pt.and_then(|k| bn.cabin.graph.points.get(k)) {
+            p.target = q.as_dvec3();
+            p.target_bus = true;
+        }
+        p.door = pt.and_then(|t| list.iter().position(|e| *e == Some(t)));
+        if access_point.is_some() {
+            p.access_door_point = access_point;
+        }
+        if p.access_phase == AccessPhase::WaitingRampBoard {
+            p.access_door = p.door;
+        }
+        self.aim_at_way(i, bn);
+    }
+}
+
+/// Whether door `d` is a leaf of the doorway at path point `point` of
+/// bus `bn`: the door at that point, or its other leaf - same side,
+/// section and group, its threshold within a doorway's width along the
+/// bus (the leaves of one doorway stand closer than two doorways do).
+pub(crate) fn in_doorway(bn: &BusNow, point: usize, d: &Door) -> bool {
+    bn.cabin
+        .entries
+        .iter()
+        .chain(&bn.cabin.exits)
+        .find(|o| o.point == Some(point))
+        .is_some_and(|o| {
+            d.side == o.side
+                && d.group == o.group
+                && d.part.0 == o.part.0
+                && (d.inside.y - o.inside.y).abs() < 1.4
+                && (d.inside.x - o.inside.x).abs() < 0.6
+        })
+}
+
+/// Whether the doorway at path point `point` of bus `bn` stands open,
+/// read in whichever list declares its leaves: an entry-only door (the
+/// stock MAN's front lift door) by its entry states, an exit-only door
+/// by its exit states, either leaf open counting. Another doorway
+/// standing open - the other system's - says nothing about this one.
+pub fn door_point_open(bn: &BusNow, point: usize) -> bool {
+    bn.cabin
+        .entries
+        .iter()
+        .enumerate()
+        .any(|(k, d)| in_doorway(bn, point, d) && bn.entry_open.get(k).copied().unwrap_or(false))
+        || bn
+            .cabin
+            .exits
+            .iter()
+            .enumerate()
+            .any(|(k, d)| in_doorway(bn, point, d) && bn.exit_open.get(k).copied().unwrap_or(false))
 }
 
 #[cfg(test)]

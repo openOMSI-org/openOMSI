@@ -1,0 +1,40 @@
+' A lift worked by the driver with two buttons: out/in and down/up.
+'
+' In the bus's main script, call (M.L.wheelchair_lift_frame) in {frame}. Put the names of
+' lift_varlist.txt in one of the bus's varlists. The two triggers belong on two cockpit
+' switches ([mouseevent]) or keys. Keep the names lift_pos_x, lift_pos_z and lift_pos_z_limit:
+' by them the game knows where the platform is. wheelchair_call is a lamp for the dashboard.
+
+{trigger:wheelchair_lift_out}
+	(L.L.lift_out) ! (S.L.lift_out)
+{end}
+
+{trigger:wheelchair_lift_down}
+	(L.L.lift_down) ! (S.L.lift_down)
+{end}
+
+{macro:wheelchair_lift_frame}
+
+(L.L.PAX_Ramp_Req) (S.L.wheelchair_call)
+
+' how far down it can go: the height of the platform over the ground, 30 cm at the most.
+' The three numbers are x, y, z of the platform while it is out and up
+1.6 4.8 0.35 (M.V.GetHeightAbovePoint) 0.3 min 0 max (S.L.lift_pos_z_limit)
+
+' out and in: 0 to 1, and never in while the platform is down
+(L.L.lift_out) (L.L.lift_pos_z) 0.001 > ||
+{if}
+	(L.L.lift_pos_x) (L.S.Timegap) 0.2 * + 1 min (S.L.lift_pos_x)
+{else}
+	(L.L.lift_pos_x) (L.S.Timegap) 0.2 * - 0 max (S.L.lift_pos_x)
+{endif}
+
+' down and up: in metres below the floor, and never down before it is all the way out
+(L.L.lift_down) (L.L.lift_pos_x) 0.999 > &&
+{if}
+	(L.L.lift_pos_z) (L.S.Timegap) 0.1 * + (L.L.lift_pos_z_limit) min (S.L.lift_pos_z)
+{else}
+	(L.L.lift_pos_z) (L.S.Timegap) 0.1 * - 0 max (S.L.lift_pos_z)
+{endif}
+
+{end}

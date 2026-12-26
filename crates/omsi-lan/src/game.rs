@@ -177,9 +177,12 @@ pub struct RemoteVehicle {
     draw_time: Option<f64>,
     /// Subscription cookie, table hash, and welcome generation for owner-only textures.
     texture_subscription: Option<(u64, u32, u32)>,
-    /// A dedicated server's steps since this bus's scripts last ran, and their time
-    /// (`SERVER_SCRIPT_EVERY`).
+    /// The steps since this bus's scripts last ran, and their time (`script_every`).
     script_wait: (u32, f32),
+    /// The string variables its displays and its `[matl_freetex]` read (`display_vars`,
+    /// `freetex_names`): worked out once, the bus and its sections being the same for its
+    /// whole life (another bus is another `RemoteVehicle`).
+    string_names: Option<(Vec<String>, Vec<String>)>,
 }
 
 /// A dedicated server runs a player's bus's scripts once every this many steps (15 times a
@@ -189,6 +192,17 @@ pub struct RemoteVehicle {
 /// slower than the clock its frames are stamped with, and the players saw the AI traffic
 /// and the lights jerk (#4423).
 const SERVER_SCRIPT_EVERY: u32 = 4;
+
+/// In a game, a player's bus within this many metres of the camera runs its scripts every
+/// frame, as every bus did; out to [`REMOTE_SCRIPTS_MID`] every [`REMOTE_SCRIPTS_MID_EVERY`]
+/// frames, farther every [`REMOTE_SCRIPTS_FAR_EVERY`]. Their scripts ran in full for every
+/// bus every frame, far out of sight too: with four or five players the LAN stage took 16 to
+/// 22 ms of the frame. What they drive from afar (lamps, displays, the engine's sound) comes
+/// a few frames late; the pose, the doors and the suspension glide every frame.
+const REMOTE_SCRIPTS_NEAR: f64 = 120.0;
+const REMOTE_SCRIPTS_MID: f64 = 500.0;
+const REMOTE_SCRIPTS_MID_EVERY: u32 = 4;
+const REMOTE_SCRIPTS_FAR_EVERY: u32 = 12;
 
 impl RemoteVehicle {
     /// Their horn sounds (as their game sends it, `FLAG_HORN`).
@@ -400,6 +414,9 @@ pub struct LanInput<'a> {
     /// There is a world to draw the others' vehicles in (a map loaded, with a view): they
     /// are kept only then.
     pub drawn: bool,
+    /// The frame rate has the game struggling (`others::Budget`): the others' buses run
+    /// their scripts half as often again (`script_every`).
+    pub struggling: bool,
 }
 
 pub use crate::data_dir;
@@ -628,6 +645,16 @@ pub fn content_relative(path: &Path, root: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// The figure the others draw our player as: a file of the content, or the name of a chosen
+/// character (`driver::character`), which is no file's.
+fn figure_name(figure: Option<&Path>, args: &LanConfig) -> String {
+    match figure {
+        Some(f) if f.is_relative() => f.to_string_lossy().replace('\\', "/"),
+        Some(f) => content_relative(f, &args.root),
+        None => String::new(),
+    }
+}
+
 /// The drive starts, the map there and our player's bus `v` (None: no bus to drive) ready:
 /// a joining player offers it to the session's host under the loading screen
 /// (`mods::upload`), which `start_held` then shows.
@@ -852,9 +879,7 @@ pub fn my_pose(
         tour: String::new(),
         texts,
         freetex,
-        figure: figure
-            .map(|f| content_relative(f, &args.root))
-            .unwrap_or_default(),
+        figure: figure_name(figure, args),
         length: fp.length.max(bb[1]),
         width: bb[0],
         box_offset,
@@ -951,6 +976,16 @@ fn freetex_names(ty: &omsi_sim::VehicleType) -> Vec<String> {
     names.dedup_by_key(|n| n.to_ascii_lowercase());
     names.truncate(omsi_net::MAX_FREETEX);
     names
+}
+
+/// A remote bus's display and freetex variables (`display_vars`, `freetex_names`), worked out
+/// the first time and kept in `cache`.
+fn string_names<'a>(
+    cache: &'a mut Option<(Vec<String>, Vec<String>)>,
+    v: &omsi_sim::VehicleInstance,
+) -> (&'a [String], &'a [String]) {
+    let names = cache.get_or_insert_with(|| (display_vars(v), freetex_names(&v.ty)));
+    (&names.0, &names.1)
 }
 
 fn freetex_ids(ty: &omsi_sim::VehicleType) -> Vec<u32> {
@@ -1232,6 +1267,7 @@ fn new_remote(
         draw_time: None,
         texture_subscription: None,
         script_wait: (0, 0.0),
+        string_names: None,
     })
 }
 
@@ -1294,16 +1330,52 @@ fn glide(cur: &mut Vec<f32>, want: &[f32], k: f32) {
     }
 }
 
-/// Whether a player's bus's scripts run this step, and for how long a time: every step in
-/// a game, every `SERVER_SCRIPT_EVERY`-th on a dedicated `server` (with the time since they
-/// last ran).
-fn scripts_due(wait: &mut (u32, f32), dt: f32, server: bool) -> Option<f32> {
-    if !server {
-        return Some(dt);
+/// Every how many steps a player's bus runs its scripts: every `SERVER_SCRIPT_EVERY`-th on
+/// a dedicated `server`; in a game by its `distance` from the camera (`REMOTE_SCRIPTS_NEAR`
+/// and on), twice as far apart while the game is `struggling`, and every frame for the bus
+/// we ride in (`inside`), with no camera, or with `OMSI_REMOTE_SCRIPTS_FULL` (`full`).
+fn script_every(
+    server: bool,
+    distance: Option<f64>,
+    inside: bool,
+    struggling: bool,
+    full: bool,
+) -> u32 {
+    if server {
+        return SERVER_SCRIPT_EVERY;
     }
+    let Some(d) = distance.filter(|_| !inside && !full) else {
+        return 1;
+    };
+    if d <= REMOTE_SCRIPTS_NEAR {
+        return 1;
+    }
+    let every = if d <= REMOTE_SCRIPTS_MID {
+        REMOTE_SCRIPTS_MID_EVERY
+    } else {
+        REMOTE_SCRIPTS_FAR_EVERY
+    };
+    if struggling { every * 2 } else { every }
+}
+
+/// [`script_every`] for player `id`'s bus standing at `at`, with the camera where this
+/// frame has it.
+fn remote_script_every(server: bool, frame: &LanInput, id: u32, at: DVec3) -> u32 {
+    script_every(
+        server,
+        frame.listener.map(|l| (at - l).length()),
+        frame.inside_of == Some(id),
+        frame.struggling,
+        omsi_cfg::flags::OMSI_REMOTE_SCRIPTS_FULL.is_set(),
+    )
+}
+
+/// Whether a player's bus's scripts run this step, and for how long a time: every
+/// `every`-th step (`script_every`), with the time since they last ran.
+fn scripts_due(wait: &mut (u32, f32), dt: f32, every: u32) -> Option<f32> {
     wait.0 += 1;
     wait.1 += dt;
-    if wait.0 < SERVER_SCRIPT_EVERY {
+    if wait.0 < every {
         return None;
     }
     let due = wait.1;
@@ -1312,10 +1384,10 @@ fn scripts_due(wait: &mut (u32, f32), dt: f32, server: bool) -> Option<f32> {
 }
 
 /// One frame of another player's bus: the pose glides towards the latest state, the AI
-/// scripts run with that state as their inputs (on a dedicated `server`, only when
-/// `scripts_due`), the table's variables are pinned to the sender's values, and the horn is
-/// pressed and let go as theirs is.
-fn drive_remote(rv: &mut RemoteVehicle, pose: &Pose, dt: f32, exact: bool, server: bool) {
+/// scripts run with that state as their inputs (every `every`-th frame, `scripts_due`), the
+/// table's variables are pinned to the sender's values, and the horn is pressed and let go
+/// as theirs is.
+fn drive_remote(rv: &mut RemoteVehicle, pose: &Pose, dt: f32, exact: bool, every: u32) {
     rv.name = pose.name.clone();
     rv.vehicle.pitch = pose.pitch;
     rv.vehicle.bank = pose.bank;
@@ -1392,7 +1464,7 @@ fn drive_remote(rv: &mut RemoteVehicle, pose: &Pose, dt: f32, exact: bool, serve
         rv.horn = horn;
         rv.vehicle.trigger(if horn { "horn" } else { "horn_off" });
     }
-    let Some(dt) = scripts_due(&mut rv.script_wait, dt, server) else {
+    let Some(dt) = scripts_due(&mut rv.script_wait, dt, every) else {
         return rv.last = pose.clone();
     };
     let t = rv.table.clone();
@@ -1476,8 +1548,7 @@ fn drive_remote(rv: &mut RemoteVehicle, pose: &Pose, dt: f32, exact: bool, serve
     }));
     // Pose strings remain a fallback until the full value arrives. Pin them too, so
     // local AI scripts cannot replace a stand-in's display before visual updates.
-    let display_names = display_vars(&rv.vehicle);
-    let free_names = freetex_names(&rv.vehicle.ty);
+    let (display_names, free_names) = string_names(&mut rv.string_names, &rv.vehicle);
     let strings: Vec<_> = display_names
         .iter()
         .zip(&pose.texts)
@@ -1814,6 +1885,9 @@ pub fn tick_send(
     );
     mine.tour = frame.tour.clone().unwrap_or_default();
     mine.walker = frame.walker;
+    if !mine.has_vehicle() {
+        mine.figure = figure_name(frame.figure.as_deref(), args);
+    }
     // (only while driving: on foot or as a passenger the radio key does nothing)
     mine.radio_keyed = frame.radio_keyed && frame.walker.is_none() && mine.has_vehicle();
     mine.collisions = game
@@ -1823,13 +1897,7 @@ pub fn tick_send(
     collisions::tell_hits(lan, game, player.as_deref_mut(), dt);
     if lan.role == Role::Host {
         crate::bans::sync_host(lan);
-        // the tours the others drive are theirs, not the timetable's
-        let tours: hashbrown::HashSet<(String, String)> = lan
-            .peers()
-            .filter_map(|p| p.pose.tour.split_once('/'))
-            .map(|(l, t)| (l.trim().to_lowercase(), t.trim().to_lowercase()))
-            .filter(|(l, t)| !l.is_empty() && !t.is_empty())
-            .collect();
+        let tours = crate::duties::tours(lan);
         if tours != game.tours {
             game.tours = tours.clone();
             updates.push(WorldUpdate::Tours(tours));
@@ -2112,6 +2180,7 @@ pub fn tick_receive(
         if let Some(peer) = lan.peers().find(|p| p.pose.id == pose.id) {
             rv.take_samples(&peer.history);
         }
+        let every = remote_script_every(args.server, frame, pose.id, rv.vehicle.position);
         match rv.interpolated() {
             Some(mut ip) => {
                 // (who they are, what their bus shows: the newest state's)
@@ -2122,9 +2191,9 @@ pub fn tick_receive(
                 ip.destination = pose.destination.clone();
                 ip.texts = pose.texts.clone();
                 ip.freetex = pose.freetex.clone();
-                drive_remote(rv, &ip, dt, true, args.server);
+                drive_remote(rv, &ip, dt, true, every);
             }
-            None => drive_remote(rv, &pose, dt, false, args.server),
+            None => drive_remote(rv, &pose, dt, false, every),
         }
         // (its sounds follow it: `view_sync::lan`)
         game.drawn

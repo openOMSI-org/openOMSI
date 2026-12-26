@@ -160,6 +160,89 @@ impl Viewer {
 }
 
 impl TrafficSim {
+    /// Is a vehicle of radius `r` at `p` hidden from the viewer by buildings (or a hill)?
+    /// Every line of sight to it must be: to its middle, to both ends whichever way it
+    /// points and over its roof. A single line to the middle let a car come and go half
+    /// out from behind a corner, in plain view.
+    pub fn occluded(
+        &self,
+        world: &crate::world_data::WorldData,
+        v: &Viewer,
+        p: DVec3,
+        r: f64,
+    ) -> bool {
+        let rel = (p - v.pos).truncate();
+        let across = if rel.length() > 1e-3 {
+            DVec3::new(-rel.y, rel.x, 0.0).normalize()
+        } else {
+            DVec3::X
+        };
+        let along = DVec3::new(rel.x, rel.y, 0.0).normalize_or_zero();
+        let reach = (r * 0.8).max(1.5);
+        let mut targets = vec![
+            p + DVec3::new(0.0, 0.0, 1.2),
+            p + across * reach + DVec3::new(0.0, 0.0, 1.0),
+            p - across * reach + DVec3::new(0.0, 0.0, 1.0),
+            p - along * reach + DVec3::new(0.0, 0.0, 1.0),
+        ];
+        // the roof of a bus or a lorry shows over a wall a car hides behind
+        if r > 4.0 {
+            targets.push(p + DVec3::new(0.0, 0.0, 3.2));
+        }
+        targets.into_iter().all(|t| self.sight_blocked(world, v, t))
+    }
+
+    /// Is the line of sight from the viewer to the point `target` blocked by a building
+    /// (or a hill)?
+    pub fn sight_blocked(
+        &self,
+        world: &crate::world_data::WorldData,
+        v: &Viewer,
+        target: DVec3,
+    ) -> bool {
+        let p = target;
+        let boxes = self.occluders.as_deref().unwrap_or(&world.lists.collision);
+        let blocker = boxes.ray_blocker(v.pos, target, 2.5, 3.0);
+        if let Some(b) = blocker {
+            if self.debug_population {
+                log::info!(
+                    "  line of sight to ({:.0}, {:.0}) blocked by a box at ({:.1}, {:.1}) {:.1} x {:.1} m, z {:.1}..{:.1}",
+                    p.x,
+                    p.y,
+                    b.center.x,
+                    b.center.y,
+                    b.half.x * 2.0,
+                    b.half.y * 2.0,
+                    b.z0,
+                    b.z1
+                );
+            }
+            return true;
+        }
+        // the ground between: a crest or an embankment
+        for k in 1..8 {
+            let t = k as f64 / 8.0;
+            let q = v.pos.lerp(target, t);
+            if let Some(g) = world.ground.terrain_height(q.x, q.y) {
+                if g > q.z + 0.5 {
+                    if self.debug_population {
+                        log::info!(
+                            "  line of sight to ({:.0}, {:.0}) blocked by the ground at ({:.0}, {:.0}): {:.1} over {:.1}",
+                            p.x,
+                            p.y,
+                            q.x,
+                            q.y,
+                            g,
+                            q.z
+                        );
+                    }
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
     /// Who can be seen: a car out of the view (and farther than the mirrors and the
     /// shadows reach) leaves its animations as they are and is not drawn at all.
     pub(super) fn set_visibility(&mut self) {

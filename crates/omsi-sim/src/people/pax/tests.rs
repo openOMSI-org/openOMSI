@@ -62,6 +62,10 @@ fn arriving_ai_uses_the_timetable_stop_not_a_neighbour() {
         speed: 0.0,
         entry_open: vec![true],
         exit_open: vec![true],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         interior: 0.0,
         air: CabinAir::default(),
@@ -1037,6 +1041,7 @@ fn the_people_waiting_keep_the_floor_of_their_place() {
             why: "",
             puppet: None,
             remote: false,
+            carry: Default::default(),
         }
     };
     let floor = |h: &mut PeopleSim, task, spot| {
@@ -1110,6 +1115,7 @@ fn a_player_standing_at_a_stop_has_the_buses_stop() {
             mode: PuppetMode::Avatar,
         }),
         remote: false,
+        carry: Default::default(),
     };
     let cases = [
         (DVec3::new(2.0, 12.0, 0.0), 0.0, Place::Ground, true),

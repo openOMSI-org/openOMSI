@@ -95,4 +95,34 @@ mod tests {
         }
         assert_eq!(picked(&ListKind::Liveries, "livery 1"), None);
     }
+
+    /// A vehicle put down at once closes its list with the menu: left open, it stood over
+    /// the game as a second "Place a vehicle", in the headset menu's look.
+    #[test]
+    fn a_vehicle_put_down_at_once_leaves_no_list_behind() {
+        let args = <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]);
+        let mut app = crate::assemble_app(args, Default::default());
+        app.menus.vehicle_list = vec![("B".into(), "Vehicles/none/b.bus".into())];
+        app.open_game_menu();
+        app.open_list(ListKind::PlaceMaker);
+        let rows = app.menus.admin_list.get_or_insert_with(Vec::new);
+        rows.push(("B".into(), "bus Vehicles/none/b.bus".into()));
+        let k = rows.len() - 1;
+        place_now(&mut app, k);
+        assert!(app.menus.game_menu.is_none());
+        assert!(app.menus.chooser.is_none(), "the list is still shown");
+        assert!(app.menus.list_kind.is_none() && app.menus.admin_list.is_none());
+    }
+
+    #[test]
+    fn a_line_typed_in_closes_its_list_with_the_menu() {
+        let args = <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]);
+        let mut app = crate::assemble_app(args, Default::default());
+        app.open_game_menu();
+        app.open_list(ListKind::RouteNumbers);
+        app.menus.menu_edit = Some("12".into());
+        app.chooser_key(winit::keyboard::KeyCode::Enter);
+        assert!(app.menus.game_menu.is_none());
+        assert!(app.menus.chooser.is_none() && app.menus.list_kind.is_none());
+    }
 }

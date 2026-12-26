@@ -53,7 +53,7 @@ impl SetvarEditor {
         let e = &self.state;
         let (first, pages) = e.page();
         let mut c = vec![
-            title("Setvars"),
+            title(&omsi_ui::tr("Setvars")),
             note(
                 &tr(
                     "Change a value and it is set on the bus at once. Values you choose stay over the repaint's own setvars.",

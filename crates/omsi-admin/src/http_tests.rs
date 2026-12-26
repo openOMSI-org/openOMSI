@@ -26,6 +26,7 @@ fn hub() -> Hub {
         tour: String::new(),
         aboard: None,
         online_secs: 60,
+        voice_muted: false,
         admin: None,
     };
     h.publish(Snapshot {
@@ -116,6 +117,7 @@ fn nothing_without_a_session() {
         "/api/admin/state",
         "/api/admin/players",
         "/api/admin/events",
+        "/api/admin/chat",
         "/api/admin/session",
         "/api/admin/ops/1",
     ] {

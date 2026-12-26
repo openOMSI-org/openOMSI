@@ -932,10 +932,7 @@ impl App {
                 }
             }
             // (#3719) a coin or note by its value, in the map's money
-            let change = (omsi_input::shortcuts::SHORTCUTS.iter())
-                .filter(|s| s.id.starts_with("give_change_"))
-                .find(|s| bound!(s.id))
-                .and_then(|s| omsi_input::shortcuts::change_value(s.id));
+            let change = self.change_key(code, shift, ctrl, alt);
             let (cabin, wave) = (bound!("cabin_temperature"), bound!("wave"));
             let (replay, autopilot) = (bound!("replay"), bound!("autopilot"));
             self.shortcut_services(change, cabin, wave, replay, autopilot);

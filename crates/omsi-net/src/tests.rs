@@ -5,6 +5,7 @@ mod bus_info;
 mod freetex;
 mod join_queue;
 mod parked;
+mod passenger_returns;
 
 fn pose(x: f64) -> Pose {
     Pose {
@@ -1693,6 +1694,39 @@ fn a_player_without_a_bus_sends_a_heartbeat() {
         (3..=5).contains(&beats),
         "about one empty state a second, got {beats}"
     );
+}
+
+#[test]
+fn a_player_on_foot_without_a_bus_goes_as_smoothly_as_a_bus() {
+    let host = raw();
+    let to = vec![host.local_addr().unwrap()];
+    let mut c = LanSession::join_addr(to, None, "walker", world("m")).unwrap();
+    c.plain = true;
+    host.send_to(welcome_msg(4).as_bytes(), to_client(&c))
+        .unwrap();
+    host.set_nonblocking(true).unwrap();
+    let mut buf = [0u8; 1024];
+    let mut states = 0;
+    for i in 0..200 {
+        let walker = Walker {
+            x: 0.014 * i as f64,
+            speed: 1.4,
+            ..Default::default()
+        };
+        c.tick(
+            0.01,
+            &Pose {
+                walker: Some(walker),
+                ..Default::default()
+            },
+        );
+        while let Ok((n, _)) = host.recv_from(&mut buf) {
+            if n > 0 && buf[0] == wire::STATE_MAGIC {
+                states += 1;
+            }
+        }
+    }
+    assert!((34..=46).contains(&states), "{states} states in 2 s");
 }
 
 mod car_vars;

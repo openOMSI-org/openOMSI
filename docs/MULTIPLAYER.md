@@ -296,7 +296,7 @@ Over the internet, no VPN and no port forwarding is needed:
 1. The host asks its router to forward the port (UPnP).
 2. Both games learn their public address (STUN) and meet through a public message relay that passes only the addresses (UDP hole punching).
 3. If that fails, the joining game uses the host's free Cloudflare quick tunnel. The game downloads `cloudflared` itself the first time it hosts. If the quick tunnel does not answer within about a minute, the host gets a backup address (`https://p-….openomsi.net`) instead.
-   With the environment variable `OMSI_RELAY=relay.openomsi.net:27000` the host uses openOMSI's own relay first, which carries the game's UDP datagrams, and Cloudflare only when the relay does not answer. This is a test for now. [What the relay does with your data](RELAY.md).
+   With the environment variable `OMSI_RELAY=relay.openomsi.net:27000` the host uses openOMSI's own relay first, which carries the game's UDP datagrams, and Cloudflare only when the relay does not answer. This is a test for now. A dedicated server has [a key for it](SERVER.md#relay) in its `server.cfg`. [What the relay does with your data](RELAY.md).
 
 If nothing answers within 10 seconds, the joining game gives up and says why that may be.
 

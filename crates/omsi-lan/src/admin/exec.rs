@@ -176,6 +176,7 @@ pub fn players(lan: &LanSession, adm: &ServerAdmin) -> Vec<Player> {
                 tour: q.tour.clone(),
                 aboard: q.walker.and_then(|w| w.aboard).map(|a| a.owner),
                 online_secs: p.joined.elapsed().as_secs(),
+                voice_muted: lan.voice_muted(q.id),
                 admin: adm.admins.get(&q.id).copied(),
             }
         })
@@ -203,6 +204,13 @@ pub fn publish(
 
 /// How the records name a player's game.
 pub(super) fn actor_of(lan: &LanSession, from: u32, role: Role) -> Actor {
+    if from == super::CONSOLE_ADMIN {
+        return Actor {
+            label: "server console".into(),
+            role,
+            origin: Origin::Local,
+        };
+    }
     if from == LOCAL_ADMIN {
         return Actor {
             label: "local tool (POST /admin)".into(),

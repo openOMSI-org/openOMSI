@@ -3,25 +3,21 @@
 use super::*;
 
 impl App {
-    /// The voice chat (`voice_chat`), once a frame: alive while the settings have it on (the
-    /// game that hosts or joins a session, not a dedicated server, which only relays), its
-    /// keys, packets and sound handled there.
+    /// The voice chat (`voice_chat`), once a frame: alive while the settings have it on in a
+    /// game that hosts or joins a session, its keys, packets and sound handled there.
     pub(super) fn tick_voice(&mut self, dt: f32) {
-        let wanted =
-            self.settings.voice_enabled && self.args.server.is_none() && self.net.lan.is_some();
+        let wanted = self.settings.voice_enabled && self.net.lan.is_some();
         // a game that hosts relays voice by its own range, whether it talks itself or not
-        if self.args.server.is_none() {
-            let range = self.settings.voice_range;
-            if let Some(l) = self
-                .net
-                .lan
-                .as_mut()
-                .filter(|l| l.role == omsi_net::Role::Host)
-            {
-                let p = l.voice_policy();
-                if (p.range - range).abs() > 0.01 {
-                    l.set_voice_policy(p.with_range(range));
-                }
+        let range = self.settings.voice_range;
+        if let Some(l) = self
+            .net
+            .lan
+            .as_mut()
+            .filter(|l| l.role == omsi_net::Role::Host)
+        {
+            let p = l.voice_policy();
+            if (p.range - range).abs() > 0.01 {
+                l.set_voice_policy(p.with_range(range));
             }
         }
         if !wanted {

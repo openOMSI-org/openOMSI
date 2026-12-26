@@ -1,0 +1,19 @@
+What people carry in openOMSI: procedural props pack V2 (PR #484 test pack, smoother + animation-ready nodes).
+
+All 27 models -- the nine base pieces (pram, wheelchair, rollator, cane,
+backpack, shoppingbag, handbag, briefcase, suitcase) and their variants
+(pram__passeio, pram__guarda-chuva, wheelchair__esportiva,
+wheelchair__dobravel, rollator__tres-rodas, rollator__sem-assento,
+cane__muleta-canadense, cane__quadripe, backpack__escolar,
+backpack__trekking, shoppingbag__feira, shoppingbag__reutilizavel,
+handbag__tote, handbag__transversal, briefcase__executiva,
+briefcase__mochila-pasta, suitcase__tecido, suitcase__vintage) -- were
+generated from code for this pack with build_props.py (see source/).
+No third-party models, textures, brands or logos are used.
+They may be used, modified and redistributed with openOMSI under the same
+terms as the project; attribution to the openOMSI project is appreciated.
+
+Colours: props.json lists, per piece, the material that takes a colour
+(tint, always material 0) and the colours drawn among (linear RGB).
+Variants share their base piece's palette. Extra models dropped in as
+<piece>__<variant>.glb are discovered automatically by name.

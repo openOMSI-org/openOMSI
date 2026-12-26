@@ -656,6 +656,10 @@ impl App {
                 self.close_game_menu();
                 self.back_to_bus();
             }
+            "ai" => {
+                self.close_game_menu();
+                crate::game_panels::hand_over::ask(self);
+            }
             // (the rest are the lines of the vehicle and world pages)
             other => return self.page_action(other),
         }
@@ -808,6 +812,7 @@ impl App {
             "metar_once" => self.load_metar_once(),
             "metar_refresh" => self.refresh_metar_now(),
             "weather_custom" => self.current_weather_as_custom(),
+            "weather_save" => self.save_weather_preset(),
             "switch" => {
                 self.close_game_menu();
                 self.switch_vehicle();
@@ -915,6 +920,12 @@ impl crate::App {
         }
         if self.menus.navigator.is_none() {
             v.retain(|x| x.0 != "map");
+        }
+        // (OMSI 2's AI driver, after the tour's lines: it is the tour that is handed over)
+        if let Some(label) = crate::game_panels::hand_over::line(self) {
+            let last = |x: &MenuLine| matches!(x.0, "streets" | "duty" | "skipstop" | "endduty");
+            let after = v.iter().rposition(last).map_or(at, |k| k + 1);
+            v.insert(after, ("ai", label.into(), None));
         }
         let host = self
             .net

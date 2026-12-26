@@ -97,3 +97,43 @@ fn a_session_is_joined_through_the_relay() {
         "not the code's host"
     );
 }
+
+/// The relay a dedicated server's `server.cfg` names (`relay`): the session is open there at
+/// the address it says; without one that answers there is no such tunnel (a Cloudflare one is
+/// started instead).
+#[test]
+fn a_dedicated_servers_session_is_on_the_relay_it_names() {
+    use omsi_net::tunnel::{Tunnel, use_relay};
+    let local = |port| SocketAddr::from(([127, 0, 0, 1], port));
+    let cfg = Config {
+        listen: [127, 0, 0, 1].into(),
+        control: free_port(),
+        http: local(free_port()),
+        ports: 41310..=41319,
+        ..Config::default()
+    };
+    let (control, http) = (cfg.control, cfg.http);
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let relay = rt.block_on(async { Relay::bind(cfg) }).unwrap();
+    rt.spawn(relay.run());
+    let mut host = LanSession::host(free_port(), "Server", WorldInfo::default(), false).unwrap();
+    let game = local(host.local_addr().unwrap().port());
+    let web = WsGateway::start(local(0), game, Default::default()).unwrap();
+
+    use_relay(None);
+    assert!(Tunnel::start_relay(game.port(), web.addr.port()).is_err());
+    use_relay(Some(format!("127.0.0.1:{control}")));
+    let tunnel = Tunnel::start_relay(game.port(), web.addr.port()).unwrap();
+    let url = tunnel.url.lock().unwrap().clone().expect("its address");
+    let (_, session) = url.split_once("/s/").expect("a session's address");
+    let (_, port) = session.rsplit_once('-').expect("its port");
+
+    let (id, wait) = (host.session, Duration::from_secs(10));
+    let udp = local(port.parse().unwrap()).to_string();
+    assert!(joins(&mut host, &udp, id, wait), "over UDP");
+    let url = ws_url(&format!("http://{http}/s/{session}")).unwrap();
+    let ws = WsClient::connect(&url).unwrap();
+    let ws = ws.local.to_string();
+    assert!(joins(&mut host, &ws, id, wait), "over a WebSocket");
+    use_relay(None);
+}

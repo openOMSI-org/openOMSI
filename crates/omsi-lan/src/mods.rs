@@ -41,6 +41,8 @@ mod bus_files;
 mod channel;
 pub(crate) mod failure;
 pub(crate) mod guard;
+mod hash_cache;
+pub(crate) use hash_cache::*;
 pub mod hofs;
 mod host_bus;
 pub mod identity;
@@ -725,6 +727,7 @@ fn handle(
 ) -> std::io::Result<()> {
     let session = key.session();
     stream.set_read_timeout(Some(Duration::from_secs(120)))?;
+    stream.set_write_timeout(Some(server::WRITE_STALL))?;
     stream.set_nodelay(true).ok();
     let mut out = stream.try_clone()?;
     let mut input = BufReader::new(stream);
@@ -1126,66 +1129,6 @@ fn read_reply(input: &mut impl BufRead) -> Result<Option<u64>, String> {
     ))
 }
 
-/// Local files' hashes by path: (size, modification time, SHA-256).
-type HashCache = std::collections::HashMap<String, (u64, u64, String)>;
-
-fn hash_cache_path() -> Option<std::path::PathBuf> {
-    sandbox_base().map(|b| b.with_file_name("lan-hash-cache.json"))
-}
-
-/// The cache as this process knows it: read from disk once (a server's fleet check asked for
-/// it once a bus and parsed the whole file each time), and the one every save merges into
-/// (buses checked at once saved over each other's new hashes).
-static HASH_CACHE: Mutex<Option<HashCache>> = Mutex::new(None);
-
-fn hash_cache() -> HashCache {
-    let mut c = HASH_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    c.get_or_insert_with(|| {
-        hash_cache_path()
-            .and_then(|p| std::fs::read(p).ok())
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
-    })
-    .clone()
-}
-
-fn save_hash_cache(c: &HashCache) {
-    let mut all = HASH_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    let all = all.get_or_insert_with(Default::default);
-    all.extend(c.iter().map(|(k, v)| (k.clone(), v.clone())));
-    if let Some(p) = hash_cache_path() {
-        if let Err(e) = write_hash_cache(&p, all) {
-            log::warn!("LAN mods: could not save hash cache: {e}");
-        }
-    }
-}
-
-fn write_hash_cache(path: &Path, cache: &HashCache) -> std::io::Result<()> {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let bytes = serde_json::to_vec(cache)?;
-    let tmp = path.with_extension(format!(
-        "json.{}.{}.tmp",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&tmp)?;
-    let result = (|| {
-        file.write_all(&bytes)?;
-        file.sync_all()?;
-        drop(file);
-        // Same-directory rename replaces the old snapshot without exposing partial JSON.
-        std::fs::rename(&tmp, path)
-    })();
-    if result.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
-    result
-}
-
 /// Fetch the host's mods (a joining player, before its world is loaded): what this machine
 /// does not have in the host's version goes into the session folder, which becomes the
 /// first content root; the host's map becomes ours. `progress` is told (done, total bytes).
@@ -1468,22 +1411,21 @@ fn fetch_with(
         // reuse its verified bytes before requesting the same blob again.
         // Authorization is still required and the selected bus must be on the
         // server's allowlist; cached content never grants driving permission.
-        if selected_request.is_some() {
-            if let Some(bytes) = vehicles::blob(&e.sha256) {
-                if bytes.len() as u64 == e.size
-                    && sha256_of(&bytes) == e.sha256
-                    && quarantine::screen(&e.path, &bytes).is_ok()
-                {
-                    let file = store.put(e, &bytes).map_err(|err| {
-                        format!(
-                            "{}: could not reuse the remote vehicle cache: {err}",
-                            e.path
-                        )
-                    })?;
-                    mounted.push(file);
-                    report.had += 1;
-                    continue;
-                }
+        // (the host's own mods the same way: its bus fetched to be drawn last time)
+        if let Some(bytes) = vehicles::blob(&e.sha256) {
+            if bytes.len() as u64 == e.size
+                && sha256_of(&bytes) == e.sha256
+                && quarantine::screen(&e.path, &bytes).is_ok()
+            {
+                let file = store.put(e, &bytes).map_err(|err| {
+                    format!(
+                        "{}: could not reuse the remote vehicle cache: {err}",
+                        e.path
+                    )
+                })?;
+                mounted.push(file);
+                report.had += 1;
+                continue;
             }
         }
         todo.push(k);

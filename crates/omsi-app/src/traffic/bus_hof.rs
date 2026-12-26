@@ -71,7 +71,7 @@ fn service_trip_depot(dir: &std::path::Path, names: &[&str]) -> Option<omsi_vehi
 }
 
 /// Bus `v`'s displays set to the service trip of its depot file `hof`: a destination, no line.
-fn set_service_trip(v: &mut omsi_sim::VehicleInstance, hof: &omsi_vehicle::Hof) {
+pub(super) fn set_service_trip(v: &mut omsi_sim::VehicleInstance, hof: &omsi_vehicle::Hof) {
     omsi_sim::timetable_run::set_ai_destination(v, Some(hof), "", hof.service_trip.trim(), &[]);
 }
 
