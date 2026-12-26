@@ -727,3 +727,7 @@ impl Renderer {
                 .is_some_and(|rt| rt.ensure_gi(&self.device, width, height))
     }
 }
+
+#[cfg(test)]
+#[path = "gi_sh_tests.rs"]
+mod sh_tests;
