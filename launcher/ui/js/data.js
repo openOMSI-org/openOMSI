@@ -60,8 +60,9 @@ export function fitWindow() {
   if (inTauri) call('fit_zoom', { size: Number(launcherSize()) || 1 }).catch(() => {});
 }
 
-// openOMSI V2 is a look over the dark theme (theme-v2.css); the game only knows it as dark.
-export const launcherSkin = () => (remembered('skin', 'default') === 'v2' ? 'v2' : 'default');
+// openOMSI V2 is the look of the launcher, dark and light (theme-v2.css), unless the look before it
+// was chosen; the game only knows dark and light.
+export const launcherSkin = () => (remembered('skin', 'v2') === 'default' ? 'default' : 'v2');
 
 export function resolvedTheme(pick = remembered('theme', 'dark')) {
   return pick === 'light' || (pick === 'system' && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
@@ -72,14 +73,12 @@ export function resolvedTheme(pick = remembered('theme', 'dark')) {
 function reconcileTheme(settings) {
   const gameTheme = settings.ui_theme === 'light' ? 'light' : 'dark';
   if (remembered('theme') !== 'system' || resolvedTheme() !== gameTheme) remember('theme', gameTheme);
-  // (the game switched to light: V2 is dark only, so the launcher follows the game)
-  if (gameTheme === 'light' && launcherSkin() === 'v2') remember('skin', 'default');
 }
 
 export function applyTheme() {
   const resolved = resolvedTheme();
   document.documentElement.dataset.theme = resolved;
-  document.documentElement.dataset.skin = resolved === 'dark' ? launcherSkin() : 'default';
+  document.documentElement.dataset.skin = launcherSkin();
   document.documentElement.dataset.layout = launcherLayout();
   if (S.ready && S.settings && S.settings.ui_theme !== resolved) {
     const previous = S.settings.ui_theme;
@@ -91,14 +90,19 @@ export function applyTheme() {
   return Promise.resolve();
 }
 
+// (a weather's name comes in English where OMSI has none in the interface's language: the
+// interface's tables translate it further; the player's own keep the name they were given)
+function putWeathers(weather) {
+  set({ weather: weather.map((w) => ({ ...w, name: w.own ? w.name : t(w.name) })) });
+  fixChoice();
+}
+
+/** The weathers again, after one was saved or deleted. */
+export const loadWeathers = () => call('weather').then(putWeathers);
+
 export async function loadContent() {
   const list = (what) => call(what).catch((e) => (set({ errors: { ...S.errors, [what]: e.message } }), []));
-  // (a weather's name comes in English where OMSI has none in the interface's language: the
-  // interface's tables translate it further)
-  list('weather').then((weather) => {
-    set({ weather: weather.map((w) => ({ ...w, name: t(w.name) })) });
-    fixChoice();
-  });
+  list('weather').then(putWeathers);
   set({ maps: await list('maps') });
   fixChoice();
   loadLines();

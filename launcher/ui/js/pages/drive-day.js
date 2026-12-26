@@ -1,10 +1,10 @@
 import { html, useState, useEffect } from '../../vendor/preact-htm.js';
-import { useStore } from '../store.js';
+import { useStore, toast } from '../store.js';
 import { t } from '../i18n.js';
 import { call, onPhone } from '../api.js';
 import { Icon } from '../icons.js';
-import { Button, Field, Input, Select, Toggle, Segmented, Slider } from '../ui.js';
-import { choose, realTime, realDate, weatherName, weatherOfItsOwn } from '../data.js';
+import { Button, Field, Input, Select, Toggle, Segmented, Slider, useConfirm } from '../ui.js';
+import { choose, realTime, realDate, weatherName, weatherOfItsOwn, loadWeathers } from '../data.js';
 import { WeatherEditor, isCustomWeather, editableWeather } from './weather-editor.js';
 import { SEASONS, PHASES, setSeason, localNow, TimeInput, DateInput, DatePicker, seasonOf, weatherFits, weatherFacts, weatherIcon } from './drive.js';
 
@@ -41,6 +41,7 @@ function Weather() {
   const [airports, setAirports] = useState([]);
   const [editing, setEditing] = useState(null);
   const [allSeasons, setAllSeasons] = useState(false);
+  const [ask, confirm] = useConfirm();
   // (the presets that fit the season, as the game's own launcher showed them; the chosen one
   // always, and the rest on request)
   const season = seasonOf(c);
@@ -57,6 +58,16 @@ function Weather() {
   }, [c.weather]);
   const custom = isCustomWeather(c.weather);
   const other = weatherOfItsOwn(c.weather) && !custom && !metarOn && c.weather !== 'cycle' && c.weather !== 'tomorrow';
+  const own = w.find((x) => x.own && x.file === c.weather);
+  const remove = async () => {
+    if (!(await ask({ title: 'Delete the weather', text: t('Delete "{name}"? It cannot be brought back.', { name: own.name }), yes: 'Delete', danger: true }))) return;
+    try {
+      await call('delete_weather', { file: own.file });
+      await loadWeathers();
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+  };
   const pick = (weather) => (isCustomWeather(weather) ? setEditing(weather) : choose({ weather }));
   return html`<div class="stack" style="gap:10px">
     <div class="section-title">${t('Weather')}</div>
@@ -80,7 +91,11 @@ function Weather() {
         ${airports.length > 0 && html`<div class="grow"><${Select} raw value=${metar} options=${airports.some(([k]) => k === metar) ? airports : [[metar, metar], ...airports]} onChange=${(code) => choose({ weather: `metar:${code}` })} /></div>`}
       </div>
     </${Field}>`}
-    ${editableWeather(c.weather) && !custom && html`<div><${Button} small icon="sliders" label="Edit selected weather as custom" onClick=${() => setEditing(c.weather)} /></div>`}
+    ${editableWeather(c.weather) && !custom && html`<div class="row" style="gap:8px">
+      <${Button} small icon="sliders" label="Edit selected weather as custom" onClick=${() => setEditing(c.weather)} />
+      ${own && html`<${Button} small icon="trash" label="Delete" onClick=${remove} />`}
+    </div>`}
+    ${confirm}
     ${editing != null && html`<${WeatherEditor} from=${editing} onClose=${() => setEditing(null)} />`}
   </div>`;
 }

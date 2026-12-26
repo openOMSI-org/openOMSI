@@ -109,7 +109,8 @@ pub(crate) fn on_command(
                 .ok()
                 .and_then(TrafficId::from_raw)
                 .and_then(|id| t.table.get(id));
-            hit.obstacle_id = key.map_or(-1, |slot| -2 - slot.key as i64);
+            hit.obstacle_id =
+                key.map_or(-1, |slot| -2 - omsi_lan::coupled::car_of(slot.key) as i64);
         }
         t.sim.accident_from_player(from, msg)
     } else {

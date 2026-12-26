@@ -7,9 +7,10 @@
 //! their blend shapes are posed every frame, and the lips move with what the person says.
 
 use glam::Vec3;
-use omsi_sim::human::HumanType;
 use omsi_sim::human::avatar::AvatarInfo;
 use omsi_sim::human::clips::{Kind, Mix, Motion};
+use omsi_sim::human::{HumanType, Manner};
+use omsi_sim::people::own_figures::OwnFigures;
 use parking_lot::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -163,7 +164,7 @@ pub(super) fn clip_pose(
         return;
     }
     let Some(pool) = ready() else { return };
-    let set = &pool.motions[is_female(ty) as usize];
+    let set = &pool.motions[ty.manner().female as usize];
     if set.iter().any(|v| v.is_empty()) {
         return;
     }
@@ -180,8 +181,10 @@ pub(super) fn clip_pose(
 
 fn weight(id: &str) -> usize {
     match id {
-        "Female_Adult_06" | "Female_Adult_10" | "Female_Adult_16" | "Female_Child_02"
-        | "Male_Adult_15" | "Male_Adult_19" | "Male_Adult_21" => 1,
+        // (the last five and the party dress: only in the pack before, `avatars-2`)
+        "Female_Adult_06" | "Female_Child_02" | "Female_Child_02_b" | "Female_Child_02_c"
+        | "Female_Adult_10" | "Female_Adult_16" | "Male_Adult_15" | "Male_Adult_19"
+        | "Male_Adult_21" => 1,
         _ if id.contains("_Adult_") || id.contains("_Child_") => 10,
         _ if id.starts_with("Business_") => 4,
         _ if id.starts_with("Female_Party_") => 2,
@@ -215,40 +218,25 @@ pub(super) fn pool() -> Option<Arc<Pool>> {
     }
 }
 
-/// Whether a content human is a woman: her voice set (`F…`), else her file's name.
-fn is_female(t: &HumanType) -> bool {
-    let v = t.def.voice.trim().to_ascii_uppercase();
-    if v.starts_with('F') || v.starts_with('W') {
-        return true;
-    }
-    if v.starts_with('M') {
-        return false;
-    }
-    let name = t
-        .def
-        .path
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
-    [
-        "woman", "women", "frau", "female", "girl", "lady", "madchen", "mädchen", "dame",
-    ]
-    .iter()
-    .any(|w| name.contains(w))
-}
-
-fn is_child(t: &HumanType) -> bool {
-    t.def.age.is_some_and(|a| a < 15) || (t.def.height > 0.5 && t.def.height < 1.45)
-}
-
 impl Pool {
     /// The avatar person `id` (of the content's type `ty`) is drawn with: one of the same
-    /// kind, the same for the same person.
-    pub(super) fn pick(&self, id: u32, ty: &HumanType) -> Option<Arc<HumanType>> {
-        if stays_original(id, MIXED.load(Ordering::Relaxed)) {
+    /// kind, the same for the same person; none for those who stay as the map has them.
+    pub(super) fn pick(
+        &self,
+        id: u32,
+        ty: &Arc<HumanType>,
+        own: &OwnFigures,
+    ) -> Option<Arc<HumanType>> {
+        // (a player's character is one already)
+        if ty.biped.is_some() {
             return None;
         }
-        let (female, child) = (is_female(ty), is_child(ty));
+        // (Mixed: half of everybody, the map's own figures among them)
+        let mixed = MIXED.load(Ordering::Relaxed);
+        if stays_original(id, mixed) || (!mixed && own.keeps(id, ty)) {
+            return None;
+        }
+        let Manner { female, child } = ty.manner();
         let list = [
             kind_index(female, child),
             kind_index(female, false),
@@ -605,6 +593,8 @@ mod tests {
         assert_eq!(super::weight("Female_Adult_01"), 10);
         assert_eq!(super::weight("Male_Child_01"), 10);
         assert_eq!(super::weight("Female_Child_02"), 1);
+        assert_eq!(super::weight("Female_Child_02_b"), 1);
+        assert_eq!(super::weight("Male_Child_01_c"), 10);
         assert_eq!(super::weight("Male_Adult_19"), 1);
         assert_eq!(super::weight("Pilot_Male_01"), 1);
         assert_eq!(super::weight("Construction_Male_03"), 1);

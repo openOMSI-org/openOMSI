@@ -247,6 +247,8 @@ export function seasonOf(c) {
 /** A weather preset that makes sense in the season (no summer shower in the snow), as the
  *  game's own launcher chose them. */
 export function weatherFits(w, season) {
+  // (the player's own weathers are theirs to choose on any day)
+  if (w.own) return true;
   const rain = (w.precip || '').startsWith('rain');
   if (season === 'winter') return w.snow || (rain ? w.temp <= 10 : w.temp <= 16);
   if (w.snow || w.temp <= 0) return false;

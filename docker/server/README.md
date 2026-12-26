@@ -1,9 +1,10 @@
 # openOMSI dedicated server (Linux, Docker)
 
-The server is `openomsi` itself started with `--server`: no window, no sound, no graphics
-card. This container builds it for Linux and runs it with your OMSI 2 installation mounted
-**read only**. It serves both for a local test (Docker Desktop on Windows) and for a Linux
-server.
+The server is `openomsi-server`, a program of its own: no window, no sound, no graphics. In
+the container `openomsi-server-launcher --cli` runs it, prints its output to Docker's log and
+starts it again after a crash. This container builds both for Linux and runs them with your
+OMSI 2 installation mounted **read only**. It serves both for a local test (Docker Desktop on
+Windows) and for a Linux server.
 
 ## Requirements
 

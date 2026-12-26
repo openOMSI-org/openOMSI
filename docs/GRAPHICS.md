@@ -438,7 +438,19 @@ build). With ANGLE the log names the adapter `ANGLE (…Direct3D11…)`.
 - **Compress textures on loading**: loose pictures compressed to BC1–BC3.
 - **DXT/BC textures stay compressed on the GPU**: off decodes them to RGBA, for a driver that
   mishandles block formats, at four to eight times the memory.
-- **View distance**: how far round the camera tiles stay loaded (1200 m by default).
+- **Far textures**: a compressed texture only tiles 400 m away or more use goes up without its
+  finest one or two levels (never under 256 texels a side or eight texels a metre of what it is
+  drawn on) and comes back whole as the bus nears or a camera zooms in on it, the idea of OMSI 2's
+  `_#low` copies. One the bus
+  has left 500 m behind for 20 seconds loses the same levels again. This does not
+  depend on how full the card is; a full card also takes from what is 150 m away or more, and gives
+  it back beside the bus or when there is room. `OMSI_NO_FAR_TEXTURES=1` turns it off.
+- **View distance**: how far round the camera tiles stay loaded (1200 m by default), as a
+  square of OMSI 2's neighbouring tiles: 9 at 300 m, 25 at 600 and 900 m, 49 at 1200 m, 225 at
+  2500 m. A tile left behind stays until it is a tile and a half beyond that, or until there are
+  more than 81 tiles in all (121, 225 and 289 at 1500, 2000 and 2500 m): then the farthest of
+  those left behind go first. While the game runs under 20 fps, or the card is nearly full, a ring
+  of tiles goes, and it comes back once there is room.
 - **Object distance** and **Small objects**: how far and how small objects are still drawn.
 
 ## Mirrors

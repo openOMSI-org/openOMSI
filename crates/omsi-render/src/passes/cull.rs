@@ -89,6 +89,15 @@ fn mirror_leaves_out(main_view: bool, inside: bool, r: f32, z: f32) -> bool {
     !inside && !main_view && r <= 100.0 && z - r > MIRROR_REACH
 }
 
+/// The screen size an object with this `[detail_factor]` is left out below (see
+/// `object_screen_size`): `least` is the setting's, `picture` what a small picture asks for.
+/// What fills a good part of a picture is never too small for it, whatever its factor: a bus
+/// with a high one went missing from its own mirrors once their pictures shrank (#5141).
+fn smallest_drawn(least: f32, picture: f32, detail: f32) -> f32 {
+    const NEVER_SMALL: f32 = 0.25;
+    (least * detail).max((picture * detail).min(NEVER_SMALL))
+}
+
 type FrustumView = (Mat4, f32, f32, f32, f32, f32, f32);
 
 fn frustum_views(origin: DVec3, cameras: &[Camera], aspect: f32) -> Vec<FrustumView> {
@@ -150,8 +159,7 @@ impl Renderer {
         self.debug_cull_dump(scene, f, &fr);
         let fov_y = camera.fov_deg.to_radians().max(1e-3);
         let max_obj_dist = self.options.max_obj_dist;
-        let own_min = self.options.min_obj_size;
-        let min_sizes = [lighting.min_obj_size.max(own_min), own_min];
+        let (least, picture) = (self.options.min_obj_size, lighting.min_obj_size);
         // (a copy: the culling closures run on the worker pool, the renderer is not shared)
         let shadow_blobs = self.shadow_blobs;
         // (instance, distance along the view direction, the camera is inside its bounds)
@@ -235,7 +243,6 @@ impl Renderer {
             // stands a kilometre from its origin - ProjektKameniste's hills, a flat
             // photograph meant for afar, stood blurred across the road as one drove
             // up to it instead of giving way to the map's own hills.
-            let mut around = inside;
             let size = if inst.object_radius > 0.0 {
                 let scale = Self::instance_scale(scene, inst);
                 let radius = inst.object_radius * scale;
@@ -247,7 +254,6 @@ impl Renderer {
                 ];
                 let ov = view.transform_point3((inst.origin - scene.render_origin).as_vec3());
                 let (od, oz) = (ov.length(), -ov.z);
-                around = od <= radius;
                 // performance_maxObjDist, by the distance and by the depth
                 let reach = if was_drawn(i) {
                     max_obj_dist * 1.05
@@ -292,16 +298,14 @@ impl Renderer {
             } else {
                 1.0
             };
-            // (a small mirror's higher limit is not for the bus it hangs on: with a large
-            // [detail_factor] the whole body went from the mirrors, #5141)
-            let min_obj_size = min_sizes[around as usize];
-            if !inst.surface && size < min_obj_size * inst.detail * keep {
+            let limit = smallest_drawn(least, picture, inst.detail);
+            if !inst.surface && size < limit * keep {
                 if near_dbg {
                     log::info!(
                         "cull: instance {i} mesh {} at {:.0} m: size {size:.4} < {:.4} (radius {:.1}, detail {})",
                         inst.mesh,
                         (inst.origin - camera.position).length(),
-                        min_obj_size * inst.detail,
+                        limit,
                         inst.object_radius,
                         inst.detail
                     );
@@ -605,6 +609,27 @@ mod tests {
         // past `far` (450) but within `depth_far`: kept; past depth_far: dropped
         assert!(sphere_seen(&both, pts[3].0, pts[3].1));
         assert!(!sphere_seen(&both, pts[4].0, pts[4].1));
+    }
+
+    /// A bus with a high `[detail_factor]` stays in its own mirrors at every size of their
+    /// pictures (#5141): 0.03 for a picture of 512 pixels and up, 0.09 for one of 128.
+    #[test]
+    fn a_small_mirror_picture_keeps_the_bus_it_is_on() {
+        // the bus from its mirror, and a rear section from the front one's
+        let bus = crate::scene::object_screen_size(6.5, 6.0, 1.0);
+        let rear = crate::scene::object_screen_size(5.0, 14.0, 1.0);
+        for detail in [1.0, 10.0, 30.0, 50.0] {
+            for picture in [0.03, 0.09] {
+                assert!(bus >= smallest_drawn(0.013, picture, detail));
+                assert!(rear >= smallest_drawn(0.013, picture, detail));
+            }
+        }
+        // what is small in the mirror still goes, sooner with a higher factor
+        assert!(smallest_drawn(0.013, 0.09, 1.0) == 0.09);
+        assert!(smallest_drawn(0.013, 0.09, 2.0) == 0.18);
+        assert!(smallest_drawn(0.013, 0.09, 0.5) == 0.045);
+        // and the window's own picture goes by the setting alone, as in OMSI
+        assert!(smallest_drawn(0.013, 0.0, 30.0) == 0.013 * 30.0);
     }
 
     #[test]

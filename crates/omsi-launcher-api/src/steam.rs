@@ -364,6 +364,9 @@ fn run_download(
     let report =
         omsi_steam::download::download(&cdn, &jobs, folder, threads, progress).map_err(err)?;
     // the folder becomes the OMSI 2 the launcher plays
+    let _one = crate::CONFIG_WRITE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let mut c = core::load_config();
     c.root = folder.to_string_lossy().into_owned();
     core::save_config(&c).map_err(err)?;

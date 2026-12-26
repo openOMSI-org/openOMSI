@@ -370,7 +370,10 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // [interiorlight]: the saloon lamps on the meshes and passengers they illuminate (in
     // a light-mapped material's vertex light already, above)
     if (!light_mapped && !classic) {
-        lit = lit + tex.rgb * interior_lamps(in.world, n, lamp_code);
+        // (the material's colour in it, as the classic picture has it: an
+        // untextured tinted mesh - a passenger's prop - took the lamps'
+        // white whole and washed to white inside the bus)
+        lit = lit + tex.rgb * material.color.rgb * interior_lamps(in.world, n, lamp_code);
     }
     // (Vanilla+: the map's lamps light the ground, as they light the roads)
     if (!PANE && material.extra.w > 0.5 && !terrain_map) {
@@ -750,7 +753,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     if (a <= 1e-4) {
         if (frost > 0.001) {
             let f = clamp(frost, 0.0, 1.0);
-            return vec4<f32>(min(glass_frost_color(f), vec3<f32>(1.5)), f);
+            return vec4<f32>(min(glass_frost_color(f, mist_col / 0.9), vec3<f32>(1.5)), f);
         }
         return vec4<f32>(0.0);
     }
@@ -758,7 +761,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     if (frost > 0.001) {
         // Ice lies over the drops: a pale sheet on top, opaque where it closes over the pane.
         let f = clamp(frost, 0.0, 1.0);
-        return min(frost_over(col, a, glass_frost_color(f), f), vec4<f32>(1.5));
+        return min(frost_over(col, a, glass_frost_color(f, mist_col / 0.9), f), vec4<f32>(1.5));
     }
     return vec4<f32>(min(col, vec3<f32>(1.5)), a);
 }

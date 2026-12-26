@@ -317,7 +317,9 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 .player
                 .as_ref()
                 .map(|p| h.player_bus_view(&p.vehicle));
-            cx.traffic.pipeline.owe_people(step_dt, w.data(), bus);
+            cx.traffic
+                .pipeline
+                .owe_people(step_dt, w.data(), bus, h.bus_numbers);
         } else {
             took |= steps::tick_humans(
                 h,
@@ -349,6 +351,12 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 // (0x62e42c), not the cab's stop button `door_haltewunsch`,
                 // whose switch and brake sounds some buses play
                 p.vehicle.trigger("int_haltewunsch");
+            }
+            if std::mem::take(&mut h.pram_request) {
+                p.vehicle.trigger(omsi_sim::people::belongings::PRAM_BUTTON);
+            }
+            for trigger in std::mem::take(&mut h.ramp_request) {
+                omsi_sim::people::access_signals::fire_access_trigger(&mut p.vehicle, &trigger);
             }
             h.write_pax_vars(&mut p.vehicle);
             p.vehicle.host.humans_on_path_link = h.path_link_counts();
@@ -387,7 +395,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
 pub(super) fn on_foot(mut cx: crate::on_foot::OnFootCx, dt: f32) {
     let dt = if *cx.clock.paused { 0.0 } else { dt };
     crate::on_foot::tick(&mut cx, dt);
-    crate::on_foot::remote_walkers(&mut cx);
+    crate::on_foot::remote_walkers(&mut cx, dt);
 }
 
 /// OMSI's hint for what a passenger has just said (`TooCold_1`: "Passengers complain about

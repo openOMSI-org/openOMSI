@@ -301,6 +301,7 @@ impl ScheduleSim {
             trip_departures,
             boards_made: f64::NEG_INFINITY,
             player_tour: None,
+            extra_bus: false,
             player_bus: None,
             player_departure: None,
             purge_player_tour: false,
@@ -449,6 +450,11 @@ impl ScheduleSim {
     /// When departure `i` leaves on the traffic's clock.
     pub(super) fn dep_time(&self, i: usize) -> f64 {
         self.day_base + self.departures[i].time
+    }
+
+    /// When departure `i` leaves its first stop, on the clock `day_time` counts on.
+    pub fn departs_at(&self, i: usize) -> f64 {
+        self.dep_time(i)
     }
 
     /// Move the calendar without rebuilding every intervening day's timetable.

@@ -608,6 +608,25 @@ impl AiState {
         self.ahead = plan.into_iter().skip(1).collect();
     }
 
+    /// Whether the way it finds for itself ends within `PLAN_AHEAD`: no lane leads on from
+    /// there that it may take.
+    pub fn way_ends(&mut self, net: &Network) -> bool {
+        self.plan_next(net);
+        let planned: f32 = self.upcoming().map(|l| net.lanes[l].length()).sum();
+        let rest = net.lanes[self.lane].length() - self.s;
+        rest + planned < PLAN_AHEAD && self.ahead.len() < PLAN_LANES
+    }
+
+    /// It stands where its road ends, without a route any more.
+    pub fn stand_at_end(&mut self, net: &Network) {
+        self.route.clear();
+        self.route_index = 0;
+        self.planned_next = None;
+        self.ahead.clear();
+        self.s = net.lanes[self.lane].length();
+        (self.speed, self.acc) = (0.0, 0.0);
+    }
+
     /// Choose lanes after `from` (which has `rest` metres left) until `plan` covers
     /// `PLAN_AHEAD` metres.
     fn extend_plan(&mut self, net: &Network, from: usize, rest: f32, plan: &mut Vec<usize>) {
