@@ -547,3 +547,27 @@ fn a_new_picture_does_not_wait_for_the_look_at_the_elements() {
         .unwrap();
     assert!(r.node_count() < 3500, "the freed places are used again");
 }
+
+/// The looks leave no trace on an element: a page's own `_piece` stays, and one it froze works.
+#[test]
+fn the_look_at_the_elements_leaves_their_properties_alone() {
+    let mut r = page(
+        "const o = document.getElementById('o'); let log = '';\
+        const make = (name) => { const e = document.createElement('b'); e.id = name; e._piece = name;\
+          e.addEventListener('click', () => { log += e._piece; }); return e; };\
+        const box = make('a'); box.appendChild(make('b'));\
+        const ice = make('c'); Object.freeze(ice); const inner = box.firstChild;",
+    );
+    for _ in 0..3 {
+        let most = most_nodes(
+            &mut r,
+            "for (let i = 0; i < 100; i++) document.createElement('i');",
+        );
+        assert!(most < 2500, "{most} nodes");
+        r.run_js("log += Object.keys(box).filter((k) => k === '_piece').length + box._piece + inner._piece + ice._piece;")
+            .unwrap();
+    }
+    r.run_js("o.appendChild(ice); o.appendChild(box); document.getElementById('b').click(); document.getElementById('c').click(); o.textContent = log;")
+        .unwrap();
+    assert_eq!(out(&r), "1abc1abc1abcbac");
+}
