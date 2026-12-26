@@ -619,6 +619,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The launcher no longer keeps the processor busy for minutes over a map**: on a map with a large
+  light paved square (Saint-Servan for one), the first reading of the map's overview took five
+  minutes and up to 2.6 GB of memory, and started again if the launcher was closed before its end.
+  It now takes seconds, and any map's first reading leaves most of the processor free. The square is
+  no longer drawn as yellow road paint, on the navigator either.
 - **Online play through an internet address loses fewer messages on Windows**: a message that came at
   the wrong moment could be lost, for the host and for the players. On every system, the goodbye of a
   player who leaves also reaches the host when it is a moment late, so their bus does not stay behind.
