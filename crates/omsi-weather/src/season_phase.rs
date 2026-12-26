@@ -13,6 +13,8 @@
 
 use std::path::Path;
 
+use omsi_sim::daylight::SunPlace;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SeasonName {
     Spring,
@@ -162,14 +164,39 @@ pub fn phase_word(p: Phase) -> &'static str {
     }
 }
 
-/// The map's latitude (degrees north) from its `timezone.txt`, else Berlin's as the sun's.
-pub fn map_lat_deg(root: &Path, map: &str) -> f64 {
+/// The map's SunPlace from its `timezone.txt`, else Berlin's as the sun's.
+pub fn map_place(root: &Path, map: &str) -> SunPlace {
     let cfg = omsi_cfg::resolve_path(root, map);
     cfg.parent()
         .and_then(|dir| omsi_map::TimeZone::load(&omsi_cfg::resolve_path(dir, "timezone.txt")).ok())
-        .and_then(|tz| tz.lat_lon())
-        .map(|(lat, _)| lat)
-        .unwrap_or(omsi_sim::daylight::SunPlace::default().lat_deg)
+        .map(|tz| {
+            if let Some(lat_lon) = tz.lat_lon() {
+                omsi_sim::daylight::SunPlace {
+                    lat_deg: lat_lon.0,
+                    lon_deg: lat_lon.1,
+                    dst: tz
+                        .dst
+                        .iter()
+                        .map(|x| (x.start, x.end, x.params[0], x.params[1], x.params[2]))
+                        .collect(),
+                    timezone: tz.offset_hours as f64,
+                }
+            } else {
+                omsi_sim::daylight::SunPlace::default()
+            }
+        })
+        .unwrap_or(omsi_sim::daylight::SunPlace::default())
+}
+
+/// The map's latitude (degrees north) and longitude (degrees east) from its `timezone.txt`, else Berlin's as the sun's.
+pub fn map_lat_lon_deg(root: &Path, map: &str) -> (f64, f64) {
+    let sp = map_place(root, map);
+    (sp.lat_deg, sp.lon_deg)
+}
+
+/// The map's latitude (degrees north) from its `timezone.txt`, else Berlin's as the sun's.
+pub fn map_lat_deg(root: &Path, map: &str) -> f64 {
+    map_lat_lon_deg(root, map).0
 }
 
 /// The date of `choice` in `year` at `latitude`, or `date` itself (`(year, month, day)`)
