@@ -1,8 +1,9 @@
-//! Running into a road from a slip road or a side road that gives way to it (#4975): the two
-//! ways do not cross, they become one. The driver on the road only has to be able to follow
-//! the one who joins without braking for it, so what counts is the room left behind it once
-//! it is in and how much slower it still is then - not a fixed number of seconds, which kept
-//! a car rolling at the road's own speed waiting for a bus far off.
+//! Running into a road from a slip road or a side road that gives way to it (#4975), or
+//! into a roundabout (#4976): the two ways do not cross, they become one. The driver on the
+//! road only has to be able to follow the one who joins without braking for it, so what
+//! counts is the room left behind it once it is in and how much slower it still is then -
+//! not a fixed number of seconds, which kept a car rolling at the road's own speed waiting
+//! for a bus far off.
 
 use super::*;
 
@@ -75,11 +76,9 @@ impl First {
 }
 
 impl TrafficSim {
-    /// Does lane `a` run into the same lane as `b`, one of them giving way (no roundabout:
-    /// there the ring goes first, whatever the room)?
+    /// Does one of the lanes `a` and `b`, which run into one, give way to the other?
     fn joins(&self, a: usize, b: usize) -> bool {
-        self.net.lanes[a].ring == self.net.lanes[b].ring
-            && self.net.must_yield(a, b) != self.net.must_yield(b, a)
+        self.net.must_yield(a, b) != self.net.must_yield(b, a)
     }
 
     /// Car `i`, `room` m before the joint on lane `l`, gives way to car `j` (`theirs` m
@@ -272,6 +271,15 @@ mod tests {
     fn a_car_from_a_standstill_waits_for_a_fast_one_but_not_for_one_far_off() {
         assert!(!rolling(3.0, 0.0).leaves_room((50.0, 14.0), JOINING));
         assert!(rolling(3.0, 0.0).leaves_room((130.0, 14.0), JOINING));
+    }
+
+    #[test]
+    fn a_car_rolling_up_to_a_roundabout_takes_a_short_gap_and_no_shorter() {
+        // 10 m before the ring at 18 km/h, the ring's car at 6 m/s
+        assert!(rolling(10.0, 5.0).leaves_room((24.0, 6.0), JOINING));
+        assert!(!rolling(10.0, 5.0).leaves_room((18.0, 6.0), JOINING));
+        // (the next one of the queue, a car's length behind it, has none left)
+        assert!(!rolling(16.5, 5.0).leaves_room((24.0, 6.0), JOINING));
     }
 
     #[test]
