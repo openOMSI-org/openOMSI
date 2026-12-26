@@ -213,7 +213,7 @@ struct AutoSetupSheet: View {
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(on ? Theme.accent : .clear, lineWidth: 2))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.padPlain)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }

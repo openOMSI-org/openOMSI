@@ -310,7 +310,7 @@ struct TimetablePage: View {
             .frame(minHeight: 36)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 

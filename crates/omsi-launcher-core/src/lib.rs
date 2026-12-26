@@ -2691,7 +2691,10 @@ fn sessions() -> Vec<Session> {
     let mut out: Vec<Session> = std::fs::read_dir(&dir)
         .map(|rd| {
             rd.flatten()
-                .filter_map(|e| std::fs::read_to_string(e.path()).ok())
+                .map(|e| e.path())
+                // (not a copy left beside its file by a game that was killed while writing)
+                .filter(|p| p.extension().is_some_and(|e| e == "json"))
+                .filter_map(|p| std::fs::read_to_string(p).ok())
                 .filter_map(|t| serde_json::from_str::<Session>(&t).ok())
                 .collect()
         })

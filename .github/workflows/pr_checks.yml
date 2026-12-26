@@ -19,7 +19,7 @@ permissions:
 jobs:
   files:
     runs-on: ubuntu-latest
-    # (drive-check alone takes about 16 minutes with its five Drive layouts)
+    # (drive-check alone takes about 5 minutes with its five Drive layouts)
     timeout-minutes: 25
     env:
       LOCALES: crates/omsi-app/locales
@@ -127,3 +127,7 @@ jobs:
       - name: Launcher settings startup
         if: ${{ !cancelled() }}
         run: node --experimental-vm-modules --test launcher/tests/*.test.mjs
+
+      - name: Pull request label rules
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/pr_labels_test.py
