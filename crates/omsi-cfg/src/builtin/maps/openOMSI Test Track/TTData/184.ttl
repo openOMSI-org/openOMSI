@@ -23,11 +23,11 @@ Articulated
 0
 404.000
 
-  Dep.: 7:3:0
+  Dep.: 6:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-423.000
+418.000
 
   Dep.: 7:44:0
 [addtrip]
@@ -35,11 +35,11 @@ Articulated
 0
 464.000
 
-  Dep.: 8:3:0
+  Dep.: 7:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-483.000
+478.000
 
   Dep.: 8:44:0
 [addtrip]
@@ -47,11 +47,11 @@ Articulated
 0
 524.000
 
-  Dep.: 9:3:0
+  Dep.: 8:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-543.000
+538.000
 
   Dep.: 9:44:0
 [addtrip]
@@ -59,11 +59,11 @@ Articulated
 0
 584.000
 
-  Dep.: 10:3:0
+  Dep.: 9:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-603.000
+598.000
 
   Dep.: 10:44:0
 [addtrip]
@@ -71,11 +71,11 @@ Articulated
 0
 644.000
 
-  Dep.: 11:3:0
+  Dep.: 10:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-663.000
+658.000
 
   Dep.: 11:44:0
 [addtrip]
@@ -83,11 +83,11 @@ Articulated
 0
 704.000
 
-  Dep.: 12:3:0
+  Dep.: 11:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-723.000
+718.000
 
   Dep.: 12:44:0
 [addtrip]
@@ -95,11 +95,11 @@ Articulated
 0
 764.000
 
-  Dep.: 13:3:0
+  Dep.: 12:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-783.000
+778.000
 
   Dep.: 13:44:0
 [addtrip]
@@ -107,11 +107,11 @@ Articulated
 0
 824.000
 
-  Dep.: 14:3:0
+  Dep.: 13:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-843.000
+838.000
 
   Dep.: 14:44:0
 [addtrip]
@@ -119,11 +119,11 @@ Articulated
 0
 884.000
 
-  Dep.: 15:3:0
+  Dep.: 14:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-903.000
+898.000
 
   Dep.: 15:44:0
 [addtrip]
@@ -131,11 +131,11 @@ Articulated
 0
 944.000
 
-  Dep.: 16:3:0
+  Dep.: 15:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-963.000
+958.000
 
   Dep.: 16:44:0
 [addtrip]
@@ -143,11 +143,11 @@ Articulated
 0
 1004.000
 
-  Dep.: 17:3:0
+  Dep.: 16:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-1023.000
+1018.000
 
   Dep.: 17:44:0
 [addtrip]
@@ -155,11 +155,11 @@ Articulated
 0
 1064.000
 
-  Dep.: 18:3:0
+  Dep.: 17:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-1083.000
+1078.000
 
   Dep.: 18:44:0
 [addtrip]
@@ -167,11 +167,11 @@ Articulated
 0
 1124.000
 
-  Dep.: 19:3:0
+  Dep.: 18:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-1143.000
+1138.000
 
   Dep.: 19:44:0
 [addtrip]
@@ -179,11 +179,11 @@ Articulated
 0
 1184.000
 
-  Dep.: 20:3:0
+  Dep.: 19:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-1203.000
+1198.000
 
   Dep.: 20:44:0
 [addtrip]
@@ -191,11 +191,11 @@ Articulated
 0
 1244.000
 
-  Dep.: 21:3:0
+  Dep.: 20:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-1263.000
+1258.000
 
   Dep.: 21:44:0
 [addtrip]
@@ -203,11 +203,11 @@ Articulated
 0
 1304.000
 
-  Dep.: 22:3:0
+  Dep.: 21:58:0
 [addtrip]
 184_Arrivals-Training Centre
 0
-1323.000
+1318.000
 
   Dep.: 22:44:0
 [addtrip]

@@ -23,11 +23,11 @@ Solo
 0
 400.000
 
-  Dep.: 6:58:0
+  Dep.: 6:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-418.000
+414.000
 
   Dep.: 7:40:0
 [addtrip]
@@ -35,11 +35,11 @@ Solo
 0
 460.000
 
-  Dep.: 7:58:0
+  Dep.: 7:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-478.000
+474.000
 
   Dep.: 8:40:0
 [addtrip]
@@ -47,11 +47,11 @@ Solo
 0
 520.000
 
-  Dep.: 8:58:0
+  Dep.: 8:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-538.000
+534.000
 
   Dep.: 9:40:0
 [addtrip]
@@ -59,11 +59,11 @@ Solo
 0
 580.000
 
-  Dep.: 9:58:0
+  Dep.: 9:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-598.000
+594.000
 
   Dep.: 10:40:0
 [addtrip]
@@ -71,11 +71,11 @@ Solo
 0
 640.000
 
-  Dep.: 10:58:0
+  Dep.: 10:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-658.000
+654.000
 
   Dep.: 11:40:0
 [addtrip]
@@ -83,11 +83,11 @@ Solo
 0
 700.000
 
-  Dep.: 11:58:0
+  Dep.: 11:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-718.000
+714.000
 
   Dep.: 12:40:0
 [addtrip]
@@ -95,11 +95,11 @@ Solo
 0
 760.000
 
-  Dep.: 12:58:0
+  Dep.: 12:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-778.000
+774.000
 
   Dep.: 13:40:0
 [addtrip]
@@ -107,11 +107,11 @@ Solo
 0
 820.000
 
-  Dep.: 13:58:0
+  Dep.: 13:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-838.000
+834.000
 
   Dep.: 14:40:0
 [addtrip]
@@ -119,11 +119,11 @@ Solo
 0
 880.000
 
-  Dep.: 14:58:0
+  Dep.: 14:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-898.000
+894.000
 
   Dep.: 15:40:0
 [addtrip]
@@ -131,11 +131,11 @@ Solo
 0
 940.000
 
-  Dep.: 15:58:0
+  Dep.: 15:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-958.000
+954.000
 
   Dep.: 16:40:0
 [addtrip]
@@ -143,11 +143,11 @@ Solo
 0
 1000.000
 
-  Dep.: 16:58:0
+  Dep.: 16:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-1018.000
+1014.000
 
   Dep.: 17:40:0
 [addtrip]
@@ -155,11 +155,11 @@ Solo
 0
 1060.000
 
-  Dep.: 17:58:0
+  Dep.: 17:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-1078.000
+1074.000
 
   Dep.: 18:40:0
 [addtrip]
@@ -167,11 +167,11 @@ Solo
 0
 1120.000
 
-  Dep.: 18:58:0
+  Dep.: 18:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-1138.000
+1134.000
 
   Dep.: 19:40:0
 [addtrip]
@@ -179,11 +179,11 @@ Solo
 0
 1180.000
 
-  Dep.: 19:58:0
+  Dep.: 19:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-1198.000
+1194.000
 
   Dep.: 20:40:0
 [addtrip]
@@ -191,11 +191,11 @@ Solo
 0
 1240.000
 
-  Dep.: 20:58:0
+  Dep.: 20:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-1258.000
+1254.000
 
   Dep.: 21:40:0
 [addtrip]
@@ -203,11 +203,11 @@ Solo
 0
 1300.000
 
-  Dep.: 21:58:0
+  Dep.: 21:54:0
 [addtrip]
 154_Arrivals-Training Centre
 0
-1318.000
+1314.000
 
   Dep.: 22:40:0
 [addtrip]

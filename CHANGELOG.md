@@ -67,6 +67,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   lines, by the length of your bus and by how hard it should be: 121 to 124 for 10 to 12 m and double
   deckers, 151 to 154 for 15 m, 181 to 184 for 18 m; the last figure is easy, medium, hard or old town.
   Line 100 is a calm tour of the city centre.
+  At its terminus the buses wait in a lane of their own, and there is more to see: a big wheel by the
+  lake, wind turbines, solar panels, hot-air balloons, a bus wash and a 4.2 m height gate.
 - **An openOMSI livery for the buses of OMSI 2**: *openOMSI Test Bus*, white and graphite, for every
   MAN SD200, SD202, NL202 and NG272, and for the Citaro Facelift mods (`GPM_MB_Citaro_Facelift` and
   the 12 m `MB_O530_Facelift`) of players who have them. On the NL202 and NG272 the display becomes a
