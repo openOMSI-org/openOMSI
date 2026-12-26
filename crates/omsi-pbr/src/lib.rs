@@ -9,6 +9,8 @@
 //! second run only makes what is new (`--pbr-redo`: everything again). The maps are made
 //! from this machine's textures and are for this machine: they are not to be passed on.
 
+mod ai;
+
 use anyhow::{Result, bail};
 use omsi_texture::pbr_gen::{self, GenOptions, Surface};
 use rayon::prelude::*;
@@ -18,7 +20,7 @@ use std::time::Instant;
 
 const EXTS: [&str; 6] = ["dds", "bmp", "tga", "png", "jpg", "jpeg"];
 
-pub(crate) struct PbrRun<'a> {
+pub struct PbrRun<'a> {
     /// The map (`--pbr-map`), else
     pub map: Option<&'a str>,
     /// the vehicle's folder (`--pbr-vehicle`).
@@ -84,7 +86,10 @@ fn ground_details(cfg: &str) -> Vec<String> {
     let Some((_, path)) = omsi_cfg::find_in_roots(cfg) else {
         return Vec::new();
     };
-    let map_dir = cfg.rsplit_once('/').map_or("", |(d, _)| d).to_ascii_lowercase();
+    let map_dir = cfg
+        .rsplit_once('/')
+        .map_or("", |(d, _)| d)
+        .to_ascii_lowercase();
     let Ok(g) = omsi_map::GlobalCfg::load(&path) else {
         return Vec::new();
     };
@@ -92,7 +97,11 @@ fn ground_details(cfg: &str) -> Vec<String> {
         .iter()
         .filter(|t| !t.detail_texture.trim().is_empty())
         .flat_map(|t| {
-            let d = t.detail_texture.trim().replace('\\', "/").to_ascii_lowercase();
+            let d = t
+                .detail_texture
+                .trim()
+                .replace('\\', "/")
+                .to_ascii_lowercase();
             [d.clone(), format!("{map_dir}/{d}")]
         })
         .collect()
@@ -101,7 +110,11 @@ fn ground_details(cfg: &str) -> Vec<String> {
 /// The texture's kind of surface: its `.cfg`'s `[surface]` (OMSI names the sidecar after
 /// the texture the model asks for, often a `.bmp` shipped as `.dds`) and its name.
 fn surface_of(src: &Path, vehicle: bool, img: &omsi_texture::Image) -> Surface {
-    let name = src.file_name().unwrap_or_default().to_string_lossy().to_string();
+    let name = src
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
     let cfgs = [
         src.with_file_name(format!("{name}.cfg")),
         src.with_extension("bmp.cfg"),
@@ -122,14 +135,24 @@ fn surface_of(src: &Path, vehicle: bool, img: &omsi_texture::Image) -> Surface {
 }
 
 fn save(img: &omsi_texture::Image, to: &Path) -> Result<u64> {
-    let rgb: Vec<u8> = img.rgba.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
-    image::save_buffer(to, &rgb, img.width, img.height, image::ExtendedColorType::Rgb8)?;
+    let rgb: Vec<u8> = img
+        .rgba
+        .chunks_exact(4)
+        .flat_map(|p| [p[0], p[1], p[2]])
+        .collect();
+    image::save_buffer(
+        to,
+        &rgb,
+        img.width,
+        img.height,
+        image::ExtendedColorType::Rgb8,
+    )?;
     Ok(std::fs::metadata(to).map(|m| m.len()).unwrap_or(0))
 }
 
 /// What a run does beyond the maps.
 pub(crate) struct AiRun {
-    pub ai: parking_lot::Mutex<crate::pbr_ai::Ai>,
+    pub ai: parking_lot::Mutex<ai::Ai>,
     /// Make the texture this many times its size (0: leave it),
     pub upscale: u32,
     /// up to this many texels a side (2048 is 2 MB as DXT1, 4096 8 MB).
@@ -162,8 +185,13 @@ fn is_sidecar_of(stem: &str, name: &str) -> bool {
     let Some(rest) = name.strip_prefix(stem) else {
         return false;
     };
-    let ext = rest.strip_suffix(".cfg").or_else(|| rest.strip_suffix(".surf"));
-    ext.is_some_and(|e| (e.is_empty() && rest == ".cfg") || (e.starts_with('.') && e.len() > 1 && !e[1..].contains('.')))
+    let ext = rest
+        .strip_suffix(".cfg")
+        .or_else(|| rest.strip_suffix(".surf"));
+    ext.is_some_and(|e| {
+        (e.is_empty() && rest == ".cfg")
+            || (e.starts_with('.') && e.len() > 1 && !e[1..].contains('.'))
+    })
 }
 
 /// The texture at `upscale` times its size, its alpha kept (resized).
@@ -173,14 +201,33 @@ fn is_sidecar_of(stem: &str, name: &str) -> bool {
 fn keeps_its_texels(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     [
-        "schild", "zeichen", "sign", "text", "schrift", "font", "werbung", "plakat", "poster",
-        "logo", "aufkleber", "sticker", "matrix", "ibis", "linienliste", "fahrplan", "aushang",
+        "schild",
+        "zeichen",
+        "sign",
+        "text",
+        "schrift",
+        "font",
+        "werbung",
+        "plakat",
+        "poster",
+        "logo",
+        "aufkleber",
+        "sticker",
+        "matrix",
+        "ibis",
+        "linienliste",
+        "fahrplan",
+        "aushang",
     ]
     .iter()
     .any(|w| n.contains(w))
 }
 
-fn upscaled(a: &AiRun, img: &omsi_texture::Image, name: &str) -> Result<Option<omsi_texture::Image>> {
+fn upscaled(
+    a: &AiRun,
+    img: &omsi_texture::Image,
+    name: &str,
+) -> Result<Option<omsi_texture::Image>> {
     if keeps_its_texels(name) {
         return Ok(None);
     }
@@ -197,9 +244,13 @@ fn upscaled(a: &AiRun, img: &omsi_texture::Image, name: &str) -> Result<Option<o
     // target (its four times is the target; the back-projection below brings the original's
     // own texels back in where it had more).
     let best = a.ai.lock().upscales_best();
-    let side_in = if best { target / 4 } else { (target / 2).min(1024).max(target / 4) };
+    let side_in = if best {
+        target / 4
+    } else {
+        (target / 2).min(1024).max(target / 4)
+    };
     let input = omsi_texture::pbr_gen::capped(img.clone(), side_in.max(16));
-    let planes = crate::pbr_ai::Planes::from_rgba(&input.rgba, input.width as usize, input.height as usize);
+    let planes = ai::Planes::from_rgba(&input.rgba, input.width as usize, input.height as usize);
     let up = a.ai.lock().upscale(&planes)?;
     let mut rgba = up.to_rgba();
     if (up.w as u32, up.h as u32) != (tw, th) {
@@ -234,12 +285,29 @@ fn upscaled(a: &AiRun, img: &omsi_texture::Image, name: &str) -> Result<Option<o
 /// at full depth (as a road's cobbles get) the low sun turned London's stone fronts into
 /// crumpled, gritty sheets. Objects get a light relief; ground and splines the full one.
 fn relief_of(src: &Path) -> f32 {
-    let p = src.to_string_lossy().replace('\\', "/").to_ascii_lowercase();
-    if p.contains("/sceneryobjects/") { 0.35 } else { 1.0 }
+    let p = src
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_ascii_lowercase();
+    if p.contains("/sceneryobjects/") {
+        0.35
+    } else {
+        1.0
+    }
 }
 
-fn make(src: &Path, dir: &Path, opt: GenOptions, ai: Option<&AiRun>, vehicle: bool) -> Result<Option<(u64, bool, bool)>> {
-    let stem = src.file_stem().unwrap_or_default().to_string_lossy().to_string();
+fn make(
+    src: &Path,
+    dir: &Path,
+    opt: GenOptions,
+    ai: Option<&AiRun>,
+    vehicle: bool,
+) -> Result<Option<(u64, bool, bool)>> {
+    let stem = src
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
     let img = omsi_texture::decode_file(src).map_err(|e| anyhow::anyhow!("{e}"))?;
     let surface = surface_of(src, vehicle, &img);
     let opt = GenOptions {
@@ -272,7 +340,8 @@ fn make(src: &Path, dir: &Path, opt: GenOptions, ai: Option<&AiRun>, vehicle: bo
     if let Some(a) = ai.filter(|_| !sign) {
         // the maps at the size the classic ones have (`max_side`)
         let small = omsi_texture::pbr_gen::capped(img.clone(), opt.max_side.max(16));
-        let planes = crate::pbr_ai::Planes::from_rgba(&small.rgba, small.width as usize, small.height as usize);
+        let planes =
+            ai::Planes::from_rgba(&small.rgba, small.width as usize, small.height as usize);
         // a height only for the ground's relief (the parallax's depth is the same 2.5 cm
         // everywhere: a facade's painted windows are no recesses, see `relief_of`)
         let ground = !vehicle && relief_of(src) >= 1.0;
@@ -281,7 +350,11 @@ fn make(src: &Path, dir: &Path, opt: GenOptions, ai: Option<&AiRun>, vehicle: bo
         let facade = !vehicle && !ground && !img.has_alpha;
         let (normal, rough, heights) = {
             let mut m = a.ai.lock();
-            let heights = if ground || facade { m.height(&planes)? } else { None };
+            let heights = if ground || facade {
+                m.height(&planes)?
+            } else {
+                None
+            };
             (m.normal(&planes)?, m.roughness(&planes)?, heights)
         };
         let (w, h) = (small.width as usize, small.height as usize);
@@ -308,10 +381,18 @@ fn make(src: &Path, dir: &Path, opt: GenOptions, ai: Option<&AiRun>, vehicle: bo
             }
         });
         let n = normal.w * normal.h;
-        let rgb: Vec<[f32; 3]> = (0..n).map(|i| [normal.data[i], normal.data[n + i], normal.data[2 * n + i]]).collect();
-        g.normal = (!vehicle).then(|| pbr_gen::refine_normal(&rgb, normal.w, normal.h, opt.strength));
+        let rgb: Vec<[f32; 3]> = (0..n)
+            .map(|i| [normal.data[i], normal.data[n + i], normal.data[2 * n + i]])
+            .collect();
+        g.normal =
+            (!vehicle).then(|| pbr_gen::refine_normal(&rgb, normal.w, normal.h, opt.strength));
         if rough.len() * 4 == g.orm.rgba.len() {
-            for (p, r) in g.orm.rgba.chunks_exact_mut(4).zip(pbr_gen::refine_roughness(&rough, surface)) {
+            for (p, r) in g
+                .orm
+                .rgba
+                .chunks_exact_mut(4)
+                .zip(pbr_gen::refine_roughness(&rough, surface))
+            {
                 p[1] = r;
             }
         }
@@ -347,7 +428,16 @@ fn made_by_us(p: &Path) -> bool {
 
 /// One texture: its maps into `dir`, unless it has some already.
 #[allow(clippy::too_many_arguments)]
-fn one(src: &Path, dir: &Path, out: &Path, redo: bool, opt: GenOptions, ai: Option<&AiRun>, vehicle: bool, n: &Counts) {
+fn one(
+    src: &Path,
+    dir: &Path,
+    out: &Path,
+    redo: bool,
+    opt: GenOptions,
+    ai: Option<&AiRun>,
+    vehicle: bool,
+    n: &Counts,
+) {
     let found = omsi_texture::pbr::find(src);
     let theirs = found
         .normals
@@ -404,7 +494,9 @@ impl Target {
         };
         let rel = vehicle_folder(v);
         if omsi_cfg::find_in_roots(&rel).is_none() {
-            bail!("no vehicle {rel} here (the name of its folder under Vehicles, e.g. \"MAN_SD200\")");
+            bail!(
+                "no vehicle {rel} here (the name of its folder under Vehicles, e.g. \"MAN_SD200\")"
+            );
         }
         let name = rel.rsplit('/').next().unwrap_or("vehicle").to_string();
         Ok((Target::Vehicle(rel), name))
@@ -416,7 +508,10 @@ impl Target {
             Target::Map(cfg) => {
                 let (files, _) = omsi_lan::mods::session_files(cfg, None, None, None);
                 let details = ground_details(cfg);
-                files.into_iter().filter(|(rel, _)| is_surface_texture(rel, &details)).collect()
+                files
+                    .into_iter()
+                    .filter(|(rel, _)| is_surface_texture(rel, &details))
+                    .collect()
             }
             Target::Vehicle(rel) => {
                 let mut seen = std::collections::HashSet::new();
@@ -440,7 +535,10 @@ fn vehicle_folder(v: &str) -> String {
     let v = v.trim().trim_matches('"').replace('\\', "/");
     let v = v.trim_end_matches('/');
     let l = v.to_ascii_lowercase();
-    let v = if [".bus", ".ovh", ".zug", ".sco"].iter().any(|e| l.ends_with(e)) {
+    let v = if [".bus", ".ovh", ".zug", ".sco"]
+        .iter()
+        .any(|e| l.ends_with(e))
+    {
         v.rsplit_once('/').map_or(v, |(d, _)| d)
     } else {
         v
@@ -452,7 +550,12 @@ fn vehicle_folder(v: &str) -> String {
     }
 }
 
-fn walk(dir: &Path, rel: &str, seen: &mut std::collections::HashSet<String>, out: &mut Vec<(String, PathBuf)>) {
+fn walk(
+    dir: &Path,
+    rel: &str,
+    seen: &mut std::collections::HashSet<String>,
+    out: &mut Vec<(String, PathBuf)>,
+) {
     for (name, is_dir) in omsi_cfg::vfs::list_dir(dir).unwrap_or_default() {
         let name = name.to_string_lossy().to_string();
         let r = format!("{rel}/{name}");
@@ -469,20 +572,37 @@ fn walk(dir: &Path, rel: &str, seen: &mut std::collections::HashSet<String>, out
 fn is_vehicle_texture(rel: &str) -> bool {
     let l = rel.to_ascii_lowercase();
     let path = Path::new(&l);
-    let ext_ok = path.extension().is_some_and(|x| EXTS.contains(&x.to_string_lossy().as_ref()));
-    let stem_ok = path.file_stem().is_some_and(|s| pbr_gen::is_diffuse_name(&s.to_string_lossy()));
-    let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let ext_ok = path
+        .extension()
+        .is_some_and(|x| EXTS.contains(&x.to_string_lossy().as_ref()));
+    let stem_ok = path
+        .file_stem()
+        .is_some_and(|s| pbr_gen::is_diffuse_name(&s.to_string_lossy()));
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
     // (masks, overlays and the pictures the displays write from: no surface of their own)
     let not_a_surface = [
-        "envmap", "reflex", "mask", "bump", "alpha", "dreck", "_trans", "font", "matrix", "ibis",
-        "textfeld", "linienliste",
+        "envmap",
+        "reflex",
+        "mask",
+        "bump",
+        "alpha",
+        "dreck",
+        "_trans",
+        "font",
+        "matrix",
+        "ibis",
+        "textfeld",
+        "linienliste",
     ]
     .iter()
     .any(|w| name.contains(w));
     ext_ok && stem_ok && !not_a_surface && !l.contains("/night/") && !l.contains("#low")
 }
 
-pub(crate) fn run(r: PbrRun) -> Result<()> {
+pub fn run(r: PbrRun) -> Result<()> {
     let (target, name) = Target::of(&r)?;
     let vehicle = matches!(target, Target::Vehicle(_));
     let upscale = r.upscale.unwrap_or(if vehicle { 4 } else { 2 });
@@ -497,7 +617,10 @@ pub(crate) fn run(r: PbrRun) -> Result<()> {
     let out = std::path::absolute(&out).unwrap_or(out);
     let install = std::path::absolute(r.install).unwrap_or_else(|_| r.install.to_path_buf());
     if out.starts_with(&install) {
-        bail!("{} is in the OMSI 2 installation, which is never written to", out.display());
+        bail!(
+            "{} is in the OMSI 2 installation, which is never written to",
+            out.display()
+        );
     }
     // (a run reads none of its own output: the game mounted the folder as a mod when it
     // started, and with --pbr-redo its files are about to go)
@@ -513,8 +636,8 @@ pub(crate) fn run(r: PbrRun) -> Result<()> {
     let ai = if r.classic {
         None
     } else {
-        match crate::pbr_ai::models_dir(r.models) {
-            Some(dir) => match crate::pbr_ai::Ai::load(&dir, upscale >= 2, r.fast) {
+        match ai::models_dir(r.models) {
+            Some(dir) => match ai::Ai::load(&dir, upscale >= 2, r.fast) {
                 Ok(ai) => {
                     eprintln!(
                         "PBRify models from {}, run on {}{}",
@@ -535,26 +658,42 @@ pub(crate) fn run(r: PbrRun) -> Result<()> {
                     })
                 }
                 Err(e) => {
-                    eprintln!("The PBRify models could not be loaded ({e:#}): the maps are made the classic way.");
+                    eprintln!(
+                        "The PBRify models could not be loaded ({e:#}): the maps are made the classic way."
+                    );
                     None
                 }
             },
             None => {
-                eprintln!("No PBRify models (a pbr-models folder, or --pbr-models): the maps are made the classic way.");
+                eprintln!(
+                    "No PBRify models (a pbr-models folder, or --pbr-models): the maps are made the classic way."
+                );
                 None
             }
         }
     };
     let t0 = Instant::now();
     eprintln!("Listing the textures of {name}...");
-    let todo: Vec<(String, PathBuf)> = target.textures().into_iter().filter(|(_, src)| !src.starts_with(&out)).collect();
-    eprintln!("{} textures; making their maps into {}", todo.len(), out.display());
+    let todo: Vec<(String, PathBuf)> = target
+        .textures()
+        .into_iter()
+        .filter(|(_, src)| !src.starts_with(&out))
+        .collect();
+    eprintln!(
+        "{} textures; making their maps into {}",
+        todo.len(),
+        out.display()
+    );
     let readme = format!(
         "PBR maps for {} {name}, made by openOMSI (--pbr-map) from the textures on this \
          computer{}.\nThey are derived from the map's textures: do not pass them on without their \
          authors' permission.\nDelete this folder to take them out again.\n",
         if vehicle { "the vehicle" } else { "the map" },
-        if ai.is_some() { " with Kim2091's PBRify models (CC0)" } else { "" }
+        if ai.is_some() {
+            " with Kim2091's PBRify models (CC0)"
+        } else {
+            ""
+        }
     );
     // (first: a run stopped half way leaves a folder that is known as ours, to go on with
     // or to delete)
@@ -589,7 +728,10 @@ pub(crate) fn run(r: PbrRun) -> Result<()> {
     if out.starts_with(omsi_cfg::content_dir().unwrap_or_default().join("Mods")) {
         eprintln!("The game uses them from its next start (delete the folder to go back).");
     } else {
-        eprintln!("Put {} into the content folder's Mods to use them.", out.display());
+        eprintln!(
+            "Put {} into the content folder's Mods to use them.",
+            out.display()
+        );
     }
     Ok(())
 }
@@ -605,7 +747,10 @@ mod tests {
         assert!(is_sidecar_of("str_kopfgr01", "str_kopfgr01.cfg"));
         assert!(!is_sidecar_of("str_kopfgr01", "str_kopfgr01.surf"));
         assert!(!is_sidecar_of("str_kopfgr01", "str_kopfgr01_2.bmp.cfg"));
-        assert!(!is_sidecar_of("str_kopfgr01", "kopie von str_kopfgr01.bmp.surf"));
+        assert!(!is_sidecar_of(
+            "str_kopfgr01",
+            "kopie von str_kopfgr01.bmp.surf"
+        ));
         assert!(!is_sidecar_of("str", "str.a.b.cfg"));
     }
 
@@ -616,19 +761,35 @@ mod tests {
     #[test]
     fn a_vehicle_is_named_by_its_folder_its_path_or_its_bus() {
         assert_eq!(vehicle_folder("MAN_SD200"), "Vehicles/MAN_SD200");
-        assert_eq!(vehicle_folder("Vehicles\\MAN_SD200\\"), "Vehicles/MAN_SD200");
-        assert_eq!(vehicle_folder("Vehicles/MAN_SD200/MAN_SD80.bus"), "Vehicles/MAN_SD200");
+        assert_eq!(
+            vehicle_folder("Vehicles\\MAN_SD200\\"),
+            "Vehicles/MAN_SD200"
+        );
+        assert_eq!(
+            vehicle_folder("Vehicles/MAN_SD200/MAN_SD80.bus"),
+            "Vehicles/MAN_SD200"
+        );
     }
 
     #[test]
     fn a_vehicles_lights_and_reflections_get_no_maps() {
-        assert!(is_vehicle_texture("Vehicles/MAN_SD200/Texture/sd200_aussen.bmp"));
-        assert!(!is_vehicle_texture("Vehicles/MAN_SD200/Texture/sd200_aussen_LM.bmp"));
+        assert!(is_vehicle_texture(
+            "Vehicles/MAN_SD200/Texture/sd200_aussen.bmp"
+        ));
+        assert!(!is_vehicle_texture(
+            "Vehicles/MAN_SD200/Texture/sd200_aussen_LM.bmp"
+        ));
         assert!(!is_vehicle_texture("Vehicles/MAN_SD200/Texture/envmap.bmp"));
         assert!(!is_vehicle_texture("Vehicles/MAN_SD200/Model/sd200.o3d"));
-        assert!(!is_vehicle_texture("Vehicles/MAN_SD200/Texture/Matrix_Ziel_font.bmp"));
-        assert!(!is_vehicle_texture("Vehicles/MAN_SD200/Texture/SD80_fenstermaske02.bmp"));
-        assert!(!is_vehicle_texture("Vehicles/MAN_SD200/Texture/SD77_LOD_env_alpha.bmp"));
+        assert!(!is_vehicle_texture(
+            "Vehicles/MAN_SD200/Texture/Matrix_Ziel_font.bmp"
+        ));
+        assert!(!is_vehicle_texture(
+            "Vehicles/MAN_SD200/Texture/SD80_fenstermaske02.bmp"
+        ));
+        assert!(!is_vehicle_texture(
+            "Vehicles/MAN_SD200/Texture/SD77_LOD_env_alpha.bmp"
+        ));
         assert!(keeps_its_texels("StrSchild_1"));
         assert!(!keeps_its_texels("str_kopfgr01"));
     }
@@ -638,13 +799,21 @@ mod tests {
         assert!(is_surface_texture_("Sceneryobjects/Haus/texture/wand.dds"));
         assert!(is_surface_texture_("Splines/Strasse/texture/str_asph.bmp"));
         assert!(is_surface_texture_("maps/Grundorf/texture/gras.bmp"));
-        assert!(!is_surface_texture_("maps/Grundorf/texture/map/tile_0_0.bmp"));
+        assert!(!is_surface_texture_(
+            "maps/Grundorf/texture/map/tile_0_0.bmp"
+        ));
         assert!(!is_surface_texture_("maps/Grundorf/picture.jpg"));
         assert!(!is_surface_texture_("Vehicles/MAN/texture/body.dds"));
-        assert!(!is_surface_texture_("Sceneryobjects/Haus/texture/wand_n.dds"));
+        assert!(!is_surface_texture_(
+            "Sceneryobjects/Haus/texture/wand_n.dds"
+        ));
         assert!(!is_surface_texture_("Sceneryobjects/Haus/model/haus.o3d"));
-        assert!(!is_surface_texture_("Sceneryobjects/Haus/texture/wand_#low.dds"));
-        assert!(!is_surface_texture_("Sceneryobjects/Haus/texture/night/wand.dds"));
+        assert!(!is_surface_texture_(
+            "Sceneryobjects/Haus/texture/wand_#low.dds"
+        ));
+        assert!(!is_surface_texture_(
+            "Sceneryobjects/Haus/texture/night/wand.dds"
+        ));
         // the ground, named from the root, but not its detail texture
         assert!(is_surface_texture_("Texture/str_k_kopfstein.bmp"));
         assert!(!is_surface_texture_("Texture/noise_low.bmp"));

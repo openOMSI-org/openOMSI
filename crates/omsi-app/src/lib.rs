@@ -196,10 +196,6 @@ mod session_log;
 use omsi_scene::route_arrows;
 #[rustfmt::skip]
 mod server;
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
-mod pbr_ai;
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
-mod pbr_maps;
 #[rustfmt::skip]
 mod player;
 mod plugin_io;
@@ -581,7 +577,7 @@ pub(crate) fn make_app(mut args: Args, server_cfg: Option<server::ServerCfg>) ->
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if args.pbr_map.is_some() || args.pbr_vehicle.is_some() {
         let opt = omsi_texture::pbr_gen::GenOptions { max_side: args.pbr_size, strength: args.pbr_strength };
-        pbr_maps::run(pbr_maps::PbrRun {
+        omsi_pbr::run(omsi_pbr::PbrRun {
             map: args.pbr_map.as_deref(), vehicle: args.pbr_vehicle.as_deref(), to: args.pbr_to.as_deref(),
             install: &args.root, redo: args.pbr_redo, opt, models: args.pbr_models.as_deref(),
             classic: args.pbr_classic, upscale: args.pbr_upscale, fast: args.pbr_fast, texture_size: args.pbr_texture_size,

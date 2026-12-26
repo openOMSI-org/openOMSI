@@ -1,5 +1,5 @@
 //! PBR maps for a map or a bus (the Mods page): the game makes them (`--pbr-map`,
-//! `--pbr-vehicle`, see `omsi-app`'s `pbr_maps`) into `<content>/Mods/PBR - <name>`, a mod
+//! `--pbr-vehicle`, see `omsi-pbr`) into `<content>/Mods/PBR - <name>`, a mod
 //! folder the game mounts at its next start. Here a run is started as a game process of its
 //! own, its progress read from the lines it writes, and the folders made are listed and
 //! taken out again - only a folder with the run's note in it, never a mod of someone else's.
@@ -17,9 +17,9 @@ use std::time::Instant;
 
 type Answer = Result<Value, String>;
 
-/// The note a run leaves in its folder (`pbr_maps::README`).
+/// The note a run leaves in its folder (`omsi_pbr::README`).
 const README: &str = "openomsi-pbr.txt";
-/// A model the AI maps need (`pbr_ai::NORMAL`): the folder has the models when it has this.
+/// A model the AI maps need (`omsi_pbr::ai::NORMAL`): the folder has the models when it has this.
 const MODEL: &str = "1x-PBRify_NormalV3.onnx";
 
 struct Job {

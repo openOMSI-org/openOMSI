@@ -103,7 +103,8 @@ impl Planes {
         for c in 0..3 {
             for y in 0..h {
                 for x in 0..w {
-                    data[c * w * h + y * w + x] = self.data[c * self.w * self.h + (y % self.h) * self.w + x % self.w];
+                    data[c * w * h + y * w + x] =
+                        self.data[c * self.w * self.h + (y % self.h) * self.w + x % self.w];
                 }
             }
         }
@@ -174,7 +175,11 @@ impl Ai {
         }
         let lib = runtime_library(dir);
         if !lib.is_file() {
-            bail!("{} has no {}", dir.display(), lib.file_name().unwrap_or_default().to_string_lossy());
+            bail!(
+                "{} has no {}",
+                dir.display(),
+                lib.file_name().unwrap_or_default().to_string_lossy()
+            );
         }
         let env = ort::init_from(&lib)
             .with_context(|| lib.display().to_string())?
@@ -186,7 +191,8 @@ impl Ai {
             "the graphics card (DirectML)",
         );
         #[cfg(not(windows))]
-        let (eps, device): (Vec<ort::ep::ExecutionProviderDispatch>, _) = (Vec::new(), "the processor");
+        let (eps, device): (Vec<ort::ep::ExecutionProviderDispatch>, _) =
+            (Vec::new(), "the processor");
         let open = |f: &str| -> Result<Session> {
             let s = Session::builder(&env)?
                 // (DirectML runs one thing at a time, from fixed buffers)
@@ -208,7 +214,11 @@ impl Ai {
         } else {
             None
         };
-        let height = if dir.join(HEIGHT).is_file() { Some(open(HEIGHT)?) } else { None };
+        let height = if dir.join(HEIGHT).is_file() {
+            Some(open(HEIGHT)?)
+        } else {
+            None
+        };
         Ok(Ai {
             height,
             normal: open(NORMAL)?,
@@ -307,7 +317,8 @@ impl Ai {
                 for c in 0..3 {
                     for y in 0..t {
                         let o = c * w * h + (y0 + y) * w + x0;
-                        tile[c * t * t + y * t..c * t * t + (y + 1) * t].copy_from_slice(&x.data[o..o + t]);
+                        tile[c * t * t + y * t..c * t * t + (y + 1) * t]
+                            .copy_from_slice(&x.data[o..o + t]);
                     }
                 }
                 let v = ort::value::Tensor::from_array(([1usize, 3, t, t], tile))?;
@@ -334,7 +345,12 @@ impl Ai {
                 }
             }
         }
-        Ok(out.cropped_to(input.w * scale + 2 * PAD * scale, input.h * scale + 2 * PAD * scale).cropped(PAD * scale))
+        Ok(out
+            .cropped_to(
+                input.w * scale + 2 * PAD * scale,
+                input.h * scale + 2 * PAD * scale,
+            )
+            .cropped(PAD * scale))
     }
 }
 
@@ -361,11 +377,18 @@ mod tests {
 
     #[test]
     fn a_small_picture_fills_a_tile_by_repeating() {
-        let p = Planes { w: 2, h: 1, data: vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0] };
+        let p = Planes {
+            w: 2,
+            h: 1,
+            data: vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+        };
         let f = p.filled_to(3);
         assert_eq!((f.w, f.h), (3, 3));
         // red plane: 1 2 1 / 1 2 1 / 1 2 1
-        assert_eq!(&f.data[0..9], &[1.0, 2.0, 1.0, 1.0, 2.0, 1.0, 1.0, 2.0, 1.0]);
+        assert_eq!(
+            &f.data[0..9],
+            &[1.0, 2.0, 1.0, 1.0, 2.0, 1.0, 1.0, 2.0, 1.0]
+        );
         let back = f.cropped_to(2, 1);
         assert_eq!(back.data, vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
     }

@@ -161,6 +161,14 @@ forbid omsi-platform omsi-audio
 forbid omsi-platform omsi-net
 forbid omsi-platform omsi-lan
 
+# The PBR map generator makes texture files from a map or a bus: nothing drawn, simulated
+# or heard in it.
+forbid omsi-pbr omsi-render
+forbid omsi-pbr omsi-sim
+forbid omsi-pbr omsi-audio
+forbid omsi-pbr omsi-ui
+forbid omsi-pbr omsi-launcher-*
+
 # The photo mode's lens and darkroom work on the renderer's pictures: no simulation, sound,
 # interface, network or launcher in them.
 forbid omsi-photo omsi-sim

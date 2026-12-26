@@ -63,6 +63,7 @@ Files in, plain data out.
 | `omsi-scene` | Loaded content turned into renderer data: tiles and tile streaming (`tiles`), vehicles, materials, lights, the trolley view; holds `World` |
 | `omsi-audio` | The mixer (cpal), WAV, the OMSI sound-config runtime, 3D voices |
 | `omsi-soundscape` | Ambience recordings and rules, scenery sounds, the bus radio |
+| `omsi-pbr` | The PBR map generator for maps and buses (`--pbr-map`, `--pbr-vehicle`), with its AI models |
 | `omsi-photo` | Photo mode: the lens (depth of field, motion samples) and the darkroom |
 | `omsi-probe` | Measuring the computer (processor, memory, graphics card, screen) for the automatic setup (`openomsi --probe`) |
 | `omsi-navigator` | The route map and the full-screen city map, drawn with `omsi-ui` into a renderer texture |

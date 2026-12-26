@@ -3633,6 +3633,7 @@ dependencies = [
  "omsi-navigator",
  "omsi-net",
  "omsi-o3d",
+ "omsi-pbr",
  "omsi-photo",
  "omsi-platform",
  "omsi-plugin",
@@ -3657,7 +3658,6 @@ dependencies = [
  "omsi-weather",
  "omsi-world",
  "omsi-xr",
- "ort",
  "parking_lot 0.13.0",
  "png",
  "pollster",
@@ -4097,6 +4097,22 @@ dependencies = [
  "unicode-normalization",
  "windows",
  "zeroize",
+]
+
+[[package]]
+name = "omsi-pbr"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "image",
+ "log",
+ "omsi-cfg",
+ "omsi-lan",
+ "omsi-map",
+ "omsi-texture",
+ "ort",
+ "parking_lot 0.13.0",
+ "rayon",
 ]
 
 [[package]]
