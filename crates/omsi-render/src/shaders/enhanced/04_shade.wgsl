@@ -1143,7 +1143,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // (the snow on a pane lies outside: lit as a wall of the cabin it hid the road, #4965)
     let lamp_code = select(in.params2.z, 0.0, !PANE && is_snow_pane());
     if (painted > 0.0) {
-        if (in_cab > 0.5 && camera.lamp_atlas.w > 0.5 && (lamp_code > 0.0 || display_lightmap)) {
+        // (not on the walls of a rear section: there it cost 16 % of the frames at night)
+        if (outside < 0.5 && camera.lamp_atlas.w > 0.5 && (lamp_code > 0.0 || display_lightmap)) {
             cabin_vis = cabin_visibility(in.world, n);
         }
         cabin_light = interior_lamps_area(in.world, n, lamp_code) * cabin_vis;
