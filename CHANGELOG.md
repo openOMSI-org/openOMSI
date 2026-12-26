@@ -142,8 +142,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light
   shadows, cloud shadows, fog, light glow, street light, ambient occlusion, cloud and rain quality,
   then the render scale - and raises them again, last step first, once the frame rate has had room
-  for three readings in a row (a step that the next readings take back waits twice as long, up to
-  two minutes, so it does not flicker). Up to three steps are tried together: unless they bring 5 %
+  for three readings in a row, counting what the step had brought (a step that is taken back waits
+  twice as long, up to ten minutes, so it does not flicker). Up to three steps are tried together: unless they bring 5 %
   more frames they go back, and stay so until the weather or the light changes. When the game waits
   for the processor and not for the graphics card, only the mirrors are lowered. Your saved settings are never changed; the next start
   begins from them, and a setting you change in the menu starts the steps over from it. It

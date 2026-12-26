@@ -4,7 +4,10 @@ const SLOW: f32 = 0.95;
 const ROOM: f32 = 1.3;
 const CAPPED: f32 = 0.97;
 const RAISE_READINGS: u32 = 3;
-const RAISE_READINGS_MOST: u32 = 24;
+const RAISE_READINGS_MOST: u32 = 120;
+/// Two readings further apart than this are a scene still loading, or a street that changes.
+const STEADY: f32 = 0.85;
+const UNSTEADY_MOST: u32 = 6;
 
 /// Steps lowered together before they must have brought `WORTH`: one alone can be too small
 /// to tell from the traffic.
@@ -33,18 +36,21 @@ struct Trial {
 /// spoil it); a slow frame rate and a trial are judged on the mean of two. Steps are kept only
 /// when they made the game faster (a street that gets busier meanwhile is told apart by putting
 /// them back and taking them again), and those that did not are left alone until the weather or
-/// the light changes. A step up waits for room three readings in a row, and one that is taken
-/// back doubles that wait (up to two minutes).
+/// the light changes. A step up waits for room three readings in a row, counting what the step
+/// had brought, and one that is taken back doubles that wait (up to ten minutes).
 pub struct Readings {
     settle: u32,
     first: Option<f32>,
     trial: Option<Trial>,
     useless: Vec<Step>,
+    /// How many times faster the steps kept made the game.
+    gains: Vec<(Step, f32)>,
+    unsteady: u32,
+    raised: Option<Step>,
     at: Situation,
     helped: bool,
     room: u32,
     needed: u32,
-    went_up: bool,
 }
 
 impl Default for Readings {
@@ -54,11 +60,13 @@ impl Default for Readings {
             first: None,
             trial: None,
             useless: Vec::new(),
+            gains: Vec::new(),
+            unsteady: 0,
+            raised: None,
             at: Situation::default(),
             helped: false,
             room: 0,
             needed: RAISE_READINGS,
-            went_up: false,
         }
     }
 }
@@ -92,7 +100,25 @@ impl Readings {
         }
         let aim = cap.map_or(aim, |c| aim.min(c * 0.98));
         let slow = aim * SLOW;
+        if let Some(step) = self.raised.take() {
+            if fps < slow {
+                self.needed = (self.needed * 2).min(RAISE_READINGS_MOST);
+                lowered.push(step);
+                self.settle = 1;
+                return Move::Lower;
+            }
+            self.needed = RAISE_READINGS;
+        }
         let fps = match self.first.take() {
+            Some(first)
+                if self.trial.is_none()
+                    && first.min(fps) < first.max(fps) * STEADY
+                    && self.unsteady < UNSTEADY_MOST =>
+            {
+                self.unsteady += 1;
+                self.first = Some(fps).filter(|f| *f < slow);
+                return Move::Hold;
+            }
             Some(first) => (first + fps) / 2.0,
             None if self.trial.is_some() || fps < slow => {
                 self.first = Some(fps);
@@ -101,6 +127,7 @@ impl Readings {
             }
             None => fps,
         };
+        self.unsteady = 0;
         if let Some(trial) = self.trial.take() {
             match trial.put_back {
                 Some((steps, with)) if with >= (trial.before + fps) / 2.0 * WORTH => {
@@ -115,7 +142,13 @@ impl Readings {
                     return Move::Lower;
                 }
                 Some((steps, _)) => self.useless.extend(steps),
-                None if fps >= trial.before * WORTH => self.helped = true,
+                None if fps >= trial.before * WORTH => {
+                    self.helped = true;
+                    for step in &lowered[trial.from..] {
+                        self.gains.retain(|(s, _)| s != step);
+                        self.gains.push((step.clone(), fps / trial.before));
+                    }
+                }
                 None if trial.again => {
                     self.useless.extend(lowered.split_off(trial.from));
                     self.settle = 1;
@@ -140,9 +173,6 @@ impl Readings {
             }
         }
         if fps < slow {
-            if std::mem::take(&mut self.went_up) {
-                self.needed = (self.needed * 2).min(RAISE_READINGS_MOST);
-            }
             let Some(step) = self.step_left(lowered, ladder) else {
                 return Move::Hold;
             };
@@ -156,22 +186,29 @@ impl Readings {
             self.settle = 1;
             return Move::Lower;
         }
-        if std::mem::take(&mut self.went_up) {
-            self.needed = RAISE_READINGS;
-        }
         let room = cap.map_or(aim * ROOM, |c| (aim * ROOM).min(c * CAPPED));
-        if lowered.is_empty() || fps < room {
+        let Some(last) = lowered.last().filter(|_| fps >= room) else {
             self.room = 0;
             return Move::Hold;
-        }
+        };
+        let gain = self.gains.iter().find(|(s, _)| s == last);
+        let needed = if fps / gain.map_or(1.0, |g| g.1) >= aim {
+            self.needed
+        } else if cap.is_some_and(|c| fps >= c * CAPPED) {
+            // (the cap hides how much room there is)
+            self.needed.max(RAISE_READINGS_MOST / 5)
+        } else {
+            self.room = 0;
+            return Move::Hold;
+        };
         self.room += 1;
-        if self.room < self.needed {
+        if self.room < needed {
             return Move::Hold;
         }
         self.room = 0;
-        self.went_up = true;
+        self.needed = needed;
         self.settle = 1;
-        lowered.pop();
+        self.raised = lowered.pop();
         Move::Raise
     }
 
@@ -309,6 +346,39 @@ mod tests {
             [15.0, 18.0, 20.0][i.min(2)]
         });
         assert!(lowered.is_empty() && !r.helped(), "{lowered:?}");
+    }
+
+    #[test]
+    fn a_step_the_game_cannot_do_without_is_not_taken_back() {
+        let (mut r, mut lowered, all) = (started(), Vec::new(), steps());
+        let moves = drive(&mut r, &mut lowered, &all, 200, |_, l| {
+            if l.is_empty() { 21.0 } else { 48.0 }
+        });
+        assert_eq!(moves, [Move::Lower]);
+        let moves = drive(&mut r, &mut lowered, &all, 10, |_, l| {
+            if l.is_empty() { 40.0 } else { 90.0 }
+        });
+        assert_eq!(moves, [Move::Raise], "an easier street gives it back");
+    }
+
+    #[test]
+    fn a_slow_loading_is_no_gain() {
+        let (mut r, mut lowered, all) = (Readings::default(), Vec::new(), steps());
+        let loading = [21.0, 15.0, 18.0, 37.0, 45.0];
+        let fps = |i: usize| loading.get(i).copied().unwrap_or(46.0);
+        let moves: Vec<_> = (0..80)
+            .map(|i| r.next(fps(i), 60.0, None, &mut lowered, &all))
+            .collect();
+        assert!(lowered.is_empty() && !r.helped(), "{moves:?}");
+    }
+
+    #[test]
+    fn a_frame_rate_that_never_settles_is_still_helped() {
+        let (mut r, mut lowered, all) = (started(), Vec::new(), steps());
+        let moves = drive(&mut r, &mut lowered, &all, 10, |i, _| {
+            if i % 2 == 0 { 12.0 } else { 20.0 }
+        });
+        assert_eq!(moves, [Move::Lower]);
     }
 
     #[test]
