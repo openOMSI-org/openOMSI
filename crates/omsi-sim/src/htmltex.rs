@@ -604,6 +604,14 @@ pub(crate) fn pointer_on(
     Some((t.renderer.take_events(), t.renderer.take_triggers()))
 }
 
+/// `\S:1` in a livery: script texture 1.
+fn script_slot(name: &str) -> Option<usize> {
+    let n = name.trim();
+    n.get(..3)
+        .filter(|p| p.eq_ignore_ascii_case("\\S:"))
+        .and_then(|_| n[3..].trim().parse().ok())
+}
+
 impl VehicleInstance {
     /// Pass a press, release or move on an `[htmltexture]` (given by its script texture
     /// index) to its page. `u`/`v` are 0..1 across the texture, `v` down from the top.
@@ -662,6 +670,40 @@ impl VehicleInstance {
                 log::debug!("htmltexture: page asks {r:?}");
                 self.host.html_requests.push(r);
             }
+        }
+    }
+
+    /// The pages a livery brings for the vehicle's displays: `[item]`s that name a script
+    /// texture (`\S:1`, as `[matl_transmap]` does) and a page. Those of the livery before go.
+    pub(crate) fn set_livery_pages(&mut self, scheme: Option<usize>) {
+        let own = self.ty.model.html_textures.len();
+        for t in self
+            .html_textures
+            .drain(own.min(self.html_textures.len())..)
+        {
+            if let Some(st) = self.host.script_textures.get_mut(t.script_index) {
+                st.livery_page = false;
+                st.dirty = true;
+            }
+        }
+        let Some(s) = scheme.and_then(|i| self.ty.paint_schemes.get(i)) else {
+            return;
+        };
+        for (slot, file) in &s.textures {
+            let Some(index) = script_slot(slot) else {
+                continue;
+            };
+            let Some(st) = self.host.script_textures.get_mut(index) else {
+                log::warn!("livery {}: the vehicle has no display {slot}", s.name);
+                continue;
+            };
+            let dirs = [s.dir.as_path()];
+            let page = load_page(&dirs, file);
+            st.livery_page = true;
+            self.html_textures.push(
+                HtmlTexture::new(index, st.width as i32, st.height as i32, &page)
+                    .with_asset_dirs(asset_dirs(&dirs, file)),
+            );
         }
     }
 
@@ -732,11 +774,7 @@ impl VehicleInstance {
         for (index, w, h, rgba) in frames {
             match self.host.script_textures.get_mut(index) {
                 Some(st) if st.width == w && st.height == h && st.rgba.len() == rgba.len() => {
-                    st.rgba = rgba;
-                    // (a page's thin text shimmers on a screen drawn small without them)
-                    st.mipmaps = true;
-                    st.page = true;
-                    st.dirty = true;
+                    st.show_page(rgba);
                 }
                 Some(st) => log::debug!(
                     "htmltexture #{index}: frame {w}x{h} does not fit the script texture {}x{}",

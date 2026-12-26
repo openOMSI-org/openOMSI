@@ -712,3 +712,47 @@ fn a_paint_display_setvar_does_not_switch_the_electrics_on() {
     v.update(1.0 / 30.0);
     assert_eq!(v.var("elec_busbar_main_sw"), Some(1.0));
 }
+
+/// A livery's page (`[item]` with `\S:0`) takes the display from the scripts, and gives it back
+/// with the next livery.
+#[test]
+fn a_liverys_page_is_shown_in_place_of_the_scripts_drawing() {
+    let mut ty = diagnostic_type(false);
+    ty.model.script_textures.push((4, 2));
+    ty.paint_schemes = vec![PaintScheme {
+        name: "LED".into(),
+        textures: vec![("\\S:0".into(), "missing.html".into())],
+        ..Default::default()
+    }];
+    let mut host = VehicleHost::new(Default::default());
+    host.paint_scheme = Some(Some(0));
+    let mut v = VehicleInstance::new(Arc::new(ty), host);
+    let page = vec![7u8; 4 * 2 * 4];
+    let st = &mut v.host.script_textures[0];
+    st.show_page(page.clone());
+    st.rect(0, 0, 3, 1);
+    st.unlock();
+    assert_eq!(st.take_upload(), Some(page));
+    assert!(!st.has_pending_upload());
+
+    v.repaint(None);
+    assert!(v.html_textures.is_empty());
+    assert_eq!(
+        v.host.script_textures[0].take_upload(),
+        Some(vec![255; 4 * 2 * 4])
+    );
+}
+
+#[test]
+fn the_random_traffic_does_not_draw_openomsis_own_livery() {
+    let Some(root) = omsi_cfg::builtin::content_root() else {
+        return;
+    };
+    let mut ty = diagnostic_type(false);
+    let of = |dir: std::path::PathBuf| PaintScheme {
+        dir,
+        ..Default::default()
+    };
+    ty.paint_schemes = vec![of(root.join("Vehicles")), of("Vehicles".into())];
+    assert_eq!(ty.traffic_schemes(), [1]);
+}

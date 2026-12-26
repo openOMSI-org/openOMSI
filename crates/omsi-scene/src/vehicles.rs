@@ -5,7 +5,7 @@ pub(crate) mod lods;
 mod night_coverage;
 mod slot_items;
 use night_coverage::{load_night, night_coverage, night_map_switched, static_diffuse};
-use slot_items::{Generated, ItemCx, ItemMaps, item_look, later_items};
+use slot_items::{Generated, ItemCx, ItemMaps, item_look, later_items, script_slot_of};
 
 impl World {
     /// Upload a vehicle type's meshes and create render instances for one vehicle (the
@@ -1156,7 +1156,9 @@ impl World {
         let of_slot =
             |o: &&MaterialDef| omsi_sim::vehicle::override_slot(&vm.materials, o) == Some(slot);
         let own_records: Vec<&MaterialDef> = def.materials.iter().filter(of_slot).collect();
-        let generated = Generated::of(&own_records);
+        let tex_name = subst(&m.texture);
+        // (a livery shows a display's own picture in place of the texture of its dots)
+        let generated = Generated::of(&own_records).or_script(script_slot_of(&tex_name));
         let Generated {
             text: text_slot,
             script: script_slot,
@@ -1164,7 +1166,6 @@ impl World {
             script_base,
             ..
         } = generated;
-        let tex_name = subst(&m.texture);
         // The film of water on the glass (`[alphascale] Rain_Window_…`) wears
         // snow crystals while it snows, unless the vehicle brings a seasonal
         // texture of its own: see `rain::snow_on_glass`.
@@ -1214,11 +1215,10 @@ impl World {
             .collect();
         let change_var = change_vars.first().cloned();
         // `\S:n` = script texture n as transparency map
-        let script_trans = ov.iter().find_map(|o| o.transmap.clone()).and_then(|t| {
-            t.trim()
-                .strip_prefix("\\S:")
-                .and_then(|n| n.trim().parse::<usize>().ok())
-        });
+        let script_trans = ov
+            .iter()
+            .find_map(|o| o.transmap.as_deref())
+            .and_then(script_slot_of);
         let transmap = ov
             .iter()
             .find_map(|o| o.transmap.clone())
@@ -1425,10 +1425,7 @@ impl World {
                 .or(lightmap);
             // the item's own transparency map, else the plain material's
             let script_trans = match ov_item.iter().find_map(|o| o.transmap.clone()) {
-                Some(t) => t
-                    .trim()
-                    .strip_prefix("\\S:")
-                    .and_then(|n| n.trim().parse::<usize>().ok()),
+                Some(t) => script_slot_of(&t),
                 None => script_trans,
             };
             let transmap = ov_item

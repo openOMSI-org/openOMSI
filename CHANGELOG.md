@@ -57,6 +57,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   lines, by the length of your bus and by how hard it should be: 121 to 124 for 10 to 12 m and double
   deckers, 151 to 154 for 15 m, 181 to 184 for 18 m; the last figure is easy, medium, hard or old town.
   Line 100 is a calm tour of the city centre.
+- **An openOMSI livery for the buses of OMSI 2**: *openOMSI Test Bus*, white and graphite, for every
+  MAN SD200, SD202, NL202 and NG272, and for the Citaro Facelift mods (`GPM_MB_Citaro_Facelift` and
+  the 12 m `MB_O530_Facelift`) of players who have them. On the NL202 and NG272 the display becomes a
+  colour LED panel: the line in orange, the destination in white, then the openOMSI logo and a running
+  text. Without a line it shows the logo, or one of nine signs with their own pictures: not in service,
+  driver training, test drive, private hire, out of order, free ride, happy holidays, race day and the
+  logo alone. A sheet in the cab lists the IBIS codes of the test track's lines and signs. All buses
+  of the test track's traffic wear the livery, those of other maps do not.
+- **Liveries for mod makers**: a repaint can hold only the new paint (`body.tga.paint.png`), which the
+  game lays over the bodywork of the texture the player has; name any texture of the model, not only its
+  `[CTCTexture]` slots; and bring an HTML page for the bus's display. See
+  [docs/MODDING.md](docs/MODDING.md#liveries).
 - **Navigator: a street's name ends where the next street's sign stands**: the first name found was
   carried on through long bends over streets that have a sign of their own.
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,

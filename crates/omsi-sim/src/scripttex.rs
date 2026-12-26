@@ -24,6 +24,8 @@ pub struct ScriptTexture {
     pub mipmaps: bool,
     /// An `[htmltexture]` page draws this slot: its mipmaps keep thin text dark.
     pub page: bool,
+    /// The livery's page is shown here in place of what the scripts draw.
+    pub livery_page: bool,
     /// Current draw colour as set by `STSetColor` (r, g, b, a).
     pub color: [u8; 4],
     /// The size the `[scripttexture]` entry declares, which `STNewTex` comes back to
@@ -70,6 +72,7 @@ impl ScriptTexture {
             released: None,
             mipmaps: false,
             page: false,
+            livery_page: false,
             color: [255, 255, 255, 255],
             declared: (w, h),
             drawn_by_game: false,
@@ -151,8 +154,24 @@ impl ScriptTexture {
         self.dirty = true;
     }
 
+    /// A new picture of the page that draws this slot.
+    pub fn show_page(&mut self, rgba: Vec<u8>) {
+        // (a page's thin text shimmers on a screen drawn small without them)
+        self.mipmaps = true;
+        self.page = true;
+        if !self.livery_page {
+            self.rgba = rgba;
+            self.dirty = true;
+            return;
+        }
+        if self.network_snapshot {
+            self.released = Some((self.width, self.height, true, Arc::new(rgba.clone())));
+        }
+        self.pending = Some(rgba);
+    }
+
     fn publish(&mut self) {
-        if !self.network_snapshot {
+        if !self.network_snapshot || self.livery_page {
             return;
         }
         if self.released.as_ref().is_some_and(|(w, h, mips, rgba)| {
@@ -225,7 +244,7 @@ impl ScriptTexture {
 
     pub fn unlock(&mut self) {
         self.locked = false;
-        if self.dirty {
+        if self.dirty && !self.livery_page {
             self.publish();
             // (into the buffer of an image released before and not yet taken, when there
             // is one: a script that unlocks several times a frame made a new copy each time)
@@ -240,7 +259,8 @@ impl ScriptTexture {
     /// A read-only check so the renderer can defer a hidden upload without
     /// consuming the released picture or changing script/network state.
     pub fn has_pending_upload(&self) -> bool {
-        !self.drawn_by_game && ((!self.locked && self.dirty) || self.pending.is_some())
+        !self.drawn_by_game
+            && ((!self.locked && self.dirty && !self.livery_page) || self.pending.is_some())
     }
 
     /// Take the latest released image. A locked buffer may already contain edits
@@ -249,7 +269,7 @@ impl ScriptTexture {
         if self.drawn_by_game {
             return None;
         }
-        if !self.locked && self.dirty {
+        if !self.locked && self.dirty && !self.livery_page {
             self.publish();
             self.dirty = false;
             self.pending = None;

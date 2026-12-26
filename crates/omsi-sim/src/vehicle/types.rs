@@ -240,6 +240,14 @@ pub struct PaintScheme {
     pub set_vars: Vec<(String, f32)>,
 }
 
+impl PaintScheme {
+    /// openOMSI's own test bus livery: for the player and for a depot list that names it. The
+    /// random traffic of a map set in 1989 does not wear it.
+    pub fn only_when_named(&self) -> bool {
+        omsi_cfg::builtin::content_root().is_some_and(|root| self.dir.starts_with(root))
+    }
+}
+
 /// Collect the `[item]` groups of every `.cti` file in `dir`. Consecutive items with the same
 /// name form one scheme; `[setvar]` lines belong to the item before them. The folder is read
 /// in every content root (a repaint installed as a mod lies in the content folder's copy of
@@ -872,6 +880,13 @@ impl VehicleType {
             .collect()
     }
 
+    /// The paint schemes a bus of the traffic draws from.
+    pub fn traffic_schemes(&self) -> Vec<usize> {
+        (0..self.paint_schemes.len())
+            .filter(|i| !self.paint_schemes[*i].only_when_named())
+            .collect()
+    }
+
     /// Texture substitutions of a paint scheme: default `[CTCTexture]` file (lower case) →
     /// replacement file, plus the folder to search first.
     pub fn scheme_substitutions(
@@ -898,6 +913,12 @@ impl VehicleType {
                 if name.eq_ignore_ascii_case(ctc_name) {
                     map.insert(default.to_ascii_lowercase(), value.clone());
                 }
+            }
+            // a slot written as a file's name is that texture itself: a wheel, a seat, the
+            // dots of a display, which the model gives no `[CTCTexture]`
+            if ctc_name.contains('.') {
+                map.entry(ctc_name.trim().to_ascii_lowercase())
+                    .or_insert(value);
             }
         }
         (map, Some(s.dir.clone()))

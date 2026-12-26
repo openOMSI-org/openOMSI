@@ -46,6 +46,23 @@ impl Generated {
             script_item,
         }
     }
+
+    /// The same, with script texture `n` where the slot shows none.
+    pub(super) fn or_script(mut self, n: Option<usize>) -> Generated {
+        for s in [
+            &mut self.script,
+            &mut self.script_base,
+            &mut self.script_item,
+        ] {
+            *s = s.or(n);
+        }
+        self
+    }
+}
+
+/// `\S:n` in place of a file name: script texture n.
+pub(super) fn script_slot_of(name: &str) -> Option<usize> {
+    name.trim().strip_prefix("\\S:")?.trim().parse().ok()
 }
 
 /// The items of the slot's first [matl_change] after its first one. Each owns its

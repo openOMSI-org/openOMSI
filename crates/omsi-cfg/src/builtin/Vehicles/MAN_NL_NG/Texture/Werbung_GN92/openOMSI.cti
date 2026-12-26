@@ -1,0 +1,32 @@
+	openOMSI
+
+[item]
+openOMSI Test Bus
+farbschema_tex1
+GN92_1.tga.paint.png
+
+[item]
+openOMSI Test Bus
+farbschema_texT1
+GN92_T1.tga.paint.png
+
+[item]
+openOMSI Test Bus
+\S:1
+..\openOMSI_display\display.html
+
+[item]
+openOMSI Test Bus
+vmatrix_voll.bmp
+\S:1
+
+[item]
+openOMSI Test Bus
+vmatrix_leer.bmp
+..\openOMSI_display\glass.png
+
+[item]
+openOMSI Test Bus
+vmatrix_leer_LM.bmp
+..\openOMSI_display\lit.png
+
