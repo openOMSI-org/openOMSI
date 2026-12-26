@@ -43,7 +43,7 @@ pub struct Readings {
     first: Option<f32>,
     trial: Option<Trial>,
     useless: Vec<Step>,
-    /// How many times faster the steps kept made the game.
+    /// How many times faster the steps kept made the game, in this weather and light.
     gains: Vec<(Step, f32)>,
     unsteady: u32,
     raised: Option<Step>,
@@ -80,6 +80,9 @@ impl Readings {
     pub fn set_situation(&mut self, at: Situation) {
         if (at.weather, at.night) != (self.at.weather, self.at.night) {
             self.useless.clear();
+            self.gains.clear();
+            self.room = 0;
+            self.needed = RAISE_READINGS;
         }
         self.at = at;
     }
@@ -242,6 +245,7 @@ pub fn ladder(file: &serde_json::Value, machine: &Machine, card_is_the_limit: bo
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::optimise::history::Weather;
 
     fn started() -> Readings {
         Readings {
@@ -359,6 +363,23 @@ mod tests {
             if l.is_empty() { 40.0 } else { 90.0 }
         });
         assert_eq!(moves, [Move::Raise], "an easier street gives it back");
+    }
+
+    #[test]
+    fn what_a_step_brought_on_a_rainy_night_is_forgotten_on_a_dry_morning() {
+        let (mut r, mut lowered, all) = (started(), Vec::new(), steps());
+        r.set_situation(Situation {
+            weather: Weather::Rain,
+            night: true,
+            ..Default::default()
+        });
+        let rainy_night = |_: usize, l: &[Step]| if l.is_empty() { 21.0 } else { 48.0 };
+        let moves = drive(&mut r, &mut lowered, &all, 200, rainy_night);
+        assert_eq!(moves, [Move::Lower]);
+        r.set_situation(Situation::default());
+        let moves = drive(&mut r, &mut lowered, &all, 200, |_, _| 60.0);
+        assert_eq!(moves, [Move::Raise]);
+        assert!(lowered.is_empty(), "{lowered:?}");
     }
 
     #[test]
