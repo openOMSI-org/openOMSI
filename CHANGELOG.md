@@ -676,7 +676,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The server's launcher starts it again when the map's loader breaks off**, goes on showing the
   log after a line in another encoding, and does not leave the server running when it is closed.
 - **Frost and snow on the panes**: the frost glowed white in the dark (#4965); it is now as dark as
-  the night around it, and the defroster clears the snow too, in Vanilla and Enhanced.
+  the night around it and white by day, and the defroster clears the snow too, in Vanilla and
+  Enhanced.
 - **Multiplayer: all of another player's passengers are seen**: past about twenty getting in at
   once the host threw away what they look like, and they stayed invisible to everybody else; so
   did anybody whose description was lost on the way.
