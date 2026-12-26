@@ -6,7 +6,7 @@ use std::time::Instant;
 
 pub const HISTORY: usize = 240;
 pub const RECENT: usize = 30;
-const REFRESH_S: f32 = 0.25;
+const REFRESH_S: f32 = 0.5;
 const CPU_S: f32 = 0.5;
 const STUTTER_S: f32 = 0.05;
 const STUTTER_RATIO: f32 = 2.5;

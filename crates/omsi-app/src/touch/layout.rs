@@ -780,6 +780,20 @@ impl App {
 }
 
 impl super::Touch {
+    /// How wide the pedals, the doors and the gears are along the right edge (0: none shown).
+    pub(crate) fn right_side(&self) -> f32 {
+        let (w, top) = (self.size.0, self.top_gap.map_or(0.0, |g| g[2]));
+        if !self.enabled || !self.driving || self.panel {
+            return 0.0;
+        }
+        let pedals = [self.throttle_r, self.brake_r, self.clutch_r];
+        let left = (self.buttons.iter().map(|b| b.rect))
+            .chain(pedals.into_iter().filter(|r| r.w > 0.0))
+            .filter(|r| r.x > w * 0.5 && r.y >= top)
+            .fold(w, |x, r| x.min(r.x));
+        w - left
+    }
+
     /// The wheel and the pedals away under the open cab panel: not drawn, so not touched
     /// either, and what they held let go.
     pub(super) fn put_driving_away(&mut self) {

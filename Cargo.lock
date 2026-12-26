@@ -3594,6 +3594,7 @@ dependencies = [
  "omsi-content",
  "omsi-geometry",
  "omsi-guard",
+ "omsi-hud",
  "omsi-input",
  "omsi-lan",
  "omsi-launcher-api",
@@ -3793,6 +3794,17 @@ dependencies = [
  "omsi-htmlengine",
  "omsi-sim",
  "omsi-texture",
+]
+
+[[package]]
+name = "omsi-hud"
+version = "0.1.0"
+dependencies = [
+ "ab_glyph",
+ "hashbrown 0.17.2",
+ "omsi-render",
+ "omsi-texture",
+ "omsi-ui",
 ]
 
 [[package]]

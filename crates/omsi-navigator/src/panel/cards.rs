@@ -38,13 +38,7 @@ impl Navigator {
     /// Top left: the next turn, or the street the bus is on. Returns how wide it is.
     fn draw_turn_card(&mut self, ui: &mut Painter, map: Rect, pad: f32, s: f32) -> f32 {
         if let Some((dir, angle, dist, street)) = self.next_turn.clone() {
-            let icon = match dir {
-                2 => "u_turn_left",
-                -1 if angle < 60.0 => "turn_slight_left",
-                1 if angle < 60.0 => "turn_slight_right",
-                -1 => "turn_left",
-                _ => "turn_right",
-            };
+            let icon = turn_icon(dir, angle);
             let t = omsi_ui::units::Units::now().distance(dist);
             let max_w = map.w * 0.64;
             let tw = self.fonts.width(&t, 19.0 * s, Weight::Bold);
@@ -324,7 +318,7 @@ impl Navigator {
     }
 
     /// The second row of the next stop's card: how far and when, or what is in the way, and its colour.
-    fn stop_note(&self, st: &NavStop, wd: &Words, pal: &Palette) -> (String, Color) {
+    pub(super) fn stop_note(&self, st: &NavStop, wd: &Words, pal: &Palette) -> (String, Color) {
         let note = if self.route.note > 0.0 {
             Some((wd.recalculated.to_string(), ON_TIME))
         } else if self.route.joined
@@ -430,18 +424,7 @@ impl Navigator {
     ) {
         let units = omsi_ui::units::Units::now();
         let (speed, unit) = units.speed(f.speed_kmh.abs());
-        let limit = net.and_then(|n| {
-            let lane = if self.route.on_route {
-                self.route.lanes.get(self.route.progress).copied()
-            } else {
-                None
-            };
-            let generation = f.traffic.map_or(0, |t| t.lanes_generation);
-            let lane = lane.or_else(|| self.lane_here(f.bus, generation, n))?;
-            let v = n.lanes.get(lane)?.speed_limit_kmh;
-            (v > 1.0 && v < 200.0).then_some(v)
-        });
-        self.speed_limit = limit;
+        let limit = self.find_speed_limit(f, net);
         let r = 20.0 * s;
         let c = Vec2::new(card.x + r + 2.0 * s, card.y - r - 7.0 * s);
         let over = limit.is_some_and(|l| f.speed_kmh.abs() > l + 3.0);
@@ -478,31 +461,51 @@ impl Navigator {
         );
         if let Some(v) = limit {
             let lc = Vec2::new(c.x + r * 2.0 + 2.0 * s, c.y);
-            let lr = 15.0 * s;
-            if let Some(sign) = self
-                .atlas
-                .color_icon("speed_limit_sign", (lr * 2.0).round() as u32)
-            {
-                ui.sprite(
-                    sign,
-                    lc - Vec2::splat(lr),
-                    Vec2::splat(lr * 2.0),
-                    Color::WHITE,
-                );
-            }
-            let t = format!("{:.0}", units.speed_limit(v));
-            let px = if t.len() > 2 { 9.5 } else { 12.0 } * s;
-            ui.text(
-                &mut self.atlas,
-                &self.fonts,
-                &t,
-                px,
-                Weight::Black,
-                Vec2::new(lc.x, lc.y + self.fonts.cap_height(px, Weight::Black) * 0.5),
-                Align::Center,
-                Color::rgba(15, 15, 15, 1.0),
+            self.draw_limit_sign(ui, lc, 15.0 * s, v);
+        }
+    }
+
+    pub(super) fn draw_limit_sign(&mut self, ui: &mut Painter, lc: Vec2, lr: f32, v: f32) {
+        if let Some(sign) = self
+            .atlas
+            .color_icon("speed_limit_sign", (lr * 2.0).round() as u32)
+        {
+            ui.sprite(
+                sign,
+                lc - Vec2::splat(lr),
+                Vec2::splat(lr * 2.0),
+                Color::WHITE,
             );
         }
+        let t = format!("{:.0}", omsi_ui::units::Units::now().speed_limit(v));
+        let px = if t.len() > 2 { 0.633 } else { 0.8 } * lr;
+        ui.text(
+            &mut self.atlas,
+            &self.fonts,
+            &t,
+            px,
+            Weight::Black,
+            Vec2::new(lc.x, lc.y + self.fonts.cap_height(px, Weight::Black) * 0.5),
+            Align::Center,
+            Color::rgba(15, 15, 15, 1.0),
+        );
+    }
+
+    /// The limit of the road the bus is on, kept for the information bar.
+    pub(super) fn find_speed_limit(&mut self, f: &NavFrame, net: Option<&Network>) -> Option<f32> {
+        let limit = net.and_then(|n| {
+            let lane = if self.route.on_route {
+                self.route.lanes.get(self.route.progress).copied()
+            } else {
+                None
+            };
+            let generation = f.traffic.map_or(0, |t| t.lanes_generation);
+            let lane = lane.or_else(|| self.lane_here(f.bus, generation, n))?;
+            let v = n.lanes.get(lane)?.speed_limit_kmh;
+            (v > 1.0 && v < 200.0).then_some(v)
+        });
+        self.speed_limit = limit;
+        limit
     }
 
     /// The next stops with their planned and expected times, under the map.
@@ -610,8 +613,18 @@ impl Navigator {
     }
 }
 
+pub(super) fn turn_icon(dir: i32, angle: f32) -> &'static str {
+    match dir {
+        2 => "u_turn_left",
+        -1 if angle < 60.0 => "turn_slight_left",
+        1 if angle < 60.0 => "turn_slight_right",
+        -1 => "turn_left",
+        _ => "turn_right",
+    }
+}
+
 /// How late the bus is (`d`, seconds), and its colour.
-fn delay_text(d: f64, wd: &Words) -> (String, Color) {
+pub(super) fn delay_text(d: f64, wd: &Words) -> (String, Color) {
     if d > 59.0 {
         (
             format!("+{}:{:02}", (d / 60.0) as i32, (d % 60.0) as i32),
@@ -628,7 +641,7 @@ fn delay_text(d: f64, wd: &Words) -> (String, Color) {
 }
 
 /// A line through a stop's name `w` wide from `x`, at the middle of `r` (a stop closed today).
-fn strike(ui: &mut Painter, x: f32, w: f32, r: Rect, s: f32, c: Color) {
+pub(super) fn strike(ui: &mut Painter, x: f32, w: f32, r: Rect, s: f32, c: Color) {
     ui.rect(
         Rect::new(
             x,

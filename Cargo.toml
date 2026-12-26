@@ -35,6 +35,7 @@ members = [
     "crates/omsi-settings-ui",
     "crates/omsi-multiplayer-ui",
     "crates/omsi-trip-ui",
+    "crates/omsi-hud",
     "crates/omsi-launcher-core",
     "crates/omsi-launcher-api",
     "crates/omsi-launcher-model",

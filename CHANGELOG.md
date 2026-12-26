@@ -8,6 +8,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
+  the next stops and the texts on the navigator are now small see-through panels of thin glass. They
+  step back while you drive, and the stop list keeps only the next stop until the bus comes near it.
+  *Settings → General → Information on screen → Style of the on-screen panels* brings the former look
+  back with *Classic*, and *Information bar content* chooses between *Simple* and *Detailed*.
+- **Put the panels where you want them** (computers): *Settings → General → Information on screen →
+  Arrange the on-screen panels* lets the mouse move the information bar, the next stops, the frame
+  rate and the navigator anywhere, and change their size. Backspace puts everything back.
+- **The performance panel costs less**: with every panel shown, its *Detailed* view takes less than
+  half the processor time it took. Its figures now change twice a second.
 - **Daylight comes into the bus through its windows** (Enhanced): seats, floor and ceiling are lit
   by the window beside them instead of evenly everywhere, so the saloon has depth and patches of sun
   stand out. At night the saloon's lamps also light what faces away from them, and seat backs are no
@@ -576,6 +586,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Phones and tablets: the menu is easier to read**: the information bar, the frame rate, the
+  performance panel and the stop list no longer show through the pause menu's title and buttons. The
+  stop list no longer flickers between two sizes, and it leaves the doors, gears and pedals free.
 - **Headlights that light the road, without pulsing**, in *Vanilla*, *Vanilla+* and the light mode:
   the pool in front of your bus no longer swells and fades every ten metres of a straight road, and
   buses with the lamp at their very front (Mercedes C2, Volvo 7900, MAN Lion's City) no longer have

@@ -702,6 +702,22 @@ fn redraw_rate_holds_steady_at_its_edges() {
 }
 
 #[test]
+fn the_map_is_drawn_half_as_often_while_the_bus_stands() {
+    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    let mut at = |fps: f32, every: u32, kmh: f32| {
+        (n.frame_dt, n.draw_every) = (1.0 / fps, every);
+        n.redraw_every(kmh)
+    };
+    assert_eq!((at(60.0, 1, 0.0), at(60.0, 1, 20.0)), (2, 1));
+    assert_eq!((at(144.0, 2, 0.0), at(144.0, 2, -5.0)), (4, 2));
+    assert_eq!(
+        at(30.0, 1, 0.0),
+        1,
+        "never under about 30 pictures a second"
+    );
+}
+
+#[test]
 fn the_map_zooms_in_for_a_turn_and_out_on_the_straight() {
     assert_eq!(zoom_target(0.0, None, 0.0), 150.0);
     assert_eq!(zoom_target(80.0, None, 0.0), 320.0);
@@ -888,8 +904,15 @@ fn a_frame_panel_s_map_stays_inside_the_navigator() {
         0.0
     );
     // (no frame panel: the navigator lays itself out as ever)
-    let n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left");
     assert_eq!((n.frame_panel, n.framed, n.frame_card), (None, None, None));
+    let shown = |n: &mut Navigator, framed| {
+        n.framed = framed;
+        n.shows_texts()
+    };
+    let map = Rect::new(0.0, 0.0, 360.0, 240.0);
+    assert!(shown(&mut n, None) && shown(&mut n, Some(Some((map, true)))));
+    assert!(!shown(&mut n, Some(Some((map, false)))) && !shown(&mut n, Some(None)));
 }
 
 #[test]
