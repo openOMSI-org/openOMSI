@@ -495,6 +495,7 @@ struct SettingsPage: View {
             SettingSelect(label: "Passenger animations", key: "passenger_animation", options: [("original", "Original OMSI"), ("enhanced", "Natural (procedural)")])
             SettingSelect(label: "Character models", key: "character_models", options: [("original", "Original"), ("improved", "High quality (improved)"), ("mixed", "Mixed (original and high quality)")], help: "High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 250 MB).")
             SettingToggle(label: "Passengers pay the exact fare", key: "exact_fare", fallback: false)
+            SettingSelect(label: "Payment", key: "pax_payment", options: [("pack", "As the ticket pack says"), ("cash", "Cash only"), ("both", "Cash and card"), ("card", "Card only")], help: "What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due", fallback: "pack")
             SettingToggle(label: "Passengers get up near their stop", key: "pax_stand_near_stop", help: "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way")
             SettingToggle(label: "Passengers react to bad driving", key: "pax_bad_driving", fallback: true)
             SettingToggle(label: "Passenger connections between lines", key: "passenger_connections", help: "Optional onward trips in single player only; disabled in multiplayer")

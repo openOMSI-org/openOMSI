@@ -1598,7 +1598,8 @@ x0..x1 (x1 exclusive).
   chattiness, complaint probability), `[voicepath]`, and `[ticket]`/`[ticket_2]` blocks: name,
   English name, max stations, minimum age, maximum age, price, display string. `[ticket_2]`
   adds a day-ticket flag and a probability. openOMSI's own `[payment]` (one line: `cash`, `both`
-  or `card`) says what the driver takes; without it cash. OMSI 2 passes over it.
+  or `card`) says what the driver takes; without it cash. OMSI 2 passes over it. For a card no
+  money changes hands, so neither `ev_ticketsale_givemoney` nor `ev_ticketsale_takemoney` runs.
 - Item lists (`.cti`): `[item] name variable texture` and `[setvar] name value`.
 
 ### Situations (.osn)
