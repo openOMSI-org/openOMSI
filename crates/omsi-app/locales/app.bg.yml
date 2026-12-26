@@ -2090,3 +2090,4 @@
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Няма достатъчно свободно място за OMSI 2. Освободете още поне {size}, преди да копирате."
 "No track near that point": "Няма релси близо до тази точка"
 "Under {n} fps: lighter graphics for this drive, your settings stay saved": "Под {n} кадъра/с: по-лека графика за това пътуване, настройките ви остават запазени"
+"Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 / 4 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start. FSR 4 looks better, FSR 3 is faster": "Стандартният Catmull-Rom или AMD FSR 1 се прилагат веднага; NVIDIA DLSS или AMD FSR 3 / 4 заместват изглаждането и мащаба на изобразяване, с DirectX 12 или Vulkan, от следващото стартиране. FSR 4 изглежда по-добре, FSR 3 е по-бърз"
