@@ -46,7 +46,11 @@ fn steady_cap(
     if top <= rect[1] {
         return cap;
     }
-    cap.min(fit_cap(used, [rect[0], top, rect[2], top + rect[3] - rect[1]], room))
+    cap.min(fit_cap(
+        used,
+        [rect[0], top, rect[2], top + rect[3] - rect[1]],
+        room,
+    ))
 }
 
 fn grip_pixels(n: u32, s: f32, c: [u8; 4]) -> Vec<u8> {
@@ -402,6 +406,9 @@ mod tests {
             sizes.push(used);
         }
         assert!((sizes[1] - 0.64).abs() < 1e-3, "{sizes:?}");
-        assert!(sizes[1..].iter().all(|s| (s - sizes[1]).abs() < 1e-4), "{sizes:?}");
+        assert!(
+            sizes[1..].iter().all(|s| (s - sizes[1]).abs() < 1e-4),
+            "{sizes:?}"
+        );
     }
 }
