@@ -65,7 +65,6 @@ impl List {
         let tr = omsi_ui::tr;
         let found = self.found();
         let pages = found.len().div_ceil(ROWS).max(1);
-        let page = self.page.min(pages - 1);
         let mut c = vec![
             title(&tr(if self.files.is_empty() {
                 "Choose from the depot file"
@@ -80,12 +79,12 @@ impl List {
         c.extend(
             found
                 .iter()
-                .skip(page * ROWS)
+                .skip(self.page * ROWS)
                 .take(ROWS)
                 .map(|(i, t)| grow_row(vec![button(&format!("row {i}"), t, None)])),
         );
         if pages > 1 {
-            c.push(note(&format!("{} / {pages}", page + 1), pal));
+            c.push(note(&format!("{} / {pages}", self.page + 1), pal));
             c.push(grow_row(vec![
                 button("prev", &tr("Previous"), Some("chevron_left")),
                 button("next", &tr("Next"), Some("chevron_right")),
@@ -132,17 +131,14 @@ pub(super) fn click(app: &mut crate::App, id: &str) -> bool {
         "back" => form.list = None,
         "prev" | "next" => {
             if let Some(l) = form.list.as_mut() {
-                let last = l.found().len().div_ceil(ROWS).max(1) - 1;
-                l.page = match id {
-                    "next" => (l.page + 1).min(last),
-                    _ => l.page.saturating_sub(1),
-                };
+                // (round from the last page to the first)
+                let pages = l.found().len().div_ceil(ROWS).max(1);
+                l.page = (l.page + if id == "next" { 1 } else { pages - 1 }) % pages;
             }
         }
         // (Enter in the search: the first one found)
         "find" => {
-            let first = form.list.as_ref().and_then(|l| Some(l.found().first()?.0));
-            if let Some(i) = first {
+            if let Some(i) = form.list.as_ref().and_then(|l| Some(l.found().first()?.0)) {
                 take_row(form, hof.as_deref(), i);
             }
         }
