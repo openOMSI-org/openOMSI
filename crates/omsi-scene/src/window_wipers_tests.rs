@@ -664,7 +664,7 @@ fn wetness_mask_uploads_only_changed_rows() {
     wet[SIZE * 15 + 9] = 1.0;
     assert_eq!(
         update_wetness_pixels(&mut pixels, &points, &wet, 0.5, &mut local),
-        Some([0, 12, SIZE as u32, 4]),
+        Some([0, 11, SIZE as u32, 6]),
     );
     assert!(local);
     assert!(pixels.chunks_exact(4).all(|p| p[0] == 7 && p[1] == 9));
@@ -689,6 +689,24 @@ fn wetness_mask_uploads_only_changed_rows() {
         None,
         "nothing changed since"
     );
+}
+
+#[test]
+fn the_wiped_fields_edge_has_no_steps() {
+    // the lower half of the mask is off the pane and must not bleed in
+    let spans: Vec<(u16, u16, u16)> = (0..SIZE / 2).map(|y| (y as u16, 0, SIZE as u16)).collect();
+    let mut wet = vec![9.0; SIZE * SIZE];
+    for y in 0..SIZE / 2 {
+        for x in 0..SIZE {
+            wet[y * SIZE + x] = if x < 40 + y / 8 { 0.0 } else { 1.0 };
+        }
+    }
+    let soft = soften(&spans, &wet);
+    for y in 0..SIZE / 2 {
+        let row = &soft[y * SIZE..(y + 1) * SIZE];
+        assert_eq!((row[20], row[100]), (0.0, 1.0));
+        assert!(row.windows(2).all(|w| (w[1] - w[0]).abs() <= 0.5));
+    }
 }
 
 #[test]
