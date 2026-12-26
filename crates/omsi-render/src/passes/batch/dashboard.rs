@@ -5,6 +5,7 @@ use super::*;
 /// A pane whose mesh is larger than this (its radius in metres) is a window: it stays in the
 /// small picture, at the window's size it would cost as much as the rest of the bus.
 const WINDOW: f32 = 2.0;
+const PERSON: f32 = 1.5;
 
 #[derive(Default)]
 pub(crate) struct Sharp {
@@ -39,9 +40,11 @@ impl Inside {
         for &v in visible {
             let inst = &scene.instances[v.0];
             let (centre, radius) = Renderer::bounding_sphere(scene, inst);
-            if inst.origin == bus.0
-                || point_in_vehicle_box(scene.render_origin + centre.as_dvec3(), bus)
-            {
+            // (the size and the phase leave out a piece of road the bus stands on)
+            let person = radius < PERSON
+                && effective_render_phase(inst) as usize >= RenderPhase::Normal as usize
+                && point_in_vehicle_box(scene.render_origin + centre.as_dvec3(), bus);
+            if inst.origin == bus.0 || person {
                 let away = (centre - f.cam_rel).length();
                 inside.parts.push(v);
                 for (_, _, slot) in &scene.meshes[inst.mesh].ranges {

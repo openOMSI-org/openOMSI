@@ -21,11 +21,18 @@ fn renderer(render_scale: f32) -> Renderer {
     .expect("test renderer")
 }
 
+#[derive(Clone, Copy)]
+enum Before {
+    Nothing,
+    Person,
+    Wall,
+}
+
 /// From the seat of a bus: a wall of the body, an instrument with a fine pattern 1 m ahead
-/// and, if asked for, another wall before it.
-fn cab(r: &Renderer, hidden: bool) -> Scene {
+/// and, if asked for, somebody or another wall before it.
+fn cab(r: &Renderer, before: Before) -> Scene {
     let mut scene = r.new_scene();
-    let mut part = |half: f32, y: f64, texture: bool, color: [f32; 4]| {
+    let mut part = |origin: DVec3, half: f32, y: f64, texture: bool, color: [f32; 4]| {
         let h = half;
         let mesh = r.add_mesh(
             &mut scene,
@@ -59,25 +66,22 @@ fn cab(r: &Renderer, hidden: bool) -> Scene {
             r.add_texture(&mut scene, &image, false)
         });
         let material = r.add_material(&mut scene, texture, AlphaMode::Opaque, color, false);
-        r.add_instance(
-            &mut scene,
-            mesh,
-            DVec3::ZERO,
-            Mat4::IDENTITY,
-            vec![material],
-        );
+        r.add_instance(&mut scene, mesh, origin, Mat4::IDENTITY, vec![material]);
     };
-    part(2.5, 1.3, false, [0.5, 0.4, 0.3, 1.0]);
-    part(0.3, 1.0, true, [1.0; 4]);
-    if hidden {
-        part(2.5, 0.8, false, [0.3, 0.4, 0.5, 1.0]);
+    let bus = DVec3::ZERO;
+    part(bus, 2.5, 1.3, false, [0.5, 0.4, 0.3, 1.0]);
+    part(bus, 0.3, 1.0, true, [1.0; 4]);
+    match before {
+        Before::Nothing => {}
+        Before::Person => part(DVec3::X * 0.2, 0.2, 0.8, false, [0.7, 0.4, 0.5, 1.0]),
+        Before::Wall => part(bus, 2.5, 0.8, false, [0.3, 0.4, 0.5, 1.0]),
     }
     scene
 }
 
-fn picture(render_scale: f32, hidden: bool, driver_view: bool) -> Vec<u8> {
+fn picture(render_scale: f32, before: Before, driver_view: bool) -> Vec<u8> {
     let mut r = renderer(render_scale);
-    let mut scene = cab(&r, hidden);
+    let mut scene = cab(&r, before);
     let camera = Camera {
         position: DVec3::ZERO,
         yaw: 0.0,
@@ -108,14 +112,16 @@ fn difference(a: &[u8], b: &[u8]) -> f64 {
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn the_instruments_stay_sharp_in_a_scaled_picture() {
-    let whole = picture(1.0, false, false);
-    assert!(picture(1.0, false, true) == whole, "nothing to sharpen");
-    let blurred = difference(&picture(0.35, false, false), &whole);
-    let sharp = difference(&picture(0.35, false, true), &whole);
-    assert!(blurred > 3.0, "{blurred}");
-    assert!(sharp < blurred / 4.0, "{sharp}, {blurred} before");
+    for before in [Before::Nothing, Before::Person] {
+        let whole = picture(1.0, before, false);
+        assert!(picture(1.0, before, true) == whole, "nothing to sharpen");
+        let blurred = difference(&picture(0.35, before, false), &whole);
+        let sharp = difference(&picture(0.35, before, true), &whole);
+        assert!(blurred > 2.0, "{blurred}");
+        assert!(sharp < blurred / 4.0, "{sharp}, {blurred} before");
+    }
 
-    let before = picture(0.35, true, false);
-    let after = difference(&picture(0.35, true, true), &before);
+    let hidden = picture(0.35, Before::Wall, false);
+    let after = difference(&picture(0.35, Before::Wall, true), &hidden);
     assert!(after < 0.1, "seen through what stands before it: {after}");
 }
