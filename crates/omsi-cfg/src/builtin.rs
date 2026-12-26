@@ -26,29 +26,18 @@ pub fn content_root() -> Option<PathBuf> {
     .clone()
 }
 
-/// Write the files into `dir`; one that is there as it should be is left alone. Files this
-/// version wrote before are only checked by their size, not read again at every start.
+/// Write the files into `dir`; one that is there as it should be is left alone. Every byte is
+/// compared at every start, so a damaged file of the right size is put right too.
 fn write_to(dir: &Path) -> std::io::Result<()> {
-    let stamp = dir.join("version");
-    let known = std::fs::read_to_string(&stamp).is_ok_and(|s| s == env!("BUILTIN_HASH"));
     for (rel, bytes) in FILES {
         let path = dir.join(rel);
-        let same = if known {
-            std::fs::metadata(&path).is_ok_and(|m| m.len() == bytes.len() as u64)
-        } else {
-            std::fs::read(&path).is_ok_and(|b| b == *bytes)
-        };
-        if same {
+        if std::fs::read(&path).is_ok_and(|b| b == *bytes) {
             continue;
         }
         if let Some(d) = path.parent() {
             std::fs::create_dir_all(d)?;
         }
         std::fs::write(&path, bytes)?;
-    }
-    if !known {
-        std::fs::create_dir_all(dir)?;
-        std::fs::write(&stamp, env!("BUILTIN_HASH"))?;
     }
     Ok(())
 }
@@ -69,9 +58,8 @@ mod tests {
         std::fs::write(&cfg, "cut short").unwrap();
         write_to(&dir).unwrap();
         assert_eq!(std::fs::read(&cfg).unwrap(), whole);
-        // another version's files of the same size are put right as well
+        // damage that keeps the length is seen as well
         std::fs::write(&cfg, vec![b'x'; whole.len()]).unwrap();
-        std::fs::write(dir.join("version"), "older").unwrap();
         write_to(&dir).unwrap();
         assert_eq!(std::fs::read(&cfg).unwrap(), whole);
         std::fs::remove_dir_all(&dir).ok();

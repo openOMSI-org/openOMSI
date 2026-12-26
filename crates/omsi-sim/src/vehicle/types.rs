@@ -240,14 +240,6 @@ pub struct PaintScheme {
     pub set_vars: Vec<(String, f32)>,
 }
 
-impl PaintScheme {
-    /// openOMSI's own test bus livery: for the player and for a depot list that names it. The
-    /// random traffic of a map set in 1989 does not wear it.
-    pub fn only_when_named(&self) -> bool {
-        omsi_cfg::builtin::content_root().is_some_and(|root| self.dir.starts_with(root))
-    }
-}
-
 /// Collect the `[item]` groups of every `.cti` file in `dir`. Consecutive items with the same
 /// name form one scheme; `[setvar]` lines belong to the item before them. The folder is read
 /// in every content root (a repaint installed as a mod lies in the content folder's copy of
@@ -878,50 +870,6 @@ impl VehicleType {
                 Some(model.unwrap_or(r) - sag)
             })
             .collect()
-    }
-
-    /// The paint schemes a bus of the traffic draws from.
-    pub fn traffic_schemes(&self) -> Vec<usize> {
-        (0..self.paint_schemes.len())
-            .filter(|i| !self.paint_schemes[*i].only_when_named())
-            .collect()
-    }
-
-    /// Texture substitutions of a paint scheme: default `[CTCTexture]` file (lower case) →
-    /// replacement file, plus the folder to search first.
-    pub fn scheme_substitutions(
-        &self,
-        scheme: usize,
-        find_texture: fn(&str, &[&Path]) -> Option<PathBuf>,
-    ) -> (HashMap<String, String>, Option<PathBuf>) {
-        let mut map = HashMap::new();
-        let Some(s) = self.paint_schemes.get(scheme) else {
-            return (map, None);
-        };
-        for (ctc_name, file) in &s.textures {
-            // The picture is the scheme folder's, named in full; one the folder has not
-            // is looked for where the model's own textures are. Only what the `.cti` names
-            // comes from the scheme folder: the folder is no search path for the rest of
-            // the model's textures - with it first in line, a same-named file left there
-            // for another scheme (the IK-103's yellow `sedista-diffuse.bmp` beside the grey
-            // bars schemes) painted the details of every scheme of the folder.
-            let value = match find_texture(file, &[s.dir.as_path()]) {
-                Some(full) => full.to_string_lossy().into_owned(),
-                None => file.clone(),
-            };
-            for (name, default) in &self.model.ctc_textures {
-                if name.eq_ignore_ascii_case(ctc_name) {
-                    map.insert(default.to_ascii_lowercase(), value.clone());
-                }
-            }
-            // a slot written as a file's name is that texture itself: a wheel, a seat, the
-            // dots of a display, which the model gives no `[CTCTexture]`
-            if ctc_name.contains('.') {
-                map.entry(ctc_name.trim().to_ascii_lowercase())
-                    .or_insert(value);
-            }
-        }
-        (map, Some(s.dir.clone()))
     }
 
     /// The texture swaps of the model's own look (no paint scheme chosen): none for the

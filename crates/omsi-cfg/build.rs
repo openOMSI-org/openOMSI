@@ -1,6 +1,5 @@
 //! Lists the files under `src/builtin` for `builtin.rs`: (place under the content root, bytes).
 
-use std::hash::{Hash, Hasher};
 use std::path::Path;
 
 fn walk(dir: &Path, root: &Path, out: &mut Vec<String>) {
@@ -21,11 +20,6 @@ fn main() {
     let mut files = Vec::new();
     walk(&root, &root, &mut files);
     files.sort();
-    let mut hash = std::hash::DefaultHasher::new();
-    for f in &files {
-        (f, std::fs::read(root.join(f)).unwrap()).hash(&mut hash);
-    }
-    println!("cargo:rustc-env=BUILTIN_HASH={:016x}", hash.finish());
     let list: String = files
         .iter()
         .map(|f| {
