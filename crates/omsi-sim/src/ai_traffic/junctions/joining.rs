@@ -109,6 +109,24 @@ impl TrafficSim {
             && First::new(&self.cars[i], room).leaves_room((theirs, speed.max(ROAD_SPEED)), JOINING)
     }
 
+    /// Car `i`, `room` m before the joint on lane `l`, gives way to lane `m` and can still
+    /// stop: does it get there about when a vehicle at `speed` on that lane does, or before
+    /// it? That one arrives in `t_j` s, the car is through in `t_clear` s. (Behind one that
+    /// is there well before it, it just goes on: `merging_lead`.)
+    pub(super) fn runs_in_front(
+        &self,
+        (i, l, room): (usize, usize, f32),
+        m: usize,
+        (speed, t_j, t_clear): (f32, f32, f32),
+    ) -> bool {
+        let st = &self.cars[i].state;
+        self.joins(l, m)
+            && self.net.must_yield(l, m)
+            && stops_before(st.speed, room)
+            && t_j > time_to(room, st.speed, st.accel) - 1.0
+            && (speed > JOIN_SPEED || t_j < t_clear + 1.0)
+    }
+
     /// Car `i`, `room` m before the joint on lane `l`: does car `j` (`theirs` m before it on
     /// lane `m`), which has decided to go, go in so far ahead that this one simply follows?
     pub(super) fn follows_in(
@@ -302,10 +320,12 @@ mod tests {
                     );
                 }
             }
-            assert!(
-                ahead_of_a_bus(400.0, remote).is_some(),
-                "a bus far off holds nobody up (remote: {remote})"
-            );
+            for behind in [200.0, 400.0] {
+                assert!(
+                    ahead_of_a_bus(behind, remote).is_some(),
+                    "a bus {behind} m behind holds nobody up (remote: {remote})"
+                );
+            }
         }
     }
 

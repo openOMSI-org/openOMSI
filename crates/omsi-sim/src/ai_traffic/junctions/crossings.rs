@@ -541,6 +541,15 @@ impl TrafficSim {
             if verdict == Verdict::Ruled && mt.c.merge && !u.prio && ahead() {
                 continue;
             }
+            // (one on a long slip road went in before it looked at who comes along the road)
+            let runs_in = verdict == Verdict::Free
+                && ap.jn.inside
+                && !ap.prio
+                && mt.c.merge
+                && t_j < f32::MAX
+                && self.runs_in_front((ap.i, l, mt.my_room), m, (u.speed, t_j, t_clear))
+                && !ahead();
+            let verdict = if runs_in { Verdict::Hard } else { verdict };
             // (in the way, or only having the right of way)
             let by_rule = match verdict {
                 Verdict::Free => continue,
