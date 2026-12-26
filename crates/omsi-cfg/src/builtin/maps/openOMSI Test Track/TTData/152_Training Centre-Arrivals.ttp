@@ -14,28 +14,28 @@ Arrivals
 .........................
 
 [station_typ2]
-8825
+9035
 
 [station_typ2]
-8826
+9036
 
 [station_typ2]
-8828
+9038
 
 [station_typ2]
-8829
+9039
 
 [station_typ2]
-8830
+9040
 
 [station_typ2]
-8831
+9041
 
 [station_typ2]
-8834
+9044
 
 [station_typ2]
-8832
+9042
 
 
 .........................
@@ -44,4 +44,4 @@ Arrivals
 
 [profile]
 standard
-12.000
+11.000
