@@ -7247,6 +7247,8 @@ _version: 2
   en: "Tomorrow.io response has no weather values"
 "The graphics card cannot keep up: {what} for this drive":
   en: "The graphics card cannot keep up: {what} for this drive"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved":
+  en: "Under {n} fps: lighter graphics for this drive, your settings stay saved"
 "frame generation off":
   en: "frame generation off"
 "shadows off":

@@ -2140,6 +2140,7 @@
 "invalid Tomorrow.io JSON": "JSON Tomorrow.io tidak valid"
 "Tomorrow.io response has no weather values": "Respons Tomorrow.io tidak berisi data cuaca"
 "The graphics card cannot keep up: {what} for this drive": "Kartu grafis tidak sanggup: {what} untuk perjalanan ini"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "Di bawah {n} fps: grafis lebih ringan untuk perjalanan ini, pengaturan Anda tetap tersimpan"
 "frame generation off": "pembuatan frame mati"
 "shadows off": "bayangan mati"
 "ambient occlusion (SSAO) off": "ambient occlusion (SSAO) mati"

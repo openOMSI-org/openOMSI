@@ -2140,6 +2140,7 @@
 "invalid Tomorrow.io JSON": "JSON của Tomorrow.io không hợp lệ"
 "Tomorrow.io response has no weather values": "Phản hồi của Tomorrow.io không có giá trị thời tiết"
 "The graphics card cannot keep up: {what} for this drive": "Card đồ họa không theo kịp: {what} cho lần lái này"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "Dưới {n} fps: đồ họa nhẹ hơn cho lần lái này, cài đặt của bạn vẫn được lưu"
 "frame generation off": "tắt tạo khung hình"
 "shadows off": "tắt bóng đổ"
 "ambient occlusion (SSAO) off": "tắt che khuất môi trường (SSAO)"

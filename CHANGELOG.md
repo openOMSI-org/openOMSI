@@ -14,6 +14,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   have driven already do not see it; *Setup → Start the setup assistant* opens it at any time.
 - **The OMSI 2 folder is easier to choose** on Windows, Linux and Android: the folder around it (a
   Steam library's `common`) or one inside it (`maps`) is understood too.
+- **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
+  also for everybody who played before. When a drive falls under it, the game lowers the costly
+  graphics for that drive, says so, and raises them again when there is room. It keeps only what
+  made the game faster: where the processor is the limit, the picture ends as you saved it. Your
+  settings, keys, wheels and graphics stay as they are; a game that keeps 30 fps draws as before. If
+  you had chosen *Off*, choose it once more to keep it. With *Lighten the picture when the card is
+  slow* off, nothing is lowered.
 - **Passengers knock on the door**: somebody who wants to get on and stands at the shut door of your
   bus knocks after 2 to 5 seconds, and at once when you pull away without them. How soon goes by the
   map's ticket pack (`whinge_prop`); it is silent there with 0, or with *Passenger voices* set to
@@ -137,12 +144,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   light that does not flash). Without either, or when no car can get there, the accident is
   cleared as before. In LAN play every player sees the car the host sends.
 - **Minimum frame rate**: *Settings → Graphics → Display → Minimum frame rate* (Off, 30, 45, 50
-  or 60 fps; Off by default, and then nothing changes). Under the rate you chose, the game lowers
+  or 60 fps; 30 on computers, Off on phones). Under that rate, the game lowers
   the costly graphics one step at a time while you drive - mirrors drawn less often, fewer light
   shadows, cloud shadows, fog, light glow, street light, ambient occlusion, cloud and rain quality,
   then the render scale - and raises them again, last step first, once the frame rate has had room
-  for three readings in a row (a step that the next reading takes back waits twice as long, up to
-  two minutes, so it does not flicker). Your saved settings are never changed; the next start
+  for three readings in a row (a step that the next readings take back waits twice as long, up to
+  two minutes, so it does not flicker). Up to three steps are tried together: unless they bring 5 %
+  more frames they go back, and stay so until the weather or the light changes. When the game waits
+  for the processor and not for the graphics card, only the mirrors are lowered. Your saved settings are never changed; the next start
   begins from them, and a setting you change in the menu starts the steps over from it. It
   pauses while *Optimise for my PC* measures.
 - **An articulated bus's rear section is a rigid body of its own**: it runs on its own wheels,

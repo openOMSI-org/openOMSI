@@ -3583,6 +3583,7 @@
 "invalid Tomorrow.io JSON": "Tomorrow.io 的 JSON 无效"
 "Tomorrow.io response has no weather values": "Tomorrow.io 的响应中没有天气数据"
 "The graphics card cannot keep up: {what} for this drive": "显卡跟不上：本次驾驶{what}"
+"Under {n} fps: lighter graphics for this drive, your settings stay saved": "低于 {n} fps：本次驾驶使用较轻的画面，您的设置仍保持保存"
 "frame generation off": "关闭帧生成"
 "shadows off": "关闭阴影"
 "ambient occlusion (SSAO) off": "关闭环境光遮蔽 (SSAO)"
