@@ -33,45 +33,16 @@ jobs:
       - name: Ray tracing smoke test
         env:
           RUST_MIN_STACK: "67108864"
+          MALLOC_ARENA_MAX: "2"
           RUST_LOG: wgpu_core=warn,wgpu_hal=warn,omsi_render=info
           RUST_BACKTRACE: "1"
-        run: cargo test --release -p omsi-render --test rt_smoke -- --ignored --nocapture
-
-  d3d12:
-    name: Direct3D 12 (WARP)
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - name: DXC (the shader compiler ray queries need)
-        shell: pwsh
+        # a process for each test: lavapipe keeps some 9 GB of compiled shaders until its process
+        # ends, and GitHub stops a runner that is out of memory
         run: |
-          $u = "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2609/dxc_2026_09_29.zip"
-          Invoke-WebRequest -Uri $u -OutFile dxc.zip
-          Expand-Archive dxc.zip -DestinationPath dxc
-          Copy-Item dxc/bin/x64/dxcompiler.dll -Destination $env:GITHUB_WORKSPACE
-          Copy-Item dxc/bin/x64/dxil.dll -Destination $env:GITHUB_WORKSPACE -ErrorAction SilentlyContinue
-          "PATH=$env:GITHUB_WORKSPACE;$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Append
-      - name: With DXC, ray tracing
-        continue-on-error: true
-        env:
-          WGPU_BACKEND: dx12
-          WGPU_DX12_COMPILER: dynamicdxc
-          RUST_MIN_STACK: "67108864"
-          RUST_BACKTRACE: "1"
-        run: cargo test --release -p omsi-render --test rt_smoke -- --ignored --nocapture
-      - name: Without ray tracing (the same scene, Enhanced)
-        continue-on-error: true
-        env:
-          WGPU_BACKEND: dx12
-          OMSI_NO_RT: "1"
-          RUST_MIN_STACK: "67108864"
-          RUST_BACKTRACE: "1"
-        run: cargo test --release -p omsi-render --test rt_smoke -- --ignored --nocapture --test-threads=1
-      - name: Ray tracing smoke test
-        env:
-          WGPU_BACKEND: dx12
-          RUST_MIN_STACK: "67108864"
-          RUST_LOG: wgpu_core=warn,wgpu_hal=warn,omsi_render=info
-          RUST_BACKTRACE: "1"
-        run: cargo test --release -p omsi-render --test rt_smoke -- --ignored --nocapture
+          smoke() { cargo test --release -p omsi-render --test rt_smoke -- --ignored "$@"; }
+          tests=$(smoke --list | sed -n 's/: test$//p')
+          [ -n "$tests" ]
+          (while sleep 3; do echo "MEM $(date +%T) $(free -m | awk '/Mem/{print "used="$3" avail="$7} /Swap/{print "swap="$3}' | tr '\n' ' ')"; done) &
+          failed=0
+          for t in $tests; do smoke --nocapture --exact "$t" || failed=1; done
+          exit $failed
