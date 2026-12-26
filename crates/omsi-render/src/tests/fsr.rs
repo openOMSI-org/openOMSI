@@ -1129,7 +1129,8 @@ fn runs_as_asked_and_settles(backends: wgpu::Backends, upscaler: TemporalUpscale
     }
     let what = format!("{upscaler:?} on {backends:?}, {}", r.adapter_name);
     assert!(r.temporal.is_some() && !r.temporal_failed, "{what}: off");
-    let runs_fsr4 = omsi_cfg::upscaler_files::fsr4_candidate(0x1002, &r.adapter_name);
+    let adapter = r.device.adapter_info();
+    let runs_fsr4 = omsi_cfg::upscaler_files::fsr4_candidate(adapter.vendor, &adapter.name);
     let expected = match upscaler {
         TemporalUpscaler::Fsr4 if runs_fsr4 => "FSR 4",
         _ => "FSR 3",
@@ -1153,6 +1154,31 @@ fn runs_as_asked_and_settles(backends: wgpu::Backends, upscaler: TemporalUpscale
         settled < 0.75 * stretched,
         "{what}: {settled} against {stretched}"
     );
+    // Change the internal resolution in both directions without rebuilding the renderer.
+    assert!(r.can_adjust_fsr());
+    for quality in [
+        TemporalQuality::Quality,
+        TemporalQuality::Balanced,
+        TemporalQuality::Performance,
+        TemporalQuality::Quality,
+    ] {
+        r.options.temporal.as_mut().unwrap().quality = quality;
+        for _ in 0..4 {
+            r.render_window(&mut scene, &view, w, h, &camera(), &lighting);
+        }
+        let size = crate::temporal::fallback_render_size(quality, (w, h));
+        assert_eq!(
+            r.last_fsr_frame(),
+            Some((expected, size)),
+            "{what} {quality:?}"
+        );
+        let pixels = r.temporal_picture(w, h).unwrap().unwrap();
+        assert_eq!(pixels.len(), (w * h * 4) as usize);
+        assert!(
+            pixels.chunks_exact(4).any(|p| p[0] > p[1]),
+            "missing rails at {quality:?}"
+        );
+    }
 }
 
 #[cfg(windows)]

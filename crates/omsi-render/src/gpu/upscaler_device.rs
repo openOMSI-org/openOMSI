@@ -4,15 +4,6 @@
 use crate::RenderOptions;
 use crate::temporal::{Temporal, TemporalUpscaler};
 use std::ffi::CStr;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-
-/// Whether the Vulkan device was made with what FSR 4 needs: chosen during a drive, it waits for
-/// the next start.
-static VULKAN_FOR_FSR4: AtomicBool = AtomicBool::new(false);
-
-pub(crate) fn runs_fsr4(device: &wgpu::Device) -> bool {
-    device.adapter_info().backend != wgpu::Backend::Vulkan || VULKAN_FOR_FSR4.load(Relaxed)
-}
 
 pub(super) fn usable(asked: Option<Temporal>, info: &wgpu::AdapterInfo) -> Option<Temporal> {
     let t = asked?;
@@ -70,7 +61,6 @@ pub(super) fn vulkan_extensions(
         .filter(|w| have.iter().any(|h| h.as_c_str() == *w))
         .collect();
     log::info!("FSR 4 on Vulkan: the device is made with {wanted:?}");
-    VULKAN_FOR_FSR4.store(true, Relaxed);
     (temporal, Some(wanted))
 }
 
@@ -129,7 +119,6 @@ fn dlss_vulkan(
 pub(super) fn without_extensions(options: RenderOptions, e: &anyhow::Error) -> RenderOptions {
     if let Some(t) = options.temporal.filter(|t| t.upscaler.is_fsr()) {
         log::warn!("FSR 4 is off, FSR 3 takes its place: {e:#}");
-        VULKAN_FOR_FSR4.store(false, Relaxed);
         return RenderOptions {
             temporal: Some(Temporal {
                 upscaler: TemporalUpscaler::Fsr3,

@@ -190,6 +190,8 @@ pub struct Renderer {
     temporal: Option<TemporalState>,
     temporal_failed: bool,
     temporal_window: bool,
+    /// Belongs to the opened device, even when its pipelines are rebuilt for another upscaler.
+    vulkan_for_fsr4: bool,
     /// Strength of the glow around nightmap-lit surfaces, from `Settings::nightmap_glow`. The
     /// renderer keeps it separately from the lighting so a view that is not the player's own
     /// (a mirror, a photo, an off-screen picture) can leave it out.

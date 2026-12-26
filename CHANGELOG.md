@@ -13,6 +13,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   Vulkan. FSR 4 looks better, FSR 3 is faster. The frame rate's corner names the one that runs. On
   these cards *AMD FSR 3* could already start FSR 4 without saying so; it is now always FSR 3, so
   choose *AMD FSR 4* to keep that picture.
+- **FSR 3 and 4 can adapt to the minimum frame rate.** When the graphics card falls behind,
+  the game tries *Balanced* and then *Performance* during the drive and raises quality again
+  when there is room. Your saved settings stay as they are, and with frame generation on the quality stays put.
+- **FSR on Vulkan by itself on Radeon cards.** With FSR 3 or 4 on and *Graphics API* on
+  *Automatic*, a Radeon card draws on Vulkan, as it does without an upscaler, unless frame
+  generation is on or Vulkan failed before.
 - **Set up my game chooses upscaling too**: with *AMD FSR 3* (Windows) or *Apple MetalFX* (Mac) it
   proposes the upscaler at *Quality* when that lets your computer hold a higher preset, for example
   High instead of Medium, or ray tracing with *Beautiful*. A computer that already holds High without

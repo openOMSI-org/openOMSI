@@ -209,6 +209,21 @@ pub fn quality_word(s: &str) -> &'static str {
     }
 }
 
+/// Leave Auto to the game's Radeon selection and lost-device check when both backends
+/// have FSR. Frame generation uses the DirectX 12 swap chain.
+pub fn startup_api(chosen: &str, upscaler: &str, generation: bool, dir: &Path) -> &'static str {
+    if !generation
+        && matches!(upscaler, "fsr3" | "fsr4")
+        && (chosen.trim().is_empty() || chosen.trim().eq_ignore_ascii_case("auto"))
+        && missing(dir, upscaler, Api::Dx12).is_empty()
+        && missing(dir, upscaler, Api::Vulkan).is_empty()
+    {
+        "auto"
+    } else {
+        first_api(chosen, upscaler, dir)
+    }
+}
+
 /// The graphics interface to ask for first with DLSS or FSR: Vulkan where that is the choice
 /// and the upscaler's DLLs for it are in `dir`, else DirectX 12.
 pub fn first_api(chosen: &str, upscaler: &str, dir: &Path) -> &'static str {
@@ -408,7 +423,17 @@ mod tests {
         }
         assert_eq!(offered(&dir, true, false, true), ["fsr4", "fsr3"]);
         assert!(offered(&dir, false, false, true).is_empty(), "Windows only");
-        assert_eq!(first_api("auto", "fsr4", &dir), "dx12");
+        assert_eq!(startup_api("auto", "fsr4", false, &dir), "dx12");
+        for file in FSR_VULKAN {
+            std::fs::write(dir.join(file), []).unwrap();
+        }
+        for word in ["fsr3", "fsr4"] {
+            assert_eq!(startup_api(" Auto ", word, false, &dir), "auto");
+            assert_eq!(startup_api("auto", word, true, &dir), "dx12");
+            assert_eq!(startup_api("vulkan", word, false, &dir), "vulkan");
+            assert_eq!(startup_api("dx12", word, false, &dir), "dx12");
+        }
+        assert_eq!(startup_api("auto", "dlss", false, &dir), "dx12");
         assert_eq!(label("fsr4"), "AMD FSR 4 (experimental)");
         let _ = std::fs::remove_dir_all(&dir);
         for name in [

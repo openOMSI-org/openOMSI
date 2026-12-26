@@ -227,7 +227,7 @@ impl Renderer {
         device_selection::select_array_path(&adapter, &limits, &info);
         log_adapter_capabilities(&adapter, &info);
         log_opening_device(&info, required_features, &limits);
-        let desc = wgpu::DeviceDescriptor {
+        let mut desc = wgpu::DeviceDescriptor {
             label: Some("omsi"),
             required_features,
             required_limits: limits,
@@ -256,6 +256,9 @@ impl Renderer {
                 Ok(made) => Some(made),
                 Err(e) => {
                     options = upscaler_device::without_extensions(options, &e);
+                    // The plain device for FSR 3 needs no cooperative matrices either.
+                    desc.required_features
+                        .remove(wgpu::Features::EXPERIMENTAL_COOPERATIVE_MATRIX);
                     None
                 }
             }
@@ -737,6 +740,10 @@ impl Opened {
         // process a shared one asked another's)
         if let Ok(r) = made.as_mut() {
             r.adapter = Some(adapter.clone());
+            r.vulkan_for_fsr4 = info.backend == wgpu::Backend::Vulkan
+                && options
+                    .temporal
+                    .is_some_and(|t| t.upscaler == crate::TemporalUpscaler::Fsr4);
         }
         // A driver whose shader compiler fails on a pipeline answers "out of memory" or an
         // unknown error, and wgpu takes that as the device lost: on phones (Adreno, Mali)
@@ -1224,6 +1231,7 @@ impl Renderer {
             temporal: None,
             temporal_failed: false,
             temporal_window: false,
+            vulkan_for_fsr4: false,
             nightmap_glow: 0.0,
             temporal_kept: None,
             upscaler_retry: None,

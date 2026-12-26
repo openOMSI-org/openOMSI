@@ -105,10 +105,8 @@ fn an_upscaler_gains_what_was_measured() {
     let gain = |c: &Computer| of(c, true) / of(c, false);
     let integrated = gain(&computer(0.2, 110_000.0, "integrated", 0));
     assert!((1.2..1.4).contains(&integrated), "{integrated}");
-    let mut card = computer(3.0, 110_000.0, "discrete", 16_000);
-    assert!((1.0..1.15).contains(&gain(&card)), "{}", gain(&card));
-    card.gpu = Some("AMD Radeon RX 580 Series".into());
-    assert!(gain(&card) < 1.0);
+    let card = gain(&computer(3.0, 110_000.0, "discrete", 16_000));
+    assert!((1.0..1.15).contains(&card), "{card}");
 }
 
 #[test]

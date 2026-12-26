@@ -28,7 +28,7 @@ pub(super) fn learn(computer: &mut Computer, drives: &[Session], phone: bool) {
             };
             let mpix = f64::from(d.width) * f64::from(d.height) * scale * scale / 1e6;
             let work = rung.gpu_work(mpix, upscaled.then(|| computer.upscaling()));
-            gpu.push(work * fps / 1e3 / computer.street_share(phone, upscaled));
+            gpu.push(work * fps / 1e3 / computer.street_share(phone));
         } else if day.gpu_bound <= 0.3 {
             cpu.push(HEAVY_MAP * rung.cpu * fps / 1e3);
         }

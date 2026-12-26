@@ -353,6 +353,21 @@ cannot run, FSR 3 takes its place. The frame rate's corner names the one that ru
 gives its exact version (`FSR upscaling: 4.1.2 for 2560x1440`). A newer FSR 4 in AMD's driver is
 used by itself. FSR 3 stays FSR 3 on every card.
 
+With both FSR backends installed, **Automatic** follows the usual Radeon choice of
+[graphics API](#graphics-api). Frame generation needs DirectX 12.
+
+For a 60 fps target, start with *Quality*, set **Minimum frame rate** to 60 and leave
+**Lighten the picture when the card is slow** on. If the graphics card falls behind while
+driving, the game tries *Balanced* and then *Performance*. At *Balanced* it can try
+*Performance* directly. It measures the gain and restores quality when there is room.
+Only the 3D scene changes size. The HUD stays at the window resolution and the saved
+preset stays as chosen.
+
+These FSR steps are skipped with frame generation, a fixed-scale override or a CPU
+bottleneck. *Native* and *Ultra performance* remain manual choices. For a fixed FSR
+quality, turn off **Minimum frame rate**. A busy simulation can limit the frame rate
+even at the lowest resolution.
+
 The Windows x64 package includes AMD's four FidelityFX SDK 2.4.0 DLLs, which AMD's licence lists
 as MIT-licensed. FSR 3 is offered on any vendor's card where the runtime supports it.
 
@@ -361,8 +376,8 @@ as MIT-licensed. FSR 3 is offered on any vendor's card where the runtime support
 openOMSI's own source, DLSS and FSR integration included, is AGPLv3. NVIDIA's and AMD's
 binaries keep their own licences; installing NVIDIA's DLLs yourself gives you only the rights
 NVIDIA grants. Details: [Upscaler licensing](UPSCALER_THIRD_PARTY_LICENSING.md)
-and [NVIDIA DLL license scope](NVIDIA_DLL_LICENSE_SCOPE.md). DLSS and FSR 3 still need testing
-on more graphics cards; see [Testing DLSS and FSR 3](UPSCALING_TESTS.md).
+and [NVIDIA DLL license scope](NVIDIA_DLL_LICENSE_SCOPE.md). For the hardware test plan, see
+[Testing DLSS and FSR 3 and 4](UPSCALING_TESTS.md).
 
 ### Apple MetalFX
 

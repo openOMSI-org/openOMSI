@@ -110,6 +110,15 @@ pub(crate) struct TemporalState {
     hudless_frame: Option<u64>,
 }
 
+impl TemporalState {
+    pub(crate) fn uses_mask(&self) -> bool {
+        match (&self.runtime, &self.targets) {
+            (Runtime::Fsr(r), Some(t)) => r.uses_reactive(t.output, t.render),
+            _ => true,
+        }
+    }
+}
+
 pub(crate) struct TemporalFrame {
     vp: Mat4,
     vp_prev_here: Mat4,
@@ -328,7 +337,8 @@ impl Renderer {
             return false;
         };
         let fsr4 = asked.upscaler == TemporalUpscaler::Fsr4
-            && crate::gpu::upscaler_device::runs_fsr4(&self.device);
+            && (self.vulkan_for_fsr4
+                || self.device.adapter_info().backend != wgpu::Backend::Vulkan);
         if asked.upscaler == TemporalUpscaler::Fsr4 && !fsr4 {
             log::info!("FSR 4 on Vulkan starts with the game: FSR 3 until then");
         }
@@ -381,6 +391,20 @@ impl Renderer {
                 false
             }
         }
+    }
+
+    /// Only a live FSR context can follow the minimum frame rate. A frame generator may
+    /// still be reading the old depth and motion textures on another queue.
+    pub fn can_adjust_fsr(&self) -> bool {
+        self.frame_generation.is_none() && self.last_fsr_frame().is_some()
+    }
+
+    /// The provider and actual input size of the last FSR frame for benchmark samples.
+    pub fn last_fsr_frame(&self) -> Option<(&'static str, (u32, u32))> {
+        if self.temporal_failed {
+            return None;
+        }
+        Some((self.fsr_label()?, self.temporal.as_ref()?.prev?.render))
     }
 
     /// The FSR that runs, which the card and its driver decide.
@@ -487,12 +511,22 @@ impl Renderer {
             TEMPORAL_MASK_FORMAT,
             targets,
         );
-        let output_tex = tex(
-            "temporal output",
-            output,
-            TEMPORAL_OUTPUT_FORMAT,
-            targets | wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC,
-        );
+        // Quality changes resize only the scene. The full-resolution storage texture is
+        // still the right size and all writes to it are ordered on the same queue.
+        let output_tex = self
+            .temporal
+            .as_ref()
+            .and_then(|d| d.targets.as_ref())
+            .filter(|t| t.output == output)
+            .map(|t| t.output_tex.clone())
+            .unwrap_or_else(|| {
+                tex(
+                    "temporal output",
+                    output,
+                    TEMPORAL_OUTPUT_FORMAT,
+                    targets | wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC,
+                )
+            });
         let color_view = color.create_view(&wgpu::TextureViewDescriptor {
             format: Some(self.format),
             ..Default::default()
@@ -696,7 +730,11 @@ impl Renderer {
             color_attachments: &[
                 keep(&t.color_view),
                 keep(&t.motion_view),
-                keep(&t.mask_view),
+                if d.uses_mask() {
+                    keep(&t.mask_view)
+                } else {
+                    None
+                },
             ],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: &ao.depth_view,

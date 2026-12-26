@@ -156,6 +156,13 @@ struct QueryProviderVersion {
 }
 
 #[repr(C)]
+struct QueryResourceRequirements {
+    header: Header,
+    required: u64,
+    optional: u64,
+}
+
+#[repr(C)]
 struct VkDeviceContext {
     device: vk::Device,
     physical_device: vk::PhysicalDevice,
@@ -206,6 +213,7 @@ const _: () = {
     assert!(std::mem::size_of::<OverrideVersion>() == 24);
     assert!(std::mem::size_of::<QueryVersions>() == 56);
     assert!(std::mem::size_of::<QueryProviderVersion>() == 32);
+    assert!(std::mem::size_of::<QueryResourceRequirements>() == 32);
     assert!(std::mem::size_of::<CreateUpscale>() == 48);
     assert!(std::mem::size_of::<DispatchUpscale>() == 432);
     assert!(std::mem::offset_of!(DispatchUpscale, output) == 312);
@@ -219,9 +227,12 @@ const OVERRIDE_VERSION: u64 = 5;
 const QUERY_PROVIDER_VERSION: u64 = 6;
 const CREATE_UPSCALE: u64 = 0x0001_0000;
 const DISPATCH_UPSCALE: u64 = 0x0001_0001;
+const QUERY_RESOURCE_REQUIREMENTS: u64 = 0x0001_000a;
+const INPUT_REACTIVE_MASK: u64 = 1 << 4;
 const CREATE_UPSCALE_VERSION: u64 = 0x0001_000b;
 const UPSCALER_VERSION: u32 = (4 << 22) | (1 << 12) | 2;
 const UPSCALE_DEPTH_INVERTED: u32 = 1 << 3;
+const UPSCALE_DYNAMIC_RESOLUTION: u32 = 1 << 6;
 const UPSCALE_NON_LINEAR_COLORSPACE: u32 = 1 << 8;
 const FORMAT_UNKNOWN: u32 = 0;
 const FORMAT_R16G16_FLOAT: u32 = 18;
@@ -441,8 +452,16 @@ pub(super) fn resource(t: &wgpu::Texture, state: u32) -> Result<Resource> {
 struct UpscaleContext {
     context: Box<FfxContext>,
     display: (u32, u32),
-    _create: Box<(CreateUpscale, CreateVersion, OverrideVersion)>,
+    reactive: bool,
+    create: Box<(CreateUpscale, CreateVersion, OverrideVersion)>,
     _backend: BackendDesc,
+}
+
+impl UpscaleContext {
+    fn fits(&self, display: (u32, u32), render: (u32, u32)) -> bool {
+        let max = self.create.0.max_render_size;
+        self.display == display && render.0 <= max.width && render.1 <= max.height
+    }
 }
 
 enum BackendDesc {
@@ -521,6 +540,13 @@ impl Upscaler {
         self.label
     }
 
+    /// Until the actual provider is known, draw the mask for a possible FSR 3 fallback.
+    pub(crate) fn uses_reactive(&self, display: (u32, u32), render: (u32, u32)) -> bool {
+        self.context
+            .as_ref()
+            .is_none_or(|c| !c.fits(display, render) || c.reactive)
+    }
+
     /// The versions AMD's runtime has for this device, newest first.
     fn versions(&self) -> Result<Vec<(u64, String)>> {
         let api = api(self.backend.gpu())?;
@@ -595,9 +621,13 @@ impl Upscaler {
         })
     }
 
-    fn context_for(&mut self, display: (u32, u32)) -> Result<*mut FfxContext> {
+    fn context_for(&mut self, display: (u32, u32), render: (u32, u32)) -> Result<*mut FfxContext> {
         let api = api(self.backend.gpu())?;
-        if self.context.as_ref().is_some_and(|c| c.display != display) {
+        if self
+            .context
+            .as_ref()
+            .is_some_and(|c| !c.fits(display, render))
+        {
             self.backend.wait();
             if let Some(mut c) = self.context.take() {
                 unsafe { (api.destroy_context)(&mut *c.context, std::ptr::null()) };
@@ -611,8 +641,15 @@ impl Upscaler {
             let mut create = Box::new((
                 CreateUpscale {
                     header: Header::new(CREATE_UPSCALE),
-                    flags: UPSCALE_DEPTH_INVERTED | UPSCALE_NON_LINEAR_COLORSPACE,
-                    max_render_size: size,
+                    flags: UPSCALE_DEPTH_INVERTED
+                        | UPSCALE_NON_LINEAR_COLORSPACE
+                        | UPSCALE_DYNAMIC_RESOLUTION,
+                    // A lower preset can reuse the context. Reserve only the highest input
+                    // resolution seen for this window, even at 4K.
+                    max_render_size: Dimensions {
+                        width: render.0,
+                        height: render.1,
+                    },
                     max_upscale_size: size,
                     message: std::ptr::null(),
                 },
@@ -673,10 +710,26 @@ impl Upscaler {
             if self.newest && self.label == Some("FSR 3") {
                 log::warn!("FSR 4 does not run on this card and driver: FSR 3 takes its place");
             }
+            // Query once per context. Keep the mask for older providers, failures and
+            // providers which consume it even as an optional input.
+            let mut resources = QueryResourceRequirements {
+                header: Header::new(QUERY_RESOURCE_REQUIREMENTS),
+                required: 0,
+                optional: 0,
+            };
+            let reactive = self.label != Some("FSR 4")
+                || unsafe { (api.query)(&mut *context, &mut resources.header) } != 0
+                || (resources.required | resources.optional) & INPUT_REACTIVE_MASK != 0;
+            log::info!(
+                "FSR upscaling: reactive mask {reactive}, input up to {}x{}",
+                render.0,
+                render.1
+            );
             self.context = Some(UpscaleContext {
                 context,
+                reactive,
                 display,
-                _create: create,
+                create,
                 _backend: backend,
             });
         }
@@ -691,7 +744,7 @@ impl Upscaler {
     ) -> Result<()> {
         let gpu = self.backend.gpu();
         let api = api(gpu)?;
-        let context = self.context_for(inputs.output_size)?;
+        let context = self.context_for(inputs.output_size, inputs.render_size)?;
         let mut color = resource_on(gpu, inputs.color, STATE_RENDER_TARGET)?;
         color.description.format = match inputs.color.format().remove_srgb_suffix() {
             wgpu::TextureFormat::Bgra8Unorm => FORMAT_B8G8R8A8_UNORM,
@@ -700,7 +753,11 @@ impl Upscaler {
         };
         let depth = resource_on(gpu, inputs.depth, STATE_DEPTH_ATTACHMENT)?;
         let motion_vectors = resource_on(gpu, inputs.motion, STATE_RENDER_TARGET)?;
-        let reactive = resource_on(gpu, inputs.mask, STATE_RENDER_TARGET)?;
+        let reactive = if self.uses_reactive(inputs.output_size, inputs.render_size) {
+            resource_on(gpu, inputs.mask, STATE_RENDER_TARGET)?
+        } else {
+            Resource::NONE
+        };
         let output = resource_on(gpu, inputs.output, STATE_RENDER_TARGET)?;
         let dispatch = |command_list: *mut c_void| {
             let desc = DispatchUpscale {

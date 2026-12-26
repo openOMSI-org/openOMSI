@@ -428,6 +428,9 @@ mod fidelityfx {
 
     impl Upscaler {
         pub(crate) fn wait(&mut self) {}
+        pub(crate) fn uses_reactive(&self, _: (u32, u32), _: (u32, u32)) -> bool {
+            true
+        }
         pub(crate) fn newest(&self) -> bool {
             false
         }

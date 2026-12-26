@@ -140,9 +140,6 @@ const UPSCALED_SHARE: f64 = 4.0 / 9.0;
 /// Integrated Radeon with FSR 3; then RX 7900 XT with FSR 3 and Apple M3 with MetalFX.
 const UPSCALING_INTEGRATED: f64 = 1.5;
 const UPSCALING: f64 = 2.7;
-/// With an upscaler the game starts on DirectX 12, where a Radeon card draws slower than on the
-/// Vulkan it has without one.
-const RADEON_ON_DX12: f64 = 0.8;
 
 impl Rung {
     /// `upscaling`: the upscaler's work for a million pixels, where one is on.
@@ -214,18 +211,16 @@ impl Computer {
     }
 
     /// Tile-based chips draw the probe's plain layers faster than they draw a street.
-    pub(super) fn street_share(&self, phone: bool, upscaled: bool) -> f64 {
+    pub(super) fn street_share(&self, phone: bool) -> f64 {
         if phone || self.named("Apple") {
             0.65
-        } else if upscaled && self.named("Radeon") && !self.integrated() {
-            RADEON_ON_DX12
         } else {
             1.0
         }
     }
 
     pub(super) fn fps(&self, rung: &Rung, phone: bool, upscaled: bool) -> f64 {
-        let speed = self.gpu_speed() * self.street_share(phone, upscaled);
+        let speed = self.gpu_speed() * self.street_share(phone);
         let upscaling = upscaled.then(|| self.upscaling());
         let gpu = rung.gpu_work(self.mpix(phone), upscaling) / speed;
         1e3 / gpu.max(self.cpu_ms(rung))
