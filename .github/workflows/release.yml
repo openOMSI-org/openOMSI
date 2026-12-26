@@ -181,7 +181,9 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           tags="refs/tags/v$(tr -d ' \r\n' < VERSION).*"
-          git fetch -q --depth 1 --filter=tree:0 origin "$tags:$tags"
+          # (the first builds of a new VERSION have no tag yet, and git fetch fails then)
+          found=$(git ls-remote origin "$tags")
+          [ -z "$found" ] || git fetch -q --depth 1 --filter=tree:0 origin "$tags:$tags"
           version=$(sh scripts/version.sh)
           echo "OPENOMSI_VERSION=$version-pr$PR" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
