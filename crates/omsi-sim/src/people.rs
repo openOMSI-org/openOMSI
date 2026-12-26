@@ -134,8 +134,8 @@ mod tip_up;
 pub use access::AccessPhase;
 #[rustfmt::skip]
 pub mod money;
-pub mod card_payment;
 pub mod aisle_room;
+pub mod card_payment;
 mod floor_room;
 pub mod make_room;
 mod near_stop;
