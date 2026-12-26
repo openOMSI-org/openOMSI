@@ -8799,8 +8799,8 @@ _version: 2
   en: "Frame generation"
 "Shows a generated frame between every two drawn ones: smoother motion for a little more input lag. Needs Apple MetalFX upscaling and works best from 30 drawn frames a second; with V-sync the game draws half the display's rate":
   en: "Shows a generated frame between every two drawn ones: smoother motion for a little more input lag. Needs Apple MetalFX upscaling and works best from 30 drawn frames a second; with V-sync the game draws half the display's rate"
-"Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start":
-  en: "Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start"
+"Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 / 4 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start. FSR 4 looks better, FSR 3 is faster":
+  en: "Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 / 4 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start. FSR 4 looks better, FSR 3 is faster"
 "Standard Catmull-Rom or AMD FSR 1 change at once; Apple MetalFX takes the place of the anti-aliasing and the render scale, from the next start":
   en: "Standard Catmull-Rom or AMD FSR 1 change at once; Apple MetalFX takes the place of the anti-aliasing and the render scale, from the next start"
 "Putting the poles on the wire":
@@ -10208,3 +10208,15 @@ _version: 2
   en: "The copy takes about {size}, more with add-ons."
 "Not enough free space for OMSI 2. Free up at least {size} more before you copy it.":
   en: "Not enough free space for OMSI 2. Free up at least {size} more before you copy it."
+"Choose another folder":
+  en: "Choose another folder"
+"Or drop the folder onto this window.":
+  en: "Or drop the folder onto this window."
+"I do not have OMSI 2 yet":
+  en: "I do not have OMSI 2 yet"
+"It is sold on Steam. Install it, then come back here: it is found by itself.":
+  en: "It is sold on Steam. Install it, then come back here: it is found by itself."
+"See the launcher first":
+  en: "See the launcher first"
+"Start the setup assistant":
+  en: "Start the setup assistant"

@@ -1045,8 +1045,7 @@ impl Renderer {
             vol_fog,
             vol_fog2,
             precip_ext: crate::precip::precip_ext(lighting),
-            // (free)
-            glass_ext: [0.0; 4],
+            glass_ext: self.mirror_glass(lighting, st.input.sun_dir, log_exposure),
             // x the share of the sun's light through the clouds that still comes as a beam and
             // casts a shadow (enhanced/01_brdf_shadow.wgsl `sun_scattered` takes the rest as a
             // shadowless light from the sky): a thickening stratus deck and a veil of high cloud
@@ -1085,6 +1084,11 @@ impl Renderer {
     }
 }
 
+/// How far the sun is down, 0 while it is up and 1 in the night: `night_brightness` counts so much.
+pub(crate) fn after_sunset(sun_dir: Vec3) -> f32 {
+    ((0.052 - sun_dir.normalize_or_zero().z) / 0.157).clamp(0.0, 1.0)
+}
+
 /// What the plain shading multiplies an encoded texture by (envir.cfg's kind of light) to show
 /// a surface of this irradiance as the window's exposure and tone curve show it; right for a
 /// quarter-white surface.
@@ -1104,12 +1108,23 @@ fn plain_light(e: Vec3, pre: f32, contrast: f32) -> Vec3 {
 }
 
 impl Renderer {
+    /// What a mirror's picture was lifted by and its contrast, which its glass takes off again
+    /// (enhanced/03_surface.wgsl `mirror_level`).
+    fn mirror_glass(&self, lighting: &Lighting, sun_dir: Vec3, log_exposure: f32) -> [f32; 4] {
+        let metered = self.tone.exposure_log.as_ref().map_or(0.0, |l| l.ev);
+        let lift = (metered + lighting.night_brightness * after_sunset(sun_dir)).exp2()
+            * lighting.brightness.clamp(0.0, 2.0);
+        let contrast = tone_contrast(log_exposure) * lighting.colour_contrast.clamp(0.5, 1.5);
+        [lift, contrast.max(0.5), 0.0, 0.0]
+    }
+
     /// The sun, the light from above, the ambient light and the fog's colour for a plainly
     /// shaded mirror of an Enhanced picture, from the window's own sky: with envir.cfg's, a
     /// dusk street stood bright and violet in the mirror beside the dark one it is.
     pub(crate) fn mirror_light(&self, lighting: &Lighting) -> Option<[Vec3; 4]> {
-        let (st, log_pre) = (self.sky.sky_state.as_ref()?, self.tone.exposure?);
-        let (pre, contrast) = (log_pre.exp(), tone_contrast(log_pre));
+        let st = self.sky.sky_state.as_ref()?;
+        let [lift, contrast, ..] = self.tone.enh_last.glass_ext;
+        let pre = self.tone.exposure?.exp() * lift;
         // (a quarter of a lit street's level: the ground between the lamps, whose light the
         // plain shading draws too weak for this exposure)
         let lamps = Vec3::splat(0.25 * atmosphere::ARTIFICIAL * st.input.city_glow.clamp(0.0, 1.0));

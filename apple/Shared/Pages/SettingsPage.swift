@@ -724,13 +724,14 @@ enum Choices {
         return names.compactMap(\.string).compactMap { name in
             switch name {
             case "metalfx": return (name, "Apple MetalFX (experimental)")
+            case "fsr4": return (name, "AMD FSR 4 (experimental)")
             case "fsr3": return (name, "AMD FSR 3 (experimental)")
             case "dlss": return (name, "NVIDIA DLSS (experimental)")
             default: return nil
             }
         }
     }
-    static let everyTemporal = temporal(.array([.string("metalfx"), .string("fsr3"), .string("dlss")]))
+    static let everyTemporal = temporal(.array([.string("metalfx"), .string("fsr4"), .string("fsr3"), .string("dlss")]))
     static let shadowSize = [("256", "256"), ("512", "512"), ("1024", "1024"), ("2048", "2048"), ("4096", "4096")]
     static let cloudQuality = [("high", "High"), ("low", "Low")]
     static let rainQuality = [("high", "High"), ("medium", "Medium"), ("low", "Low")]
@@ -749,6 +750,7 @@ enum Choices {
         "light_mode": ("Light mode for slower phones", lightMode), "sim_thread": ("Simulation on its own thread", []),
         "graphics": ("Graphics", graphics),
         "upscaler": ("Upscaling", upscaler + everyTemporal),
+        "upscale_quality": ("Upscaling quality", upscaleQuality),
         "anisotropy": ("Anisotropic", anisotropy),
         "light_shadows": ("Light has shadows", lightShadows),
         "street_light": ("Street light", lightMode),

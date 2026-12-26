@@ -84,7 +84,7 @@ struct TemporalPrev {
 
 pub(crate) enum Runtime {
     Dlss(streamline::Runtime),
-    Fsr3(fidelityfx::Upscaler),
+    Fsr(fidelityfx::Upscaler),
     MetalFx(metalfx::Upscaler),
 }
 
@@ -108,6 +108,15 @@ pub(crate) struct TemporalState {
     hudless: Vec<(wgpu::Texture, wgpu::TextureView)>,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     hudless_frame: Option<u64>,
+}
+
+impl TemporalState {
+    pub(crate) fn uses_mask(&self) -> bool {
+        match (&self.runtime, &self.targets) {
+            (Runtime::Fsr(r), Some(t)) => r.uses_reactive(t.output, t.render),
+            _ => true,
+        }
+    }
 }
 
 pub(crate) struct TemporalFrame {
@@ -249,7 +258,7 @@ impl Renderer {
         let mut d = self.temporal.take()?;
         match &mut d.runtime {
             Runtime::Dlss(r) => r.wait(),
-            Runtime::Fsr3(r) => r.wait(),
+            Runtime::Fsr(r) => r.wait(),
             Runtime::MetalFx(r) => r.wait(),
         }
         Some(d.runtime)
@@ -327,15 +336,21 @@ impl Renderer {
         else {
             return false;
         };
+        let fsr4 = asked.upscaler == TemporalUpscaler::Fsr4
+            && (self.vulkan_for_fsr4
+                || self.device.adapter_info().backend != wgpu::Backend::Vulkan);
+        if asked.upscaler == TemporalUpscaler::Fsr4 && !fsr4 {
+            log::info!("FSR 4 on Vulkan starts with the game: FSR 3 until then");
+        }
         let loaded = match (asked.upscaler, self.temporal_kept.take()) {
             (TemporalUpscaler::Dlss, Some(r @ Runtime::Dlss(_)))
-            | (TemporalUpscaler::Fsr3, Some(r @ Runtime::Fsr3(_)))
             | (TemporalUpscaler::MetalFx, Some(r @ Runtime::MetalFx(_))) => Ok(r),
+            (u, Some(Runtime::Fsr(r))) if u.is_fsr() && r.newest() == fsr4 => Ok(Runtime::Fsr(r)),
             (TemporalUpscaler::Dlss, _) => {
                 streamline::Runtime::load(&self.device).map(Runtime::Dlss)
             }
-            (TemporalUpscaler::Fsr3, _) => {
-                fidelityfx::Upscaler::load(&self.device).map(Runtime::Fsr3)
+            (TemporalUpscaler::Fsr3 | TemporalUpscaler::Fsr4, _) => {
+                fidelityfx::Upscaler::load(&self.device, fsr4).map(Runtime::Fsr)
             }
             (TemporalUpscaler::MetalFx, _) => {
                 metalfx::Upscaler::load(&self.device).map(Runtime::MetalFx)
@@ -375,6 +390,28 @@ impl Renderer {
                 self.temporal_failed = true;
                 false
             }
+        }
+    }
+
+    /// Only a live FSR context can follow the minimum frame rate. A frame generator may
+    /// still be reading the old depth and motion textures on another queue.
+    pub fn can_adjust_fsr(&self) -> bool {
+        self.frame_generation.is_none() && self.last_fsr_frame().is_some()
+    }
+
+    /// The provider and actual input size of the last FSR frame for benchmark samples.
+    pub fn last_fsr_frame(&self) -> Option<(&'static str, (u32, u32))> {
+        if self.temporal_failed {
+            return None;
+        }
+        Some((self.fsr_label()?, self.temporal.as_ref()?.prev?.render))
+    }
+
+    /// The FSR that runs, which the card and its driver decide.
+    pub(crate) fn fsr_label(&self) -> Option<&'static str> {
+        match &self.temporal.as_ref()?.runtime {
+            Runtime::Fsr(r) => r.label(),
+            _ => None,
         }
     }
 
@@ -474,12 +511,22 @@ impl Renderer {
             TEMPORAL_MASK_FORMAT,
             targets,
         );
-        let output_tex = tex(
-            "temporal output",
-            output,
-            TEMPORAL_OUTPUT_FORMAT,
-            targets | wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC,
-        );
+        // Quality changes resize only the scene. The full-resolution storage texture is
+        // still the right size and all writes to it are ordered on the same queue.
+        let output_tex = self
+            .temporal
+            .as_ref()
+            .and_then(|d| d.targets.as_ref())
+            .filter(|t| t.output == output)
+            .map(|t| t.output_tex.clone())
+            .unwrap_or_else(|| {
+                tex(
+                    "temporal output",
+                    output,
+                    TEMPORAL_OUTPUT_FORMAT,
+                    targets | wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC,
+                )
+            });
         let color_view = color.create_view(&wgpu::TextureViewDescriptor {
             format: Some(self.format),
             ..Default::default()
@@ -683,7 +730,11 @@ impl Renderer {
             color_attachments: &[
                 keep(&t.color_view),
                 keep(&t.motion_view),
-                keep(&t.mask_view),
+                if d.uses_mask() {
+                    keep(&t.mask_view)
+                } else {
+                    None
+                },
             ],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: &ao.depth_view,
@@ -774,7 +825,7 @@ impl Renderer {
         let clock = std::time::Instant::now();
         let result = match &mut d.runtime {
             Runtime::Dlss(r) => r.evaluate(&self.queue, quality, &inputs, &constants),
-            Runtime::Fsr3(r) => r.upscale(&self.queue, &inputs, &constants),
+            Runtime::Fsr(r) => r.upscale(&self.queue, &inputs, &constants),
             Runtime::MetalFx(r) => r.upscale(&self.queue, &inputs, &constants),
         };
         let upscaled = clock.elapsed();
@@ -809,7 +860,7 @@ impl Renderer {
         let sharpen = match d.runtime {
             Runtime::Dlss(_) => self.options.dlss_sharpness.clamp(0.0, 1.0),
             Runtime::MetalFx(_) => METALFX_SHARPEN,
-            Runtime::Fsr3(_) => 0.0,
+            Runtime::Fsr(_) => 0.0,
         };
         self.queue.write_buffer(
             &d.blit_buf,

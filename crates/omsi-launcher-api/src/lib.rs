@@ -138,12 +138,20 @@ fn translations(lang: String) -> Answer {
 
 /// The OMSI 2 folder and the game program (Setup).
 fn config_save(root: String, game: String) -> Answer {
-    let chosen = root.trim().to_string();
+    let mut chosen = root.trim().to_string();
     if !chosen.is_empty() {
-        let missing = omsi_cfg::missing_original_essentials(std::path::Path::new(&chosen));
-        if !missing.is_empty() {
+        let given = std::path::Path::new(&chosen);
+        let complete = |p: &std::path::PathBuf| {
+            p.is_dir() && omsi_cfg::missing_original_essentials(p).is_empty()
+        };
+        let Some(found) = omsi_cfg::install_search::root_guesses(given)
+            .into_iter()
+            .find(complete)
+        else {
+            let missing = omsi_cfg::missing_original_essentials(given);
             return Ok(json!({ "saved": false, "chosen": chosen, "missing": missing }));
-        }
+        };
+        chosen = found.to_string_lossy().to_string();
     }
     let mut c = core::load_config();
     c.root = chosen.clone();
@@ -1405,31 +1413,7 @@ pub fn call_bytes(cmd: &str, args: &Value, p: &dyn Platform) -> Result<Vec<u8>, 
 }
 
 #[cfg(test)]
-mod setup_tests {
-    use super::*;
-
-    #[test]
-    fn a_folder_that_is_no_complete_omsi_2_is_not_saved() {
-        let home = std::env::temp_dir().join(format!("openomsi-setup-{}", std::process::id()));
-        let not_omsi = home.join("Downloads");
-        std::fs::create_dir_all(&not_omsi).unwrap();
-        let was = (std::env::var_os("HOME"), std::env::var_os("USERPROFILE"));
-        unsafe { std::env::set_var("HOME", &home) };
-        unsafe { std::env::set_var("USERPROFILE", &home) };
-        let r = config_save(not_omsi.to_string_lossy().to_string(), String::new()).unwrap();
-        let written = home.join(".openomsi").join("launcher.json").exists();
-        for (k, v) in [("HOME", was.0), ("USERPROFILE", was.1)] {
-            match v {
-                Some(v) => unsafe { std::env::set_var(k, v) },
-                None => unsafe { std::env::remove_var(k) },
-            }
-        }
-        assert_eq!(r["saved"], json!(false));
-        assert!(!r["missing"].as_array().unwrap().is_empty());
-        assert!(!written);
-        std::fs::remove_dir_all(&home).ok();
-    }
-}
+mod setup_tests;
 
 #[cfg(test)]
 mod settings_tests {

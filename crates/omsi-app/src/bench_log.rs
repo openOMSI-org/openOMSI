@@ -72,6 +72,8 @@ impl crate::App {
                 "sim_thread": s.sim_thread, "pax_density": s.pax_density,
                 "ai_max_humans": s.ai_max_humans, "max_obj_dist": s.max_obj_dist,
                 "min_obj_size": s.min_obj_size, "upscaler": s.upscaler,
+                "upscale_quality": s.upscale_quality, "frame_generation": s.frame_generation,
+                "min_fps": s.min_fps, "auto_lighten": s.auto_lighten,
             },
             "lan": self.net.lan.is_some(),
         })
@@ -83,6 +85,7 @@ impl crate::App {
             format!("{} ({})", d.type_name, d.path.display())
         });
         Where {
+            fsr: self.renderer.as_ref().and_then(|r| r.last_fsr_frame()),
             map: self.args.map.clone(),
             bus,
             view: self.view.clone(),

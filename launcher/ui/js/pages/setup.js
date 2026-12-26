@@ -95,6 +95,7 @@ export function SetupPage() {
         <div class="row wrap" style="margin-top:14px">
           ${b.content_dir && html`<${Button} small icon="folder" label="Open the content folder" onClick=${() => call('open_path', { path: b.content_dir })} />`}
           <${Button} small icon="folder" label="Open the settings folder" onClick=${() => call('open_path', { path: b.data_dir })} />
+          ${!onPhone && html`<${Button} small icon="route" label="Start the setup assistant" onClick=${() => set({ onboarding: true })} />`}
         </div>
       </${Card}>
     </div>
