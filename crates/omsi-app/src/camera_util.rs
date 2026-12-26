@@ -279,7 +279,7 @@ pub(crate) fn render_mirrors(
     // (no shadow pass of their own: the window's shadow maps are looked up, see
     // `Renderer::plan_shadow_cache`; the mirrors drawn as the Enhanced picture is show them)
     lighting.shadows = (renderer.options.mirror_shadows
-        || (lighting.enhanced && renderer.options.mirror_enhanced))
+        || (lighting.enhanced && !lighting.plain && renderer.options.mirror_enhanced))
         && lighting.shadows;
     // the mirrors in the picture (all of them without a view); none in it, none redrawn (a
     // static camera's screen is somewhere else than the camera: it always takes its turn)

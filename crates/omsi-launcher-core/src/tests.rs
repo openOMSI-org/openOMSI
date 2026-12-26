@@ -1456,6 +1456,7 @@ fn the_added_switches_keep_their_defaults_and_read_as_switches() {
         ("ssao_cheap", false),
         ("share_my_bus", true),
         ("sun_glow", true),
+        ("enhanced_sky", false),
         ("bench_log", false),
     ];
     for (key, on) in defaults {

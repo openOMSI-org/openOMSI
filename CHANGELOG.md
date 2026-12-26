@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The sky of Enhanced in Vanilla+** (off by default): *Settings → Graphics → Enhanced sky* draws the
+  sky, the moving clouds and the sunlight of Enhanced over the Vanilla+ picture, from the next start of
+  the game. The textures and the shading of the world stay those of Vanilla+.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.

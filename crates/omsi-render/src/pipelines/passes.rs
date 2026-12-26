@@ -16,6 +16,8 @@ pub(crate) struct PassKit<'a> {
     pub rain: &'a Precip,
     pub sky: &'a SkyPipelineBase,
     pub msaa: u32,
+    /// The plain pictures' sky (`plain_sky`).
+    pub plain_sky: &'static str,
 }
 
 /// The fragment entry points (and the coronas' blending) of one way of drawing.
@@ -45,6 +47,16 @@ pub(crate) struct Passes {
 /// unused pipelines would invoke the native shader compiler.
 pub(crate) fn leave_out_enhanced(options: &RenderOptions, _adapter_name: &str) -> bool {
     options.preview_only || sixteen_texture_units() || options.no_enhanced
+}
+
+/// The sky.wgsl or sky_enhanced.wgsl entry the plain pictures' dome is drawn with: OMSI 2's own
+/// sky, or the Enhanced one (`RenderOptions::enhanced_sky`) where the device can draw it.
+pub(crate) fn plain_sky(options: &RenderOptions) -> &'static str {
+    if options.enhanced_sky && !leave_out_enhanced(options, "") {
+        "fs_enhanced_plain"
+    } else {
+        "fs_main"
+    }
 }
 
 pub(crate) fn reflections_wanted(options: &RenderOptions) -> bool {
@@ -245,7 +257,7 @@ impl PassKit<'_> {
                 smoke: "fs_smoke",
                 snow: "fs_snow",
                 rain: "fs_rain",
-                sky: "fs_main",
+                sky: self.plain_sky,
             },
             rt_gbuf(),
             &mut jobs,
@@ -271,7 +283,7 @@ impl PassKit<'_> {
                 smoke: "fs_smoke",
                 snow: "fs_snow",
                 rain: "fs_rain",
-                sky: "fs_main",
+                sky: self.plain_sky,
             },
             rt_gbuf(),
             &mut jobs,
@@ -326,6 +338,7 @@ pub(crate) struct OwnedPassKit {
     rain: Precip,
     sky: SkyPipelineBase,
     msaa: u32,
+    plain_sky: &'static str,
 }
 
 impl OwnedPassKit {
@@ -337,6 +350,7 @@ impl OwnedPassKit {
             rain: kit.rain.clone(),
             sky: kit.sky.clone(),
             msaa: kit.msaa,
+            plain_sky: kit.plain_sky,
         }
     }
 
@@ -349,6 +363,7 @@ impl OwnedPassKit {
             rain: &self.rain,
             sky: &self.sky,
             msaa: self.msaa,
+            plain_sky: self.plain_sky,
         }
     }
 
@@ -412,6 +427,22 @@ impl ReflectionPass {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_plain_picture_takes_the_enhanced_sky_only_where_it_is_made() {
+        let of = |enhanced_sky, no_enhanced| {
+            plain_sky(&RenderOptions {
+                enhanced_sky,
+                no_enhanced,
+                ..Default::default()
+            })
+        };
+        assert_eq!(of(false, false), "fs_main");
+        assert_eq!(of(true, true), "fs_main");
+        if !sixteen_texture_units() {
+            assert_eq!(of(true, false), "fs_enhanced_plain");
+        }
+    }
 
     #[test]
     fn only_apples_enhanced_plain_slots_share_a_compiled_one() {

@@ -1035,6 +1035,7 @@ impl Renderer {
             rain: &rain,
             sky: &sky_pipelines,
             msaa,
+            plain_sky: passes::plain_sky(&options),
         };
         let passes = kit.build(format, hdr_format, &options);
         report(2);

@@ -653,7 +653,8 @@ pub(crate) fn weather_lighting(
     sky: &SkyState,
 ) -> omsi_render::Lighting {
     let mut lighting = lights::lighting_from(daylight, w.fog.0);
-    lighting.enhanced = sky.look.enhanced;
+    lighting.enhanced = sky.look.enhanced || sky.look.enhanced_sky;
+    lighting.plain = sky.look.enhanced_sky;
     lighting.classic = sky.look.classic;
     let (density, offset) = clouds_of(w, cloud_drift, sky.look.clouds);
     lighting.cloud_density = density;

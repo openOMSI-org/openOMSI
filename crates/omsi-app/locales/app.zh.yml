@@ -5180,3 +5180,5 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "将信息栏、下一站列表、帧率和导航放到您想要的位置，并调整大小"
 "Drag a panel to move it, pull its corner to resize it": "拖动面板可移动，拉动边角可调整大小"
 "Backspace: everything back in its place. Esc: done": "Backspace：全部恢复原位。Esc：完成"
+"Enhanced sky": "Enhanced 的天空"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+：在 Vanilla+ 画面上显示 Enhanced 的天空、云和阳光；显卡负担更重（下次启动游戏时生效）"

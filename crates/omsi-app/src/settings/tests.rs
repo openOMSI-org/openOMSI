@@ -670,6 +670,16 @@ fn graphics_modes() {
         [1.0, 0.0, 1.0, 0.0, 0.35, 1.0, 0.0]
     );
     assert!(rt.render_options().ray_tracing && !rt.render_options().no_enhanced);
+    let sky = Settings::from_text("graphics=vanilla_plus\nenhanced_sky=1\n");
+    assert!(sky.enhanced_sky && Settings::from_text(&sky.to_text()).enhanced_sky);
+    let session = |s: &Settings| {
+        let session = crate::startup::SessionSettings::for_session(s, &Default::default());
+        let o = session.render_options(s);
+        (o.enhanced_sky, o.no_enhanced, session.enhanced)
+    };
+    assert_eq!(session(&sky), (true, false, false));
+    let classic = Settings::from_text("graphics=vanilla\nenhanced_sky=1\n");
+    assert_eq!(session(&classic), (false, true, false));
     let switched = crate::startup::SessionSettings {
         enhanced: true,
         ..Default::default()

@@ -3764,3 +3764,5 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "정보 표시줄, 다음 정류장, 프레임 속도, 내비게이터를 원하는 곳에 두고 크기를 바꿉니다"
 "Drag a panel to move it, pull its corner to resize it": "패널을 끌어 옮기고 모서리를 당겨 크기를 바꾸세요"
 "Backspace: everything back in its place. Esc: done": "Backspace: 모두 제자리로. Esc: 완료"
+"Enhanced sky": "Enhanced 하늘"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: Vanilla+ 화면에 Enhanced의 하늘, 구름, 햇빛을 그립니다. 그래픽 카드 부하가 늘어납니다(다음 게임 시작부터 적용)"
