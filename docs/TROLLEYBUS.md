@@ -551,6 +551,26 @@ retriever 35
 | `boom_damping` | How quickly that bounce dies away (damping ratio) | 0.12 |
 | `visible` | The game draws the boom and rope. `0`: the model draws its own | `1` |
 | `reach` | How far from the rope's handle it can be handled (m) | 9 |
+| `rope` | The game draws the rope. `0`: only the boom | `1` |
+| `rope_color` | The rope's colour: red green blue, 0 to 255 | `140 128 102` |
+| `rope_pos` | Where the rope's lower end is made fast: x right, y forward, z up (m) | the back of the bus, 0.45 m to the pole's side, 0.9 m up |
+
+### [trolley_model_poles]
+
+Settings for the poles the game reads off the model by itself (see
+[Poles from the model](TROLLEY_MODS.md#poles-from-the-model)). It takes the keys of
+`[trolley_pole]` and changes only those given, so the hinge and the length found in the model
+stay. Without `side` the block is for both poles, with `side` for that one. In a bus with
+`[trolley_pole]` or `[trolley_none]` it does nothing.
+
+```text
+[trolley_model_poles]
+rope_color 30 30 30
+
+[trolley_model_poles]
+side left
+rope_pos -0.4 -6.1 1.5
+```
 
 ### [trolley_rheostat]
 

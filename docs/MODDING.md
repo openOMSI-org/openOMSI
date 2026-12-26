@@ -82,7 +82,7 @@ Each keyword is described in a section below or on its own page.
 | `[procedural_dirt_off]`, `[procedural_dirt_rate]`, `[procedural_dirt_box]` | The vehicle's road dirt: off, how fast, its layout | [Road dirt](#road-dirt) |
 | `[accessible]`, `[accessible_ramp]`, `[accessible_platform]`, `[accessible_ramp_trigger]` | The bus is wheelchair-accessible, and how a wheelchair gets in (step-free, ramp, lift) | [Accessible buses](#accessible-buses) |
 | `[damage_off]`, `[damage_stiffness]`, `[damage_max_depth]`, `[damage_no_scratches]`, `[damage_rigid]`, `[damage_glass]`, `[damage_engine]`, `[damage_engine_none]`, `[damage_engine_toughness]`, `[damage_smoke]` | How the vehicle takes realistic damage | [Damage](#damage) |
-| `[trolley_pole]`, `[trolley_rheostat]`, `[trolley_async]` | Trolley poles and electric drive | [Trolleybuses](TROLLEYBUS.md) |
+| `[trolley_pole]`, `[trolley_model_poles]`, `[trolley_rheostat]`, `[trolley_async]` | Trolley poles and electric drive | [Trolleybuses](TROLLEYBUS.md) |
 | `[rail_class]`, `[rail_power]`, `[rail_traction]`, `[rail_brake]`, `[rail_coupler]`, `[rail_body_osc]`, `[pantograph_var]`, `[pantograph_trigger]` | Rail vehicle behaviour | [Rail](RAIL.md) |
 
 ### Passenger cabin (`passengercabin.cfg`)

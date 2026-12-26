@@ -49,6 +49,11 @@ pub struct PoleDef {
     pub visible: bool,
     /// How far from the hinge the rope can be handled from the ground (m).
     pub reach: f32,
+    /// The rope the game draws: whether it does, its colour (0 to 1) and where its lower end
+    /// is made fast (bus frame, m); None: at the back of the bus on the pole's side.
+    pub rope: bool,
+    pub rope_color: [f32; 3],
+    pub rope_pos: Option<Vec3>,
 }
 
 impl Default for PoleDef {
@@ -73,6 +78,9 @@ impl Default for PoleDef {
             boom_damping: 0.12,
             visible: true,
             reach: 9.0,
+            rope: true,
+            rope_color: [0.55, 0.5, 0.4],
+            rope_pos: None,
         }
     }
 }
@@ -245,6 +253,9 @@ pub struct TrolleyDef {
     /// `[trolley_none]`: the vehicle's own script or a plugin handles its poles, so the game
     /// gives it no gear of its own, not even the one it would read off a plain trolleybus's model.
     pub none: bool,
+    /// `[trolley_model_poles]`: settings for the poles the game reads off the model, in the
+    /// file's order (one block: for both).
+    pub model_poles: Vec<Vec<String>>,
 }
 
 /// How a plain OMSI 2 trolleybus is told from its files (see `docs/TROLLEY_MODS.md`).
@@ -297,6 +308,20 @@ impl TrolleyDef {
         self.poles.is_empty()
     }
 
+    /// Give the poles read off the model what `[trolley_model_poles]` says of them: each the
+    /// block of its side, or the one block there is.
+    pub fn set_model_poles(&mut self, blocks: &[Vec<String>]) {
+        for p in &mut self.poles {
+            for b in blocks {
+                let lines: Vec<&str> = b.iter().map(String::as_str).collect();
+                let side = pairs(&lines).iter().any(|(k, _)| k == "side");
+                if !side || PoleDef::parse(&lines).side == p.side {
+                    p.set(&lines);
+                }
+            }
+        }
+    }
+
     pub fn takes_model_poles(&self) -> bool {
         self.is_empty() && !self.none
     }
@@ -330,6 +355,13 @@ fn flag(v: &[&str]) -> bool {
 impl PoleDef {
     pub fn parse(lines: &[&str]) -> PoleDef {
         let mut p = PoleDef::default();
+        p.set(lines);
+        p
+    }
+
+    /// Take the keys of `lines`; those left out stay as they are.
+    pub fn set(&mut self, lines: &[&str]) {
+        let p = self;
         for (k, v) in pairs(lines) {
             match k.as_str() {
                 "side" => {
@@ -381,10 +413,20 @@ impl PoleDef {
                 }
                 "visible" => p.visible = flag(&v),
                 "reach" => p.reach = num(&v, 0).unwrap_or(p.reach).clamp(1.0, 30.0),
+                "rope" => p.rope = flag(&v),
+                "rope_color" => {
+                    if let (Some(r), Some(g), Some(b)) = (num(&v, 0), num(&v, 1), num(&v, 2)) {
+                        p.rope_color = [r, g, b].map(|c| (c / 255.0).clamp(0.0, 1.0));
+                    }
+                }
+                "rope_pos" => {
+                    if let (Some(x), Some(y), Some(z)) = (num(&v, 0), num(&v, 1), num(&v, 2)) {
+                        p.rope_pos = Some(Vec3::new(x, y, z));
+                    }
+                }
                 _ => {}
             }
         }
-        p
     }
 }
 
@@ -504,6 +546,9 @@ impl TrolleyDef {
             "trolley_battery" => self.battery = Some(BatteryDef::parse(lines)),
             "trolley_vars" => VarNames::parse(lines, &mut self.vars),
             "trolley_none" => self.none = true,
+            "trolley_model_poles" => {
+                (self.model_poles).push(lines.iter().map(|l| l.to_string()).collect())
+            }
             "trolley_aux" => {
                 if let Some(x) = pairs(lines)
                     .first()
@@ -520,6 +565,7 @@ impl TrolleyDef {
     pub fn keywords() -> &'static [&'static str] {
         &[
             "trolley_pole",
+            "trolley_model_poles",
             "trolley_rheostat",
             "trolley_async",
             "trolley_battery",
@@ -569,6 +615,30 @@ mod tests {
             }
             _ => panic!("rheostat drive"),
         }
+    }
+
+    #[test]
+    fn poles_read_off_the_model_take_the_file_s_settings() {
+        let mut d = TrolleyDef::default();
+        let left = ["side left", "rope_color 255 0 51", "rope_pos -0.4 -6.1 1.5"];
+        assert!(d.take_block("trolley_model_poles", &left));
+        assert!(d.take_block("trolley_model_poles", &["reach 5", "rope 0"]));
+        assert!(d.takes_model_poles(), "the poles still come from the model");
+        let blocks = std::mem::take(&mut d.model_poles);
+        let hinge = Vec3::new(0.3, 2.0, 3.4);
+        d.poles = [-1, 1]
+            .map(|side| PoleDef {
+                side,
+                base: hinge,
+                ..Default::default()
+            })
+            .to_vec();
+        d.set_model_poles(&blocks);
+        assert_eq!(d.poles[0].rope_color, [1.0, 0.0, 0.2]);
+        assert_eq!(d.poles[0].rope_pos, Some(Vec3::new(-0.4, -6.1, 1.5)));
+        assert_eq!(d.poles[1].rope_pos, None, "the left pole's block");
+        assert!(d.poles.iter().all(|p| p.reach == 5.0 && !p.rope));
+        assert!(d.poles.iter().all(|p| p.base == hinge), "kept as found");
     }
 
     #[test]

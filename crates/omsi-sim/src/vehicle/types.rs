@@ -709,6 +709,7 @@ impl VehicleType {
             );
         }
         if def.trolley.takes_model_poles() {
+            let settings = std::mem::take(&mut def.trolley.model_poles);
             def.trolley = legacy_trolley(
                 &model,
                 &meshes,
@@ -718,6 +719,7 @@ impl VehicleType {
                 keep_meshes,
             );
             take_model_poles(&mut model, &meshes, &mesh_boxes, &def.trolley);
+            def.trolley.set_model_poles(&settings);
             // the drive a trolleybus's traction motors would have, kept for when the bus script's
             // gears and interlocks have an adapter: `TrolleyGear::for_type` leaves it unused
             if !def.trolley.poles.is_empty()

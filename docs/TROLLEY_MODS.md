@@ -120,6 +120,10 @@ on its rear section, shown by the battery switch `knopka_massa` and turned by
 `articulation_0_alpha/beta`. Those conditions and animations are dropped. Rope meshes beside them
 (`verevk`, `веревк`, `канат`, `seil` in the name) are hidden, because the game draws the ropes.
 
+In all three cases a `[trolley_model_poles]` block in the `.bus` sets what the model cannot say:
+the rope's colour and where it is made fast, `tip_force`, `retriever` and the other keys of
+`[trolley_pole]` (see [TROLLEYBUS.md](TROLLEYBUS.md#trolley_model_poles)).
+
 ### Rheostat or chopper
 
 The game reads the `.bus` text. A bus whose file mentions `тиристор`, `IGBT`, `импульс`,

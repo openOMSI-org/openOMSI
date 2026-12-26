@@ -85,7 +85,6 @@ pub struct TrolleyView {
     frogs: Vec<FrogDraw>,
     poles: Vec<PoleDraw>,
     mat_pole: Option<MaterialId>,
-    mat_rope: Option<MaterialId>,
     boom_meshes: Vec<MeshId>,
     unit_rope: Option<MeshId>,
     arc_fx: ArcFx,
@@ -265,7 +264,6 @@ impl TrolleyView {
             frogs,
             poles: Vec::new(),
             mat_pole: None,
-            mat_rope: None,
             boom_meshes: Vec::new(),
             unit_rope: None,
             arc_fx: ArcFx::default(),
@@ -300,10 +298,7 @@ impl TrolleyView {
             [0.16, 0.17, 0.18, 1.0],
             false,
         );
-        let mat_rope =
-            renderer.add_material(scene, None, AlphaMode::Opaque, [0.55, 0.5, 0.4, 1.0], false);
         self.mat_pole = Some(mat_pole);
-        self.mat_rope = Some(mat_rope);
         let mut rope = new_mesh();
         tube(&mut rope, &[Vec3::ZERO, Vec3::Y], 0.007, 4);
         renderer.begin_object(scene);
@@ -324,6 +319,9 @@ impl TrolleyView {
             let mesh = renderer.add_mesh(scene, &m);
             self.boom_meshes.push(mesh);
             let draw = p.def.visible;
+            let [r, g, b] = p.def.rope_color;
+            let mat_rope =
+                renderer.add_material(scene, None, AlphaMode::Opaque, [r, g, b, 1.0], false);
             let boom =
                 renderer.add_instance(scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![mat_pole]);
             let ropei = renderer.add_instance(
@@ -334,7 +332,7 @@ impl TrolleyView {
                 vec![mat_rope],
             );
             scene.instances[boom].visible = draw;
-            scene.instances[ropei].visible = draw;
+            scene.instances[ropei].visible = draw && p.def.rope;
             scene.instances[boom].casts_shadow = true;
             self.owned.extend([boom, ropei]);
             self.poles.push(PoleDraw { boom, rope: ropei });
@@ -390,12 +388,12 @@ impl TrolleyView {
                 // (a plain trolleybus's own raised pole mesh is turned by the pole's angles: the
                 // drawn boom is for the buses that have none)
                 if scene.instances[d.boom].visible != (shown && !legacy)
-                    || scene.instances[d.rope].visible != shown
+                    || scene.instances[d.rope].visible != (shown && p.def.rope)
                 {
                     scene.invalidate_mirror_visibility();
                 }
                 scene.instances[d.boom].visible = shown && !legacy;
-                scene.instances[d.rope].visible = shown;
+                scene.instances[d.rope].visible = shown && p.def.rope;
                 let base = pos + rot.transform_point3(p.def.base).as_dvec3();
                 let tip_local = Vec3::new(
                     p.psi.sin() as f32 * p.theta.cos() as f32,
@@ -414,10 +412,9 @@ impl TrolleyView {
                 renderer.set_transform(scene, d.boom, base, m);
                 // the rope from the tip down to the handle at the back
                 let tip_w = base + (dir_w * p.def.length).as_dvec3();
-                let handle = pos
-                    + rot
-                        .transform_point3(Vec3::new(p.def.base.x.signum() * 0.45, rear + 0.1, 0.9))
-                        .as_dvec3();
+                let back = || Vec3::new(p.def.base.x.signum() * 0.45, rear + 0.1, 0.9);
+                let fixed = p.def.rope_pos.unwrap_or_else(back);
+                let handle = pos + rot.transform_point3(fixed).as_dvec3();
                 let v = (handle - tip_w).as_vec3();
                 let len = v.length().max(0.05);
                 let ry = v / len;
