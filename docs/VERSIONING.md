@@ -79,9 +79,9 @@ than 10 % and by more than chance. Do not publish on a failure without knowing w
 ### Publish a beta
 
 A push to `main` runs the tests and builds Windows x64. When the last build of every platform is
-six hours old or more, the push builds them all. A schedule does the same for a last push that
-nothing followed, but GitHub starts it hours late. None of them publishes anything. A push waits
-for the build of the one before it, and only the newest waiting push is built.
+six hours old or more, or failed, the push builds them all. A schedule does the same for a last
+push that nothing followed, but GitHub starts it hours late. None of them publishes anything. A
+push waits for the build of the one before it, and only the newest waiting push is built.
 
 1. Open **Actions → Release → Run workflow** on GitHub and run it from `main`
    (or `gh workflow run release.yml --ref main`).
@@ -208,8 +208,8 @@ Pull requests run the tests on Linux and Windows and build Windows x64, without 
   dependencies, the build scripts or code of one system (`target_os`, `cfg(windows)`...).
 - The label `ci:all-platforms` builds all seven platforms: add it, then push or choose
   **Re-run all jobs** on the *Release* run.
-- Every push to `main` runs the tests and builds Windows x64; the first one after six hours
-  builds all seven.
+- Every push to `main` runs the tests and builds Windows x64; the first one after six hours,
+  or after a build of all seven that failed, builds all seven.
 
 - `.github/workflows/pr_builds.yml` comments on the pull request with a download link per
   platform through [nightly.link](https://nightly.link) (no GitHub account needed), and

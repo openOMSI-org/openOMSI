@@ -558,6 +558,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Headlights that light the road, without pulsing**, in *Vanilla*, *Vanilla+* and the light mode:
+  the pool in front of your bus no longer swells and fades every ten metres of a straight road, and
+  buses with the lamp at their very front (Mercedes C2, Volvo 7900, MAN Lion's City) no longer have
+  a dark road right ahead of them.
 - **Shadows inside the bus with DLSS, FSR 3 or MetalFX** and ray tracing: the floor, the seats and
   other parts behind a window pane keep their fine shadows, instead of losing them or getting coarse
   ones from some views (#3809).
