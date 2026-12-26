@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The view editor sets every view of the bus** (#5150): *Esc → Camera → Edit the view and mirrors* now goes
+  through all the driver's and passengers' views. Each can be moved, turned and given its own field of view,
+  *Add a view here* keeps what you see now as a new passenger view, and *Reset* brings a view back to where the
+  bus has it. *Save for this vehicle* keeps them for the next drives; the bus's own files are never changed.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.

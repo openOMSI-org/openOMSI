@@ -912,6 +912,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             f1_reset: None,
             view_yaw: 0.0,
             view_fov: None,
+            own_views: Default::default(),
             head_idle_hold: Default::default(),
             eyes: Default::default(),
             ego: false,

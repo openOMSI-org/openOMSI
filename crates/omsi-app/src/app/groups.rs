@@ -420,6 +420,8 @@ pub(crate) struct ViewState {
     /// look), and its field of view there (None: the camera's own or the setting's).
     pub(crate) view_yaw: f32,
     pub(crate) view_fov: Option<f32>,
+    /// The other views of this bus as the player changed them, and those added (#5150).
+    pub(crate) own_views: std::sync::Arc<omsi_vehicle::own_views::OwnViews>,
     /// How far the player set the outside camera (None: the bus's own distance).
     pub(crate) orbit: Option<f32>,
     /// The cinematic camera, while it films the bus from the outside view.
