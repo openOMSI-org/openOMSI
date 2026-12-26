@@ -203,15 +203,6 @@ pub(super) fn clip_bold(tc: &TextCache, text: &str, px: f32, width: f32) -> Stri
     format!("{}...", out.trim_end())
 }
 
-/// The distance of the point (`px`, `py`) from the rounded rectangle at (`x0`, `y0`) of
-/// `w` x `h` with corners of `rad`: negative inside.
-pub(super) fn rr_dist(px: f32, py: f32, x0: f32, y0: f32, w: f32, h: f32, rad: f32) -> f32 {
-    let (cx, cy) = (x0 + w * 0.5, y0 + h * 0.5);
-    let qx = (px - cx).abs() - (w * 0.5 - rad);
-    let qy = (py - cy).abs() - (h * 0.5 - rad);
-    (qx.max(0.0) * qx.max(0.0) + qy.max(0.0) * qy.max(0.0)).sqrt() + qx.max(qy).min(0.0) - rad
-}
-
 /// A line that opens another list ends in dots: the text without them, and whether it did.
 pub(super) fn strip_more(label: &str) -> (&str, bool) {
     match label

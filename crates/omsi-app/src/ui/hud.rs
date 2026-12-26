@@ -201,7 +201,9 @@ impl Ui {
 
     pub(super) fn below_info(&self, x0: f32, x1: f32, top: f32, s: f32) -> f32 {
         match self.info_rect {
-            Some(bar) if !self.info_moved && bar[0] < x1 && bar[2] > x0 => top.max(bar[3] + 10.0 * s),
+            Some(bar) if !self.info_moved && bar[0] < x1 && bar[2] > x0 => {
+                top.max(bar[3] + 10.0 * s)
+            }
             _ => top,
         }
     }

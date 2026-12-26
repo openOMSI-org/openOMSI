@@ -928,8 +928,7 @@ struct InfoLineData {
 /// the navigator is on the screen beside it.
 #[derive(Clone, Copy)]
 struct InfoLook {
-    glass: bool,
-    detailed: bool,
+    hud: crate::ui::HudLook,
     navigator: bool,
 }
 
@@ -1015,8 +1014,7 @@ fn thin_info_bar(data: InfoLineData, navigator: bool) -> crate::ui::InfoBar {
     }
     let mut info = info_bar(kept);
     info.secondary = [
-        data.passengers
-            .map(|(_, n)| words("{value} passengers", n)),
+        data.passengers.map(|(_, n)| words("{value} passengers", n)),
         data.fuel
             .map(|fuel| words("{value} fuel", format!("{:.0} %", fuel * 100.0))),
         data.temperatures.map(|(outside, cabin)| {
@@ -1104,12 +1102,12 @@ fn info_line(
             }
         }
     }
-    let mut info = if look.glass {
+    let mut info = if look.hud.glass {
         thin_info_bar(data, look.navigator)
     } else {
         info_bar(data)
     };
-    if !look.detailed {
+    if !look.hud.detailed {
         info.secondary.clear();
     }
     info

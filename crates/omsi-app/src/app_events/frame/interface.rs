@@ -442,7 +442,8 @@ impl App {
             let old_enabled = nav.enabled;
             let old_opacity = nav.opacity;
             nav.cockpit_display = vr_active;
-            nav.glass = self.settings.hud_look.thin() && !vr_active;
+            let flat = !vr_active && !crate::platform::touch_controls();
+            nav.glass = self.settings.hud_look.on_screen(flat).glass;
             nav.hovered = nav.over_panel(self.input.cursor.0, self.input.cursor.1);
             if vr_active {
                 nav.enabled = vr_nav_display.is_some_and(|d| d.placement.enabled);
@@ -826,7 +827,8 @@ impl App {
             });
             let mz_gap = if mz_view.is_some() { ui.mz.extent } else { 0.0 };
             let nav_shown = self.menus.navigator.as_ref().filter(|n| n.enabled);
-            let glass = self.settings.hud_look.thin() && !vr_active;
+            let flat = !vr_active && !crate::platform::touch_controls();
+            let look = self.settings.hud_look.on_screen(flat);
             let arrange = self.menus.hud_arrange && self.menus.game_menu.is_none();
             let frame = ui::Frame {
                 scale,
@@ -838,11 +840,11 @@ impl App {
                 ),
                 opacity: ui::backdrop(self.settings.ui_opacity),
                 light: self.settings.is_light_theme(),
-                glass,
+                glass: look.glass,
                 speed: self.player.as_ref().map_or(0.0, speed_kmh),
                 stop_distance: nav_shown.and_then(|n| n.next_stop_distance()),
                 sizes: self.settings.hud_sizes,
-                places: self.settings.hud_look.shown_places(vr_active),
+                places: look.places,
                 arrange,
                 width: w,
                 height: h,
@@ -947,9 +949,8 @@ impl App {
                         self.session.career.metres,
                         nav_shown.and_then(|n| n.speed_limit),
                         InfoLook {
-                            glass,
-                            detailed: self.settings.hud_look.detailed,
-                            navigator: nav_shown.is_some(),
+                            hud: look,
+                            navigator: nav_shown.is_some_and(|n| n.shows_texts()),
                         },
                     )
                 }),

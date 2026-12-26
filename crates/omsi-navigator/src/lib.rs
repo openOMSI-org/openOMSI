@@ -868,6 +868,14 @@ impl Navigator {
         self.global.as_deref()
     }
 
+    /// The speed and the limit stand on the map (not under a plugin's panel without them).
+    pub fn shows_texts(&self) -> bool {
+        self.enabled
+            && self
+                .framed
+                .is_none_or(|map| map.is_some_and(|(_, cards)| cards))
+    }
+
     /// The route-following distance to its stop, refreshed during navigator frames.
     pub fn next_stop_distance(&self) -> Option<f64> {
         self.next_dist.map(|(_, distance)| distance)

@@ -8,128 +8,11 @@ const TIMER_ICON: f32 = 16.0;
 /// The delay's stopwatch and the gap after it.
 const TIMER: f32 = 19.0;
 const SPARK_EVERY: f32 = 0.1;
-const SPARK_FRAMES: usize = 120;
-
-/// The settings `hud_style` (glass or classic), `info_bar_detail` (the bar's second row) and
-/// [`PLACE_KEYS`].
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct HudLook {
-    pub glass: bool,
-    pub detailed: bool,
-    pub places: [arrange::Place; 3],
-}
-
-impl Default for HudLook {
-    fn default() -> Self {
-        Self {
-            glass: true,
-            detailed: true,
-            places: [None; 3],
-        }
-    }
-}
-
-impl HudLook {
-    pub fn read(&mut self, key: &str, value: &str) {
-        if let Some(k) = PLACE_KEYS.iter().position(|p| *p == key) {
-            self.places[k] = arrange::read_place(value);
-            return;
-        }
-        match key {
-            "hud_style" => self.glass = !value.eq_ignore_ascii_case("classic"),
-            _ => self.detailed = !value.eq_ignore_ascii_case("simple"),
-        }
-    }
-
-    /// The glass look, which the touch controls do not have: they are laid out round the
-    /// classic one.
-    pub fn thin(&self) -> bool {
-        self.glass && !crate::platform::touch_controls()
-    }
-
-    pub fn shown_places(&self, vr: bool) -> [arrange::Place; 3] {
-        if vr || crate::platform::touch_controls() {
-            [None; 3]
-        } else {
-            self.places
-        }
-    }
-}
-
-impl std::fmt::Display for HudLook {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        let style = if self.glass { "glass" } else { "classic" };
-        let detail = if self.detailed { "detailed" } else { "simple" };
-        write!(f, "hud_style={style}\ninfo_bar_detail={detail}\n")?;
-        let places = PLACE_KEYS.iter().zip(self.places);
-        places
-            .into_iter()
-            .try_for_each(|(key, at)| writeln!(f, "{key}={}", place_text(at)))
-    }
-}
-
-#[derive(Default)]
-pub(super) struct Motion {
-    moving: bool,
-    calm: f32,
-    fold: f32,
-}
-
-impl Motion {
-    pub(super) fn step(&mut self, speed: f32, stop_distance: Option<f64>, dt: f32) {
-        self.moving = speed > if self.moving { 3.0 } else { 12.0 };
-        let near = stop_distance.is_some_and(|d| d < 150.0);
-        let ease = |v: f32, on: bool| (v + (if on { dt } else { -dt }) / 0.4).clamp(0.0, 1.0);
-        self.calm = ease(self.calm, self.moving);
-        self.fold = ease(self.fold, self.moving && !near);
-    }
-
-    // (in sixteenths, as the texts fade: each step is a texture)
-    fn opacity(&self) -> f32 {
-        1.0 - (self.calm * 4.0).round() / 16.0
-    }
-
-    fn rows(&self, most: usize) -> usize {
-        let most = most.max(1);
-        1 + ((most - 1) as f32 * (1.0 - self.fold)).round() as usize
-    }
-}
 
 #[derive(Default)]
 pub(super) struct Spark {
     tex: Option<(TextureId, u32, u32)>,
     since: f32,
-}
-
-fn spark_pixels(
-    frames: &std::collections::VecDeque<Sample>,
-    w: u32,
-    h: u32,
-    rgb: [u8; 3],
-) -> Vec<u8> {
-    let mut rgba = [rgb[0], rgb[1], rgb[2], 0].repeat((w * h) as usize);
-    let top = graph_scale(frames);
-    let last: Vec<f32> = frames
-        .iter()
-        .rev()
-        .take(SPARK_FRAMES)
-        .map(|f| f.total)
-        .collect();
-    let at = |x: u32| {
-        let back = ((w - 1 - x) as usize * SPARK_FRAMES) / w as usize;
-        last.get(back)
-            .map(|t| (h as f32 - 1.5) * (1.0 - (t / top).min(1.0)) + 0.75)
-    };
-    for x in 0..w {
-        let Some(y) = at(x) else { continue };
-        let before = x.checked_sub(1).and_then(at).unwrap_or(y);
-        let (from, to) = (y.min(before) - 0.6, y.max(before) + 0.6);
-        for row in 0..h {
-            let cover = (to.min(row as f32 + 1.0) - from.max(row as f32)).clamp(0.0, 1.0);
-            rgba[((row * w + x) * 4 + 3) as usize] = (cover * 200.0) as u8;
-        }
-    }
-    rgba
 }
 
 struct Cell {
@@ -159,7 +42,15 @@ impl Ui {
         l.w as f32
     }
 
-    fn line_sign(&mut self, r: &Renderer, scene: &mut Scene, sign: &Label, x: f32, cy: f32, s: f32) {
+    fn line_sign(
+        &mut self,
+        r: &Renderer,
+        scene: &mut Scene,
+        sign: &Label,
+        x: f32,
+        cy: f32,
+        s: f32,
+    ) {
         let k = self.motion.opacity();
         let w = sign_width(sign, s);
         let plate = [x, cy - 10.0 * s, x + w, cy + 10.0 * s];
@@ -222,9 +113,7 @@ impl Ui {
                 ),
                 _ => (item.value.clone(), big | BOLD, self.hud.ink),
             };
-            let text = self
-                .text
-                .label_op(r, scene, &text, px, hud::text(color), k);
+            let text = self.text.label_op(r, scene, &text, px, hud::text(color), k);
             let sign = item.badge.as_deref().map(|line| {
                 let px = (12.5 * s).round() as u32 | BOLD;
                 self.text
@@ -269,8 +158,8 @@ impl Ui {
             details_w = next;
             details.push(l);
         }
-        let row_w = cells.iter().map(|c| c.w).sum::<f32>()
-            + gap * cells.len().saturating_sub(1) as f32;
+        let row_w =
+            cells.iter().map(|c| c.w).sum::<f32>() + gap * cells.len().saturating_sub(1) as f32;
         let step = 8.0 * s;
         let w = ((row_w.max(details_w) + pad * 2.0) / step).ceil() * step;
         let h = (34.0 + if details.is_empty() { 0.0 } else { 18.0 }) * s;
@@ -335,10 +224,7 @@ impl Ui {
         };
         let s = s0 * size;
         let alpha = (255.0 * self.motion.opacity()) as u8;
-        let (big, small) = (
-            (14.0 * s).round() as u32 | BOLD,
-            (11.5 * s).round() as u32,
-        );
+        let (big, small) = ((14.0 * s).round() as u32 | BOLD, (11.5 * s).round() as u32);
         let (count, unit) = head.split_once(' ').unwrap_or((head, ""));
         let (ink, dim) = (
             hud::tint(self.hud.ink, alpha),
@@ -398,7 +284,10 @@ impl Ui {
         s: f32,
         dt: f32,
     ) -> (TextureId, u32, u32) {
-        let (w, h) = ((96.0 * s).round() as u32, (14.0 * s).round().max(6.0) as u32);
+        let (w, h) = (
+            (96.0 * s).round() as u32,
+            (14.0 * s).round().max(6.0) as u32,
+        );
         self.spark.since += dt;
         let kept = self.spark.tex.filter(|t| (t.1, t.2) == (w, h));
         if let Some(t) = kept.filter(|_| self.spark.since < SPARK_EVERY) {
@@ -406,10 +295,13 @@ impl Ui {
         }
         self.spark.since = 0.0;
         let [red, green, blue, _] = self.hud.ink;
+        let last: Vec<f32> = (frames.iter().rev().take(SPARK_FRAMES))
+            .map(|f| f.total)
+            .collect();
         let image = omsi_texture::Image {
             width: w,
             height: h,
-            rgba: spark_pixels(frames, w, h, [red, green, blue]),
+            rgba: spark_pixels(&last, graph_scale(frames), w, h, [red, green, blue]),
             has_alpha: true,
         };
         if let Some(t) = kept {
@@ -521,7 +413,14 @@ impl Ui {
             } else {
                 px
             };
-            self.dot(r, scene, dot_x, cy, if i == 0 { 5.5 * s } else { 3.5 * s }, ink);
+            self.dot(
+                r,
+                scene,
+                dot_x,
+                cy,
+                if i == 0 { 5.5 * s } else { 3.5 * s },
+                ink,
+            );
             if i == 0 {
                 self.dot(r, scene, dot_x, cy, 3.5 * s, self.hud.accent);
             }
@@ -563,17 +462,6 @@ fn put_timer(scene: &mut Scene, tex: TextureId, x: f32, cy: f32, s: f32) {
     scene.overlays.push((tex, [x, y, x + n, y + n]));
 }
 
-fn dot_pixels(n: u32, c: [u8; 4]) -> Vec<u8> {
-    let half = n as f32 * 0.5;
-    (0..n * n)
-        .flat_map(|i| {
-            let (x, y) = ((i % n) as f32 + 0.5 - half, (i / n) as f32 + 0.5 - half);
-            let cover = (half - x.hypot(y) + 0.5).clamp(0.0, 1.0);
-            [c[0], c[1], c[2], (c[3] as f32 * cover) as u8]
-        })
-        .collect()
-}
-
 fn sign_width(sign: &Label, s: f32) -> f32 {
     (sign.w as f32 + 10.0 * s).max(26.0 * s).round()
 }
@@ -597,37 +485,5 @@ mod tests {
         let chosen = Settings::from_text("hud_style=classic\ninfo_bar_detail=simple\n");
         let again = Settings::from_text(&chosen.to_text()).hud_look;
         assert!(!again.glass && !again.detailed);
-    }
-
-    #[test]
-    fn the_stops_close_on_the_road_and_open_near_the_next_one() {
-        let mut m = Motion::default();
-        assert_eq!((m.rows(6), m.opacity()), (6, 1.0));
-        m.step(8.0, None, 1.0);
-        assert_eq!(m.rows(6), 6, "still pulling away");
-        m.step(40.0, Some(600.0), 1.0);
-        assert_eq!((m.rows(6), m.opacity()), (1, 0.75));
-        m.step(8.0, Some(400.0), 1.0);
-        assert_eq!(m.rows(6), 1, "slow traffic is still the road");
-        m.step(40.0, Some(100.0), 1.0);
-        assert_eq!((m.rows(6), m.opacity()), (6, 0.75));
-        m.step(0.0, None, 1.0);
-        assert_eq!((m.rows(6), m.opacity()), (6, 1.0));
-        assert_eq!(m.rows(0), 1);
-    }
-
-    #[test]
-    fn the_curve_rises_with_a_slow_frame() {
-        let frame = |total| Sample {
-            total,
-            parts: [0.0; 8],
-        };
-        let mut frames: std::collections::VecDeque<_> =
-            (0..SPARK_FRAMES).map(|_| frame(0.01)).collect();
-        frames.push_back(frame(0.033));
-        let px = spark_pixels(&frames, 96, 14, [255; 3]);
-        let alpha = |x: usize, y: usize| px[(y * 96 + x) * 4 + 3];
-        assert!(alpha(95, 1) > 0 && alpha(10, 1) == 0);
-        assert!((8..12).any(|y| alpha(10, y) > 100));
     }
 }

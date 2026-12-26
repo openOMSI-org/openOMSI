@@ -9,26 +9,26 @@
 use ab_glyph::{Font, FontVec, PxScale, ScaleFont, VariableFont};
 use omsi_render::{Renderer, Scene, TextureId};
 
-mod chat;
 mod arrange;
+mod chat;
 mod glass;
-pub(crate) use arrange::{PLACE_KEYS, place_at, place_text};
 mod hud;
 pub(crate) use hud::{SIZE_KEYS, window_size};
 mod information_bar;
 mod menu;
 mod perf_panel;
-mod text;
 mod timetable;
 mod tutorial;
 
-pub use glass::HudLook;
-pub use text::TextCache;
+pub use omsi_hud::look::HudLook;
+pub(crate) use omsi_hud::look::{PLACE_KEYS, place_at, place_text};
+pub use omsi_hud::text::TextCache;
 mod mz;
 pub use information_bar::{InfoBar, InfoItem, InfoItemStyle};
 use menu::*;
 pub use mz::{MzState, MzView};
-use text::*;
+use omsi_hud::look::*;
+use omsi_hud::text::*;
 pub(crate) use tutorial::LessonTap;
 use tutorial::tutorial_width;
 
@@ -364,7 +364,7 @@ pub struct Frame<'a> {
     pub speed: f32,
     pub stop_distance: Option<f64>,
     pub sizes: [f32; 3],
-    pub places: [arrange::Place; 3],
+    pub places: [Place; 3],
     pub arrange: bool,
     pub width: f32,
     pub height: f32,
@@ -529,7 +529,7 @@ pub struct Ui {
     hud: hud::Hud,
     grips: [Option<([f32; 4], f32, f32)>; 3],
     caps: [f32; 3],
-    motion: glass::Motion,
+    motion: Motion,
     spark: glass::Spark,
 }
 
@@ -928,32 +928,6 @@ impl Ui {
     }
 }
 
-/// The pixels (RGBA, `n`×`n`) of the steering cross: arms two pixels wide across the whole
-/// picture, white, with a one-pixel dark edge so it shows on a bright sky and a dark road
-/// alike, and a small gap in the middle that leaves the point itself visible.
-fn steer_cross_pixels(n: usize) -> Vec<u8> {
-    let mut rgba = vec![0u8; n * n * 4];
-    let c = n as f32 * 0.5;
-    for y in 0..n {
-        for x in 0..n {
-            let (dx, dy) = ((x as f32 + 0.5 - c).abs(), (y as f32 + 0.5 - c).abs());
-            let (along, across) = if dx <= dy { (dy, dx) } else { (dx, dy) };
-            let gap = along < 3.0;
-            let px = if gap || along > c - 1.0 {
-                [0, 0, 0, 0]
-            } else if across <= 1.0 {
-                [255, 255, 255, 255]
-            } else if across <= 2.0 {
-                [0, 0, 0, 200]
-            } else {
-                [0, 0, 0, 0]
-            };
-            rgba[(y * n + x) * 4..(y * n + x + 1) * 4].copy_from_slice(&px);
-        }
-    }
-    rgba
-}
-
 impl Ui {
     /// The notifications as the navigator's cards: no edge, a soft shadow, the kind's icon in
     /// its colour, the text wrapped to as many rows as it needs. A card comes in rising a
@@ -1077,29 +1051,6 @@ impl Ui {
             y = if up { y - slot } else { y + slot };
         }
     }
-}
-
-/// `text` cut at the end to fit `width` pixels ("…").
-fn clip_to(tc: &TextCache, text: &str, px: f32, width: f32) -> String {
-    if tc.width(text, px) <= width {
-        return text.to_string();
-    }
-    let chars: Vec<char> = text.chars().collect();
-    let head = |n: usize| {
-        let mut t: String = chars[..n].iter().collect();
-        t.push('…');
-        t
-    };
-    let (mut lo, mut hi) = (0usize, chars.len());
-    while lo < hi {
-        let mid = (lo + hi + 1) / 2;
-        if tc.width_raw(&head(mid), px) <= width {
-            lo = mid;
-        } else {
-            hi = mid - 1;
-        }
-    }
-    head(lo)
 }
 
 /// `text` in rows that fit `width` (as `measure` measures): broken between words, and inside a

@@ -2,36 +2,6 @@
 
 use super::*;
 
-pub(crate) const PLACE_KEYS: [&str; 3] = ["info_at", "timetable_at", "perf_at"];
-
-/// A panel's place as shares of the room left beside and above it; `None`: its own place.
-pub(crate) type Place = Option<[f32; 2]>;
-
-pub(crate) fn read_place(text: &str) -> Place {
-    let (x, y) = text.split_once(',')?;
-    let share = |v: &str| v.trim().parse::<f32>().ok().filter(|v| v.is_finite());
-    Some([share(x)?.clamp(0.0, 1.0), share(y)?.clamp(0.0, 1.0)])
-}
-
-pub(crate) fn place_text(place: Place) -> String {
-    place.map_or(String::new(), |[x, y]| format!("{x:.3},{y:.3}"))
-}
-
-/// The place of a panel of `size` whose top left corner is dragged to `at`.
-pub(crate) fn place_at(at: [f32; 2], size: [f32; 2], screen: (f32, f32)) -> Place {
-    let share = |p: f32, room: f32| {
-        if room > 0.0 {
-            (p / room).clamp(0.0, 1.0)
-        } else {
-            0.0
-        }
-    };
-    Some([
-        share(at[0], screen.0 - size[0]),
-        share(at[1], screen.1 - size[1]),
-    ])
-}
-
 impl Ui {
     /// The top left corner of panel `k`: where the player put it, else `own`.
     pub(super) fn placed(f: &Frame, k: usize, own: (f32, f32), size: (f32, f32)) -> (f32, f32) {
@@ -85,7 +55,10 @@ impl Ui {
         let (pad, step) = (16.0 * s, 24.0 * s);
         let w = rows.iter().map(|l| l.w).max().unwrap_or(0) as f32 + pad * 2.0;
         let h = step * rows.len() as f32 + pad;
-        let (x, y) = (((f.width - w) * 0.5).round(), ((f.height - h) * 0.5).round());
+        let (x, y) = (
+            ((f.width - w) * 0.5).round(),
+            ((f.height - h) * 0.5).round(),
+        );
         self.hud_card(r, scene, [x, y, x + w, y + h], hud::RADIUS * s, 1.0, s);
         for (i, l) in rows.iter().enumerate() {
             let x = ((f.width - l.w as f32) * 0.5).round();
@@ -94,24 +67,5 @@ impl Ui {
                 .overlays
                 .push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_dragged_panel_stays_on_the_screen_and_is_kept() {
-        let screen = (1600.0, 900.0);
-        let at = place_at([700.0, 400.0], [200.0, 100.0], screen);
-        assert_eq!(at, Some([0.5, 0.5]));
-        assert_eq!(read_place(&place_text(at)), at);
-        let off = place_at([-50.0, 2000.0], [200.0, 100.0], screen);
-        assert_eq!(off, Some([0.0, 1.0]));
-        let too_wide = place_at([10.0, 10.0], [1700.0, 100.0], screen);
-        assert_eq!(too_wide.unwrap()[0], 0.0);
-        assert_eq!((read_place(""), read_place("x,1")), (None, None));
-        assert_eq!(place_text(None), "");
     }
 }

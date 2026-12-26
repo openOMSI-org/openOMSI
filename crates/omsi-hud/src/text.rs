@@ -1,22 +1,23 @@
 //! The interface's text: Inter rendered once per label into a small texture with a dark
 //! outline, kept while it is shown, and the plates and shapes drawn with it.
 
-use super::*;
+use ab_glyph::{Font, FontVec, PxScale, ScaleFont, VariableFont};
+use omsi_render::{Renderer, Scene, TextureId};
 
 /// Inter (SIL Open Font Licence 1.1), the interface font.
-pub(super) const INTER: &[u8] = include_bytes!("../../../../assets/fonts/InterVariable.ttf");
+pub const INTER: &[u8] = include_bytes!("../../../assets/fonts/InterVariable.ttf");
 
 /// A rendered text: its texture and size in pixels.
 #[derive(Clone, Copy)]
-pub(super) struct Label {
-    pub(super) tex: TextureId,
-    pub(super) w: u32,
-    pub(super) h: u32,
-    pub(super) used: u64,
+pub struct Label {
+    pub tex: TextureId,
+    pub w: u32,
+    pub h: u32,
+    pub used: u64,
 }
 
 /// Or'ed into a label's pixel size: the text in the bold weight.
-pub(super) const BOLD: u32 = 1 << 31;
+pub const BOLD: u32 = 1 << 31;
 
 /// What a label is kept under: its text, its size with its flags, its colour.
 type LabelKey = (String, u32, [u8; 4]);
@@ -33,19 +34,19 @@ impl hashbrown::Equivalent<LabelKey> for LabelRef<'_> {
 
 /// Texts rendered into textures, kept while they are used.
 pub struct TextCache {
-    pub(super) font: FontVec,
+    pub font: FontVec,
     /// The same Inter at 700: the menu's titles and its primary button, as the launcher
     /// draws them (`Weight::Bold`); asked for with `BOLD` in the size.
-    pub(super) bold: FontVec,
-    pub(super) labels: hashbrown::HashMap<LabelKey, Label>,
+    pub bold: FontVec,
+    pub labels: hashbrown::HashMap<LabelKey, Label>,
     /// The widths measured, by text, the size's bits and whether it is bold (a variable font
     /// works out each letter's advance every time it is asked).
     widths: std::cell::RefCell<hashbrown::HashMap<LabelKey, f32>>,
-    pub(super) frame: u64,
+    pub frame: u64,
     /// How strongly the background plates are drawn this frame (`backdrop`).
-    pub(super) backdrop: f32,
+    pub backdrop: f32,
     /// No outline round the texts that ask for none (the game menu's: flat text on its card).
-    pub(super) flat: bool,
+    pub flat: bool,
 }
 
 impl TextCache {
@@ -69,7 +70,7 @@ impl TextCache {
 
     /// The texture of `text` at `px` pixels in `color` (alpha = opacity of the outline), and
     /// its size.
-    pub(super) fn label(
+    pub fn label(
         &mut self,
         r: &Renderer,
         scene: &mut Scene,
@@ -81,7 +82,7 @@ impl TextCache {
     }
 
     /// Render text already prepared by the caller, including player chat and names.
-    pub(super) fn label_raw(
+    pub fn label_raw(
         &mut self,
         r: &Renderer,
         scene: &mut Scene,
@@ -115,7 +116,7 @@ impl TextCache {
     /// player's language already) at `px` pixels in `color`, without an outline, `opacity`
     /// of the way faded in - in sixteenths, so that a fade is a few textures, not one a frame.
     /// The calm look of the notifications and the loading screen: flat text on its card.
-    pub(super) fn label_op(
+    pub fn label_op(
         &mut self,
         r: &Renderer,
         scene: &mut Scene,
@@ -182,7 +183,7 @@ impl TextCache {
         self.width_in(true, text, px)
     }
 
-    pub(super) fn width_raw(&self, text: &str, px: f32) -> f32 {
+    pub fn width_raw(&self, text: &str, px: f32) -> f32 {
         self.width_in(false, text, px)
     }
 
@@ -244,7 +245,7 @@ fn measured(base: &FontVec, text: &str, px: f32) -> f32 {
 /// (`backdrop` below 1): on a see-through panel over a bright sky the dim lines could not be
 /// read. Light texts only: round a dark one (the highlighted menu line's, on the solid
 /// accent) the outline is as dark as the glyphs and smeared them, like a shadow.
-pub(super) fn outline_for(color: [u8; 4], backdrop: f32) -> u8 {
+pub fn outline_for(color: [u8; 4], backdrop: f32) -> u8 {
     let light = 0.299 * color[0] as f32 + 0.587 * color[1] as f32 + 0.114 * color[2] as f32 > 100.0;
     match color[3] {
         0 if backdrop < 1.0 && light => (((1.0 - backdrop) * 1.6).min(0.9) * 255.0) as u8,
@@ -253,13 +254,13 @@ pub(super) fn outline_for(color: [u8; 4], backdrop: f32) -> u8 {
 }
 
 /// The outline (UIStroke) around the glyphs, in pixels.
-pub(super) fn outline_px(px: f32) -> f32 {
+pub fn outline_px(px: f32) -> f32 {
     (px / 9.0).clamp(1.0, 3.0)
 }
 
 /// The font that draws `c`: Inter, else the system's font for the script (Chinese,
 /// Japanese, Korean, Thai, Hindi - the menu was a column of boxes in those languages).
-pub(super) fn font_for(inter: &FontVec, c: char) -> &FontVec {
+pub fn font_for(inter: &FontVec, c: char) -> &FontVec {
     if omsi_ui::text::needs_fallback(inter, c) {
         if let Some(f) = omsi_ui::text::fallback_font(c) {
             return f;
@@ -269,12 +270,7 @@ pub(super) fn font_for(inter: &FontVec, c: char) -> &FontVec {
 }
 
 /// `text` as straight-alpha RGBA: the glyphs in `color` over a dark outline.
-pub(super) fn render_text(
-    font: &FontVec,
-    text: &str,
-    px: f32,
-    color: [u8; 4],
-) -> omsi_texture::Image {
+pub fn render_text(font: &FontVec, text: &str, px: f32, color: [u8; 4]) -> omsi_texture::Image {
     let f = font.as_scaled(PxScale::from(px));
     let stroke = outline_px(px);
     let pad = stroke.ceil() as i32 + 1;
@@ -380,7 +376,7 @@ pub(super) fn render_text(
 impl TextCache {
     /// The mouse steering's cross: thin white arms with a dark edge, as a crosshair cursor,
     /// centred on the point that steers and receives a click.
-    pub(super) fn steer_cross(&mut self, r: &Renderer, scene: &mut Scene) -> TextureId {
+    pub fn steer_cross(&mut self, r: &Renderer, scene: &mut Scene) -> TextureId {
         const N: u32 = 34;
         self.cached(r, scene, ("\u{0}steer_cross", 0, [0; 4]), (N, N), || {
             steer_cross_pixels(N as usize)
@@ -388,7 +384,7 @@ impl TextCache {
     }
 
     /// A small white circle, centred on the point that receives the click.
-    pub(super) fn vr_pointer(&mut self, r: &Renderer, scene: &mut Scene) -> TextureId {
+    pub fn vr_pointer(&mut self, r: &Renderer, scene: &mut Scene) -> TextureId {
         const W: usize = 32;
         const H: usize = 32;
         let key = ("\u{0}vr_pointer_dot", 0, [0; 4]);
@@ -414,13 +410,13 @@ impl TextCache {
     }
 
     /// A plate of one RGBA colour, any size (stretched).
-    pub(super) fn solid(&mut self, r: &Renderer, scene: &mut Scene, rgba: [u8; 4]) -> TextureId {
+    pub fn solid(&mut self, r: &Renderer, scene: &mut Scene, rgba: [u8; 4]) -> TextureId {
         self.cached(r, scene, ("\u{0}solid", 0, rgba), (1, 1), || rgba.to_vec())
     }
 
     /// One anti-aliased quarter disc of `rad` pixels: the rounded corner `idx` (0 top left,
     /// 1 top right, 2 bottom left, 3 bottom right) of a rounded plate.
-    pub(super) fn corner(
+    pub fn corner(
         &mut self,
         r: &Renderer,
         scene: &mut Scene,
@@ -450,7 +446,7 @@ impl TextCache {
     }
 
     /// A texture made once for `key` (kept while it is used, like a text).
-    pub(super) fn cached(
+    pub fn cached(
         &mut self,
         r: &Renderer,
         scene: &mut Scene,
@@ -473,7 +469,7 @@ impl TextCache {
 
     /// A Material icon (`omsi_ui::icons`, as the launcher draws them) of `px` pixels in
     /// `rgba`; `None` for a name there is no icon of.
-    pub(super) fn icon(
+    pub fn icon(
         &mut self,
         r: &Renderer,
         scene: &mut Scene,
@@ -502,7 +498,7 @@ impl TextCache {
     }
 
     /// A built-in SVG icon with its own colours, cached at its rendered size.
-    pub(super) fn color_icon(
+    pub fn color_icon(
         &mut self,
         r: &Renderer,
         scene: &mut Scene,
@@ -520,7 +516,7 @@ impl TextCache {
     }
 
     /// A whole rounded plate of `w` x `h` pixels in one texture, anti-aliased.
-    pub(super) fn rrect(
+    pub fn rrect(
         &mut self,
         r: &Renderer,
         scene: &mut Scene,
@@ -562,7 +558,7 @@ impl TextCache {
 
     /// A soft shadow under the rounded rectangle `rect`: it fades out over `spread` pixels
     /// and lies `dy` lower.
-    pub(super) fn shadow(
+    pub fn shadow(
         &mut self,
         r: &Renderer,
         scene: &mut Scene,
@@ -624,7 +620,7 @@ impl TextCache {
     /// A rectangle with rounded corners of `radius` pixels in `rgba`, on whole pixels so
     /// that translucent colours show no seams: one texture for a plate of some size, else
     /// (a thin bar, a thumb that grows and shrinks) three bands and four corner discs.
-    pub(super) fn rounded(
+    pub fn rounded(
         &mut self,
         r: &Renderer,
         scene: &mut Scene,
@@ -680,4 +676,62 @@ impl TextCache {
         scene.overlays.push((bl, [x0, y1 - rad, x0 + rad, y1]));
         scene.overlays.push((br, [x1 - rad, y1 - rad, x1, y1]));
     }
+}
+
+/// `text` cut at the end to fit `width` pixels ("…").
+pub fn clip_to(tc: &TextCache, text: &str, px: f32, width: f32) -> String {
+    if tc.width(text, px) <= width {
+        return text.to_string();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let head = |n: usize| {
+        let mut t: String = chars[..n].iter().collect();
+        t.push('…');
+        t
+    };
+    let (mut lo, mut hi) = (0usize, chars.len());
+    while lo < hi {
+        let mid = (lo + hi + 1) / 2;
+        if tc.width_raw(&head(mid), px) <= width {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    head(lo)
+}
+
+/// The distance of the point (`px`, `py`) from the rounded rectangle at (`x0`, `y0`) of
+/// `w` x `h` with corners of `rad`: negative inside.
+pub fn rr_dist(px: f32, py: f32, x0: f32, y0: f32, w: f32, h: f32, rad: f32) -> f32 {
+    let (cx, cy) = (x0 + w * 0.5, y0 + h * 0.5);
+    let qx = (px - cx).abs() - (w * 0.5 - rad);
+    let qy = (py - cy).abs() - (h * 0.5 - rad);
+    (qx.max(0.0) * qx.max(0.0) + qy.max(0.0) * qy.max(0.0)).sqrt() + qx.max(qy).min(0.0) - rad
+}
+
+/// The pixels (RGBA, `n`×`n`) of the steering cross: arms two pixels wide across the whole
+/// picture, white, with a one-pixel dark edge so it shows on a bright sky and a dark road
+/// alike, and a small gap in the middle that leaves the point itself visible.
+pub fn steer_cross_pixels(n: usize) -> Vec<u8> {
+    let mut rgba = vec![0u8; n * n * 4];
+    let c = n as f32 * 0.5;
+    for y in 0..n {
+        for x in 0..n {
+            let (dx, dy) = ((x as f32 + 0.5 - c).abs(), (y as f32 + 0.5 - c).abs());
+            let (along, across) = if dx <= dy { (dy, dx) } else { (dx, dy) };
+            let gap = along < 3.0;
+            let px = if gap || along > c - 1.0 {
+                [0, 0, 0, 0]
+            } else if across <= 1.0 {
+                [255, 255, 255, 255]
+            } else if across <= 2.0 {
+                [0, 0, 0, 200]
+            } else {
+                [0, 0, 0, 0]
+            };
+            rgba[(y * n + x) * 4..(y * n + x + 1) * 4].copy_from_slice(&px);
+        }
+    }
+    rgba
 }

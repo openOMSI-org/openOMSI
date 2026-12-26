@@ -904,8 +904,15 @@ fn a_frame_panel_s_map_stays_inside_the_navigator() {
         0.0
     );
     // (no frame panel: the navigator lays itself out as ever)
-    let n = Navigator::new(true, 0.85, "bottom-left");
+    let mut n = Navigator::new(true, 0.85, "bottom-left");
     assert_eq!((n.frame_panel, n.framed, n.frame_card), (None, None, None));
+    let shown = |n: &mut Navigator, framed| {
+        n.framed = framed;
+        n.shows_texts()
+    };
+    let map = Rect::new(0.0, 0.0, 360.0, 240.0);
+    assert!(shown(&mut n, None) && shown(&mut n, Some(Some((map, true)))));
+    assert!(!shown(&mut n, Some(Some((map, false)))) && !shown(&mut n, Some(None)));
 }
 
 #[test]

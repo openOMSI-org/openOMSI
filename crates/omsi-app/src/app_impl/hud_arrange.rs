@@ -50,9 +50,20 @@ impl App {
         true
     }
 
+    /// Nothing else on the screen is waiting for Escape or Backspace.
+    fn hud_arrange_has_keys(&self) -> bool {
+        self.hud_arranging()
+            && self.menus.editor.is_none()
+            && self.sound.milezero.typing.is_none()
+            && !crate::lan::chat_open(&self.net.remotes)
+            && !self.game_panels_mouse()
+            && !self.integrations.plugin_focus()
+            && !self.menus.navigator.as_ref().is_some_and(|n| n.map_open())
+    }
+
     /// The mode's own keys; the others still drive the bus.
     pub(crate) fn hud_arrange_key(&mut self, code: KeyCode, pressed: bool) -> bool {
-        if !self.hud_arranging() || !matches!(code, KeyCode::Escape | KeyCode::Backspace) {
+        if !self.hud_arrange_has_keys() || !matches!(code, KeyCode::Escape | KeyCode::Backspace) {
             return false;
         }
         if pressed && code == KeyCode::Escape {
@@ -74,5 +85,41 @@ impl App {
             remember_setting("nav_size", "1");
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    #[test]
+    fn the_mode_leaves_its_keys_to_whatever_is_being_typed() {
+        let mut app =
+            crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+        app.menus.game_menu = None;
+        app.menus.hud_arrange = true;
+        let moved = [Some([0.5, 0.5]); 3];
+        app.settings.hud_look.places = moved;
+
+        app.net.remotes.chat.typing = Some("helo".into());
+        assert!(!app.hud_arrange_key(KeyCode::Backspace, true));
+        assert!(!app.hud_arrange_key(KeyCode::Escape, true));
+        app.net.remotes.chat.typing = None;
+
+        app.sound.milezero.typing = Some("song".into());
+        assert!(!app.hud_arrange_key(KeyCode::Backspace, true));
+        app.sound.milezero.typing = None;
+
+        app.menus.navigator = Some(omsi_navigator::Navigator::new(true, 0.85, "bottom-left"));
+        app.menus.navigator.as_mut().unwrap().toggle_map();
+        assert!(!app.hud_arrange_key(KeyCode::Escape, true));
+        app.menus.navigator = None;
+
+        assert!(app.menus.hud_arrange && app.settings.hud_look.places == moved);
+        assert!(app.hud_arrange_key(KeyCode::Escape, true));
+        assert!(!app.menus.hud_arrange);
+        assert!(!app.hud_arrange_key(KeyCode::Backspace, true));
+        assert_eq!(app.settings.hud_look.places, moved);
     }
 }
