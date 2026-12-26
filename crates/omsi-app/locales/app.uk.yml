@@ -3995,3 +3995,5 @@
 "Best mark per line and tour": "Найкраща оцінка за лінією та оборотом"
 "Marks of the last trips": "Оцінки за останні рейси"
 "Mark": "Оцінка"
+"The copy takes about {size}, more with add-ons.": "Копія займає близько {size}, з доповненнями більше."
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "Недостатньо вільного місця для OMSI 2. Перед копіюванням звільніть ще щонайменше {size}."

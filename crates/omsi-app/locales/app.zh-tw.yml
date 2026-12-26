@@ -5043,3 +5043,5 @@
 "Best mark per line and tour": "各路線與更次的最佳評分"
 "Marks of the last trips": "最近班次的評分"
 "Mark": "評分"
+"The copy takes about {size}, more with add-ons.": "複製約需 {size}，有附加內容時更多。"
+"Not enough free space for OMSI 2. Free up at least {size} more before you copy it.": "可用空間不足以放入 OMSI 2。複製前請至少再騰出 {size}。"
