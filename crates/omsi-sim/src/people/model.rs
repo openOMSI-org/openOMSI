@@ -541,6 +541,8 @@ pub struct PeopleSim {
     pub sign_only: bool,
     /// Whoever wants the next stop asks in the first half of the way there (#3374).
     pub ask_early: bool,
+    /// Some who get in shortly before the last stop stay in there and ride back (`ride_back`).
+    pub ride_back: bool,
     /// The riders standing in the aisle step aside for those getting off (#4987), and how
     /// many stand aside now (`make_aisle_room`).
     pub aisle_room: bool,

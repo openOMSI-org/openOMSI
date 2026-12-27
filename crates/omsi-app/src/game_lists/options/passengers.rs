@@ -36,6 +36,11 @@ pub(super) fn toggle_set_passengers(
             (app.session.humans.iter_mut()).for_each(|h| h.aisle_room = on);
             Some(("pax_make_way", bit))
         }
+        "pax_ride_back" => {
+            app.settings.pax_ride_back = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.ride_back = on);
+            Some(("pax_ride_back", bit))
+        }
         _ => None,
     }
 }

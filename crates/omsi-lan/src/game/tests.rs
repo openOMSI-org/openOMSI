@@ -191,7 +191,7 @@ pub(super) fn walker_remote(game: &mut LanGame, pose: &Pose) -> RemoteVehicle {
         car_synced: Default::default(),
         car_synced_strings: Default::default(),
         animations,
-        draw_time: None,
+        animation_time: None,
         texture_subscription: None,
         script_wait: (0, 0.0),
         string_names: None,

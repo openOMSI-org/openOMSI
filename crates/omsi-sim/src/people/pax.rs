@@ -160,6 +160,8 @@ pub struct Pax {
     /// the stops left on the player's trip once there is a duty (`restored_dest`). Riding
     /// 1..20 km instead, they stayed aboard where everybody gets off (#4406).
     pub restored: bool,
+    /// The player's next trip, which they stay aboard for at the last stop (`ride_back`).
+    pub rides_back: Option<Arc<DutyTrip>>,
     /// The place reserved in the bus (+0x610).
     pub seat: Option<usize>,
     /// They stand because they would rather (`seat_change`).
@@ -309,6 +311,7 @@ impl Pax {
             stop_request_random,
             stop_request_at: None,
             restored: false,
+            rides_back: None,
             seat: None,
             stands: false,
             ticket: TICKET_NONE,
@@ -620,6 +623,9 @@ pub struct DutyTrip {
     /// The stop that trip ended at (its last stop, the object and its name), where the bus
     /// may stand before it moves on to this trip's first: its arrival stand.
     pub previous_end: Option<(i64, String)>,
+    /// The duty's trip after it, where the bus soon goes on in service: for those who ride
+    /// back (`ride_back`).
+    pub next_trip: Option<Arc<DutyTrip>>,
 }
 
 impl DutyTrip {
@@ -646,6 +652,7 @@ impl DutyTrip {
                 .collect(),
             previous_terminus: None,
             previous_end: None,
+            next_trip: None,
         }
     }
 }

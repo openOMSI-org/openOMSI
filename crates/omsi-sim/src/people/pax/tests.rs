@@ -1168,6 +1168,7 @@ fn at_the_terminus_nobody_boards_before_the_display_is_changed() {
         ],
         previous_terminus: Some("Scunthorpe Bus Station".into()),
         previous_end: None,
+        next_trip: None,
     });
     let takes = Takes::Duty {
         trip,
@@ -1204,6 +1205,7 @@ fn past_the_terminus_an_unchanged_sign_no_longer_keeps_people_off() {
         ],
         previous_terminus: Some("Scunthorpe Bus Station".into()),
         previous_end: None,
+        next_trip: None,
     });
     let waiting: HashSet<String> = ["Gainsborough".to_string()].into_iter().collect();
     // left the terminus: the duty is due at Ashby now
@@ -1258,6 +1260,7 @@ fn trip_after(previous: &str, terminus: &str) -> Arc<DutyTrip> {
         ],
         previous_terminus: Some(previous.into()),
         previous_end: Some((9, "Scunthorpe Arrivals".into())),
+        next_trip: None,
     })
 }
 

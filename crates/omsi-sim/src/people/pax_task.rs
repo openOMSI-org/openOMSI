@@ -125,6 +125,7 @@ impl PeopleSim {
                 let Some(bn) = bus.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k])) else {
                     return;
                 };
+                self.maybe_ride_back(i, bn.id, world);
                 let km = self.odometer.get(&bn.id).copied().unwrap_or(0.0);
                 let detailed = bn.id == BusId::Player;
                 let all = bn.cabin.all_points();
@@ -724,7 +725,9 @@ impl PeopleSim {
                 // (the terminus, or the stop they are going to, within 60 m of the one they
                 // got in at: they walked in and straight out again, #5114. A bus taken out of
                 // service there still empties)
-                if p.just_boarded(km) && bn.is_some_and(|bn| bn.terminus.is_some()) {
+                if (p.just_boarded(km) || self.stays_for_way_back(i, b, km))
+                    && bn.is_some_and(|bn| bn.terminus.is_some())
+                {
                     return;
                 }
                 if let Some(bn) = bn {
