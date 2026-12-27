@@ -4923,6 +4923,8 @@
 "AI cars overtake a slow bus": "Os carros da IA ultrapassam um autocarro lento"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Numa estrada com uma via por sentido, um carro atrás de um autocarro lento ultrapassa-o quando o outro lado está livre durante tempo suficiente. Desligado: espera que o autocarro pare"
 "AI bus drivers greet you": "Os motoristas de autocarro da IA cumprimentam-no"
+"AI bus drivers flash their headlights": "Motoristas de autocarros da IA fazem sinais de luzes"
+"Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does": "Os motoristas dos autocarros de carreira fazem sinais de máximos a si e entre eles ao cruzarem-se; nem todos o fazem"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Os motoristas dos autocarros de carreira que vêm em sentido contrário levantam a mão quando se cruzam consigo; nem todos o fazem"
 "Quiet and busy days": "Dias calmos e dias movimentados"
 "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "Os fins de semana e feriados são mais calmos, e às sextas-feiras a hora de ponta da tarde chega mais cedo. A cada arranque do jogo, o dia é mais calmo ou mais movimentado, e a chuva ou a neve trazem menos carros e mais pessoas nas paragens. O trânsito nunca ultrapassa a densidade que escolheu. Desligado: como no OMSI 2"

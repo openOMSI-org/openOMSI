@@ -665,6 +665,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("ai_overtake_buses", false),
     // the drivers of timetable buses wave first (#1074)
     switch("ai_greet", false),
+    switch("ai_greet_flash", false),
     // each session its own busy or quiet day, and what rain and snow change
     switch("ai_varied_days", false),
     // the AI drives on through a parked car standing in its lane, as Omsi.exe's does, for maps
