@@ -25,6 +25,9 @@
 .fig{font-size:calc(19*var(--u));white-space:nowrap}
 .fig>.roll{display:flex;font-size:calc(28*var(--u))}
 .count .roll{font-size:calc(28*var(--u));color:var(--accent)}
+.code{flex-wrap:wrap;row-gap:0}
+.code b{flex:none;font-size:calc(24*var(--u));color:var(--accent);letter-spacing:.02em}
+.vertical .code b{font-size:calc(38*var(--u))}
 .count{gap:calc(10*var(--u))}
 .b-logo img{height:calc(40*var(--u));display:block}
 .landscape .b-trip{min-width:calc(480*var(--u))}

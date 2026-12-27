@@ -441,6 +441,7 @@ impl ApplicationHandler for App {
         // static, which Rust never drops: cloudflared outlived every session, holding the
         // port and a public tunnel open)
         crate::lan::close_public_gateway();
+        omsi_lan::short_code::wait_given_back();
         // and the launcher's LAN status file goes (Cmd+Q never returns to main's guard)
         drop(lan::StatusFileGuard);
         omsi_platform::diagnostics::ended("clean", Some(crate::support_bundle::diagnostics(self)));
@@ -907,6 +908,23 @@ impl App {
         }
         self.on_left(state == ElementState::Pressed)
     }
+}
+
+/// What the bus's badge on the maps says: its plate, else its line, else its number.
+pub(crate) fn map_badge(p: &Player, line: Option<&str>) -> String {
+    let v = &p.vehicle;
+    let plate = v.ty.program.str_var("ident");
+    let plate = plate.and_then(|i| v.state.str_vars.get(i as usize));
+    let number = v.number();
+    [
+        plate.map_or("", |s| s.trim()),
+        line.unwrap_or("").trim(),
+        number.trim(),
+    ]
+    .into_iter()
+    .find(|s| !s.is_empty())
+    .unwrap_or_default()
+    .to_string()
 }
 
 /// The outside air from the weather and the cabin air the vehicle scripts/engine maintain.

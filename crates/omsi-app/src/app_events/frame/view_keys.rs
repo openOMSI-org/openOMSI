@@ -252,7 +252,11 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
     if *cx.view.view != "free" {
         cx.view.cam.ego = false;
     }
+    if *cx.view.view != "free" || cx.view.cam.ego {
+        cx.view.cam.follow = None;
+    }
     ride_with_the_bus(&mut cx);
+    follow_the_vehicle(&mut cx);
     free_camera(&mut cx, dt);
 }
 
@@ -264,6 +268,7 @@ fn ride_with_the_bus(cx: &mut ViewKeysCx) {
     let riding = *cx.view.view == "free"
         && cx.input.camera_keys_off
         && !cx.view.cam.ego
+        && cx.view.cam.follow.is_none()
         && !cx.input.touch.enabled;
     let sim = cx.player.player.as_ref().map(pose_of);
     let cam = cx.view.camera.as_mut();
@@ -275,6 +280,18 @@ fn ride_with_the_bus(cx: &mut ViewKeysCx) {
     );
     if let (Some(cam), Some(m)) = (cam, moved) {
         (cam.position, cam.yaw) = m;
+    }
+}
+
+/// The free camera goes with the AI vehicle followed (`ViewState::follow`), and still turns
+/// and flies about it.
+fn follow_the_vehicle(cx: &mut ViewKeysCx) {
+    let following = cx.view.cam.follow.is_some();
+    let ride = &mut cx.view.cam.follow_ride;
+    if let Some(cam) = cx.view.camera.as_mut() {
+        if let Some(m) = ride_frame(ride, None, following, Some((cam.position, cam.yaw))) {
+            (cam.position, cam.yaw) = m;
+        }
     }
 }
 
