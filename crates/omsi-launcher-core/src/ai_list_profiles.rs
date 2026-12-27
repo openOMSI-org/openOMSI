@@ -110,11 +110,20 @@ mod tests {
             mode: "only".into(),
             factor: 1.0,
             types: vec!["Vehicles\\a\\b.bus".into()],
+            numbers: Vec::new(),
         }];
         ListsProfile {
             groups: Vec::new(),
             rules,
         }
+    }
+
+    /// A line with buses of its own, by their fleet numbers (#5368).
+    fn own(line: &str) -> ListsProfile {
+        let mut profile = only(line);
+        profile.rules[0].mode = "own".into();
+        profile.rules[0].numbers = vec!["1801".into(), "1802".into()];
+        profile
     }
 
     #[test]
@@ -123,12 +132,13 @@ mod tests {
         let all = |map: &str| profiles_in(&dir, map, None, None).unwrap();
         assert!(all(BERLIN).is_empty());
         profiles_in(&dir, BERLIN, Some(" Winter "), Some(only("5"))).unwrap();
-        profiles_in(&dir, BERLIN, Some("Summer"), Some(only("6"))).unwrap();
+        profiles_in(&dir, BERLIN, Some("Summer"), Some(own("6"))).unwrap();
         profiles_in(&dir, BERLIN, Some("Winter"), Some(only("7"))).unwrap();
         // the same map however its path is written, and no other
         let kept = all("Maps\\berlin\\Global.cfg");
         assert_eq!(kept.keys().collect::<Vec<_>>(), ["Summer", "Winter"]);
         assert_eq!(kept["Winter"], only("7"));
+        assert_eq!(kept["Summer"], own("6"));
         assert!(all("maps/Other/Berlin/global.cfg").is_empty());
         profiles_in(&dir, BERLIN, Some("Winter"), None).unwrap();
         assert_eq!(all(BERLIN).len(), 1);
