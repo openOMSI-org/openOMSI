@@ -931,9 +931,10 @@ impl Traffic {
         };
         // and what its wheels stand on, asked as the player's are (see `AiBody::settle`); a
         // coupled part (an articulated bus's rear, a lorry's trailer) asks it too, with the
-        // height it is at - the plain sampler gave it the deck of a bridge over its road
+        // height it is at - the plain sampler gave it the deck of a bridge over its road.
+        // A rail vehicle rides its track, but its scripts look for the wire with it.
         // (`OMSI_AI_WAY_ONLY=1`: on the way and the plain sampler, as before - A/B runs)
-        vehicle.contact = (kind == LaneKind::Street && !omsi_cfg::flags::OMSI_AI_WAY_ONLY.is_set())
+        vehicle.contact = (kind != LaneKind::Air && !omsi_cfg::flags::OMSI_AI_WAY_ONLY.is_set())
             .then(|| {
                 std::sync::Arc::new(crate::scene::LiveGround(world.data.clone()))
                     as std::sync::Arc<dyn omsi_sim::rigid::Ground>

@@ -662,6 +662,20 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Trams and trains are boarded as in OMSI 2**: people wait where they stand until the tram rolls in
+  slowly, then each goes to the nearest door of any car. Before, they gathered at the front of the
+  platform and got in at the first door
+  ([#5204](https://github.com/openOMSI-org/openOMSI/issues/5204)). Trams with bogie frames between
+  their cars take passengers in every car.
+- **A tram put down at the end of a line stands on the track with all its cars**: they were all in one
+  place where the track ends right behind the entry point
+  ([#4421](https://github.com/openOMSI-org/openOMSI/issues/4421)).
+- **In and out of a tram by its cab with G**, also where its files name no door there
+  ([#5276](https://github.com/openOMSI-org/openOMSI/issues/5276)).
+- **AI trams and trains** turn their bogies in bends, tell their scripts of the bend and the third rail,
+  and let a scripted pantograph find the wire.
+- **A signal stays at stop until the last car has left its route.** It could show go again as soon as
+  the first car was past.
 - **No more white passengers after an update**: with *High quality* character models, a new set of
   characters was put in place while the game was still drawing the old one, and people who are not in
   the new set, such as pilots, turned white. It now waits for the next start of the game.

@@ -30,6 +30,25 @@ pub(super) struct Waiter<'a> {
     pub position: DVec3,
 }
 
+/// How far a track lies from the pole of a stop of its own (m).
+const TRACK_BESIDE: f64 = 10.0;
+
+/// Whether some part of the train `bn` stands beside the stop `s` (`fwd`: the way it runs).
+/// Omsi.exe asks no stop box of a rail vehicle, only that it is near (0x62bf3b): the box, two
+/// metres either side of the pole, is a kerb's and leaves out a track beside a platform. Near
+/// alone sent the people off to a tram held at a light before its platform, and over the
+/// tracks to a train at another one.
+fn alongside(bn: &BusNow, s: &PaxStop, fwd: DVec2) -> bool {
+    let at = |p: DVec3| (p - s.pos).truncate().dot(fwd);
+    let front = at(bn.pos) + bn.centre.y + bn.half.y;
+    let rear = (bn.trailers.iter())
+        .map(|t| at(t.pos) + t.centre.y - t.half.y)
+        .fold(at(bn.pos) + bn.centre.y - bn.half.y, f64::min);
+    let reach = (s.length as f64).max(10.0);
+    let aside = (bn.pos - s.pos).truncate().perp_dot(fwd).abs();
+    aside < TRACK_BESIDE && front > -reach && rear < reach
+}
+
 impl PeopleSim {
     pub(crate) fn visual_hail_range(d: DVec3, forward: DVec2) -> bool {
         d.is_finite()
@@ -316,6 +335,7 @@ impl PeopleSim {
                     let lateral = d.truncate().dot(s_right);
                     let along = d.truncate().dot(s_fwd);
                     let in_box = scheduled_here
+                        || (bn.cabin.rail && alongside(bn, s, s_fwd))
                         || (lateral.abs() < 2.0 && along.abs() < (s.length as f64 - 5.0).max(0.0));
                     self.stops.get_mut(id).unwrap().buses.push((bn.id, in_box));
                 }

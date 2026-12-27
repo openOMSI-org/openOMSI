@@ -120,6 +120,9 @@ fn step_body(net: &Network, dt: f32, scripts: bool, profile: bool, w: &mut BodyW
     if !scripts || *owed < vehicle.ai_script_period {
         return;
     }
+    if rail {
+        super::rail_feel::feel(net, state, body, vehicle);
+    }
     vehicle.update_ai(std::mem::take(owed), frame);
     vehicle.work_stock_ramp();
     *secs = t0.elapsed().as_secs_f32();

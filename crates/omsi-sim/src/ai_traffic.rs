@@ -79,6 +79,9 @@ pub mod police;
 mod police_tests;
 #[cfg(test)]
 mod population_tests;
+mod rail_feel;
+#[cfg(test)]
+mod rail_feel_tests;
 pub mod random;
 #[cfg(test)]
 mod reckless_tests;

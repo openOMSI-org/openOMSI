@@ -30,6 +30,19 @@ impl TrafficSim {
     /// rails either way along the track.
     pub fn tail_lights(&self, parts: &[TailPart], kind: LaneKind) -> Vec<(usize, usize)> {
         let mut out = Vec::new();
+        for lane in self.tail_lanes(parts, kind) {
+            if let Some(light) = self.net.lanes[lane].traffic_light {
+                if !out.contains(&light) {
+                    out.push(light);
+                }
+            }
+        }
+        out
+    }
+
+    /// The lanes under the middle and the rear of each section (see [`Self::tail_lights`]).
+    pub(super) fn tail_lanes(&self, parts: &[TailPart], kind: LaneKind) -> Vec<usize> {
+        let mut out = Vec::new();
         for &(pos, heading, rear) in parts {
             let h = heading.to_radians();
             let back = DVec3::new(h.sin(), h.cos(), 0.0) * rear.max(0.0) as f64;
@@ -42,9 +55,9 @@ impl TrafficSim {
                 let lane = turns
                     .iter()
                     .find_map(|t| self.net.lane_along(p, heading + t, kind, 2.5, 45.0));
-                if let Some(light) = lane.and_then(|(l, ..)| self.net.lanes[l].traffic_light) {
-                    if !out.contains(&light) {
-                        out.push(light);
+                if let Some((l, ..)) = lane {
+                    if !out.contains(&l) {
+                        out.push(l);
                     }
                 }
             }
@@ -190,8 +203,8 @@ impl TrafficSim {
 
     /// The railway signals' aspects from where the trains are: a signal shows go (1, or 2
     /// with a `[speedlimit]`) while a train's route is about to enter the track its signal
-    /// route covers and no other train is on it; otherwise it shows stop (and falls back to
-    /// stop behind the train that passed it).
+    /// route covers and no other train is on it, its last cars counted as well; otherwise it
+    /// shows stop (and falls back to stop behind the train that passed it).
     pub fn signal_aspects(
         &mut self,
         routes: &[omsi_map::ailists::SignalRoute],
@@ -205,8 +218,15 @@ impl TrafficSim {
         for (id, a) in self.block_aspects() {
             out.insert(id, a);
         }
-        // per train: the map ids it stands on and those of its next lanes
-        let mut trains: Vec<(i64, Vec<i64>)> = self
+        // per train: the map ids it stands on with all its cars (its first one's first) and
+        // those of its next lanes
+        let ids = |lanes: Vec<usize>| -> Vec<i64> {
+            lanes
+                .into_iter()
+                .filter_map(|l| self.net.lanes.get(l).and_then(|l| l.key).map(|k| k.id))
+                .collect()
+        };
+        let mut trains: Vec<(Vec<i64>, Vec<i64>)> = self
             .cars
             .iter()
             .filter(|c| {
@@ -219,7 +239,7 @@ impl TrafficSim {
                         .unwrap_or(false)
             })
             .map(|c| {
-                let here = self.net.lanes[c.state.lane].key.map(|k| k.id).unwrap_or(-1);
+                let here = ids(self.train_lanes(c));
                 let ahead = c
                     .state
                     .route
@@ -235,7 +255,8 @@ impl TrafficSim {
         // every branch at a fork (which it takes is not known yet) - its signals stayed at
         // stop, only an AI train ever cleared them
         if let Some((lane, along)) = player_rail.filter(|(l, _)| *l < self.net.lanes.len()) {
-            let here = self.net.lanes[lane].key.map(|k| k.id).unwrap_or(-1);
+            let mut here = ids(vec![lane]);
+            here.extend(ids(self.player_rail_lanes()));
             let mut ahead: Vec<i64> = Vec::new();
             let mut frontier = vec![lane];
             for _ in 0..6 {
@@ -265,6 +286,7 @@ impl TrafficSim {
         if omsi_cfg::flags::OMSI_DEBUG_SIGNALS.is_set() {
             // where the player's train stands and which routes it is on or coming to
             if let Some((here, ahead)) = trains.last() {
+                let here = &here.first().copied().unwrap_or(-1);
                 let on: Vec<i64> = routes
                     .iter()
                     .filter(|r| r.entries.iter().any(|e| e[0] == *here))
@@ -290,10 +312,11 @@ impl TrafficSim {
         }
         for r in routes {
             let pieces: hashbrown::HashSet<i64> = r.entries.iter().map(|e| e[0]).collect();
-            let occupied = trains.iter().any(|(here, _)| pieces.contains(here));
-            let wanted = trains.iter().any(|(here, ahead)| {
-                !pieces.contains(here) && ahead.iter().any(|id| pieces.contains(id))
-            });
+            let on = |here: &[i64]| here.iter().any(|id| pieces.contains(id));
+            let occupied = trains.iter().any(|(here, _)| on(here));
+            let wanted = trains
+                .iter()
+                .any(|(here, ahead)| !on(here) && ahead.iter().any(|id| pieces.contains(id)));
             let aspect = if wanted && !occupied {
                 if r.speed_limit.is_some() { 2.0 } else { 1.0 }
             } else {

@@ -582,24 +582,9 @@ pub fn rail_track_behind(
             if s >= 0.0 {
                 break;
             }
-            let start = net.lanes[lane].headings.first().copied().unwrap_or(0.0);
-            let before = net
-                .prev
-                .get(lane)
-                .into_iter()
-                .flatten()
-                .copied()
-                .filter(|&p| net.lanes[p].kind == LaneKind::Rail)
-                .min_by(|&a, &b| {
-                    let turn = |p: usize| {
-                        crate::traffic::wrap_deg(
-                            start - net.lanes[p].headings.last().copied().unwrap_or(start),
-                        )
-                        .abs()
-                    };
-                    turn(a).total_cmp(&turn(b))
-                });
-            let Some(p) = before else { break 'walk };
+            let Some(p) = net.rail_before(lane) else {
+                break 'walk;
+            };
             s += net.lanes[p].length();
             lane = p;
         }

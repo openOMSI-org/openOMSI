@@ -11,6 +11,7 @@
 //! feet on the ground, turning, sitting down on a seat and getting up are the passengers'
 //! own, eased as theirs are; the camera eases into each new view instead of cutting.
 
+mod cab;
 mod door_requests;
 mod ground;
 mod others;
@@ -734,6 +735,7 @@ impl App {
                     };
                     outside_spot(h, self.world.as_deref(), v, &others, first, pos)
                         .or_else(|| outside_spot(h, self.world.as_deref(), v, &others, -first, pos))
+                        .or_else(|| cab::way_out(h, self.world.as_deref(), v, &others, first, pos))
                 }
                 _ => None,
             }
@@ -912,14 +914,9 @@ impl App {
         let mut best: Option<(usize, f64)> = None;
         for (k, q) in self.session.placed.iter().enumerate() {
             let v = &q.vehicle;
-            let door = h
-                .vehicle_driver_door(v)
-                .or_else(|| h.driver_stand(v).and_then(|l| h.vehicle_cabin_world(v, l)));
-            if let Some(d) = door {
-                let dist = (d - pos).truncate().length();
-                if dist < DOOR_REACH + 0.6 && best.map(|b| dist < b.1).unwrap_or(true) {
-                    best = Some((k, dist));
-                }
+            let dist = cab::entrance(h, v, pos);
+            if dist < DOOR_REACH + 0.6 && best.map(|b| dist < b.1).unwrap_or(true) {
+                best = Some((k, dist));
             }
         }
         best.map(|b| b.0)
@@ -1092,14 +1089,8 @@ impl App {
             let own_near = self
                 .player
                 .as_ref()
-                .and_then(|p| {
-                    self.session
-                        .humans
-                        .as_mut()
-                        .and_then(|h| h.vehicle_driver_door(&p.vehicle))
-                })
-                .map(|d| (d - pos).truncate().length() < DOOR_REACH)
-                .unwrap_or(false);
+                .zip(self.session.humans.as_mut())
+                .is_some_and(|(p, h)| cab::entrance(h, &p.vehicle, pos) < DOOR_REACH);
             if !own_near {
                 let uid = self.session.placed[k].uid;
                 let seat = {
@@ -1147,15 +1138,11 @@ impl App {
         }
         // beside the own bus's cab, on either side (a bus without a door by its driver, or
         // one got out of on the other side): back at the wheel too
-        let cab = self.player.as_ref().and_then(|p| {
-            let v = &p.vehicle;
-            let h = self.session.humans.as_mut()?;
-            h.driver_stand(v).and_then(|l| h.vehicle_cabin_world(v, l))
-        });
-        if cab
-            .map(|c| (c - pos).truncate().length() < 3.8)
-            .unwrap_or(false)
-        {
+        let at_cab = match (self.player.as_ref(), self.session.humans.as_mut()) {
+            (Some(p), Some(h)) => cab::gets_in(h, &p.vehicle, pos),
+            _ => false,
+        };
+        if at_cab {
             self.walk_to_wheel();
             return;
         }

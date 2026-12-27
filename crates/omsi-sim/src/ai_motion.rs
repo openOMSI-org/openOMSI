@@ -182,8 +182,8 @@ pub struct AiBody {
     pub kind: MotionKind,
     rot_long: f32,
     wheelbase: f32,
-    front_long: f32,
-    rear_long: f32,
+    pub(crate) front_long: f32,
+    pub(crate) rear_long: f32,
     /// Largest front wheel angle (deg) and how fast the driver turns towards it (deg/s).
     max_steer: f32,
     steer_rate: f32,
@@ -252,7 +252,11 @@ impl AiBody {
         let (rot_long, wheelbase) = rotation_point(def);
         let front_long = def.axles.iter().map(|a| a.long).fold(f32::MIN, f32::max);
         let rear_long = def.axles.iter().map(|a| a.long).fold(f32::MAX, f32::min);
-        let (front_long, rear_long) = if def.axles.len() >= 2 {
+        // (a rail vehicle stands on its bogies' middles, as the player's and the coupled cars)
+        let bogies = def.boogies.map(f32::abs).filter(|b| *b > 0.5);
+        let (front_long, rear_long) = if let Some(b) = bogies {
+            (b, -b)
+        } else if def.axles.len() >= 2 {
             (front_long, rear_long)
         } else {
             (rot_long + wheelbase, rot_long)
