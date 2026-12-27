@@ -34,7 +34,7 @@ mod car_run;
 mod car_state;
 mod contact;
 mod coupling;
-mod crash_box;
+pub mod crash_box;
 mod drive;
 mod emission;
 mod glazed_box;
