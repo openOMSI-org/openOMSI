@@ -58,6 +58,17 @@ fn hash4(n: u32) -> vec4<f32> {
     return vec4<f32>(x & vec4<u32>(0xffffffu)) / 16777216.0;
 }
 
+// The cells a side the particles' field is laid out in (precip_field.rs `CELLS`).
+const FIELD_CELLS: u32 = 12u;
+
+// Where in the field (0..1) the particle `i` of a layer of `n` lies, `r` its place in its
+// cell: numbered cell by cell, so that the draw can leave out the cells no one sees.
+fn field_xy(r: vec2<f32>, i: u32, n: u32) -> vec2<f32> {
+    let per_cell = floor(f32(n) / f32(FIELD_CELLS * FIELD_CELLS));
+    let c = u32((f32(i) + 0.5) / max(per_cell, 1.0));
+    return (vec2<f32>(f32(c % FIELD_CELLS), f32(c / FIELD_CELLS)) + r) / f32(FIELD_CELLS);
+}
+
 // The precipitation's roof map (passes/precip_map.rs): what stands over the ground round
 // the camera, its depth seen from straight above.
 @group(1) @binding(1) var roof_map: texture_depth_2d;

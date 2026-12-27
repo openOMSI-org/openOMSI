@@ -76,6 +76,8 @@ struct Enhanced {
     vol_fog: vec4<f32>,
     vol_fog2: vec4<f32>,
     precip_ext: vec4<f32>,
+    // (glass_ext: what the window's post pass does to the pre-exposed light, which a mirror's
+    // picture has in it already: x its factor, y the tone curve's contrast)
     glass_ext: vec4<f32>,
     // (pbr_ext: x the share of the sun's light that still comes as a beam - the rest the
     // clouds scatter, `sun_scattered` - y 1 when x is set)

@@ -221,7 +221,8 @@ impl GlareSight {
 impl Renderer {
     /// The glare's sight for the window's picture, after its depth prepass (only with
     /// *Glow of lights*, which alone draws a glare quad); any other picture keeps the
-    /// stand-in.
+    /// stand-in, the headset's eyes and the triple screens too: only the first of them leads,
+    /// and its glares would not match the others' (#5048).
     pub(crate) fn encode_glare_sight(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
@@ -238,7 +239,12 @@ impl Renderer {
             return;
         };
         g.reset();
-        if lost || !f.enhanced || !f.prepass_on || !self.options.light_glow {
+        if lost
+            || !f.enhanced
+            || !f.prepass_on
+            || !self.options.light_glow
+            || f.projection.is_some()
+        {
             return;
         }
         if let (Some(ao), Some(cb)) = (self.targets.ao.as_ref(), scene.corona_buf.as_ref()) {

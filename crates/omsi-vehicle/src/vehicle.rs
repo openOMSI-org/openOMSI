@@ -199,6 +199,22 @@ pub struct Vehicle {
     pub friendly_name_inv: Vec<String>,
     pub description: String,
     pub ai_veh_type: i32,
+    /// `[accessible]` (openOMSI; OMSI 2 skips it): the mod declares this vehicle
+    /// wheelchair-accessible (`1`) or not (`0`) - step-free or with its own ramp/lift,
+    /// a door and a standing place a wheelchair can use. `None`: the file does not say,
+    /// and the vehicle counts as not accessible (see
+    /// `omsi_sim::people::cabin::ACCESSIBLE_WHEN_UNDECLARED`).
+    pub accessible: Option<bool>,
+    /// `[accessible_ramp]` (openOMSI): how a wheelchair gets in where `[accessible]` is
+    /// `1` - 0 step-free (level boarding, the default), 1 a ramp the mod deploys, 2 a
+    /// lift. With 1 or 2 the passenger waits for the script to report `PAX_Ramp_Ready`.
+    pub accessible_ramp: Option<i32>,
+    /// `[accessible_platform]` (openOMSI): the `[mesh_ident]` of the lift platform mesh
+    /// a wheelchair user stands on while it moves (only with `[accessible_ramp]` 2).
+    pub accessible_platform: Option<String>,
+    /// `[accessible_ramp_trigger]` (openOMSI): the trigger fired when a wheelchair user
+    /// asks for the ramp or lift; `ramplift_wunsch` where the file names none.
+    pub accessible_ramp_trigger: Option<String>,
     pub number_file: Option<String>,
     /// `[registration_automatic]`: prefix and postfix around the fleet number.
     pub registration_automatic: Option<(String, String)>,
@@ -229,6 +245,8 @@ pub struct Vehicle {
     pub mass: f32,
     pub moment_of_inertia: [f32; 3],
     pub bounding_box: Option<[f32; 6]>,
+    /// How far the model's body reaches, `[left, right, rear, front]` (m), once it is loaded.
+    pub body_reach: Option<[f32; 4]>,
     /// The road dirt of the enhanced picture (openOMSI, #1386; OMSI 2 skips the keywords):
     /// `[procedural_dirt_off]` - this vehicle gathers none and keeps its own dirt textures
     /// whatever the setting; `[procedural_dirt_rate] <factor>` - how fast it gathers it
@@ -421,6 +439,18 @@ fn parse_axle(r: &mut omsi_cfg::CfgReader) -> Axle {
     a
 }
 
+/// A `[boundingbox]` cut down to what reaches `[left, right, rear, front]`, never made bigger.
+pub fn cut_box(mut bb: [f32; 6], [left, right, rear, front]: [f32; 4]) -> [f32; 6] {
+    for (size, middle, lo, hi) in [(0, 3, left, right), (1, 4, rear, front)] {
+        let half = bb[size] * 0.5;
+        let (lo, hi) = (lo.max(bb[middle] - half), hi.min(bb[middle] + half));
+        if hi > lo {
+            (bb[size], bb[middle]) = (hi - lo, (hi + lo) * 0.5);
+        }
+    }
+    bb
+}
+
 impl Vehicle {
     pub fn load(path: &Path) -> Result<Vehicle, omsi_cfg::CfgError> {
         let f = CfgFile::read(path)?;
@@ -429,6 +459,14 @@ impl Vehicle {
 
     pub fn dir(&self) -> &Path {
         self.path.parent().unwrap_or(Path::new(""))
+    }
+
+    /// The `[boundingbox]` other vehicles and walls are met with: cut down to the body where it
+    /// stands out of it, never made bigger. (Rail vehicles keep theirs: platforms count on it.)
+    pub fn crash_box(&self) -> Option<[f32; 6]> {
+        let bb = self.bounding_box?;
+        let reach = self.body_reach.filter(|_| !self.is_rail());
+        Some(reach.map_or(bb, |reach| cut_box(bb, reach)))
     }
 
     /// Whether the vehicle is offered for driving. OMSI 2 lists the `.bus`/`.ovh` files
@@ -635,6 +673,10 @@ impl Vehicle {
                     v.damage.read(k2, &mut r);
                 }
                 "procedural_dirt_off" => v.procedural_dirt_off = true,
+                "accessible" => v.accessible = Some(r.i32() != 0),
+                "accessible_ramp" => v.accessible_ramp = Some(r.i32()),
+                "accessible_platform" => v.accessible_platform = Some(r.str().to_string()),
+                "accessible_ramp_trigger" => v.accessible_ramp_trigger = Some(r.str().to_string()),
                 "procedural_dirt_rate" => {
                     let x = r.f32();
                     v.procedural_dirt_rate = Some(if x.is_finite() {
@@ -1036,6 +1078,32 @@ mod tests {
 
     /// `[mass]` is tonnes however large (Omsi.exe works with it times 1000): a locomotive of
     /// 122 t is not 122 kg.
+    #[test]
+    fn a_vehicle_declares_whether_it_is_accessible() {
+        let parse = |text: &str| Vehicle::parse(&CfgFile::from_str("x.bus", text));
+        assert_eq!(parse("[mass]\n10\n").accessible, None);
+        let yes = parse("[mass]\n10\n[accessible]\n1\n");
+        assert_eq!(yes.accessible, Some(true));
+        assert!(yes.unknown_keywords.is_empty());
+        assert_eq!(parse("[accessible]\n0\n").accessible, Some(false));
+        // the ramp/lift declaration beside it, and its defaults where it is absent
+        let lift = parse(
+            "[accessible]\n1\n[accessible_ramp]\n2\n[accessible_platform]\nlift_platform\n\
+             [accessible_ramp_trigger]\nrampe_wunsch\n",
+        );
+        assert_eq!(lift.accessible_ramp, Some(2));
+        assert_eq!(lift.accessible_platform.as_deref(), Some("lift_platform"));
+        assert_eq!(
+            lift.accessible_ramp_trigger.as_deref(),
+            Some("rampe_wunsch")
+        );
+        assert!(lift.unknown_keywords.is_empty());
+        let plain = parse("[accessible]\n1\n");
+        assert_eq!(plain.accessible_ramp, None);
+        assert_eq!(plain.accessible_platform, None);
+        assert_eq!(plain.accessible_ramp_trigger, None);
+    }
+
     #[test]
     fn mass_is_tonnes_however_large() {
         let mass = |text: &str| Vehicle::parse(&CfgFile::from_str("x.ovh", text)).mass_kg();

@@ -8,7 +8,7 @@
 #   scripts/build-apple.sh sim [device]            build for the iOS Simulator, install, start
 #   scripts/build-apple.sh mac                     dist/apple/openOMSI.app (signed when a team is set)
 #   scripts/build-apple.sh ipa                     dist/apple/openOMSI.ipa (an App Store build)
-#   scripts/build-apple.sh mac-store               dist/apple/openOMSI.pkg (the Mac App Store)
+#   scripts/build-apple.sh mac-store               dist/apple/store/openOMSI.pkg (the Mac App Store, Apple silicon)
 #   scripts/build-apple.sh shots <out> WxH [pages] the Swift launcher's pages as PNG files
 #
 # Signing: OPENOMSI_TEAM_ID (the Apple Developer team), and for the App Store / notarising
@@ -139,7 +139,8 @@ mac() {
     project
     mkdir -p "$dist"
     if [ -n "$team" ]; then
-        xcb -scheme openOMSI-macOS -configuration Release -archivePath "$dist/openOMSI-macOS.xcarchive" OPENOMSI_SKIP_RUST=1 archive $(asc_auth)
+        archive "${OPENOMSI_MAC_STORE_PROFILE:+Developer ID Application}" "" \
+            -scheme openOMSI-macOS -configuration Release -archivePath "$dist/openOMSI-macOS.xcarchive" OPENOMSI_SKIP_RUST=1
         cat > "$dist/export-mac.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -157,7 +158,7 @@ EOF
             rm -f "$dist/openOMSI-notarize.zip"
         fi
     else
-        xcb -scheme openOMSI-macOS -configuration Release -derivedDataPath "$dist/derived" OPENOMSI_SKIP_RUST=1 CODE_SIGN_IDENTITY=- build
+        xcb -scheme openOMSI-macOS -configuration Release -derivedDataPath "$dist/derived" ARCHS="${OPENOMSI_MAC_ARCHS:-$(uname -m)}" OPENOMSI_SKIP_RUST=1 CODE_SIGN_IDENTITY=- build
         rm -rf "$dist/openOMSI.app"
         cp -R "$dist/derived/Build/Products/Release/openOMSI.app" "$dist/"
     fi
@@ -169,6 +170,17 @@ EOF
 asc_auth() {
     if [ -n "${OPENOMSI_ASC_KEY_ID:-}" ]; then
         echo "-allowProvisioningUpdates -authenticationKeyPath $OPENOMSI_ASC_KEY -authenticationKeyID $OPENOMSI_ASC_KEY_ID -authenticationKeyIssuerID $OPENOMSI_ASC_ISSUER"
+    fi
+}
+
+# An archive signed with an installed certificate ($1) and profile ($2). Automatic signing, when
+# $1 is empty, makes a new development certificate on every CI machine until the account is full.
+archive() {
+    identity="$1"; prov="$2"; shift 2
+    if [ -n "$identity" ]; then
+        xcb "$@" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$identity" PROVISIONING_PROFILE_SPECIFIER="$prov" archive
+    else
+        xcb "$@" $(asc_auth) archive
     fi
 }
 
@@ -199,7 +211,8 @@ ipa() {
     rust ios
     project
     mkdir -p "$dist"
-    xcb -scheme openOMSI-iOS -configuration Release -destination "generic/platform=iOS" -archivePath "$dist/openOMSI-iOS.xcarchive" OPENOMSI_SKIP_RUST=1 $(asc_auth) archive
+    archive "${OPENOMSI_IOS_PROFILE:+Apple Distribution}" "${OPENOMSI_IOS_PROFILE:-}" \
+        -scheme openOMSI-iOS -configuration Release -destination "generic/platform=iOS" -archivePath "$dist/openOMSI-iOS.xcarchive" OPENOMSI_SKIP_RUST=1
     cat > "$dist/export-ios.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -217,11 +230,14 @@ EOF
 mac_store() {
     [ -n "$team" ] || { echo "A Mac App Store build needs OPENOMSI_TEAM_ID" >&2; exit 1; }
     export OPENOMSI_STORE=1
+    # Apple silicon only: the store no longer asks for Intel from macOS 13 on
+    OPENOMSI_MAC_ARCHS=arm64
     rust macos
     project
     mkdir -p "$dist"
-    xcb -scheme openOMSI-macOS -configuration Release -archivePath "$dist/openOMSI-macOS-store.xcarchive" OPENOMSI_SKIP_RUST=1 OPENOMSI_STORE=1 \
-        CODE_SIGN_ENTITLEMENTS=macOS/openOMSI-AppStore.entitlements $(asc_auth) archive
+    archive "${OPENOMSI_MAC_STORE_PROFILE:+Apple Distribution}" "${OPENOMSI_MAC_STORE_PROFILE:-}" \
+        -scheme openOMSI-macOS -configuration Release -archivePath "$dist/openOMSI-macOS-store.xcarchive" OPENOMSI_SKIP_RUST=1 OPENOMSI_STORE=1 ARCHS=arm64 \
+        CODE_SIGN_ENTITLEMENTS=macOS/openOMSI-AppStore.entitlements
     cat > "$dist/export-mac-store.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

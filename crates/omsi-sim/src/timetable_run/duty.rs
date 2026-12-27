@@ -197,6 +197,11 @@ impl PlayerDuty {
         self.done
     }
 
+    /// The bus has been placed on its trip: `next_stop` is where it starts.
+    pub fn placed(&self) -> bool {
+        self.placed
+    }
+
     /// True while the bus stands at the next stop.
     pub fn at_stop(&self) -> bool {
         self.at_stop

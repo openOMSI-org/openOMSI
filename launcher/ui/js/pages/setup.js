@@ -60,7 +60,8 @@ export function SetupPage() {
           ${onPhone
             ? html`<${Field} label="OMSI 2 folder" help="Copy the whole OMSI 2 folder (with Omsi.exe, maps and Vehicles) from a computer into openOMSI/OMSI 2 in the phone's internal storage; it is found there by itself.">
                 <${Input} value=${root} placeholder=${b.root || `${b.content_dir || '/storage/emulated/0/openOMSI'}/OMSI 2`} onInput=${setRoot} />
-              </${Field}>`
+              </${Field}>
+              ${!b.root && html`<div><${Button} icon="folder" label="Ways to copy OMSI 2 onto this device" onClick=${() => set({ onboarding: true })} /></div>`}`
             : html`<${Field} label="OMSI 2 folder" help="The folder with Omsi.exe, maps and Vehicles. Left empty, the usual places are searched (Steam libraries, Wine bottles).">
                 <div class="row"><div class="grow"><${Input} value=${root} placeholder=${b.root || 'Automatic'} onInput=${setRoot} /></div><${Button} icon="folder" label="Browse…" onClick=${() => browse('pick_folder', 'Choose the OMSI 2 folder', setRoot)} /></div>
               </${Field}>
@@ -94,6 +95,7 @@ export function SetupPage() {
         <div class="row wrap" style="margin-top:14px">
           ${b.content_dir && html`<${Button} small icon="folder" label="Open the content folder" onClick=${() => call('open_path', { path: b.content_dir })} />`}
           <${Button} small icon="folder" label="Open the settings folder" onClick=${() => call('open_path', { path: b.data_dir })} />
+          ${!onPhone && html`<${Button} small icon="route" label="Start the setup assistant" onClick=${() => set({ onboarding: true })} />`}
         </div>
       </${Card}>
     </div>

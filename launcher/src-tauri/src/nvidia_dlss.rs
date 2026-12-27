@@ -20,6 +20,7 @@ const NVIDIA_FILES: [&str; 8] = [
 ];
 
 /// How many of `NVIDIA_FILES` DLSS upscaling alone needs.
+#[cfg(any(windows, test))]
 const UPSCALING_FILES: usize = 4;
 
 #[cfg(windows)]

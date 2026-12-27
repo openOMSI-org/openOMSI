@@ -187,8 +187,36 @@ fn stack_semantics() {
     let mut vm = Vm::new();
     let mut st = State::new(&p);
     vm.run_init(&p, &mut st, &mut NullHost);
-    assert_eq!(vm.stacks.st[..3], [5.0, 0.0, 0.0]);
+    assert_eq!(vm.stacks.floats()[..3], [5.0, 0.0, 0.0]);
     assert_eq!(st.get(p.var("result").unwrap()), 5.0);
+}
+
+/// The ring gives what the stack that moved its eight slots gave, past both of its ends too.
+#[test]
+fn the_float_stack_is_the_one_that_shifted() {
+    let (mut ring, mut old) = (Stacks::default(), [0.0f32; 8]);
+    let mut r: u64 = 0x9E37_79B9_7F4A_7C15;
+    for step in 0..20_000 {
+        r ^= r << 13;
+        r ^= r >> 7;
+        r ^= r << 17;
+        // (forty steps of mostly pushes, then forty of mostly pops: past both ends each time)
+        if r % 64 == 0 {
+            ring.clear();
+            old = [0.0; 8];
+        } else if (r % 4 == 0) != (step / 40 % 2 == 0) {
+            let v = step as f32 + 1.0;
+            ring.push(v);
+            old.copy_within(0..7, 1);
+            old[0] = v;
+        } else {
+            let v = old[0];
+            old.copy_within(1..8, 0);
+            old[7] = 0.0;
+            assert_eq!(ring.pop(), v);
+        }
+        assert_eq!((ring.floats(), ring.top()), (old, old[0]), "step {step}");
+    }
 }
 
 #[test]
@@ -219,7 +247,7 @@ fn control_flow_and_strings() {
     assert_eq!(st.get(p.var("a").unwrap()), 1.0);
     assert_eq!(st.get(p.var("b").unwrap()), 50.0);
     assert_eq!(st.get(p.var("result").unwrap()), 4.0);
-    assert_eq!(vm.stacks.st[0], 7.0);
+    assert_eq!(vm.stacks.top(), 7.0);
 }
 
 #[test]
@@ -535,4 +563,60 @@ fn momentary_mouse_flag_needs_frame_before_drag_clear() {
         "cleared flag must not hit again while held"
     );
     assert_eq!(st.get(taste), 0.0);
+}
+
+/// The time of day and the day of the month.
+struct Calendar(f32, f32);
+
+impl Host for Calendar {
+    fn sys_var(&mut self, v: SysVar) -> f32 {
+        match v {
+            SysVar::Time => self.0,
+            _ => self.1,
+        }
+    }
+    fn callback(&mut self, _: &str, _: NameId, _: &mut Stacks, _: &mut State) {}
+    fn sound_trigger(&mut self, _: &str, _: NameId) {}
+}
+
+#[test]
+fn a_run_that_would_change_nothing_is_left_out_and_no_other() {
+    let p = prog(
+        "{frame}\n(M.L.m)\n{end}\n{macro:m}\n(L.S.Day) s0 l0 l0 + 6 =\n\
+         (L.S.Time) (L.L.a) >= && (L.S.Time) 500 <= &&\n\
+         {if}\n(L.L.b) (S.L.result)\n{else}\n-1 (S.L.result)\n{endif}\n{end}\n",
+    );
+    assert!(p.errors.is_empty(), "{:?}", p.errors);
+    let id = |n: &str| p.var(n).unwrap();
+    let (mut vm, mut every) = (Vm::new(), Vm::new());
+    let (mut st, mut want) = (State::new(&p), State::new(&p));
+    let mut still = crate::still::Still::default();
+    let mut host = Calendar(0.0, 3.0);
+    let mut left_out = 0;
+    for k in 0..6000 {
+        host.0 = k as f32 * 0.25 % 700.0;
+        host.1 = if k < 4000 { 3.0 } else { 4.0 };
+        for s in [&mut st, &mut want] {
+            s.set(id("a"), if k < 1000 { 100.0 } else { 200.0 });
+            s.set(id("b"), (k / 900) as f32);
+        }
+        every.run_frame(&p, &mut want, &mut host);
+        // (a run starts by clearing the registers)
+        vm.stacks.reg[9] = 1.0;
+        still.run_frame(&mut vm, &p, &mut st, &mut host);
+        left_out += vm.stacks.reg[9] as u32;
+        assert_eq!(st.vars, want.vars, "run {k}");
+    }
+    assert!(left_out > 5900, "{left_out}");
+    for changing in [
+        "2 random (S.L.a)",
+        "(L.S.Timegap) (S.L.a)",
+        "(L.S.Time) (S.L.a)",
+        "(L.S.Time) (L.L.a) < 3 (S.L.a)",
+        "(T.L.a)",
+    ] {
+        let p = prog(&format!("{{frame}}\n{changing}\n{{end}}\n"));
+        assert!(p.still_reads().is_none(), "{changing}");
+    }
+    assert!(p.still_reads().is_some());
 }

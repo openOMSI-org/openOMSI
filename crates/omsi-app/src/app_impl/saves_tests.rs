@@ -1,5 +1,6 @@
-use super::{NAME_MAX, newer_quicksave, slot_target};
+use super::{NAME_MAX, autosave_due, newer_quicksave, slot_target};
 use crate::game_lists::ListKind;
+use crate::settings::Settings;
 use omsi_launcher_lib::SavedSituation;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
@@ -269,4 +270,96 @@ fn the_plugin_load_command_loads_the_quicksave_or_says_there_is_none() {
     app.choose_load(None);
     assert_eq!(app.menus.list_kind, Some(ListKind::LoadSaves));
     assert_eq!(app.menus.load_request, None);
+}
+
+#[test]
+fn an_autosave_is_due_as_often_as_the_setting_says() {
+    for (setting, seconds) in [("1", 60.0), ("3", 180.0), ("5", 300.0), ("10", 600.0)] {
+        for stopped in [false, true] {
+            assert!(!autosave_due(setting, seconds - 0.1, stopped), "{setting}");
+            assert!(autosave_due(setting, seconds, stopped), "{setting}");
+        }
+    }
+    assert!(!autosave_due("off", 1e6, true));
+    assert!(!autosave_due("stop", 1e6, false));
+    assert!(!autosave_due("stop", 59.0, true));
+    assert!(autosave_due("stop", 60.0, true));
+}
+
+#[test]
+fn autosave_setting_round_trips_through_game_and_launcher() {
+    assert_eq!(Settings::default().autosave, "5");
+    for (written, kept) in [
+        ("off", "off"),
+        ("0", "off"),
+        ("1", "1"),
+        ("3", "3"),
+        ("5", "5"),
+        ("10", "10"),
+        ("STOP", "stop"),
+        ("often", "5"),
+    ] {
+        let s = Settings::from_text(&format!("autosave={written}\n"));
+        assert_eq!(s.autosave, kept);
+        let launcher = omsi_launcher_lib::settings_from_text(Some(&s.to_text()));
+        assert_eq!(launcher["autosave"], kept);
+        let saved = omsi_launcher_lib::settings_to_text(&launcher, None);
+        assert_eq!(Settings::from_text(&saved).autosave, kept);
+    }
+}
+
+/// In a process of its own: the settings folder is the environment's.
+#[test]
+fn a_session_that_ends_without_a_bus_is_written_and_nothing_twice() {
+    const NAME: &str =
+        "app_impl::saves::tests::a_session_that_ends_without_a_bus_is_written_and_nothing_twice";
+    if std::env::var_os("OPENOMSI_TEST_SESSION_END").is_none() {
+        let dir = temp("session-end");
+        let done = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", NAME, "--nocapture"])
+            .env("OPENOMSI_TEST_SESSION_END", "1")
+            .env("OMSI_USER_DIR", &dir)
+            .output()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let said = String::from_utf8_lossy(&done.stdout);
+        assert!(done.status.success() && said.contains("1 passed"), "{said}");
+        return;
+    }
+    use omsi_launcher_lib::depot;
+    let dir = PathBuf::from(std::env::var_os("OMSI_USER_DIR").unwrap());
+    let bus = |id: &str| depot::DepotBus {
+        id: id.into(),
+        ..Default::default()
+    };
+    depot::save(&depot::Depot {
+        buses: vec![bus("mine")],
+        ..Default::default()
+    })
+    .unwrap();
+    let mine = || depot::load().unwrap().buses[0].clone();
+    let file = dir.join("me.odr");
+    let hektom = || omsi_content::Driver::load(&file).unwrap().hektom;
+
+    let mut app = app();
+    app.args.depot = Some("mine".into());
+    app.player = Some(crate::spawn::cabin_input_tests::player());
+    app.session.career.path = Some(file.clone());
+    (app.session.career.seconds, app.session.career.metres) = (60.0, 3000.0);
+    app.release_player();
+    assert_eq!((mine().metres, mine().sessions), (3000.0, 1));
+    assert_eq!(app.args.depot, None, "another bus is not taken for it");
+
+    // (taken back, driven on, and given away again before the game is closed)
+    app.player = Some(crate::spawn::cabin_input_tests::player());
+    app.args.depot = Some("mine".into());
+    (app.session.career.seconds, app.session.career.metres) = (90.0, 5000.0);
+    app.release_player();
+    assert_eq!((mine().metres, mine().sessions), (5000.0, 2));
+
+    app.finish_session();
+    app.finish_session();
+    assert_eq!(hektom(), 50.0);
+    assert_eq!((mine().metres, mine().sessions), (5000.0, 2));
+    assert_eq!(std::fs::read_dir(dir.join("sessions")).unwrap().count(), 1);
 }

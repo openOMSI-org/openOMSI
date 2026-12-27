@@ -558,6 +558,27 @@ fn a_car_brakes_with_its_own_brakeforce_once_and_never_with_the_leads() {
     assert_eq!(b.take_own_brakeforce(), 0.0);
 }
 
+/// A tram's second car whose scripts brake wheel by wheel, as a bus's do, brakes too.
+#[test]
+fn a_car_brakes_with_its_own_wheels() {
+    let mut lead = VehicleInstance::new(
+        super::super::tests::coupling_test_type(None),
+        VehicleHost::new(Default::default()),
+    );
+    let mut car = (*crate::timetable_run::tests::script_test_vehicle(
+        "{frame}\n700 (S.L.Axle_Brakeforce_0_L) (S.L.Axle_Brakeforce_1_R)\n{end}\n",
+        "Axle_Brakeforce_0_L\nAxle_Brakeforce_0_R\nAxle_Brakeforce_1_R\n",
+        "",
+    )
+    .ty)
+        .clone();
+    car.def.axles = vec![Default::default(); 2];
+    let mut run = CarRun::start(&car, &mut lead, [1.0, 0.0, 0.0], &mut Vec::new());
+    run.frame(&mut lead, [1.0, 0.0, 0.0], None, &mut Vec::new());
+    assert_eq!(run.take_own_brakeforce(), 1400.0);
+    assert_eq!(run.take_own_brakeforce(), 0.0);
+}
+
 #[test]
 fn ai_train_couplings_hide_inner_tail_lights_and_light_the_last_car() {
     let car = unit_car();

@@ -1,9 +1,9 @@
 import { html, useState, useEffect } from '../../vendor/preact-htm.js';
 import { t } from '../i18n.js';
 import { call } from '../api.js';
-import { toast } from '../store.js';
-import { Button, Dialog, Select, Slider, Toggle, Spinner } from '../ui.js';
-import { choose } from '../data.js';
+import { S, toast } from '../store.js';
+import { Button, Dialog, Field, Input, Select, Slider, Toggle, Spinner, useConfirm } from '../ui.js';
+import { choose, loadWeathers } from '../data.js';
 
 const PRECIP = [['0', 'None'], ['1', 'Rain'], ['2', 'Snow']];
 
@@ -23,6 +23,9 @@ function dewPoint(temp, rh) {
 export function WeatherEditor({ from, onClose }) {
   const [w, setW] = useState(null);
   const [busy, setBusy] = useState(false);
+  // (one of the player's own weathers opens with its name, to be changed under it)
+  const [name, setName] = useState(() => (S.weather || []).find((x) => x.own && x.file === from)?.name || '');
+  const [ask, confirm] = useConfirm();
   useEffect(() => {
     call('custom_weather', { weather: from }).then(setW).catch((e) => (toast(t(e.message), 'error'), onClose()));
   }, [from]);
@@ -32,6 +35,25 @@ export function WeatherEditor({ from, onClose }) {
     call('custom_weather_text', { custom: w })
       .then((weather) => (choose({ weather }), onClose()))
       .catch((e) => (toast(t(e.message), 'error'), setBusy(false)));
+  };
+  const save = async (replace) => {
+    setBusy(true);
+    try {
+      const { file, exists } = await call('save_weather', { name, custom: w, replace });
+      if (exists) {
+        setBusy(false);
+        const text = t('You have a weather called "{name}" already. Replace it?', { name: name.trim() });
+        if (await ask({ title: 'Save as preset', text, yes: 'Replace' })) await save(true);
+        return;
+      }
+      await loadWeathers();
+      choose({ weather: file });
+      toast(t('Weather saved: {name}', { name: name.trim() }));
+      onClose();
+    } catch (e) {
+      toast(t(e.message), 'error');
+      setBusy(false);
+    }
   };
   const footer = html`
     <${Button} label="Cancel" onClick=${onClose} />
@@ -52,6 +74,13 @@ export function WeatherEditor({ from, onClose }) {
       <${Slider} label="Precipitation strength" value=${w.precip_intensity} min=${0} max=${255} step=${1} onChange=${(precip_intensity) => put({ precip_intensity })} format=${(v) => `${Math.round(v)} / 255`} />
       <${Toggle} checked=${w.snow_cover} onChange=${(snow_cover) => put({ snow_cover })} label="Snow cover" />
       <${Toggle} checked=${w.snow_on_road} onChange=${(snow_on_road) => put({ snow_on_road })} label="Snow on road" />
-    </div>`}
+    </div>
+    <div style="margin-top:14px"><${Field} label="Name" help="Keeps the weather as it is now under a name, to choose again on any drive.">
+      <div class="row" style="gap:8px">
+        <div class="grow"><${Input} value=${name} maxLength="60" placeholder=${t('My weather')} onInput=${setName} onKeyDown=${(e) => e.key === 'Enter' && name.trim() && !busy && save(false)} /></div>
+        <${Button} icon="check" label="Save as preset" disabled=${busy || !name.trim()} onClick=${() => save(false)} />
+      </div>
+    </${Field}></div>`}
+    ${confirm}
   </${Dialog}>`;
 }

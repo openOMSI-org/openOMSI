@@ -348,12 +348,11 @@ fn paper_content(
             Vec::new(),
         );
     };
-    let line = if trip.line.trim().is_empty() {
-        duty_line.trim()
-    } else {
-        trip.line.trim()
-    };
-    let title = format!("{line} - {} - {}", trip.terminus.trim(), duty_tour.trim());
+    let title = [trip.line.trim(), trip.terminus.trim(), duty_tour.trim()]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" - ");
 
     let mut rows = Vec::new();
     let Some(last) = trip.stops.len().checked_sub(1) else {
@@ -423,6 +422,8 @@ fn paper_base() -> Image {
     let dirs = omsi_cfg::content_dirs("Texture");
     let refs: Vec<&Path> = dirs.iter().map(PathBuf::as_path).collect();
     omsi_texture::find_texture("Schedule.bmp", &refs)
+        // (the paper is cached on disk: an encrypted pack's picture is not drawn on)
+        .filter(|path| !omsi_cfg::vfs::is_sealed(path))
         .and_then(|path| omsi_texture::decode_file(&path).ok())
         .unwrap_or_else(|| Image {
             width: 1024,
@@ -600,6 +601,17 @@ mod tests {
         };
         let (_, rows) = paper_content("76", "1", &[current, next], 0, ("Arrival ", "Depart. "));
         assert_eq!(rows.last().map(|r| r.time.as_str()), Some("12:10"));
+
+        let depot = PlannedTrip {
+            line: String::new(),
+            terminus: "Betriebsfahrt".into(),
+            departure: 0.0,
+            end: 0.0,
+            name: "depot".into(),
+            stops: Vec::new(),
+        };
+        let (title, _) = paper_content("13N", "1", &[depot], 0, ("Arrival ", "Depart. "));
+        assert_eq!(title, "Betriebsfahrt - 1");
     }
 
     #[test]

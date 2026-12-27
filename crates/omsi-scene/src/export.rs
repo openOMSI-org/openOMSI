@@ -17,14 +17,36 @@ struct Prim {
     name: String,
 }
 
-/// Write `out` from the vehicle as it stands now. `scheme` is the paint scheme index.
+/// The file is plain glTF: nothing protected or sealed may leave the game in it.
+fn refuse_protected(vt: &VehicleType, vehicle: &VehicleInstance) -> Result<()> {
+    let coupled = vehicle.trailers.iter().map(|t| &*t.ty);
+    for ty in std::iter::once(vt).chain(coupled) {
+        for m in ty.meshes.iter().chain(&ty.lod_meshes) {
+            let bytes = omsi_cfg::vfs::read(&m.file)
+                .with_context(|| format!("reading {}", m.file.display()))?;
+            if omsi_cfg::vfs::is_sealed(&m.file) || omsi_o3d::is_protected(&bytes) {
+                anyhow::bail!(
+                    "{} is a protected (payware) model: this vehicle is not exported",
+                    m.file.display()
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Write `out` from the vehicle as it stands now. `scheme` is the paint scheme index, and
+/// `protected` what [`omsi_cfg::vfs::protected_reads`] said before the vehicle was loaded:
+/// nothing that took a file of an encrypted publisher pack is written.
 pub fn export_glb(
     root: &Path,
     vt: &VehicleType,
     vehicle: &VehicleInstance,
     scheme: Option<usize>,
+    protected: u64,
     out: &Path,
 ) -> Result<()> {
+    refuse_protected(vt, vehicle)?;
     let textures = omsi_texture::TextureCache::new();
     let dirs = vt.texture_dirs(root);
     let (subst, _scheme_dir): (
@@ -325,6 +347,12 @@ pub fn export_glb(
     file.extend_from_slice(&(bin.len() as u32).to_le_bytes());
     file.extend_from_slice(&0x004E4942u32.to_le_bytes());
     file.extend_from_slice(&bin);
+    // (asked last, after every mesh, texture and configuration file has been read)
+    if omsi_cfg::vfs::protected_reads() != protected {
+        anyhow::bail!(
+            "this vehicle uses files of an encrypted publisher pack, so it cannot be exported"
+        );
+    }
     if let Some(d) = out.parent() {
         std::fs::create_dir_all(d).ok();
     }
@@ -346,3 +374,7 @@ fn bytemuck_cast2(v: &[[f32; 2]]) -> &[u8] {
 fn bytemuck_u32(v: &[u32]) -> &[u8] {
     unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, v.len() * 4) }
 }
+
+#[cfg(test)]
+#[path = "export_tests.rs"]
+mod tests;

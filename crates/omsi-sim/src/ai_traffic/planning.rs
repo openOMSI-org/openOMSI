@@ -3,6 +3,9 @@
 
 use super::*;
 
+/// The fastest a car goes round a standing obstacle (m/s).
+pub(super) const PASS_SPEED: f32 = 14.0;
+
 /// Seconds a car at `st` needs to drive `dist` metres out on the other half of the road:
 /// the first `creep` metres edging out, the rest speeding up to `v_cap` (a driver standing
 /// still first reacts).
@@ -24,7 +27,7 @@ pub fn pass_time(dist: f32, creep: f32, st: &AiState, v_cap: f32) -> f32 {
 /// weather there is: counted on a clear day's, a pass in fog took longer than it was given.
 fn pass_speed(st: &AiState, lane: &crate::traffic::Lane) -> f32 {
     let dry = (lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6;
-    st.weather_speed(dry.clamp(4.0, 14.0))
+    st.weather_speed(dry.clamp(4.0, PASS_SPEED))
 }
 
 /// Seconds a car stands at a joint where two lanes become one before it takes its turn.
@@ -104,13 +107,20 @@ impl TrafficSim {
                     // (the lateral place this car will have when it gets there: pulling out
                     // round a standing bus, it is clear of it before it arrives)
                     let mine = me.state.lateral_ahead(offset + (os - s_from));
-                    if !foreign && (lat - mine).abs() > me.half_width + o.half_width + 0.3 {
-                        continue;
+                    let width = me.half_width + o.half_width + 0.3;
+                    if !foreign && (lat - mine).abs() > width {
+                        let rear_gap = offset + (os - s_from) - o.state.rear - me.state.front;
+                        if !bay::returning(o, rear_gap, mine, width) {
+                            continue;
+                        }
                     }
                     let (d, v) = if foreign {
                         (offset + (os - s_from) - o.state.front, 0.0)
                     } else {
-                        (offset + (os - s_from) - o.state.rear, o.state.speed)
+                        (
+                            offset + (os - s_from) - o.state.rear,
+                            o.state.signed_speed(),
+                        )
                     };
                     if best.map(|b| d < b.0).unwrap_or(true) {
                         best = Some((d.max(0.0), v, j));
@@ -744,6 +754,9 @@ impl TrafficSim {
         {
             stop.ri = if added { stop.ri + 2 } else { stop.ri - 2 };
         }
+        if let Some((ri, _)) = car.police.as_mut().filter(|p| p.0 >= at) {
+            *ri = if added { *ri + 2 } else { *ri - 2 };
+        }
     }
 
     /// On a road with one lane each way: pull out onto the other half round something
@@ -960,6 +973,8 @@ impl TrafficSim {
             aborted: false,
             hold: 0.0,
             creep: !rolling,
+            round_player: who == Some(usize::MAX),
+            waits: false,
         };
         let clear_d = probe.clear_at(car.half_width);
         // Time out there: until the car is back far enough to be out of the oncoming
@@ -996,6 +1011,7 @@ impl TrafficSim {
         // has pulled out, the other carriageway of a road that divides further on)
         if let Err(why) = self.pass_corridor(way, until_d) {
             skip(why);
+            self.cars[i].pass_retry = self.time + 1.0;
             return;
         }
         let debug = omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set();
@@ -1028,6 +1044,8 @@ impl TrafficSim {
             aborted: false,
             hold: 0.0,
             creep: !rolling,
+            round_player: who == Some(usize::MAX),
+            waits: false,
         });
         car.state.lateral_target = side * out;
         // pull out over what room there is (from a standstill a car turns out steeply)
@@ -1162,8 +1180,9 @@ impl TrafficSim {
                 }
                 break;
             }
+            let way = hyp.way(&self.net);
             let c = car.body.sweep_clearance(
-                &|d| hyp.way_point(&self.net, d),
+                &|d| way.point(d),
                 st.speed,
                 st.reaction,
                 accel,
@@ -1330,6 +1349,16 @@ impl TrafficSim {
         if p.aborted {
             return;
         }
+        if p.round_player
+            && self.can_give_up_pass(i, &p)
+            && self
+                .player
+                .is_some_and(|b| self.letting_out(i, &b).is_some())
+        {
+            self.give_up_pass(i, p);
+            return;
+        }
+        let car = &self.cars[i];
         let st = &car.state;
         let r = p.clear_at(car.half_width) - st.odometer;
         if r <= 0.0 {
@@ -1352,15 +1381,9 @@ impl TrafficSim {
         else {
             return;
         };
-        // still in its lane far enough for the oncoming car to get by, and able to stop
-        // before the obstacle (a car of two and a half metres needs that much of its lane)
-        let v = st.speed;
-        let stop_d = v * v / (2.0 * 3.5);
-        let shallow = st.lateral * self.net.oncoming_sign() < p.side - car.half_width - 1.45;
-        let abortable = shallow && st.odometer + stop_d + 0.4 < p.block;
         let id = car.id;
         let debug = omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set();
-        if !abortable {
+        if !self.can_give_up_pass(i, &p) {
             if debug && (self.time * 2.0).floor() != ((self.time - self.last_dt) * 2.0).floor() {
                 log::info!(
                     "t={:.1}: car {id} is out passing with car {who} coming in {t:.1} s, {r:.1} m to go ({t_me:.1} s): finishing",
@@ -1369,17 +1392,7 @@ impl TrafficSim {
             }
             return;
         }
-        let odo = st.odometer;
-        let lat = st.lateral;
-        let car = &mut self.cars[i];
-        let mut p = p;
-        p.aborted = true;
-        p.until = odo;
-        // (where it would have waited anyway, if it can stop there)
-        p.hold = (p.block - car.pass_room).max(odo + stop_d);
-        car.passing = Some(p);
-        car.state.lateral_target = 0.0;
-        car.state.lateral_ramp = (lat, 0.0, odo, (p.block - odo - 0.5).clamp(2.0, 8.0));
+        let stop_d = self.give_up_pass(i, p);
         if debug {
             log::info!(
                 "t={:.1}: car {id} gives up passing: car {who} comes in {t:.1} s, it needed {t_me:.1} s more ({r:.1} m); stops within {stop_d:.1} m",
@@ -1402,8 +1415,13 @@ impl TrafficSim {
             }
             let s = (d - dl).min(self.net.lanes[l].length());
             match self.net.opposite(l, s) {
-                Some((o, _, side))
-                    if side >= 2.3 && !divided_carriageway(&self.net, l, o, side) => {}
+                Some((o, os, side))
+                    if side >= 2.3 && !divided_carriageway(&self.net, l, o, side) =>
+                {
+                    if self.divided_by_scenery((l, s), (o, os)) {
+                        return Err(format!("something stands between the lanes {d:.0} m on"));
+                    }
+                }
                 Some((_, _, side)) => {
                     return Err(format!(
                         "{d:.0} m on, the oncoming lane is {side:.1} m over"
@@ -1414,6 +1432,18 @@ impl TrafficSim {
             d += 3.0;
         }
         Ok(())
+    }
+
+    /// Does something (bollards, an island's sign) stand on the line between lane `a` at a
+    /// place and the oncoming lane `b` beside it, within 2 m along? A car's own width finds
+    /// room between posts a few metres apart, but nobody passes through a row of them (#5161).
+    pub(super) fn divided_by_scenery(&self, a: (usize, f32), b: (usize, f32)) -> bool {
+        let (p, h) = self.net.lanes[a.0].at(a.1);
+        let q = self.net.lanes[b.0].at(b.1).0;
+        let mut line = Obb::vehicle(((p + q) * 0.5).truncate(), h as f64, 2.0, 2.0, 0.4);
+        line.z0 = p.z + super::scenery::ROAD_CLEAR;
+        line.z1 = p.z + 2.0;
+        self.scenery_blocks(&line)
     }
 
     /// The parked cars a pass of car `i` could meet (as boxes): on the oncoming lane `opp`
@@ -1487,17 +1517,16 @@ impl TrafficSim {
                 target * (1.0 - smooth((d - until) / back))
             }
         };
+        let base = base.way(net);
         let way = |d: f32| {
-            let p = base.way_point(net, d);
-            let dir = (base.way_point(net, d + 1.0) - p)
-                .truncate()
-                .normalize_or_zero();
+            let p = base.point(d);
+            let dir = (base.point(d + 1.0) - p).truncate().normalize_or_zero();
             p + DVec3::new(dir.y, -dir.x, 0.0) * lat(d) as f64
         };
         self.ghost_blocked(
             i,
             &way,
-            until + back + st.front,
+            (until + back + st.front, 1.0),
             feet,
             plan.who.as_slice(),
             extra,
@@ -1560,5 +1589,6 @@ fn long_stopped_car_can_be_passed(
     stopped > 25.0 && !held && !light_hold && !yielding && why != "lead" && why != "keep_back"
 }
 
+mod bay;
 #[cfg(test)]
 mod standing_obstacle_tests;

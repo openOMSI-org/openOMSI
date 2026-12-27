@@ -794,6 +794,7 @@ fn file() -> Option<std::path::PathBuf> {
 
 /// `<bus path>|on=1` and `<bus path>|panel=cam,x,y,h,aspect` lines.
 fn load(bus: &str) -> Option<(bool, Vec<Panel>)> {
+    omsi_cfg::writes_done();
     let text = std::fs::read_to_string(file()?).ok()?;
     let key = bus.to_ascii_lowercase();
     let mut enabled = None;
@@ -833,29 +834,34 @@ fn load(bus: &str) -> Option<(bool, Vec<Panel>)> {
 
 fn store(key: &str, layout: Option<(bool, &[Panel])>) {
     let Some(p) = file() else { return };
-    let text = std::fs::read_to_string(&p).unwrap_or_default();
-    let mut lines: Vec<String> = text
-        .lines()
-        .filter(|l| {
-            l.rsplit_once('=')
-                .and_then(|(k, _)| k.rsplit_once('|'))
-                .is_none_or(|(f, _)| f.trim().to_ascii_lowercase() != key)
-        })
-        .map(str::to_string)
-        .collect();
-    if let Some((enabled, panels)) = layout {
-        lines.push(format!("{key}|on={}", enabled as u8));
-        for q in panels {
-            lines.push(format!(
-                "{key}|panel={},{:.4},{:.4},{:.4},{:.3}",
-                q.cam, q.x, q.y, q.h, q.aspect
-            ));
+    let (key, layout) = (key.to_string(), layout.map(|(on, q)| (on, q.to_vec())));
+    omsi_cfg::write_later(move || {
+        let text = std::fs::read_to_string(&p).unwrap_or_default();
+        let mut lines: Vec<String> = text
+            .lines()
+            .filter(|l| {
+                l.rsplit_once('=')
+                    .and_then(|(k, _)| k.rsplit_once('|'))
+                    .is_none_or(|(f, _)| f.trim().to_ascii_lowercase() != key)
+            })
+            .map(str::to_string)
+            .collect();
+        if let Some((enabled, panels)) = layout {
+            lines.push(format!("{key}|on={}", enabled as u8));
+            for q in panels {
+                lines.push(format!(
+                    "{key}|panel={},{:.4},{:.4},{:.4},{:.3}",
+                    q.cam, q.x, q.y, q.h, q.aspect
+                ));
+            }
         }
-    }
-    if let Some(d) = p.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
-    let _ = std::fs::write(&p, lines.join("\n") + "\n");
+        if let Some(d) = p.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        if let Err(e) = omsi_cfg::write_whole(&p, (lines.join("\n") + "\n").as_bytes()) {
+            log::warn!("mirror pictures not saved to {}: {e}", p.display());
+        }
+    });
 }
 
 #[cfg(test)]

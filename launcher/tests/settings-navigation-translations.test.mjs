@@ -70,3 +70,10 @@ test('every settings navigation label has an English reference', () => {
 test('every custom setting label has a catalogue key', () => {
   for (const label of customLabels) assert(englishSource.includes(`${JSON.stringify(label)}:\n  en: ${JSON.stringify(label)}`), 'Missing custom label: ' + label);
 });
+
+test("the driver's body switch is beside his hands, in every language", () => {
+  const schema = readFileSync(new URL('../ui/js/pages/settings-schema.js', import.meta.url), 'utf8');
+  const [, label, help] = schema.match(/key: 'body_in_cab', label: "([^"]+)", help: "([^"]+)"/);
+  assert.match(layout, /'view', "Driver's view", '[^']*\bhands_in_cab body_in_cab\b/);
+  for (const language of languages) for (const text of [label, help]) assert(catalogue.get(language).get(text), language + ' missing: ' + text);
+});

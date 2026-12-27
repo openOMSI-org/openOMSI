@@ -38,8 +38,13 @@ pub fn cloud_drift_step(d: &mut [f64; 4], w: &Weather, secs: f64) {
     let omsi_dir = w.wind.0 as f64 * std::f64::consts::PI / 200.0;
     let speed = w.wind.1 as f64;
     let s = secs * speed / 2500.0;
-    d[0] = (d[0] + omsi_dir.sin() * s).rem_euclid(CLOUD_DRIFT_WRAP);
-    d[1] = (d[1] + omsi_dir.cos() * s).rem_euclid(CLOUD_DRIFT_WRAP);
+    // (either side of zero: near the wrap an f32 moves the sky by 1.2 m steps, #5004)
+    let round = |v: f64| {
+        let half = CLOUD_DRIFT_WRAP / 2.0;
+        (v + half).rem_euclid(CLOUD_DRIFT_WRAP) - half
+    };
+    d[0] = round(d[0] + omsi_dir.sin() * s);
+    d[1] = round(d[1] + omsi_dir.cos() * s);
     let period = CLOUD_PERIOD as f64;
     d[2] = (d[2] + omsi_dir.sin() * speed * secs).rem_euclid(period);
     d[3] = (d[3] + omsi_dir.cos() * speed * secs).rem_euclid(period);
@@ -131,6 +136,14 @@ pub fn road_wetness(rate: f32, secs: f64, start: f32, air: &DryingAir, melt: f32
     } else {
         (start - secs as f32 * air.drying_rate()).clamp(0.0, 1.0)
     }
+}
+
+/// The wetness the picture is drawn with: the last 2 % of a drying road, which nobody sees and
+/// which last for minutes, faded out, so that the renderer draws a dry day without the rain's
+/// code (it costs an integrated GPU a quarter of its frames).
+pub fn drawn_wetness(wetness: f32) -> f32 {
+    const DAMP: f32 = 0.02;
+    wetness.min((wetness - DAMP) * 2.0).max(0.0)
 }
 
 /// The water standing in the puddles (`[groundwet]`'s third value, `Bodennaesse`, 0 … 255) of
@@ -495,5 +508,35 @@ mod tests {
         // the drift runs against the air: the sky samples at the place plus the drift
         let v = wind_vector(&windy(100.0, 5.0));
         assert!(v.x < 0.0 && d[0] > 0.0);
+    }
+
+    #[test]
+    fn the_clouds_move_evenly_in_every_wind() {
+        // (the renderer takes the drift as f32: each frame's step must survive that)
+        for dir in [30.0, 130.0, 230.0, 330.0] {
+            let w = windy(dir, 8.0);
+            let mut d = cloud_drift_at(&w, 60.0);
+            for _ in 0..200 {
+                let before = d;
+                cloud_drift_step(&mut d, &w, 1.0 / 60.0);
+                for i in 0..2 {
+                    let exact = (d[i] - before[i]) * 2500.0;
+                    let drawn = (d[i] as f32 - before[i] as f32) as f64 * 2500.0;
+                    assert!(
+                        (drawn - exact).abs() < 0.01,
+                        "{dir}: {drawn} m, not {exact}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_drying_roads_last_dampness_fades_out() {
+        assert_eq!(drawn_wetness(0.0), 0.0);
+        assert_eq!(drawn_wetness(0.02), 0.0);
+        assert!((drawn_wetness(0.03) - 0.02).abs() < 1e-6);
+        assert!((drawn_wetness(0.04) - 0.04).abs() < 1e-6);
+        assert_eq!(drawn_wetness(0.5), 0.5);
     }
 }

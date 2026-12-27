@@ -23,16 +23,18 @@ impl Renderer {
         // the visible batches contain no moisture-tagged surface (a showroom, bare terrain).
         // Enhanced+: the traced reflections (wet roads' too) in place of the puddles' rays
         if rt_frame {
-            self.encode_rt_reflections(
+            // Capture the diffuse-lit main picture for next frame's GI before RT reflections
+            // add view-dependent mirror highlights on top.
+            self.encode_rt_gi_capture(
                 encoder,
                 width,
                 height,
                 timers.set.as_ref(),
                 &mut timers.timed,
             );
-            // (the picture for the next frame's traced global illumination)
-            self.encode_rt_gi_capture(
+            self.encode_rt_reflections(
                 encoder,
+                scene,
                 width,
                 height,
                 timers.set.as_ref(),
@@ -262,6 +264,7 @@ impl Renderer {
         f: &FrameCtx,
         plan: &DrawPlan,
         puddles_on: bool,
+        timers: &mut PassTimers,
     ) {
         let rain_batches = &plan.rain_batches;
         let (width, height, masked_frame) = (f.width, f.height, f.masked_frame);
@@ -342,9 +345,7 @@ impl Renderer {
                     }),
             ];
             self.encode_solid_blends(encoder, scene, &plan.cab_batches);
-            let pipes = &self
-                .main_pass(f.enhanced, f.reflection_frame, f.eye_color)
-                .rain_pipelines;
+            let pipes = &self.main_pass(f).rain_pipelines;
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("rain on current scene"),
                 color_attachments: &colours[..if colours[2].is_some() {
@@ -362,12 +363,18 @@ impl Renderer {
                     }),
                     stencil_ops: None,
                 }),
-                timestamp_writes: None,
+                timestamp_writes: pass_timer(
+                    timers.set.as_ref(),
+                    &mut timers.timed,
+                    "rain on panes",
+                ),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
-            encode_batches(&mut pass, scene, rain_batches, |pipe| &pipes[pipe as usize]);
+            encode_batches(&mut pass, scene, rain_batches, |pipe| {
+                &pipes[(pipe & !PIPE_UNLIT) as usize]
+            });
         }
     }
 

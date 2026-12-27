@@ -323,6 +323,7 @@ impl HumanType {
                 0.07 + 0.01 * (!info.female) as u8 as f32
             },
             age: info.child.then_some(10),
+            priority_seat: false,
         };
         let mut meshes = vec![mesh];
         let mut joints = Joints::from_links(&def.links);

@@ -39,11 +39,8 @@ pub fn bus_key(bus: &str) -> String {
     bus.trim().replace('\\', "/").to_lowercase()
 }
 
-fn read(inputs: &Path) -> Index {
-    std::fs::read_to_string(inputs.join(INDEX))
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default()
+fn read(inputs: &Path) -> Result<Index> {
+    crate::read_json(&inputs.join(INDEX))
 }
 
 fn write(inputs: &Path, ix: &Index) -> Result<()> {
@@ -196,7 +193,7 @@ fn default_file(name: &str) -> Option<Vec<u8>> {
 }
 
 pub fn list_in(inputs: &Path) -> Value {
-    let ix = read(inputs);
+    let ix = read(inputs).unwrap_or_default();
     json!({ "active": ix.active, "default": ix.default, "profiles": names(inputs), "buses": ix.buses })
 }
 
@@ -208,7 +205,7 @@ pub fn create_in(inputs: &Path, rival: Option<&Path>, name: &str) -> Result<()> 
     if names(inputs).iter().any(|n| n.eq_ignore_ascii_case(name)) {
         bail!("there is a profile {name} already");
     }
-    let mut ix = read(inputs);
+    let mut ix = read(inputs)?;
     let new = folder(inputs, name);
     // (the folders this call makes go again when a later step fails: a retry finds the name free)
     let mut made = vec![new.clone()];
@@ -237,7 +234,7 @@ pub fn create_in(inputs: &Path, rival: Option<&Path>, name: &str) -> Result<()> 
 }
 
 pub fn switch_in(inputs: &Path, rival: Option<&Path>, name: &str) -> Result<()> {
-    let mut ix = read(inputs);
+    let mut ix = read(inputs)?;
     let target = folder(inputs, name);
     if !name_ok(name) || !target.is_dir() {
         bail!("no profile {name}");
@@ -266,8 +263,8 @@ pub fn rename_in(inputs: &Path, old: &str, new: &str) -> Result<()> {
     {
         bail!("there is a profile {new} already");
     }
+    let mut ix = read(inputs)?;
     std::fs::rename(folder(inputs, old), folder(inputs, new))?;
-    let mut ix = read(inputs);
     let old = old.trim();
     for slot in [&mut ix.active, &mut ix.default] {
         if slot.as_deref() == Some(old) {
@@ -285,7 +282,7 @@ pub fn rename_in(inputs: &Path, old: &str, new: &str) -> Result<()> {
 }
 
 pub fn delete_in(inputs: &Path, name: &str) -> Result<()> {
-    let mut ix = read(inputs);
+    let mut ix = read(inputs)?;
     let name = name.trim();
     if ix.active.as_deref() == Some(name) {
         bail!("the profile in use cannot be deleted: switch to another one first");
@@ -310,7 +307,7 @@ pub fn delete_in(inputs: &Path, name: &str) -> Result<()> {
 }
 
 pub fn set_default_in(inputs: &Path, name: Option<&str>) -> Result<()> {
-    let mut ix = read(inputs);
+    let mut ix = read(inputs)?;
     if let Some(n) = name.filter(|n| !name_ok(n) || !folder(inputs, n).is_dir()) {
         bail!("no profile {n}");
     }
@@ -323,7 +320,7 @@ pub fn assign_in(inputs: &Path, bus: &str, name: Option<&str>) -> Result<()> {
     if key.is_empty() {
         bail!("no bus chosen");
     }
-    let mut ix = read(inputs);
+    let mut ix = read(inputs)?;
     match name {
         Some(n) if !name_ok(n) || !folder(inputs, n).is_dir() => bail!("no profile {n}"),
         Some(n) => {
@@ -337,7 +334,14 @@ pub fn assign_in(inputs: &Path, bus: &str, name: Option<&str>) -> Result<()> {
 }
 
 pub fn for_bus_in(inputs: &Path, rival: Option<&Path>, bus: &str) -> Result<Option<String>> {
-    let ix = read(inputs);
+    let ix = match read(inputs) {
+        Ok(ix) => ix,
+        // (no reason not to drive: the keys stay as they are)
+        Err(e) => {
+            crate::log_to_file(&format!("controls profile for {bus}: {e:#}"));
+            return Ok(None);
+        }
+    };
     let Some(want) = ix.buses.get(&bus_key(bus)).or(ix.default.as_ref()).cloned() else {
         return Ok(None);
     };
@@ -378,6 +382,20 @@ pub fn switch(name: &str) -> Result<()> {
     no_game_running()?;
     switch_in(&dir()?, rival().as_deref(), name)
 }
+/// The switch made by the running game itself, which reads the files again after it. Another
+/// game would go on with the old profile and save it into the new one's files.
+pub fn switch_from_game(name: &str) -> Result<()> {
+    let running = crate::instances::list().into_iter();
+    if other_game(running.map(|i| (i.pid, i.running)), std::process::id()) {
+        bail!("another game is running: switch the controls profile once it has ended");
+    }
+    switch_in(&dir()?, rival().as_deref(), name)
+}
+
+fn other_game(mut games: impl Iterator<Item = (u32, bool)>, own: u32) -> bool {
+    games.any(|(pid, running)| running && pid != own)
+}
+
 pub fn rename(old: &str, new: &str) -> Result<()> {
     rename_in(&dir()?, old, new)
 }
@@ -457,6 +475,13 @@ mod tests {
         delete_in(&d, "G29").unwrap();
         assert_eq!(list_in(&d)["buses"], json!({}));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn only_another_running_game_keeps_a_game_from_switching() {
+        assert!(!other_game([(7, true), (8, false)].into_iter(), 7));
+        assert!(other_game([(7, true), (8, true)].into_iter(), 7));
+        assert!(!other_game(std::iter::empty(), 7));
     }
 
     #[test]

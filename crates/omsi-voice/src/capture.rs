@@ -19,8 +19,12 @@ const QUEUE_SECS: usize = 1;
 pub fn input_devices() -> Vec<String> {
     let host = cpal::default_host();
     host.input_devices()
-        .map(|d| d.filter_map(|d| d.name().ok()).collect())
+        .map(|d| d.filter_map(|d| device_name(&d)).collect())
         .unwrap_or_default()
+}
+
+fn device_name(d: &cpal::Device) -> Option<String> {
+    d.description().ok().map(|d| d.name().to_string())
 }
 
 /// Downmix to mono and bring a device's rate to 48 kHz (linear interpolation up, averaging
@@ -83,13 +87,13 @@ pub struct Capture {
 
 fn build<T: SizedSample + Send + 'static>(
     device: &cpal::Device,
-    config: &cpal::StreamConfig,
+    config: cpal::StreamConfig,
     queue: Arc<Mutex<VecDeque<f32>>>,
-) -> Result<cpal::Stream, cpal::BuildStreamError>
+) -> Result<cpal::Stream, cpal::Error>
 where
     f32: FromSample<T>,
 {
-    let mut conv = Converter::new(config.sample_rate.0, config.channels as usize);
+    let mut conv = Converter::new(config.sample_rate, config.channels as usize);
     let mut scratch = Vec::new();
     let mut floats = Vec::new();
     device.build_input_stream(
@@ -120,12 +124,12 @@ impl Capture {
             .then(|| {
                 host.input_devices()
                     .ok()
-                    .and_then(|mut d| d.find(|d| d.name().ok().as_deref() == Some(name)))
+                    .and_then(|mut d| d.find(|d| device_name(d).as_deref() == Some(name)))
             })
             .flatten()
             .or_else(|| host.default_input_device())
             .ok_or_else(|| "no microphone found".to_string())?;
-        let label = device.name().unwrap_or_default();
+        let label = device_name(&device).unwrap_or_default();
         let supported = device
             .default_input_config()
             .map_err(|e| format!("microphone {label} failed: {e}"))?;
@@ -134,11 +138,11 @@ impl Capture {
         let queue = Arc::new(Mutex::new(VecDeque::new()));
         let q = queue.clone();
         let stream = match format {
-            SampleFormat::F32 => build::<f32>(&device, &config, q),
-            SampleFormat::I16 => build::<i16>(&device, &config, q),
-            SampleFormat::U16 => build::<u16>(&device, &config, q),
-            SampleFormat::I32 => build::<i32>(&device, &config, q),
-            SampleFormat::I8 => build::<i8>(&device, &config, q),
+            SampleFormat::F32 => build::<f32>(&device, config, q),
+            SampleFormat::I16 => build::<i16>(&device, config, q),
+            SampleFormat::U16 => build::<u16>(&device, config, q),
+            SampleFormat::I32 => build::<i32>(&device, config, q),
+            SampleFormat::I8 => build::<i8>(&device, config, q),
             other => {
                 return Err(format!(
                     "microphone {label}: sample format {other:?} is not supported"
@@ -151,7 +155,7 @@ impl Capture {
             .map_err(|e| format!("microphone {label} failed: {e}"))?;
         log::info!(
             "voice: microphone {label} open ({} Hz, {} channel(s))",
-            config.sample_rate.0,
+            config.sample_rate,
             config.channels
         );
         Ok(Capture {

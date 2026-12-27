@@ -36,6 +36,17 @@ The editor sets:
 - precipitation (none, rain or snow) and its strength;
 - snow cover and snow on the road.
 
+To keep the weather, give it a **Name** and press **Save as preset**. It joins the weather tiles and
+the game's **Preset** list. Your own presets show in every season; choose one to edit it, save it
+again under its name, or **Delete** it. In the game, **World options → Weather → Save as preset**
+keeps the weather of the moment, whatever made it (the natural weather and a METAR report too), as
+"My weather 1", "My weather 2" and so on.
+
+A preset is an OMSI weather file in the content folder (`content/Weather/<name>.owt`), so it can be
+copied to another computer. Brightness is not part of it. OMSI 2's own folder is not written to, and
+installed weathers are never replaced. In multiplayer the other players need no copy of the file: the
+host sends the weather's values.
+
 ### Current weather (METAR)
 
 **Current weather** appears when the map has an airport near it. Another airport can be chosen by
@@ -49,7 +60,7 @@ METAR**. The weather is then refreshed every few minutes and cannot be changed b
 
 The cycle moves on to another installed weather every 25–60 minutes of game time. It picks one
 that suits the month (snow only from November to March, no frost in summer, no heat in winter)
-and is close to the one before. Every change comes in over a few minutes.
+and is close to the one before; your own presets take part. Every change comes in over a few minutes.
 
 ### Weather presets
 

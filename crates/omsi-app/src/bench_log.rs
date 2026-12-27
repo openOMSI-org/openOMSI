@@ -72,6 +72,8 @@ impl crate::App {
                 "sim_thread": s.sim_thread, "pax_density": s.pax_density,
                 "ai_max_humans": s.ai_max_humans, "max_obj_dist": s.max_obj_dist,
                 "min_obj_size": s.min_obj_size, "upscaler": s.upscaler,
+                "upscale_quality": s.upscale_quality, "frame_generation": s.frame_generation,
+                "min_fps": s.min_fps, "auto_lighten": s.auto_lighten,
             },
             "lan": self.net.lan.is_some(),
         })
@@ -83,6 +85,7 @@ impl crate::App {
             format!("{} ({})", d.type_name, d.path.display())
         });
         Where {
+            fsr: self.renderer.as_ref().and_then(|r| r.last_fsr_frame()),
             map: self.args.map.clone(),
             bus,
             view: self.view.clone(),
@@ -100,6 +103,30 @@ impl crate::App {
             }),
             people: self.session.humans.as_ref().map_or(0, |h| h.people.len()),
             tiles: self.world.as_ref().map_or(0, |w| w.loaded_tiles().len()),
+            lan: self.bench_lan(),
         }
+    }
+
+    /// The LAN session's players and the other buses, by their distance from the camera.
+    fn bench_lan(&self) -> Option<omsi_bench::LanCounts> {
+        let lan = self.net.lan.as_ref()?;
+        let eye = self.camera.as_ref().map(|c| c.position);
+        let mut c = omsi_bench::LanCounts {
+            peers: lan.peer_count(),
+            ..Default::default()
+        };
+        for (id, rv) in &self.net.remotes.remotes {
+            c.remotes += 1;
+            if omsi_net::is_parked(*id) {
+                c.parked += 1;
+            }
+            let d = eye.map_or(f64::INFINITY, |e| e.distance(rv.vehicle().position));
+            match d {
+                d if d < 120.0 => c.near += 1,
+                d if d < 500.0 => c.mid += 1,
+                _ => c.far += 1,
+            }
+        }
+        Some(c)
     }
 }

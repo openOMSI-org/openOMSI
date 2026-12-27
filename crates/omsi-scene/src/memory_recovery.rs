@@ -10,6 +10,20 @@ fn texture_budget_after_oom(budget: u64) -> u64 {
     reduced.max(300_000_000).min(budget)
 }
 
+/// For the rest of the drive the card holds no more than now, less the reserve kept free under
+/// a limit: the textures from 150 m on give it back, whatever the quality setting.
+pub fn hold_card_memory(world: &crate::World, total: u64) {
+    let limit = held_limit(world.video_memory_limit_bytes(), total);
+    world.set_video_memory_limit(limit);
+    log::warn!("graphics memory kept to {:.0} MB", limit as f64 / 1e6);
+}
+
+/// Never under 300 MB: a warning during loading finds little on the card yet.
+fn held_limit(set: u64, total: u64) -> u64 {
+    let held = total.max(300_000_000);
+    if set == 0 { held } else { set.min(held) }
+}
+
 /// How long the textures made smaller after the card ran out of memory take to give their
 /// memory back: no second cut before (the errors of what was being made meanwhile are the
 /// same shortage).
@@ -154,6 +168,19 @@ mod tests {
             super::out_of_memory_cut(0, &mut none, t0),
             Some(600_000_000)
         );
+    }
+
+    #[test]
+    fn a_phone_short_of_memory_never_raises_the_limit() {
+        let path = std::env::temp_dir().join(format!("openomsi-hold-card-{}", std::process::id()));
+        std::fs::create_dir_all(&path).unwrap();
+        std::fs::write(path.join("global.cfg"), "[name]\nHold\n").unwrap();
+        let world = crate::World::open(&path, &path.join("global.cfg"), 20261204).unwrap();
+        for (total, kept) in [(680, 680), (550, 550), (600, 550), (90, 300), (600, 300)] {
+            super::hold_card_memory(&world, total * 1_000_000);
+            assert_eq!(world.video_memory_limit_bytes(), kept * 1_000_000);
+        }
+        let _ = std::fs::remove_dir_all(&path);
     }
 
     /// Between the loading steps on a card with room: nothing to do, no budget cut.

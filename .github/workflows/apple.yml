@@ -8,7 +8,8 @@
 #   APPLE_TEAM_ID                  the Apple Developer team (10 characters)
 #   ASC_KEY_ID, ASC_ISSUER_ID      an App Store Connect API key (Users and Access → Integrations),
 #   ASC_KEY_P8_BASE64              role App Manager, and its .p8 file in base64
-# With the key, xcodebuild makes the certificates and profiles itself (automatic signing).
+# Builds are signed with the certificates and profiles of the step "Signing certificates and
+# profiles"; the key is for uploads and the notary.
 name: Apple
 
 on:
@@ -52,8 +53,21 @@ env:
   OPENOMSI_VERSION: ${{ inputs.version }}
 
 jobs:
+  # The approval stands apart from the builds: apple_retry.yml starts those again when no Mac was
+  # free, and a job of an environment with reviewers asks for them each time.
+  approve:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    environment: app-store-approval
+    permissions: {}
+    steps:
+      - run: echo "Approved"
+
   build:
     name: ${{ matrix.platform }}
+    needs: approve
+    # (pull requests skip the approval, and build unsigned)
+    if: ${{ !failure() && !cancelled() }}
     runs-on: xcode-27
     strategy:
       fail-fast: false
@@ -65,7 +79,7 @@ jobs:
       OPENOMSI_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       OPENOMSI_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       OPENOMSI_ASC_ISSUER: ${{ secrets.ASC_ISSUER_ID }}
-      OPENOMSI_MAC_ARCHS: arm64 x86_64
+      OPENOMSI_MAC_ARCHS: ${{ github.event_name == 'pull_request' && 'arm64' || 'arm64 x86_64' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -73,10 +87,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios, aarch64-apple-ios-sim, aarch64-apple-darwin, x86_64-apple-darwin
+      # This workflow never runs on a push to main: it reads the cache of release.yml's macos
+      # job (arm64), which is only found with the same workspaces.
       - uses: Swatinem/rust-cache@v2
         with:
-          key: apple-${{ matrix.platform }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: aarch64-apple-darwin-macos
+          save-if: false
+          workspaces: |
+            . -> target
+            launcher/src-tauri -> target
       - name: Tools
         run: |
           brew install xcodegen
@@ -157,7 +176,7 @@ jobs:
           v="$(sh scripts/version.sh)"
           if [ -f dist/apple/openOMSI.ipa ]; then cp dist/apple/openOMSI.ipa "out/openOMSI-$v-ios.ipa"; fi
           if [ -f dist/apple/store/openOMSI.pkg ]; then cp dist/apple/store/openOMSI.pkg "out/openOMSI-$v-macos-app-store.pkg"; fi
-          if [ -d dist/apple/openOMSI.app ]; then ditto -c -k --keepParent dist/apple/openOMSI.app "out/openOMSI-$v-macos-universal.zip"; fi
+          if [ -d dist/apple/openOMSI.app ]; then ditto -c -k --keepParent dist/apple/openOMSI.app "out/openOMSI-$v-macos-${{ github.event_name == 'pull_request' && 'arm64' || 'universal' }}.zip"; fi
       - uses: actions/upload-artifact@v7
         with:
           retention-days: 14

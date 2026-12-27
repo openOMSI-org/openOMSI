@@ -432,6 +432,16 @@ fn put_tail(w: &mut BitWriter, pose: &Pose) {
     for r in more {
         put_part(w, pose, r);
     }
+    // later still: whether the bus may collide with other players'
+    w.put(1, 1);
+    w.put(pose.collisions as u64, 1);
+    if let Some(k) = pose.walker {
+        // later still: the walker down on a knee, and in the air
+        w.put(1, 1);
+        w.put(k.crouch as u64, 1);
+        let lift = if k.lift.is_finite() { k.lift } else { 0.0 };
+        w.put((lift.clamp(0.0, 2.55) * 100.0).round() as u64, 8);
+    }
 }
 
 /// A rear section from where the receiver will put the front (its rounded position).
@@ -515,14 +525,23 @@ fn get_tail(r: &mut BitReader, p: &mut Pose) {
         return;
     }
     let Some(n) = r.get(4) else { return };
-    if p.rear.len() < MAX_REAR_BODY {
+    let n = n as usize;
+    if n > MAX_REAR - MAX_REAR_BODY || (n > 0 && p.rear.len() < MAX_REAR_BODY) {
         return;
     }
-    let more: Option<Vec<PartPose>> = (0..(n as usize).min(MAX_REAR - MAX_REAR_BODY))
-        .map(|_| get_part(r, p))
-        .collect();
-    if let Some(more) = more {
-        p.rear.extend(more);
+    let more: Option<Vec<PartPose>> = (0..n).map(|_| get_part(r, p)).collect();
+    let Some(more) = more else { return };
+    p.rear.extend(more);
+    p.collisions = r.get(2) == Some(0b11);
+    // (an older game's state ends here)
+    if r.get(1).unwrap_or(0) == 0 {
+        return;
+    }
+    if let Some(w) = p.walker.as_mut() {
+        if let (Some(crouch), Some(lift)) = (r.get(1), r.get(8)) {
+            w.crouch = crouch == 1;
+            w.lift = lift as f32 / 100.0;
+        }
     }
 }
 
@@ -560,6 +579,8 @@ fn get_walker(r: &mut BitReader) -> Option<Walker> {
         course: f32::NAN,
         seated: r.get(1)? == 1,
         aboard: None,
+        crouch: false,
+        lift: 0.0,
     })
 }
 
@@ -765,8 +786,9 @@ mod tests {
             heading: 10.0,
             speed: 1.4,
             course: 100.0,
-            seated: false,
-            aboard: None,
+            crouch: true,
+            lift: 0.5,
+            ..Default::default()
         });
         let data = encode_state(&p, 6, 0);
         assert!(data.len() <= MAX_STATE_BYTES, "{} bytes", data.len());
@@ -787,11 +809,13 @@ mod tests {
             heading: 10.0,
             speed: 1.4,
             course: 100.0,
-            seated: false,
-            aboard: None,
+            crouch: true,
+            lift: 0.62,
+            ..Default::default()
         });
         p.sent_ms = 1234;
         p.radio_keyed = true;
+        p.collisions = true;
         let (_, _, q) = decode_state(&encode_state(&p, 3, 0), 3).unwrap();
         // 1/255 now, not the sixteen steps of the 4 bits before the tail
         for (a, b) in q.doors.iter().zip(&p.doors) {
@@ -799,7 +823,49 @@ mod tests {
         }
         let w = q.walker.unwrap();
         assert!((w.course - 100.0).abs() < 0.01 && (w.heading - 10.0).abs() < 0.01);
-        assert!(q.radio_keyed);
+        assert!(q.radio_keyed && q.collisions);
+        assert!(w.crouch && (w.lift - 0.62).abs() < 0.006);
+        // (an older game's state: the walker's place, nothing of the knee or the jump)
+        let data = encode_state(&p, 3, 0);
+        let (_, _, old) = decode_state(&data[..data.len() - 2], 3).unwrap();
+        let w = old.walker.unwrap();
+        assert!(!w.crouch && w.lift == 0.0 && (w.z - 3.0).abs() < 0.01);
+    }
+
+    /// The knee and the jump come after the two bits for the collisions, and a game without
+    /// them ends its state there.
+    #[test]
+    fn a_state_that_ends_with_the_collisions_says_nothing_of_the_knee() {
+        let mut p = bus();
+        p.walker = Some(Walker {
+            crouch: true,
+            lift: 0.62,
+            ..Default::default()
+        });
+        for (collisions, bits) in [(true, 0b11), (false, 0b01)] {
+            p.collisions = collisions;
+            let mut w = BitWriter::with_header(&[]);
+            put_tail(&mut w, &p);
+            let before = w.buf.len() * 8 + w.n as usize - 12;
+            let data = w.finish();
+            let mut q = p.clone();
+            (q.collisions, q.walker) = (!collisions, Some(Walker::default()));
+            get_tail(&mut BitReader::new(&data), &mut q);
+            let k = q.walker.unwrap();
+            assert!(k.crouch && (k.lift - 0.62).abs() < 0.006);
+            assert_eq!(q.collisions, collisions);
+            // the same state without what comes after the two bits
+            let (mut r, mut w) = (BitReader::new(&data), BitWriter::with_header(&[]));
+            for _ in 0..before {
+                w.put(r.get(1).unwrap(), 1);
+            }
+            assert_eq!(r.get(2), Some(bits));
+            w.put(bits, 2);
+            q.walker = Some(Walker::default());
+            get_tail(&mut BitReader::new(&w.finish()), &mut q);
+            let k = q.walker.unwrap();
+            assert_eq!((k.crouch, k.lift, q.collisions), (false, 0.0, collisions));
+        }
     }
 
     /// The NF6D: its eleven coupled parts all reach the others' games (the first three were
@@ -817,6 +883,7 @@ mod tests {
             .collect();
         let (_, _, q) = decode_state(&encode_state(&p, 3, 0), 3).unwrap();
         assert_eq!(q.rear.len(), 11);
+        assert!(!q.collisions);
         for (a, b) in q.rear.iter().zip(&p.rear) {
             assert!(
                 (a.x - b.x).abs() < 0.011 && (a.y - b.y).abs() < 0.011,

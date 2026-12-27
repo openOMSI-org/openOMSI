@@ -148,6 +148,11 @@ pub struct TrafficLightController {
     pub request: Vec<bool>,
     /// The clock waits at a stop point.
     pub held: bool,
+    /// Per light: game seconds its current red has shown, counted from the frame it came
+    /// on (0 while another aspect shows). The cycle clock cannot date a red: it stops at a
+    /// stop point and skips at a jump while the lamps stay red. None until the light is
+    /// first seen (and after a change of program): then the clock dates it once.
+    red_age: Vec<Option<f64>>,
     /// Points already let past at this instant. Remember all of them so coincident
     /// inactive points cannot keep making one another eligible again.
     passed: Vec<usize>,
@@ -181,6 +186,7 @@ impl TrafficLightController {
             time: 0.0,
             request: vec![false; n],
             held: false,
+            red_age: vec![None; n],
             passed: Vec::new(),
             rewound: None,
             started: false,
@@ -216,6 +222,7 @@ impl TrafficLightController {
         self.passed.clear();
         self.rewound = None;
         self.held = false;
+        self.red_age = vec![None; self.lights.len()];
     }
 
     /// Give the crossing the `[traffic_light_time]` programs of its file (in file order).
@@ -246,6 +253,8 @@ impl TrafficLightController {
         self.passed.clear();
         self.rewound = None;
         self.held = false;
+        // (the new program's reds are dated by its own clock, not by the old program's)
+        self.red_age = vec![None; self.lights.len()];
         self.time = (day + self.offset as f64).rem_euclid(self.cycle_len());
         self.started = true;
         true
@@ -366,6 +375,30 @@ impl TrafficLightController {
     /// Run the cycle clock on by `dt` seconds of game time, honouring the stop and jump
     /// points with this frame's requests (`request`, set by the caller before).
     pub fn advance(&mut self, dt: f32) {
+        // Date each red by game time: a light showing another aspect before the step starts
+        // its next red at 0, and a red adds the whole step, held or jumped over alike.
+        self.red_age.resize(self.lights.len(), None);
+        for i in 0..self.lights.len() {
+            if Self::aspect(self.state(i)) != Aspect::Red {
+                self.red_age[i] = Some(0.0);
+            }
+        }
+        self.advance_clock(dt);
+        let step = f64::from(dt.max(0.0));
+        for i in 0..self.lights.len() {
+            self.red_age[i] = if Self::aspect(self.state(i)) != Aspect::Red {
+                Some(0.0)
+            } else {
+                match self.red_age[i] {
+                    Some(age) => Some(age + step),
+                    // (red since before it was first seen: the clock dates it once)
+                    None => self.clock_red_age(i),
+                }
+            };
+        }
+    }
+
+    fn advance_clock(&mut self, dt: f32) {
         let cycle = self.cycle_len();
         let mut left = dt.max(0.0) as f64;
         self.held = false;
@@ -564,6 +597,77 @@ impl TrafficLightController {
         self.state_at(i, self.time)
     }
 
+    /// Whether light `i` shows red and turned red within the last `secs` seconds (a late
+    /// red, as a driver just too late for the yellow meets it): by the game time the red
+    /// has shown (`red_age`), held at a stop point or jumped over alike; for a red not yet
+    /// seen coming on, by the cycle clock (`clock_red_age`).
+    pub fn turned_red_within(&self, i: usize, secs: f64) -> bool {
+        if self.lights.get(i).is_none_or(|p| p.is_empty())
+            || Self::aspect(self.state(i)) != Aspect::Red
+        {
+            return false;
+        }
+        let age = match self.red_age.get(i).copied().flatten() {
+            Some(age) => Some(age),
+            None => self.clock_red_age(i),
+        };
+        age.is_some_and(|age| age <= secs + 1e-9)
+    }
+
+    /// How long light `i`'s red has shown by its cycle clock (None when it is not red, or
+    /// red all the cycle round: a permanently red light never turned red). The start of the
+    /// red is walked back through the phases, so a short intervening phase (a blink of
+    /// green) or the wrap at the cycle's end cannot hide a red that has just come on.
+    fn clock_red_age(&self, i: usize) -> Option<f64> {
+        let phases = match self.lights.get(i) {
+            Some(p) if !p.is_empty() => p,
+            _ => return None,
+        };
+        let cycle = self.cycle_len() as f32;
+        let x = self.time.rem_euclid(self.cycle_len()) as f32;
+        let n = phases.len();
+
+        // One pass over the phases: the one showing now and where it began, the last
+        // phase's length (it runs to the cycle's end) and whether the light is always red
+        // (a permanently red light never "turned red").
+        let (mut start, mut current, mut last_len, mut all_red) = (0.0f32, None, 0.0f32, true);
+        for (m, (state, dur)) in phases.iter().enumerate() {
+            let end = if m + 1 == n {
+                cycle.max(start + *dur as f32)
+            } else {
+                start + *dur as f32
+            };
+            if m + 1 == n {
+                last_len = end - start;
+            }
+            if current.is_none() && x < end {
+                current = Some((m, start));
+            }
+            all_red &= Self::aspect(*state) == Aspect::Red;
+            start = end;
+        }
+        let (k, k_start) = current.unwrap_or((n - 1, start - last_len));
+        if Self::aspect(phases[k].0) != Aspect::Red || all_red {
+            return None;
+        }
+        let len = |j: usize| {
+            if j + 1 == n {
+                last_len
+            } else {
+                phases[j].1 as f32
+            }
+        };
+
+        // Walk back through red phases (wrapping round) to where the red began
+        let mut since = f64::from(x - k_start);
+        let mut j = (k + n - 1) % n;
+        while j != k && Self::aspect(phases[j].0) == Aspect::Red {
+            since += f64::from(len(j));
+            j = (j + n - 1) % n;
+        }
+        Some(since)
+    }
+
     /// Seconds until light `i` next shows another state, if the clock keeps running (None
     /// within a whole cycle).
     pub fn time_to_change(&self, i: usize) -> Option<f32> {
@@ -582,16 +686,66 @@ impl TrafficLightController {
     /// Seconds until light `i` lets vehicles go (0 while it does), if the clock keeps
     /// running; None when it never does within a cycle.
     pub fn time_until_go(&self, i: usize) -> Option<f32> {
-        if Self::allows_go(self.state(i)) {
+        self.wait_at(i, 0.0).map(|t| t as f32)
+    }
+
+    /// Predicted seconds a vehicle arriving `after_s` seconds from now will wait at
+    /// light `i` until it allows going (0.0 if already green/dark at arrival), or None
+    /// if the light never turns green within a cycle.
+    pub fn wait_at(&self, i: usize, after_s: f64) -> Option<f64> {
+        let phases = match self.lights.get(i) {
+            Some(p) if !p.is_empty() => p,
+            _ => return Some(0.0),
+        };
+        let cycle = self.cycle_len();
+        if cycle <= 0.0 {
+            return Self::allows_go(phases[0].0).then_some(0.0);
+        }
+        let pos = (self.time + after_s.max(0.0)).rem_euclid(cycle);
+        let mut cursor = 0.0;
+        let mut cur = None;
+        for (idx, &(_, dur)) in phases.iter().enumerate() {
+            let end = (cursor + f64::from(dur)).min(cycle);
+            if pos < end {
+                cur = Some((idx, end));
+                break;
+            }
+            cursor = end;
+        }
+        let (cur_idx, cur_end) = cur.unwrap_or((phases.len() - 1, cycle));
+        if Self::allows_go(phases[cur_idx].0) {
             return Some(0.0);
         }
-        let cycle = self.cycle_len();
-        let mut t = 0.25;
-        while t <= cycle {
-            if Self::allows_go(self.state_at(i, self.time + t)) {
-                return Some(t as f32);
+        let mut wait = cur_end - pos;
+        let mut t = cur_end;
+        for &(state, dur) in &phases[cur_idx + 1..] {
+            if t >= cycle {
+                break;
             }
-            t += 0.25;
+            let next_t = (t + f64::from(dur)).min(cycle);
+            if next_t > t && Self::allows_go(state) {
+                return Some(wait);
+            }
+            wait += next_t - t;
+            t = next_t;
+        }
+        if t < cycle {
+            if Self::allows_go(phases.last().unwrap().0) {
+                return Some(wait);
+            }
+            wait += cycle - t;
+        }
+        let mut wrapped = 0.0;
+        for &(state, dur) in &phases[..=cur_idx] {
+            if wrapped >= cycle {
+                break;
+            }
+            let next_w = (wrapped + f64::from(dur)).min(cycle);
+            if next_w > wrapped && Self::allows_go(state) {
+                return Some(wait);
+            }
+            wait += next_w - wrapped;
+            wrapped = next_w;
         }
         None
     }
@@ -698,4 +852,72 @@ pub enum Aspect {
     GreenYellow,
     Yellow,
     Dark,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_controller(time: f64) -> TrafficLightController {
+        let mut ctrl = TrafficLightController::new(
+            // 0..30s red (state 0), 30..50s green (state 6), 50..60s yellow (state 9)
+            vec![vec![(0, 30.0), (6, 20.0), (9, 10.0)]],
+            60.0,
+        );
+        ctrl.time = time;
+        ctrl
+    }
+
+    #[test]
+    fn wait_at_returns_zero_on_green_arrival() {
+        let ctrl = sample_controller(35.0);
+        assert_eq!(ctrl.wait_at(0, 0.0), Some(0.0));
+        // Arriving 10s later is at 45s (still green)
+        assert_eq!(ctrl.wait_at(0, 10.0), Some(0.0));
+    }
+
+    #[test]
+    fn wait_at_computes_remaining_red_time() {
+        let ctrl = sample_controller(10.0);
+        // Currently at 10s (red until 30s): wait 20s
+        assert_eq!(ctrl.wait_at(0, 0.0), Some(20.0));
+        // Arriving 12s later (at 22s): wait 8s
+        assert_eq!(ctrl.wait_at(0, 12.0), Some(8.0));
+    }
+
+    #[test]
+    fn wait_at_wraps_across_cycle_boundary() {
+        let ctrl = sample_controller(55.0);
+        // Currently at 55s (yellow), arriving 10s later = 65s => 5s into next cycle (red until 30s) => 25s wait
+        assert_eq!(ctrl.wait_at(0, 10.0), Some(25.0));
+    }
+
+    #[test]
+    fn wait_at_returns_exact_fractional_wait() {
+        let ctrl = sample_controller(10.1);
+        let w = ctrl.wait_at(0, 0.0).unwrap();
+        assert!((w - 19.9).abs() < 1e-9, "got {w}");
+    }
+
+    #[test]
+    fn wait_at_handles_cycle_tail_holding_last_phase() {
+        // Cycle length 60s, but phases sum to 40s (0..30 red, 30..40 yellow -> holds yellow 40..60)
+        let mut ctrl = TrafficLightController::new(vec![vec![(0, 30.0), (9, 10.0)]], 60.0);
+        ctrl.time = 45.0;
+        assert_eq!(ctrl.wait_at(0, 0.0), None);
+        // If last phase is green (6), tail 40..60 is also green
+        let mut ctrl_green_tail =
+            TrafficLightController::new(vec![vec![(0, 30.0), (6, 10.0)]], 60.0);
+        ctrl_green_tail.time = 45.0;
+        assert_eq!(ctrl_green_tail.wait_at(0, 0.0), Some(0.0));
+        ctrl_green_tail.time = 10.0;
+        assert!((ctrl_green_tail.wait_at(0, 0.0).unwrap() - 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn wait_at_returns_none_when_never_green() {
+        let mut ctrl = TrafficLightController::new(vec![vec![(0, 30.0), (3, 10.0)]], 40.0);
+        ctrl.time = 5.0;
+        assert_eq!(ctrl.wait_at(0, 0.0), None);
+    }
 }

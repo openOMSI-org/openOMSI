@@ -403,9 +403,19 @@ impl Drop for Backup {
     }
 }
 
+/// What carries a tunnel.
+enum Way {
+    Cloudflared(Child),
+    /// openOMSI's relay, and the session as it was opened there.
+    Relay {
+        agent: omsi_relay::agent::Agent,
+        state: omsi_relay::agent::State,
+    },
+}
+
 /// A running tunnel; the process goes with it.
 pub struct Tunnel {
-    child: Child,
+    way: Way,
     /// The public address, once cloudflared has said it.
     pub url: Arc<Mutex<Option<String>>>,
     /// cloudflared registered a connection to Cloudflare's edge (the address alone comes
@@ -421,8 +431,10 @@ pub struct Tunnel {
 
 impl Drop for Tunnel {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        if let Way::Cloudflared(child) = &mut self.way {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
         // (this tunnel's own file: a replacement started before this one was dropped keeps its)
         if let Some(p) = &self.pid_file {
             let _ = std::fs::remove_file(p);
@@ -534,6 +546,30 @@ fn kill_stale() {
     }
 }
 
+/// openOMSI's own relay (docs/RELAY.md).
+pub const RELAY: &str = "relay.openomsi.net:27000";
+
+/// The relay a dedicated server's server.cfg names (`relay`).
+static SERVER_RELAY: Mutex<Option<String>> = Mutex::new(None);
+
+/// The session of this process is reached through this relay before a Cloudflare tunnel is
+/// tried (a dedicated server's `relay`; None: no relay).
+pub fn use_relay(address: Option<String>) {
+    *SERVER_RELAY.lock().unwrap_or_else(|e| e.into_inner()) = address;
+}
+
+/// The relay to try before a Cloudflare tunnel, if any: `OMSI_RELAY`, else the server's own
+/// setting. A game that hosts uses none unless the variable is set.
+pub fn relay() -> Option<String> {
+    let set = || {
+        SERVER_RELAY
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    };
+    omsi_cfg::flags::OMSI_RELAY.live_var().ok().or_else(set)
+}
+
 impl Tunnel {
     /// Start a quick tunnel to `http://127.0.0.1:<port>` (cloudflared fetched first when it
     /// is not installed: this may take a while). None when there is no cloudflared.
@@ -551,6 +587,58 @@ impl Tunnel {
     pub fn start_backup(port: u16, transport: Transport) -> Result<Tunnel, String> {
         let bin = ensure_cloudflared().ok_or("cloudflared is not available")?;
         Self::run(bin, port, transport, Some(Backup::open()?))
+    }
+
+    /// The session on openOMSI's relay (`relay`) instead of a Cloudflare tunnel: `game` is
+    /// its UDP and TCP port, `web` its gateway's. Err without one, or when it has no place.
+    pub fn start_relay(game: u16, web: u16) -> Result<Tunnel, String> {
+        use omsi_relay::agent::{Agent, Local, State, web_address};
+        use std::net::{SocketAddr, ToSocketAddrs};
+        let relay = relay().ok_or("no relay is set")?;
+        let host = relay.rsplit_once(':').map_or(relay.as_str(), |r| r.0);
+        let addr = relay
+            .to_socket_addrs()
+            .map_err(|e| format!("{relay}: {e}"))?
+            .find(|a| a.is_ipv4())
+            .ok_or_else(|| format!("{relay} has no IPv4 address"))?;
+        let at = |port| SocketAddr::from(([127, 0, 0, 1], port));
+        let local = Local {
+            game: at(game),
+            mods: at(game),
+            web: at(web),
+        };
+        // (the session sees such a player at a 127.0.0.1 address: bans and limits go by the
+        // player's own, as behind the gateway)
+        let meet = Arc::new(|local, ip| {
+            log::info!("relay: a player on {local}");
+            Box::new(crate::ws::GatewayClient::register(local, ip)) as Box<dyn std::any::Any + Send>
+        });
+        let agent = Agent::start(addr, local, meet).map_err(|e| e.to_string())?;
+        let until = Instant::now() + Duration::from_secs(6);
+        let state = loop {
+            match agent.state() {
+                State::Refused(why) => return Err(why.into()),
+                s @ State::Open { .. } => break s,
+                State::Connecting if Instant::now() > until => {
+                    return Err(format!("{relay} does not answer"));
+                }
+                State::Connecting => std::thread::sleep(Duration::from_millis(50)),
+            }
+        };
+        let url = match &state {
+            State::Open { port, id } => web_address(host, id, *port),
+            _ => unreachable!("the loop ends with an open session"),
+        };
+        log::info!("relay: the session is at {url}");
+        Ok(Tunnel {
+            way: Way::Relay { agent, state },
+            url: Arc::new(Mutex::new(Some(url))),
+            connected: Arc::new(AtomicBool::new(true)),
+            fault: Default::default(),
+            transport: Transport::Auto,
+            pid_file: None,
+            _backup: None,
+        })
     }
 
     fn run(
@@ -642,7 +730,7 @@ impl Tunnel {
             let _ = std::fs::write(p, format!("{} {}", child.id(), std::process::id()));
         }
         Ok(Tunnel {
-            child,
+            way: Way::Cloudflared(child),
             url,
             connected,
             fault,
@@ -655,7 +743,10 @@ impl Tunnel {
     /// Whether cloudflared still runs (it ends when Cloudflare drops a quick tunnel, or the
     /// network went away for long).
     pub fn alive(&mut self) -> bool {
-        matches!(self.child.try_wait(), Ok(None))
+        match &mut self.way {
+            Way::Cloudflared(child) => matches!(child.try_wait(), Ok(None)),
+            Way::Relay { agent, state } => agent.state() == *state,
+        }
     }
 
     /// Whether cloudflared has registered a connection to Cloudflare's edge.
@@ -684,6 +775,11 @@ impl Tunnel {
         }
         None
     }
+}
+
+/// `host:port` of the relay a session's address `url` is on, for the game's own datagrams.
+pub fn relay_udp(url: &str) -> Option<String> {
+    omsi_relay::agent::udp_of(url)
 }
 
 /// Why a tunnel's check from outside (`check`) failed, kept apart for the log.

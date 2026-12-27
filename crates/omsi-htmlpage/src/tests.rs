@@ -1,4 +1,5 @@
 use super::*;
+use omsi_htmlengine::text::*;
 
 const DEMO: &str = include_str!("../../../docs/examples/htmltexture/demo.html");
 

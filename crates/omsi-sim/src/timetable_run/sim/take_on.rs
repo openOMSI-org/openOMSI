@@ -5,6 +5,13 @@
 use super::*;
 use glam::DVec3;
 
+/// When a bus standing `drive` m before its trip's first stop sets off for it to leave it at
+/// `departure`: a minute early there. None: it stands at the stop.
+pub fn drive_up_at(departure: f64, drive: f32) -> Option<f64> {
+    (drive > STOP_REACH as f32)
+        .then(|| departure - (drive / DRIVE_UP_SPEED) as f64 - DRIVE_UP_AHEAD)
+}
+
 impl ScheduleSim {
     /// The tour's bus `ci` (in `traffic`), at the end of its previous trip, takes departure `i`
     /// on, placed by `p` (`ScheduleSim::place_departure`), by `way` (`tour_way`). `seen`: a
@@ -96,14 +103,20 @@ impl ScheduleSim {
             .chain(section[from..].iter().copied())
             .collect();
         let shift = prefix.len() as isize - from as isize;
-        // the stops from the bus on; one just behind it on its lane is where it stands
+        // the stops from the bus on; one just behind it on its lane is where it stands (a train
+        // turned round at its terminus is led by the car that stood last: the stop lies the
+        // train's length behind it, and passed over the train left at once, minutes early)
+        let v = &traffic.cars[ci].vehicle;
+        let tail = v.trailers.last().filter(|_| rail).map_or(0.0, |t| {
+            (t.position - v.position).truncate().length() as f32
+        });
         let stops: Vec<(usize, f32, f32, f64, i64, f32)> = stops
             .into_iter()
             .filter(|st| st.0 >= from)
             .filter_map(|(ri, ss, lat, t, id, side)| {
                 let nri = (ri as isize + shift) as usize;
                 if nri == 0 && ss <= s0 + 0.3 {
-                    (s0 - ss < 25.0).then_some((0, s0 + 0.3, 0.0, t, id, side))
+                    (s0 - ss < 25.0 + tail).then_some((0, s0 + 0.3, 0.0, t, id, side))
                 } else {
                     Some((nri, ss, lat, t, id, side))
                 }
@@ -120,8 +133,7 @@ impl ScheduleSim {
                 .sum::<f32>()
                 - s0
                 + ss;
-            let leave_at = departure - (drive / DRIVE_UP_SPEED) as f64 - DRIVE_UP_AHEAD;
-            if drive > STOP_REACH as f32 && day_time < leave_at {
+            if let Some(leave_at) = drive_up_at(departure, drive).filter(|&t| day_time < t) {
                 self.tour_hold.insert(traffic.cars[ci].id, leave_at);
                 return Placed::Early;
             }

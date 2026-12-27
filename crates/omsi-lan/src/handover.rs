@@ -61,7 +61,7 @@ impl PreparedJoin {
     ) -> Result<Self, String> {
         let code = omsi_net::SessionCode::decode(target.trim())?;
         let refresh = crate::gateway::tunnel_refresh(code.session);
-        Self::connect_late_with(target, name, world, planned, wanted, refresh)
+        Self::connect_late_with(target, name, world, planned, wanted, code.session, refresh)
     }
 
     fn connect_late_with(
@@ -70,13 +70,20 @@ impl PreparedJoin {
         world: WorldInfo,
         planned: &Pose,
         wanted: impl Fn() -> bool,
+        session: u64,
         refresh: omsi_net::ws::Refresh,
     ) -> Result<Self, String> {
         let turned_away = std::cell::RefCell::new(None);
         let found = crate::join::through_tunnel(
             || refresh(),
             |url| {
-                let mut room = Self::open(url, name, world.clone(), Some(refresh.clone()))?;
+                let mut room = Self::open(
+                    url,
+                    name,
+                    world.clone(),
+                    Some(refresh.clone()),
+                    Some(session),
+                )?;
                 room.target = target.trim().to_string();
                 if let Err(why) = room.wait(planned, Duration::from_secs(10)) {
                     *turned_away.borrow_mut() = room.session.turned_away.clone();
@@ -149,7 +156,7 @@ impl PreparedJoin {
         }
         let target = omsi_net::official::resolve_target(target)?;
         crate::bans::announce_local_hardware_id();
-        let mut candidate = Self::open(&target, name, world.clone(), None)?;
+        let mut candidate = Self::open(&target, name, world.clone(), None, None)?;
         match candidate.wait(planned, wait) {
             Ok(()) => Ok(candidate),
             Err(error)
@@ -167,7 +174,7 @@ impl PreparedJoin {
                 };
                 // (a tunnel replaced later is found again by the code's signed posts)
                 let refresh = crate::gateway::tunnel_refresh(session);
-                let mut fallback = Self::open(&tunnel, name, world, Some(refresh))?;
+                let mut fallback = Self::open(&tunnel, name, world, Some(refresh), Some(session))?;
                 fallback.target = target;
                 fallback.wait(planned, wait)?;
                 Ok(fallback)
@@ -181,6 +188,7 @@ impl PreparedJoin {
         name: &str,
         world: WorldInfo,
         refresh: Option<omsi_net::ws::Refresh>,
+        code: Option<u64>,
     ) -> Result<Self, String> {
         let (direct, client) = match omsi_net::ws::ws_url(target) {
             Some(url) => {
@@ -195,7 +203,10 @@ impl PreparedJoin {
             }
             None => (target.to_string(), None),
         };
-        let session = LanSession::join(&direct, name, world, Duration::from_secs(3))?;
+        let mut session = LanSession::join(&direct, name, world, Duration::from_secs(3))?;
+        if let Some(code) = code {
+            session = session.of_session(code);
+        }
         Ok(Self {
             session,
             target: target.to_string(),

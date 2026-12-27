@@ -61,6 +61,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- switched on in the Google Play build only (scripts/build-android.sh) -->
+        <provider
+            android:name=".FilesProvider"
+            android:authorities="@PACKAGE@.files"
+            android:enabled="false"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+        <receiver android:name=".OmsiActivity$InstallAnswer" android:exported="false" />
         <!-- the new version just installed over this one (see OmsiActivity.Updated) -->
         <receiver android:name=".OmsiActivity$Updated" android:exported="false">
             <intent-filter>

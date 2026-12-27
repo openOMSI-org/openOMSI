@@ -330,6 +330,7 @@ fn a_host_whose_tunnel_comes_late_is_joined() {
             WorldInfo::default(),
             &Pose::default(),
             || wanted,
+            host.session,
             refresh.clone(),
         )
     };

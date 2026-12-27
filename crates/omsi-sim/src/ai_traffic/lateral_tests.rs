@@ -114,13 +114,13 @@ fn a_fast_car_with_weak_brakes_keeps_its_parking_plan_and_signal() {
 }
 
 /// A vehicle type with no model and no scripts, in a folder of its own.
-struct Fixture {
+pub(crate) struct Fixture {
     dir: std::path::PathBuf,
     ty: Arc<VehicleType>,
 }
 
 impl Fixture {
-    fn new() -> Fixture {
+    pub(crate) fn new() -> Fixture {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
             "omsi-traffic-lateral-{}-{}",
@@ -133,6 +133,11 @@ impl Fixture {
         let ty = Arc::new(VehicleType::load_ai(&dir, &dir.join("car.bus")).unwrap());
         Fixture { dir, ty }
     }
+
+    pub(crate) fn vehicle(&self) -> VehicleInstance {
+        let host = crate::VehicleHost::new(crate::SimClock::default());
+        VehicleInstance::new(self.ty.clone(), host)
+    }
 }
 
 impl Drop for Fixture {
@@ -141,7 +146,7 @@ impl Drop for Fixture {
     }
 }
 
-fn traffic(f: &Fixture, mut net: Network) -> TrafficSim {
+pub(crate) fn traffic(f: &Fixture, mut net: Network) -> TrafficSim {
     net.build_grid();
     net.compute_reach();
     let random = RandomTypes {
@@ -164,7 +169,7 @@ fn traffic(f: &Fixture, mut net: Network) -> TrafficSim {
     )
 }
 
-fn add_car(
+pub(crate) fn add_car(
     t: &mut TrafficSim,
     f: &Fixture,
     lane: usize,
@@ -190,7 +195,7 @@ fn add_car(
     )
 }
 
-fn street(x: f64, y: f64, heading: f64, length: f64) -> Lane {
+pub(crate) fn street(x: f64, y: f64, heading: f64, length: f64) -> Lane {
     LaneBuilder::arc(
         DVec3::new(x, y, 0.0),
         heading,
@@ -209,7 +214,7 @@ fn bus_lane(mut l: Lane) -> Lane {
     l
 }
 
-fn net_of(lanes: Vec<Lane>, beside: &[(usize, usize)]) -> Network {
+pub(crate) fn net_of(lanes: Vec<Lane>, beside: &[(usize, usize)]) -> Network {
     let mut net = Network {
         lanes,
         ..Default::default()
@@ -223,11 +228,11 @@ fn net_of(lanes: Vec<Lane>, beside: &[(usize, usize)]) -> Network {
     net
 }
 
-fn car(t: &TrafficSim, id: u64) -> Option<&AiCar> {
+pub(super) fn car(t: &TrafficSim, id: u64) -> Option<&AiCar> {
     t.cars.iter().find(|c| c.id == id)
 }
 
-fn car_mut(t: &mut TrafficSim, id: u64) -> &mut AiCar {
+pub(super) fn car_mut(t: &mut TrafficSim, id: u64) -> &mut AiCar {
     t.cars.iter_mut().find(|c| c.id == id).unwrap()
 }
 
@@ -794,7 +799,7 @@ fn a_required_change_comes_before_an_optional_way_round() {
 
 /// A road with a lane each way: lane 0 north along x = 0, lane 1 south along x = `apart`
 /// to the west - or along `oncoming` when given (the points of the southbound lane).
-fn two_way(apart: f64, oncoming: Option<Vec<DVec3>>) -> Network {
+pub(super) fn two_way(apart: f64, oncoming: Option<Vec<DVec3>>) -> Network {
     let north = street(0.0, 0.0, 0.0, 400.0);
     let south = match oncoming {
         Some(points) => LaneBuilder::polyline(points, LaneKind::Street, 3.0),
@@ -820,7 +825,7 @@ fn passes_parked(t: &mut TrafficSim, me: u64, secs: f32) -> bool {
     false
 }
 
-fn parked_scene(f: &Fixture, net: Network) -> (TrafficSim, u64) {
+pub(super) fn parked_scene(f: &Fixture, net: Network) -> (TrafficSim, u64) {
     let mut t = traffic(f, net);
     t.parked.entry(0).or_default().push((100.0, 0.0));
     let me = add_car(&mut t, f, 0, 40.0, 0xa0a, Some(6.0));

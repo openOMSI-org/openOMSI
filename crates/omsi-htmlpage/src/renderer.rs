@@ -8,12 +8,18 @@ use super::*;
 use crate::page::PageCore;
 use std::sync::mpsc;
 
+/// Longest the game waits for a page before it goes on without it.
+const PAGE_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
 type Job = Box<dyn FnOnce(&mut PageCore) + Send>;
 
 /// The engine as an [`HtmlRenderer`].
 pub struct EngineRenderer {
     tx: Option<mpsc::Sender<Job>>,
     worker: Option<std::thread::JoinHandle<()>>,
+    /// The page did not answer in time: it is asked nothing more, nor waited for.
+    stuck: std::cell::Cell<bool>,
+    pub(crate) wait: std::time::Duration,
 }
 
 impl EngineRenderer {
@@ -53,6 +59,8 @@ impl EngineRenderer {
         EngineRenderer {
             tx: up.then_some(tx),
             worker,
+            stuck: Default::default(),
+            wait: PAGE_WAIT,
         }
     }
 
@@ -73,13 +81,20 @@ impl EngineRenderer {
         &self,
         f: impl FnOnce(&mut PageCore) -> R + Send + 'static,
     ) -> Option<R> {
-        let tx = self.tx.as_ref()?;
+        let tx = self.tx.as_ref().filter(|_| !self.stuck.get())?;
         let (rtx, rrx) = mpsc::channel();
         tx.send(Box::new(move |core| {
             let _ = rtx.send(f(core));
         }))
         .ok()?;
-        rrx.recv().ok()
+        let r = rrx.recv_timeout(self.wait);
+        if matches!(r, Err(mpsc::RecvTimeoutError::Timeout)) {
+            // shortcut: its thread keeps running, Boa cannot be interrupted from outside; end
+            // it with a job executor of our own should such pages turn up
+            log::warn!("htmltexture: a page's script does not end, the page is stopped");
+            self.stuck.set(true);
+        }
+        r.ok()
     }
 
     /// The page's time is set directly (the tests move the clock).
@@ -117,6 +132,11 @@ impl EngineRenderer {
     }
 
     #[cfg(test)]
+    pub(crate) fn node_count(&self) -> usize {
+        self.call(|c| c.st.borrow().dom.nodes.len()).unwrap_or(0)
+    }
+
+    #[cfg(test)]
     pub(crate) fn by_id(&self, id: &str) -> Option<usize> {
         let id = id.to_string();
         self.call(move |c| c.st.borrow().dom.by_id(&id)).flatten()
@@ -142,7 +162,7 @@ impl EngineRenderer {
 impl Drop for EngineRenderer {
     fn drop(&mut self) {
         self.tx = None;
-        if let Some(w) = self.worker.take() {
+        if let Some(w) = self.worker.take().filter(|_| !self.stuck.get()) {
             let _ = w.join();
         }
     }
@@ -194,7 +214,7 @@ impl HtmlRenderer for EngineRenderer {
     }
 
     fn poll_frame(&mut self) -> Option<Vec<u8>> {
-        self.call(|c| {
+        let frame = self.call(|c| {
             c.clock();
             c.run_timers();
             let generation = c.st.borrow().dom.generation;
@@ -205,8 +225,12 @@ impl HtmlRenderer for EngineRenderer {
             let frame = c.render();
             c.rendered_gen = c.st.borrow().dom.generation;
             Some(frame)
-        })
-        .flatten()
+        });
+        // (the last call of a frame: the game does not wait for this one)
+        if let Some(tx) = self.tx.as_ref().filter(|_| !self.stuck.get()) {
+            let _ = tx.send(Box::new(PageCore::sweep));
+        }
+        frame.flatten()
     }
 
     fn take_events(&mut self) -> Vec<(String, f32)> {
@@ -247,5 +271,17 @@ impl HtmlRenderer for EngineRenderer {
     fn take_departure_wants(&mut self) -> Vec<String> {
         self.call(|c| std::mem::take(&mut c.st.borrow_mut().departure_wants))
             .unwrap_or_default()
+    }
+
+    // shortcut: without what the scripts themselves hold, count it once Boa tells its heap's size
+    fn memory(&self) -> omsi_sim::htmltex::PageMemory {
+        self.call(|c| {
+            let st = c.st.borrow();
+            omsi_sim::htmltex::PageMemory {
+                page: st.dom.bytes(),
+                pictures: st.imgs.bytes(),
+            }
+        })
+        .unwrap_or_default()
     }
 }

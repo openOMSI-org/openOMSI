@@ -177,7 +177,7 @@ fn cells() -> Vec<Vec<Stroke>> {
             let a = i as f32 * 2.399 + rng.next();
             let c = scale(rot([1.0, 0.0], a), r * 0.75);
             let size = 0.32 + 0.26 * rng.next();
-            let turn = rng.next() * 6.283;
+            let turn = rng.next() * std::f32::consts::TAU;
             if lump {
                 // rimed: the crystals buried under frozen droplets, a knobbly lump
                 s.push(Stroke::Hex {
@@ -188,7 +188,13 @@ fn cells() -> Vec<Vec<Stroke>> {
                     rim: 0.0,
                 });
                 for _ in 0..5 {
-                    let o = add(c, scale(rot([1.0, 0.0], rng.next() * 6.283), size * 0.7));
+                    let o = add(
+                        c,
+                        scale(
+                            rot([1.0, 0.0], rng.next() * std::f32::consts::TAU),
+                            size * 0.7,
+                        ),
+                    );
                     s.push(Stroke::Capsule {
                         a: o,
                         b: o,

@@ -9,7 +9,6 @@
 use glam::DVec2;
 use omsi_trolley::WireNet;
 use std::collections::{BTreeMap, HashMap};
-use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Words in a texture's file name that mark a strip as a wire (English, German, Polish).
@@ -398,6 +397,7 @@ pub fn derive_text(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn profile(strips: &[(f32, f32)]) -> omsi_scenery::sli::Spline {
         let mut s = omsi_scenery::sli::Spline::default();

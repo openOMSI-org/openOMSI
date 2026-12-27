@@ -55,10 +55,13 @@
 //! TRAF (binary, see `traffic_table`)             host → client: the AI traffic around the
 //!                                                client, as rows of a table
 //! TACK (binary, see `traffic_table::wire`)       client → host: which TRAF datagrams it heard
-//! DESC|p|<id>|<file>                             either way: what a person is
+//! DESC|p|<id>|<file>[|<carries>|<clothes>]       either way: what a person is
 //! WANT|<id>|p<id>,…                              client → host: descriptions lost on the way
 //! CLAIM|<id>|<person>,…                          client → host: waiting people its bus takes
 //! GRANT|<person>,… / DENY|<person>,…             host → client: handed over, or not
+//! PAXRETURN|<id>|<person>,…                      client → host: return granted people never boarded
+//! PAXBOARD|<id>|<person>,…                       client → host: passenger physically entered its bus
+//! PAXACK|<person>,…                              host → client: return accepted (safe to stop retrying)
 //! ```
 //!
 //! `<footprints>` are the vehicles standing near the place a client's bus was put at
@@ -109,20 +112,24 @@ pub mod sounds;
 pub mod var_schema;
 pub mod vars;
 pub mod voice_net;
+mod walker;
 pub use voice_net::{VoiceIn, VoicePolicy};
+pub mod bundle;
+pub use walker::{Aboard, Walker};
 mod discovery;
 mod host_ports;
 pub mod hostkey;
 pub mod official;
 mod player_badge;
 pub mod remote_text;
+mod secure;
 pub mod tunnel;
 pub mod ws;
 pub mod ws_api;
 mod ws_http;
 pub use remote_text::is_fingerprint;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, Instant};
@@ -159,7 +166,8 @@ pub use wire::{
 /// header, so a timetable bus's context no longer restarts while it runs (#3957).
 /// 19: the AI script context carries 25 system values (a 136-byte header under its own magic,
 /// `ai_context::MAGIC`): a game of 18 would drop the whole context, so it is turned away (#4352).
-pub const PROTOCOL: u32 = 19;
+/// 20: every datagram of a session is encrypted (`secure`).
+pub const PROTOCOL: u32 = 20;
 /// (omsi-plugin's `MULTIPLAYER_PORTS` keeps `omsi.send` off this one and the `PORT_RANGE` after it.)
 pub const DEFAULT_PORT: u16 = 27015;
 /// Ports a host tries after the default one when that is taken (a second session on the
@@ -179,7 +187,8 @@ pub const RECONNECT_TIMEOUT: Duration = Duration::from_secs(60);
 /// A player who joined but has sent no state yet is loading the map: it may stay silent
 /// this long.
 pub const LOAD_TIMEOUT: Duration = Duration::from_secs(120);
-/// A player without a vehicle sends its empty state this often (s), to stay in the session.
+/// A player with no vehicle and not on foot sends its empty state this often (s), to stay in
+/// the session.
 pub const HEARTBEAT: f32 = 1.0;
 /// Seconds between two INFO messages of a player whose info has not changed.
 pub const INFO_EVERY: f32 = 2.0;
@@ -198,6 +207,8 @@ pub const FOOTPRINT_RADIUS: f64 = 250.0;
 pub const MAX_FOOTPRINTS: usize = 28;
 /// Longest datagram taken in; anything longer is not ours.
 pub const MAX_DATAGRAM: usize = 1400;
+/// A joining game asks a host silent for so long for new keys.
+const KEYS_AGAIN: Duration = Duration::from_secs(3);
 /// Longest player name, chat line, text field (characters).
 pub const MAX_NAME: usize = 32;
 pub const MAX_CHAT: usize = 160;
@@ -219,13 +230,21 @@ const SOUND_RATE: (f32, f32) = (512.0, 2048.0);
 // Sound acknowledgements (36-byte headers) have their own bucket: one dropped made its event be
 // sent again past SOUND_RATE, but the host relays them, so they are not unlimited either.
 const SOUND_ACK_RATE: (f32, f32) = (2048.0, 8192.0);
+// So have the acknowledgements of long strings (25 bytes). Charged to the variables, those
+// of a player for the 63 others' names, all at once when it joins, cost it its own variables.
+const STRING_ACK_RATE: (f32, f32) = (240.0, 960.0);
 use voice_net::VOICE_RATE;
 const MESSAGE_RATE: (f32, f32) = (10.0, 20.0);
 const CHAT_RATE: (f32, f32) = (1.0, 3.0);
+mod interest;
 mod join_queue;
 mod parked;
+mod pax_protocol;
+use pax_protocol::PAX_ESCROW_V1;
+mod receive;
 mod receive_budget;
 mod receive_world;
+pub mod traffic_stats;
 pub use join_queue::LOADING_ALIVE;
 pub use parked::{FIRST_PARKED_ID, is_parked};
 // ---------------------------------------------------------------------------------------
@@ -838,34 +857,9 @@ pub struct Pose {
     pub sent_ms: u32,
     /// The driver is keying the map-wide bus radio (voice chat, `voice_net`).
     pub radio_keyed: bool,
-}
-
-/// A player on foot: where, facing where, how fast, and whether sitting in some bus.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct Walker {
-    pub x: f64,
-    pub y: f64,
-    pub z: f64,
-    /// Where the body faces (degrees).
-    pub heading: f32,
-    pub speed: f32,
-    /// Which way the walker goes (degrees): not where the body faces when stepping
-    /// sideways or backwards (NaN from an older game: along `heading`).
-    pub course: f32,
-    pub seated: bool,
-    /// Aboard a player's bus: that player's id, the place in its cabin (bus frame, m) and
-    /// the seat taken (the others draw the walker in that bus, not at a world point that
-    /// lags behind it).
-    pub aboard: Option<Aboard>,
-}
-
-/// Where a walker is in a player's bus.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct Aboard {
-    /// The bus's player (the host is 1).
-    pub owner: u32,
-    pub local: [f32; 3],
-    pub seat: Option<u16>,
+    /// Their bus may collide with other players' now (they want it and are past the grace
+    /// after a spawn); an older game never says so.
+    pub collisions: bool,
 }
 
 impl Pose {
@@ -1188,6 +1182,7 @@ enum PeerTraffic {
     Chat,
     SoundAcks,
     CarVariables,
+    StringAcks,
 }
 
 /// A token bucket: `rate` a second, at most `burst` at once.
@@ -1242,13 +1237,19 @@ pub struct Peer {
     messages: Bucket,
     chat: Bucket,
     sound_acks: Bucket,
+    string_acks: Bucket,
     /// Datagrams of this player the host threw away (too many at once).
     pub dropped: u32,
     /// Rate-limit rejections by PeerTraffic category (no payloads stored).
-    drop_counts: [u32; 11],
+    drop_counts: [u32; 12],
     /// The nonce of the player's hellos (host side).
     nonce: Option<u64>,
     secret: [u8; 16],
+    /// What the host passes on to this player with its next bundle (`bundle`).
+    outbox: Vec<u8>,
+    /// The long strings this player acknowledged (host, `interest`): by their owner's
+    /// connection, channel and index, the table and version held and since when.
+    held: HashMap<(u64, u8, u16), (u32, u64, Instant)>,
     /// The hardware identifier the player's first hello carried (host side; pinned: a later
     /// hello of the same connection cannot change it).
     hwid: Option<String>,
@@ -1263,6 +1264,8 @@ pub struct Peer {
     pub conn: u64,
     /// When the player joined.
     pub joined: Instant,
+    /// The player's game reads bundles (its hello said `bundle::BUNDLE_V1`; host side).
+    bundles: bool,
 }
 
 /// The connections counted (`Peer::conn`, from 1).
@@ -1290,16 +1293,20 @@ impl Peer {
             messages: Bucket::new(MESSAGE_RATE.1),
             chat: Bucket::new(CHAT_RATE.1),
             sound_acks: Bucket::new(SOUND_ACK_RATE.1),
+            string_acks: Bucket::new(STRING_ACK_RATE.1),
             dropped: 0,
-            drop_counts: [0; 11],
+            drop_counts: [0; 12],
             history: std::collections::VecDeque::new(),
             nonce: None,
             secret: admission::random_bytes(),
+            outbox: Vec::new(),
+            held: HashMap::new(),
             hwid: None,
             home: addr,
             settled: false,
             conn: CONNECTIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1,
             joined: now,
+            bundles: false,
         }
     }
 
@@ -1387,6 +1394,8 @@ pub struct LanSession {
     /// turned away at the door (`REJECT`), with its message. Unlike a lost connection
     /// (`rejected` alone, the game plays on and may `/reconnect`), the game ends on it.
     pub turned_away: Option<String>,
+    /// `turned_away` was taken note of (a phone plays every session in one process).
+    pub turned_away_told: std::sync::atomic::AtomicBool,
     /// What the host said when it let us in (the latest welcome after a reconnect).
     pub welcome: Option<Welcome>,
     /// Counts the welcomes after which the connection was (re)made: the game takes the
@@ -1423,8 +1432,16 @@ pub struct LanSession {
     /// Bytes sent and received so far.
     sent: Cell<u64>,
     pub received: u64,
+    /// The same by kind of message (see `traffic_stats`; logged with OMSI_NET_STATS).
+    stats: RefCell<traffic_stats::TrafficStats>,
+    /// States taken in (each player's newest, wherever they came from).
+    states_in: u64,
+    /// Whether the hello asks the host for bundles (`bundle::BUNDLE_V1`).
+    reads_batches: bool,
     recv_budget_hits: u32,
     recv_budget_last_log: Option<Instant>,
+    /// Who left while the host waited (`sleep`): the next `tick` tells.
+    gone_asleep: Vec<u32>,
     /// The shared world (see `world`): frames, descriptions and handed-over passengers
     /// the host sent (client), and what the clients asked for (host).
     world_in: Vec<(Instant, world::WorldFrame)>,
@@ -1457,8 +1474,16 @@ pub struct LanSession {
     own_place: Option<[f64; 3]>,
     descs: Vec<world::Desc>,
     wants: Vec<(u32, Vec<world::EntityRef>)>,
-    claims: Vec<(u32, Vec<u32>)>,
-    grants: Vec<(Vec<u32>, bool)>,
+    /// (player, people, asks for escrow)
+    claims: Vec<(u32, Vec<u32>, bool)>,
+    /// (people, granted, the host keeps them in escrow)
+    grants: Vec<(Vec<u32>, bool, bool)>,
+    /// Client explicitly returns unboarded grants; host validates peer and escrow.
+    pax_returns: Vec<(u32, Vec<u32>)>,
+    /// Client has physically boarded granted people (release host escrow).
+    pax_boarded: Vec<(u32, Vec<u32>)>,
+    /// Returns the host accepted (client).
+    pax_acks: Vec<u32>,
     world_seq: u16,
     /// People on foot of the clients' own (boarding and leaving their buses), as they send
     /// them up (host): (player, when it came, frame); and their descriptions.
@@ -1484,6 +1509,10 @@ pub struct LanSession {
     gone_lately: Vec<(Option<u64>, String, u32, Instant)>,
     /// Players the host sent away (host): their nonces, so they are not let in again.
     banned: Vec<admission::Ban>,
+    secure: RefCell<secure::Secure>,
+    /// Tests that speak to a session by hand do so in plain text.
+    #[cfg(test)]
+    plain: bool,
     /// Hardware bans (host): (identifier, reason). A hello carrying one of these is turned
     /// away at the door (`hardware_ban`).
     hw_bans: Vec<(String, String)>,
@@ -1561,6 +1590,7 @@ impl LanSession {
             connected: role == Role::Host,
             rejected: None,
             turned_away: None,
+            turned_away_told: Default::default(),
             welcome: None,
             welcomes: 0,
             warnings: Vec::new(),
@@ -1586,6 +1616,10 @@ impl LanSession {
             received: 0,
             recv_budget_hits: 0,
             recv_budget_last_log: None,
+            gone_asleep: Vec::new(),
+            stats: Default::default(),
+            states_in: 0,
+            reads_batches: !omsi_cfg::flags::OMSI_NO_STATE_BATCH.is_set(),
             world_in: Vec::new(),
             traffic: Default::default(),
             var_sender: vars::VarSender::default(),
@@ -1611,6 +1645,9 @@ impl LanSession {
             wants: Vec::new(),
             claims: Vec::new(),
             grants: Vec::new(),
+            pax_returns: Vec::new(),
+            pax_boarded: Vec::new(),
+            pax_acks: Vec::new(),
             world_seq: 0,
             world_up: Vec::new(),
             descs_up: Vec::new(),
@@ -1623,6 +1660,9 @@ impl LanSession {
             host_mods: None,
             gone_lately: Vec::new(),
             banned: Vec::new(),
+            secure: RefCell::new(secure::Secure::new()),
+            #[cfg(test)]
+            plain: false,
             hw_bans: Vec::new(),
             hw_required: false,
             hw_ban_revision: 0,
@@ -1717,6 +1757,14 @@ impl LanSession {
         }
     }
 
+    /// Joined at a relay's or tunnel's address with a session code: only that session's host is
+    /// taken, by the key the code names (`secure`).
+    pub fn of_session(mut self, session: u64) -> LanSession {
+        self.session = session;
+        self.session_required = true;
+        self
+    }
+
     /// Look for a host on the local network for up to `wait`; joins the first that answers.
     pub fn discover(
         port: u16,
@@ -1802,6 +1850,12 @@ impl LanSession {
     /// Bytes sent so far.
     pub fn sent(&self) -> u64 {
         self.sent.get()
+    }
+
+    /// What was sent and received by kind of message since the last call (see
+    /// `traffic_stats`).
+    pub fn take_traffic_stats(&self) -> traffic_stats::TrafficStats {
+        self.stats.borrow_mut().take()
     }
 
     /// The weather the session runs with.
@@ -2215,32 +2269,6 @@ impl LanSession {
         }
     }
 
-    /// Ask the host for the people waiting at a stop who are about to board our bus
-    /// (client): it answers with `GRANT` for those it hands over (they leave its world and
-    /// become ours) and `DENY` for the others (they boarded another bus meanwhile).
-    pub fn claim(&self, people: &[u32]) {
-        if let (Role::Client, Some(h), true) = (self.role, self.host, self.connected) {
-            for chunk in people.chunks(64) {
-                let ids: Vec<String> = chunk.iter().map(|i| i.to_string()).collect();
-                self.send(
-                    format!("CLAIM|{}|{}", self.my_id, ids.join(",")).as_bytes(),
-                    h,
-                );
-            }
-        }
-    }
-
-    /// Answer a player's claim (host).
-    pub fn answer_claim(&self, id: u32, granted: &[u32], denied: &[u32]) {
-        let Some(to) = self.peer_addr(id) else { return };
-        for (word, list) in [("GRANT", granted), ("DENY", denied)] {
-            for chunk in list.chunks(64).filter(|c| !c.is_empty()) {
-                let ids: Vec<String> = chunk.iter().map(|i| i.to_string()).collect();
-                self.send(format!("{word}|{}", ids.join(",")).as_bytes(), to);
-            }
-        }
-    }
-
     /// World frames that came since the last call, with when they came (client).
     pub fn take_world(&mut self) -> Vec<(Instant, world::WorldFrame)> {
         std::mem::take(&mut self.world_in)
@@ -2254,16 +2282,6 @@ impl LanSession {
     /// Players asking what something is (host).
     pub fn take_wants(&mut self) -> Vec<(u32, Vec<world::EntityRef>)> {
         std::mem::take(&mut self.wants)
-    }
-
-    /// Players claiming waiting passengers (host).
-    pub fn take_claims(&mut self) -> Vec<(u32, Vec<u32>)> {
-        std::mem::take(&mut self.claims)
-    }
-
-    /// The host's answers to our claims: (people, granted) (client).
-    pub fn take_grants(&mut self) -> Vec<(Vec<u32>, bool)> {
-        std::mem::take(&mut self.grants)
     }
 
     /// Bytes of the shared world sent so far (host).
@@ -2322,12 +2340,26 @@ impl LanSession {
         // (after the rebind proof; a host before the identifier ignores a field it does not know)
         msg.push_str(&format!("|{hw}|wait-v1"));
         for h in to {
+            // (no keys yet, or the host has none any more: it was restarted, say)
+            if !self.secure.borrow().heard(h, KEYS_AGAIN) {
+                let ask = self.secure.borrow_mut().ask(h);
+                if let Some(ask) = ask {
+                    self.send_plain(ask.as_bytes(), h);
+                }
+            }
             let endpoint = ws::badge::client_endpoint(h).unwrap_or_else(|| Some(h.to_string()));
             let extended = endpoint.map(|ep| format!("{msg}|badge-v2|{ep}"));
             let hello = extended
                 .as_deref()
-                .filter(|m| m.len() <= MAX_DATAGRAM)
+                .filter(|m| m.len() + 1 + bundle::BUNDLE_V1.len() <= MAX_DATAGRAM)
                 .unwrap_or(&msg);
+            // (last: a host that does not know the word reads the fields before it alone)
+            let bundles = if self.reads_batches {
+                bundle::BUNDLE_V1
+            } else {
+                "-"
+            };
+            let hello = format!("{hello}|{bundles}");
             self.send(hello.as_bytes(), h);
         }
     }
@@ -2401,7 +2433,7 @@ impl LanSession {
     /// One frame: send our state when due, take in what arrived, forget the silent.
     /// Returns the ids of players that left this frame.
     pub fn tick(&mut self, dt: f32, mine: &Pose) -> Vec<u32> {
-        let mut gone = Vec::new();
+        let mut gone = std::mem::take(&mut self.gone_asleep);
         let wall = self.started.elapsed().as_secs_f64() * 1000.0;
         self.frame_ms = Some(match self.frame_ms {
             Some(prev) => {
@@ -2452,6 +2484,13 @@ impl LanSession {
             self.send_hello(mine);
         }
         self.voice_tick(mine);
+        if self.role == Role::Client && self.connected && self.hello_acc >= 1.0 {
+            self.hello_acc = 0.0;
+            // (a host gone silent may have been restarted, or see us at another address)
+            self.confirm |= self
+                .host
+                .is_some_and(|h| !self.secure.borrow().heard(h, KEYS_AGAIN));
+        }
         if self.connected {
             if std::mem::take(&mut self.confirm) {
                 self.send_hello(mine);
@@ -2459,6 +2498,7 @@ impl LanSession {
             self.send_own(dt, mine);
         }
         self.receive(&mut gone);
+        self.log_traffic_stats();
         self.traffic_flush();
         let peers: Vec<u32> = self.peers.keys().copied().collect();
         self.script_textures.retain_peers(&peers);
@@ -2494,7 +2534,7 @@ impl LanSession {
                 continue;
             };
             log::warn!(
-                "LAN: player {id} timed out after {:.1} s without an accepted datagram (loading={}, rate-limited total={}, state={}, variables={}, animations={}, textures={}, sounds={}, voice={}, tack={}, messages={}, chat={}, sound acks={}, car variables={})",
+                "LAN: player {id} timed out after {:.1} s without an accepted datagram (loading={}, rate-limited total={}, state={}, variables={}, animations={}, textures={}, sounds={}, voice={}, tack={}, messages={}, chat={}, sound acks={}, car variables={}, string acks={})",
                 now.duration_since(p.last_seen).as_secs_f32(),
                 !p.has_pose,
                 p.dropped,
@@ -2508,7 +2548,8 @@ impl LanSession {
                 p.drop_counts[7],
                 p.drop_counts[8],
                 p.drop_counts[9],
-                p.drop_counts[10]
+                p.drop_counts[10],
+                p.drop_counts[11]
             );
             gone.push(id);
             self.gone_lately
@@ -2573,6 +2614,9 @@ impl LanSession {
     pub fn rehello(&mut self) {
         if self.role == Role::Client {
             self.confirm = true;
+            if let Some(h) = self.host {
+                self.secure.get_mut().doubt(h);
+            }
         }
     }
 
@@ -2664,8 +2708,8 @@ impl LanSession {
         } else {
             self.unchanged = 0.0;
         }
-        // a heartbeat without a vehicle, the full rate while anything changes, less when not
-        let interval = if p.flags & FLAG_VEHICLE == 0 {
+        // a heartbeat with nothing to show, the full rate while anything changes, less when not
+        let interval = if p.flags & FLAG_VEHICLE == 0 && p.walker.is_none() {
             self.heartbeat
         } else if self.unchanged > 1.0 {
             1.0 / IDLE_RATE_HZ
@@ -2730,342 +2774,60 @@ impl LanSession {
         }
     }
 
-    fn receive(&mut self, gone: &mut Vec<u32>) {
-        let started = Instant::now();
-        let mut packets = 0usize;
-        loop {
-            if self.receive_budget_yield(packets, started) {
-                break;
+    /// The datagram of `n` bytes just received, decrypted; of a plain one only what may come so.
+    fn opened(&mut self, n: usize, from: SocketAddr) -> Option<Vec<u8>> {
+        let d = &self.buf[..n];
+        if secure::Secure::is_sealed(d) {
+            return self
+                .secure
+                .get_mut()
+                .open(d, from)
+                .filter(|p| !p.is_empty() && p.len() <= MAX_DATAGRAM);
+        }
+        if n == 0 || n > MAX_DATAGRAM {
+            return None;
+        }
+        #[cfg(test)]
+        if self.plain && !d.starts_with(b"KEYED|") && !d.windows(6).any(|w| w == b"|KEYS|") {
+            return Some(d.to_vec());
+        }
+        let text = std::str::from_utf8(d).ok()?;
+        let parts: Vec<&str> = text.split('|').collect();
+        let ours = field(&parts, 1).parse() == Ok(PROTOCOL);
+        match (parts[0], self.role) {
+            ("DISCOVER", Role::Host) => Some(d.to_vec()),
+            ("HELLO", Role::Host) if !ours => Some(d.to_vec()),
+            ("HELLO", Role::Host) if field(&parts, 2) == "KEYS" => {
+                let key = self.host_key.as_ref()?;
+                let answer = self.secure.get_mut().on_keys(&parts, n, from, key)?;
+                self.send_plain(answer.as_bytes(), from);
+                None
             }
-            let (n, from) = match self.socket.recv_from(&mut self.buf) {
-                Ok(x) => x,
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
-                // an ICMP "port unreachable" from a host that is not running shows up here
-                Err(e)
-                    if e.kind() == std::io::ErrorKind::ConnectionReset
-                        || e.kind() == std::io::ErrorKind::ConnectionRefused =>
-                {
-                    self.refused += 1;
-                    continue;
-                }
-                Err(_) => break,
-            };
-            packets += 1;
-            self.received += n as u64;
-            // the bridge's own datagrams (a STUN answer, a punch): not the game's
-            if bridge::is_bridge_packet(&self.buf[..n]) {
-                let data = self.buf[..n].to_vec();
-                if let Some(b) = self.bridge.as_mut() {
-                    b.receive(&data);
-                }
-                continue;
-            }
-            // a client listens to its host only: a welcome, a rejection, a goodbye or a state
-            // from anybody else is not the session's (discovery has its own socket)
-            if self.role == Role::Client {
-                // while the host's addresses are being tried, an answer may come from any of
-                // them - or from another address of that computer, on the host's port (a
-                // machine on several networks may answer from the one its route prefers)
-                let trying = !self.connected
-                    && (self.candidates.contains(&from)
-                        || self.candidates.iter().any(|c| c.port() == from.port()));
-                if Some(from) != self.host && !trying {
-                    continue;
-                }
-                if Some(from) == self.host {
-                    self.host_seen = Instant::now();
-                }
-            }
-            if n == 0 || n > MAX_DATAGRAM {
-                continue;
-            }
-            let mut data = self.buf[..n].to_vec();
-            if data[0] == 0xEA {
-                let expected = match self.role {
-                    Role::Client => self.rebind_secret,
-                    Role::Host => self
-                        .peers
-                        .values()
-                        .find(|p| p.addr == Some(from))
-                        .map(|p| p.secret),
-                };
-                if expected.is_none() || data.get(1..17) != expected.as_ref().map(|s| s.as_slice())
-                {
-                    continue;
-                }
-                data.drain(..17);
-                if !session_sync::session_bound(&data) {
-                    continue;
-                }
-            } else if session_sync::session_bound(&data) {
-                continue;
-            }
-            if data[0] == 0xEB {
-                self.on_string_ack(&data, from);
-                continue;
-            }
-            // One gate for the game and the dedicated server alike: legacy 124-byte packets
-            // (the old magic) and truncated ones never reach the AI-context decoder.
-            if data.first() == Some(&ai_context::LEGACY_MAGIC) {
-                continue;
-            }
-            if ai_context::is_ours(&data) {
-                if self.role == Role::Client && self.connected && self.ai_context_in.len() < 1024 {
-                    self.ai_context_in.push(data);
-                }
-                continue;
-            }
-            if self.on_table_or_voice(&data, from) {
-                continue;
-            }
-            if data[0] == world::WORLD_MAGIC {
-                self.on_world_datagram(&data, from, n);
-                continue;
-            }
-            if data[0] == wire::STATE_MAGIC {
-                self.on_state(&data, from);
-                continue;
-            }
-            if data[0] == sounds::MAGIC {
-                self.on_sound(&data, from);
-                continue;
-            }
-            if self.on_image_packet(&data, from) {
-                continue;
-            }
-            if data[0] == var_schema::MAGIC {
-                let mut packet = data.to_vec();
-                packet[0] = vars::VARS_MAGIC;
-                self.on_variable_packet(&packet, from, session_sync::Channel::Schema);
-                continue;
-            }
-            if data[0] == vars::CAR_VARS_MAGIC {
-                let mut packet = data.to_vec();
-                packet[0] = vars::VARS_MAGIC;
-                self.on_variable_packet(&packet, from, session_sync::Channel::Cars);
-                continue;
-            }
-            if data[0] == vars::VARS_MAGIC {
-                self.on_vars(&data, from);
-                continue;
-            }
-            let Ok(text) = std::str::from_utf8(&data) else {
-                continue;
-            };
-            let parts: Vec<&str> = text.split('|').collect();
-            match (parts[0], self.role) {
-                ("DISCOVER", Role::Host) if addrs::is_local_peer(from) => {
-                    let msg = format!(
-                        "HERE|{PROTOCOL}|{}|{}|{}|{}",
-                        self.my_name,
-                        session_hex(self.session),
-                        clean_text(&self.world.map, 260),
-                        self.peers.len() + 1
-                    );
-                    self.send(msg.as_bytes(), from);
-                }
-                ("HELLO", Role::Host) => self.on_hello(&parts, from),
-                // Ignore unexpected addresses: they must not impersonate a host or
-                // end an in-progress join by injecting a fabricated welcome.
-                ("WELCOME", Role::Client) if self.accepts_host_source(from) => {
-                    self.on_welcome(&parts, from)
-                }
-                ("CHALLENGE", Role::Client)
-                    if self.host == Some(from)
-                        || (self.host.is_none() && self.candidates.contains(&from)) =>
-                {
-                    self.on_challenge(&parts)
-                }
-                ("REALM", Role::Client)
-                    if self.host == Some(from)
-                        || (self.host.is_none() && self.candidates.contains(&from)) =>
-                {
-                    self.on_realm(&parts)
-                }
-                // Temporary server-side capacity limits are not permanent rejections.
-                ("WAIT", Role::Client)
-                    if !self.connected
-                        && field(&parts, 1).parse::<u32>().ok() == Some(PROTOCOL)
-                        && self.accepts_host_source(from) =>
-                {
-                    self.on_waiting_slot(from, field(&parts, 3) == "starting");
-                }
-                ("REJECT", Role::Client) if self.accepts_host_source(from) => {
-                    let reason = clean_text(field(&parts, 2), 300);
-                    // Different candidate IPs may belong to different computers. Keep
-                    // trying those, but a refusal from the one machine whose ports we
-                    // are scanning is final, just like an explicit-port refusal.
-                    if self.host.is_none()
-                        && self
-                            .candidates
-                            .iter()
-                            .any(|candidate| candidate.ip() != from.ip())
-                    {
-                        if self.other_reject.is_none() {
-                            log::info!(
-                                "LAN: {from} turned us away ({reason}); still trying the host's other addresses"
-                            );
-                        }
-                        self.other_reject = Some(format!("{from}: {reason}"));
-                        continue;
+            ("KEYED", Role::Client) => {
+                let session = self.session_required.then_some(self.session);
+                if self.secure.get_mut().on_keyed(&parts, from, session) {
+                    if self.host.is_none() && !self.candidates.contains(&from) {
+                        self.candidates.push(from);
                     }
-                    if self.rejected.is_none() {
-                        log::warn!("LAN: the host turned us away: {reason}");
-                        self.events.push(LanEvent::Notice(format!(
-                            "the host turned us away: {reason}"
-                        )));
-                    }
-                    // (the game ends on a door closed before it ever played there, or on a ban;
-                    // a reconnect refused for now - the session full, say - leaves it playing
-                    // on to `/reconnect` later)
-                    if self.welcomes == 0 || reason.contains("sent you away") {
-                        self.turned_away = Some(reason.clone());
-                    }
-                    self.rejected = Some(reason);
-                    self.connected = false;
+                    // (the hello follows at once)
+                    self.hello_acc = self.hello_acc.max(5.0);
+                    self.confirm = self.connected;
                 }
-                ("INFO", _) => self.on_info(&parts, from),
-                ("PLACE", Role::Host) => self.on_place(&parts, from),
-                ("NEAR", Role::Client) => {
-                    if field(&parts, 1).parse::<u32>().ok() == Some(self.my_id)
-                        && self.place.is_some()
-                    {
-                        self.near = Some(
-                            field(&parts, 2)
-                                .split(';')
-                                .filter_map(Footprint::decode)
-                                .take(MAX_FOOTPRINTS)
-                                .collect(),
-                        );
-                    }
-                }
-                ("CLOCK", Role::Client) => {
-                    let world = WorldInfo::from_fields(&parts, 1);
-                    // (after the world's fields: how fast the host's clock runs)
-                    let speed = field(&parts, 6)
-                        .parse::<f64>()
-                        .ok()
-                        .filter(|v| v.is_finite() && *v > 0.0 && *v <= 1000.0)
-                        .unwrap_or(1.0);
-                    self.clock_speed = speed;
-                    if !world.date.is_empty() {
-                        self.host_clock = Some(HostClock {
-                            world,
-                            at: Instant::now(),
-                            speed,
-                        });
-                    }
-                }
-                ("CHAT", Role::Host) => self.on_chat(&parts, from),
-                ("CMD", _) => self.on_command(&parts, from),
-                ("KICK", Role::Client) => {
-                    let reason = clean_text(field(&parts, 1), 200);
-                    log::warn!("LAN: the host sent us away: {reason}");
-                    self.events.push(LanEvent::Notice(format!(
-                        "the host sent you away: {reason}"
-                    )));
-                    self.rejected = Some(format!("the host sent you away: {reason}"));
-                    self.turned_away = Some(reason);
-                    self.connected = false;
-                }
-                ("WANT", Role::Host) | ("CLAIM", Role::Host) => {
-                    let Some(id) = field(&parts, 1).parse::<u32>().ok() else {
-                        continue;
-                    };
-                    if self
-                        .checked_peer(id, from, MESSAGE_RATE, PeerTraffic::Message)
-                        .is_none()
-                    {
-                        continue;
-                    }
-                    if parts[0] == "WANT" {
-                        let list = world::EntityRef::parse_list(field(&parts, 2));
-                        if !list.is_empty() && self.wants.len() < 64 {
-                            self.wants.push((id, list));
-                        }
-                    } else {
-                        let list: Vec<u32> = field(&parts, 2)
-                            .split(',')
-                            .filter_map(|x| x.trim().parse().ok())
-                            .take(64)
-                            .collect();
-                        if !list.is_empty() && self.claims.len() < 64 {
-                            self.claims.push((id, list));
-                        }
-                    }
-                }
-                ("DESC", Role::Host) => {
-                    let Some(id) = self
-                        .peers
-                        .iter()
-                        .find(|(_, p)| p.addr == Some(from))
-                        .map(|(id, _)| *id)
-                    else {
-                        continue;
-                    };
-                    if self
-                        .checked_peer(id, from, MESSAGE_RATE, PeerTraffic::Message)
-                        .is_none()
-                    {
-                        continue;
-                    }
-                    if let Some(d @ world::Desc::Person { .. }) = world::Desc::decode(&parts) {
-                        if self.descs_up.len() < 256 {
-                            self.descs_up.push((id, d));
-                        }
-                    }
-                }
-                ("DESC", Role::Client) => {
-                    if let Some(d) = world::Desc::decode(&parts) {
-                        self.world_received += n as u64;
-                        if self.descs.len() < 1024 {
-                            self.descs.push(d);
-                        }
-                    }
-                }
-                ("GRANT", Role::Client) | ("DENY", Role::Client) => {
-                    let list: Vec<u32> = field(&parts, 1)
-                        .split(',')
-                        .filter_map(|x| x.trim().parse().ok())
-                        .take(64)
-                        .collect();
-                    if !list.is_empty() {
-                        self.grants.push((list, parts[0] == "GRANT"));
-                    }
-                }
-                ("SAY", Role::Client) => {
-                    let (Some(id), name, text) = (
-                        field(&parts, 1).parse::<u32>().ok(),
-                        clean_text(field(&parts, 2), MAX_NAME),
-                        clean_text(field(&parts, 3), MAX_CHAT),
-                    ) else {
-                        continue;
-                    };
-                    if !text.is_empty() {
-                        log::info!("LAN chat <{name}> {text}");
-                        self.events.push(LanEvent::Chat {
-                            id,
-                            name,
-                            text,
-                            mine: false,
-                        });
-                    }
-                }
-                ("NOTE", Role::Client) => {
-                    let text = clean_text(field(&parts, 1), 200);
-                    if !text.is_empty() {
-                        log::info!("LAN: {text}");
-                        self.events.push(LanEvent::Notice(text));
-                    }
-                }
-                ("BYE", _) => self.on_bye(&parts, from, text, gone),
-                ("HELLO", Role::Client) | ("DISCOVER", Role::Client) => {}
-                // an older game that got past the hello somehow (or sends its poses blindly)
-                ("POSE", Role::Host) if !self.peers.values().any(|p| p.addr == Some(from)) => {
-                    self.reject(from, &format!("the host runs LAN protocol {PROTOCOL}, your game an older one - both players need the same version of the game"));
-                }
-                _ => {}
+                None
             }
+            // openOMSI's relay asks whether this address is real, before the host hears of it
+            ("RELAY", Role::Client)
+                if n == 38 && (self.host == Some(from) || self.candidates.contains(&from)) =>
+            {
+                self.send_plain(d, from);
+                self.hello_acc = self.hello_acc.max(5.0);
+                None
+            }
+            // (a host of another version, which has no keys to give)
+            ("REJECT", Role::Client) if !ours && !self.secure.get_mut().knows(from) => {
+                Some(d.to_vec())
+            }
+            _ => None,
         }
     }
 
@@ -3093,6 +2855,7 @@ impl LanSession {
             PeerTraffic::Message => peer.messages.take(rate),
             PeerTraffic::Chat => peer.chat.take(rate),
             PeerTraffic::SoundAcks => peer.sound_acks.take(rate),
+            PeerTraffic::StringAcks => peer.string_acks.take(rate),
         };
         if !ok {
             peer.dropped = peer.dropped.saturating_add(1);
@@ -3158,8 +2921,11 @@ impl LanSession {
         }
         peer.history.push_back((now, state.clone()));
         peer.pose.set_state(state);
+        self.states_in += 1;
         if self.role == Role::Host {
-            self.broadcast(data, Some(id));
+            self.relay(data, id, |_, apart| {
+                apart <= interest::NEAR_STATES || seq.is_multiple_of(interest::FAR_STATES)
+            });
         }
     }
 
@@ -3214,7 +2980,7 @@ impl LanSession {
         }
         if let Some(text) = relay {
             // passed on as the host read it, not as it came
-            self.broadcast(text.as_bytes(), Some(id));
+            self.relay(text.as_bytes(), id, |_, _| true);
         }
     }
 
@@ -3271,7 +3037,9 @@ impl LanSession {
         }
         let name = peer.label();
         log::info!("LAN chat <{name}> {text}");
-        self.broadcast(format!("SAY|{id}|{name}|{text}").as_bytes(), Some(id));
+        self.relay(format!("SAY|{id}|{name}|{text}").as_bytes(), id, |_, _| {
+            true
+        });
         self.events.push(LanEvent::Chat {
             id,
             name,
@@ -3305,7 +3073,8 @@ impl LanSession {
             self.gone_lately
                 .push((p.nonce, p.pose.name.clone(), id, Instant::now()));
             if self.role == Role::Host {
-                self.broadcast(text.as_bytes(), None);
+                // (after the last of theirs that waits to be passed on)
+                self.relay(text.as_bytes(), id, |_, _| true);
                 self.notice(format!("{} left", p.label()), None);
             }
         }
@@ -3540,7 +3309,7 @@ impl LanSession {
                 self.retired_nonces.insert(old);
             }
             self.reset_peer_sync(id);
-            self.broadcast(format!("BYE|{id}").as_bytes(), Some(id));
+            self.relay(format!("BYE|{id}").as_bytes(), id, |_, _| true);
             let mut peer = Peer::new(Some(from), Pose::placeholder(id, &name, &bus));
             peer.nonce = nonce;
             peer.hwid = hwid.clone();
@@ -3553,6 +3322,7 @@ impl LanSession {
             if p.hwid.is_none() {
                 p.hwid = hwid;
             }
+            p.bundles = parts.iter().skip(15).any(|f| *f == bundle::BUNDLE_V1);
         }
         self.send_welcome(
             id,

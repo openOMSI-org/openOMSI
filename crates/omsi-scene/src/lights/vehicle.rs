@@ -96,13 +96,14 @@ pub fn vehicle_lights(
                 let dl = Vec3::new(vals[3], vals[4], vals[5]).normalize_or_zero();
                 let d = body.transform_vector3(dl).normalize_or_zero();
                 let level = level_axis(body, dl);
-                let origins = spot_origins(
+                let mut origins = spot_origins(
                     &ty.model,
                     ty.def.bounding_box,
                     &vals,
                     &v.light_fade,
                     &value_of,
                 );
+                origins.retain(|(at, _)| !v.beam_out(*at));
                 // the classic picture: Omsi.exe's one spot, the player's, where the
                 // [spotlight] puts it (its light leaves from the vehicle's face, see
                 // `push_classic_spot`) - wherever that is: the Karosa B951's full beams stand
@@ -120,7 +121,7 @@ pub fn vehicle_lights(
                         v.position + body.transform_point3(at).as_dvec3(),
                         d,
                         &vals,
-                        1.0,
+                        total.min(1.0),
                         source,
                         true,
                     );
@@ -142,7 +143,14 @@ pub fn vehicle_lights(
     // front of them, their headlamps are glows alone - is given a pair of headlamps from its
     // lit front lamps, in the Enhanced picture only (the classic one stays OMSI's)
     if lent_beams && lends_beams(&ty.model) {
-        for (at, d, color, share) in headlamps_of_lamps(&ty.model, &v.light_fade, &value_of) {
+        let lamps = headlamps_of_lamps(&ty.model, &v.light_fade, &value_of);
+        // (the lamp left of a pair shines no brighter for the other being out)
+        let left = match lamps[..] {
+            [(at, ..)] if v.beam_out(Vec3::new(-at.x, at.y, at.z)) => 0.5,
+            _ => 1.0,
+        };
+        for (at, d, color, share) in lamps {
+            let share = share * left;
             let at = v.position + body.transform_point3(at).as_dvec3();
             let level = level_axis(body, d);
             let d = body.transform_vector3(d).normalize_or_zero();
@@ -161,9 +169,12 @@ pub fn vehicle_lights(
             .iter()
             .map(|t| (&t.ty.model, t.position, t.body_rotation())),
     );
-    for (model, origin, rot) in parts {
+    for (part, (model, origin, rot)) in parts.enumerate() {
         for sp in &model.spotlights_2 {
             for (pos, dir, share) in spotlight_2_lamps(sp, value_of(sp.variable.as_str())) {
+                if part == 0 && v.beam_out(pos) {
+                    continue;
+                }
                 let at = origin + rot.transform_point3(pos).as_dvec3();
                 let d = rot.transform_vector3(dir).normalize_or_zero();
                 push_spot(lights, at, d, level_axis(rot, dir), &sp.values, share);
@@ -195,6 +206,9 @@ pub fn vehicle_lights(
                 .iter()
                 .copied()
             {
+                if part == 0 && v.beam_out(pos) {
+                    continue;
+                }
                 let at = origin + rot.transform_point3(pos).as_dvec3();
                 let d = rot.transform_vector3(local).normalize_or_zero();
                 push_cookie(

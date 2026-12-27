@@ -2,12 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- the game program inside the bundle, started by the launcher: the launcher's sandbox -->
+	<!-- the game program inside the bundle, started by the launcher: the launcher's sandbox and
+	     rights (the OMSI 2 folder, network, microphone). Only these two keys: macOS kills a
+	     program that inherits and asks for any other sandbox right. -->
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
 	<key>com.apple.security.inherit</key>
-	<true/>
-	<key>com.apple.security.device.audio-input</key>
 	<true/>
 </dict>
 </plist>

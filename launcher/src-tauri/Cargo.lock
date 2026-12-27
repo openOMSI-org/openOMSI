@@ -3021,6 +3021,7 @@ version = "0.1.0"
 dependencies = [
  "encoding_rs",
  "flate2",
+ "libc",
  "log",
  "omsi-pack",
  "rayon",
@@ -3128,6 +3129,7 @@ dependencies = [
  "libc",
  "log",
  "omsi-cfg",
+ "omsi-relay",
  "ring",
  "serde",
  "serde_json",
@@ -3165,6 +3167,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.1",
  "unicode-normalization",
+ "ureq",
  "windows",
  "zeroize",
 ]
@@ -3189,6 +3192,7 @@ name = "omsi-platform"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "libc",
  "log",
  "omsi-cfg",
  "omsi-launcher-core",
@@ -3202,10 +3206,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "omsi-relay"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "ring",
+]
+
+[[package]]
 name = "omsi-scenery"
 version = "0.1.0"
 dependencies = [
- "log",
  "omsi-cfg",
  "omsi-model",
 ]
@@ -3217,20 +3228,16 @@ dependencies = [
  "hashbrown 0.17.2",
  "log",
  "omsi-cfg",
- "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "omsi-serverlist"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "image",
  "log",
  "rustrict",
- "serde",
  "serde_json",
- "sha2 0.11.1",
  "ureq",
 ]
 
@@ -3258,6 +3265,7 @@ dependencies = [
  "omsi-world",
  "parking_lot 0.13.0",
  "rayon",
+ "serde_json",
 ]
 
 [[package]]
@@ -3275,7 +3283,6 @@ dependencies = [
  "qrcodegen",
  "serde",
  "serde_json",
- "sha1",
  "tungstenite",
  "ureq",
  "zip",
@@ -3309,7 +3316,6 @@ dependencies = [
 name = "omsi-transit"
 version = "0.1.0"
 dependencies = [
- "log",
  "omsi-cfg",
 ]
 
@@ -3320,14 +3326,12 @@ dependencies = [
  "glam",
  "hashbrown 0.17.2",
  "log",
- "omsi-cfg",
 ]
 
 [[package]]
 name = "omsi-vehicle"
 version = "0.1.0"
 dependencies = [
- "log",
  "omsi-cfg",
  "omsi-trolley",
 ]
@@ -3383,6 +3387,16 @@ dependencies = [
  "omsi-platform",
  "serde",
  "serde_json",
+ "tauri",
+ "tauri-build",
+ "webview2-com",
+ "windows",
+]
+
+[[package]]
+name = "openomsi-server-app"
+version = "0.1.0"
+dependencies = [
  "tauri",
  "tauri-build",
 ]

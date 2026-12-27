@@ -962,3 +962,32 @@ fn firewall_scripts_carry_the_path_only_as_hex() {
         "{allow}"
     );
 }
+
+#[test]
+fn touches_on_the_vehicles_screen_are_read_and_drags_coalesce() {
+    let read = |s: &str| json::command(&serde_json::from_str(s).unwrap());
+    let at = |u, touch| Command::Screen { u, v: 0.5, touch };
+    assert_eq!(
+        read(r#"{"t":"screen","k":"down","u":0.25,"v":0.5}"#),
+        Some(at(0.25, Touch::Down))
+    );
+    assert_eq!(read(r#"{"t":"screen","k":"down","u":1.5,"v":0.5}"#), None);
+    assert_eq!(read(r#"{"t":"screen","k":"hover","u":0.5,"v":0.5}"#), None);
+    let mut q = queue::Queue::default();
+    for c in [
+        at(0.1, Touch::Down),
+        at(0.2, Touch::Move),
+        at(0.3, Touch::Move),
+        at(0.3, Touch::Up),
+    ] {
+        q.push(c);
+    }
+    assert_eq!(
+        q.take(9),
+        vec![
+            at(0.1, Touch::Down),
+            at(0.3, Touch::Move),
+            at(0.3, Touch::Up)
+        ]
+    );
+}

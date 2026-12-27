@@ -379,9 +379,30 @@ impl ScheduleSim {
         n
     }
 
+    /// The player drives as an extra bus (`on`): the AI's bus of the tour runs as well. Set
+    /// while a tour is driven, the tour's departures to come are the AI's again; taken back,
+    /// they are the player's and the AI's bus goes off the road.
+    pub fn set_extra_bus(&mut self, on: bool) {
+        if on == self.extra_bus {
+            return;
+        }
+        let tour = self.player_tour.clone();
+        if on && tour.is_some() {
+            let trip = self.player_departure;
+            self.give_tour_back(None);
+            (self.player_tour, self.player_departure) = (tour.clone(), trip);
+        }
+        self.extra_bus = on;
+        self.find_twins();
+        if let Some((line, tour)) = tour.filter(|_| !on) {
+            self.reserve_tour(&line, &tour);
+        }
+    }
+
     pub(super) fn find_twins(&mut self) {
         self.player_twins.clear();
         let mut twins = HashSet::new();
+        let mut stood_in = HashSet::new();
         let own = |s: &Self, i: usize| {
             s.is_player_tour(i)
                 && !s.lan_tours.iter().any(|t| {
@@ -404,10 +425,31 @@ impl ScheduleSim {
                     && self.runs(j)
                 {
                     twins.insert(j);
+                    stood_in.insert(p);
                 }
             }
         }
         self.player_twins = twins;
+        let mut driven = HashSet::new();
+        let mut add = |mine: Vec<usize>| {
+            let idle = !mine.iter().any(|&i| self.runs(i));
+            driven.extend(mine.into_iter().filter(|&i| {
+                (idle || !self.departures[i].yesterday) && !self.runs(i) && !stood_in.contains(&i)
+            }));
+        };
+        let all = || (0..self.departures.len()).filter(|&i| !self.departures[i].one_off);
+        add(all().filter(|&i| own(self, i)).collect());
+        // (an extra bus on such a tour has no bus of its own to be beside)
+        let extra = self.player_tour.iter().filter(|_| self.extra_bus);
+        for (line, tour) in self.lan_tours.iter().chain(extra) {
+            add(all()
+                .filter(|&i| {
+                    let d = &self.departures[i];
+                    d.line.eq_ignore_ascii_case(line) && d.tour.eq_ignore_ascii_case(tour)
+                })
+                .collect());
+        }
+        self.off_day_driven = driven;
     }
 
     /// LAN play (host): the tours the other players drive now. A tour taken leaves the
@@ -420,6 +462,7 @@ impl ScheduleSim {
         let added: Vec<(String, String)> = tours.difference(&self.lan_tours).cloned().collect();
         let removed: Vec<(String, String)> = self.lan_tours.difference(&tours).cloned().collect();
         self.lan_tours = tours;
+        self.find_twins();
         // (a tour given up and taken again starts over)
         let mut kept = std::mem::take(&mut self.lan_progress);
         kept.0.retain(|_, (departure, _)| {
@@ -471,7 +514,7 @@ impl ScheduleSim {
         }
     }
 
-    /// Does a player drive departure `i` (we, or another LAN player)?
+    /// Does a player drive departure `i` in the AI's place (we, or another LAN player)?
     pub(super) fn is_player_tour(&self, i: usize) -> bool {
         if self.player_twins.contains(&i) {
             return true;
@@ -484,6 +527,9 @@ impl ScheduleSim {
             {
                 return true;
             }
+        }
+        if self.extra_bus {
+            return false;
         }
         match (&self.player_tour, self.departures.get(i)) {
             (Some((line, tour)), Some(d)) => {

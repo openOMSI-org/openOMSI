@@ -42,7 +42,8 @@ pub(crate) fn fonts_of(fp: &str) -> Option<SharedFonts> {
 pub(crate) enum Wanted {
     /// Being made sure of: (bytes here, bytes in all) once a download is under way.
     Pending(u64, u64),
-    /// This machine's own copy is that bus, file for file: loaded from its own place.
+    /// This machine's own copy is that bus, file for file, or stands for one that is sent to
+    /// nobody (`local_copy`): loaded from its own place.
     Local(PathBuf),
     /// Fetched by its content: loaded from its mount.
     Mounted(PathBuf),
@@ -67,7 +68,7 @@ pub(crate) struct Viewer {
     /// By fingerprint: when it was first asked for (`hopeless`).
     asked: Mutex<HashMap<String, std::time::Instant>>,
     /// Bytes of other players' buses fetched this session (`MAX_SESSION_DOWNLOAD`).
-    fetched: std::sync::atomic::AtomicU64,
+    pub(super) fetched: std::sync::atomic::AtomicU64,
 }
 
 /// A bus whose files to fetch take more than this is not fetched: another stands in for it
@@ -379,9 +380,7 @@ impl Viewer {
             .spawn(move || {
                 let w = self.make_sure(&root, &fp, &bus, &paint, allow_server_fleet);
                 match &w {
-                    Wanted::Local(_) => {
-                        log::info!("vehicles: {bus} ({paint}) is the same here ({fp})")
-                    }
+                    Wanted::Local(_) => {}
                     Wanted::Mounted(_) => {
                         log::info!("vehicles: {bus} ({paint}) fetched by its content ({fp})")
                     }
@@ -517,8 +516,10 @@ impl Viewer {
                 withhold(e, &format!("{} (on the host)", w.why));
             }
         }
-        let missing = missing(&m);
-        let total: u64 = missing.iter().map(|k| m.entries[*k].size).sum();
+        // (this machine's own files first: what is here already counts for no limit, and is not
+        // shown as a download)
+        let todo = buses().take_own(&m)?;
+        let total: u64 = todo.iter().map(|k| m.entries[*k].size).sum();
         // (a ceiling for a bus, and for all of a session's: another stands in past them)
         use std::sync::atomic::Ordering;
         if total > MAX_BUS_DOWNLOAD {
@@ -546,24 +547,11 @@ impl Viewer {
         // (given back unless the bus is kept: a fetch that fails does not count)
         let mut reserved = Reserved(&self.fetched, total, false);
         self.set(fp, Wanted::Pending(0, total));
-        let mut done = 0u64;
-        // what this machine has itself, in the same version
-        let mut todo = Vec::new();
-        for k in missing {
-            let e = &m.entries[k];
-            match buses().own_copy(e) {
-                Some(d) => {
-                    put(e, &d)?;
-                    done += e.size;
-                }
-                None => todo.push(k),
-            }
-        }
         let _ = writeln!(out, "BYE").and_then(|_| out.flush());
         let _ = raw.shutdown(std::net::Shutdown::Both);
         // the rest from the host, in pieces over several connections; a host of an older
         // version, file by file
-        let progress = Progress::new(self, fp, done, total);
+        let progress = Progress::new(self, fp, 0, total);
         match fetch_pieces(&m, &todo, host, session, &progress) {
             Err(e) if e.older_host() => fetch_blobs(&m, &todo, host, session, &progress)?,
             r => r?,
@@ -623,7 +611,10 @@ pub(super) fn escapes(at: &Path, root: &Path, reads: &[PathBuf]) -> Vec<PathBuf>
 }
 
 /// This machine's copy of `bus`, if its files in `paint` - listed as its driver's game lists
-/// them (`bus_files`) - are the bus `fp`.
+/// them (`bus_files`) - are the bus `fp`. A copy that is kept back (`guard`) will do in another
+/// version too: its driver's game sends that bus to nobody, and no host can say so (it answers
+/// "no such bus" once it has waited for it). Its variables follow theirs only as far as the two
+/// variable tables agree (`game::sync_vars`).
 pub(super) fn local_copy(root: &Path, fp: &str, bus: &str, paint: &str) -> Result<PathBuf, String> {
     let rel = omsi_net::vehicle_path(bus).ok_or("no vehicle path")?;
     let path = omsi_cfg::find_in_roots(&rel)
@@ -639,6 +630,7 @@ pub(super) fn local_copy(root: &Path, fp: &str, bus: &str, paint: &str) -> Resul
     if named.is_some() {
         tries.push(None);
     }
+    let mut kept = None;
     for scheme in tries {
         let files = crate::mods::upload::listed(
             root,
@@ -648,9 +640,15 @@ pub(super) fn local_copy(root: &Path, fp: &str, bus: &str, paint: &str) -> Resul
             bus: rel.clone(),
             entries: crate::mods::upload::hashed(&files),
         };
-        if m.validated().is_ok_and(|m| m.fingerprint() == fp) {
+        if m.clone().validated().is_ok_and(|m| m.fingerprint() == fp) {
+            log::info!("vehicles: {bus} ({paint}) is the same here ({fp})");
             return Ok(path);
         }
+        kept = kept.or_else(|| crate::mods::guard::bus_kept(&files, &m.entries));
+    }
+    if let Some(why) = kept {
+        log::info!("vehicles: {bus} ({paint}) is another version here, never sent ({why})");
+        return Ok(path);
     }
     Err("the copy here is another version".into())
 }

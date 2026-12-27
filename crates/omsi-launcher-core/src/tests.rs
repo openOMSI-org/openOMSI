@@ -44,6 +44,8 @@ fn the_games_options_survive_a_save() {
         ("discord_status", json!(false)),
         ("remote_cockpit", json!(true)),
         ("remote_cockpit_port", json!(9000)),
+        ("stream_overlay", json!(true)),
+        ("stream_overlay_port", json!(9100)),
         ("voice_enabled", json!(true)),
         ("share_my_bus", json!(false)),
         ("voice_mode", json!("open")),
@@ -58,6 +60,9 @@ fn the_games_options_survive_a_save() {
         ("head_tracking", json!(true)),
         ("collision_objects", json!(false)),
         ("realistic_damage", json!(false)),
+        ("damage_lamps", json!(false)),
+        ("damage_steering", json!(false)),
+        ("damage_engine", json!(false)),
         ("driver_like_omsi", json!(true)),
         ("led_mips", json!(2.5)),
         ("led_glow", json!(11)),
@@ -111,6 +116,9 @@ fn the_games_options_survive_a_save() {
         "head_tracking",
         "collision_objects",
         "realistic_damage",
+        "damage_lamps",
+        "damage_steering",
+        "damage_engine",
         "driver_like_omsi",
         "led_mips",
         "led_glow",
@@ -749,6 +757,11 @@ fn interface_size_round_trip() {
             .lines()
             .any(|l| l == "info_bar=1")
     );
+    assert_eq!(settings_from_text(None)["hud_style"], json!("glass"));
+    assert_eq!(
+        settings_from_text(None)["info_bar_detail"],
+        json!("detailed")
+    );
     assert_eq!(settings_from_text(None)["perf_overlay"], json!("off"));
     assert!(
         settings_to_text(&settings_from_text(Some("perf_overlay=detailed\n")), None)
@@ -1183,6 +1196,8 @@ upscale_quality=native
     let page = super::settings_from_text(Some("frame_generation=nonsense\n"));
     assert!(super::settings_to_text(&page, None).contains("frame_generation=off\n"));
     // (a Mac's upscaler is a word the page keeps too, not the standard one in its place)
+    let radeon = super::settings_from_text(Some("upscaler=FSR4\n"));
+    assert_eq!(radeon["upscaler"].as_str(), Some("fsr4"));
     let mac = super::settings_from_text(Some("upscaler=MetalFX\n"));
     assert_eq!(mac["upscaler"].as_str(), Some("metalfx"));
     assert!(super::settings_to_text(&mac, None).contains("upscaler=metalfx\n"));
@@ -1227,7 +1242,6 @@ fn the_doors_the_passengers_board_at_are_kept_in_the_settings_file() {
     );
 }
 
-#[test]
 #[test]
 fn whether_the_ibis_follows_the_stops_is_kept_in_the_settings_file() {
     // (#2267) off by default - the driver presses the IBIS's "next stop" key, as in OMSI.

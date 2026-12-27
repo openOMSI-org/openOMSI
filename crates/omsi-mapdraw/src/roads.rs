@@ -40,7 +40,7 @@ pub fn city_roads(
         lanes,
         ..Default::default()
     };
-    net.link(1.5);
+    net.link_ends(1.5);
     confirm_road_surfaces(&mut net, surfaces);
     let roads = road_geometry(&net);
     (roads, net)
@@ -802,8 +802,14 @@ pub fn build_streets(
     }
     // carry each name along its road: the seed lane, its other direction, and on through
     // straight continuations for up to 1.5 km each way
+    // (every sign's own lane first: a name carried along ends where the next sign stands)
     for &(seed, id) in &seeds {
-        if of_lane[seed] != u32::MAX {
+        if of_lane[seed] == u32::MAX {
+            of_lane[seed] = id;
+        }
+    }
+    for &(seed, id) in &seeds {
+        if of_lane[seed] != id {
             continue;
         }
         let mut queue = vec![(seed, 0.0f32)];

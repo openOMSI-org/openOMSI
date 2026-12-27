@@ -1,0 +1,13 @@
+[package]
+name = "omsi-hud"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "What the panels over the game's picture are drawn with: their texts and plates, their look, their motion and their places"
+
+[dependencies]
+omsi-render = { path = "../omsi-render" }
+omsi-texture = { path = "../omsi-texture" }
+omsi-ui = { path = "../omsi-ui" }
+ab_glyph.workspace = true
+hashbrown.workspace = true

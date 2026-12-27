@@ -1,0 +1,20 @@
+[package]
+name = "omsi-relay"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["server"]
+server = ["dep:socket2", "dep:tokio"]
+
+[dependencies]
+getrandom = "0.3"
+ring.workspace = true
+socket2 = { version = "0.6", optional = true }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"], optional = true }
+
+[[bin]]
+name = "omsi-relay"
+path = "src/main.rs"
+required-features = ["server"]

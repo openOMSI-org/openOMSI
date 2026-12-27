@@ -5,6 +5,7 @@ mod bus_info;
 mod freetex;
 mod join_queue;
 mod parked;
+mod passenger_returns;
 
 fn pose(x: f64) -> Pose {
     Pose {
@@ -1244,6 +1245,7 @@ fn a_private_line_reaches_one_player_only() {
 #[test]
 fn chat_reaches_everybody_and_floods_do_not() {
     let mut host = LanSession::host(28150, "Hanna", world("m"), true).unwrap();
+    host.plain = true;
     let port = host.local_addr().unwrap().port();
     let mut a = LanSession::join(
         &port.to_string(),
@@ -1252,6 +1254,7 @@ fn chat_reaches_everybody_and_floods_do_not() {
         Duration::from_secs(1),
     )
     .unwrap();
+    a.plain = true;
     let mut b = LanSession::join(
         &port.to_string(),
         "Berta",
@@ -1259,6 +1262,7 @@ fn chat_reaches_everybody_and_floods_do_not() {
         Duration::from_secs(1),
     )
     .unwrap();
+    b.plain = true;
     let poses = [pose(1.0), pose(2.0), pose(3.0)];
     pump(&mut [&mut host, &mut a, &mut b], &poses, 80, |s| {
         s[1].connected && s[2].connected
@@ -1342,6 +1346,7 @@ fn chat_reaches_everybody_and_floods_do_not() {
 #[test]
 fn old_protocol_is_turned_away() {
     let mut host = LanSession::host(28160, "host", world("m"), true).unwrap();
+    host.plain = true;
     let port = host.local_addr().unwrap().port();
     let old = UdpSocket::bind(("127.0.0.1", 0)).unwrap();
     old.set_read_timeout(Some(Duration::from_millis(50)))
@@ -1418,6 +1423,7 @@ fn a_client_listens_to_its_host_only() {
     let host = raw();
     let mut c =
         LanSession::join_addr(vec![host.local_addr().unwrap()], None, "c", world("m")).unwrap();
+    c.plain = true;
     let mine = pose(1.0);
     host.send_to(welcome_msg(5).as_bytes(), to_client(&c))
         .unwrap();
@@ -1472,6 +1478,7 @@ fn a_client_takes_a_limited_number_of_players() {
     let host = raw();
     let mut c =
         LanSession::join_addr(vec![host.local_addr().unwrap()], None, "c", world("m")).unwrap();
+    c.plain = true;
     host.send_to(welcome_msg(2).as_bytes(), to_client(&c))
         .unwrap();
     for id in 3..(3 + 3 * MAX_PEERS as u32) {
@@ -1491,6 +1498,7 @@ fn old_states_do_not_overtake_new_ones() {
     let host = raw();
     let mut c =
         LanSession::join_addr(vec![host.local_addr().unwrap()], None, "c", world("m")).unwrap();
+    c.plain = true;
     host.send_to(welcome_msg(2).as_bytes(), to_client(&c))
         .unwrap();
     let mut p = pose(10.0);
@@ -1510,6 +1518,7 @@ fn old_states_do_not_overtake_new_ones() {
 #[test]
 fn a_full_session_turns_the_next_player_away() {
     let mut host = LanSession::host(28170, "host", world("m"), true).unwrap();
+    host.plain = true;
     let at = SocketAddr::from((Ipv4Addr::LOCALHOST, host.local_addr().unwrap().port()));
     let hello = format!("HELLO|{PROTOCOL}|-|p|Vehicles/x.bus|m|1989-05-30|32400||");
     let players: Vec<UdpSocket> = (0..MAX_PEERS).map(|_| raw()).collect();
@@ -1560,11 +1569,14 @@ fn a_full_session_turns_the_next_player_away() {
 #[test]
 fn the_host_checks_and_limits_what_it_relays() {
     let mut host = LanSession::host(27890, "host", world("m"), true).unwrap();
+    host.plain = true;
     let port = host.local_addr().unwrap().port();
     let mut a =
         LanSession::join(&port.to_string(), "a", world("m"), Duration::from_secs(1)).unwrap();
+    a.plain = true;
     let mut b =
         LanSession::join(&port.to_string(), "b", world("m"), Duration::from_secs(1)).unwrap();
+    b.plain = true;
     let poses = [pose(1.0), pose(2.0), pose(3.0)];
     pump(&mut [&mut host, &mut a, &mut b], &poses, 80, |s| {
         s[1].connected && s[2].connected && s[2].peer_count() == 2
@@ -1599,7 +1611,7 @@ fn the_host_checks_and_limits_what_it_relays() {
     for _ in 0..3 {
         b.tick(0.001, &poses[2]);
     }
-    let relayed = (b.received - before) / state_of(2, 1.0).len() as u64;
+    let relayed = (b.received - before) / (state_of(2, 1.0).len() + secure::OVERHEAD) as u64;
     assert!(relayed <= 60, "{relayed} of a thousand states relayed");
     assert!(
         b.peers().all(|p| (p.pose.x - 777.0).abs() > 0.5
@@ -1616,6 +1628,7 @@ fn idle_buses_send_less() {
     let host = raw();
     let mut c =
         LanSession::join_addr(vec![host.local_addr().unwrap()], None, "c", world("m")).unwrap();
+    c.plain = true;
     host.send_to(welcome_msg(4).as_bytes(), to_client(&c))
         .unwrap();
     // (the simulated seconds pass quickly: the silent host must not time out meanwhile)
@@ -1660,6 +1673,7 @@ fn a_player_without_a_bus_sends_a_heartbeat() {
         world("m"),
     )
     .unwrap();
+    c.plain = true;
     host.send_to(welcome_msg(4).as_bytes(), to_client(&c))
         .unwrap();
     let none = Pose::default();
@@ -1682,10 +1696,45 @@ fn a_player_without_a_bus_sends_a_heartbeat() {
     );
 }
 
+#[test]
+fn a_player_on_foot_without_a_bus_goes_as_smoothly_as_a_bus() {
+    let host = raw();
+    let to = vec![host.local_addr().unwrap()];
+    let mut c = LanSession::join_addr(to, None, "walker", world("m")).unwrap();
+    c.plain = true;
+    host.send_to(welcome_msg(4).as_bytes(), to_client(&c))
+        .unwrap();
+    host.set_nonblocking(true).unwrap();
+    let mut buf = [0u8; 1024];
+    let mut states = 0;
+    for i in 0..200 {
+        let walker = Walker {
+            x: 0.014 * i as f64,
+            speed: 1.4,
+            ..Default::default()
+        };
+        c.tick(
+            0.01,
+            &Pose {
+                walker: Some(walker),
+                ..Default::default()
+            },
+        );
+        while let Ok((n, _)) = host.recv_from(&mut buf) {
+            if n > 0 && buf[0] == wire::STATE_MAGIC {
+                states += 1;
+            }
+        }
+    }
+    assert!((34..=46).contains(&states), "{states} states in 2 s");
+}
+
 mod car_vars;
 mod connections;
 
+mod interest;
 mod lifecycle;
+mod relay;
 mod traffic;
 mod voice;
 

@@ -88,7 +88,8 @@ pub(crate) fn push_script_lamp_glows(
     range: f64,
     out: &mut Vec<omsi_render::Corona>,
 ) {
-    let near = |v: &&ScriptedView| v.pos.distance(camera_pos) <= range;
+    let range_sq = range * range;
+    let near = |v: &&ScriptedView| v.pos.distance_squared(camera_pos) <= range_sq;
     for view in views.iter().filter(near) {
         for lamp in view.script_lamps.iter().filter(|l| l.level > 0.0) {
             let mut glow = lamp.glow;
@@ -253,13 +254,16 @@ impl World {
         brightness: f32,
     ) {
         let day = self.day_kind(clock);
+        let mut buf: Vec<f32> = Vec::new();
         for m in self.night_modes.lock().iter() {
             let v = if m.use_.lit(clock.time, day, brightness) {
                 1.0
             } else {
                 0.0
             };
-            renderer.set_slot_night(scene, m.inst, &vec![v; m.slots]);
+            buf.clear();
+            buf.resize(m.slots, v);
+            renderer.set_slot_night(scene, m.inst, &buf);
         }
     }
 
@@ -455,6 +459,7 @@ impl World {
                 continue;
             }
             let local = (origin - v.pos).as_vec3();
+            let spheres = v.ty.mesh_spheres();
             for mi in 0..v.ty.meshes.len() {
                 let Some((data, _, _)) = v.ty.meshes.get(mi) else {
                     continue;
@@ -474,7 +479,14 @@ impl World {
                     continue;
                 };
                 let xf = v.xf * v.mesh_xf.get(mi).copied().unwrap_or(Mat4::IDENTITY);
+                let sphere = spheres.get(mi).map(|&s| posed_sphere(s, &xf));
                 for d in &dirs {
+                    // (a ray that cannot come near the mesh, or only farther than the reach
+                    // or the nearest switch found so far, takes no test of every triangle)
+                    let farthest = best.as_ref().map_or(reach, |b| b.t.min(reach));
+                    if sphere.is_some_and(|s| !may_hit_within(s, local, *d, farthest)) {
+                        continue;
+                    }
                     if let Some(t) = omsi_geometry::ray_mesh(local, *d, data, &xf) {
                         if t <= reach && best.as_ref().map_or(true, |b| t < b.t) {
                             best = Some(SceneryHit {
@@ -569,9 +581,9 @@ impl World {
         Some(top.lerp(bottom, fy))
     }
 
-    /// Fill the light map atlas with the 5x5 tiles around `eye` (when it moved to another
-    /// tile or tiles came or went): the splines and `[LightMapMapping]` objects are lit by it
-    /// at night as the terrain is.
+    /// Keep the light map atlas filled with the 5x5 tiles around `eye` (the renderer writes
+    /// the slots whose picture changed, and all of them once it was rebuilt): the splines and
+    /// `[LightMapMapping]` objects are lit by it at night as the terrain is.
     pub fn update_light_map_atlas(&self, renderer: &Renderer, eye: DVec3) {
         // (`OMSI_NO_LIGHT_MAP=1`: the tiles' night light maps left out, for an A/B)
         if omsi_cfg::flags::OMSI_NO_LIGHT_MAP.is_set() {
@@ -579,24 +591,13 @@ impl World {
         }
         let ts = tile_size();
         let centre = ((eye.x / ts).floor() as i32, (eye.y / ts).floor() as i32);
-        let generation = self
-            .light_maps_generation
-            .load(std::sync::atomic::Ordering::Relaxed);
-        let mut last = self.light_map_atlas.lock();
-        if *last == Some((centre, generation)) {
-            return;
-        }
-        *last = Some((centre, generation));
         let n = omsi_render::LM_ATLAS_TILES as i32;
         let maps = self.light_maps.lock();
         for row in 0..n {
             for col in 0..n {
                 // column from the west, row from the north
                 let key = (centre.0 - n / 2 + col, centre.1 + n / 2 - row);
-                renderer.set_light_map_tile(
-                    (col as u32, row as u32),
-                    maps.get(&key).map(|a| a.as_ref()),
-                );
+                renderer.set_light_map_tile((col as u32, row as u32), maps.get(&key));
             }
         }
         let sw = (
@@ -654,9 +655,10 @@ impl World {
         }
         // (the scripted object whose variables an emitter reads: the first of its id, as a
         // search would find it, with its variables before this frame's scripts ran)
+        let eye = *self.particle_eye.lock();
         for list in objs.values_mut() {
             for po in list.iter_mut() {
-                if (po.pos - center).length() > 1500.0 {
+                if (po.pos - center).length() > 1500.0 || eye.is_some_and(|e| po.at_rest(e)) {
                     continue;
                 }
                 let value = |n: &str| scripts.watched_var(po.map_id, n).unwrap_or(0.0);
@@ -831,7 +833,7 @@ impl World {
         for lamp in self.light_objects.lock().iter() {
             // (only the lamps that have a sound, and near enough to hear: a city map has
             // nearly a thousand lamps, and going through all of them took 1.8 ms a frame)
-            let Some(path) = lamp.sound.as_ref() else {
+            let Some(file) = lamp.sound.as_ref() else {
                 continue;
             };
             let Some(script) = lamp.script.and_then(|k| lamps.get_mut(k)) else {
@@ -853,7 +855,7 @@ impl World {
                 self.object_sounds(
                     a,
                     &mut sounds,
-                    path,
+                    file,
                     dist,
                     muffled,
                     lamp.pos,
@@ -924,7 +926,10 @@ impl World {
                     let (w, h) = (st.def.width.max(1) as u32, st.def.height.max(1) as u32);
                     if let Some(rgba) = st.pending.take() {
                         // OMSI_DUMP_SCENERY_TEXT=<dir>: the pictures as drawn
-                        if let Some(dir) = omsi_cfg::flags::OMSI_DUMP_SCENERY_TEXT.os() {
+                        if let Some(dir) = omsi_cfg::flags::OMSI_DUMP_SCENERY_TEXT
+                            .os()
+                            .filter(|_| omsi_cfg::vfs::protected_reads() == 0)
+                        {
                             let path =
                                 std::path::Path::new(&dir).join(format!("text_{}.png", v.map_id));
                             log::info!(
@@ -936,7 +941,7 @@ impl World {
                                 let _ = img.save(&path);
                             }
                         }
-                        renderer.update_texture_mips(
+                        renderer.update_texture_mips_rebound(
                             scene,
                             *tex,
                             &Image {
@@ -953,16 +958,15 @@ impl World {
             // the simulation drove them, here come their pictures)
             for (index, w, h, rgba) in s.pages.drain(..) {
                 if let Some((_, tex)) = v.htmls.iter().find(|(i, _)| *i == index) {
-                    renderer.update_texture(
-                        scene,
-                        *tex,
-                        &Image {
-                            width: w,
-                            height: h,
-                            rgba,
-                            has_alpha: true,
-                        },
-                    );
+                    let img = Image {
+                        width: w,
+                        height: h,
+                        rgba,
+                        has_alpha: true,
+                    };
+                    if renderer.update_page_texture(scene, *tex, &img) {
+                        renderer.rebind_textures(scene, &[*tex]);
+                    }
                 }
             }
             // [sound] of scenery objects: crossing bells, ambient loops
@@ -972,7 +976,7 @@ impl World {
             let near = dist < SOUND_REACH_MAX as f64 || v.sounds.is_some();
             if let (Some(a), true) = (audio, near) {
                 let ty = v.ty.clone();
-                let path = ty.sound_path.get_or_init(|| {
+                let file = ty.sound_path.get_or_init(|| {
                     let rel = ty.sco.sound.as_ref()?;
                     let dir = ty
                         .sco
@@ -980,13 +984,13 @@ impl World {
                         .parent()
                         .map(|p| p.to_path_buf())
                         .unwrap_or_default();
-                    Some(omsi_cfg::resolve_path(&dir, rel))
+                    Some(omsi_cfg::resolve_path(&dir, rel).into())
                 });
-                if let Some(path) = path {
+                if let Some(file) = file {
                     self.object_sounds(
                         a,
                         &mut v.sounds,
-                        path,
+                        file,
                         dist,
                         muffled,
                         v.pos,
@@ -1163,7 +1167,7 @@ impl World {
         }
     }
 
-    /// Play a scenery object's `[sound]` (the config at `path`) while the listener is within
+    /// Play a scenery object's `[sound]` (the config `file`) while the listener is within
     /// its reach (`sound_reach`): loaded when it comes near, faded out and stopped when it
     /// goes.
     #[allow(clippy::too_many_arguments)]
@@ -1171,7 +1175,7 @@ impl World {
         &self,
         a: &omsi_audio::AudioEngine,
         sounds: &mut Option<omsi_audio::SoundSet>,
-        path: &Path,
+        file: &SoundFile,
         dist: f64,
         muffled: bool,
         pos: DVec3,
@@ -1180,13 +1184,10 @@ impl World {
         fired: &[String],
     ) {
         // read once per file, the clips in the background (see AudioEngine::clips_ready)
-        // (looked up before anything is allocated: this runs every frame for every object
-        // that sounds within reach)
-        let known = self.sound_cfgs.lock().get(path).cloned();
-        let cfg = match known {
-            Some(c) => c,
-            None => self
-                .sound_cfgs
+        // (kept with the file: this runs every frame for every object within reach)
+        let path = file.path.as_path();
+        let cfg = file.cfg.get_or_init(|| {
+            self.sound_cfgs
                 .lock()
                 .entry(path.to_path_buf())
                 .or_insert_with(|| {
@@ -1195,8 +1196,8 @@ impl World {
                         .ok()
                         .map(Arc::new)
                 })
-                .clone(),
-        };
+                .clone()
+        });
         let reach = cfg.as_deref().map_or(SOUND_REACH_MIN, sound_reach);
         if dist >= reach as f64 {
             if let Some(mut ss) = sounds.take() {
@@ -1207,14 +1208,14 @@ impl World {
         if sounds.is_none() {
             if let Some(cfg) = cfg {
                 let sdir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
-                if a.clips_ready(&omsi_audio::SoundSet::clip_paths(&cfg, &sdir)) {
+                if a.clips_ready(&omsi_audio::SoundSet::clip_paths(cfg, &sdir)) {
                     log::info!(
                         "scenery sound {}: {} sounds ({:.0} m away)",
                         path.display(),
                         cfg.sounds.len(),
                         dist
                     );
-                    let mut ss = omsi_audio::SoundSet::new_scenery(a, &cfg, &sdir);
+                    let mut ss = omsi_audio::SoundSet::new_scenery(a, cfg, &sdir);
                     ss.master = self.settings.sound_scenery();
                     *sounds = Some(ss);
                 }
@@ -1244,4 +1245,79 @@ const SOUND_REACH_MAX: f32 = omsi_sim::scenery::SCRIPT_RANGE as f32;
 fn sound_reach(cfg: &omsi_vehicle::SoundCfg) -> f32 {
     let range = cfg.sounds.iter().map(|s| s.range).fold(0.0f32, f32::max);
     (range * 100.0).clamp(SOUND_REACH_MIN, SOUND_REACH_MAX)
+}
+
+/// A mesh's sphere in its own frame ([`ObjectType::mesh_spheres`]) as `xf` poses it.
+fn posed_sphere((c, r): (glam::Vec3, f32), xf: &Mat4) -> (glam::Vec3, f32) {
+    let scale = xf
+        .x_axis
+        .truncate()
+        .length()
+        .max(xf.y_axis.truncate().length())
+        .max(xf.z_axis.truncate().length());
+    (xf.transform_point3(c), r * scale * 1.001 + 1e-3)
+}
+
+/// Whether the ray from `o` along `d` can meet anything inside sphere `(c, r)` no farther
+/// along than `farthest` (in lengths of `d`, as [`omsi_geometry::ray_mesh`] measures).
+fn may_hit_within((c, r): (glam::Vec3, f32), o: glam::Vec3, d: glam::Vec3, farthest: f32) -> bool {
+    let len = d.length();
+    if len < 1e-9 {
+        return true;
+    }
+    let near = ((c - o).length() - r) / len;
+    near <= farthest && omsi_geometry::ray_near_sphere(o, d / len, c, r)
+}
+
+#[cfg(test)]
+mod sphere_tests {
+    use super::{may_hit_within, posed_sphere};
+    use glam::{Mat4, Quat, Vec3};
+
+    /// The sphere test passes by no ray that would have met the mesh within the reach: on a
+    /// tilted, stretched and moved button, from all round it.
+    #[test]
+    fn no_ray_that_meets_a_mesh_is_passed_by() {
+        let data = omsi_geometry::MeshData {
+            positions: vec![
+                Vec3::new(-0.02, 0.0, -0.01),
+                Vec3::new(0.03, 0.0, -0.01),
+                Vec3::new(0.03, 0.01, 0.02),
+                Vec3::new(-0.02, 0.0, 0.02),
+            ],
+            indices: vec![0, 1, 2, 0, 2, 3],
+            ..Default::default()
+        };
+        let xf = Mat4::from_scale_rotation_translation(
+            Vec3::new(1.5, 0.7, 2.0),
+            Quat::from_euler(glam::EulerRot::XYZ, 0.4, -0.9, 1.3),
+            Vec3::new(0.3, 4.0, 1.1),
+        );
+        let s = posed_sphere(omsi_geometry::bounding_sphere(&data.positions), &xf);
+        let mut seed = 7u64;
+        let mut rnd = || {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (seed >> 40) as f32 / (1u64 << 24) as f32 * 2.0 - 1.0
+        };
+        let (mut met, mut passed) = (0, 0);
+        for _ in 0..200_000 {
+            let o = Vec3::new(rnd(), rnd() * 3.0, rnd()) * 2.0;
+            let aim = xf.transform_point3(Vec3::new(rnd() * 0.04, 0.005, rnd() * 0.03));
+            let d = (aim - o).normalize() * (1.0 + rnd().abs());
+            let hit = omsi_geometry::ray_mesh(o, d, &data, &xf);
+            for farthest in [f32::INFINITY, 3.0, 1.0] {
+                if hit.is_some_and(|t| t <= farthest) {
+                    met += 1;
+                    assert!(may_hit_within(s, o, d, farthest), "{o} {d} {hit:?}");
+                }
+            }
+            if !may_hit_within(s, o, -d, f32::INFINITY) {
+                passed += 1;
+            }
+        }
+        assert!(met > 10_000, "{met}");
+        assert!(passed > 100_000, "{passed}");
+    }
 }

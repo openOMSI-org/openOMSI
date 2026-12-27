@@ -82,7 +82,7 @@ function DayCompact() {
 }
 
 function look(v, c) {
-  return { bus: v.file, paint: c.paint, map: c.map, weather: c.weather, time: c.time, date: c.date };
+  return { bus: v.file, paint: c.paint, setvars: c.setvars, map: c.map, weather: c.weather, time: c.time, date: c.date };
 }
 
 function BusThumb({ compact }) {

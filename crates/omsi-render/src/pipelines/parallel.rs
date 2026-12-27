@@ -4,7 +4,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub(crate) type Job<'a, T> = Box<dyn FnOnce() -> T + Send + 'a>;
 
-const STACK: usize = 32 << 20;
+pub(crate) const STACK: usize = 32 << 20;
+
+/// The adapter's driver may crash when several threads compile at once (see `crashes_compiling`).
+pub(crate) static ONE_AT_A_TIME: crate::AdapterBool = crate::AdapterBool::new(9);
 
 thread_local! {
     static CAUGHT: RefCell<Option<Vec<wgpu::Error>>> = const { RefCell::new(None) };
@@ -28,14 +31,28 @@ pub(crate) fn catching<T>(f: impl FnOnce() -> T) -> (T, Vec<wgpu::Error>) {
     (made, caught)
 }
 
+/// Mesa 22's RADV crashed on half of the first starts with several compiling threads, and on none
+/// with one; Mesa 25's never did.
+pub(crate) fn crashes_compiling(info: &wgpu::AdapterInfo) -> bool {
+    let major = info
+        .driver_info
+        .strip_prefix("Mesa ")
+        .and_then(|v| v.split('.').next())
+        .and_then(|v| v.parse::<u32>().ok());
+    info.backend == wgpu::Backend::Vulkan && info.vendor == 0x1002 && major.is_some_and(|m| m < 24)
+}
+
 fn threads() -> usize {
-    if crate::gl_backend() || omsi_cfg::flags::OMSI_SERIAL_PIPELINES.is_set() {
+    if crate::gl_backend()
+        || ONE_AT_A_TIME.load(Ordering::Relaxed)
+        || omsi_cfg::flags::OMSI_SERIAL_PIPELINES.is_set()
+    {
         return 1;
     }
     let most = if cfg!(any(target_os = "android", target_os = "ios")) {
         4
     } else {
-        8
+        16
     };
     std::thread::available_parallelism()
         .map_or(1, |n| n.get())
@@ -43,8 +60,28 @@ fn threads() -> usize {
 }
 
 pub(crate) fn compile_all<'a, T: Send>(device: &wgpu::Device, jobs: Vec<Job<'a, T>>) -> Vec<T> {
+    compile_on(threads(), || (), device, jobs)
+}
+
+/// `compile_all` beside the running game: on half the cores, and those give way to its frames.
+pub(crate) fn compile_later<'a, T: Send>(device: &wgpu::Device, jobs: Vec<Job<'a, T>>) -> Vec<T> {
+    // (every later set has a thread of its own, and two may be asked for at once)
+    static LATER: Mutex<()> = Mutex::new(());
+    let _alone = ONE_AT_A_TIME
+        .load(Ordering::Relaxed)
+        .then(|| LATER.lock().unwrap_or_else(|e| e.into_inner()));
+    let threads = (threads() / 2).clamp(1, 4);
+    compile_on(threads, omsi_cfg::par::lower_thread_priority, device, jobs)
+}
+
+fn compile_on<'a, T: Send>(
+    threads: usize,
+    worker_start: fn(),
+    device: &wgpu::Device,
+    jobs: Vec<Job<'a, T>>,
+) -> Vec<T> {
     let n = jobs.len();
-    let threads = threads().min(n);
+    let threads = threads.min(n);
     if threads <= 1 {
         return jobs.into_iter().map(|job| job()).collect();
     }
@@ -71,6 +108,7 @@ pub(crate) fn compile_all<'a, T: Send>(device: &wgpu::Device, jobs: Vec<Job<'a, 
                     .name(format!("renderer pipelines {i}"))
                     .stack_size(STACK)
                     .spawn_scoped(s, move || {
+                        worker_start();
                         crate::with_auxiliary_context(context, || {
                             let scopes = scoped.then(|| {
                                 [
@@ -135,6 +173,26 @@ mod tests {
         pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
             .unwrap()
             .0
+    }
+
+    #[test]
+    fn only_an_old_radv_compiles_one_at_a_time() {
+        let device = noop_device();
+        let mut info = device.adapter_info();
+        info.backend = wgpu::Backend::Vulkan;
+        info.vendor = 0x1002;
+        for (driver, one) in [
+            ("Mesa 22.3.6", true),
+            ("Mesa 25.0.7-2~bpo12+1", false),
+            ("26.10.1 (LLPC)", false),
+            ("", false),
+        ] {
+            info.driver_info = driver.to_string();
+            assert_eq!(crashes_compiling(&info), one, "{driver}");
+        }
+        info.driver_info = "Mesa 22.3.6".to_string();
+        info.vendor = 0x8086;
+        assert!(!crashes_compiling(&info));
     }
 
     #[test]

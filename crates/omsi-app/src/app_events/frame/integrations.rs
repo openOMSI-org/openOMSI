@@ -12,10 +12,7 @@ impl App {
             self.integrations.discord_t -= dt;
             if self.integrations.discord_t <= 0.0 {
                 self.integrations.discord_t = 5.0;
-                if self.args.server.is_none()
-                    && self.integrations.discord.is_none()
-                    && self.settings.discord_status
-                {
+                if self.integrations.discord.is_none() && self.settings.discord_status {
                     self.integrations.discord =
                         crate::discord::Discord::start(&self.settings.discord_app_id);
                 }
@@ -67,11 +64,12 @@ impl App {
             steam.client.run_callbacks();
         }
         self.frame_remote(dt);
+        self.frame_stream_overlay(dt);
         // the plugins' frame, with the bus's scripts done
         // (their main chunk already knows the interface themes: `ui.themes`, `ui.theme`)
         let mut plugins = self.integrations.plugins.take().unwrap_or_else(|| {
             omsi_plugin::ui::themes_for_load(theme_infos(), &self.settings.ui_theme_pack);
-            crate::plugins::load(self.args.no_plugins, &self.settings)
+            crate::plugins::load(self.args.no_plugins, &self.settings, &self.args.map)
         });
         self.sync_vehicle_scripts(&mut plugins);
         if !self.paused && !self.args.no_plugins && !omsi_cfg::flags::OMSI_NO_PLUGINS.is_set() {

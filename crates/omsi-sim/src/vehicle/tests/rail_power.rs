@@ -298,6 +298,42 @@ fn a_rail_wheel_turns_once_with_the_rails() {
     }
 }
 
+/// A train its scripts drive pulls and brakes as in Omsi.exe: `M_Wheel` over the first axle's
+/// wheel even where no axle is marked as driven (the stock A3), less the brakes and
+/// `[rollwiderstand]`, over the mass - uphill and in a bend as on the straight.
+#[test]
+fn a_scripted_train_drives_as_in_omsi_uphill_and_in_a_bend() {
+    let speed = |v0: f32, m_wheel: f32, brake: f32| {
+        let mut v = vehicle(|d| {
+            d.kind = omsi_vehicle::VehicleKind::Other(2);
+            d.mass = 20.0;
+            d.rolling_resistance = 1500.0;
+            for a in &mut d.axles {
+                a.wheel_diameter = 0.5;
+                a.driven = false;
+            }
+        });
+        let mut hill = env(None, None);
+        hill.grade = 0.06;
+        hill.radius = 25.0;
+        v.set_rail_env(Some(hill));
+        v.rail_override_simple(0.1, v0, m_wheel, &[brake; 4]);
+        v.physics.speed
+    };
+    let near = |a: f32, b: f32| assert!((a - b).abs() < 1e-4, "{a} instead of {b}");
+    near(
+        speed(0.0, 7000.0, 0.0),
+        (28_000.0 - 1500.0) / 20_000.0 * 0.1,
+    );
+    near(
+        speed(0.0, -7000.0, 0.0),
+        -(28_000.0 - 1500.0) / 20_000.0 * 0.1,
+    );
+    near(speed(10.0, 0.0, 10_000.0), 10.0 - 41_500.0 / 20_000.0 * 0.1);
+    near(speed(0.1, 0.0, 10_000.0), 0.0);
+    near(speed(0.0, 7000.0, 10_000.0), 0.0);
+}
+
 /// Under a contact wire laid as a flat spline at wire height (Poznan Tram, Golczewo) the
 /// highest surface is the wire: a vehicle on rails keeps the height and the tilt the track
 /// gave it, so its scripts measure the wire from where it really is (#4559). Off the rails

@@ -127,7 +127,7 @@ struct StarButton: View {
                 .foregroundStyle(on ? Theme.accent : Theme.muted)
                 .frame(width: 34, height: 34).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
         .help(LocalizedStringKey(on ? "Remove from the favourites" : "Add to the favourites"))
         .onAppear { data.load() }
     }
@@ -177,7 +177,7 @@ struct SaveDelete: ViewModifier {
     @Binding var item: SavedSituation?
 
     func body(content: Content) -> some View {
-        content.confirmationDialog("Delete the save", isPresented: Binding(get: { item != nil }, set: { if !$0 { item = nil } }), presenting: item) { x in
+        content.confirm("Delete the save", item: $item) { x in
             Button("Delete", role: .destructive) {
                 do {
                     if try !JSONDecoder().decode(Bool.self, from: Bridge.call("act", ["do": "delete_situation", "file": x.file])) { store.say(String(localized: "Nothing found"), error: true) }
@@ -186,7 +186,6 @@ struct SaveDelete: ViewModifier {
                 }
                 store.tick()
             }
-            Button("Cancel", role: .cancel) {}
         } message: { x in
             Text(tr("Delete \"{name}\"? It cannot be brought back.", ["name": String(localized: String.LocalizationValue(x.name))]))
         }
@@ -200,7 +199,7 @@ struct DeleteSaveButton: View {
             Image(systemName: "trash").font(.system(size: 13)).foregroundStyle(Theme.muted)
                 .frame(width: 34, height: 34).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
         .help("Delete")
     }
 }

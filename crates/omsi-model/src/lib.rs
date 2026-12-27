@@ -851,6 +851,20 @@ impl Model {
         w.eq_ignore_ascii_case("true") || omsi_cfg::parse_i32(w) != 0
     }
 
+    /// The eight fields `[texttexture]` and `[texttexture_enh]` begin with.
+    fn read_text_texture(r: &mut CfgReader<'_>) -> TextTexture {
+        TextTexture {
+            variable: r.str().to_string(),
+            font: r.str().to_string(),
+            width: screens::texture_side(r),
+            height: screens::texture_side(r),
+            full_color: Self::text_full_color(r),
+            color: r.f32s::<3>(),
+            orientation: 0,
+            grid: 1,
+        }
+    }
+
     /// Handle one model.cfg keyword. Returns `false` when the keyword is not part of the
     /// model vocabulary (so the caller can try its own).
     pub fn handle_keyword(&mut self, k: &str, r: &mut CfgReader) -> bool {
@@ -881,7 +895,6 @@ impl Model {
             "vfdmaxmin" => self.vfd_max_min = Some(r.f32s::<6>()),
             "detail_factor" => self.detail_factor = r.f32(),
             "tex_detail_factor" => self.tex_detail_factor = r.f32(),
-            "light_emitter_interior" => self.read_light_emitter_interior(r),
             "nodistancecheck" => {
                 if let Some(m) = self.cur_mesh() {
                     m.no_distance_check = true;
@@ -914,13 +927,13 @@ impl Model {
                 self.ctc_textures.push((a, b));
             }
             "scripttexture" => {
-                let w = r.i32();
-                let h = r.i32();
+                let w = screens::texture_side(r);
+                let h = screens::texture_side(r);
                 self.script_textures.push((w, h));
             }
             "htmltexture" => {
-                let width = r.i32();
-                let height = r.i32();
+                let width = screens::texture_side(r);
+                let height = screens::texture_side(r);
                 let path = r.str().to_string();
                 let lit = Self::take_lit_flag(r);
                 let script_index = self.reserve_script_texture(width, height);
@@ -934,22 +947,8 @@ impl Model {
             }
             "navigatortexture" => self.parse_navigator_texture(r),
             "texttexture" => {
-                let variable = r.str().to_string();
-                let font = r.str().to_string();
-                let width = r.i32();
-                let height = r.i32();
-                let full_color = Self::text_full_color(r);
-                let color = r.f32s::<3>();
-                self.text_textures.push(TextTexture {
-                    variable,
-                    font,
-                    width,
-                    height,
-                    full_color,
-                    color,
-                    orientation: 0,
-                    grid: 1,
-                });
+                let text = Self::read_text_texture(r);
+                self.text_textures.push(text);
             }
             "texttexture_enh" => {
                 // The same first eight fields as [texttexture] and two more: orientation
@@ -958,27 +957,18 @@ impl Model {
                 // [useTextTexture] counts through - the D86's number plate is texture 0 and
                 // its matrix texts 3..5; without the slot every later index was off by one
                 // and the destination display showed the temperature's 7-segment digits.
-                let variable = r.str().to_string();
-                let font = r.str().to_string();
-                let width = r.i32();
-                let height = r.i32();
-                let full_color = Self::text_full_color(r);
-                let color = r.f32s::<3>();
+                let mut text = Self::read_text_texture(r);
                 let extra: Vec<String> = (0..2).map(|_| r.str().to_string()).collect();
-                let orientation = omsi_cfg::parse_i32(&extra[0]);
-                let grid = omsi_cfg::parse_i32(&extra[1]).max(1);
-                self.text_textures.push(TextTexture {
-                    variable: variable.clone(),
-                    font: font.clone(),
-                    width,
-                    height,
-                    full_color,
-                    color,
-                    orientation,
-                    grid,
-                });
-                let mut lines = vec![variable, font, width.to_string(), height.to_string()];
+                text.orientation = omsi_cfg::parse_i32(&extra[0]);
+                text.grid = omsi_cfg::parse_i32(&extra[1]).max(1);
+                let mut lines = vec![
+                    text.variable.clone(),
+                    text.font.clone(),
+                    text.width.to_string(),
+                    text.height.to_string(),
+                ];
                 lines.extend(extra);
+                self.text_textures.push(text);
                 self.text_textures_enh.push(lines);
             }
             "mesh" => {
@@ -1119,6 +1109,15 @@ impl Model {
                     m.illumination_interior = v;
                 }
             }
+            _ => return self.handle_light_keyword(k, r),
+        }
+        true
+    }
+
+    /// `handle_keyword`'s lamps: the coronas, the spotlights and the interior lights.
+    fn handle_light_keyword(&mut self, k: &str, r: &mut CfgReader) -> bool {
+        match k {
+            "light_emitter_interior" => self.read_light_emitter_interior(r),
             "light" => {
                 let v: Vec<String> = (0..7).map(|_| r.str().to_string()).collect();
                 self.lights.push(v);
@@ -1250,7 +1249,7 @@ impl Model {
         true
     }
 
-    /// `handle_keyword`'s second half: the texture changes, `[matl]` and the commands on the
+    /// The rest of `handle_keyword`: the texture changes, `[matl]` and the commands on the
     /// material it opened, and the smoke and particle emitters.
     fn handle_material_keyword(&mut self, k: &str, r: &mut CfgReader) -> bool {
         match k {

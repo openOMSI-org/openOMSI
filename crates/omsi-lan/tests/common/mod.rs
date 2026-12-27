@@ -38,6 +38,7 @@ impl Server {
                 Passwords {
                     admin: "admin secret".into(),
                     moderator: "mod secret".into(),
+                    dispatcher: "desk secret".into(),
                 },
                 AuthCfg::default(),
             ),

@@ -134,6 +134,8 @@ impl Ambience {
             range: 1.0,
             lowpass_hz: if inside { 400.0 } else { 0.0 },
             important: false,
+            indoors: false,
+            aboard: 0.0,
         };
         match (self.rain_voice, gain > 0.001) {
             (Some(id), true) => {
@@ -185,13 +187,16 @@ impl Ambience {
             }
             let k = ((self.rand() * pack.len() as f32) as usize).min(pack.len() - 1);
             let file = pack[k].trim();
-            let dir = &self.step_dir;
-            let Some(clip) = self
-                .steps
-                .entry(file.to_ascii_lowercase())
-                .or_insert_with(|| engine.load_clip(&omsi_cfg::resolve_path(dir, file)))
-                .clone()
-            else {
+            let key = file.to_ascii_lowercase();
+            if !self.steps.contains_key(&key) {
+                let path = omsi_cfg::resolve_path(&self.step_dir, file);
+                // (reading it here held the picture up when the first passengers got on)
+                if !engine.clips_ready(std::slice::from_ref(&path)) {
+                    continue;
+                }
+                self.steps.insert(key.clone(), engine.load_clip(&path));
+            }
+            let Some(clip) = self.steps.get(&key).cloned().flatten() else {
                 continue;
             };
             self.step_budget -= 1.0;
@@ -218,7 +223,10 @@ impl Ambience {
                 range: self.step_range,
                 lowpass_hz: lowpass,
                 important: false,
-            };
+                indoors: false,
+                aboard: 0.0,
+            }
+            .in_the_cab(f.own_bus && listener_inside);
             engine.play(clip, params);
             played += 1;
         }
@@ -230,3 +238,47 @@ impl Ambience {
 
 /// At most this many footsteps a second are heard, however big the crowd.
 const STEPS_PER_SECOND: f32 = 12.0;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_footsteps_file_is_not_read_in_the_frame() {
+        let root = std::env::temp_dir().join(format!("omsi-first-step-{}", std::process::id()));
+        let dir = root.join("Sounds").join("Passengers");
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut wav = b"RIFF\x2c\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0".to_vec();
+        wav.extend(8000u32.to_le_bytes());
+        wav.extend(16000u32.to_le_bytes());
+        wav.extend(b"\x02\0\x10\0data\x08\0\0\0\0\0\x01\0\x02\0\x03\0");
+        std::fs::write(dir.join("Step.wav"), wav).unwrap();
+
+        let engine = AudioEngine::silent();
+        let mut a = Ambience::load(&engine, &root);
+        let step = Footfall {
+            position: DVec3::ZERO,
+            inside: true,
+            own_bus: true,
+            pack: Some(vec!["Step.wav".to_string()].into()),
+        };
+        let mut frame = || {
+            a.footsteps(
+                &engine,
+                1.0,
+                0.0,
+                DVec3::ZERO,
+                true,
+                std::slice::from_ref(&step),
+            );
+            (a.steps.len(), a.last.contains("1 steps"))
+        };
+        assert_eq!(frame(), (0, false));
+        let heard = (0..200).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            frame() == (1, true)
+        });
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(heard);
+    }
+}

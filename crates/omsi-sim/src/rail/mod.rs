@@ -17,7 +17,8 @@ pub mod track;
 pub mod trail;
 
 /// Whether the rail physics beyond the original's are on: the pantograph against the wire, the
-/// body on its springs and the power curve of AI trams.
+/// body on its springs, the power curve of AI trams, and grade, curve, air and adhesion for a
+/// train its scripts drive.
 /// They change how every existing vehicle drives, so they follow the road model: off in the
 /// game (OMSI 2's behaviour), on only with the developer flag `OMSI_REALISTIC_ROAD=1`.
 pub fn realistic() -> bool {

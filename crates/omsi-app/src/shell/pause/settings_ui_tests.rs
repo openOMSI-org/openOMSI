@@ -374,6 +374,27 @@ fn pause_settings_mouse_hover_suppresses_keyboard_highlight() {
 }
 
 #[test]
+fn a_gamepad_lights_its_own_row_beside_a_resting_mouse() {
+    let mut sh = Shell::new();
+    sh.begin(1366.0, 768.0, 1.0, 1.0 / 60.0);
+    sh.pointer(350.0, 330.0);
+    let list = Rect::new(300.0, 180.0, 800.0, 500.0);
+    sh.pointer_rests();
+    sh.pointer_rests();
+    assert!(!sh.ui.hover(list));
+    sh.button(true);
+    assert_eq!(
+        sh.ui.input.mouse,
+        Vec2::new(350.0, 330.0),
+        "a click is where the mouse is"
+    );
+    sh.button(false);
+    sh.pointer_rests();
+    sh.pointer(400.0, 300.0);
+    assert!(sh.ui.hover(list));
+}
+
+#[test]
 fn pause_settings_headings_draw_accent_markers_without_actions() {
     for scale in [1.0, 1.5] {
         let rows = vec![

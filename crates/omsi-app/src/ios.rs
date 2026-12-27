@@ -215,7 +215,8 @@ fn new_window(event_loop: &ActiveEventLoop) -> Option<Arc<Window>> {
         .with_prefers_home_indicator_hidden(true)
         .with_prefers_status_bar_hidden(true)
         .with_preferred_screen_edges_deferring_system_gestures(winit::platform::ios::ScreenEdge::ALL)
-        .with_valid_orientations(if crate::apple::is_phone() { ValidOrientations::Landscape } else { ValidOrientations::LandscapeAndPortrait });
+        // (a drive is across on an iPad too: the cab and the touch controls are laid out so)
+        .with_valid_orientations(ValidOrientations::Landscape);
     let window = match event_loop.create_window(attrs) {
         Ok(w) => Arc::new(w),
         Err(e) => {
@@ -253,6 +254,8 @@ impl Shell {
         }
         let Some(line) = omsi_launcher_lib::take_in_process_launch() else { return };
         log::info!("starting the game: {}", line.join(" "));
+        // (here as well: `OMSI_AUTOSTART` does not come through the launcher)
+        crate::apple_bridge::game_starting();
         let mut argv: Vec<String> = std::iter::once("openomsi".to_string()).chain(line).collect();
         // (`OMSI_APPLE_EXIT_AFTER=secs`: the session ends by itself, for checking the way back
         // to the launcher without a person at it)
@@ -268,7 +271,7 @@ impl Shell {
             }
         };
         let game = prepare(args, false).and_then(|p| match p {
-            Some((args, server)) => make_app(args, server),
+            Some(args) => make_app(args),
             None => Ok(None),
         });
         let mut app = match game {
@@ -341,8 +344,7 @@ impl ApplicationHandler for Shell {
     }
 
     fn memory_warning(&mut self, _event_loop: &ActiveEventLoop) {
-        log::warn!("the system is short of memory");
-        crate::memory::release_free_memory();
+        crate::memory::system_short_of_memory(self.game.as_deref());
     }
 
     fn exiting(&mut self, event_loop: &ActiveEventLoop) {

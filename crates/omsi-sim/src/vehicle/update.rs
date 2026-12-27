@@ -60,7 +60,16 @@ impl VehicleInstance {
             precip: self.host.falling_precip().clamp(0.0, 1.0),
             snow: self.host.precip_type as i32 == 2,
             offroad: self.host.offroad,
+            temperature: self.host.temperature,
         }
+    }
+
+    /// Whether what lies on the glass is snow, not water: it snows in a frost, or it has stopped
+    /// and the snow is still there.
+    pub fn glass_holds_snow(&self) -> bool {
+        self.host.temperature <= 0.0
+            && (self.host.precip_type as i32 == 2
+                || (self.host.falling_precip() <= 0.0 && self.road_dirt.snow > 0.01))
     }
 
     /// How many times as fast as any this body gathers its road dirt (its
@@ -86,7 +95,6 @@ impl VehicleInstance {
     pub(super) fn update_dirt(&mut self, dt: f32) {
         let rain = self.host.falling_precip().clamp(0.0, 1.0);
         let speed = (self.physics.velocity_kmh().abs() / 50.0).min(2.0);
-        // a dry duty adds a few percent, a wet one soils the bus in a couple of hours
         // a dry duty of a couple of hours shows; a wet one soils the bus in half an hour
         // Off the road the wheels throw up the ground itself: earth and grass churned up
         // under the tyres spatter the sides, dust off dry ground, mud off wet - a few minutes
@@ -103,8 +111,7 @@ impl VehicleInstance {
         // rain soaks the glass in a few seconds; without it the film dries in twenty seconds.
         // Snow builds the film up the same way: `rain.osc` only ever adds `PrecipRate *
         // Timegap` and clamps at 1 - it never asks what is falling - so in the original the
-        // glass gets as covered in a snowfall as in a shower and the wipers clear it. (The
-        // film wears snow crystals then, see `rain::snow_on_glass`.) Held to a fifth for a
+        // glass gets as covered in a snowfall as in a shower and the wipers clear it. Held to a fifth for a
         // "haze", the panes stayed clear in the thickest snowfall and the wipers had
         // nothing to do (#883).
         self.set_engine_ev(Ev::PrecipRate, glass_precip_rate(rain));
@@ -273,6 +280,7 @@ impl VehicleInstance {
     /// The regular simulation step, with the physical axis that supplied this tick's steering.
     pub fn update_with_physical_wheel(&mut self, dt: f32, wheel: Option<(u64, f32)>) {
         self.host.clock.advance(dt);
+        self.peers.blameless -= dt;
         self.step_physics(dt);
         let rot = self.body_rotation();
         let (yaw, pitch, roll) = glam::Quat::from_mat4(&rot).to_euler(glam::EulerRot::ZXY);
@@ -461,6 +469,11 @@ impl VehicleInstance {
         self.set_engine_ev(Ev::ScheduleActive, self.host.schedule_active);
         self.physics.speed = ai.speed;
         self.physics.steer_deg = ai.steer_deg;
+        // (the buses alone: on every car round a junction it cost 9 % of the frame)
+        let file = self.ty.def.path.extension();
+        if file.is_some_and(|e| e.eq_ignore_ascii_case("bus")) {
+            self.road_dirt.step_snow(dt, self.dirt_weather());
+        }
         let v_kmh = ai.speed * 3.6;
         self.put(self.v_velocity, v_kmh);
         self.put(self.v_velocity_ground, v_kmh);

@@ -50,13 +50,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
+      # (this workflow never runs on a push to main: it reads the cache of release.yml's android job)
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: android
+          save-if: false
       - uses: actions/setup-java@v6
         with:
           distribution: zulu
           java-version: '17'
+      - name: Java tests
+        run: android/tests/run.sh
       - name: Android SDK and bundletool
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"

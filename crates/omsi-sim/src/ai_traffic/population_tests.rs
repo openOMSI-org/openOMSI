@@ -248,6 +248,140 @@ fn a_lane_open_only_to_a_rare_group_spawns_little() {
 }
 
 #[test]
+fn jammed_dormant_cars_expire_after_the_lifetime() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    t.net.lanes[0] = crate::traffic::LaneBuilder::arc(
+        DVec3::ZERO,
+        0.0,
+        10000.0,
+        0.0,
+        0.0,
+        LaneKind::Street,
+        3.0,
+    );
+    t.net.build_grid();
+    t.net.compute_reach();
+    t.dormant.push(DormantCar {
+        id: 44,
+        ty: f.ty.clone(),
+        kind: LaneKind::Street,
+        lane: 0,
+        s: 50.0,
+        speed: 5.0,
+        seed: 44,
+        scheme: None,
+        walk: 45,
+    });
+    t.dormant_age.insert(44, 0.0);
+    t.dormant_stuck.insert(44, true);
+    for _ in 0..29 {
+        t.time += 10.0;
+        t.advance_dormant();
+    }
+    assert_eq!(t.dormant_age[&44], 290.0);
+    assert_eq!(t.dormant.len(), 1);
+    t.time += 10.0;
+    t.advance_dormant();
+    assert!(t.dormant.is_empty());
+}
+
+#[test]
+fn normally_moving_dormant_cars_keep_their_original_lifetime() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    t.net.lanes[0] = crate::traffic::LaneBuilder::arc(
+        DVec3::ZERO,
+        0.0,
+        10000.0,
+        0.0,
+        0.0,
+        LaneKind::Street,
+        3.0,
+    );
+    t.net.build_grid();
+    t.net.compute_reach();
+    t.dormant.push(DormantCar {
+        id: 45,
+        ty: f.ty.clone(),
+        kind: LaneKind::Street,
+        lane: 0,
+        s: 50.0,
+        speed: 12.0,
+        seed: 45,
+        scheme: None,
+        walk: 45,
+    });
+    t.dormant_age.insert(45, 0.0);
+    t.dormant_stuck.insert(45, false);
+    for _ in 0..31 {
+        t.time += 10.0;
+        t.advance_dormant();
+    }
+    assert_eq!(t.dormant.len(), 1);
+}
+
+#[test]
+fn local_congestion_and_lane_capacity_change_admission() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    assert!(t.lane_capacity_available(0));
+    let jammed = add_car(&mut t, &f, 100, 100.0, 0.0);
+    let car = t.cars.iter_mut().find(|car| car.id == jammed).unwrap();
+    car.vehicle.ground = Some(Arc::new(|_x: f64, _y: f64| Some(0.0)));
+    car.stopped = 31.0;
+    assert_eq!(t.local_congestion(&[DVec3::new(0.0, 0.0, 0.0)], 400.0), 1.0);
+
+    for id in 101..252 {
+        add_car(&mut t, &f, id, 100.0 + (id as f32 - 101.0) * 8.0, 8.0);
+    }
+    assert!(!t.lane_capacity_available(0));
+    assert_eq!(super::TrafficSim::congestion_target_scale(1.0), 0.25);
+}
+
+#[test]
+fn lane_capacity_reservations_cover_a_whole_batch() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    t.net.lanes[0] =
+        crate::traffic::LaneBuilder::arc(DVec3::ZERO, 0.0, 100.0, 0.0, 0.0, LaneKind::Street, 3.0);
+    t.net.build_grid();
+    t.net.compute_reach();
+    for id in 100..109 {
+        add_car(&mut t, &f, id, 10.0 + (id - 100) as f32 * 8.0, 8.0);
+    }
+    // (100 m: ten cars; nine on it, so one more, and none with one reserved)
+    assert_eq!(t.lane_capacity(0), Some(10));
+    assert!(t.lane_capacity_available_with_reserved(0, 0));
+    assert!(!t.lane_capacity_available_with_reserved(0, 1));
+
+    t.dormant.push(DormantCar {
+        id: 200,
+        ty: f.ty.clone(),
+        kind: LaneKind::Street,
+        lane: 0,
+        s: 50.0,
+        speed: 8.0,
+        seed: 200,
+        scheme: None,
+        walk: 201,
+    });
+    assert!(t.lane_capacity_available_for_transfer(0));
+}
+
+#[test]
+fn congestion_target_scale_is_bounded_and_lane_capacity_is_measured() {
+    use super::dormant::{JAM_CAR_SPACING_M, JAM_DENSITY_FRACTION};
+    assert_eq!(super::TrafficSim::congestion_target_scale(0.0), 1.0);
+    assert_eq!(super::TrafficSim::congestion_target_scale(1.0), 0.25);
+    let jam_density = JAM_DENSITY_FRACTION / JAM_CAR_SPACING_M;
+    assert!(
+        (jam_density - 0.1).abs() < 1e-6,
+        "the lane limit is three quarters of an approximate jam density"
+    );
+}
+
+#[test]
 fn the_ai_paints_are_drawn_from_every_scheme_of_the_type() {
     let mut seen = std::collections::HashSet::new();
     for h in 0..200u64 {
@@ -327,4 +461,24 @@ fn a_dormant_car_is_not_woken_at_the_line_of_a_red_light() {
     assert_eq!(woken(&t), vec![22], "woken at or just before the red light");
     t.lights[0].lights[0] = vec![(6, 1000.0)];
     assert_eq!(woken(&t), vec![20, 21, 22], "the light let them go");
+}
+
+/// Each player's street target follows the jam around that player only: a clear host next
+/// to a jammed LAN player keeps its full target while the other's is cut, and the reverse.
+#[test]
+fn congestion_is_scoped_to_each_player() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    let jammed = add_car(&mut t, &f, 100, 100.0, 0.0);
+    let car = t.cars.iter_mut().find(|car| car.id == jammed).unwrap();
+    car.vehicle.ground = Some(Arc::new(|_x: f64, _y: f64| Some(0.0)));
+    car.stopped = 31.0;
+    let at_jam = DVec3::new(0.0, 0.0, 0.0);
+    let clear = DVec3::new(10_000.0, 10_000.0, 0.0);
+    // host clear, remote player in the jam - then the other way round
+    for (host, remote) in [(clear, at_jam), (at_jam, clear)] {
+        let scales = [host, remote].map(|c| t.congestion_scale_at(c, 400.0));
+        let expected = [host, remote].map(|c| if c == at_jam { 0.25 } else { 1.0 });
+        assert_eq!(scales, expected);
+    }
 }

@@ -9,6 +9,7 @@ use parking_lot::Mutex;
 use std::sync::Arc;
 
 mod draw;
+mod file_triggers;
 mod info;
 
 /// How many stops a page's departures are kept for at the same time (`omsi.getDepartures`).
@@ -123,9 +124,9 @@ pub struct VehicleHost {
     pub fired_trigger_vars: Vec<(String, Vec<f32>)>,
     /// `(T.F.name)` triggers of this frame: (trigger, sound file relative to the sound folder).
     pub fired_file_triggers: Vec<(String, String)>,
-    /// How many `(T.F.name)` triggers fired since the vehicle was made (never cleared): a
+    /// The count of the `(T.F.name)` triggers since the vehicle was made (never cleared): a
     /// key's press is seen to have played a recording, whenever its frame's list is taken.
-    pub file_triggers_fired: u64,
+    pub file_triggers: file_triggers::FileTriggers,
     pub messages: Vec<String>,
     /// The latest `$msg` and the play time (`SimClock::run_time`) it was last said at: OMSI
     /// writes the latest on the screen, and the game shows the player's bus's as a note
@@ -217,6 +218,9 @@ macro_rules! callbacks {
                 }
             }
         }
+
+        /// The `(M.V.…)` callbacks this host answers (lower case); anything else reads 0.
+        pub const PROVIDED_CALLBACKS: &[&str] = &[$($n,)*];
     };
 }
 
@@ -663,57 +667,6 @@ impl VehicleHost {
     }
 }
 
-/// The `(M.V.…)` callbacks this host answers (lower case); anything else reads 0.
-pub const PROVIDED_CALLBACKS: &[&str] = &[
-    "getfontindex",
-    "textlength",
-    "stnewtex",
-    "stlock",
-    "stunlock",
-    "stfilter",
-    "stsetcolor",
-    "stdrawpixel",
-    "stdrawrect",
-    "sttextout",
-    "streadpixel",
-    "stgetr",
-    "stgetg",
-    "stgetb",
-    "stgeta",
-    "stcopycolor",
-    "stloadtex",
-    "getrouteindex",
-    "getrouteterminusindex",
-    "getterminuscode",
-    "getterminusindex",
-    "getterminusstring",
-    "getbusstopcount",
-    "getroutebusstopident",
-    "getbusstopindex",
-    "getbusstopstring",
-    "getdepotstringglobal",
-    "getttlinestring",
-    "getttdelay",
-    "getttbusstopcount",
-    "getttbusstopindex",
-    "gettterminusindex",
-    "getttterminusindex",
-    "getttbusstopname",
-    "getttbusstopdep",
-    "getttbusstoparr",
-    "getheightabovepoint",
-    "gethumancountonpathlink",
-    "gethumancountonseat",
-    "givechangecoin",
-    "nrspecrandom",
-    "getticketname",
-    "gettticketname",
-    "getticketvalue",
-    "getarrbusline",
-    "getarrbusterminus",
-    "getarrbustimediff",
-];
-
 /// A number a script hands a callback, as Omsi.exe takes it: rounded to the nearest
 /// integer, a half to the even one (`fistp` under Delphi's control word; TRoadVehicleInst
 /// 0x7d28c4 and TComplMapObjInst 0x7bb10c convert every argument with sub_404c7c), not cut
@@ -754,7 +707,7 @@ impl Host for VehicleHost {
         if debug_text() && omsi_script::compile::with_lower(name, |l| l.starts_with("st")) {
             log::info!(
                 "callback {name} stack {:?} strings {:?}",
-                &stacks.st[..stacks.st.len().min(8)],
+                stacks.floats(),
                 stacks.sst.last()
             );
         }
@@ -816,7 +769,7 @@ impl Host for VehicleHost {
         }
         self.fired_file_triggers
             .push((name.to_string(), file.to_string()));
-        self.file_triggers_fired += 1;
+        self.file_triggers.count(name, file, self.clock.run_time);
     }
     fn sound_trigger(&mut self, name: &str, _id: NameId) {
         if self.remote_sound_triggers {
@@ -893,7 +846,7 @@ mod tests {
             host.callback("No_Such_Callback", 5, &mut stacks, &mut state);
         }
         assert_eq!(host.unknown_callbacks(), ["no_such_callback".to_string()]);
-        assert_eq!(stacks.st[..3], [0.0; 3]);
+        assert_eq!(stacks.floats()[..3], [0.0; 3]);
     }
 
     /// The latest `$msg` stays fresh for a while after the script last said it, also when
@@ -1062,7 +1015,7 @@ mod tests {
             .map(|f| ("ann".to_string(), f.to_string()))
             .to_vec();
         assert_eq!(h.fired_file_triggers, want);
-        assert_eq!(h.file_triggers_fired, 3);
+        assert_eq!(h.file_triggers.fired, 3);
         // (the second blank in a row changes nothing for the other players' copy)
         assert_eq!(h.network_sound_triggers.len(), 2);
     }
@@ -1221,7 +1174,8 @@ mod tests {
             }
             host.callback(name, 0, &mut stacks, &mut state);
             assert_eq!(
-                stacks.st, [0.0; 8],
+                stacks.floats(),
+                [0.0; 8],
                 "{name} must still consume its arguments"
             );
         }
@@ -1234,7 +1188,7 @@ mod tests {
         }
         stacks.push_str("local text must not be drawn".into());
         host.callback("STTextOut", 0, &mut stacks, &mut state);
-        assert_eq!(stacks.st, [0.0; 8]);
+        assert_eq!(stacks.floats(), [0.0; 8]);
         assert!(stacks.sst.iter().all(String::is_empty));
         let texture = &host.script_textures[0];
         assert_eq!(texture.rgba, [1, 2, 3, 4, 5, 6, 7, 8]);

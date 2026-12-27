@@ -80,7 +80,7 @@ impl PeopleSim {
                     world
                         .waiting_places()
                         .iter()
-                        .map(|w| w.1.truncate())
+                        .map(|w| w.pos.truncate())
                         .collect()
                 });
                 let c = DVec2::new((key.0 as f64 + 0.5) * CELL, (key.1 as f64 + 0.5) * CELL);
@@ -299,7 +299,7 @@ impl PeopleSim {
             // (a stroller goes only once well out of everybody's range and out of sight -
             // not somebody put out to run for a bus, `runners`, which may be that far off)
             let far = !self.put_out(self.people[i].id)
-                && self.far_from_players(self.people[i].position, STROLL_RADIUS * 2.0);
+                && self.far_from_players(self.people[i].position, STROLL_RADIUS * 1.35);
             let Some(net) = net else {
                 remove.push(i);
                 return Want::stand(None, Activity::Stand);

@@ -33,6 +33,7 @@ final class GameHost {
         w.makeKeyAndVisible()
         gameWindow = w
         launcherWindow?.isHidden = true
+        PadFocus.shared.listen(false)
         store.starting = false
         UIApplication.shared.isIdleTimerDisabled = true
         if refresh == nil {
@@ -94,8 +95,10 @@ final class GameHost {
         UIApplication.shared.isIdleTimerDisabled = false
         launcherWindow?.isHidden = false
         launcherWindow?.makeKeyAndVisible()
+        PadFocus.shared.listen(true)
         if !store.ready { store.open() }
         store.gameEnded()
+        GameCenter.shared.report()
     }
 
     // --- tilt steering ---------------------------------------------------------------------
@@ -209,11 +212,6 @@ func openomsiSwiftBeat(_ out: UnsafeMutablePointer<Double>) -> Int32 {
     return GameHost.Beat.period > 0 ? 1 : 0
 }
 
-@_cdecl("openomsi_swift_is_phone")
-func openomsiSwiftIsPhone() -> Int32 {
-    MainActor.assumeIsolated { UIDevice.current.userInterfaceIdiom == .phone ? 1 : 0 }
-}
-
 @_cdecl("openomsi_swift_set_clipboard")
 func openomsiSwiftSetClipboard(_ text: UnsafePointer<CChar>) -> Int32 {
     UIPasteboard.general.string = String(cString: text)
@@ -224,6 +222,12 @@ func openomsiSwiftSetClipboard(_ text: UnsafePointer<CChar>) -> Int32 {
 
 enum Platform {
     static let isPhone = true
+
+    @MainActor
+    static var screenPixels: (width: Int, height: Int, refresh: Int) {
+        let s = UIScreen.main
+        return (Int(s.nativeBounds.width), Int(s.nativeBounds.height), s.maximumFramesPerSecond)
+    }
 
     /// The Files app at the folder (the app's own folders show as "openOMSI" there).
     static func reveal(_ path: String) {

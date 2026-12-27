@@ -66,6 +66,14 @@ pub fn parse_i32(s: &str) -> i32 {
     parse_i64(s).clamp(i32::MIN as i64, i32::MAX as i64) as i32
 }
 
+/// Adds `dt` to seconds kept in an `f32`; `rest` carries what the `f32` cannot hold. Summed
+/// alone, steps of 0.02 s run 17 % fast after 18 hours and stop after six days.
+pub fn add_seconds(seconds: &mut f32, rest: &mut f64, dt: f32) {
+    let exact = *seconds as f64 + *rest + dt as f64;
+    *seconds = exact as f32;
+    *rest = exact - *seconds as f64;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -87,5 +95,14 @@ mod tests {
         assert_eq!(parse_f64("1."), 1.0);
         assert_eq!(parse_i64("4192"), 4192);
         assert_eq!(parse_i64("3.0"), 3);
+    }
+
+    #[test]
+    fn seconds_still_add_up_after_a_week() {
+        let (mut seconds, mut rest) = (7.0 * 86400.0f32, 0.0);
+        for _ in 0..500 {
+            add_seconds(&mut seconds, &mut rest, 0.02);
+        }
+        assert!((seconds as f64 + rest - 604810.0).abs() < 1e-3 && rest.abs() < 0.04);
     }
 }

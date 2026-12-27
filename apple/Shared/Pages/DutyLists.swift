@@ -81,7 +81,7 @@ struct DutyPickRow<Content: View>: View {
             .opacity(dim ? 0.6 : 1)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 

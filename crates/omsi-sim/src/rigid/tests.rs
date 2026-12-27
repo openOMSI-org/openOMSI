@@ -430,6 +430,7 @@ fn pusher_front_section_is_pushed_through_the_joint() {
         rolling: 0.0,
         load: 70_000.0,
         joint_load: 0.0,
+        lever: 0.0,
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
@@ -526,6 +527,52 @@ fn pusher_front_section_is_pushed_through_the_joint() {
     );
 }
 
+/// #4936: a pusher pulling away lifts its joint, as OMSI 2's does: the rear section's
+/// driven axle pushes at the road and the joint holds it above, which turns the section up
+/// about its axle and takes weight off the front section's tail. It used to dip instead.
+#[test]
+fn a_pushers_joint_lifts_as_it_pulls_away() {
+    let mut def = bus();
+    def.axles.iter_mut().for_each(|a| a.driven = false);
+    let rear = CoupledPart {
+        point: Vec3::new(0.0, -4.456, 0.503),
+        dir: Vec3::Y,
+        mass: 7200.0,
+        driven_wheels: 2,
+        radius: 0.47,
+        driven_load: 66_000.0,
+        brake: 0.0,
+        rolling: 0.0,
+        load: 66_000.0,
+        joint_load: 6000.0,
+        lever: 0.503 / 4.6,
+        spin: 0.0,
+        slipping: false,
+        inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
+    };
+    let g = road(1e9, 0.0);
+    for realistic in [false, true] {
+        let mut rb = RigidBody::from_definition(&def, &[]);
+        rb.realistic = realistic;
+        rb.coupled = vec![rear];
+        rb.place(DVec3::ZERO, 0.0);
+        run(&mut rb, 3.0, 0.0, 5000.0, &g);
+        let joint_z =
+            |rb: &RigidBody| (rb.origin() + rb.orientation.mul_vec3(rear.point).as_dvec3()).z;
+        let standing = joint_z(&rb);
+        let mut top = f64::MIN;
+        for _ in 0..60 {
+            run(&mut rb, 1.0 / 60.0, 12_000.0, 0.0, &g);
+            top = top.max(joint_z(&rb));
+        }
+        assert!(
+            top > standing + 0.004,
+            "realistic {realistic}: the joint went from {standing:.4} m up to {top:.4} m"
+        );
+    }
+}
+
 /// #1083: the driven axle of a pusher's rear section spins on ice as the bus's own driven
 /// wheels do (Omsi.exe runs the section as a vehicle of its own wheels): asked for more than
 /// the road gives, its wheels turn faster than the bus goes and push it with the sliding
@@ -545,6 +592,7 @@ fn a_pushers_driven_rear_axle_spins_on_ice() {
         rolling: 0.0,
         load: 70_000.0,
         joint_load: 0.0,
+        lever: 0.0,
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
@@ -593,6 +641,7 @@ fn towed_weight_on_a_grade() {
         rolling: 0.0,
         load: 70_000.0,
         joint_load: 0.0,
+        lever: 0.0,
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,

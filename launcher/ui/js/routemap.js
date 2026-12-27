@@ -11,6 +11,7 @@ import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { call } from './api.js';
 import { t, plain } from './i18n.js';
 import { Spinner } from './ui.js';
+import { S } from './store.js';
 
 const cache = new Map();
 
@@ -391,6 +392,7 @@ export async function readRouteMap(map, date, trip, surface = true, mode = '') {
 const surfaceNow = new Map();
 
 function surfaceOf(map, date) {
+  dropStale();
   const at = `${map}|${date}`;
   if (!surfaces.has(at)) {
     surfaces.set(at, readRouteMap(map, date, '', true).then(
@@ -405,7 +407,16 @@ function surfaceOf(map, date) {
   return surfaces.get(at);
 }
 
-function load(map, date, trip, mode = '') {
+// what was read of maps a mod has changed since is let go of
+let content = '';
+function dropStale() {
+  const now = S.poll.stamp;
+  if (content && now !== content) for (const m of [cache, surfaces, surfaceNow]) m.clear();
+  content = now;
+}
+
+export function load(map, date, trip, mode = '') {
+  dropStale();
   const key = `${map}|${date}|${trip}|${mode}`;
   if (!cache.has(key)) {
     cache.set(
@@ -651,8 +662,8 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
   const settle = useRef(0);
   const frame = useRef(0);
   const [hover, setHover] = useState(-1);
-  // the timetable editor: the route of the trip (or of the stops being chosen) comes apart from
-  // the map, which is read once, and the stop under the pointer
+  // the route of the trip (or of the stops being chosen) comes apart from the map, which is read
+  // once (null: not there yet), and the timetable editor's stop under the pointer
   const [rt, setRt] = useState(null);
   const [hoverStop, setHoverStop] = useState(-1);
   const ed = useRef(editor);
@@ -662,34 +673,42 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
   const ground = useRef({ built: null, asking: null, failed: false });
 
   useEffect(() => {
+    setData(null);
+    setRt(null);
+    view.current = null;
+    for (const el of [cv.current, gcv.current]) el.width = 0;
+  }, [map]);
+  useEffect(() => {
     if (!map) return;
     let alive = true;
     // (the surface only where the page draws the map itself: WebGL draws the game's ground)
     const surface = hasWebgl() ? null : surfaceOf(map, date);
-    load(map, date, editor ? '' : trip, editor ? 'editor' : '').then((d) => {
+    load(map, date, '', editor ? 'editor' : '').then((d) => {
       if (!alive) return;
       const now = surfaceNow.get(`${map}|${date}`);
-      setData(d.error ? d : withSurface(d, now));
-      // (a new trip: the view flies to it rather than jumping)
-      refit.current = true;
+      setData(d.error ? d : { ...withSurface(d, now), map });
       if (d.error || now || !surface) return;
       surface.then((s) => alive && s && setData((cur) => (cur && !cur.error ? withSurface(cur, s) : cur)));
     });
     return () => (alive = false);
-  }, [map, date, editor ? '' : trip, !!editor]);
+  }, [map, date, !!editor]);
 
-  // (the editor's route: lighter, and asked for again at every change of the trip)
   useEffect(() => {
-    if (!editor || !map) return undefined;
+    if (!map) return undefined;
     if (!trip) {
       setRt(NO_ROUTE);
+      if (!editor) refit.current = true;
       return undefined;
     }
     let alive = true;
     load(map, date, trip, 'route').then((r) => {
       if (!alive) return;
-      setRt(r.error ? NO_ROUTE : r);
-      if (!r.error && r.route?.length && ed.current?.fit !== false) refit.current = true;
+      setRt((cur) => {
+        // (a new trip: the view flies to it; the map's first one it opens on)
+        if (!cur && !editor) view.current = null;
+        return r.error ? NO_ROUTE : r;
+      });
+      if (!editor || (!r.error && r.route?.length && ed.current?.fit !== false)) refit.current = true;
     });
     return () => (alive = false);
   }, [map, date, trip, !!editor]);
@@ -794,12 +813,11 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
   const draw = () => {
     const c = cv.current;
     const d = data;
-    if (!c || !d || d.error) return;
+    if (!c || !d || d.error || d.map !== map) return;
     const dpr = window.devicePixelRatio || 1;
     const light = document.documentElement.dataset.theme === 'light';
     LOOK = light ? LOOKS.light : LOOKS.dark;
-    // (the timetable editor draws the route it is asked for, which is not the map's own)
-    const R = editor ? rt || NO_ROUTE : d;
+    const R = rt || NO_ROUTE;
     const W = box.current.clientWidth;
     const H = box.current.clientHeight;
     if (!W || !H) return;
@@ -807,12 +825,12 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
       if (el && (el.width !== Math.round(W * dpr) || el.height !== Math.round(H * dpr))) Object.assign(el, { width: Math.round(W * dpr), height: Math.round(H * dpr) });
     }
     if (!view.current) {
-      view.current = fit(editor ? { lo: d.lo, hi: d.hi, route: R.route } : d, W, H, inset, box.current);
+      view.current = fit({ lo: d.lo, hi: d.hi, route: R.route }, W, H, inset, box.current);
       aim.current = { ...view.current };
       refit.current = false;
     } else if (refit.current) {
       refit.current = false;
-      aim.current = fit(editor ? { lo: d.lo, hi: d.hi, route: R.route } : d, W, H, inset, box.current);
+      aim.current = fit({ lo: d.lo, hi: d.hi, route: R.route }, W, H, inset, box.current);
       aim.current.zoomAt = null;
       animate();
     }
@@ -825,7 +843,8 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     const g = c.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (onGl) {
-      wantGround(v, W, H, LOOK === LOOKS.light);
+      // (not for the whole map while the trip's route, which moves the view, is on its way)
+      if (rt || editor) wantGround(v, W, H, LOOK === LOOKS.light);
       drawGround(gl.current, v, W, H, dpr, rgb(G.palette?.land || LOOK.land));
     }
     if (groundUp) {
@@ -1150,6 +1169,6 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     ${!data && html`<div class="state"><${Spinner} /> ${t('Reading the map…')}</div>`}
     ${data?.error && html`<div class="state">${data.error}</div>`}
     ${(data?.credit || data?.package?.credit) && html`<div class="credit">${data.credit || data.package.credit}</div>`}
-    ${data && !data.error && !editor && html`<div class="legend">${t('{roads} roads | {stops} stops | {entries} entry points', { roads: data.roads.length, stops: data.stops.length, entries: data.entries.length })}</div>`}
+    ${data && !data.error && !editor && html`<div class="legend">${t('{roads} roads | {stops} stops | {entries} entry points', { roads: data.roads.length, stops: rt?.stops.length || 0, entries: data.entries.length })}</div>`}
   </div>`;
 }

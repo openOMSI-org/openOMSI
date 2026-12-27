@@ -19,6 +19,7 @@ pub const MAGIC: u8 = 0xC7;
 pub const LEGACY_MAGIC: u8 = 0xB7;
 const CHUNK: usize = 1000;
 pub const HEADER: usize = 136;
+#[cfg(test)]
 const LEGACY_HEADER: usize = 124;
 const MAX_BYTES: usize = 256 * 1024;
 

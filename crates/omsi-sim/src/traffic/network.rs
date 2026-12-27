@@ -17,9 +17,24 @@ impl Network {
             && (s.z - e.z).abs() < 3.0
     }
 
-    /// Keep a direct link only when it does not skip a signalized lane that joins both ends.
+    /// The lanes among `candidates` that `from` leads into.
+    ///
+    /// A direct link is kept only when it does not skip a signalized lane that joins both
+    /// ends. The skipped lane starts nearer to `from`'s end than the one after it: a
+    /// signalized lane laid over `from` itself starts a whole lane back and is not skipped.
+    /// (A 1 m pair of points with a light for each way is two such lanes. Each took the
+    /// other for the lane it skipped, so they led only into one another, and a tram on them
+    /// never got off: #5038.)
+    ///
+    /// Rails meet end to start (a fork's branches all start at one point): a start clearly
+    /// farther off than the nearest one is another track's.
     pub(super) fn link_targets(&self, from: usize, candidates: Vec<usize>, tol: f64) -> Vec<usize> {
-        candidates
+        let Some(lane) = self.lanes.get(from) else {
+            return Vec::new();
+        };
+        let e = lane.end();
+        let gap = |j: usize| (self.lanes[j].start() - e).truncate().length();
+        let mut found: Vec<usize> = candidates
             .iter()
             .copied()
             .filter(|&to| {
@@ -28,12 +43,18 @@ impl Network {
                         || !candidates.iter().any(|&via| {
                             via != to
                                 && self.lanes[via].traffic_light.is_some()
+                                && gap(via) < gap(to)
                                 && self.lanes[via].allows_every_vehicle_allowed_by(&self.lanes[to])
                                 && self.can_link(from, via, tol)
                                 && self.can_link(via, to, tol)
                         }))
             })
-            .collect()
+            .collect();
+        if lane.kind == LaneKind::Rail && found.len() > 1 {
+            let nearest = found.iter().map(|&j| gap(j)).fold(f64::INFINITY, f64::min);
+            found.retain(|&j| gap(j) <= nearest + 0.3);
+        }
+        found
     }
 
     /// The sign of a lateral offset (positive to the right) towards the oncoming lane:
@@ -606,8 +627,16 @@ impl Network {
         out
     }
 
-    /// Connect lane ends to lane starts that lie within `tol` metres with a compatible heading.
+    /// Connect lane ends to lane starts that lie within `tol` metres with a compatible heading,
+    /// and find where the lanes meet and how far each leads.
     pub fn link(&mut self, tol: f64) {
+        self.link_ends(tol);
+        self.compute_conflicts();
+        self.compute_reach();
+    }
+
+    /// `link` without what only traffic asks for (the meeting places and the reach): a map's picture.
+    pub fn link_ends(&mut self, tol: f64) {
         self.by_key.clear();
         for (i, l) in self.lanes.iter().enumerate() {
             if let Some(k) = l.key {
@@ -720,13 +749,6 @@ impl Network {
                     }
                 }
             }
-            if kind == LaneKind::Rail && found.len() > 1 {
-                // Rails meet end to start (a fork's branches all start at one point): a
-                // start clearly farther off than the nearest one is another track's.
-                let gap = |j: usize| (self.lanes[j].start() - e).truncate().length();
-                let nearest = found.iter().map(|&j| gap(j)).fold(f64::INFINITY, f64::min);
-                found.retain(|&j| gap(j) <= nearest + 0.3);
-            }
             links += found.len();
             self.lanes[i].next = found;
         }
@@ -739,8 +761,6 @@ impl Network {
                 }
             }
         }
-        self.compute_conflicts();
-        self.compute_reach();
     }
 
     /// `reach` of every lane: its length plus the best reach of the lanes after it. The lanes

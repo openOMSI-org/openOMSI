@@ -79,6 +79,22 @@ fn bmp_24_bit_is_opaque_and_bottom_up() {
 }
 
 #[test]
+fn bmp24_matches_the_decoder_with_all_row_paddings() {
+    for header in [40, 108, 124] {
+        for w in 1usize..=4 {
+            let n = (w * 3).next_multiple_of(4) * 3;
+            let data: Vec<_> = (0..n as u8).collect();
+            let b = bmp(header, w as i32, 3, 24, 0, &[], &[], &data);
+            let expected = image::load_from_memory_with_format(&b, image::ImageFormat::Bmp)
+                .unwrap()
+                .into_rgba8();
+            assert_eq!(crate::bmp24(&b).unwrap().rgba, expected.into_raw());
+            assert!(crate::bmp24(&b[..b.len() - 1]).is_none());
+        }
+    }
+}
+
+#[test]
 fn bmp_top_down() {
     let b = bmp(40, 1, -2, 24, 0, &[], &[], &[10, 20, 30, 0, 40, 50, 60, 0]);
     let img = dec(&b, "a.bmp");
@@ -261,6 +277,21 @@ fn tga_true_colour() {
     // right-to-left
     let img = dec(&tga(2, 24, 0x30, 2, 1, None, &[1, 2, 3, 4, 5, 6]), "a.tga");
     assert_eq!(px(&img, 0, 0), [6, 5, 4, 255]);
+}
+
+#[test]
+fn tga_bgra_keeps_the_middle_row_and_alpha() {
+    let data: Vec<_> = (0..24).collect();
+    let bottom_up = dec(&tga(2, 32, 8, 2, 3, None, &data), "a.tga");
+    assert_eq!(px(&bottom_up, 1, 0), [22, 21, 20, 23]);
+    assert_eq!(px(&bottom_up, 0, 1), [10, 9, 8, 11]);
+    assert_eq!(px(&bottom_up, 0, 2), [2, 1, 0, 3]);
+    let rle = [0x81, 1, 2, 3, 4, 0x81, 5, 6, 7, 8];
+    let rows = dec(&tga(10, 32, 8, 2, 2, None, &rle), "a.tga");
+    assert_eq!(px(&rows, 0, 0), [7, 6, 5, 8]);
+    assert_eq!(px(&rows, 0, 1), [3, 2, 1, 4]);
+    let short = dec(&tga(2, 32, 8, 2, 1, None, &[1, 2, 3, 4, 5]), "a.tga");
+    assert_eq!(px(&short, 1, 0), [0, 0, 5, 0]);
 }
 
 #[test]

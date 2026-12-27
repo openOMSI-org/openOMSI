@@ -221,7 +221,7 @@ impl WasmPlugin {
         }
     }
 
-    fn disable(&mut self, why: String) {
+    pub(crate) fn disable(&mut self, why: String) {
         log::warn!("wasm plugin {}: {why}; the plugin is stopped", self.name);
         self.disabled = Some(why);
     }

@@ -224,6 +224,7 @@ fn release(shared: &Shared, id: u64) {
 fn pump(ws: &mut Ws, shared: &Shared, id: u64, generation: u64) -> Result<(), String> {
     let (mut texts, mut vehicle, mut state, mut sign, mut map) = (0u64, 0u64, 0u64, u64::MAX, 0u64);
     let mut backlog = false;
+    let mut screen = u64::MAX;
     let mut sent: Option<std::sync::Arc<Value>> = None;
     let mut channels: Vec<(&'static str, u64)> = Vec::new();
     let mut last_in = Instant::now();
@@ -281,6 +282,15 @@ fn pump(ws: &mut Ws, shared: &Shared, id: u64, generation: u64) -> Result<(), St
             let has = lock(&shared.sign).is_some();
             out.push(std::sync::Arc::new(
                 j!({ "t": "sign", "v": sign_now, "has": has }).to_string(),
+            ));
+        }
+        let screen_now = shared.screen_seq.load(Ordering::Relaxed);
+        if screen_now != screen && !backlog {
+            screen = screen_now;
+            let name = lock(&shared.screen).as_ref().map(|s| s.0.clone());
+            out.push(std::sync::Arc::new(
+                j!({ "t": "screen", "v": screen_now, "has": name.is_some(), "name": name })
+                    .to_string(),
             ));
         }
         if let Some(now) = now {

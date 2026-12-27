@@ -5,6 +5,13 @@ import SwiftUI
 enum Platform {
     static let isPhone = false
 
+    @MainActor
+    static var screenPixels: (width: Int, height: Int, refresh: Int) {
+        guard let s = NSScreen.main else { return (1920, 1080, 60) }
+        let size = s.convertRectToBacking(s.frame).size
+        return (Int(size.width), Int(size.height), s.maximumFramesPerSecond)
+    }
+
     static func reveal(_ path: String) {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
     }

@@ -1,0 +1,6 @@
+[friendlyname]
+Start
+
+[onlyeditor]
+
+[entrypoint]

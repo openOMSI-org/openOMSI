@@ -160,37 +160,6 @@ pub(crate) fn follow_camera(traffic: Option<&traffic::Traffic>, id: u64) -> Opti
     })
 }
 
-/// The plain light's gain in a mirror of the enhanced picture, by the sun's altitude
-/// (degrees): OMSI's light falls to its night level from +6 to -6 degrees, the enhanced
-/// exposure takes most of that back and lets the night deepen slowly after. Measured on
-/// Berlin-Spandau against `mirror_quality=enhanced` (the old fixed dimming to a fifth left
-/// the mirrors three to five times darker than that from sunset on).
-const MIRROR_GAIN: [(f32, f32); 5] = [
-    (6.0, 1.0),
-    (0.0, 5.5),
-    (-3.0, 6.0),
-    (-6.0, 4.6),
-    (-13.5, 3.9),
-];
-
-/// How much of the plain sky dome's light a mirror loses at full night: the gain above
-/// turned a dusk's sky into a day's blue (#432's dimming, which the sky still matches).
-const MIRROR_SKY_NIGHT_DIM: f32 = 0.8;
-
-fn mirror_gain(alt: f32) -> f32 {
-    let t = &MIRROR_GAIN;
-    if alt >= t[0].0 {
-        return t[0].1;
-    }
-    for w in t.windows(2) {
-        let ((a0, g0), (a1, g1)) = (w[0], w[1]);
-        if alt >= a1 {
-            return g0 + (g1 - g0) * (a0 - alt) / (a0 - a1);
-        }
-    }
-    t[t.len() - 1].1
-}
-
 /// The least radius a mirror's camera counts with in the visibility test (m). A mirror's
 /// camera sits in the middle of its glass; with the file's radius 0 (`[add_camera_reflexion]`)
 /// a mirror whose lower half shows at the edge of the picture - the SD200's right mirror
@@ -238,6 +207,8 @@ pub(crate) enum MirrorPick<'a> {
 pub(crate) struct MirrorDraw {
     /// Mirrors in the picture, the ones the refresh rate is shared between.
     pub(crate) seen: usize,
+    /// Pictures a round of them takes, with the mirrors they show.
+    pub(crate) planned: usize,
     /// Mirror pictures actually retaken by this call.
     pub(crate) drawn: usize,
 }
@@ -310,28 +281,6 @@ pub(crate) fn render_mirrors(
     lighting.shadows = (renderer.options.mirror_shadows
         || (lighting.enhanced && renderer.options.mirror_enhanced))
         && lighting.shadows;
-    // Enhanced graphics draw the mirrors with the plain shading unless they are asked to show the
-    // picture's (see Renderer::render_inner), whose light is OMSI's: dark from sunset on,
-    // where the enhanced exposure keeps the street visible. The plain light (not the lamps')
-    // is brought up to the enhanced picture's level by the sun's altitude (`MIRROR_GAIN`).
-    if lighting.enhanced
-        && !omsi_cfg::flags::OMSI_MIRROR_ENHANCED.is_set()
-        && !renderer.options.mirror_enhanced
-    {
-        let alt = lighting.sun_dir.z.clamp(-1.0, 1.0).asin().to_degrees();
-        let k = mirror_gain(alt);
-        let dark = 1.0 - ((alt + 6.0) / 12.0).clamp(0.0, 1.0);
-        lighting.ambient *= k;
-        lighting.secondary *= k;
-        lighting.sun_color *= k;
-        lighting.sky_color *= k;
-        lighting.fog_color *= k;
-        // (the plain sky dome is drawn from its day/twilight/night pictures by these
-        // weights, not by the light: the mirrors showed a sky three times the window's)
-        for w in lighting.sky_weights.iter_mut() {
-            *w *= 1.0 - MIRROR_SKY_NIGHT_DIM * dark;
-        }
-    }
     // the mirrors in the picture (all of them without a view); none in it, none redrawn (a
     // static camera's screen is somewhere else than the camera: it always takes its turn)
     // the glass candidates the model analysis noted, of which the one this bus variant
@@ -521,6 +470,7 @@ pub(crate) fn render_mirrors(
     }
     MirrorDraw {
         seen: seen.len(),
+        planned: plan.len(),
         drawn: batch.len(),
     }
 }
@@ -547,7 +497,7 @@ fn apply_mirror_tiers(
     on_screen: &[(usize, f32)],
     lighting: &mut omsi_render::Lighting,
 ) {
-    // No primary measurement -> no resize (see `mirror_desired_tier`).
+    // No primary measurement -> no shrink (see `mirror_desired_tier`).
     let ceiling = world.settings.mirror_size().clamp(64, 2048);
     let mut tier_below = world.mirror_tier_below.lock();
     for &i in draw {
@@ -582,7 +532,7 @@ fn apply_mirror_tiers(
             }
         };
         let mut primary_need: Option<f32> = None;
-        let mut consider = |slot: &mut Option<f32>, m: Option<f32>| {
+        let consider = |slot: &mut Option<f32>, m: Option<f32>| {
             if let Some(m) = m.filter(|m| *m > 0.0) {
                 *slot = Some(slot.map_or(m, |x: f32| x.max(m)));
             }
@@ -686,19 +636,5 @@ fn mirror_camera(
         } else {
             3000.0
         },
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::mirror_gain;
-
-    #[test]
-    fn mirror_gain_follows_the_table() {
-        assert_eq!(mirror_gain(30.0), 1.0);
-        assert_eq!(mirror_gain(0.0), 5.5);
-        assert!((mirror_gain(3.0) - 3.25).abs() < 1e-5);
-        assert!((mirror_gain(-4.5) - 5.3).abs() < 1e-5);
-        assert_eq!(mirror_gain(-40.0), 3.9);
     }
 }

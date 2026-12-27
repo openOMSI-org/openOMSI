@@ -543,3 +543,14 @@ fn a_switch_hold_lasts_its_time_with_many_rigs_on_the_net() {
     assert!(n.trigger_switch(0, &amps(0.0)));
     assert!(!n.switch_branch(0));
 }
+
+#[test]
+fn a_point_without_its_decimal_point_does_not_fill_the_grid() {
+    let n = WireNet::parse(
+        "[trolley_section]\nid 1\nlive 1\n\
+         [trolley_span]\nsection 1\np 0 0 5.5\np 4000000 4000000 5.5\n\
+         [trolley_span]\nsection 1\np 0 50 5.5\np 50 50 5.5\n",
+    );
+    assert!(n.grid.len() < 10);
+    assert!(!n.near(DVec3::new(25.0, 50.0, 0.0), 5.0).is_empty());
+}

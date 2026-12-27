@@ -210,6 +210,13 @@ struct SelectField: View {
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
+        .padTarget(PadActions(press: { choose() }))
+    }
+
+    private func choose() {
+        #if os(iOS)
+        PadFocus.shared.choose(options, selection, onChange)
+        #endif
     }
 }
 
@@ -252,7 +259,7 @@ struct SwitchToggleStyle: ToggleStyle {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 
@@ -317,6 +324,7 @@ struct SliderField: View {
     var range: ClosedRange<Double>
     var step: Double
     var format: (Double) -> String
+    var help: String? = nil
     var commit: (Double) -> Void
     @State private var dragging: Double?
 
@@ -332,8 +340,16 @@ struct SliderField: View {
                 if let d = dragging { commit(d) }
                 dragging = nil
             })
+            if let help {
+                Text(help).font(.inter(12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.vertical, 4)
+        .padTarget(PadActions(adjust: { sign, held in
+            // (held: the whole range in some three seconds)
+            let by = held ? max(step, ((range.upperBound - range.lowerBound) / 30 / step).rounded() * step) : step
+            commit(min(range.upperBound, max(range.lowerBound, value + sign * by)))
+        }))
     }
 }
 
@@ -399,10 +415,11 @@ struct SettingSlider: View {
     var round: Double? = nil
     var zeroBelow: Double? = nil
     var also: [String: Any] = [:]
+    var help: String? = nil
     var format: (Double) -> String = { String(format: "%.2f", $0) }
 
     var body: some View {
-        SliderField(label: label, value: store.setting(key)?.double ?? fallback, range: range, step: step, format: format) { v in
+        SliderField(label: label, value: store.setting(key)?.double ?? fallback, range: range, step: step, format: format, help: help.map { NSLocalizedString($0, comment: "") }) { v in
             let q = round ?? step
             let kept = v < (zeroBelow ?? -.infinity) ? 0 : ((v / q).rounded() * q * 10000).rounded() / 10000
             if also.isEmpty { store.set(key, kept) } else { store.act("settings", ["values": also.merging([key: kept]) { $1 }]) }
@@ -428,7 +445,7 @@ struct SearchField: View {
                 .autocorrectionDisabled()
                 #endif
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted) }.buttonStyle(.plain)
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted) }.buttonStyle(.padPlain)
             }
         }
         .padding(.horizontal, 11)
@@ -465,7 +482,7 @@ struct Segmented: View {
                         .background(on ? Theme.surface4 : .clear, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.padPlain)
             }
         }
         .padding(3)
@@ -493,7 +510,7 @@ struct UnderlineTabs: View {
                         .fixedSize()
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.padPlain)
                 }
             }
         }
@@ -541,7 +558,7 @@ struct ListItem<Trailing: View>: View {
             .background(selected ? Theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 
@@ -669,6 +686,7 @@ struct StatTile: View {
     var icon: String
     var value: String
     var label: LocalizedStringKey
+    var ground = Theme.surface
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -681,7 +699,7 @@ struct StatTile: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .surface()
+        .surface(ground)
     }
 }
 

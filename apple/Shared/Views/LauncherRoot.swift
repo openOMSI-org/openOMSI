@@ -23,21 +23,24 @@ struct LauncherRoot: View {
         .font(.inter(14))
         .foregroundStyle(Theme.text)
         .tint(Theme.accent)
-        .overlay { Dialogs() }
+        .overlay { Dialogs().environment(\.padLevel, 3) }
+        .modifier(AutoSetupFirstTime())
         .overlay {
             if store.starting {
-                StartingOverlay()
+                StartingOverlay().padLayer(4)
             }
         }
         .animation(.easeOut(duration: 0.15), value: store.starting)
-        #if os(iOS)
         .overlay {
             if store.onboarding {
-                Onboarding().transition(.opacity)
+                #if os(iOS)
+                Onboarding().padLayer(2).transition(.opacity)
+                #else
+                FirstStart().transition(.opacity)
+                #endif
             }
         }
         .animation(.easeOut(duration: 0.25), value: store.onboarding)
-        #endif
         .sheet(item: Bindable(store).picker) { p in
             Group {
                 switch p {
@@ -51,6 +54,7 @@ struct LauncherRoot: View {
             .tint(Theme.accent)
             .preferredColorScheme(.dark)
             .presentationSizing(.page)
+            .padSheet()
         }
     }
 }
@@ -99,6 +103,11 @@ struct DesktopLauncher: View {
             StatusToast().padding(20)
         }
         .animation(.easeOut(duration: 0.16), value: store.status?.text)
+        .padTarget(PadActions(tabs: { step in
+            let pages = Page.main + Page.more
+            let i = pages.firstIndex(of: store.page) ?? 0
+            store.page = pages[(i + step + pages.count) % pages.count]
+        }))
     }
 }
 
@@ -196,7 +205,7 @@ struct SidebarItem: View {
             .background(on ? Theme.surface3 : .clear, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
         .help(Text(page.title))
     }
 
@@ -235,11 +244,11 @@ struct DriverChip: View {
             .surface()
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 
-/// A crash of the last game, a server that sent the player away.
+/// A crash of the last game, a server that sent the player away, a newer version in the App Store.
 struct Dialogs: View {
     @Environment(LauncherStore.self) private var store
     @State private var bootCrash: CrashReport?
@@ -253,6 +262,16 @@ struct Dialogs: View {
             } else if let d = store.snapshot.disconnected {
                 dialog(title: "Disconnected from the server", text: d, detail: nil) {
                     store.act("dismiss_disconnected")
+                }
+            } else if let page = store.storeUpdate, !store.snapshot.in_game {
+                frame(title: "A new version of openOMSI is available") {
+                    Text("Update the app to get the latest features and fixes.").font(.inter(14)).foregroundStyle(Theme.text2)
+                } buttons: {
+                    Button("Not now") { store.storeUpdate = nil }.buttonStyle(.secondary)
+                    Button("Update now") {
+                        store.storeUpdate = nil
+                        Platform.openURL(page.absoluteString)
+                    }.buttonStyle(.primary)
                 }
             }
         }

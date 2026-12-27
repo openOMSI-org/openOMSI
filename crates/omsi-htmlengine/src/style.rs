@@ -1,5 +1,6 @@
 //! Computed style: lengths, colours and the property table a page can set.
 
+use super::text::*;
 use std::sync::Arc;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -203,52 +204,6 @@ pub(crate) fn parse_len(v: &str, u: &Units) -> Option<Len> {
         return Some(Len::Px(n * u.vh / 100.0));
     }
     v.parse::<f32>().ok().map(Len::Px)
-}
-
-/// Split a value at spaces and at `/`, but not inside parentheses (`rgba(0, 0, 0, .5)`,
-/// `url(a b.png)`); a `/` is a token of its own.
-pub(crate) fn split_top(s: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    let mut depth = 0i32;
-    let mut start: Option<usize> = None;
-    for (i, c) in s.char_indices() {
-        match c {
-            '(' => {
-                depth += 1;
-                start.get_or_insert(i);
-            }
-            ')' => depth = (depth - 1).max(0),
-            c if depth == 0 && (c.is_whitespace() || c == '/') => {
-                if let Some(st) = start.take() {
-                    out.push(&s[st..i]);
-                }
-                if c == '/' {
-                    out.push("/");
-                }
-            }
-            _ => {
-                start.get_or_insert(i);
-            }
-        }
-    }
-    if let Some(st) = start {
-        out.push(&s[st..]);
-    }
-    out
-}
-
-/// The first `url(...)` of a value: the path (quotes removed) and the byte range of the
-/// whole `url(...)` in `val`.
-pub(crate) fn find_url(val: &str) -> Option<(String, usize, usize)> {
-    let s = val.to_ascii_lowercase().find("url(")?;
-    let inner = s + 4;
-    let e = val[inner..].find(')')? + inner;
-    let path = val[inner..e]
-        .trim()
-        .trim_matches(|c| c == '"' || c == '\'')
-        .trim()
-        .to_string();
-    Some((path, s, e + 1))
 }
 
 pub(crate) fn parse_bg_size(t: &[&str], u: &Units) -> Option<BgSize> {

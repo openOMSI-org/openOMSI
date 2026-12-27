@@ -15,6 +15,8 @@ pub struct Human {
     pub walk_param: [f32; 5],
     pub mass: f32,
     pub age: Option<i32>,
+    /// openOMSI's `[priority_seat]`: a preferential seat is for them.
+    pub priority_seat: bool,
 }
 
 impl Human {
@@ -39,6 +41,7 @@ impl Human {
                 "walk_param" => h.walk_param = r.f32s::<5>(),
                 "mass" => h.mass = r.f32(),
                 "age" => h.age = Some(r.i32()),
+                "priority_seat" => h.priority_seat = true,
                 _ => {}
             }
         }

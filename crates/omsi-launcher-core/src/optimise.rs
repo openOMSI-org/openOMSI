@@ -16,8 +16,8 @@ const FIRST_SETTLE_S: f32 = 8.0;
 const MEASURE_S: f32 = 5.0;
 const MIN_FRAMES: usize = 90;
 const MAX_STEPS: u32 = 8;
-const GPU_SHARE: f32 = 0.2;
-const WORTH: f32 = 1.05;
+pub const GPU_SHARE: f32 = 0.2;
+pub(crate) const WORTH: f32 = 1.05;
 const RAISE_FROM: f32 = 1.5;
 const RAISE_KEEPS: f32 = 1.2;
 
@@ -106,13 +106,13 @@ fn distance(s: &Value, key: &str, auto: f64) -> f64 {
     }
 }
 
-/// DLSS, FSR 3 or MetalFX at work: the MSAA and the render scale are not in use, nothing to gain there.
+/// DLSS, FSR 3 or 4 or MetalFX at work: the MSAA and the render scale are not in use, nothing to gain there.
 fn upscaler_takes_over(s: &Value) -> bool {
     let word = text(s, "upscaler", "default");
-    (word == "dlss" || word == "fsr3" || word == "metalfx")
+    matches!(word, "dlss" | "fsr3" | "fsr4" | "metalfx")
         && s.get("temporal_upscalers")
             .and_then(Value::as_array)
-            .is_none_or(|list| list.iter().any(|u| u.as_str() == Some(&*word)))
+            .is_none_or(|list| list.iter().any(|u| u.as_str() == Some(word)))
 }
 
 /// The saved render scale as a fraction, 0 for automatic; a percentage (75) reads as 0.75, as in the game.
@@ -122,8 +122,8 @@ pub(crate) fn saved_scale(s: &Value) -> f64 {
         _ => num(s, "render_scale", 0.0),
     };
     match x {
-        x if x > 1.5 => (x / 100.0).clamp(0.5, 1.0),
-        x if x > 0.0 => x.clamp(0.5, 1.0),
+        x if x > 2.0 => (x / 100.0).clamp(0.5, 2.0),
+        x if x > 0.0 => x.clamp(0.5, 2.0),
         _ => 0.0,
     }
 }
@@ -160,6 +160,10 @@ pub fn lighter_steps(s: &Value, limit: Limit, m: &Machine) -> Vec<Step> {
             out.push(st);
         }
     };
+    add(
+        render > 1.0 && limit != Limit::Cpu,
+        step("render_scale", json!("1"), Apply::Now),
+    );
     let mirrors_redrawn = mirror > 0 && matches!(refresh, "full" | "every");
     match limit {
         Limit::Gpu => {
@@ -385,8 +389,9 @@ impl Reading {
         }
     }
 
+    /// With V-sync, a screen that keeps its 60 Hz measures as 59.9 as often as 60.
     fn meets(&self, target: f32) -> bool {
-        self.fps >= target && self.low_fps >= 0.8 * target
+        self.fps.round() >= target && self.low_fps >= 0.8 * target
     }
 }
 
@@ -830,6 +835,19 @@ fn restore_into_from(dir: &Path, settings: &mut Value) -> bool {
         }
     }
     true
+}
+
+/// The settings with the values the optimiser replaced; one changed by hand since stays.
+pub(crate) fn without_its_changes(dir: &Path, settings: &Value) -> Value {
+    let mut own = settings.clone();
+    if let (Some(before), Some(last)) = (backup_in(dir), read(dir, RESULT)) {
+        for (k, was) in before.as_object().into_iter().flatten() {
+            if own[k] == last["settings"][k] {
+                own[k] = was.clone();
+            }
+        }
+    }
+    own
 }
 
 fn forget_in(dir: &Path) {

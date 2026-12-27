@@ -129,6 +129,24 @@ pub(crate) fn command(v: &Value) -> Option<Command> {
         "destination" => Command::Destination(index(v)?),
         "nextstop" => Command::NextStop(index(v)?),
         "clearline" => Command::ClearLine,
+        "screen" => {
+            let at = |k: &str| {
+                v.get(k)
+                    .and_then(Value::as_f64)
+                    .filter(|x| (0.0..=1.0).contains(x))
+                    .map(|x| x as f32)
+            };
+            Command::Screen {
+                u: at("u")?,
+                v: at("v")?,
+                touch: match v.get("k")?.as_str()? {
+                    "down" => crate::Touch::Down,
+                    "move" => crate::Touch::Move,
+                    "up" => crate::Touch::Up,
+                    _ => return None,
+                },
+            }
+        }
         "line" => {
             let l = v.get("line").and_then(Value::as_str)?.trim();
             (!l.is_empty() && l.len() <= 16 && !l.chars().any(char::is_control))

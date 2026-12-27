@@ -218,6 +218,11 @@ pub struct Choice {
     pub schedule: bool,
     pub autostart: bool,
     pub comfortable_cabin_on_start: bool,
+    /// The cabin's temperature with the comfortable cabin on (°C; none: 22 °C), and the
+    /// coolant's (°C) and the air pressure (bar) a new drive starts with (#3452).
+    pub start_cabin_temp: Option<f32>,
+    pub start_coolant_temp: Option<f32>,
+    pub start_air_bar: Option<f32>,
     /// Start on foot (no bus of one's own until one is placed).
     pub on_foot: bool,
     /// off, host, join
@@ -258,6 +263,9 @@ impl Default for Choice {
             schedule: true,
             autostart: false,
             comfortable_cabin_on_start: false,
+            start_cabin_temp: None,
+            start_coolant_temp: None,
+            start_air_bar: None,
             on_foot: false,
             lan_mode: "off".into(),
             lan_addr: String::new(),
@@ -274,11 +282,7 @@ fn choice_path() -> std::path::PathBuf {
 
 impl Choice {
     pub fn load() -> Choice {
-        let c: Choice = std::fs::read_to_string(choice_path())
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default();
-        Self::fresh(c)
+        Self::fresh(serde_json::from_value(core::auto_setup::remembered_duty()).unwrap_or_default())
     }
 
     /// A duty read back from the file, as a new launcher starts with it.
@@ -930,6 +934,9 @@ impl State {
             schedule: Some(c.schedule),
             autostart: Some(c.autostart),
             comfortable_cabin_on_start: Some(c.comfortable_cabin_on_start),
+            start_cabin_temp: c.start_cabin_temp.filter(|_| c.comfortable_cabin_on_start),
+            start_coolant_temp: c.start_coolant_temp,
+            start_air_bar: c.start_air_bar,
             on_foot: Some(c.on_foot),
             profile: Some(self.config.profile.clone()).filter(|p| !p.is_empty()),
             lan: Some(lan),

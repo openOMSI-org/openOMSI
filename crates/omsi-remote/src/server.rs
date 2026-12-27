@@ -15,7 +15,7 @@ const MAX_UNPAIRED: usize = 16;
 const KEPT_FOR_PAIRED: usize = 24;
 const HEAD_WITHIN: Duration = Duration::from_secs(5);
 const MAX_HEAD: usize = 8192;
-fn csp(host: &str) -> String {
+pub(crate) fn csp(host: &str) -> String {
     let host: String = host
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || ".:-[]".contains(*c))
@@ -35,6 +35,16 @@ static FILES: &[(&str, &str, &str)] = &[
         "/style.css",
         "text/css; charset=utf-8",
         include_str!("../page/style.css"),
+    ),
+    (
+        "/screen",
+        "text/html; charset=utf-8",
+        include_str!("../page/screen.html"),
+    ),
+    (
+        "/screen.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../page/screen.js"),
     ),
     (
         "/app.js",
@@ -240,6 +250,12 @@ fn skin(rest: &str, shared: &Shared) -> (&'static str, &'static str, Vec<u8>) {
     if !lock(&shared.devices).knows(token) {
         return ("403 Forbidden", "text/plain", b"pair first".to_vec());
     }
+    if name == "~screen.jpg" {
+        return match lock(&shared.screen).as_ref() {
+            Some((_, jpeg)) => ("200 OK", "image/jpeg", jpeg.to_vec()),
+            None => ("404 Not Found", "text/plain", b"no screen".to_vec()),
+        };
+    }
     let name = name.strip_suffix(".png").unwrap_or(name);
     if name == "~sign" {
         return match lock(&shared.sign).as_ref() {
@@ -253,7 +269,15 @@ fn skin(rest: &str, shared: &Shared) -> (&'static str, &'static str, Vec<u8>) {
     }
 }
 
-fn head(stream: &TcpStream) -> Result<(String, usize), String> {
+pub(crate) fn header<'a>(request: &'a str, name: &str) -> Option<&'a str> {
+    request
+        .lines()
+        .filter_map(|l| l.split_once(':'))
+        .find(|(k, _)| k.trim().eq_ignore_ascii_case(name))
+        .map(|(_, v)| v.trim())
+}
+
+pub(crate) fn head(stream: &TcpStream) -> Result<(String, usize), String> {
     let since = Instant::now();
     let mut buf = vec![0u8; MAX_HEAD];
     loop {
@@ -308,13 +332,7 @@ fn serve(stream: TcpStream, shared: &Shared) -> Result<(), String> {
     let hdr = format!(
         "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: no-cache\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: {}\r\nConnection: close\r\n\r\n",
         body.len(),
-        csp(req
-            .lines()
-            .find_map(|l| l
-                .split_once(':')
-                .filter(|(k, _)| k.trim().eq_ignore_ascii_case("host"))
-                .map(|(_, v)| v.trim()))
-            .unwrap_or(""))
+        csp(header(&req, "host").unwrap_or(""))
     );
     s.write_all(hdr.as_bytes()).map_err(|e| e.to_string())?;
     if method != "HEAD" {

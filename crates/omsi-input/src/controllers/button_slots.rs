@@ -1,8 +1,10 @@
+use super::HAT_BUTTONS;
 #[cfg(any(target_os = "linux", target_os = "macos", test))]
 use super::button_index;
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
+use super::code_button;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use super::declared_buttons;
-use super::{HAT_BUTTONS, code_button};
 
 fn slots_file() -> Option<std::path::PathBuf> {
     omsi_cfg::own_input("button_slots.cfg")

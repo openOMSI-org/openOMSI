@@ -43,6 +43,9 @@ impl Terminus {
     }
 }
 
+/// Most display strings taken for one destination or stop, whatever count the file gives.
+const MAX_STRINGS: i64 = 256;
+
 fn is_destination_image_path(s: &str) -> bool {
     let s = s.trim().to_ascii_lowercase();
     s.ends_with(".bmp") || s.ends_with(".tga") || s.ends_with(".png")
@@ -250,13 +253,13 @@ impl Hof {
                 h.string_count_terminus = f
                     .lines
                     .get(i + 1)
-                    .map(|s| omsi_cfg::parse_i64(s).max(0) as usize)
+                    .map(|s| omsi_cfg::parse_i64(s).clamp(0, MAX_STRINGS) as usize)
                     .unwrap_or(0);
             } else if w.eq_ignore_ascii_case("stringcount_busstop") {
                 h.string_count_busstop = f
                     .lines
                     .get(i + 1)
-                    .map(|s| omsi_cfg::parse_i64(s).max(0) as usize)
+                    .map(|s| omsi_cfg::parse_i64(s).clamp(0, MAX_STRINGS) as usize)
                     .unwrap_or(0);
             }
         }
@@ -468,6 +471,18 @@ pub fn depot_files(dir: &Path) -> Vec<PathBuf> {
         }
     }
     local
+}
+
+/// The first depot file of `dir` that loads (one unreadable file must not leave the bus
+/// without the displays and the stops of the rest), for a bus on a map that names none it has.
+/// Not openOMSI's own, the test track's in the shared `HOFs/` of every installation: it is
+/// only for a map that names it, and gave a bus without a depot the test track's signs on
+/// every other map.
+pub fn first_depot(dir: &Path) -> Option<Hof> {
+    depot_files(dir)
+        .iter()
+        .filter(|p| !omsi_cfg::builtin::is_ours(p))
+        .find_map(|p| Hof::load(p).ok())
 }
 
 /// The depot file of `dir` called `name`: by its file name (without `.hof`) or its `[name]`.
@@ -812,6 +827,14 @@ mod tests {
         };
         assert_eq!(memory_only.depot_name(), "Fallback");
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_count_of_strings_beyond_reason_is_held() {
+        let text = "stringcount_terminus\n99999999999\n\n[addterminus]\n1\nZoo\nZOO\n";
+        let h = Hof::parse(&CfgFile::from_str("test.hof", text));
+        assert_eq!(h.termini[0].strings.len(), MAX_STRINGS as usize);
+        assert_eq!(h.termini[0].strings[0], "ZOO");
     }
 
     #[test]

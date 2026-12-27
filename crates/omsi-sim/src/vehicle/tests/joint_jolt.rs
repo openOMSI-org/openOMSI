@@ -144,8 +144,15 @@ fn articulated_front() -> Arc<VehicleType> {
 /// on that quiet stretch, and (`move_mid_swing`) the joint's largest jolt after the bus
 /// is moved elsewhere mid-swing. The cushion
 /// comes up only once the front's own wheels are past it, so the front feels it only
-/// through the joint.
-fn front_over_rear_bump(fps: f32, load_kg: f32, move_mid_swing: bool) -> (f32, f32, f32, f32) {
+/// through the joint. The rear section follows on the front's coupling (`joint_jolt`'s
+/// path); with `body` it is a body of its own on the joint (`rigid::joint`), and the last
+/// value is the largest `joint_jolt` seen instead.
+fn front_over_rear_bump(
+    fps: f32,
+    load_kg: f32,
+    move_mid_swing: bool,
+    body: bool,
+) -> (f32, f32, f32, f32) {
     use std::sync::Arc as A;
     use std::sync::atomic::{AtomicBool, Ordering};
     let raised = A::new(AtomicBool::new(false));
@@ -163,6 +170,7 @@ fn front_over_rear_bump(fps: f32, load_kg: f32, move_mid_swing: bool) -> (f32, f
     }));
     v.attach_trailer(Arc::new(swinging_rear()));
     v.trailers[0].load_kg = load_kg;
+    v.rear_section_body = body;
     v.enable_rigid_body();
     let dt = 1.0 / fps;
     let accel = |v: &VehicleInstance| v.rigid.as_ref().unwrap().accel_body.z;
@@ -207,6 +215,9 @@ fn front_over_rear_bump(fps: f32, load_kg: f32, move_mid_swing: bool) -> (f32, f
         } else if moved > 0.0 && t < 13.0 {
             moved = moved.max(v.trailers[0].joint_jolt.abs());
         }
+        if body {
+            moved = moved.max(v.trailers[0].joint_jolt.abs());
+        }
     }
     let stray = quiet
         .iter()
@@ -222,8 +233,8 @@ fn front_over_rear_bump(fps: f32, load_kg: f32, move_mid_swing: bool) -> (f32, f
 fn the_front_body_feels_the_rear_bump_both_ways_at_any_frame_rate() {
     let mut empties = Vec::new();
     for fps in [30.0, 60.0, 144.0] {
-        let (rise, fall, stray, _) = front_over_rear_bump(fps, 0.0, false);
-        let (_, _, _, moved) = front_over_rear_bump(fps, 0.0, true);
+        let (rise, fall, stray, _) = front_over_rear_bump(fps, 0.0, false, false);
+        let (_, _, _, moved) = front_over_rear_bump(fps, 0.0, true, false);
         let floor = (3.0 * stray).max(0.05);
         assert!(
             rise > floor && fall > floor,
@@ -233,7 +244,7 @@ fn the_front_body_feels_the_rear_bump_both_ways_at_any_frame_rate() {
             moved < 1.0,
             "{fps} fps: the moved bus's joint jolted by {moved} N"
         );
-        let (lrise, lfall, _, _) = front_over_rear_bump(fps, 3000.0, false);
+        let (lrise, lfall, _, _) = front_over_rear_bump(fps, 3000.0, false, false);
         assert!(
             lrise.max(lfall) > rise.max(fall),
             "{fps} fps: loaded {lrise}/{lfall} against empty {rise}/{fall}"
@@ -277,4 +288,23 @@ fn a_rear_section_balanced_on_its_axle_still_jolts_the_joint() {
         most > 1000.0,
         "the balanced rear section passed on only {most} N"
     );
+}
+
+/// A rear section that is a body of its own (#3160) passes its bump to the front through the
+/// joint itself (`rigid::joint`, the joint's impulses count in the front's `accel_body`):
+/// `joint_jolt`, the follower's stand-in for that, stays out of it - no second jolt on top -
+/// and the front still feels the bump.
+#[test]
+fn a_rear_section_body_passes_its_bump_through_the_joint_alone() {
+    for fps in [30.0, 60.0, 144.0] {
+        let (rise, fall, stray, jolt) = front_over_rear_bump(fps, 0.0, false, true);
+        assert_eq!(
+            jolt, 0.0,
+            "{fps} fps: the follower's jolt on top of the body's joint"
+        );
+        assert!(
+            rise.max(fall) > 3.0 * stray,
+            "{fps} fps: rise {rise}, fall {fall}, quiet {stray}"
+        );
+    }
 }

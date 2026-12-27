@@ -10,7 +10,9 @@ use str_to_float::str_to_float;
 /// original's `TCache`) and the 8-slot string stack.
 #[derive(Debug, Clone)]
 pub struct Stacks {
-    pub st: [f32; 8],
+    /// A ring from `top` down: moving all eight on each push and pop was a fifth of the simulation.
+    ring: [f32; 8],
+    top: usize,
     pub reg: [f32; 10],
     pub sst: [String; 8],
 }
@@ -18,7 +20,8 @@ pub struct Stacks {
 impl Default for Stacks {
     fn default() -> Self {
         Self {
-            st: [0.0; 8],
+            ring: [0.0; 8],
+            top: 0,
             reg: [0.0; 10],
             sst: Default::default(),
         }
@@ -28,17 +31,21 @@ impl Default for Stacks {
 impl Stacks {
     #[inline]
     pub fn push(&mut self, v: f32) {
-        self.st.copy_within(0..7, 1);
-        self.st[0] = v;
+        let top = (self.top + 7) & 7;
+        self.top = top;
+        self.ring[top] = v;
     }
-    /// Remove and return `st[0]`; the stack shifts up and `st[7]` becomes 0 (an empty slot
-    /// reads as 0, so underflow is harmless like in the original).
+    /// Remove and return the top; the slot it leaves is the bottom now and reads 0 (an empty
+    /// slot reads as 0, so underflow is harmless like in the original).
     #[inline]
     pub fn pop(&mut self) -> f32 {
-        let v = self.st[0];
-        self.st.copy_within(1..8, 0);
-        self.st[7] = 0.0;
-        v
+        let top = self.top & 7;
+        self.top = (top + 1) & 7;
+        std::mem::take(&mut self.ring[top])
+    }
+    /// The eight slots, from the top down.
+    pub fn floats(&self) -> [f32; 8] {
+        std::array::from_fn(|i| self.ring[(self.top + i) & 7])
     }
     #[inline]
     pub fn push_str(&mut self, s: String) {
@@ -72,7 +79,8 @@ impl Stacks {
     /// Empty stacks, as every block of a script starts with (the strings keep their
     /// buffers).
     pub fn clear(&mut self) {
-        self.st = [0.0; 8];
+        self.ring = [0.0; 8];
+        self.top = 0;
         self.reg = [0.0; 10];
         for s in &mut self.sst {
             s.clear();
@@ -81,7 +89,7 @@ impl Stacks {
 
     #[inline]
     pub fn top(&self) -> f32 {
-        self.st[0]
+        self.ring[self.top & 7]
     }
     #[inline]
     pub fn top_str(&self) -> &str {
@@ -133,7 +141,7 @@ pub trait Host {
         log::info!("$msg: {text}");
     }
     fn stack_dump(&mut self, stacks: &Stacks) {
-        log::info!("Stack Dump: {:?} regs {:?}", stacks.st, stacks.reg);
+        log::info!("Stack Dump: {:?} regs {:?}", stacks.floats(), stacks.reg);
     }
 }
 
@@ -431,27 +439,27 @@ fn exec_hot(s: &mut Stacks, op: &Op, p: &Program, state: &mut State, host: &mut 
         Op::Push(v) => s.push(*v),
         Op::Load(id) => s.push(state.vars[*id as usize]),
         Op::Store(id) => {
-            if !s.st[0].is_finite() && debug_nan() {
+            if !s.top().is_finite() && debug_nan() {
                 log::warn!(
                     "script: {} = {} (the first number that is not one)",
                     p.var_name(*id).unwrap_or("?"),
-                    s.st[0]
+                    s.top()
                 );
             }
-            state.vars[*id as usize] = s.st[0]
+            state.vars[*id as usize] = s.top()
         }
         Op::LoadSys(v) => {
             let x = host.sys_var(*v);
             s.push(x)
         }
-        Op::StoreSys(v) => host.set_sys_var(*v, s.st[0]),
+        Op::StoreSys(v) => host.set_sys_var(*v, s.top()),
         Op::Const(v) => s.push(*v),
         Op::Curve(id) => {
             let c = &p.curves[*id as usize];
             un!(|x| c.eval(x))
         }
         Op::LoadReg(i) => s.push(s.reg[*i as usize]),
-        Op::StoreReg(i) => s.reg[*i as usize] = s.st[0],
+        Op::StoreReg(i) => s.reg[*i as usize] = s.top(),
         Op::Add => bin!(|b: f32, a: f32| b + a),
         Op::Sub => bin!(|b: f32, a: f32| b - a),
         Op::Mul => bin!(|b: f32, a: f32| b * a),
@@ -476,7 +484,7 @@ fn exec_hot(s: &mut Stacks, op: &Op, p: &Program, state: &mut State, host: &mut 
         Op::Max => bin!(|b: f32, a: f32| b.max(a)),
         Op::Not => un!(|a: f32| b2f(a == 0.0)),
         Op::Neg => un!(|a: f32| -a),
-        Op::Dup => s.push(s.st[0]),
+        Op::Dup => s.push(s.top()),
         Op::Sin => un!(|a: f32| a.sin()),
         Op::ArcSin => un!(|a: f32| a.clamp(-1.0, 1.0).asin()),
         Op::ArcTan => un!(|a: f32| a.atan()),
@@ -519,7 +527,11 @@ fn exec_cold(s: &mut Stacks, op: &Op, p: &Program, state: &mut State, host: &mut
         Op::StrConcat => {
             // `b a $+`: a appended to b, then a dropped
             let (a, b) = s.sst.split_at_mut(1);
-            b[0].push_str(&a[0]);
+            let mut room = MAX_STR.saturating_sub(b[0].len()).min(a[0].len());
+            while !a[0].is_char_boundary(room) {
+                room -= 1;
+            }
+            b[0].push_str(&a[0][..room]);
             s.drop_str();
         }
         Op::StrEq | Op::StrLt | Op::StrGt | Op::StrLe | Op::StrGe => {
@@ -670,7 +682,11 @@ enum Align {
     Center,
 }
 
+/// A script's string grows to this many bytes at most: a width of 1e9 took a gigabyte.
+const MAX_STR: usize = 1 << 20;
+
 fn set_length(s: &str, n: usize, align: Align) -> String {
+    let n = n.min(MAX_STR);
     let chars: Vec<char> = s.chars().collect();
     if chars.len() >= n {
         return match align {
@@ -706,7 +722,7 @@ fn int_to_str_enh(v: f32, fmt: &str) -> String {
     if rest.is_empty() {
         return "ERROR".into();
     }
-    let width = rest.trim().parse::<i64>().unwrap_or(0).max(0) as usize;
+    let width = (rest.trim().parse::<i64>().unwrap_or(0).max(0) as usize).min(MAX_STR);
     if width == 0 {
         return String::new();
     }
@@ -854,6 +870,18 @@ mod str_op_tests {
         }
     }
 
+    #[test]
+    fn a_string_is_held_to_its_limit() {
+        assert_eq!(set_length("ab", 1_000_000_000, Align::Left).len(), MAX_STR);
+        assert_eq!(int_to_str_enh(7.0, " 99999999999").len(), MAX_STR);
+        let p = Program::default();
+        let (mut s, mut state) = (Stacks::default(), State::new(&p));
+        s.push_str("é".repeat(MAX_STR / 2 - 1));
+        s.push_str("aéb".into());
+        exec_op(&mut s, &Op::StrConcat, &p, &mut state, &mut NullHost);
+        assert_eq!(s.sst[0].len(), MAX_STR - 1);
+    }
+
     /// Random runs of string operations leave the stacks and the string variables as the
     /// operations did before they worked in place.
     #[test]
@@ -920,10 +948,11 @@ mod str_op_tests {
                 let op = ops(r, &p);
                 exec_op(&mut a, &op, &p, &mut sa, &mut NullHost);
                 reference_str_op(&mut b, &op, &p, &mut sb);
-                let same_st =
-                    a.st.iter()
-                        .zip(&b.st)
-                        .all(|(x, y)| x == y || (x.is_nan() && y.is_nan()));
+                let same_st = a
+                    .floats()
+                    .iter()
+                    .zip(&b.floats())
+                    .all(|(x, y)| x == y || (x.is_nan() && y.is_nan()));
                 assert!(
                     same_st && a.sst == b.sst && sa.str_vars == sb.str_vars,
                     "{op:?}: {a:?} / {b:?}"

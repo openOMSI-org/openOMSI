@@ -33,11 +33,11 @@ pub struct CarLooks {
     pub text_uploads: Vec<(u32, usize, u32, u32, Vec<u8>)>,
     /// The body's script texture pictures to upload, within the frame's budget.
     pub script_uploads: Vec<ScriptUpload>,
-    /// Panes cracked: the glass broken (its point turned into the mesh's frame) and the
-    /// mesh's transform.
-    pub cracks: Vec<(BrokenGlass, Mat4)>,
-    /// Dents, scratches and fallen panes taken.
-    pub marks: Vec<BodyMark>,
+    /// Panes cracked: the part, the glass broken (its point turned into the mesh's frame)
+    /// and the mesh's transform.
+    pub cracks: Vec<(usize, BrokenGlass, Mat4)>,
+    /// Dents, scratches and fallen panes taken, with their part.
+    pub marks: Vec<(usize, BodyMark)>,
     /// Bellows reshaped: (part, mesh, positions, normals).
     pub skins: Vec<(u32, usize, Vec<Vec3>, Vec<Vec3>)>,
 }
@@ -202,21 +202,11 @@ impl crate::ai_traffic::TrafficSim {
                 });
             }
             // the glass it cracked and the dents it took
-            let cracks = v
-                .take_broken_glass()
-                .into_iter()
-                .filter_map(|g| {
-                    let transform = v.mesh_transforms.get(g.mesh)?;
-                    Some((
-                        BrokenGlass {
-                            point: transform.inverse().transform_point3(g.point),
-                            ..g
-                        },
-                        v.mesh_local_transform(g.mesh),
-                    ))
-                })
-                .collect();
-            let marks = v.take_body_marks();
+            let mut cracks = Vec::new();
+            while let Some((part, glass)) = v.next_broken_glass() {
+                cracks.push((part, glass, v.part_mesh_transform(part, glass.mesh)));
+            }
+            let marks = std::iter::from_fn(|| v.next_body_mark()).collect();
             // its coupled parts: their interior lamps by its variables, their text textures
             let mut trailers = std::mem::take(&mut v.trailers);
             for (k, part) in trailers.iter_mut().enumerate() {

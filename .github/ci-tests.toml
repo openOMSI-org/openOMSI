@@ -1,0 +1,50 @@
+# The tests in CI: these crates take long to compile and little time to run, so they are not
+# optimised. The others keep the dev profile: the simulation's tests would take far longer.
+
+[profile.dev.package.omsi-app]
+opt-level = 0
+
+[profile.dev.package.omsi-launcher-core]
+opt-level = 0
+
+[profile.dev.package.omsi-launcher-api]
+opt-level = 0
+
+[profile.dev.package.omsi-launcher-model]
+opt-level = 0
+
+[profile.dev.package.omsi-lan]
+opt-level = 0
+
+[profile.dev.package.omsi-remote]
+opt-level = 0
+
+[profile.dev.package.omsi-plugin-ui]
+opt-level = 0
+
+[profile.dev.package.omsi-navigator]
+opt-level = 0
+
+[profile.dev.package.omsi-input]
+opt-level = 0
+
+[profile.dev.package.omsi-loading]
+opt-level = 0
+
+[profile.dev.package.omsi-platform]
+opt-level = 0
+
+[profile.dev.package.omsi-htmlpage]
+opt-level = 0
+
+[profile.dev.package.omsi-photos]
+opt-level = 0
+
+[profile.dev.package.omsi-serverlist]
+opt-level = 0
+
+[profile.dev.package.omsi-admin]
+opt-level = 0
+
+[profile.dev.package.omsi-plugin]
+opt-level = 0

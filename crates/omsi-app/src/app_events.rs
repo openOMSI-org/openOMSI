@@ -1,5 +1,8 @@
 //! The window's events: winit's `ApplicationHandler` for `App`.
 
+mod timetable;
+use timetable::timetable_rows;
+
 /// Mirror pictures drawn per second at most, all mirrors together (see the redraw).
 const MIRROR_RATE: f32 = 75.0;
 /// The least a mirror is redrawn a second (see the mirrors in `window_event`).
@@ -35,7 +38,7 @@ fn vr_mirror_updates(budget: &mut f32, dt: f32, rate: f32, mirrors: usize) -> us
 /// and at most `most` a frame: a steady count. With the credit spent as it came, frames
 /// drew 0, 1 or 2 mirrors (each a few milliseconds) as the frame times wobbled, and two
 /// after a slow frame. Now the count follows the frame time averaged over half a second:
-/// as many a frame as the rate asks for (rounded, every frame alike), or with fewer than
+/// as many a frame as the rate asks for (rounded down, every frame alike), or with fewer than
 /// one a frame due, one every so many frames, the fraction carried on and never two at
 /// once. `avg_dt`: the average kept between frames (0 at first).
 fn mirror_updates(
@@ -52,15 +55,26 @@ fn mirror_updates(
     } else {
         *avg_dt + (dt - *avg_dt) * (dt / 0.5).min(1.0)
     };
+    // Under pressure the mirrors give way instead of piling on: below 28 fps one picture a
+    // frame is enough unless `min_rate` asks for more (at a fixed 75 a second, 23 fps drew two
+    // Enhanced mirrors every frame and the acquire of the next frame paid for them).
+    let fps = if *avg_dt > 0.0 { 1.0 / *avg_dt } else { 60.0 };
+    let least = (min_rate.min(rate) * *avg_dt - 0.05).ceil().max(1.0) as usize;
     let per_frame = rate.max(0.0) * *avg_dt;
     if most == 0 || per_frame <= 0.0 {
         *budget = 0.0;
         return 0;
     }
-    if per_frame >= 1.0 {
+    if per_frame >= 1.0 || least > 1 {
         *budget = 0.0;
-        let least = (min_rate.min(rate) * *avg_dt - 0.05).ceil().max(1.0) as usize;
-        return (per_frame.round() as usize).max(least).clamp(1, most);
+        // (rounded down: rounded up, a slow frame drew a second mirror and got slower still, #5151)
+        // (the margin holds a count due exactly, two mirrors on Full at 30 fps)
+        let due = if fps < 28.0 {
+            1
+        } else {
+            (per_frame + 0.1) as usize
+        };
+        return due.max(least).clamp(1, most);
     }
     *budget = (*budget + per_frame).min(1.0 + per_frame);
     if *budget >= 1.0 {
@@ -79,7 +93,8 @@ fn render_scale_step(fps: f32, slow_frame_wait_share: f32, aim: Option<f32>) -> 
         return if fps < aim * 0.95 {
             -0.15
         } else if fps > aim * 0.985 {
-            0.15
+            // one level: 0.15 took light mode from 35 % to 55 %, and a Redmi Note 15 from 30 to 16 fps
+            0.1
         } else {
             0.0
         };
@@ -88,9 +103,13 @@ fn render_scale_step(fps: f32, slow_frame_wait_share: f32, aim: Option<f32>) -> 
     // step makes the picture's targets anew - hundreds of MB with MSAA and HDR - and a
     // scale that went up and down by 5 % every two seconds stuttered at each change and
     // filled the card's memory with the old ones until the driver gave up)
-    if fps < 40.0 && slow_frame_wait_share >= 0.4 {
+    // The wait share is acquire over the whole frame: with heavy CPU beside it, a GPU
+    // two frames behind still showed ~35% and the governor sat in its dead band for a
+    // whole session. A quarter of the frame waiting at under 40 fps is pressure enough,
+    // and the scale never rises again while the frame rate is low.
+    if fps < 40.0 && slow_frame_wait_share >= 0.25 {
         -0.15
-    } else if fps > 58.0 || slow_frame_wait_share < 0.2 {
+    } else if fps > 58.0 || (fps >= 50.0 && slow_frame_wait_share < 0.2) {
         0.15
     } else {
         0.0
@@ -100,10 +119,10 @@ fn render_scale_step(fps: f32, slow_frame_wait_share: f32, aim: Option<f32>) -> 
 use super::*;
 
 mod frame;
-pub(crate) use frame::stages::WINDOW_FRAME;
+mod window_input;
 #[cfg(test)]
 pub(crate) use frame::stages::{FRAME_AFTER, FRAME_BEFORE, FRAME_TICK, WindowStage};
-pub(crate) use frame::steps;
+pub(crate) use frame::{eyes::EyeBlend, stages::WINDOW_FRAME, steady::SteadySteps, steps};
 
 /// How fast a stick turns the head, fully pushed (degrees a second, see `Analog::look`).
 const LOOK_STICK_DEG_S: f32 = 120.0;
@@ -144,11 +163,20 @@ impl ApplicationHandler for App {
     /// `resumed`), the fingers and the held keys are let go.
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         self.gfx.surface = None;
+        omsi_audio::mixer::set_away(true);
         self.gfx.loading.release_native();
         self.gfx.loading.reset_presenter();
         self.input.touch.drop_gpu();
+        // (iOS sends no loss of focus: a trigger let go of meanwhile stayed down)
+        if let Some(ctl) = self.input.controllers.as_mut() {
+            ctl.window_focus(false, self.settings.ctrl_background);
+        }
         self.input_lost();
+        self.wait_in_menu();
         self.save_last_situation();
+        self.save_career();
+        self.save_session();
+        omsi_cfg::writes_done();
         omsi_platform::diagnostics::save(crate::support_bundle::diagnostics(self));
         // (a phone's app in the background is often ended without `exiting`)
         omsi_render::pipeline_cache::save();
@@ -170,15 +198,7 @@ impl ApplicationHandler for App {
                 crate::platform::exit(event_loop);
             }
             WindowEvent::Resized(size) => {
-                if let (Some(s), Some(r)) = (self.gfx.surface.as_mut(), self.renderer.as_ref()) {
-                    s.resize(r, size.width, size.height);
-                }
-                // (minimised, Windows makes the window 0 x 0)
-                let hidden = size.width == 0 || size.height == 0;
-                if hidden && !self.gfx.window_hidden {
-                    self.input_lost();
-                }
-                self.gfx.window_hidden = hidden;
+                self.window_resized(size);
             }
             // (minimised or covered entirely, macOS and Wayland: the focus goes with it, and a
             // window merely covered by another may still be the one the player drives with)
@@ -187,31 +207,12 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(true) => {
                 self.input.window_focused = true;
                 if let Some(ctl) = self.input.controllers.as_mut() {
-                    ctl.set_focus(true);
+                    ctl.window_focus(true, self.settings.ctrl_background);
                 }
                 self.input_back();
             }
             WindowEvent::Focused(false) => {
-                self.finish_vr_nav_edit();
-                self.input.window_focused = false;
-                self.input.touch.clear_camera_arrows();
-                if let Some(ctl) = self.input.controllers.as_mut() {
-                    ctl.set_focus(self.settings.ctrl_background);
-                }
-                #[cfg(windows)]
-                {
-                    self.xr.vr_cursor_physical = None;
-                    self.xr.vr_cursor_warp_pending = None;
-                }
-                // No key-up reaches us for whatever was held when focus left (alt-tab, a
-                // click outside the window, an OS dialog popping up): without this, a held
-                // modifier got "stuck" and made the next plain key press look like it was
-                // held with that modifier - Shift got stuck this way once, and a plain `W`
-                // (throttle in the wasd preset) was then read as Shift+W, OMSI's own wiper
-                // key, toggling the wipers on every press instead of driving. The vehicle's
-                // own keys, a door button, a switch held with the mouse and the mouse
-                // steering's throttle went on as well, with the window minimised.
-                self.input_lost();
+                self.focus_lost();
             }
             // nothing the keyboard or the mouse does reaches the game while the window is
             // in the background (a wheel turned over a window behind another one zoomed;
@@ -246,173 +247,14 @@ impl ApplicationHandler for App {
                     && matches!(event.physical_key, PhysicalKey::Code(c) if input_script::is_modifier(c) && !self.input.keys.contains(&c)) =>
                 {}
             WindowEvent::KeyboardInput { event, .. } => {
-                // a plugin's text field being typed into takes the keys pressed (their
-                // releases go on, so that nothing held stays held)
-                if event.state == ElementState::Pressed {
-                    if let PhysicalKey::Code(code) = event.physical_key {
-                        if self
-                            .integrations
-                            .plugin_typing_key(code, event.text.as_deref())
-                            || self.devtools_typing(code, event.text.as_deref())
-                            || self.settings_search_key(code, event.text.as_deref())
-                        {
-                            return;
-                        }
-                        // the game's panels: the field typed into, Esc closing the one on top
-                        if self.game_panel_key(code, event.text.as_deref()) {
-                            return;
-                        }
-                    }
-                }
-                if event.state == ElementState::Pressed && self.menus.menu_edit_icao {
-                    if let Some(text) = event.text.as_deref() {
-                        self.icao_edit_text(text);
-                    }
-                }
-                if event.state == ElementState::Pressed && self.menus.menu_edit_ws_host.is_some() {
-                    if let Some(text) = event.text.as_deref() {
-                        self.ws_host_edit_text(text);
-                    }
-                }
-                if event.state == ElementState::Pressed && self.menus.menu_edit_number {
-                    if let Some(text) = event.text.as_deref() {
-                        self.number_edit_text(text);
-                    }
-                }
-                if event.state == ElementState::Pressed && self.menus.menu_edit_ident {
-                    if let Some(text) = event.text.as_deref() {
-                        self.ident_edit_text(text);
-                    }
-                }
-                // Route numbers are free display text in OMSI. Take the text produced by
-                // the keyboard layout (rather than only the physical key) so '-', shifted
-                // symbols and non-US layouts reach the destination display unchanged.
-                if event.state == ElementState::Pressed
-                    && self.menus.menu_edit.is_some()
-                    && !self.menus.menu_edit_icao
-                    && self.menus.menu_edit_ws_host.is_none()
-                    && (self.menus.menu_edit_search
-                        || matches!(
-                            self.menus.list_kind,
-                            Some(
-                                crate::game_lists::ListKind::RouteNumbers
-                                    | crate::game_lists::ListKind::SaveSlots
-                            )
-                        ))
-                {
-                    if let Some(text) = event.text.as_deref() {
-                        if text
-                            .chars()
-                            .any(|c| !c.is_control() || (self.menus.menu_edit_search && c == '\n'))
-                        {
-                            self.route_edit_text(text);
-                            return;
-                        }
-                    }
-                }
-                // a MileZero song request being typed takes the keyboard
-                if self.milezero_typing(&event) {
-                    return;
-                }
-                // '/' opens the chat's input box wherever the keyboard has it (the key
-                // itself is then swallowed by the chat) - but not Numpad ÷, OMSI's stock
-                // front door key (keyboard.cfg `bus_doorfront0 181`)
-                // (only while `chat_open` is on its own key: one the player moved it to is
-                // the only one, #130)
-                if event.state == ElementState::Pressed
-                    && event.text.as_deref() == Some("/")
-                    && event.physical_key != PhysicalKey::Code(KeyCode::NumpadDivide)
-                    && self.input.game_keys.iter().any(|b| {
-                        b.action.eq_ignore_ascii_case("chat_open")
-                            && b.scan_code == 53
-                            && b.chord() == 0
-                    })
-                    && self.net.lan.is_some()
-                    && !lan::chat_open(&self.net.remotes)
-                {
-                    self.net.remotes.chat.open();
-                    if let PhysicalKey::Code(code) = event.physical_key {
-                        lan::chat_swallow(
-                            &mut self.net.remotes,
-                            crate::app_impl::lan_tick::chat_key_of(code),
-                        );
-                    }
-                    return;
-                }
-                // what is typed into an open LAN chat line (the key itself goes on to on_key)
-                if let (Some(text), true, true) = (
-                    event.text.as_deref(),
-                    event.state == ElementState::Pressed,
-                    lan::chat_open(&self.net.remotes),
-                ) {
-                    lan::chat_type(&mut self.net.remotes, text);
-                }
-                // (a release is never a repeat, and on Windows the second of Num4 and Left
-                // held together is pressed, not repeated: `keys::key_repeat`, #1830)
-                let pressed = event.state == ElementState::Pressed;
-                let repeat = match event.physical_key {
-                    PhysicalKey::Code(code) => {
-                        crate::keys::key_repeat(code, pressed, event.repeat, cfg!(windows), |k| {
-                            self.input.keys.contains(&k)
-                        })
-                    }
-                    _ => event.repeat && pressed,
-                };
-                // (the Lua plugins' `key` event; a key held down repeats nothing)
-                if let (PhysicalKey::Code(code), false) = (event.physical_key, repeat) {
-                    if self.integrations.plugin_keys.len() < 64 {
-                        self.integrations.plugin_keys.push(plugin_key_event(
-                            code,
-                            pressed,
-                            &self.input.keys,
-                        ));
-                    }
-                }
-                // a phone's back key is Escape (the game menu, out of the city map ...)
-                let physical = match event.physical_key {
-                    PhysicalKey::Code(KeyCode::BrowserBack) => PhysicalKey::Code(KeyCode::Escape),
-                    k => k,
-                };
-                if let PhysicalKey::Code(code) = physical {
-                    self.on_key(event_loop, code, pressed, repeat);
-                }
+                self.key_event(event_loop, event);
             }
-            // In VR right-click zooms; with mouse steering it first releases the steering.
-            // On the desktop a right-drag zooms, as in OMSI (`on_right`).
             WindowEvent::MouseInput {
                 state,
                 button: winit::event::MouseButton::Right,
                 ..
             } => {
-                if let Some(edit) = self.xr.vr_nav_edit.as_mut() {
-                    edit.rotating = state == ElementState::Pressed;
-                    return;
-                }
-                if self
-                    .menus
-                    .navigator
-                    .as_ref()
-                    .map(|n| n.map_open())
-                    .unwrap_or(false)
-                {
-                    return;
-                }
-                if self.vr_active() {
-                    #[cfg(windows)]
-                    if state == ElementState::Pressed
-                        && self.menus.game_menu.is_none()
-                        && self.menus.chooser.is_none()
-                    {
-                        if self.input.mouse_drive {
-                            self.set_mouse_drive(false);
-                            self.service_msg = Some(("Mouse steering off".into(), 3.0));
-                        } else {
-                            self.xr.vr_zoom_active = !self.xr.vr_zoom_active;
-                        }
-                    }
-                } else {
-                    self.on_right(state == ElementState::Pressed);
-                }
+                self.right_mouse_button(state == ElementState::Pressed);
             }
             // the mouse's side buttons (Mouse 4 and 5): keys of their own for keyboard.cfg (#2281)
             WindowEvent::MouseInput {
@@ -428,29 +270,12 @@ impl ApplicationHandler for App {
                 };
                 self.mouse_side_button(scan, state == ElementState::Pressed);
             }
-            // (the middle button - the wheel pressed - turns the view as well: OMSI's pan)
             WindowEvent::MouseInput {
                 state,
                 button: winit::event::MouseButton::Middle,
                 ..
             } => {
-                if self.xr.vr_nav_edit.is_some() {
-                    return;
-                }
-                if self
-                    .menus
-                    .navigator
-                    .as_ref()
-                    .map(|n| n.map_open())
-                    .unwrap_or(false)
-                {
-                    return;
-                }
-                self.input.mouse_look = state == ElementState::Pressed;
-                self.input.mmb_held = state == ElementState::Pressed;
-                self.sync_look_hold();
-                self.sync_mouse_grab();
-                self.update_hover();
+                self.middle_mouse_button(state == ElementState::Pressed);
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let amount = match delta {
@@ -460,85 +285,14 @@ impl ApplicationHandler for App {
                 self.wheel(amount);
             }
             WindowEvent::CursorMoved { position, .. } => {
-                if self.xr.vr_nav_edit.is_some() {
-                    return;
-                }
-                // (both physical pixels)
-                if let Some((x, y)) = self.input.cursor_hidden {
-                    if (position.x as f32 - x).abs() + (position.y as f32 - y).abs() > 8.0 {
-                        self.input.cursor_hidden = None;
-                        if let Some(win) = self.window.as_ref() {
-                            win.set_cursor_visible(true);
-                        }
-                    }
-                }
-                // (the on-screen controls on a computer, `OMSI_TOUCH=1`: the mouse is a
-                // finger on them - from #202)
-                if self.input.touch.enabled {
-                    self.finger_move(0, glam::Vec2::new(position.x as f32, position.y as f32));
-                }
-                #[cfg(windows)]
-                let vr_cockpit = self.xr.vr.is_some()
-                    && self.menus.game_menu.is_none()
-                    && matches!(self.view.as_str(), "driver" | "pax");
-                #[cfg(not(windows))]
-                let vr_cockpit = false;
-                if vr_cockpit && !self.input.mouse_look && !self.input.mouse_drive {
-                    #[cfg(windows)]
-                    self.on_vr_cursor_moved(position.x as f32, position.y as f32);
-                } else {
-                    self.on_mouse_moved(position.x as f32, position.y as f32);
-                }
+                self.cursor_moved(position.x as f32, position.y as f32);
             }
             WindowEvent::MouseInput {
                 state,
                 button: winit::event::MouseButton::Left,
                 ..
             } => {
-                // while the plugins' panels have the mouse its clicks are theirs, none the bus's
-                if self.integrations.plugin_focus() {
-                    self.plugin_click(state == ElementState::Pressed);
-                    return;
-                }
-                self.alt_tap_spoilt();
-                // ... and the game's own panels' (the quick menu, the forms, the editor)
-                if self.game_panel_click(state == ElementState::Pressed) {
-                    return;
-                }
-                // ... and those on a plugin's panel that takes them without the mouse (`grab`:
-                // a card clicked away or kept), with the release - under the game's own
-                // panels, as the plugins' panels are drawn
-                if self.plugin_grab(state == ElementState::Pressed) {
-                    return;
-                }
-                if self.input.touch.enabled {
-                    let p = glam::Vec2::new(self.input.cursor.0, self.input.cursor.1);
-                    if state == ElementState::Pressed {
-                        self.finger_down(event_loop, 0, p);
-                    } else {
-                        self.finger_up(event_loop, 0, p, false);
-                    }
-                } else {
-                    let pressed = state == ElementState::Pressed;
-                    self.input.buttons_held.0 = pressed;
-                    // the right button already down (looking round): both held zoom, and
-                    // the click works nothing in the cab
-                    if pressed && self.input.buttons_held.1 && self.start_both_drag() {
-                        return;
-                    }
-                    // (the right button still held goes on zooming by itself, unless with
-                    // `[altView]` it turns the view)
-                    if !pressed
-                        && self.input.both_drag.is_some()
-                        && !(self.input.buttons_held.1 && self.right_zooms())
-                    {
-                        self.input.both_drag = None;
-                        self.input.mouse_look = self.input.buttons_held.1;
-                        self.sync_look_hold();
-                        self.update_hover();
-                    }
-                    self.left_button(event_loop, pressed);
-                }
+                self.left_mouse_button(event_loop, state == ElementState::Pressed);
             }
             // a finger (a phone; see touch.rs)
             WindowEvent::Touch(t) => self.on_touch(event_loop, t),
@@ -671,6 +425,7 @@ impl ApplicationHandler for App {
         // (OMSI_PROFILE: the summary when the player closes the game, not only after --exit-after)
         self.finish_reports();
         crate::game_lists::flush_settings(true);
+        omsi_cfg::writes_done();
         self.abort_optimiser();
         self.finish_session();
         // (with the pipelines made since the start: puddles, Enhanced+)
@@ -718,6 +473,10 @@ impl App {
             } else if let Some(ph) = self.photo.as_mut() {
                 ph.zoom(amount);
             }
+            return;
+        }
+        if self.trip_report_shown() {
+            self.shell.wheel(amount);
             return;
         }
         if self.xr.vr_nav_edit.is_some() {
@@ -838,7 +597,8 @@ impl App {
             // (a telephoto; OMSI's own zoom there only moves the camera, as the wheel does)
             self.zoom_by(amount);
         } else if self.view == "outside" && self.player.is_some() {
-            self.cam.orbit = (self.cam.orbit - amount * 1.5).clamp(ORBIT_MIN, ORBIT_MAX);
+            let orbit = self.cam.orbit_dist(self.player.as_ref());
+            self.cam.orbit = Some((orbit - amount * 1.5).clamp(ORBIT_MIN, ORBIT_MAX));
         } else if matches!(self.view.as_str(), "driver" | "pax") && self.player.is_some() {
             // inside the bus the wheel zooms, as in OMSI (the camera itself stays in the seat)
             self.zoom_by(amount);
@@ -1149,92 +909,6 @@ impl App {
     }
 }
 
-/// OMSI's timetable window: the current trip's stops with their times, the ones served
-/// greyed, the next one marked.
-fn timetable_rows(
-    duty: Option<&crate::schedule::PlayerDuty>,
-    delay: Option<f64>,
-) -> Option<crate::ui::TimetableView> {
-    let d = duty?;
-    let trip = d.trips.get(d.trip_index)?;
-    let hm = |t: f64| crate::units::ClockFormat::now().time(t, false);
-    let line = if trip.line.trim().is_empty() {
-        d.line.trim()
-    } else {
-        trip.line.trim()
-    };
-    let meta = format!(
-        "{} {}  -  {} {}/{}",
-        omsi_ui::tr("Tour"),
-        d.tour.trim(),
-        omsi_ui::tr("Trip"),
-        d.trip_index + 1,
-        d.trips.len()
-    );
-    // (the first stop is left, the last arrived at; the others both, as the launcher's trips)
-    let stops: Vec<(usize, &_)> = trip
-        .stops
-        .iter()
-        .enumerate()
-        .filter(|(_, s)| s.stops)
-        .collect();
-    let (first, last) = (stops.first().map(|s| s.0), stops.last().map(|s| s.0));
-    let rows = stops
-        .iter()
-        .map(|&(k, s)| crate::ui::TimetableRow {
-            name: s.name.trim().to_string(),
-            arr: if Some(k) == first {
-                String::new()
-            } else {
-                hm(s.arr)
-            },
-            dep: if Some(k) == last {
-                String::new()
-            } else {
-                hm(s.dep)
-            },
-            expected: if k < d.next_stop {
-                String::new()
-            } else {
-                hm(
-                    (if Some(k) == first { s.dep } else { s.arr } + delay.unwrap_or(0.0))
-                        .rem_euclid(86400.0),
-                )
-            },
-            state: if k < d.next_stop {
-                0
-            } else if k == d.next_stop {
-                1
-            } else {
-                2
-            },
-        })
-        .collect();
-    // the trip after this one
-    let next = d.trips.get(d.trip_index + 1).map(|n| {
-        (
-            format!(
-                "{} {}",
-                if n.line.trim().is_empty() {
-                    d.line.trim()
-                } else {
-                    n.line.trim()
-                },
-                n.terminus.trim()
-            ),
-            hm(n.departure),
-        )
-    });
-    Some(crate::ui::TimetableView {
-        line: line.to_string(),
-        terminus: trip.terminus.trim().to_string(),
-        meta,
-        delay: delay.unwrap_or(0.0),
-        rows,
-        next,
-    })
-}
-
 /// The outside air from the weather and the cabin air the vehicle scripts/engine maintain.
 /// OMSI exposes both to every bus as Weather_Temperature and Cabinair_Temp.
 pub(crate) fn vehicle_temperatures(p: &Player) -> (f32, f32) {
@@ -1263,6 +937,14 @@ struct InfoLineData {
     fuel: Option<f32>,
 }
 
+/// How the information bar is shown: the settings `hud_style` and `info_bar_detail`, and whether
+/// the navigator is on the screen beside it.
+#[derive(Clone, Copy)]
+struct InfoLook {
+    hud: crate::ui::HudLook,
+    navigator_texts: bool,
+}
+
 fn info_bar(data: InfoLineData) -> crate::ui::InfoBar {
     use crate::ui::InfoItemStyle;
     let item = crate::ui::InfoItem::new;
@@ -1272,7 +954,7 @@ fn info_bar(data: InfoLineData) -> crate::ui::InfoBar {
     };
     if let Some((line, terminus)) = data.route {
         let mut route = item("Route", terminus, InfoItemStyle::Route);
-        route.badge = Some(line);
+        route.badge = Some(line).filter(|l| !l.is_empty());
         info.primary.insert(0, route);
     }
     if let Some(value) = data.speed {
@@ -1326,6 +1008,44 @@ fn info_bar(data: InfoLineData) -> crate::ui::InfoBar {
     info
 }
 
+/// The bar of the thin glass look: no labels, and nothing the navigator already shows.
+fn thin_info_bar(data: InfoLineData, navigator: bool) -> crate::ui::InfoBar {
+    use crate::ui::InfoItemStyle::*;
+    let words = |text: &str, value: String| omsi_ui::tr(text).replace("{value}", &value);
+    let mut kept = InfoLineData {
+        next_stop: None,
+        distance: None,
+        odometer: None,
+        temperatures: None,
+        passengers: None,
+        fuel: None,
+        ..data
+    };
+    if navigator {
+        kept.speed = None;
+        kept.speed_limit = None;
+    }
+    let mut info = info_bar(kept);
+    info.secondary = [
+        data.passengers.map(|(_, n)| words("{value} passengers", n)),
+        data.fuel
+            .map(|fuel| words("{value} fuel", format!("{:.0} %", fuel * 100.0))),
+        data.temperatures.map(|(outside, cabin)| {
+            [
+                words("{value} outside", outside),
+                words("{value} on board", cabin),
+            ]
+            .join(", ")
+        }),
+        data.distance,
+    ]
+    .into_iter()
+    .flatten()
+    .map(|value| crate::ui::InfoItem::new("", value, Detail))
+    .collect();
+    info
+}
+
 /// The information bar's driving details and vehicle data, kept as translated labels and live values.
 fn info_line(
     clock: &omsi_sim::SimClock,
@@ -1334,6 +1054,7 @@ fn info_line(
     passengers: Option<usize>,
     metres: f64,
     speed_limit: Option<f32>,
+    look: InfoLook,
 ) -> crate::ui::InfoBar {
     let t = clock.time;
     let mut data = InfoLineData {
@@ -1349,7 +1070,7 @@ fn info_line(
             format!("{:.0}", u.speed_limit(v))
         });
         // a stop asked for, as OMSI's Shift+Z overlay says (#1767: seen from outside too)
-        data.stop_requested = crate::navigator::stop_requested(&p.vehicle);
+        data.stop_requested = p.vehicle.stop_requested();
         data.distance = Some(distance_driven(metres));
         // the bus's whole mileage, as OMSI's Shift+Z overlay reads it ("Mileometer", the
         // `kmcounter_*` the cockpit shows, whole kilometres and the metres of the fraction)
@@ -1381,12 +1102,7 @@ fn info_line(
             .map(|tank| tank.clamp(0.0, 1.0));
         if let Some(d) = duty {
             if let Some(trip) = d.trips.get(d.trip_index) {
-                let line = if trip.line.trim().is_empty() {
-                    d.line.trim()
-                } else {
-                    trip.line.trim()
-                };
-                data.route = Some((line.to_string(), trip.terminus.trim().to_string()));
+                data.route = Some((trip.line.trim().to_string(), route_end(trip).to_string()));
                 let next = omsi_sim::timetable_run::next_calling_stop(&trip.stops, d.next_stop);
                 data.next_stop = trip.stops.get(next).map(|s| s.name.trim().to_string());
                 let delay = p.vehicle.host.tt_delay;
@@ -1399,7 +1115,24 @@ fn info_line(
             }
         }
     }
-    info_bar(data)
+    let mut info = if look.hud.glass {
+        thin_info_bar(data, look.navigator_texts)
+    } else {
+        info_bar(data)
+    };
+    if !look.hud.detailed {
+        info.secondary.clear();
+    }
+    info
+}
+
+/// Where the trip goes: its last stop's name. `terminus` is only what the depot file calls the
+/// destination, any code the map's author chose (#5123).
+fn route_end(trip: &crate::schedule::PlannedTrip) -> &str {
+    let last = trip.stops.iter().rfind(|s| s.stops);
+    last.map(|s| s.name.trim())
+        .filter(|name| !name.is_empty())
+        .unwrap_or(trip.terminus.trim())
 }
 
 /// The kilometres driven this session (`Career::metres`), to a hundred metres.
@@ -1437,7 +1170,8 @@ mod governor_tests {
 
     #[test]
     fn cpu_stutters_do_not_reduce_picture_quality() {
-        assert!(render_scale_step(35.0, 0.1, None) > 0.0);
+        assert_eq!(render_scale_step(35.0, 0.1, None), 0.0);
+        assert!(render_scale_step(23.0, 0.35, None) < 0.0);
         assert!(render_scale_step(35.0, 0.6, None) < 0.0);
         assert!(render_scale_step(60.0, 0.6, None) > 0.0);
     }
@@ -1480,6 +1214,72 @@ mod info_tests {
     #[test]
     fn passenger_count_includes_the_bus_capacity() {
         assert_eq!(passenger_count(4, Some(65)), "4/65");
+    }
+
+    #[test]
+    fn the_route_ends_at_the_last_stop_served_not_at_the_depot_files_name() {
+        let stop = |name: &str, stops: bool| omsi_sim::timetable_run::PlannedStop {
+            object_id: 0,
+            name: name.into(),
+            arr: 0.0,
+            dep: 0.0,
+            position: None,
+            dir: Default::default(),
+            stops,
+            closed: None,
+        };
+        let mut trip = crate::schedule::PlannedTrip {
+            name: String::new(),
+            line: "100".into(),
+            terminus: "Arriva 100 Porto".into(),
+            departure: 0.0,
+            end: 0.0,
+            stops: vec![
+                stop("Market", true),
+                stop("Porto ", true),
+                stop("Depot", false),
+            ],
+        };
+        assert_eq!(super::route_end(&trip), "Porto");
+        trip.stops.clear();
+        assert_eq!(super::route_end(&trip), "Arriva 100 Porto");
+    }
+
+    #[test]
+    fn the_thin_bar_leaves_the_speed_to_the_navigator() {
+        let data = || super::InfoLineData {
+            time: "09:00".into(),
+            speed: Some("48 km/h".into()),
+            speed_limit: Some("50".into()),
+            stop_requested: true,
+            route: Some(("76".into(), "Central".into())),
+            next_stop: Some("Market".into()),
+            delay: Some("+2:14".into()),
+            distance: Some("12.3 km".into()),
+            temperatures: Some(("15 °C".into(), "20 °C".into())),
+            passengers: Some(("Passengers", "4/65".into())),
+            fuel: Some(0.8),
+            ..Default::default()
+        };
+        crate::with_test_language("ENG", || {
+            let labels = |navigator| {
+                let info = super::thin_info_bar(data(), navigator);
+                info.primary.iter().map(|i| i.label).collect::<Vec<_>>()
+            };
+            assert_eq!(labels(true), ["Route", "Time", "Stop requested", "Delay"]);
+            assert!(labels(false).contains(&"Speed limit"));
+            let info = super::thin_info_bar(data(), true);
+            let details: Vec<_> = info.secondary.iter().map(|i| i.value.as_str()).collect();
+            assert_eq!(
+                details,
+                [
+                    "4/65 passengers",
+                    "80 % fuel",
+                    "15 °C outside, 20 °C on board",
+                    "12.3 km",
+                ]
+            );
+        });
     }
 
     #[test]
@@ -1564,88 +1364,17 @@ mod info_tests {
             ["Time"]
         );
         assert!(bare.secondary.is_empty());
+
+        let depot = super::info_bar(super::InfoLineData {
+            route: Some((String::new(), "Depot".into())),
+            ..Default::default()
+        });
+        assert_eq!(depot.primary[0].badge, None);
     }
 }
 
 #[cfg(test)]
-mod vr_mirror_tests {
-    use super::{mirror_updates, vr_mirror_updates};
-
-    /// The window's mirrors: the same count every frame once the frame time has settled,
-    /// never two after a slow frame below one a frame, and the rate kept.
-    #[test]
-    fn window_mirrors_take_a_steady_count() {
-        for (fps, rate, want) in [
-            (140.0f32, 75.0f32, None),
-            (60.0, 75.0, Some(1)),
-            (30.0, 75.0, Some(2)),
-            (240.0, 75.0, None),
-        ] {
-            let (mut budget, mut avg) = (1.0, 0.0);
-            let mut total = 0;
-            for n in 0..(fps as usize * 4) {
-                // (frame times wobbling by a tenth)
-                let dt = (1.0 + if n % 3 == 0 { 0.1 } else { -0.05 }) / fps;
-                let k = mirror_updates(&mut budget, &mut avg, dt, rate, 40.0, 2);
-                assert!(k <= 1 || want == Some(2), "fps {fps}: {k}");
-                if let Some(w) = want.filter(|_| n > fps as usize) {
-                    assert_eq!(k, w, "fps {fps} frame {n}");
-                }
-                total += k;
-            }
-            let per_s = total as f32 / 4.0;
-            assert!(
-                per_s >= 40.0 && per_s <= rate.max(fps) + 1.0,
-                "fps {fps}: {per_s} a second"
-            );
-            if fps > rate {
-                assert!((per_s - rate).abs() < 2.0, "fps {fps}: {per_s} a second");
-            }
-        }
-        // a slow frame below one a frame: one mirror, not a burst
-        let (mut budget, mut avg) = (0.0, 1.0 / 140.0);
-        assert!(mirror_updates(&mut budget, &mut avg, 0.1, 75.0, 40.0, 2) <= 2);
-        assert_eq!(mirror_updates(&mut budget, &mut avg, 0.0, 0.0, 40.0, 2), 0);
-    }
-
-    #[test]
-    fn every_frame_updates_all_mirrors_even_at_low_game_fps() {
-        let mut budget = 0.75;
-        for dt in [1.0 / 90.0, 1.0 / 30.0, 0.5] {
-            assert_eq!(vr_mirror_updates(&mut budget, dt, -1.0, 8), 8);
-            assert_eq!(budget, 0.0);
-        }
-    }
-
-    #[test]
-    fn a_high_budget_is_not_limited_to_two_mirrors_per_frame() {
-        let mut budget = 0.0;
-        assert_eq!(vr_mirror_updates(&mut budget, 1.0 / 60.0, 240.0, 4), 4);
-        assert_eq!(vr_mirror_updates(&mut budget, 0.5, 360.0, 4), 4);
-        assert!(budget <= 0.5);
-    }
-
-    #[test]
-    fn fractional_credit_preserves_the_selected_total_rate() {
-        for fps in [30, 60, 90] {
-            let mut budget = 0.0;
-            let updates: usize = (0..fps * 10)
-                .map(|_| vr_mirror_updates(&mut budget, 1.0 / fps as f32, 16.0, 4))
-                .sum();
-            assert!((159..=160).contains(&updates), "fps={fps}: {updates}");
-        }
-    }
-
-    #[test]
-    fn off_and_no_mirrors_discard_old_credit() {
-        let mut budget = 2.5;
-        assert_eq!(vr_mirror_updates(&mut budget, 0.1, 0.0, 4), 0);
-        assert_eq!(budget, 0.0);
-        assert_eq!(vr_mirror_updates(&mut budget, 0.1, -1.0, 0), 0);
-        assert_eq!(vr_mirror_updates(&mut budget, 0.1, 360.0, 0), 0);
-        assert_eq!(budget, 0.0);
-    }
-}
+mod vr_mirror_tests;
 
 /// How long after a notch of the mouse wheel that zoomed the next one still counts as the same
 /// turn of the wheel (a turn sends its notches some 20-100 ms apart).

@@ -62,6 +62,10 @@ fn arriving_ai_uses_the_timetable_stop_not_a_neighbour() {
         speed: 0.0,
         entry_open: vec![true],
         exit_open: vec![true],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         interior: 0.0,
         air: CabinAir::default(),
@@ -322,6 +326,7 @@ fn test_stop(name: &str, alias: &str) -> PaxStop {
         lane: None,
         was_near: false,
         near: false,
+        out_of_reach: 0.0,
         clock_ms: 0.0,
         want: 0,
         factor: 1.0,
@@ -638,6 +643,7 @@ fn stop(alias: &str) -> PaxStop {
         lane: None,
         was_near: false,
         near: false,
+        out_of_reach: 0.0,
         clock_ms: 0.0,
         want: 0,
         factor: 1.0,
@@ -772,6 +778,22 @@ fn a_timetable_stop_can_be_requested_before_its_tile_loads() {
     assert!(passenger.wants_stop_at(target, DVec3::ZERO, true));
     humans.set_player_next_stop(None);
     assert!(humans.player_next_stop.is_none());
+}
+
+#[test]
+fn a_stop_missing_from_busstops_cfg_is_requested_before_its_tile_loads() {
+    let mut humans = PeopleSim::new(Path::new("/nonexistent"), 200);
+    humans.stop_names = Some(HashMap::from([(7, "Listed".to_string())]));
+    humans.set_player_next_stop(Some((42, "Next stop", Some(DVec3::Y * 17000.0))));
+    let target = humans.player_next_stop.as_ref().unwrap();
+    let mut passenger = Pax::new(1.1, 1.0);
+    passenger.dest = Some("42".into());
+    assert!(passenger.wants_stop_at(target, DVec3::ZERO, true));
+    passenger.dest = Some("43".into());
+    assert!(!passenger.wants_stop_at(target, DVec3::ZERO, true));
+    // an AI bus brings no name of its own
+    let listed = humans.request_stop(7, None, Some(DVec3::ZERO)).unwrap();
+    assert!(listed.is_named("Listed"));
 }
 
 #[test]
@@ -996,6 +1018,7 @@ fn the_people_waiting_keep_the_floor_of_their_place() {
             id: 1,
             ty: ty.clone(),
             variant: 0,
+            base_variant: 0,
             position: DVec3::ZERO,
             heading: 0.0,
             lheading: 0.0,
@@ -1018,6 +1041,7 @@ fn the_people_waiting_keep_the_floor_of_their_place() {
             why: "",
             puppet: None,
             remote: false,
+            carry: Default::default(),
         }
     };
     let floor = |h: &mut PeopleSim, task, spot| {
@@ -1066,6 +1090,7 @@ fn a_player_standing_at_a_stop_has_the_buses_stop() {
         id: 1,
         ty: ty.clone(),
         variant: 0,
+        base_variant: 0,
         position: at,
         heading: 0.0,
         lheading: 0.0,
@@ -1090,6 +1115,7 @@ fn a_player_standing_at_a_stop_has_the_buses_stop() {
             mode: PuppetMode::Avatar,
         }),
         remote: false,
+        carry: Default::default(),
     };
     let cases = [
         (DVec3::new(2.0, 12.0, 0.0), 0.0, Place::Ground, true),
@@ -1129,6 +1155,7 @@ fn at_the_terminus_nobody_boards_before_the_display_is_changed() {
         ],
         previous_terminus: Some("Scunthorpe Bus Station".into()),
         previous_end: None,
+        next_trip: None,
     });
     let takes = Takes::Duty {
         trip,
@@ -1165,6 +1192,7 @@ fn past_the_terminus_an_unchanged_sign_no_longer_keeps_people_off() {
         ],
         previous_terminus: Some("Scunthorpe Bus Station".into()),
         previous_end: None,
+        next_trip: None,
     });
     let waiting: HashSet<String> = ["Gainsborough".to_string()].into_iter().collect();
     // left the terminus: the duty is due at Ashby now
@@ -1219,6 +1247,7 @@ fn trip_after(previous: &str, terminus: &str) -> Arc<DutyTrip> {
         ],
         previous_terminus: Some(previous.into()),
         previous_end: Some((9, "Scunthorpe Arrivals".into())),
+        next_trip: None,
     })
 }
 

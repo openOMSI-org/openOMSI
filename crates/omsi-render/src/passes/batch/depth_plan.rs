@@ -10,6 +10,31 @@ pub(super) type PrepassPlan = (
     MaskedPrefill,
 );
 
+/// Rebase the independent depth lists after the colour and cab entries.
+pub(super) fn append_prepass(
+    list: &mut Vec<u32>,
+    plan: Option<PrepassPlan>,
+) -> (Vec<Batch>, Option<Vec<Batch>>, Vec<Batch>, MaskedPrefill) {
+    let Some((pre_list, mut pre_batches, mut pre_prefill, mut safe_batches, mut pre_masked)) = plan
+    else {
+        return Default::default();
+    };
+    let offset = list.len() as u32;
+    let masked_batches = pre_masked
+        .iter_mut()
+        .flat_map(|(p, c)| p.iter_mut().chain(c.iter_mut()));
+    for b in pre_batches
+        .iter_mut()
+        .chain(pre_prefill.iter_mut().flatten())
+        .chain(&mut safe_batches)
+        .chain(masked_batches)
+    {
+        b.instances = b.instances.start + offset..b.instances.end + offset;
+    }
+    list.extend(pre_list);
+    (pre_batches, pre_prefill, safe_batches, pre_masked)
+}
+
 pub(super) fn prepass_items(
     pool: Option<&rayon::ThreadPool>,
     scene: &Scene,

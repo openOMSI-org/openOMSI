@@ -7,8 +7,10 @@ description = "openOMSI's desktop launcher: a Tauri 2 window over omsi-launcher-
 publish = false
 
 # (a workspace of its own: the game's workspace leaves this folder out, see its `exclude`,
-# and a webview's dependencies stay out of the game's build)
+# and a webview's dependencies stay out of the game's build; the dedicated server's app,
+# `../server-app`, is built in it with the same Tauri, lock file and patches)
 [workspace]
+members = [".", "../server-app"]
 
 [[bin]]
 name = "openomsi-launcher-app"
@@ -26,6 +28,11 @@ omsi-launcher-core = { path = "../../crates/omsi-launcher-core" }
 omsi-launcher-api = { path = "../../crates/omsi-launcher-api" }
 omsi-cfg = { path = "../../crates/omsi-cfg" }
 omsi-platform = { path = "../../crates/omsi-platform" }
+
+[target.'cfg(windows)'.dependencies]
+# (the versions Tauri's own web view uses, see `src/webview2.rs`)
+webview2-com = "0.39"
+windows = "0.62"
 
 [profile.release]
 opt-level = "s"

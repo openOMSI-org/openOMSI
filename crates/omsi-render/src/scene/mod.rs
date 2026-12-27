@@ -7,6 +7,7 @@ pub(crate) mod depth_plane;
 mod instances;
 mod lod;
 pub(crate) mod overlay;
+pub use overlay::{LayerObject, ObjectFlats, ObjectLayer, object_layers};
 mod upload;
 pub(crate) use lod::object_screen_size;
 
@@ -24,6 +25,7 @@ pub(crate) struct InstanceBounds {
     pub(crate) centre: Vec3,
     pub(crate) radius: f32,
     pub(crate) scale: f32,
+    pub(crate) unmirrored: bool,
 }
 
 impl InstanceBounds {
@@ -33,12 +35,17 @@ impl InstanceBounds {
             centre: transform.transform_point3(mesh.bounds_center),
             radius: mesh.bounds_radius * scale,
             scale,
+            unmirrored: unmirrored(transform),
         }
     }
 }
 
 pub(crate) const CULL_BLOCK: usize = 128;
 pub(crate) const CULL_BLOCK_REBUILDS: usize = 8;
+
+pub(crate) fn unmirrored(transform: Mat4) -> bool {
+    glam::Mat3::from_mat4(transform).determinant() > 0.0
+}
 
 pub(crate) fn transform_scale(transform: Mat4) -> f32 {
     transform
@@ -192,6 +199,8 @@ pub struct Instance {
     pub(crate) slot_levels: Vec<u8>,
     pub(crate) slot_depth_floors: Vec<u8>,
     pub(crate) slot_depth_caps: Vec<overlay::DepthCaps>,
+    /// The step of the whole object over the ones it lies on (`object_layers`).
+    pub(crate) object_step: u8,
 }
 
 impl Instance {
@@ -322,6 +331,9 @@ pub struct Scene {
     /// A mesh slot was freed or taken by another mesh: its instances' bounds are redone once
     /// by a scan of the whole scene, without counting the slot as reshaped.
     pub(crate) bounds_rescan: bool,
+    /// Tight array for the frustum scan. Most instances fail it without a
+    /// read of the much larger Instance or the mesh it references.
+    pub(crate) view_spheres: Vec<(Vec3, f32)>,
     pub(crate) block_bounds: Vec<(DVec3, DVec3)>,
     pub(crate) block_dirty: Vec<bool>,
     pub(crate) block_cursor: usize,
@@ -339,6 +351,8 @@ pub struct Scene {
     pub(crate) grid_scratch: Vec<u32>,
     /// The cells with lamps in `grid_scratch`, and in `last_grid` (what the buffer holds).
     pub(crate) grid_filled: Vec<u32>,
+    /// The lights in the grid that show in the picture: where, how far they show, and the beam's level heading (zero: every way).
+    pub(crate) grid_lights: Vec<LampReach>,
     pub(crate) grid_sent: Vec<u32>,
     /// The lamps in each cell while a grid is made, and the cells to compare.
     pub(crate) grid_counts: Vec<u8>,
@@ -367,7 +381,8 @@ pub struct Scene {
     /// hold: materials made in one go with the same textures and values share them (a C2's
     /// 965 materials need about a tenth as many). Only for a frame, so that nothing keeps a
     /// freed or replaced texture alive.
-    pub(crate) bind_groups: HashMap<BindKey, (wgpu::BindGroup, wgpu::Buffer)>,
+    pub(crate) bind_groups: HashMap<BindKey, (wgpu::BindGroup, MaterialSlot)>,
+    pub(crate) next_material_slot: Option<(MaterialSlot, u64)>,
     /// The number of each material look seen so far, by its key's hash (see `Material::look`).
     pub(crate) looks: hashbrown::HashMap<u64, u32>,
     /// The PBR maps of a diffuse texture (register them before making its materials).

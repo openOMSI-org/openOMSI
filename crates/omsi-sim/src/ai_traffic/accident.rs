@@ -149,6 +149,16 @@ impl HazardWatch {
     }
 }
 
+/// A bus's hazard switch, as `HazardWatch::on` takes it. Its script tells OMSI of its hazards
+/// by both `AI_Blinker_L` and `AI_Blinker_R`, whatever it calls its own switch and lamps.
+pub fn hazard_switch(var: impl Fn(&str) -> Option<f32>) -> Option<f32> {
+    let told = |n: &str| var(n).is_some_and(|v| v > 0.5);
+    if told("AI_Blinker_L") && told("AI_Blinker_R") {
+        return Some(1.0);
+    }
+    var("lights_sw_warnblinker")
+}
+
 /// OMSI 2 (manual 2.11): the police are called with the bus standing and its hazard lights on.
 pub fn police_may_be_called(
     hazard_switch: Option<f32>,
@@ -286,7 +296,7 @@ impl TrafficSim {
         })
     }
 
-    /// How many vehicles go back onto their route (a client asks the host for it).
+    /// The police are called: how many vehicles they see to (a client asks the host for it).
     pub fn clear_accidents(&mut self) -> usize {
         if self.mirror {
             let host = &mut self.accident.host;
@@ -297,30 +307,28 @@ impl TrafficSim {
             host.police = Some(Outgoing::new(host.next));
             return 1;
         }
-        self.clear_accidents_by(LOCAL)
-    }
-
-    pub fn clear_accidents_by(&mut self, player: u32) -> usize {
-        self.clear_accidents_before(player, u32::MAX)
+        self.clear_accidents_before(LOCAL, u32::MAX)
     }
 
     /// The accidents of `player`'s hits numbered before `seq`.
     fn clear_accidents_before(&mut self, player: u32, seq: u32) -> usize {
-        let mut n = 0;
-        for c in self.cars.iter_mut().filter(|c| c.body.is_loose()) {
-            if self
-                .accident
-                .by_car
-                .get(&c.id)
-                .is_some_and(|b| b.0 == player && b.1 < seq)
-            {
-                self.accident.by_car.remove(&c.id);
-                c.body.set_loose(false);
-                c.state.blinker = 0;
-                n += 1;
-            }
-        }
+        let cars = self.take_accidents_before(player, seq);
+        let n = cars.len();
+        self.call_police(cars, player == LOCAL);
         n
+    }
+
+    fn take_accidents_before(&mut self, player: u32, seq: u32) -> Vec<u64> {
+        let by_car = &mut self.accident.by_car;
+        let cars: Vec<u64> = (self.cars.iter())
+            .filter(|c| c.body.is_loose())
+            .map(|c| c.id)
+            .filter(|id| by_car.get(id).is_some_and(|b| b.0 == player && b.1 < seq))
+            .collect();
+        for id in &cars {
+            by_car.remove(id);
+        }
+        cars
     }
 
     pub fn take_fled(&mut self) -> u32 {
@@ -341,6 +349,7 @@ impl TrafficSim {
     pub fn leave_scene(&mut self, i: usize) -> AiCar {
         let id = self.cars[i].id;
         match self.accident.by_car.remove(&id).map_or(LOCAL, |b| b.0) {
+            _ if self.police.attends(id) => {}
             LOCAL => self.accident.fled += 1,
             player => self.accident.clients.entry(player).or_default().fled += 1,
         }
@@ -358,7 +367,8 @@ impl TrafficSim {
     /// onto their route), and whoever is given its id next starts afresh: none of its hits
     /// or calls is taken for one already carried out.
     fn accident_player_left(&mut self, player: u32) {
-        self.clear_accidents_by(player);
+        let cars = self.take_accidents_before(player, u32::MAX);
+        self.let_go(&cars);
         self.accident.by_car.retain(|_, b| b.0 != player);
         self.accident.clients.remove(&player);
     }

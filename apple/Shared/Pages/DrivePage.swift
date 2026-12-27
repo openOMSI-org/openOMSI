@@ -432,7 +432,7 @@ struct TripsTable: View {
             .overlay(alignment: .leading) { if on { Rectangle().fill(Theme.accent).frame(width: 3) } }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 
@@ -550,9 +550,12 @@ struct TimeCard: View {
             HStack(alignment: .top, spacing: 12) {
                 Field("Start time", help: realTime ? String(localized: "Follows the clock (Settings)") : nil) {
                     InputField(prompt: "09:00", text: $time, mono: true) { commitTime() }
-                        .disabled(realTime)
                         .onAppear { time = c.hhmm }
                         .onChange(of: c.time) { _, _ in time = store.choice.hhmm }
+                        .padTarget(PadActions(adjust: { sign, held in
+                            store.act("time", ["minutes": (c.time + Int(sign) * (held ? 30 : 5) + 1440) % 1440])
+                        }))
+                        .disabled(realTime)
                 }
                 Field("Date", help: realDate ? String(localized: "Today (Settings)") : nil) {
                     HStack(spacing: 6) {
@@ -763,14 +766,14 @@ struct Summary: View {
                 if running > 0 {
                     HStack(spacing: 4) {
                         Text(tr("{n} game(s) running", ["n": "\(running)"]) + " -").foregroundStyle(Theme.muted)
-                        Button("Show") { store.page = .games; store.phoneTab = "more"; store.phoneMore = .games }.buttonStyle(.plain).foregroundStyle(Theme.accent)
+                        Button("Show") { store.page = .games; store.phoneTab = "more"; store.phoneMore = .games }.buttonStyle(.padPlain).foregroundStyle(Theme.accent)
                     }
                     .font(.inter(12.5))
                     .frame(maxWidth: .infinity)
                 }
                 if !store.snapshot.cmdline.isEmpty {
                     Button(showArgs ? "Hide the command line" : "Show the command line") { showArgs.toggle() }
-                        .buttonStyle(.plain).font(.inter(12.5)).foregroundStyle(Theme.muted)
+                        .buttonStyle(.padPlain).font(.inter(12.5)).foregroundStyle(Theme.muted)
                     if showArgs { LogBlock(text: store.snapshot.cmdline) }
                 }
             }
@@ -808,6 +811,7 @@ struct StartButton: View {
                   systemImage: "play.fill")
         }
         .buttonStyle(.launcher(.primary, big: big, wide: true))
+        .padTarget(PadActions(start: { store.start() }))
         .disabled(!ready || store.snapshot.in_game || store.starting)
         .keyboardShortcut(.defaultAction)
     }
@@ -919,7 +923,7 @@ struct MapPicker: View {
                                 .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.padPlain)
                         }
                     }
                     .padding(.horizontal, 20)

@@ -313,6 +313,7 @@ impl CustomWeather {
             decorative_clouds: false,
             // (a weather set by hand has no thunderstorm of its own to name)
             storm: None,
+            own: false,
         }
     }
 }

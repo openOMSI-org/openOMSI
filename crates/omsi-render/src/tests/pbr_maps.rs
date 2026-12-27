@@ -14,6 +14,100 @@ fn a_normal_map_tilts_the_surface_the_way_its_channels_say() {
     }
 }
 
+/// Most scenery carries its 3D exporter's default specular (0.5, power 96). It must not make
+/// a wall glossy: `matt` draws it as a slot with no specular, the vehicles keep theirs.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn scenery_with_the_exporters_specular_is_matt() {
+    let _neutral = crate::lighting::neutral_for_tests();
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut renderer = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa: 1,
+            ssao: false,
+            shadow_size: 1024,
+            fxaa: false,
+            render_scale: 1.0,
+            ..Default::default()
+        },
+    ))
+    .expect("test renderer");
+    renderer.instant_exposure = true;
+    let mut scene = renderer.new_scene();
+    let mesh = renderer.add_mesh(
+        &mut scene,
+        &MeshData {
+            positions: vec![
+                Vec3::new(-20.0, 20.0, 0.0),
+                Vec3::new(20.0, 20.0, 0.0),
+                Vec3::new(20.0, -20.0, 0.0),
+                Vec3::new(-20.0, -20.0, 0.0),
+            ],
+            normals: vec![Vec3::Z; 4],
+            uvs: vec![glam::Vec2::ZERO; 4],
+            ranges: vec![(0, 6, 0)],
+            indices: vec![0, 1, 2, 0, 2, 3],
+            one_sided: false,
+        },
+    );
+    let mut lit = |specular: [f32; 4], matt: bool| -> f32 {
+        let m = renderer.add_material_extra(
+            &mut scene,
+            None,
+            AlphaMode::Opaque,
+            [0.3, 0.3, 0.3, 1.0],
+            false,
+            None,
+            None,
+            None,
+            None,
+            [0.0; 3],
+            MaterialExtra {
+                specular,
+                matt,
+                ..Default::default()
+            },
+        );
+        let i = renderer.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![m]);
+        let lighting = Lighting {
+            enhanced: true,
+            shadows: false,
+            sun_dir: Vec3::new(0.0, 1.0, 1.0).normalize(),
+            sun_intensity: 1.0,
+            fog_density: 0.0,
+            ..Default::default()
+        };
+        // (looking north and down at 45 degrees, into the sun's glint)
+        let camera = Camera {
+            position: DVec3::new(0.0, -5.0, 5.0),
+            yaw: 0.0,
+            pitch: -45.0,
+            roll: 0.0,
+            fov_deg: 60.0,
+            near: 0.1,
+            far: 200.0,
+        };
+        let rgba = renderer
+            .render_to_image(&mut scene, 32, 32, &camera, &lighting)
+            .unwrap();
+        renderer.remove_instance(&mut scene, i);
+        let k = (16 * 32 + 16) * 4;
+        (rgba[k] as f32 + rgba[k + 1] as f32 + rgba[k + 2] as f32) / 3.0
+    };
+    let exporter = [0.5, 0.5, 0.5, 96.0];
+    let (plain, scenery, vehicle) = (
+        lit([0.0; 4], false),
+        lit(exporter, true),
+        lit(exporter, false),
+    );
+    println!("no specular {plain}, scenery {scenery}, vehicle {vehicle}");
+    assert!((scenery - plain).abs() <= 1.0, "{scenery} against {plain}");
+    assert!(vehicle > plain + 10.0, "{vehicle} against {plain}");
+}
+
 fn normal_map_tilts(enhanced: bool, classic: bool) {
     let mode = format!("enhanced {enhanced}, classic {classic}");
     let _neutral = crate::lighting::neutral_for_tests();

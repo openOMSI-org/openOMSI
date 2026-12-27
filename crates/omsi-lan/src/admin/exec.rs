@@ -8,7 +8,7 @@
 
 use super::{
     Action, Admin, Done as SessionDone, LOCAL_ADMIN, ServerAdmin, ServerRules, WeatherAction, Whom,
-    act_on_session, beside,
+    act_on_session, beside, duty_arg,
 };
 use omsi_admin::{
     Actor, Hub, Job, Op, Origin, Outcome, Perm, Player, PlayerState, Role, Snapshot, Target,
@@ -64,6 +64,9 @@ pub fn perm_of(a: &Action) -> Perm {
         | Action::Unban(_) => Perm::World,
         // (moving other players' buses - admins' too - is the admin's)
         Action::Bring(_) | Action::BringAll => Perm::World,
+        Action::Duty { .. } | Action::DutyOff(_) | Action::Say(_) | Action::Tell { .. } => {
+            Perm::Dispatch
+        }
         _ => Perm::Moderate,
     }
 }
@@ -98,6 +101,17 @@ pub fn action_of(op: &Op) -> Action {
             id: target.id,
             text: text.clone(),
         },
+        Op::Duty {
+            target,
+            line,
+            tour,
+            trip,
+            stop,
+        } => Action::Duty {
+            id: target.id,
+            arg: duty_arg(line, tour, *trip, *stop),
+        },
+        Op::DutyOff(target) => Action::DutyOff(target.id),
         Op::Clock(s) => Action::Clock(*s),
         Op::Shift(s) => Action::Time(*s),
         Op::Speed(f) => Action::Speed(*f),
@@ -162,6 +176,7 @@ pub fn players(lan: &LanSession, adm: &ServerAdmin) -> Vec<Player> {
                 tour: q.tour.clone(),
                 aboard: q.walker.and_then(|w| w.aboard).map(|a| a.owner),
                 online_secs: p.joined.elapsed().as_secs(),
+                voice_muted: lan.voice_muted(q.id),
                 admin: adm.admins.get(&q.id).copied(),
             }
         })
@@ -189,6 +204,13 @@ pub fn publish(
 
 /// How the records name a player's game.
 pub(super) fn actor_of(lan: &LanSession, from: u32, role: Role) -> Actor {
+    if from == super::CONSOLE_ADMIN {
+        return Actor {
+            label: "server console".into(),
+            role,
+            origin: Origin::Local,
+        };
+    }
     if from == LOCAL_ADMIN {
         return Actor {
             label: "local tool (POST /admin)".into(),
@@ -490,6 +512,12 @@ pub fn exec(
                 "there is no bus of {name} to go to"
             ))),
         },
+        // (a longer command is cut on its way: another tour, trip or stop)
+        Action::Duty { arg, .. } if arg.chars().count() + "duty ".len() > omsi_net::MAX_CHAT => {
+            Done(Outcome::rejected(
+                "the names of the line and tour are too long",
+            ))
+        }
         Action::Duty { .. }
         | Action::DutyOff(_)
         | Action::Service { .. }
@@ -606,7 +634,8 @@ mod tests {
             }),
             Perm::Moderate
         );
-        assert_eq!(perm_of(&Action::Say("x".into())), Perm::Moderate);
+        assert_eq!(perm_of(&Action::Say("x".into())), Perm::Dispatch);
+        assert_eq!(perm_of(&Action::DutyOff(2)), Perm::Dispatch);
         assert_eq!(perm_of(&Action::Clock(0.0)), Perm::World);
         assert_eq!(perm_of(&Action::Weather(WeatherAction::Next)), Perm::World);
         assert_eq!(perm_of(&Action::PassengerDensity(1.0)), Perm::World);
@@ -629,6 +658,20 @@ mod tests {
                 reason: None
             }),
             Action::parse("ban 3").unwrap()
+        );
+        assert_eq!(
+            action_of(&Op::Duty {
+                target: t,
+                line: "12".into(),
+                tour: "ZOB 1".into(),
+                trip: 2,
+                stop: 7
+            }),
+            Action::parse("duty 3 12 ZOB%201 2 7").unwrap()
+        );
+        assert_eq!(
+            action_of(&Op::DutyOff(t)),
+            Action::parse("duty-off 3").unwrap()
         );
         assert_eq!(
             action_of(&Op::Clock(30600.0)),

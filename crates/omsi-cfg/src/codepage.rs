@@ -412,6 +412,20 @@ mod tests {
         encoding_rs::WINDOWS_1252.encode(s).0.into_owned()
     }
 
+    /// `.openomsi-root`: UTF-8, or the Windows code page of an installer up to 0.3.63.
+    #[test]
+    fn a_noted_folder_is_read_in_either_encoding() {
+        let (ru, fr) = ("D:\\Игры\\OMSI 2", "D:\\Jeux vidéo\\OMSI 2");
+        for (bytes, path) in [
+            (ru.as_bytes().to_vec(), ru),
+            (cp1251(ru), ru),
+            (fr.as_bytes().to_vec(), fr),
+            (cp1252(fr), fr),
+        ] {
+            assert_eq!(crate::decode_text(&bytes), path);
+        }
+    }
+
     #[test]
     fn detects_the_code_page() {
         // Test the heuristic independently of this machine's ANSI code page.

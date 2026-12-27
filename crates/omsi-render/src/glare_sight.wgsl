@@ -67,12 +67,9 @@ fn fs_sight(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     if (clip.w <= 0.0) {
         return vec4<f32>(0.0);
     }
-    let ndc = clip.xy / clip.w;
-    // (off the screen: nothing the prepass knows of stands in front of it; the glare that
-    // reaches into the picture from a lamp just outside it stays)
-    if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) {
-        return vec4<f32>(1.0);
-    }
+    // (off the screen: tested at the nearest pixel of the picture's edge, so that the glare
+    // reaching in does not jump as the lamp crosses it)
+    let ndc = clamp(clip.xy / clip.w, vec2<f32>(-1.0), vec2<f32>(1.0));
     let size = vec2<i32>(textureDimensions(t_depth));
     let px = vec2<i32>(vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5) * vec2<f32>(size));
     let lamp_dist = length(c.pos - u.eye.xyz);
