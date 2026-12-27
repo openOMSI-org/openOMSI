@@ -447,7 +447,7 @@ impl WindowWipers {
         let now = vehicle.host.clock.run_time;
         let dt = (now - self.time).max(0.0) as f32;
         self.time = now;
-        let liquid = vehicle.host.precip_type != 2.0 || vehicle.host.temperature > 0.0;
+        let liquid = !vehicle.glass_holds_snow();
         if self.films.is_empty() {
             return;
         }

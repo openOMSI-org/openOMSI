@@ -361,6 +361,26 @@ mod tests {
     }
 
     #[test]
+    fn snow_stays_snow_on_the_glass_when_it_stops_falling() {
+        let mut host = crate::VehicleHost::new(Default::default());
+        host.precip_type = 2.0;
+        host.precip_rate = 1.0;
+        host.temperature = -3.0;
+        let ty = crate::vehicle::tests::coupling_test_type(None);
+        let mut v = crate::VehicleInstance::new(ty, host);
+        assert!(v.glass_holds_snow());
+        v.host.precip_type = 0.0;
+        assert!(!v.glass_holds_snow(), "a clean bus in a dry frost");
+        v.road_dirt.snow = 1.0;
+        assert!(v.glass_holds_snow());
+        v.host.precip_type = 1.0;
+        assert!(!v.glass_holds_snow(), "rain");
+        v.host.precip_type = 0.0;
+        v.host.temperature = 2.0;
+        assert!(!v.glass_holds_snow(), "thaw");
+    }
+
+    #[test]
     fn winter_roads_lay_slush_fields_mud() {
         let winter = drive(
             30.0,

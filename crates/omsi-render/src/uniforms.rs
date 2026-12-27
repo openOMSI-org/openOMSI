@@ -81,7 +81,7 @@ pub(crate) struct CameraUniform {
     pub(crate) lod: [f32; 4],
     /// x frost on the player's bus's panes (0..1), y how far its defroster has cleared the
     /// windscreen (0..1); drawn on the same metric pane frame as the rain drops; z 1 while
-    /// what falls is frozen (the rain films show no water then).
+    /// snow falls or lies on them (the rain films show no water then).
     pub(crate) glass: [f32; 4],
     /// The classic picture's headlight, Omsi.exe's one Direct3D spot light (the player's
     /// `[spotlight]`, see the scene shader's `classic_spot`): [0] xyz where its light leaves

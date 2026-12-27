@@ -64,6 +64,14 @@ impl VehicleInstance {
         }
     }
 
+    /// Whether what lies on the glass is snow, not water: it snows in a frost, or it has stopped
+    /// and the snow is still there.
+    pub fn glass_holds_snow(&self) -> bool {
+        self.host.temperature <= 0.0
+            && (self.host.precip_type as i32 == 2
+                || (self.host.falling_precip() <= 0.0 && self.road_dirt.snow > 0.01))
+    }
+
     /// How many times as fast as any this body gathers its road dirt (its
     /// `[procedural_dirt_rate]`, none with `[procedural_dirt_off]`, `OMSI_ROAD_DIRT_RATE`).
     pub(super) fn road_dirt_rate(&self) -> f32 {
