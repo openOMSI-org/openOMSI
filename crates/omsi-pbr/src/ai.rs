@@ -140,14 +140,15 @@ impl Planes {
     }
 }
 
-/// The models folder: `given`, else `pbr-models` beside the game, else in its content folder.
+/// The models folder: `given`, else `pbr-models` beside the game or in its content folder (a
+/// player's own), else the game's folder (the models a release brings).
 pub(crate) fn models_dir(given: Option<&Path>) -> Option<PathBuf> {
     if let Some(g) = given {
         return Some(g.to_path_buf());
     }
-    let beside = std::env::current_exe().ok()?.parent()?.join("pbr-models");
+    let game = std::env::current_exe().ok()?.parent()?.to_path_buf();
     let content = omsi_cfg::content_dir().map(|c| c.join("pbr-models"));
-    [Some(beside), content]
+    [Some(game.join("pbr-models")), content, Some(game)]
         .into_iter()
         .flatten()
         .find(|d| d.join(NORMAL).is_file())

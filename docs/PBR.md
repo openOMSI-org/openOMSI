@@ -205,18 +205,22 @@ never changed. A cancelled run keeps what it made, and making the maps again goe
 The maps are derived from the authors' textures: do not pass them on without their permission.
 
 The AI maps and the sharper textures come from Kim2091's PBRify models (CC0, made for NVIDIA's
-RTX Remix), run with ONNX Runtime on the graphics card (DirectML on Windows). They are read from
-a `pbr-models` folder beside the game or in its content folder:
+RTX Remix), run with ONNX Runtime on the graphics card (DirectML on Windows). The Windows x64
+release brings the quick ones and ONNX Runtime beside the game and uses Windows' own DirectML.
+Elsewhere, or for other models, they are read from a `pbr-models` folder beside the game or in its
+content folder, which goes before the release's (put every file wanted in it):
 
 | File | What it is |
 | --- | --- |
 | `1x-PBRify_NormalV3.onnx`, `1x-PBRify_RoughnessV2.onnx` | the normal and roughness models |
 | `1x-PBRify_Height.onnx` | the height model (optional: without it no height maps) |
-| `4x-PBRify-UpscalerV4.onnx` | the fine upscaler (a DAT2 transformer, exported at a 128 px tile: some twenty times slower, cleaner; only with `--pbr-fine`) |
+| `4x-PBRify-UpscalerV4.onnx` | the fine upscaler (a DAT2 transformer, exported at a 128 px tile: some twenty times slower, cleaner; only with `--pbr-fine`; in no release) |
 | `4x-PBRify_UpscalerSPAN_Neutral.onnx` | the quick upscaler, the default (without it the textures stay as they are) |
-| `onnxruntime.dll`, `DirectML.dll` | ONNX Runtime (`libonnxruntime.so` / `.dylib` elsewhere, on the processor) |
+| `onnxruntime.dll` | ONNX Runtime (its DirectML build; a `DirectML.dll` beside it is used before Windows' own; `libonnxruntime.so` / `.dylib` elsewhere, on the processor) |
 
-Without the folder the maps are made the simple way: relief from the texture's brightness and a
+The author publishes the models for PyTorch; `scripts/pbr-models.py` converts them.
+
+Without the models the maps are made the simple way: relief from the texture's brightness and a
 roughness by its surface, no sharper textures. The same runs from the command line:
 
 | Option | What it does |
@@ -225,7 +229,7 @@ roughness by its surface, no sharper textures. The same runs from the command li
 | `--pbr-texture-size <px>` | the largest side of a texture made |
 | `--pbr-upscale <n>` | how many times larger a texture is made (default 4 for roads, paths and vehicles, 2 for a map's other objects; 0: not at all) |
 | `--pbr-redo` | make every map again (only in a folder an earlier run made) |
-| `--pbr-fine` | the fine upscaler instead of the quick one (the card's **Sharper textures: Best**) |
+| `--pbr-fine` | the fine upscaler instead of the quick one (the card's **Sharper textures: Best**, shown when the model is there) |
 | `--pbr-classic` | the simple way, without the models |
 | `--pbr-models <folder>` | the models from another folder |
 | `--pbr-to <folder>` | write somewhere else than `Mods/PBR - <name>` |

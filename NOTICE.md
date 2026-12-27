@@ -21,6 +21,8 @@ See [CONTRIBUTORS.md](CONTRIBUTORS.md) for community recognition and [dependency
 | AMD FSR 1 WGSL ports | [wgpu MIT notice](crates/omsi-render/src/fsr1-LICENSE.txt) |
 | AMD FidelityFX integration | [Source notices](crates/omsi-render/src/temporal/fidelityfx.rs), [frame generation](crates/omsi-render/src/temporal/framegen.rs), [SDK decision record](docs/UPSCALER_THIRD_PARTY_LICENSING.md) |
 | NVIDIA Streamline integration | [Source notice](crates/omsi-render/src/temporal/streamline.rs), [frame generation](crates/omsi-render/src/temporal/dlssg.rs), [runtime scope](docs/NVIDIA_DLL_LICENSE_SCOPE.md) |
+| PBRify models of the PBR map generator, by Kim2091 (Windows x64 release) | [CC0-1.0](https://github.com/Kim2091/PBRify_Remix/blob/main/LICENSE), converted by [pbr-models.py](scripts/pbr-models.py); `LICENSE-PBRify.txt` in the release |
+| ONNX Runtime (Windows x64 release) | [MIT](https://github.com/microsoft/onnxruntime/blob/main/LICENSE); `LICENSE-ONNXRuntime.txt` and `THIRD-PARTY-ONNXRuntime.txt` in the release |
 | Inter fonts | [Game](assets/fonts/Inter-LICENSE.txt), [Apple](apple/Resources/Fonts/Inter-LICENSE.txt), [launcher](launcher/ui/fonts/Inter-LICENSE.txt), [website](https://github.com/openOMSI-org/openOMSI-Website/blob/main/static/fonts/Inter-LICENSE.txt) |
 | Head filters for headphones | Derived from the [SADIE II database](https://www.york.ac.uk/sadie-project/database.html), subject D1, copyright University of York; [Apache-2.0 license](crates/omsi-audio/data/hrtf-LICENSE.txt); changed by [build_table.py](tools/hrtf/build_table.py) |
 | Google Material Symbols | [Apache-2.0 notice](assets/icons/material/LICENSE.txt) |

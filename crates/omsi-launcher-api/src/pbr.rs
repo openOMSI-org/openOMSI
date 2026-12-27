@@ -21,6 +21,8 @@ type Answer = Result<Value, String>;
 const README: &str = "openomsi-pbr.txt";
 /// A model the AI maps need (`omsi_pbr::ai::NORMAL`): the folder has the models when it has this.
 const MODEL: &str = "1x-PBRify_NormalV3.onnx";
+/// The slow, finer upscaler, which no release brings.
+const FINE: &str = "4x-PBRify-UpscalerV4.onnx";
 
 struct Job {
     /// map, vehicle
@@ -63,11 +65,15 @@ fn mods_dir() -> Option<PathBuf> {
     core::content_dir().map(|c| c.join("Mods"))
 }
 
-/// The models folder the game would take: `pbr-models` beside it, else in its content folder.
+/// The models folder the game would take (`ai::models_dir` of omsi-pbr): `pbr-models` beside
+/// it or in its content folder, else its own folder.
 fn models_dir() -> Option<PathBuf> {
-    let beside = core::game_binary().and_then(|g| g.parent().map(|d| d.join("pbr-models")));
+    let game = core::game_binary().and_then(|g| g.parent().map(Path::to_path_buf));
     let content = core::content_dir().map(|c| c.join("pbr-models"));
-    [beside, content].into_iter().flatten().find(|d| d.join(MODEL).is_file())
+    [game.as_ref().map(|d| d.join("pbr-models")), content, game]
+        .into_iter()
+        .flatten()
+        .find(|d| d.join(MODEL).is_file())
 }
 
 /// Bytes and files under `dir`.
@@ -132,6 +138,7 @@ fn status() -> Answer {
     });
     Ok(json!({
         "models": models_dir(),
+        "fine": models_dir().is_some_and(|d| d.join(FINE).is_file()),
         "game": core::game_binary().is_some(),
         "job": job,
         "folders": folders(),

@@ -52,7 +52,7 @@ export function PbrCard() {
   };
   const options = kind === 'map' ? (s.maps || []).map((m) => [m.file, m.friendly || m.name || last(m.file.replace(/\/global\.cfg$/i, ''))]).sort((a, b) => a[1].localeCompare(b[1])) : busFolders(s.vehicles);
   const chosen = target[kind];
-  const make = () => act('pbr_make', { kind, target: chosen, size: size ? Number(size) : null, fine: quality === 'best' });
+  const make = () => act('pbr_make', { kind, target: chosen, size: size ? Number(size) : null, fine: !!st?.fine && quality === 'best' });
   const remove = async (f) => {
     const ok = await ask({ title: 'Delete these PBR maps?', text: [t('{name} ({size}) is deleted; the textures go back to how they were at the next start of the game.', { name: f.name, size: bytes(f.bytes) })], yes: 'Delete', danger: true });
     if (ok) act('pbr_remove', { name: f.name });
@@ -63,17 +63,17 @@ export function PbrCard() {
     ${confirm}
     <div class="stack">
       <p class="muted small" style="margin:0">${t('Makes relief (normal) and roughness maps for the textures of a map or a bus, and sharper textures up to four times the size, on this computer. They go into a mod folder of their own and are used from the next start of the game. Buses get no relief, only their sharper textures and roughness.')}</p>
-      ${st && !st.models && html`<${Notice} kind="warn">${t('The PBRify models are not here (a pbr-models folder beside the game or in its content folder): the maps are made the simple way, without AI and without sharper textures.')}</${Notice}>`}
+      ${st && !st.models && html`<${Notice} kind="warn">${t('The PBRify models are not here (they come with openOMSI for Windows x64; elsewhere, a pbr-models folder beside the game): the maps are made the simple way, without AI and without sharper textures.')}</${Notice}>`}
       <${Segmented} full value=${kind} options=${[['map', 'Map'], ['vehicle', 'Bus']]} onChange=${setKind} />
       <${Select} raw value=${chosen} options=${options} placeholder=${kind === 'map' ? 'Choose a map' : 'Choose a bus'} disabled=${running} onChange=${(v) => setTarget({ ...target, [kind]: v })} />
       <div class="field"><span class="label">${t('Largest texture')}</span>
         <${Select} value=${size} options=${SIZES} disabled=${running} onChange=${setSize} />
         <span class="muted small">${t('Automatic: 4096 px for a bus and for roads and paths, 2048 px for buildings and objects. A large map at 4096 px can take 5 GB and more on the disk and in the graphics card.')}</span>
       </div>
-      <div class="field"><span class="label">${t('Sharper textures')}</span>
+      ${st?.fine && html`<div class="field"><span class="label">${t('Sharper textures')}</span>
         <${Segmented} full value=${quality} options=${[['fast', 'Fast'], ['best', 'Best']]} onChange=${setQuality} />
         <span class="muted small">${t('Best: truer stone, brick and window frames, but slow - a large map takes a few hours on the graphics card. Fast: about twenty times quicker, with blotchier walls.')}</span>
-      </div>
+      </div>`}
       ${running
         ? html`<div class="grid-2"><${Button} kind="primary" disabled label="Making maps..." /><${Button} icon="x" label="Cancel" disabled=${busy} onClick=${() => act('pbr_cancel')} /></div>`
         : html`<${Button} kind="primary" icon="star" label="Make PBR maps" disabled=${busy || !st || !chosen || st.game === false} onClick=${make} />`}
