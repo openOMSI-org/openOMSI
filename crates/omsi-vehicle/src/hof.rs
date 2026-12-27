@@ -473,6 +473,18 @@ pub fn depot_files(dir: &Path) -> Vec<PathBuf> {
     local
 }
 
+/// The first depot file of `dir` that loads (one unreadable file must not leave the bus
+/// without the displays and the stops of the rest), for a bus on a map that names none it has.
+/// Not openOMSI's own, the test track's in the shared `HOFs/` of every installation: it is
+/// only for a map that names it, and gave a bus without a depot the test track's signs on
+/// every other map.
+pub fn first_depot(dir: &Path) -> Option<Hof> {
+    depot_files(dir)
+        .iter()
+        .filter(|p| !omsi_cfg::builtin::is_ours(p))
+        .find_map(|p| Hof::load(p).ok())
+}
+
 /// The depot file of `dir` called `name`: by its file name (without `.hof`) or its `[name]`.
 pub fn depot_in(dir: &Path, name: &str) -> Option<Hof> {
     let name = name.trim();
