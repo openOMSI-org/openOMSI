@@ -634,6 +634,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
   that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
   box is now cut down to the bodywork for collisions, for the traffic and for your own bus.
+- **The same for objects, parked buses and other players**: bus stop signs, posts and buildings whose
+  collision box is bigger than what you see are now met where they stand, on some signs 20 cm
+  closer. Buses placed on the map and the buses of other players use their bodywork too, and an
+  articulated one is no longer a straight box while it bends.
 - **A file added while the game runs is found at once**: if the game was reading the same folder at that
   moment, it could keep the old list and miss the new file, such as a weather you had just saved, until
   the next change or start.
