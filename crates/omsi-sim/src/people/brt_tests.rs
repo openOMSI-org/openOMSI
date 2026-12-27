@@ -726,6 +726,7 @@ fn people_signal_at_request_stops_only_when_so_set() {
             stops: vec![(42, "Platform".into(), true)],
             previous_terminus: None,
             previous_end: None,
+            next_trip: None,
         }),
         0,
         false,

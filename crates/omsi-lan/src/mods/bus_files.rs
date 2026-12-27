@@ -257,6 +257,13 @@ fn add_textures(root: &Path, ty: &VehicleType, scheme: Option<usize>, out: &mut 
     let subst = match scheme {
         Some(i) => {
             let (m, d) = ty.scheme_substitutions(i, omsi_texture::find_texture);
+            for s in ty.paint_schemes.get(i) {
+                for (_, file) in &s.textures {
+                    for p in omsi_texture::paint_sources(file, &[&s.dir]) {
+                        add(out, p);
+                    }
+                }
+            }
             if let Some(d) = d {
                 // the scheme's own description (`.cti`): which of them it is
                 for (name, is_dir) in list_dir(&d).unwrap_or_default() {
@@ -668,6 +675,39 @@ mod tests {
             Some("Vehicles/B/b.bus")
         );
         assert_eq!(relative(&root, Path::new("/elsewhere/x.dds")), None);
+    }
+
+    #[test]
+    fn a_paint_goes_with_the_texture_it_is_laid_over() {
+        let d = temp("paint");
+        let bus = d.join("Vehicles/B");
+        std::fs::create_dir_all(bus.join("Texture/Ads")).unwrap();
+        std::fs::write(bus.join("b.bus"), "[model]\nmodel.cfg\n").unwrap();
+        std::fs::write(bus.join("model.cfg"), "").unwrap();
+        let picture = image::RgbaImage::from_pixel(4, 4, image::Rgba([200, 200, 200, 128]));
+        for f in ["Texture/body.png", "Texture/Ads/body.png.paint.png"] {
+            picture.save(bus.join(f)).unwrap();
+        }
+        let mut ty = VehicleType::load(&d, &bus.join("b.bus")).unwrap();
+        ty.paint_schemes = vec![omsi_sim::vehicle::PaintScheme {
+            name: "ours".into(),
+            dir: bus.join("Texture/Ads"),
+            textures: vec![("body".into(), "body.png.paint.png".into())],
+            set_vars: Vec::new(),
+        }];
+        let sent: Vec<String> = of_type(&d, &ty, Some(0), None)
+            .iter()
+            .filter_map(|p| relative(&d, p))
+            .filter(|p| p.ends_with(".png"))
+            .collect();
+        assert_eq!(
+            sent,
+            [
+                "Vehicles/B/Texture/Ads/body.png.paint.png",
+                "Vehicles/B/Texture/body.png"
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// A stock bus of an OMSI 2 installation (`OMSI_ROOT`), when there is one: its files
