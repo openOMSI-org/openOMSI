@@ -25,6 +25,7 @@ struct LauncherRoot: View {
         .tint(Theme.accent)
         .overlay { Dialogs().environment(\.padLevel, 3) }
         .modifier(AutoSetupFirstTime())
+        .modifier(CrashReportsQuestion())
         .overlay {
             if store.starting {
                 StartingOverlay().padLayer(4)

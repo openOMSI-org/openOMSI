@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Anonymous crash reports, only if you want them**: the launcher asks once whether a game that ended
+  on an error may send a short technical report, and shows you exactly what is in it. Nothing is sent
+  before you say yes. No name, no account, no file, no log, no chat, no identifier. It travels
+  encrypted, your internet address is not stored, and every report is deleted after 30 days.
 - **A bus depot on the test track**: solar roofs over forty bays, a workshop with ten glass doors,
   offices and a gate, full of parked buses in the openOMSI livery: 12 m, articulated and double-decker.
   Two start points put you there, *Bus depot* and *Bus depot, long buses*.

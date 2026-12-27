@@ -746,6 +746,7 @@ arrows together without opening the Alt menu, as its **Route arrows** tile does.
 | Install updates without asking (`update_auto`) | | off |
 | Tell me about a new version during a session (`update_notify`) | | on |
 | Count me in the website's "playing now" (`presence`) | anonymous | on |
+| Send crash reports (`crash_reports`) | asked once, see below | not sent until you say yes |
 | Send servers an identifier for bans (`hardware_id`) | different for each server owner | on |
 
 - The version line, **Check now**, and **Choose a version…** (see [Updates](#updates)).
@@ -758,6 +759,15 @@ arrows together without opening the Alt menu, as its **Route arrows** tile does.
 is being played, and says goodbye at the end. It sends a random id made for each session, the
 version and the kind of system, nothing else; no addresses are kept. A dedicated server is never
 counted.
+
+**Crash reports.** The launcher asks once whether to send them (on the last page of the first start, or in a window if you played before), and sends nothing before you say yes.
+After that, a game that ended on an error sends a short report: where the program failed, the
+version, the system, the graphics card and driver, the memory, the graphics preset, the map and the
+bus (their folder names), and how long the game ran. A game that ended well sends nothing. **See
+exactly what is sent** shows the reports that wait, or an example from this computer. Your name, files,
+log and chat are never in one, nor an identifier: nothing in a report says who sent it or which
+reports come from the same player. The service stores no internet address and deletes reports after 30 days; its
+[source](../services/reports) is public.
 
 ## AI Lists
 

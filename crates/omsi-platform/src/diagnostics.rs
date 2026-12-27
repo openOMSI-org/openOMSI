@@ -113,8 +113,14 @@ fn lock_briefly(cell: &'static Mutex<Record>) -> Option<MutexGuard<'static, Reco
     None
 }
 
-pub fn game_started() {
+/// `kept`: with a record from now on, so that a game that dies before its first frame leaves one.
+pub fn game_started(kept: bool) {
     GAME.store(true, Ordering::Relaxed);
+    if kept {
+        save(
+            json!({"version": crate::VERSION, "build": crate::BUILD, "os": std::env::consts::OS, "architecture": std::env::consts::ARCH}),
+        );
+    }
 }
 
 pub fn start(value: Value) {

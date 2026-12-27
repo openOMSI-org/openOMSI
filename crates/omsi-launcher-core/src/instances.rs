@@ -47,6 +47,8 @@ pub struct Instance {
     pub ended: Option<u64>,
     #[serde(default)]
     pub exit_code: Option<i32>,
+    #[serde(default)]
+    pub signal: Option<i32>,
     /// When Stop was pressed (the game is writing its session and leaving until it ends).
     #[serde(default)]
     pub stopping: Option<u64>,
@@ -97,6 +99,10 @@ fn reap() {
                 inst.running = false;
                 inst.ended = Some(now_secs());
                 inst.exit_code = status.code();
+                #[cfg(unix)]
+                {
+                    inst.signal = std::os::unix::process::ExitStatusExt::signal(&status);
+                }
                 write(&inst);
             }
             false

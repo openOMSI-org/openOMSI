@@ -217,6 +217,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     // whether the game is counted on the website's "playing now"
     switch("presence", true),
     switch("hardware_id", true),
+    // "ask" until the player answered the launcher's question
+    one_of("crash_reports", "ask", &["on", "off"]),
     own(
         "reflections",
         || json!(1.0),
