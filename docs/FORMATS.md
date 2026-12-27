@@ -261,8 +261,9 @@ How a row is placed:
   before its own spline is not there at all (`Omsi.exe` 0x79d95b, 0x5b30b8).
 - A record places its row on its own spline and on the following splines of the chain, as long
   as they lie in its tile. Where the chain enters another tile, a repeater there carries on.
-- This reproduces 177 of the 180 checkable repeater indices of Berlin-Spandau and puts buffer
-  stops a few metres before the ends of their tracks.
+- A repeater starts at the object number written in the file, also when that object lies on none of
+  its splines: such a repeater draws nothing in its tile. On Berlin-Spandau 205 of the 213 numbers
+  are the first object on the repeater's own spline. Of the other 8, 7 draw nothing.
 
 ### Chrono (timetable changes)
 

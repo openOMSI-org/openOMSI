@@ -625,6 +625,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Fences, hedges and barriers in rows end where OMSI 2 ends them**: a last piece could stand past the
+  end of the row, in front of a stop or out in the road, and a few whole rows that OMSI 2 does not show
+  were there, such as the wooden barriers before the stop at Orsay station on Grand Paris-Moulon.
 - **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
   that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
   box is now cut down to the bodywork for collisions, for the traffic and for your own bus.
