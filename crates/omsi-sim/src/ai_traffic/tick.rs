@@ -184,6 +184,7 @@ impl TrafficSim {
             c.tail = body_tail(c);
         }
         self.berths_begin_step();
+        self.greeting_flashes(dt);
         self.refresh_lane_load();
         let (by_lane, coming, mut reservations) = self.occupancy();
         self.request_lights(player);
@@ -1704,6 +1705,7 @@ impl TrafficSim {
             blinker: car.state.blinker,
             brake: car.state.braking,
             lights: self.night,
+            high_beam: self.greeting_flash.lit(car.id),
             at_station: car.at_station() as i32,
             at_station_side: car.at_station_side(),
             priority_warning,
