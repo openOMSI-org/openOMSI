@@ -9,7 +9,7 @@
 //! takes it further than the road and the oncoming traffic allow, it drops back behind the
 //! bus.
 
-use super::planning::{divided_carriageway, pass_time};
+use super::planning::{PASS_SPEED, divided_carriageway, pass_time};
 use super::*;
 
 /// The slowest and fastest bus that is overtaken (m/s). One slower is about to stand.
@@ -114,6 +114,13 @@ pub fn time_past(
         t += STEP;
     }
     None
+}
+
+/// The speed (m/s) a car at `st` gets up to at most going round something on `lane`, in the
+/// weather there is: counted on a clear day's, a pass in fog took longer than it was given.
+pub(super) fn pass_speed(st: &AiState, lane: &crate::traffic::Lane) -> f32 {
+    let dry = (lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6;
+    st.weather_speed(dry.clamp(4.0, PASS_SPEED))
 }
 
 impl TrafficSim {
@@ -342,7 +349,7 @@ impl TrafficSim {
         if !(BUS_SPEED.0..BUS_SPEED.1).contains(&v_bus) || !(GAP.0..GAP.1).contains(&gap) {
             return no("the bus is too fast, too slow or too far off");
         }
-        let v_max = (lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6;
+        let v_max = st.lane_speed(lane);
         if v_max < v_bus + WORTH_IT {
             return no("it is not worth it");
         }
@@ -493,7 +500,7 @@ impl TrafficSim {
         let car = &self.cars[i];
         let st = &car.state;
         let lane = &self.net.lanes[st.lane];
-        let v_max = (lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6;
+        let v_max = st.lane_speed(lane);
         let (t, x) = time_past(gain, st.speed, v_bus, st.accel * 0.85, v_max, 0.0)?;
         let until = st.odometer + x;
         if until <= o.planned {
@@ -598,7 +605,7 @@ impl TrafficSim {
             return true;
         };
         let lane = &self.net.lanes[st.lane];
-        let v_max = (lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6;
+        let v_max = st.lane_speed(lane);
         let t = pass_time(r.max(0.0), 0.0, st, v_max) + 1.0;
         let from = os - st.front - r - 1.0;
         self.oncoming_block(i, opp, from, os + st.rear, t, false, &ts.by_lane)
