@@ -10,7 +10,7 @@ pub mod damage;
 mod ground_sound;
 mod hole_rims;
 pub use ground_sound::{GroundSound, LineKind, SoundLine, SoundSpot};
-pub use hole_rims::inset_rim;
+pub use hole_rims::{inset_rim, rims_above_ground};
 mod terrain_flat;
 pub use terrain_flat::merge_flat_ground;
 mod terrain_slopes;
