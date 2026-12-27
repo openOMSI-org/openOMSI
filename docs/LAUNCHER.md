@@ -775,6 +775,11 @@ and depots are made of, and which buses run on which line.
 Every choice comes from the installed vehicles. Changes are saved beside the map in the content
 folder as the files OMSI reads; the map's own files stay. **Reset the map** deletes your changes.
 
+**Save as profile** keeps the lists shown under a name, and *Profile* goes from one kept set to
+another, or to *The map's own lists*. A chosen profile is an unsaved change: **Save** makes the map
+use it, **Discard** takes it back. Profiles belong to the map and are kept in
+`~/.openomsi/ai_list_profiles/`, a file for each map; **Reset the map** leaves them.
+
 On a map with scenarios in its `Chrono` folder, a list beside the map chooses what is edited:
 *Every date (the map)*, or one of the scenarios that run on the date chosen on the Drive page.
 A scenario's changes to the cars and depots hold only while it runs (they go into its folder

@@ -1092,6 +1092,12 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "ai_lists_reset" => core::ai_lists::reset(&arg::<String>(args, "map")?, &layer(args)?)
             .map(|_| json!({}))
             .map_err(err),
+        "ai_list_profiles" => core::ai_list_profiles::profiles(
+            &arg::<String>(args, "map")?,
+            arg::<Option<String>>(args, "name")?.as_deref(),
+            arg(args, "profile")?,
+        )
+        .map_err(err),
         "addons" => addons::list(),
         "timetable" => timetable::load(
             arg::<String>(args, "map")?,

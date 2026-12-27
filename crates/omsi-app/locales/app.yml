@@ -8557,6 +8557,18 @@ _version: 2
   en: "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"
 "AI Lists":
   en: "AI Lists"
+"Save as profile":
+  en: "Save as profile"
+"Not kept as a profile":
+  en: "Not kept as a profile"
+"The map's own lists":
+  en: "The map's own lists"
+"Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice.":
+  en: "Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice."
+"Replace the unsaved changes?":
+  en: "Replace the unsaved changes?"
+"The profile takes the place of the changes you have not saved.":
+  en: "The profile takes the place of the changes you have not saved."
 "Choose which AI cars and buses a map's traffic is made of, and which buses run on which line. You choose from the vehicles you have installed; nothing new is added, and the map's own lists stay as they are.":
   en: "Choose which AI cars and buses a map's traffic is made of, and which buses run on which line. You choose from the vehicles you have installed; nothing new is added, and the map's own lists stay as they are."
 "Saved. The next game you start uses these lists.":
