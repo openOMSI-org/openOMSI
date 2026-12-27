@@ -8,11 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
-- **Two screens with a projection of their own** (#2046): the triple screen mode now also works with two equal
-  monitors, the main one and one on its left or right, for a side window and its mirror beside the
-  windscreen. *Settings → Camera → Two or three screens → Screens in the row*; angles, frames and distances
-  are set as for three. The pause menu, the trip report and the questions of plugins now lie on the main
-  screen with three screens too.
+- **Give a line its own buses** (Settings → AI Lists → Lines): choose *Its own buses* and pick buses
+  of the depot by fleet number. The AI drivers of the line take them in that order, each with its own
+  plate and paint.
 - **A till that can run out of change** (off by default): the driver starts with a stock of coins and
   small notes, payments go in and change comes out. Bus mods can show it: `Till_Total`, `Till_Piece_<k>`.
 - **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,

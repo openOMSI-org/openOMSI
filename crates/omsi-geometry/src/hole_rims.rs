@@ -106,9 +106,22 @@ pub fn inset_rim(rim: &[DVec3]) -> Vec<DVec3> {
     inset
 }
 
+/// Whether no part of a cutter's rims lies under the saved ground (never where the ground is
+/// unknown). OMSI 2 cuts nothing for such a cutter, so a tunnel mouth on level ground stays open.
+pub fn rims_above_ground(rims: &[Vec<DVec3>], ground_at: &dyn Fn(f64, f64) -> Option<f64>) -> bool {
+    let above = |p: DVec3| ground_at(p.x, p.y).is_some_and(|ground| p.z > ground);
+    rims.iter().all(|rim| {
+        (0..rim.len()).all(|i| {
+            let (a, b) = (rim[i], rim[(i + 1) % rim.len()]);
+            let steps = a.truncate().distance(b.truncate()).ceil().max(1.0) as usize;
+            (0..steps).all(|k| above(a.lerp(b, k as f64 / steps as f64)))
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::inset_rim;
+    use super::{inset_rim, rims_above_ground};
     use crate::{
         MeshData, SplineCurve, hole_mesh_outlines, hole_mesh_rims, spline_hole_outlines,
         spline_hole_rims,
@@ -358,5 +371,28 @@ mod tests {
                 .zip(&thin)
                 .all(|(a, b)| a.truncate() == b.truncate())
         );
+    }
+
+    /// The portals of Grande Porto 2022 (#5404) stand on level ground, which OMSI 2 leaves whole;
+    /// the one of #4848 stands in a hill, which it cuts.
+    #[test]
+    fn a_portal_on_level_ground_cuts_nothing_and_one_in_a_hill_does() {
+        let portal = [vec![
+            DVec3::new(-7.47, 9.1, 0.097),
+            DVec3::new(-7.47, 5.63, 7.176),
+            DVec3::new(7.47, 5.63, 7.176),
+            DVec3::new(7.47, 9.1, 0.097),
+            DVec3::new(7.47, 10.07, 0.097),
+            DVec3::new(-7.47, 10.07, 0.097),
+        ]];
+        assert!(rims_above_ground(&portal, &|_, _| Some(0.0)));
+        assert!(!rims_above_ground(&portal, &|_, y| Some(if y < 6.0 {
+            8.0
+        } else {
+            0.0
+        })));
+        let ridge = |x: f64, _: f64| Some(1.0 - x.abs());
+        assert!(!rims_above_ground(&portal, &ridge));
+        assert!(!rims_above_ground(&portal, &|_, _| None));
     }
 }

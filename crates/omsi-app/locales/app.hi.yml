@@ -4015,6 +4015,8 @@
 "Two equal screens side by side. OpenXR takes priority.": "दो एक जैसी स्क्रीन अगल-बगल। OpenXR को प्राथमिकता।"
 "Span the monitors at startup": "शुरू होने पर मॉनिटरों पर फैलाएँ"
 "Borderless across the equal monitors in one horizontal row; restart required": "एक क्षैतिज पंक्ति के एक जैसे मॉनिटरों पर बिना बॉर्डर; पुनः आरंभ आवश्यक"
+"Its own buses": "अपनी बसें"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "इस लाइन के टूर इन बसों को इसी क्रम में लेते हैं, उनके बेड़ा नंबर, प्लेट और रंग के साथ। बाकी टूर को उन्हीं प्रकारों की दूसरी बसें मिलती हैं। नंबर और रंग डिपो की बसों में तय होते हैं। हर दिन वे उस दिन के पहले टूर पर जाती हैं।"
 "The change can run out": "छुट्टे ख़त्म हो सकते हैं"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "चालक सिक्कों और छोटे नोटों वाले गल्ले से शुरू करता है: भुगतान अंदर जाता है, छुट्टे बाहर आते हैं। रुककर खेल मेनू में वाहन पृष्ठ पर इसे भरें"
 "Refill the till": "गल्ला भरें"

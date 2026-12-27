@@ -3725,6 +3725,8 @@
 "Two equal screens side by side. OpenXR takes priority.": "จอที่เท่ากันสองจอวางข้างกัน OpenXR มีความสำคัญกว่า"
 "Span the monitors at startup": "ขยายข้ามจอเมื่อเริ่มเกม"
 "Borderless across the equal monitors in one horizontal row; restart required": "ไร้ขอบบนจอที่เท่ากันในแถวแนวนอนเดียว ต้องเริ่มใหม่"
+"Its own buses": "รถของสายนี้เอง"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "ผลัดรถของสายนี้จะใช้รถเหล่านี้ตามลำดับ พร้อมหมายเลขรถ ป้ายทะเบียน และสีของรถ ผลัดที่เหลือจะได้รถคันอื่นของรุ่นเดียวกัน หมายเลขและสีตั้งค่าได้ที่รถของอู่ ในแต่ละวันรถเหล่านี้จะวิ่งผลัดแรกๆ ของวันนั้น"
 "The change can run out": "เงินทอนอาจหมดได้"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "คนขับเริ่มด้วยลิ้นชักเหรียญและธนบัตรย่อย: เงินที่รับเข้าลิ้นชัก เงินทอนออกจากลิ้นชัก เติมได้ในเมนูเกมที่หน้ายานพาหนะขณะจอดนิ่ง"
 "Refill the till": "เติมลิ้นชักเงิน"

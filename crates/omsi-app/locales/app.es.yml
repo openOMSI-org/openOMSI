@@ -5156,6 +5156,8 @@
 "Two equal screens side by side. OpenXR takes priority.": "Dos pantallas iguales, una al lado de la otra. OpenXR tiene prioridad."
 "Span the monitors at startup": "Extender a los monitores al iniciar"
 "Borderless across the equal monitors in one horizontal row; restart required": "Sin bordes en los monitores iguales de una fila horizontal; requiere reiniciar"
+"Its own buses": "Sus propios autobuses"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Los turnos de esta línea toman estos autobuses en este orden, con su número, matrícula y pintura. Los demás turnos reciben otros autobuses de los mismos tipos. Los números y las pinturas se ajustan en los autobuses de la cochera. Cada día hacen los primeros turnos de ese día."
 "The change can run out": "El cambio puede agotarse"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "El conductor empieza con una caja de monedas y billetes pequeños: lo que pagan entra y el cambio sale. Rellénala en el menú del juego, en Vehículo, parado"
 "Refill the till": "Rellenar la caja"

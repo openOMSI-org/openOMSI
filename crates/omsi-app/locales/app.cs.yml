@@ -4030,6 +4030,8 @@
 "Two equal screens side by side. OpenXR takes priority.": "Dvě stejné obrazovky vedle sebe. OpenXR má přednost."
 "Span the monitors at startup": "Roztáhnout přes monitory při spuštění"
 "Borderless across the equal monitors in one horizontal row; restart required": "Bez okrajů přes stejné monitory v jedné vodorovné řadě; nutný restart"
+"Its own buses": "Vlastní autobusy"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Pořadí této linky dostanou tyto autobusy v tomto pořadí, s jejich evidenčním číslem, značkou a lakem. Další pořadí dostanou jiné autobusy stejných typů. Čísla a laky se nastavují u autobusů vozovny. Každý den jedou první pořadí toho dne."
 "The change can run out": "Drobné mohou dojít"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Řidič začíná s kasou mincí a malých bankovek: platby jdou dovnitř, drobné ven. Doplníš ji v herní nabídce u vozidla, když stojíš"
 "Refill the till": "Doplnit kasu"

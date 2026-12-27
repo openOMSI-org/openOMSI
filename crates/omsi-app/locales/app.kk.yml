@@ -4013,6 +4013,8 @@
 "Two equal screens side by side. OpenXR takes priority.": "Қатар тұрған екі бірдей экран. OpenXR басым."
 "Span the monitors at startup": "Іске қосқанда мониторларға жаю"
 "Borderless across the equal monitors in one horizontal row; restart required": "Бір көлденең қатардағы бірдей мониторларда жиексіз; қайта іске қосу қажет"
+"Its own buses": "Өз автобустары"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Осы бағыттың рейстері бұл автобустарды осы ретпен, өз борт нөмірімен, мемлекеттік нөмірімен және бояуымен алады. Қалған рейстерге сол түрдегі басқа автобустар беріледі. Нөмірлер мен бояулар депо автобустарында орнатылады. Күн сайын олар сол күннің алғашқы рейстеріне шығады."
 "The change can run out": "Қайтарым таусылуы мүмкін"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Жүргізуші тиындар мен ұсақ банкноттары бар кассамен бастайды: төлем кіреді, қайтарым шығады. Тоқтап тұрып, ойын мәзіріндегі көлік бетінде толтырыңыз"
 "Refill the till": "Кассаны толтыру"
