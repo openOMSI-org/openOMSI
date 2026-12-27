@@ -197,6 +197,7 @@ impl PeopleSim {
             lan_population_boost: 1.0,
             varied_days: false,
             mood: crate::day_mood::DayMood::of_session(),
+            today: Default::default(),
             wet: false,
             time_of_day: 12.0 * 3600.0,
             delay: 0.0,
@@ -226,6 +227,7 @@ impl PeopleSim {
             stroll_timer: 0.0,
             defer_populate: false,
             exact_fare: true,
+            cash_till: false,
             late_tolerance: crate::people::model::LATE_TOLERANCE,
             stamp_reject: 0.0,
             horn_heard: None,
@@ -242,6 +244,7 @@ impl PeopleSim {
             visual_full_bus_reaction: false,
             bad_driving: true,
             sign_only: false,
+            ride_back: false,
             aisle_room: false,
             asides: 0,
             entry_doors: Default::default(),
@@ -691,8 +694,12 @@ impl PeopleSim {
         // on the surface they will walk on, not on the bare terrain under a pavement
         // (they stood in the asphalt and climbed out of it when they started walking)
         let mut position = position;
+        let drop = match state {
+            State::Strolling(_) => walk::PATH_DROP,
+            _ => 3.0,
+        };
         if let Some(z) = world.walk_height_near(position.x, position.y, position.z) {
-            if (z - position.z).abs() < 3.0 {
+            if z - position.z < 3.0 && position.z - z < drop {
                 position.z = z;
             }
         }
@@ -1210,12 +1217,17 @@ impl PeopleSim {
             .map(|s| (s.1.clone(), world.stop_exit_weight(s.0)))
             .filter(|s| s.1 > 0.0)
             .collect();
+        self.draw_stop(&ahead)
+    }
+
+    /// One of the stops `ahead` (name, weight), as likely as its weight says.
+    pub(super) fn draw_stop(&mut self, ahead: &[(String, f32)]) -> Option<String> {
         let total: f32 = ahead.iter().map(|s| s.1).sum();
         if total <= 0.0 {
             return None;
         }
         let mut r = self.rand_f() as f32 * total;
-        for (name, w) in &ahead {
+        for (name, w) in ahead {
             r -= w;
             if r <= 0.0 {
                 return Some(name.clone());

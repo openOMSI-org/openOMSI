@@ -19,198 +19,198 @@ Solo
 
   Dep.: 6:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 372.000
 
-  Dep.: 6:26:0
+  Dep.: 6:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-386.000
+380.000
 
   Dep.: 7:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 432.000
 
-  Dep.: 7:26:0
+  Dep.: 7:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-446.000
+440.000
 
   Dep.: 8:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 492.000
 
-  Dep.: 8:26:0
+  Dep.: 8:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-506.000
+500.000
 
   Dep.: 9:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 552.000
 
-  Dep.: 9:26:0
+  Dep.: 9:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-566.000
+560.000
 
   Dep.: 10:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 612.000
 
-  Dep.: 10:26:0
+  Dep.: 10:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-626.000
+620.000
 
   Dep.: 11:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 672.000
 
-  Dep.: 11:26:0
+  Dep.: 11:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-686.000
+680.000
 
   Dep.: 12:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 732.000
 
-  Dep.: 12:26:0
+  Dep.: 12:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-746.000
+740.000
 
   Dep.: 13:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 792.000
 
-  Dep.: 13:26:0
+  Dep.: 13:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-806.000
+800.000
 
   Dep.: 14:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 852.000
 
-  Dep.: 14:26:0
+  Dep.: 14:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-866.000
+860.000
 
   Dep.: 15:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 912.000
 
-  Dep.: 15:26:0
+  Dep.: 15:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-926.000
+920.000
 
   Dep.: 16:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 972.000
 
-  Dep.: 16:26:0
+  Dep.: 16:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-986.000
+980.000
 
   Dep.: 17:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 1032.000
 
-  Dep.: 17:26:0
+  Dep.: 17:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-1046.000
+1040.000
 
   Dep.: 18:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 1092.000
 
-  Dep.: 18:26:0
+  Dep.: 18:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-1106.000
+1100.000
 
   Dep.: 19:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 1152.000
 
-  Dep.: 19:26:0
+  Dep.: 19:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-1166.000
+1160.000
 
   Dep.: 20:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 1212.000
 
-  Dep.: 20:26:0
+  Dep.: 20:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-1226.000
+1220.000
 
   Dep.: 21:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 1272.000
 
-  Dep.: 21:26:0
+  Dep.: 21:20:0
 [addtrip]
-151_Arrivals-Training Centre
+151_Market Square-Training Centre
 0
-1286.000
+1280.000
 
   Dep.: 22:12:0
 [addtrip]
-151_Training Centre-Arrivals
+151_Training Centre-Market Square
 0
 1332.000

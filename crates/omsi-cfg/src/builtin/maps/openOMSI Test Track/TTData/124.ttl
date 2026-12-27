@@ -19,198 +19,198 @@ Solo
 
   Dep.: 6:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 396.000
 
-  Dep.: 6:50:0
+  Dep.: 6:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-410.000
+406.000
 
   Dep.: 7:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 456.000
 
-  Dep.: 7:50:0
+  Dep.: 7:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-470.000
+466.000
 
   Dep.: 8:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 516.000
 
-  Dep.: 8:50:0
+  Dep.: 8:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-530.000
+526.000
 
   Dep.: 9:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 576.000
 
-  Dep.: 9:50:0
+  Dep.: 9:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-590.000
+586.000
 
   Dep.: 10:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 636.000
 
-  Dep.: 10:50:0
+  Dep.: 10:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-650.000
+646.000
 
   Dep.: 11:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 696.000
 
-  Dep.: 11:50:0
+  Dep.: 11:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-710.000
+706.000
 
   Dep.: 12:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 756.000
 
-  Dep.: 12:50:0
+  Dep.: 12:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-770.000
+766.000
 
   Dep.: 13:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 816.000
 
-  Dep.: 13:50:0
+  Dep.: 13:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-830.000
+826.000
 
   Dep.: 14:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 876.000
 
-  Dep.: 14:50:0
+  Dep.: 14:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-890.000
+886.000
 
   Dep.: 15:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 936.000
 
-  Dep.: 15:50:0
+  Dep.: 15:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-950.000
+946.000
 
   Dep.: 16:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 996.000
 
-  Dep.: 16:50:0
+  Dep.: 16:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-1010.000
+1006.000
 
   Dep.: 17:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 1056.000
 
-  Dep.: 17:50:0
+  Dep.: 17:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-1070.000
+1066.000
 
   Dep.: 18:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 1116.000
 
-  Dep.: 18:50:0
+  Dep.: 18:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-1130.000
+1126.000
 
   Dep.: 19:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 1176.000
 
-  Dep.: 19:50:0
+  Dep.: 19:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-1190.000
+1186.000
 
   Dep.: 20:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 1236.000
 
-  Dep.: 20:50:0
+  Dep.: 20:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-1250.000
+1246.000
 
   Dep.: 21:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 1296.000
 
-  Dep.: 21:50:0
+  Dep.: 21:46:0
 [addtrip]
-124_Arrivals-Training Centre
+124_Old Square-Training Centre
 0
-1310.000
+1306.000
 
   Dep.: 22:36:0
 [addtrip]
-124_Training Centre-Arrivals
+124_Training Centre-Old Square
 0
 1356.000

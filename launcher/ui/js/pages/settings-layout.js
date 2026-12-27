@@ -38,7 +38,7 @@ const groups = {
   general: [
     ['appearance', 'Interface', '@theme @launcher_layout @launcher_size language machine_translation launcher_rest ui_* tooltips'],
     ['hud', 'Information on screen', 'hud_style show_fps perf_overlay bench_log info_bar info_bar_detail notes* chat* name_tags photo_mode'],
-    ['online', 'Online', 'discord_* disable_plugins ws_host_* remote_cockpit presence hardware_id player_collisions share_my_bus lan_player_teleport'],
+    ['online', 'Online', 'discord_* disable_plugins ws_host_* remote_cockpit stream_overlay streamer_mode presence hardware_id player_collisions share_my_bus lan_player_teleport'],
     ['navigator', 'Navigator', '#Navigator navigator nav_* @corner'],
     ['updates', 'Updates', 'update_* @version'],
     ['support', 'Support & reset', '#Reset #Support @reset @support'],
@@ -52,7 +52,7 @@ export const settingToken = (row) => typeof row.key === 'string' ? row.key : row
 export const settingLabel = (row) => row.label || customLabels[row.id] || row.title || '';
 export const settingId = (tab, row) => tab.id + ':' + settingToken(row);
 export const isSettingVisible = (row, settings, platform, { onPhone = platform === 'android', inTauri = true } = {}) => {
-  if ((row.id === 'launcher_layout' || row.id === 'driver_character') && onPhone) return false;
+  if (row.id === 'launcher_layout' && onPhone) return false;
   if (row.id === 'launcher_size' && !inTauri) return false;
   return !row.when || row.when(settings, platform);
 };

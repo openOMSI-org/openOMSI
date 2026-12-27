@@ -46,7 +46,7 @@ export async function run(root) {
     await sleep(40);
   };
   const type = async (text) => {
-    const input = root.querySelector('input[placeholder="OMSI-XXXX-XXXX-..."]');
+    const input = root.querySelector('#multiplayer-code');
     assert(input?.tagName === 'INPUT', 'The session code must be a single-line input');
     input.value = text;
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -84,6 +84,24 @@ export async function run(root) {
     assert(S.choice.lan_addr === 'OMSI-TEST-CODE', 'Trim the code');
     assert(S.choice.map === server.map, 'Use the host map when installed');
     report.push('PASS confirmation transfers the actual host and map to Drive');
+
+    await mount();
+    assert(root.querySelector('.code-prefix')?.textContent === 'OPENOMSI-', 'The short code starts already written');
+    await type('OPENOMSI-k7m4');
+    assert(root.querySelector('#multiplayer-code').value === 'K7M4', 'A pasted short code keeps its four characters');
+    await type('k7m4p');
+    await click('Confirm session');
+    assert(S.choice.lan_mode === 'off' && root.textContent.includes('Could not validate the code'), 'Five characters are no code');
+    await type('k7m4');
+    await click('Confirm session');
+    await until(() => S.choice.lan_mode === 'join');
+    assert(S.choice.lan_addr === 'OPENOMSI-K7M4', 'Four characters make the whole short code');
+    await mount();
+    await type('k7m4p2');
+    await click('Confirm session');
+    await until(() => S.choice.lan_mode === 'join');
+    assert(S.choice.lan_addr === 'OPENOMSI-K7M4P2', 'Six characters make the code of any other session');
+    report.push('PASS a short code is typed without its start, in any case');
 
     await mount();
     scenario = 'full';

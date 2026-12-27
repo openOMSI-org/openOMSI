@@ -253,13 +253,17 @@ tile in the `[map]` list, and the index of the row's first object on its spline.
 
 How a row is placed:
 
-- Object j lies at start distance + j × interval **along the chain from its start**, while
-  j × interval ≤ range. The chain is the splines before the master's, following the `prev`
-  links, with direction flips where two splines meet end to end.
+- The row has trunc(range / interval) + 1 objects, 1000 at most. Object j lies at start distance +
+  j × interval **along the chain from its start**; a spline's own place in the chain is the last
+  number of its `[spline]` record.
+- An object stands on a spline only between its start and its end, both included, without any
+  margin. The row ends at the first object that lies on none of its splines, so a row that begins
+  before its own spline is not there at all (`Omsi.exe` 0x79d95b, 0x5b30b8).
 - A record places its row on its own spline and on the following splines of the chain, as long
   as they lie in its tile. Where the chain enters another tile, a repeater there carries on.
-- This reproduces 177 of the 180 checkable repeater indices of Berlin-Spandau and puts buffer
-  stops a few metres before the ends of their tracks.
+- A repeater starts at the object number written in the file, also when that object lies on none of
+  its splines: such a repeater draws nothing in its tile. On Berlin-Spandau 205 of the 213 numbers
+  are the first object on the repeater's own spline. Of the other 8, 7 draw nothing.
 
 ### Chrono (timetable changes)
 
@@ -448,6 +452,47 @@ reproduces the `prev`/`next` spline chains and the `[splinehelper]` connections 
 - `[traffic_light_stop] light time ifAnf` and `[traffic_light_jump] light time ifAnf target`
   are points on the cycle clock. `ifAnf` 1 means "nobody is asking at `light`", 0 "somebody is
   asking".
+- openOMSI only: `[approachdist_for]` after a light says who may ask it: `bus` (players, timetable
+  buses and buses of the random traffic), `scheduled` (whoever drives a timetable trip) or `player`.
+  `[approach_min_delay] seconds` lets only a vehicle on a trip ask that is at least that late. Both
+  can be used together. OMSI 2 skips the two lines, so there every vehicle asks.
+  People on foot can still ask a light they cross at.
+
+  A light that turns green for a timetable bus at least a minute late, asked from 80 m, and that
+  stays red while nobody asks (the clock waits at 0.1 s; the light is index 0 in its crossing):
+
+  ```
+  [traffic_light]
+  bus
+  [phase]
+  0
+  5
+  [phase]
+  3
+  1
+  [phase]
+  6
+  10
+  [phase]
+  8
+  3
+  [phase]
+  0
+  0
+  [approachdist]
+  80
+  [approachdist_for]
+  scheduled
+  [approach_min_delay]
+  60
+
+  [traffic_light_stop]
+  0
+  0.1
+  1
+  ```
+
+  A light only for buses needs a path of its own that is open to buses and closed to cars.
 
 How stops and jumps work:
 

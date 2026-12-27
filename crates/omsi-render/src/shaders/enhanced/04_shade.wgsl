@@ -67,6 +67,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             tex = diffuse_border(textureSampleLevel(t_diffuse, s_diffuse, duv, enh.led.y), duv);
         } else if (!PANE && is_snow_pane()) {
             tex = glass_snow(in, film_water);
+            // (clear glass, most of a wiped windscreen: nothing to light)
+            if (tex.a <= 0.0) {
+                return vec4<f32>(0.0);
+            }
         } else {
             tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x + road_mip_bias(in.params2.w, terrain)), duv);
         }
@@ -211,7 +215,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         return vec4<f32>(c * aer.a + aer.rgb * pre, alpha);
     }
     let base_normal = safe_normal(in.normal);
-    let outside = weather_outside_n(in.world, base_normal, terrain, in.params2.w);
+    var outside = weather_outside_n(in.world, base_normal, terrain, in.params2.w);
     // where the rain reaches: out in the weather (no roof mask: no texture unit left for one,
     // see `camera_layout_entries`), nor in the rear section's saloon
     var rain_reach = outside;
@@ -615,8 +619,12 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // (not on a slot marked `[matl_nodirt]`: material.params2.w's bit 32)
     if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
         dirt_wet = 0.0;
-        let dirt = road_dirt(in.world, n, glass);
-        if (dirt.a > 0.0 && (u32(material.params2.w + 0.5) & 128u) == 0u) {
+        var dirt = vec4<f32>(0.0);
+        // (none in the cabin, which a door leaf with its normals inside out passes for)
+        if (glass || outside > 0.0 || dot(n, v) < -0.15) {
+            dirt = road_dirt(in.world, n, glass);
+        }
+        if (dirt.a > 0.0 && (u32(material.params2.w + 0.5) & 128u) == 0u && (PANE || !is_snow_pane())) {
             albedo = mix(albedo, dirt.rgb, dirt.a);
             ambient_albedo = mix(ambient_albedo, dirt.rgb, dirt.a);
             rough = mix(rough, clamp(dirt_rough, 0.2, 1.0), dirt.a);
@@ -624,6 +632,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             metal = metal * (1.0 - dirt.a);
             if (glass) {
                 alpha = mix(alpha, 1.0, dirt.a * 0.85);
+            } else {
+                outside = 1.0;
             }
         }
         // Wet rain film and droplet beading over all exterior non-glass vehicle surfaces
@@ -858,9 +868,12 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     if (screen_ao && camera.clouds.w > 2.5 && !(glass || mode > 1.5)) {
         gi = gi_at(in.clip.xy, in.world);
         if (gi.a >= 0.0) {
+            // Modulate bounced irradiance by its L1 SH dominant direction so normal maps and
+            // smooth vertex normals catch directional bounce light while keeping flat surfaces exact.
+            let dir_k = select(1.0, clamp((0.5 + 0.5 * dot(gi_dir_val.xyz, n)) / max(gi_dir_val.w, 0.25), 0.25, 2.0), gi_dir_val.w > 0.0);
             let sky_occ = min(ao, gi.a * pbr_ao);
             e_amb = mix(sky_e * sky_occ, cab_e * CAB_AMBIENT * ao, GI_CAB_SHARE * in_cab)
-                + gi.rgb * pbr_ao + flash_irradiance(n) * ao * (1.0 - 0.7 * in_cab);
+                + gi.rgb * dir_k * pbr_ao + flash_irradiance(n) * ao * (1.0 - 0.7 * in_cab);
         }
     }
 //VK     if (screen_ao && in_cab < 1.0) {

@@ -7,6 +7,7 @@ pub mod clock;
 pub mod collision;
 pub mod crowd;
 pub mod day_mood;
+pub mod day_shape;
 pub mod daylight;
 pub mod door_keys;
 pub mod ground_gap;

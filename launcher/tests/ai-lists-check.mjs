@@ -1,7 +1,7 @@
 // AI Lists: the order of the answers (launcher/ui/js/pages/ai-lists-model.js), no browser needed:
 //   node launcher/tests/ai-lists-check.mjs
 import assert from 'node:assert/strict';
-import { listsModel, shouldRead, layerFor, tickRow, tickAll, paintRows } from '../ui/js/pages/ai-lists-model.js';
+import { listsModel, shouldRead, layerFor, tickRow, tickAll, paintRows, dirty, profileOf, withProfile, profileShown } from '../ui/js/pages/ai-lists-model.js';
 
 const lists = (map, weight = 1) => ({
   groups: [{ name: map, depot: false, vehicles: [{ file: `Vehicles\\${map}.bus`, weight }], typgroups: [], random: true, modified: false }],
@@ -156,6 +156,35 @@ function page(answers) {
   assert.deepEqual(entries.map((e) => e.paint), ['New', 'B', 'New'], 'only the ticked buses, a row gone is skipped');
   paintRows(entries, [0], '');
   assert.equal(entries[0].paint, '', 'its own paint again');
+}
+
+// Profiles (#4257): what differs from the map is kept, and comes back over the map's own groups.
+{
+  const cars = (name, weight) => ({ depot: false, name, vehicles: [{ file: 'a.ovh', weight }] });
+  const rules = [{ line: '5', mode: 'only', factor: 1, types: ['b.bus'] }];
+  const a = { data: { defaults: [cars('Cars', 1), cars('Taxis', 1)] }, groups: [cars('Cars', 7), cars('Taxis', 1)], rules, saved: [], savedRules: [] };
+  const winter = profileOf(a);
+  assert.deepEqual(winter, { groups: [cars('Cars', 7)], rules }, 'only the group changed');
+  const profiles = { winter, map: { groups: [], rules: [] } };
+  assert.equal(profileShown(a, profiles), 'winter');
+  const own = { ...a, ...withProfile(a, profiles.map) };
+  assert.deepEqual(own.groups, a.data.defaults, "the map's own lists");
+  assert.equal(profileShown(own, profiles), 'map');
+  assert.equal(dirty(own), true, 'a profile chosen is a change to be saved');
+  own.groups[1].vehicles[0].weight = 3;
+  assert.equal(a.data.defaults[1].vehicles[0].weight, 1, "the map's own are not edited");
+  assert.equal(profileShown(own, profiles), null, 'changed since: no profile');
+  // (as the launcher's core sends a profile back: numbers of 32 bits, null for what is not set)
+  const typed = { ...a, groups: [{ depot: true, name: 'Cars', typgroups: [{ file: 'b.bus', entries: [] }] }, cars('Taxis', 1)], rules: [{ line: '5', mode: 'prefer', factor: 0.8, types: ['b.bus'] }] };
+  typed.data = { defaults: [{ depot: true, name: 'Cars', typgroups: [] }, cars('Taxis', 1)] };
+  const kept = profileOf(typed);
+  kept.groups[0].typgroups[0].hof = null;
+  kept.rules[0].factor = Math.fround(0.8);
+  assert.equal(profileShown(typed, { kept }), 'kept', 'kept a moment ago');
+  kept.rules[0].factor = Math.fround(0.75);
+  assert.equal(profileShown(typed, { kept }), null, 'another share is another profile');
+  const other = { ...a, data: { defaults: [cars('taxis', 2)] } };
+  assert.deepEqual(withProfile(other, winter), { groups: [cars('taxis', 2)], rules }, 'a group this date does not have is left out');
 }
 
 console.log('ai-lists-check: ok');

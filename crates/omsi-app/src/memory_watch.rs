@@ -100,7 +100,8 @@ impl App {
             w.forget_prefetched();
             log::warn!("memory: {} MB read ahead let go", ahead / 1_000_000);
         }
-        if short || grown.is_some() {
+        // (the first minute: what the loading left)
+        if short || grown.is_some() || self.perf.log_state.memory.minutes == 1 {
             crate::memory::give_back_all_freed_memory();
         }
         let mb = |b: usize| b / 1_000_000;

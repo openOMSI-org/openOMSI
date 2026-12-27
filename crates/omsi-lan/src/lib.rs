@@ -33,6 +33,7 @@ pub mod public_list;
 pub mod remote;
 pub mod remote_load;
 pub mod server_cfg;
+pub mod short_code;
 pub mod spawn;
 pub mod sync;
 pub mod telling;

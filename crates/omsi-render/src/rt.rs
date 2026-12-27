@@ -22,7 +22,7 @@
 //! as clear, 7 the rays unfiltered, 8 / 9 / 10 the reflections' rays and weights (OMSI_DEBUG_ENHANCED=1 and 2 show the traced shadow and occlusion).
 
 use super::*;
-use meshes::{RangeBits, geometry_record, new_blas, traced_ranges};
+use meshes::{RangeBits, Record, geometry_record, new_blas, traced_ranges};
 
 mod gi;
 mod meshes;
@@ -126,18 +126,6 @@ struct BlasEntry {
     mesh: MeshId,
     built: bool,
     used: u64,
-}
-
-/// What a traced geometry looks like (rt.wgsl `Record`).
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct Record {
-    tex: u32,
-    trans: u32,
-    flags: u32,
-    uvs: u32,
-    color: [f32; 4],
-    uvt: [f32; 4],
 }
 
 /// The size of the shaders' `Record` (for the shader test).
@@ -756,6 +744,7 @@ impl RayTracer {
         scene: &Scene,
         camera: &Camera,
         omsi_shadow_casters: bool,
+        night: f32,
     ) {
         let frame = self.frame;
         let ro = scene.render_origin;
@@ -910,7 +899,7 @@ impl RayTracer {
                         );
                         return;
                     };
-                    records.push(geometry_record(inst, mat, slot, first, kind, uvs));
+                    records.push(geometry_record(inst, mat, slot, first, kind, uvs, night));
                 });
                 self.chosen_buf
                     .push((blas_idx, blas_gen, row_bits, base, mask));
@@ -971,11 +960,16 @@ impl Renderer {
                 }
             }
         }
+        let night = lighting
+            .night_maps
+            .unwrap_or(lighting.night)
+            .clamp(0.0, 1.0);
         rt.gather(
             &self.device,
             scene,
             camera,
             self.options.omsi_shadow_casters,
+            night,
         );
         rt.set_top_level(&self.device);
         if rt.tex.grown() {
