@@ -76,6 +76,9 @@ export async function run(root) {
     assert(helpRow.querySelector('.settings-inline-help'), 'Small screens need an explanation beside the setting');
     if (innerWidth <= 1250) assert(getComputedStyle(helpRow.querySelector('.settings-inline-help')).display !== 'none', 'Help must stay visible when the sidebar is hidden');
     assert(commands.filter(([cmd]) => cmd === 'settings_patch').length === beforeHelp, 'Viewing help must not change a setting');
+    await click('[data-setting-key="max_fps"] .settings-help');
+    assert(root.querySelector('#settings-description p').textContent.includes('highest frame rate'), 'Settings without prior help must show their own description');
+    assert(!root.querySelector('#settings-description p').textContent.includes('No additional description'), 'A visible setting must not use the generic help fallback');
     report.push('PASS discoverable help buttons and responsive explanations without changing settings');
 
     const { settingsGroups, readFavourites } = await import('../ui/js/pages/settings-layout.js');
@@ -83,6 +86,8 @@ export async function run(root) {
       const source = tab.cols.flatMap((col) => col.rows);
       const grouped = settingsGroups(tab).flatMap((group) => group.rows);
       assert(grouped.length === source.length && source.every((row) => grouped.filter((item) => item === row).length === 1), 'Lost or duplicated schema rows in ' + tab.id);
+      const missingHelp = source.filter((row) => !['section', 'note'].includes(row.type) && !row.help);
+      assert(!missingHelp.length, 'Settings need descriptions in ' + tab.id + ': ' + missingHelp.map((row) => row.key || row.label || row.id).join(', '));
     }
     assert(readFavourites('bad JSON').size === 0 && readFavourites('{}').size === 0, 'Broken saved favourites must not crash settings');
     const extra = { type: 'toggle', key: 'future_setting', label: 'A future setting' };
