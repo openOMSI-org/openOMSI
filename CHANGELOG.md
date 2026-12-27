@@ -13,6 +13,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   Two start points put you there, *Bus depot* and *Bus depot, long buses*.
 - **More road works on the test track**: a chicane between cones on the long straight, narrowed lanes
   with two steel-plate bumps on the east road, and a street with one lane left and temporary lights.
+- **A till that can run out of change** (off by default): the driver starts with a stock of coins and
+  small notes, payments go in and change comes out. Bus mods can show it: `Till_Total`, `Till_Piece_<k>`.
 - **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,
   punctuality, accidents and driving score on your stream, with alerts for crashes, hard braking and
   the end of a trip. *Options → Interface → Stream overlay → Set up my overlay* opens a page with a
