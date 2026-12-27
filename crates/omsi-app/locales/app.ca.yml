@@ -4848,6 +4848,8 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "Poseu on vulgueu la barra d'informació, les properes parades, els fotogrames per segon i el navegador, i canvieu-ne la mida"
 "Drag a panel to move it, pull its corner to resize it": "Arrossegueu un panell per moure'l, estireu-ne la cantonada per canviar la mida"
 "Backspace: everything back in its place. Esc: done": "Retrocés: tot torna al seu lloc. Esc: fet"
+"Its own buses": "Els seus autobusos"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Els torns d'aquesta línia agafen aquests autobusos en aquest ordre, amb el seu número, matrícula i pintura. Els altres torns reben altres autobusos dels mateixos tipus. Els números i les pintures es defineixen als autobusos de la cotxera. Cada dia fan els primers torns d'aquell dia."
 "The change can run out": "El canvi es pot acabar"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "El conductor comença amb una caixa de monedes i bitllets petits: el que paguen hi entra i el canvi en surt. Omple-la al menú del joc, a Vehicle, amb el bus aturat"
 "Refill the till": "Omple la caixa"

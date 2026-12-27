@@ -4024,6 +4024,8 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "Sposta dove vuoi la barra informazioni, le prossime fermate, i fotogrammi al secondo e il navigatore, e cambiane la dimensione"
 "Drag a panel to move it, pull its corner to resize it": "Trascina un pannello per spostarlo, tira l'angolo per ridimensionarlo"
 "Backspace: everything back in its place. Esc: done": "Backspace: tutto torna al suo posto. Esc: fine"
+"Its own buses": "I suoi autobus"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "I turni di questa linea prendono questi autobus in questo ordine, con il loro numero, targa e livrea. Gli altri turni ricevono altri autobus degli stessi tipi. Numeri e livree si impostano negli autobus del deposito. Ogni giorno fanno i primi turni di quel giorno."
 "The change can run out": "Il resto può finire"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Il conducente parte con una cassa di monete e banconote piccole: i pagamenti entrano, il resto esce. Si riempie nel menu di gioco, alla voce Veicolo, da fermo"
 "Refill the till": "Riempi la cassa"

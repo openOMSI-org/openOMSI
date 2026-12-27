@@ -4601,6 +4601,8 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "Placera informationsfältet, nästa hållplatser, bildfrekvensen och navigatorn där du vill och ändra deras storlek"
 "Drag a panel to move it, pull its corner to resize it": "Dra en panel för att flytta den, dra i hörnet för att ändra storlek"
 "Backspace: everything back in its place. Esc: done": "Backsteg: allt tillbaka på sin plats. Esc: klar"
+"Its own buses": "Egna bussar"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Linjens omlopp tar de här bussarna i den här ordningen, med deras vagnsnummer, skylt och lackering. Övriga omlopp får andra bussar av samma typer. Nummer och lackeringar ställs in bland depåns bussar. Varje dag kör de dagens första omlopp."
 "The change can run out": "Växeln kan ta slut"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Föraren börjar med en kassa av mynt och små sedlar: betalningar går in, växeln går ut. Fyll på den i spelmenyn under Fordon när bussen står still"
 "Refill the till": "Fyll på kassan"
