@@ -485,6 +485,11 @@ impl AudioEngine {
         }
     }
 
+    /// Sounds are heard or mixed: not without a device, nor while its last one is gone.
+    pub fn is_heard(&self) -> bool {
+        self.enabled && (self.capture || self.silent || self.device.lock().playing)
+    }
+
     /// A clip from the cache, read now if it is not there.
     pub fn load_clip(&self, path: &Path) -> Option<Arc<Clip>> {
         if let Some(c) = self.clips.lock().get_mut(path) {
