@@ -11,7 +11,7 @@ use std::time::Duration;
 
 pub const SERVICE: &str = "https://reports.openomsi.org";
 const SENT: &str = ".sent.json";
-const STOPPED: &str = ".stopped.json";
+const KEPT: &str = ".kept.json";
 const AT_ONCE: usize = 10;
 
 /// The only error texts that leave the computer, digits as `#`: what Rust itself says. Any other
@@ -205,7 +205,7 @@ fn seen_end(
 fn finished(dir: &Path) -> impl Iterator<Item = (String, Value)> {
     crate::diagnostics::recent_in(dir)
         .into_iter()
-        .filter(|(name, _)| !name.ends_with(SENT) && !name.ends_with(STOPPED))
+        .filter(|(name, _)| !name.ends_with(SENT) && !name.ends_with(KEPT))
         .filter(|(name, record)| {
             record["end"] != "open"
                 || process_of(name).is_some_and(|pid| {
@@ -215,11 +215,18 @@ fn finished(dir: &Path) -> impl Iterator<Item = (String, Value)> {
         })
 }
 
-/// Set aside the games the player stopped: the launcher forgets how a game ended half an hour later.
-fn set_stopped_aside(dir: &Path, games: &[omsi_launcher_lib::instances::Instance]) {
+/// Set aside for good what must never be sent: the games the player stopped (the launcher forgets
+/// how a game ended half an hour later), and every game of a time when the answer was "No".
+/// Comes before a new answer is saved.
+pub fn set_aside() {
+    let games = omsi_launcher_lib::list_instances();
+    set_aside_in(&crate::diagnostics::dir(), &games, answer() == "off");
+}
+
+fn set_aside_in(dir: &Path, games: &[omsi_launcher_lib::instances::Instance], refused: bool) {
     for (name, _) in finished(dir) {
-        if seen_end(&name, games).is_err() {
-            let _ = std::fs::rename(dir.join(&name), dir.join(name.replace(".json", STOPPED)));
+        if refused || seen_end(&name, games).is_err() {
+            let _ = std::fs::rename(dir.join(&name), dir.join(name.replace(".json", KEPT)));
         }
     }
 }
@@ -263,17 +270,20 @@ pub fn preview() -> Value {
     json!({ "example": true, "reports": [report(&record, None, &account_names())] })
 }
 
-fn allowed() -> bool {
+fn answer() -> Value {
     let text = std::fs::read_to_string(omsi_launcher_lib::data_dir().join("settings.cfg")).ok();
-    omsi_launcher_lib::settings_from_text(text.as_deref())["crash_reports"] == "on"
+    omsi_launcher_lib::settings_from_text(text.as_deref())["crash_reports"].take()
+}
+
+fn allowed() -> bool {
+    answer() == "on"
 }
 
 /// When a game has ended and when the launcher starts: send what waits, in the background;
 /// nothing unless the player turned the reports on.
 pub fn send() {
     static SENDING: AtomicBool = AtomicBool::new(false);
-    let games = omsi_launcher_lib::list_instances();
-    set_stopped_aside(&crate::diagnostics::dir(), &games);
+    set_aside();
     if !allowed() || SENDING.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -311,7 +321,9 @@ fn send_waiting() {
         match answer {
             Ok(r) if r.status() == 204 => sent += 1,
             // (refused for good: asking again would not change it)
-            Err(ureq::Error::Status(400 | 413, _)) => {}
+            Err(ureq::Error::Status(code @ (400 | 413), _)) => {
+                log::warn!("crash reports: the service refused {name} ({code})");
+            }
             _ => break,
         }
         let dir = crate::diagnostics::dir();
@@ -445,9 +457,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let name = format!("150-{pid}-0.json");
         std::fs::write(dir.join(&name), record().to_string()).unwrap();
-        set_stopped_aside(&dir, &[game(false)]);
+        set_aside_in(&dir, &[game(false)], false);
         assert_eq!(waiting_in(&dir, &[]).len(), 1);
-        set_stopped_aside(&dir, &[game(true)]);
+        set_aside_in(&dir, &[game(true)], false);
         assert!(waiting_in(&dir, &[]).is_empty());
         assert_eq!(crate::diagnostics::recent_in(&dir).len(), 1);
         let _ = std::fs::remove_dir_all(&dir);

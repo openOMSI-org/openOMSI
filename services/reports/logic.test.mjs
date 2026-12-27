@@ -49,7 +49,7 @@ test("the same fault is one group in every version", () => {
   assert.equal(titleOf(report({ end: "vanished", file: null })), "vanished (0xc0000005) while driving, windows, AMD");
 });
 
-test("reports are counted, held to the limit and forgotten after thirty days", () => {
+test("reports are counted, held to the limit and forgotten before they are thirty days old", () => {
   const reports = new Reports(sql());
   const now = Date.parse("2026-12-27T12:00:00Z");
   for (let i = 0; i < MAX_PER_GROUP_DAY; i++) assert.ok(reports.add(report(), now));
@@ -60,8 +60,8 @@ test("reports are counted, held to the limit and forgotten after thirty days", (
   assert.deepEqual(of("bus.rs"), [["2026-12-27", "0.3.67", "windows", MAX_PER_GROUP_DAY]]);
   assert.deepEqual(of("car.rs"), [["2026-12-27", "0.3.66", "windows", 1]]);
   assert.equal(reports.group(titleOf(report()))[0].day, "2026-12-27");
-  reports.forget(now + 30 * 86_400_000);
+  reports.forget(now + 28 * 86_400_000);
   assert.equal(reports.groups().faults.length, 2);
-  reports.forget(now + 31 * 86_400_000);
+  reports.forget(now + 29 * 86_400_000);
   assert.deepEqual(reports.groups(), { faults: [], counts: [] });
 });

@@ -43,7 +43,8 @@ struct CrashReportsQuestion: ViewModifier {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 12) {
                                 Label("Anonymous, encrypted, and only if you say yes.", systemImage: "lock.fill").font(.inter(14, .semibold)).foregroundStyle(Theme.text)
-                                Text("When a game ends on an error, openOMSI can send the project a short technical report: where the program failed, the version, the system, the graphics card, the map and the bus. Reports of the last 30 days are included.")
+                                Text("When a game ends on an error, openOMSI can send the project a short technical report. Reports of the last 30 days are included.")
+                                Text("A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.")
                                 Text("Never sent: your name, your files, the log, the chat or an identifier. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings.")
                                 HStack {
                                     Button("See exactly what is sent") { preview.toggle() }.buttonStyle(.ghost)
@@ -88,6 +89,8 @@ struct CrashReportsChoice: View {
             Text("Help fix crashes?").font(.inter(15, .semibold))
             Label("Anonymous, encrypted, and only if you say yes.", systemImage: "lock.fill").font(.inter(13, .semibold))
             Text("If a game ends on an error, openOMSI can send the project a short technical report. Never your name, files, chat or an identifier. Reports are deleted after 30 days, and you can change your answer in the settings.")
+                .font(.inter(13)).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+            Text("A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.")
                 .font(.inter(13)).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 pick("on", "Yes").buttonStyle(.launcher(value == "off" ? .plain : .primary))

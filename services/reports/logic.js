@@ -79,7 +79,7 @@ export class Reports {
   }
 
   forget(now) {
-    this.sql.exec("DELETE FROM reports WHERE day < ?", dayOf(now - KEEP_DAYS * 86_400_000));
+    this.sql.exec("DELETE FROM reports WHERE day <= ?", dayOf(now - (KEEP_DAYS - 1) * 86_400_000));
   }
 
   /** The faults, and how often each came: [its place in `faults`, day, version, system, reports]. */

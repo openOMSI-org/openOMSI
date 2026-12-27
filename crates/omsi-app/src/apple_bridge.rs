@@ -583,11 +583,15 @@ fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
         "setting" => {
             let key = st("key");
             let value = a.get("value").cloned().unwrap_or(Value::Null);
+            if key == "crash_reports" {
+                omsi_platform::crash_reports::set_aside();
+            }
             s.settings[key.as_str()] = value;
             s.settings_dirty = 0.3;
         }
         "settings" => {
             if let Some(o) = a.get("values").and_then(|v| v.as_object()) {
+                omsi_platform::crash_reports::set_aside();
                 if a.get("replace").and_then(|v| v.as_bool()) == Some(true) {
                     s.settings = json!({});
                 }

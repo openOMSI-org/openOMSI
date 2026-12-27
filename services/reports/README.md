@@ -19,7 +19,9 @@ how it ended, and where in the source it failed.
 * **No address stored.** Cloudflare's rate limiter counts requests per address for a minute; the
   Worker neither stores nor logs it, and its request logs are off (`wrangler.toml`). The connection
   does pass through Cloudflare's network.
-* **Thirty days.** A daily alarm deletes what is older.
+* **Thirty days.** A daily alarm deletes a report before it is thirty days old. Cloudflare can restore
+  a Durable Object's database to any moment of the last thirty days, so a deleted report is out of
+  reach for good only thirty days after that.
 * **Limits.** 20 requests a minute per address and Cloudflare location, 300 reports a day of one fault, 3000 a day in all.
 
 Anybody can send a made-up report: the counts are a hint, not a proof. Treat the texts as data,

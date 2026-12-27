@@ -1,4 +1,4 @@
-import { html, useEffect, useState } from '../vendor/preact-htm.js';
+import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { S, toast, useStore } from './store.js';
 import { t } from './i18n.js';
 import { call } from './api.js';
@@ -34,7 +34,8 @@ export function CrashReportsQuestion() {
     <${Button} kind="primary" label="Send reports" onClick=${answer('on')} />`}>
     <div class="stack" style="gap:12px">
       <${Assurance} />
-      <p>${t('When a game ends on an error, openOMSI can send the project a short technical report: where the program failed, the version, the system, the graphics card, the map and the bus. Reports of the last 30 days are included.')}</p>
+      <p>${t('When a game ends on an error, openOMSI can send the project a short technical report. Reports of the last 30 days are included.')}</p>
+      <p>${t('A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.')}</p>
       <p>${t('Never sent: your name, your files, the log, the chat or an identifier. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings.')}</p>
       <div class="row wrap">
         <${Button} small kind="ghost" label="See exactly what is sent" onClick=${() => setOpen(!open)} />
@@ -48,11 +49,14 @@ export function CrashReportsQuestion() {
 /** The same question on the last page of the first start: `value` stays 'ask' until one is pressed. */
 export function CrashReportsChoice({ value, onChange }) {
   const [open, setOpen] = useState(false);
+  const card = useRef(null);
+  useEffect(() => card.current?.scrollIntoView({ block: 'nearest' }), []);
   const pick = (v, label, kind) => html`<button type="button" class=${'btn ' + kind} aria-pressed=${String(value === v)} onClick=${() => onChange(v)}>${value === v && html`<${Icon} name="check" />`}${t(label)}</button>`;
-  return html`<div class="card crash-choice"><div class="card-body stack" style="gap:10px;text-align:start">
+  return html`<div class="card crash-choice" ref=${card}><div class="card-body stack" style="gap:10px;text-align:start">
     <b>${t('Help fix crashes?')}</b>
     <${Assurance} />
     <p class="muted small">${t('If a game ends on an error, openOMSI can send the project a short technical report. Never your name, files, chat or an identifier. Reports are deleted after 30 days, and you can change your answer in the settings.')}</p>
+    <p class="muted small">${t('A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.')}</p>
     <div class="row wrap">
       ${pick('on', 'Yes', value === 'off' ? '' : 'primary')}${pick('off', 'No', '')}
       <span class="grow"></span>

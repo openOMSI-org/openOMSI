@@ -301,6 +301,7 @@ fn settings_get() -> Answer {
 /// read back.
 fn settings_save(settings: Value) -> Answer {
     let _one = SETTINGS_WRITE.lock().unwrap_or_else(|e| e.into_inner());
+    omsi_platform::crash_reports::set_aside();
     core::save_settings(&settings).map_err(err)?;
     core::get_settings().map_err(err)
 }
@@ -309,8 +310,12 @@ static SETTINGS_WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn settings_patch(patch: Value) -> Answer {
     let _one = SETTINGS_WRITE.lock().unwrap_or_else(|e| e.into_inner());
+    let reports = patch.get("crash_reports").is_some();
+    if reports {
+        omsi_platform::crash_reports::set_aside();
+    }
     core::save_settings(&patched(core::get_settings().map_err(err)?, &patch)).map_err(err)?;
-    if patch.get("crash_reports").is_some() {
+    if reports {
         omsi_platform::crash_reports::send();
     }
     core::get_settings().map_err(err)
