@@ -767,8 +767,9 @@ and depots are made of, and which buses run on which line.
   often each appears.
 - **Depot buses**: the buses of each depot; the timetable draws its buses from here in
   proportion. Fleet numbers and plates can be set.
-- **Lines**: per line, *As the map has it*, *Only these types* or *Mostly these types*, and the
-  tours that get them. The line keeps its tours and times; only the bus changes.
+- **Lines**: per line, *As the map has it*, *Only these types*, *Mostly these types* and the
+  tours that get them, or *Its own buses*: buses of its depot by their fleet number, which its tours
+  take in that order. The line keeps its tours and times; only the bus changes.
 
 Every choice comes from the installed vehicles. Changes are saved beside the map in the content
 folder as the files OMSI reads; the map's own files stay. **Reset the map** deletes your changes.
