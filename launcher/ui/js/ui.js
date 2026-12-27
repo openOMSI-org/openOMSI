@@ -217,7 +217,8 @@ export function Dialog({ title, onClose, children, footer, wide, modal = false, 
       if (node.parentElement === document.body) break;
     }
     const controls = () => [...layer.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], summary')].filter((el) => el.getClientRects().length);
-    (layer.querySelector('input') || controls()[0])?.focus();
+    // (on a phone the keyboard would cover the list a search is there for)
+    (layer.querySelector(onPhone ? 'input:not(.search input)' : 'input') || controls()[0])?.focus();
     const trap = (e) => {
       if (e.key !== 'Tab' || [...document.querySelectorAll('.overlay')].pop() !== layer) return;
       const items = controls(), first = items[0], last = items[items.length - 1];

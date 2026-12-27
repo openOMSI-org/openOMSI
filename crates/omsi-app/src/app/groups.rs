@@ -156,6 +156,7 @@ pub(crate) struct Integrations {
     /// The scenery objects whose Lua scripts run (see `plugin_io::object`).
     pub(crate) object_scripts: crate::plugin_io::object::ObjectScripts,
     pub(crate) remote: crate::remote::RemoteCockpit,
+    pub(crate) overlay: omsi_remote::overlay::Overlay,
 }
 
 /// How the frames go and what is measured or scripted about them: the frame rate, the

@@ -13,6 +13,7 @@ pub(super) fn setup(tag: &str) -> (PeopleSim, PlayerBusView) {
             stops: vec![(42, "Platform".into(), true), (43, "X10 stop".into(), true)],
             previous_terminus: None,
             previous_end: None,
+            next_trip: None,
         }),
         0,
         false,

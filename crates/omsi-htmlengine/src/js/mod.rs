@@ -1,10 +1,12 @@
 //! The JavaScript subset: values, tokens and syntax tree, the small conversions every
 //! part shares, and the lexer, parser and interpreter in the sub-modules.
 
+mod gc;
 mod interp;
 mod lexer;
 mod parser;
 
+pub(crate) use gc::*;
 pub(crate) use interp::*;
 pub(crate) use lexer::*;
 pub(crate) use parser::*;
