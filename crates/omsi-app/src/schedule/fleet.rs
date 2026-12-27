@@ -242,6 +242,10 @@ impl Schedule {
             if !self.comes_near(i, until) {
                 continue;
             }
+            // (while driving, vehicles not in memory yet are waited for, not read here)
+            if until.is_some() && !self.sim.vehicles_read(i, &*world.data()) {
+                continue;
+            }
             let Some(c) = self.sim.choose(i, &*world.data()) else {
                 continue;
             };

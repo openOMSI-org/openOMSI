@@ -225,6 +225,35 @@ impl ScheduleSim {
         self.pools.values().flatten().cloned().collect()
     }
 
+    /// Whether the vehicles of departure `i` are in memory. A pool that is not is read on a
+    /// thread of its own from the first time this is asked: read in the frame its first trip
+    /// came up in, six cars of an underground stood the picture still for 3.9 s (#5433).
+    pub fn vehicles_read(&mut self, i: usize, world: &dyn TimetableWorld) -> bool {
+        let group = self.departures[i].ai_group.to_ascii_lowercase();
+        if self.trains.contains_key(&group)
+            || self.depots.get(&group).is_some_and(|v| !v.is_empty())
+            || self.pools.contains_key(&group)
+        {
+            return true;
+        }
+        if let Some(read) = self.reading.get(&group) {
+            return read.is_finished();
+        }
+        let (root, files) = (world.root().to_path_buf(), pool_files(world, &group));
+        let name = group.clone();
+        match std::thread::Builder::new()
+            .name("ai-pool".into())
+            .spawn(move || read_pool(&root, &name, &files))
+        {
+            Ok(read) => {
+                self.reading.insert(group, read);
+                false
+            }
+            // (no thread to be had: read where it is needed)
+            Err(_) => true,
+        }
+    }
+
     /// Vehicles of a plain `[aigroup_2]`, loaded on first use and kept.
     fn pool(
         &mut self,
@@ -233,30 +262,8 @@ impl ScheduleSim {
         group: &str,
     ) -> &[Arc<VehicleType>] {
         if !self.pools.contains_key(group) {
-            let mut out = Vec::new();
-            for g in world
-                .ailists()
-                .groups
-                .iter()
-                .filter(|g| !g.is_depot && g.name.to_ascii_lowercase() == group)
-            {
-                for v in &g.vehicles {
-                    if v.file.to_ascii_lowercase().ends_with(".zug") {
-                        continue;
-                    }
-                    let path = omsi_cfg::resolve_path(root, &v.file);
-                    match VehicleType::load_ai(root, &path) {
-                        Ok(t) => out.push(Arc::new(t)),
-                        Err(e) => log::warn!("AI group '{}' vehicle {}: {e}", g.name, v.file),
-                    }
-                }
-            }
-            if !out.is_empty() {
-                log::info!(
-                    "AI group '{group}': {} vehicles loaded for its timetable trips",
-                    out.len()
-                );
-            }
+            let ahead = self.reading.remove(group).and_then(|read| read.join().ok());
+            let out = ahead.unwrap_or_else(|| read_pool(root, group, &pool_files(world, group)));
             self.pools.insert(group.to_string(), out);
         }
         self.pools.get(group).map(|v| v.as_slice()).unwrap_or(&[])
@@ -282,6 +289,34 @@ impl ScheduleSim {
         self.pool_hofs.insert(dir.to_path_buf(), h.clone());
         h
     }
+}
+
+/// The vehicle files of the plain `[aigroup_2]` groups named `group`.
+fn pool_files(world: &dyn TimetableWorld, group: &str) -> Vec<String> {
+    let groups = world.ailists().groups.iter();
+    groups
+        .filter(|g| !g.is_depot && g.name.to_ascii_lowercase() == group)
+        .flat_map(|g| &g.vehicles)
+        .filter(|v| !v.file.to_ascii_lowercase().ends_with(".zug"))
+        .map(|v| v.file.clone())
+        .collect()
+}
+
+fn read_pool(root: &Path, group: &str, files: &[String]) -> Vec<Arc<VehicleType>> {
+    let mut out = Vec::new();
+    for file in files {
+        match VehicleType::load_ai(root, &omsi_cfg::resolve_path(root, file)) {
+            Ok(t) => out.push(Arc::new(t)),
+            Err(e) => log::warn!("AI group '{group}' vehicle {file}: {e}"),
+        }
+    }
+    if !out.is_empty() {
+        log::info!(
+            "AI group '{group}': {} vehicles loaded for its timetable trips",
+            out.len()
+        );
+    }
+    out
 }
 
 /// The depot file of a bus whose AI group names none (a plain `[aigroup_2]` pool): the one
