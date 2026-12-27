@@ -662,6 +662,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI buses use the depot file their AI list names**: a timetable bus of a plain vehicle group
+  (`[aigroup_2]`) whose group names a `.hof` now runs with that file. Before, it could get another
+  depot file of its folder, often the first one, and show a wrong destination or none.
 - **No more white passengers after an update**: with *High quality* character models, a new set of
   characters was put in place while the game was still drawing the old one, and people who are not in
   the new set, such as pilots, turned white. It now waits for the next start of the game.
