@@ -38,6 +38,7 @@ pub(crate) fn pick_in(
     outside: bool,
 ) -> Option<(usize, bool)> {
     let o = (origin - vehicle.position).as_vec3();
+    let body_rot = vehicle.body_rotation();
     let (ray_buf, ring_count) = cone_rays(dir, spread);
     // The same broad-phase applies to every ring. A large cockpit can contain
     // hundreds of meshes; calculating their posed transforms three times made
@@ -55,7 +56,7 @@ pub(crate) fn pick_in(
             {
                 return None;
             }
-            let xf = vehicle.mesh_local_transform(i);
+            let xf = vehicle.mesh_transform_with_rotation(i, body_rot);
             if !ray_may_hit(&vehicle.ty, i, &xf, o, dir, spread * 2.2) {
                 return None;
             }
@@ -272,6 +273,7 @@ pub(crate) fn pick_html_in(
         return None;
     }
     let o = (origin - vehicle.position).as_vec3();
+    let body_rot = vehicle.body_rotation();
     let mut best: Option<(f32, usize, f32, f32)> = None;
     for (i, vm) in vehicle.ty.meshes.iter().enumerate() {
         if !vehicle.mesh_props[i].visible {
@@ -286,7 +288,7 @@ pub(crate) fn pick_html_in(
         {
             continue;
         }
-        let xf = vehicle.mesh_local_transform(i);
+        let xf = vehicle.mesh_transform_with_rotation(i, body_rot);
         if !ray_may_hit(&vehicle.ty, i, &xf, o, dir, 0.0) {
             continue;
         }
@@ -336,6 +338,7 @@ pub(crate) fn pick_trailer_in(
         .enumerate()
         .flat_map(|(ti, trailer)| {
             let o = (origin - trailer.position).as_vec3();
+            let t_rot = trailer.body_rotation();
             trailer
                 .ty
                 .meshes
@@ -349,7 +352,7 @@ pub(crate) fn pick_trailer_in(
                     {
                         return None;
                     }
-                    let xf = trailer.mesh_local_transform(i);
+                    let xf = trailer.mesh_transform_with_rotation(i, t_rot);
                     if !ray_may_hit(&trailer.ty, i, &xf, o, dir, spread * 2.2) {
                         return None;
                     }

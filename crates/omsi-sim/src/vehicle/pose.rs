@@ -33,7 +33,7 @@ impl VehicleInstance {
         self.mesh_transform_with_rotation(i, self.body_rotation())
     }
 
-    pub(crate) fn mesh_transform_with_rotation(&self, i: usize, rotation: Mat4) -> Mat4 {
+    pub fn mesh_transform_with_rotation(&self, i: usize, rotation: Mat4) -> Mat4 {
         let xf = self
             .mesh_transforms
             .get(i)

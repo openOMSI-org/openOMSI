@@ -64,6 +64,7 @@ struct FogLampParams {
 
 struct FogVsOut {
     @builtin(position) clip: vec4<f32>,
+    @location(0) ray_dir: vec3<f32>,
 };
 
 @vertex
@@ -72,6 +73,10 @@ fn vs_fog_lamps(@builtin(vertex_index) i: u32) -> FogVsOut {
     let y = f32(i32(i >> 1u) * 4 - 1);
     var out: FogVsOut;
     out.clip = vec4<f32>(x, y, 0.0, 1.0);
+    // Perspective/ortho inv_view_proj has constant w across (x, y) at fixed z, so
+    // the unnormalized view ray direction is exact under linear interpolation.
+    let h = fp.inv_view_proj * vec4<f32>(x, y, 0.5, 1.0);
+    out.ray_dir = h.xyz / h.w - camera.cam_pos.xyz;
     return out;
 }
 
@@ -300,21 +305,22 @@ fn sun_seen(c: vec3<f32>, s: vec3<f32>) -> f32 {
 // more that the vitreous and the eye's wall add, its ciliary streaks and its lenticular
 // halo - was drawn as well and made a white blot ten degrees round the sun of a clear day,
 // "the sun is too large" (#2400): a photograph shows none of it.
-fn sun_glare(dir: vec3<f32>) -> vec3<f32> {
+fn sun_glare(raw_dir: vec3<f32>) -> vec3<f32> {
     let s = camera.sun_dir.xyz;
     if (max(enh.sun.r, enh.sun.g) < 1e-5 || s.z < -0.02) {
         return vec3<f32>(0.0);
     }
+    let seen = textureLoad(t_fog, vec2<i32>(0, i32(textureDimensions(t_fog).y) - 1), 0).r;
+    if (seen <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let dir = raw_dir * inverseSqrt(max(dot(raw_dir, raw_dir), 1e-12));
     let cos_t = clamp(dot(dir, s), -1.0, 1.0);
     // (cos 100 degrees: past it there is no veil, and the arc cosine is not needed)
     if (cos_t < -0.17364818) {
         return vec3<f32>(0.0);
     }
     let theta = max(degrees(acos(cos_t)), 0.25);
-    let seen = textureLoad(t_fog, vec2<i32>(0, i32(textureDimensions(t_fog).y) - 1), 0).r;
-    if (seen <= 0.0) {
-        return vec3<f32>(0.0);
-    }
     return enh.sun.rgb * seen * (10.0 / (theta * theta * theta));
 }
 
@@ -342,8 +348,7 @@ fn fs_fog_composite(in: FogVsOut) -> @location(0) vec4<f32> {
     // the eye's glare from the sun, on top of everything (fp.size.z: on)
     var glare = vec3<f32>(0.0);
     if (fp.size.z > 0.5) {
-        let ray = pixel_ray(in.clip.xy);
-        glare = sun_glare(ray.xyz) * enh.exposure.x;
+        glare = sun_glare(in.ray_dir) * enh.exposure.x;
     }
     let out = air_light + min(glare, vec3<f32>(4000.0));
     if (all(out == vec3<f32>(0.0))) {

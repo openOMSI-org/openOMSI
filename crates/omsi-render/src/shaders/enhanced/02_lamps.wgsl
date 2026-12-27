@@ -277,7 +277,10 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
     let a = max(sf.rough * sf.rough, 0.02);
     let nv = max(dot(n, v), 1e-4);
     let a2 = a * a;
-    let view_root = smith_view(nv, a2);
+    var view_root = 0.0;
+    if (!thin) {
+        view_root = smith_view(nv, a2);
+    }
     let diffuse = sf.albedo / PI * sf.kd;
     let check_own_veh = camera.inside_c.w >= 1.5;
     var receiver_local = vec3<f32>(0.0);
@@ -409,14 +412,16 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
     // lower half of its view, (1 - n.z) / 2 of it - a wall half, the underside of a shelter's
     // roof all, the ground itself nothing. Without it the lamps lit only what faces them, and
     // a facade or a bus's flank beside a lit street stood black.
-    let snow = clamp(enh.weather.y, 0.0, 1.0);
-    let rho = mix(0.18, 0.75, snow) * mix(1.0, 0.6, clamp(enh.weather.x, 0.0, 1.0) * (1.0 - snow));
-    // (the traced global illumination, `rt_gi`, brings this light back itself: the lamps
-    // light its rays' hits on the ground)
-    if (map_lighting && camera.clouds.w < 2.5) {
-        sum = sum + ground_e * rho * seen * sf.albedo / PI;
+    if (any(ground_e > vec3<f32>(0.0))) {
+        let snow = clamp(enh.weather.y, 0.0, 1.0);
+        let rho = mix(0.18, 0.75, snow) * mix(1.0, 0.6, clamp(enh.weather.x, 0.0, 1.0) * (1.0 - snow));
+        // (the traced global illumination, `rt_gi`, brings this light back itself: the lamps
+        // light its rays' hits on the ground)
+        if (map_lighting && camera.clouds.w < 2.5) {
+            sum = sum + ground_e * rho * seen * sf.albedo / PI;
+        }
+        lamp_ground = ground_e * rho / PI;
     }
-    lamp_ground = ground_e * rho / PI;
     return sum;
 }
 

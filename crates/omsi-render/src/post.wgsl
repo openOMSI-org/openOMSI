@@ -94,11 +94,16 @@ fn src(uv: vec2<f32>, texel: vec2<f32>, x: f32, y: f32) -> vec3<f32> {
 // metering.
 const GLARE_WHITE: f32 = 1.0;
 fn is_screen_mask(m: vec4<f32>) -> bool {
+    if (m.r >= 0.5) {
+        return true;
+    }
+    if (m.r <= 0.004 || m.b >= 0.004) {
+        return false;
+    }
     // Clear panes attenuate both screen channels together. Condensation adds only to
     // r; water also has b. Recover the screen code before interpreting a low r as mist.
-    let code = m.g / max(m.r, 1e-3);
-    return m.r >= 0.5 || (m.r > 0.004 && m.b < 0.004 &&
-        ((code > 0.2 && code < 0.3) || (code > 0.9 && code < 1.1)));
+    let code = m.g / m.r;
+    return (code > 0.2 && code < 0.3) || (code > 0.9 && code < 1.1);
 }
 // A night map's marker is the mask's g in a band the other readings leave free: 0.50..0.89
 // survives an Rgba8Unorm target (above the puddles' 0.49, below the LEDs' and screens' 1).
@@ -110,8 +115,8 @@ const LED_MASK: f32 = 0.9;
 fn is_nightmap_mask(m: vec4<f32>) -> bool {
     return m.g > NIGHTMAP_GLOW_MASK_LOW && m.g < LED_MASK && !is_screen_mask(m);
 }
-fn nightmap_strength(m: vec4<f32>) -> f32 {
-    if (!is_nightmap_mask(m)) {
+fn nightmap_strength_non_screen(m: vec4<f32>) -> f32 {
+    if (m.g <= NIGHTMAP_GLOW_MASK_LOW || m.g >= LED_MASK) {
         return 0.0;
     }
     return clamp((m.g - NIGHTMAP_GLOW_MASK_LOW) / NIGHTMAP_GLOW_MASK_SPAN, 0.0, 1.0);
@@ -121,18 +126,26 @@ fn src_unmasked(uv: vec2<f32>, texel: vec2<f32>, x: f32, y: f32) -> vec4<f32> {
     let at = uv + vec2<f32>(x, y) * texel;
     let m = textureSampleLevel(t_base, s_lin, at, 0.0);
     let c = clean(textureSampleLevel(t_src, s_lin, at, 0.0).rgb);
-    let screen = select(0.0, 1.0, is_screen_mask(m));
+    let is_screen = is_screen_mask(m);
+    let screen = select(0.0, 1.0, is_screen);
     let led = step(LED_MASK, m.g);
-    let nightmap = nightmap_strength(m);
+    var nightmap_source = vec3<f32>(0.0);
+    if (p.e.y > 0.0 && !is_screen) {
+        nightmap_source = c * (nightmap_strength_non_screen(m) * p.e.y);
+    }
     let picture = c * (1.0 - screen);
-    let nightmap_source = c * (nightmap * p.e.y);
-    let over = min(max(picture - vec3<f32>(GLARE_WHITE), vec3<f32>(0.0)), vec3<f32>(64.0)) + c * (led * p.c.w) * screen + nightmap_source;
-    return vec4<f32>(over, luma(picture + c * (led * p.c.w) * screen));
+    let led_term = c * (led * p.c.w) * screen;
+    let over = min(max(picture - vec3<f32>(GLARE_WHITE), vec3<f32>(0.0)), vec3<f32>(64.0)) + led_term + nightmap_source;
+    return vec4<f32>(over, luma(picture + led_term));
 }
 
 fn src4(uv: vec2<f32>, texel: vec2<f32>, x: f32, y: f32) -> vec4<f32> {
-    let t = textureSampleLevel(t_src, s_lin, uv + vec2<f32>(x, y) * texel, 0.0);
-    return vec4<f32>(clean(t.rgb), clamp(select(0.0, t.a, t.a == t.a), 0.0, 65000.0));
+    // Levels below 0 are filtered from fs_down_first, which already sanitized NaNs/Infs.
+    return textureSampleLevel(t_src, s_lin, uv + vec2<f32>(x, y) * texel, 0.0);
+}
+
+fn src_clean(uv: vec2<f32>, texel: vec2<f32>, x: f32, y: f32) -> vec3<f32> {
+    return textureSampleLevel(t_src, s_lin, uv + vec2<f32>(x, y) * texel, 0.0).rgb;
 }
 
 // --- the glow: 13-tap downsampling (the first level with Karis' average, so that a single
@@ -203,10 +216,10 @@ fn fs_up(in: VsOut) -> @location(0) vec4<f32> {
     var ring = vec3<f32>(0.0);
     for (var k = 0; k < 8; k = k + 1) {
         let o = BLOOM_RING[k];
-        ring = ring + src(uv, texel, o.x, o.y);
+        ring = ring + src_clean(uv, texel, o.x, o.y);
     }
-    let tent = (src(uv, texel, 0.0, 0.0) + ring * 0.402) * (1.0 / (1.0 + 8.0 * 0.402));
-    let base = clean(textureSampleLevel(t_base, s_lin, uv, 0.0).rgb);
+    let tent = (src_clean(uv, texel, 0.0, 0.0) + ring * 0.402) * (1.0 / (1.0 + 8.0 * 0.402));
+    let base = textureSampleLevel(t_base, s_lin, uv, 0.0).rgb;
     return vec4<f32>(mix(base, tent, 0.75), 1.0);
 }
 

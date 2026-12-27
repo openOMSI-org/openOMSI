@@ -507,6 +507,9 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
         }
         let am = enh.dirt[b + 6];
         let kind = enh.dirt[b + 7];
+        if (am.x + am.y + am.z + am.w <= 0.0 && snow_now <= 0.0) {
+            return vec4<f32>(0.0);
+        }
         let h = max(p.z - lo.z, 0.0);
         let radius = r.w;
         // the spray off the wheels: round the arch and behind it, low down
@@ -535,11 +538,14 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
         let w_film = am.y * film;
         let w_dust = am.z * dust * 0.6;
         var c = clamp(w_spray + w_film + w_dust, 0.0, 1.0);
+        let wet = clamp(am.w, 0.0, 1.0);
+        if (c <= 0.0 && wet <= 0.0 && snow_now <= 0.0) {
+            return vec4<f32>(0.0);
+        }
         // (how much of what lies here is dust, 0 all road grime .. 1 all dust)
         let dusty = w_dust / max(w_spray + w_film + w_dust, 1e-3);
         let slush = clamp(kind.x, 0.0, 1.0);
         let mud = clamp(kind.y, 0.0, 1.0);
-        let wet = clamp(am.w, 0.0, 1.0);
         let dry = 1.0 - wet;
         // the rain on it now (a vehicle out in it is wet through within the minute)
         let raining = rain_now * smoothstep(0.15, 0.5, wet);

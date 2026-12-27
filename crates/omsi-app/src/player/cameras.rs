@@ -543,15 +543,27 @@ pub(crate) fn sync_vehicle_transforms(
         renderer.set_slot_night(scene, inst, &p.slot_night);
         renderer.set_interior(scene, inst, p.interior);
     };
+    let body_rot = vehicle.body_rotation();
     for (i, inst) in render.instances.iter().enumerate() {
         let at = vehicle.position;
-        renderer.set_transform(scene, *inst, at, vehicle.mesh_local_transform(i));
+        renderer.set_transform(
+            scene,
+            *inst,
+            at,
+            vehicle.mesh_transform_with_rotation(i, body_rot),
+        );
         let vp = vehicle.ty.model.meshes[vehicle.ty.meshes[i].def_index].viewpoint;
         show(scene, *inst, &vehicle.mesh_props[i], vp);
     }
     for (t, r) in vehicle.trailers.iter().zip(trailer_renders.iter()) {
+        let t_rot = t.body_rotation();
         for (i, inst) in r.instances.iter().enumerate() {
-            renderer.set_transform(scene, *inst, t.position, t.mesh_local_transform(i));
+            renderer.set_transform(
+                scene,
+                *inst,
+                t.position,
+                t.mesh_transform_with_rotation(i, t_rot),
+            );
             let vp = t.ty.model.meshes[t.ty.meshes[i].def_index].viewpoint;
             show(scene, *inst, &t.mesh_props[i], vp);
         }

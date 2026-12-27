@@ -106,15 +106,13 @@ fn conservative_scene_branches(source: String) -> (String, usize) {
             r#"    let cloud = select(1.0, cloud_shadow_ratio(in.world), enh.lights.w > 0.0 && ((max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin)) || beam < 0.999));"#,
         ),
         (
-            r#"    var env = vec3<f32>(0.0);
-    if (!thin) {
+            r#"        var env = vec3<f32>(0.0);
         if (refl_rough >= 0.88 && metal < 0.05) {
             env = sh_irradiance(r) / PI;
         } else {
             env = textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w;
-        }
-    }"#,
-            r#"    var env = select(vec3<f32>(0.0), select(textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w, sh_irradiance(r) / PI, refl_rough >= 0.88 && metal < 0.05), !thin);"#,
+        }"#,
+            r#"        var env = select(textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w, sh_irradiance(r) / PI, refl_rough >= 0.88 && metal < 0.05);"#,
         ),
     ];
     for (from, to) in patterns {

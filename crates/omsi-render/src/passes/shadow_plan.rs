@@ -174,9 +174,13 @@ impl CasterSearch<'_> {
 
     fn reaches_block(&self, c: Vec3, r: f32) -> bool {
         let in_box = |m: Mat4, range: f32| {
-            let lc = m.project_point3(c);
+            let lx = m.x_axis.x * c.x + m.y_axis.x * c.y + m.z_axis.x * c.z + m.w_axis.x;
             let rr = r / range;
-            lc.x.abs() <= 1.0 + rr && lc.y.abs() <= 1.0 + rr
+            if lx.abs() > 1.0 + rr {
+                return false;
+            }
+            let ly = m.x_axis.y * c.x + m.y_axis.y * c.y + m.z_axis.y * c.z + m.w_axis.y;
+            ly.abs() <= 1.0 + rr
         };
         self.lamp_reach(c, r)
             || self.precip_box.is_some_and(|pm| in_box(pm, PRECIP_RANGE))
@@ -225,14 +229,21 @@ impl CasterSearch<'_> {
                 if !active[cascade] {
                     continue;
                 }
-                let lc = lvp.project_point3(c);
-                let rr = r / range;
-                if lc.x.abs() > 1.0 + rr || lc.y.abs() > 1.0 + rr {
+                let lx =
+                    lvp.x_axis.x * c.x + lvp.y_axis.x * c.y + lvp.z_axis.x * c.z + lvp.w_axis.x;
+                let lim = 1.0 + r / range;
+                let out_x = lx.abs() > lim;
+                let ly = if out_x && !(dbg_shadow && cascade == 0 && r >= dbg_r) {
+                    0.0
+                } else {
+                    lvp.x_axis.y * c.x + lvp.y_axis.y * c.y + lvp.z_axis.y * c.z + lvp.w_axis.y
+                };
+                if out_x || ly.abs() > lim {
                     if dbg_shadow && cascade == 0 && r >= dbg_r {
                         log::info!(
                             "shadow: mesh r={r:.1} outside the light box at ({:.2}, {:.2})",
-                            lc.x,
-                            lc.y
+                            lx,
+                            ly
                         );
                     }
                     hits[cascade] = false;
@@ -289,11 +300,16 @@ impl CasterSearch<'_> {
             }
             // (a pole or a sign is no roof: only what is a fair size)
             let roof_hit = precip_box.is_some_and(|pm| {
-                let lc = pm.project_point3(c);
-                let rr = r / PRECIP_RANGE;
-                !(m.bounds_radius > 0.0 && m.bounds_radius < 0.25)
-                    && lc.x.abs() <= 1.0 + rr
-                    && lc.y.abs() <= 1.0 + rr
+                if m.bounds_radius > 0.0 && m.bounds_radius < 0.25 {
+                    return false;
+                }
+                let lim = 1.0 + r / PRECIP_RANGE;
+                let lx = pm.x_axis.x * c.x + pm.y_axis.x * c.y + pm.z_axis.x * c.z + pm.w_axis.x;
+                if lx.abs() > lim {
+                    return false;
+                }
+                let ly = pm.x_axis.y * c.x + pm.y_axis.y * c.y + pm.z_axis.y * c.z + pm.w_axis.y;
+                ly.abs() <= lim
             });
             if !lamp_hit && !roof_hit && hits == [false; 3] {
                 continue;
