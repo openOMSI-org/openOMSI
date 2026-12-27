@@ -371,15 +371,7 @@ impl World {
             if !model.lods.is_empty() {
                 let start = model.lods[0].first_mesh;
                 for (i, md) in model.lod_meshes(0).iter().enumerate() {
-                    let mesh_path = omsi_cfg::resolve_path(
-                        &omsi_cfg::resolve_path(&model_dir, "model"),
-                        &md.file,
-                    );
-                    let mesh_path = if omsi_cfg::vfs::is_file(&mesh_path) {
-                        mesh_path
-                    } else {
-                        omsi_cfg::resolve_path(&model_dir, &md.file)
-                    };
+                    let mesh_path = object_mesh_path(&model_dir, &md.file);
                     match omsi_o3d::load_mesh(&mesh_path) {
                         Ok(m) => {
                             meshes.push((
@@ -413,15 +405,7 @@ impl World {
                 for l in 1..model.lods.len() {
                     let mut list = Vec::new();
                     for md in model.lod_meshes(l) {
-                        let mesh_path = omsi_cfg::resolve_path(
-                            &omsi_cfg::resolve_path(&model_dir, "model"),
-                            &md.file,
-                        );
-                        let mesh_path = if omsi_cfg::vfs::is_file(&mesh_path) {
-                            mesh_path
-                        } else {
-                            omsi_cfg::resolve_path(&model_dir, &md.file)
-                        };
+                        let mesh_path = object_mesh_path(&model_dir, &md.file);
                         if let Ok(m) = omsi_o3d::load_mesh(&mesh_path) {
                             list.push((
                                 mesh_from_o3d(&m),
@@ -1324,6 +1308,15 @@ pub(super) fn is_street_sign(file: &str) -> bool {
     ]
     .iter()
     .any(|k| name.contains(k))
+}
+
+fn object_mesh_path(model_dir: &Path, file: &str) -> PathBuf {
+    let path = omsi_cfg::resolve_path(&omsi_cfg::resolve_path(model_dir, "model"), file);
+    if omsi_cfg::vfs::is_file(&path) {
+        path
+    } else {
+        omsi_cfg::resolve_path(model_dir, file)
+    }
 }
 
 fn object_program(
