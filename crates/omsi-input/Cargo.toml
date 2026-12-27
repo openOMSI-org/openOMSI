@@ -39,5 +39,5 @@ objc2-game-controller = { version = "0.3.2", default-features = false, features 
 
 # macOS: the axes of wheels and pedals straight from their HID elements (see `mac_hid`)
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFArray", "CFSet", "CFString", "CFDictionary", "CFNumber"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFArray", "CFSet", "CFString", "CFDictionary", "CFNumber", "CFDate", "CFRunLoop"] }
 objc2-io-kit = { version = "0.3.2", default-features = false, features = ["std", "libc", "hid"] }

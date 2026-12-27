@@ -124,6 +124,11 @@ reminder at the start of a drive says how many.
 | `Home` | ticket desk camera |
 | `Insert` | timetable view |
 
+With **The change can run out** (Settings → Gameplay) you have a till: 20 of each coin and 3 of each
+of the smaller notes. What you take off the desk goes in and what you give comes out, so give the
+coins you have most of. A piece that has run out cannot be given. The game menu's **Refill the till**
+(page *Vehicle*) fills it while the bus stands still.
+
 ### Destination sign and IBIS
 
 | Key | What it does |
@@ -160,7 +165,9 @@ reminder at the start of a drive says how many.
 | `Ctrl+Alt+arrows` | aim the mirror you are looking at (kept per bus) |
 
 The free camera (`F4`) flies with `W` `A` `S` `D`, `Q` down, `E` or `Space` up, `Shift` faster.
-**Ctrl+click** on the ground there moves the bus to the nearest street.
+**Ctrl+click** on the ground there moves the bus to the nearest street. A click on an AI vehicle
+asks what to do with it: **Follow it** takes the camera to the vehicle and along with it, until you
+change the view or click it again; a timetable bus can be taken over, any other vehicle removed.
 
 Unbound by default, for you to give a key on the Controls page: **Zoom while held**
 (`view_zoom_hold`), **cabin / outside view** in one key (`view_toggle_interior`) and
@@ -412,7 +419,7 @@ what you drive, and **Resume**. The mouse works it, and so do `Up` / `Down`, `En
 | **World options…** | clock and date, weather, temperature and wind, traffic, passengers, object editor |
 | **City map** | the whole map from above |
 | **Find a street…** | a street by its name |
-| **Line and tour…** | change or choose the duty |
+| **Line and tour…** | change or choose the duty: the lines, the tours, and the stops of the trip with its route on a map |
 | **Skip the next stop** | see [Skipping a stop](#skipping-a-stop) |
 | **End the tour** | end the duty, keep driving |
 | **Save the situation** | the quick save |
@@ -487,6 +494,25 @@ in the game menu open **Remote cockpit**, switch it on and press **Open on anoth
 browser window opens with the map (route, next turn, speed) and the stops with their times; drag
 it to the other monitor and press F11 for full screen. It is the remote cockpit's page in a
 layout of its own, so it works the same from a tablet beside the screen.
+
+### On your stream
+
+Players who stream can show their drive on it: the line and the next stop with the way there, the
+passengers, the stops on time, accidents, the driving score and alerts when something happens (a
+crash, hard braking, a stop on time, a player who joins, the end of a trip). In the game menu open
+**Options → Interface → Stream overlay**, switch it on and press **Set up my overlay**. A page opens
+in your browser with a preview and the steps for OBS Studio, Streamlabs Desktop and TikTok LIVE
+Studio.
+
+There are three formats, each with an address of its own, so that two can run at once: *Landscape*
+(over the full picture, beside the game's information bar), *Framed landscape* (the game smaller, with
+everything around it) and *Vertical* for TikTok. Every figure, text, alert and colour can be changed,
+and the blocks can be dragged anywhere. Changes show on the stream at once.
+
+Start the game before the streaming program; if the overlay stays empty, refresh the source there.
+Only the computer that runs the game can open these pages, and they cannot control the bus. They
+never show your address. In [streamer mode](MULTIPLAYER.md#streamer-mode) they show the short code
+your viewers can join with.
 
 ## HUD and notes
 

@@ -1,0 +1,25 @@
+[friendlyname]
+Woods 40
+
+[groups]
+1
+openOMSI Test Track
+
+[absheight]
+
+[mesh]
+woods_40.o3d
+
+[matl]
+..\..\Trees_MC\texture\Tree_Medium_01.tga
+0
+
+[matl_alpha]
+1
+
+[matl]
+..\..\Trees_MC\texture\Tree_Large_02.tga
+0
+
+[matl_alpha]
+1

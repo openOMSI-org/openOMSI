@@ -919,6 +919,15 @@ fn remote_cockpit_round_trips_and_is_off_by_default() {
 }
 
 #[test]
+fn stream_overlay_round_trips_and_is_off_by_default() {
+    let off = Settings::default();
+    assert!(!off.stream_overlay && !off.streamer_mode);
+    let s = Settings::from_text("stream_overlay=1\nstream_overlay_port=9100\nstreamer_mode=1\n");
+    assert!(s.stream_overlay && s.streamer_mode && s.stream_overlay_port == 9100);
+    assert_eq!(Settings::from_text(&s.to_text()), s);
+}
+
+#[test]
 fn voice_chat_is_off_by_default_and_round_trips() {
     let d = Settings::default();
     assert!(!d.voice_enabled && !d.voice_all_off && d.voice_mode == "ptt" && d.voice_range == 75.0);

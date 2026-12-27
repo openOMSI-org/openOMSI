@@ -389,6 +389,11 @@ pub(super) static SETTINGS: &[Setting] = &[
             port.unwrap_or(8642).to_string()
         },
     ),
+    switch("stream_overlay", false),
+    whole("stream_overlay_port", 8643, 1, 65535, |x| {
+        x.parse().unwrap_or(8643)
+    }),
+    switch("streamer_mode", false),
     // the launcher gives the graphics card up while a game runs (off: it stays drawn)
     switch("launcher_rest", true),
     // iPhone, iPad, Mac: the cross-platform launcher (this one, drawn by the game) instead of
@@ -676,6 +681,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_bad_driving", true),
     switch("pax_need_sign", false),
     switch("pax_make_way", false),
+    switch("cash_till", false),
+    switch("pax_ride_back", false),
     number("pax_late_tolerance_min", 5.0, 0.0, 120.0),
     number("pax_stamp_reject_percent", 0.0, 0.0, 10.0),
     // cars stopping with their hazards on (#2372)

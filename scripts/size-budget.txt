@@ -43,7 +43,7 @@ file 2392 crates/omsi-sim/src/traffic/tests.rs
 file 1899 crates/omsi-sim/src/vehicle/types.rs
 file 2243 crates/omsi-trolley/src/pole.rs
 file 2393 crates/omsi-ui/src/kit.rs
-file 2386 crates/omsi-world/src/map_index.rs
+file 2061 crates/omsi-world/src/map_index.rs
 fn 354 crates/omsi-app::act crates/omsi-app/src/apple_bridge.rs
 fn 301 crates/omsi-app::assemble_app crates/omsi-app/src/lib.rs
 fn 310 crates/omsi-app::frame_ui_draw crates/omsi-app/src/app_events/frame/interface.rs

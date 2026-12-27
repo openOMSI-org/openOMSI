@@ -134,6 +134,7 @@ mod telemetry;
 #[rustfmt::skip]
 mod themes;
 mod remote;
+mod stream_overlay;
 use omsi_scene::threads;
 use omsi_scene::tiles;
 mod traffic;
@@ -616,10 +617,12 @@ pub(crate) fn make_app(mut args: Args) -> Result<Option<App>> {
     }
     apply_situation(&mut args)?;
     // `openomsi`: the official server, wherever its tunnel is today (see omsi_net::official)
-    if let Some(t) = args.lan_join.clone().filter(|t| omsi_net::official::is_alias(t)) {
+    if let Some(t) = args.lan_join.clone().filter(|t| omsi_net::official::is_looked_up(t)) {
         match omsi_net::official::resolve_target(&t) {
             Ok(url) => {
-                log::info!("LAN: the official server is at {url}");
+                if omsi_net::official::is_alias(&t) {
+                    log::info!("LAN: the official server is at {url}");
+                }
                 args.lan_join = Some(url);
             }
             Err(e) => log::warn!("LAN: {e}"),
@@ -656,7 +659,9 @@ pub(crate) fn make_app(mut args: Args) -> Result<Option<App>> {
     let settings_text = std::fs::read_to_string(omsi_launcher_lib::data_dir().join("settings.cfg")).ok();
     omsi_lan::bans::allow_hardware_id(omsi_launcher_lib::settings_from_text(settings_text.as_deref()).get("hardware_id").and_then(|v| v.as_bool()).unwrap_or(true));
     let mut lan = if args.export_glb.is_none() {
-        lan::start(&args.lan_config(), &lan::AppLanHost { args: &args, world: None })
+        let hide_address = settings.streamer_mode && !platform::MOBILE;
+        let config = omsi_lan::config::LanConfig { hide_address, ..args.lan_config() };
+        lan::start(&config, &lan::AppLanHost { args: &args, world: None })
     } else {
         None
     };
@@ -878,6 +883,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             placing: None,
             admin_list: None,
             list_kind: None,
+            duty_page: None,
             key_capture: None,
             key_ask: None,
             ctrl_add_action: false,
@@ -913,10 +919,13 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             f1_reset: None,
             view_yaw: 0.0,
             view_fov: None,
+            own_views: Default::default(),
             head_idle_hold: Default::default(),
             eyes: Default::default(),
             ego: false,
             free_ride: Default::default(),
+            follow: None,
+            follow_ride: Default::default(),
             flashlight: false,
             flashlight_aim: None,
             in_cab: false,
@@ -1020,6 +1029,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             vehicle_scripts_of: None,
             object_scripts: Default::default(),
             remote: Default::default(),
+            overlay: Default::default(),
         },
         net: NetState::default(),
         service_msg: clock_note.map(|m| (m, 10.0)),

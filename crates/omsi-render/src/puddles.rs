@@ -127,6 +127,14 @@ fn no_probe(device: &wgpu::Device) -> wgpu::TextureView {
         })
 }
 
+/// No dirt or snow on the body: a puddle's blurred picture hardly shows them.
+fn clean_body() -> wgpu::PipelineCompilationOptions<'static> {
+    wgpu::PipelineCompilationOptions {
+        constants: &[("DIRT", 0.0)],
+        ..Default::default()
+    }
+}
+
 impl Pipelines {
     pub(super) fn new(
         device: &wgpu::Device,
@@ -340,7 +348,7 @@ impl Pipelines {
                                 blend: (kind == PIPE_BLEND || kind == PIPE_BLEND_NO_WRITE).then_some(wgpu::BlendState::ALPHA_BLENDING),
                                 write_mask: wgpu::ColorWrites::ALL,
                             })],
-                            compilation_options: Default::default(),
+                            compilation_options: clean_body(),
                         }),
                         multiview_mask: None,
                         cache: crate::pipeline_cache::get(device).as_ref(),

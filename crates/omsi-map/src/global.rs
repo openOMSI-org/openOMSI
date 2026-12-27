@@ -583,13 +583,12 @@ mod tests {
         let g = GlobalCfg::load(&map.join("global.cfg")).unwrap();
         assert!(g.unknown_keywords.is_empty(), "{:?}", g.unknown_keywords);
         assert_eq!(g.tiles.len(), 11 * 11);
-        assert_eq!(g.entry_points.len(), 8);
+        assert_eq!(g.entry_points.len(), 14);
         for t in &g.tiles {
             let text = std::fs::read_to_string(map.join(&t.file)).unwrap();
-            for line in text
-                .lines()
-                .filter(|l| l.contains("\\openOMSI Test Track\\"))
-            {
+            for line in text.lines().filter(|l| {
+                l.contains("\\openOMSI Test Track\\") || l.contains("\\openOMSI_parked_")
+            }) {
                 assert!(root.join(line.replace('\\', "/")).is_file(), "{line}");
             }
         }

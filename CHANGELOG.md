@@ -8,6 +8,43 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A bus depot on the test track**: solar roofs over forty bays, a workshop with ten glass doors,
+  offices and a gate, full of parked buses in the openOMSI livery: 12 m, articulated and double-decker.
+  Two start points put you there, *Bus depot* and *Bus depot, long buses*.
+- **More road works on the test track**: a chicane between cones on the long straight, narrowed lanes
+  with two steel-plate bumps on the east road, and a street with one lane left and temporary lights.
+- **A mountain road on the test track**: east of the city a river now runs along a range of wooded
+  mountains. The road crosses it on a lift bridge that opens for a ferry, goes through a tunnel and
+  climbs five hairpin legs at 8.5 % to a lookout with a view of the whole city. Line 130 runs there.
+  At the top there are a mountain bar with a terrace, a fire, strings of lights and bays for buses.
+- **Eastgate bus station on the test track**: twelve slanting bays under a wooden roof with solar
+  panels, a hall and boards that show the time and the next departures.
+- **An airport on the test track**: planes land, taxi to the terminal and take off again, one about every
+  two and a half minutes. Line 140, the airport shuttle, runs there from the Training Centre, and there
+  is a start point *Airport*.
+- **A canal through the old town of the test track**: small bridges, flower boxes, boats and café
+  terraces, with two streets crossing it.
+- **Every line of the test track has its own destination** on the navigator, the signs and the sheet
+  of IBIS codes: Forest, Hilltop, Hairpin Road and so on, with three new stops. Before, all of them
+  ended at *Arrivals*.
+  On the display a plane tows the word *Airport* along, and *Belvedere* and *Eastgate* have pictures.
+- **Give a line its own buses** (Settings → AI Lists → Lines): choose *Its own buses* and pick buses
+  of the depot by fleet number. The AI drivers of the line take them in that order, each with its own
+  plate and paint.
+- **A till that can run out of change** (off by default): the driver starts with a stock of coins and
+  small notes, payments go in and change comes out. Bus mods can show it: `Till_Total`, `Till_Piece_<k>`.
+- **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,
+  punctuality, accidents and driving score on your stream, with alerts for crashes, hard braking and
+  the end of a trip. *Options → Interface → Stream overlay → Set up my overlay* opens a page with a
+  preview where every figure, text and colour can be changed and every block dragged into place, in
+  landscape, framed or vertical (TikTok) format, and the steps for OBS, Streamlabs and TikTok LIVE
+  Studio.
+- **Short codes to play with friends**: the code of a game you host is now `OPENOMSI-K7M4P2` instead
+  of the long `OMSI-…` one, and your friends type only the last six characters. For
+  friends on an older version the launcher still copies the long code.
+- **Streamer mode** (Windows, Linux and Mac): your viewers join the game you host with a short code
+  such as `OPENOMSI-K7M4`, shown on your stream overlay, and your address is told to nobody. They
+  type only the last four characters. *Options → Interface → Streamer mode*, before you host.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.
@@ -85,6 +122,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   game lays over the bodywork of the texture the player has; name any texture of the model, not only its
   `[CTCTexture]` slots; and bring an HTML page for the bus's display. See
   [docs/MODDING.md](docs/MODDING.md#liveries).
+- **Some passengers ride back from the last stop**, as an option: a few of those who get in at the
+  last three stops before the end stay in the bus there and go back with you, if your next trip leaves
+  within 15 minutes. *Settings → Gameplay → Passengers → Some passengers ride back from the last stop*,
+  off by default. A bus that shows no destination still empties.
 - **Navigator: a street's name ends where the next street's sign stands**: the first name found was
   carried on through long bends over streets that have a sign of their own.
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
@@ -157,7 +198,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   officer, at the wheel and on foot. Always one of the high quality people, also with
   *Character models* on *Original*; they are downloaded once (about 250 MB). Online the others see
   you as who you chose, once they have those people themselves; until then the map's driver
-  stands in, as in older versions. Not on phones.
+  stands in, as in older versions. Phones and tablets have it too.
 - **You crouch and jump for the others to see**: on foot, your character bends its knees, creeps
   along, leaves the ground and lands as you do; before, only your own view moved. Other
   players on foot also move smoothly instead of in small jerks.
@@ -620,9 +661,41 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   no longer get each other's sounds and display texts. The other players' buses are shown with a
   delay that follows the connection. Games and servers of the version before still play together
   with these.
+- **Your version on Discord**: with *Discord Rich Presence* on, pointing at the openOMSI logo shows the
+  version you play.
 
 ### Fixes
 
+- **No more white passengers after an update**: with *High quality* character models, a new set of
+  characters was put in place while the game was still drawing the old one, and people who are not in
+  the new set, such as pilots, turned white. It now waits for the next start of the game.
+- **Test track: a pole in the bus stop, a level crossing you can feel**: the street sign that stood in
+  the lay-by of the first stops, beside the training yard, is now on the grass before it, and the two
+  level crossings have raised slabs and rails, so the bus shakes when it drives over them.
+  The guard rails on the right of the road now turn their smooth side to it, not their posts.
+- **Fences, hedges and barriers in rows end where OMSI 2 ends them**: a last piece could stand past the
+  end of the row, in front of a stop or out in the road, and a few whole rows that OMSI 2 does not show
+  were there, such as the wooden barriers before the stop at Orsay station on Grand Paris-Moulon.
+- **People on a bridge stay on it**: while a part of the map was still loading, people walking over a
+  bridge could drop onto the road below and stay there, for example on the motorway of *Grande Porto
+  2022*.
+- **Your bus no longer disappears behind a glass bus shelter**: seen through the glass of a shelter,
+  as at many stops of Saint-Servan, a bus standing at the stop lost its windows and everything inside.
+- **Cars in the traffic crash into each other** instead of passing through: both are knocked off their
+  way, turn, hop and rock on their springs, and get their dents. A car you push into another one hits
+  it in its turn. A crash you had no part in clears up by itself within 40 seconds, and one you have
+  driven 300 m away from goes once nobody sees it, so that the street does not stay blocked. A moving
+  car you hit now also keeps its own speed.
+- **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
+  that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
+  box is now cut down to the bodywork for collisions, for the traffic and for your own bus.
+- **The same for objects, parked buses and other players**: bus stop signs, posts and buildings whose
+  collision box is bigger than what you see are now met where they stand, on some signs 20 cm
+  closer. Buses placed on the map and the buses of other players use their bodywork too, and an
+  articulated one is no longer a straight box while it bends.
+- **A file added while the game runs is found at once**: if the game was reading the same folder at that
+  moment, it could keep the old list and miss the new file, such as a weather you had just saved, until
+  the next change or start.
 - **The launcher no longer keeps the processor busy for minutes over a map**: on a map with a large
   light paved square (Saint-Servan for one), the first reading of the map's overview took five
   minutes and up to 2.6 GB of memory, and started again if the launcher was closed before its end.
@@ -637,6 +710,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A new content folder keeps your keys and your wheel**: after choosing a *Content folder* in the
   launcher's Setup, the keys, the game controllers and the controls profiles seemed to be gone. The
   new folder now starts with those you had set before you chose a content folder.
+- **The game uses less memory** (computers): what loading a part of the map leaves free now goes back
+  to the system, instead of staying with the game until it closes. The recordings of the ambience
+  sounds are read as they play and no longer kept unpacked in memory, and one sound that was still
+  being read no longer made the game read all the others of its kind.
 - **HTML displays no longer fill the memory**: a display or a tablet that writes its page anew at
   each update kept every element it ever made, for as long as the bus was there. This holds for
   elements the page's script made or looked up as well. With the built-in HTML engine it also kept
@@ -667,6 +744,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   out through the side of the bus ([#4979](https://github.com/openOMSI-org/openOMSI/issues/4979)).
 - **Clean wiper blades in the rain**: the drops on the glass before a wiper no longer show as white
   specks on the black blade, and the edge of the wiped field is smooth instead of stepped.
+- **Snow on the whole bus**: in a snowfall the flakes settle at the same pace on all the windows,
+  the doors, the vent windows and, outside Vanilla, the body, on both sections of an articulated bus
+  and on the other buses of the street. Before, some windows went opaque within seconds while the
+  rear section and the doors showed only drops or nothing. You can still see through the snowy
+  windows; the wipers clear the windscreen as before.
 - **Frosted and misted windows without squares**: the ice on a cold bus's windows grows as feathers,
   with the view blurred behind it, instead of square grains and stepped bands where the wipers pass.
   The drops running down a misted windscreen draw straight, unbroken tracks.

@@ -1,0 +1,32 @@
+----------------------
+Time Table Trip File
+----------------------
+
+Created with openMapper 0.3.15
+
+[trip]
+
+Railway Road
+184
+
+.........................
+        Stations
+.........................
+
+[station_typ2]
+11039
+
+[station_typ2]
+11040
+
+[station_typ2]
+11056
+
+
+.........................
+        Profiles
+.........................
+
+[profile]
+standard
+6.000

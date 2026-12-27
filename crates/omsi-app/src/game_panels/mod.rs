@@ -13,6 +13,7 @@ use omsi_ui::theme::Palette;
 
 mod bus_tiles;
 mod dest_form;
+mod follow_vehicle;
 pub(crate) mod hand_over;
 mod move_here;
 mod multiplayer;
@@ -20,6 +21,7 @@ pub(crate) mod radio_panel;
 pub(crate) mod take_control;
 pub(crate) use dest_form::open as open_dest_form;
 pub(crate) use move_here::ask as ask_move;
+pub(crate) mod overlay_panel;
 #[cfg(test)]
 mod preview;
 pub(crate) mod quick_menu;
@@ -53,6 +55,7 @@ pub(crate) struct GamePanels {
     pub(crate) view: Option<view_editor::ViewEditor>,
     pub(crate) radio: Option<radio_panel::RadioPanel>,
     pub(crate) remote: Option<remote_panel::RemotePanel>,
+    pub(crate) overlay: bool,
     pub(crate) setvars: Option<setvar_editor::SetvarEditor>,
     /// Where the map camera's click asks to move the bus to.
     pub(crate) move_to: Option<glam::DVec3>,
@@ -79,6 +82,7 @@ impl GamePanels {
             || self.give.is_some()
             || self.remove.is_some()
             || self.remote.is_some()
+            || self.overlay
             || self.setvars.is_some()
     }
 
@@ -283,6 +287,7 @@ impl crate::App {
                 "remove" => remove_car::click(self, el),
                 "radio" => radio_panel::click(self, el),
                 "remote" => remote_panel::click(self, el),
+                "overlay" => overlay_panel::click(self, el),
                 "setvars" => setvar_editor::click(self, el),
                 _ => {}
             }
@@ -356,8 +361,8 @@ impl crate::App {
                 self.menus
                     .game_panels
                     .take
-                    .and_then(|id| take_control::name_of(self, id))
-                    .map(|n| take_control::panel(&n, pal)),
+                    .and_then(|id| Some((take_control::name_of(self, id)?, id)))
+                    .map(|(n, id)| take_control::panel(&n, follow_vehicle::row(self, id), pal)),
             ),
             (
                 "give",
@@ -371,8 +376,8 @@ impl crate::App {
                 self.menus
                     .game_panels
                     .remove
-                    .and_then(|id| remove_car::name_of(self, id))
-                    .map(|n| remove_car::panel(&n, pal)),
+                    .and_then(|id| Some((remove_car::name_of(self, id)?, id)))
+                    .map(|(n, id)| remove_car::panel(&n, follow_vehicle::row(self, id), pal)),
             ),
             (
                 "radio",
@@ -389,6 +394,13 @@ impl crate::App {
                     .remote
                     .as_ref()
                     .map(|r| r.panel(self, pal)),
+            ),
+            (
+                "overlay",
+                self.menus
+                    .game_panels
+                    .overlay
+                    .then(|| overlay_panel::panel(self, pal)),
             ),
             (
                 "setvars",
@@ -516,6 +528,7 @@ impl crate::App {
                 || gp.take.is_some()
                 || gp.remove.is_some()
                 || gp.remote.is_some()
+                || gp.overlay
                 || gp.setvars.is_some();
         };
         match (pr.kind, pr.element.as_deref()) {
@@ -591,6 +604,10 @@ impl crate::App {
             return true;
         }
         let gp = &mut self.menus.game_panels;
+        // (a list in the destination form goes back to the form)
+        if gp.quick.is_none() && gp.dest.as_mut().is_some_and(|d| d.list.take().is_some()) {
+            return true;
+        }
         if gp.quick.take().is_some()
             || gp.move_to.take().is_some()
             || gp.take.take().is_some()
@@ -599,6 +616,7 @@ impl crate::App {
             || gp.trip.take().is_some()
             || gp.radio.take().is_some()
             || gp.remote.take().is_some()
+            || std::mem::take(&mut gp.overlay)
             || gp.setvars.take().is_some()
         {
             return true;
