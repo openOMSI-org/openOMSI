@@ -419,7 +419,8 @@ mod colour_tests;
 #[cfg(test)]
 mod file_tests {
     use super::{
-        consent_counted, crash_reports_epoch, settings_file, settings_from_text_on, settings_to_text,
+        consent_counted, crash_reports_epoch, settings_file, settings_from_text_on,
+        settings_to_text,
     };
 
     #[test]
