@@ -53,13 +53,16 @@ pub(super) fn publish_vehicle(
                 }
             }
         }
-        lan.publish_sound(Event {
-            ai,
-            bus: bus.clone(),
-            trigger,
-            file,
-            values,
-        });
+        lan.publish_sound(
+            Event {
+                ai,
+                bus: bus.clone(),
+                trigger,
+                file,
+                values,
+            },
+            Some(v.position.to_array()),
+        );
     }
 }
 pub(super) fn receive(lan: &mut LanSession, game: &mut LanGame, dt: f32) {

@@ -359,9 +359,9 @@ fn frost_is_dark_where_the_night_is() {
                 sun_intensity: daylight,
                 sun_color: Vec3::splat(daylight),
                 ambient: Vec3::splat(0.6 * daylight),
-                sky_color: Vec3::splat(0.8 * daylight),
+                sky_color: Vec3::new(0.25, 0.4, 0.65) * daylight,
                 secondary: Vec3::splat(0.15 * daylight),
-                fog_color: Vec3::splat(0.7 * daylight),
+                fog_color: Vec3::splat(0.6 * daylight),
                 night: 1.0 - daylight,
                 glass_frost: 1.0,
                 animation_time: Some(10.0),
@@ -374,7 +374,9 @@ fn frost_is_dark_where_the_night_is() {
             image[4 * (SIZE / 2 * SIZE + SIZE / 2) + 1]
         };
         let (day, night) = (middle(1.0), middle(0.01));
-        assert!(day > 120, "enhanced {enhanced}: {day} by day");
+        // (the classic picture has no exposure to lift it: ice in the sun is white there)
+        let white = if enhanced { 120 } else { 215 };
+        assert!(day > white, "enhanced {enhanced}: {day} by day");
         assert!(night < 60, "enhanced {enhanced}: {night} at night");
     }
 }

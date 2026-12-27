@@ -22,6 +22,7 @@ const MAX_FETCH: usize = 4 << 20;
 const LOOP_LIMIT: u64 = 5_000_000;
 const RECURSION_LIMIT: usize = 400;
 const STACK_LIMIT: usize = 4096;
+const SWEEP_FROM: usize = 1000;
 
 const PRELUDE: &str = include_str!("prelude.js");
 
@@ -430,9 +431,7 @@ fn host(st: &Rc<RefCell<PageState>>, args: &[JsValue], ctx: &mut Context) -> JsR
             let scope: Vec<usize> = if root >= 0.0 && (root as usize) < st.dom.nodes.len() {
                 st.dom.descendants(root as usize)
             } else {
-                (1..st.dom.nodes.len())
-                    .filter(|&i| st.dom.nodes[i].text.is_none() && st.dom.is_attached(i))
-                    .collect()
+                st.dom.descendants(0)
             };
             let mut hits = scope
                 .into_iter()
@@ -481,7 +480,11 @@ fn host(st: &Rc<RefCell<PageState>>, args: &[JsValue], ctx: &mut Context) -> JsR
                 .filter(|&p| p != 0)
                 .map_or(-1.0, |p| p as f64),
         ),
-        "isText" => JsValue::from(idx(ctx, &st).is_some_and(|i| st.dom.nodes[i].text.is_some())),
+        // (a script gets the node; answers whether it is a text)
+        "take" => JsValue::from(idx(ctx, &st).is_some_and(|i| {
+            st.dom.nodes[i].taken = true;
+            st.dom.nodes[i].text.is_some()
+        })),
         "tag" => s(idx(ctx, &st)
             .map(|i| st.dom.nodes[i].tag.clone())
             .unwrap_or_default()),
@@ -698,6 +701,8 @@ pub(crate) struct PageCore {
     /// The page's scripts have run (they wait for the page's folders, which the game tells
     /// right after it makes the page).
     pub(crate) started: bool,
+    /// The number of nodes at which `sweep` looks next.
+    sweep_at: usize,
 }
 
 impl PageCore {
@@ -760,6 +765,7 @@ impl PageCore {
             pressed: false,
             rendered_gen: 0,
             started: false,
+            sweep_at: SWEEP_FROM,
         };
         if let Err(e) = core.eval(PRELUDE) {
             log::warn!("htmltexture: the page runtime failed to start: {e}");
@@ -845,6 +851,37 @@ impl PageCore {
 
     pub(crate) fn clock(&mut self) {
         self.st.borrow_mut().now = self.start.elapsed().as_secs_f64();
+    }
+
+    /// Forget the elements off the page that no script holds any more. Only between two calls
+    /// of the page's scripts, and once it has twice the nodes the last look left.
+    pub(crate) fn sweep(&mut self) {
+        if self.st.borrow().dom.len() < self.sweep_at {
+            return;
+        }
+        let pieces = self.st.borrow().dom.loose();
+        let list: Vec<String> = pieces
+            .iter()
+            .map(|p| ints_json(p.iter().copied()))
+            .collect();
+        let list = JsValue::from(JsString::from(format!("[{}]", list.join(","))));
+        let held = self.call("__loosen", &[list]).and_then(|_| {
+            self.ctx.clear_kept_objects();
+            boa_engine::gc::force_collect();
+            self.call("__held", &[])
+        });
+        match held.map(|v| v.as_string().map(|s| s.to_std_string_escaped())) {
+            Ok(Some(held)) => {
+                let dom = &mut self.st.borrow_mut().dom;
+                for (piece, held) in pieces.into_iter().zip(held.bytes()) {
+                    if held == b'0' {
+                        dom.forget(piece);
+                    }
+                }
+            }
+            e => log::warn!("htmltexture: elements off the page are kept: {e:?}"),
+        }
+        self.sweep_at = (2 * self.st.borrow().dom.len()).max(SWEEP_FROM);
     }
 
     /// Run the timers that are due. True when one ran (the page probably changed).
