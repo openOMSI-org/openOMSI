@@ -18,6 +18,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   climbs five hairpin legs at 8.5 % to a lookout with a view of the whole city. Line 130 runs there.
 - **Eastgate bus station on the test track**: twelve slanting bays under a wooden roof with solar
   panels, a hall and boards that show the time and the next departures.
+- **A till that can run out of change** (off by default): the driver starts with a stock of coins and
+  small notes, payments go in and change comes out. Bus mods can show it: `Till_Total`, `Till_Piece_<k>`.
 - **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,
   punctuality, accidents and driving score on your stream, with alerts for crashes, hard braking and
   the end of a trip. *Options → Interface → Stream overlay → Set up my overlay* opens a page with a
