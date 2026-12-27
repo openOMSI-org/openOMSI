@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -18,6 +18,8 @@ static CURRENT: Mutex<Record> = Mutex::new(None);
 static GAME: AtomicBool = AtomicBool::new(false);
 static PURGED: AtomicBool = AtomicBool::new(false);
 static SEQUENCE: AtomicU32 = AtomicU32::new(0);
+/// The answer about crash reports this game started under (`crash_reports::epoch_at_start`).
+static CONSENT: AtomicU64 = AtomicU64::new(u64::MAX);
 
 #[derive(Default)]
 pub struct Frames {
@@ -83,6 +85,7 @@ fn opened(dir: &Path) -> (PathBuf, Value) {
             "record_version": RECORD_VERSION, "version": crate::VERSION, "build": crate::BUILD,
             "os": std::env::consts::OS, "architecture": std::env::consts::ARCH,
             "started_unix_seconds": now(), "end": "open",
+            "consent_epoch": CONSENT.load(Ordering::Relaxed),
         }),
     )
 }
@@ -92,7 +95,7 @@ fn is_open(record: &Value) -> bool {
 }
 
 fn carried(mut fresh: Value, old: &Value) -> Value {
-    for key in ["started_unix_seconds", "error", "panics"] {
+    for key in ["started_unix_seconds", "consent_epoch", "error", "panics"] {
         if !old[key].is_null() {
             fresh[key] = old[key].clone();
         }
@@ -116,6 +119,7 @@ fn lock_briefly(cell: &'static Mutex<Record>) -> Option<MutexGuard<'static, Reco
 /// `kept`: with a record from now on, so that a game that dies before its first frame leaves one.
 pub fn game_started(kept: bool) {
     GAME.store(true, Ordering::Relaxed);
+    CONSENT.store(crate::crash_reports::epoch_at_start(), Ordering::Relaxed);
     if kept {
         save(
             json!({"version": crate::VERSION, "build": crate::BUILD, "os": std::env::consts::OS, "architecture": std::env::consts::ARCH}),

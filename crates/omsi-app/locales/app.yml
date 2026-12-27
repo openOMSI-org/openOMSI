@@ -10672,8 +10672,8 @@ _version: 2
   en: "A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus."
 "The map and the bus are sent under the name of their folder: a person's name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map.":
   en: "The map and the bus are sent under the name of their folder: a person's name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map."
-"Never sent: your name, your files, the log, the chat or an identifier. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings.":
-  en: "Never sent: your name, your files, the log, the chat or an identifier. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings."
+"Never sent: your files, the log, the chat or an identifier. openOMSI never adds your name. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings.":
+  en: "Never sent: your files, the log, the chat or an identifier. openOMSI never adds your name. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings."
 "See exactly what is sent":
   en: "See exactly what is sent"
 "Send reports":
@@ -10684,7 +10684,7 @@ _version: 2
   en: "Nothing is waiting. After a crash, a report of this computer would look like this:"
 "These reports are waiting to be sent:":
   en: "These reports are waiting to be sent:"
-"If a game ends on an error, openOMSI can send the project a short technical report. Never your name, files, chat or an identifier. Reports are deleted after 30 days, and you can change your answer in the settings.":
-  en: "If a game ends on an error, openOMSI can send the project a short technical report. Never your name, files, chat or an identifier. Reports are deleted after 30 days, and you can change your answer in the settings."
+"If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.":
+  en: "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings."
 "Anonymous, encrypted, and only if you say yes.":
   en: "Anonymous, encrypted, and only if you say yes."

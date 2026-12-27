@@ -171,12 +171,6 @@ fn report(record: &Value, exit: Option<String>, names: &[String]) -> Option<Valu
     }))
 }
 
-/// When the game of this record started, in Unix seconds; 0 when the name does not say.
-fn started(name: &str) -> u64 {
-    let time = name.split('-').next().and_then(|t| t.parse().ok());
-    time.unwrap_or(0)
-}
-
 fn process_of(name: &str) -> Option<u32> {
     name.split('-').nth(1)?.parse().ok()
 }
@@ -186,7 +180,11 @@ fn seen_end(
     name: &str,
     games: &[omsi_launcher_lib::instances::Instance],
 ) -> Result<Option<String>, ()> {
-    let created = started(name);
+    let created: u64 = name
+        .split('-')
+        .next()
+        .and_then(|t| t.parse().ok())
+        .unwrap_or(0);
     let game = games.iter().find(|g| {
         Some(g.pid) == process_of(name)
             && g.started <= created
@@ -230,19 +228,19 @@ fn set_aside(dir: &Path, games: &[omsi_launcher_lib::instances::Instance], refus
     }
 }
 
-fn waiting(since: u64) -> Vec<(String, Value)> {
+fn waiting(epoch: u64) -> Vec<(String, Value)> {
     let games = omsi_launcher_lib::list_instances();
-    waiting_in(&crate::diagnostics::dir(), &games, since)
+    waiting_in(&crate::diagnostics::dir(), &games, epoch)
 }
 
 fn waiting_in(
     dir: &Path,
     games: &[omsi_launcher_lib::instances::Instance],
-    since: u64,
+    epoch: u64,
 ) -> Vec<(String, Value)> {
     let names = account_names();
     finished(dir)
-        .filter(|(name, _)| since == 0 || started(name) > since)
+        .filter(|(_, record)| of_epoch(record, epoch))
         .filter_map(|(name, record)| {
             let exit = seen_end(&name, games).ok()?;
             Some((name, report(&record, exit, &names)?))
@@ -271,19 +269,38 @@ pub fn preview() -> Value {
     json!({ "example": true, "reports": [report(&record, None, &account_names())] })
 }
 
-/// The player's answer, and the moment (Unix seconds) after which a game must have started.
+/// The player's answer and its epoch: `u64::MAX`, of which nothing is sent, when unreadable.
 fn consent() -> (Value, u64) {
     let path = omsi_launcher_lib::data_dir().join("settings.cfg");
-    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let text = match std::fs::read(path) {
+        Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(_) => return (Value::Null, u64::MAX),
+    };
     let answer = omsi_launcher_lib::settings_from_text(Some(&text))["crash_reports"].take();
-    (answer, omsi_launcher_lib::crash_reports_since(&text))
+    (answer, omsi_launcher_lib::crash_reports_epoch(&text))
+}
+
+/// What the record of a game that starts now keeps of the player's answer.
+pub(crate) fn epoch_at_start() -> u64 {
+    match consent() {
+        (answer, _) if answer == "off" => u64::MAX,
+        (_, epoch) => epoch,
+    }
+}
+
+/// Whether this game started under the answer of now. (A record of a version before the question
+/// has no epoch: it is of the first.)
+fn of_epoch(record: &Value, epoch: u64) -> bool {
+    let started = &record["consent_epoch"];
+    epoch != u64::MAX && (started == &json!(epoch) || started.is_null() && epoch == 0)
 }
 
 /// When a game has ended and when the launcher starts: send what waits, in the background;
 /// nothing unless the player turned the reports on.
 pub fn send() {
     static SENDING: AtomicBool = AtomicBool::new(false);
-    let (answer, since) = consent();
+    let (answer, epoch) = consent();
     let games = omsi_launcher_lib::list_instances();
     set_aside(&crate::diagnostics::dir(), &games, answer == "off");
     if answer != "on" || SENDING.swap(true, Ordering::SeqCst) {
@@ -292,7 +309,7 @@ pub fn send() {
     let thread = std::thread::Builder::new()
         .name("crash-reports".into())
         .spawn(move || {
-            send_waiting(since);
+            send_waiting(epoch);
             SENDING.store(false, Ordering::SeqCst);
         });
     if thread.is_err() {
@@ -300,7 +317,7 @@ pub fn send() {
     }
 }
 
-fn send_waiting(since: u64) {
+fn send_waiting(epoch: u64) {
     let base = omsi_cfg::flags::OMSI_CRASH_REPORTS_URL
         .var()
         .unwrap_or(SERVICE);
@@ -312,9 +329,9 @@ fn send_waiting(since: u64) {
         .user_agent("openOMSI")
         .build();
     let mut sent = 0;
-    for (name, report) in waiting(since).into_iter().take(AT_ONCE) {
+    for (name, report) in waiting(epoch).into_iter().take(AT_ONCE) {
         // (taken back, or taken back and given again, while these were on their way)
-        if consent() != (json!("on"), since) {
+        if consent() != (json!("on"), epoch) {
             break;
         }
         let answer = agent
@@ -356,7 +373,7 @@ mod tests {
             "frame_times": {"frames": 9000, "seconds": 900.0},
             "error": {"message": "player Isaac at C:\\Users\\Isaac", "file": "crates/omsi-sim/src/bus.rs", "line": 12,
                 "stack": ["omsi_sim::bus::Bus::step", "/home/isaac/x", "<omsi_app::App as winit::Handler>::event"], "thread": "main"},
-            "driver_name": "Isaac", "address": "203.0.113.7",
+            "driver_name": "Isaac", "address": "203.0.113.7", "consent_epoch": 48151,
         })
     }
 
@@ -373,6 +390,8 @@ mod tests {
             "tour",
             "76\"",
             "driver_name",
+            "48151",
+            "epoch",
         ] {
             assert!(!text.contains(gone), "{gone}: {text}");
         }
@@ -461,22 +480,38 @@ mod tests {
         let name = format!("150-{pid}-0.json");
         std::fs::write(dir.join(&name), record().to_string()).unwrap();
         set_aside(&dir, &[game(false)], false);
-        assert_eq!(waiting_in(&dir, &[], 0).len(), 1);
+        assert_eq!(waiting_in(&dir, &[], 48151).len(), 1);
         set_aside(&dir, &[game(true)], false);
-        assert!(waiting_in(&dir, &[], 0).is_empty());
+        assert!(waiting_in(&dir, &[], 48151).is_empty());
         assert_eq!(crate::diagnostics::recent_in(&dir).len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn only_a_game_started_after_the_yes_is_reported() {
-        let dir = std::env::temp_dir().join(format!("omsi-crash-since-{}", std::process::id()));
+    fn only_a_game_started_under_the_answer_of_now_is_reported() {
+        let dir = std::env::temp_dir().join(format!("omsi-crash-epoch-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("150-4000000000-0.json"), record().to_string()).unwrap();
-        let waits = |since: u64| waiting_in(&dir, &[], since).len();
-        assert_eq!((waits(0), waits(149)), (1, 1));
-        assert_eq!((waits(150), waits(u64::MAX)), (0, 0));
+        let waits = |started: Value, now: u64| {
+            let mut record = record();
+            record["consent_epoch"] = started;
+            std::fs::write(dir.join("150-4000000000-0.json"), record.to_string()).unwrap();
+            waiting_in(&dir, &[], now).len()
+        };
+        assert_eq!(waits(json!(0), 0), 1);
+        assert_eq!(waits(Value::Null, 0), 1, "a version before the question");
+        assert_eq!(waits(json!(2), 2), 1);
+        for (started, now) in [
+            (json!(0), 1),
+            (Value::Null, 1),
+            (json!(1), 2),
+            (json!(2), 1),
+            (json!("0"), 0),
+        ] {
+            assert_eq!(waits(started, now), 0);
+        }
+        assert_eq!(waits(json!(u64::MAX), 1), 0, "started under a no");
+        assert_eq!(waits(json!(u64::MAX), u64::MAX), 0, "unreadable");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
