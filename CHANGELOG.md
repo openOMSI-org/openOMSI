@@ -662,10 +662,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **No more white passengers after an update**: with *High quality* character models, a new set of
+  characters was put in place while the game was still drawing the old one, and people who are not in
+  the new set, such as pilots, turned white. It now waits for the next start of the game.
 - **Test track: a pole in the bus stop, a level crossing you can feel**: the street sign that stood in
   the lay-by of the first stops, beside the training yard, is now on the grass before it, and the two
   level crossings have raised slabs and rails, so the bus shakes when it drives over them.
   The guard rails on the right of the road now turn their smooth side to it, not their posts.
+- **Jams clear up**: when vehicles in the traffic hold each other up for good, at a junction for
+  example, or one is stuck and holds up those behind it, one of them now leaves the map after a minute
+  and the others move on. It goes once it is out of your picture, or after two minutes if you are looking
+  at it, and never right beside you. Cars that wait at a light or for a gap stay.
 - **Fences, hedges and barriers in rows end where OMSI 2 ends them**: a last piece could stand past the
   end of the row, in front of a stop or out in the road, and a few whole rows that OMSI 2 does not show
   were there, such as the wooden barriers before the stop at Orsay station on Grand Paris-Moulon.
@@ -674,6 +681,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   2022*.
 - **Your bus no longer disappears behind a glass bus shelter**: seen through the glass of a shelter,
   as at many stops of Saint-Servan, a bus standing at the stop lost its windows and everything inside.
+- **Cars in the traffic crash into each other** instead of passing through: both are knocked off their
+  way, turn, hop and rock on their springs, and get their dents. A car you push into another one hits
+  it in its turn. A crash you had no part in clears up by itself within 40 seconds, and one you have
+  driven 300 m away from goes once nobody sees it, so that the street does not stay blocked. A moving
+  car you hit now also keeps its own speed.
 - **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
   that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
   box is now cut down to the bodywork for collisions, for the traffic and for your own bus.

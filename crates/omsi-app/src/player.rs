@@ -284,6 +284,8 @@ pub(crate) struct Player {
     pub(crate) head_idle: crate::head_idle::HeadIdle,
     /// How far the driver's view is turned into the steering (degrees of yaw; see `move_head`).
     pub(crate) steer_look: f32,
+    /// `ViewState::own_views`, for the cameras.
+    pub(crate) own_views: std::sync::Arc<omsi_vehicle::own_views::OwnViews>,
     /// The driver's seat moved (Settings → seat position; bus frame, m).
     pub(crate) seat: Vec3,
     /// The player's turn of each mirror (yaw, pitch degrees; Ctrl+Alt+arrows in the cab).
