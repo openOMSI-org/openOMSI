@@ -7,8 +7,7 @@
 // far down the road, weak straight down, and with a low beam a sharp cut-off above it.
 // `dir` is the lamp's axis in its vehicle's floor: its rise tilts the horizon with the
 // vehicle, up a ramp and down (#1897).
-fn headlamp(t: vec3<f32>, dir: vec3<f32>, low: bool) -> f32 {
-    let fwd = normalize(dir.xy + vec2<f32>(1e-6, 0.0));
+fn headlamp_pre(t: vec3<f32>, fwd: vec2<f32>, tilt: f32, low: bool) -> f32 {
     let ahead = dot(t.xy, fwd);
     if (ahead <= 0.0) {
         return 0.0;
@@ -18,7 +17,6 @@ fn headlamp(t: vec3<f32>, dir: vec3<f32>, low: bool) -> f32 {
         return 0.0;
     }
     let rise = t.z / max(length(t.xy), 1e-3);
-    let tilt = dir.z / max(length(dir.xy), 1e-3);
     // (the tangent of the angle under that horizon)
     let drop = (tilt - rise) / max(1.0 + rise * tilt, 1e-3);
     if (low && drop <= -0.012) {
@@ -36,6 +34,12 @@ fn headlamp(t: vec3<f32>, dir: vec3<f32>, low: bool) -> f32 {
     // a full beam reaches far: a narrow, bright core along the lamp's horizon
     let hot = exp(-across * across / 0.012 - drop * drop / 0.0004);
     return wide * up + 6.0 * hot;
+}
+
+fn headlamp(t: vec3<f32>, dir: vec3<f32>, low: bool) -> f32 {
+    let fwd = normalize(dir.xy + vec2<f32>(1e-6, 0.0));
+    let tilt = dir.z / max(length(dir.xy), 1e-3);
+    return headlamp_pre(t, fwd, tilt, low);
 }
 
 // The stretch of `span` on which c + d * t is inside the half-space a0 + a1 * t > 0.
@@ -181,20 +185,20 @@ fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, 
                 if (li == 0xffffffffu) {
                     break;
                 }
-                let ex = lights[li].extra;
-                let dir = lights[li].dir;
-                // A beam (a headlamp, a spot) is lit in the weather's fog only: skip before
-                // reading position/color or computing ray distance in clear air.
-                let beam_lamp = ex.z != 0.0 || dir.w > -1.5;
-                if (beam_lamp && clear_air) {
-                    continue;
-                }
-                let pos = lights[li].pos.xyz;
+                let l_pos = lights[li].pos;
+                let pos = l_pos.xyz;
                 let to_l = pos - c;
                 let t0 = dot(to_l, d);
                 // the ray's point nearest to the lamp: taken in this cell only
                 let tc = clamp(t0, start, end);
                 if (tc < t || tc > t_out) {
+                    continue;
+                }
+                let ex = lights[li].extra;
+                let dir = lights[li].dir;
+                // A beam (a headlamp, a spot) is lit in the weather's fog only.
+                let beam_lamp = ex.z != 0.0 || dir.w > -1.5;
+                if (beam_lamp && clear_air) {
                     continue;
                 }
                 let downlight = ex.z == 0.0 && dir.z < -0.5;
@@ -210,7 +214,8 @@ fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, 
                 if (h2 >= range2) {
                     continue;
                 }
-                let l = lights[li];
+                let l_color = lights[li].color;
+                let l = PointLight(l_pos, l_color, dir, ex);
                 let h = sqrt(h2);
                 let s0 = select(sigma0, fog_sigma, beam_lamp);
                 var core = ex.y;
@@ -263,19 +268,33 @@ fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, 
                     let steps = u32(clamp(ceil(fine * angle / PI), 6.0, fine));
                     let dphi = angle / f32(steps);
                     let tile_k = beam_tile(li, l);
+                    let is_headlamp = ex.z != 0.0;
+                    let low_beam = ex.z > 0.0;
+                    var hl_fwd = vec2<f32>(1.0, 0.0);
+                    var hl_tilt = 0.0;
+                    if (is_headlamp) {
+                        hl_fwd = normalize(dir.xy + vec2<f32>(1e-6, 0.0));
+                        hl_tilt = dir.z / max(length(dir.xy), 1e-3);
+                    }
+                    var lvp_c = vec4<f32>(0.0);
+                    var lvp_d = vec4<f32>(0.0);
+                    if (tile_k < 44u) {
+                        lvp_c = beam_proj(tile_k, vec4<f32>(c, 1.0));
+                        lvp_d = beam_proj(tile_k, vec4<f32>(d, 0.0));
+                    }
                     for (var q = 0u; q < steps; q = q + 1u) {
                         let tq = t0 + hh * tan(pa + (f32(q) + jitter) * dphi);
                         let to = pos - (c + d * tq);
                         let ld = to * inverseSqrt(max(dot(to, to), 1e-6));
                         var beam = 0.0;
-                        if (ex.z != 0.0) {
-                            beam = headlamp(-ld, dir.xyz, ex.z > 0.0);
+                        if (is_headlamp) {
+                            beam = headlamp_pre(-ld, hl_fwd, hl_tilt, low_beam);
                         } else {
                             beam = smoothstep(dir.w, ex.x, dot(-ld, dir.xyz));
                         }
                         var reach = 1.0;
                         if (beam > 0.002 && tile_k < 44u) {
-                            reach = beam_reaches(tile_k, c + d * tq);
+                            reach = beam_reaches_clip(tile_k, lvp_c + lvp_d * tq);
                         }
                         acc = acc + beam * reach * fog_phase(dot(ld, d)) * dphi;
                     }

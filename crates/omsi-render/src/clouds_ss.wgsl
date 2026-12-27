@@ -56,9 +56,10 @@ fn cloud_covered(px: vec2<f32>) -> bool {
         return false;
     }
     let n = i32(ceil(max(scale.x, scale.y) * 1.5));
-    for (var y = -n; y <= n; y = y + 2) {
-        for (var x = -n; x <= n; x = x + 2) {
-            let q = clamp(c + vec2<i32>(x, y), vec2<i32>(0), dims - vec2<i32>(1));
+    let max_d = dims - vec2<i32>(1);
+    for (var y = -n; y <= n; y = y + 3) {
+        for (var x = -n; x <= n; x = x + 3) {
+            let q = clamp(c + vec2<i32>(x, y), vec2<i32>(0), max_d);
             if (textureLoad(t_scene_depth, q, 0) <= 0.0) {
                 return false;
             }
@@ -119,12 +120,6 @@ fn fs_enhanced_cloud_resolve(in: FsIn) -> @location(0) vec4<f32> {
     let x = uv * ts - trace_jitter(frame);
     let ic = clamp(vec2<i32>(floor(x)), vec2<i32>(0), tsi - vec2<i32>(1));
     let fresh = all(abs(fract(x) - vec2<f32>(0.5)) < vec2<f32>(0.15));
-    var cur: vec4<f32>;
-    if (fresh) {
-        cur = textureLoad(t_trace, ic, 0);
-    } else {
-        cur = textureSampleLevel(t_trace, s_lin, x / ts, 0.0);
-    }
     // The traced pixels round it: their mean and spread (the geometry's left out), each
     // weighted by how near its centre lies to this pixel (a tent two traced pixels wide).
     // Because `1.5 - abs(q + 0.5 - x)` is positive only for `q in floor(x) + {-1, 0, 1}`,
@@ -154,7 +149,13 @@ fn fs_enhanced_cloud_resolve(in: FsIn) -> @location(0) vec4<f32> {
         }
     }
     if (n < 1e-3) {
-        return cur;
+        return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    }
+    var cur: vec4<f32>;
+    if (fresh) {
+        cur = textureLoad(t_trace, ic, 0);
+    } else {
+        cur = textureSampleLevel(t_trace, s_lin, x / ts, 0.0);
     }
     let mean = m1 / n;
     let spread = sqrt(max(m2 / n - mean * mean, vec4<f32>(0.0)));

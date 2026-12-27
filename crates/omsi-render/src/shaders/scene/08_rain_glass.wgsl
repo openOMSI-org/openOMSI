@@ -11,18 +11,14 @@ fn rain_hash4(p: vec2<f32>) -> vec4<f32> {
 }
 
 fn rain_hash(p: vec2<f32>) -> vec2<f32> {
-    // Integer mixing keeps neighbouring cells independent without the precision loss and
-    // repeated sine evaluations of a floating-point hash.
+    // Single 32-bit integer avalanche split into two 16-bit floats (matching rain_hash4):
+    // half the ALU ops of two full 32-bit avalanches with 65536 discrete values per axis.
     let cell = bitcast<vec2<u32>>(vec2<i32>(floor(p)));
     var a = cell.x * 0x9e3779b9u ^ cell.y * 0x85ebca6bu;
     a = (a ^ (a >> 16u)) * 0x7feb352du;
     a = (a ^ (a >> 15u)) * 0x846ca68bu;
     a = a ^ (a >> 16u);
-    var b = a ^ 0x68bc21ebu;
-    b = (b ^ (b >> 16u)) * 0x7feb352du;
-    b = (b ^ (b >> 15u)) * 0x846ca68bu;
-    b = b ^ (b >> 16u);
-    return vec2<f32>(f32(a), f32(b)) * (1.0 / 4294967296.0);
+    return vec2<f32>(f32(a & 0xffffu), f32(a >> 16u)) * (1.0 / 65536.0);
 }
 
 // Smooth noise for water-film refraction and residual wiper streaks (0..1).
@@ -101,12 +97,13 @@ fn pane_base_d(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>, outside_in: boo
     // the drops' size followed their noise)
     let eye = normalize(camera.cam_pos.xyz - world);
     let gn = cross(b.dwx, b.dwy);
-    var out = select(safe_normal(n), gn / max(length(gn), 1e-20), dot(gn, gn) > 1e-24);
+    let gn_len = length(gn);
+    var out = select(safe_normal(n), gn / max(gn_len, 1e-20), gn_len > 1e-12);
     out = select(-out, out, dot(out, eye) >= 0.0);
     out = select(out, -out, outside_in);
     b.out = out;
     b.px = max(max(length(b.dwx), length(b.dwy)), 1e-5);
-    b.px_area = max(sqrt(length(cross(b.dwx, b.dwy))), 1e-5);
+    b.px_area = max(sqrt(gn_len), 1e-5);
     let c = cross(b.dlx, b.dly);
     let cl = length(c);
     b.ok = cl > 1e-12;
@@ -182,9 +179,19 @@ fn pane_proj(b: PaneBase, axis: i32) -> PaneProj {
     p.m0 = vec2<f32>(dot(t1, sl), dot(t1, dl));
     p.m1 = vec2<f32>(dot(t2, sl), dot(t2, dl));
     // the same two ways in the world, square to the normal on the rain's side
-    var sw = pane_to_world(b, sl);
+    // Share the 2x2 screen-derivative metric between `sl` and `dl`.
+    let g = vec3<f32>(dot(b.dlx, b.dlx), dot(b.dlx, b.dly), dot(b.dly, b.dly));
+    let det = g.x * g.z - g.y * g.y;
+    var sw = vec3<f32>(0.0);
+    var dw = vec3<f32>(0.0);
+    if (abs(det) >= 1e-24) {
+        let inv_det = 1.0 / det;
+        let rs = vec2<f32>(dot(b.dlx, sl), dot(b.dly, sl));
+        sw = ((g.z * rs.x - g.y * rs.y) * inv_det) * b.dwx + ((g.x * rs.y - g.y * rs.x) * inv_det) * b.dwy;
+        let rd = vec2<f32>(dot(b.dlx, dl), dot(b.dly, dl));
+        dw = ((g.z * rd.x - g.y * rd.y) * inv_det) * b.dwx + ((g.x * rd.y - g.y * rd.x) * inv_det) * b.dwy;
+    }
     sw = sw - b.out * dot(sw, b.out);
-    var dw = pane_to_world(b, dl);
     dw = dw - b.out * dot(dw, b.out);
     p.side_w = sw / max(length(sw), 1e-6);
     dw = dw - p.side_w * dot(dw, p.side_w);
@@ -474,11 +481,12 @@ fn glass_drops(a: ptr<function, DropAcc>, b: PaneBase, p: PaneProj, w: f32, wet:
     // all fewer in the runners' fresh
     // tracks and under the bank
     let room = (1.0 - (*a).track) * (1.0 - bank) * w;
-    // Precomputed (cos, sin) of 0.61 + layer * 1.37 for layers 0..3.
-    glass_bead(a, p, 0.0, vec2<f32>(0.81964823, 0.57286716), 0.0068, 0.85 * smoothstep(0.02, 0.25, wet) * room, 0.001, size, t, b.px_area);
-    glass_bead(a, p, 1.0, vec2<f32>(-0.39714789, 0.91775463), 0.0108, 0.75 * smoothstep(0.05, 0.4, wet) * room, 0.0016, size, t, b.px_area);
-    glass_bead(a, p, 2.0, vec2<f32>(-0.97761124, -0.21041923), 0.016, 0.6 * smoothstep(0.15, 0.6, wet) * room, 0.0024, size, t, b.px_area);
+    // Precomputed (cos, sin) of 0.61 + layer * 1.37 for layers 3..0 (largest first so
+    // opaque large drops saturate cover >= 0.999 and early-out finer bead layers).
     glass_bead(a, p, 3.0, vec2<f32>(-0.07073720, -0.99749499), 0.023, 0.4 * smoothstep(0.35, 0.9, wet) * room, 0.0034, size, t, b.px_area);
+    glass_bead(a, p, 2.0, vec2<f32>(-0.97761124, -0.21041923), 0.016, 0.6 * smoothstep(0.15, 0.6, wet) * room, 0.0024, size, t, b.px_area);
+    glass_bead(a, p, 1.0, vec2<f32>(-0.39714789, 0.91775463), 0.0108, 0.75 * smoothstep(0.05, 0.4, wet) * room, 0.0016, size, t, b.px_area);
+    glass_bead(a, p, 0.0, vec2<f32>(0.81964823, 0.57286716), 0.0068, 0.85 * smoothstep(0.02, 0.25, wet) * room, 0.001, size, t, b.px_area);
 }
 
 // The material is a roof hatch's rain film (`MaterialExtra::roof_hatch`: `sway.w` -1, #3490).
@@ -606,11 +614,15 @@ fn glass_water(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>, water: f32, t: 
 
 // How far what the depth prepass has at `uv` lies beyond the glass at `world`: 0 on the pane
 // or in front of it, 1 from some 40 cm behind it on.
-fn beyond_glass(uv: vec2<f32>, world: vec3<f32>) -> f32 {
+fn beyond_glass_z(uv: vec2<f32>, zg: f32) -> f32 {
     let size = vec2<f32>(textureDimensions(t_ao));
     let z = textureLoad(t_ao, min(vec2<i32>(uv * size), vec2<i32>(size) - vec2<i32>(1)), 0).g;
-    let zg = (camera.view_proj * vec4<f32>(world, 1.0)).w;
     return select(smoothstep(zg + 0.05, zg + 0.4, z), 1.0, z <= 0.0);
+}
+
+fn beyond_glass(uv: vec2<f32>, world: vec3<f32>) -> f32 {
+    let zg = (camera.view_proj * vec4<f32>(world, 1.0)).w;
+    return beyond_glass_z(uv, zg);
 }
 
 // The furthest across the screen a drop looks aside, in its own radii (`size_px`) and pixels.
@@ -639,7 +651,7 @@ fn glass_blur(uv: vec2<f32>, lod: f32) -> vec3<f32> {
     }
     let dims = vec2<f32>(textureDimensions(t_env));
     let o = exp2(lod) * 0.65 / dims;
-    if (lod <= 1.85) {
+    if (lod <= 2.8) {
         let s = glass_tap(c + o * 0.5, lod) + glass_tap(c - o * 0.5, lod);
         if (s.w <= 0.0) {
             return vec3<f32>(bitcast<f32>(0x7fc00000u));

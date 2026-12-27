@@ -1060,7 +1060,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // met a square that is an object)
     if (!PANE && material.extra.w > 0.5) {
         let switched = material.extra.w > 1.5;
-        let night = select(rain_lit_windows(in.local), 1.0, switched);
+        var night = 1.0;
+        if (!switched) {
+            night = rain_lit_windows(in.local);
+        }
         // (a switched one is the display's own state: not dimmed with the instance's night
         // lighting, which is 0 by day and left the Procity's pressure screen black)
         let nm = night_sample.rgb * night * select(clamp(in.params2.y, 0.0, 1.0), 1.0, switched);
@@ -1373,7 +1376,10 @@ fn shade_pane_enhanced(in: FsIn, eye: vec3<f32>) -> vec4<f32> {
         direct = e_sun * nl * (lit_albedo / PI * (vec3<f32>(1.0) - spec_e.rgb) + spec * spec_e.w);
     }
     if (moonlit) {
-        let ms = select(1.0, sun_shadow_hard(in.world, n), DAYLIGHT && enh.moon_light.w > 0.5);
+        var ms = 1.0;
+        if (DAYLIGHT && enh.moon_light.w > 0.5) {
+            ms = sun_shadow_hard(in.world, n);
+        }
         direct = direct + em * ms * nlm * (lit_albedo / PI);
     }
     let in_cab = 1.0 - outside;

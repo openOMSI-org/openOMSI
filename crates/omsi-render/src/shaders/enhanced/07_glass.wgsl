@@ -82,21 +82,30 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
             // behind it instead; so does a drop before a wiper lying against the glass, which
             // the sky beside the black blade filled with white specks)
             if (camera.clouds.w > 0.5 && camera.clouds.w < 1.5) {
-                uv = mix(uv0, uv, min(beyond_glass(uv, in.world), beyond_glass(uv0, in.world)));
+                let zg = 1.0 / max(in.clip.w, 1e-6);
+                let b0 = beyond_glass_z(uv0, zg);
+                var b = 0.0;
+                if (b0 > 0.0) {
+                    b = min(b0, beyond_glass_z(uv, zg));
+                }
+                uv = mix(uv0, uv, b);
             }
             seen = finite_or(glass_blur(uv, 0.8 + 1.5 * g.mist), behind);
         }
         let rim = smoothstep(0.55, 1.0, g.rim);
         let facing = dot(g.out, vn) > 0.0;
-        let cosv = clamp(abs(dot(g.n, vn)), 0.0, 1.0);
-        let fx = 1.0 - cosv;
-        let fx2 = fx * fx;
-        let f = select(0.02, 0.02 + 0.98 * (fx2 * fx2 * fx), facing);
-        let mirrored = rain_env_enhanced(reflect(-vn, g.n), 1.0) * pre;
+        var f = 0.02;
+        if (facing) {
+            let cosv = clamp(abs(dot(g.n, vn)), 0.0, 1.0);
+            let fx = 1.0 - cosv;
+            let fx2 = fx * fx;
+            f = 0.02 + 0.98 * (fx2 * fx2 * fx);
+        }
+        let r = reflect(-vn, g.n);
+        let mirrored = rain_env_enhanced(r, 1.0) * pre;
         var c = seen * (1.0 - 0.45 * rim) * (1.0 - f) + mirrored * f;
         // the sun: a pinpoint where the dome mirrors it
         if (facing && max(enh.sun.r, enh.sun.g) > 1e-5) {
-            let r = reflect(-vn, g.n);
             c = c + enh.sun.rgb / PI * pre * pow(max(dot(r, camera.sun_dir.xyz), 0.0), 900.0) * f * 60.0;
         }
         // A drop of a pixel or less is no lens one can see: its many ways average to the
@@ -107,7 +116,10 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     }
     // Drops a few pixels across are a pane's sparkle close up; seen from the street they
     // fade out over the first fifteen metres. The haze stays further.
-    let aer_a = select(air(-vn, fog_distance(in.world), camera.cam_pos.z - enh.fog.z, in.world.z - enh.fog.z).a, 1.0, in_cab);
+    var aer_a = 1.0;
+    if (!in_cab) {
+        aer_a = air(-vn, fog_distance(in.world), camera.cam_pos.z - enh.fog.z, in.world.z - enh.fog.z).a;
+    }
     a_drop = a_drop * (1.0 - smoothstep(5.0, 15.0, dist));
     // the fine mist of droplets: a faint grey scatter of the light about
     let a_mist = g.mist * 0.5;

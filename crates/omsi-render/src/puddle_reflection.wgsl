@@ -173,6 +173,13 @@ fn fs_trace(in: PuddleVertex) -> @location(0) vec4<f32> {
     var px = clamp(centre, vec2<i32>(0), size - vec2<i32>(1));
     var weight = 0.0;
     let span = clamp(i32(p.quality.z), 1, 8);
+    // At half-res (span == 2) on even framebuffers, in.uv sits at the exact centre of the 2x2
+    // texel block, so a single bilinear fetch < 0.001 guarantees all 4 texels are < 0.004.
+    if (span == 2 && (size.x & 1) == 0 && (size.y & 1) == 0) {
+        if (textureSampleLevel(t_mask, s_linear, in.uv, 0.0).b < 0.001) {
+            return vec4<f32>(0.0);
+        }
+    }
     let half = span / 2;
     let taps = min(span, 3);
     for (var y = 0; y < taps; y++) {
@@ -243,8 +250,9 @@ fn fs_trace(in: PuddleVertex) -> @location(0) vec4<f32> {
     let steps = i32(clamp(ceil(pixels / 8.0), 8.0, p.quality.y));
     let z0 = c0.z / c0.w;
     let z1 = c1.z / c1.w;
+    let dz = z1 - z0;
     var previous = 0.0;
-    var previous_delta = -1.0;
+    var previous_front = true;
     // The steps start at another point of the first one each frame (an interleaved gradient
     // moved on by the golden ratio). At the same places every frame, a thin pole, a branch or
     // a gap in the leaves was met or stepped over as the view moved, all at once, and the
@@ -252,26 +260,36 @@ fn fs_trace(in: PuddleVertex) -> @location(0) vec4<f32> {
     // and the history (`fs_accumulate`) averages that out.
     let ign = fract(52.9829189 * fract(dot(floor(in.clip.xy), vec2<f32>(0.06711056, 0.00583715))));
     let shift = fract(ign + p.history.z * 0.61803399);
+    let dt = end / f32(steps);
+    let dat = duv * dt;
+    let dz_step = dz * dt;
+    var t = shift * dt;
+    var at = uv0 + duv * t;
+    var z_ray = z0 + dz * t;
+    let fsize = vec2<f32>(size);
+    let max_px = size - vec2<i32>(1);
     for (var i = 1; i <= steps; i++) {
-        let t = end * (f32(i) - 1.0 + shift) / f32(steps);
-        let at = uv0 + duv * t;
-        let seen = textureLoad(t_hit_depth, scene_pixel(at), 0);
-        let delta = linear_depth(mix(z0, z1, t)) - linear_depth(seen);
-        if (seen > 0.0 && delta >= 0.0) {
+        let seen = textureLoad(t_hit_depth, clamp(vec2<i32>(at * fsize), vec2<i32>(0), max_px), 0);
+        // Reversed-Z: linear_depth(z_ray) >= linear_depth(seen) iff z_ray <= seen (for seen > 0).
+        let behind = seen > 0.0 && z_ray <= seen;
+        if (behind) {
             var lo = previous;
             var hi = t;
             // Refine a crossing; checking thickness afterwards rejects silhouettes with
             // empty space behind them instead of stretching the object's edge into water.
-            for (var j = 0; j < 5 && previous_delta < 0.0; j++) {
-                let mid = (lo + hi) * 0.5;
-                let md = textureLoad(t_hit_depth, scene_pixel(uv0 + duv * mid), 0);
-                if (md > 0.0 && linear_depth(mix(z0, z1, mid)) >= linear_depth(md)) { hi = mid; }
-                else { lo = mid; }
+            if (previous_front) {
+                for (var j = 0; j < 5; j++) {
+                    let mid = (lo + hi) * 0.5;
+                    let mid_uv = uv0 + duv * mid;
+                    let md = textureLoad(t_hit_depth, clamp(vec2<i32>(mid_uv * fsize), vec2<i32>(0), max_px), 0);
+                    if (md > 0.0 && (z0 + dz * mid) <= md) { hi = mid; }
+                    else { lo = mid; }
+                }
             }
             let hit_uv = uv0 + duv * hi;
-            let hit_depth = textureLoad(t_hit_depth, scene_pixel(hit_uv), 0);
+            let hit_depth = textureLoad(t_hit_depth, clamp(vec2<i32>(hit_uv * fsize), vec2<i32>(0), max_px), 0);
             let hit_linear = linear_depth(hit_depth);
-            let gap = linear_depth(mix(z0, z1, hi)) - hit_linear;
+            let gap = linear_depth(z0 + dz * hi) - hit_linear;
             let hit_world = world_pos(hit_uv, hit_depth);
             // The player vehicle has one consistent planar projection. A screen-space
             // hit outside that silhouette would create a second, offset bumper/window.
@@ -288,7 +306,10 @@ fn fs_trace(in: PuddleVertex) -> @location(0) vec4<f32> {
             }
         }
         previous = t;
-        previous_delta = select(-1.0, delta, seen > 0.0);
+        previous_front = !behind;
+        t += dt;
+        at += dat;
+        z_ray += dz_step;
     }
     return trace_miss(depth);
 }
@@ -315,18 +336,40 @@ fn filter_reflection(px: vec2<i32>, axis: vec2<i32>) -> vec4<f32> {
     let row3 = inv_vp_row3();
     var here_z = 0.0;
     var tol = 0.05;
+    var base2 = 0.0;
+    var base3 = 0.0;
+    var step2 = 0.0;
+    var step3 = 0.0;
+    let is_x = axis.x != 0;
     if (enhanced) {
-        let here = world_pos((vec2<f32>(px) + vec2<f32>(0.5)) * inv_size, centre.a);
+        let uv0 = (vec2<f32>(px) + vec2<f32>(0.5)) * inv_size;
+        let here = world_pos(uv0, centre.a);
         here_z = here.z;
         tol = 0.05 + 0.004 * length(here - p.eye_time.xyz);
+        if (is_x) {
+            let ndc_y = 1.0 - uv0.y * 2.0;
+            base2 = row2.y * ndc_y + row2.w - row2.x;
+            base3 = row3.y * ndc_y + row3.w - row3.x;
+            step2 = row2.x * 2.0 * inv_size.x;
+            step3 = row3.x * 2.0 * inv_size.x;
+        } else {
+            let ndc_x = uv0.x * 2.0 - 1.0;
+            base2 = row2.x * ndc_x + row2.w + row2.y;
+            base3 = row3.x * ndc_x + row3.w + row3.y;
+            step2 = -row2.y * 2.0 * inv_size.y;
+            step3 = -row3.y * 2.0 * inv_size.y;
+        }
     }
+    let max_px = size - vec2<i32>(1);
     for (var i = -radius; i <= radius; i++) {
-        let q = clamp(px + axis * i, vec2<i32>(0), size - vec2<i32>(1));
+        let q = clamp(px + axis * i, vec2<i32>(0), max_px);
         let r = textureLoad(t_trace, q, 0);
         if (r.a <= 0.0) { continue; }
         var same: f32;
         if (enhanced) {
-            same = same_water_z(q, r.a, here_z, tol, inv_size, row2, row3);
+            let coord = f32(select(q.y, q.x, is_x)) + 0.5;
+            let wz = (base2 + step2 * coord + row2.z * r.a) / (base3 + step3 * coord + row3.z * r.a);
+            same = 1.0 - smoothstep(tol, 2.0 * tol, abs(wz - here_z));
         } else {
             let difference = abs(r.a - centre.a) / max(centre.a, 1e-6);
             same = 1.0 - smoothstep(0.015, 0.06, difference);

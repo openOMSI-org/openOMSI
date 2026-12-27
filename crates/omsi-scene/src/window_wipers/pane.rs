@@ -150,6 +150,9 @@ impl Film {
             let travel = previous[0]
                 .distance(current[0])
                 .max(previous[1].distance(current[1]));
+            if travel < 1e-5 {
+                continue;
+            }
             // (steps narrower than the blade, so the water it pushes up at its ends
             // stays one ridge and does not settle as a comb of separate blobs; but
             // no narrower than a cell of this pane's grid — a finer step cannot be
