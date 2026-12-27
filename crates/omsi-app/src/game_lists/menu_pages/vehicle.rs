@@ -164,13 +164,7 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             "Fills the tank of the current vehicle",
             "refuel",
         ));
-        service.push(button("Wash", "Wash", "Cleans the current vehicle", "wash"));
-        service.push(button(
-            "Repair",
-            "Repair",
-            "Repairs the current vehicle",
-            "repair",
-        ));
+        service.extend(care_rows(app));
         // (#3452: the bus made ready by hand - set to a value, the scripts carry on from it)
         service.extend(slider_row(
             app,
@@ -334,5 +328,22 @@ fn font_rows(app: &App) -> Vec<(String, String)> {
         "Read the vehicle's files again (.bus, model and sound configuration, scripts) and drive it from here",
         "reload",
     ));
+    rows
+}
+
+/// Wash and repair, and "Refill the till" where the change can run out (#3464).
+fn care_rows(app: &App) -> Vec<(String, String)> {
+    let mut rows = vec![
+        button("Wash", "Wash", "Cleans the current vehicle", "wash"),
+        button("Repair", "Repair", "Repairs the current vehicle", "repair"),
+    ];
+    if app.settings.cash_till {
+        rows.push(button(
+            "Refill the till",
+            "Refill",
+            "Coins and small notes for the change, as at the start of a shift",
+            "till",
+        ));
+    }
     rows
 }
