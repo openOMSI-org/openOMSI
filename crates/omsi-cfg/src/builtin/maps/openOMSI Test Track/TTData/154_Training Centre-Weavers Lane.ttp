@@ -1,0 +1,41 @@
+----------------------
+Time Table Trip File
+----------------------
+
+Created with openMapper 0.3.15
+
+[trip]
+
+Weavers Lane
+154
+
+.........................
+        Stations
+.........................
+
+[station_typ2]
+11039
+
+[station_typ2]
+11040
+
+[station_typ2]
+11056
+
+[station_typ2]
+11047
+
+[station_typ2]
+11044
+
+[station_typ2]
+11052
+
+
+.........................
+        Profiles
+.........................
+
+[profile]
+standard
+9.000

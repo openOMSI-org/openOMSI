@@ -336,8 +336,10 @@ impl Traffic {
                 false
             } else if unloaded {
                 true
-            } else if loose || self.sim.police.on_call(c.id) {
+            } else if self.sim.police.on_call(c.id) {
                 false
+            } else if loose {
+                self.sim.is_abandoned(i) && self.out_of_sight(world, c, r)
             } else if at_edge {
                 // (its trip comes back with the tiles; kept until nobody saw it, a bus stood
                 // with its passengers at the far end of a straight road for good)

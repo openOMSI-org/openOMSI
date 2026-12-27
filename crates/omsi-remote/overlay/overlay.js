@@ -9,7 +9,7 @@ export const FORMATS = {
 export const BLOCKS = {
   trip: ['Trip', { line: 'Line number', stop: 'Next stop', distance: 'Distance to the stop', terminus: 'Destination', delay: 'Delay', progress: 'Progress along the line' }],
   figures: ['Service figures', { passengers: 'Passengers', ontime: 'Stops on time', crashes: 'Accidents', driving: 'Driving score', braking: 'Hard braking', tickets: 'Tickets sold', driven: 'Distance driven' }],
-  online: ['Multiplayer', { players: 'Players online' }],
+  online: ['Multiplayer', { players: 'Players online', code: 'Join code' }],
   bus: ['Bus and map', { bus: 'Bus', map: 'Map' }],
   note: ['Your message', { note: 'Your text' }],
 };
@@ -17,8 +17,9 @@ export const BLOCKS = {
 // the texts beside the figures, which the streamer can rewrite
 export const LABELS = {
   terminus: 'Towards', passengers: 'passengers', ontime: 'on time', crashes: 'accidents', driving: 'driving',
-  braking: 'hard braking', tickets: 'tickets', driven: 'distance', players: 'drivers online', note: 'Follow me!',
+  braking: 'hard braking', tickets: 'tickets', driven: 'distance', players: 'drivers online', code: 'Join me:', note: 'Follow me!',
 };
+const ONE = { passengers: 'passenger', crashes: 'accident', tickets: 'ticket', players: 'driver online' };
 
 export const ALERTS = {
   crash: ['Accident', 'Crash!', '{force} at {speed}', ['force', 'speed']],
@@ -31,7 +32,7 @@ export const ALERTS = {
 export const DEFAULTS = {
   dedup: true, logo: true, order: ['trip', 'online', 'figures', 'bus', 'note'],
   pos: { landscape: {}, framed: {}, vertical: {} },
-  on: { line: true, stop: true, distance: true, terminus: true, delay: true, progress: true, passengers: true, ontime: true, crashes: true, driving: true, players: true },
+  on: { line: true, stop: true, distance: true, terminus: true, delay: true, progress: true, passengers: true, ontime: true, crashes: true, driving: true, players: true, code: true },
   text: {},
   alerts: Object.fromEntries(Object.keys(ALERTS).map((k) => [k, { on: true }])),
   seconds: 4, sign: false,
@@ -104,8 +105,8 @@ export class Overlay {
     return this.texts[t] || t;
   }
 
-  label(i) {
-    return this.settings.text[i] ?? this.tr(LABELS[i]);
+  label(i, value) {
+    return this.settings.text[i] ?? this.tr((value === '1' && ONE[i]) || LABELS[i]);
   }
 
   // --- the elements, made once: only what is in them changes ---
@@ -136,7 +137,9 @@ export class Overlay {
       const e = item(i, part('fig', h('b', 'roll'), h('span', 'sw')));
       return e;
     })));
-    block('online', h('div', 'r', item('players', part('l count', h('b', 'roll'), h('span', 'sw')))));
+    block('online',
+      h('div', 'r', item('players', part('l count', h('b', 'roll'), h('span', 'sw')))),
+      h('div', 'r', item('code', part('l code', h('span', 'sw'), h('b', 'sw')))));
     block('bus', h('div', 'r', text('bus', 'strong')), h('div', 'r', text('map')));
     block('note', h('div', 'r', text('note', 'strong')));
     block('stops', h('div', 'strip', h('div', 'belt'), h('i', 'here')));
@@ -224,7 +227,7 @@ export class Overlay {
       if (!show(i, live && there)) return;
       const [number, label] = this.items[i].children;
       const turned = roll(number, value);
-      swap(label, this.label(i));
+      swap(label, this.label(i, value));
       if (turned && i === 'crashes' && before && g.crashes > before.crashes && motion.on) {
         number.animate([{ color: s.style.accent }, {}], { duration: 2400, easing: 'ease-in' });
       }
@@ -237,6 +240,11 @@ export class Overlay {
     figure('tickets', true, String(g?.tickets));
     figure('driven', true, g?.driven || '');
     figure('players', g?.players != null, String(g?.players));
+    if (show('code', live && g.code)) {
+      const [label, code] = this.items.code.children;
+      swap(label, this.label('code'));
+      swap(code, g.code);
+    }
     if (show('bus', live)) swap(this.items.bus, g.bus);
     if (show('map', live && g.map)) swap(this.items.map, g.map);
     if (show('note', live && this.label('note'))) swap(this.items.note, this.label('note'));

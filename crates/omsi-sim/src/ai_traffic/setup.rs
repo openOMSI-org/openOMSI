@@ -230,6 +230,7 @@ impl TrafficSim {
             emergency: Default::default(),
             player_turn: 0.0,
             player_blinker: 0,
+            player_asker: Asker::PLAYER,
             player_rail: None,
             player_tail: Vec::new(),
             blocks: Default::default(),

@@ -1,0 +1,18 @@
+[friendlyname]
+Woods 15
+
+[groups]
+1
+openOMSI Test Track
+
+[absheight]
+
+[mesh]
+woods_15.o3d
+
+[matl]
+..\..\Trees_MC\texture\Tree_Medium_01.tga
+0
+
+[matl_alpha]
+1

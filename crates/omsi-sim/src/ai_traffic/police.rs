@@ -51,6 +51,21 @@ impl Police {
         self.calls.iter().any(|c| c.cars.contains(&car))
     }
 
+    /// If one of `cars` is at an accident the police were called to, they see to the others
+    /// too, except those of an accident not reported yet (`open`).
+    pub(super) fn sees_to<T>(&mut self, cars: &[u64], open: &HashMap<u64, T>) -> bool {
+        let Some(call) = (self.calls.iter_mut()).find(|c| cars.iter().any(|x| c.cars.contains(x)))
+        else {
+            return false;
+        };
+        for &car in cars {
+            if !call.cars.contains(&car) && !open.contains_key(&car) {
+                call.cars.push(car);
+            }
+        }
+        true
+    }
+
     /// The police are on their way to this game's player.
     pub fn coming(&self) -> bool {
         self.calls.iter().any(|c| c.local && !c.there)

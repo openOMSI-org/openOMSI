@@ -53,10 +53,10 @@ impl TrafficSim {
     }
 
     /// Ask the lights of [`Self::tail_lights`].
-    pub(super) fn request_tail(&mut self, parts: &[TailPart], kind: LaneKind) {
+    pub(super) fn request_tail(&mut self, parts: &[TailPart], kind: LaneKind, who: &Asker) {
         for (ci, li) in self.tail_lights(parts, kind) {
-            if let Some(r) = self.lights.get_mut(ci).and_then(|c| c.request.get_mut(li)) {
-                *r = true;
+            if let Some(c) = self.lights.get_mut(ci) {
+                c.ask(li, who);
             }
         }
     }

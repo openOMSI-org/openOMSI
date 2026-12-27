@@ -1,0 +1,420 @@
+----------------------
+Time Table Line File
+----------------------
+
+Created with openMapper 0.3.15
+
+[userallowed]
+
+[priority]
+1
+------------------------------------
+
+[newtour]
+1
+Solo
+1023
+
+------------------------------------
+
+  Dep.: 6:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+370.000
+
+  Dep.: 6:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+378.000
+
+  Dep.: 6:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+400.000
+
+  Dep.: 6:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+408.000
+
+  Dep.: 7:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+430.000
+
+  Dep.: 7:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+438.000
+
+  Dep.: 7:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+460.000
+
+  Dep.: 7:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+468.000
+
+  Dep.: 8:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+490.000
+
+  Dep.: 8:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+498.000
+
+  Dep.: 8:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+520.000
+
+  Dep.: 8:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+528.000
+
+  Dep.: 9:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+550.000
+
+  Dep.: 9:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+558.000
+
+  Dep.: 9:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+580.000
+
+  Dep.: 9:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+588.000
+
+  Dep.: 10:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+610.000
+
+  Dep.: 10:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+618.000
+
+  Dep.: 10:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+640.000
+
+  Dep.: 10:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+648.000
+
+  Dep.: 11:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+670.000
+
+  Dep.: 11:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+678.000
+
+  Dep.: 11:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+700.000
+
+  Dep.: 11:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+708.000
+
+  Dep.: 12:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+730.000
+
+  Dep.: 12:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+738.000
+
+  Dep.: 12:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+760.000
+
+  Dep.: 12:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+768.000
+
+  Dep.: 13:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+790.000
+
+  Dep.: 13:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+798.000
+
+  Dep.: 13:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+820.000
+
+  Dep.: 13:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+828.000
+
+  Dep.: 14:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+850.000
+
+  Dep.: 14:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+858.000
+
+  Dep.: 14:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+880.000
+
+  Dep.: 14:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+888.000
+
+  Dep.: 15:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+910.000
+
+  Dep.: 15:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+918.000
+
+  Dep.: 15:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+940.000
+
+  Dep.: 15:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+948.000
+
+  Dep.: 16:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+970.000
+
+  Dep.: 16:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+978.000
+
+  Dep.: 16:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+1000.000
+
+  Dep.: 16:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+1008.000
+
+  Dep.: 17:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+1030.000
+
+  Dep.: 17:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+1038.000
+
+  Dep.: 17:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+1060.000
+
+  Dep.: 17:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+1068.000
+
+  Dep.: 18:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+1090.000
+
+  Dep.: 18:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+1098.000
+
+  Dep.: 18:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+1120.000
+
+  Dep.: 18:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+1128.000
+
+  Dep.: 19:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+1150.000
+
+  Dep.: 19:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+1158.000
+
+  Dep.: 19:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+1180.000
+
+  Dep.: 19:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+1188.000
+
+  Dep.: 20:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+1210.000
+
+  Dep.: 20:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+1218.000
+
+  Dep.: 20:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+1240.000
+
+  Dep.: 20:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+1248.000
+
+  Dep.: 21:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+1270.000
+
+  Dep.: 21:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+1278.000
+
+  Dep.: 21:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+1300.000
+
+  Dep.: 21:48:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+1308.000
+
+  Dep.: 22:10:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+1330.000
+
+  Dep.: 22:18:0
+[addtrip]
+130_Belvedere-Eastgate
+0
+1338.000
+
+  Dep.: 22:40:0
+[addtrip]
+130_Eastgate-Belvedere
+0
+1360.000

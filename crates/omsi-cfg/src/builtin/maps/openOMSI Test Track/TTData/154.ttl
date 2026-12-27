@@ -19,198 +19,198 @@ Solo
 
   Dep.: 6:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 400.000
 
-  Dep.: 6:54:0
+  Dep.: 6:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-414.000
+409.000
 
   Dep.: 7:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 460.000
 
-  Dep.: 7:54:0
+  Dep.: 7:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-474.000
+469.000
 
   Dep.: 8:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 520.000
 
-  Dep.: 8:54:0
+  Dep.: 8:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-534.000
+529.000
 
   Dep.: 9:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 580.000
 
-  Dep.: 9:54:0
+  Dep.: 9:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-594.000
+589.000
 
   Dep.: 10:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 640.000
 
-  Dep.: 10:54:0
+  Dep.: 10:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-654.000
+649.000
 
   Dep.: 11:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 700.000
 
-  Dep.: 11:54:0
+  Dep.: 11:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-714.000
+709.000
 
   Dep.: 12:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 760.000
 
-  Dep.: 12:54:0
+  Dep.: 12:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-774.000
+769.000
 
   Dep.: 13:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 820.000
 
-  Dep.: 13:54:0
+  Dep.: 13:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-834.000
+829.000
 
   Dep.: 14:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 880.000
 
-  Dep.: 14:54:0
+  Dep.: 14:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-894.000
+889.000
 
   Dep.: 15:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 940.000
 
-  Dep.: 15:54:0
+  Dep.: 15:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-954.000
+949.000
 
   Dep.: 16:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 1000.000
 
-  Dep.: 16:54:0
+  Dep.: 16:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-1014.000
+1009.000
 
   Dep.: 17:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 1060.000
 
-  Dep.: 17:54:0
+  Dep.: 17:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-1074.000
+1069.000
 
   Dep.: 18:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 1120.000
 
-  Dep.: 18:54:0
+  Dep.: 18:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-1134.000
+1129.000
 
   Dep.: 19:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 1180.000
 
-  Dep.: 19:54:0
+  Dep.: 19:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-1194.000
+1189.000
 
   Dep.: 20:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 1240.000
 
-  Dep.: 20:54:0
+  Dep.: 20:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-1254.000
+1249.000
 
   Dep.: 21:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 1300.000
 
-  Dep.: 21:54:0
+  Dep.: 21:49:0
 [addtrip]
-154_Arrivals-Training Centre
+154_Weavers Lane-Training Centre
 0
-1314.000
+1309.000
 
   Dep.: 22:40:0
 [addtrip]
-154_Training Centre-Arrivals
+154_Training Centre-Weavers Lane
 0
 1360.000

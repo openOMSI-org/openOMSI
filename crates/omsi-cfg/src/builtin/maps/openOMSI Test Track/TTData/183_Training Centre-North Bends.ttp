@@ -1,0 +1,44 @@
+----------------------
+Time Table Trip File
+----------------------
+
+Created with openMapper 0.3.15
+
+[trip]
+
+North Bends
+183
+
+.........................
+        Stations
+.........................
+
+[station_typ2]
+11039
+
+[station_typ2]
+11040
+
+[station_typ2]
+11041
+
+[station_typ2]
+11054
+
+[station_typ2]
+11042
+
+[station_typ2]
+11043
+
+[station_typ2]
+11055
+
+
+.........................
+        Profiles
+.........................
+
+[profile]
+standard
+10.000

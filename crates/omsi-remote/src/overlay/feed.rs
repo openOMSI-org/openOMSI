@@ -44,6 +44,8 @@ pub struct State {
     pub driven: String,
     pub driving: f64,
     pub players: Option<usize>,
+    /// The short code to join with, when it may be shown to everybody.
+    pub code: Option<String>,
     pub panels: Panels,
 }
 
@@ -84,6 +86,7 @@ impl State {
             "driven": self.driven,
             "driving": self.driving.round(),
             "players": self.players,
+            "code": self.code,
             "bar": self.panels.bar.as_ref().map(round),
             "fps": self.panels.fps.as_ref().map(round),
             "detailed": self.panels.detailed,
