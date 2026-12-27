@@ -8,10 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
-- **AI cars know a motorway when they are on one**: on roads with several fast lanes they keep to their
-  own side, pass clearly slower vehicles early, and do not dawdle in the overtaking lane. They keep
-  further apart and move over for somebody who joins. An exit is no longer taken for a lane of the road, and
-  most new cars appear in the outer lane, so such roads fill up less.
+- **Give a line its own buses** (Settings → AI Lists → Lines): choose *Its own buses* and pick buses
+  of the depot by fleet number. The AI drivers of the line take them in that order, each with its own
+  plate and paint.
 - **A till that can run out of change** (off by default): the driver starts with a stock of coins and
   small notes, payments go in and change comes out. Bus mods can show it: `Till_Total`, `Till_Piece_<k>`.
 - **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,
