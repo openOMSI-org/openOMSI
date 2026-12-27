@@ -4,6 +4,15 @@
 
 use super::*;
 
+/// The route lane of the first of `stops` that the route passes from lane `from` on.
+fn next_on_route(net: &Network, lanes: &[usize], from: usize, stops: &[NavStop]) -> Option<usize> {
+    let lanes = &lanes[..lanes.len().min(from + 1500)];
+    stops
+        .iter()
+        .find_map(|st| stop_on_route(net, lanes, from, st.position, |_, _| true))
+        .map(|(k, _)| k)
+}
+
 impl Navigator {
     /// Where the bus is along the route, and a way back when it left it.
     pub(super) fn follow(&mut self, f: &NavFrame) {
@@ -135,8 +144,10 @@ impl Navigator {
         r.retry_in = REROUTE_EVERY;
         let base = r.progress.min(r.lanes.len() - 1);
         // targets: the route from where the bus left it up to the next stop (joining it
-        // later would skip that stop), or on for 120 lanes when no stop is ahead
-        let (lo, hi) = match stop_at {
+        // later would skip that stop; with the next one off the route, the one after it),
+        // or on for 120 lanes when no stop is ahead
+        let keep = stop_at.or_else(|| next_on_route(net, &r.lanes, r.progress, &f.stops));
+        let (lo, hi) = match keep {
             Some(k) => (k.saturating_sub(150).max(base), k + 1),
             None => (base, (base + 120).min(r.lanes.len())),
         };
@@ -188,8 +199,10 @@ impl Navigator {
             Some((path, k + 1))
         })
             .or_else(|| {
-                let k = stop_at?;
-                let hi = (k + 120).min(r.lanes.len());
+                let k = keep?;
+                let hi = next_on_route(net, &r.lanes, k + 1, f.stops.get(1..)?)
+                    .map_or(k + 120, |n| n + 1)
+                    .min(r.lanes.len());
                 (k + 1 < hi).then_some(())?;
                 way_back(net, f.bus, f.heading, &r.lanes[k + 1..hi], max).map(|(p, j)| (p, k + 1 + j))
             });

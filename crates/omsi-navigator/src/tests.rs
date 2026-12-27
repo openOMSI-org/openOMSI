@@ -201,6 +201,51 @@ fn a_way_back_joins_the_route_ahead() {
     assert!(heading_vec(90.0).x > 0.99);
 }
 
+/// The next stop is behind the bus and the stop after it on a loop: the way back to the route
+/// takes the loop, not the short cut past it.
+#[test]
+fn a_way_back_keeps_the_stops_after_a_missed_one() {
+    let mut net = Network {
+        lanes: vec![
+            straight((0.0, 0.0), (0.0, 100.0)),
+            straight((0.0, 100.0), (300.0, 100.0)),
+            straight((300.0, 100.0), (300.0, 400.0)),
+            straight((300.0, 400.0), (0.0, 400.0)),
+            straight((0.0, 400.0), (0.0, 600.0)),
+            straight((0.0, 100.0), (0.0, 400.0)), // the short cut
+            straight((-100.0, 100.0), (0.0, 100.0)), // where the bus is
+        ],
+        ..Default::default()
+    };
+    for (a, n) in [
+        (0, vec![1, 5]),
+        (1, vec![2]),
+        (2, vec![3]),
+        (3, vec![4]),
+        (5, vec![4]),
+        (6, vec![1, 5]),
+    ] {
+        net.lanes[a].next = n;
+    }
+    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    n.global = Some(std::sync::Arc::new(net));
+    n.set_route("trip", vec![0, 1, 2, 3, 4], true, 1);
+    n.route.joined = true;
+    n.route.off_for = OFF_ROUTE_AFTER;
+    let stop = |x: f64, y: f64| NavStop {
+        object_id: 0,
+        position: DVec3::new(x, y, 0.0),
+        name: String::new(),
+        arrival: 0.0,
+        closed: None,
+    };
+    let mut f = destination_tests::frame(DVec3::new(-50.0, 100.0, 0.0));
+    f.heading = 90.0;
+    f.stops = vec![stop(3.0, -300.0), stop(303.0, 250.0)];
+    n.follow(&f);
+    assert_eq!(n.route.lanes, vec![6, 1, 2, 3, 4]);
+}
+
 /// The bus went along a road beside the route. A short cut back leads onto the route
 /// behind (it would drive that part of the route again); going on a little leads onto it
 /// further on. The way back is the quickest to the end of the route, not to its nearest lane.
