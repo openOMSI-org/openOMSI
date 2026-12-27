@@ -1447,6 +1447,7 @@ impl Mirror {
         render_ms: f64,
     ) {
         let m = self;
+        h.handed_from = f64::from(lan.hands_over_from) / 3.6;
         m.take_answers(lan, h);
         m.settle_claims(lan, h, view, world, renderer, scene);
         let gone: Vec<u32> = m

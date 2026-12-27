@@ -43,7 +43,7 @@
 //!                                                every two seconds and on a change; relayed
 //! PLACE|<id>|x|y|z|heading|length|width          client → host, once its bus stands
 //! NEAR|<id>|<footprints>                         host → client
-//! CLOCK|<map>|<date>|<time>|<weather>|<season>|<speed>|<weather change s>   host → clients, every five seconds
+//! CLOCK|<map>|<date>|<time>|<weather>|<season>|<speed>|<weather change s>|<hand-over km/h>   host → clients, every five seconds
 //! CHAT|<id>|<text>                               client → host
 //! SAY|<id>|<name>|<text>                         host → clients (a chat line; to one client
 //!                                                 alone: an admin's private word)
@@ -1548,6 +1548,10 @@ pub struct LanSession {
     pub clock_speed: f64,
     /// Host: how long its last change of weather takes to come in (`set_weather_over`).
     weather_secs: f32,
+    /// The speed (km/h) from which on the host hands the people at a stop to a player's bus
+    /// that comes to it (a dedicated server, which takes back who did not get in); 0: not
+    /// before it is there. A client: as its host says.
+    pub hands_over_from: f32,
 }
 
 /// This machine's addresses for another player on its own network, with `port`.
@@ -1692,6 +1696,7 @@ impl LanSession {
             badges: player_badge::Badges::new(role == Role::Host),
             clock_speed: 1.0,
             weather_secs: WEATHER_CHANGE_SECS,
+            hands_over_from: 0.0,
         }
     }
 
@@ -2801,10 +2806,11 @@ impl LanSession {
             self.clock_acc = 0.0;
             self.broadcast(
                 format!(
-                    "CLOCK|{}|{}|{}",
+                    "CLOCK|{}|{}|{}|{}",
                     self.world.fields(),
                     self.clock_speed,
-                    self.weather_secs
+                    self.weather_secs,
+                    self.hands_over_from
                 )
                 .as_bytes(),
                 None,

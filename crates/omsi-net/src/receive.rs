@@ -234,6 +234,8 @@ impl LanSession {
                     .filter(|v| v.is_finite() && *v > 0.0 && *v <= 1000.0)
                     .unwrap_or(1.0);
                 self.clock_speed = speed;
+                let from = field(&parts, 8).parse::<f32>().ok();
+                self.hands_over_from = from.filter(|v| (0.0..=100.0).contains(v)).unwrap_or(0.0);
                 let weather_secs = field(&parts, 7)
                     .parse::<f32>()
                     .ok()

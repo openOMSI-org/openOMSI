@@ -24,6 +24,7 @@ impl HostTransport {
         let mut session = LanSession::host(port, name, world, port == 0)?;
         session.set_peer_limit(max_players);
         session.set_starting(true);
+        session.hands_over_from = crate::passenger_dispatch::HANDS_OVER_FROM;
         Ok(Self {
             session,
             host_pose: Pose::default(),

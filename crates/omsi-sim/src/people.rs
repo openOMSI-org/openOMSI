@@ -134,6 +134,7 @@ mod seat_change;
 mod stop_share;
 mod tip_up;
 pub use access::AccessPhase;
+pub use bus_comes::Arrival;
 pub use floor_feel::FloorFeel;
 #[rustfmt::skip]
 pub mod money;

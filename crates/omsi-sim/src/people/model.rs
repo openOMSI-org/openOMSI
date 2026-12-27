@@ -625,9 +625,14 @@ pub struct PeopleSim {
     /// LAN play (client): waiting people our bus could take, to ask the host for, and when
     /// each was last asked for.
     pub claims_out: Vec<u32>,
-    pub claimed: HashMap<u32, f64>,
-    /// The player's bus stands with an entry door open (`register_buses`).
+    /// (when, and how long until they are asked for again: s)
+    pub claimed: HashMap<u32, (f64, f64)>,
+    /// The player's bus takes people on (`register_buses`), as it comes to the stops.
     pub player_takes_on: bool,
+    pub player_arrival: Arrival,
+    /// The speed (m/s) from which on the host hands its people to a bus that comes; 0: once
+    /// it is in the stop's box.
+    pub handed_from: f64,
     /// The host's people waiting at a stop (client): (stop, waiting place).
     pub mirror_wait: HashMap<u32, (i64, usize)>,
     /// Where those people want to go (client): drawn once, when our bus first stands at

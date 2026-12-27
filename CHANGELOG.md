@@ -662,6 +662,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Multiplayer: the people at the stop no longer wait for the open doors to move.** Your game asked
+  the host for them only once the bus stood with a door open, and only every ten seconds when the
+  host had not heard of the bus yet. They are asked for as it rolls in, and again after a second; on
+  a dedicated server from 50 km/h on.
+- **People raise a hand to their bus, and react to a full one, with the Original animation too**, not
+  only with the natural one.
 - **Multiplayer: the others see the character you chose**, at the wheel and on foot, with nothing in
   the hands and never in a wheelchair. Each game picked a figure of its own for you before. The others
   need this version and the character pack too; without the pack they see the map's driver.
