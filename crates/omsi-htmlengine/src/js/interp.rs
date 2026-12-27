@@ -42,6 +42,7 @@ pub(crate) struct Interp {
     /// The stops the page asked departures for (`omsi.getDepartures(stop)`), as keys: trimmed,
     /// lower case. Taken by the game, which fills `omsi.departures`.
     pub(crate) departure_wants: Vec<String>,
+    pub(crate) heap: Heap,
 }
 
 impl Interp {
@@ -123,6 +124,7 @@ impl Interp {
             pending_err: None,
             requests: Vec::new(),
             departure_wants: Vec::new(),
+            heap: Heap::default(),
         };
         let math = obj_of(&[
             ("round", Val::Nat(Nat::Round)),
@@ -539,6 +541,7 @@ impl Interp {
     }
 
     pub(crate) fn set_prop(&mut self, o: &Val, key: &str, v: Val) -> Result<(), String> {
+        self.heap.changed(o, &v);
         match o {
             Val::Obj(m) => {
                 m.lock().unwrap().insert(key.to_string(), v);
@@ -695,6 +698,9 @@ impl Interp {
             }
             Val::Arr(a) => match name {
                 "push" => {
+                    for v in args {
+                        self.heap.changed(o, v);
+                    }
                     let mut a = a.lock().unwrap();
                     a.extend(args.iter().cloned());
                     Some(Val::Num(a.len() as f64))
@@ -901,6 +907,9 @@ impl Interp {
                 }
                 let r = self.exec_block(&c.def.body, &scope);
                 self.depth -= 1;
+                if Arc::strong_count(&scope) > 1 {
+                    self.heap.made.push(Made::Scope(Arc::downgrade(&scope)));
+                }
                 match r? {
                     Flow::Ret(v) => Ok(v),
                     _ => Ok(Val::Undef),

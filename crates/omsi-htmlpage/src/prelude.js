@@ -267,11 +267,38 @@
     if (i < 0) return null;
     let e = cache.get(i);
     if (!e) {
-      e = H('isText', i) ? new Text(i) : new Element(i);
+      e = H('take', i) ? new Text(i) : new Element(i);
       cache.set(i, e);
     }
     return e;
   }
+
+  // For each piece off the page, does a script still hold any of it? `__loosen` lets go of its
+  // elements, tied together so that one keeps all (and their listeners); the host then collects.
+  // (the ties stay out of the elements, whose properties are the page's own)
+  const Weak = WeakRef;
+  const Ties = WeakMap;
+  let ties = new Ties();
+  let loose = [];
+  g.__loosen = (pieces) => {
+    ties = new Ties();
+    loose = J(pieces).map((piece) => {
+      const own = piece.map((i) => cache.get(i)).filter(Boolean);
+      for (const e of own) { ties.set(e, own); cache.delete(e._i); }
+      return new Weak(own[0]);
+    });
+  };
+  g.__held = () => {
+    const held = loose.map((w) => {
+      const e = w.deref();
+      if (!e) return '0';
+      for (const x of ties.get(e)) cache.set(x._i, x);
+      return '1';
+    });
+    ties = new Ties();
+    loose = [];
+    return held.join('');
+  };
 
   // ---------------------------------------------------------------- document and window
   class Document extends EventTarget {

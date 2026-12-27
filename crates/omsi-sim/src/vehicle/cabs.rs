@@ -228,6 +228,30 @@ impl VehicleInstance {
         }
     }
 
+    /// For a vehicle nobody hears: its sounds would pile up as long as it stands there.
+    pub fn drop_fired_sounds(&mut self) {
+        self.host.fired_triggers.clear();
+        self.host.fired_trigger_vars.clear();
+        self.host.fired_file_triggers.clear();
+        self.drop_part_sounds();
+    }
+
+    /// As `drop_fired_sounds`, for what only the driven bus plays.
+    pub fn drop_part_sounds(&mut self) {
+        for run in self
+            .trailers
+            .iter_mut()
+            .filter_map(|t| t.run.as_deref_mut())
+        {
+            run.take_fired_sounds();
+            run.take_fired_files();
+        }
+        if let Some(g) = self.trolley.as_deref_mut() {
+            g.rig.sounds.clear();
+            g.rig.notes.clear();
+        }
+    }
+
     /// What the coupled parts fired this frame by their own scripts (they fire anew next
     /// frame): each part's sounds - None for a part on the leading vehicle's scripts, which
     /// hears its triggers - and its `(T.F.x)` files (the announcements of the NF6D rear cab's

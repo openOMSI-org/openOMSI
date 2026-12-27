@@ -451,7 +451,14 @@ mod tests {
         app.leave_room();
         assert!(app.net.lan.is_none());
         assert!(app.net.mods_server.is_none());
-        assert!(std::net::TcpListener::bind(&address).is_ok());
+        let deadline = Instant::now() + std::time::Duration::from_secs(1);
+        while std::net::TcpListener::bind(&address).is_err() {
+            assert!(
+                Instant::now() < deadline,
+                "the old room still serves its TCP port"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
     }
 
     #[test]

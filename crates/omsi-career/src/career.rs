@@ -587,6 +587,11 @@ impl Career {
         }
     }
 
+    /// What was counted over the session.
+    pub fn counted(&self) -> &Tally {
+        &self.counted
+    }
+
     /// Per cent, as the personnel dialog shows it: 100 (1 − P).
     pub fn driving_rating(&self) -> f64 {
         100.0 * (1.0 - self.penalty.clamp(0.0, 1.0))
