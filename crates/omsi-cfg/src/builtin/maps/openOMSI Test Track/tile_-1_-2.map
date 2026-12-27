@@ -5374,8 +5374,8 @@ Object Nr. 336
 Sceneryobjects\openOMSI Test Track\cone.sco
 7239
 176
-250.8
-0.1
+250.5
+0.25
 0
 0
 0
@@ -5387,7 +5387,7 @@ Object Nr. 337
 Sceneryobjects\openOMSI Test Track\cone.sco
 7240
 178.1
-251.32
+251
 0.1
 0
 0
@@ -5400,7 +5400,7 @@ Object Nr. 338
 Sceneryobjects\openOMSI Test Track\cone.sco
 7241
 180.2
-251.84
+251.5
 0.1
 0
 0
@@ -5413,7 +5413,7 @@ Object Nr. 339
 Sceneryobjects\openOMSI Test Track\cone.sco
 7242
 182.3
-252.36
+252
 0.1
 0
 0
@@ -5426,7 +5426,7 @@ Object Nr. 340
 Sceneryobjects\openOMSI Test Track\cone.sco
 7243
 184.4
-252.88
+252.5
 0.1
 0
 0
@@ -5439,7 +5439,7 @@ Object Nr. 341
 Sceneryobjects\openOMSI Test Track\cone.sco
 7244
 186.5
-253.4
+253
 0.1
 0
 0
@@ -5452,7 +5452,7 @@ Object Nr. 342
 Sceneryobjects\openOMSI Test Track\cone.sco
 7245
 188.6
-253.92
+253.5
 0.1
 0
 0
@@ -5465,7 +5465,7 @@ Object Nr. 343
 Sceneryobjects\openOMSI Test Track\site_end.sco
 7246
 190.4
-252.6
+252.3
 0.1
 90
 0
@@ -5478,8 +5478,8 @@ Object Nr. 344
 Sceneryobjects\openOMSI Test Track\cone.sco
 7247
 224
-250.8
-0.1
+250.5
+0.25
 0
 0
 0
@@ -5491,7 +5491,7 @@ Object Nr. 345
 Sceneryobjects\openOMSI Test Track\cone.sco
 7248
 221.9
-251.32
+251
 0.1
 0
 0
@@ -5504,7 +5504,7 @@ Object Nr. 346
 Sceneryobjects\openOMSI Test Track\cone.sco
 7249
 219.8
-251.84
+251.5
 0.1
 0
 0
@@ -5517,7 +5517,7 @@ Object Nr. 347
 Sceneryobjects\openOMSI Test Track\cone.sco
 7250
 217.7
-252.36
+252
 0.1
 0
 0
@@ -5530,7 +5530,7 @@ Object Nr. 348
 Sceneryobjects\openOMSI Test Track\cone.sco
 7251
 215.6
-252.88
+252.5
 0.1
 0
 0
@@ -5543,7 +5543,7 @@ Object Nr. 349
 Sceneryobjects\openOMSI Test Track\cone.sco
 7252
 213.5
-253.4
+253
 0.1
 0
 0
@@ -5556,7 +5556,7 @@ Object Nr. 350
 Sceneryobjects\openOMSI Test Track\cone.sco
 7253
 211.4
-253.92
+253.5
 0.1
 0
 0
@@ -5569,7 +5569,7 @@ Object Nr. 351
 Sceneryobjects\openOMSI Test Track\site_end.sco
 7254
 209.6
-252.6
+252.3
 0.1
 270
 0
@@ -5582,7 +5582,7 @@ Object Nr. 352
 Sceneryobjects\openOMSI Test Track\site_end.sco
 7255
 191.75
-254.25
+253.85
 0.1
 180
 0
@@ -5595,7 +5595,7 @@ Object Nr. 353
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
 7256
 191.75
-254.25
+253.85
 1.23
 180
 0
@@ -5608,7 +5608,7 @@ Object Nr. 354
 Sceneryobjects\openOMSI Test Track\site_end.sco
 7257
 194.5
-254.25
+253.85
 0.1
 180
 0
@@ -5621,7 +5621,7 @@ Object Nr. 355
 Sceneryobjects\openOMSI Test Track\site_end.sco
 7258
 197.25
-254.25
+253.85
 0.1
 180
 0
@@ -5634,7 +5634,7 @@ Object Nr. 356
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
 7259
 197.25
-254.25
+253.85
 1.23
 180
 0
@@ -5647,7 +5647,7 @@ Object Nr. 357
 Sceneryobjects\openOMSI Test Track\site_end.sco
 7260
 200
-254.25
+253.85
 0.1
 180
 0
@@ -5660,7 +5660,7 @@ Object Nr. 358
 Sceneryobjects\openOMSI Test Track\site_end.sco
 7261
 202.75
-254.25
+253.85
 0.1
 180
 0
@@ -5673,7 +5673,7 @@ Object Nr. 359
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
 7262
 202.75
-254.25
+253.85
 1.23
 180
 0
@@ -5686,7 +5686,7 @@ Object Nr. 360
 Sceneryobjects\openOMSI Test Track\site_end.sco
 7263
 205.5
-254.25
+253.85
 0.1
 180
 0
@@ -5699,7 +5699,7 @@ Object Nr. 361
 Sceneryobjects\openOMSI Test Track\site_end.sco
 7264
 208.25
-254.25
+253.85
 0.1
 180
 0
@@ -5712,7 +5712,7 @@ Object Nr. 362
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
 7265
 208.25
-254.25
+253.85
 1.23
 180
 0

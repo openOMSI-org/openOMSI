@@ -1221,9 +1221,9 @@ Sceneryobjects\openOMSI Test Track\cabin.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2511
-236.58421
-195.901598
-0.1
+236.538423
+195.152997
+0.075
 0
 0
 0
@@ -1233,9 +1233,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2512
-237.078703
-203.98649
-0.1
+237.124489
+204.735091
+0.075
 0
 0
 0
@@ -1245,9 +1245,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2513
-239.729012
-195.515465
-0.1
+239.592335
+194.778024
+0.075
 0
 0
 0
@@ -1257,9 +1257,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2514
-241.20512
-203.47983
-0.1
+241.341796
+204.217271
+0.075
 0
 0
 0
@@ -1269,9 +1269,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2515
-242.803315
-194.748955
-0.1
+242.577786
+194.033667
+0.075
 0
 0
 0
@@ -1281,9 +1281,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2516
-245.239032
-202.474062
-0.1
+245.464562
+203.18935
+0.080
 0
 0
 0
@@ -1293,9 +1293,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2517
-245.76129
-193.613495
-0.1
+245.45027
+192.931024
+0.075
 0
 0
 0
@@ -1305,9 +1305,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2518
-249.120305
-200.984181
-0.1
+249.431325
+201.666652
+0.080
 0
 0
 0
@@ -1317,9 +1317,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2519
-249.047989
-191.992674
-0.1
+248.736969
+191.310203
+0.075
 0
 0
 0
@@ -1329,9 +1329,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2520
-252.407004
-199.363361
-0.1
+252.718024
+200.045832
+0.080
 0
 0
 0
@@ -1341,9 +1341,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2521
-252.929261
-190.502793
-0.1
+252.703732
+189.787506
+0.075
 0
 0
 0
@@ -1353,9 +1353,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2522
-255.364978
-198.227901
-0.1
+255.590508
+198.943188
+0.080
 0
 0
 0
@@ -1365,9 +1365,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2523
-256.963174
-189.497026
-0.1
+256.826497
+188.759585
+0.075
 0
 0
 0
@@ -1377,9 +1377,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2524
-258.439282
-197.461391
-0.1
+258.575959
+198.198832
+0.080
 0
 0
 0
@@ -1389,9 +1389,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2525
-261.089591
-188.990366
-0.1
+261.043805
+188.241765
+0.075
 0
 0
 0
@@ -1401,9 +1401,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2526
-261.584084
-197.075258
-0.1
+261.629871
+197.823859
+0.080
 0
 0
 0
@@ -1414,7 +1414,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 Sceneryobjects\openOMSI Test Track\cone.sco
 2527
 265.025437
-188.926856
+188.576856
 0.1
 0
 0
@@ -1426,7 +1426,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 Sceneryobjects\openOMSI Test Track\cone.sco
 2528
 265.025437
-197.026856
+197.376856
 0.1
 0
 0
@@ -1450,7 +1450,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 Sceneryobjects\openOMSI Test Track\cone.sco
 2530
 268.739722
-188.926856
+188.576856
 0.1
 0
 0
@@ -1462,7 +1462,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 Sceneryobjects\openOMSI Test Track\cone.sco
 2531
 268.739722
-197.026856
+197.376856
 0.1
 0
 0
@@ -1486,7 +1486,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 Sceneryobjects\openOMSI Test Track\cone.sco
 2533
 272.454008
-188.926856
+188.576856
 0.1
 0
 0
@@ -1498,7 +1498,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 Sceneryobjects\openOMSI Test Track\cone.sco
 2534
 272.454008
-197.026856
+197.376856
 0.1
 0
 0
@@ -1522,7 +1522,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 Sceneryobjects\openOMSI Test Track\cone.sco
 2536
 276.168294
-188.926856
+188.576856
 0.1
 0
 0
@@ -1534,7 +1534,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 Sceneryobjects\openOMSI Test Track\cone.sco
 2537
 276.168294
-197.026856
+197.376856
 0.1
 0
 0
@@ -1558,7 +1558,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 Sceneryobjects\openOMSI Test Track\cone.sco
 2539
 279.882579
-188.926856
+188.576856
 0.1
 0
 0
@@ -1570,7 +1570,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 Sceneryobjects\openOMSI Test Track\cone.sco
 2540
 279.882579
-197.026856
+197.376856
 0.1
 0
 0
@@ -1594,7 +1594,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 Sceneryobjects\openOMSI Test Track\cone.sco
 2542
 283.596865
-188.926856
+188.576856
 0.1
 0
 0
@@ -1606,7 +1606,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 Sceneryobjects\openOMSI Test Track\cone.sco
 2543
 283.596865
-197.026856
+197.376856
 0.1
 0
 0
@@ -1630,7 +1630,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 Sceneryobjects\openOMSI Test Track\cone.sco
 2545
 287.311151
-188.926856
+188.576856
 0.1
 0
 0
@@ -1642,7 +1642,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 Sceneryobjects\openOMSI Test Track\cone.sco
 2546
 287.311151
-197.026856
+197.376856
 0.1
 0
 0
@@ -1665,9 +1665,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2548
-291.246997
-188.990366
-0.1
+291.292783
+188.241765
+0.075
 0
 0
 0
@@ -1677,9 +1677,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2549
-290.752503
-197.075258
-0.1
+290.706717
+197.823859
+0.080
 0
 0
 0
@@ -1689,9 +1689,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2550
-295.373413
-189.497026
-0.1
+295.51009
+188.759585
+0.075
 0
 0
 0
@@ -1701,9 +1701,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2551
-293.897306
-197.461391
-0.1
+293.760629
+198.198832
+0.080
 0
 0
 0
@@ -1713,9 +1713,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2552
-299.407326
-190.502793
-0.1
+299.632856
+189.787506
+0.075
 0
 0
 0
@@ -1725,9 +1725,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2553
-296.971609
-198.227901
-0.1
+296.74608
+198.943188
+0.080
 0
 0
 0
@@ -1737,9 +1737,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2555
-299.929583
-199.363361
-0.1
+299.618563
+200.045832
+0.080
 0
 0
 0
