@@ -186,6 +186,10 @@ pub fn process_start(pid: u32) -> Option<u64> {
         fn CloseHandle(h: isize) -> i32;
     }
     const QUERY_LIMITED: u32 = 0x1000;
+    // (an ended process can still be opened while anything holds it)
+    if !pid_alive(pid) {
+        return None;
+    }
     unsafe {
         let h = OpenProcess(QUERY_LIMITED, 0, pid);
         if h == 0 {
@@ -646,6 +650,18 @@ mod tests {
         inst.ended = Some(now_secs());
         assert!(!is_that_game(&inst));
         assert!(process_start(u32::MAX / 2).is_none(), "no such process");
+    }
+
+    #[test]
+    fn an_ended_process_that_is_still_held_is_not_running() {
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("--list")
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        child.wait().unwrap();
+        // (`child` keeps its handle: on Windows the process can still be opened)
+        assert!(process_start(child.id()).is_none());
     }
 
     #[cfg(unix)]
