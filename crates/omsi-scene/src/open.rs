@@ -632,6 +632,7 @@ impl World {
                 collision_shape: Default::default(),
                 embedded_lights: Default::default(),
                 mesh_spheres: Default::default(),
+                crash_box: Default::default(),
                 crossing_meshes: Default::default(),
             }))
         })();

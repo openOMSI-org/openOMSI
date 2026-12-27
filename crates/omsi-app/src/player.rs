@@ -619,11 +619,7 @@ impl Player {
         if let Some(wipers) = self.render.window_wipers.as_mut() {
             wipers.clear_snow();
         }
-        for trailer in &mut self.trailer_renders {
-            if let Some(wipers) = trailer.window_wipers.as_mut() {
-                wipers.clear_snow();
-            }
-        }
+        self.vehicle.road_dirt.snow = 0.0;
     }
 
     pub(crate) fn action(&mut self, name: &str, pressed: bool) -> bool {
