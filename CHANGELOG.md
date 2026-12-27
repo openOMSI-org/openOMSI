@@ -8,6 +8,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
+  picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
+  A blue check marks the plugins of the openOMSI team.
+- **Plugins can have cameras of their own**: a plugin shows a live picture on a screen it puts in the
+  bus (`omsi.texture.camera`, meshes that glow), asks how far the next solid thing is
+  (`omsi.scene.clearance`) and what a ray meets of the bus (`omsi.bus.raycast`, `omsi.bus.body`).
+  The *Reversing camera* plugin is made with them.
 - **A bus depot on the test track**: solar roofs over forty bays, a workshop with ten glass doors,
   offices and a gate, full of parked buses in the openOMSI livery: 12 m, articulated and double-decker.
   Two start points put you there, *Bus depot* and *Bus depot, long buses*.

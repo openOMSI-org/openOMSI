@@ -104,7 +104,7 @@ mod own_mirror_tests {
 }
 
 /// `reflexionN.bmp`: the texture drawn by reflection camera N of the vehicle.
-pub(super) fn mirror_index(name: &str) -> Option<usize> {
+pub fn mirror_index(name: &str) -> Option<usize> {
     let n = name.trim().to_ascii_lowercase();
     let rest = n.strip_prefix("reflexion")?;
     let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();

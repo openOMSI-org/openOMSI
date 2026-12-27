@@ -781,7 +781,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             mirror_hud: Default::default(),
             window_hidden: false,
             route_arrows: Default::default(),
-            plugin_cables: Default::default(),
+            plugin_drawn: Default::default(),
             plugin_meshes: Default::default(),
             hidden_frames: 0,
             stand_in: None,
