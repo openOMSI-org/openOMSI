@@ -112,8 +112,9 @@ impl App {
         let client = self.net.lan.as_ref().map(|l| l.role) == Some(omsi_net::Role::Client);
         if client {
             self.request_passenger_door();
-        } else if let Some(h) = self.session.humans.as_mut() {
-            h.ai_stop_requests.push(id);
+        } else if let Some(t) = self.session.traffic.as_mut() {
+            log::info!("stop button pressed in AI bus {id}: it serves its next stop");
+            t.ring_for_stop(id);
         }
     }
 

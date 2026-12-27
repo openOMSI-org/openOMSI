@@ -120,8 +120,16 @@ fn the_nearer_part_with_a_button_has_it() {
 fn only_a_client_has_to_stand_at_an_exit() {
     let (mut app, id) = riding();
     app.service_msg = None;
+    let service = omsi_sim::ai_traffic::bus_service::BusService::new(Vec::new());
+    app.session.traffic.as_mut().unwrap().cars[0].bus = Some(Box::new(service));
+    let rung = |app: &App| {
+        let t = app.session.traffic.as_ref().unwrap();
+        t.cars[0].bus.as_ref().unwrap().rung
+    };
+    assert!(!rung(&app));
     app.ask_for_the_next_stop(id);
     assert!(app.service_msg.is_none());
+    assert!(rung(&app), "the bus knows that it has to stop");
 
     let mut lan = omsi_net::LanSession::host(0, "host", Default::default(), false).unwrap();
     lan.role = omsi_net::Role::Client;

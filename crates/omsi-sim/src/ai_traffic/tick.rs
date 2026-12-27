@@ -1274,7 +1274,8 @@ impl TrafficSim {
         let car = &mut self.cars[i];
         if let Some(service) = car.bus.as_mut() {
             let wanted = self.stop_wishes.as_ref().map(|(alighting, waiting)| {
-                alighting.contains(&car.id)
+                service.rung
+                    || alighting.contains(&car.id)
                     || service
                         .stops
                         .front()
