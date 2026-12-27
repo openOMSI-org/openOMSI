@@ -116,6 +116,20 @@ fn discovery_finds_a_host() {
 }
 
 #[test]
+fn a_short_code_nobody_answers_tells_no_address() {
+    let nobody = "127.0.0.1:9".parse().unwrap();
+    for addrs in [vec![nobody], Vec::new()] {
+        let mut c = LanSession::join_addr(vec![nobody], Some(7), "c", world("m")).unwrap();
+        c.candidates = addrs;
+        c.refused = 2;
+        assert_eq!(
+            c.no_answer(Duration::from_secs(25)),
+            "the host did not answer within 25 seconds"
+        );
+    }
+}
+
+#[test]
 fn a_join_nobody_answers_gives_up_with_a_message() {
     // an address where nothing answers (TEST-NET-1: never routed)
     let mut c = LanSession::join(

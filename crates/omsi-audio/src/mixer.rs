@@ -301,17 +301,22 @@ pub const SOUND_EXTENSIONS: [&str; 9] = [
     "wav", "ogg", "flac", "mp3", "m4a", "aac", "aiff", "aif", "caf",
 ];
 
-/// Read and decode a clip (any thread).
-pub fn read_clip(path: &Path) -> Option<Arc<Clip>> {
-    let bytes = match omsi_cfg::vfs::read(path) {
-        Ok(b) => b,
-        // a sound a mod converted to another format and left the name in its sound.cfg
-        // (`horn.wav` shipped as `horn.ogg`): the same name in a format read here
-        Err(_) => SOUND_EXTENSIONS
+/// A sound file's bytes.
+pub(crate) fn read_sound(path: &Path) -> std::io::Result<Vec<u8>> {
+    // a sound a mod converted to another format and left the name in its sound.cfg
+    // (`horn.wav` shipped as `horn.ogg`): the same name in a format read here
+    omsi_cfg::vfs::read(path).or_else(|e| {
+        SOUND_EXTENSIONS
             .iter()
             .filter(|e| path.extension().is_none_or(|x| !x.eq_ignore_ascii_case(e)))
-            .find_map(|e| omsi_cfg::vfs::read(&path.with_extension(e)).ok())?,
-    };
+            .find_map(|e| omsi_cfg::vfs::read(&path.with_extension(e)).ok())
+            .ok_or(e)
+    })
+}
+
+/// Read and decode a clip (any thread).
+pub fn read_clip(path: &Path) -> Option<Arc<Clip>> {
+    let bytes = read_sound(path).ok()?;
     // (by content: a `.wav` that is an MP3 is common)
     let clip = match crate::wav::parse_any(&bytes) {
         Ok(w) => Some(Arc::new(Clip {
@@ -483,6 +488,11 @@ impl AudioEngine {
                 d.playing = false;
             }
         }
+    }
+
+    /// Sounds are heard or mixed: not without a device, nor while its last one is gone.
+    pub fn is_heard(&self) -> bool {
+        self.enabled && (self.capture || self.silent || self.device.lock().playing)
     }
 
     /// A clip from the cache, read now if it is not there.
@@ -682,6 +692,23 @@ impl AudioEngine {
         self.start_voice(None, params, 0.0, |id| {
             Voice::new(id, clip, Some(stream), params, 0.0)
         })
+    }
+
+    /// A long recording to play once, decoded as it plays (see `recording`).
+    pub fn open_recording(&self, path: &Path) -> crate::recording::Recording {
+        if self.capture {
+            crate::recording::Recording::whole(path)
+        } else {
+            crate::recording::Recording::open(path)
+        }
+    }
+
+    pub fn play_recording(
+        &self,
+        recording: &crate::recording::Recording,
+        params: VoiceParams,
+    ) -> VoiceId {
+        self.play_stream(recording.buf.clone(), params)
     }
 
     /// The bus radio's effects on stream voice `id` (see `radio_fx`): made, retuned, or

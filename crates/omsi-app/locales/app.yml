@@ -2461,6 +2461,8 @@ _version: 2
   en: "Ended tours"
 "Filter lines...":
   en: "Filter lines..."
+"Map lines":
+  en: "Map lines"
 "a trip":
   en: "a trip"
 "Server":
@@ -3497,6 +3499,12 @@ _version: 2
   en: "Move here"
 "View editor":
   en: "View editor"
+"Driver view":
+  en: "Driver view"
+"Added view":
+  en: "Added view"
+"Add a view here":
+  en: "Add a view here"
 "The driver's view of this vehicle; the cab behind shows each change.":
   en: "The driver's view of this vehicle; the cab behind shows each change."
 "Eye left / right":
@@ -6127,8 +6135,6 @@ _version: 2
   en: "Confirm session"
 "Confirm the session first, then choose your bus on the Drive page. The game has not connected yet.":
   en: "Confirm the session first, then choose your bus on the Drive page. The game has not connected yet."
-"Paste the complete code from your friend.":
-  en: "Paste the complete code from your friend."
 "Checking the session...":
   en: "Checking the session..."
 "Could not read the session details":
@@ -7163,6 +7169,12 @@ _version: 2
   en: "Delete the page"
 "Destination sign":
   en: "Destination sign"
+"Read from the timetable":
+  en: "Read from the timetable"
+"You have no duty: there is no trip to read":
+  en: "You have no duty: there is no trip to read"
+"No depot file of this bus has line {line} to {terminus}":
+  en: "No depot file of this bus has line {line} to {terminus}"
 "Destinations":
   en: "Destinations"
 "the launcher's `{cmd}` stopped on an error (see the log)":
@@ -8557,6 +8569,18 @@ _version: 2
   en: "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"
 "AI Lists":
   en: "AI Lists"
+"Save as profile":
+  en: "Save as profile"
+"Not kept as a profile":
+  en: "Not kept as a profile"
+"The map's own lists":
+  en: "The map's own lists"
+"Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice.":
+  en: "Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice."
+"Replace the unsaved changes?":
+  en: "Replace the unsaved changes?"
+"The profile takes the place of the changes you have not saved.":
+  en: "The profile takes the place of the changes you have not saved."
 "Choose which AI cars and buses a map's traffic is made of, and which buses run on which line. You choose from the vehicles you have installed; nothing new is added, and the map's own lists stay as they are.":
   en: "Choose which AI cars and buses a map's traffic is made of, and which buses run on which line. You choose from the vehicles you have installed; nothing new is added, and the map's own lists stay as they are."
 "Saved. The next game you start uses these lists.":
@@ -8849,8 +8873,6 @@ _version: 2
   en: "Connection protocol"
 "Select a server to prepare your bus, or save its address for later. No game starts yet.":
   en: "Select a server to prepare your bus, or save its address for later. No game starts yet."
-"Paste the complete session code from your friend.":
-  en: "Paste the complete session code from your friend."
 "Head tracking: centre again":
   en: "Head tracking: centre again"
 "Head position reset":
@@ -9958,8 +9980,8 @@ _version: 2
   en: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does"
 "Quiet and busy days":
   en: "Quiet and busy days"
-"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2":
-  en: "Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2"
+"Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2":
+  en: "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2"
 "AI drives through cars parked in its lane":
   en: "AI drives through cars parked in its lane"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it":
@@ -10476,6 +10498,12 @@ _version: 2
   en: "End of the trip"
 "Follow me!":
   en: "Follow me!"
+"Follow it":
+  en: "Follow it"
+"Stop following":
+  en: "Stop following"
+"The camera goes with this vehicle until you change the view":
+  en: "The camera goes with this vehicle until you change the view"
 "Frame colour":
   en: "Frame colour"
 "Framed landscape":
@@ -10604,3 +10632,33 @@ _version: 2
   en: "{passengers} passengers will remember it"
 "{players} online":
   en: "{players} online"
+"Streamer mode":
+  en: "Streamer mode"
+"Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host":
+  en: "Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host"
+"The short code is not ready yet: it comes once your game can be reached from the internet":
+  en: "The short code is not ready yet: it comes once your game can be reached from the internet"
+"No game has this code now. Check it, or wait until the host's game shows a new one.":
+  en: "No game has this code now. Check it, or wait until the host's game shows a new one."
+"Too many wrong codes. Try again in ten minutes.":
+  en: "Too many wrong codes. Try again in ten minutes."
+"The code could not be looked up. Check your internet connection and try again.":
+  en: "The code could not be looked up. Check your internet connection and try again."
+"Type the characters of the short code, or paste the complete code.":
+  en: "Type the characters of the short code, or paste the complete code."
+"Copy code for older versions":
+  en: "Copy code for older versions"
+"Join code":
+  en: "Join code"
+"Join me:":
+  en: "Join me:"
+"accident":
+  en: "accident"
+"driver online":
+  en: "driver online"
+"passenger":
+  en: "passenger"
+"ticket":
+  en: "ticket"
+"The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode.":
+  en: "The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode."

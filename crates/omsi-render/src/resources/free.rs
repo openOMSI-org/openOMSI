@@ -76,6 +76,7 @@ impl Renderer {
         m.ranges.clear();
         m.bounds_center = Vec3::ZERO;
         m.bounds_radius = 0.0;
+        m.bounds_half = Vec3::ZERO;
         m.skin = None;
         self.pending_skin
             .borrow_mut()

@@ -522,7 +522,7 @@ const gameplay = {
         // (#1575: one that stands is passed either way)
         { type: 'toggle', key: 'ai_overtake_buses', label: 'AI cars overtake a slow bus', help: 'On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops' },
         { type: 'toggle', key: 'ai_greet', label: 'AI bus drivers greet you', help: 'Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does' },
-        { type: 'toggle', key: 'ai_varied_days', label: 'Quiet and busy days', help: 'Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2' },
+        { type: 'toggle', key: 'ai_varied_days', label: 'Quiet and busy days', help: 'Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2' },
         // (off: the AI stops behind a car left standing in its lane and goes round it when it can)
         { type: 'toggle', key: 'ai_drive_through_parked', label: 'AI drives through cars parked in its lane', help: 'As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it' },
         // (#2372: a honk from behind moves them on)
@@ -588,6 +588,7 @@ const general = {
         { type: 'note', text: 'Use it only on a network you trust, such as your home Wi-Fi: what it sends is not encrypted.', when: (s, p) => !!s.remote_cockpit && !mobile(s, p) },
         { type: 'toggle', key: 'stream_overlay', label: 'Stream overlay', help: 'Your line, next stop, passengers and score on your stream, for OBS, Streamlabs or TikTok', when: (s, p) => !mobile(s, p) },
         { type: 'note', text: 'In the game: Options → Interface → Stream overlay → Set up my overlay.', when: (s, p) => !!s.stream_overlay && !mobile(s, p) },
+        { type: 'toggle', key: 'streamer_mode', label: 'Streamer mode', help: 'Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host', when: (s, p) => !mobile(s, p) },
         { type: 'select', key: 'ui_theme_pack', label: 'Theme pack', help: "The look of the menus, the panels and the loading screen: openOMSI's own, or one a mod or plugin brings", options: [['openomsi', 'openOMSI']], choices: true },
         // (larger for those who find the texts hard to read, smaller for more of the picture)
         { type: 'slider', key: 'ui_scale', label: 'Game interface size', min: 0.5, max: 2, step: 0.05, def: 1, format: pct, store: r2 },

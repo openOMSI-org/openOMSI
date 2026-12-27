@@ -12,6 +12,7 @@ import { Icon } from '../icons.js';
 import { Button, Dialog, Empty, Notice, Search, Segmented, Select, Slider, Spinner, Tag, useConfirm } from '../ui.js';
 import { BusPreview } from '../preview.js';
 import { listsModel, dirty, shouldRead, layerFor, tickRow, tickAll, paintRows } from './ai-lists-model.js';
+import { ListProfiles } from './ai-list-profiles.js';
 
 const ai = () => S.ai;
 const up = (patch) => set({ ai: { ...S.ai, ...patch } });
@@ -453,6 +454,7 @@ export function AiListsPage() {
       ${d?.edited && html`<${Tag}>${t('This map has your changes')}</${Tag}>`}
       <${Button} icon="refresh" label="Reset the map" disabled=${!d?.edited || a.busy} onClick=${async () => (await ask({ title: 'Reset the AI lists?', text: 'The map goes back to its own AI lists and line rules. Your changes to this map are deleted.', yes: 'Reset', danger: true })) && resetMap()} />
     </div>
+    ${d && html`<${ListProfiles} a=${a} change=${change} />`}
     ${a.error && html`<${Notice} kind="danger">${a.error}</${Notice}>`}
     ${!d && !a.error && html`<div class="row muted" style="padding:16px"><${Spinner} /> ${t('Reading the lists…')}</div>`}
     ${d && html`<${Notice}>${d.layer

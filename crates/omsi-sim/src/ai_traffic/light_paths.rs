@@ -80,11 +80,11 @@ pub fn indicated_light_paths(net: &Network, b: &PlayerBox, blinker: u8) -> Vec<u
 
 impl TrafficSim {
     /// `indicated_light_paths` of the box asks those paths' lights.
-    pub(crate) fn request_indicated(&mut self, b: &PlayerBox, blinker: u8) {
+    pub(crate) fn request_indicated(&mut self, b: &PlayerBox, blinker: u8, who: &Asker) {
         for lane in indicated_light_paths(&self.net, b, blinker) {
             if let Some((ci, li)) = self.net.lanes[lane].traffic_light {
-                if let Some(r) = self.lights.get_mut(ci).and_then(|c| c.request.get_mut(li)) {
-                    *r = true;
+                if let Some(c) = self.lights.get_mut(ci) {
+                    c.ask(li, who);
                 }
             }
         }

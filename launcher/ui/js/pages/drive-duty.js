@@ -3,9 +3,10 @@ import { useStore } from '../store.js';
 import { t, clockTime, longDate } from '../i18n.js';
 import { Icon } from '../icons.js';
 import { Button, Field, Select, Toggle, Segmented, Picture, Notice, Spinner, Search } from '../ui.js';
-import { tourId, choose, curMap, curLine, curTour, pickedTrip, mapName, duty, busFile, realDate, loadIbis } from '../data.js';
+import { tourId, choose, curMap, curTour, pickedTrip, mapName, duty, busFile, realDate, loadIbis } from '../data.js';
 import { call } from '../api.js';
 import { RouteMap } from '../routemap.js';
+import { lineChoice, setLineTab, isChosen } from './tour-lists.js';
 import { MapPicker } from './map-picker.js';
 import { hms, mapPicture, depotRun, tripAt, lineMatches, findTours, tourRoute, chooseLine, chooseTour, pickTrip, Notes, tripLength, tripTime, TripEnds, entryName } from './drive.js';
 
@@ -47,22 +48,27 @@ function useScrollToChosen(ref, q, deps) {
   }, deps);
 }
 
-export function Lines({ lines }) {
+/** The two ways to list the lines, where they differ. */
+export const LineTabs = ({ tab }) => html`<${Segmented} full value=${tab} options=${[['map', 'Map lines'], ['shown', 'Line number']]} onChange=${setLineTab} />`;
+
+export function Lines({ choice }) {
+  const { lines, line, tab, tabs } = choice;
   const s = useStore();
   const c = s.choice;
   const lineKey = `${s.lines.key}|${!!s.lines.list}`;
   const [q, setQ] = useState('');
   const ref = useRef();
-  useEffect(() => setQ(''), [c.map]);
-  useScrollToChosen(ref, q, [c.map, c.free, lineKey, lines.length, q]);
+  useEffect(() => setQ(''), [c.map, tab]);
+  useScrollToChosen(ref, q, [c.map, c.free, lineKey, lines.length, tab, q]);
   const lq = q.trim().toLowerCase();
   const found = lines.filter((l) => lineMatches(l, lq));
   return html`<div class="duty-col lines">
     <div class="row duty-head"><span class="section-title grow">${t('Line')}</span><span class="muted small">${lq ? `${found.length} / ${lines.length}` : lines.length}</span></div>
+    ${tabs && html`<${LineTabs} tab=${tab} />`}
     ${lines.length > 8 && html`<${Search} value=${q} onInput=${setQ} placeholder="Filter lines..." />`}
     <div class="pick-list" ref=${ref} role="listbox">
       ${found.length === 0 && html`<p class="muted small" style="padding:8px">${t('No line matches.')}</p>`}
-      ${found.map((l) => html`<button type="button" role="option" aria-selected=${l.name === c.line} class=${'line-row' + (l.name === c.line ? ' on' : '')} onClick=${() => l.name !== c.line && chooseLine(l)} title=${[l.name, ...l.termini].join(' - ')}>
+      ${found.map((l) => html`<button type="button" role="option" aria-selected=${l === line} class=${'line-row' + (l === line ? ' on' : '')} onClick=${() => l !== line && chooseLine(l)} title=${[l.name, ...l.termini].join(' - ')}>
         <span class="line-badge ellipsis">${l.name}</span>
         <span class="grow ellipsis muted">${l.termini.join(' - ')}</span>
         <span class="muted small row count" title=${t('Tours of this line on the chosen day')}><${Icon} name="calendar" size=${13} />${l.tours.filter((x) => x.runs).length}</span>
@@ -79,8 +85,9 @@ export function Tours({ line }) {
   const [q, setQ] = useState('');
   const ref = useRef();
   const now = c.time * 60;
-  useEffect(() => setQ(''), [c.line]);
-  useScrollToChosen(ref, q, [c.map, c.free, c.line, lineKey, q]);
+  const own = line?.name;
+  useEffect(() => setQ(''), [own]);
+  useScrollToChosen(ref, q, [c.map, c.free, own, lineKey, q]);
   const tq = q.trim().toLowerCase();
   const { shown, endedCount } = useMemo(() => findTours(line, now, tq, showEnded, c.tour), [line, now, tq, showEnded, c.tour]);
   return html`<div class="duty-col tours">
@@ -92,10 +99,12 @@ export function Tours({ line }) {
         const trip = x.trips[at];
         const live = x.runs && !done;
         const hit = tq && trip && !x.number.toLowerCase().includes(tq);
+        // (a tour of a line picked by its number starts with its trip on that line)
+        const start = hit || (trip && line.shows && at !== tripAt(x, now));
         const days = !x.runs ? (x.next_run ? t('runs {date}', { date: longDate(x.next_run) }) : t('never within a year')) : done ? t('ended') : x.days;
-        return html`<button type="button" role="option" aria-selected=${tourId(x) === c.tour} class=${'tour-row' + (tourId(x) === c.tour ? ' on' : '') + (live ? '' : ' dim')} onClick=${() => chooseTour(x, hit ? trip : null)}>
-          <span class="row"><b class="grow ellipsis">${x.number}</b>${trip && html`<span class=${'num small' + (live ? ' accent-fg' : ' muted')}>${hms(trip.departure)} - ${hms(trip.arrival)}</span>`}</span>
-          <span class="sub ellipsis">${hit ? html`${trip.line ? `${trip.line} | ` : ''}<${TripEnds} trip=${trip} />${via ? ` | ${t('via {stop}', { stop: via })}` : ''}` : tourRoute(x)}</span>
+        return html`<button type="button" role="option" aria-selected=${isChosen(x, line)} class=${'tour-row' + (isChosen(x, line) ? ' on' : '') + (live ? '' : ' dim')} onClick=${() => chooseTour(x, start ? trip : null, line)}>
+          <span class="row"><b class="grow ellipsis">${x.number}</b>${trip && html`<span class="num small muted">${hms(x.trips[0].departure)} - ${hms(x.trips[x.trips.length - 1].arrival)}</span>`}</span>
+          <span class="sub ellipsis">${trip && (hit || live) ? html`<span class=${'num' + (live ? ' accent-fg' : '')}>${hms(trip.departure)}</span> ${trip.line ? `${trip.line} | ` : ''}<${TripEnds} trip=${trip} />${via ? ` | ${t('via {stop}', { stop: via })}` : ''}` : tourRoute(x)}</span>
           <span class="sub ellipsis">${t('{n} trips', { n: x.trips.length })} - ${days}${tripLength(x) ? ` - ${t('{time} per trip', { time: tripLength(x) })}` : ''}</span>
         </button>`;
       })}
@@ -165,8 +174,9 @@ export function DutyStep() {
   const s = useStore();
   const c = s.choice;
   const m = curMap();
+  const choice = lineChoice();
+  // (the departures of all lines are looked up in the map's own list, whichever is shown)
   const lines = (s.lines.list || []).filter((l) => l.user_allowed && l.tours.length);
-  const line = curLine();
   const tour = curTour();
   const entries = m ? [[-1, c.free ? 'Automatic (the map\'s first)' : 'Automatic (nearest to the first stop)'], ...m.entry_points.map((e, i) => [i, entryName(e)])] : [];
   let body;
@@ -175,8 +185,8 @@ export function DutyStep() {
   else if (s.lines.error) body = html`<${Notice} kind="danger">${s.lines.error}</${Notice}>`;
   else if (!lines.length) body = html`<${Notice}>${t('This map has no lines to drive on this date. Choose a free drive, or another date.')}</${Notice}>`;
   else {
-    body = html`<${Lines} lines=${lines} />
-      <${Tours} line=${line} />
+    body = html`<${Lines} choice=${choice} />
+      <${Tours} line=${choice.line} />
       ${tour && html`<${TourBus} tour=${tour} />`}
       <${NextDepartures} lines=${lines} />
       ${tour && !tour.runs && html`<${Notice} kind="warn">${tour.next_run ? t('This tour does not run on the chosen date; it runs next on {date}.', { date: longDate(tour.next_run) }) : t('This tour does not run within a year of the chosen date.')}

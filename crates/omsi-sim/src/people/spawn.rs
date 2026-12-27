@@ -197,6 +197,7 @@ impl PeopleSim {
             lan_population_boost: 1.0,
             varied_days: false,
             mood: crate::day_mood::DayMood::of_session(),
+            today: Default::default(),
             wet: false,
             time_of_day: 12.0 * 3600.0,
             delay: 0.0,
@@ -694,8 +695,12 @@ impl PeopleSim {
         // on the surface they will walk on, not on the bare terrain under a pavement
         // (they stood in the asphalt and climbed out of it when they started walking)
         let mut position = position;
+        let drop = match state {
+            State::Strolling(_) => walk::PATH_DROP,
+            _ => 3.0,
+        };
         if let Some(z) = world.walk_height_near(position.x, position.y, position.z) {
-            if (z - position.z).abs() < 3.0 {
+            if z - position.z < 3.0 && position.z - z < drop {
                 position.z = z;
             }
         }

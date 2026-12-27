@@ -1,6 +1,7 @@
 //! The bus's cameras and its meshes put where its state says.
 
 use super::*;
+use omsi_vehicle::own_views::ViewId;
 
 impl Player {
     /// `inside`: the camera is one of the vehicle's interior cameras. `[viewpoint]` bits:
@@ -121,18 +122,14 @@ impl Player {
     /// The driver's chosen camera as it is fixed in the bus (before the bus's own motion), turned
     /// by the look and the steering: what a glide between two cameras mixes.
     pub(crate) fn driver_local(&self, look: (f32, f32)) -> Option<omsi_vehicle::Camera> {
-        let def = &self.vehicle.ty.def;
         let c = match self.trailer_driver_camera() {
             Some((_, c)) => c,
-            None => def
-                .cameras_driver
-                .get(self.driver_camera_slot())
-                .or(def.cameras_driver.first())?,
+            None => self.front_driver_camera()?,
         };
         Some(omsi_vehicle::Camera {
             yaw: c.yaw + look.0 + self.steer_look,
             pitch: (c.pitch + look.1).clamp(-89.0, 89.0),
-            ..c.clone()
+            ..c
         })
     }
 
@@ -172,8 +169,20 @@ impl Player {
 
     /// Where a camera in the world (the walker's eyes) is in the bus's frame.
     pub(crate) fn local_of_world(&self, cam: &Camera) -> omsi_vehicle::Camera {
-        let inv = self.vehicle.body_rotation().inverse();
-        let pos = inv.transform_vector3((cam.position - self.vehicle.position).as_vec3());
+        self.local_of_part(0, cam)
+    }
+
+    /// The same in the frame of a part of the bus: 0 the front, then the coupled ones.
+    pub(crate) fn local_of_part(&self, part: usize, cam: &Camera) -> omsi_vehicle::Camera {
+        let coupled = part
+            .checked_sub(1)
+            .and_then(|k| self.vehicle.trailers.get(k));
+        let (rotation, origin) = match coupled {
+            Some(t) => (t.body_rotation(), t.position),
+            None => (self.vehicle.body_rotation(), self.vehicle.position),
+        };
+        let inv = rotation.inverse();
+        let pos = inv.transform_vector3((cam.position - origin).as_vec3());
         let f = inv.transform_vector3(cam.forward());
         omsi_vehicle::Camera {
             pos: pos.to_array(),
@@ -237,8 +246,13 @@ impl Player {
         cam
     }
 
-    /// How many passenger cameras the bus has, its coupled parts' included.
+    /// How many passenger cameras the bus has, its coupled parts' and the player's own included.
     pub(crate) fn pax_camera_count(&self) -> usize {
+        self.bus_pax_cameras() + self.own_views.added_count()
+    }
+
+    /// The passenger cameras of the bus's own files.
+    pub(crate) fn bus_pax_cameras(&self) -> usize {
         self.vehicle.ty.def.cameras_pax.len()
             + self
                 .vehicle
@@ -309,10 +323,55 @@ impl Player {
     /// camera (None while one of the front's is chosen).
     pub(crate) fn trailer_driver_camera(
         &self,
-    ) -> Option<(&omsi_sim::vehicle::TrailerPart, &omsi_vehicle::Camera)> {
+    ) -> Option<(&omsi_sim::vehicle::TrailerPart, omsi_vehicle::Camera)> {
         let (part, k) = self.trailer_driver_seat()?;
         let t = &self.vehicle.trailers[part];
-        Some((t, &t.ty.def.cameras_driver[k]))
+        let id = ViewId::Driver(self.driver_camera_slot());
+        Some((t, self.own_views.view(id, &t.ty.def.cameras_driver[k])))
+    }
+
+    /// The front's driver camera chosen, or its first, as the player has it.
+    pub(crate) fn front_driver_camera(&self) -> Option<omsi_vehicle::Camera> {
+        let (cams, slot) = (
+            &self.vehicle.ty.def.cameras_driver,
+            self.driver_camera_slot(),
+        );
+        let c = cams.get(slot).or(cams.first())?;
+        Some(self.own_views.view(ViewId::Driver(slot), c))
+    }
+
+    /// The passenger camera chosen, as the player has it, and the part of the bus it is fixed
+    /// to: 0 the front, then the coupled ones, each with the cameras of its own `.bus`.
+    pub(crate) fn pax_camera(&self) -> Option<(usize, omsi_vehicle::Camera)> {
+        match self.own_view_id("pax")? {
+            ViewId::Added(i) => self.own_views.added(i),
+            id => {
+                let parts = std::iter::once(&self.vehicle.ty)
+                    .chain(self.vehicle.trailers.iter().map(|t| &t.ty));
+                let (part, c) = parts
+                    .enumerate()
+                    .flat_map(|(part, ty)| ty.def.cameras_pax.iter().map(move |c| (part, c)))
+                    .nth(self.cam_choice.1 % self.pax_camera_count())?;
+                Some((part, self.own_views.view(id, c)))
+            }
+        }
+    }
+
+    /// Which of the bus's views `view` shows; None for the driver's standard one, which the
+    /// seat and the view editor's own turn belong to, and for the views outside.
+    pub(crate) fn own_view_id(&self, view: &str) -> Option<ViewId> {
+        let count = self.pax_camera_count();
+        match view {
+            "driver" if self.cam_choice.0 != 0 => Some(ViewId::Driver(self.driver_camera_slot())),
+            "pax" if count > 0 => {
+                let k = self.cam_choice.1 % count;
+                Some(match k.checked_sub(self.bus_pax_cameras()) {
+                    Some(i) => ViewId::Added(i),
+                    None => ViewId::Passenger(k),
+                })
+            }
+            _ => None,
+        }
     }
 
     /// The coupled part (its index) whose driver camera is chosen, and the camera's index
@@ -371,7 +430,7 @@ impl Player {
                     let turned = omsi_vehicle::Camera {
                         yaw: c.yaw + look.0 + self.steer_look,
                         pitch: (c.pitch + look.1).clamp(-89.0, 89.0),
-                        ..c.clone()
+                        ..c
                     };
                     let (eye, yaw, pitch, roll) = t.camera_world_full(&turned);
                     return Camera {
@@ -384,46 +443,32 @@ impl Player {
                         far: 6000.0,
                     };
                 }
-                def.cameras_driver
-                    .get(self.driver_camera_slot())
-                    .or(def.cameras_driver.first())
+                self.front_driver_camera()
             }
             "pax" => {
-                // the passenger cameras of every part of the bus, the front's first: an
-                // articulated bus's rear section brings its own in its `.bus`
-                let n = self.pax_camera_count().max(1);
-                let k = self.cam_choice.1 % n;
-                match def.cameras_pax.get(k) {
-                    Some(c) => Some(c),
-                    None => {
-                        let mut k = k - def.cameras_pax.len();
-                        let mut found = None;
-                        for t in &self.vehicle.trailers {
-                            if let Some(c) = t.ty.def.cameras_pax.get(k) {
-                                // (on the part's body like the front's: `dist`, pitch and roll)
-                                let turned = omsi_vehicle::Camera {
-                                    yaw: c.yaw + look.0,
-                                    pitch: (c.pitch + look.1).clamp(-89.0, 89.0),
-                                    ..c.clone()
-                                };
-                                found = Some((t.camera_world_full(&turned), c.fov));
-                                break;
-                            }
-                            k -= t.ty.def.cameras_pax.len();
-                        }
-                        if let Some(((eye, yaw, pitch, roll), fov)) = found {
-                            return Camera {
-                                position: eye,
-                                yaw,
-                                pitch: pitch.clamp(-89.0, 89.0),
-                                roll,
-                                fov_deg: fov,
-                                near: 0.1,
-                                far: 6000.0,
-                            };
-                        }
-                        def.cameras_pax.first()
+                // (an articulated bus's rear section brings its own in its `.bus`)
+                match self.pax_camera() {
+                    Some((part @ 1.., c)) if part <= self.vehicle.trailers.len() => {
+                        // (on the part's body like the front's: `dist`, pitch and roll)
+                        let fov_deg = c.fov;
+                        let turned = omsi_vehicle::Camera {
+                            yaw: c.yaw + look.0,
+                            pitch: (c.pitch + look.1).clamp(-89.0, 89.0),
+                            ..c
+                        };
+                        let part = &self.vehicle.trailers[part - 1];
+                        let (eye, yaw, pitch, roll) = part.camera_world_full(&turned);
+                        return Camera {
+                            position: eye,
+                            yaw,
+                            pitch: pitch.clamp(-89.0, 89.0),
+                            roll,
+                            fov_deg,
+                            near: 0.1,
+                            far: 6000.0,
+                        };
                     }
+                    c => c.map(|(_, c)| c),
                 }
             }
             _ => None,
@@ -444,7 +489,7 @@ impl Player {
                             0.0
                         },
                     pitch: (c.pitch + look.1).clamp(-89.0, 89.0),
-                    ..c.clone()
+                    ..c
                 };
                 let (eye, yaw, pitch, roll) = self.vehicle.camera_world_full(&turned);
                 let eye = if view == "driver" {

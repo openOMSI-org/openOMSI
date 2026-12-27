@@ -531,6 +531,18 @@ impl Traffic {
         self.sim.show_actual();
     }
 
+    /// Where vehicle `id` is drawn this frame (its place and heading), between its last two
+    /// ticks; where the simulation has it while it is out of sight.
+    pub(crate) fn drawn_pose(&self, id: u64) -> Option<(glam::DVec3, f64)> {
+        let frame = self.snapshot.cars.iter().find(|c| c.id == id);
+        let body = frame.and_then(|c| self.snapshot.parts(c).first());
+        let sim = self.sim.car_pose(id)?;
+        Some(body.map_or(sim, |b| {
+            let way = b.rotation.y_axis;
+            (b.position, f64::from(way.x.atan2(way.y)).to_degrees())
+        }))
+    }
+
     pub(crate) fn follow_drawn(&self, view: &TrafficView, renderer: &Renderer, scene: &mut Scene) {
         let snap = &self.snapshot;
         if snap.cars.is_empty() {

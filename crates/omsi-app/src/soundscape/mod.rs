@@ -16,6 +16,7 @@ pub use omsi_soundscape::{pack, place, rules};
 
 use glam::DVec3;
 use omsi_audio::AudioEngine;
+use omsi_audio::recording::Recording;
 use pack::Pack;
 use place::Place;
 use rules::{Ctx, Where};
@@ -48,6 +49,9 @@ const LOOK_EVERY: f32 = 0.5;
 /// One-shots heard at once at most.
 const MAX_EVENTS_AT_ONCE: usize = 6;
 
+/// A one-shot due with the take chosen for it (slot, gain, placing, until when it waits).
+type Opening = (&'static str, f32, Placing, f64, (pack::Take, Recording));
+
 pub struct Soundscape {
     pub enabled: bool,
     pub volume: f32,
@@ -58,8 +62,11 @@ pub struct Soundscape {
     /// The layers by slot (around the listener) and the objects' loops by (slot, object).
     layers: hashbrown::HashMap<&'static str, Layer>,
     spots: hashbrown::HashMap<(&'static str, i64), Layer>,
-    /// One-shots waiting for their clip, and the times already rung today.
+    /// One-shots due, those whose recording is being opened, those playing, and the times
+    /// already rung today.
     pending: Vec<(&'static str, f32, Placing, f64)>,
+    opening: Vec<Opening>,
+    ringing: Vec<(Recording, f64)>,
     fired: hashbrown::HashSet<(i64, u32, i32)>,
     /// A church striking the hour: the strokes still to come (slot, placing, when).
     strokes: Vec<(&'static str, Placing, f64)>,
@@ -101,6 +108,8 @@ impl Soundscape {
             layers: hashbrown::HashMap::new(),
             spots: hashbrown::HashMap::new(),
             pending: Vec::new(),
+            opening: Vec::new(),
+            ringing: Vec::new(),
             fired: hashbrown::HashSet::new(),
             strokes: Vec::new(),
             last_take: hashbrown::HashMap::new(),
@@ -222,8 +231,12 @@ impl Soundscape {
         let Some(mut pack) = self.pack.take() else {
             return;
         };
-        if !self.enabled || !engine.enabled || m.paused {
+        let heard = engine.is_heard();
+        if !self.enabled || !heard || m.paused {
             self.silence(engine);
+            if !heard {
+                self.ringing.clear();
+            }
             self.pack = Some(pack);
             return;
         }
@@ -424,7 +437,7 @@ impl Soundscape {
             }
         }
         for (slot, placing) in due {
-            if self.pending.len() < MAX_EVENTS_AT_ONCE {
+            if self.pending.len() + self.opening.len() < MAX_EVENTS_AT_ONCE {
                 self.pending.push((slot, master, placing, self.now + 30.0));
             }
         }
@@ -464,31 +477,30 @@ impl Soundscape {
         }
     }
 
-    /// Start the one-shots whose clips are read (they are read in the background the first
-    /// time); one waiting too long is dropped.
+    /// Start the one-shots whose recordings are open (in the background); one waiting too long
+    /// is dropped.
     fn flush(&mut self, engine: &AudioEngine, pack: &Pack) {
-        let pending = std::mem::take(&mut self.pending);
-        for (slot, gain, placing, until) in pending {
+        for (slot, gain, placing, until) in std::mem::take(&mut self.pending) {
             let r = self.rand();
-            if voices::one_shot(
-                engine,
-                pack,
-                slot,
-                level(slot),
-                gain,
-                placing,
-                r,
-                &mut self.last_take,
-            ) {
-                if self.heard.len() < 64 {
-                    self.heard.push(slot);
-                }
-                continue;
-            }
-            if self.now < until {
-                self.pending.push((slot, gain, placing, until));
+            if let Some(take) = voices::choose(engine, pack, slot, r, &mut self.last_take) {
+                self.opening.push((slot, gain, placing, until, take));
             }
         }
+        for shot in std::mem::take(&mut self.opening) {
+            let (slot, gain, placing, until, take) = &shot;
+            if let Some(seconds) = take.1.seconds() {
+                voices::one_shot(engine, take, level(slot), *gain, *placing);
+                if self.heard.len() < 64 {
+                    self.heard.push(*slot);
+                }
+                self.ringing.push((shot.4.1, self.now + seconds + 5.0));
+            } else if self.now < *until {
+                self.opening.push(shot);
+            }
+        }
+        // (without a sound device nothing plays them to their end)
+        let now = self.now;
+        self.ringing.retain(|(r, end)| !r.is_over() && now < *end);
     }
 
     fn silence(&mut self, engine: &AudioEngine) {
@@ -498,6 +510,7 @@ impl Soundscape {
         self.layers.clear();
         self.spots.clear();
         self.pending.clear();
+        self.opening.clear();
         self.strokes.clear();
     }
 
@@ -570,7 +583,7 @@ impl Soundscape {
                 .collect::<Vec<_>>()
                 .join(", "),
             spots.join(", "),
-            self.pending
+            self.opening
                 .iter()
                 .map(|p| p.0)
                 .collect::<Vec<_>>()
@@ -699,5 +712,33 @@ mod tests {
         assert_eq!(super::duller(500.0, 12_000.0), 500.0);
         assert_eq!(super::duller(0.0, 1_200.0), 1_200.0);
         assert_eq!(super::duller(0.0, 0.0), 0.0);
+    }
+
+    #[test]
+    fn a_one_shot_nobody_mixes_is_let_go_after_its_length() {
+        let path = std::env::temp_dir().join(format!("one-shot-{}.wav", std::process::id()));
+        let mut wav = b"RIFF\xa4\x3e\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0".to_vec();
+        wav.extend([8_000u32, 16_000].iter().flat_map(|n| n.to_le_bytes()));
+        wav.extend(b"\x02\0\x10\0data\x80\x3e\0\0");
+        wav.extend([0; 16_000]);
+        std::fs::write(&path, wav).unwrap();
+        let engine = omsi_audio::AudioEngine::capture(8_000);
+        let take = super::pack::Take {
+            path: path.clone(),
+            lufs: -20.0,
+            region: None,
+        };
+        let mut s = super::Soundscape::new(false, 1.0);
+        let recording = engine.open_recording(&path);
+        let shot = ("thunder.close", 1.0, Default::default(), 30.0);
+        s.opening
+            .push((shot.0, shot.1, shot.2, shot.3, (take, recording)));
+        let held = |s: &mut super::Soundscape, now: f64| {
+            s.now = now;
+            s.flush(&engine, &Default::default());
+            s.ringing.len()
+        };
+        assert_eq!([0.0, 5.9, 6.1].map(|now| held(&mut s, now)), [1, 1, 0]);
+        let _ = std::fs::remove_file(path);
     }
 }

@@ -32,6 +32,9 @@ pub fn describe_join(text: &str) -> Result<String, String> {
             "a server on the internet, reached over a WebSocket ({url})"
         ));
     }
+    if short_code::is_short_code(t) {
+        return Ok(format!("the session with the code {}", t.to_uppercase()));
+    }
     if looks_like_code(t) {
         let c = SessionCode::decode(t)?;
         if c.protocol as u32 != PROTOCOL {
@@ -116,6 +119,9 @@ pub fn parse_join(text: &str) -> Result<JoinTarget, String> {
         || t.eq_ignore_ascii_case("search")
     {
         return Ok(JoinTarget::Discover);
+    }
+    if short_code::is_short_code(t) {
+        return parse_join(&short_code::resolve(t)?);
     }
     if looks_like_code(t) {
         let c = SessionCode::decode(t)?;
