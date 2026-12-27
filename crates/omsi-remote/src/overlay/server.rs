@@ -235,7 +235,12 @@ fn serve(mut s: TcpStream, shared: &Shared, port: u16) -> Sent {
     if host != format!("127.0.0.1:{port}") && host != format!("localhost:{port}") {
         return refuse(&mut s, "403 Forbidden");
     }
+    let origin = header(&req, "origin").map(|o| o.strip_prefix("http://") == Some(host));
+    // (not every request of another site carries an Origin: an image does not)
+    let foreign = origin == Some(false)
+        || header(&req, "sec-fetch-site").is_some_and(|site| site != "same-origin");
     match (method, path) {
+        ("GET", "/events") if foreign => refuse(&mut s, "403 Forbidden"),
         ("GET", "/events") => events(s, shared, query == "overlay"),
         ("GET" | "HEAD", _) => match FILES.iter().find(|f| f.0 == path) {
             Some((_, ctype, body)) => {
@@ -245,11 +250,8 @@ fn serve(mut s: TcpStream, shared: &Shared, port: u16) -> Sent {
             None => refuse(&mut s, "404 Not Found"),
         },
         ("POST", "/settings" | "/alert") => {
-            let own = header(&req, "origin")
-                .and_then(|o| o.strip_prefix("http://"))
-                .is_some_and(|o| o == host);
             let json = header(&req, "content-type") == Some("application/json");
-            if !own || !json {
+            if origin != Some(true) || !json {
                 return refuse(&mut s, "403 Forbidden");
             }
             let length = header(&req, "content-length").and_then(|n| n.parse::<usize>().ok());

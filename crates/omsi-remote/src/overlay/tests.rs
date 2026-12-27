@@ -116,6 +116,29 @@ fn the_pages_are_served_to_this_computer_by_its_own_address_only() {
 }
 
 #[test]
+fn another_site_is_not_counted_as_an_overlay() {
+    let (o, port, _) = started("foreign");
+    let events = |more: &str| {
+        format!("GET /events?overlay HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n{more}\r\n\r\n")
+    };
+    for more in [
+        "Origin: https://evil.example",
+        "Origin: null",
+        "Origin: http://127.0.0.1:1",
+        "Sec-Fetch-Site: cross-site",
+        "Sec-Fetch-Site: same-site",
+    ] {
+        let said = ask(port, &events(more));
+        assert!(said.starts_with("HTTP/1.1 403"), "{more}: {said}");
+    }
+    assert_eq!(o.linked(), 0);
+    let mut own = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    let more = format!("Origin: http://127.0.0.1:{port}\r\nSec-Fetch-Site: same-origin");
+    own.write_all(events(&more).as_bytes()).unwrap();
+    Listener(own, String::new()).until("event: linked\ndata: 1");
+}
+
+#[test]
 fn settings_are_kept_and_reach_the_overlays_but_not_from_another_site() {
     let (mut o, port, dir) = started("settings");
     let own = format!("http://127.0.0.1:{port}");
