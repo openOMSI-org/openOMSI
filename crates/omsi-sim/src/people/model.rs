@@ -485,7 +485,7 @@ pub struct PeopleSim {
     /// (`Schedule::stop_target_objects`): whose exit weight a destination has.
     pub stop_target_objects: Option<HashMap<i64, HashMap<String, Vec<i64>>>>,
     /// How many of `types` (the first) people are drawn from at random: the figures put
-    /// after them (`type_index`: the player's figure on foot - the map's driver -, other
+    /// after them (`avatar`: the player's figure on foot, other
     /// players' figures) are nobody's to wear but theirs.
     pub pool_types: usize,
     /// What a passenger of the player's bus has just said (the voice's name, `TooCold_1`):

@@ -174,8 +174,14 @@ impl Humans {
     }
 
     /// Put avatar `key` where `cmd` says (see `PeopleSim::avatar`).
-    pub fn avatar(&mut self, key: u32, world: &World, cmd: AvatarCmd, kind: u64) {
-        self.sim.avatar(key, &*world.data(), cmd, kind);
+    pub fn avatar(
+        &mut self,
+        key: u32,
+        world: &World,
+        cmd: AvatarCmd,
+        figure: Option<&Arc<HumanType>>,
+    ) {
+        self.sim.avatar(key, &*world.data(), cmd, figure);
     }
 
     /// One of the host's people appears here (client; see `PeopleSim::mirror_add`).

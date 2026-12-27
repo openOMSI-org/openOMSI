@@ -549,15 +549,30 @@ impl TrafficSim {
 
     /// Where the host's light program of crossing `object` stands (client).
     pub fn set_light_state(&mut self, object: i64, time: f64, held: bool, late: f64) {
+        let day_time = self.day_time;
         if let Some(ctl) = self
             .controller_of_object
             .get(&object)
             .and_then(|c| self.lights.get_mut(*c))
         {
+            // (in the program of this time of day: taken up later, that would start its clock
+            // anew)
+            ctl.select_time_program(day_time);
             set_mirror_light_clock(ctl, time, held);
             ctl.advance_mirror_clock(late);
+            ctl.told = Some(0.0);
         }
     }
+}
+
+/// How long (s) after the host last told of a light program a client still waits for it. The
+/// host tells of every one near a player once a second; one it no longer tells of (too far
+/// away, or a crossing the host has no program for) runs here by itself.
+const HOST_SILENT_AFTER: f32 = 10.0;
+
+/// Whether the client runs this program itself: the host does not tell of it.
+pub fn runs_by_itself(ctl: &TrafficLightController) -> bool {
+    ctl.told.is_none_or(|age| age > HOST_SILENT_AFTER)
 }
 
 pub fn mirror_light_tick(ctl: &mut TrafficLightController, dt: f32, day_time: f64) {
@@ -582,6 +597,7 @@ pub fn reset_light_runtime(ctl: &mut TrafficLightController, day_time: f64) {
     let mut fresh = TrafficLightController::new(ctl.lights.clone(), ctl.cycle);
     fresh.offset = ctl.offset;
     fresh.approach = ctl.approach.clone();
+    fresh.askers = ctl.askers.clone();
     fresh.stops = ctl.stops.clone();
     // The other programs of the day and the one it was running stay; the clock is seeded
     // from the time of day again, as `start` does.

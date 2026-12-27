@@ -160,7 +160,7 @@ impl TrafficSim {
     pub fn tick(&mut self, dt: f32, player: Option<PlayerBox>) {
         self.lamp_dt += dt;
         if self.mirror {
-            self.mirror_tick(dt);
+            self.mirror_tick(dt, player);
             return;
         }
         let t_start = std::time::Instant::now();
@@ -352,7 +352,7 @@ impl TrafficSim {
 
     /// The light programs' requests: of every car, of the player's bus and the other
     /// players' vehicles.
-    fn request_lights(&mut self, player: Option<PlayerBox>) {
+    pub(super) fn request_lights(&mut self, player: Option<PlayerBox>) {
         // the light programs: requests of whoever is coming, then the cycle clocks
         for c in self.lights.iter_mut() {
             c.request.iter_mut().for_each(|r| *r = false);

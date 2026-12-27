@@ -19,7 +19,7 @@ pub(crate) fn walker() -> OnFoot {
         lag: DVec3::ZERO,
         settle: 0.0,
         view_before: "driver".into(),
-        kind: 0,
+        figure: None,
         face_seat: false,
         transit: None,
         arrive: None,

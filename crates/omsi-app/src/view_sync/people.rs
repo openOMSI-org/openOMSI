@@ -390,9 +390,10 @@ impl Humans {
                     ty,
                     variant,
                     position,
+                    player,
                 } => {
                     // (drawn as an avatar of the same kind when the player wants them)
-                    let picked = if view.avatars {
+                    let picked = if view.avatars && !player {
                         avatars::pool().and_then(|p| p.pick(id, &ty, &view.own))
                     } else {
                         None
@@ -434,8 +435,9 @@ impl Humans {
                     st.seat_known = false;
                     st.seat_want = 0.0;
                     // (somebody who came before the avatars were loaded gets one later, see `pose`)
-                    st.avatar_checked = (!view.avatars || avatars::pool().is_some())
-                        && picked.is_none() == avatar.is_none();
+                    st.avatar_checked = player
+                        || (!view.avatars || avatars::pool().is_some())
+                            && picked.is_none() == avatar.is_none();
                     st.made_as = (Arc::as_ptr(&ty) as usize, variant);
                     st.avatar = avatar;
                 }

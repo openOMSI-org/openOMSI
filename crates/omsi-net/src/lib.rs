@@ -43,7 +43,7 @@
 //!                                                every two seconds and on a change; relayed
 //! PLACE|<id>|x|y|z|heading|length|width          client → host, once its bus stands
 //! NEAR|<id>|<footprints>                         host → client
-//! CLOCK|<map>|<date>|<time>|<weather>|<season>   host → clients, every five seconds
+//! CLOCK|<map>|<date>|<time>|<weather>|<season>|<speed>|<weather change s>   host → clients, every five seconds
 //! CHAT|<id>|<text>                               client → host
 //! SAY|<id>|<name>|<text>                         host → clients (a chat line; to one client
 //!                                                 alone: an admin's private word)
@@ -198,6 +198,10 @@ pub const INFO_EVERY: f32 = 2.0;
 pub const INFO_MIN_GAP: f32 = 0.25;
 /// Seconds between two CLOCK messages of the host.
 pub const CLOCK_EVERY: f32 = 5.0;
+
+/// The seconds of the day a change of weather takes to come in when the host does not say (a
+/// server, an older game).
+pub const WEATHER_CHANGE_SECS: f32 = 240.0;
 /// At most this many other players: a host turns away the next one, a client ignores more.
 pub const MAX_PEERS: usize = 64;
 /// At most this many players may be loading at the same time (joined, no state yet).
@@ -1135,6 +1139,8 @@ pub struct HostClock {
     pub at: Instant,
     /// How fast the host's clock runs (1 real time; the host's "time speed").
     pub speed: f64,
+    /// How many seconds of the day the host's last change of weather takes to come in.
+    pub weather_secs: f32,
 }
 
 impl HostClock {
@@ -1540,6 +1546,8 @@ pub struct LanSession {
     /// How fast the session's clock runs (the host's time speed; a client: the host's as
     /// its clock messages say).
     pub clock_speed: f64,
+    /// Host: how long its last change of weather takes to come in (`set_weather_over`).
+    weather_secs: f32,
 }
 
 /// This machine's addresses for another player on its own network, with `port`.
@@ -1683,6 +1691,7 @@ impl LanSession {
             commands: Vec::new(),
             badges: player_badge::Badges::new(role == Role::Host),
             clock_speed: 1.0,
+            weather_secs: WEATHER_CHANGE_SECS,
         }
     }
 
@@ -1893,9 +1902,16 @@ impl LanSession {
     /// The host's weather changed: a host sends it with a clock message at once, not with the
     /// next one of every five seconds.
     pub fn set_weather(&mut self, weather: &str) {
+        self.set_weather_over(weather, WEATHER_CHANGE_SECS);
+    }
+
+    /// `set_weather`, coming in over `secs` seconds of the day at the host: the others go over
+    /// to it in the same time (they took four minutes over a weather the host had at once).
+    pub fn set_weather_over(&mut self, weather: &str, secs: f32) {
         let weather = clean_text(&weather.trim().replace('\\', "/"), 260);
         if self.world.weather != weather {
             self.world.weather = weather;
+            self.weather_secs = secs;
             if self.role == Role::Host {
                 self.clock_acc = CLOCK_EVERY;
             }
@@ -2784,7 +2800,13 @@ impl LanSession {
         if self.role == Role::Host && self.clock_acc >= CLOCK_EVERY {
             self.clock_acc = 0.0;
             self.broadcast(
-                format!("CLOCK|{}|{}", self.world.fields(), self.clock_speed).as_bytes(),
+                format!(
+                    "CLOCK|{}|{}|{}",
+                    self.world.fields(),
+                    self.clock_speed,
+                    self.weather_secs
+                )
+                .as_bytes(),
                 None,
             );
         }
@@ -3477,6 +3499,7 @@ impl LanSession {
                 world: world.clone(),
                 at: Instant::now(),
                 speed: self.clock_speed,
+                weather_secs: WEATHER_CHANGE_SECS,
             });
             self.compare_worlds(&world);
             // the host forgot us (it restarted): the spawn question goes again

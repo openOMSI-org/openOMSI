@@ -330,6 +330,7 @@ impl PeopleSim {
             ty: saved.person.ty.clone(),
             variant: saved.person.variant,
             position: saved.person.position,
+            player: false,
         });
         self.people.push(saved.person);
         true

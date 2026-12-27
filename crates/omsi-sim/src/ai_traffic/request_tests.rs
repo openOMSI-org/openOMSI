@@ -452,3 +452,41 @@ fn an_ai_cars_rear_on_the_path_keeps_the_light_asked() {
     assert!(on, "the car's rear was still on the light's path");
     assert!(!run(rear + 3.0).0, "the whole car has left the path");
 }
+
+/// Multiplayer: a client waits for its host at a stop point, but a light the host tells
+/// nothing of (a crossing the server has no program for) runs here and hears the player: it
+/// stood red for good.
+#[test]
+fn a_light_the_host_does_not_tell_of_turns_for_the_player() {
+    let f = Fixture::new();
+    // red until somebody asks at 2 s, then green
+    let demand = || {
+        TrafficLightController::from_program(
+            vec![(vec![(0, 4.0), (6, 20.0)], Some(20.0))],
+            Some(24.0),
+            &[[0.0, 2.0, 1.0]],
+            &[],
+        )
+    };
+    let at_the_line = (DVec3::new(0.0, -6.0, 0.0), 0.0, 5.0, 1.25, 0.0);
+    let run = |told: bool| {
+        let mut t = traffic(&f, road_to_light(120.0));
+        t.lights = vec![demand()];
+        t.controller_of_object.insert(7, 0);
+        t.mirror = true;
+        let mut green = false;
+        for k in 0..400 {
+            if told && k % 20 == 0 {
+                t.set_light_state(7, 2.0, true, 0.0);
+            }
+            t.tick(0.05, Some(at_the_line));
+            green |= t.lights[0].state(0) == 6;
+        }
+        green
+    };
+    assert!(
+        run(false),
+        "the light the host is silent about never turned"
+    );
+    assert!(!run(true), "the host's clock was overruled");
+}

@@ -330,8 +330,8 @@ pub enum WorldUpdate {
     },
     /// Move the clock on (or back) by this many seconds.
     Slew(f64),
-    /// Use this weather file (None: the map's default).
-    Weather(Option<String>),
+    /// Go over to this weather file (None: the map's default) in so many seconds of the day.
+    Weather(Option<String>, f32),
     /// Host: the timetable tours the other players drive (line, tour; lower case).
     Tours(hashbrown::HashSet<(String, String)>),
 }
@@ -1971,7 +1971,7 @@ pub fn tick_receive(
                         h.world.weather.as_str()
                     };
                     log::info!("LAN: the host's weather is now {shown}");
-                    updates.push(WorldUpdate::Weather(wt));
+                    updates.push(WorldUpdate::Weather(wt, h.weather_secs));
                 }
             }
             if let Some(hc) = host_clock_now(&h) {
