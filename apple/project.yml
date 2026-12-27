@@ -43,6 +43,8 @@ targets:
       - path: Resources/AppIcon.icon
         type: file
         buildPhase: resources
+      - path: ../launcher/ui/characters.webp
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: iOS/Info.plist
@@ -70,6 +72,8 @@ targets:
         excludes: [AppIcon.icon]
       - path: Resources/AppIcon.icon
         type: file
+        buildPhase: resources
+      - path: ../launcher/ui/characters.webp
         buildPhase: resources
     settings:
       base:

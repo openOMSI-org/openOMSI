@@ -154,9 +154,9 @@ pub(crate) fn find_hof_named(
         log::info!("using depot file {} (named like the map)", h.path.display());
         return Some(std::sync::Arc::new(h));
     }
-    let p = omsi_vehicle::hof::depot_files(dir).into_iter().next()?;
-    log::info!("using depot file {}", p.display());
-    omsi_vehicle::Hof::load(&p).ok().map(std::sync::Arc::new)
+    let h = omsi_vehicle::hof::first_depot(dir)?;
+    log::info!("using depot file {}", h.path.display());
+    Some(std::sync::Arc::new(h))
 }
 
 pub(crate) fn start_clock(args: &Args) -> omsi_sim::SimClock {

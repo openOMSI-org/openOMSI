@@ -7,6 +7,7 @@ use std::sync::Arc;
 mod articulation;
 mod blind_spot_vars;
 mod fuel;
+mod html_pages;
 mod joint_jolt;
 mod mesh_identity;
 mod model_variables;
@@ -1061,6 +1062,7 @@ fn a_scheme_folder_supplies_only_what_its_cti_names() {
             textures: vec![
                 ("Body".into(), "yellow.bmp".into()),
                 ("Seats".into(), "sedista-diffuse.bmp".into()),
+                ("Rim.bmp".into(), "yellow.bmp".into()),
             ],
             set_vars: Vec::new(),
         }],
@@ -1084,6 +1086,10 @@ fn a_scheme_folder_supplies_only_what_its_cti_names() {
     assert_eq!(
         map["sedista.bmp"], "sedista-diffuse.bmp",
         "a picture the folder has not got: the bare name, found with the model's textures"
+    );
+    assert_eq!(
+        map["rim.bmp"], map["body.bmp"],
+        "a texture without a [CTCTexture] slot, by its own name"
     );
 }
 

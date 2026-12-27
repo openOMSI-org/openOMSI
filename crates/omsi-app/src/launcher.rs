@@ -135,14 +135,17 @@ impl Host for AppHost {
         if !omsi_map::grid_is_of(&global) {
             return None;
         }
-        let layers = crate::scene::mapgen::cached_with_mounts(
-            root,
-            map_dir,
-            &publisher_mounts,
-            &global.ground_textures,
-            tiles,
-            chrono,
-        );
+        // (as the navigator reads them: on every core, a big map's first reading held the computer up)
+        let layers = crate::scene::threads::background_pool().install(|| {
+            crate::scene::mapgen::cached_with_mounts(
+                root,
+                map_dir,
+                &publisher_mounts,
+                &global.ground_textures,
+                tiles,
+                chrono,
+            )
+        });
         (omsi_map::grid_changes() == grid).then_some(layers)
     }
     fn city_map_colors(&self) -> [[f32; 4]; 4] {
