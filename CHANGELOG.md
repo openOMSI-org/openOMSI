@@ -153,7 +153,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   officer, at the wheel and on foot. Always one of the high quality people, also with
   *Character models* on *Original*; they are downloaded once (about 250 MB). Online the others see
   you as who you chose, once they have those people themselves; until then the map's driver
-  stands in, as in older versions. Not on phones.
+  stands in, as in older versions. Phones and tablets have it too.
 - **You crouch and jump for the others to see**: on foot, your character bends its knees, creeps
   along, leaves the ground and lands as you do; before, only your own view moved. Other
   players on foot also move smoothly instead of in small jerks.

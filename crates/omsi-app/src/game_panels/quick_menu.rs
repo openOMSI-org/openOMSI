@@ -140,9 +140,6 @@ impl TileState {
         if super::hand_over::ai_drives(app) {
             lit.push("ai");
         }
-        if !crate::game_lists::character_offered() {
-            off.push("character");
-        }
         super::bus_tiles::state(app, &mut off, &mut lit);
         TileState { off, lit }
     }
