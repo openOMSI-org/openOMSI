@@ -558,6 +558,28 @@ pub fn post_tunnel(key: &crate::hostkey::HostKey, url: &str) -> bool {
 /// Joining game: the WebSocket address the host of `session` posted last (see
 /// `post_tunnel`), if any within the last hours.
 pub fn lookup_tunnel(session: u64) -> Option<String> {
+    tunnel_of(session, &posts(session)?, crate::hostkey::now())
+}
+
+/// The addresses the host of `session` posted last.
+pub(crate) fn lookup_host(session: u64) -> Vec<SocketAddr> {
+    host_of(
+        session,
+        &posts(session).unwrap_or_default(),
+        crate::hostkey::now(),
+    )
+}
+
+fn host_of(session: u64, body: &str, now: u64) -> Vec<SocketAddr> {
+    body.lines()
+        .filter_map(|l| json_field(l, "message"))
+        .filter_map(|m| relay_post(false, session, &m, now))
+        .last()
+        .map(|(_, found)| found)
+        .unwrap_or_default()
+}
+
+fn posts(session: u64) -> Option<String> {
     if cfg!(test) || omsi_cfg::flags::OMSI_NO_BRIDGE.live_os().is_some() {
         return None;
     }
@@ -565,13 +587,12 @@ pub fn lookup_tunnel(session: u64) -> Option<String> {
         .timeout(crate::tunnel::timing::LOOKUP_TIMEOUT)
         .user_agent("openOMSI")
         .build();
-    let body = agent
+    agent
         .get(&format!("{RELAY}/{}/json?poll=1&since=6h", topic(session)))
         .call()
         .ok()?
         .into_string()
-        .ok()?;
-    tunnel_of(session, &body, crate::hostkey::now())
+        .ok()
 }
 
 fn tunnel_of(session: u64, body: &str, now: u64) -> Option<String> {
@@ -1016,6 +1037,13 @@ mod relay_tests {
         assert_eq!(
             relay_post(true, s, &signed(s, "C - 5.6.7.8:4000"), 1000),
             Some(("C", vec!["5.6.7.8:4000".parse().unwrap()]))
+        );
+        let moved = key.seal("relay", "H 1500 1.2.3.5:27015");
+        let forged = other.seal("relay", "H 1600 6.6.6.6:27015");
+        let body = [&real, &moved, &forged].map(|m| relay_line(m)).join("\n");
+        assert_eq!(
+            host_of(s, &body, 2000),
+            ["1.2.3.5:27015".parse::<SocketAddr>().unwrap()]
         );
     }
 

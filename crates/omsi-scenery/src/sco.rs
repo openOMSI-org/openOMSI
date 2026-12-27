@@ -57,10 +57,35 @@ pub struct TrafficLightPhase {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TrafficLight {
     pub name: String,
+    /// `[approachdist_for]` and `[approach_min_delay]` after this light: whose requests count.
+    pub askers: LightAskers,
     pub phases: Vec<TrafficLightPhase>,
     /// `[approachdist]` written after this light: how far before its stop line a vehicle
     /// registers a request (m).
     pub approach_dist: Option<f32>,
+}
+
+/// Which vehicles may ask a traffic light (openOMSI's own lines after `[approachdist]`,
+/// ignored by OMSI 2): without them any vehicle does.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct LightAskers {
+    pub who: AskerKind,
+    /// `[approach_min_delay]`: only one on a timetable at least this late (s; below 0 also
+    /// one that much early).
+    pub min_delay: Option<f32>,
+}
+
+/// The word after `[approachdist_for]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AskerKind {
+    #[default]
+    Any,
+    /// `bus`: the players' vehicles, timetable buses, and buses of the random traffic.
+    Bus,
+    /// `scheduled`: whoever drives a timetable trip.
+    Scheduled,
+    /// `player`: a player's vehicle.
+    Player,
 }
 
 /// A `[traffic_light_time]` program of a crossing: the whole light program the object runs
@@ -669,6 +694,7 @@ fn traffic_light_keyword(
             let l = TrafficLight {
                 name: r.str().to_string(),
                 phases: Vec::new(),
+                askers: LightAskers::default(),
                 approach_dist: None,
             };
             match *timed {
@@ -698,6 +724,24 @@ fn traffic_light_keyword(
             if let Some(t) = light {
                 t.approach_dist = Some(d);
             }
+        }
+        "approachdist_for" | "approach_min_delay" => {
+            let line = r.word().trim().to_ascii_lowercase();
+            let light = match *timed {
+                Some(i) => o.traffic_light_times[i].lights.last_mut(),
+                None => o.traffic_lights.last_mut(),
+            };
+            let Some(t) = light else { return true };
+            if k == "approach_min_delay" {
+                t.askers.min_delay = line.replace(',', ".").parse().ok();
+                return true;
+            }
+            t.askers.who = match line.as_str() {
+                "bus" => AskerKind::Bus,
+                "scheduled" => AskerKind::Scheduled,
+                "player" => AskerKind::Player,
+                _ => AskerKind::Any,
+            };
         }
         "traffic_light_stop" => {
             let v = light_point(r);
@@ -743,6 +787,25 @@ mod tests {
             o.traffic_light_jump,
             [[0.0, 30.0, 1.0, 5.0], [1.0, 40.0, 0.0, 7.0]]
         );
+    }
+
+    #[test]
+    fn a_light_says_who_may_ask_it() {
+        let o = SceneryObject::parse(&CfgFile::from_str(
+            "objects/x.sco",
+            "[traffic_light]\na\n[phase]\n6\n10\n[approachdist]\n80\n[approachdist_for]\nBus\n\
+             [approach_min_delay]\n60\n[traffic_light]\nb\n[phase]\n0\n10\n\
+             [traffic_light_time]\n730 900\n[traffic_light]\na\n[approachdist_for]\nscheduled\n",
+        ));
+        let bus = LightAskers {
+            who: AskerKind::Bus,
+            min_delay: Some(60.0),
+        };
+        assert_eq!(o.traffic_lights[0].askers, bus);
+        assert_eq!(o.traffic_lights[0].approach_dist, Some(80.0));
+        assert_eq!(o.traffic_lights[1].askers, LightAskers::default());
+        let timed = &o.traffic_light_times[0].lights[0];
+        assert_eq!(timed.askers.who, AskerKind::Scheduled);
     }
 
     #[test]

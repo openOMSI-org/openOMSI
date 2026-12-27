@@ -413,6 +413,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "share_my_bus", "Share my bus with other players", "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent"),
         Some(button("Remote cockpit", "Open", &app.remote_description(), "remote_panel")),
         Some(button("Stream overlay", "Open", crate::game_panels::overlay_panel::DESCRIPTION, "overlay_panel")).filter(|_| !cfg!(any(target_os = "android", target_os = "ios"))),
+        switch_row(app, "streamer_mode", "Streamer mode", "Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host").filter(|_| !cfg!(any(target_os = "android", target_os = "ios"))),
         Some(opens("Reset all settings...", "Everything but the language, the key bindings and the game folder goes back to how it came", "reset")),
     ]
         .into_iter()

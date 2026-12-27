@@ -43,12 +43,14 @@ fn controller(def: &SceneryObject) -> TrafficLightController {
             )
         })
         .collect();
-    TrafficLightController::from_program(
+    let mut c = TrafficLightController::from_program(
         phases,
         def.traffic_lights_group,
         &def.traffic_light_stop,
         &def.traffic_light_jump,
-    )
+    );
+    c.set_askers(def.traffic_lights.iter().map(|l| l.askers).collect());
+    c
 }
 
 type MapSignal = ((i32, i32), i64);

@@ -689,6 +689,7 @@ openOMSI starts the first time.
 | WebSocket host 1–3 (`ws_host_1` to `ws_host_3`) | hosts a plugin may connect to, see [Plugins](PLUGINS.md) | not set |
 | Remote cockpit (`remote_cockpit`) | the cockpit on a phone or tablet of the same network; the address and the code are in the game menu | off |
 | Stream overlay (`stream_overlay`) | a page for OBS, Streamlabs or TikTok LIVE Studio with your line, next stop and score, see [Streaming](DRIVING.md#on-your-stream) | off |
+| Streamer mode (`streamer_mode`) | a game you host tells nobody your address, and others join with a short code, see [Streamer mode](MULTIPLAYER.md#streamer-mode) | off |
 | Game interface size (`ui_scale`) | 50–200 % | 100 % |
 | Interface grows with the window (`ui_scale_window`) | above 1080 lines, up to twice | on |
 | Interface opacity (`ui_opacity`) | backgrounds only, texts stay solid; 20–100 % | 85 % |
@@ -774,6 +775,11 @@ and depots are made of, and which buses run on which line.
 
 Every choice comes from the installed vehicles. Changes are saved beside the map in the content
 folder as the files OMSI reads; the map's own files stay. **Reset the map** deletes your changes.
+
+**Save as profile** keeps the lists shown under a name, and *Profile* goes from one kept set to
+another, or to *The map's own lists*. A chosen profile is an unsaved change: **Save** makes the map
+use it, **Discard** takes it back. Profiles belong to the map and are kept in
+`~/.openomsi/ai_list_profiles/`, a file for each map; **Reset the map** leaves them.
 
 On a map with scenarios in its `Chrono` folder, a list beside the map chooses what is edited:
 *Every date (the map)*, or one of the scenarios that run on the date chosen on the Drive page.

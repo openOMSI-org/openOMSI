@@ -88,6 +88,7 @@ fn view<'a>(
             items: rows.iter().map(|(id, l)| (*id, l.as_str())).collect(),
             sel: 0,
             preview: None,
+            duty: None,
             pane_first: None,
             dropdown: dropdown.then(|| DropdownView {
                 row: 3,

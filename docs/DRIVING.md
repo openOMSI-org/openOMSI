@@ -417,7 +417,7 @@ what you drive, and **Resume**. The mouse works it, and so do `Up` / `Down`, `En
 | **World options…** | clock and date, weather, temperature and wind, traffic, passengers, object editor |
 | **City map** | the whole map from above |
 | **Find a street…** | a street by its name |
-| **Line and tour…** | change or choose the duty |
+| **Line and tour…** | change or choose the duty: the lines, the tours, and the stops of the trip with its route on a map |
 | **Skip the next stop** | see [Skipping a stop](#skipping-a-stop) |
 | **End the tour** | end the duty, keep driving |
 | **Save the situation** | the quick save |
@@ -509,7 +509,8 @@ and the blocks can be dragged anywhere. Changes show on the stream at once.
 
 Start the game before the streaming program; if the overlay stays empty, refresh the source there.
 Only the computer that runs the game can open these pages, and they cannot control the bus. They
-never show your address or the code of a multiplayer game.
+never show your address. In [streamer mode](MULTIPLAYER.md#streamer-mode) they show the short code
+your viewers can join with.
 
 ## HUD and notes
 
