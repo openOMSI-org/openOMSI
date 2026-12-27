@@ -461,6 +461,11 @@ impl VehicleInstance {
         self.set_engine_ev(Ev::ScheduleActive, self.host.schedule_active);
         self.physics.speed = ai.speed;
         self.physics.steer_deg = ai.steer_deg;
+        // (the buses alone: on every car round a junction it cost 9 % of the frame)
+        let file = self.ty.def.path.extension();
+        if file.is_some_and(|e| e.eq_ignore_ascii_case("bus")) {
+            self.road_dirt.step_snow(dt, self.dirt_weather());
+        }
         let v_kmh = ai.speed * 3.6;
         self.put(self.v_velocity, v_kmh);
         self.put(self.v_velocity_ground, v_kmh);

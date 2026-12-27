@@ -163,6 +163,23 @@ impl RoadDirt {
         self.step_at(dt, w, 1.0);
     }
 
+    /// `dt` seconds of `w` for the snow clinging to the body alone (all a bus of the traffic gathers).
+    pub fn step_snow(&mut self, dt: f32, w: DirtWeather) {
+        if !(dt > 0.0) {
+            return;
+        }
+        let precip = w.precip.clamp(0.0, 1.0);
+        if w.temperature > 0.0 {
+            let rain = if w.snow { 0.0 } else { precip };
+            self.snow *= (-dt * (1.0 + 4.0 * rain) / SNOW_THAW_SECS).exp();
+        } else if w.snow && precip > 0.0 {
+            self.snow = (self.snow + dt * precip / SNOW_SECS).min(1.0);
+        } else {
+            let speed = (w.kmh.abs() / 50.0).clamp(0.0, 2.0);
+            self.snow *= (-dt * speed / SNOW_BLOW_SECS).exp();
+        }
+    }
+
     /// `step` for a vehicle that gathers dirt `rate` times as fast as any (its
     /// `[procedural_dirt_rate]`); the rain washes it off as fast as any.
     pub fn step_at(&mut self, dt: f32, w: DirtWeather, rate: f32) {
@@ -207,13 +224,7 @@ impl RoadDirt {
             self.spray *= (-dt * rain / WASH_SPRAY_SECS).exp();
             self.film *= (-dt * rain / WASH_SPRAY_SECS).exp();
         }
-        if w.temperature > 0.0 {
-            self.snow *= (-dt * (1.0 + 4.0 * rain) / SNOW_THAW_SECS).exp();
-        } else if w.snow && w.precip > 0.0 {
-            self.snow = (self.snow + dt * w.precip.min(1.0) / SNOW_SECS).min(1.0);
-        } else {
-            self.snow *= (-dt * speed / SNOW_BLOW_SECS).exp();
-        }
+        self.step_snow(dt, w);
         // wet while it rains or the wheels spray, drying otherwise
         let wetting = (rain + speed * (wet_road + snowy) * 0.5).clamp(0.0, 1.0);
         self.wet += (wetting - self.wet)
@@ -329,6 +340,24 @@ mod tests {
         };
         after(&mut d, warm);
         assert!(d.snow < 0.01, "{d:?}");
+    }
+
+    #[test]
+    fn snow_clings_to_the_other_buses_too() {
+        let snow_on = |file: &str| {
+            let mut host = crate::VehicleHost::new(Default::default());
+            host.precip_type = 2.0;
+            host.precip_rate = 1.0;
+            host.temperature = -3.0;
+            let mut ty = crate::vehicle::tests::coupling_test_type(None);
+            std::sync::Arc::get_mut(&mut ty).unwrap().def.path = file.into();
+            let mut v = crate::VehicleInstance::new(ty, host);
+            (0..120).for_each(|_| v.update_ai(1.0, &Default::default()));
+            assert_eq!(v.road_dirt.spray, 0.0, "no dirt of its own");
+            v.road_dirt.snow
+        };
+        assert_eq!(snow_on("a.bus"), 1.0);
+        assert_eq!(snow_on("a.ovh"), 0.0);
     }
 
     #[test]

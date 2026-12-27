@@ -215,7 +215,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         return vec4<f32>(c * aer.a + aer.rgb * pre, alpha);
     }
     let base_normal = safe_normal(in.normal);
-    let outside = weather_outside_n(in.world, base_normal, terrain, in.params2.w);
+    var outside = weather_outside_n(in.world, base_normal, terrain, in.params2.w);
     // where the rain reaches: out in the weather (no roof mask: no texture unit left for one,
     // see `camera_layout_entries`), nor in the rear section's saloon
     var rain_reach = outside;
@@ -619,7 +619,11 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // (not on a slot marked `[matl_nodirt]`: material.params2.w's bit 32)
     if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
         dirt_wet = 0.0;
-        let dirt = road_dirt(in.world, n, glass);
+        var dirt = vec4<f32>(0.0);
+        // (none in the cabin, which a door leaf with its normals inside out passes for)
+        if (glass || outside > 0.0 || dot(n, v) < -0.15) {
+            dirt = road_dirt(in.world, n, glass);
+        }
         if (dirt.a > 0.0 && (u32(material.params2.w + 0.5) & 128u) == 0u && (PANE || !is_snow_pane())) {
             albedo = mix(albedo, dirt.rgb, dirt.a);
             ambient_albedo = mix(ambient_albedo, dirt.rgb, dirt.a);
@@ -628,6 +632,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             metal = metal * (1.0 - dirt.a);
             if (glass) {
                 alpha = mix(alpha, 1.0, dirt.a * 0.85);
+            } else {
+                outside = 1.0;
             }
         }
         // Wet rain film and droplet beading over all exterior non-glass vehicle surfaces
