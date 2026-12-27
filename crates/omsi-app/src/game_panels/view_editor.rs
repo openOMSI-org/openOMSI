@@ -9,9 +9,9 @@
 //! the bus's file; the turn and the field of view are read back from it. The bus's other views
 //! and those the player adds are in `own`.
 
-use super::{button, card, divider, grow_row, note, slider_row, title};
+use super::{button, card, divider, note, row, slider_row, title};
 use omsi_plugin::api::Value;
-use omsi_plugin::ui::{Anchor, Panel};
+use omsi_plugin::ui::{Anchor, Element, Panel, RowAlign};
 use omsi_ui::theme::Palette;
 
 mod own;
@@ -31,6 +31,28 @@ const TILT: (f32, f32) = (-30.0, 30.0);
 const FOV: (f32, f32) = (0.0, 110.0);
 const MIRROR_ACROSS: (f32, f32) = (-45.0, 45.0);
 const MIRROR_UP: (f32, f32) = (-30.0, 30.0);
+
+/// The top line: what is edited, and the cross that closes the editor.
+fn head(t: &str) -> Element {
+    let t = Element {
+        grow: true,
+        ..title(t)
+    };
+    row(vec![t, button("close", "", Some("close"))], RowAlign::Start)
+}
+
+/// *Save for this vehicle* beside the button `id`. Its words are long in many languages: it has
+/// all the room the other one leaves.
+fn save_row(id: &str, name: &str) -> Element {
+    let save = Element {
+        grow: true,
+        ..button("save", &omsi_ui::tr("Save for this vehicle"), Some("save"))
+    };
+    row(
+        vec![save, button(id, &omsi_ui::tr(name), None)],
+        RowAlign::Start,
+    )
+}
 
 /// What the editor shows: the seat, the look's tilt and turn, the field of view (None: the
 /// vehicle's) and each mirror's turn across and up.
@@ -67,7 +89,7 @@ impl ViewEditor {
             pal,
         );
         if let Some(p) = app.player.as_ref() {
-            panel.children.splice(1..1, own::chooser(p, &app.view));
+            panel.children.splice(0..1, own::chooser(p, &app.view));
         }
         panel
     }
@@ -76,7 +98,7 @@ impl ViewEditor {
         let cm = |v: f32| format!("{:+.0} cm", v * 100.0);
         let deg = |v: f32| format!("{v:+.1}°");
         let mut c = vec![
-            title(&omsi_ui::tr("View editor")),
+            head(&omsi_ui::tr("View editor")),
             note(
                 &omsi_ui::tr(
                     "The driver's view of this vehicle; the cab behind shows each change.",
@@ -159,11 +181,7 @@ impl ViewEditor {
                 0.5,
             ));
         }
-        c.push(grow_row(vec![
-            button("save", &omsi_ui::tr("Save for this vehicle"), Some("save")),
-            button("reset", &omsi_ui::tr("Reset"), Some("restart_alt")),
-            button("close", &omsi_ui::tr("Close"), Some("close")),
-        ]));
+        c.push(save_row("reset", "Reset"));
         if let Some(said) = &self.said {
             c.push(note(said, pal));
         }

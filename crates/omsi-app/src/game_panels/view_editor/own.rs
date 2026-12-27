@@ -1,10 +1,10 @@
 //! The view editor on the bus's other views: the driver's beside the standard one, the
 //! passengers', and those the player adds (`omsi_vehicle::own_views`, #5150).
 
-use super::super::{button, grow_row, note, slider_row, text};
+use super::super::{button, note, row, slider_row};
 use super::{FOV, WIDTH, look_back};
 use crate::player::Player;
-use omsi_plugin::ui::{Anchor, Element, Panel, Weight};
+use omsi_plugin::ui::{Anchor, Element, Panel, RowAlign};
 use omsi_ui::theme::Palette;
 use omsi_vehicle::own_views::{OwnViews, Shift, ViewId};
 use std::sync::Arc;
@@ -14,21 +14,31 @@ const MOVE: (f32, f32) = (-1.5, 1.5);
 const TURN: (f32, f32) = (-180.0, 180.0);
 const TILT: (f32, f32) = (-60.0, 60.0);
 
-/// The row that goes through the views, with the name of the one shown.
+/// The top line with the name of the view shown, and the row that goes through the views.
 pub(super) fn chooser(p: &Player, view: &str) -> Vec<Element> {
     let (name, k, n) = match p.own_view_id(view) {
         Some(ViewId::Added(i)) => ("Added view", i, p.own_views.added_count()),
         Some(ViewId::Passenger(k)) => ("Passenger view", k, p.bus_pax_cameras()),
         _ => ("Driver view", p.cam_choice.0, p.driver_camera_count()),
     };
-    let name = format!("{} {} / {}", omsi_ui::tr(name), k + 1, n.max(1));
+    chooser_of(&format!("{} {} / {}", omsi_ui::tr(name), k + 1, n.max(1)))
+}
+
+fn chooser_of(name: &str) -> Vec<Element> {
+    let add = Element {
+        grow: true,
+        ..button("add", &omsi_ui::tr("Add a view here"), Some("add"))
+    };
     vec![
-        text(&name, 14.0, Weight::Bold),
-        grow_row(vec![
-            button("prev", &omsi_ui::tr("Previous"), Some("chevron_left")),
-            button("next", &omsi_ui::tr("Next"), Some("chevron_right")),
-            button("add", &omsi_ui::tr("Add a view here"), Some("add")),
-        ]),
+        super::head(&format!("{}: {name}", omsi_ui::tr("View editor"))),
+        row(
+            vec![
+                button("prev", "", Some("chevron_left")),
+                button("next", "", Some("chevron_right")),
+                add,
+            ],
+            RowAlign::Start,
+        ),
     ]
 }
 
@@ -40,8 +50,7 @@ pub(super) fn panel(app: &crate::App, said: Option<&str>, pal: Palette) -> Optio
     let cm = |v: f32| format!("{:+.0} cm", v * 100.0);
     let deg = |v: f32| format!("{v:+.1}°");
     let s = p.own_views.shift(id);
-    let mut c = vec![super::title(&tr("View editor"))];
-    c.extend(chooser(p, &app.view));
+    let mut c = chooser(p, &app.view);
     for (k, name) in ["Eye left / right", "Eye forward / back", "Eye up / down"]
         .into_iter()
         .enumerate()
@@ -84,14 +93,10 @@ pub(super) fn panel(app: &crate::App, said: Option<&str>, pal: Palette) -> Optio
         FOV,
         1.0,
     ));
-    c.push(grow_row(vec![
-        button("save", &tr("Save for this vehicle"), Some("save")),
-        match id {
-            ViewId::Added(_) => button("delete", &tr("Delete"), Some("delete")),
-            _ => button("own_reset", &tr("Reset"), Some("restart_alt")),
-        },
-        button("close", &tr("Close"), Some("close")),
-    ]));
+    c.push(match id {
+        ViewId::Added(_) => super::save_row("delete", "Delete"),
+        _ => super::save_row("own_reset", "Reset"),
+    });
     c.extend(said.map(|said| note(said, pal)));
     Some(super::card(Anchor::Right, -12.0, 0.0, WIDTH, 170, pal, c))
 }
@@ -173,3 +178,6 @@ fn show(app: &mut crate::App, place: usize) {
     }
     app.sync_view_look();
 }
+
+#[cfg(test)]
+mod tests;
