@@ -11,14 +11,7 @@ openOMSI Test Track
 woods_100.o3d
 
 [matl]
-..\..\Trees_MC\texture\Tree_Large_02.tga
-0
-
-[matl_alpha]
-1
-
-[matl]
-..\..\Trees_MC\texture\Tree_Medium_01.tga
+..\..\Trees_MC\texture\Fir_Medium_01.tga
 0
 
 [matl_alpha]
@@ -32,7 +25,14 @@ woods_100.o3d
 1
 
 [matl]
-..\..\Trees_MC\texture\Fir_Medium_01.tga
+..\..\Trees_MC\texture\Tree_Large_02.tga
+0
+
+[matl_alpha]
+1
+
+[matl]
+..\..\Trees_MC\texture\Tree_Medium_01.tga
 0
 
 [matl_alpha]

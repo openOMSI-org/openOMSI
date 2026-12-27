@@ -11,7 +11,7 @@ openOMSI Test Track
 woods_210.o3d
 
 [matl]
-..\..\Trees_MC\texture\Fir_Medium_02.tga
+..\..\Trees_MC\texture\Fir_Medium_01.tga
 0
 
 [matl_alpha]
@@ -25,7 +25,7 @@ woods_210.o3d
 1
 
 [matl]
-..\..\Trees_MC\texture\Fir_Medium_01.tga
+..\..\Trees_MC\texture\Fir_Medium_02.tga
 0
 
 [matl_alpha]

@@ -1571,7 +1571,7 @@ Mesh m {
   8.0;
   0.05;0.05;0.05;;
   0.0;0.0;0.0;;
-  TextureFilename { "x_asph.png"; }
+  TextureFilename { "x_tar.png"; }
  }
  Material {
   0.9;0.9;0.88;1.0;;

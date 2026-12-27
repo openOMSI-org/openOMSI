@@ -18,14 +18,14 @@ woods_170.o3d
 1
 
 [matl]
-..\..\Trees_MC\texture\Fir_Medium_03.tga
+..\..\Trees_MC\texture\Fir_Medium_02.tga
 0
 
 [matl_alpha]
 1
 
 [matl]
-..\..\Trees_MC\texture\Fir_Medium_02.tga
+..\..\Trees_MC\texture\Fir_Medium_03.tga
 0
 
 [matl_alpha]

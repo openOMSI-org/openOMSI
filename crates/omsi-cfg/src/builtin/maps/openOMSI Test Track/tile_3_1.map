@@ -7,46 +7,10 @@
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\woods_79.sco
-9548
+Sceneryobjects\openOMSI Test Track\woods_82.sco
+9534
 0
 30
-0
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\woods_80.sco
-9549
-0
-90
-0
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\woods_81.sco
-9550
-0
-150
-0
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\woods_82.sco
-9551
-0
-210
 0
 0
 0
@@ -56,32 +20,8 @@ Sceneryobjects\openOMSI Test Track\woods_82.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_83.sco
-9552
+9535
 0
-270
-0
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\woods_95.sco
-9564
-60
-30
-0
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\woods_96.sco
-9565
-60
 90
 0
 0
@@ -91,9 +31,9 @@ Sceneryobjects\openOMSI Test Track\woods_96.sco
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\woods_97.sco
-9566
-60
+Sceneryobjects\openOMSI Test Track\woods_84.sco
+9536
+0
 150
 0
 0
@@ -103,10 +43,22 @@ Sceneryobjects\openOMSI Test Track\woods_97.sco
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\woods_98.sco
-9567
-60
+Sceneryobjects\openOMSI Test Track\woods_85.sco
+9537
+0
 210
+0
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_86.sco
+9538
+0
+270
 0
 0
 0
@@ -116,7 +68,55 @@ Sceneryobjects\openOMSI Test Track\woods_98.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_99.sco
-9568
+9551
+60
+30
+0
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_100.sco
+9552
+60
+90
+0
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_101.sco
+9553
+60
+150
+0
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_102.sco
+9554
+60
+210
+0
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_103.sco
+9555
 60
 270
 0
@@ -127,8 +127,8 @@ Sceneryobjects\openOMSI Test Track\woods_99.sco
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\woods_112.sco
-9581
+Sceneryobjects\openOMSI Test Track\woods_116.sco
+9568
 120
 30
 0
@@ -139,8 +139,8 @@ Sceneryobjects\openOMSI Test Track\woods_112.sco
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\woods_113.sco
-9582
+Sceneryobjects\openOMSI Test Track\woods_117.sco
+9569
 120
 90
 0
@@ -151,8 +151,8 @@ Sceneryobjects\openOMSI Test Track\woods_113.sco
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\woods_114.sco
-9583
+Sceneryobjects\openOMSI Test Track\woods_118.sco
+9570
 120
 150
 0
@@ -163,8 +163,8 @@ Sceneryobjects\openOMSI Test Track\woods_114.sco
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\woods_115.sco
-9584
+Sceneryobjects\openOMSI Test Track\woods_119.sco
+9571
 120
 210
 0
@@ -175,58 +175,10 @@ Sceneryobjects\openOMSI Test Track\woods_115.sco
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\woods_116.sco
-9585
+Sceneryobjects\openOMSI Test Track\woods_120.sco
+9572
 120
 270
-0
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\woods_129.sco
-9598
-180
-30
-0
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\woods_130.sco
-9599
-180
-90
-0
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\woods_131.sco
-9600
-180
-150
-0
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\woods_132.sco
-9601
-180
-210
 0
 0
 0
@@ -236,7 +188,55 @@ Sceneryobjects\openOMSI Test Track\woods_132.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_133.sco
-9602
+9585
+180
+30
+0
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_134.sco
+9586
+180
+90
+0
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_135.sco
+9587
+180
+150
+0
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_136.sco
+9588
+180
+210
+0
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_137.sco
+9589
 180
 270
 0
@@ -247,8 +247,8 @@ Sceneryobjects\openOMSI Test Track\woods_133.sco
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\woods_146.sco
-9615
+Sceneryobjects\openOMSI Test Track\woods_150.sco
+9602
 240
 30
 0
@@ -259,8 +259,8 @@ Sceneryobjects\openOMSI Test Track\woods_146.sco
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\woods_147.sco
-9616
+Sceneryobjects\openOMSI Test Track\woods_151.sco
+9603
 240
 90
 0
@@ -271,8 +271,8 @@ Sceneryobjects\openOMSI Test Track\woods_147.sco
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\woods_148.sco
-9617
+Sceneryobjects\openOMSI Test Track\woods_152.sco
+9604
 240
 150
 0
@@ -283,8 +283,8 @@ Sceneryobjects\openOMSI Test Track\woods_148.sco
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\woods_149.sco
-9618
+Sceneryobjects\openOMSI Test Track\woods_153.sco
+9605
 240
 210
 0
@@ -295,8 +295,8 @@ Sceneryobjects\openOMSI Test Track\woods_149.sco
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\woods_150.sco
-9619
+Sceneryobjects\openOMSI Test Track\woods_154.sco
+9606
 240
 270
 0

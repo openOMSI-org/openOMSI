@@ -23,3 +23,10 @@ woods_37.o3d
 
 [matl_alpha]
 1
+
+[matl]
+..\..\Trees_MC\texture\Fir_Medium_01.tga
+0
+
+[matl_alpha]
+1
