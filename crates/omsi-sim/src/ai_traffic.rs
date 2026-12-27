@@ -43,6 +43,9 @@ pub mod horn;
 pub mod horn_room;
 #[cfg(test)]
 mod horn_room_tests;
+pub mod jams;
+#[cfg(test)]
+mod jams_tests;
 #[cfg(test)]
 mod junction_tests;
 pub mod junctions;

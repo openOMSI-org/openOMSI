@@ -196,6 +196,7 @@ impl TrafficSim {
         let feet = super::foot_grid::Feet::new(self.footprints());
         self.break_lead_pairs();
         self.resolve_waits();
+        self.break_jams(dt);
         self.collect_change_claims();
         let ts = TickScene {
             dt,
