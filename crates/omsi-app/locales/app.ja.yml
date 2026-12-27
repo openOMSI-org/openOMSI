@@ -4061,6 +4061,8 @@
 "Driver view": "運転士の視点"
 "Added view": "追加した視点"
 "Add a view here": "ここに視点を追加"
+"Its own buses": "専用のバス"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "この路線の運用は、この順番でこれらのバスを使い、車両番号・ナンバープレート・塗装もそのままです。残りの運用には同じ車種の別のバスが入ります。番号と塗装は車庫のバスで設定します。どの日も、その日の最初の運用から順に入ります。"
 "The change can run out": "お釣りがなくなることがある"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "運転士は硬貨と小額紙幣の入った釣銭箱で始めます。支払いは箱に入り、お釣りは箱から出ます。停車中にゲームメニューの車両ページで補充します"
 "Refill the till": "釣銭箱を補充"

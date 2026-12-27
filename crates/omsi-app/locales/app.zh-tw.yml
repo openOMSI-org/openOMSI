@@ -5154,6 +5154,8 @@
 "Driver view": "駕駛視角"
 "Added view": "新增的視角"
 "Add a view here": "在此新增視角"
+"Its own buses": "專屬車輛"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "本路線的班次依此順序使用這些車輛，保留其車隊編號、車牌和塗裝。其餘班次使用同車型的其他車輛。編號和塗裝在車場車輛中設定。每天都由這些車跑當天最前面的班次。"
 "The change can run out": "零錢可能用完"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "司機開始時有一個裝有硬幣和小額紙鈔的錢箱：收到的錢放進去，找零從中取出。停車時可在遊戲選單的車輛頁面補充"
 "Refill the till": "補充錢箱"

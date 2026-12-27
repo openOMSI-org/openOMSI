@@ -5165,6 +5165,8 @@
 "Driver view": "Visão do motorista"
 "Added view": "Visão adicionada"
 "Add a view here": "Adicionar uma visão aqui"
+"Its own buses": "Seus próprios ônibus"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Os turnos desta linha pegam estes ônibus nesta ordem, com seu número de frota, placa e pintura. Os demais turnos recebem outros ônibus dos mesmos tipos. Números e pinturas são definidos nos ônibus da garagem. Em cada dia fazem os primeiros turnos desse dia."
 "The change can run out": "O troco pode acabar"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "O motorista começa com um caixa de moedas e notas pequenas: os pagamentos entram, o troco sai. Reabasteça no menu do jogo, em Veículo, parado"
 "Refill the till": "Reabastecer o caixa"

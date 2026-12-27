@@ -8,10 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
-- **The view editor sets every view of the bus** (#5150): *Esc → Camera → Edit the view and mirrors* now goes
-  through all the driver's and passengers' views. Each can be moved, turned and given its own field of view,
-  *Add a view here* keeps what you see now as a new passenger view, and *Reset* brings a view back to where the
-  bus has it. *Save for this vehicle* keeps them for the next drives; the bus's own files are never changed.
+- **Give a line its own buses** (Settings → AI Lists → Lines): choose *Its own buses* and pick buses
+  of the depot by fleet number. The AI drivers of the line take them in that order, each with its own
+  plate and paint.
 - **A till that can run out of change** (off by default): the driver starts with a stock of coins and
   small notes, payments go in and change comes out. Bus mods can show it: `Till_Total`, `Till_Piece_<k>`.
 - **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,

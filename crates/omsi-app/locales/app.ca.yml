@@ -4850,6 +4850,8 @@
 "Driver view": "Vista del conductor"
 "Added view": "Vista afegida"
 "Add a view here": "Afegeix una vista aquí"
+"Its own buses": "Els seus autobusos"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Els torns d'aquesta línia agafen aquests autobusos en aquest ordre, amb el seu número, matrícula i pintura. Els altres torns reben altres autobusos dels mateixos tipus. Els números i les pintures es defineixen als autobusos de la cotxera. Cada dia fan els primers torns d'aquell dia."
 "The change can run out": "El canvi es pot acabar"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "El conductor comença amb una caixa de monedes i bitllets petits: el que paguen hi entra i el canvi en surt. Omple-la al menú del joc, a Vehicle, amb el bus aturat"
 "Refill the till": "Omple la caixa"

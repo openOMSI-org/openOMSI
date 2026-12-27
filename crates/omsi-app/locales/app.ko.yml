@@ -3769,6 +3769,8 @@
 "Driver view": "운전자 시점"
 "Added view": "추가한 시점"
 "Add a view here": "여기에 시점 추가"
+"Its own buses": "전용 버스"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "이 노선의 운행 조는 이 버스들을 이 순서대로, 차량 번호와 번호판, 도색 그대로 사용합니다. 나머지 조에는 같은 차종의 다른 버스가 배정됩니다. 번호와 도색은 차고지 버스에서 설정합니다. 매일 그날의 첫 운행 조부터 배정됩니다."
 "The change can run out": "거스름돈이 떨어질 수 있음"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "운전사는 동전과 소액 지폐가 든 요금함으로 시작합니다. 받은 돈은 들어가고 거스름돈은 나갑니다. 정차 중 게임 메뉴의 차량 페이지에서 채우세요"
 "Refill the till": "요금함 채우기"
