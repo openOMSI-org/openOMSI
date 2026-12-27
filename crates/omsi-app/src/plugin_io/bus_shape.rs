@@ -7,12 +7,13 @@ use omsi_plugin::{BusBody, BusHit, BusRay};
 use omsi_sim::collision::{Obb, strip};
 use omsi_sim::people::Place;
 use omsi_sim::{VehicleInstance, VehicleType};
+use std::collections::HashMap;
 
-/// A sphere round each mesh of a section, so that a ray looks at a few of them only.
+/// A sphere round each mesh of the bus's sections, so that a ray looks at a few of them only.
 #[derive(Default)]
 pub(crate) struct Spheres {
-    of: Option<(u64, usize)>,
-    round: Vec<(Vec3, f32)>,
+    of: Option<u64>,
+    round: HashMap<usize, Vec<(Vec3, f32)>>,
 }
 
 /// Bit 2 of `[viewpoint]`: seen from inside.
@@ -54,12 +55,15 @@ pub(crate) fn raycast(app: &mut App, ray: BusRay) -> Option<BusHit> {
         }
     };
     let spheres = &mut app.gfx.plugin_drawn.rays;
-    if spheres.of != Some((p.uid, ray.section)) {
-        spheres.of = Some((p.uid, ray.section));
-        spheres.round = (ty.meshes.iter())
-            .map(|m| omsi_geometry::bounding_sphere(&m.data.positions))
-            .collect();
+    if spheres.of != Some(p.uid) {
+        spheres.of = Some(p.uid);
+        spheres.round.clear();
     }
+    let round = spheres.round.entry(ray.section).or_insert_with(|| {
+        (ty.meshes.iter())
+            .map(|m| omsi_geometry::bounding_sphere(&m.data.positions))
+            .collect()
+    });
     let (o, d) = (Vec3::from(ray.from), Vec3::from(ray.dir).try_normalize()?);
     let mut best: Option<BusHit> = None;
     for (i, m) in ty.meshes.iter().enumerate() {
@@ -70,7 +74,7 @@ pub(crate) fn raycast(app: &mut App, ray: BusRay) -> Option<BusHit> {
         let back = moved.get(i).copied().unwrap_or(Mat4::IDENTITY).inverse();
         let (lo, ld) = (back.transform_point3(o), back.transform_vector3(d));
         let scale = ld.length();
-        let Some(&(middle, r)) = spheres.round.get(i).filter(|_| scale > 1e-6) else {
+        let Some(&(middle, r)) = round.get(i).filter(|_| scale > 1e-6) else {
             continue;
         };
         if !omsi_geometry::ray_near_sphere(lo, ld / scale, middle, r) {

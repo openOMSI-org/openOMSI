@@ -172,6 +172,19 @@ fn judged_with_the_bus(on_bus: bool, instance: usize, r: &Renderer, scene: &mut 
 }
 
 impl PluginMeshes {
+    /// Forgets what was made in another scene (its ids mean other things in this one); true
+    /// when there is everything to make again.
+    fn starts_over_in(&mut self, serial: u64) -> bool {
+        let new = self.scene != serial;
+        if new {
+            *self = Self {
+                scene: serial,
+                ..Default::default()
+            };
+        }
+        new
+    }
+
     /// Brings the scene up to the plugins' meshes. `changes(all)` gives the meshes changed
     /// since it was last asked (`None`: taken away), or every mesh when `all` (a new scene).
     /// `bus` is the player's bus as drawn now.
@@ -182,13 +195,7 @@ impl PluginMeshes {
         r: &Renderer,
         scene: &mut Scene,
     ) {
-        let all = self.scene != scene.serial;
-        if all {
-            self.drawn.clear();
-            self.idle.clear();
-            self.textures.clear();
-            self.scene = scene.serial;
-        }
+        let all = self.starts_over_in(scene.serial);
         for (key, mesh) in changes(all) {
             match mesh {
                 Some(m) => self.make(key, m, r, scene),
@@ -225,13 +232,7 @@ impl PluginMeshes {
         r: &Renderer,
         scene: &mut Scene,
     ) {
-        let all = self.scene != scene.serial;
-        if all {
-            self.drawn.clear();
-            self.idle.clear();
-            self.textures.clear();
-            self.scene = scene.serial;
-        }
+        let all = self.starts_over_in(scene.serial);
         let mut touched = Vec::new();
         for (key, pic) in changes(all) {
             if let Some(t) = self.textures.get(&key) {
@@ -416,5 +417,14 @@ mod tests {
         // heading 90: east; the model's forward (y) points along +x
         let m = rotation([0.0, 0.0, 90.0]);
         assert!((m.transform_vector3(Vec3::Y) - Vec3::X).length() < 1e-5);
+    }
+
+    #[test]
+    fn a_cameras_picture_is_forgotten_with_its_scene() {
+        let mut p = PluginMeshes::default();
+        assert!(p.starts_over_in(1));
+        p.cameras.insert(3);
+        assert!(!p.starts_over_in(1) && p.cameras.contains(&3));
+        assert!(p.starts_over_in(2) && p.cameras.is_empty());
     }
 }
