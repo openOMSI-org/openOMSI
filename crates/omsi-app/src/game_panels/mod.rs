@@ -20,6 +20,7 @@ pub(crate) mod radio_panel;
 pub(crate) mod take_control;
 pub(crate) use dest_form::open as open_dest_form;
 pub(crate) use move_here::ask as ask_move;
+pub(crate) mod overlay_panel;
 #[cfg(test)]
 mod preview;
 pub(crate) mod quick_menu;
@@ -53,6 +54,7 @@ pub(crate) struct GamePanels {
     pub(crate) view: Option<view_editor::ViewEditor>,
     pub(crate) radio: Option<radio_panel::RadioPanel>,
     pub(crate) remote: Option<remote_panel::RemotePanel>,
+    pub(crate) overlay: bool,
     pub(crate) setvars: Option<setvar_editor::SetvarEditor>,
     /// Where the map camera's click asks to move the bus to.
     pub(crate) move_to: Option<glam::DVec3>,
@@ -79,6 +81,7 @@ impl GamePanels {
             || self.give.is_some()
             || self.remove.is_some()
             || self.remote.is_some()
+            || self.overlay
             || self.setvars.is_some()
     }
 
@@ -283,6 +286,7 @@ impl crate::App {
                 "remove" => remove_car::click(self, el),
                 "radio" => radio_panel::click(self, el),
                 "remote" => remote_panel::click(self, el),
+                "overlay" => overlay_panel::click(self, el),
                 "setvars" => setvar_editor::click(self, el),
                 _ => {}
             }
@@ -389,6 +393,13 @@ impl crate::App {
                     .remote
                     .as_ref()
                     .map(|r| r.panel(self, pal)),
+            ),
+            (
+                "overlay",
+                self.menus
+                    .game_panels
+                    .overlay
+                    .then(|| overlay_panel::panel(self, pal)),
             ),
             (
                 "setvars",
@@ -516,6 +527,7 @@ impl crate::App {
                 || gp.take.is_some()
                 || gp.remove.is_some()
                 || gp.remote.is_some()
+                || gp.overlay
                 || gp.setvars.is_some();
         };
         match (pr.kind, pr.element.as_deref()) {
@@ -599,6 +611,7 @@ impl crate::App {
             || gp.trip.take().is_some()
             || gp.radio.take().is_some()
             || gp.remote.take().is_some()
+            || std::mem::take(&mut gp.overlay)
             || gp.setvars.take().is_some()
         {
             return true;

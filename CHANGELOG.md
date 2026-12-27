@@ -13,6 +13,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   windscreen. *Settings → Camera → Two or three screens → Screens in the row*; angles, frames and distances
   are set as for three. The pause menu, the trip report and the questions of plugins now lie on the main
   screen with three screens too.
+- **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,
+  punctuality, accidents and driving score on your stream, with alerts for crashes, hard braking and
+  the end of a trip. *Options → Interface → Stream overlay → Set up my overlay* opens a page with a
+  preview where every figure, text and colour can be changed and every block dragged into place, in
+  landscape, framed or vertical (TikTok) format, and the steps for OBS, Streamlabs and TikTok LIVE
+  Studio.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.
@@ -630,6 +636,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
+  that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
+  box is now cut down to the bodywork for collisions, for the traffic and for your own bus.
 - **A file added while the game runs is found at once**: if the game was reading the same folder at that
   moment, it could keep the old list and miss the new file, such as a weather you had just saved, until
   the next change or start.

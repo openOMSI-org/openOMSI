@@ -45,6 +45,7 @@ impl VehicleInstance {
                 bb[3] = mid.x;
             }
         }
+        def.body_reach = self.ty.def.body_reach;
         // (the scripts stay those compiled: the program is not made again)
         def.scripts = self.ty.def.scripts.clone();
         self.retyped(|ty| ty.def = def);

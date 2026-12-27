@@ -688,6 +688,7 @@ openOMSI starts the first time.
 | Disable plugins (`disable_plugins`) | next game without Lua or OMSI plugins | on (new installs) |
 | WebSocket host 1–3 (`ws_host_1` to `ws_host_3`) | hosts a plugin may connect to, see [Plugins](PLUGINS.md) | not set |
 | Remote cockpit (`remote_cockpit`) | the cockpit on a phone or tablet of the same network; the address and the code are in the game menu | off |
+| Stream overlay (`stream_overlay`) | a page for OBS, Streamlabs or TikTok LIVE Studio with your line, next stop and score, see [Streaming](DRIVING.md#on-your-stream) | off |
 | Game interface size (`ui_scale`) | 50–200 % | 100 % |
 | Interface grows with the window (`ui_scale_window`) | above 1080 lines, up to twice | on |
 | Interface opacity (`ui_opacity`) | backgrounds only, texts stay solid; 20–100 % | 85 % |
@@ -803,6 +804,7 @@ menus.
 | `head_tracking_port` | opentrack's UDP port | 4242 |
 | `pause_quick_actions` | the quick menu's actions | `default` |
 | `remote_cockpit_port` | the remote cockpit's port | 8642 |
+| `stream_overlay_port` | the stream overlay's port | 8643 |
 | `version` | the file's version | |
 
 ## Updates
