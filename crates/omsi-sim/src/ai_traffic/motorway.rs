@@ -15,16 +15,27 @@ const ALIKE_KMH: f32 = 40.0;
 /// The time gap kept there, times the driver's own.
 pub const FAST_HEADWAY: f32 = 1.3;
 /// A car ahead slower than this share of the speed a driver would like is passed (in town
-/// only a much slower one, see `discretionary_wish`).
-pub const FAST_WORTH_PASSING: f32 = 0.9;
+/// only a much slower one, see `discretionary_wish`). At 0.9 the passing took so long that
+/// the overtaking lane filled up, and most cars came to the roundabout behind it in that lane.
+pub const FAST_WORTH_PASSING: f32 = 0.75;
 /// The share of a lane's random traffic that appears in it when it is one for overtaking.
 const OVERTAKING_SHARE: f32 = 0.35;
 /// How far along the road a lane beside must be seen to run on with it (m).
 const RUNS_ON: f32 = 200.0;
+/// ... unless the fast road is over less than this far on (m): before a roundabout each lane
+/// goes its own way, and none of them is an exit.
+const ROAD_ENDS: f32 = 100.0;
 /// How long before a joint a driver looks out for somebody joining (s), and how close in
 /// time the two must get there (s).
 const JOINERS_LOOK: f32 = 8.0;
 const JOINERS_CLOSE: f32 = 3.0;
+/// Back to its own side: the gap a car wants there to one ahead that is no slower (s, and m
+/// on top), and for how long it must not want to pass a slower one (s).
+const BACK_GAP: (f32, f32) = (1.5, 5.0);
+const BACK_FOR: f32 = 8.0;
+/// The least time between a change of lanes and one the other way there (in town
+/// `NO_SWING_BACK`, 340 m alone in the overtaking lane at 82 km/h).
+pub const FAST_SWING_BACK: f32 = 8.0;
 /// At most this many lanes are followed on from the end of a car's plan (a ring has no end).
 const FOLLOWED_ON: usize = 16;
 
@@ -100,21 +111,56 @@ impl TrafficSim {
     }
 
     /// Does `beside`, the lane next to car `i`'s on its own side, run on along the way the
-    /// car takes, as far as that is known? An exit leaves the road, or ends beside it.
+    /// car takes, as far as that is known? An exit leaves the road, or ends beside it; where the
+    /// road itself is over (a roundabout) either lane will do.
     pub(super) fn runs_on_beside(&self, st: &AiState, beside: usize) -> bool {
         let mut at = beside;
         let mut d = self.net.lanes[st.lane].length() - st.s;
-        for l in self.way_ahead(st) {
+        let mut way = self.way_ahead(st);
+        while let Some(l) = way.next() {
             if d > RUNS_ON {
                 break;
             }
             match keep_side(&self.net, l).filter(|n| self.net.lanes[at].next.contains(n)) {
                 Some(n) => at = n,
-                None => return false,
+                None => {
+                    let on = std::iter::once(l).chain(way).map(|l| &self.net.lanes[l]);
+                    let fast = on.take_while(|l| l.speed_limit_kmh >= FAST_KMH);
+                    return fast.map(|l| l.length()).sum::<f32>() < ROAD_ENDS;
+                }
             }
             d += self.net.lanes[l].length();
         }
         true
+    }
+
+    /// Is there room for car `i` in `side`, the lane it would go back to: nobody beside it or
+    /// close behind, and nobody ahead (on the pieces of road after it too) whom it would soon
+    /// pass again? It passes who drives slower than `slow` (m/s) from `look` m on; the others
+    /// need no more than the usual gap.
+    pub(super) fn room_to_go_back(
+        &self,
+        i: usize,
+        (side, s): (usize, f32),
+        (slow, look): (f32, f32),
+        by_lane: &ByLane,
+    ) -> bool {
+        let st = &self.cars[i].state;
+        let gap = st.speed * BACK_GAP.0 + BACK_GAP.1;
+        // (nor does it pass one that drives off faster than itself, `discretionary_wish`)
+        let slow = slow.min(st.speed + 1.0);
+        if !self.lane_clear(i, side, s, 20.0, gap.min(30.0), by_lane) {
+            return false;
+        }
+        let way: Vec<usize> = self
+            .way_ahead(st)
+            .map_while(|l| keep_side(&self.net, l))
+            .collect();
+        let far = look + BACK_FOR * st.speed;
+        self.obstacle_from(i, side, s, Some(&way), far, by_lane)
+            .is_none_or(|(d, v, _)| {
+                d - st.front > gap && (v >= slow || d > look + BACK_FOR * (st.speed - v))
+            })
     }
 
     /// Is somebody about to join the lane of car `i` close to it: on a lane that runs into
@@ -235,24 +281,55 @@ mod tests {
         assert!(t.net.lanes[0].density > 0.0);
     }
 
-    #[test]
-    fn a_car_goes_back_to_its_side_on_short_pieces() {
-        let f = Fixture::new();
-        let piece = |i: usize| i as f64 * 25.0;
-        let mut lanes: Vec<_> = (0..60)
-            .flat_map(|i| [-3.5, 0.0].map(|x| street(x, piece(i), 0.0, 25.0)))
+    /// Two lanes north at 100 km/h in `n` pieces of 25 m: 0 left and 1 right, then 2 and 3, ...
+    fn short_pieces(n: usize) -> Network {
+        let mut lanes: Vec<_> = (0..n)
+            .flat_map(|i| [-3.5, 0.0].map(|x| street(x, i as f64 * 25.0, 0.0, 25.0)))
             .collect();
         for l in &mut lanes {
             l.speed_limit_kmh = 100.0;
         }
-        let beside: Vec<(usize, usize)> = (0..60).map(|i| (2 * i, 2 * i + 1)).collect();
-        let mut t = traffic(&f, net_of(lanes, &beside));
+        let beside: Vec<(usize, usize)> = (0..n).map(|i| (2 * i, 2 * i + 1)).collect();
+        net_of(lanes, &beside)
+    }
+
+    #[test]
+    fn a_car_goes_back_to_its_side_on_short_pieces() {
+        let f = Fixture::new();
+        let mut t = traffic(&f, short_pieces(60));
         let me = add_car(&mut t, &f, 0, 5.0, 0x31, Some(27.0));
         for _ in 0..300 {
             t.tick(0.05, None);
         }
         let c = t.cars.iter().find(|c| c.id == me).unwrap();
         assert_eq!(c.state.lane % 2, 1, "in the outer lane");
+    }
+
+    /// A car in the overtaking lane of a road of 25 m pieces, beside a gap of 115 m in the outer
+    /// lane: it goes back between two that drive about as fast, not behind a slower one.
+    #[test]
+    fn a_car_goes_back_into_a_gap_but_not_behind_a_slower_one() {
+        let f = Fixture::new();
+        for (ahead_kmh, back) in [(80.0, true), (50.0, false)] {
+            let mut t = traffic(&f, short_pieces(100));
+            // (the pieces' outer lanes are the odd ones)
+            let me = add_car(&mut t, &f, 16, 10.0, 0x31, Some(23.0));
+            let ahead = add_car(&mut t, &f, 23, 10.0, 0x32, Some(ahead_kmh / 3.6));
+            let behind = add_car(&mut t, &f, 13, 20.0, 0x33, Some(22.0));
+            for c in &mut t.cars {
+                c.state.change_cooldown = 0.0;
+                c.state.max_speed_kmh = if c.id == ahead { ahead_kmh } else { 82.0 };
+                c.state.speed = c.state.max_speed_kmh / 3.6;
+            }
+            let mut over = false;
+            for _ in 0..140 {
+                t.tick(0.05, None);
+                let c = t.cars.iter().find(|c| c.id == me).unwrap();
+                over |= c.state.lane % 2 == 1;
+            }
+            assert_eq!(over, back, "behind one at {ahead_kmh} km/h");
+            assert!(t.cars.iter().any(|c| c.id == behind));
+        }
     }
 
     #[test]
@@ -265,6 +342,29 @@ mod tests {
             t.tick(0.05, None);
             let c = t.cars.iter().find(|c| c.id == me).unwrap();
             assert_eq!(t.runs_on_beside(&c.state, 1), !exit, "from {s} m");
+        }
+    }
+
+    #[test]
+    fn before_a_roundabout_either_lane_will_do() {
+        let f = Fixture::new();
+        // the lanes part after 200 m, and the road goes on for `on` m before it is a slow one
+        for (on, runs_on) in [(30.0, true), (300.0, false)] {
+            let mut lanes = vec![
+                street(-3.5, 0.0, 0.0, 200.0),
+                street(0.0, 0.0, 0.0, 200.0),
+                street(-3.5, 200.0, 0.0, on),
+                street(0.0, 200.0, 15.0, 60.0),
+                street(-3.5, 200.0 + on, 0.0, 60.0),
+            ];
+            for l in &mut lanes[..3] {
+                l.speed_limit_kmh = 100.0;
+            }
+            let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
+            let me = add_car(&mut t, &f, 0, 100.0, 0x31, Some(20.0));
+            t.tick(0.05, None);
+            let c = t.cars.iter().find(|c| c.id == me).unwrap();
+            assert_eq!(t.runs_on_beside(&c.state, 1), runs_on, "{on} m on");
         }
     }
 

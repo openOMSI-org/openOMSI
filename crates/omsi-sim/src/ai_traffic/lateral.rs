@@ -679,11 +679,16 @@ impl TrafficSim {
     /// A lane change of the driver's own choosing: past a slow car ahead into a free lane on
     /// the overtaking side, else back to the lane on its own side of the road when that is
     /// free and stays open. The wish has to hold for `WISH_HOLD`, a change back is not made
-    /// within `NO_SWING_BACK` of the last, and a lane that closes ahead to the car is not
-    /// moved into. True when a change has begun.
+    /// within `NO_SWING_BACK` of the last (`FAST_SWING_BACK` on a fast road), and a lane that
+    /// closes ahead to the car is not moved into. True when a change has begun.
     fn discretionary_change(&mut self, i: usize, ts: &TickScene) -> bool {
         let want = self.discretionary_wish(i, &ts.by_lane);
         let now = self.time;
+        let wait = if on_fast_road(&self.net, self.cars[i].state.lane) {
+            FAST_SWING_BACK
+        } else {
+            NO_SWING_BACK
+        };
         let car = &mut self.cars[i];
         let Some((to, dir, overtake)) = want else {
             car.sideways.wish = None;
@@ -692,7 +697,7 @@ impl TrafficSim {
         let swing_back = car
             .sideways
             .last
-            .is_some_and(|(d, t)| d != dir && now - t < NO_SWING_BACK);
+            .is_some_and(|(d, t)| d != dir && now - t < wait);
         if swing_back {
             // not indicating yet, so the hold starts once it may (else the change came
             // `SIGNAL_BEFORE_CHANGE` after the indicator instead of `WISH_HOLD` more)
@@ -815,11 +820,14 @@ impl TrafficSim {
             return None;
         }
         let s_side = self.net.beside_s(st.lane, side, st.s);
-        let ahead = if fast { look.max(70.0) } else { 70.0 };
-        (self.lane_clear(i, side, s_side, 30.0, ahead, by_lane)
-            // (a fast road is known to run on: `runs_on_beside`)
-            && (fast || self.net.lanes[side].length() - s_side > 40.0)
-            && self.open_run(st, side, s_side, CLOSING_LOOK) >= CLOSING_LOOK)
+        // (a fast road is known to run on: `runs_on_beside`)
+        let room = if fast {
+            self.room_to_go_back(i, (side, s_side), (limit * worth, look), by_lane)
+        } else {
+            self.lane_clear(i, side, s_side, 30.0, 70.0, by_lane)
+                && self.net.lanes[side].length() - s_side > 40.0
+        };
+        (room && self.open_run(st, side, s_side, CLOSING_LOOK) >= CLOSING_LOOK)
             .then_some((side, keep_dir, false))
     }
 
