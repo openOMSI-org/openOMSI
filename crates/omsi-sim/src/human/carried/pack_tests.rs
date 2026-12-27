@@ -80,3 +80,29 @@ fn the_games_packs_come_without_their_straps() {
         );
     }
 }
+
+/// Looking at one slice of the trunk finds what looking at all of it does.
+#[test]
+fn a_slice_of_the_trunk_misses_nothing() {
+    let ty = figure(0.13);
+    let sliced = Trunk::of(&ty);
+    let all: Vec<u32> = (0..sliced.tris.len() as u32).collect();
+    let whole = Trunk {
+        tris: sliced.tris.clone(),
+        slices: SLICES.map(|n| vec![all.clone(); n]),
+    };
+    let mut hits = 0;
+    for k in 0..200 {
+        let a = k as f32 * 0.37;
+        let z = ty.rig.hip[1].z + (k % 40) as f32 * 0.013;
+        let from = Vec3::new((k % 9) as f32 * 0.02 - 0.08, ty.rig.waist.y, z);
+        for way in [
+            Vec3::new(a.sin(), a.cos(), 0.0),
+            Vec3::new(0.0, a.cos(), a.sin()),
+        ] {
+            assert_eq!(sliced.out(from, way), whole.out(from, way), "{from} {way}");
+            hits += whole.out(from, way).is_some() as usize;
+        }
+    }
+    assert!(hits > 200, "{hits}");
+}

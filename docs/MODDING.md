@@ -1041,7 +1041,7 @@ To add one, in three steps:
    it is held on the lap, and the game draws straps over the shoulders while it is worn.
    In glTF coordinates (y up) the piece faces -z; the game reads that as
    x right, y forward, z up. Keep it light - the game's own are
-   600 to 8500 triangles, textures at most 512 px, embedded or beside the file.
+   600 to 8700 triangles, textures at most 512 px, embedded or beside the file.
 2. Name it `<piece>__<variant>.glb` - the piece's name, two underscores, then
    any variant name: `wheelchair__esportiva.glb`, `pram__gemeo.glb`,
    `backpack__couro.glb`. The pieces are `handbag`, `shoppingbag`, `briefcase`,

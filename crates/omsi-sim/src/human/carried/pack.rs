@@ -36,7 +36,20 @@ pub struct Fit {
 pub type Fits = HashMap<usize, Fit>;
 
 /// The skin or the clothes of the trunk, without the head and its hair, the arms or the legs.
-struct Trunk(Vec<[Vec3; 3]>);
+struct Trunk {
+    tris: Vec<[Vec3; 3]>,
+    /// The triangles in each slice across x, and across z.
+    slices: [Vec<Vec<u32>>; 2],
+}
+
+/// The slices of a trunk: how thick each is, and where the first one starts (m).
+const SLICE: f32 = 0.02;
+const FIRST: [f32; 2] = [-0.6, 0.0];
+const SLICES: [usize; 2] = [60, 110];
+
+fn slice(axis: usize, at: f32) -> usize {
+    (((at - FIRST[axis]) / SLICE).max(0.0) as usize).min(SLICES[axis] - 1)
+}
 
 impl Trunk {
     fn of(ty: &HumanType) -> Trunk {
@@ -58,10 +71,25 @@ impl Trunk {
                     .map(|t| [t[0], t[1], t[2]].map(|i| m.data.positions[i as usize])),
             );
         }
-        Trunk(out)
+        Trunk::new(out)
     }
 
-    /// How far from `from` the outermost of it is along `way` (m).
+    fn new(tris: Vec<[Vec3; 3]>) -> Trunk {
+        let mut slices = SLICES.map(|n| vec![Vec::new(); n]);
+        for (i, t) in tris.iter().enumerate() {
+            let (low, high) = (t[0].min(t[1]).min(t[2]), t[0].max(t[1]).max(t[2]));
+            for (axis, low, high) in [(0, low.x, high.x), (1, low.z, high.z)] {
+                // (a little wider: a ray may pass just beside an edge)
+                for s in &mut slices[axis][slice(axis, low - 1e-3)..=slice(axis, high + 1e-3)] {
+                    s.push(i as u32);
+                }
+            }
+        }
+        Trunk { tris, slices }
+    }
+
+    /// How far from `from` the outermost of it is along `way` (m), which keeps
+    /// its x or its z.
     fn out(&self, from: Vec3, way: Vec3) -> Option<f32> {
         let hit = |t: &[Vec3; 3]| {
             let (a, b) = (t[1] - t[0], t[2] - t[0]);
@@ -77,7 +105,13 @@ impl Trunk {
             let d = b.dot(q) / det;
             (u >= -1e-4 && v >= -1e-4 && u + v <= 1.0001 && (0.0..0.4).contains(&d)).then_some(d)
         };
-        self.0.iter().filter_map(hit).max_by(f32::total_cmp)
+        debug_assert!(way.x == 0.0 || way.z == 0.0);
+        let near = match way.z == 0.0 {
+            true => &self.slices[1][slice(1, from.z)],
+            false => &self.slices[0][slice(0, from.x)],
+        };
+        let near = near.iter().map(|&i| &self.tris[i as usize]);
+        near.filter_map(hit).max_by(f32::total_cmp)
     }
 }
 
