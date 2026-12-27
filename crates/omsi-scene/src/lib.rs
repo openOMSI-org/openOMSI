@@ -61,7 +61,7 @@ pub mod complexity;
 mod cut_terrain;
 mod far_textures;
 mod lightmaps;
-mod mirror_glass;
+pub mod mirror_glass;
 mod open;
 mod parked_share;
 mod place;

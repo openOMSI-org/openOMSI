@@ -27,9 +27,31 @@ pub struct PluginLight {
     pub frame: LightFrame,
 }
 
+/// A camera whose picture a texture shows (`omsi.texture.camera`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PluginCamera {
+    pub frame: LightFrame,
+    /// With the bus's frame: 0 the bus, 1, 2, ... the sections behind it.
+    pub section: usize,
+    pub pos: [f64; 3],
+    /// Degrees: yaw clockwise from north (the bus's front), pitch up.
+    pub yaw: f32,
+    pub pitch: f32,
+    pub fov: f32,
+    /// Pictures a second; 0 keeps the last one.
+    pub rate: f32,
+    /// The least light in the picture, 0 to 1.
+    pub light: f32,
+}
+
 /// Where a texture's picture comes from.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TextureSource {
+    Camera {
+        width: u32,
+        height: u32,
+        camera: PluginCamera,
+    },
     /// A picture file (png, jpg, bmp, tga, dds) the game reads.
     File(PathBuf),
     /// RGBA8 pixels, row by row from the top.
@@ -45,6 +67,9 @@ pub const MAX_TEXTURES: usize = 256;
 /// At most this many pixels in all of a plugin's own textures (64 MB of RGBA).
 pub const MAX_PLUGIN_PIXELS: usize = 16 << 20;
 pub const MAX_SIDE: u32 = 4096;
+/// Each camera draws the scene once more.
+pub const MAX_CAMERAS: usize = 2;
+pub const MAX_CAMERA_SIDE: u32 = 1024;
 
 /// Every plugin's lights and textures.
 #[derive(Debug, Default)]
@@ -59,7 +84,8 @@ pub struct Visuals {
 fn pixels_of(s: &TextureSource) -> usize {
     match s {
         TextureSource::File(_) => 0,
-        TextureSource::Pixels { width, height, .. } => (*width as usize) * (*height as usize),
+        TextureSource::Pixels { width, height, .. }
+        | TextureSource::Camera { width, height, .. } => (*width as usize) * (*height as usize),
     }
 }
 
@@ -82,6 +108,34 @@ impl Visuals {
     /// Makes texture `id` of `owner`, or gives it another picture; false past the limits.
     pub fn set_texture(&mut self, owner: u64, id: &str, s: TextureSource) -> bool {
         let key = (owner, id.to_string());
+        if let TextureSource::Camera {
+            width,
+            height,
+            camera,
+        } = &s
+        {
+            // (a camera that moves keeps its texture)
+            if let Some((
+                TextureSource::Camera {
+                    width: w,
+                    height: h,
+                    camera: now,
+                },
+                _,
+            )) = self.textures.get_mut(&key)
+                && (*w, *h) == (*width, *height)
+            {
+                *now = *camera;
+                return true;
+            }
+            let others = self
+                .cameras()
+                .filter(|(k, _)| k.0 == owner && **k != key)
+                .count();
+            if others >= MAX_CAMERAS {
+                return false;
+            }
+        }
         let old = self
             .textures
             .get(&key)
@@ -111,6 +165,14 @@ impl Visuals {
         }
         self.changed.insert(key);
         true
+    }
+
+    /// The textures that show a camera's picture.
+    pub fn cameras(&self) -> impl Iterator<Item = (&(u64, String), &PluginCamera)> {
+        self.textures.iter().filter_map(|(k, (s, _))| match s {
+            TextureSource::Camera { camera, .. } => Some((k, camera)),
+            _ => None,
+        })
     }
 
     pub fn has_texture(&self, owner: u64, id: &str) -> bool {

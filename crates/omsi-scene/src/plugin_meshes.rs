@@ -3,7 +3,7 @@
 //! vertices rewritten when the shape keeps its triangles); one tied to the bus follows the
 //! bus's drawn pose.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use glam::{DVec3, Mat4, Quat, Vec2, Vec3};
 use omsi_render::{AlphaMode, MaterialId, MeshId, PointLight, Renderer, Scene, TextureId};
@@ -24,6 +24,8 @@ pub struct Mesh {
     pub two_sided: bool,
     /// The key of one of its plugin's textures (`omsi.texture`).
     pub texture: Option<MeshKey>,
+    /// Shown in its own colours whatever the light round it.
+    pub glow: bool,
 }
 
 /// A plugin's light (`omsi.light`) as the scene lights it.
@@ -44,6 +46,8 @@ pub struct Light {
 pub enum Picture {
     File(std::path::PathBuf),
     Pixels(omsi_texture::Image),
+    /// What a camera sees, drawn into it by the game: its width and height.
+    Camera(u32, u32),
 }
 
 /// The plugins' lights into this frame's lights (after the game's own were collected).
@@ -108,6 +112,8 @@ pub struct PluginMeshes {
     /// Hidden instances of meshes taken away, for the next ones made.
     idle: Vec<usize>,
     textures: HashMap<MeshKey, TextureId>,
+    /// The textures that are a camera's picture, which covers what is behind it.
+    cameras: HashSet<TextureId>,
 }
 
 fn rotation(r: [f32; 3]) -> Mat4 {
@@ -140,6 +146,29 @@ fn data(m: &Mesh) -> omsi_geometry::MeshData {
         omsi_geometry::compute_normals(&mut d);
     }
     d
+}
+
+fn material(
+    textures: &HashMap<MeshKey, TextureId>,
+    cameras: &HashSet<TextureId>,
+    m: &Mesh,
+    r: &Renderer,
+    scene: &mut Scene,
+) -> MaterialId {
+    let tex = m.texture.as_ref().and_then(|t| textures.get(t)).copied();
+    let seen_through = tex.is_some_and(|t| !cameras.contains(&t));
+    let alpha = if m.color[3] < 1.0 || seen_through {
+        AlphaMode::Blend
+    } else {
+        AlphaMode::Opaque
+    };
+    r.add_material(scene, tex, alpha, m.color, m.glow)
+}
+
+/// A button on a plugin's device in the cab is drawn as long as the bus is, however small.
+fn judged_with_the_bus(on_bus: bool, instance: usize, r: &Renderer, scene: &mut Scene) {
+    let radius = if on_bus { 8.0 } else { 0.0 };
+    r.set_object_culling(scene, instance, radius, 1.0, false);
 }
 
 impl PluginMeshes {
@@ -205,8 +234,21 @@ impl PluginMeshes {
         }
         let mut touched = Vec::new();
         for (key, pic) in changes(all) {
+            if let Some(t) = self.textures.get(&key) {
+                self.cameras.remove(t);
+            }
             let img = match pic {
                 None => None,
+                Some(Picture::Camera(w, h)) => {
+                    if let Some(old) = self.textures.remove(&key) {
+                        r.free_texture(scene, old);
+                    }
+                    let t = r.add_render_texture(scene, w, h);
+                    self.cameras.insert(t);
+                    self.textures.insert(key.clone(), t);
+                    touched.push(key);
+                    continue;
+                }
                 Some(Picture::Pixels(i)) => Some(i),
                 Some(Picture::File(p)) => match omsi_texture::decode_file(&p) {
                     Ok(i) => Some(i),
@@ -248,36 +290,24 @@ impl PluginMeshes {
             .collect();
         for k in again {
             if let Some(d) = self.drawn.get_mut(&k) {
-                let tex = d
-                    .drawn
-                    .texture
-                    .as_ref()
-                    .and_then(|t| self.textures.get(t))
-                    .copied();
-                let alpha = if d.drawn.color[3] < 1.0 || tex.is_some() {
-                    AlphaMode::Blend
-                } else {
-                    AlphaMode::Opaque
-                };
                 r.free_material(scene, d.material);
-                d.material = r.add_material(scene, tex, alpha, d.drawn.color, false);
+                d.material = material(&self.textures, &self.cameras, &d.drawn, r, scene);
                 r.set_material(scene, d.instance, 0, d.material);
             }
         }
     }
 
     fn material(&self, m: &Mesh, r: &Renderer, scene: &mut Scene) -> MaterialId {
-        let tex = m
-            .texture
-            .as_ref()
-            .and_then(|t| self.textures.get(t))
-            .copied();
-        let alpha = if m.color[3] < 1.0 || tex.is_some() {
-            AlphaMode::Blend
-        } else {
-            AlphaMode::Opaque
-        };
-        r.add_material(scene, tex, alpha, m.color, false)
+        material(&self.textures, &self.cameras, m, r, scene)
+    }
+
+    /// The texture a plugin's camera is drawn into.
+    pub fn camera_picture(&self, key: &MeshKey, scene: &Scene) -> Option<TextureId> {
+        let t = self
+            .textures
+            .get(key)
+            .filter(|_| self.scene == scene.serial)?;
+        self.cameras.contains(t).then_some(*t)
     }
 
     fn make(&mut self, key: MeshKey, m: Mesh, r: &Renderer, scene: &mut Scene) {
@@ -311,10 +341,16 @@ impl PluginMeshes {
                     d.mesh = r.add_mesh(scene, &geometry);
                     r.set_instance_mesh(scene, d.instance, d.mesh);
                 }
-                if d.drawn.color != m.color || d.drawn.texture != m.texture {
+                if d.drawn.color != m.color
+                    || d.drawn.texture != m.texture
+                    || d.drawn.glow != m.glow
+                {
                     r.free_material(scene, d.material);
                     d.material = self.material(&m, r, scene);
                     r.set_material(scene, d.instance, 0, d.material);
+                }
+                if d.drawn.on_bus != m.on_bus {
+                    judged_with_the_bus(m.on_bus, d.instance, r, scene);
                 }
                 r.set_transform(scene, d.instance, origin, local);
                 r.set_params(scene, d.instance, &[], true, &[]);
@@ -334,6 +370,7 @@ impl PluginMeshes {
                     }
                     None => r.add_instance(scene, mesh, origin, local, vec![material]),
                 };
+                judged_with_the_bus(m.on_bus, instance, r, scene);
                 self.drawn.insert(
                     key,
                     Drawn {
@@ -365,6 +402,7 @@ mod tests {
             rotation: [0.0; 3],
             two_sided: true,
             texture: None,
+            glow: false,
         };
         let d = data(&m);
         assert_eq!(d.normals.len(), 3);

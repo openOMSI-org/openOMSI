@@ -919,6 +919,18 @@ impl App {
             }
         }
         self.gfx.mirror_panel_cams = panel_cams;
+        if let Some(hub) = self.integrations.plugins.as_ref().map(|p| &p.hub) {
+            let bus = self.player.as_ref().map(|p| &p.vehicle);
+            let cameras = &mut self.gfx.plugin_drawn.cameras;
+            cameras.draw(
+                &hub.visuals.borrow(),
+                &self.gfx.plugin_meshes,
+                bus,
+                lighting,
+                r,
+                scene,
+            );
+        }
         self.perf.profile.add(
             crate::profile_keys::ProfKey::Mirrors,
             __t.elapsed().as_secs_f64(),
