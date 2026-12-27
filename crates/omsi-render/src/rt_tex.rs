@@ -45,65 +45,100 @@ struct UvJob {
     job: [u32; 4],
 }
 
-/// Packed free-list allocator for atlas tile slots with LRU eviction.
+/// Sentinel for a texture without an assigned atlas tile slot.
+const NO_SLOT: u32 = u32::MAX;
+
+/// Packed free-list allocator for atlas tile slots with LRU eviction, backed by a dense table
+/// indexed by texture ID so per-frame touches and eviction sweeps never hash.
 struct TileSlots {
-    /// Texture id -> (tile slot, last frame used).
-    tiles: hashbrown::HashMap<usize, (u32, u64)>,
+    /// Dense table indexed by `tex_id`: `(tile slot or NO_SLOT, last frame used as u32)`.
+    slots: Vec<(u32, u32)>,
+    /// Compact list of `tex_id`s currently holding a tile slot, for fast LRU sweeps.
+    active: Vec<usize>,
     top: u32,
-    free: Vec<u32>,
+    /// Recycled `(slot, previous_owner_tex_id)` pairs; `tex_avg` of `previous_owner` is only
+    /// cleared when the slot is actually reassigned to a different texture.
+    free: Vec<(u32, usize)>,
 }
 
 impl TileSlots {
     fn new() -> Self {
         Self {
-            tiles: hashbrown::HashMap::new(),
+            slots: Vec::new(),
+            active: Vec::new(),
             top: 0,
             free: Vec::new(),
         }
     }
 
+    #[inline]
     fn touch(&mut self, t: usize, frame: u64) {
-        if let Some((_, used)) = self.tiles.get_mut(&t) {
-            *used = frame;
+        if let Some(entry) = self.slots.get_mut(t) {
+            if entry.0 != NO_SLOT {
+                entry.1 = frame as u32;
+            }
         }
     }
 
-    fn alloc(&mut self, wanted: &[usize], frame: u64, max_tiles: usize) -> Vec<Option<u32>> {
-        let mut slots = Vec::with_capacity(wanted.len());
+    /// Allocate or reuse packed atlas tile slots for `wanted` textures.
+    /// Returns `(assigned_slots, reassigned_prev_owners)` where `reassigned_prev_owners` lists
+    /// previously evicted texture IDs whose freed tile slot was just overwritten by another
+    /// texture (so their `tex_avg.tile` entry can be cleared cleanly).
+    fn alloc(
+        &mut self,
+        wanted: &[usize],
+        frame: u64,
+        max_tiles: usize,
+    ) -> (Vec<Option<u32>>, Vec<usize>) {
+        let f32_frame = frame as u32;
+        let mut out = Vec::with_capacity(wanted.len());
+        let mut reassigned = Vec::new();
         for &t in wanted {
-            if let Some(&mut (slot, ref mut used)) = self.tiles.get_mut(&t) {
-                *used = frame;
-                slots.push(Some(slot));
+            if t < self.slots.len() && self.slots[t].0 != NO_SLOT {
+                self.slots[t].1 = f32_frame;
+                out.push(Some(self.slots[t].0));
                 continue;
             }
-            let slot = self.free.pop().or_else(|| {
-                if (self.top as usize) < max_tiles {
-                    let s = self.top;
-                    self.top += 1;
-                    Some(s)
-                } else {
-                    None
+            let slot = if let Some((s, prev_owner)) = self.free.pop() {
+                if prev_owner != t {
+                    reassigned.push(prev_owner);
                 }
-            });
+                Some(s)
+            } else if (self.top as usize) < max_tiles {
+                let s = self.top;
+                self.top += 1;
+                Some(s)
+            } else {
+                None
+            };
             if let Some(s) = slot {
-                self.tiles.insert(t, (s, frame));
+                if t >= self.slots.len() {
+                    self.slots.resize(t + 1, (NO_SLOT, 0));
+                }
+                self.slots[t] = (s, f32_frame);
+                self.active.push(t);
             }
-            slots.push(slot);
+            out.push(slot);
         }
-        slots
+        (out, reassigned)
     }
 
     fn retain(&mut self, frame: u64) -> Vec<usize> {
+        let now = frame as u32;
         let mut evicted = Vec::new();
-        let free = &mut self.free;
-        self.tiles.retain(|&tex, &mut (slot, used)| {
-            let keep = frame.saturating_sub(used) < 1200;
-            if !keep {
-                free.push(slot);
+        let mut i = 0;
+        while i < self.active.len() {
+            let tex = self.active[i];
+            let (slot, used) = self.slots[tex];
+            if now.wrapping_sub(used) < 1200 {
+                i += 1;
+            } else {
+                self.slots[tex] = (NO_SLOT, 0);
+                self.free.push((slot, tex));
                 evicted.push(tex);
+                self.active.swap_remove(i);
             }
-            keep
-        });
+        }
         evicted
     }
 }
@@ -120,7 +155,9 @@ pub(super) struct TexStore {
     uv_cap: u64,
     uv_top: u64,
     uv_free: Vec<(u64, u64)>,
-    meshes: hashbrown::HashMap<MeshId, MeshUv>,
+    /// Dense table indexed by `MeshId` so `gather` looks up mesh UVs in O(1) without hashing.
+    meshes: Vec<Option<MeshUv>>,
+    active_meshes: Vec<MeshId>,
     tile_slots: TileSlots,
     jobs: Vec<UvJob>,
     /// Uniforms read with dynamic offsets: the copies' jobs and the texture means' tiles.
@@ -246,7 +283,8 @@ impl TexStore {
             uv_cap,
             uv_top: 0,
             uv_free: Vec::new(),
-            meshes: hashbrown::HashMap::new(),
+            meshes: Vec::new(),
+            active_meshes: Vec::new(),
             tile_slots: TileSlots::new(),
             jobs: Vec::new(),
             job_buf: uniforms("rt texture coordinates jobs", UV_BUDGET),
@@ -283,13 +321,15 @@ impl TexStore {
         m: &GpuMesh,
         frame: u64,
     ) -> Option<u32> {
-        if let Some(e) = self.meshes.get_mut(&id) {
-            if e.generation == m.generation {
-                e.used = frame;
-                return Some(e.at as u32);
+        if let Some(slot) = self.meshes.get_mut(id) {
+            if let Some(e) = slot.as_mut() {
+                if e.generation == m.generation {
+                    e.used = frame;
+                    return Some(e.at as u32);
+                }
+                let old = slot.take().expect("there");
+                page_give(&mut self.uv_free, &mut self.uv_top, old.at, old.tris);
             }
-            let e = self.meshes.remove(&id).expect("there");
-            page_give(&mut self.uv_free, &mut self.uv_top, e.at, e.tris);
         }
         let tris = m.index_bytes / 12;
         let limits = device.limits();
@@ -320,15 +360,18 @@ impl TexStore {
             page_give(&mut self.uv_free, &mut self.uv_top, at, tris);
             return None;
         }
-        self.meshes.insert(
-            id,
-            MeshUv {
-                generation: m.generation,
-                at,
-                tris,
-                used: frame,
-            },
-        );
+        if id >= self.meshes.len() {
+            self.meshes.resize_with(id + 1, || None);
+        }
+        if self.meshes[id].is_none() {
+            self.active_meshes.push(id);
+        }
+        self.meshes[id] = Some(MeshUv {
+            generation: m.generation,
+            at,
+            tris,
+            used: frame,
+        });
         self.jobs.push(UvJob {
             vb: m.vertex_buf.clone(),
             ib: m.index_buf.clone(),
@@ -343,27 +386,39 @@ impl TexStore {
     }
 
     /// Mark a texture's tile slot as used on this frame so LRU eviction keeps it alive.
+    #[inline]
     pub(super) fn touch_tile(&mut self, t: usize, frame: u64) {
         self.tile_slots.touch(t, frame);
     }
 
-    /// Allocate or reuse packed atlas tile slots for `wanted` textures.
-    pub(super) fn alloc_tiles(&mut self, wanted: &[usize], frame: u64) -> Vec<Option<u32>> {
+    /// Allocate or reuse packed atlas tile slots for `wanted` textures, also returning any
+    /// previously evicted texture IDs whose recycled slot was just reassigned to a new texture.
+    pub(super) fn alloc_tiles(
+        &mut self,
+        wanted: &[usize],
+        frame: u64,
+    ) -> (Vec<Option<u32>>, Vec<usize>) {
         self.tile_slots.alloc(wanted, frame, MAX_TILES)
     }
 
     /// Let the coordinates and atlas tile slots of meshes/textures not traced for a while go,
-    /// returning the texture IDs whose atlas tiles were evicted so their `tex_avg.tile` can be
-    /// cleared and re-tiled if needed again.
+    /// returning the texture IDs whose atlas tiles were evicted so their `tex_gen` can be reset.
     pub(super) fn retain(&mut self, frame: u64) -> Vec<usize> {
-        let (free, top) = (&mut self.uv_free, &mut self.uv_top);
-        self.meshes.retain(|_, e| {
-            let keep = frame - e.used < 1200;
-            if !keep {
-                page_give(free, top, e.at, e.tris);
+        let mut i = 0;
+        while i < self.active_meshes.len() {
+            let id = self.active_meshes[i];
+            match self.meshes[id].as_ref() {
+                Some(e) if frame.saturating_sub(e.used) < 1200 => i += 1,
+                Some(_) => {
+                    let e = self.meshes[id].take().expect("there");
+                    page_give(&mut self.uv_free, &mut self.uv_top, e.at, e.tris);
+                    self.active_meshes.swap_remove(i);
+                }
+                None => {
+                    self.active_meshes.swap_remove(i);
+                }
             }
-            keep
-        });
+        }
         self.tile_slots.retain(frame)
     }
 
@@ -533,23 +588,27 @@ mod tests {
     fn tile_slots_pack_sparse_ids_evict_lru_and_fallback_when_full() {
         let mut slots = TileSlots::new();
         // Sparse texture IDs far past MAX_TILES pack tightly into slots 0..3.
-        assert_eq!(
-            slots.alloc(&[20_000, 50_000, 99_999], 10, 3),
-            vec![Some(0), Some(1), Some(2)]
-        );
+        let (assigned, reassigned) = slots.alloc(&[20_000, 50_000, 99_999], 10, 3);
+        assert_eq!(assigned, vec![Some(0), Some(1), Some(2)]);
+        assert!(reassigned.is_empty());
         // Existing ID returns its slot; a 4th texture past cap falls back to None (mean color).
-        assert_eq!(slots.alloc(&[50_000, 100_000], 20, 3), vec![Some(1), None]);
+        let (assigned, reassigned) = slots.alloc(&[50_000, 100_000], 20, 3);
+        assert_eq!(assigned, vec![Some(1), None]);
+        assert!(reassigned.is_empty());
         // Touch texture 20_000 later so only 50_000 and 99_999 expire at frame 1220.
         slots.touch(20_000, 500);
         let mut evicted = slots.retain(1220);
         evicted.sort_unstable();
         assert_eq!(evicted, vec![50_000, 99_999]);
-        // Freed slots are recycled for new textures while active 20_000 keeps slot 0.
-        let reused = slots.alloc(&[20_000, 100_000, 100_001, 100_002], 1221, 3);
+        // Freed slots are recycled for new textures while active 20_000 keeps slot 0, and
+        // both overwritten previous owners are reported so their `tex_avg.tile` gets cleared.
+        let (reused, mut reassigned) = slots.alloc(&[20_000, 100_000, 100_001, 100_002], 1221, 3);
         assert_eq!(reused[0], Some(0));
         assert!(matches!(reused[1], Some(1) | Some(2)));
         assert!(matches!(reused[2], Some(1) | Some(2)));
         assert_ne!(reused[1], reused[2]);
         assert_eq!(reused[3], None);
+        reassigned.sort_unstable();
+        assert_eq!(reassigned, vec![50_000, 99_999]);
     }
 }

@@ -2,19 +2,21 @@
 
 use super::*;
 
-/// Bitset of mesh range indices: stack-only `u64` for up to 64 ranges, heap-backed for larger
-/// meshes so complex mod buses and stations with > 64 sub-meshes are never silently truncated.
+/// Bitset of mesh range indices: stack-only `u64` for up to 64 ranges, compact heap slice for
+/// larger meshes so complex mod buses and stations with > 64 sub-meshes are never truncated.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub(super) enum RangeBits {
     Small(u64),
-    Large(Vec<u64>),
+    Large(Box<[u64]>),
 }
 
 impl RangeBits {
+    #[inline]
     pub(super) fn empty() -> Self {
         Self::Small(0)
     }
 
+    #[inline]
     pub(super) fn is_empty(&self) -> bool {
         match self {
             Self::Small(b) => *b == 0,
@@ -22,6 +24,7 @@ impl RangeBits {
         }
     }
 
+    #[inline]
     pub(super) fn set(&mut self, ri: usize) {
         if ri < 64 {
             match self {
@@ -32,26 +35,29 @@ impl RangeBits {
         }
         let word = ri / 64;
         let bit = 1u64 << (ri % 64);
-        let v = match self {
+        match self {
             Self::Small(b) => {
                 let mut v = vec![0u64; word + 1];
                 v[0] = *b;
-                *self = Self::Large(v);
-                match self {
-                    Self::Large(v) => v,
-                    _ => unreachable!(),
-                }
+                v[word] |= bit;
+                *self = Self::Large(v.into_boxed_slice());
             }
             Self::Large(v) => {
                 if v.len() <= word {
-                    v.resize(word + 1, 0);
+                    let mut grown = Vec::with_capacity(word + 1);
+                    grown.extend_from_slice(v);
+                    grown.resize(word + 1, 0);
+                    grown[word] |= bit;
+                    *v = grown.into_boxed_slice();
+                } else {
+                    v[word] |= bit;
                 }
-                v
             }
-        };
-        v[word] |= bit;
+        }
     }
 
+    #[cfg(test)]
+    #[inline]
     pub(super) fn contains(&self, ri: usize) -> bool {
         match self {
             Self::Small(b) => ri < 64 && (*b & (1u64 << ri)) != 0,
@@ -60,6 +66,105 @@ impl RangeBits {
                 .is_some_and(|w| (*w & (1u64 << (ri % 64))) != 0),
         }
     }
+
+    /// Visit every set range index in ascending order in O(popcount) using `trailing_zeros`.
+    #[inline]
+    pub(super) fn for_each_set(&self, mut f: impl FnMut(usize)) {
+        match self {
+            Self::Small(bits) => {
+                let mut rem = *bits;
+                while rem != 0 {
+                    let ri = rem.trailing_zeros() as usize;
+                    rem &= rem - 1;
+                    f(ri);
+                }
+            }
+            Self::Large(words) => {
+                for (wi, &word) in words.iter().enumerate() {
+                    let mut rem = word;
+                    let base = wi * 64;
+                    while rem != 0 {
+                        let ri = base + rem.trailing_zeros() as usize;
+                        rem &= rem - 1;
+                        f(ri);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Which of an instance's mesh ranges are traced, solid, cut out or glass panes (a bit per
+/// range), using a stack-only `u64` fast path for standard meshes with `<= 64` ranges.
+pub(super) fn traced_ranges(scene: &Scene, inst: &Instance) -> (RangeBits, RangeBits, RangeBits) {
+    let m = &scene.meshes[inst.mesh];
+    if m.ranges.len() <= 64 {
+        let (mut solid, mut cut, mut glass) = (0u64, 0u64, 0u64);
+        for (ri, &(_, count, slot)) in m.ranges.iter().enumerate() {
+            if count < 3 {
+                continue;
+            }
+            let Some(mat) = inst
+                .materials
+                .get(slot as usize)
+                .and_then(|&id| scene.materials.get(id))
+            else {
+                continue;
+            };
+            if mat.no_z_check
+                || inst
+                    .slot_alpha
+                    .get(slot as usize)
+                    .is_some_and(|a| *a < 0.01)
+            {
+                continue;
+            }
+            match mat.alpha {
+                AlphaMode::Opaque => solid |= 1u64 << ri,
+                AlphaMode::Test => cut |= 1u64 << ri,
+                AlphaMode::Blend if mat.transmap.is_some() && !mat.no_z_write => {
+                    cut |= 1u64 << ri;
+                }
+                AlphaMode::Blend => glass |= 1u64 << ri,
+            }
+        }
+        return (
+            RangeBits::Small(solid),
+            RangeBits::Small(cut),
+            RangeBits::Small(glass),
+        );
+    }
+    let (mut solid, mut cut, mut glass) =
+        (RangeBits::empty(), RangeBits::empty(), RangeBits::empty());
+    for (ri, &(_, count, slot)) in m.ranges.iter().enumerate() {
+        if count < 3 {
+            continue;
+        }
+        let Some(mat) = inst
+            .materials
+            .get(slot as usize)
+            .and_then(|&id| scene.materials.get(id))
+        else {
+            continue;
+        };
+        if mat.no_z_check
+            || inst
+                .slot_alpha
+                .get(slot as usize)
+                .is_some_and(|a| *a < 0.01)
+        {
+            continue;
+        }
+        match mat.alpha {
+            AlphaMode::Opaque => solid.set(ri),
+            AlphaMode::Test => cut.set(ri),
+            // a body whose paint is cut by its transmap writes depth: cut out as well
+            AlphaMode::Blend if mat.transmap.is_some() && !mat.no_z_write => cut.set(ri),
+            // a pane (any other blended layer): the shadow rays' tint
+            AlphaMode::Blend => glass.set(ri),
+        }
+    }
+    (solid, cut, glass)
 }
 
 /// The structure of a mesh's ranges in `bits`, not built yet.
@@ -70,24 +175,23 @@ pub(super) fn new_blas(
     bits: &RangeBits,
     vertex_count: u32,
     frame: u64,
-    id: u64,
+    epoch: u32,
 ) -> BlasEntry {
     let mut sizes = Vec::new();
     let mut spans = Vec::new();
-    for (ri, (first, count, _)) in m.ranges.iter().enumerate() {
-        if !bits.contains(ri) {
-            continue;
+    bits.for_each_set(|ri| {
+        if let Some(&(first, count, _)) = m.ranges.get(ri) {
+            let count = count / 3 * 3;
+            sizes.push(wgpu::BlasTriangleGeometrySizeDescriptor {
+                vertex_format: wgpu::VertexFormat::Float32x3,
+                vertex_count,
+                index_format: Some(wgpu::IndexFormat::Uint32),
+                index_count: Some(count),
+                flags: wgpu::AccelerationStructureGeometryFlags::OPAQUE,
+            });
+            spans.push((first, count));
         }
-        let count = count / 3 * 3;
-        sizes.push(wgpu::BlasTriangleGeometrySizeDescriptor {
-            vertex_format: wgpu::VertexFormat::Float32x3,
-            vertex_count,
-            index_format: Some(wgpu::IndexFormat::Uint32),
-            index_count: Some(count),
-            flags: wgpu::AccelerationStructureGeometryFlags::OPAQUE,
-        });
-        spans.push((*first, count));
-    }
+    });
     let blas = device.create_blas(
         &wgpu::CreateBlasDescriptor {
             label: None,
@@ -99,8 +203,12 @@ pub(super) fn new_blas(
         },
     );
     BlasEntry {
-        id,
+        epoch,
         blas,
+        vb: m.vertex_buf.clone(),
+        ib: m.index_buf.clone(),
+        first_vertex: m.base_vertex.max(0) as u32,
+        first_index: m.first_index,
         sizes,
         spans,
         mesh,
@@ -179,8 +287,17 @@ impl RayTracer {
         let unchanged =
             self.tlas_built && self.to_build.is_empty() && self.chosen_buf == self.tlas_last;
         if !unchanged {
-            for (i, &(blas_id, row_bits, base, mask)) in self.chosen_buf.iter().enumerate() {
-                let blas = &self.blas_by_id[&blas_id];
+            // Only rewrite slots whose `(blas_idx, blas_gen, transform, base, mask)` changed;
+            // static scenery keeps its existing `TlasInstance` without cloning/dropping `Blas`.
+            for (i, &key) in self.chosen_buf.iter().enumerate() {
+                if i < self.tlas_used && self.tlas_last.get(i) == Some(&key) {
+                    continue;
+                }
+                let (blas_idx, _gen, row_bits, base, mask) = key;
+                let blas = &self.blas_pool[blas_idx as usize]
+                    .as_ref()
+                    .expect("live blas")
+                    .blas;
                 let rows = row_bits.map(f32::from_bits);
                 self.tlas[i] = Some(wgpu::TlasInstance::new(blas, rows, base, mask));
             }
@@ -195,6 +312,7 @@ impl RayTracer {
     }
 
     pub(super) fn send_records(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        const _: () = assert!(std::mem::size_of::<Record>() == 48);
         // the records, in a buffer grown as needed; only from the first that changed to the last
         let bytes: &[u8] = bytemuck::cast_slice(&self.records);
         if bytes.len() as u64 > self.records_buf.size() {
@@ -203,24 +321,44 @@ impl RayTracer {
             self.records_sent.clear();
             self.bind_gen += 1;
         }
-        let differs = |k: &usize| {
-            self.records_sent
-                .get(*k)
-                .is_none_or(|r| bytemuck::bytes_of(r) != bytemuck::bytes_of(&self.records[*k]))
-        };
-        if let Some(first) = (0..self.records.len()).find(differs) {
-            let last = (first..self.records.len())
-                .rev()
-                .find(differs)
-                .unwrap_or(first);
+        let len = self.records.len();
+        let cur_words: &[[u32; 12]] = bytemuck::cast_slice(&self.records);
+        let sent_words: &[[u32; 12]] = bytemuck::cast_slice(&self.records_sent);
+        let common = len.min(sent_words.len());
+        let first_diff = (0..common)
+            .find(|&k| cur_words[k] != sent_words[k])
+            .or_else(|| (len > common).then_some(common));
+        if let Some(first) = first_diff {
+            let last = if len > common {
+                len - 1
+            } else {
+                (first..common)
+                    .rev()
+                    .find(|&k| cur_words[k] != sent_words[k])
+                    .unwrap_or(first)
+            };
             let unit = std::mem::size_of::<Record>();
             queue.write_buffer(
                 &self.records_buf,
                 (first * unit) as u64,
                 &bytes[first * unit..(last + 1) * unit],
             );
+            if self.records_sent.len() < len {
+                let old_len = self.records_sent.len();
+                let copy_end = (last + 1).min(old_len);
+                if first < copy_end {
+                    self.records_sent[first..copy_end]
+                        .copy_from_slice(&self.records[first..copy_end]);
+                }
+                self.records_sent
+                    .extend_from_slice(&self.records[old_len..len]);
+            } else {
+                self.records_sent[first..=last].copy_from_slice(&self.records[first..=last]);
+                self.records_sent.truncate(len);
+            }
+        } else if self.records_sent.len() > len {
+            self.records_sent.truncate(len);
         }
-        self.records_sent.clone_from(&self.records);
     }
 }
 
