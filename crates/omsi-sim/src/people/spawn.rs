@@ -246,6 +246,7 @@ impl PeopleSim {
             visual_full_bus_reaction: false,
             bad_driving: true,
             sign_only: false,
+            ask_early: false,
             ride_back: false,
             aisle_room: false,
             asides: 0,
