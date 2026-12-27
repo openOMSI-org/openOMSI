@@ -842,6 +842,30 @@ mod tests {
         assert!(!tunnel_answers(&tcp_of(format!("ws://{closed}/ws"))));
     }
 
+    /// The relay serves a session below `/s/<id>-<port>`: its status is asked there.
+    #[test]
+    fn a_relay_sessions_status_is_asked_below_its_prefix() {
+        use std::io::{BufRead, BufReader, Write};
+        let relay = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let addr = relay.local_addr().unwrap();
+        let asked = std::thread::spawn(move || {
+            let (mut c, _) = relay.accept().unwrap();
+            let mut lines = BufReader::new(c.try_clone().unwrap()).lines();
+            let first = lines.next().unwrap().unwrap();
+            while lines.next().is_some_and(|l| !l.unwrap().is_empty()) {}
+            let body = omsi_net::ws::ServerInfo::default().to_json();
+            let n = body.len();
+            write!(
+                c,
+                "HTTP/1.1 200 OK\r\nContent-Length: {n}\r\nConnection: close\r\n\r\n{body}"
+            )
+            .unwrap();
+            first
+        });
+        assert!(tunnel_answers(&format!("ws://{addr}/s/abc-27100/tcp")));
+        assert_eq!(asked.join().unwrap(), "GET /s/abc-27100/status HTTP/1.1");
+    }
+
     /// Every session starts with every bus offered: a server joined before (on a phone the
     /// launcher and the game share one process) no longer limits a drive alone or the next
     /// server, and an answer late for an ended session is dropped (#1183).

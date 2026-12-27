@@ -73,7 +73,7 @@ function Row({ row, ask, compact = false }) {
     case 'button':
       return html`<${ButtonRow} row=${row} />`;
     case 'custom':
-      return CUSTOM[row.id]?.({ ask, compact }) || null;
+      return CUSTOM[row.id]?.({ row, ask, compact }) || null;
   }
   return null;
 }
@@ -184,7 +184,7 @@ const CUSTOM = {
   nvidia_dlss_install: () => html`<${NvidiaDlssInstall} />`,
   profiles: ({ ask }) => html`<${ProfilesBlock} ask=${ask} />`,
   theme: () => html`<${ThemeRow} />`,
-  driver_character: () => html`<${DriverCharacterRow} />`,
+  driver_character: ({ row }) => html`<${DriverCharacterRow} help=${row.help} />`,
   launcher_layout: () => !onPhone && html`<${LauncherLayoutRow} />`,
   launcher_size: ({ compact }) => inTauri && html`<${LauncherSizeRow} compact=${compact} />`,
   corner: () => html`<${CornerRow} />`,
