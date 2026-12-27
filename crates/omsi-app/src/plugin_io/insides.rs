@@ -42,7 +42,7 @@ pub(crate) fn bus_meshes(app: &App) -> Vec<BusMesh> {
                 vertices: data.positions.len(),
                 triangles: data.indices.len() / 3,
                 changed: own.is_some(),
-                inside: super::bus_shape::drawn_inside(&p.vehicle, i),
+                inside: omsi_scene::plugin_rays::drawn_inside(&p.vehicle, i),
                 clickable: p.vehicle.ty.model.meshes[m.def_index].mouse_event.is_some(),
                 mirror: (m.materials.iter())
                     .any(|m| omsi_scene::mirror_glass::mirror_index(&m.texture).is_some()),

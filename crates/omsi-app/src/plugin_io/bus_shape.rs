@@ -2,26 +2,11 @@
 //! meets of it (`bus.raycast`) and what stands round it (`scene.clearance`).
 
 use crate::App;
-use glam::{DVec3, Mat4, Vec3};
+use glam::DVec3;
 use omsi_plugin::{BusBody, BusHit, BusRay};
+use omsi_scene::plugin_rays;
 use omsi_sim::collision::{Obb, strip};
 use omsi_sim::people::Place;
-use omsi_sim::vehicle::MeshProps;
-use omsi_sim::{VehicleInstance, VehicleType};
-use std::collections::HashMap;
-
-/// A sphere round each mesh of the bus's sections, so that a ray looks at a few of them only.
-#[derive(Default)]
-pub(crate) struct Spheres {
-    of: Option<u64>,
-    round: HashMap<usize, Vec<(Vec3, f32)>>,
-}
-
-/// Bit 2 of `[viewpoint]`: seen from inside.
-pub(crate) fn drawn_inside(v: &VehicleInstance, i: usize) -> bool {
-    let at = v.ty.meshes[i].viewpoint;
-    v.mesh_props.get(i).is_some_and(|p| p.visible) && (at == 0 || at & 2 != 0)
-}
 
 pub(crate) fn body(app: &App, section: usize) -> Option<BusBody> {
     let v = &app.player.as_ref()?.vehicle;
@@ -47,60 +32,20 @@ pub(crate) fn body(app: &App, section: usize) -> Option<BusBody> {
 
 pub(crate) fn raycast(app: &mut App, ray: BusRay) -> Option<BusHit> {
     let p = app.player.as_ref()?;
-    let v = &p.vehicle;
-    let (ty, moved, shown): (&VehicleType, &[Mat4], &[MeshProps]) = match ray.section {
-        0 => (&v.ty, &v.mesh_transforms, &v.mesh_props),
-        n => {
-            let t = v.trailers.get(n - 1)?;
-            (&t.ty, &t.mesh_transforms, &t.mesh_props)
-        }
+    let ray = plugin_rays::Ray {
+        from: ray.from.into(),
+        dir: ray.dir.into(),
+        max: ray.max,
+        section: ray.section,
+        inside: ray.inside,
+        glass: ray.glass,
     };
-    let spheres = &mut app.gfx.plugin_drawn.rays;
-    if spheres.of != Some(p.uid) {
-        spheres.of = Some(p.uid);
-        spheres.round.clear();
-    }
-    let round = spheres.round.entry(ray.section).or_insert_with(|| {
-        (ty.meshes.iter())
-            .map(|m| omsi_geometry::bounding_sphere(&m.data.positions))
-            .collect()
-    });
-    let (o, d) = (Vec3::from(ray.from), Vec3::from(ray.dir).try_normalize()?);
-    let mut best: Option<BusHit> = None;
-    for (i, m) in ty.meshes.iter().enumerate() {
-        let glass = || (ty.model.meshes[m.def_index].materials.iter()).any(|m| m.alpha == 2);
-        let hidden = shown.get(i).is_some_and(|p| !p.visible);
-        if hidden
-            || (ray.inside && ray.section == 0 && !drawn_inside(v, i))
-            || (!ray.glass && glass())
-        {
-            continue;
-        }
-        let back = moved.get(i).copied().unwrap_or(Mat4::IDENTITY).inverse();
-        let (lo, ld) = (back.transform_point3(o), back.transform_vector3(d));
-        let scale = ld.length();
-        let Some(&(middle, r)) = round.get(i).filter(|_| scale > 1e-6) else {
-            continue;
-        };
-        if !omsi_geometry::ray_near_sphere(lo, ld / scale, middle, r) {
-            continue;
-        }
-        let Some(hit) = omsi_geometry::ray_mesh_hit(lo, ld, &m.data, &Mat4::IDENTITY) else {
-            continue;
-        };
-        if hit.t > best.map_or(ray.max, |b| b.distance) {
-            continue;
-        }
-        let [a, b, c] = [0, 1, 2].map(|k| m.data.positions[m.data.indices[hit.index + k] as usize]);
-        let out = back.transpose().transform_vector3((b - a).cross(c - a));
-        let out = out.normalize_or(-d);
-        best = Some(BusHit {
-            distance: hit.t,
-            mesh: i,
-            normal: (if out.dot(d) > 0.0 { -out } else { out }).to_array(),
-        });
-    }
-    best
+    let hit = (app.gfx.plugin_drawn.rays).cast(p.uid, &p.vehicle, &ray)?;
+    Some(BusHit {
+        distance: hit.distance,
+        mesh: hit.mesh,
+        normal: hit.normal.to_array(),
+    })
 }
 
 pub(crate) fn clearance(

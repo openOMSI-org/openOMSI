@@ -17,5 +17,5 @@ pub(crate) mod hof;
 pub(crate) struct Drawn {
     pub(crate) cables: omsi_scene::plugin_cables::PluginCables,
     pub(crate) cameras: cameras::PluginCameras,
-    pub(crate) rays: bus_shape::Spheres,
+    pub(crate) rays: omsi_scene::plugin_rays::Spheres,
 }

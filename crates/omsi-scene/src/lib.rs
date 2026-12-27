@@ -43,6 +43,7 @@ pub mod people_things;
 pub mod people_umbrellas;
 pub mod plugin_cables;
 pub mod plugin_meshes;
+pub mod plugin_rays;
 pub mod puddles;
 pub mod rain;
 pub mod road_dirt;

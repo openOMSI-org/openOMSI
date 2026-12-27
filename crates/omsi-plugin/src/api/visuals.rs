@@ -44,6 +44,19 @@ pub struct PluginCamera {
     pub light: f32,
 }
 
+/// The camera whose turn it is: the one waiting longest of those that can be drawn now, so that
+/// one that cannot does not hold up the others.
+pub fn next_camera<'a, T>(
+    cameras: impl Iterator<Item = (&'a (u64, String), &'a PluginCamera)>,
+    waited: impl Fn(&(u64, String)) -> f32,
+    ready: impl Fn(&(u64, String), &PluginCamera) -> Option<T>,
+) -> Option<(&'a (u64, String), &'a PluginCamera, T)> {
+    cameras
+        .filter(|(k, c)| c.rate > 0.0 && waited(k) >= 1.0 / c.rate)
+        .filter_map(|(k, c)| Some((k, c, ready(k, c)?)))
+        .max_by(|a, b| waited(a.0).total_cmp(&waited(b.0)))
+}
+
 /// Where a texture's picture comes from.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TextureSource {
@@ -216,5 +229,37 @@ impl Visuals {
             self.changed.insert(k);
         }
         self.pixels.remove(&owner);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_camera_that_cannot_be_drawn_does_not_hold_up_the_others() {
+        let camera = |section, rate| PluginCamera {
+            frame: LightFrame::Bus,
+            section,
+            pos: [0.0; 3],
+            yaw: 0.0,
+            pitch: 0.0,
+            fov: 60.0,
+            rate,
+            light: 0.0,
+        };
+        let key = |n: u64| (n, "camera".to_owned());
+        let all = [
+            (key(1), camera(1, 25.0)),
+            (key(2), camera(0, 25.0)),
+            (key(3), camera(0, 25.0)),
+            (key(4), camera(0, 0.0)),
+        ];
+        let waited = |k: &(u64, String)| [f32::MAX, 0.1, 0.2, 9.0][k.0 as usize - 1];
+        // (no section behind the bus)
+        let ready = |_: &(u64, String), c: &PluginCamera| (c.section == 0).then_some(());
+        let turn = next_camera(all.iter().map(|(k, c)| (k, c)), waited, ready);
+        assert_eq!(turn.unwrap().0.0, 3);
+        assert!(next_camera(all.iter().take(1).map(|(k, c)| (k, c)), waited, ready).is_none());
     }
 }
