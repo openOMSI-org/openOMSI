@@ -279,6 +279,10 @@ _version: 2
   en: "Cars around"
 "Passengers":
   en: "Passengers"
+"Passengers ask for their stop early":
+  en: "Passengers ask for their stop early"
+"Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it":
+  en: "Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it"
 "Timetable buses":
   en: "Timetable buses"
 "Put the bus into service on start (Shift+U)":
@@ -10412,10 +10416,6 @@ _version: 2
   en: "Drag a panel to move it, pull its corner to resize it"
 "Backspace: everything back in its place. Esc: done":
   en: "Backspace: everything back in its place. Esc: done"
-"Passengers ask for their stop early":
-  en: "Passengers ask for their stop early"
-"Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it":
-  en: "Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it"
 "Its own buses":
   en: "Its own buses"
 "The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.":
