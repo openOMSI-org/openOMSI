@@ -612,6 +612,8 @@
 "Departs": "გასვლა"
 "Expected": "მოსალოდნელი"
 "Number plate": "სანომრე ნიშანი"
+"Bus badge instead of the arrow": "ავტობუსის ნიშანი ისრის ნაცვლად"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "მინირუკასა და ქალაქის რუკაზე თქვენი ავტობუსი ნიშანია სანომრე ნიშნით, ან ხაზით, თუ ნომერი არ აქვს, სხვა მოთამაშეები კი — სახელებით"
 "LED glow": "LED-ის ნათება"
 "LED mip strength": "LED-ის mipmap-ის სიძლიერე"
 "Depot file": "დეპოს ფაილი"

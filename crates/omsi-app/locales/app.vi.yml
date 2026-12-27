@@ -504,6 +504,8 @@
 "Delete": "Xóa"
 "Expected": "Dự kiến"
 "Number plate": "Biển số xe"
+"Bus badge instead of the arrow": "Nhãn xe buýt thay cho mũi tên"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Trên bản đồ nhỏ và bản đồ thành phố, xe của bạn là một nhãn ghi biển số, hoặc tuyến nếu không có biển, và những người chơi khác có tên của họ"
 "LED glow": "Độ phát sáng LED"
 "LED mip strength": "Cường độ mipmap LED"
 "Depot file": "Tệp depot"

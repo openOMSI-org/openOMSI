@@ -583,6 +583,8 @@
 "Departs": "Odjazd"
 "Expected": "Przewidywany"
 "Number plate": "Tablica rejestracyjna"
+"Bus badge instead of the arrow": "Plakietka autobusu zamiast strzałki"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Na minimapie i mapie miasta twój autobus to plakietka z numerem rejestracyjnym, a gdy go nie ma, z linią; inni gracze mają plakietki z imionami"
 "LED glow": "Poświata LED"
 "LED mip strength": "Siła mipmap LED"
 "Depot file": "Plik zajezdni"

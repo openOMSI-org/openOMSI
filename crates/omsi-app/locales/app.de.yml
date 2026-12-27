@@ -612,6 +612,8 @@
 "Departs": "Abfahrt"
 "Expected": "Erwartet"
 "Number plate": "Kennzeichen"
+"Bus badge instead of the arrow": "Busschild statt Pfeil"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Auf der Minimap und dem Stadtplan ist dein Bus ein Schild mit seinem Kennzeichen, ohne Kennzeichen mit seiner Linie, und die anderen Spieler mit ihren Namen"
 "LED glow": "LED-Leuchten"
 "LED mip strength": "LED-Mipmap-Stärke"
 "Depot file": "Betriebshofdatei"

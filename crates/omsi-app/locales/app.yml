@@ -1251,6 +1251,10 @@ _version: 2
   en: "Expected"
 "Number plate":
   en: "Number plate"
+"Bus badge instead of the arrow":
+  en: "Bus badge instead of the arrow"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names":
+  en: "On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names"
 "LED glow":
   en: "LED glow"
 "LED mip strength":

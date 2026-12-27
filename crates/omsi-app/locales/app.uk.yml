@@ -573,6 +573,8 @@
 "Departs": "Відправлення"
 "Expected": "Очікується"
 "Number plate": "Номерний знак"
+"Bus badge instead of the arrow": "Значок автобуса замість стрілки"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "На мінімапі та мапі міста ваш автобус показано значком із номерним знаком або лінією, якщо знака немає, а інших гравців — значками з іменами"
 "LED glow": "Світіння світлодіодів"
 "LED mip strength": "Сила міпмапів LED"
 "Depot file": "Файл депо"

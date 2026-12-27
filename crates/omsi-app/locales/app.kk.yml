@@ -572,6 +572,8 @@
 "Departs": "Жөнелу"
 "Expected": "Күтілуде"
 "Number plate": "Нөмір белгісі"
+"Bus badge instead of the arrow": "Көрсеткі орнына автобус белгісі"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Шағын картада және қала картасында автобусыңыз нөмірі жазылған белгі, нөмірі болмаса желісі, ал басқа ойыншылар аттарымен көрсетіледі"
 "LED glow": "Жарықдиодты жарық"
 "LED mip strength": "LED мипмап күші"
 "Depot file": "Депо файлы"

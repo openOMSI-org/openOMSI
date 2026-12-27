@@ -572,6 +572,8 @@
 "Departs": "Odjezd"
 "Expected": "Očekáváno"
 "Number plate": "Registrační značka"
+"Bus badge instead of the arrow": "Štítek autobusu místo šipky"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Na minimapě a mapě města je váš autobus štítek s registrační značkou, nebo s linkou, když ji nemá, a ostatní hráči se jmény"
 "LED glow": "Záře LED"
 "LED mip strength": "Síla mipmap LED"
 "Depot file": "Soubor depa"
