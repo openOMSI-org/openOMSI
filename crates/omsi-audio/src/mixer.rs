@@ -499,6 +499,13 @@ impl AudioEngine {
         clip
     }
 
+    /// How many sound files are held and their bytes.
+    pub fn clips_held(&self) -> (usize, usize) {
+        let clips = self.clips.lock();
+        let bytes = clips.values().filter_map(|(c, _)| c.as_ref());
+        (clips.len(), bytes.map(|c| c.samples.len() * 2).sum())
+    }
+
     /// Let go of the clips nobody holds (no sound set, no voice) and nobody asked for in
     /// `unused`, once every ten seconds at most: the sounds of every vehicle that ever came
     /// into earshot stayed (140 MB around the Ahlheim main station). They are read again in

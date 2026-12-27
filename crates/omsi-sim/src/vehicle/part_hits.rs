@@ -154,7 +154,7 @@ impl VehicleInstance {
             let reversed = body_reversed(&t.ty.def, t.reversed);
             let mut rot = body_rotation(heading, t.pitch, t.bank, reversed);
             let mut origin = joint - rot.transform_point3(t.coupling_front).as_dvec3();
-            if let Some(bb) = t.ty.def.bounding_box {
+            if let Some(bb) = t.ty.def.crash_box() {
                 let (mass, inertia) = t.mass_and_yaw_inertia();
                 // (the swing turns clockwise, as headings do)
                 let rate = t.swing.map(|s| -s.rate as f32).filter(|r| r.is_finite());

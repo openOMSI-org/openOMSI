@@ -494,6 +494,24 @@ browser window opens with the map (route, next turn, speed) and the stops with t
 it to the other monitor and press F11 for full screen. It is the remote cockpit's page in a
 layout of its own, so it works the same from a tablet beside the screen.
 
+### On your stream
+
+Players who stream can show their drive on it: the line and the next stop with the way there, the
+passengers, the stops on time, accidents, the driving score and alerts when something happens (a
+crash, hard braking, a stop on time, a player who joins, the end of a trip). In the game menu open
+**Options → Interface → Stream overlay**, switch it on and press **Set up my overlay**. A page opens
+in your browser with a preview and the steps for OBS Studio, Streamlabs Desktop and TikTok LIVE
+Studio.
+
+There are three formats, each with an address of its own, so that two can run at once: *Landscape*
+(over the full picture, beside the game's information bar), *Framed landscape* (the game smaller, with
+everything around it) and *Vertical* for TikTok. Every figure, text, alert and colour can be changed,
+and the blocks can be dragged anywhere. Changes show on the stream at once.
+
+Start the game before the streaming program; if the overlay stays empty, refresh the source there.
+Only the computer that runs the game can open these pages, and they cannot control the bus. They
+never show your address or the code of a multiplayer game.
+
 ## HUD and notes
 
 The HUD shows the time, speed, line, next stop and delay, what the workshop just did, and the
