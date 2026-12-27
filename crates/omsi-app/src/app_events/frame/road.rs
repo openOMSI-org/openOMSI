@@ -322,7 +322,14 @@ fn update_traffic_audio(
         // heard round the camera (the ear), not round the player's bus: a
         // free camera following an AI bus lost its sound 250 m from the bus
         let ear = view.camera.as_ref().map(|c| c.position).unwrap_or(center);
-        t.update_audio(a, ear, street, muffled || t.ridden.is_some(), t.ridden, vol_ai);
+        t.update_audio(
+            a,
+            ear,
+            street,
+            muffled || t.ridden.is_some(),
+            t.ridden,
+            vol_ai,
+        );
     } else {
         // (no sound device: nobody takes them)
         for c in &mut t.cars {
