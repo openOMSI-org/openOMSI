@@ -506,6 +506,7 @@ pub(crate) const PLUGIN_COMMANDS: [&str; 14] = [
 ];
 
 mod game_info;
+mod lane_closures;
 pub(crate) use game_info::game_info;
 
 impl Io<'_> {
@@ -1170,32 +1171,16 @@ impl PluginIo for Io<'_> {
         }
         true
     }
-    fn traffic_set_lane_closures(&mut self, owner: &str, lanes: &[(i32, i32, i64, u16)]) -> bool {
+    fn traffic_set_lane_closures(&mut self, owner: u64, lanes: &[(i32, i32, i64, u16)]) -> bool {
         let Some(app) = self.app_mut() else {
             return false;
         };
-        if app
-            .net
-            .lan
-            .as_ref()
-            .is_some_and(|l| l.role == omsi_net::Role::Client)
-        {
-            return false;
-        }
-        let Some(t) = app.session.traffic.as_mut() else {
-            return false;
-        };
-        t.sim.set_lane_closures(
+        lane_closures::apply(
+            app.net.lan.as_ref().map(|lan| lan.role),
+            app.session.traffic.as_mut().map(|t| &mut t.sim),
             owner,
-            lanes
-                .iter()
-                .map(|&(x, y, id, path)| omsi_sim::traffic::LaneKey {
-                    tile: (x, y),
-                    id,
-                    path,
-                }),
-        );
-        true
+            lanes,
+        )
     }
     fn traffic_remove(&mut self, id: u64) -> bool {
         self.app_mut().is_some_and(|a| pbus::traffic_remove(a, id))

@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 #[derive(Default)]
 pub(super) struct LaneClosures {
-    owners: HashMap<String, (f32, HashSet<LaneKey>)>,
+    owners: HashMap<u64, (f32, HashSet<LaneKey>)>,
     active: HashSet<LaneKey>,
 }
 
@@ -26,15 +26,15 @@ impl LaneClosures {
 impl TrafficSim {
     /// Replace this plugin's restrictions. Stop renewing to release them after five
     /// simulation seconds, including when a plugin is disabled or fails.
-    pub fn set_lane_closures(&mut self, owner: &str, keys: impl IntoIterator<Item = LaneKey>) {
+    pub fn set_lane_closures(&mut self, owner: u64, keys: impl IntoIterator<Item = LaneKey>) {
         let c = &mut self.lane_closures;
         let keys: HashSet<_> = keys.into_iter().collect();
         if keys.is_empty() {
-            if c.owners.remove(owner).is_none() {
+            if c.owners.remove(&owner).is_none() {
                 return;
             }
         } else {
-            let lease = c.owners.entry(owner.to_owned()).or_default();
+            let lease = c.owners.entry(owner).or_default();
             lease.0 = self.time + 5.0;
             if lease.1 == keys {
                 return;

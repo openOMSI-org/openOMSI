@@ -28,12 +28,12 @@ fn lane_closures_merge_both_directions_and_expire_per_owner() {
         let b = add_car(&mut t, &f, 2, 25., 0x202, Some(8.));
         let c = add_car(&mut t, &f, 0, 65., 0x303, Some(8.));
         assert!(!t.lane_closed(1));
-        t.set_lane_closures("test", keys);
+        t.set_lane_closures(1, keys);
         assert!(t.lane_closed(2));
         let mut signalled = false;
         let mut intermediate = false;
         for _ in 0..(30. / DT) as usize {
-            t.set_lane_closures("test", keys);
+            t.set_lane_closures(1, keys);
             t.tick(DT, None);
             signalled |= car(&t, b).unwrap().state.blinker == 1;
             assert_eq!(any_overlap(&t, 0.1), None);
@@ -43,8 +43,8 @@ fn lane_closures_merge_both_directions_and_expire_per_owner() {
         for id in [a, b, c] {
             assert_eq!(car(&t, id).unwrap().state.lane, 0);
         }
-        t.set_lane_closures("second", [keys[0]]);
-        t.set_lane_closures("test", []);
+        t.set_lane_closures(2, [keys[0]]);
+        t.set_lane_closures(1, []);
         assert!(t.lane_closed(1));
         t.time += 5.1;
         t.update_lane_closures();
@@ -88,7 +88,7 @@ fn lane_closures_advance_a_scheduled_merge_without_skipping_stops() {
     t.update_lane_closures();
     assert_eq!(car(&t, a).unwrap().state.route, normal);
     let keys = [1, 3, 5, 7, 9, 11].map(|i| t.net.lanes[i].key.unwrap());
-    t.set_lane_closures("test", keys);
+    t.set_lane_closures(1, keys);
     car_mut(&mut t, a).bus = Some(Box::new(bus_service::BusService::new(vec![stop(3)])));
     t.update_lane_closures();
     assert_eq!(car(&t, a).unwrap().state.route, normal);
@@ -105,4 +105,62 @@ fn lane_closures_advance_a_scheduled_merge_without_skipping_stops() {
     }
     let st = &car(&t, a).unwrap().state;
     assert!(st.lane >= 2 && st.lane % 2 == 0);
+}
+
+/// Reproduce the traffic-only comparison with --release --ignored --nocapture.
+/// Timing is diagnostic. Correctness checks do not depend on the hardware.
+#[test]
+#[ignore = "manual dense traffic timing"]
+fn dense_lane_closure_timing() {
+    let f = Fixture::new();
+    for active in [false, true, true, false, false, true] {
+        let lanes = (0..3)
+            .map(|i| {
+                let mut l = street(3.6 * i as f64, 0., 0., 2000.);
+                l.key = Some(crate::traffic::LaneKey {
+                    tile: (-1, 0),
+                    id: 42,
+                    path: i,
+                });
+                l
+            })
+            .collect();
+        let mut net = net_of(lanes, &[(0, 1), (1, 2)]);
+        net.left_hand = true;
+        let mut t = traffic(&f, net);
+        t.set_lan_seed(17);
+        let keys = [1, 2].map(|i| t.net.lanes[i].key.unwrap());
+        for i in 0..120 {
+            add_car(
+                &mut t,
+                &f,
+                i % 3,
+                50. + 10. * i as f32,
+                1000 + i as u64,
+                Some(8.),
+            );
+        }
+        let mut samples = Vec::new();
+        let mut renew = 0.;
+        for _ in 0..(20. / DT).round() as usize {
+            let start = std::time::Instant::now();
+            if active && t.time >= renew {
+                t.set_lane_closures(1, keys);
+                renew += 1.;
+            }
+            t.tick(DT, None);
+            samples.push(start.elapsed().as_secs_f64() * 1000.);
+        }
+        assert_eq!(t.cars.len(), 120);
+        let left = t.cars.iter().filter(|c| c.state.lane == 0).count();
+        if active {
+            assert!(t.lane_closed(1) && t.lane_closed(2));
+            assert!(left > 40);
+        }
+        samples.sort_by(f64::total_cmp);
+        let n = samples.len();
+        let mean = samples.iter().sum::<f64>() / n as f64;
+        let p99 = samples[(99 * n).div_ceil(100) - 1];
+        eprintln!("active={active} steps={n} mean_ms={mean:.4} p99_ms={p99:.4} left={left}");
+    }
 }

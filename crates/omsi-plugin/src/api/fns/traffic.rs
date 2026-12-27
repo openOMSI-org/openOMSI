@@ -347,9 +347,9 @@ pub static FNS: &[ApiFn] = &[
         TrafficWrite,
         false,
         |c, a| {
-            let owner = c.state().name.clone();
+            let owner = c.state().owner;
             let rows = closure_rows(a.table(0)?)?;
-            Ok::<_, ApiError>(c.io().traffic_set_lane_closures(&owner, &rows))
+            Ok::<_, ApiError>(c.io().traffic_set_lane_closures(owner, &rows))
         }
     ),
     def!(

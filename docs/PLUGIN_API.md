@@ -1791,7 +1791,8 @@ Each array entry supplies integer tile coordinates `tx` and `ty`, the map object
 `id` and the zero-based street `path`. A successful call replaces this plugin's
 set of up to 512 lane keys. Keys may refer to tiles outside the streamed area.
 Pass an empty table to clear. Renew within five simulation seconds. Restrictions
-from different plugins are combined. Returns false without a traffic simulation
+from different plugin instances are combined, even when they share a name.
+Returns false without a traffic simulation
 or on LAN clients. Malformed keys raise an error before any change.
 
 Free traffic checks lateral gaps and merges one lane at a time toward an open
