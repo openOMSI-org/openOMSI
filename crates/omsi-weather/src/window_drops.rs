@@ -90,6 +90,7 @@ pub struct Canvas {
     size: Vec2,
     dirty: Vec<usize>,
     bands: [[u16; 2]; MAP / BAND],
+    /// Without its pixels while the pane is dry.
     pub image: omsi_texture::Image,
 }
 
@@ -275,23 +276,35 @@ impl Drops {
     }
 }
 
+/// The picture of a dry pane.
+pub fn dry_picture() -> omsi_texture::Image {
+    omsi_texture::Image {
+        width: MAP as u32,
+        height: MAP as u32,
+        rgba: [128, 128, 0, 0].repeat(MAP * MAP),
+        has_alpha: true,
+    }
+}
+
 impl Canvas {
     fn new(size: Vec2) -> Self {
-        let mut image = omsi_texture::Image {
-            width: MAP as u32,
-            height: MAP as u32,
-            rgba: vec![0; MAP * MAP * 4],
-            has_alpha: true,
-        };
-        for pixel in image.rgba.chunks_exact_mut(4) {
-            pixel[..2].fill(128);
-        }
         Self {
             look: [DROP_SCALE, DROP_CAP],
             size,
-            dirty: Vec::with_capacity(MAP * MAP / 8),
+            dirty: Vec::new(),
             bands: [[u16::MAX, 0]; MAP / BAND],
-            image,
+            image: omsi_texture::Image {
+                width: MAP as u32,
+                height: MAP as u32,
+                rgba: Vec::new(),
+                has_alpha: true,
+            },
+        }
+    }
+
+    fn make_pixels(&mut self) {
+        if self.image.rgba.is_empty() {
+            self.image = dry_picture();
         }
     }
 
@@ -342,6 +355,11 @@ impl Canvas {
     pub fn paint(&mut self, drops: &[Drop]) -> bool {
         let changed = !self.dirty.is_empty() || !drops.is_empty();
         self.bands = [[u16::MAX, 0]; MAP / BAND];
+        if !changed {
+            self.image.rgba = Vec::new();
+            self.dirty = Vec::new();
+            return false;
+        }
         for k in 0..self.dirty.len() {
             let i = self.dirty[k];
             self.image.rgba[i * 4..i * 4 + 4].copy_from_slice(&[128, 128, 0, 0]);
@@ -369,6 +387,7 @@ impl Canvas {
     }
 
     fn stamp(&mut self, a: Vec2, b: Vec2, radius: f32, trail: bool) {
+        self.make_pixels();
         let scale = Vec2::splat(MAP as f32) / self.size;
         let aa = (self.size / MAP as f32).max_element() * 0.6;
         let lo = ((a.min(b) - Vec2::splat(radius + aa)) * scale)
@@ -445,6 +464,7 @@ mod tests {
     use super::*;
 
     fn paint_every_pixel(drops: &mut Drops) {
+        drops.canvas.make_pixels();
         for i in drops.canvas.dirty.drain(..) {
             drops.canvas.image.rgba[i * 4..i * 4 + 4].copy_from_slice(&[128, 128, 0, 0]);
         }
@@ -541,6 +561,9 @@ mod tests {
         assert!(visible.paint(&[]));
         assert!(visible.image.rgba.chunks_exact(4).all(|p| p[3] == 0));
         assert!(!visible.paint(&[]));
+        assert!(visible.image.rgba.is_empty());
+        assert!(visible.paint(std::slice::from_ref(&drop)));
+        assert_eq!(visible.image.rgba.len(), MAP * MAP * 4);
     }
 
     #[test]
