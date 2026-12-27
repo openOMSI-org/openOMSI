@@ -83,3 +83,48 @@ fn a_waiting_place_is_lifted_onto_the_pavement_but_never_lowered() {
     assert_eq!(at(Some(10.8)), 10.0, "a face more than a step above");
     assert_eq!(at(None), 10.0, "nothing loaded");
 }
+
+/// #5403: a footbridge without a floor of its own, over a road in a cutting. Its people go
+/// over it at the height of their path and do not come down onto the road.
+#[test]
+fn a_stroller_crosses_a_bridge_without_a_floor_at_the_height_of_the_path() {
+    let deck = 2.5;
+    let mut net = Network::default();
+    net.lanes.push(crate::traffic::LaneBuilder::polyline(
+        vec![DVec3::new(0.0, 0.0, deck), DVec3::new(0.0, 40.0, deck)],
+        LaneKind::Sidewalk,
+        2.5,
+    ));
+    let world = Pavement {
+        pavement: Some(0.0),
+        ..Default::default()
+    };
+    let mut sim = PeopleSim::new(Path::new("/nonexistent"), 40);
+    let dir = std::env::temp_dir().join(format!("omsi-bridge-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("person.hum"), "[model]\nmodel.cfg\n").unwrap();
+    std::fs::write(dir.join("model.cfg"), "").unwrap();
+    sim.types
+        .push(Arc::new(HumanType::load(&dir.join("person.hum")).unwrap()));
+    std::fs::remove_dir_all(&dir).unwrap();
+    let leg = Leg {
+        lane: 0,
+        a: 0.0,
+        b: 40.0,
+    };
+    let walk = PedWalk::new(vec![leg], true, 0.0);
+    let i = sim
+        .spawn(&world, DVec3::new(0.0, 0.0, deck), 0.0, State::Strolling(walk))
+        .unwrap();
+    let want = Want {
+        vel: DVec2::Y,
+        ..Want::stand(None, Activity::Stand)
+    };
+    for step in 1..=300 {
+        let mut w = Walker::new(DVec2::new(0.0, step as f64 * 0.1), 0.25, 0);
+        w.vel = DVec2::Y;
+        sim.apply(i, &w, &want, 0.1, &world, Some(&net), &[], &HashMap::new());
+        sim.populate(&world, DVec3::ZERO);
+        assert_eq!(sim.people[i].position.z, deck, "after {step} steps");
+    }
+}

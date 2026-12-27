@@ -7,6 +7,9 @@ use super::*;
 const STEP_AWAY_S: f32 = 3.0;
 /// ...and is gone this long after getting off, looked at or not (Omsi.exe: at once).
 const GONE_AFTER_S: f32 = 10.0;
+/// Ground further than this (m) under the path somebody walks is not what the path lies on: a
+/// footbridge without a floor of its own keeps its people, as Omsi.exe's paths do (#5403).
+pub(super) const PATH_DROP: f64 = 1.0;
 /// How long a pedestrian may walk in place before deletion (#3790).
 pub(crate) const STUCK_GONE_S: f32 = 120.0;
 
@@ -725,7 +728,17 @@ impl PeopleSim {
             Place::Ground => {
                 p.position.x = w.pos.x;
                 p.position.y = w.pos.y;
-                if let Some(z) = world.walk_height_near(p.position.x, p.position.y, p.position.z) {
+                let path = net.and_then(|net| match &p.state {
+                    State::Strolling(w) => w.legs.get(w.leg).map(|l| l.at(net, w.s).0.z),
+                    _ => None,
+                });
+                let on_path = path.filter(|h| (h - p.position.z).abs() < PATH_DROP);
+                let ground = world.walk_height_near(p.position.x, p.position.y, p.position.z);
+                let floor = match (ground, on_path) {
+                    (Some(z), Some(h)) if h - z > PATH_DROP => Some(h),
+                    _ => ground,
+                };
+                if let Some(z) = floor {
                     // up a kerb quickly, down it smoothly (the feet find the kerb themselves);
                     // more than a kerb below the surface is no step but a wrong height (the
                     // pavement's tile came after them): straight onto it
