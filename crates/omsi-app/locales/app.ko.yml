@@ -502,6 +502,8 @@
 "Delete": "삭제"
 "Expected": "예상"
 "Number plate": "번호판"
+"Bus badge instead of the arrow": "화살표 대신 버스 배지"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "미니맵과 도시 지도에서 내 버스를 번호판(없으면 노선) 배지로, 다른 플레이어를 이름 배지로 표시합니다"
 "LED glow": "LED 발광"
 "LED mip strength": "LED 밉맵 강도"
 "Depot file": "차고 파일"

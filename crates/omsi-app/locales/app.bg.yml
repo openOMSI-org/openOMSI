@@ -335,6 +335,8 @@
 "Departs": "Тръгва"
 "Expected": "Очаквано"
 "Number plate": "Регистрационен номер"
+"Bus badge instead of the arrow": "Табелка на автобуса вместо стрелка"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "На миникартата и картата на града вашият автобус е табелка с регистрационния му номер или с линията, ако няма номер, а другите играчи са с имената си"
 "LED glow": "Светене на LED"
 "LED mip strength": "Сила на mip за LED"
 "Depot file": "Файл на депо"

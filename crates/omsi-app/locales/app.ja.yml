@@ -570,6 +570,8 @@
 "Departs": "出発"
 "Expected": "予想"
 "Number plate": "ナンバープレート"
+"Bus badge instead of the arrow": "矢印の代わりにバスのバッジ"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "ミニマップと市街地図で、自分のバスをナンバープレート（なければ系統）のバッジで、他のプレイヤーを名前のバッジで表示します"
 "LED glow": "LEDの発光"
 "LED mip strength": "LEDミップマップ強度"
 "Depot file": "車庫ファイル"

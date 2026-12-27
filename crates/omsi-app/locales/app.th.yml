@@ -502,6 +502,8 @@
 "Delete": "ลบ"
 "Expected": "คาดการณ์"
 "Number plate": "ป้ายทะเบียน"
+"Bus badge instead of the arrow": "ป้ายรถบัสแทนลูกศร"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "บนมินิแมปและแผนที่เมือง รถบัสของคุณเป็นป้ายที่มีเลขทะเบียน หรือสายรถหากไม่มีทะเบียน และผู้เล่นอื่นแสดงด้วยชื่อ"
 "LED glow": "การเรืองแสงของ LED"
 "LED mip strength": "ความแรงของ mipmap LED"
 "Depot file": "ไฟล์อู่รถ"

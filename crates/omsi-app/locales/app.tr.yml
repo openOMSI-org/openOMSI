@@ -570,6 +570,8 @@
 "Departs": "Kalkış"
 "Expected": "Tahmini"
 "Number plate": "Plaka"
+"Bus badge instead of the arrow": "Ok yerine otobüs etiketi"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Mini haritada ve şehir haritasında otobüsünüz plakasını, plakası yoksa hattını gösteren bir etikettir; diğer oyuncular da adlarıyla gösterilir"
 "LED glow": "LED parlaması"
 "LED mip strength": "LED mipmap gücü"
 "Depot file": "Garaj dosyası"

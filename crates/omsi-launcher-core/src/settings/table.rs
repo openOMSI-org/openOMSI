@@ -183,6 +183,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("nav_surface", true),
     switch("nav_3d", true),
     switch("nav_classic_2d", false),
+    switch("nav_badge", false),
     switch("nav_widget", true),
     number("nav_size", 1.0, 0.6, 2.0),
     switch("get_up", false),
