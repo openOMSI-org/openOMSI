@@ -417,7 +417,7 @@ what you drive, and **Resume**. The mouse works it, and so do `Up` / `Down`, `En
 | **World options…** | clock and date, weather, temperature and wind, traffic, passengers, object editor |
 | **City map** | the whole map from above |
 | **Find a street…** | a street by its name |
-| **Line and tour…** | change or choose the duty |
+| **Line and tour…** | change or choose the duty: the lines, the tours, and the stops of the trip with its route on a map |
 | **Skip the next stop** | see [Skipping a stop](#skipping-a-stop) |
 | **End the tour** | end the duty, keep driving |
 | **Save the situation** | the quick save |

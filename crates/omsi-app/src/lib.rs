@@ -883,6 +883,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             placing: None,
             admin_list: None,
             list_kind: None,
+            duty_page: None,
             key_capture: None,
             key_ask: None,
             ctrl_add_action: false,

@@ -1427,6 +1427,7 @@ mod place;
 mod relief;
 mod surface;
 mod timetable_lines;
+pub mod trip_sketch;
 pub use omsi_mapdraw as mapmesh;
 pub use omsi_mapdraw::style;
 mod panel;
