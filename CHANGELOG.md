@@ -616,6 +616,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   no longer get each other's sounds and display texts. The other players' buses are shown with a
   delay that follows the connection. Games and servers of the version before still play together
   with these.
+- **Your version on Discord**: with *Discord Rich Presence* on, pointing at the openOMSI logo shows the
+  version you play.
 
 ### Fixes
 
