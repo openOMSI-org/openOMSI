@@ -3,8 +3,16 @@ Time Table Track File
 -----------------------
 
 Created with openMapper 0.3.15
-
    0:
+[track_entry]
+365
+2
+18
+220
+13.5000000000
+0
+
+   1:
 [track_entry]
 142
 2
@@ -13,7 +21,7 @@ Created with openMapper 0.3.15
 57.0000000000
 0
 
-   1:
+   2:
 [track_entry]
 143
 2
@@ -22,7 +30,7 @@ Created with openMapper 0.3.15
 6.0000000000
 0
 
-   2:
+   3:
 [track_entry]
 144
 2
@@ -31,16 +39,16 @@ Created with openMapper 0.3.15
 11.3000000000
 0
 
-   3:
+   4:
 [track_entry]
-1572
+1564
 2
 18
 224
 25.4000000000
 0
 
-   4:
+   5:
 [track_entry]
 362
 2
@@ -49,7 +57,7 @@ Created with openMapper 0.3.15
 23.3000000000
 0
 
-   5:
+   6:
 [track_entry]
 145
 2
@@ -58,7 +66,7 @@ Created with openMapper 0.3.15
 60.0000000000
 0
 
-   6:
+   7:
 [track_entry]
 146
 2
@@ -67,7 +75,7 @@ Created with openMapper 0.3.15
 6.0000000000
 0
 
-   7:
+   8:
 [track_entry]
 147
 2
@@ -76,7 +84,7 @@ Created with openMapper 0.3.15
 60.0000000000
 0
 
-   8:
+   9:
 [track_entry]
 148
 2
@@ -85,16 +93,16 @@ Created with openMapper 0.3.15
 41.0000000000
 0
 
-   9:
+   10:
 [track_entry]
-1571
+1563
 0
 17
 193
 27.0000000000
 0
 
-   10:
+   11:
 [track_entry]
 203
 1
@@ -103,7 +111,7 @@ Created with openMapper 0.3.15
 50.3000000000
 0
 
-   11:
+   12:
 [track_entry]
 204
 1
@@ -112,7 +120,7 @@ Created with openMapper 0.3.15
 50.3000000000
 0
 
-   12:
+   13:
 [track_entry]
 205
 1
@@ -121,16 +129,16 @@ Created with openMapper 0.3.15
 11.6000000000
 0
 
-   13:
+   14:
 [track_entry]
-1575
+1567
 2
 17
 211
 25.4000000000
 0
 
-   14:
+   15:
 [track_entry]
 363
 1
@@ -139,7 +147,7 @@ Created with openMapper 0.3.15
 13.3000000000
 0
 
-   15:
+   16:
 [track_entry]
 206
 1
@@ -148,7 +156,7 @@ Created with openMapper 0.3.15
 7.3300000000
 0
 
-   16:
+   17:
 [track_entry]
 207
 1
@@ -157,7 +165,7 @@ Created with openMapper 0.3.15
 7.3300000000
 0
 
-   17:
+   18:
 [track_entry]
 208
 1
@@ -166,7 +174,7 @@ Created with openMapper 0.3.15
 7.3300000000
 0
 
-   18:
+   19:
 [track_entry]
 209
 1
@@ -175,97 +183,97 @@ Created with openMapper 0.3.15
 16.8000000000
 0
 
-   19:
+   20:
 [track_entry]
-1666
+1658
 9
 17
 230
 3.3000000000
 0
 
-   20:
+   21:
 [track_entry]
-1666
+1658
 10
 17
 231
 9.7700000000
 0
 
-   21:
+   22:
 [track_entry]
-1666
+1658
 11
 17
 232
 5.2600000000
 0
 
-   22:
+   23:
 [track_entry]
-1666
+1658
 8
 17
 229
 11.6000000000
 0
 
-   23:
+   24:
 [track_entry]
-1666
+1658
 0
 17
 221
 19.9000000000
 0
 
-   24:
+   25:
 [track_entry]
-1666
+1658
 1
 17
 222
 11.6000000000
 0
 
-   25:
+   26:
 [track_entry]
-1666
+1658
 21
 17
 242
 19.9000000000
 0
 
-   26:
+   27:
 [track_entry]
-1666
+1658
 22
 17
 243
 11.6000000000
 0
 
-   27:
+   28:
 [track_entry]
-1666
+1658
 19
 17
 240
 15.0000000000
 0
 
-   28:
+   29:
 [track_entry]
-1666
+1658
 20
 17
 241
 3.3000000000
 0
 
-   29:
+   30:
 [track_entry]
 161
 1
@@ -274,7 +282,7 @@ Created with openMapper 0.3.15
 36.9000000000
 0
 
-   30:
+   31:
 [track_entry]
 162
 1
@@ -283,36 +291,36 @@ Created with openMapper 0.3.15
 36.9000000000
 0
 
-   31:
+   32:
 [track_entry]
-1667
+1659
 0
 13
 239
 9.2900000000
 0
 
-   32:
+   33:
 [track_entry]
-1667
+1659
 1
 13
 240
 9.2900000000
 0
 
-   33:
+   34:
 [track_entry]
-1667
+1659
 4
 13
 243
 29.0000000000
 0
 
-   34:
+   35:
 [track_entry]
-1667
+1659
 5
 13
 244

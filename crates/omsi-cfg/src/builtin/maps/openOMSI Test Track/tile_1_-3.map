@@ -6,7 +6,7 @@
 [object]
 0
 Sceneryobjects\openOMSI Test Track\air_sock.sco
-8431
+8449
 0
 54
 0
@@ -18,7 +18,7 @@ Sceneryobjects\openOMSI Test Track\air_sock.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\air_fence.sco
-8439
+8457
 40
 214
 0
@@ -30,7 +30,7 @@ Sceneryobjects\openOMSI Test Track\air_fence.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\air_fence.sco
-8440
+8458
 140
 214
 0
@@ -42,7 +42,7 @@ Sceneryobjects\openOMSI Test Track\air_fence.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\air_fence.sco
-8441
+8459
 240
 214
 0
@@ -54,7 +54,7 @@ Sceneryobjects\openOMSI Test Track\air_fence.sco
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_03.sco
-8600
+8618
 75.315981
 274.113297
 0
@@ -69,7 +69,7 @@ Tree_Medium_03.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_02.sco
-8604
+8622
 78.341728
 254.24907
 0
@@ -84,7 +84,7 @@ Tree_Medium_02.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_large_01.sco
-8606
+8624
 265.832831
 299.483717
 0
@@ -99,7 +99,7 @@ Tree_Large_01.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_03.sco
-8608
+8626
 64.745095
 263.991453
 0
@@ -114,7 +114,7 @@ Tree_Medium_03.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_01.sco
-8616
+8634
 103.227185
 256.19552
 0
@@ -129,7 +129,7 @@ Tree_Medium_01.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_large_01.sco
-8618
+8636
 199.691733
 272.22545
 0
@@ -144,7 +144,7 @@ Tree_Large_01.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_01.sco
-8620
+8638
 268.712407
 254.206346
 0
@@ -159,7 +159,7 @@ Tree_Medium_01.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_large_02.sco
-8624
+8642
 243.136333
 278.462115
 0
@@ -174,7 +174,7 @@ Tree_Large_02.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_large_02.sco
-8630
+8648
 4.470216
 257.055081
 0
@@ -189,7 +189,7 @@ Tree_Large_02.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_02.sco
-8632
+8650
 27.774657
 295.79198
 0
@@ -204,7 +204,7 @@ Tree_Medium_02.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_02.sco
-8636
+8654
 64.017661
 293.751361
 0
@@ -219,7 +219,7 @@ Tree_Medium_02.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_02.sco
-8644
+8662
 261.725685
 228.024055
 0
@@ -234,7 +234,7 @@ Tree_Medium_02.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_large_02.sco
-8646
+8664
 43.036498
 296.658586
 0
@@ -249,7 +249,7 @@ Tree_Large_02.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_01.sco
-8652
+8670
 249.361973
 233.913269
 0
@@ -264,7 +264,7 @@ Tree_Medium_01.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_01.sco
-8658
+8676
 109.105889
 291.719917
 0
@@ -279,7 +279,7 @@ Tree_Medium_01.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_large_01.sco
-8660
+8678
 114.658146
 272.789777
 0

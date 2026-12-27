@@ -20,8 +20,11 @@ x_plank.png
 0
 
 [matl]
-k_dark.png
+t_cafe.png
 0
+
+[matl_nightmap]
+t_cafe.png
 
 [boundingbox]
 22
@@ -30,3 +33,21 @@ k_dark.png
 0
 0
 3.5
+
+[maplight]
+-6
+-6
+3
+1
+.78
+.45
+10
+
+[maplight]
+5
+-6
+3
+1
+.78
+.45
+10
