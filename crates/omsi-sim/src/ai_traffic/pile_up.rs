@@ -7,8 +7,9 @@ use super::*;
 use crate::ai_motion::MotionKind;
 use crate::vehicle::crash_energy;
 
-/// m/s the two close at: less is a touch in a queue, not a crash.
-const CRASH: f64 = 2.5;
+/// m/s the two close at: from here on a crash, and from `BUMP` a knock both drive on from.
+const CRASH: f64 = 4.0;
+const BUMP: f64 = 0.5;
 /// m the bodies are into each other before it counts.
 const DEEP: f64 = 0.05;
 /// m/s two bodies left in each other are moved apart at.
@@ -107,9 +108,31 @@ impl TrafficSim {
                 if let Some(t) = touch(&self.cars[i], other).filter(|t| t.depth > DEEP) {
                     if t.closing > CRASH {
                         self.crash(i, j, &t);
+                    } else if t.closing > BUMP {
+                        self.bump(i, j, &t);
                     }
                     self.part(i, j, &t, dt);
                 }
+            }
+        }
+    }
+
+    /// They bounce off each other and stop, and go back onto their ways.
+    fn bump(&mut self, i: usize, j: usize, t: &Touch) {
+        let mass = [i, j].map(|k| self.cars[k].vehicle.physics.mass_kg);
+        for (k, push, own, striker) in [
+            (i, t.normal, mass[0], mass[1]),
+            (j, -t.normal, mass[1], mass[0]),
+        ] {
+            let car = &mut self.cars[k];
+            if car.body.kind != MotionKind::Road {
+                continue;
+            }
+            car.body
+                .collision_impulse(push, t.closing as f32, striker, own);
+            let h = car.vehicle.heading.to_radians();
+            if DVec2::new(h.sin(), h.cos()).dot(push) * (car.state.signed_speed() as f64) < 0.0 {
+                car.state.speed = 0.0;
             }
         }
     }

@@ -81,6 +81,23 @@ fn cars_that_crash_by_themselves_are_nobodys_accident_and_drive_on() {
 }
 
 #[test]
+fn a_slow_bump_leaves_no_wreck() {
+    let f = Fixture::new();
+    let mut t = blind_crossing(&f);
+    let a = add_car(&mut t, &f, 0, 100.0, 1, Some(0.0));
+    let b = add_car(&mut t, &f, 1, 97.0, 2, Some(3.0));
+    t.cars_hit_cars(0.02);
+    assert!(!car(&t, a).body.is_loose() && !car(&t, b).body.is_loose());
+    assert_eq!(car(&t, b).state.speed, 0.0);
+    assert!(car(&t, a).body.impact_velocity().x > 0.5, "pushed along");
+    assert!(car(&t, b).body.impact_velocity().x < -0.5, "thrown back");
+    for _ in 0..1500 {
+        t.advance(0.02, None);
+        assert!(!car(&t, a).body.is_loose(), "and no crash after it");
+    }
+}
+
+#[test]
 fn a_wreck_the_player_hits_is_the_players_accident() {
     let f = Fixture::new();
     let mut t = blind_crossing(&f);
