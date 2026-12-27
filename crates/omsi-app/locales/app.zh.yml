@@ -5182,6 +5182,8 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "将信息栏、下一站列表、帧率和导航放到您想要的位置，并调整大小"
 "Drag a panel to move it, pull its corner to resize it": "拖动面板可移动，拉动边角可调整大小"
 "Backspace: everything back in its place. Esc: done": "Backspace：全部恢复原位。Esc：完成"
+"Its own buses": "专属车辆"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "本线路的班次按此顺序使用这些车辆，保留其车队编号、车牌和涂装。其余班次使用同车型的其他车辆。编号和涂装在车场车辆中设置。每天都由这些车跑当天最前面的班次。"
 "The change can run out": "零钱可能用完"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "司机开始时有一个装有硬币和小额纸币的钱箱：收到的钱放进去，找零从中取出。停车时可在游戏菜单的车辆页面补充"
 "Refill the till": "补充钱箱"

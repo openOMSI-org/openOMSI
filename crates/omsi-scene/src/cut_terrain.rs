@@ -404,9 +404,8 @@ impl World {
                 for h in &ot.holes {
                     if !outside(&mesh_bounds(h, &pose.rot, pose.pos)) {
                         // (a stray junction left at height zero dug a 30 m pit: Spandau, tile 2382/11287)
-                        if hole_is_buried(h, &pose.rot, pose.pos, &|x, y| {
-                            Self::base_ground(&src, x, y)
-                        }) {
+                        let ground_at = |x, y| Self::base_ground(&src, x, y);
+                        if hole_is_buried(h, &pose.rot, pose.pos, &ground_at) {
                             continue;
                         }
                         let rims: Vec<_> = omsi_geometry::hole_mesh_rims(h, &pose.rot, pose.pos)
@@ -417,6 +416,9 @@ impl World {
                             let ring: Vec<_> = rim.iter().map(|v| v.truncate()).collect();
                             !omsi_geometry::outline_crosses_itself(&ring)
                         };
+                        if !rims.is_empty() && omsi_geometry::rims_above_ground(&rims, &ground_at) {
+                            continue;
+                        }
                         if !rims.is_empty() && rims.iter().all(clean) {
                             cut_rims(&mut ts, &mut hole_rims, &rims, key, p.origin);
                         } else {
