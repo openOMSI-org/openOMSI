@@ -470,7 +470,7 @@ impl CasterSearch<'_> {
                     cascade,
                     inst.mesh as u32,
                     inst.base,
-                    m,
+                    &m.ranges,
                     ranges,
                     solid,
                     start,
@@ -486,8 +486,8 @@ fn emit_cascade_ranges(
     cascade: usize,
     mesh: u32,
     base: u32,
-    m: &Mesh,
-    ranges: &[(u8, u32, u32, usize, u32, f32)],
+    mesh_ranges: &[(u32, u32, u32)],
+    ranges: &[(u8, u32, u32, usize, u32, bool)],
     solid: &mut Vec<SolidCaster>,
     start: usize,
     out: &mut Vec<DrawItem>,
@@ -498,7 +498,7 @@ fn emit_cascade_ranges(
         }
         let entry = base + slot;
         if kind == PIPE_OPAQUE || kind == PIPE_KINDS {
-            let (first, count, _) = m.ranges[ri as usize];
+            let (first, count, _) = mesh_ranges[ri as usize];
             SolidCaster {
                 mesh,
                 first,

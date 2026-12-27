@@ -267,7 +267,14 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         t.ridden = cx.people.on_foot.as_ref().and_then(|f| f.ridden_ai());
         let __t3 = Instant::now();
         if view_due {
-            update_traffic_audio(t, &cx, center);
+            update_traffic_audio(
+                t,
+                cx.sound,
+                cx.weather,
+                cx.view,
+                cx.common.settings.vol_ai,
+                center,
+            );
         }
         cx.perf.profile.add(
             crate::profile_keys::ProfKey::TrafficAudio,
@@ -296,27 +303,26 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
     }
 }
 
-fn update_traffic_audio(t: &mut TrafficManager, cx: &TrafficCx<'_>, center: DVec3) {
-    if let Some(a) = cx.sound.audio.as_ref() {
-        let street = cx
-            .weather
+fn update_traffic_audio(
+    t: &mut crate::traffic::Traffic,
+    sound: &crate::SoundPart,
+    weather: &crate::WeatherPart,
+    view: &crate::ViewPart,
+    vol_ai: f32,
+    center: DVec3,
+) {
+    if let Some(a) = sound.audio.as_ref() {
+        let street = weather
             .weather
             .as_ref()
-            .map(|w| street_condition(w, *cx.weather.wetness))
+            .map(|w| street_condition(w, *weather.wetness))
             .unwrap_or(0.0);
         // (a walker in the doorway: muffled by as much as the eyes are in, see `on_foot`)
-        let muffled = cx.view.cam.in_cab || cx.sound.foot_in.is_some_and(|w| w > 0.0);
+        let muffled = view.cam.in_cab || sound.foot_in.is_some_and(|w| w > 0.0);
         // heard round the camera (the ear), not round the player's bus: a
         // free camera following an AI bus lost its sound 250 m from the bus
-        let ear = cx.view.camera.as_ref().map(|c| c.position).unwrap_or(center);
-        t.update_audio(
-            a,
-            ear,
-            street,
-            muffled || t.ridden.is_some(),
-            t.ridden,
-            cx.common.settings.vol_ai,
-        );
+        let ear = view.camera.as_ref().map(|c| c.position).unwrap_or(center);
+        t.update_audio(a, ear, street, muffled || t.ridden.is_some(), t.ridden, vol_ai);
     } else {
         // (no sound device: nobody takes them)
         for c in &mut t.cars {
