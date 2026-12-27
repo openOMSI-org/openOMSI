@@ -662,6 +662,23 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Multiplayer: the others see the character you chose**, at the wheel and on foot, with nothing in
+  the hands and never in a wheelchair. Each game picked a figure of its own for you before. The others
+  need this version and the character pack too; without the pack they see the map's driver.
+- **Multiplayer: everybody has the same sky.** A change of the weather by the host now takes as long
+  for every player as it does for the host, a host whose weather changes by itself tells the others
+  which one it picked, and joining on a map already loaded no longer keeps the weather from before.
+- **Multiplayer: no traffic light stands still.** Lights the host or the server does not tell of go on
+  by themselves, and a dedicated server runs the light programs of the time of day.
+- **Passengers with natural movement no longer nod and stretch their necks on a rough road**
+  ([#5399](https://github.com/openOMSI-org/openOMSI/issues/5399)). They lean when the bus brakes or
+  turns, and take up its shaking.
+- **Who waits away from the doors walks to them while the bus still rolls in**, as in OMSI 2, where the
+  way does not change any more ([#5418](https://github.com/openOMSI-org/openOMSI/issues/5418)).
+- **No freeze when an underground or a train comes up in the timetable**: its cars are read beside the
+  game some minutes ahead ([#5433](https://github.com/openOMSI-org/openOMSI/issues/5433)).
+- **The bus's mileage is back in the information bar** (*Shift+Y*) in the see-through look
+  ([#5428](https://github.com/openOMSI-org/openOMSI/issues/5428)).
 - **Trams and trains are boarded as in OMSI 2**: people wait where they stand until the tram rolls in
   slowly, then each goes to the nearest door of any car. Before, they gathered at the front of the
   platform and got in at the first door

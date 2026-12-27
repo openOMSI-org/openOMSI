@@ -383,5 +383,6 @@ Another program may use the port, or a firewall or antivirus blocks it. Close th
 - Matrix displays and other script textures come from the bus's owner. Both games need the same bus with the same texture slots. Free textures are covered in [Freetex images](FREETEX_SYNC.md).
 - `(T.L.name)` and `(T.F.name)` script sounds come from the bus's owner (the host for AI vehicles), once each and in order. Your game plays its own installed sound file. Sound files are never transferred.
 - AI vehicles' scripts read the game date, time, weather and sun through `L.S.*` from their initialization. A joining game's copies of the AI buses get the host's timetable state before their scripts start.
+- A change of the weather travels with the seconds it takes, so the sky and the light change alike in every game. Traffic lights the host has not told of for 10 seconds run by themselves in your game.
 - How the AI traffic travels to joining games is described in [The traffic table](TRAFFIC_TABLE.md).
 - **Settings → General → Discord: multiplayer and the number of players** shows your session in Discord.

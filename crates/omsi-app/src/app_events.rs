@@ -1056,6 +1056,9 @@ fn thin_info_bar(data: InfoLineData, navigator: bool) -> crate::ui::InfoBar {
             .join(", ")
         }),
         data.distance,
+        // (by its name: two distances side by side)
+        data.odometer
+            .map(|km| format!("{} {km}", omsi_ui::tr("Odometer"))),
     ]
     .into_iter()
     .flatten()
@@ -1274,6 +1277,7 @@ mod info_tests {
             next_stop: Some("Market".into()),
             delay: Some("+2:14".into()),
             distance: Some("12.3 km".into()),
+            odometer: Some("75556.6 km".into()),
             temperatures: Some(("15 °C".into(), "20 °C".into())),
             passengers: Some(("Passengers", "4/65".into())),
             fuel: Some(0.8),
@@ -1295,6 +1299,7 @@ mod info_tests {
                     "80 % fuel",
                     "15 °C outside, 20 °C on board",
                     "12.3 km",
+                    "Odometer 75556.6 km",
                 ]
             );
         });
