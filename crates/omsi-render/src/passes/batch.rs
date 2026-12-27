@@ -3,22 +3,16 @@
 
 use super::*;
 use crate::pipelines::dry::{Look, Weather};
+use crate::vehicle_dirt::DirtReach;
 
+mod dashboard;
 mod depth_plan;
 mod order;
 mod range_clip;
 
 use depth_plan::prepass_items;
+use order::sort_blended_draws;
 use range_clip::{RangeClip, RangeView};
-
-fn sort_blended_draws(keyed: &mut [(u8, f32, usize)], draw_order: impl Fn(usize) -> u64) {
-    keyed.sort_unstable_by(|a, b| {
-        a.0.cmp(&b.0)
-            .then(b.1.total_cmp(&a.1))
-            .then_with(|| draw_order(a.2).cmp(&draw_order(b.2)))
-            .then(a.2.cmp(&b.2))
-    });
-}
 
 /// The batches of the camera's passes (the shadow casters' are planned apart, see
 /// `plan_draws`).
@@ -29,6 +23,7 @@ pub(crate) struct DrawPlan {
     /// the blended (and, drawn in model order, all) slots of the vehicle the camera is in
     pub cab_batches: Vec<Batch>,
     pub cab_bundle: Option<wgpu::RenderBundle>,
+    pub sharp: dashboard::Sharp,
     pub prepass_batches: Vec<Batch>,
     pub prefill: Option<Vec<Batch>>,
     pub masked: MaskedPrefill,
@@ -182,7 +177,7 @@ fn opaque_items(
     visible: &[(usize, f32, bool)],
     view: Option<&RangeView>,
     exclude_texture: Option<TextureId>,
-    dirt_on: bool,
+    dirt: &DirtReach,
     look: Look,
     unlit: bool,
     items: &mut Vec<DrawItem>,
@@ -194,6 +189,7 @@ fn opaque_items(
             blended.push(i);
             continue;
         }
+        let soiled = dirt.on(inst);
         let mut has_blend = false;
         let cull = culls_back_faces(scene, inst);
         let unlit = unlit_code(scene, i, inst, unlit);
@@ -221,7 +217,7 @@ fn opaque_items(
                 pipe: pipe_code(
                     kind,
                     plain,
-                    dirt_draw(plain, inst.vehicle_part(), dirt_on),
+                    dirt_draw(plain, soiled),
                     cull,
                     instance_depth_bias(inst, mat),
                 ) | unlit,
@@ -245,7 +241,7 @@ fn opaque_items_parts(
     visible: &[(usize, f32, bool)],
     view: Option<&RangeView>,
     exclude_texture: Option<TextureId>,
-    dirt_on: bool,
+    dirt: &DirtReach,
     look: Look,
     unlit: bool,
     items: &mut Vec<DrawItem>,
@@ -261,7 +257,7 @@ fn opaque_items_parts(
             visible,
             view,
             exclude_texture,
-            dirt_on,
+            dirt,
             look,
             unlit,
             items,
@@ -276,7 +272,7 @@ fn opaque_items_parts(
             &visible[(k * chunk).min(visible.len())..((k + 1) * chunk).min(visible.len())],
             view,
             exclude_texture,
-            dirt_on,
+            dirt,
             look,
             unlit,
             &mut i,
@@ -297,7 +293,7 @@ fn blended_items(
     view: Option<&RangeView>,
     exclude_texture: Option<TextureId>,
     frost_on: bool,
-    dirt_on: bool,
+    dirt: &DirtReach,
     look: Look,
     unlit: bool,
     dry_panes: &dyn Fn(&Instance, &Material) -> bool,
@@ -307,7 +303,7 @@ fn blended_items(
     for (rank, _, i) in keyed {
         let inst = &scene.instances[i];
         let cull = culls_back_faces(scene, inst);
-        let vehicle = inst.vehicle_part();
+        let soiled = dirt.on(inst);
         let unlit = unlit_code(scene, i, inst, unlit);
         let surface_no_write = world_surface_phase(inst.render_phase) && !inst.presurface;
         let target = if rank == 2 {
@@ -381,7 +377,7 @@ fn blended_items(
             let pipe = pipe_code(
                 kind,
                 plain,
-                dirt_draw(plain, vehicle, dirt_on),
+                dirt_draw(plain, soiled),
                 cull,
                 instance_depth_bias(inst, mat),
             ) | unlit;
@@ -418,8 +414,7 @@ impl Renderer {
         // Match the camera uniform's Vanilla flag, including fallback rendering.
         let look = Look::of(f.lighting, f.enhanced);
         // (the rain's drops on the bodies ride in the same pipelines as the dirt)
-        let dirt_on =
-            self.vehicle_dirt.list.borrow().iter().any(|v| v.any()) || f.lighting.wetness > 0.0;
+        let dirt = &DirtReach::new(&self.vehicle_dirt.list.borrow(), f.lighting.wetness > 0.0);
         let main_set = self.main_pass(f);
         // (only these sets have the panes' own shading, `simple_pane`)
         let own_panes = f.enhanced || matches!(main_set.weather, Weather::Dry | Weather::Rain);
@@ -452,10 +447,10 @@ impl Renderer {
         // only if a pass actually needs them, once even with parallel planning.
         let depth_bands = std::sync::OnceLock::new();
         let bands = || depth_bands.get_or_init(|| order::DepthBands::new(scene, visible));
-        let reach = f.prepass_reach;
+        let inside = dashboard::Inside::of(self, scene, f, visible);
         let prepass_job = || {
-            let depth = bands();
-            prepass_items(pool, scene, visible, deferred, reach, depth)
+            let visible = inside.as_ref().map_or(visible, |v| &v.prepass);
+            prepass_items(pool, scene, visible, deferred, f.prepass_reach, bands())
         };
         // The main pass follows the authored world phases. Each phase keeps its
         // opaque/cutout draws followed by its blended draws, far to near. Transparent
@@ -468,6 +463,7 @@ impl Renderer {
         // the blended (and, drawn in model order, all) slots of the vehicle the camera is in
         let cab_size = if own.is_some() { 256 } else { 0 };
         let mut cab_batches = Vec::with_capacity(cab_size);
+        let mut sharp = dashboard::Sharp::default();
         let mut cab_items = Vec::with_capacity(cab_size);
         let mut main_draws = [0usize; 2];
         // Keep mesh/material order here: an excavation's floor is drawn before its
@@ -536,12 +532,13 @@ impl Renderer {
                     visible,
                     range_view.as_ref(),
                     exclude_texture,
-                    dirt_on,
+                    dirt,
                     look,
                     unlit_set,
                     &mut items,
                     &mut blended,
                 );
+                inside.iter().for_each(|v| v.leave_out(f, &mut items));
                 main_draws[0] += items.len();
                 if rain_free_set {
                     rain_free(&mut items, scene);
@@ -577,7 +574,7 @@ impl Renderer {
                     range_view.as_ref(),
                     exclude_texture,
                     f.with_overlays && f.lighting.glass_frost > 0.001,
-                    dirt_on,
+                    dirt,
                     look,
                     unlit_set,
                     &dry_panes,
@@ -647,6 +644,9 @@ impl Renderer {
             // all of that. Its items wait here and are drawn after the coronas and the smoke
             // (see `cab_batches` in the main pass).
             main_draws[1] += cab_items.len();
+            if let Some(v) = &inside {
+                sharp = v.batches(scene, f, (dirt, look, unlit_set), list, &mut cab_items);
+            }
             // Isolate the cab from small changes to the number of world draws.
             if !cab_items.is_empty() && !f.env.no_bundles {
                 list.resize(list.len().next_multiple_of(BUNDLE_ALIGN), 0);
@@ -690,6 +690,7 @@ impl Renderer {
             main_batches,
             cab_batches,
             cab_bundle: None,
+            sharp,
             prepass_batches,
             prefill,
             masked,
@@ -1225,7 +1226,7 @@ impl BatchResources {
 
 #[cfg(test)]
 mod tests {
-    use super::{prepass_items, sort_blended_draws};
+    use super::{DirtReach, prepass_items, sort_blended_draws};
     use crate::{AlphaMode, MeshData, RenderOptions, Renderer};
     use glam::{DVec3, Mat4, Vec3};
 
@@ -1288,7 +1289,7 @@ mod tests {
             &[(inst, 10.0, false)],
             None,
             None,
-            false,
+            &DirtReach::new(&[], false),
             crate::pipelines::dry::Look::Plain,
             false,
             &mut items,
@@ -1495,7 +1496,7 @@ mod tests {
             &visible,
             None,
             None,
-            false,
+            &DirtReach::new(&[], false),
             crate::pipelines::dry::Look::Plain,
             false,
             &mut a,
@@ -1507,7 +1508,7 @@ mod tests {
             &visible,
             None,
             None,
-            false,
+            &DirtReach::new(&[], false),
             crate::pipelines::dry::Look::Plain,
             false,
             &mut b,

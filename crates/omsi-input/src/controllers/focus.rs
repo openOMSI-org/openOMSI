@@ -52,6 +52,14 @@ impl Controllers {
     /// front: the wheels are taken again at once when it leaves, shortly after that (`poll`,
     /// `AWAY_RETAKES`) and at once when it returns.
     pub fn window_focus(&mut self, front: bool, kept: bool) {
+        #[cfg(target_os = "android")]
+        if !front {
+            crate::android_pads::let_go();
+        }
+        #[cfg(target_os = "ios")]
+        if !front {
+            self.devices.system.let_go();
+        }
         self.set_focus(front || kept);
         if front {
             self.focus_returned();

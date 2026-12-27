@@ -4,7 +4,7 @@ This is the normal portable openOMSI Windows x64 distribution, built with the of
 
 1. Extract the ZIP into a new folder. This package does not require another openOMSI installation.
 2. Double-click `openomsi.exe` to open the desktop launcher, or start `openomsi-launcher-app.exe` directly. Select your original OMSI 2 installation, map and bus. Original OMSI assets and a valid installation are still required; they are not included.
-3. Test Vanilla and Vanilla+ with SSAO and rain reflections independently off/on. Test Enhanced, then Enhanced+ on hardware that supports ray tracing. Unsupported RT is not a passed RT test. Test FSR/DLSS on supported backend/hardware using the existing optional DLSS download path.
+3. Test Vanilla and Vanilla+ with SSAO and rain reflections independently off/on. Test Enhanced, then Enhanced with Real-Time Ray Tracing on hardware that supports it. Unsupported RT is not a passed RT test. Test FSR/DLSS on supported backend/hardware using the existing optional DLSS download path.
 4. Compare the same map/bus/camera in daylight, rain and at night. Check reflections, mirrors, headlights, cabin shadows, moving traffic/foliage and tile reassignment. Confirm the selected shadow resolution stays unchanged. Repeat after applying settings/rebuilding the renderer.
 
 Builds now use the standard `Release` workflow and its normal platform artifacts (`windows-x64` for Windows x64). The additional adaptive-graphics workflow has been removed. Identify the tested source commit from the workflow run and the PR version shown by the launcher.

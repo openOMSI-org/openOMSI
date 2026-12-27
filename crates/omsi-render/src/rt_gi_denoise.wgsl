@@ -76,15 +76,35 @@ fn gi_plane_dist(z_c: f32, z_s: f32, iz_c: f32, grad_iz: vec2<f32>, off: vec2<f3
     return abs(1.0 - z_s * (iz_c + dot(grad_iz, off))) * z_c;
 }
 
+// Compact 10 x 10 workgroup tile for `cs_gi_temporal`'s 3 x 3 neighbourhood stats, cutting
+// redundant global texture reads across overlapping workgroup threads.
+var<workgroup> gi_tile_m: array<vec4<f32>, 100>;
+var<workgroup> gi_tile_c: array<vec4<f32>, 100>;
+
 @compute @workgroup_size(8, 8)
-fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
-    let q = vec2<i32>(gid.xy);
+fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) li: u32) {
     let size = vec2<i32>(textureDimensions(t_cur));
+    let origin = vec2<i32>(wid.xy) * 8 - vec2<i32>(1);
+    for (var k = i32(li); k < 100; k += 64) {
+        let s = origin + vec2<i32>(k % 10, k / 10);
+        if (all(s >= vec2<i32>(0)) && all(s < size)) {
+            gi_tile_m[k] = textureLoad(t_meta, s, 0);
+            gi_tile_c[k] = textureLoad(t_cur, s, 0);
+        } else {
+            gi_tile_m[k] = vec4<f32>(0.0);
+            gi_tile_c[k] = vec4<f32>(0.0);
+        }
+    }
+    workgroupBarrier();
+
+    let q = vec2<i32>(gid.xy);
     if (any(q >= size)) {
         return;
     }
-    let m = textureLoad(t_meta, q, 0);
-    let cur = textureLoad(t_cur, q, 0);
+    let lp = q - origin;
+    let cidx = lp.y * 10 + lp.x;
+    let m = gi_tile_m[cidx];
+    let cur = gi_tile_c[cidx];
     if (m.x <= 0.0) {
         textureStore(t_out, q, cur);
         textureStore(t_out_m, q, vec4<f32>(0.0));
@@ -96,28 +116,31 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     let depth = textureLoad(t_depth, px, 0);
     let pt = world_pos((vec2<f32>(px) + vec2<f32>(0.5)) * p.size.zw, depth);
     // --- same-surface 3 x 3 stats of this frame's rays for firefly damping, variance seeding
-    // on disocclusion and wide anti-ghosting bounds
+    // on disocclusion and wide anti-ghosting bounds (plus a depth-only fallback for isolated
+    // 1-cell thin edges / noisy foliage normals where no normal-matching neighbour exists)
     let d_tol = 0.08 * m.x + 0.15;
     let l_cur = luma(cur.rgb);
     var s_sum = cur;
     var lm1 = l_cur;
     var lm2 = l_cur * l_cur;
     var cnt = 1.0;
+    var d_sum = cur;
+    var d_cnt = 1.0;
     for (var j = -1; j <= 1; j++) {
+        let row = (lp.y + j) * 10;
         for (var i = -1; i <= 1; i++) {
             if (i == 0 && j == 0) {
                 continue;
             }
-            let s = q + vec2<i32>(i, j);
-            if (any(s < vec2<i32>(0)) || any(s >= size)) {
-                continue;
-            }
-            let ms = textureLoad(t_meta, s, 0);
+            let si = row + lp.x + i;
+            let ms = gi_tile_m[si];
             if (ms.x <= 0.0 || abs(ms.x - m.x) >= d_tol) {
                 continue;
             }
+            let cs = gi_tile_c[si];
+            d_sum += cs;
+            d_cnt += 1.0;
             if (dot(oct_decode(ms.zw), n) > 0.7) {
-                let cs = textureLoad(t_cur, s, 0);
                 let l = luma(cs.rgb);
                 s_sum += cs;
                 lm1 += l;
@@ -144,13 +167,18 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
             }
         }
     }
-    // --- reprojection: prepass motion vectors handle AI cars, pedestrians and doors when the
-    // temporal upscaler wrote them; otherwise static world + player vehicle transform
-    let pc = p.prev_view_proj * vec4<f32>(vehicle_prev(pt), 1.0);
+    // --- reprojection: keep jitter-matched `prev_view_proj` on static world & player vehicle,
+    // switching to prepass motion vectors only where dynamic objects (AI cars, pedestrians,
+    // doors) diverge from static reprojection
+    let pc = p.prev_view_proj * vec4<f32>(vehicle_prev_pos(pt), 1.0);
     var hist = vec4<f32>(0.0);
     var hist_mom = vec4<f32>(0.0);
     var count = 0.0;
-    if (p.temporal.x > 0.5) {
+    var d_hist = vec4<f32>(0.0);
+    var d_hist_mom = vec4<f32>(0.0);
+    var d_wsum = 0.0;
+    let gi_hist_ok = p.temporal.x > 0.5 && p.gi.w >= 1.5;
+    if (gi_hist_ok) {
         var have_uv = false;
         var puv = vec2<f32>(0.0);
         var ref_z = pc.w;
@@ -160,14 +188,17 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
             have_uv = true;
         }
         if (p.temporal.y > 0.5) {
+            // Prepass motion vectors are unjittered; add (prev_jitter - cur_jitter) to land in
+            // the previous frame's jittered pixel grid (DLSS / FSR 3 / MetalFX).
             let mv = textureLoad(t_motion, px, 0).xy;
-            let muv = (vec2<f32>(px) + vec2<f32>(0.5) + mv) * p.size.zw;
-            if (!have_uv || length((muv - puv) * p.size.xy) > 1.5) {
+            let muv = (vec2<f32>(px) + vec2<f32>(0.5) + mv + p.jitter.xy) * p.size.zw;
+            let diff = (muv - puv) * p.size.xy;
+            if (!have_uv || dot(diff, diff) > 0.25) {
                 ref_z = m.x;
                 ptol = 0.08 * m.x + 0.3;
+                puv = muv;
+                have_uv = true;
             }
-            puv = muv;
-            have_uv = true;
         }
         if (have_uv && all(puv >= vec2<f32>(0.0)) && all(puv < vec2<f32>(1.0))) {
             // (last frame's rays sat at cell k * GI_DIV + GI_OFF)
@@ -182,11 +213,18 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
                     if (all(s >= vec2<i32>(0)) && all(s < size)) {
                         let pm = textureLoad(t_prev_m, s, 0);
                         let w = select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1);
-                        if (pm.x > 0.0 && abs(pm.x - ref_z) < ptol && dot(oct_decode(pm.zw), n) > 0.85 && w > 1e-3) {
-                            hist += textureLoad(t_prev, s, 0) * w;
-                            hist_mom += textureLoad(t_prev_mom, s, 0) * w;
-                            csum += pm.y * w;
-                            wsum += w;
+                        if (pm.x > 0.0 && abs(pm.x - ref_z) < ptol && w > 1e-3) {
+                            let prev_c = textureLoad(t_prev, s, 0);
+                            let prev_mm = textureLoad(t_prev_mom, s, 0);
+                            d_hist += prev_c * w;
+                            d_hist_mom += prev_mm * w;
+                            d_wsum += w;
+                            if (dot(oct_decode(pm.zw), n) > 0.8) {
+                                hist += prev_c * w;
+                                hist_mom += prev_mm * w;
+                                csum += pm.y * w;
+                                wsum += w;
+                            }
                         }
                     }
                 }
@@ -197,6 +235,16 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
                 count = csum / wsum;
             }
         }
+    }
+    // An isolated sub-grid 1-spp sliver (zero temporal history even by depth, and zero
+    // depth-matching neighbours in 3 x 3 — e.g. a 1-frame jittered gap between grass blades)
+    // cannot be denoised and would splat a raw black/bright block across 4 x 4..8 x 8 pixels;
+    // leave it uncovered so the main pass falls back cleanly to analytical sky + AO.
+    if (gi_hist_ok && count < 0.5 && d_wsum <= 0.05 && d_cnt < 2.0) {
+        textureStore(t_out, q, vec4<f32>(0.0));
+        textureStore(t_out_m, q, vec4<f32>(0.0));
+        textureStore(t_out_mom, q, vec4<f32>(0.0));
+        return;
     }
     var total = min(count + 1.0, p.temporal.w);
     // Wide anti-ghost clamp only when a surface's illumination shifted dramatically (doors,
@@ -215,10 +263,25 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     var lmom = vec2<f32>(cl, cl * cl);
     var hit_t = m.y;
     if (count < 0.5) {
-        // Seed freshly disoccluded surfaces with same-surface neighbours to suppress 1-spp flash.
-        c = select(cur_clean, mix(cur_clean, s_mean, 0.7), cnt >= 2.0);
-        let sl = luma(c.rgb);
-        lmom = vec2<f32>(sl, sl * sl + spatial_var * 0.5);
+        // Seed freshly disoccluded surfaces from same-surface neighbours; when a 1-cell edge
+        // (curb face, decal step, noisy grass normal) has no normal-matched history or 3 x 3
+        // neighbour, seed from depth-matched history / 3 x 3 neighbours so 1-spp rays do not
+        // flash black or bright on jittered edges.
+        if (cnt >= 2.0) {
+            c = mix(cur_clean, s_mean, 0.7);
+            let sl = luma(c.rgb);
+            lmom = vec2<f32>(sl, sl * sl + spatial_var * 0.5);
+        } else if (d_wsum > 0.05) {
+            let dh = d_hist / d_wsum;
+            let dhm = d_hist_mom / d_wsum;
+            c = mix(dh, cur_clean, 0.15);
+            lmom = dhm.xy;
+            hit_t = dhm.z;
+        } else {
+            c = mix(cur_clean, d_sum / d_cnt, 0.85);
+            let sl = luma(c.rgb);
+            lmom = vec2<f32>(sl, sl * sl + spatial_var * 0.5);
+        }
     } else {
         c = mix(hist, cur_clean, alpha);
         lmom = mix(hist_mom.xy, lmom, alpha);
@@ -250,12 +313,15 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
     let grad_iz = gi_inv_z_grad(q, size, iz_c);
     let step = max(i32(pass_step.x), 1);
     let lc = luma(c.rgb);
+    let young = 1.0 + 2.0 * (1.0 - smoothstep(2.0, 10.0, m.y));
     // Analytic variance decay across passes (1 / sqrt(step)) removes per-tap moment reads and
-    // per-pass moment stores while preserving variance-guided edge stopping.
-    let phi_l = (4.0 / sqrt(f32(step))) * sqrt(max(mom_c.w, 0.0)) + 0.04 * max(lc, 0.0) + 1e-3;
+    // per-pass moment stores while preserving variance-guided edge stopping; fresh pixels
+    // relax luminance stopping so an isolated dark 1-spp sample cannot lock itself in.
+    let fresh_l = 0.35 * (1.0 - smoothstep(1.0, 4.0, m.y));
+    let phi_l = (4.0 / sqrt(f32(step))) * sqrt(max(mom_c.w, 0.0)) + 0.04 * max(lc, 0.0) + fresh_l + 1e-3;
     let inv_phi_l = -1.0 / phi_l;
-    let inv_ptol = -1.0 / (0.02 * m.x + 0.05);
-    let z_cut = 0.2 * m.x + 0.5;
+    let inv_ptol = -1.0 / ((0.02 * m.x + 0.05) * young);
+    let z_cut = (0.2 * m.x + 0.5) * young;
     // Contact-preserving tightening (ReBLUR-style): crevices with short hit distance blur less.
     let contact_k = select(0.0, -(1.0 - clamp(mom_c.z / 1.5, 0.35, 1.0)) * 0.7, step >= 4);
     let k = array<f32, 2>(0.5, 0.25);
@@ -282,7 +348,12 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
                 continue;
             }
             let cs = textureLoad(t_cur, s, 0);
-            let pdist = gi_plane_dist(m.x, ms.x, iz_c, grad_iz, vec2<f32>(f32(i * step), f32(j * step)));
+            // Cap plane extrapolation by raw depth difference so noisy 1-cell slopes on grass,
+            // foliage and curb edges do not reject same-depth neighbours at larger steps.
+            let pdist = min(
+                gi_plane_dist(m.x, ms.x, iz_c, grad_iz, vec2<f32>(f32(i * step), f32(j * step))),
+                abs(ms.x - m.x),
+            );
             let r2 = f32(i * i + j * j);
             let w_base = k[abs(i)] * kj * gi_pow16(nd);
             // Sky visibility uses pure geometric (plane + normal) weight so single-ray dark

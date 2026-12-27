@@ -41,7 +41,7 @@ pub(super) fn no_hardware() -> Devices {
         #[cfg(windows)]
         xinput: Default::default(),
         #[cfg(target_os = "macos")]
-        gc: crate::mac_game_controller::GcPads::new(),
+        system: crate::mac_game_controller::GcPads::new(),
         #[cfg(target_os = "macos")]
         hid: None,
         #[cfg(target_os = "macos")]

@@ -42,7 +42,7 @@ impl World for Flat {
     fn bus_stops(&self) -> &[(i64, DVec3, f64, String)] {
         &[]
     }
-    fn waiting_places(&self) -> &[(i64, DVec3, f64, f32)] {
+    fn waiting_places(&self) -> &[crate::world_data::WaitingPlace] {
         &[]
     }
     fn object_positions(&self) -> &crate::world_data::ObjectPlaces {
@@ -150,4 +150,45 @@ fn a_player_gone_takes_the_people_away_after_far_after() {
     assert!(!h.stops[&42].near, "3 s with nobody in reach: far");
     assert!(!still_waiting(&h), "and its waiting people are gone");
     assert_eq!(h.stops[&42].out_of_reach, 0.0);
+}
+
+/// #4515: a joining player drives a bus this host has no content for (a stand-in box, not
+/// among `remote_now`): the people handed over to it still count at the stop it stands at,
+/// and the stop is told as served once it has left - only once.
+#[test]
+fn a_players_bus_without_a_model_here_stands_at_its_stop_all_the_same() {
+    let world = Flat::default();
+    let mut h = waiting_at_stop("stop-range-stand-in");
+    let stop = h.stops[&42].pos;
+    h.center = stop;
+    let id = h.people[0].id;
+    h.remote_at = vec![(7, stop + DVec3::X * 10.0, 0.0)];
+    assert_eq!(h.hand_over(7, &[id]), vec![id]);
+    assert!(h.remote_stops_left(7).is_empty());
+    for _ in 0..10 {
+        h.stops_tick(0.5, &world);
+    }
+    assert_eq!(h.handed.len(), 1, "their bus still stands there");
+    h.remote_at = vec![(7, stop + DVec3::X * 80.0, 8.0)];
+    assert_eq!(h.remote_stops_left(7), vec![42]);
+    assert!(h.remote_stops_left(7).is_empty(), "told once");
+    h.stops_tick(0.5, &world);
+    assert!(h.handed.is_empty(), "it has left");
+}
+
+/// The player left the session: nobody waits for their bus's people any more.
+#[test]
+fn people_handed_to_a_player_who_left_stop_counting() {
+    let world = Flat::default();
+    let mut h = waiting_at_stop("stop-range-gone-player");
+    let stop = h.stops[&42].pos;
+    h.center = stop;
+    let id = h.people[0].id;
+    h.remote_at = vec![(7, stop, 0.0)];
+    h.hand_over(7, &[id]);
+    h.stops_tick(0.5, &world);
+    assert_eq!(h.handed.len(), 1);
+    h.remote_at.clear();
+    h.stops_tick(0.5, &world);
+    assert!(h.handed.is_empty());
 }

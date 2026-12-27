@@ -64,6 +64,8 @@ Files in, plain data out.
 | `omsi-audio` | The mixer (cpal), WAV, the OMSI sound-config runtime, 3D voices |
 | `omsi-soundscape` | Ambience recordings and rules, scenery sounds, the bus radio |
 | `omsi-photo` | Photo mode: the lens (depth of field, motion samples) and the darkroom |
+| `omsi-probe` | Measuring the computer (processor, memory, graphics card, screen) for the automatic setup (`openomsi --probe`) |
+| `omsi-hud` | What the panels over the picture are drawn with: their texts and plates, their look, motion and places |
 | `omsi-navigator` | The route map and the full-screen city map, drawn with `omsi-ui` into a renderer texture |
 | `omsi-plugin-ui` | The Lua plugins' panels and notifications |
 | `omsi-multiplayer-ui` | The multiplayer player, world and device-ban panels |
@@ -105,6 +107,7 @@ The launcher window itself is `launcher/` (Tauri, a workspace of its own). The S
 | `omsi-app` | The glue: `App` and its field groups, the frame stages, view sync, the adapters that hold the crates' state, startup, the offscreen run. Also a library (`openomsi_game`) for Android and Apple |
 | `omsi-srcscan` | A source scan used by tests that check stage declarations against code |
 | `tools/omsi-check` | Loads every content file of an install and reports failures |
+| `tools/conformance` | Records a bus in the original OMSI 2 and here and compares them ([Conformance bench](CONFORMANCE.md)); its plugin is built apart from the workspace |
 | `crates/omsi-plugin/demo` | A plugin with OMSI's plugin interface, for `omsi-plugin`'s tests |
 
 ### Renderer

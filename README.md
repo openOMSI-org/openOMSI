@@ -14,6 +14,12 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/openOMSI-org/openOMSI?style=for-the-badge"></a>
 </p>
 
+https://github.com/user-attachments/assets/5bd185b1-6a01-40d3-aea7-cc2ea57f6c56
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=xduFR31JMVk">Watch the trailer in 1440p on YouTube</a>
+</p>
+
 > [!WARNING]
 > **Early development. Expect bugs.** Things may be missing, broken or change between
 > versions. Please report problems in [Issues](https://github.com/openOMSI-org/openOMSI/issues)
@@ -25,7 +31,7 @@ It loads the existing OMSI 2 maps, buses, scenery and mods as they are.
 
 > [!IMPORTANT]
 > **openOMSI needs an installed copy of OMSI 2.** It contains no game content of its own: it
-> plays on the maps, vehicles and other files of your OMSI 2 and **will not start without one**.
+> plays on the maps, vehicles and other files of your OMSI 2 and **no drive starts without one**.
 
 ## What you get
 
@@ -33,8 +39,8 @@ It loads the existing OMSI 2 maps, buses, scenery and mods as they are.
   HOF files, weather and plugins load the way OMSI 2.2.032 loads them. The OMSI 2 folder is
   never written to.
 * **A new engine** - 64-bit (no 2 GB limit), tiles and textures loaded on worker threads,
-  four graphics modes from *Vanilla* (looks like OMSI 2) to *Enhanced+* (physically based
-  lighting with ray-traced shadows and reflections).
+  three graphics modes from *Vanilla* (looks like OMSI 2) to *Enhanced* (physically based
+  lighting, with optional ray-traced shadows and reflections).
 * **A launcher** - pick a map, line, tour, bus and livery on one screen with a route map and a
   live bus preview; mods from a folder or a `.zip`/`.7z`/`.rar`; keys and game controllers
   (wheels, pedals, force feedback); updates on a Stable or Beta channel.

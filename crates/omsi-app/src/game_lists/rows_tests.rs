@@ -76,7 +76,7 @@ fn the_world_pages_follow_who_sets_the_clock_and_the_weather() {
         own.session.weather = Some(crate::weather_setup::load_weather(&own.args));
         assert_eq!(
             page(&own, "Weather"),
-            "#|metar_sync|metar_sun_sync|metar_src|metar_icao_edit|metar_once|#|weather|weather_custom|cloud_cover|visibility|precipkind|rain_amt|wet|snow_cover|snow_road|#|temp|humidity|#|wind_speed|wind_dir"
+            "#|metar_sync|metar_sun_sync|metar_src|metar_icao_edit|metar_once|#|weather|weather_custom|weather_save|cloud_cover|visibility|precipkind|rain_amt|wet|snow_cover|snow_road|#|temp|humidity|#|wind_speed|wind_dir"
         );
         own.settings.metar_sync = true;
         own.settings.time_sync = true;

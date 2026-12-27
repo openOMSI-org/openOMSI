@@ -90,6 +90,7 @@ public class OmsiActivity extends NativeActivity {
         askForStorage();
         // the launcher page over the window (the desktop launcher's, see LauncherBridge)
         LauncherBridge.attach(this);
+        LauncherBridge.watchPads(this);
     }
 
     @Override

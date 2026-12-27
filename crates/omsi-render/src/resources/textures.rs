@@ -171,11 +171,13 @@ fn create_texture_checked(
     }) {
         return Err(TextureCreationError::OutOfMemory);
     }
+    let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
     let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
     let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
     let texture = device.tracked_texture(desc);
     let invalid = pollster::block_on(validation.pop());
     let out_of_memory = pollster::block_on(memory.pop());
+    let internal_err = pollster::block_on(internal.pop());
     if out_of_memory.is_some() {
         TEXTURE_OUT_OF_MEMORY.store(true, std::sync::atomic::Ordering::Relaxed);
         crate::pipelines::errors::note_out_of_memory();
@@ -185,7 +187,7 @@ fn create_texture_checked(
     } else {
         TextureCreationError::Invalid
     };
-    let Some(e) = out_of_memory.or(invalid) else {
+    let Some(e) = out_of_memory.or(invalid).or(internal_err) else {
         return Ok(texture);
     };
     let n = FAILED_TEXTURE_CREATIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -231,43 +233,41 @@ fn smaller_upload(data: &omsi_texture::TextureData) -> Option<omsi_texture::Text
     Some(small)
 }
 
-/// A texture that could not be made, drawn as one plain grey texel (its slot counts no
-/// bytes; the next upload of that picture tries again).
-pub(crate) fn stand_in_texture(device: &wgpu::Device, queue: &wgpu::Queue) -> GpuTexture {
-    let texture = device.tracked_texture(&wgpu::TextureDescriptor {
-        label: Some("stand-in"),
-        size: wgpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8UnormSrgb,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
-    queue.write_texture(
-        wgpu::TexelCopyTextureInfo {
-            texture: &texture,
-            mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
-            aspect: wgpu::TextureAspect::All,
-        },
-        &[128, 128, 128, 255],
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(4),
-            rows_per_image: Some(1),
-        },
-        wgpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
-    );
-    GpuTexture::new(texture, (1, 1), 0)
+const STAND_IN_DESC: wgpu::TextureDescriptor<'static> = wgpu::TextureDescriptor {
+    label: Some("stand-in"),
+    size: wgpu::Extent3d {
+        width: 1,
+        height: 1,
+        depth_or_array_layers: 1,
+    },
+    mip_level_count: 1,
+    sample_count: 1,
+    dimension: wgpu::TextureDimension::D2,
+    format: wgpu::TextureFormat::Rgba8UnormSrgb,
+    usage: wgpu::TextureUsages::TEXTURE_BINDING.union(wgpu::TextureUsages::COPY_DST),
+    view_formats: &[],
+};
+
+/// Checked creation of the 1x1 grey stand-in: returns None when the device is already out
+/// of memory or lost so we never call write_texture/create_view on an invalid texture handle.
+pub(crate) fn try_stand_in_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+) -> Option<GpuTexture> {
+    let texture = try_create_texture(device, &STAND_IN_DESC)?;
+    let info = wgpu::TexelCopyTextureInfo {
+        texture: &texture,
+        mip_level: 0,
+        origin: wgpu::Origin3d::ZERO,
+        aspect: wgpu::TextureAspect::All,
+    };
+    let layout = wgpu::TexelCopyBufferLayout {
+        offset: 0,
+        bytes_per_row: Some(4),
+        rows_per_image: Some(1),
+    };
+    queue.write_texture(info, &[128, 128, 128, 255], layout, STAND_IN_DESC.size);
+    Some(GpuTexture::new(texture, (1, 1), 0))
 }
 
 /// Bytes of a texture of `format` with `levels` mip levels.
@@ -323,7 +323,7 @@ pub fn prepare_texture(
     }
     if let Some((level, have, need)) = first_short_mip(data) {
         report_short_mip(w, h, data.format, level, have, need);
-        return Some(PreparedTexture(stand_in_texture(device, queue)));
+        return try_stand_in_texture(device, queue).map(PreparedTexture);
     }
     let levels = data.levels.len() as u32;
     let size = wgpu::Extent3d {
@@ -352,13 +352,13 @@ pub fn prepare_texture(
             drop(_turn);
             return smaller_upload(data)
                 .and_then(|small| prepare_texture(device, queue, &small))
-                .or_else(|| Some(PreparedTexture(stand_in_texture(device, queue))));
+                .or_else(|| try_stand_in_texture(device, queue).map(PreparedTexture));
         }
         Err(TextureCreationError::Invalid) if data.format.is_mobile_compressed() => {
             return None; // Retry through the normal RGBA upload path.
         }
         Err(TextureCreationError::Invalid) => {
-            return Some(PreparedTexture(stand_in_texture(device, queue)));
+            return try_stand_in_texture(device, queue).map(PreparedTexture);
         }
     };
     let (bw, bh) = format.block_dimensions();
@@ -400,7 +400,7 @@ pub(crate) fn upload_texture(
     queue: &wgpu::Queue,
     img: &omsi_texture::Image,
     mipmaps: bool,
-) -> GpuTexture {
+) -> Option<GpuTexture> {
     upload_texture_format(
         device,
         queue,
@@ -416,7 +416,7 @@ pub(crate) fn upload_texture_format(
     img: &omsi_texture::Image,
     mipmaps: bool,
     format: wgpu::TextureFormat,
-) -> GpuTexture {
+) -> Option<GpuTexture> {
     let mip_count = if mipmaps {
         (32 - img.width.max(img.height).leading_zeros()).max(1)
     } else {
@@ -427,7 +427,7 @@ pub(crate) fn upload_texture_format(
         height: img.height,
         depth_or_array_layers: 1,
     };
-    let Some(texture) = try_create_texture(
+    let texture = try_create_texture(
         device,
         &wgpu::TextureDescriptor {
             label: None,
@@ -439,9 +439,7 @@ pub(crate) fn upload_texture_format(
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         },
-    ) else {
-        return stand_in_texture(device, queue);
-    };
+    )?;
     // CPU box-filter mip chain
     let mut level: Vec<u8> = img.rgba.clone();
     let (mut w, mut h) = (img.width, img.height);
@@ -498,13 +496,13 @@ pub(crate) fn upload_texture_format(
         h = nh;
     }
     let view = texture.create_view(&Default::default());
-    GpuTexture {
+    Some(GpuTexture {
         texture,
         view,
         size: (img.width, img.height),
         bytes: texture_bytes(format, img.width, img.height, mip_count),
         generation: next_gen(),
-    }
+    })
 }
 
 /// A texture bigger than the graphics chip takes (`max` texels a side - 16384 on most, 2048
@@ -571,7 +569,7 @@ pub(crate) fn fit_image(img: &omsi_texture::Image, max: u32) -> Option<omsi_text
     fit_rgba(img.width, img.height, &img.rgba, img.has_alpha, max)
 }
 
-fn fit_rgba(
+pub(super) fn fit_rgba(
     width: u32,
     height: u32,
     rgba: &[u8],
@@ -648,7 +646,7 @@ impl Renderer {
         let t = if mipmaps && img.width > 1 && img.height > 1 {
             self.upload_texture_gpu_mips(img)
         } else {
-            upload_texture(&self.device, &self.queue, img, false)
+            self.upload_texture_or_stand_in(img, false)
         };
         scene.textures.push(t);
         scene.textures.len() - 1
@@ -662,7 +660,8 @@ impl Renderer {
             img,
             false,
             wgpu::TextureFormat::Rgba8Unorm,
-        );
+        )
+        .unwrap_or_else(|| self.stand_in());
         scene.textures.push(texture);
         scene.textures.len() - 1
     }
@@ -701,7 +700,7 @@ impl Renderer {
             if mipmaps {
                 self.upload_texture_gpu_mips(&image)
             } else {
-                upload_texture(&self.device, &self.queue, &image, false)
+                self.upload_texture_or_stand_in(&image, false)
             }
         };
         scene.textures.push(texture);
@@ -741,7 +740,7 @@ impl Renderer {
                 view_formats: &[],
             },
         ) else {
-            return stand_in_texture(&self.device, &self.queue);
+            return self.stand_in();
         };
         // (submitted now: a script's first picture, written after, then comes after the clear)
         let mut encoder = self
@@ -860,7 +859,7 @@ impl Renderer {
                 have,
                 need,
             );
-            return stand_in_texture(&self.device, &self.queue);
+            return self.stand_in();
         }
         if let Some(t) = prepare_texture(&self.device, &self.queue, data) {
             return t.0;
@@ -885,6 +884,21 @@ impl Renderer {
         // RGBA gets its chain on the GPU (a picture with levels of its own was made by
         // `prepare_texture` above); the picture is borrowed, not copied
         self.upload_rgba_gpu_mips(w, h, &data.levels[0])
+    }
+
+    /// Upload an sRGB image or fall back to the shared pre-allocated stand-in on OOM.
+    pub(crate) fn upload_texture_or_stand_in(
+        &self,
+        img: &omsi_texture::Image,
+        mipmaps: bool,
+    ) -> GpuTexture {
+        upload_texture(&self.device, &self.queue, img, mipmaps).unwrap_or_else(|| self.stand_in())
+    }
+
+    /// Reuse the pre-allocated 1x1 grey stand-in without allocating on an exhausted GPU.
+    pub(crate) fn stand_in(&self) -> GpuTexture {
+        let t = &self.stand_in_texture;
+        GpuTexture::showing(t.texture.clone(), t.view.clone(), (1, 1))
     }
 
     /// Bytes of all textures of the scene on the GPU (render targets included).
@@ -913,7 +927,7 @@ impl Renderer {
         self.upload_rgba_mips_with(width, height, rgba, MipAverage::ByCoverage)
     }
 
-    fn upload_rgba_mips_with(
+    pub(super) fn upload_rgba_mips_with(
         &self,
         width: u32,
         height: u32,
@@ -932,9 +946,10 @@ impl Renderer {
                 rgba.len(),
                 need,
             );
-            return stand_in_texture(&self.device, &self.queue);
+            return self.stand_in();
         }
-        let made = upload_mip_base(&self.device, &self.queue, width, height, rgba);
+        let levels = average.levels(width, height);
+        let made = upload_mip_base(&self.device, &self.queue, width, height, rgba, levels);
         let texture = match made {
             Ok(texture) => texture,
             Err(TextureCreationError::OutOfMemory)
@@ -944,7 +959,7 @@ impl Renderer {
                     omsi_texture::bc::downsample_alpha_weighted(rgba, width, height);
                 return self.upload_rgba_mips_with(w, h, &small, average);
             }
-            Err(_) => return stand_in_texture(&self.device, &self.queue),
+            Err(_) => return self.stand_in(),
         };
         self.finish_mip_upload(texture, average)
     }
@@ -953,7 +968,7 @@ impl Renderer {
         let mip_count = texture.mip_level_count();
         let (width, height) = (texture.width(), texture.height());
         self.generate_mip_chain(&texture, mip_count, average);
-        let view = texture.create_view(&Default::default());
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         GpuTexture {
             texture,
             view,
@@ -977,10 +992,10 @@ impl Renderer {
         mip_count: u32,
         average: MipAverage,
     ) {
-        let pipeline = if average == MipAverage::Independent {
-            &self.mip_text_pipeline
-        } else {
-            &self.mip_pipeline
+        let pipeline = match average {
+            MipAverage::Independent => &self.mip_text_pipeline,
+            MipAverage::ByCoverage => &self.mip_pipeline,
+            MipAverage::Screen => &self.mip_screen_pipeline,
         };
         let mut encoder = self
             .device
@@ -1247,7 +1262,7 @@ impl Renderer {
         self.write_pixels(gt, img.width, img.height, &img.rgba);
     }
 
-    fn write_pixels(&self, gt: &GpuTexture, width: u32, height: u32, rgba: &[u8]) {
+    pub(super) fn write_pixels(&self, gt: &GpuTexture, width: u32, height: u32, rgba: &[u8]) {
         if width > gt.size.0 || height > gt.size.1 || rgba.len() < (width * height * 4) as usize {
             return;
         }
@@ -1309,52 +1324,6 @@ impl Renderer {
                 depth_or_array_layers: 1,
             },
         );
-    }
-
-    /// Replace the top pixels of a dynamic texture and rebuild its mip chain. Returns true
-    /// when the texture had to be recreated (and its materials therefore need rebinding).
-    /// This is used for OMSI script textures after `STFilter` and for text textures; their
-    /// levels average colour and alpha each on its own, as OMSI's do (`MipAverage::Independent`).
-    pub fn update_texture_mips(
-        &self,
-        scene: &mut Scene,
-        id: TextureId,
-        img: &omsi_texture::Image,
-    ) -> bool {
-        self.update_display(scene, id, (img.width, img.height), &img.rgba, true)
-    }
-
-    /// Borrow a display from a traffic snapshot directly until the queue has
-    /// copied its pixels. Returns true if its materials need rebinding.
-    pub fn update_display(
-        &self,
-        scene: &mut Scene,
-        id: TextureId,
-        (width, height): (u32, u32),
-        rgba: &[u8],
-        mipmaps: bool,
-    ) -> bool {
-        self.invalidate_texture_visibility(scene, id);
-        let Some(old) = scene.textures.get(id) else {
-            return false;
-        };
-        let max = self.device.limits().max_texture_dimension_2d;
-        let fitted = fit_rgba(width, height, rgba, true, max);
-        let (width, height, rgba) = fitted
-            .as_ref()
-            .map(|img| (img.width, img.height, img.rgba.as_slice()))
-            .unwrap_or((width, height, rgba));
-        let levels = (32 - width.max(height).leading_zeros()).max(1);
-        if mipmaps && (old.size != (width, height) || old.texture.mip_level_count() != levels) {
-            scene.textures[id] =
-                self.upload_rgba_mips_with(width, height, rgba, MipAverage::Independent);
-            return true;
-        }
-        self.write_pixels(old, width, height, rgba);
-        if mipmaps && levels > 1 {
-            self.generate_mip_chain(&old.texture, levels, MipAverage::Independent);
-        }
-        false
     }
 
     /// Put `data` into texture slot `id`. A failed upgrade keeps the working picture;
@@ -1583,6 +1552,9 @@ impl Renderer {
             }
         }
         let mut n = 0;
+        // Materials that shared a bind group share the new one too: on DirectX 12 each one
+        // takes 64 KB of the card.
+        let mut remade: HashMap<wgpu::BindGroup, wgpu::BindGroup> = HashMap::new();
         for m in scene.materials.iter_mut() {
             let uses = m
                 .textures()
@@ -1592,21 +1564,24 @@ impl Renderer {
             if !uses {
                 continue;
             }
-            m.bind_group = self.material_bind_group(
-                textures,
-                MaterialMaps {
-                    texture: m.texture,
-                    transmap: m.transmap,
-                    nightmap: m.nightmap,
-                    lightmap: m.lightmap,
-                    envmap: m.envmap,
-                    env_mask: m.env_mask,
-                    bump: m.bump,
-                    pbr: m.texture.and_then(|t| pbr_maps.get(&t)).copied(),
-                },
-                m.address,
-                &m.buf,
-            );
+            let shared = remade.entry(m.bind_group.clone()).or_insert_with(|| {
+                self.material_bind_group(
+                    textures,
+                    MaterialMaps {
+                        texture: m.texture,
+                        transmap: m.transmap,
+                        nightmap: m.nightmap,
+                        lightmap: m.lightmap,
+                        envmap: m.envmap,
+                        env_mask: m.env_mask,
+                        bump: m.bump,
+                        pbr: m.texture.and_then(|t| pbr_maps.get(&t)).copied(),
+                    },
+                    m.address,
+                    &m.buf,
+                )
+            });
+            m.bind_group = shared.clone();
             n += 1;
         }
         n
@@ -1620,51 +1595,5 @@ pub struct LevelDrops {
 }
 
 #[cfg(test)]
-mod incomplete_mipmap_tests {
-    use super::*;
-
-    #[test]
-    fn rejects_short_rgba_mips_before_upload() {
-        let mut data = omsi_texture::TextureData {
-            width: 4,
-            height: 4,
-            format: omsi_texture::PixelFormat::Rgba8,
-            levels: vec![vec![128; 64], vec![64; 15], vec![32; 4]],
-            has_alpha: true,
-            gpu_mips: false,
-        };
-        assert_eq!(first_short_mip(&data), Some((1, 15, 16)));
-        data.levels[1].push(64);
-        assert_eq!(first_short_mip(&data), None);
-        data.levels[0].truncate(63);
-        assert_eq!(first_short_mip(&data), Some((0, 63, 64)));
-    }
-
-    #[test]
-    fn compressed_levels_need_complete_blocks_even_below_four_texels() {
-        let mut data = omsi_texture::TextureData {
-            width: 8,
-            height: 8,
-            format: omsi_texture::PixelFormat::Bc1,
-            levels: vec![vec![0; 32], vec![0; 8], vec![0; 7]],
-            has_alpha: false,
-            gpu_mips: false,
-        };
-        assert_eq!(first_short_mip(&data), Some((2, 7, 8)));
-        data.levels[2].push(0);
-        assert_eq!(first_short_mip(&data), None);
-    }
-
-    #[test]
-    fn mip_size_stays_at_one_pixel_for_long_chains() {
-        let data = omsi_texture::TextureData {
-            width: 1,
-            height: 1,
-            format: omsi_texture::PixelFormat::Rgba8,
-            levels: vec![vec![0; 4]; 33],
-            has_alpha: false,
-            gpu_mips: false,
-        };
-        assert_eq!(first_short_mip(&data), None);
-    }
-}
+#[path = "texture_mipmap_tests.rs"]
+mod incomplete_mipmap_tests;

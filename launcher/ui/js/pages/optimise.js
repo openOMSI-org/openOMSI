@@ -7,7 +7,7 @@ import { settingRow } from './settings.js';
 
 const TARGETS = [['0', 'Automatic'], ['60', '60 fps'], ['90', '90 fps'], ['120', '120 fps'], ['144', '144 fps']];
 
-function shown(key, v) {
+export function settingShown(key, v) {
   if (typeof v === 'boolean') return t(v ? 'On' : 'Off');
   const row = settingRow(key);
   const options = row && Array.isArray(row.options) ? row.options : [];
@@ -15,7 +15,8 @@ function shown(key, v) {
   return match ? t(match[1]) : String(v);
 }
 
-function label(key) {
+export function settingName(key) {
+  if (key === 'mouse_steering') return t('Steering with the mouse'); // no row on the settings page
   const row = settingRow(key);
   return row ? t(row.label) : key;
 }
@@ -148,7 +149,7 @@ export function OptimiseBlock() {
       <div class="small">${t('Last optimisation: {before} → {after} fps', { before: last.before_fps, after: last.after_fps })}</div>
       ${(last.changes || []).length
         ? html`<ul class="muted small">
-            ${last.changes.map((c) => html`<li>${label(c.key)}: ${shown(c.key, c.from)} → ${shown(c.key, c.to)}${c.why ? html`<span class="muted"> · ${reason(c.why)}</span>` : ''}</li>`)}
+            ${last.changes.map((c) => html`<li>${settingName(c.key)}: ${settingShown(c.key, c.from)} → ${settingShown(c.key, c.to)}${c.why ? html`<span class="muted"> · ${reason(c.why)}</span>` : ''}</li>`)}
           </ul>`
         : html`<div class="muted small">${t('Nothing needed changing')}</div>`}
       ${last.restart && html`<div class="muted small">${t('Takes effect when the game starts the next time')}</div>`}

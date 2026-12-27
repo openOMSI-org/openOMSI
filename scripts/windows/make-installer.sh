@@ -19,5 +19,7 @@ if [ -n "${WEBVIEW2_SETUP:-}" ]; then
   command -v cygpath >/dev/null && wv2=$(cygpath -w "$wv2")
   set -- "-DWEBVIEW2_BOOTSTRAPPER=$wv2"
 fi
+# NSIS_COMPRESSOR=bzip2: four times faster than lzma, for an installer 70 % larger
+[ -z "${NSIS_COMPRESSOR:-}" ] || set -- "$@" "-DCOMPRESSOR=$NSIS_COMPRESSOR"
 makensis -V2 -NOCD -DDIST="$dist" -DOUT="$out" -DVERSION="$version" -DUNINSTALL_LIST="$include" "$@" scripts/windows/installer.nsi
 rm -f "$list"

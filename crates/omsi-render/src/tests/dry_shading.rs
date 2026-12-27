@@ -54,21 +54,26 @@ fn only_rain_without_snow_takes_the_rains_shading() {
 }
 
 #[test]
-fn only_enhanced_snow_without_rain_takes_the_snows_shading() {
+fn only_snow_without_rain_takes_the_snows_shading() {
     let snow = |snow: f32, wetness: f32| Lighting {
         snow,
         wetness,
         road_snow: Some(0.5),
         ..Default::default()
     };
-    assert!(snowy_frame(&snow(0.4, 0.0), true));
-    assert!(!snowy_frame(&snow(0.4, 0.0), false));
+    let looks = |l: &Lighting| [snowy_frame(l, false), snowy_frame(l, true)];
+    let both = [Some(Look::Plain), Some(Look::Enhanced)];
+    assert_eq!(looks(&snow(0.4, 0.0)), both);
     // (a full cover takes no wetness, a thin one does)
-    assert!(snowy_frame(&snow(1.0, 0.4), true));
-    assert!(!snowy_frame(&snow(0.4, 0.4), true));
-    let mut dry = snow(0.0, 0.0);
-    dry.road_snow = None;
-    assert!(!snowy_frame(&dry, true));
+    assert_eq!(looks(&snow(1.0, 0.4)), both);
+    assert_eq!(looks(&snow(0.4, 0.4)), [None; 2]);
+    let mut other = snow(0.0, 0.0);
+    other.road_snow = None;
+    assert_eq!(looks(&other), [None; 2]);
+    // (the classic picture draws no snow of its own)
+    let mut classic = snow(1.0, 0.0);
+    classic.classic = true;
+    assert_eq!(snowy_frame(&classic, false), None);
 }
 
 /// The test scene, and whether draws took the second set (asked for with `second`).
@@ -254,7 +259,7 @@ fn picture(look: Look, wetness: f32, snow: f32, second: bool) -> (Vec<u8>, bool)
         };
         let set = renderer.dry_shading.as_ref().expect("a dry set");
         if snow > 0.0 {
-            set.make_snowy_now(&renderer.device, full);
+            set.make_snowy_now(&renderer.device, full, look);
         } else if wetness > 0.0 {
             let reflections = renderer
                 .reflection_pass
@@ -306,6 +311,8 @@ fn dry_shading_draws_the_full_shadings_picture() {
         (Look::Enhanced, 0.7, 0.0),
         (Look::Enhanced, 0.0, 0.6),
         (Look::Enhanced, 0.7, 1.0),
+        (Look::Plain, 0.0, 0.6),
+        (Look::Plain, 0.7, 1.0),
     ] {
         let (full, was_dry) = picture(look, wetness, snow, false);
         assert!(!was_dry);

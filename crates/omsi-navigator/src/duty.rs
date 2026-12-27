@@ -19,11 +19,7 @@ pub fn duty_parts(
     let Some(trip) = d.trips.get(d.trip_index) else {
         return (None, None, Vec::new(), None);
     };
-    let line = if trip.line.trim().is_empty() {
-        d.line.trim()
-    } else {
-        trip.line.trim()
-    };
+    let line = trip.line.trim();
     let stops = trip
         .stops
         .iter()

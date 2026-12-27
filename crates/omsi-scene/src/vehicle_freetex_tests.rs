@@ -394,19 +394,23 @@ fn another_vehicles_new_picture_is_read_beside_the_frame() {
     let renderer = renderer();
     let mut scene = renderer.new_scene();
     let mut free = world.free_texture_slot("sign".into(), None, true, 1, &[]);
+    let at = |p: &PathBuf| {
+        let p = p.clone();
+        move || Some(p)
+    };
     let first = fixture.picture("first.png", 32);
-    assert!(!free.read_ahead("first.png", &first));
+    assert!(!free.read_ahead("first.png", at(&first)));
     let old = free.load_picture(&renderer, &mut scene, first).unwrap();
     free.current = Some("first.png".into());
 
     let next = fixture.picture("next.png", 64);
-    free.read_ahead("next.png", &next);
+    free.read_ahead("next.png", at(&next));
     let start = std::time::Instant::now();
     while free.waits_for("next.png") {
         assert!(start.elapsed().as_secs() < 10);
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
-    assert!(!free.read_ahead("next.png", &next));
+    assert!(!free.read_ahead("next.png", at(&next)));
     // read already: the file is not needed any more
     std::fs::remove_file(&next).unwrap();
     let new = free.load_picture(&renderer, &mut scene, next).unwrap();
@@ -415,9 +419,20 @@ fn another_vehicles_new_picture_is_read_beside_the_frame() {
     assert!(free.reading.is_none());
 
     let missing = fixture.0.join("missing.png");
-    free.read_ahead("missing.png", &missing);
+    free.read_ahead("missing.png", at(&missing));
     while free.waits_for("missing.png") {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(free.load_picture(&renderer, &mut scene, missing).is_none());
+
+    // a bus nobody sees yet: its first picture is read beside the frame too
+    let mut unseen = world.free_texture_slot("sign".into(), None, true, 1, &[]);
+    unseen.may_wait = true;
+    let sign = fixture.picture("sign.png", 16);
+    unseen.read_ahead("sign.png", at(&sign));
+    while unseen.waits_for("sign.png") {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    std::fs::remove_file(&sign).unwrap();
+    assert!(unseen.load_picture(&renderer, &mut scene, sign).is_some());
 }

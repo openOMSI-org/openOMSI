@@ -109,7 +109,7 @@ impl App {
         }
         // The mirror panels (see mirror_hud.rs): Ctrl+M shows or hides them, Ctrl+Shift+M
         // starts and ends their editor; in the editor Insert, Delete, C and Esc are its keys.
-        if self.mirror_hud_key(code, pressed, repeat) {
+        if self.hud_arrange_key(code, pressed) || self.mirror_hud_key(code, pressed, repeat) {
             return;
         }
         // Escape closes the city map first (it would end the session)
@@ -932,12 +932,10 @@ impl App {
                 }
             }
             // (#3719) a coin or note by its value, in the map's money
-            let change = (omsi_input::shortcuts::SHORTCUTS.iter())
-                .filter(|s| s.id.starts_with("give_change_"))
-                .find(|s| bound!(s.id))
-                .and_then(|s| omsi_input::shortcuts::change_value(s.id));
+            let change = self.change_key(code, shift, ctrl, alt);
             let (cabin, wave) = (bound!("cabin_temperature"), bound!("wave"));
-            self.shortcut_services(change, cabin, wave, bound!("replay"));
+            let (replay, autopilot) = (bound!("replay"), bound!("autopilot"));
+            self.shortcut_services(change, cabin, wave, replay, autopilot);
             // I by default: every saloon light circuit of the bus at once (OMSI has a
             // key for each: 7, 8, 9 - see Player::toggle_saloon_lights).
             if self.view != "free"
@@ -972,22 +970,7 @@ impl App {
                     self.cam.ego = false;
                 }
                 _ if bound!("service") && free!() => {
-                    // Shift+U: toggle a bus's service state by itself (start a shut
-                    // bus, shut down a running one), and set its IBIS to the current
-                    // duty as the driver would do while putting it into service.
-                    if let Some(p) = self.player.as_mut() {
-                        let mut msg = p.start_up();
-                        if let Some(d) = self.session.duty.as_ref() {
-                            let (trip, stop) = d.trip_for_ibis();
-                            p.set_duty_destination(trip, stop);
-                            // (a plugin leaves the IBIS to the driver: said, so that an
-                            // empty IBIS does not look broken)
-                            if !p.ibis_auto() && p.putting_into_service() {
-                                msg = "Putting the vehicle into service ... A plugin leaves the IBIS for you to type.".to_string();
-                            }
-                        }
-                        self.service_msg = Some((msg, 6.0));
-                    }
+                    self.toggle_service();
                 }
 
                 _ if bound!("pantograph") && free!() => {
@@ -1510,6 +1493,7 @@ impl App {
         self.input.buttons_held = (false, false);
         self.input.both_drag = None;
         self.menus.hud_resize = None;
+        self.menus.hud_drag = None;
         self.input.mouse_look = false;
         self.input.steer_cursor = None;
         self.input.mouse_pedals.0 = 0.0;
@@ -1569,6 +1553,10 @@ impl App {
 /// Write a vehicle's `[scripttexture]` images and `[texttexture]` pictures (with the text
 /// they show in the log) into `dir`, to check destination displays and the IBIS.
 pub(crate) fn dump_display_textures(vehicle: &omsi_sim::VehicleInstance, dir: &Path) {
+    if omsi_cfg::vfs::is_sealed(&vehicle.ty.def.path) {
+        log::warn!("display textures of a bus of an encrypted pack are not written out");
+        return;
+    }
     let _ = std::fs::create_dir_all(dir);
     for (i, st) in vehicle.host.script_textures.iter().enumerate() {
         let _ = image::save_buffer(

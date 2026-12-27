@@ -462,6 +462,9 @@ impl TrafficSim {
             if parked(l, s) || parked(opp, os) {
                 return no("a parked car");
             }
+            if self.divided_by_scenery((l, s), (opp, os)) {
+                return no("something between the lanes");
+            }
             let (p, oh) = self.net.lanes[opp].at(os);
             let mut b = Obb::vehicle(p.truncate(), oh as f64, 2.0, 2.0, car.half_width as f64);
             b.z0 = p.z + 0.15;

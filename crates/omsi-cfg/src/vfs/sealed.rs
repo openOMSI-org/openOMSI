@@ -305,8 +305,29 @@ fn mount_store(
     mount.to_path_buf()
 }
 
-pub(crate) fn any_mounted() -> bool {
-    !SEALED.read().unwrap().is_empty()
+/// Whether every sealed store is a publisher pack mounted as one of `roots`, so that the
+/// listings of those roots show all they hold.
+pub(crate) fn listed_in(roots: &[PathBuf]) -> bool {
+    SEALED
+        .read()
+        .unwrap()
+        .iter()
+        .all(|m| m.publisher.is_some() && roots.contains(&m.path))
+}
+
+/// Whether `path` lies in a publisher pack's mount: a folder there never changes while it
+/// is mounted.
+pub(crate) fn in_publisher_pack(path: &Path) -> bool {
+    locate(path).is_some_and(|(m, _)| m.publisher.is_some())
+}
+
+/// Whether `path` lies in the mount of an encrypted publisher pack.
+pub fn in_encrypted_pack(path: &Path) -> bool {
+    locate(path).is_some_and(|(m, _)| {
+        m.publisher
+            .as_ref()
+            .is_some_and(|p| p.manifest().key_id.is_some())
+    })
 }
 
 /// Take the store mounted at `mount` away.

@@ -377,6 +377,7 @@ impl VoiceChat {
                             lowpass_hz,
                             ..Default::default()
                         }
+                        .in_the_cab(p.inside.is_some() && p.inside == my_inside)
                     }
                     (Channel::Nearby, _, _) => VoiceParams {
                         gain: 0.0,

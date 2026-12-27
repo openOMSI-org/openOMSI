@@ -1176,6 +1176,34 @@ fn an_entry_gives_way_to_a_ring_car_standing_close_however_long_it_waited() {
     );
 }
 
+/// (#5122) A bus standing at its stop just before the entry is not coming: the entry's car
+/// goes in ahead of it; with its doors shut it is the ring's traffic again.
+#[test]
+fn an_entry_does_not_wait_for_a_bus_at_its_stop_on_the_ring() {
+    use super::bus_service::{BusService, Phase};
+    for (phase, goes) in [(Phase::Boarding, true), (Phase::Closing, false)] {
+        let f = Fixture::new();
+        let (mut t, entry, bus) = at_the_ring(&f, 0, 0.0, 0.0);
+        let meet = t.net.lanes[0].length()
+            + t.net.crossings[4]
+                .iter()
+                .find(|c| c.other == 1)
+                .unwrap()
+                .other_before;
+        let leave_at = t.day_time + 600.0;
+        let c = t.cars.iter_mut().find(|c| c.id == bus).unwrap();
+        c.state.s = meet - 6.0 - c.state.front;
+        let mut service = BusService::new(Vec::new());
+        service.phase = phase;
+        service.leave_at = leave_at;
+        let went = (0..20).any(|_| {
+            t.cars.iter_mut().find(|c| c.id == bus).unwrap().bus = Some(Box::new(service.clone()));
+            reaches_lane_2(&mut t, entry, Some(bus), 1.0).is_some()
+        });
+        assert_eq!(went, goes, "{phase:?}");
+    }
+}
+
 #[test]
 fn an_entry_may_go_past_a_stalled_ring_queue() {
     // the ring car stands far back on the quarter before (a stalled queue, not coming)

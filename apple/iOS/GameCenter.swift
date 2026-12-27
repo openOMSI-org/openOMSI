@@ -31,7 +31,8 @@ final class GameCenter {
     }
 
     func report() {
-        guard GKLocalPlayer.local.isAuthenticated else { return }
+        // (not a drive saved half way in the background: its end sends it again)
+        guard GKLocalPlayer.local.isAuthenticated, GameHost.shared.gameWindow == nil else { return }
         let before = reporting
         reporting = Task {
             await before?.value

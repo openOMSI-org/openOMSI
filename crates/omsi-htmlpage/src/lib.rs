@@ -31,6 +31,7 @@ use std::sync::Arc;
 
 mod canvas;
 mod dom;
+mod grid;
 mod layout;
 mod page;
 mod renderer;

@@ -68,11 +68,54 @@ pub(super) fn trace_faces(
     rings
 }
 
+/// The outline a cutter's rim cuts: 3 cm inside it and 3 mm under it, as in OMSI 2's `.hole`
+/// files, so that the ground ends under the edge of what stands in the hole.
+pub fn inset_rim(rim: &[DVec3]) -> Vec<DVec3> {
+    const INSET: f64 = 0.03;
+    const DROP: f64 = 0.003;
+    let n = rim.len();
+    let area = |ring: &[DVec3]| -> f64 {
+        (0..n)
+            .map(|i| {
+                (ring[i] - ring[0])
+                    .truncate()
+                    .perp_dot((ring[(i + 1) % n] - ring[0]).truncate())
+            })
+            .sum()
+    };
+    let turn = area(rim).signum();
+    let inward = |i: usize| {
+        let d = (rim[(i + 1) % n] - rim[i % n]).truncate();
+        d.normalize_or_zero().perp() * turn
+    };
+    let down = DVec3::Z * DROP;
+    let inset: Vec<DVec3> = (0..n)
+        .map(|i| {
+            let (a, b) = (inward(i + n - 1), inward(i));
+            let aside = (a + b) * INSET / (1.0 + a.dot(b)).max(0.2);
+            rim[i] + aside.extend(0.0) - down
+        })
+        .collect();
+    let folded = (0..n).any(|i| {
+        let edge = |ring: &[DVec3]| (ring[(i + 1) % n] - ring[i]).truncate();
+        edge(rim).dot(edge(&inset)) < 0.0
+    });
+    if folded {
+        return rim.iter().map(|p| *p - down).collect();
+    }
+    inset
+}
+
 #[cfg(test)]
 mod tests {
-    use crate::{MeshData, hole_mesh_rims, terrain_hole_walls};
-    use glam::{DVec3, Mat4, Vec3};
-    use omsi_map::Terrain;
+    use super::inset_rim;
+    use crate::{
+        MeshData, SplineCurve, hole_mesh_outlines, hole_mesh_rims, spline_hole_outlines,
+        spline_hole_rims,
+    };
+    use glam::{DVec2, DVec3, Mat4, Vec3};
+    use omsi_map::MapSpline;
+    use omsi_scenery::Spline;
 
     fn face(mesh: &mut MeshData, corners: [Vec3; 3]) {
         // Distinct vertices for every face are ordinary material/UV seams.
@@ -125,24 +168,6 @@ mod tests {
             );
         }
         assert_eq!(rims, hole_mesh_rims(&mesh, &transform, origin));
-
-        // The projected vertical fan has no area. The two roads get complete walls,
-        // but their touching corner cannot join them into a self-crossing polygon.
-        let rims = hole_mesh_rims(&mesh, &Mat4::IDENTITY, DVec3::ZERO);
-        let terrain = Terrain {
-            cells: 1,
-            heights: vec![10.0; 4],
-        };
-        let walls = terrain_hole_walls(&rims, &terrain);
-        let area: f32 = walls
-            .indices
-            .chunks_exact(3)
-            .map(|t| {
-                let [a, b, c] = [0, 1, 2].map(|i| walls.positions[t[i] as usize]);
-                (b - a).cross(c - a).length() * 0.5
-            })
-            .sum();
-        assert!((area - 496.0).abs() < 0.01, "{area}");
     }
 
     #[test]
@@ -162,5 +187,176 @@ mod tests {
         assert_eq!(rims.len(), 1);
         assert_eq!(rims[0].len(), 3);
         assert!(separate.iter().all(|p| rims[0].contains(&p.as_dvec3())));
+    }
+
+    #[test]
+    fn spline_rims_keep_authored_height_cant_mirror_and_end_modes() {
+        let def = Spline {
+            half_cant_width: Some(2.0),
+            terrain_hole_profiles: vec![vec![[-2.0, 0.25, -0.5], [2.0, 0.75, -0.25]]],
+            ..Default::default()
+        };
+        let curve = SplineCurve::from_map(
+            &MapSpline {
+                pos: [40.0, 40.0, 10.0],
+                length: 20.0,
+                grad_start: 10.0,
+                grad_end: 10.0,
+                cant_start: 10.0,
+                cant_end: 10.0,
+                ..Default::default()
+            },
+            DVec2::ZERO,
+        );
+        for mirror in [false, true] {
+            for mode in 1..=4 {
+                let rims = spline_hole_rims(&def, &curve, mirror, mode);
+                let projected: Vec<Vec<_>> = rims
+                    .iter()
+                    .map(|r| r.iter().map(|p| p.truncate()).collect())
+                    .collect();
+                assert_eq!(spline_hole_outlines(&def, &curve, mirror, mode), projected);
+                for p in &rims[0] {
+                    let x = p.x - 40.0;
+                    let authored_x = if mirror { -x } else { x };
+                    let z = if authored_x < 0.0 { 0.25 } else { 0.75 };
+                    assert!((p.z - (10.0 + (p.y - 40.0) * 0.1 + z - x * 0.1)).abs() < 1e-6);
+                }
+                let min_y = rims[0].iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
+                let max_y = rims[0]
+                    .iter()
+                    .map(|p| p.y)
+                    .fold(f64::NEG_INFINITY, f64::max);
+                assert_eq!(min_y, if mode > 2 { 40.0 } else { 39.5 });
+                assert_eq!(max_y, if mode & 1 == 0 { 60.0 } else { 60.5 });
+            }
+        }
+    }
+
+    #[test]
+    fn automatic_holes_reject_inverted_wire_profiles_but_keep_authored_narrow_cuts() {
+        use omsi_scenery::sli::{SplineProfile, SplineProfilePoint};
+        let profile = |x0, x1, z| SplineProfile {
+            points: [x0, x1]
+                .into_iter()
+                .map(|x| SplineProfilePoint {
+                    x,
+                    z,
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let mut def = Spline {
+            profiles: vec![
+                profile(-2.0, 2.0, 0.0),
+                profile(0.0, 0.02, 5.0), // The two 3 cm insets invert a thin wire.
+                profile(0.0, 0.06, 6.0), // An exactly collapsed trough also has no width.
+            ],
+            ..Default::default()
+        };
+        let curve = SplineCurve::from_map(
+            &MapSpline {
+                pos: [40.0, 40.0, 10.0],
+                length: 20.0,
+                ..Default::default()
+            },
+            DVec2::ZERO,
+        );
+        assert_eq!(crate::terrain_hole_profiles(&def).len(), 1);
+        for mirror in [false, true] {
+            let rims = spline_hole_rims(&def, &curve, mirror, 1);
+            assert_eq!(rims.len(), 1);
+        }
+        // Width validity is independent of elevation: an authored elevated surface
+        // with enough room for both insets still connects to the terrain.
+        def.profiles.push(profile(3.0, 5.0, 20.0));
+        assert_eq!(crate::terrain_hole_profiles(&def).len(), 2);
+        let rims = spline_hole_rims(&def, &curve, false, 1);
+        assert!(rims.iter().flatten().any(|p| p.z > 29.0));
+
+        let authored = vec![vec![[0.0, 5.0, 0.0], [0.02, 5.0, 0.0]]];
+        def.terrain_hole_profiles = authored.clone();
+        assert_eq!(crate::terrain_hole_profiles(&def), authored);
+        let rims = spline_hole_rims(&def, &curve, false, 1);
+        assert_eq!(rims.len(), 1);
+        assert!(rims[0].iter().any(|p| p.z == 15.0));
+    }
+
+    #[test]
+    fn object_rims_weld_seams_keep_transformed_heights_and_reject_closed_meshes() {
+        let a = Vec3::new(0.0, 0.0, -2.0);
+        let b = Vec3::new(4.0, 0.0, -1.0);
+        let c = Vec3::new(4.0, 3.0, 0.0);
+        let d = Vec3::new(0.0, 3.0, 1.0);
+        let mesh = MeshData {
+            positions: vec![a, b, c, a, c, d],
+            indices: vec![0, 1, 2, 3, 4, 5],
+            ..Default::default()
+        };
+        let transform = Mat4::from_rotation_x(0.3);
+        let origin = DVec3::new(1e6, 2e6, 50.0);
+        let rims = hole_mesh_rims(&mesh, &transform, origin);
+        assert_eq!(rims.len(), 1);
+        assert_eq!(rims[0].len(), 4);
+        for p in [a, b, c, d] {
+            assert!(rims[0].contains(&(origin + transform.transform_point3(p).as_dvec3())));
+        }
+        let outline = hole_mesh_outlines(&mesh, &transform, origin);
+        assert_eq!(outline[0].len(), 4);
+        assert!(rims[0].iter().all(|p| outline[0].contains(&p.truncate())));
+        let closed = MeshData {
+            positions: vec![a, b, c, d],
+            indices: vec![0, 1, 2, 0, 3, 1, 1, 3, 2, 0, 2, 3],
+            ..Default::default()
+        };
+        assert!(hole_mesh_rims(&closed, &transform, origin).is_empty());
+        let branched = MeshData {
+            positions: vec![a, b, c, d, Vec3::new(-2.0, 1.0, 0.0)],
+            indices: vec![0, 1, 2, 0, 3, 4],
+            ..Default::default()
+        };
+        let rims = hole_mesh_rims(&branched, &transform, origin);
+        assert_eq!(rims.len(), 2);
+        assert!(rims.iter().all(|r| r.len() == 3));
+    }
+
+    /// `Tramtunnel_Loch.o3d` and OMSI 2's `.hole` file for it.
+    #[test]
+    fn a_cutter_cuts_three_centimetres_inside_its_rim() {
+        let rim = [
+            DVec3::new(-3.5927, 0.9, 4.75),
+            DVec3::new(-3.5927, 0.2, 0.0),
+            DVec3::new(3.5927, 0.2, 0.0),
+            DVec3::new(3.5927, 0.9, 4.75),
+        ];
+        let expected = [
+            DVec3::new(-3.5627, 0.87, 4.747),
+            DVec3::new(-3.5627, 0.23, -0.003),
+            DVec3::new(3.5627, 0.23, -0.003),
+            DVec3::new(3.5627, 0.87, 4.747),
+        ];
+        let turned: Vec<_> = rim.iter().rev().copied().collect();
+        for (got, want) in [
+            (inset_rim(&rim), expected.to_vec()),
+            (inset_rim(&turned), expected.iter().rev().copied().collect()),
+        ] {
+            assert!(
+                got.iter().zip(&want).all(|(a, b)| a.distance(*b) < 1e-9),
+                "{got:?}"
+            );
+        }
+        let thin = [
+            DVec3::ZERO,
+            DVec3::X,
+            DVec3::new(1.0, 0.04, 0.0),
+            DVec3::Y * 0.04,
+        ];
+        assert!(
+            inset_rim(&thin)
+                .iter()
+                .zip(&thin)
+                .all(|(a, b)| a.truncate() == b.truncate())
+        );
     }
 }

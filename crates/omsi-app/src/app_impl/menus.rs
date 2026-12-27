@@ -1,9 +1,36 @@
 //! The game menu (Esc): its lines, its keys, the mouse wheel on it and what its lines do.
 
 use super::*;
+use crate::ui::LessonTap;
+use glam::Vec2;
 use std::borrow::Cow;
 
+fn turn_lesson(t: &mut crate::tutorial::Tutorial, tap: LessonTap) {
+    // (nothing comes after the last page: going on folds it)
+    let end = tap == LessonTap::Next && t.at + 1 >= t.pages.len();
+    t.hidden = !t.hidden && (end || tap == LessonTap::Fold);
+    match tap {
+        LessonTap::Next => t.next(),
+        LessonTap::Back => t.back(),
+        LessonTap::Fold => {}
+    }
+}
+
 impl App {
+    /// What a finger at `p` does to the tutorial's page.
+    pub(crate) fn lesson_tap(&self, p: Vec2) -> Option<LessonTap> {
+        self.ui.as_ref()?.tutorial_tap(p.x, p.y)
+    }
+
+    /// A tap at `p`: true when it was for the tutorial's page.
+    pub(crate) fn lesson_tapped(&mut self, p: Vec2) -> bool {
+        let (Some(tap), Some(t)) = (self.lesson_tap(p), self.menus.tutorial.as_mut()) else {
+            return false;
+        };
+        turn_lesson(t, tap);
+        true
+    }
+
     /// Open the game menu: the simulation pauses (not in a LAN session, which runs on
     /// for the other players).
     pub(crate) fn open_game_menu(&mut self) {
@@ -114,6 +141,90 @@ impl App {
         if was_open {
             self.paused = self.menus.menu_prev_pause;
         }
+    }
+
+    /// What a gamepad asked of the open menu, as the keys that do the same.
+    pub(crate) fn menu_pad_presses(&mut self, event_loop: &ActiveEventLoop) {
+        use omsi_input::pad_now::MenuPress;
+        for press in std::mem::take(&mut self.input.menu_presses) {
+            if self.trip_report_shown() {
+                if let MenuPress::Key(code @ (KeyCode::Enter | KeyCode::Escape)) = press {
+                    self.game_panel_key(code, None);
+                }
+                continue;
+            }
+            if self.menus.game_menu.is_none() && self.menus.chooser.is_none() {
+                if let MenuPress::Key(code) = press {
+                    crate::game_panels::quick_menu::pad(self, code);
+                }
+                continue;
+            }
+            if self.pad_while_a_key_is_asked(press) {
+                continue;
+            }
+            self.shell.pointer_rests();
+            let (code, shift) = match press {
+                MenuPress::Key(code) if self.pad_walks_cards(code) => continue,
+                MenuPress::Key(code) => (code, false),
+                MenuPress::Page(on) => (KeyCode::Tab, !on),
+                MenuPress::Leave => {
+                    self.toggle_game_menu();
+                    continue;
+                }
+            };
+            let had = shift && !self.input.keys.insert(KeyCode::ShiftLeft);
+            self.on_key(event_loop, code, true, false);
+            self.on_key(event_loop, code, false, false);
+            if shift && !had {
+                self.input.keys.remove(&KeyCode::ShiftLeft);
+            }
+        }
+    }
+
+    /// A key is being set: a gamepad has none to give, only B counts and cancels.
+    fn pad_while_a_key_is_asked(&mut self, press: omsi_input::pad_now::MenuPress) -> bool {
+        let asked = self.menus.key_capture.is_some();
+        if asked && press == omsi_input::pad_now::MenuPress::Key(KeyCode::Escape) {
+            self.cancel_key_capture();
+        }
+        asked
+    }
+
+    /// The pause menu's cards lie side by side: a gamepad moves among them as they lie, where the
+    /// keyboard's left and right turn the page.
+    fn pad_walks_cards(&mut self, code: KeyCode) -> bool {
+        let forward = match code {
+            KeyCode::ArrowDown | KeyCode::ArrowRight => true,
+            KeyCode::ArrowUp | KeyCode::ArrowLeft => false,
+            _ => return false,
+        };
+        let (Some(from), false) = (self.menus.game_menu, self.vr_active()) else {
+            return false;
+        };
+        if self.menus.chooser.is_some()
+            || self.menus.graphics_popup.is_some()
+            || self.shell.pause_online.management.is_some()
+            || self.shell.quick_edit
+        {
+            return false;
+        }
+        let cards = crate::shell::pause::quick_actions::indices(
+            self.shell.pause_category,
+            &self.game_menu_items(),
+            &self.settings.pause_quick_actions,
+        );
+        let columns = match code {
+            KeyCode::ArrowDown | KeyCode::ArrowUp => self.shell.card_columns,
+            _ => 1,
+        };
+        use crate::shell::pause::navigation::{Card, next_card};
+        self.menus.menu_kbd = true;
+        self.menus.menu_top = None;
+        self.menus.game_menu = Some(match next_card(&cards, from, columns, forward) {
+            Card::There(k) if !self.menu_item_off(k) => k,
+            Card::There(k) | Card::Past(k) => self.pause_menu_step(k, forward),
+        });
+        true
     }
 
     pub(crate) fn menu_key(&mut self, event_loop: &ActiveEventLoop, code: KeyCode) {
@@ -545,6 +656,10 @@ impl App {
                 self.close_game_menu();
                 self.back_to_bus();
             }
+            "ai" => {
+                self.close_game_menu();
+                crate::game_panels::hand_over::ask(self);
+            }
             // (the rest are the lines of the vehicle and world pages)
             other => return self.page_action(other),
         }
@@ -652,6 +767,7 @@ impl App {
                 self.close_game_menu();
                 self.touch_edit_start();
             }
+            "hud_arrange" => self.hud_arrange_start(),
             "mirror_hud_edit" => {
                 self.close_game_menu();
                 self.view = "driver".into();
@@ -696,6 +812,7 @@ impl App {
             "metar_once" => self.load_metar_once(),
             "metar_refresh" => self.refresh_metar_now(),
             "weather_custom" => self.current_weather_as_custom(),
+            "weather_save" => self.save_weather_preset(),
             "switch" => {
                 self.close_game_menu();
                 self.switch_vehicle();
@@ -803,6 +920,12 @@ impl crate::App {
         }
         if self.menus.navigator.is_none() {
             v.retain(|x| x.0 != "map");
+        }
+        // (OMSI 2's AI driver, after the tour's lines: it is the tour that is handed over)
+        if let Some(label) = crate::game_panels::hand_over::line(self) {
+            let last = |x: &MenuLine| matches!(x.0, "streets" | "duty" | "skipstop" | "endduty");
+            let after = v.iter().rposition(last).map_or(at, |k| k + 1);
+            v.insert(after, ("ai", label.into(), None));
         }
         let host = self
             .net
@@ -977,9 +1100,37 @@ pub(crate) const GAME_MENU: [(&str, &str); 17] = [
 ];
 
 #[cfg(test)]
+mod pad_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use clap::Parser;
+
+    #[test]
+    fn going_on_from_the_last_lesson_page_folds_it() {
+        use super::LessonTap::*;
+        let page = || crate::tutorial::Page {
+            title: String::new(),
+            text: String::new(),
+            image: None,
+        };
+        let mut t = crate::tutorial::Tutorial {
+            pages: vec![page(), page()],
+            at: 0,
+            hidden: false,
+        };
+        for (tap, at, hidden) in [
+            (Next, 1, false),
+            (Next, 1, true),
+            (Next, 1, false),
+            (Fold, 1, true),
+            (Back, 0, false),
+        ] {
+            super::turn_lesson(&mut t, tap);
+            assert_eq!((t.at, t.hidden), (at, hidden));
+        }
+    }
 
     #[test]
     fn websocket_server_menu_offers_the_players_tour_controls() {

@@ -52,9 +52,13 @@ pub fn decode(b: &[u8]) -> Result<Image, String> {
         return Err(format!("{width}x{height} is larger than any texture"));
     }
     let n = width * height;
+    let src = &b[pos.min(b.len())..];
+    // (a run says at most 128 pixels in two bytes: with less the header is damaged)
+    if n / 128 > src.len() {
+        return Err(format!("{width}x{height} in {} bytes", src.len()));
+    }
     // read raw pixel values (px_bytes each)
     let mut raw = Vec::with_capacity(n * px_bytes);
-    let src = &b[pos.min(b.len())..];
     if rle {
         let mut i = 0;
         while raw.len() < n * px_bytes && i < src.len() {
@@ -174,6 +178,14 @@ mod damaged_tests {
         // colour-mapped, 1 entry of 0 bits, 1x1 picture of 8 bits
         let mut b = vec![0u8, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 8, 0];
         b.push(0);
+        assert!(super::decode(&b).is_err());
+    }
+
+    #[test]
+    fn a_huge_picture_in_a_few_bytes_is_an_error() {
+        let b = [
+            0u8, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x20, 0, 0x20, 32, 0, 0,
+        ];
         assert!(super::decode(&b).is_err());
     }
 

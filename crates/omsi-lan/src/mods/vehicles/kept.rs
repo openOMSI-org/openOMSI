@@ -117,6 +117,10 @@ pub(crate) fn bus_file(fp: &str) -> Option<PathBuf> {
     buses().bus_file(fp)
 }
 
+pub(crate) fn mounted_as(bus: &str) -> Option<PathBuf> {
+    buses().mounted_as(bus)
+}
+
 /// What a refused file is held back by: its SHA-256 and the kind of file its name says it is.
 /// `quarantine` judges a file by its name, so the same bytes under another name are another
 /// case: a `.bus` file sent again as a `.wav` (refused: no sound) must not cost the bus its
@@ -692,6 +696,19 @@ impl Buses {
         // lookups elsewhere stay, and every fetched bus no longer emptied them all)
         omsi_cfg::content_added_at(&at);
         Some(at)
+    }
+
+    /// The file of the mounted bus whose list names it `bus` (the last that came).
+    pub(super) fn mounted_as(&self, bus: &str) -> Option<PathBuf> {
+        let bus = identity::key(bus)?;
+        let g = self.lock();
+        let v = g.as_ref()?;
+        let named = |m: &VehicleManifest| identity::key(&m.bus).as_ref() == Some(&bus);
+        let mut kept = v.manifests.iter().rev();
+        let fp = kept.find(|(fp, m)| v.mounted.contains(fp) && named(m))?;
+        let fp = fp.0.clone();
+        drop(g);
+        self.bus_file(&fp)
     }
 
     /// The bus file of `fp` where it is mounted.

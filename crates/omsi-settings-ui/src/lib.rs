@@ -137,6 +137,7 @@ pub fn option_sections(
         "Display and memory" => (
             "Screen and output",
             &[
+                ("colour_grade", "Colour grading"),
                 ("vsync", "Frame rate and performance"),
                 ("view_distance", "Scene detail"),
                 ("mirror_size", "Mirrors"),

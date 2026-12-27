@@ -272,6 +272,7 @@ impl VehicleInstance {
     /// The regular simulation step, with the physical axis that supplied this tick's steering.
     pub fn update_with_physical_wheel(&mut self, dt: f32, wheel: Option<(u64, f32)>) {
         self.host.clock.advance(dt);
+        self.peers.blameless -= dt;
         self.step_physics(dt);
         let rot = self.body_rotation();
         let (yaw, pitch, roll) = glam::Quat::from_mat4(&rot).to_euler(glam::EulerRot::ZXY);

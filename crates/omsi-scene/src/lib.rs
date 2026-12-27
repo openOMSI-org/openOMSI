@@ -37,6 +37,10 @@ pub mod lights;
 pub mod mapgen;
 pub mod memory_recovery;
 pub mod money;
+pub mod people_phones;
+pub mod people_props;
+pub mod people_things;
+pub mod people_umbrellas;
 pub mod plugin_cables;
 pub mod plugin_meshes;
 pub mod puddles;
@@ -53,7 +57,9 @@ pub mod wheel_surface;
 pub mod window_wipers;
 
 mod batching;
+pub mod complexity;
 mod cut_terrain;
+mod far_textures;
 mod lightmaps;
 mod mirror_glass;
 mod open;
@@ -95,6 +101,7 @@ pub mod tiles;
 mod vehicles;
 
 pub use batching::*;
+use far_textures::*;
 use lanes::*;
 use lightmaps::*;
 pub use mirror_glass::*;

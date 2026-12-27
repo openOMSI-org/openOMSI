@@ -41,6 +41,8 @@ pub struct SceneSettings {
     /// the map writes them instead of rounded as OMSI reads them, so the passenger density
     /// multiplies before the rounding. Read when the map index is built.
     stop_numbers_exact: AtomicBool,
+    /// The `object_complexity` setting (see `complexity`). Read as a tile is placed.
+    object_complexity: AtomicU8,
 }
 
 impl Default for SceneSettings {
@@ -51,6 +53,7 @@ impl Default for SceneSettings {
             rain_quality: AtomicU8::new(2),
             snow: AtomicBool::new(false),
             stop_numbers_exact: AtomicBool::new(false),
+            object_complexity: AtomicU8::new(crate::complexity::ALL),
         }
     }
 }
@@ -79,6 +82,14 @@ impl SceneSettings {
 
     pub fn set_stop_numbers_exact(&self, v: bool) {
         self.stop_numbers_exact.store(v, Relaxed);
+    }
+
+    pub fn object_complexity(&self) -> u8 {
+        self.object_complexity.load(Relaxed)
+    }
+
+    pub fn set_object_complexity(&self, v: u8) {
+        self.object_complexity.store(v, Relaxed);
     }
 
     pub fn rain_quality(&self) -> u8 {

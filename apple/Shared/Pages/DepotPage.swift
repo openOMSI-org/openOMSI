@@ -89,7 +89,7 @@ struct DepotPage: View {
                         Image(systemName: "chevron.left").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.text)
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.padPlain)
                     Text("Depot").font(.inter(15)).foregroundStyle(Theme.muted)
                     Spacer()
                 }
@@ -134,6 +134,7 @@ struct DepotPage: View {
                 .environment(store)
                 .font(.inter(14)).foregroundStyle(Theme.text).tint(Theme.accent)
                 .preferredColorScheme(.dark)
+                .padSheet()
         }
         .alert(naming == .rename ? "Rename the depot" : "New depot", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
             TextField("Grand Paris-Moulon", text: $name)
@@ -141,7 +142,7 @@ struct DepotPage: View {
             Button("Save") { saveName(g) }
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || (naming == .rename && name.trimmingCharacters(in: .whitespaces) == g))
         }
-        .confirmationDialog("Delete the depot", isPresented: $confirmGroup) {
+        .confirm("Delete the depot", isPresented: $confirmGroup) {
             Button("Delete", role: .destructive) {
                 groupCall("depot_group_remove", ["name": g]) { group = "" }
             }
@@ -356,7 +357,7 @@ struct DepotDetail: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear { name = b.name; plate = b.plate }
         .onDisappear { saveName(); savePlate() }
-        .confirmationDialog("Remove from the depot", isPresented: $confirmRemove) {
+        .confirm("Remove from the depot", isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) { remove() }
         } message: {
             Text(tr("{name} leaves the depot with its kilometres and its wear.", ["name": b.name]))

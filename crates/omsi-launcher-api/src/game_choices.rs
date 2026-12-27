@@ -1,7 +1,7 @@
 //! What the Controls and Settings pages ask of the game itself: its app shortcuts, and the
 //! choices and checks only it knows.
 
-use super::{Answer, Platform, arg, err, metar_airports};
+use super::{Answer, Platform, arg, err, weather::metar_airports};
 use serde_json::{Value, json};
 use std::time::Duration;
 

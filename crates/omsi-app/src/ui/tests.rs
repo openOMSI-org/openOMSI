@@ -76,6 +76,7 @@ fn the_steering_cross_is_a_white_cross_with_a_dark_edge() {
 }
 
 use super::*;
+use ab_glyph::{Font, FontVec};
 
 #[test]
 fn a_server_notice_is_read_and_fades() {
@@ -409,6 +410,25 @@ fn the_milezero_slider_moves_with_the_card() {
     ui.shift_hitboxes(440.0);
     assert_eq!(ui.mz.rect, Some([450.0, 0.0, 640.0, 90.0]));
     assert_eq!(ui.mz.volume, Some([460.0, 60.0, 560.0, 80.0]));
+}
+
+#[test]
+fn a_tap_on_the_lesson_turns_or_folds_it() {
+    use super::LessonTap::*;
+    let mut ui = super::Ui::new().unwrap();
+    assert_eq!(ui.tutorial_tap(150.0, 60.0), None, "no lesson shown");
+    ui.tutorial_rects = [
+        Some([100.0, 50.0, 400.0, 250.0]),
+        Some([200.0, 50.0, 300.0, 90.0]),
+    ];
+    assert_eq!(ui.tutorial_tap(110.0, 60.0), Some(Back));
+    assert_eq!(ui.tutorial_tap(240.0, 200.0), Some(Back));
+    assert_eq!(ui.tutorial_tap(390.0, 60.0), Some(Next));
+    assert_eq!(ui.tutorial_tap(250.0, 60.0), Some(Fold));
+    assert_eq!(ui.tutorial_tap(390.0, 260.0), None, "under the card");
+    ui.shift_hitboxes(1000.0);
+    assert_eq!(ui.tutorial_tap(250.0, 60.0), None);
+    assert_eq!(ui.tutorial_tap(1250.0, 60.0), Some(Fold));
 }
 
 /// A kept width is the one measured, and each size and weight has its own.

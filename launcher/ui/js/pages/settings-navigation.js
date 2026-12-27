@@ -7,6 +7,7 @@ import { SETTINGS_TABS } from './settings-schema.js';
 import { inTauri, onPhone } from '../api.js';
 import { settingsGroups, settingId, settingLabel, isSettingVisible, isSettingControl, readFavourites } from './settings-layout.js';
 import { AiListsPage } from './ai-lists.js';
+import { AutoSetupBlock } from './auto-setup.js';
 
 const icons = { graphics: 'sliders', driving: 'gamepad', camera: 'user', sound: 'play', gameplay: 'bus', general: 'sliders', ailists: 'traffic' };
 const allGroups = new Map(SETTINGS_TABS.map((tab) => [tab.id, settingsGroups(tab)]));
@@ -88,6 +89,7 @@ export function SettingsNavigation({ Row }) {
         ${!searching && !favouritesPage && !current.page && html`<nav class="settings-subtabs" aria-label=${t(current.label)}>${groups.map((item) => html`<button key=${item.id} class=${item === group ? 'on' : ''} data-settings-group=${item.id} aria-current=${item === group ? 'page' : undefined} onClick=${() => pickGroup(item.id)}>${t(item.label)}</button>`)}</nav>`}
       </header>
       <div class="settings-body" ref=${scroll}>
+        ${!searching && !current.page && html`<${AutoSetupBlock} />`}
         ${!searching && !favouritesPage && current.page === 'ailists' ? html`<${AiListsPage} />` : html`<div class="settings-workspace">
           <section class="settings-options">
             <div class="settings-options-heading"><h3>${t(searching ? 'Search results' : favouritesPage ? 'Favourite settings' : group?.label || current.label)}<small>${t('{n} options', { n: shown.filter((entry) => isSettingControl(entry.row)).length })}</small></h3></div>

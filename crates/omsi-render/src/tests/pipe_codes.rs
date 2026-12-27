@@ -54,14 +54,13 @@ fn slots_without_their_own_shader_have_a_compiled_twin() {
 }
 
 #[test]
-fn only_plain_draws_off_a_vehicle_or_without_dirt_leave_out_the_dirt() {
-    for (plain, vehicle, on, dirt) in [
-        (false, false, false, true),
-        (true, false, true, false),
-        (true, true, false, false),
-        (true, true, true, true),
+fn only_plain_draws_out_of_the_dirts_reach_leave_out_the_dirt() {
+    for (plain, soiled, dirt) in [
+        (false, false, true),
+        (true, false, false),
+        (true, true, true),
     ] {
-        assert_eq!(dirt_draw(plain, vehicle, on), dirt);
+        assert_eq!(dirt_draw(plain, soiled), dirt);
     }
 }
 

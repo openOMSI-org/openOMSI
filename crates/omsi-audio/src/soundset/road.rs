@@ -8,8 +8,30 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use omsi_vehicle::SoundEntry;
+
 /// The air's temperature (°C, bits of an f32) while the roads are under snow; NaN: no snow.
 static SNOW_TEMPERATURE: AtomicU32 = AtomicU32::new(0x7fc0_0000);
+
+/// The settings' share of the wet road's hiss (bits of an f32; 0 here is the file's 1).
+static WET_VOLUME: AtomicU32 = AtomicU32::new(0);
+
+/// How loud the tyres on a wet road are, 0 .. 1 (`vol_wet_road`, #5189), for all sound sets.
+pub fn set_wet_road_volume(share: f32) {
+    WET_VOLUME.store((1.0 - share.clamp(0.0, 1.0)).to_bits(), Ordering::Relaxed);
+}
+
+pub(super) fn wet_volume() -> f32 {
+    1.0 - f32::from_bits(WET_VOLUME.load(Ordering::Relaxed))
+}
+
+/// An entry that is silent on a dry road and heard on a wet one (`WetLane_1.wav`, the
+/// splashes): what the wet road slider turns down.
+pub(super) fn is_wet_road(def: &SoundEntry) -> bool {
+    def.vol_curves.iter().any(|c| {
+        c.variable.trim().eq_ignore_ascii_case("StreetCond") && super::curve(&c.points, 0.0) <= 0.0
+    })
+}
 
 /// Tell the sound sets that the roads are under snow, with the air's temperature (°C), or
 /// `None` without snow. One weather for all of them: the player's bus, the traffic's and the
@@ -40,7 +62,7 @@ fn water_on_snow(street_cond: f32, temperature: f32) -> f32 {
 mod tests {
     use super::super::tests::{ctx, eval, globals};
     use super::*;
-    use omsi_vehicle::{SoundEntry, VolCurve};
+    use omsi_vehicle::VolCurve;
 
     /// The stock `WetLane_1.wav` and `WetLane_2.wav` on a road of `street_cond`: how loud.
     fn wet_lanes(street_cond: f32, snow: Option<f32>) -> (f32, f32) {
@@ -79,6 +101,31 @@ mod tests {
         assert!(wet_lanes(2.0, Some(1.0)).0 > 0.9, "slush hisses");
         assert!(wet_lanes(1.0, None).0 > 0.9, "a soaked road hisses");
         assert!(quiet(wet_lanes(0.0, None)), "a dry road");
+    }
+
+    #[test]
+    fn the_slider_turns_down_the_wet_road_alone() {
+        let _turn = globals();
+        let entry = |variable: &str, points: &[(f32, f32)]| SoundEntry {
+            volume: 1.0,
+            vol_curves: vec![VolCurve {
+                variable: variable.into(),
+                points: points.to_vec(),
+            }],
+            ..Default::default()
+        };
+        let wet = |_: &str| Some(1.0);
+        let gain = |def| eval(&ctx(4, false), def, &wet).gain;
+        set_wet_road_volume(0.25);
+        let lane = gain(entry("StreetCond", &[(0.0, 0.0), (1.0, 1.0)]));
+        let dry = gain(entry("StreetCond", &[(0.0, 1.0), (2.0, 1.0)]));
+        let other = gain(entry("Velocity", &[(0.0, 0.0), (1.0, 1.0)]));
+        set_wet_road_volume(1.0);
+        assert!((lane - 0.25).abs() < 1e-3, "{lane}");
+        assert!(
+            (dry - 1.0).abs() < 1e-3 && (other - 1.0).abs() < 1e-3,
+            "{dry} {other}"
+        );
     }
 
     #[test]

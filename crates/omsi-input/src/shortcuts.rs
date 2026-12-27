@@ -47,6 +47,8 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "wave", label: "Wave to other drivers", default: "" },
     // (#902) the last minutes of the drive again, recorded only while it has a key
     Shortcut { id: "replay", label: "Replay", default: "" },
+    // (#1027) the bus drives its trip by itself: no key at first
+    Shortcut { id: "autopilot", label: "Autopilot", default: "" },
     Shortcut { id: "devtools", label: "Developer tools", default: "Ctrl+Shift+D" },
     Shortcut { id: "mirror_toggle", label: "Mirror panels", default: "Ctrl+M" },
     Shortcut { id: "mirror_edit", label: "Mirror panel editor", default: "Ctrl+Shift+M" },
@@ -98,6 +100,14 @@ pub fn change_value(id: &str) -> Option<f32> {
     let cents = id.strip_prefix("give_change_")?;
     (cents.len() == 4).then_some(())?;
     Some(cents.parse::<u32>().ok()? as f32 / 100.0)
+}
+
+/// The value handed out by a `give_change_<cents>` the player wrote by name into the bus's
+/// keys and gave this chord (#5092: the launcher adds such an entry for any name).
+pub fn change_bound(keys: &[omsi_content::KeyBinding], scan: i32, chord: i32) -> Option<f32> {
+    keys.iter()
+        .filter(|b| b.scan_code == scan && b.chord() == chord)
+        .find_map(|b| change_value(&b.action))
 }
 
 /// A key and its Shift / Ctrl / Alt bits, as the game's input layer knows them.
@@ -360,6 +370,19 @@ mod tests {
             .filter_map(|s| change_value(s.id))
             .collect();
         assert_eq!(ids.len(), 12);
+    }
+
+    #[test]
+    fn a_change_named_in_the_buss_keys_is_handed_out_too() {
+        let key = |action: &str, scan_code, modifier| omsi_content::KeyBinding {
+            action: action.into(),
+            scan_code,
+            modifier,
+        };
+        let keys = [key("horn", 35, 1), key("give_change_0050", 35, KEY_CTRL)];
+        assert_eq!(change_bound(&keys, 35, KEY_CTRL), Some(0.5));
+        assert_eq!(change_bound(&keys, 35, 0), None);
+        assert_eq!(change_bound(&keys, 36, KEY_CTRL), None);
     }
 
     #[test]

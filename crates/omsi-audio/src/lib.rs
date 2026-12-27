@@ -1,5 +1,6 @@
 //! Audio.
 
+pub mod knock;
 pub mod mixer;
 pub mod packs;
 pub mod radio;

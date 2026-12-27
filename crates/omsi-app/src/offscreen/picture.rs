@@ -381,6 +381,8 @@ impl Offscreen<'_> {
                 nav.show_3d = settings.nav_3d;
                 nav.classic_2d = settings.nav_classic_2d;
                 nav.widget = settings.nav_widget;
+                let flat = !crate::platform::touch_controls();
+                nav.glass = settings.hud_look.on_screen(flat).glass;
                 nav.size = settings.nav_size;
                 if omsi_cfg::flags::OMSI_NAV_2D.is_set() {
                     nav.show_3d = false;
@@ -467,6 +469,7 @@ impl Offscreen<'_> {
                     ui_scale: settings.ui_scale,
                     follow_window: settings.ui_scale_window,
                     dt: 0.1,
+                    paused: false,
                     info_rect: None,
                     touch_gap: None,
                 };

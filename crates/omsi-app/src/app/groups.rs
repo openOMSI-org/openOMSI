@@ -26,6 +26,23 @@ pub(crate) struct SoundState {
     pub(crate) voices_waiting: Vec<(omsi_sim::people::VoiceLine, Instant)>,
 }
 
+impl SoundState {
+    pub(crate) fn new(radio: radio::Radio) -> SoundState {
+        SoundState {
+            radio,
+            milezero: Default::default(),
+            switch_sound: Default::default(),
+            audio: None,
+            ambience: None,
+            soundscape: None,
+            voice: None,
+            voice_mutes: crate::voice_chat::load_mutes(),
+            foot_in: None,
+            voices_waiting: Vec::new(),
+        }
+    }
+}
+
 /// The VR headset: its session (Windows), the navigator shown in it, the cockpit pointer
 /// and the picture zoom.
 pub(crate) struct VrState {
@@ -56,6 +73,8 @@ pub(crate) struct NetState {
     pub(crate) room: crate::app_impl::rooms::RoomSwitch,
     /// Other players on foot whose avatars are drawn: their ids and figures (`kind`).
     pub(crate) remote_walkers: Vec<(u32, u64)>,
+    /// Where they are drawn, between two states of theirs.
+    pub(crate) walker_glides: hashbrown::HashMap<u32, omsi_lan::walkers::Glide>,
     /// The player on foot is in this other player's bus (see `lan`: drawn from inside).
     pub(crate) inside_remote: Option<u32>,
     /// A dedicated server said we administer it (`admin`).
@@ -70,6 +89,8 @@ pub(crate) struct NetState {
     /// Set only by the dedicated server's teleport capability response.
     /// None means an older server or a player-hosted LAN session.
     pub(crate) dedicated_teleport: Option<bool>,
+    /// Where we last asked the host to move our bus.
+    pub(crate) asked_move: Option<glam::DVec3>,
     /// The buses the session we host drives, from `--session-buses` (#1464), parsed once:
     /// empty, every bus.
     pub(crate) session_buses: Option<Vec<String>>,
@@ -447,6 +468,11 @@ pub(crate) struct InputState {
     /// A controller button held for looking left, right, up, down (`view_look_*`).
     pub(crate) pad_look: [bool; 4],
     pub(crate) pad_repeat: Vec<String>,
+    /// The gamepad in the menus, and what it asked of them this frame.
+    pub(crate) menu_pad: omsi_input::pad_now::MenuPad,
+    pub(crate) menu_presses: Vec<omsi_input::pad_now::MenuPress>,
+    /// Seconds until the gear the bus took is told (`App::gear_answer`).
+    pub(crate) gear_asked: Option<f32>,
     /// A controller button held for the multiplayer bus radio (`voice_radio`).
     pub(crate) pad_voice_radio: bool,
     /// The same for the nearby talk key (`voice_nearby`).
@@ -492,6 +518,8 @@ pub(crate) struct InputState {
     /// `OMSI_INPUT`'s `cruise <km/h>`: the player's bus held at this speed (m/s) along its
     /// heading until its next crash (the count of crashes when it began), for collision tests.
     pub(crate) cruise: Option<(f32, u32)>,
+    /// The autopilot, while it drives the player's bus (#1027).
+    pub(crate) autopilot: Option<crate::app_impl::autopilot::AutoDrive>,
     /// Looking round with a mouse button: the cursor locked and hidden where it stands and
     /// the view turned by the mouse's own movement (`App::sync_look_hold`); `true`: the look
     /// locked it itself, `false`: it was the mouse steering's locked cursor already.
@@ -668,6 +696,10 @@ pub(crate) struct MenuState {
     /// OMSI's timetable window (`view_set_schedule`, Insert).
     pub(crate) timetable: bool,
     pub(crate) hud_resize: Option<(usize, f32, [f32; 2], f32)>,
+    /// The mouse arranges the panels (`hud_arrange`), and the one it holds: which, where it
+    /// was taken and its size.
+    pub(crate) hud_arrange: bool,
+    pub(crate) hud_drag: Option<(usize, [f32; 2], [f32; 2])>,
     /// The notifications on the screen (the server's `notify`, the plugins', the update
     /// check's and the game's own), oldest first.
     pub(crate) notices: Vec<crate::ui::Notice>,
@@ -733,6 +765,8 @@ pub(crate) struct SessionState {
     pub(crate) career: career::Career,
     pub(crate) depot_base: omsi_launcher_lib::depot::Outing,
     pub(crate) depot_prev: Option<crate::depot_bus::DepotSwitch>,
+    /// The depot bus the AI was given: its car in the traffic and its id in the depot.
+    pub(crate) depot_given: Option<(u64, String)>,
     /// The duty's stops with their times as driven, kept in a file (`journey`).
     pub(crate) journey: Option<crate::journey::Journey>,
     /// How wet the roads are (0..1), built up by rain and dried by the sun.

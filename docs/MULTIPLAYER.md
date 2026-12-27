@@ -246,6 +246,28 @@ To keep your bus to yourself, turn off **Share my bus with other players** (laun
 - Other players fetch it when your bus first comes into view (*Downloading another player's bus: 40%*). Meanwhile they see a grey box of its size.
 - Nothing is written into anybody's `Vehicles` folder.
 
+### Collisions between players
+
+Players' buses pass through each other unless both players turn on *Settings → Interface →
+Collisions with other players* (in the launcher: *General → Online*). It is off at first. Two
+players who both have it on can crash into each other: both buses take the damage and the push of
+any other collision. Only the driver who ran into the other loses points for it, in the personnel
+file and the trip's report; two that meet head on both do. The bus that was run into is damaged more
+than the one that ran into it; two that meet head on are damaged alike. Players who leave it off are
+never hit.
+
+- **Nobody can hit you at first**: for 10 seconds after you appear, are moved to another place,
+  come back from a pause or turn the setting on, the others pass through you. The game tells you
+  when it ends.
+- Two buses that stand inside each other after that, or after a bad connection, pass through each
+  other until they are clear.
+- A bus that stands is not pushed along by one that leans on it: only a crash moves it.
+- The rear section of an articulated bus counts as well: it runs into the others, and a blow on it
+  dents that section and turns it about its joint.
+- The dents and broken glass show in the games of the two players in the crash, not yet in the
+  others'. They go when their driver has the bus repaired.
+- The two players need a version with this setting. The server or host may be older.
+
 ## Sharing and paid content
 
 For players and for the authors and publishers of add-ons.
@@ -274,7 +296,7 @@ Over the internet, no VPN and no port forwarding is needed:
 1. The host asks its router to forward the port (UPnP).
 2. Both games learn their public address (STUN) and meet through a public message relay that passes only the addresses (UDP hole punching).
 3. If that fails, the joining game uses the host's free Cloudflare quick tunnel. The game downloads `cloudflared` itself the first time it hosts. If the quick tunnel does not answer within about a minute, the host gets a backup address (`https://p-….openomsi.net`) instead.
-   With the environment variable `OMSI_RELAY=relay.openomsi.net:27000` the host uses openOMSI's own relay first, which carries the game's UDP datagrams, and Cloudflare only when the relay does not answer. This is a test for now. [What the relay does with your data](RELAY.md).
+   With the environment variable `OMSI_RELAY=relay.openomsi.net:27000` the host uses openOMSI's own relay first, which carries the game's UDP datagrams, and Cloudflare only when the relay does not answer. This is a test for now. A dedicated server has [a key for it](SERVER.md#relay) in its `server.cfg`. [What the relay does with your data](RELAY.md).
 
 If nothing answers within 10 seconds, the joining game gives up and says why that may be.
 

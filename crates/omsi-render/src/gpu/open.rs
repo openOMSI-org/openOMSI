@@ -181,10 +181,10 @@ impl Renderer {
         );
         let options = gpu_memory::lighter_picture(&info, vram, options);
         // Temporal upscaling replaces MSAA. DLSS on Vulkan starts Streamline now so the
-        // device can be made with the runtime's required extensions.
+        // device can be made with the runtime's required extensions; FSR 4 has its own.
         let temporal = upscaler_device::usable(options.temporal, &info);
-        let (temporal, dlss_extensions) =
-            upscaler_device::dlss_vulkan(temporal, &adapter, &info, surface.is_some());
+        let (temporal, upscaler_extensions) =
+            upscaler_device::vulkan_extensions(temporal, &adapter, &info, surface.is_some());
         let options = match temporal {
             Some(t) => RenderOptions {
                 msaa: 1,
@@ -227,7 +227,7 @@ impl Renderer {
         device_selection::select_array_path(&adapter, &limits, &info);
         log_adapter_capabilities(&adapter, &info);
         log_opening_device(&info, required_features, &limits);
-        let desc = wgpu::DeviceDescriptor {
+        let mut desc = wgpu::DeviceDescriptor {
             label: Some("omsi"),
             required_features,
             required_limits: limits,
@@ -240,8 +240,10 @@ impl Renderer {
             // textures and buffers and paged, #2295. A few hundred blocks are well under
             // a driver's allocation limit, NVIDIA's 4096.)
             memory_hints: wgpu::MemoryHints::MemoryUsage,
-            // (the ray queries are still an experimental feature of wgpu)
-            experimental_features: if ray_query {
+            // (the ray queries and FSR 4's matrices are still experimental features of wgpu)
+            experimental_features: if ray_query
+                || required_features.contains(wgpu::Features::EXPERIMENTAL_COOPERATIVE_MATRIX)
+            {
                 unsafe { wgpu::ExperimentalFeatures::enabled() }
             } else {
                 wgpu::ExperimentalFeatures::disabled()
@@ -249,15 +251,14 @@ impl Renderer {
             ..Default::default()
         };
         let mut options = options;
-        let made = dlss_extensions.and_then(|extensions| {
+        let made = upscaler_extensions.and_then(|extensions| {
             match upscaler_device::open_with(&adapter, &desc, extensions) {
                 Ok(made) => Some(made),
                 Err(e) => {
-                    // (the device as wgpu makes it, DLSS off: better than no picture)
-                    crate::temporal::dlss_vulkan_abandon();
-                    log::warn!("dlss upscaling is off: {e:#}");
-                    options.temporal = None;
-                    options.msaa = options.msaa_fallback.max(1);
+                    options = upscaler_device::without_extensions(options, &e);
+                    // The plain device for FSR 3 needs no cooperative matrices either.
+                    desc.required_features
+                        .remove(wgpu::Features::EXPERIMENTAL_COOPERATIVE_MATRIX);
                     None
                 }
             }
@@ -293,7 +294,7 @@ impl Renderer {
         let supported = |n: u32| targets.iter().all(|&f| supports_msaa(flags_of(f), f, n));
         let wanted = if ray_query && wanted > 4 && !omsi_cfg::flags::OMSI_FULL_GPU.is_set() {
             log::info!(
-                "Enhanced+: {wanted}x MSAA drawn at 4x (8x doubles the ray traced passes' cost and their targets' memory)"
+                "ray tracing: {wanted}x MSAA drawn at 4x (8x doubles the ray traced passes' cost and their targets' memory)"
             );
             4
         } else {
@@ -450,7 +451,7 @@ fn log_device_options(
         options.shadow_size,
         options.ssao,
         if options.render_scale > 0.0 {
-            format!("{:.2}", options.render_scale.clamp(0.5, 1.0))
+            format!("{:.2}", options.render_scale.clamp(0.5, MAX_RENDER_SCALE))
         } else {
             "auto".to_string()
         },
@@ -580,13 +581,16 @@ fn device_features(
                     | wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES);
         }
     }
-    // (FSR 3 on Vulkan picks its 16 bit shaders by what the card has, not what the device enabled)
-    if info.backend == wgpu::Backend::Vulkan
-        && options
-            .temporal
-            .is_some_and(|t| t.upscaler == crate::temporal::TemporalUpscaler::Fsr3)
+    // (FSR on Vulkan picks its shaders by what the card has, not what the device enabled)
+    if let Some(t) = options
+        .temporal
+        .filter(|t| t.upscaler.is_fsr() && info.backend == wgpu::Backend::Vulkan)
     {
         required_features |= adapter.features() & wgpu::Features::SHADER_F16;
+        if t.upscaler == crate::temporal::TemporalUpscaler::Fsr4 {
+            required_features |=
+                adapter.features() & wgpu::Features::EXPERIMENTAL_COOPERATIVE_MATRIX;
+        }
     }
     // DXT stays compressed where supported, as do suitable ASTC/ETC2 KTX files on Android.
     // Keep the existing force-RGBA override and GPU texture compression setting.
@@ -627,7 +631,7 @@ fn device_features(
         limits = limits.using_acceleration_structure_values(adapter.limits());
     } else if options.ray_tracing {
         log::warn!(
-            "{}: no hardware ray queries; Enhanced+ is drawn as Enhanced",
+            "{}: no hardware ray queries; ray tracing is left out",
             info.name
         );
     }
@@ -736,6 +740,10 @@ impl Opened {
         // process a shared one asked another's)
         if let Ok(r) = made.as_mut() {
             r.adapter = Some(adapter.clone());
+            r.vulkan_for_fsr4 = info.backend == wgpu::Backend::Vulkan
+                && options
+                    .temporal
+                    .is_some_and(|t| t.upscaler == crate::TemporalUpscaler::Fsr4);
         }
         // A driver whose shader compiler fails on a pipeline answers "out of memory" or an
         // unknown error, and wgpu takes that as the device lost: on phones (Adreno, Mali)
@@ -918,8 +926,8 @@ impl Renderer {
             };
             let [validation, memory, internal] = scopes;
             let errors = [validation.await, memory.await, internal.await];
-            match errors.iter().flatten().chain(&caught).next() {
-                None => {
+            match (renderer, errors.iter().flatten().chain(&caught).next()) {
+                (Ok(renderer), None) => {
                     if msaa != options.msaa || basic {
                         log::warn!(
                             "{}: drawing with {}x MSAA{}",
@@ -953,7 +961,7 @@ impl Renderer {
                     });
                     break;
                 }
-                Some(e) => {
+                (renderer, Some(e)) => {
                     log::error!(
                         "{}: the renderer's pipelines failed ({}x MSAA{}): {}",
                         info.name,
@@ -963,6 +971,15 @@ impl Renderer {
                     );
                     made = Err(anyhow!("renderer pipelines: {}", gpu_error_text(e)));
                     drop(renderer);
+                }
+                (Err(e), None) => {
+                    log::error!(
+                        "{}: the renderer's startup resources failed ({}x MSAA{}): {e:#}",
+                        info.name,
+                        msaa,
+                        if basic { ", basic pipelines" } else { "" },
+                    );
+                    made = Err(e);
                 }
             }
         }
@@ -977,7 +994,7 @@ impl Renderer {
         format: wgpu::TextureFormat,
         options: RenderOptions,
         report: &(dyn Fn(usize) + Sync),
-    ) -> Renderer {
+    ) -> Result<Renderer> {
         use pipelines::{
             coronas, defaults, enhanced, errors, mip, overlays, passes, post, scene, sky, ssao,
             upscale,
@@ -1000,13 +1017,13 @@ impl Renderer {
         let scene = scene::SceneBase::new(&device, leave_out_enhanced, &adapter_name, &options);
         let hdr_format = wgpu::TextureFormat::Rgba16Float;
         let (shadows, options) = build_shadow_maps(&device, &scene, options, leave_out_enhanced);
-        let defaults = defaults::build(&device, &queue, options.anisotropy);
-        let (coronas, corona_texture) = coronas::Coronas::new(&device, &queue, &scene);
+        let defaults = defaults::build(&device, &queue, options.anisotropy)?;
+        let (coronas, _) =
+            coronas::Coronas::new(&device, &queue, &scene, &defaults.stand_in_texture);
         let precip = crate::passes::PrecipMap::new(&device);
         let flakes = crate::precip::FlakeAtlas::new(&device, &queue);
         let snow = coronas::Precip::snow(&device, &scene.camera_layout, &precip.view, &flakes);
         let rain = coronas::Precip::rain(&device, &scene.camera_layout, &precip.view, &flakes);
-        drop(corona_texture);
         let sky = sky::SkyBase::new(&device, &queue, &scene.camera_layout, !leave_out_enhanced);
         report(1);
         let sky_pipelines = sky.pipeline_base();
@@ -1049,6 +1066,7 @@ impl Renderer {
             !leave_out_enhanced,
         );
         report(3);
+        let dashboard = scene.dashboard_pipelines(&device, format);
         let (overlay_pipeline_1x, xr_ui_pipeline) = overlays.single_sampled(&device, format);
         let upscale = upscale::build(
             &device,
@@ -1079,7 +1097,7 @@ impl Renderer {
         let rt = options.ray_tracing.then(|| rt::RayTracer::new(&device));
         let cookie_atlas = cookies::CookieAtlas::new();
         report(4);
-        Renderer {
+        Ok(Renderer {
             mirror_visibility: mirror_occlusion::Visibility::new(&scene),
             sun_sight: crate::lighting::SunSight::new(&device),
             targets: Targets {
@@ -1184,6 +1202,7 @@ impl Renderer {
             _device_poller: DevicePoller::start(&device),
             mip_pipeline: mip.pipeline,
             mip_text_pipeline: mip.text_pipeline,
+            mip_screen_pipeline: mip.screen_pipeline,
             mip_layout: mip.layout,
             mip_sampler: mip.sampler,
             clamp_sampler: defaults.clamp_sampler,
@@ -1213,6 +1232,7 @@ impl Renderer {
             temporal: None,
             temporal_failed: false,
             temporal_window: false,
+            vulkan_for_fsr4: false,
             nightmap_glow: 0.0,
             temporal_kept: None,
             upscaler_retry: None,
@@ -1234,7 +1254,10 @@ impl Renderer {
             adapter_name,
             camera_layout: scene.camera_layout,
             material_layout: scene.material_layout,
-            pass: passes.pass,
+            pass: PassPipelines {
+                dashboard,
+                ..passes.pass
+            },
             hdr_pass: passes.hdr_pass,
             dry_shading: passes.dry_shading,
             hdr_eye_pass: passes.hdr_eye_pass,
@@ -1247,6 +1270,7 @@ impl Renderer {
             white_texture: defaults.white_texture,
             black_texture: defaults.black_texture,
             flat_normal_texture: defaults.flat_normal_texture,
+            stand_in_texture: defaults.stand_in_texture,
             format,
             shadow_blobs: options.shadow_blobs,
             options,
@@ -1260,19 +1284,7 @@ impl Renderer {
             frame_draws: (0, 0),
             profiling: omsi_cfg::flags::OMSI_PROFILE.is_set(),
             draw_audit_at: std::time::Instant::now(),
-            encoding_pool: if omsi_cfg::flags::OMSI_NO_RENDER_POOL.is_set() {
-                None
-            } else {
-                let workers = std::thread::available_parallelism()
-                    .map(|n| n.get() / 2)
-                    .unwrap_or(2)
-                    .clamp(2, worker_limit);
-                rayon::ThreadPoolBuilder::new()
-                    .num_threads(workers)
-                    .thread_name(|i| format!("omsi-render-{i}"))
-                    .build()
-                    .ok()
-            },
+            encoding_pool: build_encoding_pool(worker_limit),
             cull_restrict: None,
             mirror_coronas_ready: None,
             pending_meshes: Default::default(),
@@ -1281,8 +1293,23 @@ impl Renderer {
             freed: std::cell::OnceCell::new(),
             rt,
             mesh_pages: false,
-        }
+        })
     }
+}
+
+fn build_encoding_pool(worker_limit: usize) -> Option<rayon::ThreadPool> {
+    if omsi_cfg::flags::OMSI_NO_RENDER_POOL.is_set() {
+        return None;
+    }
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get() / 2)
+        .unwrap_or(2)
+        .clamp(2, worker_limit);
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(workers)
+        .thread_name(|i| format!("omsi-render-{i}"))
+        .build()
+        .ok()
 }
 
 fn build_shadow_maps(

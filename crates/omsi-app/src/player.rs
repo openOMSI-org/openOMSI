@@ -18,6 +18,7 @@ pub(crate) use mouse::ClickTarget;
 mod part_sounds;
 mod picking;
 mod rp_speed_limit;
+mod switches;
 
 pub(crate) use cameras::*;
 pub(crate) use doors::*;
@@ -238,6 +239,7 @@ pub(crate) struct Player {
     /// Coins and notes by value the change shortcuts asked for (#3719), handed out in the
     /// map's money by the passengers' frame.
     pub(crate) change_values: Vec<f32>,
+    pub(crate) door_groups: Vec<Vec<String>>,
     /// The triggers a controller button's door action (`door_<n>`, `doors_all`) fired, by
     /// action: let go, their `_off` is fired (see [`Player::door_key`]).
     pub(crate) door_buttons: hashbrown::HashMap<String, Vec<String>>,
@@ -248,6 +250,8 @@ pub(crate) struct Player {
     /// Releases held until the next real frame, so the frame script runs with a positive
     /// `Timegap` before the `_off` clears the flag (#3800, #3905).
     pub(crate) queued_trigger_releases: Vec<QueuedTriggerRelease>,
+    /// The kneeling button the quick menu holds down, and for how many seconds more.
+    pub(crate) kneel_held: Option<(String, f32)>,
     /// A flash press ignored because the high beam was already on: its release must not
     /// undo the bus's own high beam (#2184).
     pub(crate) high_beam_flash_skipped: bool,
@@ -257,7 +261,7 @@ pub(crate) struct Player {
     /// Bound to the rails (see `rail_drive`), and where on them once it is placed.
     pub(crate) rail_bound: bool,
     pub(crate) rail: Option<crate::rail_drive::RailDrive>,
-    pub(crate) rail_placed_z: f64,
+    pub(crate) rail_place: crate::rail_drive::Place,
     /// The driver camera chosen before the timetable or ticket desk camera took over.
     pub(crate) cam_before_special: Option<usize>,
     /// The actions a key started, by its scan code: its release lets go of the same ones,
@@ -452,7 +456,7 @@ impl Player {
     /// close the ones open when any is (leaving the others as they are) and else open them
     /// all; the door release switch (`bus_dooraft` of the Berlin buses) is not a door then.
     pub(crate) fn door_key(&mut self, n: usize) -> Vec<String> {
-        let groups = door_keys(&self.vehicle.ty);
+        let groups = &self.door_groups;
         let fire: Vec<String> = if n == 0 {
             let doors: Vec<&Vec<String>> = groups
                 .iter()
@@ -477,6 +481,7 @@ impl Player {
                     fire.extend(door_group_to_fire(&mut self.vehicle, g));
                 }
             }
+            remove_redundant_buttons(&mut self.vehicle, &mut fire);
             fire
         } else {
             let Some(group) = groups.get(n - 1) else {
@@ -837,7 +842,7 @@ impl Player {
     }
 
     /// How many of the model's `[interiorlight]` lamps are lit now.
-    fn saloon_lamps_lit(&self) -> usize {
+    pub(crate) fn saloon_lamps_lit(&self) -> usize {
         self.vehicle
             .ty
             .model
@@ -1441,22 +1446,7 @@ impl Player {
         );
         self.vehicle.update_with_physical_wheel(dt, wheel);
         self.settle_click();
-        // The frame has now seen any flag a key pressed this frame set, with a real Timegap.
-        self.pending_trigger_frames.clear();
-        for release in std::mem::take(&mut self.queued_trigger_releases) {
-            match release {
-                QueuedTriggerRelease::Action(name) => {
-                    self.action(&name, false);
-                }
-                QueuedTriggerRelease::Door(names) => {
-                    for name in names {
-                        self.fire_queued_trigger_off(&name);
-                    }
-                }
-                QueuedTriggerRelease::Engine(a) => self.fire_queued_trigger_off(a.name()),
-                QueuedTriggerRelease::HighBeamFlash => self.high_beam_flash(false),
-            };
-        }
+        self.let_go_after_frame(dt);
         if let Some(keep) = kept_indicator(
             self.blinker_cancel,
             lever,
@@ -1592,9 +1582,8 @@ impl Player {
                     let dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
                     let mut ss = omsi_audio::SoundSet::new(audio, &cfg, &dir);
                     log::info!(
-                        "sound config {}: {} sounds ({} of {all} for fleet number '{number}')",
+                        "sound config {}: {} of {all} sounds for fleet number '{number}'",
                         path.display(),
-                        cfg.sounds.len(),
                         cfg.sounds.len()
                     );
                     // the coupled parts' own sound configurations (the engine of a pusher
@@ -1623,6 +1612,7 @@ impl Player {
                             Err(e) => log::warn!("{e}"),
                         }
                     }
+                    ss.set_doors(&omsi_sim::people::cabin::door_points(&self.vehicle));
                     // (the variables its triggered sounds' volume curves read are kept as
                     // they stand when the trigger fires, see `SoundSet::update_fired`)
                     self.vehicle.host.snapshot_triggers = ss.curve_triggers().into_iter().collect();

@@ -43,13 +43,15 @@ fn update_wetness_pixels(
     let uniform = (unwiped * 255.0).round() as u8;
     let uniform_alpha = encode_wetness(unwiped);
     let (mut first, mut last) = (SIZE, 0);
+    let soft = soften(spans, wet);
     let mut spans = spans.iter().peekable();
     for (y, pixels) in pixels.chunks_exact_mut(SIZE * 4).enumerate() {
         let mut alpha = [uniform_alpha; SIZE];
         while let Some(&(_, x0, x1)) = spans.next_if(|s| s.0 as usize == y) {
             let (x0, x1) = (x0 as usize, x1 as usize);
-            for (a, &w) in alpha[x0..x1].iter_mut().zip(&wet[y * SIZE + x0..]) {
-                *local |= w != unwiped;
+            let row = y * SIZE + x0..y * SIZE + x1;
+            *local |= wet[row.clone()].iter().any(|&w| w != unwiped);
+            for (a, &w) in alpha[x0..x1].iter_mut().zip(&soft[row]) {
                 *a = encode_wetness(w);
             }
         }
@@ -65,6 +67,25 @@ fn update_wetness_pixels(
         }
     }
     (first < SIZE).then(|| [0, first as u32, SIZE as u32, (last + 1 - first) as u32])
+}
+
+/// `wet` blended with its neighbours on the pane. A cell is two centimetres of a windscreen,
+/// and the wiped field's edge showed as a staircase of them.
+fn soften(spans: &[(u16, u16, u16)], wet: &[f32]) -> Vec<f32> {
+    // (NaN: no glass, with a row of it above and below)
+    let mut across = vec![f32::NAN; SIZE * (SIZE + 2)];
+    for &(y, x0, x1) in spans {
+        let (at, len) = (y as usize * SIZE + x0 as usize, (x1 - x0) as usize);
+        let row = &wet[at..at + len];
+        for (i, out) in across[at + SIZE..][..len].iter_mut().enumerate() {
+            let (left, right) = (row[i.saturating_sub(1)], row[(i + 1).min(len - 1)]);
+            *out = (left + right + 2.0 * row[i]) / 4.0;
+        }
+    }
+    let or = |w: f32, own: f32| if w.is_nan() { own } else { w };
+    let rows = across.iter().zip(&across[SIZE..]).zip(&across[2 * SIZE..]);
+    rows.map(|((&above, &own), &below)| (or(above, own) + or(below, own) + 2.0 * own) / 4.0)
+        .collect()
 }
 
 fn advance_wetness(wet: f32, rate: f32, dt: f32) -> f32 {
@@ -1037,6 +1058,7 @@ fn wipe(
     bounds: [f32; 4],
     previous: [Vec3; 2],
     current: [Vec3; 2],
+    liquid: bool,
 ) -> bool {
     if previous[0]
         .distance_squared(current[0])
@@ -1194,7 +1216,15 @@ fn wipe(
     }
     if water > 0.0 {
         if let Some(plane) = triangles.iter().flatten().next() {
-            push_water(wet, points, bounds, previous, current, plane.normal, water);
+            push_water(
+                wet,
+                points,
+                bounds,
+                (previous, current),
+                plane.normal,
+                water,
+                liquid,
+            );
         }
     }
     water > 0.0
@@ -1229,10 +1259,10 @@ fn push_water(
     wet: &mut [f32],
     points: &[Vec3],
     bounds: [f32; 4],
-    previous: [Vec3; 2],
-    current: [Vec3; 2],
+    (previous, current): ([Vec3; 2], [Vec3; 2]),
     normal: Vec3,
     water: f32,
+    liquid: bool,
 ) {
     const WIDTH: f32 = 0.018;
     let edge = current[1] - current[0];
@@ -1280,10 +1310,15 @@ fn push_water(
                 continue;
             };
             if distance > clear && distance < WIDTH {
+                let pushed = amount * (1.0 - (distance - clear) / (WIDTH - clear));
                 // Values above one mark mobile water, even when the wiped
-                // pane carried only a few newly landed drops.
-                wet[i] = (wet[i].max(1.0) + amount * (1.0 - (distance - clear) / (WIDTH - clear)))
-                    .min(2.0);
+                // pane carried only a few newly landed drops. Snow does not run off: its bank
+                // is no thicker than an untouched pane's, and as thin as what was wiped.
+                wet[i] = if liquid {
+                    (wet[i].max(1.0) + pushed).min(2.0)
+                } else {
+                    (wet[i] + pushed).min(wet[i].max(1.0))
+                };
             }
         }
     }
@@ -1459,8 +1494,13 @@ impl SweepTriangle {
         let Some(uv) = self.coordinates(p) else {
             return 0.0;
         };
-        ((Vec3::new(uv.x, uv.y, 1.0 - uv.element_sum()) * filter + Vec3::splat(0.5)).min_element())
-            .clamp(0.0, 1.0)
+        // (a passed cell is clean: slow strokes of half-wiped cells left stripes on the glass)
+        let inside = (Vec3::new(uv.x, uv.y, 1.0 - uv.element_sum()) * filter).min_element();
+        if inside >= -0.01 {
+            1.0
+        } else {
+            (inside + 0.5).max(0.0)
+        }
     }
 
     fn crosses(&self, a: Vec3, b: Vec3) -> bool {

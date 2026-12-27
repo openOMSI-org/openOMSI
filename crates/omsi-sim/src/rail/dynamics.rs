@@ -241,6 +241,29 @@ pub fn step(c: &Consist, cond: &Conditions, f: &Forces, v0: f32, dt: f32) -> Out
     }
 }
 
+/// One step of a train its scripts drive, as Omsi.exe has it (0x7df338..0x7df5cb): the whole
+/// pull less the brakes and the files' `[rollwiderstand]`, over the mass. Neither grade, curve,
+/// air nor adhesion: a vehicle's scripts are tuned without them.
+pub fn step_original(mass: f32, rolling: f32, f: &Forces, v0: f32, dt: f32) -> Outcome {
+    let dt = dt.clamp(0.0, 0.25);
+    let hold = f.brake.max(0.0) + f.track_brake.max(0.0) + rolling;
+    let net = if v0 != 0.0 {
+        f.drive - v0.signum() * hold
+    } else {
+        f.drive.signum() * (f.drive.abs() - hold).max(0.0)
+    };
+    let mut v = v0 + net / mass.max(1000.0) * dt;
+    if v * v0 < 0.0 {
+        v = 0.0;
+    }
+    Outcome {
+        speed: v,
+        accel: (v - v0) / dt.max(1e-4),
+        resistance: rolling,
+        ..Default::default()
+    }
+}
+
 /// The drive and brake a class gives a pedal-driven vehicle (one whose scripts give none):
 /// full throttle is the starting effort up to the speed where the rated power runs out
 /// (F = P / v), the brake pedal a share of the service deceleration, the last tenth of it

@@ -113,6 +113,10 @@ final class LauncherStore {
         if snapshot.root_ok == false { page = .setup }
         #if os(iOS)
         onboarding = ready && !snapshot.root_ok && snapshot.config.root.isEmpty
+        #else
+        if ready, !UserDefaults.standard.bool(forKey: "onboarded"), let st = try? Bridge.api(JSON.self, "auto_setup_status") {
+            onboarding = st["new_player"]?.bool == true && st["done"]?.bool != true
+        }
         #endif
         debugScript()
     }
@@ -242,6 +246,7 @@ final class LauncherStore {
         var bases = [snapshot.config.root]
         if let c = snapshot.content_dir { bases.append(c) }
         if let c = snapshot.mods?.content_dir { bases.append(c) }
+        if !snapshot.data_dir.isEmpty { bases.append(snapshot.data_dir + "/builtin") }
         var found: URL?
         for b in bases where !b.isEmpty {
             for name in ["picture.jpg", "Picture.jpg", "picture.JPG"] {
@@ -268,7 +273,13 @@ final class LauncherStore {
     }
 
     func say(_ text: String, error: Bool) {
-        notice = (text, error, Date())
+        let at = Date()
+        notice = (text, error, at)
+        // nothing else redraws the message once its time is over
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(8))
+            if notice?.at == at { notice = nil }
+        }
     }
 
     func start() {
@@ -304,6 +315,11 @@ final class LauncherStore {
                 self.overviewLoading = false
             }
         }
+    }
+
+    /// The whole settings as the launcher's core has just saved them.
+    func take(settings: JSON) {
+        if case .object(let o) = settings { act("settings", ["values": o.mapValues(\.any), "replace": true]) }
     }
 
     func closeOnboarding() {

@@ -6,6 +6,7 @@
 
 use crate::App;
 pub(crate) mod bus_preview;
+mod live_prediction;
 /// The cloud types of OMSI's weather (`Weather/clouds.cfg`): the name in a weather file and
 /// the name shown.
 use crate::weather_setup::CLOUD_KINDS;

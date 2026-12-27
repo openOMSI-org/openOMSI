@@ -318,16 +318,13 @@ impl Journey {
         let mut trips = Vec::new();
         let mut rows = Vec::new();
         for (t, trip) in trips_planned.iter().enumerate() {
-            let line = if trip.line.trim().is_empty() {
-                key.0.trim()
-            } else {
-                trip.line.trim()
-            };
+            let line = trip.line.trim();
             let terminus = trip.terminus.trim();
             trips.push(TripName {
                 title: format!(
-                    "Trip {}  |  {line} to {terminus}  |  {}",
+                    "Trip {}  |  {}  |  {}",
                     key.2 + t + 1,
+                    format!("{line} to {terminus}").trim_start(),
                     hms(trip.departure)
                 ),
                 line: line.to_string(),
@@ -451,14 +448,14 @@ impl Journey {
 
     /// Trip `t` (its index in the duty's trips) has ended: its summary is made. `distance`
     /// writes an odometer reading (km) in the player's units; `closed` says which of its stops
-    /// a diversion had closed.
+    /// a diversion had closed. None for a trip none of whose stops were reached.
     pub fn trip_ended(
         &mut self,
         t: usize,
         tally: Option<Tally>,
         closed: impl Fn(usize) -> bool,
         distance: impl Fn(f64) -> String,
-    ) {
+    ) -> Option<&TripSummary> {
         let begun = self.taken_at.filter(|a| a.0 == t).map_or(0, |a| a.1);
         let rows: Vec<&Row> = self
             .rows
@@ -467,7 +464,7 @@ impl Journey {
             .filter(|r| r.served() || (r.stop >= begun && !closed(r.stop)))
             .collect();
         if rows.iter().all(|r| r.arrived.is_none() && r.left.is_none()) {
-            return;
+            return None;
         }
         let cells = rows
             .iter()
@@ -533,6 +530,7 @@ impl Journey {
         };
         self.ready = Some(s.clone());
         self.last = Some(s);
+        self.last.as_ref()
     }
 
     /// The summary of the trip that has just ended, once.

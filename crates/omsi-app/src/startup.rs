@@ -209,8 +209,8 @@ pub(crate) fn find_root() -> Option<PathBuf> {
 #[rustfmt::skip]
 pub(crate) fn graphics_instance() -> wgpu::Instance {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-    if crate::server::SERVER_MODE.load(std::sync::atomic::Ordering::Relaxed) {
-        // the dedicated server draws nothing: wgpu's no-op device takes every call
+    if omsi_cfg::flags::OMSI_BACKEND.var() == Some("noop") {
+        // nothing is drawn: wgpu's no-op device takes every call
         descriptor.backends = wgpu::Backends::NOOP;
         descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
         return wgpu::Instance::new(descriptor);
@@ -310,7 +310,12 @@ pub(crate) fn backend_order() -> Vec<GraphicsApi> {
     let wanted = if settings.vr_requested() {
         "dx12".to_owned()
     } else if let Some(t) = settings.temporal_upscaling().filter(|_| omsi_cfg::flags::OMSI_BACKEND.var().is_none()) {
-        omsi_cfg::upscaler_files::first_api(&chosen, t.upscaler.as_str(), &omsi_cfg::upscaler_files::program_dir()).to_owned()
+        omsi_cfg::upscaler_files::startup_api(
+            &chosen,
+            t.upscaler.as_str(),
+            settings.frame_generation_kind().is_some(),
+            &omsi_cfg::upscaler_files::program_dir(),
+        ).to_owned()
     } else {
         chosen
     };
@@ -809,12 +814,14 @@ pub(crate) struct SessionSettings {
     pub(crate) rain_quality: u8,
     /// The `pax_stop_numbers_exact` setting (#3154), read when the map index is built.
     pub(crate) pax_stop_numbers_exact: bool,
+    /// The `object_complexity` setting, read as the tiles are placed.
+    pub(crate) object_complexity: u8,
 }
 
 #[rustfmt::skip]
 impl Default for SessionSettings {
     fn default() -> SessionSettings {
-        SessionSettings { enhanced_plus: false, enhanced: false, classic: false, clouds: true, sound_scenery: 1.0, mirror_size: 256, rain_quality: 2, pax_stop_numbers_exact: false }
+        SessionSettings { enhanced_plus: false, enhanced: false, classic: false, clouds: true, sound_scenery: 1.0, mirror_size: 256, rain_quality: 2, pax_stop_numbers_exact: false, object_complexity: omsi_scene::complexity::ALL }
     }
 }
 
@@ -834,6 +841,7 @@ impl SessionSettings {
             mirror_size: settings.mirror_size,
             rain_quality: crate::rain::quality_of(&settings.rain_quality),
             pax_stop_numbers_exact: settings.pax_stop_numbers_exact,
+            object_complexity: settings.object_complexity,
         }
     }
 
@@ -866,6 +874,7 @@ impl SessionSettings {
         world.settings.set_mirror_size(self.mirror_size);
         world.settings.set_rain_quality(self.rain_quality);
         world.settings.set_stop_numbers_exact(self.pax_stop_numbers_exact);
+        world.settings.set_object_complexity(self.object_complexity);
     }
 
     /// The scene's graphics kind (Vanilla before Enhanced, as the showroom may ask both).

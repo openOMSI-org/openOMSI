@@ -255,10 +255,12 @@ impl App {
             .menus
             .navigator
             .as_ref()
-            .filter(|n| n.enabled && !self.input.touch.hidden)
+            .filter(|n| n.enabled)
             .map(|n| n.panel_width())
             .filter(|nw| *nw > 0.0)
             .map_or(0.0, |nw| nw + 8.0 * u);
+        // (open to the right: the navigator's corner is the whole screen's, past the safe area)
+        self.input.touch.top_gap = Some([left_end + 6.0 * u, f32::MAX, pad + r * 2.0]);
         let mut x = w - pad - r - nav_w;
         let hidden = self.input.touch.hidden;
         dot(
@@ -301,8 +303,6 @@ impl App {
             );
         }
         self.input.touch.info_room = Some(info_room(w, pad, left_end, x - r, pad + r * 2.0, u));
-        // (open to the right: the navigator's corner is the whole screen's, past the safe area)
-        self.input.touch.top_gap = Some([left_end + 6.0 * u, f32::MAX, pad + r * 2.0]);
         (r, left_end, x - r, hidden, driving, free)
     }
 
@@ -574,7 +574,7 @@ impl App {
                 .map(Btn::DirectDoor)
                 .collect()
         } else {
-            (1..=crate::player::door_keys(&p.vehicle.ty).len().clamp(1, 4))
+            (1..=p.door_groups.len().clamp(1, 4))
                 .map(Btn::Door)
                 .collect()
         };
@@ -780,6 +780,20 @@ impl App {
 }
 
 impl super::Touch {
+    /// How wide the pedals, the doors and the gears are along the right edge (0: none shown).
+    pub(crate) fn right_side(&self) -> f32 {
+        let (w, top) = (self.size.0, self.top_gap.map_or(0.0, |g| g[2]));
+        if !self.enabled || !self.driving || self.panel {
+            return 0.0;
+        }
+        let pedals = [self.throttle_r, self.brake_r, self.clutch_r];
+        let left = (self.buttons.iter().map(|b| b.rect))
+            .chain(pedals.into_iter().filter(|r| r.w > 0.0))
+            .filter(|r| r.x > w * 0.5 && r.y >= top)
+            .fold(w, |x, r| x.min(r.x));
+        w - left
+    }
+
     /// The wheel and the pedals away under the open cab panel: not drawn, so not touched
     /// either, and what they held let go.
     pub(super) fn put_driving_away(&mut self) {

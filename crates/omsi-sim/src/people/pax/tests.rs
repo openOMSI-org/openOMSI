@@ -62,6 +62,10 @@ fn arriving_ai_uses_the_timetable_stop_not_a_neighbour() {
         speed: 0.0,
         entry_open: vec![true],
         exit_open: vec![true],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         interior: 0.0,
         air: CabinAir::default(),
@@ -777,6 +781,22 @@ fn a_timetable_stop_can_be_requested_before_its_tile_loads() {
 }
 
 #[test]
+fn a_stop_missing_from_busstops_cfg_is_requested_before_its_tile_loads() {
+    let mut humans = PeopleSim::new(Path::new("/nonexistent"), 200);
+    humans.stop_names = Some(HashMap::from([(7, "Listed".to_string())]));
+    humans.set_player_next_stop(Some((42, "Next stop", Some(DVec3::Y * 17000.0))));
+    let target = humans.player_next_stop.as_ref().unwrap();
+    let mut passenger = Pax::new(1.1, 1.0);
+    passenger.dest = Some("42".into());
+    assert!(passenger.wants_stop_at(target, DVec3::ZERO, true));
+    passenger.dest = Some("43".into());
+    assert!(!passenger.wants_stop_at(target, DVec3::ZERO, true));
+    // an AI bus brings no name of its own
+    let listed = humans.request_stop(7, None, Some(DVec3::ZERO)).unwrap();
+    assert!(listed.is_named("Listed"));
+}
+
+#[test]
 pub fn routes_follow_the_link_order_and_one_way_links() {
     // 0 - 1 - 2, and 2 -> 0 one way
     let r = build_routes(3, &[(0, 1, false), (1, 2, false), (2, 0, true)]);
@@ -1021,6 +1041,7 @@ fn the_people_waiting_keep_the_floor_of_their_place() {
             why: "",
             puppet: None,
             remote: false,
+            carry: Default::default(),
         }
     };
     let floor = |h: &mut PeopleSim, task, spot| {
@@ -1094,6 +1115,7 @@ fn a_player_standing_at_a_stop_has_the_buses_stop() {
             mode: PuppetMode::Avatar,
         }),
         remote: false,
+        carry: Default::default(),
     };
     let cases = [
         (DVec3::new(2.0, 12.0, 0.0), 0.0, Place::Ground, true),

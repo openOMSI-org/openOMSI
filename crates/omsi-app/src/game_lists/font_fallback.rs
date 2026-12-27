@@ -38,7 +38,7 @@ fn remember(bus: &Path, font: Option<&str>) {
         }
     }
     if let Ok(json) = serde_json::to_vec_pretty(&entries) {
-        if let Err(e) = std::fs::write(path, json) {
+        if let Err(e) = omsi_cfg::write_whole(&path, &json) {
             log::warn!("cannot save bus font replacement: {e}");
         }
     }

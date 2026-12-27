@@ -308,6 +308,8 @@ impl Lane {
 
     /// Position and heading at `s`, continued straight along the end tangents beyond either
     /// end of the lane.
+    // (called for every car in every step: out of line it cost 2 % of the traffic step)
+    #[inline(always)]
     pub(crate) fn at_ext(&self, s: f32, hint: &Cell<usize>) -> (DVec3, f32) {
         if s < 0.0 {
             let h = self.start_heading();

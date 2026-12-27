@@ -592,7 +592,7 @@ pub fn parse_days(v: &str) -> Option<u8> {
     fn day(w: &str) -> Option<u8> {
         let w = w.to_ascii_lowercase();
         let w = w.trim_end_matches('.');
-        Some(match &w[..w.len().min(3)] {
+        Some(match w.get(..3).unwrap_or(w) {
             "mo" | "mon" => 0,
             "tu" | "tue" => 1,
             "we" | "wed" => 2,
@@ -730,6 +730,12 @@ mod tests {
                 "missing `{want}` in {all:#?}"
             );
         }
+    }
+
+    #[test]
+    fn a_day_in_another_language_is_no_day() {
+        assert_eq!(parse_days("piątek"), None);
+        assert_eq!(parse_days("pá-Fr"), None);
     }
 
     #[test]

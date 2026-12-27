@@ -110,12 +110,23 @@ fn display_png(path: &Path, left: usize) -> Option<(Vec<u8>, Image)> {
     Some((bytes, img))
 }
 
-/// A picture read by a worker: its data once read, None in it for a file that cannot be.
+type ReadPicture = Option<(Arc<TextureData>, bool)>;
+
+/// A picture looked for and read by a worker: its file and data once done (no file where
+/// there is none or its picture is on the GPU already, no data for one that cannot be read).
 #[derive(Clone)]
 pub(super) struct Reading {
     name: String,
-    path: PathBuf,
-    data: Arc<std::sync::OnceLock<Option<(Arc<TextureData>, bool)>>>,
+    data: Arc<std::sync::OnceLock<Option<(PathBuf, ReadPicture)>>>,
+}
+
+impl VehicleRender {
+    /// The first pictures of its signs may come late: nobody sees this vehicle yet.
+    pub fn signs_may_wait(&mut self) {
+        for f in self.variants.iter_mut().flat_map(|v| &mut v.free) {
+            f.may_wait = true;
+        }
+    }
 }
 
 impl FreeTex {
@@ -126,22 +137,30 @@ impl FreeTex {
             .is_some_and(|r| r.name == name && r.data.get().is_none())
     }
 
-    /// Have a worker read the picture `name` at `path`; true while the slot should go on
-    /// showing the one it has. The player's own displays and a first picture do not wait.
-    pub fn read_ahead(&mut self, name: &str, path: &Path) -> bool {
-        if self.is_player || self.current.is_none() || self.shared.lock().contains_key(path) {
+    /// Have a worker `find` the picture `name` and read it; true while the slot should go on
+    /// showing the one it has. The player's own displays and a first picture do not wait,
+    /// unless it may (`signs_may_wait`).
+    pub fn read_ahead(
+        &mut self,
+        name: &str,
+        find: impl FnOnce() -> Option<PathBuf> + Send + 'static,
+    ) -> bool {
+        if self.is_player || (self.current.is_none() && !self.may_wait) {
             return false;
         }
-        if self.reading.as_ref().is_none_or(|r| r.path != path) {
+        if self.reading.as_ref().is_none_or(|r| r.name != name) {
             let reading = Reading {
                 name: name.to_owned(),
-                path: path.to_owned(),
                 data: Default::default(),
             };
             let (textures, data) = (self.textures.clone(), reading.data.clone());
-            let path = reading.path.clone();
+            let shared = self.shared.clone();
             crate::threads::background_pool().spawn(move || {
-                let _ = data.set(textures.get_gpu_fast(&path));
+                let path = find().filter(|p| !shared.lock().contains_key(p));
+                let _ = data.set(path.map(|p| {
+                    let read = textures.get_gpu_fast(&p);
+                    (p, read)
+                }));
             });
             self.reading = Some(reading);
         }
@@ -170,9 +189,11 @@ impl FreeTex {
             }
             e.0
         } else {
-            let read = self.reading.take_if(|r| r.path == path);
-            let (img, worth, upload) = match read.and_then(|r| r.data.get().cloned()) {
-                Some(read) => read.map(|(img, worth)| (img, worth, None))?,
+            let read = self
+                .reading
+                .take_if(|r| matches!(r.data.get(), Some(Some((p, _))) if *p == path));
+            let (img, worth, upload) = match read.and_then(|r| r.data.get().cloned().flatten()) {
+                Some((_, read)) => read.map(|(img, worth)| (img, worth, None))?,
                 None => self.textures.get_gpu_fast_with(&path, ready)?,
             };
             let id = if let Some(id) = self.spare.pop() {
@@ -322,6 +343,7 @@ impl World {
             held: Vec::new(),
             wants_upgrade: self.freetex_upgrades.clone(),
             reading: None,
+            may_wait: false,
         }
     }
 }

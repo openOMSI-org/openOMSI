@@ -112,11 +112,11 @@ fn classic_spot_does_not_light_its_own_vehicle() {
     }
 }
 
-/// Preserve #3298's fixed-function parity: the pool is interpolated from lit vertices,
-/// not evaluated per pixel. A beam missing every vertex must not light the face interior.
+/// The pool does not depend on how a surface is cut into triangles: a straight road has a row of
+/// vertices every 10 m, and lit at those the headlight came and went as the bus drove over them.
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
-fn classic_spot_preserves_vertex_lit_pool() {
+fn classic_spot_lights_a_coarse_road_as_a_fine_one() {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let mut renderer = pollster::block_on(Renderer::new_with(
         &instance,
@@ -167,8 +167,7 @@ fn classic_spot_preserves_vertex_lit_pool() {
         }),
         ..Default::default()
     });
-    // The coarse mesh has no vertices inside the cone; subdividing adds a lit centre.
-    // The resulting difference is intentional, matching the fixed-function road pool.
+    // The coarse mesh has no vertices inside the cone; subdividing adds one in its middle.
     for classic in [true, false] {
         lighting.classic = classic;
         let mut images = Vec::new();
@@ -178,9 +177,9 @@ fn classic_spot_preserves_vertex_lit_pool() {
             for z in 0..=cells {
                 for x in 0..=cells {
                     positions.push(Vec3::new(
-                        -8.0 + 16.0 * x as f32 / cells as f32,
+                        -12.0 + 24.0 * x as f32 / cells as f32,
                         10.0,
-                        -8.0 + 16.0 * z as f32 / cells as f32,
+                        -12.0 + 24.0 * z as f32 / cells as f32,
                     ));
                 }
             }
@@ -218,18 +217,18 @@ fn classic_spot_preserves_vertex_lit_pool() {
             scene.dirty = true;
         }
         let centre = (32 * 64 + 32) * 4;
-        let outside_cone = (32 * 64 + 50) * 4;
+        let beside = (32 * 64 + 50) * 4;
+        let outside_cone = (62 * 64 + 62) * 4;
         assert!(
-            images[0][centre] < 5,
-            "unlit vertices must give an unlit interior, classic={classic}"
+            images[0][centre] > 30,
+            "the beam between the vertices must light the surface, classic={classic}"
         );
-        assert!(
-            images[1][centre] > 30,
-            "lit centre vertex must light the pool, classic={classic}"
-        );
-        assert!(
-            images[1][outside_cone] > 20,
-            "vertex lighting must spread the pool, classic={classic}"
-        );
+        for at in [centre, beside, outside_cone] {
+            assert!(
+                images[0][at].abs_diff(images[1][at]) <= 2,
+                "coarse and fine meshes must be lit alike, classic={classic}"
+            );
+        }
+        assert!(images[0][outside_cone] < 5, "nothing outside the cone");
     }
 }

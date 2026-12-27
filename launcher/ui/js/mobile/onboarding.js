@@ -10,6 +10,9 @@ import { Button, Notice } from '../ui.js';
 import { loadContent } from '../data.js';
 import { SteamCard } from '../pages/steam.js';
 
+// OMSI 2 without add-ons is 4.4 GB on the disk
+const COPY_SIZE = 4.5e9;
+
 export function Onboarding() {
   const [step, setStep] = useState(0);
   const finish = (page) => {
@@ -40,6 +43,7 @@ function Welcome({ next, choose }) {
 function Copy({ back, later, found }) {
   const [missing, setMissing] = useState([]);
   const [way, setWay] = useState('');
+  const [free, setFree] = useState(S.boot?.free_bytes);
   const live = useRef(true);
   const busy = useRef(false);
   const target = S.boot?.content_dir && `${S.boot.content_dir}/OMSI 2`;
@@ -67,28 +71,36 @@ function Copy({ back, later, found }) {
       busy.current = false;
     }
   };
+  // back from the settings or the Files app: look again, and at the space too
+  const returned = () => {
+    look();
+    if (!document.hidden) call('bootstrap').then((b) => live.current && setFree(b.free_bytes)).catch(() => {});
+  };
   useEffect(() => {
     live.current = true;
     look();
     const timer = setInterval(look, 3000);
-    document.addEventListener('visibilitychange', look);
+    document.addEventListener('visibilitychange', returned);
     return () => {
       live.current = false;
       clearInterval(timer);
-      document.removeEventListener('visibilitychange', look);
+      document.removeEventListener('visibilitychange', returned);
     };
   }, []);
-  const free = S.boot?.free_bytes;
+  // (a copy under way has taken its part of the space already)
+  const lacking = free > 0 && !missing.length ? COPY_SIZE - free : 0;
   return html`<div class="stack">
     <div>
       <h1>${t('Copy OMSI 2 onto this device')}</h1>
       <p class="ob-lead">${t('openOMSI needs the whole OMSI 2 folder of your computer: the one with Omsi.exe, maps and Vehicles in it.')}</p>
+      <p class="ob-lead">${t('The copy takes about {size}, more with add-ons.', { size: bytes(COPY_SIZE) })}</p>
     </div>
     <${Notice}>${t('On Steam: right-click OMSI 2, then Manage, then Browse local files.')}</${Notice}>
     <dl class="facts card ob-facts">
       <dt>${t('OMSI 2 folder')}</dt><dd class="selectable">${shown}</dd>
       ${free > 0 && html`<dt>${t('Free space')}</dt><dd>${bytes(free)}</dd>`}
     </dl>
+    ${lacking > 0 && html`<${Notice} kind="danger">${t('Not enough free space for OMSI 2. Free up at least {size} more before you copy it.', { size: bytes(lacking) })}</${Notice}>`}
     <div class="ob-label">${t('How to copy it')}</div>
     <p class="ob-lead">${t('Choose the way that suits you. Each one tells what it asks of you.')}</p>
     ${ways(folder, inData).map((w) => html`<${Way} key=${w.id} ...${w} open=${way === w.id} toggle=${() => setWay(way === w.id ? '' : w.id)} />`)}

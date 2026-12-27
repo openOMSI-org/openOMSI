@@ -32,6 +32,7 @@ pub struct Game {
     pub clock: Clock,
     pub weather: Weather,
     pub light: Option<Light>,
+    pub entered: Option<EnteredLight>,
     pub cars: Vec<AiCar>,
     pub paused: bool,
     pub view: String,
@@ -448,6 +449,9 @@ impl PluginIo for Game {
     }
     fn traffic_light_ahead(&self, _: f64) -> Option<Light> {
         self.light.clone()
+    }
+    fn traffic_light_entered(&self) -> Option<EnteredLight> {
+        self.entered
     }
     fn people_counts(&self) -> Option<[usize; 3]> {
         Some([20, 5, 3])

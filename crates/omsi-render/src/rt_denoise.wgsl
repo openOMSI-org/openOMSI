@@ -25,6 +25,9 @@
 // x the a-trous step (pixels), y 1 when the variance is the moments' (the first pass)
 @group(0) @binding(11) var<uniform> pass_step: vec4<f32>;
 @group(0) @binding(14) var t_motion: texture_2d<f32>;
+// temporal pass: previous frame's surface meta (dist, rough, oct normal); a-trous passes:
+// this frame's temporal output (frame age in .a) so fresh_l stays active across all steps.
+@group(0) @binding(16) var t_prev_meta: texture_2d<f32>;
 
 // The rays' grid: one per REFL_DIV x REFL_DIV pixels.
 override REFL_DIV: i32 = 1;
@@ -71,26 +74,6 @@ fn refl_unpack_sub(my: f32) -> vec2<i32> {
 // The place on the screen a ray's grid cell stands for (uv of its middle).
 fn cell_uv(q: vec2<i32>) -> vec2<f32> {
     return (vec2<f32>(q * REFL_DIV) + vec2<f32>(0.5 * f32(REFL_DIV))) * p.size.zw;
-}
-
-// A point on the player's vehicle where it was a frame ago (the vehicle moves under the
-// camera: its own surfaces stay put on the screen while the world slides past).
-fn vehicle_prev(pt: vec3<f32>) -> vec3<f32> {
-    if (p.vehicle_box.w < 0.5) {
-        return pt;
-    }
-    let d = pt - p.vehicle_now.xyz;
-    let cn = cos(p.vehicle_now.w);
-    let sn = sin(p.vehicle_now.w);
-    // (into the vehicle's frame: its heading turned back)
-    let local = vec3<f32>(d.x * cn + d.y * sn, -d.x * sn + d.y * cn, d.z) - p.vehicle_centre.xyz;
-    if (any(abs(local) > p.vehicle_box.xyz + vec3<f32>(0.3))) {
-        return pt;
-    }
-    let l = local + p.vehicle_centre.xyz;
-    let cp = cos(p.vehicle_prev.w);
-    let sp = sin(p.vehicle_prev.w);
-    return p.vehicle_prev.xyz + vec3<f32>(l.x * cp - l.y * sp, l.x * sp + l.y * cp, l.z);
 }
 
 // How far round (in rays) a surface's reflection is spread on the screen: the lobe's angle
@@ -147,7 +130,9 @@ fn refl_inv_z_grad(q: vec2<i32>, size: vec2<i32>, iz_c: f32) -> vec2<f32> {
 }
 
 fn refl_plane_dist(dist: f32, ms_x: f32, iz_c: f32, grad_iz: vec2<f32>, off: vec2<f32>) -> f32 {
-    return abs(1.0 - ms_x * (iz_c + dot(grad_iz, off))) * dist;
+    // Cap plane extrapolation by raw distance difference so noisy 1-cell slopes on curved
+    // trim, bumpers and wet kerbs do not reject same-surface neighbours at larger steps.
+    return min(abs(1.0 - ms_x * (iz_c + dot(grad_iz, off))) * dist, abs(ms_x - dist));
 }
 
 // 3 x 3 Gaussian pre-filter of temporal variance (SVGF pass 0), kept on the same surface.
@@ -244,8 +229,9 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     let lmean = lm1 / cnt;
     let spatial_var = max(lm2 / cnt - lmean * lmean, 0.0);
     // Soft firefly suppression on glossy 1-spp rays before updating temporal moments.
+    let glossy_k = smoothstep(0.20, 0.32, rough);
     var cur_rgb = cur.rgb;
-    if (rough > GLOSSY_MIRROR && cnt >= 4.0) {
+    if (glossy_k > 0.0 && cnt >= 4.0) {
         let cl = luma(cur_rgb);
         let cap = lmean + 3.5 * sqrt(spatial_var) + 0.2 * lmean + 0.03;
         if (cl > cap) {
@@ -255,7 +241,7 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     // --- where the history is: prepass motion vectors when bound (dynamic AI traffic, doors),
     // otherwise the surface a frame ago and, for a smooth static one, the mirror image of what
     // it reflects (as far behind the surface as the ray went)
-    let prev_pt = vehicle_prev(pt);
+    let prev_pt = vehicle_prev_pos(pt);
     let on_vehicle = any(prev_pt != pt);
     let pc = p.prev_view_proj * vec4<f32>(prev_pt, 1.0);
     var hist = vec4<f32>(0.0);
@@ -272,15 +258,18 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
             have_uv = true;
         }
         if (p.temporal.y > 0.5) {
+            // Prepass motion vectors are unjittered; add (prev_jitter - cur_jitter) to land in
+            // the previous frame's jittered pixel grid (DLSS / FSR 3 / MetalFX).
             let mv = textureLoad(t_motion, px, 0).xy;
-            let muv = (vec2<f32>(px) + vec2<f32>(0.5) + mv) * p.size.zw;
-            if (!have_uv || length((muv - puv) * p.size.xy) > 1.5) {
+            let muv = (vec2<f32>(px) + vec2<f32>(0.5) + mv + p.jitter.xy) * p.size.zw;
+            let diff = (muv - puv) * p.size.xy;
+            if (!have_uv || dot(diff, diff) > 0.25) {
                 moving = true;
                 ref_z = clip_w;
                 ptol = 0.08 * clip_w + 0.25;
+                puv = muv;
+                have_uv = true;
             }
-            puv = muv;
-            have_uv = true;
         }
         if (have_uv) {
             let mirror = (1.0 - smoothstep(0.1, 0.35, rough)) * select(1.0, 0.0, on_vehicle || moving);
@@ -301,8 +290,15 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
                     let s = b + vec2<i32>(i, j);
                     if (all(s >= vec2<i32>(0)) && all(s < size)) {
                         let pm = textureLoad(t_prev_m, s, 0);
+                        let pmeta = textureLoad(t_prev_meta, s, 0);
                         let w = select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1);
-                        if (pm.z > 0.0 && abs(pm.z - ref_z) < ptol && w > 1e-3) {
+                        if (pm.z > 0.0
+                            && pmeta.x > 0.0
+                            && abs(pm.z - ref_z) < ptol
+                            && dot(oct_decode(pmeta.zw), n) > 0.75
+                            && abs(refl_unpack_rough(pmeta.y) - rough) < 0.25
+                            && w > 1e-3)
+                        {
                             hist += textureLoad(t_prev, s, 0) * w;
                             hist_m += pm.xy * w;
                             wsum += w;
@@ -317,11 +313,9 @@ fn cs_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
             }
         }
     }
-    // --- the blend: as many frames as the lobe needs (none for a mirror), the history held
-    // inside the box of this frame's rays (wider for a rough surface, whose rays scatter)
-    // (a ray along the mirror direction is the same every frame: nothing to average, and no
-    // history to trail behind what moves)
-    let most = select(1.0, mix(12.0, 32.0, smoothstep(GLOSSY_MIRROR, 0.5, rough)), rough > GLOSSY_MIRROR);
+    // --- the blend: smooth ramp across 0.20..0.32 from mirror (1 frame) to stochastic GGX
+    // (12..32 frames), avoiding any hard noise cliff on drying roads or PBR roughness maps.
+    let most = mix(1.0, mix(12.0, 32.0, smoothstep(0.25, 0.55, rough)), glossy_k);
     let count = min(select(0.0, hist.a, found > 0.5) + 1.0, most);
     let alpha = 1.0 / count;
     var c = cur_rgb;
@@ -390,12 +384,14 @@ fn cs_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
         var_c = refl_filtered_variance(q, size, iz_c, grad_iz, n, dist, rough);
     }
     let lc = luma(c.rgb);
-    let inv_sigma_l = -1.0 / (4.0 * sqrt(max(var_c, 0.0)) + 1e-3);
+    let age = select(textureLoad(t_prev_meta, q, 0).a, c.a, pass0);
+    let fresh_l = (0.35 / sqrt(f32(step))) * (1.0 - smoothstep(1.0, 4.0, age));
+    let inv_sigma_l = -1.0 / (4.0 * sqrt(max(var_c, 0.0)) + 0.04 * max(lc, 0.0) + fresh_l + 1e-3);
     let inv_ptol = -1.0 / (0.015 * dist + 0.04);
     let inv_2r2 = -0.5 / (radius * radius);
     let step2 = f32(step * step);
     let z_cut = 0.2 * dist + 0.5;
-    let glossy = rough > GLOSSY_MIRROR;
+    let glossy_k = smoothstep(0.20, 0.32, rough);
     let k = array<f32, 2>(0.5, 0.25);
     var sum = vec3<f32>(0.0);
     var vsum = 0.0;
@@ -421,8 +417,8 @@ fn cs_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
             let pdist = select(refl_plane_dist(dist, ms.x, iz_c, grad_iz, vec2<f32>(f32(i * step), f32(j * step))), 0.0, is_center);
             let r2 = f32(i * i + j * j) * step2;
             var ex = r2 * inv_2r2 + pdist * inv_ptol + abs(refl_unpack_rough(ms.y) - rough) * (-12.0);
-            if (!is_center && glossy) {
-                ex += abs(luma(cs.rgb) - lc) * inv_sigma_l;
+            if (!is_center && glossy_k > 0.0) {
+                ex += abs(luma(cs.rgb) - lc) * inv_sigma_l * glossy_k;
             }
             let w = k[abs(i)] * kj * pow32(nd) * exp(ex);
             sum += cs.rgb * w;

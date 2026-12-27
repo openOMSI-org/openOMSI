@@ -92,6 +92,7 @@ export const KNOWN = {
   view_set_map: 'Free camera',
   quicksave: 'Quicksave',
   wave: 'Wave to other drivers',
+  autopilot: 'Autopilot',
   timetable: 'Timetable window',
   timetable_camera: 'Timetable camera',
   cabin_temperature: 'Passenger compartment to 20 °C',
@@ -201,7 +202,7 @@ export function actionText(a) {
 export const H_GEARS = ['R', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map((g) => `kw_s_${g}_fest`);
 
 export const PAD_ACTION_GROUPS = [
-  ['Driving', ['horn', 'parking_brake_toggle', 'kw_m_enginestart', 'cp_batterietrennschalter_toggle', 'throttle_amplify', 'cruise_control', 'wave', 'cabin_temperature']],
+  ['Driving', ['horn', 'parking_brake_toggle', 'kw_m_enginestart', 'cp_batterietrennschalter_toggle', 'throttle_amplify', 'cruise_control', 'autopilot', 'wave', 'cabin_temperature']],
   ['Gearbox', ['gear_up', 'gear_down', 'automatic_D', 'automatic_N', 'automatic_R', ...H_GEARS]],
   ['Lights and indicators', ['blinker_left_set', 'blinker_right_set', 'blinker_off', 'blinker_left_toggle', 'blinker_right_toggle', 'blinker_warn_toggle', 'kw_scheinwerfer_toggle', 'kw_fernlicht_toggle', 'headlight_flash', 'kw_wipermode_up']],
   ['Doors and tickets', ['doors_all', 'door_1', 'door_2', 'door_3', 'door_4', 'doors_release', 'bus_doorfront0', 'bus_doorfront1', 'bus_dooraft', 'ticket_give', ...GIVE_CHANGE, 'pax_door_request']],

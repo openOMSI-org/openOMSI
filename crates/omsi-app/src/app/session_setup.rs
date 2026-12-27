@@ -447,6 +447,20 @@ impl SessionSetup {
         if let Some(player) = app.player.as_mut() {
             crate::duty_start::set_starting_cabin_temperature(&app.args, &mut player.vehicle);
         }
+        if !app.args.passengers && app.args.lan_join.is_none() {
+            log::info!(
+                "people: switched off for this drive (the launcher's Passengers switch, --passengers)"
+            );
+            crate::ui::push_notice(
+                &mut app.menus.notices,
+                crate::ui::Notice::new(
+                    crate::ui::NoticeKind::Info,
+                    omsi_ui::i18n::tr(
+                        "Passengers are switched off. Turn them on in the launcher, under Day & weather",
+                    ),
+                ),
+            );
+        }
         app.world = Some(world);
         app.last = Instant::now();
     }

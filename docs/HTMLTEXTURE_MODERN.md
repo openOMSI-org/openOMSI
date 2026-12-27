@@ -118,7 +118,7 @@ video, SVG. Text is drawn in Inter (with a fallback font for characters Inter la
 | Cascade | Specificity and `!important` |
 | Functions | `calc()`, `min()`, `max()`, `clamp()`, custom properties `--name` with `var()` (inherited, with fallbacks) |
 | Colours | Names, `#rgb`, `#rrggbb`, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `currentcolor` |
-| Units | `px`, `%`, `em`, `rem`, `ex`, `ch`, `pt`, `pc`, `cm`, `mm`, `in`, `vw`, `vh`, `vmin`, `vmax` |
+| Units | `px`, `%`, `em`, `rem`, `ex`, `ch`, `pt`, `pc`, `cm`, `mm`, `in`, `vw`, `vh`, `vmin`, `vmax`, `cqw`, `cqh`, `cqi`, `cqb`, `cqmin`, `cqmax` |
 
 `:hover`, `:focus`, `::before` and `::after` never match: a texture has no pointer state and no
 generated content.
@@ -129,15 +129,16 @@ generated content.
 |---|---|
 | Box | `width`, `height`, `min-`/`max-width`, `min-`/`max-height`, `margin` (with `auto`), `padding`, `box-sizing`, `visibility`, `display` |
 | Border | `border` and per-side forms (all styles draw solid), `border-radius` (one radius; `50%` makes a circle) |
-| Effects | `overflow` (`hidden` clips), `opacity`, `box-shadow` (the first shadow, not inset) |
+| Effects | `overflow` (`hidden` clips), `opacity`, `box-shadow` (the first shadow; an `inset` one draws square-cornered bands without blur, for bevels) |
 | Position | `position: relative \| absolute \| fixed`, `top`, `right`, `bottom`, `left`, `inset`, `z-index` |
 | Flexbox | `display: flex \| inline-flex`, `flex-direction`, `flex-wrap`, `flex-flow`, `justify-content`, `align-items`, `align-self`, `gap`, `row-gap`, `column-gap`, `flex`, `flex-grow`, `flex-shrink`, `flex-basis`, `order`, auto margins |
+| Grid | `display: grid`, `grid-template-columns`/`-rows`, `grid-template: rows / columns` (`px`, `%`, `fr`, `auto`, `repeat()`), `gap`, `grid-column`, `grid-row` (line numbers and `span`), `justify-items`, `justify-self`, `align-items`, `align-self`, `place-items`; `container-type` sets what `cq*` units measure |
 | Background | `background-color`, `background-image: url()`, `linear-gradient()` (angles, `to` directions, any number of stops), `background-size`, `background-repeat`, `background-position` |
-| Text | `color`, `font-size`, `font-weight`, `text-align`, `line-height`, `letter-spacing`, `text-transform`, `text-decoration` (underline, line-through), `white-space: nowrap`, `text-overflow: ellipsis` (with `overflow: hidden`), `vertical-align: middle` for inline blocks |
+| Text | `color`, `font` (size, line height and weight; `inherit` works for it and for `color`), `font-size`, `font-weight`, `text-align`, `line-height`, `letter-spacing`, `text-transform`, `text-decoration` (underline, line-through), `white-space: nowrap`, `pre`, `pre-line`, `pre-wrap` (they keep the newlines a script writes; those in the HTML itself still collapse), `text-overflow: ellipsis` (with `overflow: hidden`), `vertical-align: middle` for inline blocks |
 
 - An absolute box is placed in its nearest positioned ancestor. `fixed` is relative to the texture.
 
-Not available: grid (laid out as a column), floats, animations and transitions, custom fonts,
+Not available: named grid lines and areas, floats, animations and transitions, custom fonts,
 `@media`, `@font-face`, `@keyframes`, per-corner radii, outlines.
 
 ## JavaScript

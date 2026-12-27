@@ -21,13 +21,13 @@ use std::sync::Arc;
 use crate::view_sync::people::PeopleView;
 
 // The module's API, at the paths it always had (some only returned, never named outside).
+pub use omsi_sim::people::BusId;
 #[allow(unused_imports)]
 pub use omsi_sim::people::Person;
 #[allow(unused_imports)]
 pub use omsi_sim::people::VoiceLine;
 #[allow(unused_imports)]
 pub use omsi_sim::people::{AvatarCmd, SeatSpot};
-pub use omsi_sim::people::{BusId, DoorWants};
 #[allow(unused_imports)]
 pub use omsi_sim::people::{
     LanPerson, MirrorPose, placed_bus_id, remote_bus_id, remote_bus_player,
@@ -85,7 +85,9 @@ impl Humans {
         self.hail_requests_only = s.passenger_hailing_requests;
         self.visual_full_bus_reaction = s.passenger_full_bus_reaction && enhanced;
         self.bad_driving = s.pax_bad_driving;
+        self.varied_days = s.ai_varied_days;
         self.sign_only = s.pax_need_sign;
+        self.stand_near_stop = s.pax_stand_near_stop;
         self.aisle_room = s.pax_make_way;
         self.entry_doors = EntryDoors::from_setting(&s.pax_entry_doors);
         self.no_ticket = s.pax_no_ticket;
@@ -101,6 +103,7 @@ impl Humans {
         self.rear_door_boarding = s.rear_door_boarding;
         self.stand_chance = s.standing_chance;
         self.short_rides_stand = s.pax_short_rides_stand;
+        self.belongings = s.pax_belongings;
         self.voices = match s.pax_voices.as_str() {
             "off" => 2,
             "tickets" => 1,
@@ -174,8 +177,15 @@ impl Humans {
     }
 
     /// One of the host's people appears here (client; see `PeopleSim::mirror_add`).
-    pub fn mirror_add(&mut self, world: &World, id: u32, ty: usize, pose: &MirrorPose) -> bool {
-        self.sim.mirror_add(&*world.data(), id, ty, pose)
+    pub fn mirror_add(
+        &mut self,
+        world: &World,
+        id: u32,
+        ty: usize,
+        looks: Option<omsi_sim::people::Looks>,
+        pose: &MirrorPose,
+    ) -> bool {
+        self.sim.mirror_add(&*world.data(), id, ty, looks, pose)
     }
 
     /// `--riders n` (see `PeopleSim::seed_riders`).
@@ -199,7 +209,11 @@ impl Humans {
     }
 
     /// The stop the player's duty is due at next (see `PeopleSim::set_player_next_stop`).
-    pub fn set_player_next_stop(&mut self, stop: Option<&crate::schedule::PlannedStop>) {
+    pub fn set_player_next_stop(&mut self, duty: Option<&crate::schedule::PlayerDuty>) {
+        use omsi_sim::timetable_run::{next_calling_stop, passes_before_calling};
+        let at = duty.map(|d| (&d.trip().stops, d.next_stop));
+        self.sim.player_passes_first = at.is_some_and(|(s, next)| passes_before_calling(s, next));
+        let stop = at.and_then(|(s, next)| s.get(next_calling_stop(s, next)));
         self.sim
             .set_player_next_stop(stop.map(|s| (s.object_id, s.name.as_str(), s.position)));
     }
@@ -213,6 +227,9 @@ impl Humans {
         };
         // the trip the IBIS is given: on a works trip from the depot the next one with a line
         let (t, next) = d.trip_for_ibis();
+        if self.sim.end_duty_trip_unseen(&t.name, t.departure) {
+            return;
+        }
         let done = std::ptr::eq(t, d.trip()) && d.trip_done();
         let trip = match self.sim.duty.take() {
             Some((trip, ..)) if trip.name == t.name && trip.departure == t.departure => trip,
@@ -295,12 +312,6 @@ impl Humans {
     /// The file of a human type relative to its content root (`Humans/…/x.hum`).
     pub fn type_file(ty: &HumanType) -> String {
         PeopleSim::type_file(ty)
-    }
-
-    /// Hand a bus's scripts what the passengers want of its doors and places (see
-    /// `PeopleSim::write_door_requests`).
-    pub(crate) fn write_door_requests(b: &mut VehicleInstance, doors: &DoorWants) {
-        PeopleSim::write_door_requests(b, doors)
     }
 }
 

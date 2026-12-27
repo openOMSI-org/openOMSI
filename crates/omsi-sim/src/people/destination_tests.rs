@@ -53,6 +53,10 @@ pub(super) fn setup(tag: &str) -> (PeopleSim, PlayerBusView) {
         cabin: Some(CabinView {
             entry_open: vec![true; bus.cabin.entries.len()],
             exit_open: vec![true; bus.cabin.exits.len()],
+            ramp_ready: true,
+            ramp_doors_ready: Vec::new(),
+            ramp_anchor: None,
+            lift_at: None,
             trailers: Vec::new(),
             places_off: Vec::new(),
         }),
@@ -153,6 +157,30 @@ fn destination_boarding_keeps_duty_for_unknown_hof_spelling() {
     let (chosen, registered) = choice(&mut people, &view, 0);
     assert_eq!(chosen, None);
     assert!(registered.all_exit);
+}
+
+/// #5225: the bus pulls straight into the stand the next trip leaves from, and the duty goes
+/// on to that trip without ever having come within reach of the last stop.
+#[test]
+fn riders_get_off_when_the_duty_moves_on_before_its_last_stop_is_reached() {
+    let (mut people, mut view) = setup("destination-moved-on");
+    view.terminus = Some(Some("X10 terminus (via station)".into()));
+    people.stops.get_mut(&42).unwrap().name = "X10 stop".into();
+    people.duty.as_mut().unwrap().1 = 1;
+    assert!(!choice(&mut people, &view, 0).1.all_exit, "still under way");
+    assert!(!people.end_duty_trip_unseen("X10 duty", 0.0), "same trip");
+
+    assert!(people.end_duty_trip_unseen("X10 back", 600.0));
+    assert!(choice(&mut people, &view, 0).1.all_exit);
+    assert!(
+        !people.end_duty_trip_unseen("X10 back", 600.0),
+        "one frame only"
+    );
+
+    // a trip never begun has no riders to let off
+    let duty = people.duty.as_mut().unwrap();
+    (duty.1, duty.2) = (0, false);
+    assert!(!people.end_duty_trip_unseen("X10 back", 600.0));
 }
 
 #[test]

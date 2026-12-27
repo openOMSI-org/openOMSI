@@ -268,7 +268,7 @@ fn tuned(t: FfTune) -> Option<FfTune> {
 
 /// The family the gamepad's buttons are named for: the setting, else the first pad found,
 /// else Xbox (what most players hold).
-fn pad_kind(app: &App, connected: &[crate::controllers::Connected]) -> PadKind {
+pub(crate) fn pad_kind(app: &App, connected: &[crate::controllers::Connected]) -> PadKind {
     PadKind::from_setting(&app.settings.pad_type)
         .or_else(|| {
             connected
@@ -276,6 +276,23 @@ fn pad_kind(app: &App, connected: &[crate::controllers::Connected]) -> PadKind {
                 .find_map(|c| PadKind::detect(&c.name, c.hardware_id))
         })
         .unwrap_or(PadKind::Xbox)
+}
+
+/// An axis's own dead zone (#1344): below zero it follows the general one.
+fn zone_row(app: &App, axis: &str, name: &str) -> Option<(String, String)> {
+    crate::game_lists::slider_row(
+        app,
+        &format!("ctrl_zone {axis}"),
+        name,
+        "This axis's own dead zone; \"General\" follows the dead zone above",
+        &|v| {
+            if v < -0.005 {
+                omsi_ui::tr("General").into_owned()
+            } else {
+                format!("{:.0} %", v * 100.0)
+            }
+        },
+    )
 }
 
 /// The Gamepad page: which pad it is, how its stick steers and what its buttons do.
@@ -345,11 +362,25 @@ fn gamepad_rows(app: &App, connected: &[crate::controllers::Connected]) -> Rows 
                 kind.label(b),
                 'i',
                 gamepad_profile::action_text(action),
-                "",
+                if action.starts_with("gear_") {
+                    "On an automatic gearbox: R, N, D"
+                } else {
+                    ""
+                },
                 None,
             ),
             "noop".into(),
         ));
+        if let Some(held) = gamepad_profile::held_action(b) {
+            let name = omsi_ui::i18n::tr_fill(
+                "{button}, held down",
+                &[("{button}", &omsi_ui::tr(kind.label(b)))],
+            );
+            out.push((
+                crate::game_lists::row(&name, 'i', gamepad_profile::action_text(held), "", None),
+                "noop".into(),
+            ));
+        }
     }
     out
 }
@@ -552,6 +583,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                 out.push(("Steering".into(), HEADING.into()));
                 out.extend([
                     crate::game_lists::slider_row(app, "ctrl_deadzone", "Dead zone", "Ignore movement around the centre or at pedal rest", &|v| format!("{:.0} %", v * 100.0)),
+                    zone_row(app, "steer", "Steering dead zone"),
                     crate::game_lists::switch_row(app, "arrows_switch_cams", "Arrows switch the cameras", "With a wheel, Left/Right change the interior camera as without one, instead of turning the head"),
                     crate::game_lists::switch_row(app, "arrow_look_stays", "The arrows' view stays", "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road").filter(|_| !app.settings.arrows_switch_cams),
                     crate::game_lists::switch_row(app, "ctrl_background", "Keep driving in the background", "The wheel, the pedals and the buttons go on working while another window has the focus"),
@@ -575,6 +607,10 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                             "Pedal response",
                             &|v| format!("x{v}"),
                         ),
+                        zone_row(app, "throttle", "Throttle dead zone"),
+                        zone_row(app, "brake", "Brake dead zone"),
+                        zone_row(app, "clutch", "Clutch dead zone"),
+                        zone_row(app, "throttlebrake", "Combined pedals dead zone"),
                     ]
                     .into_iter()
                     .flatten(),
@@ -673,7 +709,9 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                     let on_step = |v: f32| (v * 20.0).round().clamp(0.0, 40.0) as usize;
                     out.push(slider("Steering force", &format!("{:.0} %", ff.0 * 100.0), "Overall strength of the steering forces on this wheel; lower it on a strong direct-drive base, raise it on a weak wheel.", "force".into(), on_step(ff.0), 41));
                     out.push(slider("Vibration", &format!("{:.0} %", ff.1 * 100.0), "Overall strength of shakes, kerb jolts and the road and engine tremble on this wheel.", "vibration".into(), on_step(ff.1), 41));
-                    let invert = d.ff_invert.unwrap_or(app.settings.ff_invert);
+                    let invert = d.ff_invert.unwrap_or(
+                        app.settings.ff_invert || live.is_some_and(|c| c.ff_starts_inverted()),
+                    );
                     out.push((
                         crate::game_lists::row(
                             "Invert force feedback",
@@ -1013,6 +1051,11 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str, mv: Move) -> Opt
     }
     let mut devices = configurations(app);
     let (guid, dev_name) = parse_controller_id(name);
+    let inverted = app.settings.ff_invert
+        || app.input.controllers.as_ref().is_some_and(|cs| {
+            crate::controllers::find_connected_for(&cs.connected(), guid, dev_name)
+                .is_some_and(|c| c.ff_starts_inverted())
+        });
     let duplicate_name = app.input.controllers.as_ref().is_some_and(|cs| {
         cs.connected()
             .iter()
@@ -1092,9 +1135,7 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str, mv: Move) -> Opt
             d.ff_tune = tuned(t);
         }
         "reset_tuning" if matches!(mv, Move::Next) => d.ff_tune = None,
-        "force_invert" => {
-            d.ff_invert = Some(switched(d.ff_invert.unwrap_or(app.settings.ff_invert), mv))
-        }
+        "force_invert" => d.ff_invert = Some(switched(d.ff_invert.unwrap_or(inverted), mv)),
         "continuous" => {
             if let Some(b) = arg
                 .parse::<usize>()

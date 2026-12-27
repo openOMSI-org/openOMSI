@@ -377,6 +377,10 @@ pub trait PluginIo {
     fn traffic_light_ahead(&self, _reach: f64) -> Option<Light> {
         None
     }
+    /// The traffic light at the start of the lane the player's bus is on.
+    fn traffic_light_entered(&self) -> Option<EnteredLight> {
+        None
+    }
     /// Walking, waiting at stops, riding a bus.
     fn people_counts(&self) -> Option<[usize; 3]> {
         None
@@ -942,6 +946,15 @@ pub struct Light {
     pub change_in: f32,
     /// Metres from the bus to it.
     pub distance: f64,
+}
+
+/// The lane the bus is on, where a traffic light stands at its start.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct EnteredLight {
+    pub lane: usize,
+    pub red: bool,
+    /// Far enough along the lane to tell it from the others that start at the same line.
+    pub clear: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

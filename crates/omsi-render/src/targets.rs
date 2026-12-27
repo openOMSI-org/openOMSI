@@ -785,6 +785,8 @@ pub(crate) struct Upscale {
     /// Render scale: the pipeline that scales the 3D picture up to the window, its
     /// parameters, and the smaller targets per size (with their bind groups).
     pub(crate) upscale_pipeline: wgpu::RenderPipeline,
+    /// ... round the inside of the bus, drawn before it (`Renderer::sharp_dashboard`).
+    pub(crate) under_cab_pipeline: wgpu::RenderPipeline,
     pub(crate) fsr: Option<crate::pipelines::upscale::Fsr1>,
     /// FSR 1's full-sized intermediate pictures by size (the window's, a VR eye's, a
     /// triple-screen panel's: a few, kept, not made anew each frame).

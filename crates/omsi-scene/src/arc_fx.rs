@@ -107,7 +107,7 @@ impl ArcFx {
         });
     }
 
-    fn advance(&mut self, dt: f32) {
+    pub(crate) fn advance(&mut self, dt: f32) {
         for p in &mut self.particles {
             p.age += dt;
             p.vel.z -= 9.81 * 0.9 * dt;
@@ -121,8 +121,21 @@ impl ArcFx {
         self.flashes.retain(|f| f.age < 0.18);
     }
 
-    /// The glare and light of this frame's sparks and arcs.
-    pub fn push_effects(&self, scene: &mut Scene) {
+    pub(crate) fn clear_particles(&mut self) {
+        self.particles.clear();
+        self.flashes.clear();
+    }
+
+    pub(crate) fn counts(&self) -> (usize, usize) {
+        (self.particles.len(), self.flashes.len())
+    }
+
+    pub(crate) fn rng(&self) -> u64 {
+        self.rng
+    }
+
+    /// Shared sparks and flashes; trolley flashes use the renderer's flash lighting path.
+    pub(crate) fn push_particles(&self, scene: &mut Scene, flash: bool) {
         for p in &self.particles {
             let t = p.age / p.life;
             let heat = p.heat * (1.0 - t);
@@ -155,9 +168,15 @@ impl ArcFx {
                 radius: 6.0 + f.energy.sqrt() * 0.9,
                 color: [0.7, 0.82, 1.0],
                 intensity: (f.energy.sqrt() / 7.0).min(4.0) * k,
+                flash,
                 ..Default::default()
             });
         }
+    }
+
+    /// The glare and light of this frame's sparks and arcs.
+    pub fn push_effects(&self, scene: &mut Scene) {
+        self.push_particles(scene, false);
         if let Some((p, arc)) = self.glow {
             scene.coronas.push(Corona {
                 position: p,

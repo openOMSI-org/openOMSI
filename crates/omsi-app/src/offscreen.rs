@@ -13,6 +13,7 @@ mod report;
 mod setup;
 mod stages;
 mod step;
+mod trace;
 
 pub(crate) use stages::OFFSCREEN_STEP;
 #[cfg(test)]
@@ -55,12 +56,10 @@ struct Offscreen<'a> {
     drive_frames: usize,
     wheel_worst: Option<(DVec3, f64)>,
     total_frames: usize,
-    /// a dedicated server runs until it is told to stop (SIGTERM, Ctrl+C)
-    server: bool,
     timed: Vec<(String, f32)>,
     snapshot_times: Vec<f32>,
     drive_start: DVec3,
-    drive_profile: Vec<[f32; 4]>,
+    drive_profile: Vec<[f32; 5]>,
     drive_v0: Option<f32>,
     physics_log: f32,
     last_reasons: Vec<String>,
@@ -69,22 +68,12 @@ struct Offscreen<'a> {
     remotes_off: lan::LanGame,
     lan_world_off: crate::lan_world::LanWorld,
     /// the clock of the moment the run has reached (the start, the workshop's wait and the
-    /// seconds run; a dedicated server's own), as the window's goes on
+    /// seconds run), as the window's goes on
     run_clock: omsi_sim::SimClock,
     /// how wet the roads are, rain wetting them and dry weather drying them as in the window
     wetness: f32,
     /// the cabin air of the player's bus and the condensation on its glass
     cabin_air: crate::condensation::CabinAir,
-    /// a dedicated server's administration and clock (see `admin`)
-    srv_admin: crate::admin::ServerAdmin,
-    srv_clock: f64,
-    /// the server's world clock against the wall (see `omsi_sim::world_clock`)
-    srv_wall: omsi_sim::world_clock::WorldClock,
-    srv_metar: Option<String>,
-    srv_metar_due: std::time::Instant,
-    srv_metar_rx: Option<std::sync::mpsc::Receiver<Option<omsi_content::weather::Weather>>>,
-    /// the weather's name on the status page
-    srv_weather_name: String,
     ground_gap: Option<crate::ground_gap::GroundGap>,
     spray: puddles::Spray,
     real_time: RealTime,
@@ -102,19 +91,11 @@ struct Offscreen<'a> {
 pub(crate) fn run_offscreen(
     args: &Args,
     out: &PathBuf,
-    mut lan_off: Option<omsi_net::LanSession>,
+    lan_off: Option<omsi_net::LanSession>,
     remotes_off: lan::LanGame,
 ) -> Result<()> {
     crate::frame_stages::log_order();
-    // (a dedicated server lets nobody new in before its world is there: see `set_starting`)
-    let server = args.server.is_some();
-    if let Some(l) = lan_off.as_mut().filter(|_| server) {
-        l.set_starting(true);
-    }
     let mut run = Offscreen::setup(args, out, lan_off, remotes_off)?;
-    if let Some(l) = run.lan_off.as_mut().filter(|_| server) {
-        l.set_starting(false);
-    }
     let mut steps = 0;
     // OMSI_PROFILE: the steps that took long (a stutter the window would show), by name
     let profile = omsi_cfg::flags::OMSI_PROFILE.is_set();
@@ -184,12 +165,6 @@ impl Offscreen<'_> {
             g.report();
         }
         self.traffic_report();
-        if self.server {
-            if let Some(l) = self.lan_off.take() {
-                l.leave();
-            }
-            return Ok(());
-        }
         self.player_report();
         self.humans_report();
         checks::run_checks(&self.world, self.traffic.as_ref());
@@ -261,7 +236,13 @@ fn pose_player(
     }
     p.panto_fx.update(0.0, &mut p.vehicle);
     p.finish_window_paints(renderer, scene);
-    crate::scene::sync_vehicle_damage(renderer, scene, &mut p.vehicle, &mut p.render);
+    crate::scene::sync_vehicle_damage(
+        renderer,
+        scene,
+        &mut p.vehicle,
+        &mut p.render,
+        &mut p.trailer_renders,
+    );
     p.sync_driver_hands(
         renderer,
         scene,

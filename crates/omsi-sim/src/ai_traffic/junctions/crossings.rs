@@ -58,6 +58,8 @@ struct Rival<'a> {
     claimed: bool,
     queued: bool,
     waits_short: bool,
+    /// A bus standing at its stop with its doors open, or waiting for its time.
+    at_stop: bool,
 }
 
 impl Weighing {
@@ -273,7 +275,13 @@ impl TrafficSim {
         let queued = o.lead_info.is_some_and(|(lid, gap)| {
             gap < 8.0 && self.car_by_id(lid).is_some_and(|x| x.state.speed < 1.0)
         });
-        let stalled = (o.stopped > 4.0 && o.state.speed < 0.1)
+        // (a bus at its stop is not coming until its doors are shut, however close, #5122)
+        let at_stop = o.state.speed < 0.1
+            && o.bus
+                .as_ref()
+                .is_some_and(|b| b.at_stop() && b.standing_for(self.day_time) > 1.0);
+        let stalled = at_stop
+            || (o.stopped > 4.0 && o.state.speed < 0.1)
             || o.crawl >= 8.0
             || (o.state.speed < 1.5 && queued);
         let theirs = dj - c.other_before - o.state.front;
@@ -317,6 +325,7 @@ impl TrafficSim {
             claimed,
             queued,
             waits_short,
+            at_stop,
         })
     }
 
@@ -333,6 +342,7 @@ impl TrafficSim {
             claimed,
             queued,
             waits_short,
+            at_stop,
         } = rival;
         let (st, me_id, l, m) = (&ap.car.state, ap.car.id, mt.l, mt.m);
         if is_on && theirs <= 0.3 {
@@ -460,14 +470,15 @@ impl TrafficSim {
         // the meeting place as well: it does not squeeze in ahead of a ring that
         // queues (one standing farther back is a stalled queue it may go past),
         // and its long wait does not outrank a ring car briefly stopped.
-        let ring_queue = ring_queue_blocks(
-            self.net.lanes[m].ring,
-            self.net.lanes[l].ring,
-            o.state.speed,
-            theirs,
-            ap.jn.inside,
-            ap.long_waiter,
-        );
+        let ring_queue = !at_stop
+            && ring_queue_blocks(
+                self.net.lanes[m].ring,
+                self.net.lanes[l].ring,
+                o.state.speed,
+                theirs,
+                ap.jn.inside,
+                ap.long_waiter,
+            );
         // the gap a driver takes in the main road's traffic: the critical gap of
         // 5 to 7.5 s (by driver), and time enough to be through
         // (where the two run into one lane the other only has to be able to

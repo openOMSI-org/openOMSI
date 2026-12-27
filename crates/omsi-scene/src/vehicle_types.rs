@@ -280,6 +280,8 @@ pub struct FreeTex {
     pub held: Vec<PathBuf>,
     pub wants_upgrade: Arc<Mutex<Vec<PathBuf>>>,
     pub(super) reading: Option<crate::vehicle_freetex::Reading>,
+    /// A first picture may come some pictures later too (the bus is out of sight).
+    pub(super) may_wait: bool,
 }
 
 impl VariantSlot {

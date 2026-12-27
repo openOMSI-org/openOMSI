@@ -124,6 +124,14 @@ pub fn next_calling_stop(stops: &[PlannedStop], next: usize) -> usize {
         })
 }
 
+/// Whether the trip still passes a station without stopping (`[profile_otherstopping]` 2) before
+/// it calls again: OMSI's riders ask for their stop only once that is behind them (#5121).
+pub fn passes_before_calling(stops: &[PlannedStop], next: usize) -> bool {
+    stops
+        .get(next..next_calling_stop(stops, next))
+        .is_some_and(|between| between.iter().any(|s| !s.stops && s.position.is_some()))
+}
+
 /// Which way a trip runs through one of its stops: the direction it arrives on and the one
 /// it leaves on, as unit vectors of the ground plane (x east, y north). None where a
 /// neighbour's place is unknown or too near to tell a direction - any heading will do then.

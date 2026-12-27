@@ -7,7 +7,7 @@ mod auxiliary;
 mod fallbacks;
 mod open;
 mod timers;
-mod upscaler_device;
+pub(crate) mod upscaler_device;
 pub use auxiliary::with_auxiliary_renderer;
 pub(crate) use auxiliary::{
     AdapterBool, auxiliary_context, update_ceiling, with_auxiliary_context,

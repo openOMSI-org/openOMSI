@@ -137,15 +137,19 @@ impl ScheduleSim {
             };
             (e.number.clone(), plate)
         });
-        let scheme = if ty.paint_schemes.is_empty() {
-            None
-        } else if let Some(e) = &entry {
+        let drawn = ty.traffic_schemes();
+        let scheme = if let Some(e) = &entry {
             ty.paint_schemes
                 .iter()
                 .position(|s| s.name.trim_end() == e.paint.trim_end())
-                .or_else(|| (ty.def.default_paint.trim() == "<nouse>").then_some(0))
+                .or_else(|| {
+                    let first = drawn.first().copied();
+                    first.filter(|_| ty.def.default_paint.trim() == "<nouse>")
+                })
         } else {
-            Some(((h >> 42) % ty.paint_schemes.len() as u64) as usize)
+            drawn
+                .get(((h >> 42) % drawn.len().max(1) as u64) as usize)
+                .copied()
         };
         Some(Choice {
             ty,
@@ -193,6 +197,27 @@ impl ScheduleSim {
     /// The depot vehicles of every AI group.
     pub fn depot_vehicles(&self) -> impl Iterator<Item = &DepotVehicle> {
         self.depots.values().flatten()
+    }
+
+    /// The cars of the timetable's trains, each with whether it is turned round.
+    pub fn train_cars(&self) -> impl Iterator<Item = &(Arc<VehicleType>, bool)> {
+        self.trains.values().flatten().flatten()
+    }
+
+    /// Whether departure `i` is driven by a train or a tram. A pool not read yet counts as one:
+    /// reading its vehicles here would hold up the frame.
+    pub(super) fn may_be_on_rails(&self, i: usize) -> bool {
+        let group = self.departures[i].ai_group.to_ascii_lowercase();
+        if self.trains.contains_key(&group) {
+            return true;
+        }
+        match self.depots.get(&group).filter(|v| !v.is_empty()) {
+            Some(depot) => depot.iter().any(|v| v.0.def.is_rail()),
+            None => self
+                .pools
+                .get(&group)
+                .is_none_or(|pool| pool.iter().any(|ty| ty.def.is_rail())),
+        }
     }
 
     /// The vehicles of the plain `[aigroup_2]` pools loaded so far.
@@ -263,19 +288,14 @@ impl ScheduleSim {
 /// of the map's own depots where its vehicle folder has it (the group is the map author's
 /// shortcut for a fleet the `[aigroup_depot]` groups name with a depot), else the folder's
 /// first `.hof` - what Omsi.exe uses for such a bus, whose selected-hof index stays 0
-/// ("the hofs are loaded in the order the folder lists them", [`omsi_vehicle::hof::depot_files`]).
+/// ("the hofs are loaded in the order the folder lists them", [`omsi_vehicle::hof::first_depot`]).
 ///
 /// A timetable bus is spawned with this depot file: with none it got no `SetLineTo`, no
 /// `AI_target_index` and no `ai_scheduled_settarget` trigger, and a mod bus that switches
 /// its destination picture on in that trigger (the HK roller blinds, the LED matrices)
 /// drove with a blank display instead of its destination.
 pub fn pool_depot(dir: &Path, map_depots: &[&str]) -> Option<omsi_vehicle::Hof> {
-    omsi_vehicle::hof::depot_like(dir, map_depots).or_else(|| {
-        let files = omsi_vehicle::hof::depot_files(dir);
-        // (the first file that loads: one unreadable depot must not leave the bus without
-        // the displays and the stops of the rest)
-        files.iter().find_map(|p| omsi_vehicle::Hof::load(p).ok())
-    })
+    omsi_vehicle::hof::depot_like(dir, map_depots).or_else(|| omsi_vehicle::hof::first_depot(dir))
 }
 
 /// The depot file an `[aigroup_depot]` names for a vehicle: a file of that name next to the

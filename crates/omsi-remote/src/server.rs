@@ -37,6 +37,16 @@ static FILES: &[(&str, &str, &str)] = &[
         include_str!("../page/style.css"),
     ),
     (
+        "/screen",
+        "text/html; charset=utf-8",
+        include_str!("../page/screen.html"),
+    ),
+    (
+        "/screen.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../page/screen.js"),
+    ),
+    (
         "/app.js",
         "text/javascript; charset=utf-8",
         include_str!("../page/app.js"),
@@ -239,6 +249,12 @@ fn skin(rest: &str, shared: &Shared) -> (&'static str, &'static str, Vec<u8>) {
         .unwrap_or("");
     if !lock(&shared.devices).knows(token) {
         return ("403 Forbidden", "text/plain", b"pair first".to_vec());
+    }
+    if name == "~screen.jpg" {
+        return match lock(&shared.screen).as_ref() {
+            Some((_, jpeg)) => ("200 OK", "image/jpeg", jpeg.to_vec()),
+            None => ("404 Not Found", "text/plain", b"no screen".to_vec()),
+        };
     }
     let name = name.strip_suffix(".png").unwrap_or(name);
     if name == "~sign" {

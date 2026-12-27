@@ -69,7 +69,7 @@ struct OptimiseBlock: View {
             } else {
                 ForEach(changes.indices, id: \.self) { i in
                     let key = changes[i]["key"]?.string ?? ""
-                    Text(verbatim: "\(label(key)): \(shown(key, changes[i]["from"])) → \(shown(key, changes[i]["to"]))")
+                    Text(verbatim: "\(Self.label(key)): \(Self.shown(key, changes[i]["from"])) → \(Self.shown(key, changes[i]["to"]))")
                         .font(.inter(12.5)).foregroundStyle(Theme.muted)
                 }
             }
@@ -79,11 +79,11 @@ struct OptimiseBlock: View {
         }
     }
 
-    private func label(_ key: String) -> String {
+    static func label(_ key: String) -> String {
         Choices.rows[key].map { NSLocalizedString($0.label, comment: "") } ?? key
     }
 
-    private func shown(_ key: String, _ v: JSON?) -> String {
+    static func shown(_ key: String, _ v: JSON?) -> String {
         guard let v else { return "" }
         if case .bool(let b) = v { return b ? String(localized: "On") : String(localized: "Off") }
         let s = v.string ?? ""
@@ -115,9 +115,7 @@ struct OptimiseBlock: View {
         busy = true
         do {
             let settings = try Bridge.api(JSON.self, "optimise_restore")
-            if case .object(let o) = settings {
-                store.act("settings", ["values": o.mapValues(\.any), "replace": true])
-            }
+            store.take(settings: settings)
             status = try Bridge.api(JSON.self, "optimise_status")
             store.say(String(localized: "Your previous settings are back"), error: false)
         } catch {

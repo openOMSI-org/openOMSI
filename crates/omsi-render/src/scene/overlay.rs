@@ -11,8 +11,11 @@ use std::sync::Arc;
 use crate::MeshData;
 
 mod flats;
+mod objects;
 mod step;
 pub(crate) use flats::{Flat, mesh_flats};
+use objects::placed_flat;
+pub use objects::{LayerObject, ObjectFlats, ObjectLayer, object_layers};
 
 /// How far a surface's tilt may lift its edge off another's plane and it still lie on it.
 const PLANE_GAP: f32 = 2e-4;
@@ -186,6 +189,7 @@ fn facing(f: &Flat, g: &Flat, margin: f32) -> Option<(f32, f32)> {
 fn lies_on(f: &Flat, g: &Flat) -> bool {
     facing(f, g, BOX_GAP).is_some_and(|(gap, tilt)| gap < CENTRE_GAP + tilt && tilt < PLANE_GAP)
 }
+
 fn slot_is_single_flat(data: &MeshData, flat: &Flat) -> bool {
     let mut found = false;
     for &(first, count, slot) in &data.ranges {
@@ -428,45 +432,7 @@ impl ObjectRun {
         let normal_m = transform.inverse().transpose();
         let placed: Vec<Flat> = flats
             .iter()
-            .filter_map(|f| {
-                let n = normal_m.transform_vector3(f.normal).try_normalize()?;
-                let source_normal = normal_m
-                    .transform_vector3(f.normal * f.orientation)
-                    .try_normalize()?;
-                let p = transform.transform_point3(f.normal * f.offset);
-                let (normal, offset) = canonical(n, n.dot(p));
-                let corners = (0..8).map(|c| {
-                    let pick = |bit: usize, lo: f32, hi: f32| if c & bit != 0 { hi } else { lo };
-                    transform.transform_point3(Vec3::new(
-                        pick(1, f.lo.x, f.hi.x),
-                        pick(2, f.lo.y, f.hi.y),
-                        pick(4, f.lo.z, f.hi.z),
-                    ))
-                });
-                let (lo, hi) = corners.fold(
-                    (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
-                    |(lo, hi), c| (lo.min(c), hi.max(c)),
-                );
-                let (axis, across) = (
-                    transform.transform_vector3(f.axis),
-                    transform.transform_vector3(f.normal.cross(f.axis)),
-                );
-                let half = [f.half[0] * axis.length(), f.half[1] * across.length()];
-                Some(Flat {
-                    slot: f.slot,
-                    normal,
-                    orientation: if normal.dot(source_normal) < 0.0 {
-                        -1.0
-                    } else {
-                        1.0
-                    },
-                    offset,
-                    lo,
-                    hi,
-                    axis: axis.try_normalize().unwrap_or(f.axis),
-                    half,
-                })
-            })
+            .filter_map(|f| placed_flat(f, transform, normal_m))
             .collect();
         let mut levels = vec![0u8; slots];
         let mut floors = vec![0u8; slots];

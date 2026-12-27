@@ -46,6 +46,18 @@ impl Generated {
             script_item,
         }
     }
+
+    /// The same, with script texture `n` where the slot shows none.
+    pub(super) fn or_script(mut self, n: Option<usize>) -> Generated {
+        for s in [
+            &mut self.script,
+            &mut self.script_base,
+            &mut self.script_item,
+        ] {
+            *s = s.or(n);
+        }
+        self
+    }
 }
 
 /// The items of the slot's first [matl_change] after its first one. Each owns its
@@ -169,6 +181,7 @@ pub(super) fn item_look(cx: &ItemCx, item: &[&MaterialDef], maps: ItemMaps) -> L
     extra.no_z_write |= plain.no_z_write;
     extra.no_z_check |= plain.no_z_check;
     extra.glass |= plain.glass;
+    extra.wheel = plain.wheel;
     if repair_body_depth {
         extra.no_z_check = false;
     }

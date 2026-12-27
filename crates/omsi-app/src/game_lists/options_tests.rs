@@ -75,6 +75,7 @@ fn the_launchers_traffic_and_touch_settings_are_in_the_game() {
         "nav_size",
         "sel shadow_distance",
         "touch_steer_calm",
+        "touch_hide_with_pad",
         "touch_pedal_length",
         "touch_pedal_deadzone",
         "sel touch_door_mode",

@@ -313,6 +313,7 @@ impl VehicleInstance {
             collision: None,
             dynamic_boxes: Vec::new(),
             dynamic_impacts: Vec::new(),
+            peers: Default::default(),
             marks: Default::default(),
             damage: DamageState::default(),
             broken_glass: Default::default(),
@@ -320,6 +321,7 @@ impl VehicleInstance {
             collided: false,
             last_crash: 0.0,
             wheel_walls: true,
+            rear_section_body: true,
             radio_text: None,
             radio_frequency: None,
             crashes: 0,
@@ -337,6 +339,7 @@ impl VehicleInstance {
             cabin_air: None,
             ai_visuals: true,
             ai_script_period: 0.0,
+            stock_ramp: Default::default(),
             ai_visuals_missed: 0.0,
             trailers_stepped: false,
             var_index: std::sync::Arc::new(var_index),
@@ -368,7 +371,28 @@ impl VehicleInstance {
         };
         instance.declare_trolley_vars();
         instance.init_pantograph();
+        instance.set_livery_pages(instance.host.paint_scheme.flatten());
         instance
+    }
+
+    /// The numbers and strings of the vehicle's scripts by name, as `restore_script_state`
+    /// takes them.
+    #[allow(clippy::type_complexity)]
+    pub fn script_state(&self) -> (Vec<(String, f32)>, Vec<(String, String)>) {
+        let p = &self.ty.program;
+        let var = |i: usize| self.state.vars.get(i).copied().unwrap_or(0.0) as f32;
+        let text = |i: usize| self.state.str_vars.get(i).cloned().unwrap_or_default();
+        let named = |names: &[String]| names.iter().cloned().enumerate().collect::<Vec<_>>();
+        (
+            named(&p.var_names)
+                .into_iter()
+                .map(|(i, n)| (n, var(i)))
+                .collect(),
+            named(&p.str_var_names)
+                .into_iter()
+                .map(|(i, n)| (n, text(i)))
+                .collect(),
+        )
     }
 
     /// Restore a situation without running scripts against an incomplete host. Nothing is
@@ -606,6 +630,7 @@ impl VehicleInstance {
         self.host.paint_scheme = Some(scheme);
         self.scheme_vars_cache = None;
         self.apply_paint_vars(scheme);
+        self.set_livery_pages(scheme);
     }
 
     /// Set `name` to `v` and keep it over the paint scheme's own value (`--setvar`). A scheme

@@ -145,13 +145,37 @@ impl VehicleInstance {
         f.stands
     }
 
-    /// How hurt the engine runs (0 sound .. 1 wrecked): 0 with its damage switched off.
+    /// How hurt the engine runs (0 sound .. 1 wrecked), wherever in the train it is (a
+    /// pusher's is in its rear section): 0 with its damage switched off.
     pub(super) fn engine_hurt(&self) -> f32 {
         if self.damage_on() && ENGINE.load(Ordering::Relaxed) {
-            self.damage.engine
+            self.worst_engine()
         } else {
             0.0
         }
+    }
+
+    /// The damage of the train's worst engine, its setting on or off.
+    pub(super) fn worst_engine(&self) -> f32 {
+        let parts = self.trailers.iter().map(|t| t.damage.engine);
+        parts.fold(self.damage.engine, f32::max)
+    }
+
+    /// Make `to` the damage of the train's worst engine: the section with the worst one takes
+    /// it, or while all are sound the first with an engine, and no other stays above it.
+    pub(super) fn set_worst_engine(&mut self, to: f32) {
+        let mut worst = &mut self.damage.engine;
+        let mut has_engine = self.ty.def.damage.engine_pos().is_some();
+        for t in &mut self.trailers {
+            let mut other = &mut t.damage.engine;
+            let here = t.ty.def.damage.engine_pos().is_some();
+            if (*other, here) > (*worst, has_engine) {
+                std::mem::swap(&mut worst, &mut other);
+                has_engine = here;
+            }
+            *other = other.min(to);
+        }
+        *worst = to;
     }
 
     /// What is left of the light of the vehicle's `k`-th `[light_enh_2]` (0..1).

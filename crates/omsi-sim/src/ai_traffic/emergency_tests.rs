@@ -1190,3 +1190,29 @@ fn a_car_whose_way_meets_nothing_of_its_way_is_not_held() {
         "the oncoming car waited for the emergency vehicle's junction"
     );
 }
+
+/// (#4197) Cars making way 15 to 40 m apart: no gap it can get back into, and no queue
+/// either, it stood behind the first of them for half a minute at a time.
+#[test]
+fn it_gets_past_several_cars_whatever_the_gaps_between_them() {
+    let f = Fixture::new();
+    for gap in [9.0f32, 16.0, 22.0, 30.0, 45.0, 60.0] {
+        for v in [6.0f32, 11.0] {
+            let mut t = sim(&f, two_way(), 0);
+            let last = (0..3)
+                .map(|k| car(&mut t, &f, 0, 80.0 + gap * k as f32, 2 + k as u64, v))
+                .last()
+                .unwrap();
+            let e = siren(&mut t, &f, 0, 45.0, 1, v);
+            let past = (0..(60.0 / super::fixed_step::SIM_DT) as usize).find(|_| {
+                step(&mut t);
+                assert!(any_overlap(&t).is_none(), "gap {gap}: bodies met");
+                get(&t, e).state.s > get(&t, last).state.s
+            });
+            assert!(
+                past.is_some(),
+                "gap {gap} at {v} m/s: still behind after a minute"
+            );
+        }
+    }
+}

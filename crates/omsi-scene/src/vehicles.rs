@@ -82,6 +82,11 @@ impl World {
         let p = self.vehicle_prefetch(renderer);
         sets.par_iter()
             .for_each(|(vt, scheme)| p.prefetch_wide(vt, *scheme));
+        self.prefetched_bytes()
+    }
+
+    /// Bytes read ahead or decoded that are not on the GPU yet.
+    pub fn prefetched_bytes(&self) -> usize {
         self.textures.held_bytes()
             + self
                 .vehicle_ready
@@ -1156,7 +1161,10 @@ impl World {
         let of_slot =
             |o: &&MaterialDef| omsi_sim::vehicle::override_slot(&vm.materials, o) == Some(slot);
         let own_records: Vec<&MaterialDef> = def.materials.iter().filter(of_slot).collect();
-        let generated = Generated::of(&own_records);
+        let tex_name = subst(&m.texture);
+        // (a livery shows a display's own picture in place of the texture of its dots)
+        let generated =
+            Generated::of(&own_records).or_script(omsi_sim::htmltex::script_slot(&tex_name));
         let Generated {
             text: text_slot,
             script: script_slot,
@@ -1164,7 +1172,6 @@ impl World {
             script_base,
             ..
         } = generated;
-        let tex_name = subst(&m.texture);
         // The film of water on the glass (`[alphascale] Rain_Window_…`) wears
         // snow crystals while it snows, unless the vehicle brings a seasonal
         // texture of its own: see `rain::snow_on_glass`.
@@ -1214,11 +1221,10 @@ impl World {
             .collect();
         let change_var = change_vars.first().cloned();
         // `\S:n` = script texture n as transparency map
-        let script_trans = ov.iter().find_map(|o| o.transmap.clone()).and_then(|t| {
-            t.trim()
-                .strip_prefix("\\S:")
-                .and_then(|n| n.trim().parse::<usize>().ok())
-        });
+        let script_trans = ov
+            .iter()
+            .find_map(|o| o.transmap.as_deref())
+            .and_then(omsi_sim::htmltex::script_slot);
         let transmap = ov
             .iter()
             .find_map(|o| o.transmap.clone())
@@ -1355,6 +1361,7 @@ impl World {
             (script_slot, script_trans, rain_layer, transmap.is_some()),
             &lm_white,
         );
+        extra.wheel = turns_with_a_wheel(&vt.model.meshes, def);
         // (the transmap shares the UVs: a custom mask would repeat with the drops)
         extra.texture_rain =
             rain_layer && !extra.rain_film && transmap.is_none() && !self.settings.snow();
@@ -1424,10 +1431,7 @@ impl World {
                 .or(lightmap);
             // the item's own transparency map, else the plain material's
             let script_trans = match ov_item.iter().find_map(|o| o.transmap.clone()) {
-                Some(t) => t
-                    .trim()
-                    .strip_prefix("\\S:")
-                    .and_then(|n| n.trim().parse::<usize>().ok()),
+                Some(t) => omsi_sim::htmltex::script_slot(&t),
                 None => script_trans,
             };
             let transmap = ov_item
@@ -1900,6 +1904,33 @@ fn slot_alpha(
         repair_body_depth,
         tint_cut,
     }
+}
+
+/// Whether a mesh rolls with a road wheel, by its own animation or by an `[animparent]`'s.
+pub(super) fn turns_with_a_wheel(meshes: &[MeshDef], def: &MeshDef) -> bool {
+    let rolls = |d: &MeshDef| {
+        let name = |a: &omsi_model::Animation| a.variable.trim().to_ascii_lowercase();
+        d.animations
+            .iter()
+            .any(|a| name(a).starts_with("wheel_rotation_"))
+    };
+    let mut at = Some(def);
+    // (a chain of parents may close in a loop)
+    for _ in 0..8 {
+        let Some(d) = at else { break };
+        if rolls(d) {
+            return true;
+        }
+        at = d.anim_parent.as_deref().and_then(|p| {
+            let named = |m: &&MeshDef| {
+                m.mesh_ident
+                    .as_deref()
+                    .is_some_and(|i| i.trim().eq_ignore_ascii_case(p.trim()))
+            };
+            meshes.iter().rfind(named)
+        });
+    }
+    false
 }
 
 /// The colours and the shader flags (`MaterialExtra`) of a vehicle's material slot.

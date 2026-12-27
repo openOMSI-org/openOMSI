@@ -792,9 +792,10 @@ fn cached_variable_ids_answer_as_the_names() {
                 );
                 found += t.axle_ids.rotation[a][s].is_some() as usize;
             }
-            let factor = v
-                .var_slot(&format!("Axle_Springfactor_{k}_L"))
-                .map(|i| i as omsi_script::VarId);
+            let factor = ["L", "R"].map(|side| {
+                v.var_slot(&format!("Axle_Springfactor_{k}_{side}"))
+                    .map(|i| i as omsi_script::VarId)
+            });
             assert_eq!(t.axle_ids.spring_factor[a], factor);
         }
         assert!(
@@ -834,7 +835,7 @@ fn cached_variable_ids_answer_as_the_names() {
             .axle_ids
             .spring_factor
             .iter()
-            .any(|i| i.is_some())
+            .any(|ids| ids[0].is_some())
     );
 }
 
@@ -1320,6 +1321,9 @@ fn an_articulated_bus_on_its_body_runs_steady_at_any_frame_rate() {
     // end in `last`)
     let run = |fps: f32, mu: f32, steer: &dyn Fn(f32) -> f32| -> (f32, f32, f32, DVec3) {
         let mut v = VehicleInstance::new(front.clone(), VehicleHost::new(Default::default()));
+        // (the follower's own test; the rear section as a body of its own has a sibling,
+        // `rear_section_body::the_rear_section_body_runs_steady_at_any_frame_rate`)
+        v.rear_section_body = false;
         v.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
             below: Some(0.0),
             above: None,

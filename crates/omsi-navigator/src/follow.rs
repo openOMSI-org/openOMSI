@@ -43,6 +43,7 @@ impl Navigator {
                 r.progress = 0;
                 r.s = 0.0;
                 r.version += 1;
+                r.path_version += 1;
                 r.provisional = true;
             }
             return;
@@ -243,6 +244,7 @@ impl Navigator {
             r.lanes = lanes;
             r.progress = 0;
             r.version += 1;
+            r.path_version += 1;
             if r.joined {
                 r.note = 4.0;
                 r.on_route = true;

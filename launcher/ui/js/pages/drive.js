@@ -9,6 +9,7 @@ import { Button, Dialog } from '../ui.js';
 import { tourId, choose, realTime, realDate, launcherLayout } from '../data.js';
 import { DriveMode } from './drive-mode.js';
 import { OptimiseSuggestion } from './optimise.js';
+import { AutoSetupOffer } from './auto-setup.js';
 import { ClassicDrive } from './drive-classic.js';
 import { LayoutDrive } from './drive-layouts.js';
 
@@ -100,7 +101,7 @@ export function chooseTour(x, trip) {
 export function DrivePage() {
   useStore();
   const layout = launcherLayout();
-  return html`<${OptimiseSuggestion} /><${DriveMode} />${layout === 'classic' ? html`<${ClassicDrive} />` : html`<${LayoutDrive} layout=${layout} />`}`;
+  return html`<${AutoSetupOffer} /><${OptimiseSuggestion} /><${DriveMode} />${layout === 'classic' ? html`<${ClassicDrive} />` : html`<${LayoutDrive} layout=${layout} />`}`;
 }
 
 // the player's notes on maps and buses (#1791): read once, saved as they are typed
@@ -246,6 +247,8 @@ export function seasonOf(c) {
 /** A weather preset that makes sense in the season (no summer shower in the snow), as the
  *  game's own launcher chose them. */
 export function weatherFits(w, season) {
+  // (the player's own weathers are theirs to choose on any day)
+  if (w.own) return true;
   const rain = (w.precip || '').startsWith('rain');
   if (season === 'winter') return w.snow || (rain ? w.temp <= 10 : w.temp <= 16);
   if (w.snow || w.temp <= 0) return false;

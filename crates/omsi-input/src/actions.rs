@@ -9,6 +9,7 @@ pub fn is_game_action(name: &str) -> bool {
             name.as_str(),
             "sim_pause"
                 | "open_menu"
+                | "open_menue"
                 | "screenshot"
                 | "photo_mode"
                 | "flashlight"
@@ -18,6 +19,7 @@ pub fn is_game_action(name: &str) -> bool {
                 | "cabin_temperature"
                 | "headlight_flash"
                 | "cruise_control"
+                | "autopilot"
                 | "clean_screen"
                 | "get_up"
                 | "quicksave"

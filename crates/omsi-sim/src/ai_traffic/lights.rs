@@ -585,7 +585,7 @@ pub fn light_holds(aspect: Aspect, gap: f32) -> bool {
 /// every car that came in on that stub's green was held mid-junction for the other light's
 /// red. A real second stop line has a lane to drive up in - the signalled footpath of a BRT
 /// lane.
-const SECOND_STOP_MIN_GAP: f32 = 3.0;
+pub const SECOND_STOP_MIN_GAP: f32 = 3.0;
 
 /// The light that holds a car at the start of `way[k]`.
 ///

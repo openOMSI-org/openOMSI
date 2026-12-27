@@ -256,7 +256,7 @@ fn marks_taken_one_by_one_keep_their_order_and_wait() {
         point: Vec3::ZERO,
     };
     v.marks.extend([lost(3), lost(1), lost(2)]);
-    assert_eq!(v.next_body_mark(), Some(lost(3)));
+    assert_eq!(v.next_body_mark(), Some((0, lost(3))));
     assert_eq!(v.take_body_marks(), [lost(1), lost(2)]);
     assert_eq!(v.next_body_mark(), None);
     assert!(v.next_broken_glass().is_none());

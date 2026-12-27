@@ -24,22 +24,26 @@ impl Ui {
         let lh = (30.0 * s).round();
         let head_h = 64.0 * s;
         let th_h = 26.0 * s;
-        let max_rows = (((f.height * 0.72 - head_h - th_h) / lh).floor() as usize).max(3);
         let n = t.rows.len() + t.next.is_some() as usize;
-        let shown = n.min(max_rows);
+        let shown = n.min(max_rows(f.height, if f.places[1].is_some() { 0.0 } else { top }, s));
         // (from the stop before the next one on)
         let next = t.rows.iter().position(|r| r.state == 1).unwrap_or(0);
         let first = next.saturating_sub(1).min(n.saturating_sub(shown));
         let h = (head_h + th_h + lh * shown as f32 + pad * 0.6).round();
+        let (x, top) = Self::placed(f, 1, (x, top), (w, h));
         self.hud_card(r, scene, [x, top, x + w, top + h], hud::RADIUS * s, self.text.backdrop, s);
         // the header: the line's sign, the terminus, how late
         let cy = top + pad + 11.0 * s;
-        let sign = self.text.label_op(r, scene, &t.line, (13.0 * s).round() as u32 | BOLD, [255, 255, 255, 0], 1.0);
-        let sw = (sign.w as f32 + 10.0 * s).max(30.0 * s).round();
-        let sh = (22.0 * s).round();
-        self.text.rounded(r, scene, [x + pad, cy - sh * 0.5, x + pad + sw, cy + sh * 0.5], 4.0 * s, hud::LINE);
-        let (sx, sy) = ((x + pad + (sw - sign.w as f32) * 0.5).round(), (cy - sign.h as f32 * 0.5).round());
-        scene.overlays.push((sign.tex, [sx, sy, sx + sign.w as f32, sy + sign.h as f32]));
+        let mut tx = x + pad;
+        if !t.line.is_empty() {
+            let sign = self.text.label_op(r, scene, &t.line, (13.0 * s).round() as u32 | BOLD, [255, 255, 255, 0], 1.0);
+            let sw = (sign.w as f32 + 10.0 * s).max(30.0 * s).round();
+            let sh = (22.0 * s).round();
+            self.text.rounded(r, scene, [x + pad, cy - sh * 0.5, x + pad + sw, cy + sh * 0.5], 4.0 * s, hud::LINE);
+            let (sx, sy) = ((x + pad + (sw - sign.w as f32) * 0.5).round(), (cy - sign.h as f32 * 0.5).round());
+            scene.overlays.push((sign.tex, [sx, sy, sx + sign.w as f32, sy + sign.h as f32]));
+            tx += sw + 10.0 * s;
+        }
         let d = t.delay;
         let (dtext, dcol) = {
             let m = (d.abs() / 60.0) as i64;
@@ -51,7 +55,6 @@ impl Ui {
         let dx = (x + w - pad - 7.0 * s - dl.w as f32).round();
         self.text.rounded(r, scene, [dx - 7.0 * s, cy - dl.h as f32 * 0.5 - 2.0 * s, dx + dl.w as f32 + 7.0 * s, cy + dl.h as f32 * 0.5 + 2.0 * s], hud::RADIUS * s, self.hud.shade(self.hud.ink, 0.12, self.text.backdrop));
         scene.overlays.push((dl.tex, [dx, (cy - dl.h as f32 * 0.5).round(), dx + dl.w as f32, (cy - dl.h as f32 * 0.5).round() + dl.h as f32]));
-        let tx = x + pad + sw + 10.0 * s;
         let term = clip_to(&self.text, &t.terminus, 15.0 * s, dx - 10.0 * s - tx);
         let tl = self.text.label_op(r, scene, &term, (15.0 * s).round() as u32 | BOLD, ink_1, 1.0);
         scene.overlays.push((tl.tex, [tx.round(), (cy - tl.h as f32 * 0.5).round(), tx.round() + tl.w as f32, (cy - tl.h as f32 * 0.5).round() + tl.h as f32]));
@@ -117,4 +120,19 @@ impl Ui {
         }
         self.hud_grip(r, scene, 1, [x, top, x + w, top + h], size, f, s);
     }
+}
+
+/// The rows a list from `top` down has room for, at the scale `s`: it loses rows, not its size.
+fn max_rows(height: f32, top: f32, s: f32) -> usize {
+    let room = (height * 0.72).min(height - top - 18.0 * s) - 90.0 * s;
+    ((room / (30.0 * s).round()).floor() as usize).max(3)
+}
+
+#[test]
+fn a_low_screen_takes_rows_off_the_stop_list() {
+    assert_eq!(max_rows(1080.0, 0.0, 1.0), 22);
+    assert_eq!(max_rows(1080.0, 60.0, 1.0), 22);
+    let rows = max_rows(384.0, 140.0, 1.0);
+    assert_eq!(rows, 4);
+    assert!(140.0 + 90.0 + 10.0 + 30.0 * rows as f32 <= 384.0 - 8.0);
 }

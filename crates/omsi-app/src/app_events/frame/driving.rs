@@ -137,6 +137,7 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
         if let Some(ss) = p.sounds.as_mut() {
             ss.set_announce_gain(cx.common.settings.vol_announce);
         }
+        omsi_audio::soundset::set_wet_road_volume(cx.common.settings.vol_wet_road);
         // (the settings' own bus volume: all of the bus's sounds, #4039)
         if let Some(ss) = p.sounds.as_mut() {
             ss.set_master(cx.common.settings.vol_own_bus);
@@ -204,13 +205,16 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
             p.move_head_idle(dt, idle, cx.common.settings.head_idle_pace);
         }
         if let Some(w) = cx.world.world.as_ref() {
-            crate::rail_drive::frame(
+            let told = crate::rail_drive::frame(
                 p,
-                cx.traffic.traffic.as_ref().map(|t| &t.net),
+                cx.traffic.traffic.as_deref(),
                 w,
                 &mut *cx.world.scenery,
                 dt,
             );
+            if let Some(told) = told {
+                *cx.ui.service_msg = Some((told.into(), 5.0));
+            }
         }
     } else if cx.input.dragging {
         // paused / no ground: still deliver held-switch `_drag` (was unconditional before)
@@ -245,6 +249,7 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
                 reground(w, &mut q.vehicle);
             }
             q.vehicle.update(dt);
+            q.vehicle.drop_fired_sounds();
         }
         // (drawn as the frame's last tick leaves it)
         if cx.clock.fixed_tick.view_due() {
@@ -336,6 +341,7 @@ pub(super) fn player_to_scene(cx: PlayerToSceneCx, dt: f32) {
         scene,
         &mut p.vehicle,
         &mut p.render,
+        &mut p.trailer_renders,
         crate::scene::DAMAGE_BUDGET,
     );
     // from the driver's seat the figure stays in the mirrors
@@ -421,6 +427,18 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
             reverb_time,
             reverb_mix,
             surround: cx.common.settings.audio_surround,
+            headphones: cx.common.settings.audio_headphones,
+            acoustics: cx.common.settings.audio_acoustics,
+            echo: cx.sound.soundscape.as_ref().map_or([0.0; 2], |s| s.echo),
+            open: if cx.view.cam.heard_inside {
+                cx.player
+                    .player
+                    .as_ref()
+                    .and_then(|p| p.vehicle.var("Snd_OutsideVol"))
+                    .unwrap_or(0.0)
+            } else {
+                1.0
+            },
         });
     }
     // on foot without a bus of one's own: the vehicles one placed still stand, run
@@ -442,6 +460,7 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
                     reground(w, &mut q.vehicle);
                 }
                 q.vehicle.update(dt);
+                q.vehicle.drop_fired_sounds();
             }
             q.sync_transforms(
                 r,

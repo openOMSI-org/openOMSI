@@ -9,6 +9,7 @@ import { SETTINGS_TABS, GRAPHICS_PROFILE_KEYS } from './settings-schema.js';
 import { VersionsDialog } from './versions.js';
 import { RadioStations } from './radio-stations.js';
 import { SettingsNavigation } from './settings-navigation.js';
+import { DriverCharacterRow } from './driver-character.js';
 import { OptimiseBlock } from './optimise.js';
 
 const REPO_URL = 'https://github.com/openOmsi-project/openOMSI';
@@ -134,7 +135,7 @@ function TextRow({ row, compact }) {
  * step would write settings.cfg dozens of times a drag). */
 function SliderRow({ row, compact }) {
   const key = typeof row.key === 'function' ? row.key(S.settings) : row.key;
-  const stored = num(S.settings[key]);
+  const stored = num(row.get ? row.get(S.settings) : S.settings[key]);
   const [shown, setShown] = useState(null);
   const pending = useRef(null);
   const timer = useRef(0);
@@ -151,7 +152,7 @@ function SliderRow({ row, compact }) {
   }, [key]);
   const onChange = (v) => {
     setShown(v);
-    pending.current = { [key]: row.store ? row.store(v) : v, ...(row.also || {}) };
+    pending.current = row.put ? row.put(v, S.settings) : { [key]: row.store ? row.store(v) : v, ...(row.also || {}) };
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       flush();
@@ -183,6 +184,7 @@ const CUSTOM = {
   nvidia_dlss_install: () => html`<${NvidiaDlssInstall} />`,
   profiles: ({ ask }) => html`<${ProfilesBlock} ask=${ask} />`,
   theme: () => html`<${ThemeRow} />`,
+  driver_character: () => html`<${DriverCharacterRow} />`,
   launcher_layout: () => !onPhone && html`<${LauncherLayoutRow} />`,
   launcher_size: ({ compact }) => inTauri && html`<${LauncherSizeRow} compact=${compact} />`,
   corner: () => html`<${CornerRow} />`,
@@ -383,7 +385,10 @@ function ProfilesBlock({ ask }) {
 /** The shared UI look; the game stores the resolved look so both UIs follow it. */
 function ThemeRow() {
   const s = useStore();
-  const pick = () => (launcherSkin() === 'v2' && remembered('theme', 'dark') === 'dark' ? 'v2' : remembered('theme', 'dark'));
+  // (`<look>-<theme>`: openOMSI V2 or the look before it, each dark, light or as the system)
+  const pick = () => `${launcherSkin()}-${remembered('theme', 'dark')}`;
+  const themes = [['dark', 'Dark'], ['light', 'Light theme'], ['system', 'System']];
+  const options = [...themes.map(([id, name]) => [`v2-${id}`, `openOMSI V2: ${t(name)}`]), ...themes.map(([id, name]) => [`default-${id}`, t(name)])];
   const [theme, setTheme] = useState(pick);
   useEffect(() => {
     const now = pick();
@@ -391,10 +396,11 @@ function ThemeRow() {
   }, [s.settings?.ui_theme]);
   return html`<div class="setting-row">
     <${Name} label="Launcher theme" />
-    <${Select} value=${theme} options=${[['dark', 'Dark'], ['light', 'Light theme'], ['system', 'System'], ['v2', 'openOMSI V2']]} onChange=${async (v) => {
+    <${Select} raw value=${theme} options=${options} onChange=${async (v) => {
       setTheme(v);
-      remember('skin', v === 'v2' ? 'v2' : 'default');
-      remember('theme', v === 'v2' ? 'dark' : v);
+      const [skin, look] = v.split('-');
+      remember('skin', skin);
+      remember('theme', look);
       try {
         await applyTheme();
       } catch {

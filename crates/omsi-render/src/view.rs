@@ -156,6 +156,8 @@ pub struct Lighting {
     /// The player's vehicle (origin, heading in degrees, `[boundingbox]` w l h cx cy cz):
     /// no rain sheen or snow cover is shaded inside it.
     pub inside: Option<(DVec3, f64, [f32; 6])>,
+    /// The player looks from the driver's seat of `inside`.
+    pub driver_view: bool,
     /// `inside`'s box as the shaders tell the vehicle's own panes by: its ends moved out to
     /// the panes that stand beyond them (`VehicleInstance::glazed_box`, #4924). Whether the eye is
     /// in the vehicle still goes by `inside`: a mirror's eye just ahead of a short box was
@@ -234,6 +236,11 @@ pub struct Lighting {
     pub night_brightness: f32,
     /// Exposure-independent scene brightness for Enhanced rendering (1 = unchanged).
     pub brightness: f32,
+    /// Enhanced post-processing controls; tone_mapping 0 follows the environment/default.
+    pub colour_grade: f32,
+    pub colour_saturation: f32,
+    pub colour_contrast: f32,
+    pub tone_mapping: f32,
     pub reflection_strength: f32,
     /// Enhanced: direct road and ground sunlight glare, 1 = original appearance.
     pub road_glare: f32,
@@ -343,6 +350,7 @@ impl Default for Lighting {
             enhanced: false,
             classic: false,
             inside: None,
+            driver_view: false,
             inside_glass: None,
             inside_rotation: None,
             puddle_ground: None,
@@ -356,6 +364,10 @@ impl Default for Lighting {
             envir_tint: [Vec3::ONE; 3],
             night_brightness: 0.0,
             brightness: 1.0,
+            colour_grade: 1.0,
+            colour_saturation: 1.0,
+            colour_contrast: 1.0,
+            tone_mapping: 0.0,
             reflection_strength: 1.0,
             road_glare: 1.0,
             puddles: 2,

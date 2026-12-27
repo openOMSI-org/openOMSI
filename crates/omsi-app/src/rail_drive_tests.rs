@@ -93,7 +93,7 @@ fn a_vehicle_moved_is_off_its_track_until_it_finds_one() {
     }));
     placed(&mut p, 12.0);
     assert!(p.vehicle.rail_env().is_none());
-    assert_eq!(p.rail_placed_z, 12.0);
+    assert_eq!(p.rail_place.z, 12.0);
 }
 
 /// A vehicle its track does not drive this frame (no rail network, or none of its lanes
@@ -136,4 +136,33 @@ fn a_vehicle_its_track_does_not_drive_is_off_its_rails() {
     p.rail_bound = true;
     assert!(attach_or_off(&mut p, &net).is_none());
     assert!(p.vehicle.rail_env().is_none(), "no track within reach");
+}
+
+/// A tram moved across the map waits for the tracks there, instead of going onto the ones of
+/// the place it left, the only ones read so far (#5038).
+#[test]
+fn a_tram_moved_far_away_waits_for_the_tracks_there() {
+    let mut p = crate::spawn::test_player(
+        crate::schedule::tests::script_test_vehicle("", "", ""),
+        vec![],
+    );
+    p.rail_bound = true;
+    let track = |x: f64| {
+        let pts = vec![DVec3::new(x, 0.0, 0.0), DVec3::new(x, 200.0, 0.0)];
+        omsi_sim::traffic::LaneBuilder::polyline(pts, LaneKind::Rail, 1.435)
+    };
+    let mut net = Network {
+        lanes: vec![track(0.0)],
+        prev: vec![vec![]],
+        ..Default::default()
+    };
+    p.vehicle.position = DVec3::new(2000.0, 100.0, 0.0);
+    placed(&mut p, 0.0);
+    let there = omsi_sim::world_data::tile_key(2000.0, 100.0);
+    assert!(waits_for_track(&p, &net, |t| t == there));
+    net.lanes.push(track(2003.0));
+    net.prev.push(vec![]);
+    let beside = (there.0 + 1, there.1);
+    assert!(!waits_for_track(&p, &net, |t| t == beside));
+    assert_eq!(attach_or_off(&mut p, &net).map(|r| r.lane), Some(1));
 }

@@ -281,6 +281,19 @@ pub struct WayUser {
     pub prio: bool,
 }
 
+/// How far behind a car a vehicle still counts as following it (m).
+const FOLLOWS_WITHIN: f32 = 40.0;
+
+impl WayUser {
+    /// Whether it drives behind a car `s` m along `lane`: of the ways it may take from
+    /// there, one that joins the car's again further on is only a guess.
+    fn follows(&self, lane: usize, s: f32) -> bool {
+        self.lanes
+            .iter()
+            .any(|&(l, d)| l == lane && (0.0..FOLLOWS_WITHIN).contains(&(d + s)))
+    }
+}
+
 /// Seconds until a vehicle `dist` metres from a point gets its front there, from speed `v`
 /// with acceleration `a`.
 pub fn time_to(dist: f32, v: f32, a: f32) -> f32 {
@@ -454,7 +467,7 @@ pub fn merging_lead(net: &Network, me: &AiState, users: &[WayUser]) -> Option<(L
             if f == from || net.crossings[from].iter().any(|c| c.other == f && c.merge) {
                 continue;
             }
-            for u in users {
+            for u in users.iter().filter(|u| !u.follows(me.lane, me.s)) {
                 let (Some(&(_, df)), true) = (
                     u.lanes.iter().find(|x| x.0 == f),
                     u.lanes.iter().any(|x| x.0 == next),

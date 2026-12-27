@@ -1,4 +1,17 @@
 #[test]
+fn a_g27_and_a_g29_start_inverted_on_windows_only() {
+    let starts = |product| super::starts_inverted(Some((0x046D, product)));
+    for product in [0xC29B, 0xC24F, 0xC260] {
+        assert_eq!(starts(product), cfg!(windows));
+    }
+    // the G923 is turned round by `force_flipped_for`: both would cancel out
+    for product in [0xC262, 0xC266, 0xC267, 0xC26D, 0xC26E] {
+        assert!(!starts(product));
+    }
+    assert!(!super::starts_inverted(None));
+}
+
+#[test]
 fn the_wheel_is_pulled_to_the_middle_harder_at_speed() {
     let mut t = 0.0;
     let f = |kmh| super::FfInput {

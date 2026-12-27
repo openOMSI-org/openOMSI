@@ -188,6 +188,7 @@ fn frame(bus: DVec3) -> NavFrame<'static> {
         ui_scale: 1.0,
         follow_window: false,
         dt: 0.1,
+        paused: false,
         info_rect: None,
         touch_gap: None,
     }

@@ -52,6 +52,7 @@ impl App {
                 );
             }
         }
+        self.autopilot_step(dt);
         if let Some(p) = self.player.as_mut() {
             let riders = self
                 .session
@@ -214,17 +215,12 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 d.buses = s.tour_buses(Some(&t.sim), duty);
             }
         }
-        if h.stop_targets.is_none() {
-            h.stop_targets = cx.traffic.schedule.as_ref().map(|s| s.stop_targets());
-            h.stop_names = cx.traffic.schedule.as_ref().map(|s| s.stop_names());
-            h.stop_target_objects = cx
-                .traffic
-                .schedule
-                .as_ref()
-                .map(|s| s.stop_target_objects());
-            if let Some(t) = &h.stop_targets {
-                log::info!("people: {} bus stops with timetable targets", t.len());
-            }
+        if let (None, Some(s)) = (&h.stop_targets, cx.traffic.schedule.as_ref()) {
+            h.stop_names = Some(s.stop_names());
+            h.set_duty(cx.duty.duty.as_ref());
+            let targets = s.stop_targets();
+            log::info!("people: {} bus stops with timetable targets", targets.len());
+            h.set_stop_targets(&*w.data(), targets, s.stop_target_objects());
         }
         // (whom the player's bus takes on: by the duty, or in free drive by its terminus)
         h.set_duty(cx.duty.duty.as_ref());
@@ -289,13 +285,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
         );
         // (and the vehicles the player placed and left, with their riders)
         h.set_placed_buses(cx.player.placed.iter().map(|q| (q.uid, &q.vehicle)));
-        h.set_player_next_stop(cx.duty.duty.as_ref().and_then(|d| {
-            let stops = &d.trip().stops;
-            stops.get(omsi_sim::timetable_run::next_calling_stop(
-                stops,
-                d.next_stop,
-            ))
-        }));
+        h.set_player_next_stop(cx.duty.duty.as_ref());
         let step_dt = if *cx.clock.paused { 0.0 } else { dt };
         // (OMSI_SIM_THREAD: what the people's step made during the last picture is taken
         // now, and their next step goes there with this frame's, see `sim_thread`)
@@ -327,7 +317,9 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 .player
                 .as_ref()
                 .map(|p| h.player_bus_view(&p.vehicle));
-            cx.traffic.pipeline.owe_people(step_dt, w.data(), bus);
+            cx.traffic
+                .pipeline
+                .owe_people(step_dt, w.data(), bus, h.bus_numbers);
         } else {
             took |= steps::tick_humans(
                 h,
@@ -359,6 +351,12 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                 // (0x62e42c), not the cab's stop button `door_haltewunsch`,
                 // whose switch and brake sounds some buses play
                 p.vehicle.trigger("int_haltewunsch");
+            }
+            if std::mem::take(&mut h.pram_request) {
+                p.vehicle.trigger(omsi_sim::people::belongings::PRAM_BUTTON);
+            }
+            for trigger in std::mem::take(&mut h.ramp_request) {
+                omsi_sim::people::access_signals::fire_access_trigger(&mut p.vehicle, &trigger);
             }
             h.write_pax_vars(&mut p.vehicle);
             p.vehicle.host.humans_on_path_link = h.path_link_counts();
@@ -397,7 +395,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
 pub(super) fn on_foot(mut cx: crate::on_foot::OnFootCx, dt: f32) {
     let dt = if *cx.clock.paused { 0.0 } else { dt };
     crate::on_foot::tick(&mut cx, dt);
-    crate::on_foot::remote_walkers(&mut cx);
+    crate::on_foot::remote_walkers(&mut cx, dt);
 }
 
 /// OMSI's hint for what a passenger has just said (`TooCold_1`: "Passengers complain about

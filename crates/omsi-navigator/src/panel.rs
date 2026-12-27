@@ -60,6 +60,7 @@ pub(super) struct PanelLook {
     pub fade: f32,
     pub backdrop: f32,
     pub grip: bool,
+    pub glass: bool,
     /// A screen in the cockpit shows the map, not the plugins' panels.
     pub plugins: bool,
     pub map_scale: f64,
@@ -91,7 +92,8 @@ impl PanelLook {
             } else {
                 omsi_ui::theme::backdrop(nav.opacity).min(1.0)
             },
-            grip: nav.widget,
+            grip: nav.widget && (!nav.glass || nav.hovered),
+            glass: nav.glass,
             plugins: true,
             map_scale: 1.0,
             fixed_north: false,
@@ -112,6 +114,7 @@ impl PanelLook {
             fade: 1.0,
             backdrop: 1.0,
             grip: false,
+            glass: false,
             plugins: false,
             map_scale: 1.0,
             fixed_north: false,
@@ -309,6 +312,17 @@ impl Navigator {
         self.draw_every = draw_every(self.draw_every, self.frame_dt);
     }
 
+    /// Half as often while the bus stands, where that still makes a smooth picture.
+    pub(super) fn redraw_every(&self, speed_kmh: f32) -> u32 {
+        let half = self.draw_every * 2;
+        let stands = speed_kmh.abs() < 0.5;
+        if stands && half as f32 * self.frame_dt < 1.0 / 28.0 {
+            half
+        } else {
+            self.draw_every
+        }
+    }
+
     pub(super) fn stop_list_height(&self, scale: f32, stops: usize) -> f32 {
         if self.schedule {
             (stops.clamp(1, 5) as f32 * 22.0 + 12.0) * scale
@@ -430,7 +444,11 @@ impl Navigator {
             self.draw_place_row(&mut p, Rect::new(0.0, map.bottom(), pw, loc_h), 10.0 * s, s);
         }
         if cards && !look.no_nav_ui {
-            self.draw_cards(&mut p, f, wd, net, map, s, &pal);
+            if look.glass {
+                self.draw_thin_texts(&mut p, f, wd, net, map, map_radius, s);
+            } else {
+                self.draw_cards(&mut p, f, wd, net, map, s, &pal);
+            }
         }
         if self.schedule && !framed && !remote && !look.no_nav_ui {
             let loc_h = self.place_row_height(s);
@@ -797,7 +815,7 @@ impl Navigator {
         f: &NavFrame,
         view: &PanelView,
         look: &PanelLook,
-    ) -> Vec<(DVec3, f64, Option<String>)> {
+    ) -> Vec<(DVec3, f64, Option<String>, bool)> {
         // other roads where the traffic is slow or stands: a band in its colour beside the
         // road's middle (as a map service draws it)
         if let Some(net) = f.traffic.map(|t| &t.net) {
@@ -824,11 +842,11 @@ impl Navigator {
         }
         // the public transport as drops with their lines (over the map's marks, on the screen);
         // the map's own timetabled trains are left out
-        let mut transit: Vec<(DVec3, f64, Option<String>)> = Vec::new();
+        let mut transit: Vec<(DVec3, f64, Option<String>, bool)> = Vec::new();
         if let Some(t) = f.traffic.filter(|_| self.show_ai && !look.no_nav_ui) {
             for c in &t.cars {
                 if c.gone
-                    || c.is_rail()
+                    || (c.is_rail() && !c.is_tram())
                     || in_the_air(c, &t.net)
                     || (c.vehicle.position - f.bus).truncate().length() > view.zoom * 3.5 + 150.0
                 {
@@ -842,7 +860,7 @@ impl Navigator {
                         car_dot(p, centre, self.light);
                     }
                 } else {
-                    transit.push((at, c.vehicle.heading, line));
+                    transit.push((at, c.vehicle.heading, line, c.is_tram()));
                 }
             }
         }
@@ -940,7 +958,7 @@ impl Navigator {
         view: &PanelView,
         s: f32,
         history: bool,
-        mut transit: Vec<(DVec3, f64, Option<String>)>,
+        mut transit: Vec<(DVec3, f64, Option<String>, bool)>,
         pal: &Palette,
     ) {
         let map = view.map;
@@ -1017,7 +1035,7 @@ impl Navigator {
                 Color::WHITE,
             );
         }
-        for (pos, heading, line) in &transit {
+        for (pos, heading, line, tram) in &transit {
             let Some(p) = view.on_screen(*pos).filter(|p| map.contains(*p)) else {
                 continue;
             };
@@ -1032,6 +1050,7 @@ impl Navigator {
                 p,
                 ahead - p,
                 line.as_deref(),
+                *tram,
                 s,
                 &mut taken,
                 pal,
@@ -1215,3 +1234,4 @@ pub(super) fn car_dot(p: &mut Painter, at: Vec3, light: bool) {
 mod cards;
 #[cfg(test)]
 mod tests;
+mod thin;

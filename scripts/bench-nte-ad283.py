@@ -42,7 +42,7 @@ def main():
     folder = out / "user"
     folder.mkdir(exist_ok=True)
     (folder / "settings.cfg").write_text(
-        "graphics=vanilla_plus\nmsaa=2\nssao=1\nshadows=1\nshadow_size=2048\n"
+        "version=8\nmin_fps=0\ngraphics=vanilla_plus\nmsaa=2\nssao=1\nshadows=1\nshadow_size=2048\n"
         "mirror_refresh=full\nmirror_size=256\nvsync=0\nrender_scale=100\n",
         encoding="utf-8",
     )

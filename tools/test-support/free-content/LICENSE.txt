@@ -1,0 +1,8 @@
+Everything in this folder was written from scratch for openOMSI's tests: a map of one tile with
+a loop of road and a stop, and a bus that is a box. Nothing in it comes from OMSI 2 or an add-on.
+
+To the extent possible under law, its authors have waived all copyright and related or
+neighbouring rights to it: CC0 1.0 Universal,
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+SPDX-License-Identifier: CC0-1.0

@@ -755,6 +755,11 @@ fn interface_size_round_trip() {
             .lines()
             .any(|l| l == "info_bar=1")
     );
+    assert_eq!(settings_from_text(None)["hud_style"], json!("glass"));
+    assert_eq!(
+        settings_from_text(None)["info_bar_detail"],
+        json!("detailed")
+    );
     assert_eq!(settings_from_text(None)["perf_overlay"], json!("off"));
     assert!(
         settings_to_text(&settings_from_text(Some("perf_overlay=detailed\n")), None)
@@ -1189,6 +1194,8 @@ upscale_quality=native
     let page = super::settings_from_text(Some("frame_generation=nonsense\n"));
     assert!(super::settings_to_text(&page, None).contains("frame_generation=off\n"));
     // (a Mac's upscaler is a word the page keeps too, not the standard one in its place)
+    let radeon = super::settings_from_text(Some("upscaler=FSR4\n"));
+    assert_eq!(radeon["upscaler"].as_str(), Some("fsr4"));
     let mac = super::settings_from_text(Some("upscaler=MetalFX\n"));
     assert_eq!(mac["upscaler"].as_str(), Some("metalfx"));
     assert!(super::settings_to_text(&mac, None).contains("upscaler=metalfx\n"));

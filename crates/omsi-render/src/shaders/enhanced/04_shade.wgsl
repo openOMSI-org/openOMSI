@@ -170,6 +170,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         if (dist < 30.0 && (is_mirror || in.params2.w < -500.0)) {
             let dn = safe_normal(in.normal);
             let wet_v = clamp(camera.shadow.w * 1.3, 0.0, 1.0) * weather_outside_n(in.world, dn, false, in.params2.w)
+                * rear_section_open(in.world, dn, in.params2.w)
                 * (1.0 - clamp(enh.weather.y, 0.0, 1.0));
             if (wet_v > 0.01) {
                 drops = vehicle_drops(in.world, in.local, dn, wet_v, camera.post.y, drop_dw, drop_dl);
@@ -201,19 +202,26 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             }
         }
         // A mirror (params.y 0.9) is no display: its picture is the street drawn a moment
-        // ago, dark at night. Brightened like a display by the metering (up to 1.6 in the
-        // dark) it showed a street far brighter than the one through the windscreen.
-        let lift = select(display_dim(enh.exposure.y), min(enh.exposure.y, 1.0), material.params.y < 0.95);
+        // ago, and shows as bright as the street does (`mirror_level`).
         // (no [matl_glow] here: an unlit slot is drawn at its own brightness already, and
         // reading the light map's slot in this branch failed Metal's shader compiler)
-        let c = display_level(t) * lift;
+        var c = vec3<f32>(0.0);
+        if (is_mirror) {
+            // (the material's grey left out, its tint kept)
+            c = mirror_level(t / max(max(material.color.r, max(material.color.g, material.color.b)), 0.01));
+        } else {
+            c = display_level(t) * display_dim(enh.exposure.y);
+        }
         return vec4<f32>(c * aer.a + aer.rgb * pre, alpha);
     }
     let base_normal = safe_normal(in.normal);
     let outside = weather_outside_n(in.world, base_normal, terrain, in.params2.w);
     // where the rain reaches: out in the weather (no roof mask: no texture unit left for one,
-    // see `camera_layout_entries`)
-    let rain_reach = outside;
+    // see `camera_layout_entries`), nor in the rear section's saloon
+    var rain_reach = outside;
+    if (!DRY && WET) {
+        rain_reach *= rear_section_open(in.world, base_normal, in.params2.w);
+    }
     // the normal as the content gives it: never turned towards the viewer (Direct3D does
     // not either, and OMSI's foliage points every leaf's normal up so the whole crown is lit
     // evenly - turned round, the crown went dark above the horizon line)
@@ -612,7 +620,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
         dirt_wet = 0.0;
         let dirt = road_dirt(in.world, n, glass);
-        if (dirt.a > 0.0) {
+        if (dirt.a > 0.0 && (u32(material.params2.w + 0.5) & 128u) == 0u) {
             albedo = mix(albedo, dirt.rgb, dirt.a);
             ambient_albedo = mix(ambient_albedo, dirt.rgb, dirt.a);
             rough = mix(rough, clamp(dirt_rough, 0.2, 1.0), dirt.a);
@@ -815,12 +823,25 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     let fr = f_schlick(f0, nv);
     // inside the player's vehicle the light comes in through the windows and off the
     // cabin's own walls: less of it, and neither as blue nor as directional as the sky's
-    let in_cab = 1.0 - outside;
-    // The cab's light is one even ambient already (cab_e below); the screen-space occlusion
-    // on top of it went black in the hollow under the windscreen - the steering wheel and
-    // the dashboard stood dark beside a brightly lit cash desk. Inside the cab it is taken
-    // at a third of its strength.
-    ao = mix(ao, 1.0 - (1.0 - ao) * 0.35, in_cab);
+    var in_cab = 1.0 - outside;
+    // (`in_cab` takes in the seats and bonnets of every vehicle, the windows are the player's)
+    let cab_p = fn_box_local(in.world);
+    let own_cab = in_cab > 0.5 && camera.inside_c.w > 0.5
+        && all(abs(cab_p) < camera.inside_b.yzw + vec3<f32>(0.3, 0.3, 0.6));
+    // an articulated bus's rear section: a saloon like the front one
+    // (a call of its own below: one call with the box picked here cost a rigid bus 2 ms a frame)
+    var rear_cab = false;
+    if (camera.inside2_c.w > 0.5) {
+        rear_cab = !own_cab && rear_section_open(in.world, n, in.params2.w) < 0.5;
+        if (rear_cab) {
+            in_cab = 1.0;
+        }
+    }
+    // The cab's light is dim already, in the player's by its windows (`window_light`), elsewhere
+    // evenly; the screen-space occlusion in full on top of it went black in the hollow under the
+    // windscreen - the steering wheel and the dashboard stood dark beside a brightly lit cash
+    // desk. Inside the cab it is taken at a part of its strength.
+    ao = mix(ao, 1.0 - (1.0 - ao) * select(0.35, 0.6, own_cab || rear_cab), in_cab);
     let avg_e = enh.fog_color.rgb * (PI / 0.9);
     let cab_e = vec3<f32>(dot(avg_e, vec3<f32>(0.2126, 0.7152, 0.0722))) * vec3<f32>(1.0, 0.98, 0.95);
     // (the sun the clouds scatter: shadowless, a light of the sky's kind)
@@ -828,7 +849,18 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     if (DAYLIGHT && beam < 0.999 && enh.lights.w > 0.0) {
         sky_e = sky_e + sun_scattered(n, enh.sun.rgb * cloud * (1.0 - beam));
     }
-    var e_amb = mix(sky_e, cab_e * CAB_AMBIENT, 0.6 * in_cab) * ao_bounce(ao, ambient_albedo)
+    var in_e = mix(sky_e, cab_e * CAB_AMBIENT, 0.6 * in_cab);
+    if (own_cab) {
+        in_e = cab_e * CAB_BOUNCE + window_light(cab_p, n, camera.inside_a.w, camera.inside_b);
+    }
+    if (rear_cab) {
+        let d = in.world - camera.inside2_a.xyz;
+        let sh = camera.inside2_a.w;
+        let ch = camera.inside2_b.x;
+        let p = vec3<f32>(d.x * ch - d.y * sh, d.x * sh + d.y * ch, d.z) - camera.inside2_c.xyz;
+        in_e = cab_e * CAB_BOUNCE + window_light(p, n, sh, camera.inside2_b);
+    }
+    var e_amb = in_e * ao_bounce(ao, ambient_albedo)
         + flash_irradiance(n) * ao * (1.0 - 0.7 * in_cab);
     // Experimental (`rt_gi`, camera.clouds.w 3): the traced global illumination in place of
     // the guesses above. The sky lights the point as far as its rays saw it (within 40 m, not
@@ -1017,7 +1049,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // night adaptation - a texture lit that way by [matl_allcolor] glared at several times
     // white at night (#1228, #1236). (The night maps of lit windows keep their light.)
     // (not a pane's: glass gives off no light of its own, see `sf_lit`)
-    var emit = select(tex.rgb * material.emissive.rgb * clamp(enh.exposure.z * 2.0, 0.8, 1.0), vec3<f32>(0.0), glass);
+    let painted = select(1.0, smoothstep(0.6, 0.95, alpha), glass);
+    var emit = tex.rgb * material.emissive.rgb * (clamp(enh.exposure.z * 2.0, 0.8, 1.0) * painted);
     // (the tile light map on the splines and [LightMapMapping] objects is the vanilla
     // path's: here the map's lamps light them, tinted from that map, as they light every
     // other surface - added on top it lit the roads twice, with a hard edge where a road
@@ -1063,10 +1096,9 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // lamps' glints, the sky, the street) and in the little its tint takes from the daylight
     // through it. Lit as a grey Lambertian layer, every lamp and the cab's own lamps laid a
     // milky veil over the windows at night, over everything seen through them.
+    // (paint and stickers on it, near opaque, are lit as the body is: black at night, #4882)
     var sf_lit = sf;
-    if (glass) {
-        sf_lit.albedo = vec3<f32>(0.0);
-    }
+    sf_lit.albedo = sf.albedo * painted;
     if ((terrain || material.params2.z > 0.0) && !is_water) {
         sf_lit.f0 = sf_lit.f0 * camera.lod.z;
     }
@@ -1102,11 +1134,14 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // Displays still need the cabin visibility even if their lamp code is zero.
     let display_lightmap = material.params2.x > 0.5 && !terrain && material.emissive.w < -0.5 && material.emissive.w >= -1.5;
     var cabin_light = vec3<f32>(0.0);
-    if (!glass) {
-        if (in_cab > 0.5 && camera.lamp_atlas.w > 0.5 && (in.params2.z > 0.0 || display_lightmap)) {
+    // (the snow on a pane lies outside: lit as a wall of the cabin it hid the road, #4965)
+    let lamp_code = select(in.params2.z, 0.0, !PANE && is_snow_pane());
+    if (painted > 0.0) {
+        // (not on the walls of a rear section: there it cost 16 % of the frames at night)
+        if (outside < 0.5 && camera.lamp_atlas.w > 0.5 && (lamp_code > 0.0 || display_lightmap)) {
             cabin_vis = cabin_visibility(in.world, n);
         }
-        cabin_light = interior_lamps_area(in.world, n, in.params2.z) * cabin_vis;
+        cabin_light = interior_lamps_area(in.world, n, lamp_code) * cabin_vis;
     }
     let cabin = sf_lit.albedo * cabin_light * mix(1.0, ao, 0.85);
     var rgb = (lit + lamps) * pre + cabin;
