@@ -662,6 +662,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **No more white passengers after an update**: with *High quality* character models, a new set of
+  characters was put in place while the game was still drawing the old one, and people who are not in
+  the new set, such as pilots, turned white. It now waits for the next start of the game.
 - **Test track: a pole in the bus stop, a level crossing you can feel**: the street sign that stood in
   the lay-by of the first stops, beside the training yard, is now on the grass before it, and the two
   level crossings have raised slabs and rails, so the bus shakes when it drives over them.
