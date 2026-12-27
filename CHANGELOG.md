@@ -669,6 +669,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Signing in to Steam on a phone works with that phone alone**: the button that opened the Steam app
+  did nothing there, because the Steam app does not take the link of a QR code as a scanned one. You
+  now type your Steam account name and password, then approve in the Steam app or type the Steam Guard
+  code. The password goes to Steam only and is not kept. The QR code stays for whoever has a second
+  phone, and a sign-in is no longer lost while you are in the Steam app.
 - **The navigator goes by every stop of the trip**: on maps with an old track file left beside a trip,
   such as Saint-Servan's runs between the depot and Thiers, the blue line followed that file and passed
   by a stop. It now takes the way from stop to stop, as the buses of the timetable and the launcher's
