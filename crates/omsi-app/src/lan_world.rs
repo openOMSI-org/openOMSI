@@ -1374,6 +1374,7 @@ impl Mirror {
                             blinker: c.blinker as i32,
                             brake: c.brake,
                             lights: c.lights,
+                            high_beam: false,
                             at_station: c.at_station as i32,
                             at_station_side: sides.get(i).copied().unwrap_or(0.0),
                             priority_warning: false,

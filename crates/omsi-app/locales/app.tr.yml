@@ -3783,6 +3783,8 @@
 "AI cars overtake a slow bus": "Yapay zekâ araçları yavaş otobüsü sollar"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Her yönde tek şeritli yolda, yavaş bir otobüsün arkasındaki araç, karşı taraf yeterince uzun süre boşsa onu sollar. Kapalı: otobüs durana kadar bekler"
 "AI bus drivers greet you": "Yapay zekâ otobüs şoförleri sizi selamlar"
+"AI bus drivers flash their headlights": "Yapay zekâ otobüs şoförleri selektör yapar"
+"Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does": "Tarifeli otobüslerin şoförleri karşılaşınca size ve birbirlerine selektör yapar; hepsi yapmaz"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Karşıdan gelen tarifeli otobüslerin şoförleri karşılaştığınızda el kaldırır; her şoför bunu yapmaz"
 "Quiet and busy days": "Sakin ve yoğun günler"
 "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "Hafta sonları ve tatiller daha sakindir, cuma günleri öğleden sonraki yoğunluk daha erken başlar. Oyun her başladığında gün daha sakin ya da daha yoğun olur; yağmur veya karda araba azalır, duraklardaki insan artar. Trafik seçtiğiniz yoğunluğu asla aşmaz. Kapalı: OMSI 2'deki gibi"

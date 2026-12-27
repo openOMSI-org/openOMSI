@@ -126,18 +126,18 @@ fn passenger_hailing_requests_is_off_at_first_and_survives_both_settings_writers
 }
 
 #[test]
-fn pax_ask_early_is_off_at_first_and_survives_both_settings_writers() {
-    assert!(!Settings::from_text("version=1\n").pax_ask_early);
+fn ai_greet_flash_is_off_at_first_and_survives_both_settings_writers() {
+    assert!(!Settings::from_text("version=1\n").ai_greet_flash);
     for on in [true, false] {
         let settings = Settings {
-            pax_ask_early: on,
+            ai_greet_flash: on,
             ..Default::default()
         };
         let native = settings.to_text();
         let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), false);
-        assert_eq!(launcher["pax_ask_early"], on);
+        assert_eq!(launcher["ai_greet_flash"], on);
         let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
-        assert_eq!(Settings::from_text(&text).pax_ask_early, on);
+        assert_eq!(Settings::from_text(&text).ai_greet_flash, on);
     }
 }
 
@@ -226,5 +226,21 @@ fn pax_ride_back_is_off_at_first_and_survives_both_settings_writers() {
             let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
             assert_eq!(Settings::from_text(&text).pax_ride_back, on);
         }
+    }
+}
+
+#[test]
+fn pax_ask_early_is_off_at_first_and_survives_both_settings_writers() {
+    assert!(!Settings::from_text("version=1\n").pax_ask_early);
+    for on in [true, false] {
+        let settings = Settings {
+            pax_ask_early: on,
+            ..Default::default()
+        };
+        let native = settings.to_text();
+        let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), false);
+        assert_eq!(launcher["pax_ask_early"], on);
+        let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+        assert_eq!(Settings::from_text(&text).pax_ask_early, on);
     }
 }

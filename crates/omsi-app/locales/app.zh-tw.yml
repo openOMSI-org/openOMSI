@@ -4923,6 +4923,8 @@
 "AI cars overtake a slow bus": "AI 車輛超越慢速公車"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "在每個方向只有一條車道的道路上，跟在慢速公車後面的車輛會在對向空閒時間足夠長時超車。關閉：等到公車停下"
 "AI bus drivers greet you": "AI 公車司機會向你打招呼"
+"AI bus drivers flash their headlights": "AI 公車司機閃燈致意"
+"Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does": "時刻表公車的司機會車時會向您以及彼此閃遠光燈；並非每位司機都會"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "對向駛來的班表公車司機與你會車時會舉手致意；並非每位司機都會這樣做"
 "Quiet and busy days": "清閒的日子和繁忙的日子"
 "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "週末和假日車流較少，週五下午的尖峰時段來得更早。每次啟動遊戲都會抽到較清閒或較繁忙的一天，下雨或下雪時車輛較少、站牌的人較多。交通量絕不會超過你選擇的密度。關閉：與 OMSI 2 相同"

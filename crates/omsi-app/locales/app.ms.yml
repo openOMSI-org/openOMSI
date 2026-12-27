@@ -3480,6 +3480,8 @@
 "AI cars overtake a slow bus": "Kereta AI memotong bas yang perlahan"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "Di jalan dengan satu lorong setiap arah, kereta di belakang bas yang perlahan memotongnya apabila sebelah bertentangan kosong cukup lama. Mati: kereta menunggu sehingga bas berhenti"
 "AI bus drivers greet you": "Pemandu bas AI menyapa anda"
+"AI bus drivers flash their headlights": "Pemandu bas AI mengelipkan lampu"
+"Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does": "Pemandu bas berjadual mengelipkan lampu tinggi kepada anda dan sesama mereka apabila berselisih; bukan semua melakukannya"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Pemandu bas berjadual dari arah bertentangan mengangkat tangan apabila berselisih dengan anda; tidak semua pemandu berbuat demikian"
 "Quiet and busy days": "Hari lengang dan hari sibuk"
 "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "Hujung minggu dan cuti umum lebih lengang, dan pada hari Jumaat waktu sibuk petang tiba lebih awal. Setiap kali permainan dimulakan, harinya lebih lengang atau lebih sibuk, dan hujan atau salji membawa kurang kereta dan lebih ramai orang di hentian. Trafik tidak pernah melebihi kepadatan yang anda pilih. Mati: seperti dalam OMSI 2"
