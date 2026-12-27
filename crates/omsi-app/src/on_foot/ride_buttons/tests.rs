@@ -102,6 +102,21 @@ fn a_held_button_comes_up_when_the_player_leaves_the_bus() {
     assert_eq!(pressed(&app), Some(0.0), "back at the wheel");
 }
 
+/// The bus drives north and is drawn 20 cm behind where the simulation has it, the rider's eye
+/// with it: the ray through a button on the screen meets it in the simulation too.
+#[test]
+fn the_ray_goes_to_the_bus_where_the_simulation_has_it() {
+    let (bus, drawn_bus) = (DVec3::new(0.0, 100.0, 0.0), DVec3::new(0.0, 99.8, 0.0));
+    let (head, button) = (DVec3::new(0.0, -2.0, 1.6), DVec3::new(0.3, -1.0, 1.2));
+    let look = (button - head).as_vec3().normalize();
+    let ray = (drawn_bus + head, look, 0.01);
+    let (o, d, spread) = in_the_simulation(ray, drawn_bus + head, bus + head);
+    let past = |o: DVec3| (bus + button - o).as_vec3().cross(d).length();
+    assert!(past(ray.0) > 0.05, "as drawn, it runs past the button");
+    assert!(past(o) < 1e-4, "{}", past(o));
+    assert_eq!((d, spread), (look, 0.01));
+}
+
 /// A ray that meets the front part and the rear one: whichever has a stop button, and of two
 /// the nearer.
 #[test]

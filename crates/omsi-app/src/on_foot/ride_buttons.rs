@@ -58,6 +58,13 @@ fn button_in(v: &omsi_sim::VehicleInstance, ray: (DVec3, Vec3, f32)) -> Option<B
     nearer(front, rear)
 }
 
+/// The ray as it would run had the bus been drawn where the simulation has it. The picture shows
+/// the traffic a little behind its last step, and the rider's eye with it: at 20 km/h the bus is
+/// drawn some 20 cm back, several times the size of a button.
+fn in_the_simulation(ray: (DVec3, Vec3, f32), drawn_eye: DVec3, eye: DVec3) -> (DVec3, Vec3, f32) {
+    (ray.0 + (eye - drawn_eye), ray.1, ray.2)
+}
+
 fn nearer<T>(a: Option<(f32, T)>, b: Option<(f32, T)>) -> Option<T> {
     let both = a.into_iter().chain(b);
     both.min_by(|x, y| x.0.total_cmp(&y.0)).map(|x| x.1)
@@ -73,7 +80,11 @@ impl App {
     /// The stop button under the cursor in the AI bus the player rides in.
     pub(crate) fn ride_button_at_cursor(&self) -> Option<HeldButton> {
         let id = self.ridden_bus()?;
-        let ray = self.cursor_ray_now()?;
+        let mut ray = self.cursor_ray_now()?;
+        let eye = self.session.on_foot.as_ref()?.eye_aboard();
+        if let Some((cam, eye)) = self.camera.as_ref().zip(eye) {
+            ray = in_the_simulation(ray, cam.position, eye);
+        }
         let cars = &self.session.traffic.as_ref()?.cars;
         let v = &cars.iter().find(|c| c.id == id && !c.gone)?.vehicle;
         let (part, event) = button_in(v, ray)?;
