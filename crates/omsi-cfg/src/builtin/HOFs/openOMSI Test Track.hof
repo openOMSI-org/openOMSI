@@ -88,6 +88,32 @@ Training Centre
 
 ................
 
+[addterminus]
+5
+Belvedere
+BELVEDERE
+
+   BELVEDERE
+   BELVEDERE
+
+Belvedere
+
+
+................
+
+[addterminus]
+6
+Eastgate
+EASTGATE
+
+    EASTGATE
+    EASTGATE
+
+Eastgate
+
+
+................
+
 [addterminus_allexit]
 90
 openOMSI
@@ -323,6 +349,22 @@ GLASS QUARTER
 Glass Quarter
 
 Glass Quarter
+................
+
+[addbusstop]
+Eastgate
+EASTGATE
+Eastgate
+
+Eastgate
+................
+
+[addbusstop]
+Belvedere
+BELVEDERE
+Belvedere
+
+Belvedere
 ................
 
 [infosystem_trip]
@@ -681,3 +723,25 @@ ARRIVALS-TRAINING CENTRE
 2
 Arrivals
 Training Centre
+
+[infosystem_trip]
+13001
+EASTGATE-BELVEDERE
+5
+130
+
+[infosystem_busstop_list]
+2
+Eastgate
+Belvedere
+
+[infosystem_trip]
+13002
+BELVEDERE-EASTGATE
+6
+130
+
+[infosystem_busstop_list]
+2
+Belvedere
+Eastgate

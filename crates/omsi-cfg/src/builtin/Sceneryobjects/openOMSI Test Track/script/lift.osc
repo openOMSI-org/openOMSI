@@ -1,0 +1,23 @@
+{init}
+	0 (S.L.lift_t)
+	0 (S.L.lift_leaf)
+	0 (S.L.lift_boat)
+	1 (S.L.lift_way)
+{end}
+{frame}
+	(L.L.TrafficLightPhase) 0 = 
+	{if}
+		(L.L.lift_t) (L.S.Timegap) + (S.L.lift_t)
+	{else}
+		(L.L.lift_t) 40 >
+		{if}
+			(L.L.lift_way) -1 * (S.L.lift_way)
+		{endif}
+		0 (S.L.lift_t)
+	{endif}
+	(L.L.lift_t) 13 - 16 / 0 max 1 min s0
+	(L.L.lift_t) 58 - 16 / 0 max 1 min s1
+	l0 l0 * 3 2 l0 * - * l1 l1 * 3 2 l1 * - * - (S.L.lift_leaf)
+	(L.L.lift_t) 22 - 42 / 0 max 1 min s2
+	l2 l2 * 3 2 l2 * - * 2 * 1 - (L.L.lift_way) * (S.L.lift_boat)
+{end}

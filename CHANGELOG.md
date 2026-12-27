@@ -13,6 +13,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   Two start points put you there, *Bus depot* and *Bus depot, long buses*.
 - **More road works on the test track**: a chicane between cones on the long straight, narrowed lanes
   with two steel-plate bumps on the east road, and a street with one lane left and temporary lights.
+- **A mountain road on the test track**: east of the city a river now runs along a range of wooded
+  mountains. The road crosses it on a lift bridge that opens for a ferry, goes through a tunnel and
+  climbs five hairpin legs at 8.5 % to a lookout with a view of the whole city. Line 130 runs there.
+- **Eastgate bus station on the test track**: twelve slanting bays under a wooden roof with solar
+  panels, a hall and boards that show the time and the next departures.
 - **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,
   punctuality, accidents and driving score on your stream, with alerts for crashes, hard braking and
   the end of a trip. *Options → Interface → Stream overlay → Set up my overlay* opens a page with a

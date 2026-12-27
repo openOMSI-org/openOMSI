@@ -1,0 +1,44 @@
+[version]
+14
+
+[terrain]
+
+[water]
+
+[variable_terrain]
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_1.sco
+9470
+30
+270
+0
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_21.sco
+9490
+135
+285
+0
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_256.sco
+9725
+270
+240
+0
+0
+0
+0
+0

@@ -1,0 +1,29 @@
+----------------------
+Time Table Trip File
+----------------------
+
+Created with openMapper 0.3.15
+
+[trip]
+
+Belvedere
+130
+
+.........................
+        Stations
+.........................
+
+[station_typ2]
+10160
+
+[station_typ2]
+10161
+
+
+.........................
+        Profiles
+.........................
+
+[profile]
+standard
+5.000
