@@ -2212,6 +2212,8 @@
 "Cash and card": "В брой и с карта"
 "Card only": "Само с карта"
 "What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due": "С какво се плаща билетът. При плащане с карта пътникът я слага на касата: щракнете я като монетите, ресто не се дължи"
+"Its own buses": "Собствени автобуси"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Курсовете на тази линия вземат тези автобуси в този ред, с техния инвентарен номер, регистрация и боя. Останалите получават други автобуси от същите типове. Номерата и боите се задават при автобусите на гаража. Всеки ден те поемат първите курсове за деня."
 "The change can run out": "Рестото може да свърши"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Водачът започва с каса с монети и дребни банкноти: платеното влиза, рестото излиза. Зарежда се от менюто на играта при превозното средство, докато стои"
 "Refill the till": "Зареди касата"

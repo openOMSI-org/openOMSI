@@ -5157,6 +5157,8 @@
 "Cash and card": "ნაღდი და ბარათი"
 "Card only": "მხოლოდ ბარათი"
 "What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due": "რით იხდიან მგზავრობას. ბარათით გადახდისას მგზავრი ბარათს სალაროზე დებს: დააწკაპუნეთ მონეტებივით, ხურდა არ არის საჭირო"
+"Its own buses": "საკუთარი ავტობუსები"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "ამ ხაზის გასვლები ამ ავტობუსებს ამ თანმიმდევრობით იღებს, თავისი ნომრით, სანომრე ნიშნითა და შეღებვით. დანარჩენ გასვლებს იმავე ტიპის სხვა ავტობუსები ერგება. ნომრები და შეღებვა დეპოს ავტობუსებში ყენდება. ყოველდღე ისინი იმ დღის პირველ გასვლებზე გადიან."
 "The change can run out": "ხურდა შეიძლება გათავდეს"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "მძღოლი იწყებს მონეტებისა და წვრილი კუპიურების სალაროთი: გადახდილი შედის, ხურდა გამოდის. შეავსეთ თამაშის მენიუში, ტრანსპორტის გვერდზე, გაჩერებისას"
 "Refill the till": "სალაროს შევსება"

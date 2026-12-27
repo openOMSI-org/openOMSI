@@ -4109,6 +4109,8 @@
 "Cash and card": "Готівка й картка"
 "Card only": "Лише картка"
 "What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due": "Чим сплачують проїзд. При оплаті карткою пасажир кладе її на касу: натисніть на неї, як на монети; решта не потрібна"
+"Its own buses": "Власні автобуси"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Випуски цієї лінії беруть ці автобуси в цьому порядку, з їхнім бортовим номером, номерним знаком і фарбуванням. Решта випусків отримує інші автобуси тих самих типів. Номери та фарбування задаються в автобусах парку. Щодня вони йдуть на перші випуски цього дня."
 "The change can run out": "Решта може закінчитися"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Водій починає з касою монет і дрібних купюр: оплата йде в неї, решта видається з неї. Поповнити її можна в меню гри на сторінці транспорту, стоячи на місці"
 "Refill the till": "Поповнити касу"

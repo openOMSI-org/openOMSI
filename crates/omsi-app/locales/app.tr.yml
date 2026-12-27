@@ -4024,6 +4024,8 @@
 "Cash and card": "Nakit ve kart"
 "Card only": "Yalnızca kart"
 "What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due": "Ücretin neyle ödendiği. Kartta yolcu kartı kasaya koyar: madeni paralar gibi tıklayın, para üstü verilmez"
+"Its own buses": "Kendi otobüsleri"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Bu hattın seferleri bu otobüsleri bu sırayla, filo numarası, plakası ve boyasıyla alır. Diğer seferlere aynı türden başka otobüsler verilir. Numaralar ve boyalar garajın otobüslerinde ayarlanır. Her gün o günün ilk seferlerine çıkarlar."
 "The change can run out": "Bozuk para bitebilir"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Şoför bozuk para ve küçük banknotlu bir kasayla başlar: ödemeler girer, para üstü çıkar. Dururken oyun menüsünde Araç sayfasından doldurun"
 "Refill the till": "Kasayı doldur"

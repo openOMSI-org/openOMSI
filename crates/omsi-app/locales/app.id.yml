@@ -3721,6 +3721,8 @@
 "Cash and card": "Tunai dan kartu"
 "Card only": "Hanya kartu"
 "What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due": "Cara membayar ongkos. Dengan kartu, penumpang meletakkan kartu di meja kas: klik seperti koin, tanpa kembalian"
+"Its own buses": "Bus sendiri"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Tur jalur ini memakai bus-bus ini sesuai urutan, dengan nomor armada, pelat, dan catnya. Tur lainnya mendapat bus lain dari tipe yang sama. Nomor dan cat diatur pada bus depo. Setiap hari bus-bus ini menjalankan tur pertama hari itu."
 "The change can run out": "Uang kembalian bisa habis"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Pengemudi mulai dengan laci berisi koin dan uang kertas kecil: pembayaran masuk, kembalian keluar. Isi ulang di menu game bagian Kendaraan saat berhenti"
 "Refill the till": "Isi ulang laci kas"
