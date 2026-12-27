@@ -2673,6 +2673,10 @@ impl LanSession {
 
     /// Why nobody may have answered, for the player.
     fn no_answer(&self, after: Duration) -> String {
+        // (a short code names no address: there is none to tell, and no port to open)
+        if self.session_required && self.candidates.iter().all(|a| a.ip().is_loopback()) {
+            return format!("the host did not answer within {} seconds", after.as_secs());
+        }
         let tried: Vec<String> = self.candidates.iter().map(|a| a.to_string()).collect();
         let mut ports: Vec<_> = self.candidates.iter().map(|a| a.port()).collect();
         if ports.is_empty() {
