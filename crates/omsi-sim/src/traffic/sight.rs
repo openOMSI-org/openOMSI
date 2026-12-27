@@ -1,6 +1,6 @@
 //! How fast a driver may go for what they can see.
 
-use super::AiState;
+use super::{AiState, Lane};
 
 /// Visibility (m) from which it holds no driver back: none drives so fast that they could not
 /// stop within it, a lorry in the snow included.
@@ -26,5 +26,10 @@ impl AiState {
         (v * self.caution)
             .min(stopping_speed(self.sight, self.reaction, brake))
             .max(3.0 / 3.6)
+    }
+
+    /// The speed (m/s) this driver goes on `lane` in the weather there is.
+    pub fn lane_speed(&self, lane: &Lane) -> f32 {
+        self.weather_speed((lane.speed_limit_kmh * self.desire).min(self.max_speed_kmh) / 3.6)
     }
 }
