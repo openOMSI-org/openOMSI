@@ -26,7 +26,9 @@ impl TrafficSim {
             } else if (circle || blocked) && !c.light_hold {
                 c.jam_time += dt;
             }
-            if blocked && c.jam_time >= HEAD_GIVES_UP {
+            let stood = c.stopped.max(c.progress.1);
+            let bus_gave_up = c.is_bus() && c.gone && stood > GIVE_UP_STOOD_BUS;
+            if bus_gave_up || blocked && c.jam_time >= HEAD_GIVES_UP {
                 heads.push(i);
             }
         }
@@ -36,8 +38,13 @@ impl TrafficSim {
                 c.stopped > 5.0
                     && (c.lead_car == Some(id) || c.holds.contains(&(id, deadlock::Hold::Body)))
             });
-            if held_up && self.may_give_up(i) {
+            if !held_up {
+                continue;
+            }
+            if self.may_give_up(i) {
                 self.leaves_the_jam(i);
+            } else if self.cars[i].is_bus() && self.cars[i].gone {
+                self.cars[i].jam_head = true;
             }
         }
     }
@@ -48,7 +55,9 @@ impl TrafficSim {
         for &k in part {
             self.cars[k].in_circle = true;
         }
-        if part.iter().any(|&k| self.cars[k].jam_head) {
+        // (one a player has come up to cannot leave: another one goes in its place)
+        let leaves = |c: &AiCar| c.jam_head && !self.is_beside(c.vehicle.position);
+        if part.iter().any(|&k| leaves(&self.cars[k])) {
             return;
         }
         let members: Vec<(usize, f32, u64)> = (part.iter())
@@ -56,6 +65,9 @@ impl TrafficSim {
             .map(|&k| (k, self.cars[k].stopped, self.cars[k].id))
             .collect();
         if let Some(k) = deadlock::longest_waiter(&members) {
+            for &other in part {
+                self.cars[other].jam_head = false;
+            }
             self.leaves_the_jam(k);
         }
     }

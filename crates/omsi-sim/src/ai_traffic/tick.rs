@@ -1487,8 +1487,6 @@ impl TrafficSim {
             && gives_up(stood, bus, car.trip_done(), in_line, car.light_hold)
         {
             car.gone = true;
-            // (a bus gives up only at the head of its queue)
-            car.jam_head = bus;
             if let Some(s) = self.stats.as_mut() {
                 s.window.gave_up += 1;
             }
