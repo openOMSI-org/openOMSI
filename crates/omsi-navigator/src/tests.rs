@@ -262,11 +262,15 @@ fn a_way_back_keeps_the_stops_after_a_missed_one() {
 
 #[test]
 fn a_way_back_goes_past_a_stop_that_cannot_be_reached() {
-    // (the stop is by the corner of lanes 2 and 3: lane 3 is no way on past it)
-    assert_eq!(
-        way_after_a_missed_stop(&[5], &[(3.0, -300.0), (303.0, 390.0)]),
-        [6, 5, 4]
-    );
+    // (the first is by the corner of lanes 2 and 3: lane 3 is no way on past it)
+    for cut_off in [&[(303.0, 390.0)][..], &[(303.0, 250.0), (150.0, 403.0)]] {
+        let stops = [&[(3.0, -300.0)], cut_off].concat();
+        assert_eq!(
+            way_after_a_missed_stop(&[5], &stops),
+            [6, 5, 4],
+            "{stops:?}"
+        );
+    }
 }
 
 /// The bus went along a road beside the route. A short cut back leads onto the route

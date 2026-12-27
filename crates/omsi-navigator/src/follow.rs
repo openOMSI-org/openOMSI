@@ -216,11 +216,14 @@ impl Navigator {
         })
             .or_else(|| {
                 let (i, k) = keep?;
-                let hi = next_on_route(net, &r.lanes, k + 1, &f.stops, i + 1)
-                    .map_or(k + 120, |n| n.1 + 1)
-                    .min(r.lanes.len());
-                (k + 1 < hi).then_some(())?;
-                way_back(net, f.bus, f.heading, &r.lanes[k + 1..hi], max).map(|(p, j)| (p, k + 1 + j))
+                let far = (k + 120).min(r.lanes.len());
+                let next = next_on_route(net, &r.lanes, k + 1, &f.stops, i + 1)
+                    .map_or(far, |n| n.1 + 1);
+                // (a skipped stop is better than no way at all)
+                [next, far].into_iter().filter(|&hi| k + 1 < hi).find_map(|hi| {
+                    way_back(net, f.bus, f.heading, &r.lanes[k + 1..hi], max)
+                        .map(|(p, j)| (p, k + 1 + j))
+                })
             });
         if let Some((path, join)) = way {
             let rest = r.lanes[join.min(r.lanes.len())..].to_vec();
