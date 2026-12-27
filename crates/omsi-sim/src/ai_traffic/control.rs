@@ -295,7 +295,7 @@ impl TrafficSim {
                     .vehicle
                     .ty
                     .def
-                    .bounding_box
+                    .crash_box()
                     .unwrap_or([2.0, 4.5, 1.6, 0.0, 0.0, 0.8]);
                 // Moving, and with a mass of its own: a car that runs into the bus is no
                 // bulldozer. Use the model heading so reversed vehicles and buses agree
@@ -308,7 +308,7 @@ impl TrafficSim {
                 let (mass, id) = (c.vehicle.physics.mass_kg, c.id);
                 let rear = c.vehicle.trailers.iter().filter_map(move |t| {
                     t.ty.def
-                        .bounding_box
+                        .crash_box()
                         .map(|bb| impact_zones(bb, t.position, t.body_heading(), v, mass, id))
                 });
                 std::iter::once(impact_zones(

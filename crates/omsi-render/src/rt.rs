@@ -201,7 +201,7 @@ pub(super) struct RayTracer {
     trace_groups: Option<(RtBindKey, [wgpu::BindGroup; 2])>,
     refl_groups: Option<(
         (RtBindKey, Option<wgpu::Buffer>, Option<wgpu::Buffer>),
-        [wgpu::BindGroup; 2],
+        [[wgpu::BindGroup; 2]; 2],
     )>,
     /// Dummy storage buffer for `gi_lights`/`gi_grid` when the scene has no lamp buffers.
     no_lamps: wgpu::Buffer,
@@ -244,7 +244,7 @@ pub(super) struct RayTracer {
     atrous: wgpu::ComputePipeline,
     steps: wgpu::Buffer,
     step_stride: u64,
-    denoise_groups: Option<(RtBindKey, [wgpu::BindGroup; 6])>,
+    denoise_groups: Option<(RtBindKey, [[wgpu::BindGroup; 4]; 2])>,
     /// True when this frame's prepass wrote motion vectors matching the RT targets.
     motion_on: bool,
     /// Whether this frame's rays start from `Targets::whole_depth`.
@@ -263,8 +263,8 @@ pub(super) struct RayTracer {
 struct ReflTargets {
     /// This frame's rays: rgb what each brings back, a how far it went.
     raw: wgpu::TextureView,
-    /// The surface each left: its distance, roughness, normal (rt_reflect.wgsl `t_meta_out`).
-    meta: wgpu::TextureView,
+    /// Surface distance, roughness, normal (`t_meta_out`), ping-ponged by frame parity.
+    meta: [wgpu::TextureView; 2],
     /// The history (rgb, frames in it) and its moments (the luminance's two, the view depth it
     /// was taken at, the variance), this frame's and last frame's by turns.
     hist: [wgpu::TextureView; 2],

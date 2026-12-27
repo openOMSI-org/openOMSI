@@ -110,6 +110,10 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             let view = cx.view.camera.as_ref().map(|c| c.forward().as_dvec3());
             t.populate_seen(w, center, view);
             view_sync::apply_traffic(t, &mut cx.gfx.gfx.sim_view.traffic, w, r, scene);
+            // (a timetable's own look, `Schedule::fleet`, does it otherwise)
+            if cx.traffic.schedule.is_none() {
+                crate::schedule::trim_fleet(w, t, r, scene, Default::default());
+            }
             cx.perf.profile.add(
                 crate::profile_keys::ProfKey::TrafficPopulate,
                 __t5.elapsed().as_secs_f64(),
@@ -272,6 +276,11 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
                 t.ridden,
                 cx.common.settings.vol_ai,
             );
+        } else if view_due {
+            // (no sound device: nobody takes them)
+            for c in &mut t.cars {
+                c.vehicle.drop_fired_sounds();
+            }
         }
         cx.perf.profile.add(
             crate::profile_keys::ProfKey::TrafficAudio,

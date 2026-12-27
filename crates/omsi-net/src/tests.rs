@@ -1732,7 +1732,9 @@ fn a_player_on_foot_without_a_bus_goes_as_smoothly_as_a_bus() {
 mod car_vars;
 mod connections;
 
+mod interest;
 mod lifecycle;
+mod relay;
 mod traffic;
 mod voice;
 
