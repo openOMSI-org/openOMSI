@@ -610,6 +610,8 @@
 "Departs": "Polazi"
 "Expected": "Očekivano"
 "Number plate": "Broj pločica"
+"Bus badge instead of the arrow": "Oznaka autobusa umesto strelice"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Na mini-mapi i mapi grada vaš autobus je oznaka sa registracijom, ili linijom ako je nema, a ostali igrači sa svojim imenima"
 "LED glow": "LED sjaj"
 "LED mip strength": "LED mip jačina"
 "Depot file": "Depo fajl"

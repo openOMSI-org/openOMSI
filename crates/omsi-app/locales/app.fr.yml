@@ -610,6 +610,8 @@
 "Departs": "Départ"
 "Expected": "Estimé"
 "Number plate": "Plaque d'immatriculation"
+"Bus badge instead of the arrow": "Étiquette du bus au lieu de la flèche"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Sur la mini-carte et le plan de la ville, votre bus est une étiquette avec sa plaque, ou sa ligne s'il n'en a pas, et les autres joueurs avec leur nom"
 "LED glow": "Lueur des LED"
 "LED mip strength": "Force des mipmaps LED"
 "Depot file": "Fichier girouette"

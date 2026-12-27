@@ -611,6 +611,8 @@
 "Departs": "Sai"
 "Expected": "Previsto"
 "Number plate": "Matrícula"
+"Bus badge instead of the arrow": "Etiqueta do ônibus em vez da seta"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "No minimapa e no mapa da cidade seu ônibus é uma etiqueta com a placa, ou a linha se não tiver, e os outros jogadores com seus nomes"
 "LED glow": "Brilho dos LED"
 "LED mip strength": "Força dos mipmaps LED"
 "Depot file": "Arquivo da garagem"

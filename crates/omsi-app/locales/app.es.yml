@@ -610,6 +610,8 @@
 "Departs": "Sale"
 "Expected": "Previsto"
 "Number plate": "Matrícula"
+"Bus badge instead of the arrow": "Etiqueta del autobús en lugar de la flecha"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "En el minimapa y en el mapa de la ciudad tu autobús es una etiqueta con su matrícula, o su línea si no tiene, y los demás jugadores con sus nombres"
 "LED glow": "Brillo de los LED"
 "LED mip strength": "Fuerza de mipmaps LED"
 "Depot file": "Archivo de cocheras"

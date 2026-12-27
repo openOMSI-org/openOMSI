@@ -570,6 +570,8 @@
 "Departs": "Parte"
 "Expected": "Previsto"
 "Number plate": "Targa"
+"Bus badge instead of the arrow": "Etichetta dell'autobus al posto della freccia"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "Sulla minimappa e sulla mappa della città il tuo autobus è un'etichetta con la targa, o con la linea se non ne ha, e gli altri giocatori con il loro nome"
 "LED glow": "Bagliore dei LED"
 "LED mip strength": "Forza dei mipmap LED"
 "Depot file": "File deposito"

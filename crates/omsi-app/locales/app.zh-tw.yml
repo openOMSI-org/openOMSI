@@ -610,6 +610,8 @@
 "Departs": "發車"
 "Expected": "預計"
 "Number plate": "車牌號碼"
+"Bus badge instead of the arrow": "以巴士標籤取代箭頭"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names": "在小地圖和城市地圖上，你的巴士顯示為帶車牌的標籤，沒有車牌時顯示路線，其他玩家則顯示名字"
 "LED glow": "LED 發光效果"
 "LED mip strength": "LED mipmap 強度"
 "Depot file": "車廠檔案"

@@ -13,7 +13,7 @@ impl Navigator {
         labels: bool,
         pal: &style::Palette,
     ) {
-        let mut used = Vec::new();
+        let mut used: Vec<Rect> = self.own_tag.into_iter().collect();
         if labels {
             self.city.entry_hits.clear();
         }
