@@ -304,7 +304,9 @@ impl ObjectType {
     pub fn crash_box(&self) -> Option<[f32; 6]> {
         *self.crash_box.get_or_init(|| {
             use omsi_sim::vehicle::crash_box::{body_reach, object_reach};
-            let bb = self.sco.bounding_box?;
+            // (the declared size decides: a fence of one plane is cut to a few centimetres)
+            let bb = (self.sco.bounding_box)
+                .filter(|b| b[..2].iter().all(|size| *size > 0.05 && *size < 400.0))?;
             let whole = !self.model.lods.is_empty()
                 && self.meshes.len() == self.model.lod_meshes(0).len()
                 && (self.model.lod_meshes(0).iter()).all(|m| m.animations.is_empty());
