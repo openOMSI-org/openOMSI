@@ -1,6 +1,7 @@
 //! AI vehicles that run into each other: both are knocked off their routes, as the player's bus
 //! knocks a car off its (`accident`), and what one of them slides into is hit in its turn. A
-//! crash the player had no part in is seen to by itself after a while.
+//! crash the player had no part in clears up by itself: the cars drive on and leave the map once
+//! nobody sees them.
 
 use super::control::CAR_BOX;
 use super::*;
@@ -14,14 +15,18 @@ const BUMP: f64 = 0.5;
 const DEEP: f64 = 0.05;
 /// m/s two bodies left in each other are moved apart at.
 const PART: f64 = 2.0;
-/// s the wrecks stand before somebody calls the police.
-const STANDS: f32 = 25.0;
+/// s the wrecks stand, s more at least once another car has run into them, and s at the most:
+/// the street behind them must not stay shut.
+const STANDS: f32 = 20.0;
+const STANDS_MORE: f32 = 8.0;
+const STANDS_MAX: f32 = 40.0;
 
 /// A crash among the traffic alone.
 #[derive(Debug)]
 pub(super) struct Scene {
     cars: Vec<u64>,
     left: f32,
+    at_most: f32,
 }
 
 impl accident::Accidents {
@@ -187,7 +192,7 @@ impl TrafficSim {
 
     /// Whose accident it is: a car the player's crash threw into another makes that one the
     /// player's too, without a second accident being counted.
-    fn book_crash(&mut self, i: usize, j: usize) {
+    pub(super) fn book_crash(&mut self, i: usize, j: usize) {
         let ids = [i, j].map(|k| self.cars[k].id);
         let known = ids.map(|id| self.accident.by_car.get(&id).copied());
         if let Some(by) = known[0].or(known[1]) {
@@ -205,11 +210,12 @@ impl TrafficSim {
                 s.cars.extend(ids);
                 s.cars.sort_unstable();
                 s.cars.dedup();
-                s.left = STANDS;
+                s.left = s.left.max(STANDS_MORE);
             }
             None => scenes.push(Scene {
                 cars: ids.to_vec(),
                 left: STANDS,
+                at_most: STANDS_MAX,
             }),
         }
     }
@@ -218,13 +224,20 @@ impl TrafficSim {
         let mut over = Vec::new();
         self.accident.scenes.retain_mut(|s| {
             s.left -= dt;
-            if s.left <= 0.0 {
-                over.push(std::mem::take(&mut s.cars));
+            s.at_most -= dt;
+            let stands = s.left.min(s.at_most) > 0.0;
+            if !stands {
+                over.append(&mut s.cars);
             }
-            s.left > 0.0
+            stands
         });
-        for cars in over {
-            self.call_police(cars, false);
+        if over.is_empty() {
+            return;
+        }
+        self.let_go(&over);
+        // (a timetable bus goes on with its trip)
+        for c in (self.cars.iter_mut()).filter(|c| over.contains(&c.id) && !c.is_bus()) {
+            c.gone = true;
         }
     }
 

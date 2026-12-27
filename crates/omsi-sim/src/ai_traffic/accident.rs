@@ -12,6 +12,8 @@ use crate::vehicle::DynamicImpact;
 
 /// The player of this game, as opposed to a LAN client's session id.
 pub const LOCAL: u32 = 0;
+/// m from every player: they have left the scene.
+const LEFT_BEHIND: f64 = 300.0;
 /// Seconds between two sendings of a message that has not been answered.
 pub const RESEND: f32 = 0.5;
 
@@ -347,7 +349,18 @@ impl TrafficSim {
         std::mem::take(&mut self.accident.new)
     }
 
-    /// A loose car whose tile went: whoever knocked it loose left the scene.
+    /// Car `i` lies on the road and nobody sees to it: a crash among the traffic, or one of a
+    /// player who has driven off. It goes once out of sight.
+    pub fn is_abandoned(&self, i: usize) -> bool {
+        let c = &self.cars[i];
+        let far = |p: DVec3| (p - c.vehicle.position).length() > LEFT_BEHIND;
+        c.body.is_loose()
+            && !self.police.attends(c.id)
+            && (!self.accident.by_car.contains_key(&c.id)
+                || (self.player.iter().chain(&self.others_now)).all(|p| far(p.0)))
+    }
+
+    /// A loose car whose tile went, or left behind: whoever knocked it loose left the scene.
     pub fn leave_scene(&mut self, i: usize) -> AiCar {
         let id = self.cars[i].id;
         match self.accident.by_car.remove(&id).map(|b| b.0) {

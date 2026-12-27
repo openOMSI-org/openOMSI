@@ -63,21 +63,81 @@ fn cars_that_crash_by_themselves_are_nobodys_accident_and_drive_on() {
     let a = add_car(&mut t, &f, 0, 60.0, 1, Some(10.0));
     let b = add_car(&mut t, &f, 1, 60.0, 2, Some(10.0));
     let mut crashed = None;
+    let mut cleared = None;
     for k in 0..4000 {
         t.advance(0.02, None);
-        let both = car(&t, a).body.is_loose() && car(&t, b).body.is_loose();
-        if both && crashed.is_none() {
+        let any = car(&t, a).body.is_loose() || car(&t, b).body.is_loose();
+        if any && crashed.is_none() {
             crashed = Some(k);
+            assert!(t.is_abandoned(0), "nobody's: it may go unseen");
         }
-        if crashed.is_some_and(|c| k > c + 200 && !both) {
+        if crashed.is_some() && !any {
+            cleared = Some(k);
             break;
         }
     }
     let crashed = crashed.expect("they met on the crossing");
     assert!(crashed < 600);
+    let stood = 0.02 * (cleared.expect("cleared by itself") - crashed) as f32;
+    assert!(stood < 25.0, "{stood} s");
     assert_eq!((t.take_accidents(), t.take_fled()), (0, 0));
     assert!(!t.accident_open());
-    assert!(!car(&t, a).body.is_loose(), "cleared by itself");
+    let from = [a, b].map(|id| car(&t, id).state.odometer);
+    for _ in 0..750 {
+        t.advance(0.02, None);
+    }
+    for (id, from) in [a, b].into_iter().zip(from) {
+        assert!(car(&t, id).gone, "it leaves the map once out of sight");
+        assert!(car(&t, id).state.odometer > from + 30.0, "and drives on");
+    }
+}
+
+#[test]
+fn a_pile_up_that_goes_on_is_cleared_all_the_same() {
+    let f = Fixture::new();
+    let mut t = blind_crossing(&f);
+    let a = add_car(&mut t, &f, 0, 60.0, 1, Some(0.0));
+    let b = add_car(&mut t, &f, 0, 64.0, 2, Some(0.0));
+    let mut held = 0.0;
+    for k in 0..3000 {
+        if k % 250 == 0 {
+            t.book_crash(0, 1);
+            for c in &mut t.cars {
+                c.body.set_loose(true);
+            }
+        }
+        t.advance(0.02, None);
+        if !car(&t, a).body.is_loose() && !car(&t, b).body.is_loose() {
+            break;
+        }
+        held += 0.02;
+    }
+    assert!(held < 41.0, "{held} s");
+}
+
+#[test]
+fn a_wreck_the_player_left_behind_is_abandoned() {
+    let f = Fixture::new();
+    let mut t = blind_crossing(&f);
+    let a = add_car(&mut t, &f, 0, 60.0, 1, Some(0.0));
+    t.player_impacts(vec![DynamicImpact {
+        obstacle_id: -2 - a as i64,
+        point: car(&t, a).vehicle.position,
+        push: DVec3::Y,
+        speed: 8.0,
+        energy: 40_000.0,
+        mass: 12_000.0,
+    }]);
+    assert_eq!(t.take_accidents(), 1);
+    let at = car(&t, a).vehicle.position;
+    let mut player = |y: f64| {
+        t.player = Some((at - DVec3::Y * y, 0.0, 6.0, 1.25, 0.0));
+        t.is_abandoned(0)
+    };
+    assert!(!player(100.0), "the player is still there");
+    assert!(player(400.0));
+    t.leave_scene(0);
+    assert_eq!(t.take_fled(), 1);
 }
 
 #[test]

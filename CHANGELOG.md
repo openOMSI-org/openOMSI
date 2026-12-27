@@ -646,8 +646,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   as at many stops of Saint-Servan, a bus standing at the stop lost its windows and everything inside.
 - **Cars in the traffic crash into each other** instead of passing through: both are knocked off their
   way, turn, hop and rock on their springs, and get their dents. A car you push into another one hits
-  it in its turn. A crash you had no part in clears up by itself, after about half a minute or with
-  the police. A moving car you hit now also keeps its own speed.
+  it in its turn. A crash you had no part in clears up by itself within 40 seconds, and one you have
+  driven 300 m away from goes once nobody sees it, so that the street does not stay blocked. A moving
+  car you hit now also keeps its own speed.
 - **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
   that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
   box is now cut down to the bodywork for collisions, for the traffic and for your own bus.
