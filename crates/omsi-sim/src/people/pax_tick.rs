@@ -140,37 +140,40 @@ impl PeopleSim {
         self.pax_busy = busy;
         // the places' own occupancy variables (#721): the riders at their places, and the
         // players' figures sitting on one (a player on foot, a LAN player's)
-        let sitting: HashSet<(BusId, usize)> = self
-            .people
-            .iter()
-            .filter_map(|p| match &p.state {
-                State::Pax(x) if x.task == Task::SittingInBus => Some((x.inside?, x.seat?)),
-                _ => None,
-            })
-            .chain(self.avatar_cmds.values().filter_map(|c| c.seat))
-            .collect();
-        self.pax_places = buses
-            .iter()
-            .map(|bn| (bn.id, places_taken_in(bn, &sitting)))
-            .collect();
+        if buses.is_empty() {
+            self.pax_places.clear();
+        } else {
+            let sitting: HashSet<(BusId, usize)> = self
+                .people
+                .iter()
+                .filter_map(|p| match &p.state {
+                    State::Pax(x) if x.task == Task::SittingInBus => Some((x.inside?, x.seat?)),
+                    _ => None,
+                })
+                .chain(self.avatar_cmds.values().filter_map(|c| c.seat))
+                .collect();
+            self.pax_places.retain(|id, _| bus_ix.contains_key(id));
+            for bn in buses {
+                self.pax_places.insert(bn.id, places_taken_in(bn, &sitting));
+            }
+        }
         // the player's bus reads its requests from `entry_req` / `exit_req`
         if let Some((e, x)) = self.pax_req.get(&BusId::Player) {
-            self.entry_req = e.clone();
-            self.exit_req = x.clone();
+            self.entry_req.clone_from(e);
+            self.exit_req.clone_from(x);
         }
         if let Some((e, x)) = self.pax_busy.get(&BusId::Player) {
-            self.entry_busy = e.clone();
-            self.exit_busy = x.clone();
+            self.entry_busy.clone_from(e);
+            self.exit_busy.clone_from(x);
         }
         self.ai_requests.clear();
         for (b, (e, x)) in &self.pax_req {
             if let BusId::Ai(id) = b {
                 let (entry_busy, exit_busy) = self.pax_busy.get(b).cloned().unwrap_or_default();
                 let places = self.pax_places.get(b).cloned().unwrap_or_default();
-                let ramp_req = buses
-                    .iter()
-                    .find(|bn| bn.id == *b)
-                    .is_some_and(|bn| self.ramp_wanted(bn));
+                let ramp_req = bus_ix
+                    .get(b)
+                    .is_some_and(|&k| self.ramp_wanted(&buses[k]));
                 self.ai_requests.push((
                     *id,
                     DoorWants {
