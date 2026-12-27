@@ -34,29 +34,28 @@ const CAB_WINDOWS: f32 = 1.8;
 
 // The middle and the half height (box frame, m) of the row of windows at the height `z`; a
 // double decker (a box over 3.6 m high) has one row a deck.
-fn window_band(z: f32) -> vec2<f32> {
-    let h = camera.inside_b.w;
+fn window_band(z: f32, h: f32) -> vec2<f32> {
     if (h > 1.8) {
         return vec2<f32>(select(-0.28, 0.6, z > 0.1 * h), 0.19) * h;
     }
     return vec2<f32>(0.16, 0.4) * h;
 }
 
-// The daylight the player's vehicle's windows let in on a surface at `p` (box frame) facing `n`: the
+// The daylight the player's vehicle's windows let in on a surface at `p` facing `n`, in the frame
+// of the section's box (`box`: cos of its heading, half extents; `sh`: the sine): the
 // exact light of four long bright strips (right, left, front, back), each as bright as the sky
 // and the street out that way (the first two bands of `enh.sh`: the rest cost more than it shows).
-fn window_light(p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
-    let sh = camera.inside_a.w;
-    let ch = camera.inside_b.x;
+fn window_light(p: vec3<f32>, n: vec3<f32>, sh: f32, box: vec4<f32>) -> vec3<f32> {
+    let ch = box.x;
     let nx = n.x * ch - n.y * sh;
     let ny = n.x * sh + n.y * ch;
     // (a ceiling counts to the deck below it, a floor to the one above)
-    let band = window_band(p.z + 0.25 * n.z);
+    let band = window_band(p.z + 0.25 * n.z, box.w);
     // (a windscreen reaches lower and higher than the side windows)
     let half = band.y * vec4<f32>(1.0, 1.0, 1.5, 1.5);
     let lo = vec4<f32>(band.x - p.z) - half;
     let hi = lo + 2.0 * half;
-    let gap = max(camera.inside_b.yyzz - vec4<f32>(p.x, -p.x, p.y, -p.y), vec4<f32>(0.12));
+    let gap = max(box.yyzz - vec4<f32>(p.x, -p.x, p.y, -p.y), vec4<f32>(0.12));
     let rl = inverseSqrt(gap * gap + lo * lo);
     let rh = inverseSqrt(gap * gap + hi * hi);
     let side = 0.5 * (hi * rh - lo * rl);

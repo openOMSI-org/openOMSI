@@ -319,6 +319,9 @@ mod tests {
             switch_var: None,
             taken_var: None,
             group: 0,
+            wheelchair: false,
+            preferential: false,
+            part: 0,
         };
         let seats = [seat(true), seat(false)];
         let mut pax = Pax::new(1.1, 0.5);

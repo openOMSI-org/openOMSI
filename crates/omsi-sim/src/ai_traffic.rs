@@ -22,6 +22,7 @@ mod body_tests;
 pub mod bus_service;
 #[cfg(test)]
 mod closing_tests;
+pub mod consist;
 pub mod control;
 pub mod deadlock;
 pub mod density;
@@ -33,6 +34,8 @@ mod emergency_tests;
 pub mod fixed_step;
 #[cfg(test)]
 mod follow_tests;
+#[cfg(test)]
+mod followed_tests;
 pub mod foot_grid;
 #[cfg(test)]
 mod give_way_tests;
@@ -303,6 +306,10 @@ pub struct TrafficSim {
     pub no_timetable_buses: bool,
     /// Where the player looks from (set every frame).
     pub viewer: Option<Viewer>,
+    /// The car the player is in, standing or seated (set every frame).
+    pub aboard: Option<u64>,
+    /// A bus the player gave has come to a halt where its road ends: for the message.
+    pub road_ended: Option<u64>,
     /// Buildings that hide what is behind them (the player's collision world).
     pub occluders: Option<Arc<crate::collision::CollisionWorld>>,
     /// Pedestrians on the footpaths: (lane, distance along it), for giving way at crossings

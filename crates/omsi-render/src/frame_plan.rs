@@ -445,6 +445,19 @@ pub(crate) const PIPE_DIRT: u8 = 8;
 /// The bit for the shading without the lamps' code (`PassPipelines::unlit`).
 pub(crate) const PIPE_UNLIT: u8 = 128;
 
+/// The codes of `SceneBase::dashboard_pipelines`, past every `pipe_code`.
+pub(crate) const PIPE_DASHBOARD: u8 = PIPE_KINDS * 16;
+
+pub(crate) fn dashboard_pipe(pipe: u8) -> Option<u8> {
+    let kind = pipe_kind(pipe);
+    (kind <= PIPE_BLEND_NO_WRITE).then_some(PIPE_DASHBOARD + kind * 4 + (pipe & 3))
+}
+
+/// The same for a solid draw's depth alone.
+pub(crate) fn dashboard_depth_pipe(pipe: u8) -> u8 {
+    PIPE_DASHBOARD + 16 + pipe_kind(pipe).min(PIPE_ALPHA_TEST) * 4 + (pipe & 3)
+}
+
 pub(crate) fn pipe_kind(pipe: u8) -> u8 {
     (pipe & !PIPE_UNLIT) / 16
 }
@@ -556,6 +569,9 @@ pub(crate) fn plain_looks(u: &MaterialUniform) -> [bool; 3] {
 
 /// The pipeline of a main-pass batch (`DrawItem::pipe`).
 pub(crate) fn main_pipeline(pp: &PassPipelines, pipe: u8) -> &wgpu::RenderPipeline {
+    if (PIPE_DASHBOARD..PIPE_UNLIT).contains(&pipe) {
+        return &pp.dashboard[(pipe - PIPE_DASHBOARD) as usize];
+    }
     if pipe & PIPE_UNLIT != 0 {
         return &pp.unlit[(pipe & !PIPE_UNLIT) as usize];
     }

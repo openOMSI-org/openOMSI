@@ -9,6 +9,9 @@ const AXIS_NAMES = ['X axis', 'Y axis', 'Z axis', 'X rotation', 'Y rotation', 'Z
 const PULSE = 0.2;
 const MAX_PULSE = 0.5;
 
+/** The force's direction: the saved one, or the default for this wheel. */
+export const ffInverted = (d, live) => d.ff_invert ?? !!(S.settings?.ff_invert || live?.ff_inverted);
+
 const stopTest = (busy) => busy.current && call('controllers_ffb_stop', { token: busy.current }).catch(() => {});
 
 const STEPS = [
@@ -146,7 +149,7 @@ export function SetupWizard({ device, live, paused, onClose, onDone }) {
       </div>
       ${!live && html`<${Notice} kind="danger">${t('The device is not connected: plug it in (the list on the left marks it green).')}</${Notice}>`}
       ${feedback
-        ? html`<${FeedbackBody} device=${device} axis=${steerAxis} live=${live} paused=${paused} initial=${device.ff_invert ?? !!S.settings?.ff_invert} busy=${busy} onDone=${(v) => onDone(result, v)} onCancel=${close} />`
+        ? html`<${FeedbackBody} device=${device} axis=${steerAxis} live=${live} paused=${paused} initial=${ffInverted(device, live)} busy=${busy} onDone=${(v) => onDone(result, v)} onCancel=${close} />`
         : html`
           <div class="wizard-axes">
             ${(live?.axes || []).map(([k, v]) => {

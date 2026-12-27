@@ -279,15 +279,10 @@ pub(crate) fn apply_settings(sim: &mut TrafficSim, settings: &crate::settings::S
 }
 
 /// Whether the AI drives through parked cars (`TrafficSim::drive_through_parked`) with the
-/// launcher's setting `saved` (on the traffic from `apply_settings`): a dedicated server's
-/// `server.cfg` decides alone (its `ai_drive_through_parked = 0` holds against the host's
-/// launcher), elsewhere the command line can only turn it on as well.
+/// launcher's setting `saved` (on the traffic from `apply_settings`): the command line can
+/// only turn it on as well.
 pub(crate) fn drive_through_parked(saved: bool, args: &crate::Args) -> bool {
-    if args.server.is_some() {
-        args.ai_drive_through_parked
-    } else {
-        saved || args.ai_drive_through_parked
-    }
+    saved || args.ai_drive_through_parked
 }
 
 pub(super) fn take_from_tiles(

@@ -185,6 +185,19 @@ mod tests {
     }
 
     #[test]
+    fn the_dashboard_shader_parses_and_validates() {
+        let source =
+            super::scene_shader_source(false) + include_str!("shaders/scene/10_dashboard.wgsl");
+        let module = naga::front::wgsl::parse_str(&source).expect("it must parse");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("it must validate");
+    }
+
+    #[test]
     fn fsr1_shader_parses_and_validates() {
         // No GPU or OMSI installation required. Run even though FSR is off by default.
         // Both variants: an sRGB window (gamma 2.0 in and out) and one that is not.
@@ -274,7 +287,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (173664, 17805053914098136199)
+            (174759, 12757762893459288165)
         );
     }
 
@@ -469,11 +482,15 @@ mod tests {
     /// And puddles that mirror the street, one-material cars' windows as glass.
     /// And the defroster on the classic pictures' snow (#4965).
     /// And no condensation on the instruments' glass behind the windscreen (#4691).
+    /// And the saloon lamps taking the material's colour, so an untextured tinted prop
+    /// keeps its colour inside the bus instead of washing to white (#484).
     /// And one shadow filter for the sun and the moon, the light summed before the lamps.
     /// And Enhanced's snow leaves out with `SNOW`.
     /// And that filter called before the surface's reflectance is worked out.
     /// And the WET override: no rain in the shading of Enhanced's snow.
     /// And a pane's own directions as two vectors: the matrix stayed zero on Direct3D 12 (#4924).
+    /// And the frost lit as the ice it is, no light of its own, the defroster on the snow in
+    /// every picture (#4965).
     /// And the classic film keeping its test for the plain ambient occlusion, for Apple's compiler.
     /// And the PANE override: a clear bus pane's own shading.
     /// And the shadow tent read with four filtered comparisons.
@@ -490,6 +507,7 @@ mod tests {
     /// And no cabin lamps on the snow on a pane (#4965).
     /// And a road pulled no harder from high above.
     /// And a mirror's glass as bright as the street in it.
+    /// And the classic picture's frost white by day.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     /// And the daylight through the saloon's windows, and its lamps' light off the lining.
@@ -499,10 +517,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (203902, 6892560663631957871));
+        assert_eq!((scene.len(), fnv1a(&scene)), (204514, 16234495416152488876));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (173664, 17805053914098136199)
+            (174759, 12757762893459288165)
         );
     }
 

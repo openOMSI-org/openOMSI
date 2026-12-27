@@ -22,11 +22,9 @@ struct RtParams {
     vehicle_prev: vec4<f32>,
     vehicle_box: vec4<f32>,
     vehicle_centre: vec4<f32>,
-    // the sky light for the reflections' hits: xyz the mean sky irradiance / pi (pre-exposed),
-    // w the probe's scale
-    sky: vec4<f32>,
-    // xyz the sun's radiance at the hits (pre-exposed), w the probe's mip count
-    sun_light: vec4<f32>,
+    // the player's vehicle pitch and roll now and a frame ago: (sin pitch, cos pitch, sin roll, cos roll)
+    vehicle_tilt_now: vec4<f32>,
+    vehicle_tilt_prev: vec4<f32>,
     // the street lamps' grid for the traced global illumination's hits (the camera's
     // `light_grid`: xy its origin, z the cell, w the cells a side; 0: no lamps)
     light_grid: vec4<f32>,
@@ -138,13 +136,56 @@ fn hash3(v: vec3<u32>) -> f32 {
     return f32(x >> 8u) / 16777216.0;
 }
 
+// Orthonormal tangent basis whose single branch cut sits at n.z = -0.9 (steep downward
+// overhangs) rather than n.z = 0. In a Z-up world, vertical walls, kerbs, bus sides and
+// standing pedestrians hover right around n.z = 0; Duff's n.z >= 0 cut flipped the tangent
+// frame 180 degrees from pixel to pixel there and broke spatial stratification.
 fn basis(n: vec3<f32>) -> mat3x3<f32> {
-    let s = select(-1.0, 1.0, n.z >= 0.0);
+    let s = select(-1.0, 1.0, n.z >= -0.9);
     let a = -1.0 / (s + n.z);
     let b = n.x * n.y * a;
     let t = vec3<f32>(1.0 + s * n.x * n.x * a, s * b, -s * n.x);
     let bt = vec3<f32>(b, s + n.y * n.y * a, -n.y);
     return mat3x3<f32>(t, bt, n);
+}
+
+// World point in the player's vehicle's local box frame (heading, pitch and roll undone).
+fn vehicle_local_pos(pt: vec3<f32>) -> vec3<f32> {
+    let d = pt - p.vehicle_now.xyz;
+    let cn = cos(p.vehicle_now.w);
+    let sn = sin(p.vehicle_now.w);
+    let v = vec3<f32>(d.x * cn + d.y * sn, -d.x * sn + d.y * cn, d.z);
+    let t = p.vehicle_tilt_now;
+    let tp = vec3<f32>(v.x, v.y * t.y + v.z * t.x, v.z * t.y - v.y * t.x);
+    let tb = vec3<f32>(tp.x * t.w - tp.z * t.z, tp.y, tp.z * t.w + tp.x * t.z);
+    return tb - p.vehicle_centre.xyz;
+}
+
+// True when `pt` lies inside the player's vehicle's bounding box.
+fn in_vehicle_box(pt: vec3<f32>) -> bool {
+    if (p.vehicle_box.w < 0.5) {
+        return false;
+    }
+    return all(abs(vehicle_local_pos(pt)) <= p.vehicle_box.xyz);
+}
+
+// A point on the player's vehicle where it was a frame ago (heading, pitch and roll), so
+// history stays locked to the bus interior and body even on hills and bumps.
+fn vehicle_prev_pos(pt: vec3<f32>) -> vec3<f32> {
+    if (p.vehicle_box.w < 0.5) {
+        return pt;
+    }
+    let local = vehicle_local_pos(pt);
+    if (any(abs(local) > p.vehicle_box.xyz + vec3<f32>(0.3))) {
+        return pt;
+    }
+    let l = local + p.vehicle_centre.xyz;
+    let t = p.vehicle_tilt_prev;
+    let ur = vec3<f32>(l.x * t.w + l.z * t.z, l.y, l.z * t.w - l.x * t.z);
+    let up = vec3<f32>(ur.x, ur.y * t.y - ur.z * t.x, ur.z * t.y + ur.y * t.x);
+    let cp = cos(p.vehicle_prev.w);
+    let sp = sin(p.vehicle_prev.w);
+    return p.vehicle_prev.xyz + vec3<f32>(up.x * cp - up.y * sp, up.x * sp + up.y * cp, up.z);
 }
 
 // How much of a hit geometry's texels stop a ray: 1 for a solid one, the mean alpha of its

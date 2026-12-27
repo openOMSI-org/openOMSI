@@ -74,6 +74,22 @@ pub struct ObjectType {
     /// Per `[maplight]`: whether it is its own pole fixture's bulb (worked out on first
     /// use, see `place::embedded_pole_light`): its lamp's shadow map leaves the fixture out.
     pub embedded_lights: std::sync::OnceLock<Vec<bool>>,
+    /// A sphere round each LOD 0 mesh in its own frame, parallel to `meshes` (worked out on
+    /// first use, see [`ObjectType::mesh_spheres`]).
+    pub mesh_spheres: std::sync::OnceLock<Vec<(glam::Vec3, f32)>>,
+}
+
+impl ObjectType {
+    /// A sphere round each LOD 0 mesh in its own frame: the mouse's rays pass by the meshes
+    /// of a switch they cannot come near without a test of every triangle.
+    pub fn mesh_spheres(&self) -> &[(glam::Vec3, f32)] {
+        self.mesh_spheres.get_or_init(|| {
+            self.meshes
+                .iter()
+                .map(|m| omsi_geometry::bounding_sphere(&m.0.positions))
+                .collect()
+        })
+    }
 }
 
 /// One scenery texture selector and its indexed replacement sets.
@@ -580,6 +596,8 @@ pub(super) struct StagedObject {
     pub(super) parked: bool,
     /// The record is an `[object]` (its position goes into `object_positions`).
     pub(super) map_object: bool,
+    /// The record's detail level (see `complexity`).
+    pub(super) detail: u8,
     /// The instance of a spline-attachment row this object represents.
     pub(super) instance: usize,
     /// What the collisions call this object: its map id, or for an object of a spline
@@ -1029,6 +1047,8 @@ pub struct PendingUpload {
     pub(super) types: Vec<Arc<ObjectType>>,
     pub(super) tg: TileGpu,
     pub(super) placing: Placing,
+    /// A far tile: what its textures are drawn on (see `far_textures`).
+    pub(super) far: Option<Extents>,
 }
 
 /// The ground of a tile being placed, for the painted layers that go on it.
@@ -1073,7 +1093,7 @@ impl PendingUpload {
 pub struct TileState {
     pub bus_stops: Vec<(i64, DVec3, f64, String)>,
     /// The tile's waiting places (see `World::waiting_places`).
-    pub waiting_places: Vec<(i64, DVec3, f64, f32)>,
+    pub waiting_places: Vec<omsi_sim::world_data::WaitingPlace>,
     pub obstacles: Vec<omsi_sim::collision::Obb>,
     /// The boxes of the tile's parked cars (also among `obstacles`), for the pedestrians.
     pub parked_boxes: Vec<omsi_sim::collision::Obb>,
@@ -1218,6 +1238,9 @@ pub(super) struct TexEntry {
     pub(super) tries: RestoreTries,
     pub(super) squeezed: bool,
     pub(super) near_restore: bool,
+    pub(super) far: FarHold,
+    /// Since when only far tiles use it whole (see `World::discard_far_textures`).
+    pub(super) away: Option<std::time::Instant>,
 }
 
 impl TexEntry {
@@ -1235,6 +1258,8 @@ impl TexEntry {
             tries: Default::default(),
             squeezed: false,
             near_restore: false,
+            far: FarHold::No,
+            away: None,
         };
         entry.record_upload(data, scene);
         entry
@@ -1253,6 +1278,9 @@ impl TexEntry {
             self.dropped = self.dropped.max(1);
         }
         self.squeezed &= self.dropped > 0;
+        if self.dropped == 0 {
+            self.far = FarHold::No;
+        }
     }
 }
 

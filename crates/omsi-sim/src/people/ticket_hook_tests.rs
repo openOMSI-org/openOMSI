@@ -39,6 +39,7 @@ pub(super) fn boarding(ty: &Arc<HumanType>, id: u32, task: Task) -> Person {
         why: "",
         puppet: None,
         remote: false,
+        carry: Default::default(),
     }
 }
 
@@ -257,6 +258,10 @@ pub(super) fn player_bus(tag: &str) -> BusNow {
         speed: 0.0,
         entry_open: vec![true],
         exit_open: vec![true],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         interior: 1.0,
         air: CabinAir::default(),

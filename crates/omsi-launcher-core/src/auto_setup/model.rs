@@ -63,7 +63,7 @@ pub(super) const RUNGS: [Rung; 9] = [
             json!({
                 "anisotropy": 8, "msaa": 2, "render_scale": "auto", "detailed_trees": true, "windy_trees": true,
                 "view_distance": "auto", "max_obj_dist": "auto", "min_obj_size": 0.013, "mirror_size": 256,
-                "rain_quality": "medium",
+                "rain_quality": "medium", "object_complexity": 3,
             })
         },
         gpu: 0.44,

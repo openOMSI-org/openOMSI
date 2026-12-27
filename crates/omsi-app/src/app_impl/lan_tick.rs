@@ -86,8 +86,11 @@ impl App {
                 .player
                 .as_ref()
                 .and_then(|p| p.driver.as_ref())
-                .map(|d| d.human_type().def.path.clone()),
+                .map(|d| d.human_type())
+                .or_else(crate::driver::character::mine)
+                .map(|t| t.def.path.clone()),
             drawn: self.world.is_some() && self.renderer.is_some() && self.scene.is_some(),
+            struggling: self.gfx.sim_view.lan.struggling(),
         };
         let config = self.args.lan_config();
         if lan.role == omsi_net::Role::Host {
@@ -257,7 +260,7 @@ impl App {
             self.session.humans.as_mut(),
             self.session.schedule.as_mut(),
         ) {
-            super::lan_duties::lan_tour_progress(lan, &mut h.sim, &mut s.sim);
+            omsi_lan::duties::progress(lan, &mut h.sim, &mut s.sim);
         }
         let apply_ms = phase.elapsed().as_secs_f64() * 1000.0;
         let phase = std::time::Instant::now();
@@ -278,6 +281,15 @@ impl App {
         crate::player_list::tick(self);
         self.tick_voice(dt);
         let tail_ms = phase.elapsed().as_secs_f64() * 1000.0;
+        self.lan_profile([
+            setup_ms,
+            send_ms,
+            world_ms,
+            mirror_audio_ms,
+            receive_ms,
+            apply_ms,
+            tail_ms,
+        ]);
         // Log only pathological stalls: per-frame logging would amplify overload.
         if lan_tick_started.elapsed() >= std::time::Duration::from_secs(1) {
             log::warn!(
@@ -291,6 +303,24 @@ impl App {
                 apply_ms,
                 tail_ms
             );
+        }
+    }
+
+    /// The parts of the `lan` stage (ms: setup, send, shared world, mirror audio, receive,
+    /// apply, admin and voice), for OMSI_PROFILE and the benchmark (`lan.*`).
+    fn lan_profile(&mut self, ms: [f64; 7]) {
+        use crate::profile_keys::ProfKey as K;
+        let keys = [
+            K::LanSetup,
+            K::LanSend,
+            K::LanWorld,
+            K::LanAudio,
+            K::LanReceive,
+            K::LanApply,
+            K::LanTail,
+        ];
+        for (key, ms) in keys.into_iter().zip(ms) {
+            self.perf.profile.add(key, ms / 1000.0);
         }
     }
 
@@ -380,7 +410,10 @@ impl App {
     pub(crate) fn lan_command(&mut self, from: u32, text: &str) {
         use omsi_lan::commands::Command;
         if let Some(request) = text.strip_prefix("pax_request ") {
-            self.receive_passenger_door_request(from, request);
+            if let (Some(lan), Some(h)) = (self.net.lan.as_ref(), self.session.humans.as_mut()) {
+                let table = self.session.traffic.as_ref().map(|t| &t.table);
+                omsi_lan::door_requests::receive(lan, h, table, from, request);
+            }
             return;
         }
         // A player-hosted session has no roles: the host's setting alone lets others move.
@@ -614,7 +647,7 @@ impl crate::Args {
             lan_join: self.lan_join.clone(),
             lan_ws_fallback: self.lan_ws_fallback.clone(),
             allow_server_fleet: self.allow_server_fleet,
-            server: self.server.is_some(),
+            server: false,
             mod_fetch_error: None,
             entry: self.entry,
             spawn: self.spawn.clone(),

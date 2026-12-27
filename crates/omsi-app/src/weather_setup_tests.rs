@@ -91,3 +91,33 @@ fn the_cloud_kinds_are_found_by_every_name() {
     assert_eq!(cloud_kind_nearest(0.0), 0);
     assert_eq!(cloud_kind_nearest(0.9), 4);
 }
+
+/// A cache write that fails mid-way (here: the rename, after the temp file was built and
+/// flushed) must not replace the cache already there: the original content stays and the
+/// temp file is cleaned up.
+#[test]
+fn a_failed_midway_cache_write_keeps_the_existing_cache() {
+    let pid = std::process::id();
+    let dir = std::env::temp_dir().join(format!("openomsi_cache_test_{}_{}", pid, "midway"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    // the existing cache: a directory here stands in for a cache already in place - the
+    // rename onto it fails (target is not a regular file), so the write cannot finish
+    let cp = dir.join("openomsi_climate_cache.cfg");
+    std::fs::create_dir_all(&cp).unwrap();
+    let sentinel = cp.join("keep-me");
+    std::fs::write(&sentinel, "existing cache").unwrap();
+    let tmp = cp.with_extension(format!("cfg.{pid}.tmp"));
+
+    let cache = [0.5f32; 366];
+    let err = write_climate_cache(&cp, &cache, 1_234_567, 52.5, 13.4);
+
+    assert!(err.is_err(), "the rename must fail");
+    assert!(sentinel.exists(), "the existing cache must not be replaced");
+    assert_eq!(
+        std::fs::read_to_string(&sentinel).unwrap(),
+        "existing cache"
+    );
+    assert!(!tmp.exists(), "the temp file must be cleaned up");
+    let _ = std::fs::remove_dir_all(&dir);
+}

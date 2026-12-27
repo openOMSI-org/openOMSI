@@ -73,6 +73,8 @@ pub(crate) fn place(app: &mut App, bus: &str, paint: &str, hof: &str, plate: &st
             .cloned()
             .unwrap_or_default();
     }
+    // (and its list: left open, it stood over the game as the headset's card)
+    app.close_list();
     app.close_game_menu();
     let idle = app.menus.pending_placement.is_none();
     let hof = hof.trim();

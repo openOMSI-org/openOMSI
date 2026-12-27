@@ -1,0 +1,6 @@
+#!/bin/sh
+# `openomsi --root <OMSI 2 folder> --server <server.cfg>`: how the dedicated server was started
+# while the game was the server too. Own start scripts and services go on with it; new ones
+# start openomsi-server-launcher.
+here="$(dirname -- "$(readlink -f -- "$0")")"
+exec "$here/openomsi-server-launcher" --cli "$@"

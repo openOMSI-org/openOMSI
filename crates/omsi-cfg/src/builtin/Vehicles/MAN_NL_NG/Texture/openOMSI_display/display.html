@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head>
+<meta name="omsi-engine" content="modern">
+<style>
+  body { margin: 0; width: 1024px; height: 256px; overflow: hidden; position: relative; background: #050506; }
+  .clip { position: absolute; top: 0; height: 128px; overflow: hidden; }
+  #side, #rear { top: 128px; }
+  #line, .strip { position: absolute; top: 0; left: 0; height: 128px; }
+  i { display: block; position: absolute; top: 0; height: 128px; background-image: url(dots.png); background-repeat: no-repeat; }
+</style>
+</head>
+<body>
+<div id="line"></div>
+<div class="clip" id="front"></div>
+<div class="clip" id="side"></div>
+<div class="clip" id="rear"></div>
+<script src="glyphs.js"></script>
+<script src="display.js"></script>
+</body>
+</html>

@@ -128,16 +128,17 @@ pub fn builtin_vars(root: &Path) -> Vec<String> {
         v.push(format!("PAX_Entry{a}_Busy"));
         v.push(format!("PAX_Exit{a}_Busy"));
     }
+    // the ramp or lift (openOMSI's): the engine asks `PAX_Ramp_Req`, the script
+    // answers `PAX_Ramp_Ready` - last, so no variable above moves
+    v.extend(["PAX_Ramp_Req".into(), "PAX_Ramp_Ready".into()]);
     v
 }
-
 pub fn has_program_varlist(root: &Path) -> bool {
     omsi_cfg::vfs::is_file(&omsi_cfg::resolve_path(
         root,
         "program/varlist_roadvehicle.txt",
     ))
 }
-
 pub fn builtin_str_vars(root: &Path) -> Vec<String> {
     match omsi_cfg::CfgFile::read(omsi_cfg::resolve_path(
         root,
@@ -160,7 +161,6 @@ pub fn builtin_str_vars(root: &Path) -> Vec<String> {
         ],
     }
 }
-
 /// A bone of a `[smoothskin]` mesh: the model mesh whose animation moves it (`[setbone]
 /// name id`, the id counting the meshes of the model's first level of detail - the GN92's and
 /// the O530G's joint dummies `Gelenk_A`-`D` are its first four) and the weights of the o3d
@@ -870,37 +870,6 @@ impl VehicleType {
                 Some(model.unwrap_or(r) - sag)
             })
             .collect()
-    }
-
-    /// Texture substitutions of a paint scheme: default `[CTCTexture]` file (lower case) →
-    /// replacement file, plus the folder to search first.
-    pub fn scheme_substitutions(
-        &self,
-        scheme: usize,
-        find_texture: fn(&str, &[&Path]) -> Option<PathBuf>,
-    ) -> (HashMap<String, String>, Option<PathBuf>) {
-        let mut map = HashMap::new();
-        let Some(s) = self.paint_schemes.get(scheme) else {
-            return (map, None);
-        };
-        for (ctc_name, file) in &s.textures {
-            // The picture is the scheme folder's, named in full; one the folder has not
-            // is looked for where the model's own textures are. Only what the `.cti` names
-            // comes from the scheme folder: the folder is no search path for the rest of
-            // the model's textures - with it first in line, a same-named file left there
-            // for another scheme (the IK-103's yellow `sedista-diffuse.bmp` beside the grey
-            // bars schemes) painted the details of every scheme of the folder.
-            let value = match find_texture(file, &[s.dir.as_path()]) {
-                Some(full) => full.to_string_lossy().into_owned(),
-                None => file.clone(),
-            };
-            for (name, default) in &self.model.ctc_textures {
-                if name.eq_ignore_ascii_case(ctc_name) {
-                    map.insert(default.to_ascii_lowercase(), value.clone());
-                }
-            }
-        }
-        (map, Some(s.dir.clone()))
     }
 
     /// The texture swaps of the model's own look (no paint scheme chosen): none for the

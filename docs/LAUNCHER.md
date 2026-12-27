@@ -215,7 +215,7 @@ without setting up (see [Driving](DRIVING.md#gamepad)).
 | Minimum force | lifts small forces above a belt or gear wheel's dead zone (0–20 %) | 0 % |
 | Smoothing | softens grainy steps in the force (0–50 ms) | 0 ms |
 | Vibration | shakes, kerb jolts, road and engine tremble | 100 % |
-| Invert force feedback | for a wheel that pushes the wrong way | off |
+| Invert force feedback | for a wheel that pushes the wrong way | off (on for a Logitech G27 or G29 on Windows) |
 
 **Test the direction** checks the direction (take your hands off the wheel). A Logitech G923 is
 turned round by itself. **Reset tuning** puts the tuning back. Changes are saved in
@@ -246,8 +246,8 @@ the copy the launcher belongs to:
 
 | Field | What it is |
 | --- | --- |
-| **Settings folder** | settings, logs, caches, the launcher's choices, controls. Empty: `~/.openomsi` |
-| **Content folder** | mods, saves, screenshots. Empty: the one beside the program |
+| **Settings folder** | settings, logs, caches, the launcher's choices, and the controls unless a content folder is chosen. Empty: `~/.openomsi` |
+| **Content folder** | mods, saves, screenshots, and its own copy of the controls, which starts with those set before one was chosen. Empty: the one beside the program |
 
 They are written to `openomsi-folders.cfg` beside the program and apply from the next start. The
 file may be written by hand as well; a relative path is taken from the program's folder, so
@@ -289,7 +289,8 @@ They come from OMSI 2's `Tutorials` folder.
 
 The driver whose personnel file the game writes: hours, kilometres, punctuality, tickets,
 experience and level, the best mark of each line and tour, the marks of the last trips and the
-recent runs. Create, choose or delete a driver here. The figures
+recent runs. Create, choose or delete a driver here,
+and set their sex and date of birth. The figures
 come from OMSI's `.odr` personnel files and the session summaries the game writes to
 `~/.openomsi/sessions`.
 
@@ -390,9 +391,11 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| View distance (`view_distance`) | how far tiles stay loaded, 300 to 2500 m | 1200 m |
+| View distance (`view_distance`) | how far tiles stay loaded, 300 to 2500 m; tiles load as OMSI 2's neighbouring tiles, a square around you: 9 tiles at 300 m, 25 at 600 and 900 m, 49 at 1200 m, 81 at 1500 m, 169 at 2000 m, 225 at 2500 m (a free camera or LAN players elsewhere add nine each, and more only up to 64 tiles in all, 100, 196 and 256 above 1200 m; with the tiles left behind up to 81, 121, 225 and 289, the farthest going first), fewer while the game runs under 20 fps or the card is nearly full | 1200 m |
+| Force minimum loading (`force_minimum_loading`) | on: only the tile you are on and its eight neighbours stay loaded (9 tiles), whatever the view distance says, never adapting up; the least memory and loading work possible | off |
 | Object distance (`max_obj_dist`) | Automatic, 300 to 3000 m | Automatic |
 | Small objects (`min_obj_size`) | All, Normal, Fewer, Few | Normal |
+| Object complexity (`object_complexity`) | All (3), Normal (2), Fewer (1), Few (0): OMSI 2's *Max. complexity* - decoration that its `.sco` (`[complexity]`) or its record on the map marks above this is neither drawn nor run into; roads, stops, signals, waiting places and what makes a sound always stay; from the next start | All (1 in the *Low* preset) |
 | Mirrors (`mirror_size`) | Off, 128, 256, 512, 1024 | 256 |
 | Bus mirror refresh (`mirror_refresh`) | None (frozen), Economical, Full, Every frame | Full |
 | Mirror quality (`mirror_quality`) | Enhanced: Standard, or As the picture | Standard |
@@ -511,6 +514,7 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | --- | --- | --- |
 | Camera collisions (`camera_collision`) | outside view: objects stop the camera (the ground always does) | on |
 | Driver at the wheel (`driver`) | outside views | on |
+| Driver's character (`driver_character`) | who you are at the wheel and on foot, seen by the other players too: one of 58 of the high quality people, or the map's driver. Not on phones | the map's driver |
 | Head tracking (`head_tracking`) | TrackIR / opentrack, natively | off |
 | Head tracking with (`head_tracking_source`) | Automatic, Tobii eye tracker, opentrack (UDP 4242) | Automatic |
 | Look further at the screen's edges (`tobii_edges`) | Tobii | off |
@@ -591,6 +595,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Passengers add weight to the bus (`passenger_mass`) | each rider's weight on the bus's physics, as in OMSI 2, see below | on |
 | Passenger weight (`passenger_weight_kg`) | for passengers whose `.hum` gives no `[mass]`, 40–120 kg | 75 kg |
 | Short rides stand by a door (`pax_short_rides_stand`) | | off |
+| Passengers with luggage and mobility aids (`pax_belongings`) | bags, backpacks, suitcases, canes, rollators, prams and wheelchairs; prams and wheelchairs press the pram button (`door_kinderwagenwunsch`) | on |
 | Arrival announcements at the stop (`auto_announce`) | depot files with two recordings per stop | off |
 | How many passengers (`pax_density`) | 0–200 % | 100 % |
 | Read the map's passenger numbers exactly (`pax_stop_numbers_exact`) | a stop's numbers as the map writes them, not rounded as in OMSI 2 | off |
@@ -602,8 +607,15 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox) with living faces:
 they blink, look about, smile when they pay and move their lips. It is drawn on your computer
 only; where people go, sit and pay does not change, and in multiplayer the others see their own
-people. The avatars are downloaded once (about 310 MB, into `~/.openomsi/avatars`); until then
+people. The avatars are downloaded once (about 250 MB, into `~/.openomsi/avatars`); until then
 the people stay the content's own.
+
+**Passengers with luggage and mobility aids** gives some people a bag, a backpack, a briefcase or
+a suitcase, and a few a cane, a rollator, a pram or a wheelchair, in several colours. They walk
+slower; a pram or a wheelchair rides in a standing place by a door, and a wheelchair waits for
+the next bus when there is none (the SD200 double-deckers have none). There are
+three models of each in the game; more of them, or others in their place, go into
+`~/.openomsi/props` ([how to make them](MODDING.md#passenger-prop-models)).
 
 ### Traffic
 
@@ -616,6 +628,7 @@ the people stay the content's own.
 | Timetable vehicles (`ai_max_scheduled`) | All, or at most 10, 25, 50 | All |
 | Parked cars (`ai_max_parked`) | None, Every space, at most 35, 100, 250 | Every space |
 | People at once (`ai_max_humans`) | 50 to 1000 | 200 |
+| Drive as an extra bus (`extra_bus`) | off: the timetable leaves your tour to you; on: its own bus of the tour runs as well, OMSI 2's "Driving as Amplifyer" (in a LAN game, as the host has it) | off |
 | Parked buses on a server (`parked_buses_drawn`) | Automatic, None, at most 5, 10 or 25 | Automatic |
 | Timetable buses ahead of time wait only at timed stops (`ai_wait_timed_stops_only`) | off: an early bus waits at every stop, as in OMSI | off |
 | AI cars overtake a slow bus (`ai_overtake_buses`) | on: on a road with one lane each way a car goes past a slow bus on the move when the other side is free for long enough; off: it goes past only a bus that stands | off |
@@ -662,7 +675,7 @@ openOMSI starts the first time.
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Launcher theme | Dark, Light, System; the game follows it | Dark |
+| Launcher theme | openOMSI V2 (dark, light or as the system) and the look before it (Dark, Light, System); the game follows dark or light | openOMSI V2: Dark |
 | Launcher layout | Big Map, Control Room, Classic+, Classic | Big Map |
 | Launcher size | Smallest to Largest | Normal |
 | Language (`language`) | the interface's language | English |
@@ -681,7 +694,10 @@ openOMSI starts the first time.
 | Frame rate in the corner (`show_fps`) | | off |
 | Performance details (`perf_overlay`) | Off, Compact, Detailed | Off |
 | Benchmark recording (`bench_log`) | every 10 s while playing: frame rate, slow frames and where the time went, into `benchmarks/bench-<time>.jsonl` in the settings folder | off |
+| Style of the on-screen panels (`hud_style`) | Thin glass (computers), or Classic: the look of the information bar, the frame rate, the stops and the navigator's texts | Thin glass |
+| Arrange the on-screen panels (in the game's settings) | the mouse moves the information bar, the next stops, the frame rate and the navigator, and changes their size; `Backspace` puts them back, `Esc` ends | |
 | Information bar (`info_bar`) | time, speed and more at the top of the screen (`Shift+Y`) | off |
+| Information bar content (`info_bar_detail`) | Simple, or Detailed: a second row with passengers, fuel, temperatures and distance | Detailed |
 | Notes in the top-left corner (`notes`) | and each kind of note | on |
 | Notes: tickets and change on the right (`notes_tickets_right`) | for head tracking | off |
 | Chat in online games (`chat`) | | on |

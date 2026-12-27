@@ -22,7 +22,6 @@ use omsi_settings_ui::parse_row;
 use omsi_settings_ui::row::{self, Act};
 use omsi_ui::paint::Align;
 use omsi_ui::{Color, Rect, Weight};
-use std::borrow::Cow;
 
 use super::{Action, Shell};
 use crate::ui::{DropdownView, MenuKind, Preview};
@@ -101,6 +100,7 @@ pub(crate) fn rail_icon(id: &str) -> &'static str {
         "duty" => "departure_board",
         "skipstop" => "near_me",
         "endduty" => "sports_score",
+        "ai" => "sync_alt",
         "save" => "save",
         "saveslot" => "add",
         "load" => "history",

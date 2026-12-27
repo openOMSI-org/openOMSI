@@ -17,6 +17,7 @@ pub(crate) struct LogState {
     support_recorded: bool,
     first_frame_logged: bool,
     pub(crate) frame_times: GameFrames,
+    pub(crate) memory: crate::memory_watch::MemoryWatch,
 }
 
 /// The game's frame times, and the same for each camera view (a phone slow only in the cab).
@@ -276,9 +277,27 @@ impl App {
         } else {
             String::new()
         };
+        let people = self
+            .session
+            .humans
+            .as_ref()
+            .map(|h| {
+                let (all, remote, waiting) = h.people_counts();
+                format!(", people {all} ({remote} mirrored, {waiting} waiting for a bus)")
+            })
+            .unwrap_or_default();
+        let tiles = match (self.gfx.streamer.as_ref(), self.world.as_ref()) {
+            (Some(st), Some(w)) => format!(
+                ", {} tiles loaded ({} neighbouring)",
+                w.loaded_tiles().len(),
+                st.neighbours()
+            ),
+            _ => String::new(),
+        };
         let ram = ram_status();
+        let parts = self.watch_memory();
         log::info!(
-            "status: {fps:.0} fps (worst frame {worst:.0} fps), {}, view {}, game time {:02}:{:02}, {traffic} AI vehicles{}{gpu}{ram}{texture_faults}",
+            "status: {fps:.0} fps (worst frame {worst:.0} fps), {}, view {}, game time {:02}:{:02}, {traffic} AI vehicles{}{people}{tiles}{gpu}{ram}{parts}{texture_faults}",
             bus.or(cam).unwrap_or_default(),
             self.view,
             (time / 3600.0) as i64 % 24,
@@ -315,10 +334,7 @@ fn ram_status() -> String {
     let mb = |b: u64| b / 1_000_000;
     let game = crate::memory::process_memory();
     let free = crate::memory::available_memory();
-    let low = free
-        .zip(crate::memory::physical_memory())
-        .filter(|(f, t)| *f < (t / 20).max(512_000_000));
-    if let Some((free, total)) = low {
+    if let Some((free, total)) = crate::memory::nearly_full() {
         log::warn!(
             "memory: {} MB of {} MB left{}",
             mb(free),

@@ -12,10 +12,7 @@ impl App {
             self.integrations.discord_t -= dt;
             if self.integrations.discord_t <= 0.0 {
                 self.integrations.discord_t = 5.0;
-                if self.args.server.is_none()
-                    && self.integrations.discord.is_none()
-                    && self.settings.discord_status
-                {
+                if self.integrations.discord.is_none() && self.settings.discord_status {
                     self.integrations.discord =
                         crate::discord::Discord::start(&self.settings.discord_app_id);
                 }

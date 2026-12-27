@@ -104,6 +104,10 @@ pub struct ListingsSeen(std::collections::HashMap<PathBuf, bool>);
 impl ListingsSeen {
     fn unchanged(&mut self, dir: &Path) -> bool {
         *self.0.entry(dir.to_path_buf()).or_insert_with(|| {
+            // (no folder on the disk to ask: a pack's files are what its manifest says)
+            if vfs::in_publisher_pack(dir) {
+                return true;
+            }
             let stamp = LISTINGS
                 .get()
                 .and_then(|c| c.read().unwrap().get(dir).and_then(|(_, t)| *t));

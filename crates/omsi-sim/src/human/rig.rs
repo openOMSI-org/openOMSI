@@ -317,6 +317,11 @@ pub struct HumanType {
 }
 
 impl HumanType {
+    /// Who this is, for the way they carry themself.
+    pub fn manner(&self) -> Manner {
+        Manner::of(&self.def)
+    }
+
     /// The weather-tagged clothing variant for these conditions, if this type provides one.
     pub fn weather_variant(&self, conditions: super::ClothingConditions) -> Option<usize> {
         super::clothing::variant(&self.variants, conditions)

@@ -187,7 +187,7 @@ impl ScheduleSim {
     /// The player's bus, on the departure of its tour that its duty's trip is (of a night
     /// trip, tonight's 24:30 or yesterday's tour's 00:30, whichever is nearer the timetable's
     /// time), or of a tour standing in for it on a day it does not run (`player_twins`).
-    fn duty_bus(&self, duty: &PlayerDuty, out: &mut TourBuses) {
+    pub(super) fn duty_bus(&self, duty: &PlayerDuty, out: &mut TourBuses) {
         let at = duty.trip().departure;
         let off = |i: usize| (self.departures[i].time - self.last_tod).abs();
         let mut own: Option<usize> = None;
@@ -207,7 +207,13 @@ impl ScheduleSim {
             }
         }
         if let Some(i) = own {
-            out.insert(self.bus_key(i), i, duty.next_stop);
+            // (an extra bus beside the tour's own, which has the tour's key)
+            let key = if self.extra_bus {
+                !self.tour_key(i)
+            } else {
+                self.bus_key(i)
+            };
+            out.insert(key, i, duty.next_stop);
         }
     }
 }
@@ -408,6 +414,12 @@ mod tests {
                 sim.reserve_tour(&tour.0, &tour.1);
             }
             assert!(sim.due_destinations(now).share_of(43) > 0.5, "lan: {lan}");
+            if !lan {
+                // (as an extra bus too, which has no bus of that tour beside it)
+                sim.set_extra_bus(true);
+                assert!(sim.due_destinations(now).share_of(43) > 0.5, "extra bus");
+                sim.set_extra_bus(false);
+            }
             // one that has a twin among the day's own tours is counted once, as the twin
             sim.departures[1].time = sim.departures[0].time;
             sim.set_lan_tours(Default::default());

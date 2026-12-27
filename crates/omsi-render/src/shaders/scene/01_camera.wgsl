@@ -31,8 +31,9 @@ struct Camera {
     // the air has carried the gusts since the start (m, modulo PATTERN_PERIOD)
     tree_wind: vec4<f32>,
     // an articulated bus's rear section (as inside_*): read by the snowfall and, for the rain
-    // on a vehicle's parts, by `rear_section_open` - a test of it here, inlined into every use
-    // of inside_vehicle, brought Apple's M4 shader compiler down (see 0.2.21's Metal note)
+    // and the windows' light on a vehicle's parts, by `rear_section_open` - a test of it here,
+    // inlined into every use of inside_vehicle, brought Apple's M4 shader compiler down (see
+    // 0.2.21's Metal note)
     inside2_a: vec4<f32>,
     inside2_b: vec4<f32>,
     inside2_c: vec4<f32>,
@@ -239,7 +240,8 @@ fn weather_outside_n(world: vec3<f32>, n: vec3<f32>, terrain: bool, surface: f32
 // 0 in the saloon of an articulated bus's rear section, which `weather_outside_n` knows
 // nothing of: its walls, seats and ceiling took the rain's film and drops as the paint
 // outside does (#5118). The same box and the same skin as there, on a vehicle's parts alone.
-// (asked for by the rain only, and without branches or short-circuits: see `inside2_a`)
+// (asked for by the rain and by the enhanced picture's window light, and without branches or
+// short-circuits: see `inside2_a`)
 fn rear_section_open(world: vec3<f32>, n: vec3<f32>, surface: f32) -> f32 {
     let d = world - camera.inside2_a.xyz;
     let sh = camera.inside2_a.w;

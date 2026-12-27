@@ -63,6 +63,11 @@ impl LanView {
         self.prefetching = None;
     }
 
+    /// Whether the last frame found the frame rate struggling (`omsi_lan::others::Budget`).
+    pub(crate) fn struggling(&self) -> bool {
+        self.budget.struggling()
+    }
+
     /// The figure player `id` is drawn as: the one at their wheel, which their avatar on
     /// foot wears too (`sync_remote_walkers`).
     pub(crate) fn figure_type(&self, id: u32) -> Option<Arc<omsi_sim::human::HumanType>> {
@@ -154,11 +159,6 @@ pub(crate) fn apply_lan(
             }
         }
     }
-    // (a dedicated server's picture is never looked at: posing the players' buses and their
-    // drivers there each step only took the time its simulation needs, #4423)
-    if crate::server::SERVER_MODE.load(std::sync::atomic::Ordering::Relaxed) {
-        return;
-    }
     // draw them like AI traffic
     let struggling = view.budget.step(view.fps);
     let enabled = view.others_detail;
@@ -185,16 +185,21 @@ pub(crate) fn apply_lan(
             }
         }
         v.reduced = reduced;
+        // (their character, not on this computer or not read yet: the map's driver)
+        let figure = match crate::driver::character::id_of(&rv.last.figure) {
+            Some(id) if crate::driver::character::get(id).is_none() => "",
+            _ => rv.last.figure.as_str(),
+        };
         if !reduced
-            && v.driver_for.as_deref() != Some(rv.last.figure.as_str())
+            && v.driver_for.as_deref() != Some(figure)
             && !rv.stand_in
             && !omsi_net::is_parked(*id)
         {
             // (#2538) Allocate a new driver figure only when the figure identity changes,
             // reusing the retained figure across detail transitions.
-            v.driver_for = Some(rv.last.figure.clone());
-            if let Some(mut d) = v.driver.take() {
-                d.hide(r, scene);
+            v.driver_for = Some(figure.to_string());
+            if let Some(d) = v.driver.take() {
+                d.release(r, scene);
             }
             // their own figure at the wheel (a figure picked by their id otherwise)
             v.driver = crate::driver::DriverFigure::new_named(
@@ -202,7 +207,7 @@ pub(crate) fn apply_lan(
                 r,
                 scene,
                 rv.vehicle(),
-                omsi_net::human_path(&rv.last.figure).as_deref(),
+                omsi_net::human_path(figure).as_deref(),
                 1000 + *id as u64,
             );
         }
@@ -294,8 +299,8 @@ fn release(
             sounds.stop_all(a);
         }
     }
-    if let Some(mut d) = v.driver {
-        d.hide(r, scene);
+    if let Some(d) = v.driver {
+        d.release(r, scene);
     }
     world.release_vehicle(r, scene, v.render);
     freetex::release(r, scene, v.pixels);
