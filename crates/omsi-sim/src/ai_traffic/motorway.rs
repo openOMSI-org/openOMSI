@@ -93,7 +93,7 @@ impl TrafficSim {
 
     /// The lanes ahead of a car: those it has planned, and on from there as long as only one
     /// leads on. (A plan reaches 90 m, three seconds at a motorway's speed.)
-    fn way_ahead(&self, st: &AiState) -> impl Iterator<Item = usize> {
+    pub(super) fn way_ahead(&self, st: &AiState) -> impl Iterator<Item = usize> {
         let last = st.upcoming().last().unwrap_or(st.lane);
         let on = std::iter::successors(self.only_next(last), |&l| self.only_next(l));
         st.upcoming().chain(on.take(FOLLOWED_ON))
@@ -233,6 +233,26 @@ mod tests {
         let t = traffic(&f, motorway(200.0, false));
         assert!(t.net.lanes[0].density < t.net.lanes[1].density * 0.5);
         assert!(t.net.lanes[0].density > 0.0);
+    }
+
+    #[test]
+    fn a_car_goes_back_to_its_side_on_short_pieces() {
+        let f = Fixture::new();
+        let piece = |i: usize| i as f64 * 25.0;
+        let mut lanes: Vec<_> = (0..60)
+            .flat_map(|i| [-3.5, 0.0].map(|x| street(x, piece(i), 0.0, 25.0)))
+            .collect();
+        for l in &mut lanes {
+            l.speed_limit_kmh = 100.0;
+        }
+        let beside: Vec<(usize, usize)> = (0..60).map(|i| (2 * i, 2 * i + 1)).collect();
+        let mut t = traffic(&f, net_of(lanes, &beside));
+        let me = add_car(&mut t, &f, 0, 5.0, 0x31, Some(27.0));
+        for _ in 0..300 {
+            t.tick(0.05, None);
+        }
+        let c = t.cars.iter().find(|c| c.id == me).unwrap();
+        assert_eq!(c.state.lane % 2, 1, "in the outer lane");
     }
 
     #[test]

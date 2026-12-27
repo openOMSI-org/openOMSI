@@ -817,19 +817,27 @@ impl TrafficSim {
         let s_side = self.net.beside_s(st.lane, side, st.s);
         let ahead = if fast { look.max(70.0) } else { 70.0 };
         (self.lane_clear(i, side, s_side, 30.0, ahead, by_lane)
-            && self.net.lanes[side].length() - s_side > 40.0
+            // (a fast road is known to run on: `runs_on_beside`)
+            && (fast || self.net.lanes[side].length() - s_side > 40.0)
             && self.open_run(st, side, s_side, CLOSING_LOOK) >= CLOSING_LOOK)
             .then_some((side, keep_dir, false))
     }
 
     /// How far car state `st` can drive on along its way before the next junction (or the
-    /// end of what it has planned), counted up to `limit` (m from its origin).
+    /// end of what it has planned), counted up to `limit` (m from its origin). On a fast road
+    /// the way is followed further: at 60 km/h a change of lanes needs more than the plan.
     fn open_road_ahead(&self, st: &AiState, limit: f32) -> f32 {
         let mut d = self.net.lanes[st.lane].length() - st.s;
         if !self.net.crossings[st.lane].is_empty() {
             return 0.0;
         }
-        for l in st.upcoming() {
+        let far = on_fast_road(&self.net, st.lane);
+        let planned = if far {
+            usize::MAX
+        } else {
+            st.upcoming().count()
+        };
+        for l in self.way_ahead(st).take(planned) {
             if d >= limit || !self.net.crossings[l].is_empty() {
                 break;
             }
