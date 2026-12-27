@@ -244,9 +244,13 @@ pub fn fetch_if_missing() {
                 fetch(&PACK_BEFORE, &dir, &part)
             });
             match got {
-                Ok(()) => log::info!(
+                Ok(at) if at == dir => log::info!(
                     "avatars: the passenger avatars were downloaded into {}",
-                    dir.display()
+                    at.display()
+                ),
+                Ok(at) => log::info!(
+                    "avatars: the new passenger avatars were downloaded into {}; they are used from the next start",
+                    at.display()
                 ),
                 Err(e) => {
                     let _ = std::fs::remove_file(&part);
@@ -258,8 +262,8 @@ pub fn fetch_if_missing() {
         .ok();
 }
 
-/// Download the archive to `part`, check it, unpack it beside `dir` and put it in its place.
-fn fetch(pack: &Pack, dir: &Path, part: &Path) -> anyhow::Result<()> {
+/// Download the archive to `part`, check it and unpack it; returns where it lies (see `install`).
+fn fetch(pack: &Pack, dir: &Path, part: &Path) -> anyhow::Result<PathBuf> {
     use sha2::Digest;
     use std::io::{Read, Write};
     if let Some(d) = part.parent() {
@@ -312,20 +316,21 @@ fn fetch(pack: &Pack, dir: &Path, part: &Path) -> anyhow::Result<()> {
         tmp.join("pack.json").is_file(),
         "the archive holds no pack.json"
     );
-    install(&tmp, dir)?;
+    let at = install(&tmp, dir)?;
     let _ = std::fs::remove_file(part);
-    Ok(())
+    Ok(at)
 }
 
 /// A pack already there waits for the next start: replaced in use, it left people white (#5435).
-fn install(new: &Path, dir: &Path) -> anyhow::Result<()> {
+fn install(new: &Path, dir: &Path) -> anyhow::Result<PathBuf> {
     if !dir.join("pack.json").is_file() {
-        return promote(new, dir);
+        promote(new, dir)?;
+        return Ok(dir.to_path_buf());
     }
     let next = dir.with_extension("next");
     let _ = std::fs::remove_dir_all(&next);
     std::fs::rename(new, &next)?;
-    Ok(())
+    Ok(next)
 }
 
 fn promote(new: &Path, dir: &Path) -> anyhow::Result<()> {
@@ -422,11 +427,11 @@ mod tests {
         };
         pack(2);
         std::fs::write(new.join("pilot.jpg"), b"x").unwrap();
-        super::install(&new, &dir).unwrap();
+        assert_eq!(super::install(&new, &dir).unwrap(), dir);
         assert_eq!(super::version(&dir), 2, "the first pack is there at once");
 
         pack(3);
-        super::install(&new, &dir).unwrap();
+        assert_eq!(super::install(&new, &dir).unwrap(), next);
         assert_eq!(super::version(&dir), 2);
         assert!(dir.join("pilot.jpg").is_file());
 
