@@ -28,6 +28,10 @@ pub(super) const FACE_DISTANCE: f64 = 14.0;
 /// Whether this game session draws the avatars (read once per session, as the animation
 /// choice: `OMSI_CHARACTER_MODELS` or the setting).
 pub(super) fn enabled() -> bool {
+    // (on Android the pack is there for the driver's character only)
+    if cfg!(target_os = "android") {
+        return false;
+    }
     let mode = omsi_cfg::flags::OMSI_CHARACTER_MODELS
         .live_var()
         .unwrap_or_else(|_| crate::settings::Settings::load().character_models);

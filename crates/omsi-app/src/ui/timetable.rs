@@ -24,9 +24,8 @@ impl Ui {
         let lh = (30.0 * s).round();
         let head_h = 64.0 * s;
         let th_h = 26.0 * s;
-        let max_rows = (((f.height * 0.72 - head_h - th_h) / lh).floor() as usize).max(3);
         let n = t.rows.len() + t.next.is_some() as usize;
-        let shown = n.min(max_rows);
+        let shown = n.min(max_rows(f.height, if f.places[1].is_some() { 0.0 } else { top }, s));
         // (from the stop before the next one on)
         let next = t.rows.iter().position(|r| r.state == 1).unwrap_or(0);
         let first = next.saturating_sub(1).min(n.saturating_sub(shown));
@@ -121,4 +120,19 @@ impl Ui {
         }
         self.hud_grip(r, scene, 1, [x, top, x + w, top + h], size, f, s);
     }
+}
+
+/// The rows a list from `top` down has room for, at the scale `s`: it loses rows, not its size.
+fn max_rows(height: f32, top: f32, s: f32) -> usize {
+    let room = (height * 0.72).min(height - top - 18.0 * s) - 90.0 * s;
+    ((room / (30.0 * s).round()).floor() as usize).max(3)
+}
+
+#[test]
+fn a_low_screen_takes_rows_off_the_stop_list() {
+    assert_eq!(max_rows(1080.0, 0.0, 1.0), 22);
+    assert_eq!(max_rows(1080.0, 60.0, 1.0), 22);
+    let rows = max_rows(384.0, 140.0, 1.0);
+    assert_eq!(rows, 4);
+    assert!(140.0 + 90.0 + 10.0 + 30.0 * rows as f32 <= 384.0 - 8.0);
 }

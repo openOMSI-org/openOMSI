@@ -76,15 +76,35 @@ fn gi_plane_dist(z_c: f32, z_s: f32, iz_c: f32, grad_iz: vec2<f32>, off: vec2<f3
     return abs(1.0 - z_s * (iz_c + dot(grad_iz, off))) * z_c;
 }
 
+// Compact 10 x 10 workgroup tile for `cs_gi_temporal`'s 3 x 3 neighbourhood stats, cutting
+// redundant global texture reads across overlapping workgroup threads.
+var<workgroup> gi_tile_m: array<vec4<f32>, 100>;
+var<workgroup> gi_tile_c: array<vec4<f32>, 100>;
+
 @compute @workgroup_size(8, 8)
-fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
-    let q = vec2<i32>(gid.xy);
+fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) li: u32) {
     let size = vec2<i32>(textureDimensions(t_cur));
+    let origin = vec2<i32>(wid.xy) * 8 - vec2<i32>(1);
+    for (var k = i32(li); k < 100; k += 64) {
+        let s = origin + vec2<i32>(k % 10, k / 10);
+        if (all(s >= vec2<i32>(0)) && all(s < size)) {
+            gi_tile_m[k] = textureLoad(t_meta, s, 0);
+            gi_tile_c[k] = textureLoad(t_cur, s, 0);
+        } else {
+            gi_tile_m[k] = vec4<f32>(0.0);
+            gi_tile_c[k] = vec4<f32>(0.0);
+        }
+    }
+    workgroupBarrier();
+
+    let q = vec2<i32>(gid.xy);
     if (any(q >= size)) {
         return;
     }
-    let m = textureLoad(t_meta, q, 0);
-    let cur = textureLoad(t_cur, q, 0);
+    let lp = q - origin;
+    let cidx = lp.y * 10 + lp.x;
+    let m = gi_tile_m[cidx];
+    let cur = gi_tile_c[cidx];
     if (m.x <= 0.0) {
         textureStore(t_out, q, cur);
         textureStore(t_out_m, q, vec4<f32>(0.0));
@@ -107,19 +127,17 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     var d_sum = cur;
     var d_cnt = 1.0;
     for (var j = -1; j <= 1; j++) {
+        let row = (lp.y + j) * 10;
         for (var i = -1; i <= 1; i++) {
             if (i == 0 && j == 0) {
                 continue;
             }
-            let s = q + vec2<i32>(i, j);
-            if (any(s < vec2<i32>(0)) || any(s >= size)) {
-                continue;
-            }
-            let ms = textureLoad(t_meta, s, 0);
+            let si = row + lp.x + i;
+            let ms = gi_tile_m[si];
             if (ms.x <= 0.0 || abs(ms.x - m.x) >= d_tol) {
                 continue;
             }
-            let cs = textureLoad(t_cur, s, 0);
+            let cs = gi_tile_c[si];
             d_sum += cs;
             d_cnt += 1.0;
             if (dot(oct_decode(ms.zw), n) > 0.7) {

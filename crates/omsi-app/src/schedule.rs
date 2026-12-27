@@ -9,6 +9,7 @@
 
 mod dispatch;
 mod fleet;
+pub(crate) use fleet::trim_fleet;
 mod given;
 mod spawn;
 #[cfg(test)]

@@ -15,6 +15,11 @@ impl Ui {
         }
     }
 
+    /// Where the information bar, the next stops and the frame rate were drawn.
+    pub fn hud_panels(&self) -> [Option<[f32; 4]>; 3] {
+        self.grips.map(|g| g.map(|g| g.0))
+    }
+
     /// The panel under the mouse, with its rectangle.
     pub fn panel_at(&self, x: f32, y: f32) -> Option<(usize, [f32; 4])> {
         let inside = |r: &[f32; 4]| x >= r[0] && x < r[2] && y >= r[1] && y < r[3];
