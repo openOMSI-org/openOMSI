@@ -619,6 +619,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The launcher no longer keeps the processor busy for minutes over a map**: on a map with a large
+  light paved square (Saint-Servan for one), the first reading of the map's overview took five
+  minutes and up to 2.6 GB of memory, and started again if the launcher was closed before its end.
+  It now takes seconds, and any map's first reading leaves most of the processor free. The square is
+  no longer drawn as yellow road paint, on the navigator either.
+- **Online play through an internet address loses fewer messages on Windows**: a message that came at
+  the wrong moment could be lost, for the host and for the players. On every system, the goodbye of a
+  player who leaves also reaches the host when it is a moment late, so their bus does not stay behind.
 - **Buses without a depot file no longer get the test track's**: on every other map too, such a bus in
   the traffic showed *Service trip*, the sign of *openOMSI Test Track*, and your own started with that
   depot. Now only a map that names the depot gives it to a bus by itself; it stays in the list to choose.
@@ -655,11 +663,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   out through the side of the bus ([#4979](https://github.com/openOMSI-org/openOMSI/issues/4979)).
 - **Clean wiper blades in the rain**: the drops on the glass before a wiper no longer show as white
   specks on the black blade, and the edge of the wiped field is smooth instead of stepped.
-- **Snow on the whole bus**: in a snowfall the flakes settle at the same pace on all the windows, the
-  doors, the vent windows and, outside Vanilla, the body, on both sections of an articulated bus and
-  on the traffic. Before, some windows went opaque within seconds while the rear section and the
-  doors showed only drops or nothing. You can still see through the snowy windows; the wipers clear
-  the windscreen as before.
+- **Snow on the whole bus**: in a snowfall the flakes settle at the same pace on all the windows,
+  the doors, the vent windows and, outside Vanilla, the body, on both sections of an articulated bus
+  and on the other buses of the street. Before, some windows went opaque within seconds while the
+  rear section and the doors showed only drops or nothing. You can still see through the snowy
+  windows; the wipers clear the windscreen as before.
 - **Frosted and misted windows without squares**: the ice on a cold bus's windows grows as feathers,
   with the view blurred behind it, instead of square grains and stepped bands where the wipers pass.
   The drops running down a misted windscreen draw straight, unbroken tracks.
