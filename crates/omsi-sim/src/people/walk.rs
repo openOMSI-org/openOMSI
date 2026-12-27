@@ -7,8 +7,20 @@ use super::*;
 const STEP_AWAY_S: f32 = 3.0;
 /// ...and is gone this long after getting off, looked at or not (Omsi.exe: at once).
 const GONE_AFTER_S: f32 = 10.0;
+/// Ground further than a step (m) under the path somebody walks is not what the path lies on: a
+/// tile's paths come before the floors of its bridges, and people fell through them (#5403).
+pub(super) const PATH_DROP: f64 = 0.5;
 /// How long a pedestrian may walk in place before deletion (#3790).
 pub(crate) const STUCK_GONE_S: f32 = 120.0;
+
+/// The height of the path under somebody at `at`, when they are on it and not beside or below it.
+fn path_height(net: &Network, walk: &PedWalk, at: DVec3) -> Option<f64> {
+    let leg = walk.legs.get(walk.leg)?;
+    let (q, _) = leg.at(net, walk.s);
+    let reach = net.lanes[leg.lane].width as f64 * 0.5 + 1.0;
+    let on = (q - at).truncate().length() < reach && (q.z - at.z).abs() < PATH_DROP * 1.5;
+    on.then_some(q.z)
+}
 
 /// Continue from a stop in the middle or at either end of a pavement lane.
 /// A zero-length first leg at the start of a lane must not turn into another
@@ -725,13 +737,19 @@ impl PeopleSim {
             Place::Ground => {
                 p.position.x = w.pos.x;
                 p.position.y = w.pos.y;
-                if let Some(z) = world.walk_height_near(p.position.x, p.position.y, p.position.z) {
+                let path = match (&p.state, net) {
+                    (State::Strolling(w), Some(net)) => path_height(net, w, p.position),
+                    _ => None,
+                };
+                let ground = world.walk_height_near(p.position.x, p.position.y, p.position.z);
+                let deck = path.filter(|h| ground.is_some_and(|z| h - z > PATH_DROP));
+                if let Some(z) = deck.or(ground) {
                     // up a kerb quickly, down it smoothly (the feet find the kerb themselves);
                     // more than a kerb below the surface is no step but a wrong height (the
                     // pavement's tile came after them): straight onto it
                     // (and whoever stands still simply stands on it: waiting people sank
                     // into a pavement that came after them and rose only when they walked)
-                    p.position.z = if z - p.position.z > 0.35 || speed < 0.05 {
+                    p.position.z = if deck.is_none() && (z - p.position.z > 0.35 || speed < 0.05) {
                         z
                     } else if z > p.position.z {
                         z.min(p.position.z + 1.5 * dt64)

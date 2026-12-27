@@ -583,6 +583,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Passenger animations (`passenger_animation`) | Original OMSI, or Natural (procedural, with IK) | Original OMSI |
 | Character models (`character_models`) | Original, High quality (Rocketbox avatars), or Mixed (half of the people each) | Original |
 | Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change, as in OMSI | off |
+| The change can run out (`cash_till`) | the driver has a till of 20 of each coin and 3 of each small note; payments go in, change comes out | off |
 | Passengers get up near their stop (`pax_stand_near_stop`) | on long legs they ring and get up in the last 500 m | off |
 | Passengers react to bad driving (`pax_bad_driving`) | complaints, getting off early | on |
 | Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
@@ -766,8 +767,9 @@ and depots are made of, and which buses run on which line.
   often each appears.
 - **Depot buses**: the buses of each depot; the timetable draws its buses from here in
   proportion. Fleet numbers and plates can be set.
-- **Lines**: per line, *As the map has it*, *Only these types* or *Mostly these types*, and the
-  tours that get them. The line keeps its tours and times; only the bus changes.
+- **Lines**: per line, *As the map has it*, *Only these types*, *Mostly these types* and the
+  tours that get them, or *Its own buses*: buses of its depot by their fleet number, which its tours
+  take in that order. The line keeps its tours and times; only the bus changes.
 
 Every choice comes from the installed vehicles. Changes are saved beside the map in the content
 folder as the files OMSI reads; the map's own files stay. **Reset the map** deletes your changes.

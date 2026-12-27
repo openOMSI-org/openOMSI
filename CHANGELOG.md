@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Give a line its own buses** (Settings → AI Lists → Lines): choose *Its own buses* and pick buses
+  of the depot by fleet number. The AI drivers of the line take them in that order, each with its own
+  plate and paint.
+- **A till that can run out of change** (off by default): the driver starts with a stock of coins and
+  small notes, payments go in and change comes out. Bus mods can show it: `Till_Total`, `Till_Piece_<k>`.
 - **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,
   punctuality, accidents and driving score on your stream, with alerts for crashes, hard braking and
   the end of a trip. *Options → Interface → Stream overlay → Set up my overlay* opens a page with a
@@ -631,6 +636,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **People on a bridge stay on it**: while a part of the map was still loading, people walking over a
+  bridge could drop onto the road below and stay there, for example on the motorway of *Grande Porto
+  2022*.
 - **Your bus no longer disappears behind a glass bus shelter**: seen through the glass of a shelter,
   as at many stops of Saint-Servan, a bus standing at the stop lost its windows and everything inside.
 - **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box

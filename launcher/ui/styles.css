@@ -1415,6 +1415,7 @@ html.phone .ail-tick { width: 28px; height: 28px; }
 .ail-item small, .ail-row small, .ail-type small, .ail-pick small { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ail-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 .ail-main { min-width: 0; }
+.ail-main .segmented { flex-wrap: wrap; }
 .ail-stack { display: flex; flex-direction: column; gap: 14px; }
 .ail-rows { display: flex; flex-direction: column; gap: 4px; }
 .ail-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-radius: var(--radius-sm); }
