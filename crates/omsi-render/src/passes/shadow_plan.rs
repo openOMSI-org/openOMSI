@@ -466,33 +466,55 @@ impl CasterSearch<'_> {
                 }
                 let solid = &mut solids[cascade];
                 let start = solid.len();
-                for &(kind, ri, slot, mat_id, look, _) in ranges.iter() {
-                    if kind == PIPE_KINDS && cascade != 1 {
-                        continue;
-                    }
-                    let mesh = inst.mesh as u32;
-                    let entry = inst.base + slot;
-                    if kind == PIPE_OPAQUE || kind == PIPE_KINDS {
-                        let (first, count, _) = m.ranges[ri as usize];
-                        SolidCaster {
-                            mesh,
-                            first,
-                            count,
-                            entry,
-                        }
-                        .append_to(solid, start);
-                    } else {
-                        out[cascade].push(DrawItem {
-                            pipe: kind,
-                            mesh,
-                            range: ri,
-                            material: mat_id as u32,
-                            look,
-                            entry,
-                        });
-                    }
-                }
+                emit_cascade_ranges(
+                    cascade,
+                    inst.mesh as u32,
+                    inst.base,
+                    m,
+                    ranges,
+                    solid,
+                    start,
+                    &mut out[cascade],
+                );
             }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_cascade_ranges(
+    cascade: usize,
+    mesh: u32,
+    base: u32,
+    m: &Mesh,
+    ranges: &[(u8, u32, u32, usize, u32, f32)],
+    solid: &mut Vec<SolidCaster>,
+    start: usize,
+    out: &mut Vec<DrawItem>,
+) {
+    for &(kind, ri, slot, mat_id, look, _) in ranges.iter() {
+        if kind == PIPE_KINDS && cascade != 1 {
+            continue;
+        }
+        let entry = base + slot;
+        if kind == PIPE_OPAQUE || kind == PIPE_KINDS {
+            let (first, count, _) = m.ranges[ri as usize];
+            SolidCaster {
+                mesh,
+                first,
+                count,
+                entry,
+            }
+            .append_to(solid, start);
+        } else {
+            out.push(DrawItem {
+                pipe: kind,
+                mesh,
+                range: ri,
+                material: mat_id as u32,
+                look,
+                entry,
+            });
         }
     }
 }

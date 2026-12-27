@@ -266,36 +266,8 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         // (riding in an AI bus on foot, standing or seated: that bus is heard and drawn from inside, #1286)
         t.ridden = cx.people.on_foot.as_ref().and_then(|f| f.ridden_ai());
         let __t3 = Instant::now();
-        if let Some(a) = cx.sound.audio.as_ref().filter(|_| view_due) {
-            let street = cx
-                .weather
-                .weather
-                .as_ref()
-                .map(|w| street_condition(w, *cx.weather.wetness))
-                .unwrap_or(0.0);
-            // (a walker in the doorway: muffled by as much as the eyes are in, see `on_foot`)
-            let muffled = cx.view.cam.in_cab || cx.sound.foot_in.is_some_and(|w| w > 0.0);
-            // heard round the camera (the ear), not round the player's bus: a
-            // free camera following an AI bus lost its sound 250 m from the bus
-            let ear = cx
-                .view
-                .camera
-                .as_ref()
-                .map(|c| c.position)
-                .unwrap_or(center);
-            t.update_audio(
-                a,
-                ear,
-                street,
-                muffled || t.ridden.is_some(),
-                t.ridden,
-                cx.common.settings.vol_ai,
-            );
-        } else if view_due {
-            // (no sound device: nobody takes them)
-            for c in &mut t.cars {
-                c.vehicle.drop_fired_sounds();
-            }
+        if view_due {
+            update_traffic_audio(t, &cx, center);
         }
         cx.perf.profile.add(
             crate::profile_keys::ProfKey::TrafficAudio,
@@ -321,6 +293,35 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             crate::profile_keys::ProfKey::TrafficSync,
             __t4.elapsed().as_secs_f64(),
         );
+    }
+}
+
+fn update_traffic_audio(t: &mut TrafficManager, cx: &TrafficCx<'_>, center: DVec3) {
+    if let Some(a) = cx.sound.audio.as_ref() {
+        let street = cx
+            .weather
+            .weather
+            .as_ref()
+            .map(|w| street_condition(w, *cx.weather.wetness))
+            .unwrap_or(0.0);
+        // (a walker in the doorway: muffled by as much as the eyes are in, see `on_foot`)
+        let muffled = cx.view.cam.in_cab || cx.sound.foot_in.is_some_and(|w| w > 0.0);
+        // heard round the camera (the ear), not round the player's bus: a
+        // free camera following an AI bus lost its sound 250 m from the bus
+        let ear = cx.view.camera.as_ref().map(|c| c.position).unwrap_or(center);
+        t.update_audio(
+            a,
+            ear,
+            street,
+            muffled || t.ridden.is_some(),
+            t.ridden,
+            cx.common.settings.vol_ai,
+        );
+    } else {
+        // (no sound device: nobody takes them)
+        for c in &mut t.cars {
+            c.vehicle.drop_fired_sounds();
+        }
     }
 }
 

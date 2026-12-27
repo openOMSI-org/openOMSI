@@ -1467,10 +1467,8 @@ fn cab_amount() -> f32 {
 static MASTER_VOLUME: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
 
 pub fn set_master_volume(v: f32) {
-    MASTER_VOLUME.store(
-        v.clamp(0.0, 1.0).to_bits(),
-        std::sync::atomic::Ordering::Relaxed,
-    );
+    let bits = v.clamp(0.0, 1.0).to_bits();
+    MASTER_VOLUME.store(bits, std::sync::atomic::Ordering::Relaxed);
 }
 
 fn master_volume() -> f32 {
@@ -1484,11 +1482,7 @@ static OUTSIDE_VOL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32:
 /// Set the player's bus's `Snd_OutsideVol` (0 for a bus whose scripts never write it), or
 /// `None` without a bus of one's own.
 pub fn set_outside_open(v: Option<f32>) {
-    let v = match v {
-        Some(x) if x.is_finite() => x,
-        Some(_) => 0.0,
-        None => 1.0,
-    };
+    let v = v.map_or(1.0, |x| if x.is_finite() { x } else { 0.0 });
     OUTSIDE_VOL.store(v.to_bits(), std::sync::atomic::Ordering::Relaxed);
 }
 

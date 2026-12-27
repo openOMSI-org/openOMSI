@@ -1476,11 +1476,8 @@ mod tests {
                 let at = x;
                 body.step(1.0 / 30.0, 6.0, &|d| way(at + d), None, Some(&ground));
             }
-            assert!(
-                (body.position.z - expect).abs() < 0.02,
-                "drop {drop}: body at {:.3}",
-                body.position.z
-            );
+            let z = body.position.z;
+            assert!((z - expect).abs() < 0.02, "drop {drop}: body at {z:.3}");
         }
     }
 
@@ -1493,10 +1490,7 @@ mod tests {
         body.place(&way, None, None, 70.0);
         body.step(1.0 / 30.0, 70.0, &way, None, None);
         assert!((body.position.z - 300.0).abs() < 1e-6);
-        assert!(
-            body.pitch_deg < -2.0 && body.pitch_deg > -4.0,
-            "pitch {}",
-            body.pitch_deg
-        );
+        let pitch = body.pitch_deg;
+        assert!(pitch < -2.0 && pitch > -4.0, "pitch {pitch}");
     }
 }
