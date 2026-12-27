@@ -228,6 +228,7 @@ impl PeopleSim {
             exact_fare: true,
             payment: None,
             card_sale: false,
+            cash_till: false,
             late_tolerance: crate::people::model::LATE_TOLERANCE,
             stamp_reject: 0.0,
             horn_heard: None,

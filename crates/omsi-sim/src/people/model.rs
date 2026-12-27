@@ -518,6 +518,8 @@ pub struct PeopleSim {
     pub payment: Option<crate::people::card_payment::Payment>,
     /// The fare being sold is paid by card: no change to think about.
     pub(super) card_sale: bool,
+    /// The driver's change can run out (#3464, `people::till`).
+    pub cash_till: bool,
     /// Percentage of eligible alighters allowed to continue as the same person.
     /// Defaults OFF; multiplayer owner transfer is not enabled yet.
     pub transfer_percent: f32,
