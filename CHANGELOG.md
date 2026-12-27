@@ -631,6 +631,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Your bus no longer disappears behind a glass bus shelter**: seen through the glass of a shelter,
+  as at many stops of Saint-Servan, a bus standing at the stop lost its windows and everything inside.
 - **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
   that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
   box is now cut down to the bodywork for collisions, for the traffic and for your own bus.

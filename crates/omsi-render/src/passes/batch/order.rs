@@ -15,6 +15,148 @@ pub(super) fn sort_blended_draws(
     });
 }
 
+/// One object of the blended draws, by its origin.
+struct Object {
+    parts: std::ops::Range<usize>,
+    rank: u8,
+    dist: f32,
+    near: f32,
+    far: f32,
+    /// The upright sides of a vehicle's box that face the eye: direction out, distance.
+    sides: Vec<(Vec3, f32)>,
+}
+
+impl Object {
+    fn drawn_before(&self, other: &Self) -> bool {
+        self.rank < other.rank || (self.rank == other.rank && self.dist > other.dist)
+    }
+}
+
+/// How far an instance's box reaches along `n`: its nearest and farthest point.
+fn extent(scene: &Scene, i: usize, n: Vec3) -> (f32, f32) {
+    let inst = &scene.instances[i];
+    let c = Renderer::bounding_sphere(scene, inst).0.dot(n);
+    let along = glam::Mat3::from_mat4(inst.transform).transpose() * n;
+    let r = along.abs().dot(scene.meshes[inst.mesh].bounds_half);
+    (c - r, c + r)
+}
+
+fn sides_facing(scene: &Scene, eye: Vec3, parts: &[([u64; 3], usize, usize)]) -> Vec<(Vec3, f32)> {
+    let size = |i: usize| Renderer::bounding_sphere(scene, &scene.instances[i]).1;
+    let largest = parts.iter().map(|p| size(p.2)).fold(0.0, f32::max);
+    // (without the mirrors, whose arms stand out over the pavement)
+    let body: Vec<usize> = (parts.iter().map(|p| p.2))
+        .filter(|&i| size(i) >= largest * 0.5)
+        .collect();
+    let Some(x) = body.first().and_then(|&i| {
+        let x = scene.instances[i].transform.x_axis;
+        Vec3::new(x.x, x.y, 0.0).try_normalize()
+    }) else {
+        return Vec::new();
+    };
+    let y = Vec3::new(-x.y, x.x, 0.0);
+    [x, -x, y, -y]
+        .into_iter()
+        .map(|n| {
+            let reach = body.iter().map(|&i| extent(scene, i, n).1);
+            (n, reach.fold(f32::MIN, f32::max))
+        })
+        .filter(|&(n, reach)| eye.dot(n) > reach)
+        .collect()
+}
+
+/// Moves a pane standing between the eye and a vehicle behind it in the draw order. A long
+/// bus counts as nearer than the shelter one looks at it through, or even as holding the
+/// eye (its sphere does); drawn after the shelter's glass, which writes depth, it was gone.
+pub(super) fn panes_before_vehicles(
+    scene: &Scene,
+    eye: Vec3,
+    blend_by_origin: bool,
+    keyed: &mut [(u8, f32, usize)],
+) {
+    let vehicle = |i: usize| scene.instances[i].vehicle_part();
+    if blend_by_origin || !keyed.iter().any(|k| k.0 < 2 && vehicle(k.2)) {
+        return;
+    }
+    let mut parts: Vec<([u64; 3], usize, usize)> = keyed
+        .iter()
+        .enumerate()
+        .filter(|(_, k)| {
+            let inst = &scene.instances[k.2];
+            k.0 < 2 && !inst.surface && !inst.blob && inst.blend_sort_origin.is_none()
+        })
+        .map(|(at, k)| (origin_key(scene.instances[k.2].origin), at, k.2))
+        .collect();
+    parts.sort_unstable();
+    let mut objects: Vec<Object> = Vec::new();
+    let mut from = 0;
+    for own in parts.chunk_by(|a, b| a.0 == b.0) {
+        let (rank, dist, _) = keyed[own[0].1];
+        let is_vehicle = own.iter().any(|p| vehicle(p.2));
+        let far = own.iter().map(|p| {
+            let (c, r) = Renderer::bounding_sphere(scene, &scene.instances[p.2]);
+            (c - eye).length() + r
+        });
+        objects.push(Object {
+            parts: from..from + own.len(),
+            rank,
+            dist,
+            near: dist,
+            far: far.fold(0.0, f32::max),
+            sides: if is_vehicle {
+                sides_facing(scene, eye, own)
+            } else {
+                Vec::new()
+            },
+        });
+        from += own.len();
+    }
+    // (nothing past a vehicle's side the eye is on can be hidden by that vehicle)
+    let covers = |a: &Object, vehicle: &Object| {
+        vehicle.sides.iter().any(|&(n, reach)| {
+            let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+            for p in &parts[a.parts.clone()] {
+                let (l, h) = extent(scene, p.2, n);
+                (lo, hi) = (lo.min(l), hi.max(h));
+            }
+            // (a shelter's roof may reach over the kerb to the bus)
+            lo + ((hi - lo) * 0.25).min(0.5) >= reach
+        })
+    };
+    let vehicles: Vec<usize> = (0..objects.len())
+        .filter(|&v| !objects[v].sides.is_empty())
+        .collect();
+    // (an object moved behind one vehicle may then have to go behind the next)
+    for _ in 0..4 {
+        let mut moved = false;
+        for &v in &vehicles {
+            for a in 0..objects.len() {
+                let (pane, bus) = (&objects[a], &objects[v]);
+                if a == v
+                    || pane.near >= bus.far
+                    || !pane.drawn_before(bus)
+                    || !covers(pane, bus)
+                    || covers(bus, pane)
+                {
+                    continue;
+                }
+                let apart = (pane.near - bus.near).max(0.0);
+                let (rank, dist) = (bus.rank, bus.dist - 0.01 / (1.0 + apart));
+                (objects[a].rank, objects[a].dist) = (rank, dist);
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    for o in &objects {
+        for p in &parts[o.parts.clone()] {
+            (keyed[p.1].0, keyed[p.1].1) = (o.rank, o.dist);
+        }
+    }
+}
+
 /// The late world phases, prepared before the ground's list length is known.
 pub(super) struct ObjectRun {
     pub count: [usize; 2],
