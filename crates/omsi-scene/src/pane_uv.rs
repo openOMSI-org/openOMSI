@@ -1,9 +1,8 @@
-//! The texture coordinates of a window's film of rain and snow, laid out in metres.
+//! The texture coordinates of a window's film of rain, laid out in metres.
 //!
-//! Every pane of a bus carries a film mesh textured with `regen.tga`, and in a snow weather
-//! that texture is the snow settled on the glass (`rain::snow_on_glass`). The modellers lay
+//! Every pane of a bus carries a film mesh textured with `regen.tga`. The modellers lay
 //! its coordinates out as it suited one pane's own texture: on a double-deck's rear window
-//! they run a dozen times further along the glass than across it, so the snow crystals
+//! they run a dozen times further along the glass than across it, so the drops
 //! come out as long streaks, and on a small vent window (a tilt window) the whole picture
 //! is squeezed into a few centimetres. The drops of the rain film are not affected (their
 //! shader works out the metres from the screen's derivatives), but a textured film is.
