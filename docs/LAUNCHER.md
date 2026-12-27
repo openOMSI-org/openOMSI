@@ -767,8 +767,8 @@ version, the system, the graphics card and driver, the memory, the graphics pres
 bus (their folder names), and how long the game ran. A game that ended well sends nothing. **See
 exactly what is sent** shows the reports that wait, or an example from this computer. Your name, files,
 log and chat are never in one, nor an identifier: nothing in a report says who sent it or which
-reports come from the same player (a rare graphics card with a rare map can still let one guess). A game you
-stop from the launcher sends nothing, and neither does one played while the answer was no, even after a later yes.
+reports come from the same player (a rare graphics card with a rare map can still let one guess, and a name in the folder of a map or a bus is sent with it). A game you
+stop from the launcher sends nothing, and neither does one started while the answer was no, even after a later yes.
 The service stores no internet address and deletes reports within 30 days; its
 [source](../services/reports) is public.
 

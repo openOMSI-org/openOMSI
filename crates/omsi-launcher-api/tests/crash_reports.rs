@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 struct Launcher;
 
@@ -19,7 +19,7 @@ fn answer(value: &str) {
     omsi_launcher_api::call("settings_patch", &patch, &Launcher).unwrap();
 }
 
-fn crash(dir: &Path, started: u32) {
+fn crash(dir: &Path, started: u64) {
     let record = json!({
         "version": "0.3.67", "build": "abc1234", "os": "linux", "architecture": "x86_64", "end": "open",
         "error": {"message": "attempt to divide by zero", "file": "crates/omsi-sim/src/bus.rs", "line": 12, "stack": []},
@@ -51,12 +51,12 @@ fn a_no_also_holds_for_the_crashes_of_its_time() {
         std::env::set_var("OMSI_USER_DIR", &home);
         std::env::set_var("OMSI_CRASH_REPORTS_URL", url);
     }
-    let is = |started: u32, state: &str| {
+    let is = |started: u64, state: &str| {
         dir.join(format!("{started}-4000000000-0.{state}.json"))
             .exists()
     };
     // (again and again: one round of sending may still be ending)
-    let yes_sends = |started: u32| {
+    let yes_sends = |started: u64| {
         let until = Instant::now() + Duration::from_secs(20);
         while !is(started, "sent") && Instant::now() < until {
             answer("on");
@@ -65,18 +65,33 @@ fn a_no_also_holds_for_the_crashes_of_its_time() {
         is(started, "sent")
     };
 
-    // never answered, then yes: the question says that the last 30 days are included
-    crash(&dir, 100);
-    assert!(yes_sends(100));
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let ago = |seconds: u64| now.as_secs() - seconds;
 
-    // no, a crash, then yes: that crash stays here, the next one goes
+    // never answered, then yes: the question says that the last 30 days are included
+    crash(&dir, ago(90));
+    assert!(yes_sends(ago(90)));
+
+    // no, a crash, then yes at once: nothing ran between them to set the crash aside
     answer("off");
-    crash(&dir, 200);
+    crash(&dir, ago(60));
     answer("on");
-    assert!(is(200, "kept"));
-    crash(&dir, 300);
-    assert!(yes_sends(300));
-    assert!(!is(200, "sent"));
+
+    // no, and the crash cannot be set aside: a folder has the name it would get
+    answer("off");
+    assert!(is(ago(60), "kept"));
+    crash(&dir, ago(30));
+    let wall = dir.join(format!("{}-4000000000-0.kept.json", ago(30)));
+    std::fs::create_dir_all(wall.join("full")).unwrap();
+    answer("off");
+    let stuck = dir.join(format!("{}-4000000000-0.json", ago(30)));
+    assert!(stuck.exists());
+
+    // yes: only a game started after it goes
+    let later = now.as_secs() + 3600;
+    crash(&dir, later);
+    assert!(yes_sends(later));
+    assert!(stuck.exists() && !is(ago(60), "sent") && !is(ago(30), "sent"));
     assert_eq!(CAME.load(Ordering::SeqCst), 2);
     let _ = std::fs::remove_dir_all(&home);
 }

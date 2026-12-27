@@ -5280,6 +5280,7 @@
 "Help fix crashes?": "願意協助修正當機問題嗎？"
 "When a game ends on an error, openOMSI can send the project a short technical report. Reports of the last 30 days are included.": "當遊戲因錯誤結束時，openOMSI 可以向專案傳送一份簡短的技術報告。最近 30 天的報告也包含在內。"
 "A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.": "報告僅包含：程式如何以及在何處出錯、遊戲執行了多久、openOMSI 的版本、系統、處理器類型、記憶體、顯示卡及其驅動程式、畫質預設、地圖和巴士。"
+"The map and the bus are sent under the name of their folder: a person's name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map.": "地圖和巴士以其資料夾名稱傳送：如果其中包含人名，也會一併傳送。罕見的顯示卡加上罕見的地圖，也可能讓人猜出報告來自誰。"
 "Never sent: your name, your files, the log, the chat or an identifier. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings.": "絕不傳送：你的姓名、檔案、記錄檔、聊天或任何識別碼。你的網路位址不會被儲存，報告會在 30 天後刪除。你隨時可以在設定中更改。"
 "See exactly what is sent": "查看實際傳送的內容"
 "Send reports": "傳送報告"

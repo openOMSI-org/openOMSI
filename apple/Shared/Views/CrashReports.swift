@@ -45,6 +45,7 @@ struct CrashReportsQuestion: ViewModifier {
                                 Label("Anonymous, encrypted, and only if you say yes.", systemImage: "lock.fill").font(.inter(14, .semibold)).foregroundStyle(Theme.text)
                                 Text("When a game ends on an error, openOMSI can send the project a short technical report. Reports of the last 30 days are included.")
                                 Text("A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.")
+                                Text("The map and the bus are sent under the name of their folder: a person's name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map.")
                                 Text("Never sent: your name, your files, the log, the chat or an identifier. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings.")
                                 HStack {
                                     Button("See exactly what is sent") { preview.toggle() }.buttonStyle(.ghost)
@@ -91,6 +92,8 @@ struct CrashReportsChoice: View {
             Text("If a game ends on an error, openOMSI can send the project a short technical report. Never your name, files, chat or an identifier. Reports are deleted after 30 days, and you can change your answer in the settings.")
                 .font(.inter(13)).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
             Text("A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.")
+                .font(.inter(13)).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+            Text("The map and the bus are sent under the name of their folder: a person's name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map.")
                 .font(.inter(13)).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 pick("on", "Yes").buttonStyle(.launcher(value == "off" ? .plain : .primary))

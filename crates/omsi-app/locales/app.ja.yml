@@ -4187,6 +4187,7 @@
 "Help fix crashes?": "クラッシュの修正に協力しますか？"
 "When a game ends on an error, openOMSI can send the project a short technical report. Reports of the last 30 days are included.": "ゲームがエラーで終了したとき、openOMSIは短い技術レポートをプロジェクトに送信できます。過去30日分のレポートも含まれます。"
 "A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.": "レポートに含まれるのは次の内容だけです：プログラムのエラーの種類と箇所、ゲームの実行時間、openOMSIのバージョン、システム、プロセッサーの種類、メモリ、グラフィックカードとそのドライバー、画質プリセット、マップ、バス。"
+"The map and the bus are sent under the name of their folder: a person's name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map.": "マップとバスはフォルダー名で送信されます。フォルダー名に人の名前が含まれていれば、それも送信されます。珍しいグラフィックカードと珍しいマップの組み合わせから、誰のレポートか推測される可能性もあります。"
 "Never sent: your name, your files, the log, the chat or an identifier. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings.": "名前、ファイル、ログ、チャット、識別子は決して送信しません。インターネットアドレスは保存されず、レポートは30日後に削除されます。設定でいつでも変更できます。"
 "See exactly what is sent": "送信される内容を正確に見る"
 "Send reports": "レポートを送信"

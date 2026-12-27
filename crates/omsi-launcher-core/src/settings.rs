@@ -68,8 +68,39 @@ fn settings_file(p: &Path) -> Result<Option<String>> {
 pub fn save_settings(v: &Value) -> Result<()> {
     let p = data_dir().join("settings.cfg");
     let old = settings_file(&p)?;
-    omsi_cfg::write_whole(&p, settings_to_text(v, old.as_deref()).as_bytes())?;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?;
+    let text = consent_dated(
+        settings_to_text(v, old.as_deref()),
+        old.as_deref(),
+        now.as_secs(),
+    );
+    omsi_cfg::write_whole(&p, text.as_bytes())?;
     Ok(())
+}
+
+const CONSENT_SINCE: &str = "crash_reports_since";
+
+/// A "No" to crash reports that is taken back is dated in the same write as the new answer: what
+/// was played before stays refused (`crash_reports_since`).
+fn consent_dated(text: String, old: Option<&str>, now: u64) -> String {
+    let refused = |text| settings_from_text(text)["crash_reports"] == "off";
+    if !refused(old) || refused(Some(&text)) {
+        return text;
+    }
+    let kept = text.lines().filter(|l| !l.starts_with(CONSENT_SINCE));
+    let mut dated: String = kept.flat_map(|l| [l, "\n"]).collect();
+    let _ = writeln!(dated, "{CONSENT_SINCE}={now}");
+    dated
+}
+
+/// Only games started after this moment (Unix seconds) may be reported; 0 when the player never
+/// took back a "No", and never when the date cannot be read.
+pub fn crash_reports_since(text: &str) -> u64 {
+    let date = text.lines().rev().find_map(|l| {
+        let (key, date) = l.split_once('=')?;
+        (key.trim() == CONSENT_SINCE).then_some(date)
+    });
+    date.map_or(0, |d| d.trim().parse().unwrap_or(u64::MAX))
 }
 
 /// Other spellings the game reads for a key the launcher writes: they are read here too and
@@ -391,7 +422,40 @@ mod colour_tests;
 
 #[cfg(test)]
 mod file_tests {
-    use super::{settings_file, settings_from_text_on, settings_to_text};
+    use super::{
+        consent_dated, crash_reports_since, settings_file, settings_from_text_on, settings_to_text,
+    };
+
+    #[test]
+    fn a_no_taken_back_is_dated_with_the_new_answer() {
+        let change = |old: Option<&str>, answer: &str, now: u64| {
+            let mut page = settings_from_text_on(old, false);
+            page["crash_reports"] = answer.into();
+            consent_dated(settings_to_text(&page, old), old, now)
+        };
+        let since = |text: &str| crash_reports_since(text);
+        assert_eq!(since(&change(None, "on", 100)), 0, "never refused");
+        let no = change(None, "off", 100);
+        assert_eq!(since(&no), 0);
+        assert_eq!(since(&change(Some(&no), "off", 150)), 0, "still refused");
+        let yes = change(Some(&no), "on", 200);
+        assert_eq!(since(&yes), 200);
+        assert_eq!(
+            since(&change(Some(&yes), "on", 300)),
+            200,
+            "another setting"
+        );
+        let again = change(Some(&change(Some(&yes), "off", 400)), "on", 500);
+        assert_eq!(since(&again), 500);
+        assert_eq!(again.matches("crash_reports_since").count(), 1);
+        // the settings put back to their defaults ask again, and what was refused stays so
+        let reset = change(Some(&no), "ask", 600);
+        assert_eq!(since(&change(Some(&reset), "on", 700)), 600);
+        assert_eq!(
+            since("crash_reports=on\ncrash_reports_since=soon\n"),
+            u64::MAX
+        );
+    }
 
     #[test]
     fn an_old_name_does_not_undo_the_players_choice() {

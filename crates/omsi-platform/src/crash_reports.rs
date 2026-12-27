@@ -171,6 +171,12 @@ fn report(record: &Value, exit: Option<String>, names: &[String]) -> Option<Valu
     }))
 }
 
+/// When the game of this record started, in Unix seconds; 0 when the name does not say.
+fn started(name: &str) -> u64 {
+    let time = name.split('-').next().and_then(|t| t.parse().ok());
+    time.unwrap_or(0)
+}
+
 fn process_of(name: &str) -> Option<u32> {
     name.split('-').nth(1)?.parse().ok()
 }
@@ -180,11 +186,7 @@ fn seen_end(
     name: &str,
     games: &[omsi_launcher_lib::instances::Instance],
 ) -> Result<Option<String>, ()> {
-    let created: u64 = name
-        .split('-')
-        .next()
-        .and_then(|t| t.parse().ok())
-        .unwrap_or(0);
+    let created = started(name);
     let game = games.iter().find(|g| {
         Some(g.pid) == process_of(name)
             && g.started <= created
@@ -216,32 +218,31 @@ fn finished(dir: &Path) -> impl Iterator<Item = (String, Value)> {
 }
 
 /// Set aside for good what must never be sent: the games the player stopped (the launcher forgets
-/// how a game ended half an hour later), and every game of a time when the answer was "No".
-/// Comes before a new answer is saved.
-pub fn set_aside() {
-    let games = omsi_launcher_lib::list_instances();
-    set_aside_in(&crate::diagnostics::dir(), &games, answer() == "off");
-}
-
-fn set_aside_in(dir: &Path, games: &[omsi_launcher_lib::instances::Instance], refused: bool) {
+/// how a game ended half an hour later), and every game that ended while the answer was "No".
+fn set_aside(dir: &Path, games: &[omsi_launcher_lib::instances::Instance], refused: bool) {
     for (name, _) in finished(dir) {
         if refused || seen_end(&name, games).is_err() {
-            let _ = std::fs::rename(dir.join(&name), dir.join(name.replace(".json", KEPT)));
+            let kept = dir.join(name.replace(".json", KEPT));
+            if let Err(e) = std::fs::rename(dir.join(&name), kept) {
+                log::warn!("crash reports: {name} cannot be set aside: {e}");
+            }
         }
     }
 }
 
-fn waiting() -> Vec<(String, Value)> {
+fn waiting(since: u64) -> Vec<(String, Value)> {
     let games = omsi_launcher_lib::list_instances();
-    waiting_in(&crate::diagnostics::dir(), &games)
+    waiting_in(&crate::diagnostics::dir(), &games, since)
 }
 
 fn waiting_in(
     dir: &Path,
     games: &[omsi_launcher_lib::instances::Instance],
+    since: u64,
 ) -> Vec<(String, Value)> {
     let names = account_names();
     finished(dir)
+        .filter(|(name, _)| since == 0 || started(name) > since)
         .filter_map(|(name, record)| {
             let exit = seen_end(&name, games).ok()?;
             Some((name, report(&record, exit, &names)?))
@@ -252,7 +253,7 @@ fn waiting_in(
 /// What the launcher shows under "See exactly what is sent": the reports that wait, or this
 /// computer's last record as it would look after a crash.
 pub fn preview() -> Value {
-    let reports: Vec<Value> = waiting().into_iter().map(|(_, r)| r).collect();
+    let reports: Vec<Value> = waiting(consent().1).into_iter().map(|(_, r)| r).collect();
     if !reports.is_empty() {
         return json!({ "example": false, "reports": reports });
     }
@@ -270,27 +271,28 @@ pub fn preview() -> Value {
     json!({ "example": true, "reports": [report(&record, None, &account_names())] })
 }
 
-fn answer() -> Value {
-    let text = std::fs::read_to_string(omsi_launcher_lib::data_dir().join("settings.cfg")).ok();
-    omsi_launcher_lib::settings_from_text(text.as_deref())["crash_reports"].take()
-}
-
-fn allowed() -> bool {
-    answer() == "on"
+/// The player's answer, and the moment (Unix seconds) after which a game must have started.
+fn consent() -> (Value, u64) {
+    let path = omsi_launcher_lib::data_dir().join("settings.cfg");
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let answer = omsi_launcher_lib::settings_from_text(Some(&text))["crash_reports"].take();
+    (answer, omsi_launcher_lib::crash_reports_since(&text))
 }
 
 /// When a game has ended and when the launcher starts: send what waits, in the background;
 /// nothing unless the player turned the reports on.
 pub fn send() {
     static SENDING: AtomicBool = AtomicBool::new(false);
-    set_aside();
-    if !allowed() || SENDING.swap(true, Ordering::SeqCst) {
+    let (answer, since) = consent();
+    let games = omsi_launcher_lib::list_instances();
+    set_aside(&crate::diagnostics::dir(), &games, answer == "off");
+    if answer != "on" || SENDING.swap(true, Ordering::SeqCst) {
         return;
     }
     let thread = std::thread::Builder::new()
         .name("crash-reports".into())
-        .spawn(|| {
-            send_waiting();
+        .spawn(move || {
+            send_waiting(since);
             SENDING.store(false, Ordering::SeqCst);
         });
     if thread.is_err() {
@@ -298,7 +300,7 @@ pub fn send() {
     }
 }
 
-fn send_waiting() {
+fn send_waiting(since: u64) {
     let base = omsi_cfg::flags::OMSI_CRASH_REPORTS_URL
         .var()
         .unwrap_or(SERVICE);
@@ -310,8 +312,9 @@ fn send_waiting() {
         .user_agent("openOMSI")
         .build();
     let mut sent = 0;
-    for (name, report) in waiting().into_iter().take(AT_ONCE) {
-        if !allowed() {
+    for (name, report) in waiting(since).into_iter().take(AT_ONCE) {
+        // (taken back, or taken back and given again, while these were on their way)
+        if consent() != (json!("on"), since) {
             break;
         }
         let answer = agent
@@ -457,11 +460,23 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let name = format!("150-{pid}-0.json");
         std::fs::write(dir.join(&name), record().to_string()).unwrap();
-        set_aside_in(&dir, &[game(false)], false);
-        assert_eq!(waiting_in(&dir, &[]).len(), 1);
-        set_aside_in(&dir, &[game(true)], false);
-        assert!(waiting_in(&dir, &[]).is_empty());
+        set_aside(&dir, &[game(false)], false);
+        assert_eq!(waiting_in(&dir, &[], 0).len(), 1);
+        set_aside(&dir, &[game(true)], false);
+        assert!(waiting_in(&dir, &[], 0).is_empty());
         assert_eq!(crate::diagnostics::recent_in(&dir).len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_a_game_started_after_the_yes_is_reported() {
+        let dir = std::env::temp_dir().join(format!("omsi-crash-since-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("150-4000000000-0.json"), record().to_string()).unwrap();
+        let waits = |since: u64| waiting_in(&dir, &[], since).len();
+        assert_eq!((waits(0), waits(149)), (1, 1));
+        assert_eq!((waits(150), waits(u64::MAX)), (0, 0));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

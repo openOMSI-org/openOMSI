@@ -7,6 +7,7 @@ import { Button, Dialog, Spinner, Toggle } from './ui.js';
 import { saveSettings } from './data.js';
 
 const PRIVACY_URL = 'https://openomsi.org/privacy/';
+const LIMITS = 'The map and the bus are sent under the name of their folder: a person\'s name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map.';
 
 function Preview() {
   const [seen, setSeen] = useState(null);
@@ -36,6 +37,7 @@ export function CrashReportsQuestion() {
       <${Assurance} />
       <p>${t('When a game ends on an error, openOMSI can send the project a short technical report. Reports of the last 30 days are included.')}</p>
       <p>${t('A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.')}</p>
+      <p>${t(LIMITS)}</p>
       <p>${t('Never sent: your name, your files, the log, the chat or an identifier. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings.')}</p>
       <div class="row wrap">
         <${Button} small kind="ghost" label="See exactly what is sent" onClick=${() => setOpen(!open)} />
@@ -56,7 +58,7 @@ export function CrashReportsChoice({ value, onChange }) {
     <b>${t('Help fix crashes?')}</b>
     <${Assurance} />
     <p class="muted small">${t('If a game ends on an error, openOMSI can send the project a short technical report. Never your name, files, chat or an identifier. Reports are deleted after 30 days, and you can change your answer in the settings.')}</p>
-    <p class="muted small">${t('A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.')}</p>
+    <p class="muted small">${t('A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.')} ${t(LIMITS)}</p>
     <div class="row wrap">
       ${pick('on', 'Yes', value === 'off' ? '' : 'primary')}${pick('off', 'No', '')}
       <span class="grow"></span>

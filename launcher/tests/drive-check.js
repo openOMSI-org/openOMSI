@@ -648,7 +648,8 @@ async function firstStart() {
     await settle(200);
     if (button('Start driving')?.disabled !== false) out.push('the first drive cannot start');
     button('See the launcher first')?.click();
-    await settle(300);
+    for (let i = 0; i < 50 && S.onboarding; i++) await settle(100);
+    await settle(100);
     if (S.onboarding || document.querySelector('.fs') || S.page !== 'home') out.push('does not end on the Home page');
     if (S.settings.min_fps !== 45) out.push('the settings were not taken');
   } finally {
