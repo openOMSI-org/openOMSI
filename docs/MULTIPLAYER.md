@@ -28,11 +28,26 @@ The host's game runs the world for everybody: the traffic, the timetable buses, 
    Press **Copy code** and send it to your friends.
    In the game, `Esc` → **Copy server code** copies it too.
 
-A session code looks like `OMSI-7Q4K-2M9X-HD3P-R8TZ-KC5W-NB6E`. It has no look-alike characters, so it can be read out loud.
+A session code looks like `OPENOMSI-K7M4P2`. Your friends type only what comes after `OPENOMSI-`. It has no look-alike characters, so it can be read out loud, and it ends with your game.
+If the service that keeps the short codes does not answer, you get a long one instead (`OMSI-7Q4K-2M9X-HD3P-R8TZ-KC5W-NB6E`), which works the same way. For a friend whose game does not know short codes yet, the launcher has **Copy code for older versions** beside the short code.
 While the host is reachable only on the local network, the page says *Getting ready for friends on the internet...*.
 Once the tunnel is up it says *Friends can join from anywhere*.
 
 > **Note:** As the host, your game receives your players' driver names, network addresses, chat and voice. You decide what you keep of it, such as logs and bans.
+
+### Streamer mode
+
+An ordinary session code, short or long, leads to your address, so do not show it on a stream. With **Streamer mode**
+switched on before you host (in the game *Options → Interface*, in the launcher *Settings → Online*):
+
+- Your viewers join with an even shorter code such as `OPENOMSI-K7M4`. They type only the last four characters.
+- The code appears on your [stream overlay](DRIVING.md#on-your-stream), in the game's information lines
+  and in the launcher once your game can be reached from the internet. It ends with your game.
+- Nothing leads to your address: it is in no code and is published nowhere. Everybody comes in through the
+  [tunnel](#connections-and-firewall), which can add a little delay.
+
+A service at `tunnels.openomsi.org` keeps which session a short code stands for, and no address.
+Streamer mode is for Windows, Linux and Mac only: a phone cannot open the tunnel.
 
 ### Limit the buses
 
@@ -54,7 +69,7 @@ When the host quits, the session ends for everybody.
 
 1. Get the session code from the host.
 2. On the **Drive** page, press **Join friends**.
-3. Paste the whole code and press **Confirm session**.
+3. Paste the whole code, or type what comes after `OPENOMSI-`, and press **Confirm session**.
    The launcher checks the code and asks the host's game for the session details.
 4. Choose your bus on the **Drive** page.
    The map, date, time and weather are the host's. The Drive bar shows them.
@@ -288,8 +303,9 @@ Then the other players see a stand-in, or their own copy if they bought the same
 
 ## Connections and firewall
 
-The session code carries up to three addresses of the host: a VPN address first (Hamachi `25.x.x.x`, Radmin VPN `26.x.x.x`, ZeroTier, Tailscale `100.64.0.0/10`), then the LAN address.
+A short code leads to the addresses the host has published (step 2 below). A long one carries up to three itself: a VPN address first (Hamachi `25.x.x.x`, Radmin VPN `26.x.x.x`, ZeroTier, Tailscale `100.64.0.0/10`), then the LAN address.
 The joining game tries all of them at once and keeps the one that answers.
+In [streamer mode](#streamer-mode) there are none, steps 1 and 2 below are left out on both sides, and only the tunnel is used.
 
 Over the internet, no VPN and no port forwarding is needed:
 
@@ -313,7 +329,7 @@ The host's firewall must let the game receive UDP on its port. On Windows, allow
 | Flag | Does |
 |---|---|
 | `--lan-host <port>` | Host a session on this UDP port. `0` takes 27015, or the next free port up to 27024. |
-| `--lan-join <where>` | Join a session. `<where>` is a session code, `ip`, `ip:port`, a host name, a bare port (a host on this machine), a web address (`https://…`, WebSocket), `openomsi` (the official server) or `auto` (search the local network). |
+| `--lan-join <where>` | Join a session. `<where>` is a session code, a short code (`OPENOMSI-K7M4P2`), `ip`, `ip:port`, a host name, a bare port (a host on this machine), a web address (`https://…`, WebSocket), `openomsi` (the official server) or `auto` (search the local network). |
 | `--lan-name <name>` | Your name as the others see it. The launcher passes your profile name. |
 | `--session-buses "<bus>;<bus>"` | The buses a session you host allows ([as above](#limit-the-buses)). |
 

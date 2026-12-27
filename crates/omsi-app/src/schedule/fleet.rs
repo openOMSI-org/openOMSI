@@ -144,7 +144,7 @@ impl Schedule {
         }
         // what was read ahead and not used (textures of variants the AI never shows)
         world.forget_prefetched();
-        crate::release_free_memory();
+        crate::memory::give_back_all_freed_memory();
         self.fleet_check = day_time;
         log::info!(
             "timetable fleet: {} vehicle/paint sets of the first {:.0} minutes read and uploaded in {:.1} s (at most {:.0} MB read ahead at once), a first start of every type in {:.1} s",

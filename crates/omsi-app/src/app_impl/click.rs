@@ -439,7 +439,7 @@ impl App {
         // (a timetable bus: take control of it; any other AI vehicle: take it off the
         // road, #1453)
         match crate::game_panels::take_control::vehicle_under_cursor(self) {
-            Some((id, true)) if crate::game_panels::take_control::ask(self, id) => return,
+            Some((id, true)) if crate::game_panels::take_control::ask_from_map(self, id) => return,
             Some((id, false)) if crate::game_panels::remove_car::ask(self, id) => return,
             _ => {}
         }

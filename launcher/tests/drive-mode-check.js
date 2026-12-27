@@ -1,5 +1,6 @@
 import { html, render } from '../ui/vendor/preact-htm.js';
 import { DriveMode } from '../ui/js/pages/drive-mode.js';
+import { GamesPage } from '../ui/js/pages/games.js';
 import { MultiplayerPage } from '../ui/js/pages/multiplayer.js';
 import { S, set } from '../ui/js/store.js';
 import { CHOICE_DEFAULTS } from '../ui/js/data.js';
@@ -44,6 +45,20 @@ export async function run(root, Component = DriveMode) {
     set({ poll: { instances: [{ running: true, lan_status: { role: 'host', code: 'OMSI-LIVE', tunnel: 'https://words.trycloudflare.com', tunnel_state: 'online', internet_ready: true } }] } });
     await sleep();
     assert(root.textContent.includes('Friends can join from anywhere'), 'A checked and posted tunnel is ready');
+    assert(!root.textContent.includes('Copy code for older versions'), 'One code needs one button');
+    set({ poll: { instances: [{ running: true, lan_status: { role: 'host', code: 'OPENOMSI-K7M4P2', long_code: 'OMSI-LIVE', tunnel: true, internet_ready: true } }] } });
+    await sleep();
+    assert(root.textContent.includes('OPENOMSI-K7M4P2') && root.textContent.includes('Copy code for older versions'), 'The long code stays within reach');
+    set({ poll: { instances: [{ running: true, lan_status: { role: 'host', code: null, tunnel_state: 'recovering', tunnel_problem: 'cloudflared ended', internet_ready: false } }] } });
+    await sleep();
+    assert(root.textContent.includes('Getting ready for friends on the internet...') && root.textContent.includes('cloudflared ended'), 'A streamer waiting for the code must see what holds it up');
+    assert(!root.textContent.includes('Start your hosted duty first') && !root.textContent.includes('Copy code'), 'A running session is not to be started, and has nothing to copy yet');
+    const games = document.body.appendChild(document.createElement('div'));
+    render(html`<${GamesPage} />`, games);
+    await sleep();
+    assert(games.textContent.includes('cloudflared ended') && !games.textContent.includes('Copy code'), 'Running games must say the same');
+    render(null, games);
+    games.remove();
     set({ choice: { ...S.choice, lan_mode: 'off' } });
     await sleep();
     assert(root.textContent.includes('As the host, your game receives your players\' driver names, network addresses, chat and voice.'), 'The host data notice must remain visible while a hosted session is running');

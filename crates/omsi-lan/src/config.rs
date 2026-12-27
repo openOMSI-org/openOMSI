@@ -26,6 +26,8 @@ pub struct LanConfig {
     /// The player's name, hosting on this port, joining this session.
     pub lan_name: String,
     pub lan_host: Option<u16>,
+    /// Streamer mode: a session hosted here tells nobody this computer's address.
+    pub hide_address: bool,
     pub lan_join: Option<String>,
     /// Discovered gateway to try if an Auto UDP join gets no answer.
     pub lan_ws_fallback: Option<String>,
