@@ -10408,3 +10408,171 @@ _version: 2
   en: "Drag a panel to move it, pull its corner to resize it"
 "Backspace: everything back in its place. Esc: done":
   en: "Backspace: everything back in its place. Esc: done"
+"A driver joins":
+  en: "A driver joins"
+"Accident":
+  en: "Accident"
+"Accidents":
+  en: "Accidents"
+"Add openomsi.org":
+  en: "Add openomsi.org"
+"Address of the overlay":
+  en: "Address of the overlay"
+"Alerts":
+  en: "Alerts"
+"Bus and map":
+  en: "Bus and map"
+"Chat":
+  en: "Chat"
+"Click Add source, choose Link and paste the address.":
+  en: "Click Add source, choose Link and paste the address."
+"Comments and gifts":
+  en: "Comments and gifts"
+"Copied":
+  en: "Copied"
+"Crash!":
+  en: "Crash!"
+"Distance driven":
+  en: "Distance driven"
+"Distance to the stop":
+  en: "Distance to the stop"
+"Drag a block or an alert to move it: it snaps to the edges, the centre, the other blocks and the game's panels. Hold Alt to place it freely.":
+  en: "Drag a block or an alert to move it: it snaps to the edges, the centre, the other blocks and the game's panels. Hold Alt to place it freely."
+"Drag me into OBS":
+  en: "Drag me into OBS"
+"Drag the orange button into the OBS window. That is all.":
+  en: "Drag the orange button into the OBS window. That is all."
+"Driving score":
+  en: "Driving score"
+"End of the trip":
+  en: "End of the trip"
+"Follow me!":
+  en: "Follow me!"
+"Frame colour":
+  en: "Frame colour"
+"Framed landscape":
+  en: "Framed landscape"
+"In the game: Options → Interface → Stream overlay → Set up my overlay.":
+  en: "In the game: Options → Interface → Stream overlay → Set up my overlay."
+"In the list, keep this source above the game.":
+  en: "In the list, keep this source above the game."
+"It does not work? Under Sources, click +, then Browser.":
+  en: "It does not work? Under Sources, click +, then Browser."
+"Its page opens in your browser: choose what it shows, move the blocks, and follow the steps to add it to OBS, Streamlabs or TikTok LIVE Studio.":
+  en: "Its page opens in your browser: choose what it shows, move the blocks, and follow the steps to add it to OBS, Streamlabs or TikTok LIVE Studio."
+"Landscape format":
+  en: "Landscape format"
+"Leave out what the game's bar already shows":
+  en: "Leave out what the game's bar already shows"
+"Main colour":
+  en: "Main colour"
+"Make the picture of the game smaller and put it right below the figures.":
+  en: "Make the picture of the game smaller and put it right below the figures."
+"Make the picture of the game smaller, so that it fills the hole of the frame.":
+  en: "Make the picture of the game smaller, so that it fills the hole of the frame."
+"Move up":
+  en: "Move up"
+"Name and viewers":
+  en: "Name and viewers"
+"New player":
+  en: "New player"
+"Next stops":
+  en: "Next stops"
+"Not saved: is the game still running?":
+  en: "Not saved: is the game still running?"
+"Nothing shows? Add the overlay in OBS and use its virtual camera in TikTok LIVE Studio.":
+  en: "Nothing shows? Add the overlay in OBS and use its virtual camera in TikTok LIVE Studio."
+"Only the overlay":
+  en: "Only the overlay"
+"Only this computer can open it.":
+  en: "Only this computer can open it."
+"Overlay connected: it works.":
+  en: "Overlay connected: it works."
+"Panel opacity":
+  en: "Panel opacity"
+"Panels":
+  en: "Panels"
+"Paste the address, set the width to {w} and the height to {h}, then click OK.":
+  en: "Paste the address, set the width to {w} and the height to {h}, then click OK."
+"Players online":
+  en: "Players online"
+"Port {port} is taken by another program":
+  en: "Port {port} is taken by another program"
+"Progress along the line":
+  en: "Progress along the line"
+"Put it on your stream":
+  en: "Put it on your stream"
+"Put the blocks back":
+  en: "Put the blocks back"
+"Reset everything":
+  en: "Reset everything"
+"Right on time":
+  en: "Right on time"
+"Round corners":
+  en: "Round corners"
+"Seconds on the screen":
+  en: "Seconds on the screen"
+"Service figures":
+  en: "Service figures"
+"Set the size to {w} × {h}.":
+  en: "Set the size to {w} × {h}."
+"Set up my overlay":
+  en: "Set up my overlay"
+"Size":
+  en: "Size"
+"Start the game before your streaming program. If the overlay stays empty, refresh the source.":
+  en: "Start the game before your streaming program. If the overlay stays empty, refresh the source."
+"Stop on time":
+  en: "Stop on time"
+"Stops on time":
+  en: "Stops on time"
+"Stream overlay":
+  en: "Stream overlay"
+"Style":
+  en: "Style"
+"Text":
+  en: "Text"
+"The game fills in:":
+  en: "The game fills in:"
+"The game's bar":
+  en: "The game's bar"
+"The game's information bar is shown":
+  en: "The game's information bar is shown"
+"The openOMSI logo always shows in the vertical format. It can be moved like the other blocks.":
+  en: "The openOMSI logo always shows in the vertical format. It can be moved like the other blocks."
+"Tickets sold":
+  en: "Tickets sold"
+"Too much for the room there is: untick something or make it smaller.":
+  en: "Too much for the room there is: untick something or make it smaller."
+"Trip finished: {score}":
+  en: "Trip finished: {score}"
+"Under Sources, click + and choose Browser Source.":
+  en: "Under Sources, click + and choose Browser Source."
+"Vertical (TikTok)":
+  en: "Vertical (TikTok)"
+"Waiting for your streaming program…":
+  en: "Waiting for your streaming program…"
+"Your line, next stop, passengers and score on your stream, for OBS, Streamlabs or TikTok":
+  en: "Your line, next stop, passengers and score on your stream, for OBS, Streamlabs or TikTok"
+"Your message":
+  en: "Your message"
+"Your text":
+  en: "Your text"
+"accidents":
+  en: "accidents"
+"already in the bar":
+  en: "already in the bar"
+"drivers online":
+  en: "drivers online"
+"hard braking":
+  en: "hard braking"
+"openOMSI logo":
+  en: "openOMSI logo"
+"tickets":
+  en: "tickets"
+"{force} at {speed}":
+  en: "{force} at {speed}"
+"{passengers} passengers will remember it":
+  en: "{passengers} passengers will remember it"
+"{players} online":
+  en: "{players} online"

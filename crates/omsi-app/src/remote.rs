@@ -21,6 +21,12 @@ pub(crate) fn dir() -> Option<std::path::PathBuf> {
     crate::settings::Settings::path().and_then(|p| p.parent().map(|d| d.join("remote")))
 }
 
+pub(crate) fn bus_name(v: &omsi_sim::VehicleInstance) -> String {
+    let def = &v.ty.def;
+    let short = omsi_launcher_lib::vehicle_type_label(&def.type_name, &def.path);
+    omsi_launcher_lib::display_bus_name(&format!("{} {short}", def.manufacturer))
+}
+
 impl App {
     pub(crate) fn remote_description(&self) -> String {
         match self.integrations.remote.server.as_ref() {
@@ -231,10 +237,8 @@ impl App {
             action_aliases: crate::player::ACTION_ALIASES,
         };
         let describe = |v: &omsi_sim::VehicleInstance| {
-            let def = &v.ty.def;
-            let short = omsi_launcher_lib::vehicle_type_label(&def.type_name, &def.path);
             (
-                omsi_launcher_lib::display_bus_name(&format!("{} {short}", def.manufacturer)),
+                bus_name(v),
                 p.map(|p| p.bound_actions()).unwrap_or_default(),
             )
         };
