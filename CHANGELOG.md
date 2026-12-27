@@ -639,6 +639,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Test track: a pole in the bus stop, a level crossing you can feel**: the street sign that stood in
   the lay-by of the first stops, beside the training yard, is now on the grass before it, and the two
   level crossings have raised slabs and rails, so the bus shakes when it drives over them.
+  The guard rails on the right of the road now turn their smooth side to it, not their posts.
 - **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
   that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
   box is now cut down to the bodywork for collisions, for the traffic and for your own bus.
