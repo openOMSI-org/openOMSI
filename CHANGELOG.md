@@ -26,6 +26,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Every line of the test track has its own destination** on the navigator, the signs and the sheet
   of IBIS codes: Forest, Hilltop, Hairpin Road and so on, with three new stops. Before, all of them
   ended at *Arrivals*.
+- **Give a line its own buses** (Settings → AI Lists → Lines): choose *Its own buses* and pick buses
+  of the depot by fleet number. The AI drivers of the line take them in that order, each with its own
+  plate and paint.
 - **A till that can run out of change** (off by default): the driver starts with a stock of coins and
   small notes, payments go in and change comes out. Bus mods can show it: `Till_Total`, `Till_Piece_<k>`.
 - **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,
@@ -655,6 +658,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the lay-by of the first stops, beside the training yard, is now on the grass before it, and the two
   level crossings have raised slabs and rails, so the bus shakes when it drives over them.
   The guard rails on the right of the road now turn their smooth side to it, not their posts.
+- **People on a bridge stay on it**: while a part of the map was still loading, people walking over a
+  bridge could drop onto the road below and stay there, for example on the motorway of *Grande Porto
+  2022*.
+- **Your bus no longer disappears behind a glass bus shelter**: seen through the glass of a shelter,
+  as at many stops of Saint-Servan, a bus standing at the stop lost its windows and everything inside.
 - **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
   that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
   box is now cut down to the bodywork for collisions, for the traffic and for your own bus.
