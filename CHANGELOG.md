@@ -18,6 +18,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   climbs five hairpin legs at 8.5 % to a lookout with a view of the whole city. Line 130 runs there.
 - **Eastgate bus station on the test track**: twelve slanting bays under a wooden roof with solar
   panels, a hall and boards that show the time and the next departures.
+- **An airport on the test track**: planes land, taxi to the terminal and take off again, one about every
+  two and a half minutes. Line 140, the airport shuttle, runs there from the Training Centre, and there
+  is a start point *Airport*.
+- **A canal through the old town of the test track**: small bridges, flower boxes, boats and café
+  terraces, with two streets crossing it.
 - **Every line of the test track has its own destination** on the navigator, the signs and the sheet
   of IBIS codes: Forest, Hilltop, Hairpin Road and so on, with three new stops. Before, all of them
   ended at *Arrivals*.

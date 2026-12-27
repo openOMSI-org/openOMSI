@@ -246,6 +246,19 @@ Glass Quarter
 
 [addterminus]
 17
+Airport
+AIRPORT
+
+    AIRPORT
+    AIRPORT
+
+Airport
+
+
+................
+
+[addterminus]
+18
 Belvedere
 BELVEDERE
 
@@ -258,7 +271,7 @@ Belvedere
 ................
 
 [addterminus]
-18
+19
 Eastgate
 EASTGATE
 
@@ -529,6 +542,14 @@ GLASS QUARTER
 Glass Quarter
 
 Glass Quarter
+................
+
+[addbusstop]
+Airport
+AIRPORT
+Airport
+
+Airport
 ................
 
 [addbusstop]
@@ -920,9 +941,33 @@ Arrivals
 Training Centre
 
 [infosystem_trip]
+14001
+TRAINING CENTRE-AIRPORT
+17
+140
+
+[infosystem_busstop_list]
+3
+Training Centre
+Main Straight
+Airport
+
+[infosystem_trip]
+14002
+AIRPORT-TRAINING CENTRE
+4
+140
+
+[infosystem_busstop_list]
+3
+Airport
+Arrivals
+Training Centre
+
+[infosystem_trip]
 13001
 EASTGATE-BELVEDERE
-17
+18
 130
 
 [infosystem_busstop_list]
@@ -933,7 +978,7 @@ Belvedere
 [infosystem_trip]
 13002
 BELVEDERE-EASTGATE
-18
+19
 130
 
 [infosystem_busstop_list]
