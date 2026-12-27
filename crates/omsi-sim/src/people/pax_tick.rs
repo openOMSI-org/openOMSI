@@ -171,9 +171,7 @@ impl PeopleSim {
             if let BusId::Ai(id) = b {
                 let (entry_busy, exit_busy) = self.pax_busy.get(b).cloned().unwrap_or_default();
                 let places = self.pax_places.get(b).cloned().unwrap_or_default();
-                let ramp_req = bus_ix
-                    .get(b)
-                    .is_some_and(|&k| self.ramp_wanted(&buses[k]));
+                let ramp_req = bus_ix.get(b).is_some_and(|&k| self.ramp_wanted(&buses[k]));
                 self.ai_requests.push((
                     *id,
                     DoorWants {
