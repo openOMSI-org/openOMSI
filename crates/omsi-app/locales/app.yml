@@ -453,6 +453,26 @@ _version: 2
   en: "Clouds"
 "Fullscreen":
   en: "Fullscreen"
+"Two or three screens":
+  en: "Two or three screens"
+"A projection of its own for each screen; OpenXR takes priority":
+  en: "A projection of its own for each screen; OpenXR takes priority"
+"Screens in the row":
+  en: "Screens in the row"
+"Which screens stand beside the main one":
+  en: "Which screens stand beside the main one"
+"Three screens":
+  en: "Three screens"
+"Main screen and left screen":
+  en: "Main screen and left screen"
+"Main screen and right screen":
+  en: "Main screen and right screen"
+"Two equal screens side by side. OpenXR takes priority.":
+  en: "Two equal screens side by side. OpenXR takes priority."
+"Span the monitors at startup":
+  en: "Span the monitors at startup"
+"Borderless across the equal monitors in one horizontal row; restart required":
+  en: "Borderless across the equal monitors in one horizontal row; restart required"
 "V-sync":
   en: "V-sync"
 "World & memory":
@@ -10402,26 +10422,6 @@ _version: 2
   en: "Drag a panel to move it, pull its corner to resize it"
 "Backspace: everything back in its place. Esc: done":
   en: "Backspace: everything back in its place. Esc: done"
-"Two or three screens":
-  en: "Two or three screens"
-"A projection of its own for each screen; OpenXR takes priority":
-  en: "A projection of its own for each screen; OpenXR takes priority"
-"Screens in the row":
-  en: "Screens in the row"
-"Which screens stand beside the main one":
-  en: "Which screens stand beside the main one"
-"Three screens":
-  en: "Three screens"
-"Main screen and left screen":
-  en: "Main screen and left screen"
-"Main screen and right screen":
-  en: "Main screen and right screen"
-"Two equal screens side by side. OpenXR takes priority.":
-  en: "Two equal screens side by side. OpenXR takes priority."
-"Span the monitors at startup":
-  en: "Span the monitors at startup"
-"Borderless across the equal monitors in one horizontal row; restart required":
-  en: "Borderless across the equal monitors in one horizontal row; restart required"
 "Its own buses":
   en: "Its own buses"
 "The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.":
