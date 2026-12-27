@@ -1104,6 +1104,9 @@ pub(crate) fn after_sunset(sun_dir: Vec3) -> f32 {
     ((0.052 - sun_dir.normalize_or_zero().z) / 0.157).clamp(0.0, 1.0)
 }
 
+/// The share of a lit street's level that a plain window has everywhere at night.
+const PLAIN_LAMPS: f32 = 0.05;
+
 /// What the plain shading multiplies an encoded texture by (envir.cfg's kind of light) to show
 /// a surface of this irradiance as the window's exposure and tone curve show it; right for a
 /// quarter-white surface.
@@ -1144,8 +1147,11 @@ impl Renderer {
         let [lift, contrast, ..] = self.tone.enh_last.glass_ext;
         let pre = self.tone.exposure?.exp() * lift;
         // (a quarter of a lit street's level: the ground between the lamps, whose light the
-        // plain shading draws too weak for this exposure)
-        let lamps = Vec3::splat(0.25 * atmosphere::ARTIFICIAL * st.input.city_glow.clamp(0.0, 1.0));
+        // plain shading draws too weak for this exposure; in a plain window much less, or trees
+        // and walls far from any lamp stand brighter than the night sky)
+        let share = if lighting.plain { PLAIN_LAMPS } else { 0.25 };
+        let lamps =
+            Vec3::splat(share * atmosphere::ARTIFICIAL * st.input.city_glow.clamp(0.0, 1.0));
         let up = atmosphere::sh_irradiance(&st.sh, Vec3::Z) + lamps;
         let down = atmosphere::sh_irradiance(&st.sh, -Vec3::Z) + lamps;
         let above = plain_light(up, pre, contrast);
