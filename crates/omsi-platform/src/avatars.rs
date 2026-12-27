@@ -109,6 +109,15 @@ pub fn find_dir() -> Option<PathBuf> {
         return d.join("pack.json").is_file().then_some(d);
     }
     if let Some(d) = user_dir() {
+        static UPGRADE: std::sync::Once = std::sync::Once::new();
+        UPGRADE.call_once(|| {
+            if let Err(e) = take_upgrade(&d) {
+                log::warn!(
+                    "avatars: the new pack could not be put into {}: {e:#}",
+                    d.display()
+                );
+            }
+        });
         if let Err(e) = restore_backup(&d) {
             log::warn!(
                 "avatars: the backup pack could not be put back into {}: {e}",
@@ -124,6 +133,15 @@ fn restore_backup(dir: &Path) -> std::io::Result<()> {
     let old = dir.with_extension("old");
     if !dir.exists() && old.join("pack.json").is_file() {
         std::fs::rename(&old, dir)?;
+    }
+    Ok(())
+}
+
+/// Put a pack downloaded by an earlier session in its place.
+fn take_upgrade(dir: &Path) -> anyhow::Result<()> {
+    let next = dir.with_extension("next");
+    if next.join("pack.json").is_file() {
+        promote(&next, dir)?;
     }
     Ok(())
 }
@@ -200,6 +218,9 @@ pub fn fetch_if_missing() {
         return;
     }
     let Some(dir) = user_dir() else { return };
+    if version(&dir.with_extension("next")) >= PACK_VERSION {
+        return;
+    }
     let part = dir.with_extension("zip.part");
     // (another openOMSI process - the launcher, the game - is fetching it now)
     if std::fs::metadata(&part)
@@ -291,8 +312,19 @@ fn fetch(pack: &Pack, dir: &Path, part: &Path) -> anyhow::Result<()> {
         tmp.join("pack.json").is_file(),
         "the archive holds no pack.json"
     );
-    promote(&tmp, dir)?;
+    install(&tmp, dir)?;
     let _ = std::fs::remove_file(part);
+    Ok(())
+}
+
+/// A pack already there waits for the next start: replaced in use, it left people white (#5435).
+fn install(new: &Path, dir: &Path) -> anyhow::Result<()> {
+    if !dir.join("pack.json").is_file() {
+        return promote(new, dir);
+    }
+    let next = dir.with_extension("next");
+    let _ = std::fs::remove_dir_all(&next);
+    std::fs::rename(new, &next)?;
     Ok(())
 }
 
@@ -377,6 +409,30 @@ mod tests {
         super::promote(&new, &dir).unwrap();
         assert_eq!(super::version(&dir), 2);
         assert!(!new.exists() && !dir.with_extension("old").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_pack_in_use_is_replaced_at_the_next_start() {
+        let dir = std::env::temp_dir().join(format!("omsi-avatars-in-use-{}", std::process::id()));
+        let (new, next) = (dir.with_extension("unpacking"), dir.with_extension("next"));
+        let pack = |v: u32| {
+            std::fs::create_dir_all(&new).unwrap();
+            std::fs::write(new.join("pack.json"), format!(r#"{{"version":{v}}}"#)).unwrap();
+        };
+        pack(2);
+        std::fs::write(new.join("pilot.jpg"), b"x").unwrap();
+        super::install(&new, &dir).unwrap();
+        assert_eq!(super::version(&dir), 2, "the first pack is there at once");
+
+        pack(3);
+        super::install(&new, &dir).unwrap();
+        assert_eq!(super::version(&dir), 2);
+        assert!(dir.join("pilot.jpg").is_file());
+
+        super::take_upgrade(&dir).unwrap();
+        assert_eq!(super::version(&dir), 3);
+        assert!(!dir.join("pilot.jpg").exists() && !next.exists() && !new.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
