@@ -141,7 +141,7 @@ fn gpu_skinning_draws_the_cpu_pose() {
         "the mesh can be skinned on the GPU"
     );
     assert!(
-        renderer.pose_skinned_mesh(&mut scene, mesh, &bones),
+        renderer.pose_skinned_mesh(&mut scene, mesh, &bones, bones.len()),
         "the pose is dispatched"
     );
     let gpu = renderer
@@ -261,7 +261,7 @@ fn a_cpu_pose_after_a_gpu_pose_keeps_the_cpu_vertices() {
     let mesh = renderer.add_mesh(&mut scene, &data);
     let influences = triangle_influences();
     assert!(renderer.set_mesh_skin(&mut scene, mesh, &data, &influences));
-    assert!(renderer.pose_skinned_mesh(&mut scene, mesh, &two_bones()));
+    assert!(renderer.pose_skinned_mesh(&mut scene, mesh, &two_bones(), 2));
     let cpu_positions = vec![
         Vec3::new(1.0, 2.0, 3.0),
         Vec3::new(4.0, 5.0, 6.0),
@@ -306,7 +306,7 @@ fn a_partial_gpu_failure_does_not_overwrite_the_cpu_fallback() {
     let b = renderer.add_mesh(&mut scene, &data);
     let influences = triangle_influences();
     assert!(renderer.set_mesh_skin(&mut scene, a, &data, &influences));
-    assert!(renderer.pose_skinned_mesh(&mut scene, a, &two_bones()));
+    assert!(renderer.pose_skinned_mesh(&mut scene, a, &two_bones(), 2));
     // (the second mesh cannot be skinned: one influence for three vertices)
     assert!(!renderer.set_mesh_skin(&mut scene, b, &data, &influences[..1]));
     let cpu_positions = vec![

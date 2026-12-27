@@ -882,12 +882,14 @@ impl Renderer {
 
     /// Put the mesh in `bones`' pose (the transforms of `omsi_sim::human::skin`, in the
     /// mesh's frame): its vertices are written on the GPU at the next picture. False when
-    /// the mesh is not skinned that way.
+    /// the mesh is not skinned that way. The first `body` bones bound it: a bent finger's
+    /// would swing the whole body's sphere away.
     pub fn pose_skinned_mesh(
         &self,
         scene: &mut Scene,
         id: MeshId,
         bones: &[glam::Affine3A],
+        body: usize,
     ) -> bool {
         let Some(m) = scene.meshes.get_mut(id) else {
             return false;
@@ -914,7 +916,7 @@ impl Renderer {
             .write_buffer(&skin.bones, 0, bytemuck::cast_slice(&palette));
         // the bound of the pose, from the rest sphere (see `posed_bounds`)
         if skin.rest_radius > 0.0 {
-            let (centre, r) = posed_bounds(skin.rest_center, skin.rest_radius, bones);
+            let (centre, r) = posed_bounds(skin.rest_center, skin.rest_radius, &bones[..body.min(bones.len())]);
             m.bounds_center = centre;
             m.bounds_radius = r;
             m.bounds_half = Vec3::splat(r);

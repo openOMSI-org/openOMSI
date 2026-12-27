@@ -18,7 +18,7 @@ use glam::{DVec3, Mat4, Vec3};
 use hashbrown::HashMap;
 use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene};
 use omsi_sim::VehicleInstance;
-use omsi_sim::human::{HumanType, skin};
+use omsi_sim::human::{BODY_SLOTS, HumanType, skin};
 use omsi_sim::people::cabin::DrawnBus;
 use omsi_sim::people::{BodyOp, BusId, Place};
 use omsi_sim::view_events::{PeopleFrame, PersonFrame};
@@ -1248,7 +1248,8 @@ impl PeopleView {
                                     renderer.set_mesh_skin(scene, *id, &m.data, &skin);
                             }
                             ok &=
-                                st.skin_ready[k] && renderer.pose_skinned_mesh(scene, *id, &bones);
+                                st.skin_ready[k]
+                                && renderer.pose_skinned_mesh(scene, *id, &bones, BODY_SLOTS);
                             if !ok {
                                 break;
                             }

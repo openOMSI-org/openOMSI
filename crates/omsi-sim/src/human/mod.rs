@@ -87,6 +87,8 @@ pub const BONE_HAND_R: i32 = -14;
 /// feet split off the shins, the toes split off the feet, and the fingers' three joints and
 /// the thumbs split off the hands.
 pub const SLOTS: usize = 25;
+/// The slots before the fingers and thumbs, which never reach out of the body's bounds.
+pub const BODY_SLOTS: usize = 17;
 const THIGH: [usize; 2] = [0, 1];
 const SHIN: [usize; 2] = [2, 3];
 const UPPER: [usize; 2] = [4, 5];
