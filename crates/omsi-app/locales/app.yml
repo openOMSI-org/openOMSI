@@ -3495,6 +3495,12 @@ _version: 2
   en: "Move here"
 "View editor":
   en: "View editor"
+"Driver view":
+  en: "Driver view"
+"Added view":
+  en: "Added view"
+"Add a view here":
+  en: "Add a view here"
 "The driver's view of this vehicle; the cab behind shows each change.":
   en: "The driver's view of this vehicle; the cab behind shows each change."
 "Eye left / right":
