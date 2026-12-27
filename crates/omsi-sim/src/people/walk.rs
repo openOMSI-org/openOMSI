@@ -8,7 +8,7 @@ const STEP_AWAY_S: f32 = 3.0;
 /// ...and is gone this long after getting off, looked at or not (Omsi.exe: at once).
 const GONE_AFTER_S: f32 = 10.0;
 /// Ground further than a step (m) under the path somebody walks is not what the path lies on: a
-/// footbridge without a floor of its own keeps its people, as Omsi.exe's paths do (#5403).
+/// tile's paths come before the floors of its bridges, and people fell through them (#5403).
 pub(super) const PATH_DROP: f64 = 0.5;
 /// How long a pedestrian may walk in place before deletion (#3790).
 pub(crate) const STUCK_GONE_S: f32 = 120.0;

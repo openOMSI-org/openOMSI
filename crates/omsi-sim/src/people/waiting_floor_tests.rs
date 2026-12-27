@@ -129,8 +129,8 @@ fn heights_over_a_bridge(world: &Pavement, deck: f64, name: &str) -> Vec<f64> {
         .collect()
 }
 
-/// #5403: a footbridge without a floor of its own, over a road in a cutting. Its people go
-/// over it at the height of their path and do not come down onto the road.
+/// #5403: a bridge whose floor is not loaded yet. Its people go over it at the height of their
+/// path and do not come down onto the road.
 #[test]
 fn a_stroller_crosses_a_bridge_without_a_floor_at_the_height_of_the_path() {
     let world = Pavement {
