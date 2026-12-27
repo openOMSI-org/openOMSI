@@ -804,6 +804,10 @@ impl App {
                 self.close_game_menu();
                 self.call_police();
             }
+            "till" => {
+                self.close_game_menu();
+                self.refill_till();
+            }
             "refuel" | "wash" | "repair" => {
                 self.close_game_menu();
                 self.run_service(id, self.menu_by());
