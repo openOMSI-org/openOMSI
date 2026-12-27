@@ -10416,6 +10416,26 @@ _version: 2
   en: "Passengers ask for their stop early"
 "Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it":
   en: "Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it"
+"Its own buses":
+  en: "Its own buses"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.":
+  en: "The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day."
+"The change can run out":
+  en: "The change can run out"
+"The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still":
+  en: "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still"
+"Refill the till":
+  en: "Refill the till"
+"Refill":
+  en: "Refill"
+"Coins and small notes for the change, as at the start of a shift":
+  en: "Coins and small notes for the change, as at the start of a shift"
+"The till is full again":
+  en: "The till is full again"
+"Stop the bus to refill the till":
+  en: "Stop the bus to refill the till"
+"No {} left in the till: give other pieces, or refill it in the game menu":
+  en: "No {} left in the till: give other pieces, or refill it in the game menu"
 "A driver joins":
   en: "A driver joins"
 "Accident":

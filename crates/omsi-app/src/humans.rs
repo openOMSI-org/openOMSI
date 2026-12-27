@@ -76,6 +76,7 @@ impl Humans {
         use omsi_sim::people::{entry_doors::EntryDoors, free_drive::FreeDriveFill};
         let enhanced = s.passenger_animation == "enhanced";
         self.exact_fare = s.exact_fare;
+        self.cash_till = s.cash_till;
         self.transfer_percent = if transfers && s.passenger_connections {
             s.passenger_transfer_percent
         } else {
@@ -198,11 +199,55 @@ impl Humans {
     /// OMSI's `change_take`: the driver takes back the coins lying on the change tray.
     pub fn take_change_tray(&mut self) {
         if let Some(m) = self.sim.money.as_mut() {
-            // Collect the driver's change.
-            m.clear(true);
-            // Collect the passenger's payment.
-            m.clear(false);
+            // The driver's change and the passenger's payment alike.
+            while !m.placed.is_empty() {
+                m.take_coin(0);
+            }
         }
+    }
+
+    /// The driver's till (#3464): on or off as set; of `pieces` for the change tray those it
+    /// holds, and what to tell the player where one has run out. The bus's script reads what is
+    /// in it (`Till_Total`, `Till_Piece_<k>`), for a mod that draws its coin holder.
+    pub(crate) fn change_from_till(
+        &mut self,
+        pieces: Vec<usize>,
+        bus: &mut omsi_sim::VehicleInstance,
+    ) -> (Vec<usize>, Option<String>) {
+        let on = self.cash_till;
+        let Some(m) = self.sim.money.as_mut() else {
+            return (pieces, None);
+        };
+        m.till_is(on);
+        let (pieces, missing) = m.out_of_till(pieces);
+        if let Some((total, counts)) = m.till_vars() {
+            if bus.var("Till_Total") != Some(total) {
+                bus.set_engine_var("Till_Total", total);
+                for (k, n) in counts.iter().enumerate() {
+                    bus.set_engine_var(&format!("Till_Piece_{k}"), *n as f32);
+                }
+            }
+        } else if bus.var("Till_Total").is_some_and(|v| v != 0.0) {
+            // (turned off during the drive: a mod's coin holder is empty)
+            bus.set_engine_var("Till_Total", 0.0);
+            let pieces = (0..).map(|k| format!("Till_Piece_{k}"));
+            for piece in pieces
+                .take_while(|p| bus.var(p).is_some())
+                .collect::<Vec<_>>()
+            {
+                bus.set_engine_var(&piece, 0.0);
+            }
+        }
+        let told = missing.map(|k| {
+            let decimals = m
+                .currency
+                .as_ref()
+                .map_or(2, |c| c.decimals.max(0) as usize);
+            let value = format!("{:.decimals$}", m.value_of(&[k]));
+            let text = "No {} left in the till: give other pieces, or refill it in the game menu";
+            omsi_ui::tr(text).replacen("{}", &value, 1)
+        });
+        (pieces, told)
     }
 
     /// Bus `bus` is gone (the player removed it; see `PeopleSim::evict`).

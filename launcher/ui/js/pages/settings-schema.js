@@ -469,6 +469,7 @@ const gameplay = {
         // (drawn on this computer only; the avatars are downloaded once, about 250 MB)
         { type: 'select', key: 'character_models', label: 'Character models', options: [['original', 'Original'], ['improved', 'High quality (improved)'], ['mixed', 'Mixed (original and high quality)']], help: 'High quality draws the people with the Microsoft Rocketbox avatars and their living faces, on this computer only: servers and other players keep their own. They are downloaded once (about 250 MB).' },
         { type: 'toggle', key: 'exact_fare', label: 'Passengers pay the exact fare' },
+        { type: 'toggle', key: 'cash_till', label: 'The change can run out', help: 'The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still' },
         { type: 'toggle', key: 'pax_stand_near_stop', label: 'Passengers get up near their stop', help: 'On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way' },
         { type: 'toggle', key: 'pax_bad_driving', label: 'Passengers react to bad driving' },
         { type: 'toggle', key: 'pax_ask_early', label: 'Passengers ask for their stop early', help: 'Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it' },

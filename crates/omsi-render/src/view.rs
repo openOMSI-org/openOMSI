@@ -206,6 +206,8 @@ pub struct Lighting {
     /// How far the defroster has cleared the windscreen (0..1), for the frost's clear patch
     /// and the classic pictures' snow.
     pub glass_defrost: f32,
+    /// Snow lies on the player's bus's panes (`VehicleInstance::glass_holds_snow`).
+    pub glass_snow: bool,
     /// The pitch and roll of `inside` as sin, cos, sin, cos (its `body_rotation`'s): the
     /// condensation is laid on its panes in the bus's own frame, so it stays on the glass on
     /// a hill (#3958). Level: `[0, 1, 0, 1]`.
@@ -335,6 +337,7 @@ impl Default for Lighting {
             condensation: [0.0; 4],
             glass_frost: 0.0,
             glass_defrost: 0.0,
+            glass_snow: false,
             pane_tilt: [0.0, 1.0, 0.0, 1.0],
             cabin_light: 0.0,
             lamp_shadows: false,

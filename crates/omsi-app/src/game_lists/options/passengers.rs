@@ -31,6 +31,11 @@ pub(super) fn toggle_set_passengers(
             (app.session.humans.iter_mut()).for_each(|h| h.ask_early = on);
             Some(("pax_ask_early", bit))
         }
+        "cash_till" => {
+            app.settings.cash_till = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.cash_till = on);
+            Some(("cash_till", bit))
+        }
         "pax_make_way" => {
             app.settings.pax_make_way = on;
             (app.session.humans.iter_mut()).for_each(|h| h.aisle_room = on);

@@ -439,6 +439,18 @@ fn parse_axle(r: &mut omsi_cfg::CfgReader) -> Axle {
     a
 }
 
+/// A `[boundingbox]` cut down to what reaches `[left, right, rear, front]`, never made bigger.
+pub fn cut_box(mut bb: [f32; 6], [left, right, rear, front]: [f32; 4]) -> [f32; 6] {
+    for (size, middle, lo, hi) in [(0, 3, left, right), (1, 4, rear, front)] {
+        let half = bb[size] * 0.5;
+        let (lo, hi) = (lo.max(bb[middle] - half), hi.min(bb[middle] + half));
+        if hi > lo {
+            (bb[size], bb[middle]) = (hi - lo, (hi + lo) * 0.5);
+        }
+    }
+    bb
+}
+
 impl Vehicle {
     pub fn load(path: &Path) -> Result<Vehicle, omsi_cfg::CfgError> {
         let f = CfgFile::read(path)?;
@@ -452,18 +464,9 @@ impl Vehicle {
     /// The `[boundingbox]` other vehicles and walls are met with: cut down to the body where it
     /// stands out of it, never made bigger. (Rail vehicles keep theirs: platforms count on it.)
     pub fn crash_box(&self) -> Option<[f32; 6]> {
-        let mut bb = self.bounding_box?;
-        let Some([left, right, rear, front]) = self.body_reach.filter(|_| !self.is_rail()) else {
-            return Some(bb);
-        };
-        for (size, middle, lo, hi) in [(0, 3, left, right), (1, 4, rear, front)] {
-            let half = bb[size] * 0.5;
-            let (lo, hi) = (lo.max(bb[middle] - half), hi.min(bb[middle] + half));
-            if hi > lo {
-                (bb[size], bb[middle]) = (hi - lo, (hi + lo) * 0.5);
-            }
-        }
-        Some(bb)
+        let bb = self.bounding_box?;
+        let reach = self.body_reach.filter(|_| !self.is_rail());
+        Some(reach.map_or(bb, |reach| cut_box(bb, reach)))
     }
 
     /// Whether the vehicle is offered for driving. OMSI 2 lists the `.bus`/`.ovh` files
