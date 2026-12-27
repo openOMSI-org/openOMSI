@@ -544,6 +544,8 @@ pub struct PeopleSim {
     /// The passengers go by the player's destination sign alone, as OMSI 2's do: the duty
     /// fills no bus whose sign is not set (#5047).
     pub sign_only: bool,
+    /// Whoever wants the next stop asks in the first half of the way there (#3374).
+    pub ask_early: bool,
     /// Some who get in shortly before the last stop stay in there and ride back (`ride_back`).
     pub ride_back: bool,
     /// The riders standing in the aisle step aside for those getting off (#4987), and how
