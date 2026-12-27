@@ -63,10 +63,11 @@ impl TrafficSim {
                     .fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
                         (h ^ b as u64).wrapping_mul(0x0100_0000_01b3)
                     });
-                spread_schemes(
-                    ty.paint_schemes.len(),
-                    omsi_script::mix_seed(self.scheme_salt ^ fnv),
-                )
+                let drawn = ty.traffic_schemes();
+                spread_schemes(drawn.len(), omsi_script::mix_seed(self.scheme_salt ^ fnv))
+                    .into_iter()
+                    .map(|i| drawn[i])
+                    .collect()
             })
             .clone()
     }

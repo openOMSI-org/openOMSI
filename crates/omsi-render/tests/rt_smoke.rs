@@ -594,6 +594,119 @@ fn a_solid_blended_body_hides_the_reflection_behind_it() {
     }
 }
 
+/// Verify `cs_gi_temporal`'s 10 x 10 workgroup tile + barrier and `cs_denoise`'s 90-degree
+/// crease continuation under odd/non-multiple-of-workgroup resolutions (`333 x 187`, quarter
+/// `84 x 47`) and continuous camera motion across frames.
+#[test]
+#[ignore = "needs a GPU adapter (rt_check.yml)"]
+fn rt_gi_workgroup_tile_handles_odd_resolution_and_camera_motion() {
+    let _ = env_logger::builder()
+        .is_test(false)
+        .filter_level(log::LevelFilter::Warn)
+        .try_init();
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let mut renderer = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa: 1,
+            ssao: true,
+            shadow_size: 1024,
+            fxaa: true,
+            render_scale: 1.0,
+            ray_tracing: true,
+            rt_gi: true,
+            no_enhanced: false,
+            ..Default::default()
+        },
+    ))
+    .expect("renderer");
+    let mut scene = renderer.new_scene();
+    let ground = renderer.add_mesh(
+        &mut scene,
+        &box_mesh(Vec3::new(0.0, 0.0, -0.5), Vec3::new(60.0, 60.0, 0.5)),
+    );
+    let wall = renderer.add_mesh(
+        &mut scene,
+        &box_mesh(Vec3::new(4.0, 12.0, 2.0), Vec3::new(3.0, 0.5, 2.0)),
+    );
+    let grey = renderer.add_material(
+        &mut scene,
+        None,
+        AlphaMode::Opaque,
+        [0.5, 0.5, 0.5, 1.0],
+        false,
+    );
+    let red = renderer.add_material(
+        &mut scene,
+        None,
+        AlphaMode::Opaque,
+        [0.8, 0.2, 0.1, 1.0],
+        false,
+    );
+    renderer.add_instance(&mut scene, ground, DVec3::ZERO, Mat4::IDENTITY, vec![grey]);
+    renderer.add_instance(&mut scene, wall, DVec3::ZERO, Mat4::IDENTITY, vec![red]);
+
+    let lighting = Lighting {
+        enhanced: true,
+        shadows: true,
+        wetness: 0.4,
+        sun_dir: Vec3::new(0.4, -0.6, 0.7).normalize(),
+        ..Default::default()
+    };
+    let scopes = [
+        renderer
+            .device
+            .push_error_scope(wgpu::ErrorFilter::Validation),
+        renderer
+            .device
+            .push_error_scope(wgpu::ErrorFilter::OutOfMemory),
+        renderer
+            .device
+            .push_error_scope(wgpu::ErrorFilter::Internal),
+    ];
+
+    let mut last = Vec::new();
+    for frame in 0..8 {
+        let f = frame as f64;
+        let camera = Camera {
+            position: DVec3::new(-1.5 + f * 0.4, f * 0.3, 2.0),
+            yaw: -12.0 + (frame as f32) * 3.5,
+            pitch: -6.0 + ((frame % 3) as f32 - 1.0) * 1.5,
+            roll: 0.0,
+            fov_deg: 70.0,
+            near: 0.1,
+            far: 1000.0,
+        };
+        last = renderer
+            .render_to_image(&mut scene, 333, 187, &camera, &lighting)
+            .expect("odd-resolution frame");
+    }
+    let mut errors = Vec::new();
+    for s in scopes.into_iter().rev() {
+        if let Some(e) = pollster::block_on(s.pop()) {
+            errors.push(e.to_string());
+        }
+    }
+    let lum: Vec<u32> = last
+        .chunks(4)
+        .map(|p| p[0] as u32 + p[1] as u32 + p[2] as u32)
+        .collect();
+    let (lo, hi) = (
+        lum.iter().min().copied().unwrap_or(0),
+        lum.iter().max().copied().unwrap_or(0),
+    );
+    println!("odd-resolution (333x187) moving camera luminance {lo}..{hi}");
+    assert!(
+        errors.is_empty(),
+        "device errors:\n{}",
+        errors.join("\n---\n")
+    );
+    assert!(hi > lo + 30, "a flat picture: {lo}..{hi}");
+}
+
 /// RENDER_SMOKE_PNG=<folder>: the last frame written there as PNG (CI keeps it, to compare
 /// the backends and the two renderers by eye)
 fn save_picture(name: &str, w: u32, h: u32, rgba: &[u8]) {
