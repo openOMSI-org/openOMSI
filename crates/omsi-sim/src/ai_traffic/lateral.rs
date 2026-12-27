@@ -801,7 +801,12 @@ impl TrafficSim {
             if let Some((d, v, _)) =
                 self.obstacle_from(i, st.lane, st.s, Some(&plan), look, by_lane)
             {
-                if v < limit * worth && v < st.speed + 1.0 && d > 8.0 && free() {
+                if v < limit * worth
+                    && v < st.speed + 1.0
+                    && d > 8.0
+                    && free()
+                    && (!fast || self.faster_beside(i, (side, s_side), (v, look), by_lane))
+                {
                     return Some((side, pass_dir, true));
                 }
             }

@@ -33,11 +33,20 @@ const JOINERS_CLOSE: f32 = 3.0;
 /// on top), and for how long it must not want to pass a slower one (s).
 const BACK_GAP: (f32, f32) = (1.5, 5.0);
 const BACK_FOR: f32 = 8.0;
+/// The lane for overtaking gains a car something when who is ahead in it is at least this much
+/// faster than who it would pass (m/s): before a roundabout both lanes have their queue.
+const GAINS: f32 = 1.0;
 /// The least time between a change of lanes and one the other way there (in town
 /// `NO_SWING_BACK`, 340 m alone in the overtaking lane at 82 km/h).
 pub const FAST_SWING_BACK: f32 = 8.0;
 /// At most this many lanes are followed on from the end of a car's plan (a ring has no end).
 const FOLLOWED_ON: usize = 16;
+
+/// The lane beside `l` on the side for overtaking.
+fn pass_side(net: &Network, l: usize) -> Option<usize> {
+    let lane = net.lanes.get(l)?;
+    if net.left_hand { lane.right } else { lane.left }
+}
 
 /// The lane beside `l` on the side the traffic keeps to.
 fn keep_side(net: &Network, l: usize) -> Option<usize> {
@@ -147,6 +156,21 @@ impl TrafficSim {
             }
         }
         false
+    }
+
+    /// Does car `i`, behind one that drives `v` (m/s), get on faster in `side`, the lane for
+    /// overtaking? Not where the next one there, up to `look` m on, is as slow.
+    pub(super) fn faster_beside(
+        &self,
+        i: usize,
+        (side, s): (usize, f32),
+        (v, look): (f32, f32),
+        by_lane: &ByLane,
+    ) -> bool {
+        let way = self.way_ahead(&self.cars[i].state);
+        let way: Vec<usize> = way.map_while(|l| pass_side(&self.net, l)).collect();
+        self.obstacle_from(i, side, s, Some(&way), look, by_lane)
+            .is_none_or(|(d, beside, _)| d > look || beside > v + GAINS)
     }
 
     /// Is there room for car `i` in `side`, the lane it would go back to: nobody beside it or
@@ -318,6 +342,37 @@ mod tests {
         }
         let c = t.cars.iter().find(|c| c.id == me).unwrap();
         assert_eq!(c.state.lane % 2, 1, "in the outer lane");
+    }
+
+    /// A slow car ahead in the outer lane: one behind it passes, but not where the next car in the
+    /// overtaking lane is as slow (the queues before a roundabout).
+    #[test]
+    fn a_car_does_not_pass_where_the_lane_beside_is_as_slow() {
+        let f = Fixture::new();
+        for beside_kmh in [None, Some(40.0), Some(75.0)] {
+            let mut t = traffic(&f, short_pieces(60));
+            // (85 m on in its lane, and 75 m on beside it)
+            let me = add_car(&mut t, &f, 1, 5.0, 0x31, Some(22.0));
+            add_car(&mut t, &f, 7, 15.0, 0x32, Some(40.0 / 3.6));
+            if let Some(kmh) = beside_kmh {
+                add_car(&mut t, &f, 6, 5.0, 0x33, Some(kmh / 3.6));
+            }
+            for c in &mut t.cars {
+                c.state.change_cooldown = 0.0;
+                c.state.max_speed_kmh = if c.id == me {
+                    82.0
+                } else {
+                    c.state.speed * 3.6
+                };
+            }
+            let mut over = false;
+            for _ in 0..160 {
+                t.tick(0.05, None);
+                let c = t.cars.iter().find(|c| c.id == me).unwrap();
+                over |= c.state.lane % 2 == 0 || c.state.change.is_some();
+            }
+            assert_eq!(over, beside_kmh != Some(40.0), "beside: {beside_kmh:?}");
+        }
     }
 
     /// A car in the overtaking lane of a road of 25 m pieces, beside a gap of 115 m in the outer
