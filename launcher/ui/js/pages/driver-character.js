@@ -17,7 +17,7 @@ function Face({ character: c }) {
 }
 
 /** "Driver's character": who the player is at the wheel and on foot. */
-export function DriverCharacterRow() {
+export function DriverCharacterRow({ help }) {
   useStore();
   const [open, setOpen] = useState(false);
   const [find, setFind] = useState('');
@@ -32,6 +32,7 @@ export function DriverCharacterRow() {
     <button type="button" class="btn character-now" aria-haspopup="dialog" onClick=${() => setOpen(true)}><${Face} character=${mine} />${nameOf(mine)}</button>
     ${open && html`<${Dialog} title="Driver's character" wide modal onClose=${() => setOpen(false)}
       footer=${html`<${Button} label="Close" onClick=${() => setOpen(false)} />`}>
+      <p class="muted character-help">${t(help)}</p>
       <${Search} value=${find} onInput=${setFind} />
       <div class="characters" role="group" aria-label=${t("Driver's character")}>
         ${shown.map((c) => html`<button type="button" class=${'character' + (c === mine ? ' on' : '')} aria-pressed=${c === mine} onClick=${() => pick(c?.id || '')}>

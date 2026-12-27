@@ -326,7 +326,7 @@ impl VehicleInstance {
         self.heading = (self.heading + dheading as f64).rem_euclid(360.0);
         // collisions: back out of obstacles and stop
         // (a coupled car with a box meets scenery though the leading car has none)
-        let hit = self.first_hit(self.ty.def.bounding_box, prev, dt);
+        let hit = self.first_hit(self.ty.def.crash_box(), prev, dt);
         if let Some((hit, contact, was_overlapping)) = hit {
             let body_h = body_heading(&self.ty.def, prev.1, false).to_radians();
             let own_velocity =
