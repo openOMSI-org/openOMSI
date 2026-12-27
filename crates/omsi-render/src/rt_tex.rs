@@ -47,14 +47,19 @@ struct UvJob {
 
 /// Sentinel for a texture without an assigned atlas tile slot.
 const NO_SLOT: u32 = u32::MAX;
+/// Sentinel for a texture that fell back to mean colour while the atlas was full and should
+/// have its `tex_gen` cleared to retry once LRU eviction frees a slot.
+const PENDING_SLOT: u32 = u32::MAX - 1;
 
 /// Packed free-list allocator for atlas tile slots with LRU eviction, backed by a dense table
 /// indexed by texture ID so per-frame touches and eviction sweeps never hash.
 struct TileSlots {
-    /// Dense table indexed by `tex_id`: `(tile slot or NO_SLOT, last frame used as u32)`.
+    /// Dense table indexed by `tex_id`: `(tile slot | PENDING_SLOT | NO_SLOT, last frame used as u32)`.
     slots: Vec<(u32, u32)>,
     /// Compact list of `tex_id`s currently holding a tile slot, for fast LRU sweeps.
     active: Vec<usize>,
+    /// Textures that fell back to mean colour when the atlas was full; drained when slots free up.
+    pending: Vec<usize>,
     top: u32,
     /// Recycled `(slot, previous_owner_tex_id)` pairs; `tex_avg` of `previous_owner` is only
     /// cleared when the slot is actually reassigned to a different texture.
@@ -66,6 +71,7 @@ impl TileSlots {
         Self {
             slots: Vec::new(),
             active: Vec::new(),
+            pending: Vec::new(),
             top: 0,
             free: Vec::new(),
         }
@@ -74,7 +80,7 @@ impl TileSlots {
     #[inline]
     fn touch(&mut self, t: usize, frame: u64) {
         if let Some(entry) = self.slots.get_mut(t) {
-            if entry.0 != NO_SLOT {
+            if entry.0 < PENDING_SLOT {
                 entry.1 = frame as u32;
             }
         }
@@ -94,7 +100,7 @@ impl TileSlots {
         let mut out = Vec::with_capacity(wanted.len());
         let mut reassigned = Vec::new();
         for &t in wanted {
-            if t < self.slots.len() && self.slots[t].0 != NO_SLOT {
+            if t < self.slots.len() && self.slots[t].0 < PENDING_SLOT {
                 self.slots[t].1 = f32_frame;
                 out.push(Some(self.slots[t].0));
                 continue;
@@ -111,21 +117,26 @@ impl TileSlots {
             } else {
                 None
             };
+            if t >= self.slots.len() {
+                self.slots.resize(t + 1, (NO_SLOT, 0));
+            }
             if let Some(s) = slot {
-                if t >= self.slots.len() {
-                    self.slots.resize(t + 1, (NO_SLOT, 0));
-                }
                 self.slots[t] = (s, f32_frame);
                 self.active.push(t);
+            } else if self.slots[t].0 != PENDING_SLOT {
+                self.slots[t] = (PENDING_SLOT, 0);
+                self.pending.push(t);
             }
             out.push(slot);
         }
         (out, reassigned)
     }
 
+    /// Evict idle tile slots and return all texture IDs whose `tex_gen` should be reset:
+    /// evicted textures plus any previously unassigned textures once at least one slot is free.
     fn retain(&mut self, frame: u64) -> Vec<usize> {
         let now = frame as u32;
-        let mut evicted = Vec::new();
+        let mut reset_gens = Vec::new();
         let mut i = 0;
         while i < self.active.len() {
             let tex = self.active[i];
@@ -135,11 +146,19 @@ impl TileSlots {
             } else {
                 self.slots[tex] = (NO_SLOT, 0);
                 self.free.push((slot, tex));
-                evicted.push(tex);
+                reset_gens.push(tex);
                 self.active.swap_remove(i);
             }
         }
-        evicted
+        if !self.free.is_empty() && !self.pending.is_empty() {
+            for tex in self.pending.drain(..) {
+                if self.slots.get(tex).is_some_and(|&(s, _)| s == PENDING_SLOT) {
+                    self.slots[tex] = (NO_SLOT, 0);
+                    reset_gens.push(tex);
+                }
+            }
+        }
+        reset_gens
     }
 }
 
@@ -402,7 +421,8 @@ impl TexStore {
     }
 
     /// Let the coordinates and atlas tile slots of meshes/textures not traced for a while go,
-    /// returning the texture IDs whose atlas tiles were evicted so their `tex_gen` can be reset.
+    /// returning the texture IDs whose `tex_gen` should be reset (evicted tiles plus any
+    /// previously unassigned full-atlas fallback textures now that slots are free).
     pub(super) fn retain(&mut self, frame: u64) -> Vec<usize> {
         let mut i = 0;
         while i < self.active_meshes.len() {
@@ -595,11 +615,12 @@ mod tests {
         let (assigned, reassigned) = slots.alloc(&[50_000, 100_000], 20, 3);
         assert_eq!(assigned, vec![Some(1), None]);
         assert!(reassigned.is_empty());
-        // Touch texture 20_000 later so only 50_000 and 99_999 expire at frame 1220.
+        // Touch texture 20_000 later so only 50_000 and 99_999 expire at frame 1220;
+        // pending full-atlas fallback texture 100_000 is also returned so its `tex_gen` resets.
         slots.touch(20_000, 500);
-        let mut evicted = slots.retain(1220);
-        evicted.sort_unstable();
-        assert_eq!(evicted, vec![50_000, 99_999]);
+        let mut reset = slots.retain(1220);
+        reset.sort_unstable();
+        assert_eq!(reset, vec![50_000, 99_999, 100_000]);
         // Freed slots are recycled for new textures while active 20_000 keeps slot 0, and
         // both overwritten previous owners are reported so their `tex_avg.tile` gets cleared.
         let (reused, mut reassigned) = slots.alloc(&[20_000, 100_000, 100_001, 100_002], 1221, 3);
@@ -610,5 +631,85 @@ mod tests {
         assert_eq!(reused[3], None);
         reassigned.sort_unstable();
         assert_eq!(reassigned, vec![50_000, 99_999]);
+    }
+
+    #[test]
+    fn full_atlas_fallback_recovers_after_lru_eviction() {
+        let mut slots = TileSlots::new();
+        let scene_gen = [1u64; 5];
+        let mut tex_gen = [0u64; 5];
+        let wanted_for = |active: &[usize], tex_gen: &[u64]| -> Vec<usize> {
+            active
+                .iter()
+                .copied()
+                .filter(|&t| tex_gen[t] != scene_gen[t])
+                .collect()
+        };
+
+        // Fill the 2-slot atlas with textures 0 and 1.
+        let w = wanted_for(&[0, 1], &tex_gen);
+        assert_eq!(w, vec![0, 1]);
+        let (assigned, reassigned) = slots.alloc(&w, 10, 2);
+        assert_eq!(assigned, vec![Some(0), Some(1)]);
+        assert!(reassigned.is_empty());
+        for t in w {
+            tex_gen[t] = scene_gen[t];
+        }
+
+        // Textures 2 and 3 arrive while the atlas is full: both fall back to None (mean colour)
+        // and record their generation so they do not re-dispatch every frame while full.
+        let w = wanted_for(&[0, 1, 2, 3], &tex_gen);
+        assert_eq!(w, vec![2, 3]);
+        let (assigned, reassigned) = slots.alloc(&w, 20, 2);
+        assert_eq!(assigned, vec![None, None]);
+        assert!(reassigned.is_empty());
+        for t in w {
+            tex_gen[t] = scene_gen[t];
+        }
+
+        // While full and before any eviction, neither 2 nor 3 spins in `wanted`, and a no-op
+        // retain leaves their generations intact.
+        assert!(wanted_for(&[0, 1, 2, 3], &tex_gen).is_empty());
+        assert!(slots.retain(240).is_empty());
+        assert!(wanted_for(&[0, 1, 2, 3], &tex_gen).is_empty());
+
+        // Keep texture 0 alive and let texture 1 expire at frame 1220 (1 slot freed).
+        // Touching pending textures must not disturb their pending state.
+        slots.touch(0, 500);
+        slots.touch(2, 500);
+        slots.touch(3, 500);
+        let mut reset = slots.retain(1220);
+        reset.sort_unstable();
+        assert_eq!(reset, vec![1, 2, 3]);
+        for t in reset {
+            tex_gen[t] = 0;
+        }
+
+        // Texture 2 is promoted into freed slot 1; texture 3 still has no slot so it stays
+        // queued as pending without spinning until another slot frees up.
+        let w = wanted_for(&[0, 2, 3], &tex_gen);
+        assert_eq!(w, vec![2, 3]);
+        let (assigned, reassigned) = slots.alloc(&w, 1220, 2);
+        assert_eq!(assigned, vec![Some(1), None]);
+        assert_eq!(reassigned, vec![1]);
+        for t in w {
+            tex_gen[t] = scene_gen[t];
+        }
+        assert!(wanted_for(&[0, 2, 3], &tex_gen).is_empty());
+
+        // Later texture 0 expires at frame 1700 while texture 2 stays active; texture 3 recovers
+        // on the next eviction and is promoted into slot 0.
+        slots.touch(2, 1600);
+        let mut reset = slots.retain(1700);
+        reset.sort_unstable();
+        assert_eq!(reset, vec![0, 3]);
+        for t in reset {
+            tex_gen[t] = 0;
+        }
+        let w = wanted_for(&[2, 3], &tex_gen);
+        assert_eq!(w, vec![3]);
+        let (assigned, reassigned) = slots.alloc(&w, 1700, 2);
+        assert_eq!(assigned, vec![Some(0)]);
+        assert_eq!(reassigned, vec![0]);
     }
 }

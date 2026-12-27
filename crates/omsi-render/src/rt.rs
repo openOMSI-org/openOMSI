@@ -1246,6 +1246,9 @@ impl Renderer {
                 pass.dispatch_workgroups(1, 1, 1);
             }
         }
+        // Record generation so a full-atlas fallback computes its mean colour once without
+        // re-dispatching every frame; `TileSlots` queues unassigned textures and `rt.tex.retain`
+        // returns them alongside evicted IDs to clear `tex_gen` as soon as a slot frees up.
         for &t in &wanted {
             rt.tex_gen[t] = scene.textures[t].generation;
         }
