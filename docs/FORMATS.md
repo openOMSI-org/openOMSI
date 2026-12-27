@@ -253,9 +253,12 @@ tile in the `[map]` list, and the index of the row's first object on its spline.
 
 How a row is placed:
 
-- Object j lies at start distance + j × interval **along the chain from its start**, while
-  j × interval ≤ range. The chain is the splines before the master's, following the `prev`
-  links, with direction flips where two splines meet end to end.
+- The row has trunc(range / interval) + 1 objects, 1000 at most. Object j lies at start distance +
+  j × interval **along the chain from its start**; a spline's own place in the chain is the last
+  number of its `[spline]` record.
+- An object stands on a spline only between its start and its end, both included, without any
+  margin. The row ends at the first object that lies on none of its splines, so a row that begins
+  before its own spline is not there at all (`Omsi.exe` 0x79d95b, 0x5b30b8).
 - A record places its row on its own spline and on the following splines of the chain, as long
   as they lie in its tile. Where the chain enters another tile, a repeater there carries on.
 - This reproduces 177 of the 180 checkable repeater indices of Berlin-Spandau and puts buffer
