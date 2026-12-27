@@ -18,7 +18,7 @@ impl<'a> RangeClip<'a> {
     pub(super) fn view(f: &FrameCtx) -> Option<RangeView> {
         // Reflections can use draws outside the camera. Temporal and XR
         // views have their own projections. Keep those lists intact.
-        (f.with_overlays
+        ((f.with_overlays || f.exclude_texture.is_some() && !f.xr_view)
             && f.projection.is_none()
             && !f.temporal_frame
             && !f.masked_frame
@@ -45,7 +45,6 @@ impl<'a> RangeClip<'a> {
         if mesh.range_bounds.is_empty()
             || mesh.pose != 0
             || mesh.skin.is_some()
-            || inst.surface
             || inst.ground_layer
             || inst.presurface
             || inst.blob

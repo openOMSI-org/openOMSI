@@ -160,7 +160,7 @@ impl Player {
         let mut nearest = f32::INFINITY;
         let o = (origin - self.vehicle.position).as_vec3();
         let v_rot = self.vehicle.body_rotation();
-        for (i, mesh) in self.vehicle.ty.meshes.iter().enumerate() {
+        for i in 0..self.vehicle.ty.meshes.len() {
             if !self.vehicle.mesh_props[i].visible || self.is_mesh_glass(None, i) {
                 continue;
             }
@@ -169,7 +169,7 @@ impl Player {
             {
                 continue;
             }
-            if let Some(t) = omsi_geometry::ray_mesh(o, dir, &mesh.data, &transform) {
+            if let Some(t) = self.body_mesh_hit(i, o, dir, &transform) {
                 if t > 0.02 && t < nearest {
                     nearest = t;
                 }
@@ -243,7 +243,7 @@ impl Player {
             if !ray_may_hit(&vehicle.ty, i, &transform, o, dir, 0.0) {
                 continue;
             }
-            if let Some(t) = omsi_geometry::ray_mesh(o, dir, &mesh.data, &transform) {
+            if let Some(t) = self.body_mesh_hit(i, o, dir, &transform) {
                 if t > 0.02 {
                     if t < nearest {
                         nearest = t;
@@ -337,13 +337,13 @@ impl Player {
     pub(crate) fn any_body_hit(&self, origin: DVec3, dir: Vec3) -> bool {
         let o = (origin - self.vehicle.position).as_vec3();
         let v_rot = self.vehicle.body_rotation();
-        for (i, vm) in self.vehicle.ty.meshes.iter().enumerate() {
+        for i in 0..self.vehicle.ty.meshes.len() {
             if !self.vehicle.mesh_props[i].visible {
                 continue;
             }
             let xf = self.vehicle.mesh_transform_with_rotation(i, v_rot);
             if ray_reaches(&self.vehicle.ty, i, &xf, o, dir, 0.0).is_some()
-                && omsi_geometry::ray_mesh(o, dir, &vm.data, &xf).is_some()
+                && self.body_mesh_hit(i, o, dir, &xf).is_some()
             {
                 return true;
             }
@@ -356,7 +356,7 @@ impl Player {
         let o = (origin - self.vehicle.position).as_vec3();
         let v_rot = self.vehicle.body_rotation();
         let mut best: Option<(f32, usize)> = None;
-        for (i, vm) in self.vehicle.ty.meshes.iter().enumerate() {
+        for i in 0..self.vehicle.ty.meshes.len() {
             if !self.vehicle.mesh_props[i].visible {
                 continue;
             }
@@ -366,7 +366,7 @@ impl Player {
             {
                 continue;
             }
-            if let Some(t) = omsi_geometry::ray_mesh(o, dir, &vm.data, &xf) {
+            if let Some(t) = self.body_mesh_hit(i, o, dir, &xf) {
                 if best.map(|(bt, _)| t < bt).unwrap_or(true) {
                     best = Some((t, i));
                 }

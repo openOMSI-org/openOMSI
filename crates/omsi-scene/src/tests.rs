@@ -866,7 +866,31 @@ fn spline_batches_keep_materials_cells_shadows_and_long_segments_separate() {
             one_sided: true,
         })
     };
-    let batched = batch_static_splines(vec![
+    let pair = || {
+        vec![
+            (
+                mesh(1., 2.),
+                blended.clone(),
+                false,
+                DVec3::X,
+                Default::default(),
+            ),
+            (
+                mesh(5., 2.),
+                blended.clone(),
+                false,
+                DVec3::Y,
+                Default::default(),
+            ),
+        ]
+    };
+    let solid = batch_static_splines(pair(), |_, _| Some(false));
+    assert_eq!(solid.len(), 1);
+    assert_eq!(solid[0].0.ranges, [(0, 6, 0)]);
+    let glass = batch_static_splines(pair(), |_, _| Some(true));
+    assert_eq!(glass.len(), 2);
+    assert_eq!((glass[0].3, glass[1].3), (DVec3::X, DVec3::Y));
+    let segments = vec![
         (
             mesh(1.0, 2.0),
             ty.clone(),
@@ -962,7 +986,8 @@ fn spline_batches_keep_materials_cells_shadows_and_long_segments_separate() {
                 on_object: false,
             },
         ),
-    ]);
+    ];
+    let batched = batch_static_splines(segments, |_, _| None);
     assert_eq!(batched.len(), 11);
     assert_eq!(batched[8].0.indices.len(), 3);
     assert_eq!(batched[9].0.indices.len(), 3);

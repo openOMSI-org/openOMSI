@@ -208,7 +208,7 @@ fn batch_items_inner(
 /// with the entries packed, all after it were recorded anew in most frames of a drive.
 pub(crate) const BUNDLE_ALIGN: usize = 128;
 /// The fewest batches of a bundle (twice as many on average).
-const BUNDLE_MIN: usize = 128;
+const BUNDLE_MIN: usize = 64;
 
 fn may_start_bundle(mesh: u32, first: u32, look: u32) -> bool {
     let h = [mesh, first, look].into_iter().fold(0u32, |h, v| {

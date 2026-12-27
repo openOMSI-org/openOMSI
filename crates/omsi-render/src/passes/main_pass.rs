@@ -110,7 +110,7 @@ impl Renderer {
                     parts = match info.backend {
                         wgpu::Backend::Dx12 if f.with_overlays => 2,
                         wgpu::Backend::Vulkan => (plan.main_batches.len()
-                            / if f.with_overlays { 1100 } else { 500 })
+                            / if f.with_overlays { 1000 } else { 500 })
                         .clamp(2, 5)
                         .min(main_bundles.len()),
                         _ => 1,

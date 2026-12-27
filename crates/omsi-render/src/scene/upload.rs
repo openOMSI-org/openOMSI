@@ -263,9 +263,10 @@ impl Renderer {
                     // Each unused slot costs 96 bytes of staging and PCIe traffic.
                     // Bridge small holes but avoid copying whole static city blocks.
                     const MERGE_GAP: u32 = 512;
-                    scene.changed.sort_unstable_by_key(|&i| {
-                        scene.instances.get(i).map(|x| x.base).unwrap_or(u32::MAX)
-                    });
+                    // Rebuild and append assign bases in instance order. Recycling
+                    // a slot keeps its base. Sort indices without fetching an entire
+                    // instance for every comparison.
+                    scene.changed.sort_unstable();
                     let mut ranges: Vec<(u32, u32)> = Vec::new();
                     for &idx in &scene.changed {
                         let Some(i) = scene.instances.get(idx) else {

@@ -943,7 +943,6 @@ impl World {
             }
             (rest, batch_ground_splines(ground))
         };
-        let splines = batch_static_splines(splines);
         (splines, ground_splines)
     }
 }
