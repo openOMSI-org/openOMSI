@@ -587,6 +587,7 @@ const general = {
         { type: 'note', text: 'Use it only on a network you trust, such as your home Wi-Fi: what it sends is not encrypted.', when: (s, p) => !!s.remote_cockpit && !mobile(s, p) },
         { type: 'toggle', key: 'stream_overlay', label: 'Stream overlay', help: 'Your line, next stop, passengers and score on your stream, for OBS, Streamlabs or TikTok', when: (s, p) => !mobile(s, p) },
         { type: 'note', text: 'In the game: Options → Interface → Stream overlay → Set up my overlay.', when: (s, p) => !!s.stream_overlay && !mobile(s, p) },
+        { type: 'toggle', key: 'streamer_mode', label: 'Streamer mode', help: 'Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host', when: (s, p) => !mobile(s, p) },
         { type: 'select', key: 'ui_theme_pack', label: 'Theme pack', help: "The look of the menus, the panels and the loading screen: openOMSI's own, or one a mod or plugin brings", options: [['openomsi', 'openOMSI']], choices: true },
         // (larger for those who find the texts hard to read, smaller for more of the picture)
         { type: 'slider', key: 'ui_scale', label: 'Game interface size', min: 0.5, max: 2, step: 0.05, def: 1, format: pct, store: r2 },

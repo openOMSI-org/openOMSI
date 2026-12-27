@@ -509,7 +509,8 @@ and the blocks can be dragged anywhere. Changes show on the stream at once.
 
 Start the game before the streaming program; if the overlay stays empty, refresh the source there.
 Only the computer that runs the game can open these pages, and they cannot control the bus. They
-never show your address or the code of a multiplayer game.
+never show your address. In [streamer mode](MULTIPLAYER.md#streamer-mode) they show the short code
+your viewers can join with.
 
 ## HUD and notes
 

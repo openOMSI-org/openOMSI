@@ -554,11 +554,12 @@ fn servers_save(list: Value) -> Answer {
 
 /// A server's or a session code's status: name, map, players, its buses.
 fn server_query(address: String) -> Answer {
-    let info = if omsi_net::looks_like_code(&address) {
-        host_status(&address)
-    } else {
-        omsi_net::ws::query(&address, true)
-    };
+    let info =
+        if omsi_net::looks_like_code(&address) || omsi_net::short_code::is_short_code(&address) {
+            host_status(&address)
+        } else {
+            omsi_net::ws::query(&address, true)
+        };
     let i = info?;
     let icon = (!i.icon.is_empty()).then(|| {
         format!(

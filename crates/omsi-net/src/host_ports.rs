@@ -202,6 +202,27 @@ impl LanSession {
         world: WorldInfo,
         try_next: bool,
     ) -> std::io::Result<LanSession> {
+        Self::host_with(port, name, world, try_next, false)
+    }
+
+    /// As `host`, in streamer mode: no address of this computer goes into the code or to the
+    /// rendezvous, and the others come in through the tunnel.
+    pub fn host_hidden(
+        port: u16,
+        name: &str,
+        world: WorldInfo,
+        try_next: bool,
+    ) -> std::io::Result<LanSession> {
+        Self::host_with(port, name, world, try_next, true)
+    }
+
+    fn host_with(
+        port: u16,
+        name: &str,
+        world: WorldInfo,
+        try_next: bool,
+        hidden: bool,
+    ) -> std::io::Result<LanSession> {
         let mut last_err = None;
         let tries = if try_next || port == 0 { PORT_RANGE } else { 1 };
         let seed = super::random_session_id() as u16;
@@ -221,13 +242,16 @@ impl LanSession {
                             .ok_or_else(|| std::io::Error::other("no key for the session"))?,
                     );
                     s.session = key.session();
-                    s.bridge = bridge::Bridge::start(
-                        true,
-                        s.session,
-                        Some(key.clone()),
-                        local_addrs(p),
-                        p,
-                    );
+                    s.hidden = hidden;
+                    if !hidden {
+                        s.bridge = bridge::Bridge::start(
+                            true,
+                            s.session,
+                            Some(key.clone()),
+                            local_addrs(p),
+                            p,
+                        );
+                    }
                     s.host_key = Some(key);
                     // Logs are shared in support bundles: keep join codes and session
                     // identity in the multiplayer UI, not in persistent diagnostics.

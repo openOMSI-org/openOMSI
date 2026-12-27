@@ -617,10 +617,12 @@ pub(crate) fn make_app(mut args: Args) -> Result<Option<App>> {
     }
     apply_situation(&mut args)?;
     // `openomsi`: the official server, wherever its tunnel is today (see omsi_net::official)
-    if let Some(t) = args.lan_join.clone().filter(|t| omsi_net::official::is_alias(t)) {
+    if let Some(t) = args.lan_join.clone().filter(|t| omsi_net::official::is_looked_up(t)) {
         match omsi_net::official::resolve_target(&t) {
             Ok(url) => {
-                log::info!("LAN: the official server is at {url}");
+                if omsi_net::official::is_alias(&t) {
+                    log::info!("LAN: the official server is at {url}");
+                }
                 args.lan_join = Some(url);
             }
             Err(e) => log::warn!("LAN: {e}"),
@@ -657,7 +659,9 @@ pub(crate) fn make_app(mut args: Args) -> Result<Option<App>> {
     let settings_text = std::fs::read_to_string(omsi_launcher_lib::data_dir().join("settings.cfg")).ok();
     omsi_lan::bans::allow_hardware_id(omsi_launcher_lib::settings_from_text(settings_text.as_deref()).get("hardware_id").and_then(|v| v.as_bool()).unwrap_or(true));
     let mut lan = if args.export_glb.is_none() {
-        lan::start(&args.lan_config(), &lan::AppLanHost { args: &args, world: None })
+        let hide_address = settings.streamer_mode && !platform::MOBILE;
+        let config = omsi_lan::config::LanConfig { hide_address, ..args.lan_config() };
+        lan::start(&config, &lan::AppLanHost { args: &args, world: None })
     } else {
         None
     };

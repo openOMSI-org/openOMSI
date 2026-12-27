@@ -19,7 +19,7 @@ const TICK = 0.2;
 export function demo(overlay, bar) {
   const g = {
     bus: 'City Bus 12 m', map: 'Test track', passengers: 23, served: 12, ontime: 11, crashes: 0,
-    braking: 3, tickets: 42, driven: '18.4 km', driving: 94, players: 4, detailed: true,
+    braking: 3, tickets: 42, driven: '18.4 km', driving: 94, players: 4, code: 'OPENOMSI-K7M4', detailed: true,
   };
   let [next, t, delay, trip] = [2, 0, -39, 0];
   const start = () => overlay.setTrip({ key: `demo${trip}`, line: '92', terminus: 'Airport', stops: STOPS });

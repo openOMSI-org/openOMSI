@@ -6123,8 +6123,6 @@ _version: 2
   en: "Confirm session"
 "Confirm the session first, then choose your bus on the Drive page. The game has not connected yet.":
   en: "Confirm the session first, then choose your bus on the Drive page. The game has not connected yet."
-"Paste the complete code from your friend.":
-  en: "Paste the complete code from your friend."
 "Checking the session...":
   en: "Checking the session..."
 "Could not read the session details":
@@ -8851,8 +8849,6 @@ _version: 2
   en: "Connection protocol"
 "Select a server to prepare your bus, or save its address for later. No game starts yet.":
   en: "Select a server to prepare your bus, or save its address for later. No game starts yet."
-"Paste the complete session code from your friend.":
-  en: "Paste the complete session code from your friend."
 "Head tracking: centre again":
   en: "Head tracking: centre again"
 "Head position reset":
@@ -10606,3 +10602,33 @@ _version: 2
   en: "{passengers} passengers will remember it"
 "{players} online":
   en: "{players} online"
+"Streamer mode":
+  en: "Streamer mode"
+"Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host":
+  en: "Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host"
+"The short code is not ready yet: it comes once your game can be reached from the internet":
+  en: "The short code is not ready yet: it comes once your game can be reached from the internet"
+"No game has this code now. Check it, or wait until the host's game shows a new one.":
+  en: "No game has this code now. Check it, or wait until the host's game shows a new one."
+"Too many wrong codes. Try again in ten minutes.":
+  en: "Too many wrong codes. Try again in ten minutes."
+"The code could not be looked up. Check your internet connection and try again.":
+  en: "The code could not be looked up. Check your internet connection and try again."
+"Type the characters of the short code, or paste the complete code.":
+  en: "Type the characters of the short code, or paste the complete code."
+"Copy code for older versions":
+  en: "Copy code for older versions"
+"Join code":
+  en: "Join code"
+"Join me:":
+  en: "Join me:"
+"accident":
+  en: "accident"
+"driver online":
+  en: "driver online"
+"passenger":
+  en: "passenger"
+"ticket":
+  en: "ticket"
+"The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode.":
+  en: "The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode."
