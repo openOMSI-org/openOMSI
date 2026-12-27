@@ -3718,6 +3718,8 @@
 "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size": "ย้ายแถบข้อมูล ป้ายถัดไป อัตราเฟรม และระบบนำทางไปไว้ตรงที่ต้องการ และเปลี่ยนขนาดได้"
 "Drag a panel to move it, pull its corner to resize it": "ลากแผงเพื่อย้าย ดึงมุมเพื่อปรับขนาด"
 "Backspace: everything back in its place. Esc: done": "Backspace: คืนทุกอย่างกลับที่เดิม Esc: เสร็จสิ้น"
+"Its own buses": "รถของสายนี้เอง"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "ผลัดรถของสายนี้จะใช้รถเหล่านี้ตามลำดับ พร้อมหมายเลขรถ ป้ายทะเบียน และสีของรถ ผลัดที่เหลือจะได้รถคันอื่นของรุ่นเดียวกัน หมายเลขและสีตั้งค่าได้ที่รถของอู่ ในแต่ละวันรถเหล่านี้จะวิ่งผลัดแรกๆ ของวันนั้น"
 "The change can run out": "เงินทอนอาจหมดได้"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "คนขับเริ่มด้วยลิ้นชักเหรียญและธนบัตรย่อย: เงินที่รับเข้าลิ้นชัก เงินทอนออกจากลิ้นชัก เติมได้ในเมนูเกมที่หน้ายานพาหนะขณะจอดนิ่ง"
 "Refill the till": "เติมลิ้นชักเงิน"

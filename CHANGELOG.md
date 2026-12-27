@@ -8,10 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
-- **The destination in one form** (Alt → *Destination*): the route number, the destination and the
-  depot file are chosen together, from lists with a search that open in the form, and *Select* sets
-  them all and closes it. *Read from the timetable* fills in the line and the destination of your
-  duty's trip; when the bus's depot file does not have them, the one that does is found.
+- **Give a line its own buses** (Settings → AI Lists → Lines): choose *Its own buses* and pick buses
+  of the depot by fleet number. The AI drivers of the line take them in that order, each with its own
+  plate and paint.
 - **A till that can run out of change** (off by default): the driver starts with a stock of coins and
   small notes, payments go in and change comes out. Bus mods can show it: `Till_Total`, `Till_Piece_<k>`.
 - **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,
