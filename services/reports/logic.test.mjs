@@ -39,7 +39,7 @@ test("no path, address or markup gets through", () => {
   for (const patch of [
     { map: "C:\\Users\\ana" }, { map: "/home/ana" }, { bus: "ana@example.org" }, { gpu: "<script>" },
     { file: "crates/../../etc/passwd.rs" }, { file: "/home/ana/x.rs" }, { stack: ["/home/ana/x"] }, { message: "player 'Ana'" },
-    { exit: "ana" }, { line: 1.5 }, { gpu: "x".repeat(97) }, { stack: Array(25).fill("a") }, { map: "a\nb" },
+    { exit: "ana" }, { exit: ["signal 9"] }, { line: 1.5 }, { gpu: "x".repeat(97) }, { stack: Array(25).fill("a") }, { map: "a\nb" },
   ]) assert.equal(checked(report(patch)), null, JSON.stringify(patch));
 });
 

@@ -19,7 +19,7 @@ const FIELDS = {
   arch: optional(label(16)),
   os_version: optional(label()),
   end: oneOf("crash", "error", "device_lost", "vanished"),
-  exit: optional((v) => /^(0x[0-9a-f]{8}|signal \d{1,3})$/.test(v)),
+  exit: optional((v) => typeof v === "string" && /^(0x[0-9a-f]{8}|signal \d{1,3})$/.test(v)),
   phase: oneOf("loading", "driving"),
   minutes: whole(100_000),
   message: optional((v) => typeof v === "string" && v.length <= 80 && /^[A-Za-z#:`()=!_ ]+$/.test(v)),

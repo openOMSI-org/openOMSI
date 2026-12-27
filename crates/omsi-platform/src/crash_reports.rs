@@ -5,11 +5,13 @@
 
 use crate::support_bundle::redact_label;
 use serde_json::{Value, json};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 pub const SERVICE: &str = "https://reports.openomsi.org";
 const SENT: &str = ".sent.json";
+const STOPPED: &str = ".stopped.json";
 const AT_ONCE: usize = 10;
 
 /// The only error texts that leave the computer, digits as `#`: what Rust itself says. Any other
@@ -199,12 +201,11 @@ fn seen_end(
     })
 }
 
-fn waiting() -> Vec<(String, Value)> {
-    let names = account_names();
-    let games = omsi_launcher_lib::list_instances();
-    crate::diagnostics::recent()
+/// The records of the games that are over, less those sent or set aside.
+fn finished(dir: &Path) -> impl Iterator<Item = (String, Value)> {
+    crate::diagnostics::recent_in(dir)
         .into_iter()
-        .filter(|(name, _)| !name.ends_with(SENT))
+        .filter(|(name, _)| !name.ends_with(SENT) && !name.ends_with(STOPPED))
         .filter(|(name, record)| {
             record["end"] != "open"
                 || process_of(name).is_some_and(|pid| {
@@ -212,8 +213,30 @@ fn waiting() -> Vec<(String, Value)> {
                         && omsi_launcher_lib::instances::process_start(pid).is_none()
                 })
         })
+}
+
+/// Set aside the games the player stopped: the launcher forgets how a game ended half an hour later.
+fn set_stopped_aside(dir: &Path, games: &[omsi_launcher_lib::instances::Instance]) {
+    for (name, _) in finished(dir) {
+        if seen_end(&name, games).is_err() {
+            let _ = std::fs::rename(dir.join(&name), dir.join(name.replace(".json", STOPPED)));
+        }
+    }
+}
+
+fn waiting() -> Vec<(String, Value)> {
+    let games = omsi_launcher_lib::list_instances();
+    waiting_in(&crate::diagnostics::dir(), &games)
+}
+
+fn waiting_in(
+    dir: &Path,
+    games: &[omsi_launcher_lib::instances::Instance],
+) -> Vec<(String, Value)> {
+    let names = account_names();
+    finished(dir)
         .filter_map(|(name, record)| {
-            let exit = seen_end(&name, &games).ok()?;
+            let exit = seen_end(&name, games).ok()?;
             Some((name, report(&record, exit, &names)?))
         })
         .collect()
@@ -245,9 +268,12 @@ fn allowed() -> bool {
     omsi_launcher_lib::settings_from_text(text.as_deref())["crash_reports"] == "on"
 }
 
-/// Send what waits, in the background; nothing unless the player turned the reports on.
+/// When a game has ended and when the launcher starts: send what waits, in the background;
+/// nothing unless the player turned the reports on.
 pub fn send() {
     static SENDING: AtomicBool = AtomicBool::new(false);
+    let games = omsi_launcher_lib::list_instances();
+    set_stopped_aside(&crate::diagnostics::dir(), &games);
     if !allowed() || SENDING.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -401,5 +427,29 @@ mod tests {
         );
         assert_eq!(seen_end("150-42-0.json", &[game(true)]), Err(()));
         assert_eq!(seen_end("900-42-0.json", &[game(true)]), Ok(None));
+    }
+
+    #[test]
+    fn a_stopped_game_stays_unreported_once_the_launcher_forgot_it() {
+        // (no system gives out this process id)
+        let pid = 4_000_000_000;
+        let game = |killed: bool| omsi_launcher_lib::instances::Instance {
+            pid,
+            started: 100,
+            ended: Some(200),
+            killed,
+            ..Default::default()
+        };
+        let dir = std::env::temp_dir().join(format!("omsi-crash-reports-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let name = format!("150-{pid}-0.json");
+        std::fs::write(dir.join(&name), record().to_string()).unwrap();
+        set_stopped_aside(&dir, &[game(false)]);
+        assert_eq!(waiting_in(&dir, &[]).len(), 1);
+        set_stopped_aside(&dir, &[game(true)]);
+        assert!(waiting_in(&dir, &[]).is_empty());
+        assert_eq!(crate::diagnostics::recent_in(&dir).len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

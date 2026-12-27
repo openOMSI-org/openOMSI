@@ -261,9 +261,17 @@ fn tick(s: &mut State, dt: f32) {
         s.loading_content,
     );
     let lines_before = (s.lines_for.clone(), s.lines.len(), s.loading_lines);
-    let running = s.instances.iter().filter(|i| i.running).count();
+    let running: Vec<String> = s
+        .instances
+        .iter()
+        .filter(|i| i.running)
+        .map(|i| i.id.clone())
+        .collect();
     s.update(dt);
-    if s.instances.iter().filter(|i| i.running).count() < running {
+    if running
+        .iter()
+        .any(|id| !s.instances.iter().any(|i| i.running && i.id == *id))
+    {
         omsi_platform::crash_reports::send();
     }
     if before

@@ -355,8 +355,12 @@ fn purge(dir: &Path, now: SystemTime) {
 }
 
 pub fn recent() -> Vec<(String, Value)> {
+    recent_in(&dir())
+}
+
+pub(crate) fn recent_in(dir: &Path) -> Vec<(String, Value)> {
     let now = SystemTime::now();
-    records(&dir())
+    records(dir)
         .into_iter()
         .filter(|(modified, path)| {
             path.extension().is_some_and(|x| x == "json")
