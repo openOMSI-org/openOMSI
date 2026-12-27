@@ -5,6 +5,7 @@ pub mod mixer;
 pub mod packs;
 pub mod radio;
 pub mod radio_fx;
+pub mod recording;
 pub mod soundset;
 pub mod spsc;
 pub mod stream;

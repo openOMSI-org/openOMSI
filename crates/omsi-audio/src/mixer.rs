@@ -684,6 +684,23 @@ impl AudioEngine {
         })
     }
 
+    /// A long recording to play once, decoded as it plays (see `recording`).
+    pub fn open_recording(&self, path: &Path) -> crate::recording::Recording {
+        if self.capture {
+            crate::recording::Recording::whole(path)
+        } else {
+            crate::recording::Recording::open(path)
+        }
+    }
+
+    pub fn play_recording(
+        &self,
+        recording: &crate::recording::Recording,
+        params: VoiceParams,
+    ) -> VoiceId {
+        self.play_stream(recording.buf.clone(), params)
+    }
+
     /// The bus radio's effects on stream voice `id` (see `radio_fx`): made, retuned, or
     /// done away with when all of them are 0.
     pub fn set_radio_fx(&self, id: VoiceId, params: crate::radio_fx::RadioFxParams) {

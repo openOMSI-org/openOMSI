@@ -16,6 +16,7 @@ pub use omsi_soundscape::{pack, place, rules};
 
 use glam::DVec3;
 use omsi_audio::AudioEngine;
+use omsi_audio::recording::Recording;
 use pack::Pack;
 use place::Place;
 use rules::{Ctx, Where};
@@ -48,6 +49,9 @@ const LOOK_EVERY: f32 = 0.5;
 /// One-shots heard at once at most.
 const MAX_EVENTS_AT_ONCE: usize = 6;
 
+/// A one-shot due with the take chosen for it (slot, gain, placing, until when it waits).
+type Opening = (&'static str, f32, Placing, f64, (pack::Take, Recording));
+
 pub struct Soundscape {
     pub enabled: bool,
     pub volume: f32,
@@ -58,8 +62,11 @@ pub struct Soundscape {
     /// The layers by slot (around the listener) and the objects' loops by (slot, object).
     layers: hashbrown::HashMap<&'static str, Layer>,
     spots: hashbrown::HashMap<(&'static str, i64), Layer>,
-    /// One-shots waiting for their clip, and the times already rung today.
+    /// One-shots due, those whose recording is being opened, those playing, and the times
+    /// already rung today.
     pending: Vec<(&'static str, f32, Placing, f64)>,
+    opening: Vec<Opening>,
+    ringing: Vec<Recording>,
     fired: hashbrown::HashSet<(i64, u32, i32)>,
     /// A church striking the hour: the strokes still to come (slot, placing, when).
     strokes: Vec<(&'static str, Placing, f64)>,
@@ -101,6 +108,8 @@ impl Soundscape {
             layers: hashbrown::HashMap::new(),
             spots: hashbrown::HashMap::new(),
             pending: Vec::new(),
+            opening: Vec::new(),
+            ringing: Vec::new(),
             fired: hashbrown::HashSet::new(),
             strokes: Vec::new(),
             last_take: hashbrown::HashMap::new(),
@@ -424,7 +433,7 @@ impl Soundscape {
             }
         }
         for (slot, placing) in due {
-            if self.pending.len() < MAX_EVENTS_AT_ONCE {
+            if self.pending.len() + self.opening.len() < MAX_EVENTS_AT_ONCE {
                 self.pending.push((slot, master, placing, self.now + 30.0));
             }
         }
@@ -464,31 +473,28 @@ impl Soundscape {
         }
     }
 
-    /// Start the one-shots whose clips are read (they are read in the background the first
-    /// time); one waiting too long is dropped.
+    /// Start the one-shots whose recordings are open (in the background); one waiting too long
+    /// is dropped.
     fn flush(&mut self, engine: &AudioEngine, pack: &Pack) {
-        let pending = std::mem::take(&mut self.pending);
-        for (slot, gain, placing, until) in pending {
+        for (slot, gain, placing, until) in std::mem::take(&mut self.pending) {
             let r = self.rand();
-            if voices::one_shot(
-                engine,
-                pack,
-                slot,
-                level(slot),
-                gain,
-                placing,
-                r,
-                &mut self.last_take,
-            ) {
-                if self.heard.len() < 64 {
-                    self.heard.push(slot);
-                }
-                continue;
-            }
-            if self.now < until {
-                self.pending.push((slot, gain, placing, until));
+            if let Some(take) = voices::choose(engine, pack, slot, r, &mut self.last_take) {
+                self.opening.push((slot, gain, placing, until, take));
             }
         }
+        for shot in std::mem::take(&mut self.opening) {
+            let (slot, gain, placing, until, take) = &shot;
+            if take.1.seconds().is_some() {
+                voices::one_shot(engine, take, level(slot), *gain, *placing);
+                if self.heard.len() < 64 {
+                    self.heard.push(*slot);
+                }
+                self.ringing.push(shot.4.1);
+            } else if self.now < *until {
+                self.opening.push(shot);
+            }
+        }
+        self.ringing.retain(|r| !r.is_over());
     }
 
     fn silence(&mut self, engine: &AudioEngine) {
@@ -498,6 +504,7 @@ impl Soundscape {
         self.layers.clear();
         self.spots.clear();
         self.pending.clear();
+        self.opening.clear();
         self.strokes.clear();
     }
 
@@ -570,7 +577,7 @@ impl Soundscape {
                 .collect::<Vec<_>>()
                 .join(", "),
             spots.join(", "),
-            self.pending
+            self.opening
                 .iter()
                 .map(|p| p.0)
                 .collect::<Vec<_>>()
