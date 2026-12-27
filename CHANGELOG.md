@@ -619,6 +619,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
+  that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
+  box is now cut down to the bodywork for collisions, for the traffic and for your own bus.
 - **The launcher no longer keeps the processor busy for minutes over a map**: on a map with a large
   light paved square (Saint-Servan for one), the first reading of the map's overview took five
   minutes and up to 2.6 GB of memory, and started again if the launcher was closed before its end.
