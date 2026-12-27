@@ -123,15 +123,30 @@ impl TrafficSim {
             }
             match keep_side(&self.net, l).filter(|n| self.net.lanes[at].next.contains(n)) {
                 Some(n) => at = n,
-                None => {
-                    let on = std::iter::once(l).chain(way).map(|l| &self.net.lanes[l]);
-                    let fast = on.take_while(|l| l.speed_limit_kmh >= FAST_KMH);
-                    return fast.map(|l| l.length()).sum::<f32>() < ROAD_ENDS;
-                }
+                None => return self.fast_road_over(std::iter::once(l).chain(way)),
             }
             d += self.net.lanes[l].length();
         }
         true
+    }
+
+    /// Is the fast road over within `ROAD_ENDS` along `way`: a slower lane comes, or none at all?
+    /// Where the way only ends in the unknown (a fork the car has not planned yet) it goes on.
+    fn fast_road_over(&self, way: impl Iterator<Item = usize>) -> bool {
+        let mut d = 0.0;
+        for lane in way.map(|l| &self.net.lanes[l]) {
+            if lane.speed_limit_kmh < FAST_KMH {
+                return true;
+            }
+            d += lane.length();
+            if d >= ROAD_ENDS {
+                return false;
+            }
+            if lane.next.is_empty() {
+                return true;
+            }
+        }
+        false
     }
 
     /// Is there room for car `i` in `side`, the lane it would go back to: nobody beside it or
@@ -365,6 +380,34 @@ mod tests {
             t.tick(0.05, None);
             let c = t.cars.iter().find(|c| c.id == me).unwrap();
             assert_eq!(t.runs_on_beside(&c.state, 1), runs_on, "{on} m on");
+        }
+    }
+
+    /// An exit after 200 m, and 60 m after it the road forks (or ends): what comes after a fork
+    /// is not known yet, so the road is not over there and the exit is no lane to go back to.
+    #[test]
+    fn a_fork_soon_after_an_exit_is_not_the_end_of_the_road() {
+        let f = Fixture::new();
+        for fork in [true, false] {
+            let mut lanes = vec![
+                street(-3.5, 0.0, 0.0, 200.0),
+                street(0.0, 0.0, 0.0, 200.0),
+                street(-3.5, 200.0, 0.0, 60.0),
+                street(0.0, 200.0, 15.0, 60.0),
+            ];
+            if fork {
+                lanes.push(street(-3.5, 260.0, 0.0, 300.0));
+                lanes.push(street(-3.5, 260.0, -15.0, 300.0));
+            }
+            for l in &mut lanes {
+                l.speed_limit_kmh = 100.0;
+            }
+            let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
+            assert_eq!(t.net.lanes[2].next.len(), if fork { 2 } else { 0 });
+            let me = add_car(&mut t, &f, 0, 80.0, 0x31, Some(20.0));
+            t.tick(0.05, None);
+            let c = t.cars.iter().find(|c| c.id == me).unwrap();
+            assert_eq!(t.runs_on_beside(&c.state, 1), !fork, "fork: {fork}");
         }
     }
 
