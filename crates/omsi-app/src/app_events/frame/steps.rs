@@ -45,6 +45,9 @@ pub(crate) fn traffic_tick(
             .map(|(id, _)| *id)
             .collect();
         t.player_blinker = player.map(|p| lan::indicator(&p.vehicle)).unwrap_or(0);
+        if let Some(p) = player {
+            t.player_asker = omsi_sim::traffic::Asker::of(&p.vehicle, true, true);
+        }
         t.note_high_beam(
             player
                 .and_then(|p| p.vehicle.var("lights_fern"))
@@ -148,7 +151,7 @@ pub(crate) fn set_ai_environment(
         host.standing_water = crate::weather_setup::standing_water(wetness);
     }
     t.wet = precipitating(weather);
-    t.set_script_environment(&host);
+    t.set_script_environment(&host, weather.map_or(f32::INFINITY, |w| w.fog.0));
 }
 
 pub(crate) fn precipitating(weather: Option<&omsi_content::weather::Weather>) -> bool {
@@ -234,12 +237,20 @@ pub(crate) fn humans_by_hour(
 ) {
     let time = clock.time;
     let hour = (time / 3600.0) as f32;
+    let k = world.day_kind(clock);
     let extended = world.extended_density().and_then(|e| {
         let pax = e.passenger.as_ref()?;
-        let k = world.day_kind(clock);
         let day = omsi_map::extended_dens::day_number(clock.weekday(), k.holiday);
         pax.density(day, k.school_holiday, hour)
     });
+    h.today = Default::default();
+    if extended.is_none() {
+        h.today = omsi_sim::day_shape::Today {
+            weekday: clock.weekday(),
+            holiday: k.holiday,
+            school_holiday: k.school_holiday,
+        };
+    }
     let by_hour = extended.unwrap_or_else(|| world.global.passenger_density(hour));
     h.density = by_hour * pax_density;
     h.time_of_day = time;
@@ -740,6 +751,7 @@ pub(crate) fn picture_lighting(
         0.0
     };
     lighting.glass_defrost = omsi_weather::condensation::defrost(cabin_air);
+    lighting.glass_snow = driven.is_some_and(|v| v.glass_holds_snow());
     lighting.cabin_light = inside.map(|v| v.interior_light()).unwrap_or(0.0);
     // an LED panel's dots burn this much above their own colour (16 levels,
     // see `Settings::led_glow`); the panel's picture and its mask are held at

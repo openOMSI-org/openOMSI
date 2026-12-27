@@ -17,7 +17,7 @@ type Batch = (Vec<(i32, i32)>, Vec<crate::Prepared>, crate::LoadStats, f64);
 /// the cores, so that the frame's parallel work (culling, the AI scripts) never waits for a
 /// tile to finish on the shared pool - and at a lower priority, so that they do not take
 /// the cores those workers need either (see `threads`).
-fn loader_pool() -> &'static rayon::ThreadPool {
+pub fn loader_pool() -> &'static rayon::ThreadPool {
     static POOL: std::sync::OnceLock<rayon::ThreadPool> = std::sync::OnceLock::new();
     POOL.get_or_init(|| {
         let n = (std::thread::available_parallelism()

@@ -639,6 +639,10 @@ _version: 2
   en: "Riders in the aisle make way"
 "People standing in the bus step aside for those getting off, where there is room, and go back to their place":
   en: "People standing in the bus step aside for those getting off, where there is room, and go back to their place"
+"Some passengers ride back from the last stop":
+  en: "Some passengers ride back from the last stop"
+"A few of those who get in at the last stops of a trip stay in the bus at the end and ride back on your next trip, if it leaves within 15 minutes. Off, everybody gets off at the last stop":
+  en: "A few of those who get in at the last stops of a trip stay in the bus at the end and ride back on your next trip, if it leaves within 15 minutes. Off, everybody gets off at the last stop"
 "They complain about rough driving and may get off at the next stop":
   en: "They complain about rough driving and may get off at the next stop"
 "Arrival announcements at the stop":
@@ -2453,6 +2457,8 @@ _version: 2
   en: "Ended tours"
 "Filter lines...":
   en: "Filter lines..."
+"Map lines":
+  en: "Map lines"
 "a trip":
   en: "a trip"
 "Server":
@@ -3489,6 +3495,12 @@ _version: 2
   en: "Move here"
 "View editor":
   en: "View editor"
+"Driver view":
+  en: "Driver view"
+"Added view":
+  en: "Added view"
+"Add a view here":
+  en: "Add a view here"
 "The driver's view of this vehicle; the cab behind shows each change.":
   en: "The driver's view of this vehicle; the cab behind shows each change."
 "Eye left / right":
@@ -6119,8 +6131,6 @@ _version: 2
   en: "Confirm session"
 "Confirm the session first, then choose your bus on the Drive page. The game has not connected yet.":
   en: "Confirm the session first, then choose your bus on the Drive page. The game has not connected yet."
-"Paste the complete code from your friend.":
-  en: "Paste the complete code from your friend."
 "Checking the session...":
   en: "Checking the session..."
 "Could not read the session details":
@@ -7155,6 +7165,12 @@ _version: 2
   en: "Delete the page"
 "Destination sign":
   en: "Destination sign"
+"Read from the timetable":
+  en: "Read from the timetable"
+"You have no duty: there is no trip to read":
+  en: "You have no duty: there is no trip to read"
+"No depot file of this bus has line {line} to {terminus}":
+  en: "No depot file of this bus has line {line} to {terminus}"
 "Destinations":
   en: "Destinations"
 "the launcher's `{cmd}` stopped on an error (see the log)":
@@ -8549,6 +8565,18 @@ _version: 2
   en: "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"
 "AI Lists":
   en: "AI Lists"
+"Save as profile":
+  en: "Save as profile"
+"Not kept as a profile":
+  en: "Not kept as a profile"
+"The map's own lists":
+  en: "The map's own lists"
+"Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice.":
+  en: "Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice."
+"Replace the unsaved changes?":
+  en: "Replace the unsaved changes?"
+"The profile takes the place of the changes you have not saved.":
+  en: "The profile takes the place of the changes you have not saved."
 "Choose which AI cars and buses a map's traffic is made of, and which buses run on which line. You choose from the vehicles you have installed; nothing new is added, and the map's own lists stay as they are.":
   en: "Choose which AI cars and buses a map's traffic is made of, and which buses run on which line. You choose from the vehicles you have installed; nothing new is added, and the map's own lists stay as they are."
 "Saved. The next game you start uses these lists.":
@@ -8841,8 +8869,6 @@ _version: 2
   en: "Connection protocol"
 "Select a server to prepare your bus, or save its address for later. No game starts yet.":
   en: "Select a server to prepare your bus, or save its address for later. No game starts yet."
-"Paste the complete session code from your friend.":
-  en: "Paste the complete session code from your friend."
 "Head tracking: centre again":
   en: "Head tracking: centre again"
 "Head position reset":
@@ -9950,8 +9976,8 @@ _version: 2
   en: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does"
 "Quiet and busy days":
   en: "Quiet and busy days"
-"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2":
-  en: "Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2"
+"Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2":
+  en: "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2"
 "AI drives through cars parked in its lane":
   en: "AI drives through cars parked in its lane"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it":
@@ -10408,3 +10434,227 @@ _version: 2
   en: "Drag a panel to move it, pull its corner to resize it"
 "Backspace: everything back in its place. Esc: done":
   en: "Backspace: everything back in its place. Esc: done"
+"Its own buses":
+  en: "Its own buses"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.":
+  en: "The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day."
+"The change can run out":
+  en: "The change can run out"
+"The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still":
+  en: "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still"
+"Refill the till":
+  en: "Refill the till"
+"Refill":
+  en: "Refill"
+"Coins and small notes for the change, as at the start of a shift":
+  en: "Coins and small notes for the change, as at the start of a shift"
+"The till is full again":
+  en: "The till is full again"
+"Stop the bus to refill the till":
+  en: "Stop the bus to refill the till"
+"No {} left in the till: give other pieces, or refill it in the game menu":
+  en: "No {} left in the till: give other pieces, or refill it in the game menu"
+"A driver joins":
+  en: "A driver joins"
+"Accident":
+  en: "Accident"
+"Accidents":
+  en: "Accidents"
+"Add openomsi.org":
+  en: "Add openomsi.org"
+"Address of the overlay":
+  en: "Address of the overlay"
+"Alerts":
+  en: "Alerts"
+"Bus and map":
+  en: "Bus and map"
+"Chat":
+  en: "Chat"
+"Click Add source, choose Link and paste the address.":
+  en: "Click Add source, choose Link and paste the address."
+"Comments and gifts":
+  en: "Comments and gifts"
+"Copied":
+  en: "Copied"
+"Crash!":
+  en: "Crash!"
+"Distance driven":
+  en: "Distance driven"
+"Distance to the stop":
+  en: "Distance to the stop"
+"Drag a block or an alert to move it: it snaps to the edges, the centre, the other blocks and the game's panels. Hold Alt to place it freely.":
+  en: "Drag a block or an alert to move it: it snaps to the edges, the centre, the other blocks and the game's panels. Hold Alt to place it freely."
+"Drag me into OBS":
+  en: "Drag me into OBS"
+"Drag the orange button into the OBS window. That is all.":
+  en: "Drag the orange button into the OBS window. That is all."
+"Driving score":
+  en: "Driving score"
+"End of the trip":
+  en: "End of the trip"
+"Follow me!":
+  en: "Follow me!"
+"Follow it":
+  en: "Follow it"
+"Stop following":
+  en: "Stop following"
+"The camera goes with this vehicle until you change the view":
+  en: "The camera goes with this vehicle until you change the view"
+"Frame colour":
+  en: "Frame colour"
+"Framed landscape":
+  en: "Framed landscape"
+"In the game: Options → Interface → Stream overlay → Set up my overlay.":
+  en: "In the game: Options → Interface → Stream overlay → Set up my overlay."
+"In the list, keep this source above the game.":
+  en: "In the list, keep this source above the game."
+"It does not work? Under Sources, click +, then Browser.":
+  en: "It does not work? Under Sources, click +, then Browser."
+"Its page opens in your browser: choose what it shows, move the blocks, and follow the steps to add it to OBS, Streamlabs or TikTok LIVE Studio.":
+  en: "Its page opens in your browser: choose what it shows, move the blocks, and follow the steps to add it to OBS, Streamlabs or TikTok LIVE Studio."
+"Landscape format":
+  en: "Landscape format"
+"Leave out what the game's bar already shows":
+  en: "Leave out what the game's bar already shows"
+"Main colour":
+  en: "Main colour"
+"Make the picture of the game smaller and put it right below the figures.":
+  en: "Make the picture of the game smaller and put it right below the figures."
+"Make the picture of the game smaller, so that it fills the hole of the frame.":
+  en: "Make the picture of the game smaller, so that it fills the hole of the frame."
+"Move up":
+  en: "Move up"
+"Name and viewers":
+  en: "Name and viewers"
+"New player":
+  en: "New player"
+"Next stops":
+  en: "Next stops"
+"Not saved: is the game still running?":
+  en: "Not saved: is the game still running?"
+"Nothing shows? Add the overlay in OBS and use its virtual camera in TikTok LIVE Studio.":
+  en: "Nothing shows? Add the overlay in OBS and use its virtual camera in TikTok LIVE Studio."
+"Only the overlay":
+  en: "Only the overlay"
+"Only this computer can open it.":
+  en: "Only this computer can open it."
+"Overlay connected: it works.":
+  en: "Overlay connected: it works."
+"Panel opacity":
+  en: "Panel opacity"
+"Panels":
+  en: "Panels"
+"Paste the address, set the width to {w} and the height to {h}, then click OK.":
+  en: "Paste the address, set the width to {w} and the height to {h}, then click OK."
+"Players online":
+  en: "Players online"
+"Port {port} is taken by another program":
+  en: "Port {port} is taken by another program"
+"Progress along the line":
+  en: "Progress along the line"
+"Put it on your stream":
+  en: "Put it on your stream"
+"Put the blocks back":
+  en: "Put the blocks back"
+"Reset everything":
+  en: "Reset everything"
+"Right on time":
+  en: "Right on time"
+"Round corners":
+  en: "Round corners"
+"Seconds on the screen":
+  en: "Seconds on the screen"
+"Service figures":
+  en: "Service figures"
+"Set the size to {w} × {h}.":
+  en: "Set the size to {w} × {h}."
+"Set up my overlay":
+  en: "Set up my overlay"
+"Size":
+  en: "Size"
+"Start the game before your streaming program. If the overlay stays empty, refresh the source.":
+  en: "Start the game before your streaming program. If the overlay stays empty, refresh the source."
+"Stop on time":
+  en: "Stop on time"
+"Stops on time":
+  en: "Stops on time"
+"Stream overlay":
+  en: "Stream overlay"
+"Style":
+  en: "Style"
+"Text":
+  en: "Text"
+"The game fills in:":
+  en: "The game fills in:"
+"The game's bar":
+  en: "The game's bar"
+"The game's information bar is shown":
+  en: "The game's information bar is shown"
+"The openOMSI logo always shows in the vertical format. It can be moved like the other blocks.":
+  en: "The openOMSI logo always shows in the vertical format. It can be moved like the other blocks."
+"Tickets sold":
+  en: "Tickets sold"
+"Too much for the room there is: untick something or make it smaller.":
+  en: "Too much for the room there is: untick something or make it smaller."
+"Trip finished: {score}":
+  en: "Trip finished: {score}"
+"Under Sources, click + and choose Browser Source.":
+  en: "Under Sources, click + and choose Browser Source."
+"Vertical (TikTok)":
+  en: "Vertical (TikTok)"
+"Waiting for your streaming program…":
+  en: "Waiting for your streaming program…"
+"Your line, next stop, passengers and score on your stream, for OBS, Streamlabs or TikTok":
+  en: "Your line, next stop, passengers and score on your stream, for OBS, Streamlabs or TikTok"
+"Your message":
+  en: "Your message"
+"Your text":
+  en: "Your text"
+"accidents":
+  en: "accidents"
+"already in the bar":
+  en: "already in the bar"
+"drivers online":
+  en: "drivers online"
+"hard braking":
+  en: "hard braking"
+"openOMSI logo":
+  en: "openOMSI logo"
+"tickets":
+  en: "tickets"
+"{force} at {speed}":
+  en: "{force} at {speed}"
+"{passengers} passengers will remember it":
+  en: "{passengers} passengers will remember it"
+"{players} online":
+  en: "{players} online"
+"Streamer mode":
+  en: "Streamer mode"
+"Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host":
+  en: "Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host"
+"The short code is not ready yet: it comes once your game can be reached from the internet":
+  en: "The short code is not ready yet: it comes once your game can be reached from the internet"
+"No game has this code now. Check it, or wait until the host's game shows a new one.":
+  en: "No game has this code now. Check it, or wait until the host's game shows a new one."
+"Too many wrong codes. Try again in ten minutes.":
+  en: "Too many wrong codes. Try again in ten minutes."
+"The code could not be looked up. Check your internet connection and try again.":
+  en: "The code could not be looked up. Check your internet connection and try again."
+"Type the characters of the short code, or paste the complete code.":
+  en: "Type the characters of the short code, or paste the complete code."
+"Copy code for older versions":
+  en: "Copy code for older versions"
+"Join code":
+  en: "Join code"
+"Join me:":
+  en: "Join me:"
+"accident":
+  en: "accident"
+"driver online":
+  en: "driver online"
+"passenger":
+  en: "passenger"
+"ticket":
+  en: "ticket"
+"The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode.":
+  en: "The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode."

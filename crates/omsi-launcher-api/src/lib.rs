@@ -554,11 +554,12 @@ fn servers_save(list: Value) -> Answer {
 
 /// A server's or a session code's status: name, map, players, its buses.
 fn server_query(address: String) -> Answer {
-    let info = if omsi_net::looks_like_code(&address) {
-        host_status(&address)
-    } else {
-        omsi_net::ws::query(&address, true)
-    };
+    let info =
+        if omsi_net::looks_like_code(&address) || omsi_net::short_code::is_short_code(&address) {
+            host_status(&address)
+        } else {
+            omsi_net::ws::query(&address, true)
+        };
     let i = info?;
     let icon = (!i.icon.is_empty()).then(|| {
         format!(
@@ -1091,6 +1092,12 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "ai_lists_reset" => core::ai_lists::reset(&arg::<String>(args, "map")?, &layer(args)?)
             .map(|_| json!({}))
             .map_err(err),
+        "ai_list_profiles" => core::ai_list_profiles::profiles(
+            &arg::<String>(args, "map")?,
+            arg::<Option<String>>(args, "name")?.as_deref(),
+            arg(args, "profile")?,
+        )
+        .map_err(err),
         "addons" => addons::list(),
         "timetable" => timetable::load(
             arg::<String>(args, "map")?,

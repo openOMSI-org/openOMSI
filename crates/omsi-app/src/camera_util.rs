@@ -175,12 +175,11 @@ const MIRROR_ASPECT: f32 = 1.6;
 /// Where the driver's eye is (for a mirror drawn with no view to aim it by).
 pub(crate) fn driver_eye(p: &Player) -> DVec3 {
     if let Some((t, c)) = p.trailer_driver_camera() {
-        return t.camera_world_full(c).0;
+        return t.camera_world_full(&c).0;
     }
-    let def = &p.vehicle.ty.def;
-    match def.cameras_driver.get(p.driver_camera_slot()) {
+    match p.front_driver_camera() {
         Some(c) => {
-            p.vehicle.camera_world(c).0
+            p.vehicle.camera_world(&c).0
                 + p.vehicle
                     .body_rotation()
                     .transform_vector3(p.head_offset() + p.seat_now())
@@ -332,7 +331,12 @@ pub(crate) fn render_mirrors(
                 .get(i)
                 .copied()
                 .flatten()
-                .map(|gi| v_pos + v_rot.transform_vector3(glass_shown[i][gi].centre).as_dvec3())
+                .map(|gi| {
+                    v_pos
+                        + v_rot
+                            .transform_vector3(glass_shown[i][gi].centre)
+                            .as_dvec3()
+                })
                 .unwrap_or(views[i].position)
         })
         .collect();

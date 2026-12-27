@@ -374,6 +374,10 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
                     coins.extend(m.change_left_coins(owed - given));
                 }
             }
+            let (coins, told) = h.change_from_till(coins, &mut p.vehicle);
+            if let Some(told) = told {
+                *cx.ui.service_msg = Some((told, 5.0));
+            }
             h.give_change(w, r, scene, &coins);
         }
         // the view sync of the people: the coins and ticket blocks of the player's bus,

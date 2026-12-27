@@ -1,0 +1,624 @@
+----------------------
+Time Table Line File
+----------------------
+
+Created with openMapper 0.3.15
+
+[userallowed]
+
+[priority]
+1
+------------------------------------
+
+[newtour]
+1
+Solo
+1023
+
+------------------------------------
+
+  Dep.: 6:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+362.000
+
+  Dep.: 6:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+367.000
+
+  Dep.: 6:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+382.000
+
+  Dep.: 6:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+387.000
+
+  Dep.: 6:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+402.000
+
+  Dep.: 6:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+407.000
+
+  Dep.: 7:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+422.000
+
+  Dep.: 7:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+427.000
+
+  Dep.: 7:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+442.000
+
+  Dep.: 7:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+447.000
+
+  Dep.: 7:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+462.000
+
+  Dep.: 7:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+467.000
+
+  Dep.: 8:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+482.000
+
+  Dep.: 8:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+487.000
+
+  Dep.: 8:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+502.000
+
+  Dep.: 8:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+507.000
+
+  Dep.: 8:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+522.000
+
+  Dep.: 8:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+527.000
+
+  Dep.: 9:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+542.000
+
+  Dep.: 9:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+547.000
+
+  Dep.: 9:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+562.000
+
+  Dep.: 9:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+567.000
+
+  Dep.: 9:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+582.000
+
+  Dep.: 9:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+587.000
+
+  Dep.: 10:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+602.000
+
+  Dep.: 10:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+607.000
+
+  Dep.: 10:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+622.000
+
+  Dep.: 10:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+627.000
+
+  Dep.: 10:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+642.000
+
+  Dep.: 10:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+647.000
+
+  Dep.: 11:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+662.000
+
+  Dep.: 11:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+667.000
+
+  Dep.: 11:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+682.000
+
+  Dep.: 11:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+687.000
+
+  Dep.: 11:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+702.000
+
+  Dep.: 11:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+707.000
+
+  Dep.: 12:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+722.000
+
+  Dep.: 12:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+727.000
+
+  Dep.: 12:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+742.000
+
+  Dep.: 12:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+747.000
+
+  Dep.: 12:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+762.000
+
+  Dep.: 12:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+767.000
+
+  Dep.: 13:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+782.000
+
+  Dep.: 13:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+787.000
+
+  Dep.: 13:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+802.000
+
+  Dep.: 13:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+807.000
+
+  Dep.: 13:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+822.000
+
+  Dep.: 13:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+827.000
+
+  Dep.: 14:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+842.000
+
+  Dep.: 14:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+847.000
+
+  Dep.: 14:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+862.000
+
+  Dep.: 14:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+867.000
+
+  Dep.: 14:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+882.000
+
+  Dep.: 14:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+887.000
+
+  Dep.: 15:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+902.000
+
+  Dep.: 15:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+907.000
+
+  Dep.: 15:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+922.000
+
+  Dep.: 15:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+927.000
+
+  Dep.: 15:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+942.000
+
+  Dep.: 15:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+947.000
+
+  Dep.: 16:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+962.000
+
+  Dep.: 16:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+967.000
+
+  Dep.: 16:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+982.000
+
+  Dep.: 16:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+987.000
+
+  Dep.: 16:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+1002.000
+
+  Dep.: 16:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+1007.000
+
+  Dep.: 17:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+1022.000
+
+  Dep.: 17:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+1027.000
+
+  Dep.: 17:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+1042.000
+
+  Dep.: 17:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+1047.000
+
+  Dep.: 17:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+1062.000
+
+  Dep.: 17:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+1067.000
+
+  Dep.: 18:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+1082.000
+
+  Dep.: 18:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+1087.000
+
+  Dep.: 18:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+1102.000
+
+  Dep.: 18:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+1107.000
+
+  Dep.: 18:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+1122.000
+
+  Dep.: 18:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+1127.000
+
+  Dep.: 19:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+1142.000
+
+  Dep.: 19:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+1147.000
+
+  Dep.: 19:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+1162.000
+
+  Dep.: 19:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+1167.000
+
+  Dep.: 19:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+1182.000
+
+  Dep.: 19:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+1187.000
+
+  Dep.: 20:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+1202.000
+
+  Dep.: 20:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+1207.000
+
+  Dep.: 20:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+1222.000
+
+  Dep.: 20:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+1227.000
+
+  Dep.: 20:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+1242.000
+
+  Dep.: 20:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+1247.000
+
+  Dep.: 21:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+1262.000
+
+  Dep.: 21:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+1267.000
+
+  Dep.: 21:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+1282.000
+
+  Dep.: 21:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+1287.000
+
+  Dep.: 21:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+1302.000
+
+  Dep.: 21:47:0
+[addtrip]
+140_Airport-Training Centre
+0
+1307.000
+
+  Dep.: 22:2:0
+[addtrip]
+140_Training Centre-Airport
+0
+1322.000
+
+  Dep.: 22:7:0
+[addtrip]
+140_Airport-Training Centre
+0
+1327.000
+
+  Dep.: 22:22:0
+[addtrip]
+140_Training Centre-Airport
+0
+1342.000
+
+  Dep.: 22:27:0
+[addtrip]
+140_Airport-Training Centre
+0
+1347.000
+
+  Dep.: 22:42:0
+[addtrip]
+140_Training Centre-Airport
+0
+1362.000

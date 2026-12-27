@@ -996,12 +996,13 @@ impl Renderer {
 }
 
 /// The camera uniform's `glass`: how much frost the cabin's air has grown on the player's
-/// panes, and how far its defroster has cleared the windscreen.
+/// panes, how far its defroster has cleared the windscreen, and whether it holds snow.
 fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
+    let frozen = lighting.glass_snow || (lighting.snowfall > 0.01 && lighting.air_temp <= 0.0);
     [
         lighting.glass_frost.clamp(0.0, 1.0),
         lighting.glass_defrost.clamp(0.0, 1.0),
-        0.0,
+        f32::from(frozen),
         0.0,
     ]
 }

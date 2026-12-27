@@ -1,5 +1,47 @@
 //! Traffic light programs: the cycle clock, its stops and jumps, and the aspects it shows.
 
+use omsi_scenery::{AskerKind, LightAskers};
+
+/// The vehicle that asks a light, for lights that not everybody may ask (`LightAskers`).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Asker {
+    pub bus: bool,
+    pub player: bool,
+    /// How late it is on its timetable trip (s, below 0 early); None on no trip.
+    pub late: Option<f32>,
+}
+
+impl Asker {
+    /// A player's vehicle on no trip.
+    pub const PLAYER: Asker = Asker {
+        bus: true,
+        player: true,
+        late: None,
+    };
+
+    /// Vehicle `v`: a bus by its `[ai_veh_type]` or by what it does (`bus`), a player's or
+    /// not, on the trip its scripts are told of.
+    pub fn of(v: &crate::VehicleInstance, bus: bool, player: bool) -> Asker {
+        Asker {
+            bus: bus || v.ty.def.ai_veh_type == 2,
+            player,
+            late: (v.host.schedule_active > 0.5).then_some(v.host.tt_delay),
+        }
+    }
+
+    /// Does a light with the rule `rule` hear it?
+    pub fn heard_by(&self, rule: &LightAskers) -> bool {
+        let who = match rule.who {
+            AskerKind::Any => true,
+            AskerKind::Bus => self.bus,
+            AskerKind::Scheduled => self.late.is_some(),
+            AskerKind::Player => self.player,
+        };
+        let late_enough = |least: f32| self.late.is_some_and(|late| late >= least);
+        who && rule.min_delay.is_none_or(late_enough)
+    }
+}
+
 /// A `[traffic_light_stop]` / `[traffic_light_jump]` of a light program (`TAmpelStop`:
 /// ampel, time, jumptime, ifAnf). When the cycle clock reaches `time` and the condition
 /// holds, the clock waits there (stop) or continues at `jump_to` (jump). With `if_request`
@@ -56,6 +98,8 @@ pub struct LightProgram {
     pub lights: Vec<Vec<(i32, f32)>>,
     pub cycle: f32,
     pub approach: Vec<Option<f32>>,
+    /// Whose requests each light hears (a light past the end hears everybody).
+    pub askers: Vec<LightAskers>,
     pub stops: Vec<LightStop>,
 }
 
@@ -74,6 +118,7 @@ impl LightProgram {
             lights: lights.into_iter().map(|l| l.0).collect(),
             cycle: cycle.unwrap_or(0.0),
             approach,
+            askers: Vec::new(),
             stops: Vec::new(),
         };
         // A point names its light by number. Omsi.exe (0x687ffc, building the crossing's
@@ -141,6 +186,8 @@ pub struct TrafficLightController {
     pub offset: f32,
     /// `[approachdist]` per light.
     pub approach: Vec<Option<f32>>,
+    /// Whose requests each light hears (`LightProgram::askers`).
+    pub askers: Vec<LightAskers>,
     pub stops: Vec<LightStop>,
     /// Position in the cycle (s).
     pub time: f64,
@@ -175,6 +222,7 @@ impl TrafficLightController {
             lights: lights.clone(),
             cycle,
             approach: vec![None; n],
+            askers: Vec::new(),
             stops: Vec::new(),
         };
         TrafficLightController {
@@ -182,6 +230,7 @@ impl TrafficLightController {
             cycle,
             offset: 0.0,
             approach: vec![None; n],
+            askers: Vec::new(),
             stops: Vec::new(),
             time: 0.0,
             request: vec![false; n],
@@ -211,12 +260,27 @@ impl TrafficLightController {
         c
     }
 
+    /// Whose requests the lights of the file's own program hear.
+    pub fn set_askers(&mut self, askers: Vec<LightAskers>) {
+        self.askers = askers.clone();
+        self.base.askers = askers;
+    }
+
+    /// `who` asks light `i`, which takes it unless its rule leaves that vehicle out.
+    pub fn ask(&mut self, i: usize, who: &Asker) {
+        let heard = self.askers.get(i).is_none_or(|rule| who.heard_by(rule));
+        if let Some(r) = self.request.get_mut(i).filter(|_| heard) {
+            *r = true;
+        }
+    }
+
     /// Take the program `self.base` holds as the one to run now.
     fn take_program(&mut self) {
         let p = self.base.clone();
         self.lights = p.lights;
         self.cycle = p.cycle;
         self.approach = p.approach;
+        self.askers = p.askers;
         self.stops = p.stops;
         self.request = vec![false; self.lights.len()];
         self.passed.clear();
@@ -248,6 +312,7 @@ impl TrafficLightController {
         self.lights = program.lights;
         self.cycle = program.cycle;
         self.approach = program.approach;
+        self.askers = program.askers;
         self.stops = program.stops;
         self.request = vec![false; self.lights.len()];
         self.passed.clear();

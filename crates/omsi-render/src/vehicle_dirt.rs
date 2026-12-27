@@ -31,8 +31,8 @@ pub(crate) const WIPE_ROWS: usize = 2 + 2 * WIPER_PLACES;
 /// The cells a side of the grid over the frame's dirty bodies (`DirtGrid`).
 pub(crate) const GRID_CELLS: usize = 16;
 /// How far round its box a body's dirt reaches (m): `road_dirt` takes a point that far
-/// outside the box as still on it.
-const BOX_MARGIN: f32 = 0.15;
+/// outside the box as still on it: an open door slides past the side by more than a hand.
+const BOX_MARGIN: f32 = 0.3;
 
 /// The glass one of a vehicle's wiper blades has swept, which its road dirt is wiped off:
 /// the blade's two ends at places along its travel (model frame, in order from one end of
@@ -118,6 +118,10 @@ pub struct VehicleDirt {
     pub wet: f32,
     pub slush: f32,
     pub mud: f32,
+    /// The snow clinging to its sides, ends and glass (0..1), and the share of it that its
+    /// windscreen takes (0 where the wiper films carry the windscreen's own).
+    pub snow: f32,
+    pub snow_ahead: f32,
     /// What its wiper blades have swept (the first `wiper_count`).
     pub wipers: [WiperField; WIPERS_PER_BODY],
     pub wiper_count: u32,
@@ -126,8 +130,8 @@ pub struct VehicleDirt {
 impl VehicleDirt {
     /// The uniform's vectors for this vehicle, relative to the render origin `ro`: origin
     /// (w the axles), right (w the wheel radius), forward (w the half track), the box's
-    /// min and max, the axles, the amounts (spray, film, dust, wet) and the kind (slush,
-    /// mud; zw its wiper fields, see `pack_all`).
+    /// min and max (w the snow and the windscreen's share of it), the axles, the amounts
+    /// (spray, film, dust, wet) and the kind (slush, mud; zw its wiper fields, see `pack_all`).
     pub(crate) fn pack(&self, ro: DVec3) -> [[f32; 4]; DIRT_ROWS] {
         let o = (self.origin - ro).as_vec3();
         let r = self.right.normalize_or_zero();
@@ -136,8 +140,8 @@ impl VehicleDirt {
             [o.x, o.y, o.z, self.axle_count.min(4) as f32],
             [r.x, r.y, r.z, self.wheel_radius.max(0.1)],
             [f.x, f.y, f.z, self.half_track.max(0.3)],
-            self.min.extend(0.0).to_array(),
-            self.max.extend(0.0).to_array(),
+            self.min.extend(self.snow.clamp(0.0, 1.0)).to_array(),
+            self.max.extend(self.snow_ahead).to_array(),
             self.axles,
             [self.spray, self.film, self.dust, self.wet].map(|x| x.clamp(0.0, 1.0)),
             [self.slush, self.mud, 0.0, 0.0].map(|x| x.clamp(0.0, 1.0)),
@@ -163,7 +167,7 @@ impl VehicleDirt {
 
     /// Whether there is anything to draw.
     pub fn any(&self) -> bool {
-        self.spray + self.film + self.dust + self.wet > 1e-3
+        self.spray + self.film + self.dust + self.wet + self.snow > 1e-3
     }
 }
 
@@ -426,6 +430,18 @@ mod tests {
         assert_eq!(p.rows[0][..3], [0.0, 50.0, 2.0]);
         assert_eq!(p.rows[6][0], 0.5);
         assert_eq!(pack_all(&[clean], DVec3::ZERO, [0.0; 3]).n[0], 0.0);
+    }
+
+    #[test]
+    fn snow_alone_is_drawn_and_the_windscreen_takes_its_share() {
+        let snowy = VehicleDirt {
+            snow: 0.7,
+            snow_ahead: 0.25,
+            ..Default::default()
+        };
+        let p = pack_all(&[snowy], DVec3::ZERO, [0.0; 3]);
+        assert_eq!(p.n[0], 1.0);
+        assert_eq!([p.rows[3][3], p.rows[4][3]], [0.7, 0.25]);
     }
 
     #[test]

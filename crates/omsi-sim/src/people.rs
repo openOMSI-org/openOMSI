@@ -128,6 +128,7 @@ pub mod crossing;
 #[cfg(test)]
 mod given_bus_tests;
 mod ramp_doors;
+mod ride_back;
 mod seat_change;
 mod stop_share;
 mod tip_up;
@@ -138,6 +139,7 @@ pub mod aisle_room;
 mod floor_room;
 pub mod make_room;
 mod near_stop;
+mod till;
 #[rustfmt::skip]
 pub mod world;
 #[cfg(test)]

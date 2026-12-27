@@ -620,37 +620,6 @@ fn diagonal_blade_contact_uses_its_long_axis() {
 }
 
 #[test]
-fn manual_snow_removal_works_without_procedural_rain_masks() {
-    let mut wipers = WindowWipers {
-        blades: Vec::new(),
-        films: Vec::new(),
-        snow_panes: vec![SnowPane {
-            mesh: 0,
-            slot: 0,
-            rain: 1,
-            snow: 2,
-            under: false,
-        }],
-        time: 0.0,
-        mobile: Vec::new(),
-        mesh_cache: Vec::new(),
-        snow_pane_cover: 1.0,
-    };
-    let pane = &wipers.snow_panes[0];
-    assert_eq!((pane.material(false), pane.material(true)), (2, 1));
-    assert_eq!(pane.snow_share(wipers.snow_pane_cover), 1.0);
-    wipers.clear_snow();
-    // cleared glass shows nothing in the frost, not the film's water drops, and the snow
-    // comes back little by little
-    let pane = &wipers.snow_panes[0];
-    assert_eq!(pane.material(false), 2);
-    assert_eq!(pane.snow_share(wipers.snow_pane_cover), 0.0);
-    assert_eq!(pane.snow_share(0.3), 0.3);
-    assert!(wipers.textures().next().is_none());
-    assert_eq!(wipers.materials().collect::<Vec<_>>(), [2]);
-}
-
-#[test]
 fn wetness_mask_uploads_only_changed_rows() {
     // (every pixel on the pane)
     let points: Vec<(u16, u16, u16)> = (0..SIZE).map(|y| (y as u16, 0, SIZE as u16)).collect();

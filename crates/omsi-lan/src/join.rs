@@ -11,6 +11,13 @@ fn wait_for_welcome(session: &mut LanSession, planned: &Pose, wait: Duration) {
     }
 }
 
+/// How long the addresses of `target` are waited for: a code that hides its host's leads to
+/// the tunnel at once, but for a game on this computer.
+pub(crate) fn answer_wait(target: &str, wait: Duration) -> Duration {
+    let hidden = omsi_net::SessionCode::decode(target).is_ok_and(|code| code.hides_address());
+    if hidden { Duration::from_secs(1) } else { wait }
+}
+
 /// An explicit UDP selection passes no fallback. Never switch transport after a
 /// welcome or a server rejection, and never rediscover a gateway during this join.
 pub(crate) fn connect(

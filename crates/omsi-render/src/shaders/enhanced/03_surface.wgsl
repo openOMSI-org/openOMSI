@@ -431,6 +431,26 @@ fn lowest_bit(m: u32) -> i32 {
     return i32(floor(log2(f32(m & (~m + 1u))) + 0.5));
 }
 
+const SNOW_COLOUR: vec3<f32> = vec3<f32>(0.92, 0.94, 0.97);
+
+// The snow clinging to a vehicle's upright faces at `at` (metres along the body and up it), `h`
+// above its floor: flakes, close together low down and few up on the glass,
+// so that the windows stay clear between them. `amount` of it, seen from `far` metres.
+fn snow_dust(at: vec2<f32>, h: f32, amount: f32, far: f32) -> f32 {
+    // (well above 0, for the noise's wrap)
+    let q = at + 50.0;
+    let q2 = vec2<f32>(at.x * 0.8 - at.y * 0.6, at.x * 0.6 + at.y * 0.8) + 50.0;
+    let drift = grain_noise(q, 1.7) * 0.6 + grain_noise(q2, 6.0) * 0.4;
+    let cover = clamp(amount * mix(0.6, 0.2, smoothstep(0.1, 1.5, h)) * (0.3 + 1.4 * drift), 0.0, 1.0);
+    // (what is smaller than a pixel: the share of the surface it covers)
+    var snow = cover;
+    if (far < 5.0) {
+        let flakes = smoothstep(-0.08, 0.08, grain_noise(q2, 330.0) - 0.78 + 0.5 * cover);
+        snow = mix(min(cover * 20.0, 1.0) * flakes, cover, smoothstep(2.0, 5.0, far));
+    }
+    return max(cover * 0.15, 0.92 * snow);
+}
+
 fn road_dirt(world: vec3<f32>, n: vec3<f32>, pane: bool) -> vec4<f32> {
     return road_dirt_of(world, n, pane, 64);
 }
@@ -482,10 +502,12 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
         let u = normalize(cross(r.xyz, f.xyz));
         let d = world - o.xyz;
         let p = vec3<f32>(dot(d, r.xyz), dot(d, f.xyz), dot(d, u));
-        if (any(p < lo - vec3<f32>(0.15)) || any(p > hi + vec3<f32>(0.15))) {
+        if (any(p < lo - vec3<f32>(0.3)) || any(p > hi + vec3<f32>(0.3))) {
             continue;
         }
-        let ln = vec3<f32>(dot(n, r.xyz), dot(n, f.xyz), dot(n, u));
+        // (turned to the eye: some models' door leaves have their normals inside out)
+        let away = dot(n, camera.cam_pos.xyz - world) < -0.15 * distance(world, camera.cam_pos.xyz);
+        let ln = vec3<f32>(dot(n, r.xyz), dot(n, f.xyz), dot(n, u)) * select(1.0, -1.0, away);
         let mid = 0.5 * (lo + hi);
         // facing out of the side or the end it is near (a pane: either face)
         var side_out = select(-ln.x, ln.x, p.x > mid.x);
@@ -512,6 +534,36 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
         }
         let h = max(p.z - lo.z, 0.0);
         let radius = r.w;
+        // the back: what the last wheels throw and the wake lay on it, reaching high
+        let back = on_end * select(0.0, 1.0, p.y < mid.y);
+        // the snow (the windscreen's share: none where its film carries it)
+        var snow = enh.dirt[b + 3].w;
+        if (snow > 0.0 && (pane || camera.sky_color.w < 0.5)) {
+            let ahead = smoothstep(-0.12, 0.12, abs(ln.y) - abs(ln.x)) * step(mid.y, p.y);
+            // (on what is not glass the skin alone, and from aboard only what sticks out of the
+            // box, the mirrors: the dashboard and the pillars stand as near its sides)
+            let e = camera.cam_pos.xyz - o.xyz;
+            let ep = vec3<f32>(dot(e, r.xyz), dot(e, f.xyz), dot(e, u));
+            let deep = select(vec2<f32>(0.35, 0.2), vec2<f32>(0.05, -0.05), all(ep > lo) && all(ep < hi));
+            let skin = max(smoothstep(deep.x, deep.y, to_side) * smoothstep(0.1, 0.4, side_out), smoothstep(deep.x, deep.y, to_end) * smoothstep(0.1, 0.4, end_out));
+            snow = snow * outside * select(skin, 0.7 * mix(1.0, enh.dirt[b + 4].w, ahead), pane);
+            // (along the side or across the end, whichever it faces)
+            let along = select(p.x, p.y, abs(ln.x) > abs(ln.y));
+            if (snow > 0.0) {
+                snow = snow_dust(vec2<f32>(along, p.z), h, min(snow * (1.0 + 0.4 * back), 1.0), distance(world, camera.cam_pos.xyz));
+            }
+            // (no dirt under it: none of its patterns to work out)
+            if (am.x + am.y + am.z < 1e-3) {
+                if (kind.w > 0.5) {
+                    snow = snow * (1.0 - wiped_off(i32(kind.z + 0.5), i32(kind.w + 0.5), p));
+                }
+                dirt_rough = 0.95;
+                dirt_wet = clamp(am.w, 0.0, 1.0) * (1.0 - snow);
+                return vec4<f32>(SNOW_COLOUR, snow);
+            }
+        } else {
+            snow = 0.0;
+        }
         // the spray off the wheels: round the arch and behind it, low down
         var spray = 0.0;
         var arch_k = 0.0;
@@ -528,8 +580,6 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
                 arch_k = max(arch_k, arch);
             }
         }
-        // the back: what the last wheels throw and the wake lay on it, reaching high
-        let back = on_end * select(0.0, 1.0, p.y < mid.y);
         let film = exp(-h / 0.9) * outside + back * exp(-h / 1.8) * 0.75;
         spray = spray * on_side + back * exp(-h / 1.0) * 0.45;
         arch_k = arch_k * on_side;
@@ -635,13 +685,18 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
             cover = min(c * 0.55 + clump * 0.4, 0.7) * (1.0 - 0.6 * channel);
             col = mix(col, vec3<f32>(0.30, 0.28, 0.25), 0.3 * (1.0 - wet));
         }
+        // the snow over all of it
+        let both = snow + cover * (1.0 - snow);
+        col = mix(col, SNOW_COLOUR, snow / max(both, 1e-3));
+        cover = both;
         // the glass the wipers have swept: wiped off there, as much as they cleared
         if (kind.w > 0.5) {
             cover = cover * (1.0 - wiped_off(i32(kind.z + 0.5), i32(kind.w + 0.5), p));
         }
         // wet dirt glossy, dry dust and salt chalk-matt, frozen slush a little icy
         dirt_rough = mix(mix(0.85, 0.97, max(dusty, salt)), 0.32, wet) - 0.2 * frozen;
-        dirt_wet = wet;
+        dirt_rough = mix(dirt_rough, 0.95, snow);
+        dirt_wet = wet * (1.0 - snow);
         return vec4<f32>(col, clamp(cover, 0.0, 1.0));
     }
     return vec4<f32>(0.0);

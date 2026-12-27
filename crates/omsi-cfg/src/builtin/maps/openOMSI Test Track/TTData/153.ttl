@@ -19,198 +19,198 @@ Solo
 
   Dep.: 6:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 380.000
 
-  Dep.: 6:35:0
+  Dep.: 6:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-395.000
+387.000
 
   Dep.: 7:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 440.000
 
-  Dep.: 7:35:0
+  Dep.: 7:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-455.000
+447.000
 
   Dep.: 8:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 500.000
 
-  Dep.: 8:35:0
+  Dep.: 8:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-515.000
+507.000
 
   Dep.: 9:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 560.000
 
-  Dep.: 9:35:0
+  Dep.: 9:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-575.000
+567.000
 
   Dep.: 10:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 620.000
 
-  Dep.: 10:35:0
+  Dep.: 10:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-635.000
+627.000
 
   Dep.: 11:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 680.000
 
-  Dep.: 11:35:0
+  Dep.: 11:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-695.000
+687.000
 
   Dep.: 12:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 740.000
 
-  Dep.: 12:35:0
+  Dep.: 12:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-755.000
+747.000
 
   Dep.: 13:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 800.000
 
-  Dep.: 13:35:0
+  Dep.: 13:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-815.000
+807.000
 
   Dep.: 14:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 860.000
 
-  Dep.: 14:35:0
+  Dep.: 14:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-875.000
+867.000
 
   Dep.: 15:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 920.000
 
-  Dep.: 15:35:0
+  Dep.: 15:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-935.000
+927.000
 
   Dep.: 16:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 980.000
 
-  Dep.: 16:35:0
+  Dep.: 16:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-995.000
+987.000
 
   Dep.: 17:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 1040.000
 
-  Dep.: 17:35:0
+  Dep.: 17:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-1055.000
+1047.000
 
   Dep.: 18:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 1100.000
 
-  Dep.: 18:35:0
+  Dep.: 18:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-1115.000
+1107.000
 
   Dep.: 19:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 1160.000
 
-  Dep.: 19:35:0
+  Dep.: 19:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-1175.000
+1167.000
 
   Dep.: 20:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 1220.000
 
-  Dep.: 20:35:0
+  Dep.: 20:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-1235.000
+1227.000
 
   Dep.: 21:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 1280.000
 
-  Dep.: 21:35:0
+  Dep.: 21:27:0
 [addtrip]
-153_Arrivals-Training Centre
+153_Hairpin Road-Training Centre
 0
-1295.000
+1287.000
 
   Dep.: 22:20:0
 [addtrip]
-153_Training Centre-Arrivals
+153_Training Centre-Hairpin Road
 0
 1340.000

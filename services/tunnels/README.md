@@ -23,9 +23,32 @@ POST /v1/close  {name, key} -> 204
   the website for that reason, and a response header rule on it (below) keeps a browser from
   running or submitting anything on a `p-…` page.
 
+## Short codes
+
+A hosted session is joined with `OPENOMSI-K7M4P2`, and one hosted in streamer mode with a code a
+viewer can read off a stream, `OPENOMSI-K7M4` (`crates/omsi-net/src/short_code.rs`).
+
+```
+POST /v1/code/hold  {session, protocol, open?, code?, key?} -> {code, key}
+POST /v1/code/find  {code} -> {session, protocol}
+POST /v1/code/drop  {code, key} -> 204
+```
+
+* **No address.** A code leads to the session's number, and that to what its host signed on the
+  rendezvous: only the tunnel's address in streamer mode, else the host's own as well. That is why
+  the code of an open session has six characters, too many to try. No address is stored here; the
+  source address of the request is kept as a salted hash, for as long as the code lives.
+* **Lifetime.** The host holds its code every five minutes and drops it when the session ends;
+  after 12 minutes without a word it is not found any more.
+* **Limits.** 20 wrong codes in 10 minutes per source address, then none is answered; 4 codes at
+  once and 12 an hour per source, 5000 in all.
+
 ## Deploy
 
-`.github/workflows/services.yml` deploys it as the others. Once, by hand:
+`.github/workflows/services.yml` deploys it as the others. A deploy that fails leaves the version
+before it running. `wrangler rollback` cannot go back past the migration `v2` (`CodeBook`): to undo
+it, put the code before it back with the class, its binding and `v2` still there. Games whose host
+gets no short code give the long one. Once, by hand:
 
 * the secret `CF_API_TOKEN` (`npx wrangler secret put CF_API_TOKEN`): an API token with
   *Account / Cloudflare Tunnel / Edit* and *Zone / DNS / Edit* on `openomsi.net` only;
@@ -33,4 +56,4 @@ POST /v1/close  {name, key} -> 204
   `Content-Security-Policy` to `sandbox; default-src 'none'`. A server's web panel
   (`admin_web = remote`) therefore does not work at a backup address.
 
-`node --test logic.test.mjs` tries the rules.
+`node --test` tries the rules.
