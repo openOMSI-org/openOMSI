@@ -5164,6 +5164,8 @@
 "Backspace: everything back in its place. Esc: done": "Backspace: tudo de volta ao lugar. Esc: concluir"
 "AI bus drivers flash their headlights": "Motoristas de autocarros da IA fazem sinais de luzes"
 "Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does": "Os motoristas dos autocarros de carreira fazem sinais de máximos a si e entre eles ao cruzarem-se; nem todos o fazem"
+"Its own buses": "Os seus próprios autocarros"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Os turnos desta linha usam estes autocarros por esta ordem, com o seu número de frota, matrícula e pintura. Os restantes turnos recebem outros autocarros dos mesmos tipos. Os números e as pinturas definem-se nos autocarros da estação. Em cada dia fazem os primeiros turnos desse dia."
 "The change can run out": "O troco pode acabar"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "O motorista começa com uma caixa de moedas e notas pequenas: os pagamentos entram, o troco sai. Reabasteça-a no menu do jogo, em Veículo, parado"
 "Refill the till": "Reabastecer a caixa"

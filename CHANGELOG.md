@@ -8,8 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
-- **AI bus drivers can flash their headlights** at you and at each other as you meet (off by default),
-  beside the wave of the hand that was there already.
+- **Give a line its own buses** (Settings → AI Lists → Lines): choose *Its own buses* and pick buses
+  of the depot by fleet number. The AI drivers of the line take them in that order, each with its own
+  plate and paint.
 - **A till that can run out of change** (off by default): the driver starts with a stock of coins and
   small notes, payments go in and change comes out. Bus mods can show it: `Till_Total`, `Till_Piece_<k>`.
 - **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,

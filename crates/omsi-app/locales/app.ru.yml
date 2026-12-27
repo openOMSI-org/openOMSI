@@ -5191,6 +5191,8 @@
 "Backspace: everything back in its place. Esc: done": "Backspace: всё на свои места. Esc: готово"
 "AI bus drivers flash their headlights": "Водители автобусов ИИ мигают фарами"
 "Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does": "Водители рейсовых автобусов мигают дальним светом вам и друг другу при встрече; так делает не каждый"
+"Its own buses": "Свои автобусы"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Выпуски этой линии берут эти автобусы в этом порядке, с их бортовым номером, госномером и окраской. Остальные выпуски получают другие автобусы тех же типов. Номера и окраски задаются в автобусах парка. Каждый день они идут на первые выпуски этого дня."
 "The change can run out": "Сдача может закончиться"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Водитель начинает с кассой монет и мелких купюр: оплата идёт в неё, сдача выдаётся из неё. Пополнить её можно в меню игры на странице транспорта, стоя на месте"
 "Refill the till": "Пополнить кассу"

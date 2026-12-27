@@ -5184,6 +5184,8 @@
 "Backspace: everything back in its place. Esc: done": "Backspace：全部恢复原位。Esc：完成"
 "AI bus drivers flash their headlights": "AI 公交司机闪灯致意"
 "Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does": "时刻表公交车的司机会车时向您以及彼此闪远光灯；并非每位司机都会"
+"Its own buses": "专属车辆"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "本线路的班次按此顺序使用这些车辆，保留其车队编号、车牌和涂装。其余班次使用同车型的其他车辆。编号和涂装在车场车辆中设置。每天都由这些车跑当天最前面的班次。"
 "The change can run out": "零钱可能用完"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "司机开始时有一个装有硬币和小额纸币的钱箱：收到的钱放进去，找零从中取出。停车时可在游戏菜单的车辆页面补充"
 "Refill the till": "补充钱箱"
