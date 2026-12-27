@@ -255,17 +255,18 @@ struct HostByCode: View {
         let hosting = store.choice.lan_mode == "host"
         VStack(spacing: 16) {
             Card(padded: false) {
-                FlowSteps(labels: ["Set up a hosted duty", "Start the duty", "Copy code"], current: !code.isEmpty ? 2 : hosting ? 1 : 0)
+                FlowSteps(labels: ["Set up a hosted duty", "Start the duty", "Copy code"], current: !code.isEmpty ? 2 : hosting || session != nil ? 1 : 0)
                     .padding(.horizontal, 20).padding(.top, 18)
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Invite friends").font(.inter(17, .semibold))
-                        Text("Start your hosted duty first. A session code appears only after the game starts.").font(.inter(13)).foregroundStyle(Theme.muted)
+                        if session == nil {
+                            Text("Start your hosted duty first. A session code appears only after the game starts.").font(.inter(13)).foregroundStyle(Theme.muted)
+                        }
                         Text("As the host, your game receives your players' driver names, network addresses, chat and voice. You are responsible for what you keep of it, such as logs and bans.").font(.inter(13)).foregroundStyle(Theme.muted)
                     }
-                    if !code.isEmpty {
-                        SessionCode(code: code, long: session?["long_code"]?.string)
-                        Notice(text: session?["tunnel"]?.bool == true ? String(localized: "Friends can join from anywhere") : String(localized: "Getting ready for friends on the internet..."), kind: session?["tunnel"]?.bool == true ? .info : .warn)
+                    if let session {
+                        HostedSession(session: session)
                         Button { store.page = .games; store.phoneTab = "more"; store.phoneMore = .games } label: { Label("Running games", systemImage: "gamecontroller.fill") }
                             .buttonStyle(.secondary)
                     } else {
@@ -295,6 +296,27 @@ struct HostByCode: View {
             }
         }
         #endif
+    }
+}
+
+/// The code once there is one, and whether friends can come in over the internet.
+struct HostedSession: View {
+    var session: JSON
+
+    var body: some View {
+        let ready = session["internet_ready"]?.bool == true
+        if let code = session["code"]?.string, !code.isEmpty {
+            SessionCode(code: code, long: session["long_code"]?.string)
+        }
+        Notice(text: ready ? String(localized: "Friends can join from anywhere") : String(localized: "Getting ready for friends on the internet..."), kind: ready ? .info : .warn)
+        if !ready, let problem = session["tunnel_problem"]?.string {
+            DisclosureGroup {
+                Text(verbatim: "\(session["tunnel_state"]?.string ?? ""): \(problem)").font(.inter(12.5)).foregroundStyle(Theme.muted).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            } label: {
+                Text("Technical details").font(.inter(13)).foregroundStyle(Theme.text2)
+            }
+            .tint(Theme.muted)
+        }
     }
 }
 

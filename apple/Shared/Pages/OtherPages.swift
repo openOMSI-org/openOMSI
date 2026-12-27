@@ -426,8 +426,8 @@ struct GamesPage: View {
                                 .disabled(i.stopping != nil)
                         }
                     }
-                    if let code = i.lan_status?["code"]?.string, i.lan_status?["role"]?.string == "host", !code.isEmpty {
-                        SessionCode(code: code, long: i.lan_status?["long_code"]?.string)
+                    if let session = i.lan_status, session["role"]?.string == "host" {
+                        HostedSession(session: session)
                     }
                     if logPid == i.pid { LogBlock(text: log.joined(separator: "\n")) }
                 }
