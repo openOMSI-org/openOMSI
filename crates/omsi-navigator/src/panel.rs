@@ -428,6 +428,8 @@ impl Navigator {
                 &pal,
             );
         }
+        let turn = (angle_diff(view.heading, f.heading) as f32).to_radians();
+        self.own_badge(&mut p, view.on_screen(f.bus), turn, s);
         // the package's places: its icons on the map, the municipality and the street under it
         let icon_verts = self.minimap_icons(
             view.layer.view_proj,
@@ -1008,12 +1010,17 @@ impl Navigator {
             stop_pin(ui, &mut self.atlas, sp, k == 0, k + 1 == n_stops, s);
         }
         transit.sort_by(|a, b| (a.0 - f.bus).length().total_cmp(&(b.0 - f.bus).length()));
-        let mut taken: Vec<Rect> = Vec::new();
+        // (the bus's own tag keeps its place: it is drawn last, over whatever is there)
+        let own = view.on_screen(f.bus).and_then(|p| self.own_place(p, s));
+        let mut taken: Vec<Rect> = own.into_iter().collect();
         for pl in &f.players {
             let Some(p) = view.on_screen(pl.position).filter(|p| map.contains(*p)) else {
                 continue;
             };
             let a = (angle_diff(view.heading, pl.heading) as f32).to_radians();
+            if self.player_badge(ui, pl, p, a, s, &mut taken) {
+                continue;
+            }
             puck(ui, p, a, 7.5 * s, PLAYER);
             let px = 9.5 * s;
             let name = self.fonts.fit(&pl.name, px, Weight::Bold, 90.0 * s);
@@ -1058,7 +1065,7 @@ impl Navigator {
         }
         if let Some(bp) = view.on_screen(f.bus) {
             let a = (angle_diff(view.heading, f.heading) as f32).to_radians();
-            puck(ui, bp, a, 10.0 * s, style::LIGHT.route);
+            self.own_arrow(ui, bp, a, s, style::LIGHT.route);
         }
     }
 

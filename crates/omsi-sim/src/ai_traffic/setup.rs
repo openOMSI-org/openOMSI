@@ -207,6 +207,7 @@ impl TrafficSim {
             recklessness: 0.0,
             overtaking: Default::default(),
             drivers_greet: false,
+            greeting_flash: Default::default(),
             no_timetable_buses: false,
             viewer: None,
             aboard: None,

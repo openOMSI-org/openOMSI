@@ -291,12 +291,7 @@ impl TrafficSim {
             .iter()
             .filter(|c| (c.vehicle.position - near).length() < radius)
             .flat_map(|c| {
-                let bb = c
-                    .vehicle
-                    .ty
-                    .def
-                    .crash_box()
-                    .unwrap_or([2.0, 4.5, 1.6, 0.0, 0.0, 0.8]);
+                let bb = c.vehicle.ty.def.crash_box().unwrap_or(CAR_BOX);
                 // Moving, and with a mass of its own: a car that runs into the bus is no
                 // bulldozer. Use the model heading so reversed vehicles and buses agree
                 // with their visible body and impact zones.
@@ -356,7 +351,9 @@ impl TrafficSim {
             };
             // (a push with no energy - the bus leaning on the car - moves it and is no accident)
             let crash = impact.energy > 0.0;
-            if crash && car.body.is_loose() {
+            let known = car.body.is_loose()
+                && (self.accident.by_car.contains_key(&car.id) || self.police.attends(car.id));
+            if crash && known {
                 self.accident.hit_again(car.id, player, seq);
             } else if crash
                 && !self.mirror
@@ -364,7 +361,8 @@ impl TrafficSim {
                 && car.body.kind == crate::ai_motion::MotionKind::Road
                 && self.accident.may_knock(player, seq)
             {
-                car.body.set_loose(true);
+                car.body.knock_loose(car.state.signed_speed());
+                car.state.speed = 0.0;
                 self.accident.knock(car.id, player, seq);
             }
             let dv = car.body.collision_impulse(
@@ -452,6 +450,9 @@ impl TrafficSim {
         }
     }
 }
+
+/// The `[boundingbox]` of a car that gives none.
+pub(super) const CAR_BOX: [f32; 6] = [2.0, 4.5, 1.6, 0.0, 0.0, 0.8];
 
 pub(super) fn impact_zones(
     bb: [f32; 6],

@@ -10,7 +10,7 @@
 //! (`ensure_cloudflared`) - the player installs nothing.
 
 use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -555,6 +555,13 @@ fn kill_stale() {
     }
 }
 
+/// The launcher shows the reason, perhaps on a stream: the path, which often holds the
+/// player's name, is for the log only.
+fn not_started(bin: &Path, e: &std::io::Error) -> String {
+    log::warn!("tunnel: {} could not be started: {e}", bin.display());
+    format!("cloudflared could not be started: {e}")
+}
+
 /// openOMSI's own relay (docs/RELAY.md).
 pub const RELAY: &str = "relay.openomsi.net:27000";
 
@@ -677,9 +684,7 @@ impl Tunnel {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         }
-        let mut child = command
-            .spawn()
-            .map_err(|e| format!("{} could not be started: {e}", bin.display()))?;
+        let mut child = command.spawn().map_err(|e| not_started(&bin, &e))?;
         let url = Arc::new(Mutex::new(None));
         let connected = Arc::new(AtomicBool::new(false));
         let fault = Arc::new(Mutex::new(None));
@@ -916,6 +921,18 @@ mod tests {
         assert!(super::same_session(&ours, &seen));
         seen.map = "Spandau".into();
         assert!(!super::same_session(&ours, &seen));
+    }
+
+    #[test]
+    fn a_cloudflared_that_does_not_start_tells_no_path() {
+        let bin = std::path::Path::new("/home/somebody/.openomsi/bin/cloudflared");
+        let e = std::process::Command::new(bin).spawn().unwrap_err();
+        let why = super::not_started(bin, &e);
+        assert!(
+            why.starts_with("cloudflared could not be started: "),
+            "{why}"
+        );
+        assert!(!why.contains("somebody"), "{why}");
     }
 
     #[test]

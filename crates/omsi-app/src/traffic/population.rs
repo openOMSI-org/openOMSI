@@ -336,8 +336,10 @@ impl Traffic {
                 false
             } else if unloaded {
                 true
-            } else if loose || self.sim.police.on_call(c.id) {
+            } else if self.sim.police.on_call(c.id) {
                 false
+            } else if loose {
+                self.sim.is_abandoned(i) && self.out_of_sight(world, c, r)
             } else if at_edge {
                 // (its trip comes back with the tiles; kept until nobody saw it, a bus stood
                 // with its passengers at the far end of a straight road for good)
@@ -382,6 +384,7 @@ impl Traffic {
                 // player looked)
                 (dist > VISIBLE_RANGE * 1.3 && from_eye > NEAR_HIDE)
                     || self.out_of_sight(world, c, r)
+                    || self.sim.jam_head_goes(i, r)
                     || (c.gone && c.stopped > 240.0 && from_eye > 40.0)
                     || (c.gone
                         && c.progress.1 > PHANTOM_WAIT
@@ -960,10 +963,10 @@ impl Traffic {
         if let Some(h) = &traffic_hof {
             self.show_service_trip(id, h);
         }
-        // (the road's caution from the first step, not only from the next frame's weather)
+        // (the weather's caution from the first step, not only from the next frame's)
         if let Some(environment) = &self.script_environment {
             if let Some(car) = self.sim.cars.iter_mut().find(|c| c.id == id) {
-                car.state.caution = environment.caution();
+                environment.apply_driver(&mut car.state);
             }
         }
         if self.sim.debug_population && kind == LaneKind::Street {

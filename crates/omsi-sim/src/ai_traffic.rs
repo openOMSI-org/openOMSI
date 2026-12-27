@@ -39,10 +39,14 @@ mod followed_tests;
 pub mod foot_grid;
 #[cfg(test)]
 mod give_way_tests;
+pub mod greeting_flash;
 pub mod horn;
 pub mod horn_room;
 #[cfg(test)]
 mod horn_room_tests;
+pub mod jams;
+#[cfg(test)]
+mod jams_tests;
 #[cfg(test)]
 mod junction_tests;
 pub mod junctions;
@@ -67,6 +71,9 @@ pub mod parked;
 mod pass_yield;
 #[cfg(test)]
 mod pass_yield_tests;
+mod pile_up;
+#[cfg(test)]
+mod pile_up_tests;
 pub mod planning;
 pub mod police;
 #[cfg(test)]
@@ -386,6 +393,8 @@ pub struct TrafficSim {
     pub overtaking: overtake::Overtaking,
     /// The drivers of timetable buses wave to the player they meet (`ai_greet`, #1074).
     pub drivers_greet: bool,
+    /// …and flash their high beam (`ai_greet_flash`, #4092).
+    pub greeting_flash: greeting_flash::GreetingFlashes,
     /// The horns of the buses people drive, one stream for whoever answers them (the people
     /// waiting at stops, the double-parked cars; fed by the app each step), the last press
     /// the cars have heard, and the presses this step's cars hear (`fixed_step`).

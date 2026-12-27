@@ -417,7 +417,8 @@ impl PeopleSim {
                     self.density.max(0.0)
                 };
                 let day = if self.varied_days {
-                    self.mood.passengers(self.wet)
+                    let hour = (self.time_of_day / 3600.0) as f32;
+                    self.mood.passengers(self.wet) * self.today.passengers(hour)
                 } else {
                     1.0
                 };

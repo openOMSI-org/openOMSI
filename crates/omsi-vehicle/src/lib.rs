@@ -5,6 +5,7 @@ pub mod cam_approach;
 pub mod damage_spec;
 pub mod hof;
 pub mod hof_template;
+pub mod own_views;
 pub mod paths;
 pub mod rail_spec;
 pub mod sound;
