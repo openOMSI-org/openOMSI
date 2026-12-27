@@ -183,6 +183,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("nav_surface", true),
     switch("nav_3d", true),
     switch("nav_classic_2d", false),
+    switch("nav_badge", false),
     switch("nav_widget", true),
     number("nav_size", 1.0, 0.6, 2.0),
     switch("get_up", false),
@@ -666,6 +667,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("ai_overtake_buses", false),
     // the drivers of timetable buses wave first (#1074)
     switch("ai_greet", false),
+    switch("ai_greet_flash", false),
     // each session its own busy or quiet day, and what rain and snow change
     switch("ai_varied_days", false),
     // the AI drives on through a parked car standing in its lane, as Omsi.exe's does, for maps

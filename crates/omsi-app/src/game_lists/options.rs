@@ -4,6 +4,8 @@ use super::*;
 
 mod environment;
 use environment::{option_set_environment, set_announce_approach, set_connection_percent};
+mod head_tracking;
+use head_tracking::{set_head_tracking_option, toggle_head_tracking_invert};
 mod passengers;
 use passengers::toggle_set_passengers;
 mod tag_preset;
@@ -478,17 +480,6 @@ pub(super) fn option_set(
     }
 }
 
-fn set_head_tracking_option(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
-    let s = &mut app.settings;
-    let (key, to) = if verb == "head_tracking_smoothing" {
-        ("head_tracking_smoothing", &mut s.head_tracking_smoothing)
-    } else {
-        ("head_tracking_dead_zone", &mut s.head_tracking_dead_zone)
-    };
-    *to = omsi_launcher_lib::head_tracking_value(key, Some(v as f64)) as f32;
-    Some((key, to.to_string()))
-}
-
 fn set_triple_option(app: &mut App, key: &str, v: f32) -> Option<(&'static str, String)> {
     let (key, field) = match key {
         "triple_bezel_mm" => ("triple_bezel_mm", &mut app.settings.triple.bezel_mm),
@@ -518,43 +509,6 @@ fn set_triple_option(app: &mut App, key: &str, v: f32) -> Option<(&'static str, 
     };
     *field = v.clamp(min, max);
     Some((key, field.to_string()))
-}
-
-fn toggle_head_tracking_invert(
-    app: &mut App,
-    id: &str,
-    on: bool,
-    bit: String,
-) -> Option<(&'static str, String)> {
-    let (key, field) = match id {
-        "head_tracking_invert_yaw" => (
-            "head_tracking_invert_yaw",
-            &mut app.settings.head_tracking_invert_yaw,
-        ),
-        "head_tracking_invert_pitch" => (
-            "head_tracking_invert_pitch",
-            &mut app.settings.head_tracking_invert_pitch,
-        ),
-        "head_tracking_invert_roll" => (
-            "head_tracking_invert_roll",
-            &mut app.settings.head_tracking_invert_roll,
-        ),
-        "head_tracking_invert_x" => (
-            "head_tracking_invert_x",
-            &mut app.settings.head_tracking_invert_x,
-        ),
-        "head_tracking_invert_y" => (
-            "head_tracking_invert_y",
-            &mut app.settings.head_tracking_invert_y,
-        ),
-        "head_tracking_invert_z" => (
-            "head_tracking_invert_z",
-            &mut app.settings.head_tracking_invert_z,
-        ),
-        _ => return None,
-    };
-    *field = on;
-    Some((key, bit))
 }
 
 /// The cab wheel's rotation lock to lock (`cab_wheel_rotation`): the player's bus takes it at
@@ -616,6 +570,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
             .navigator
             .as_ref()
             .map_or(s.nav_classic_2d, |n| n.classic_2d),
+        "nav_badge" => s.nav_badge,
         "nav_widget" => app
             .menus
             .navigator
@@ -867,6 +822,10 @@ fn toggle_set_gameplay(
                 } = on;
             }
             Some((key, bit))
+        }
+        "nav_badge" => {
+            app.settings.nav_badge = on;
+            Some(("nav_badge", bit))
         }
         "nav_widget" => {
             if let Some(n) = app.menus.navigator.as_mut() {

@@ -18,6 +18,8 @@
 //!   by the rules (`Circle::Tangled`);
 //! - otherwise the road is physically full: nobody is forced through anybody.
 //!
+//! When a circle lasts all the same, one of its cars leaves the map (`jams`).
+//!
 //! Nothing here moves a car through a body or a red light; the timer escapes it replaces
 //! (a pass that disregarded every rule of the junction, the squeeze into a full exit after
 //! 45 s, the claim of a long waiter) did.
@@ -215,6 +217,9 @@ impl TrafficSim {
                 .collect();
             let debug = omsi_cfg::flags::OMSI_DEBUG_STUCK.is_set()
                 || omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set();
+            if standing && kind != Circle::Legal {
+                self.break_circle(&part);
+            }
             match kind {
                 Circle::StaleClaims => {
                     let keep = longest_waiter(&members);
@@ -320,7 +325,8 @@ impl TrafficSim {
                         }
                     }
                 }
-                Circle::Legal | Circle::Full => {}
+                Circle::Legal => {}
+                Circle::Full => {}
             }
         }
     }

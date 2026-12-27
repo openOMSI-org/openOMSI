@@ -669,6 +669,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the lay-by of the first stops, beside the training yard, is now on the grass before it, and the two
   level crossings have raised slabs and rails, so the bus shakes when it drives over them.
   The guard rails on the right of the road now turn their smooth side to it, not their posts.
+- **Jams clear up**: when vehicles in the traffic hold each other up for good, at a junction for
+  example, or one is stuck and holds up those behind it, one of them now leaves the map after a minute
+  and the others move on. It goes once it is out of your picture, or after two minutes if you are looking
+  at it, and never right beside you. Cars that wait at a light or for a gap stay.
 - **Fences, hedges and barriers in rows end where OMSI 2 ends them**: a last piece could stand past the
   end of the row, in front of a stop or out in the road, and a few whole rows that OMSI 2 does not show
   were there, such as the wooden barriers before the stop at Orsay station on Grand Paris-Moulon.

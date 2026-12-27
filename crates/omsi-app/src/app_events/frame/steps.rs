@@ -151,7 +151,7 @@ pub(crate) fn set_ai_environment(
         host.standing_water = crate::weather_setup::standing_water(wetness);
     }
     t.wet = precipitating(weather);
-    t.set_script_environment(&host);
+    t.set_script_environment(&host, weather.map_or(f32::INFINITY, |w| w.fog.0));
 }
 
 pub(crate) fn precipitating(weather: Option<&omsi_content::weather::Weather>) -> bool {
