@@ -185,7 +185,7 @@ impl Traffic {
         };
         under(p, BURIED)
             && self.sim.every_eye(|v| {
-                !under(v.pos, 0.0) && (p - v.pos).length() > r && self.occluded(world, v, p, r)
+                v.hides_buried(p, r, || under(v.pos, 0.0), || self.occluded(world, v, p, r))
             })
     }
 

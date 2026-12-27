@@ -466,6 +466,9 @@ impl SceneryInstance {
         if self.html_textures.is_empty() {
             return Vec::new();
         }
+        for page in &mut self.html_textures {
+            page.watch_memory();
+        }
         let vars = crate::htmltex::PageVars {
             num_names: &self.program.var_names,
             num: &self.state.vars[..self.program.var_names.len()],

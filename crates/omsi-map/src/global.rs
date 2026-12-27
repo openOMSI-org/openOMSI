@@ -574,6 +574,27 @@ mod tests {
         assert_eq!(g.entry_points[0].name, "Middle");
     }
 
+    /// The test track: every tile it lists is there, and so is every file of openOMSI's own
+    /// that a tile names.
+    #[test]
+    fn the_built_in_test_track_is_complete() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../omsi-cfg/src/builtin");
+        let map = root.join("maps/openOMSI Test Track");
+        let g = GlobalCfg::load(&map.join("global.cfg")).unwrap();
+        assert!(g.unknown_keywords.is_empty(), "{:?}", g.unknown_keywords);
+        assert_eq!(g.tiles.len(), 11 * 11);
+        assert_eq!(g.entry_points.len(), 8);
+        for t in &g.tiles {
+            let text = std::fs::read_to_string(map.join(&t.file)).unwrap();
+            for line in text
+                .lines()
+                .filter(|l| l.contains("\\openOMSI Test Track\\"))
+            {
+                assert!(root.join(line.replace('\\', "/")).is_file(), "{line}");
+            }
+        }
+    }
+
     #[test]
     fn an_entry_point_count_larger_than_the_file_reads_what_is_there() {
         let text = "[entrypoints]\n1000000000000\n0\n7\n0\n1\n2\n3\n0\n0\n0\n1\n0\nDepot\n";
