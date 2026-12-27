@@ -473,6 +473,7 @@ const gameplay = {
         { type: 'toggle', key: 'pax_bad_driving', label: 'Passengers react to bad driving' },
         { type: 'toggle', key: 'pax_need_sign', label: 'Passengers board by the destination sign only', help: 'They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line\'s passengers while its sign is not set' },
         { type: 'toggle', key: 'pax_make_way', label: 'Riders in the aisle make way', help: 'People standing in the bus step aside for those getting off, where there is room, and go back to their place' },
+        { type: 'toggle', key: 'pax_ride_back', label: 'Some passengers ride back from the last stop', help: 'A few of those who get in at the last stops of a trip stay in the bus at the end and ride back on your next trip, if it leaves within 15 minutes. Off, everybody gets off at the last stop' },
         { type: 'toggle', key: 'passenger_connections', label: 'Passenger connections between lines', help: 'Some passengers change to another line instead of ending their trip. Single player only' },
         { type: 'slider', key: 'passenger_transfer_percent', label: 'Connection chance', min: 0, max: 100, step: 5, def: 20, format: (v) => `${v}%`, when: (s) => !!s.passenger_connections },
         { type: 'toggle', key: 'passenger_mass', label: 'Passengers add weight to the bus', help: "A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty" },
@@ -584,6 +585,8 @@ const general = {
         ...[1, 2, 3].map((n) => ({ type: 'text', key: `ws_host_${n}`, label: `WebSocket host ${n}`, help: 'A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.', placeholder: 'example.org', check: 'ws_host', when: (s) => !s.disable_plugins })),
         { type: 'toggle', key: 'remote_cockpit', label: 'Remote cockpit', help: "The bus's switches, its destination sign and a dashboard on a phone or tablet of the same network", when: (s, p) => !mobile(s, p) },
         { type: 'note', text: 'Use it only on a network you trust, such as your home Wi-Fi: what it sends is not encrypted.', when: (s, p) => !!s.remote_cockpit && !mobile(s, p) },
+        { type: 'toggle', key: 'stream_overlay', label: 'Stream overlay', help: 'Your line, next stop, passengers and score on your stream, for OBS, Streamlabs or TikTok', when: (s, p) => !mobile(s, p) },
+        { type: 'note', text: 'In the game: Options → Interface → Stream overlay → Set up my overlay.', when: (s, p) => !!s.stream_overlay && !mobile(s, p) },
         { type: 'select', key: 'ui_theme_pack', label: 'Theme pack', help: "The look of the menus, the panels and the loading screen: openOMSI's own, or one a mod or plugin brings", options: [['openomsi', 'openOMSI']], choices: true },
         // (larger for those who find the texts hard to read, smaller for more of the picture)
         { type: 'slider', key: 'ui_scale', label: 'Game interface size', min: 0.5, max: 2, step: 0.05, def: 1, format: pct, store: r2 },

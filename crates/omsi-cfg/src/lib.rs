@@ -1238,13 +1238,16 @@ pub fn input_in_use(name: &str) -> Option<PathBuf> {
 }
 
 pub fn adopt_own_inputs(previous_program: Option<&Path>) {
-    if folders::content_override().is_some() {
-        return;
-    }
-    let home = folders::user_dir().map(|d| d.join("content"));
     let here = std::env::current_exe()
         .ok()
         .and_then(|e| content_folder_of_program(&e));
+    if let Some(chosen) = folders::content_override() {
+        let dirs = [folders::user_dir(), here].into_iter().flatten();
+        let from: Vec<PathBuf> = dirs.map(|d| d.join("Inputs")).collect();
+        adopt_inputs_folder(&chosen.join("Inputs"), &from);
+        return;
+    }
+    let home = folders::user_dir().map(|d| d.join("content"));
     for name in OWN_INPUTS {
         let Some(own) = own_input(name).filter(|p| !p.exists()) else {
             continue;
@@ -1261,6 +1264,50 @@ pub fn adopt_own_inputs(previous_program: Option<&Path>) {
         if let Some(found) = newest(dirs.iter().map(|d| Some(d.join("Inputs").join(name)))) {
             adopt_input(&own, &found);
         }
+    }
+}
+
+/// A chosen content folder starts with the controls of the usual folders, profiles included.
+fn adopt_inputs_folder(own: &Path, from: &[PathBuf]) {
+    // (first, and only into a folder without controls: a profile there would be saved over
+    // with the ones in use at the next switch)
+    if !OWN_INPUTS.iter().any(|n| own.join(n).exists())
+        && let Some(old) = from.iter().find(|d| d.join("profiles.json").is_file())
+    {
+        for profile in std::fs::read_dir(old.join("profiles"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let to = own.join("profiles").join(profile.file_name());
+            for name in OWN_INPUTS {
+                let file = profile.path().join(name);
+                if file.is_file() {
+                    adopt_input(&to.join(name), &file);
+                }
+            }
+        }
+        adopt_input(&own.join("profiles.json"), &old.join("profiles.json"));
+    }
+    let newest_of = |name: &str| newest(from.iter().map(|d| Some(d.join(name))));
+    if let Some(found) = newest_of("keyboard.cfg") {
+        adopt_input(&own.join("keyboard.cfg"), &found);
+    }
+    let pads = own.join("gamectrler.cfg");
+    if let Some(found) = newest_of("gamectrler.cfg").filter(|_| !pads.exists()) {
+        // (its button numbers are those of `button_slots.cfg`: that file comes first, also over
+        // one made here since, and without it the bindings wait for the next start)
+        let slots = found.with_file_name("button_slots.cfg");
+        let slots = Some(slots).filter(|p| p.is_file());
+        if let Some(slots) = slots.or_else(|| newest_of("button_slots.cfg")) {
+            let copied = std::fs::create_dir_all(own)
+                .and_then(|_| std::fs::read(&slots))
+                .and_then(|numbers| write_whole(&own.join("button_slots.cfg"), &numbers));
+            if copied.is_err() {
+                return;
+            }
+        }
+        adopt_input(&pads, &found);
     }
 }
 
