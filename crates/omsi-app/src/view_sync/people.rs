@@ -1065,6 +1065,7 @@ impl PeopleView {
         } else {
             HashMap::new()
         };
+        let t_measure = std::time::Instant::now();
         for ((p, st), _) in frame
             .people
             .iter()
@@ -1073,6 +1074,10 @@ impl PeopleView {
             .filter(|(_, go)| **go)
         {
             self.kit.measure(p, st.avatar.as_ref().unwrap_or(&p.ty));
+        }
+        let ms = t_measure.elapsed().as_secs_f64() * 1e3;
+        if ms > 20.0 {
+            log::info!("people: figures measured for what they carry in {ms:.1} ms");
         }
         let (fits, heads) = (&self.kit.fits, &self.kit.heads);
         let carries = frame.umbrellas.is_some();

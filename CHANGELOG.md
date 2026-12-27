@@ -48,7 +48,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **What passengers carry sits in their hands**: fingers close round phones, cups, bottles, books,
   umbrellas, bag handles, canes and the grips of prams and rollators, where these things used to
   float beside an open hand. A backpack is sized to its wearer, lies on their back and has its
-  straps over their shoulders; seated passengers rest their hands on it.
+  straps over their shoulders; seated passengers rest their hands on it. For mod authors: your
+  backpacks are now sized to their wearer too, and loose parts that reach more than 3 cm forward of
+  the origin count as the straps, which show only on the lap ([docs/MODDING.md](docs/MODDING.md)).
 - **New bags** (#5413): shopping bags, handbags, briefcases, backpacks and wheeled suitcases are
   modelled anew, three of each. And very rarely, somebody has a quite special shopping bag.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
