@@ -134,20 +134,11 @@ fn surface_of(src: &Path, kind: Kind, img: &omsi_texture::Image) -> Surface {
     }
 }
 
+/// A map compressed as the graphics card takes it: as a `.png` it took four times the memory.
 fn save(img: &omsi_texture::Image, to: &Path) -> Result<u64> {
-    let rgb: Vec<u8> = img
-        .rgba
-        .chunks_exact(4)
-        .flat_map(|p| [p[0], p[1], p[2]])
-        .collect();
-    image::save_buffer(
-        to,
-        &rgb,
-        img.width,
-        img.height,
-        image::ExtendedColorType::Rgb8,
-    )?;
-    Ok(std::fs::metadata(to).map(|m| m.len()).unwrap_or(0))
+    let dds = omsi_texture::dds::encode_map(img);
+    std::fs::write(to, &dds)?;
+    Ok(dds.len() as u64)
 }
 
 /// What a run does beyond the maps.
@@ -320,10 +311,12 @@ fn is_smooth(name: &str) -> bool {
         ])
 }
 
-/// Whether a run made `src`'s maps in `dir` already: its `_orm.png` is written last.
+/// Whether a run made `src`'s maps in `dir` already: its packed map is written last.
 fn is_made(src: &Path, dir: &Path) -> bool {
     let stem = src.file_stem().unwrap_or_default().to_string_lossy();
-    dir.join(format!("{stem}_orm.png")).is_file()
+    ["orm", "ormh"]
+        .iter()
+        .any(|s| dir.join(format!("{stem}_{s}.dds")).is_file())
 }
 
 /// The maps of one texture (and its upscaled copy) into `dir`.
@@ -385,14 +378,7 @@ fn make(
             (m.normal(&planes)?, m.roughness(&planes)?, heights)
         };
         height = heights.map(|hm| {
-            let (w, h) = (small.width, small.height);
-            let v = pbr_gen::refine_height(&hm, w as usize, h as usize, 3.0);
-            omsi_texture::Image {
-                width: w,
-                height: h,
-                rgba: v.iter().flat_map(|&x| [x, x, x, 255]).collect(),
-                has_alpha: false,
-            }
+            pbr_gen::refine_height(&hm, small.width as usize, small.height as usize, 3.0)
         });
         let n = normal.w * normal.h;
         let rgb: Vec<[f32; 3]> = (0..n)
@@ -415,10 +401,7 @@ fn make(
     std::fs::create_dir_all(dir)?;
     let mut bytes = 0;
     if let Some(nm) = &g.normal {
-        bytes += save(nm, &dir.join(format!("{stem}_nn.png")))?;
-    }
-    if let Some(hm) = height.filter(|h| !h.rgba.is_empty()) {
-        bytes += save(&hm, &dir.join(format!("{stem}_height.png")))?;
+        bytes += save(nm, &dir.join(format!("{stem}_nn.dds")))?;
     }
     let upscaled = up.is_some();
     if let Some(u) = up {
@@ -429,9 +412,16 @@ fn make(
         copy_sidecars(src, dir);
     }
     // (last and whole: a run stopped before it makes this texture again, see `is_made`)
-    let part = dir.join(format!("{stem}_orm.part.png"));
+    let mut suffix = "orm";
+    if let Some(h) = height.filter(|h| h.len() * 4 == g.orm.rgba.len()) {
+        for (p, h) in g.orm.rgba.chunks_exact_mut(4).zip(h) {
+            p[3] = h;
+        }
+        suffix = "ormh";
+    }
+    let part = dir.join(format!("{stem}_orm.part"));
     bytes += save(&g.orm, &part)?;
-    std::fs::rename(&part, dir.join(format!("{stem}_orm.png")))?;
+    std::fs::rename(&part, dir.join(format!("{stem}_{suffix}.dds")))?;
     Ok(Some((bytes, g.normal.is_some(), upscaled)))
 }
 
@@ -792,7 +782,7 @@ mod tests {
         assert_eq!(run(), (1, 0));
         assert_eq!(run(), (0, 1));
         // stopped before the last file: made again
-        std::fs::remove_file(out.join("wall_orm.png")).unwrap();
+        std::fs::remove_file(out.join("wall_orm.dds")).unwrap();
         assert_eq!(run(), (1, 0));
         std::fs::remove_dir_all(&d).unwrap();
     }

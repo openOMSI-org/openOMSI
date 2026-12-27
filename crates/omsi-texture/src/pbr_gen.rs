@@ -52,7 +52,9 @@ fn words_of(name: &str) -> Vec<String> {
     for c in stem.chars() {
         let split = match prev {
             _ if !c.is_alphanumeric() => true,
-            Some(p) => (p.is_ascii_digit() != c.is_ascii_digit()) || (p.is_lowercase() && c.is_uppercase()),
+            Some(p) => {
+                (p.is_ascii_digit() != c.is_ascii_digit()) || (p.is_lowercase() && c.is_uppercase())
+            }
             None => false,
         };
         if split && !cur.is_empty() {
@@ -107,9 +109,10 @@ impl Surface {
         // `black` no lacquer, `tactile` paving no tiles
         let tokens = words_of(name);
         let word = |exact: &[&str], ending: &[&str]| {
-            tokens
-                .iter()
-                .any(|t| exact.contains(&t.as_str()) || ending.iter().any(|e| t.len() > e.len() && t.ends_with(e)))
+            tokens.iter().any(|t| {
+                exact.contains(&t.as_str())
+                    || ending.iter().any(|e| t.len() > e.len() && t.ends_with(e))
+            })
         };
         let plain = |roughness| {
             Some(Surface {
@@ -125,7 +128,9 @@ impl Surface {
             });
         }
         if word(
-            &["glass", "glas", "window", "windows", "fenster", "scheibe", "scheiben", "pane"],
+            &[
+                "glass", "glas", "window", "windows", "fenster", "scheibe", "scheiben", "pane",
+            ],
             &["fenster", "scheibe", "scheiben"],
         ) {
             return plain(0.08);
@@ -141,13 +146,19 @@ impl Surface {
             Some(6 | 7) => return plain(0.6),
             _ => {}
         }
-        if word(&["metal", "metall", "steel", "stahl", "blech"], &["blech", "stahl"]) {
+        if word(
+            &["metal", "metall", "steel", "stahl", "blech"],
+            &["blech", "stahl"],
+        ) {
             return plain(0.4);
         }
         if word(&["paint", "lack", "lacquer"], &[]) {
             return plain(0.45);
         }
-        if word(&["fliese", "fliesen", "kachel", "kacheln", "marmor"], &["fliesen", "kacheln", "marmor"]) {
+        if word(
+            &["fliese", "fliesen", "kachel", "kacheln", "marmor"],
+            &["fliesen", "kacheln", "marmor"],
+        ) {
             return plain(0.35);
         }
         if has(&[
@@ -157,7 +168,10 @@ impl Surface {
         ]) {
             return plain(0.85);
         }
-        if has(&["grass", "gras", "dirt", "erde", "sand", "kies", "gravel", "wiese", "bark", "rinde", "wood", "holz"]) {
+        if has(&[
+            "grass", "gras", "dirt", "erde", "sand", "kies", "gravel", "wiese", "bark", "rinde",
+            "wood", "holz",
+        ]) {
             return plain(0.9);
         }
         None
@@ -180,7 +194,10 @@ impl Surface {
             for c in 0..3 {
                 rgb[c] += p[c] as f32 / 255.0;
             }
-            let (hi, lo) = (p[0].max(p[1]).max(p[2]) as f32, p[0].min(p[1]).min(p[2]) as f32);
+            let (hi, lo) = (
+                p[0].max(p[1]).max(p[2]) as f32,
+                p[0].min(p[1]).min(p[2]) as f32,
+            );
             sat += if hi > 0.0 { (hi - lo) / hi } else { 0.0 };
         }
         if solid < 16.0 {
@@ -222,7 +239,9 @@ impl Surface {
         ]) {
             return plain(0.9);
         }
-        if has(&["cockpit", "dash", "armatur", "plastik", "plastic", "innen", "interior"]) {
+        if has(&[
+            "cockpit", "dash", "armatur", "plastik", "plastic", "innen", "interior",
+        ]) {
             return plain(0.65);
         }
         plain(0.4)
@@ -234,12 +253,43 @@ impl Surface {
 pub fn is_diffuse_name(stem: &str) -> bool {
     let s = stem.to_ascii_lowercase();
     const NOT: [&str; 34] = [
-        "_n", "_night", "_nm", "_lm", "_light", "_lightmap", "_env", "_refl", "_alpha", "_nn",
-        "_nn_gl", "_nn_dx", "_normal", "_normal_gl", "_normal_dx", "_normalgl", "_normal_opengl",
-        "_normalmap", "_nrm", "_nrm_gl", "_rr", "_rough", "_roughness", "_rgh", "_gg", "_gloss",
-        "_mm", "_metal", "_aa", "_ao", "_orm", "_hh", "_height", "_bump",
+        "_n",
+        "_night",
+        "_nm",
+        "_lm",
+        "_light",
+        "_lightmap",
+        "_env",
+        "_refl",
+        "_alpha",
+        "_nn",
+        "_nn_gl",
+        "_nn_dx",
+        "_normal",
+        "_normal_gl",
+        "_normal_dx",
+        "_normalgl",
+        "_normal_opengl",
+        "_normalmap",
+        "_nrm",
+        "_nrm_gl",
+        "_rr",
+        "_rough",
+        "_roughness",
+        "_rgh",
+        "_gg",
+        "_gloss",
+        "_mm",
+        "_metal",
+        "_aa",
+        "_ao",
+        "_orm",
+        "_hh",
+        "_height",
+        "_bump",
     ];
-    !NOT.iter().any(|x| s.ends_with(x) || s.ends_with(&x.replacen('_', "-", 1)))
+    !NOT.iter()
+        .any(|x| s.ends_with(x) || s.ends_with(&x.replacen('_', "-", 1)))
 }
 
 /// The maps for `diffuse`, a surface of the kind `surface`. None for a picture too small to
@@ -272,7 +322,11 @@ pub fn generate(diffuse: &Image, surface: Surface, opt: GenOptions) -> Option<Ge
     let cavity: Vec<f32> = if flat {
         vec![0.0; w * h]
     } else {
-        around.iter().zip(&height).map(|(a, h)| (a - h).max(0.0)).collect()
+        around
+            .iter()
+            .zip(&height)
+            .map(|(a, h)| (a - h).max(0.0))
+            .collect()
     };
     let normal = (!flat).then(|| normal_map(&height, w, h, opt.strength));
     let mut orm = Vec::with_capacity(w * h * 4);
@@ -320,7 +374,12 @@ pub fn refine_normal(rgb: &[[f32; 3]], w: usize, h: usize, strength: f32) -> Ima
             ny *= most / l;
         }
         let nz = (1.0 - nx * nx - ny * ny).sqrt();
-        rgba.extend_from_slice(&[to_u8(nx * 0.5 + 0.5), to_u8(ny * 0.5 + 0.5), to_u8(nz * 0.5 + 0.5), 255]);
+        rgba.extend_from_slice(&[
+            to_u8(nx * 0.5 + 0.5),
+            to_u8(ny * 0.5 + 0.5),
+            to_u8(nz * 0.5 + 0.5),
+            255,
+        ]);
     }
     Image {
         width: w as u32,
@@ -345,7 +404,9 @@ pub fn refine_height(model: &[f32], w: usize, h: usize, gain: f32) -> Vec<u8> {
     let mut sorted = hp.clone();
     sorted.sort_by(|a, b| a.total_cmp(b));
     let top = sorted[(sorted.len() * 95 / 100).min(sorted.len() - 1)];
-    hp.iter().map(|v| to_u8(1.0 - ((top - v) * gain).clamp(0.0, 1.0))).collect()
+    hp.iter()
+        .map(|v| to_u8(1.0 - ((top - v) * gain).clamp(0.0, 1.0)))
+        .collect()
 }
 
 /// An upscaled picture made true to its original (`up` a whole `k` times its size; else it is
@@ -377,7 +438,8 @@ pub fn back_project(orig: &Image, up: &mut Image, iters: usize) {
                     }
                 }
                 for c in 0..3 {
-                    res[(ty * w + tx) * 3 + c] = orig.rgba[(ty * w + tx) * 4 + c] as f32 - s[c] / (k * k) as f32;
+                    res[(ty * w + tx) * 3 + c] =
+                        orig.rgba[(ty * w + tx) * 4 + c] as f32 - s[c] / (k * k) as f32;
                 }
             }
         }
@@ -467,7 +529,13 @@ fn blur(v: &[f32], w: usize, h: usize, r: usize) -> Vec<f32> {
 
 fn box_pass(v: &[f32], w: usize, h: usize, r: usize, along_rows: bool) -> Vec<f32> {
     let (n, lines) = if along_rows { (w, h) } else { (h, w) };
-    let idx = |line: usize, i: usize| if along_rows { line * w + i } else { i * w + line };
+    let idx = |line: usize, i: usize| {
+        if along_rows {
+            line * w + i
+        } else {
+            i * w + line
+        }
+    };
     let r = r.min((n - 1) / 2);
     let k = (2 * r + 1) as f32;
     let mut out = vec![0.0; v.len()];
@@ -491,31 +559,67 @@ mod tests {
             }
         }
         let has_alpha = rgba.chunks_exact(4).any(|p| p[3] < 255);
-        Image { width: w, height: h, rgba, has_alpha }
+        Image {
+            width: w,
+            height: h,
+            rgba,
+            has_alpha,
+        }
     }
 
     #[test]
     fn a_texture_unnamed_is_known_by_its_look() {
         // leaves cut out: green, matt
-        let leaves = texels(32, 32, |x, y| if (x / 4 + y / 4) % 2 == 0 { [40, 120, 30, 255] } else { [0, 0, 0, 0] });
+        let leaves = texels(32, 32, |x, y| {
+            if (x / 4 + y / 4) % 2 == 0 {
+                [40, 120, 30, 255]
+            } else {
+                [0, 0, 0, 0]
+            }
+        });
         assert_eq!(Surface::look(&leaves, true).map(|s| s.roughness), Some(0.9));
         // ... soft-edged, still no glass
         let soft = texels(32, 32, |x, _| [40, 120, 30, (x * 8) as u8]);
         assert_eq!(Surface::look(&soft, true).map(|s| s.roughness), Some(0.9));
         // grey stripes (a road sign's back, a roof): nothing to say
-        let sheet = texels(32, 32, |x, _| { let v = if x % 4 < 2 { 150 } else { 110 }; [v, v, v + 4, 255] });
+        let sheet = texels(32, 32, |x, _| {
+            let v = if x % 4 < 2 { 150 } else { 110 };
+            [v, v, v + 4, 255]
+        });
         assert_eq!(Surface::look(&sheet, true), None);
         // a name still wins
-        assert_eq!(Surface::guess("wall_plaster.bmp", None, &leaves, true).roughness, 0.85);
+        assert_eq!(
+            Surface::guess("wall_plaster.bmp", None, &leaves, true).roughness,
+            0.85
+        );
     }
 
     #[test]
     fn glossy_names_are_whole_words() {
-        assert_eq!(words_of("WaterlooStn_1A.bmp"), ["waterloo", "stn", "1", "a"]);
-        for matt in ["WaterlooStation_01.bmp", "wasserpumpe.bmp", "Glaskontainer_b.bmp", "black_tex.bmp", "tactile_red.bmp", "tiled_pavement.bmp", "MarbleArch_1A.bmp", "leckwith_rd_autocentre.bmp"] {
+        assert_eq!(
+            words_of("WaterlooStn_1A.bmp"),
+            ["waterloo", "stn", "1", "a"]
+        );
+        for matt in [
+            "WaterlooStation_01.bmp",
+            "wasserpumpe.bmp",
+            "Glaskontainer_b.bmp",
+            "black_tex.bmp",
+            "tactile_red.bmp",
+            "tiled_pavement.bmp",
+            "MarbleArch_1A.bmp",
+            "leckwith_rd_autocentre.bmp",
+        ] {
             assert!(Surface::of(matt, None).roughness >= 0.75, "{matt}");
         }
-        for glossy in ["Water.bmp", "Schaufenster_2.dds", "bay_windows_white.bmp", "Glass_1.bmp", "Wellblech.bmp", "Fenster01.bmp"] {
+        for glossy in [
+            "Water.bmp",
+            "Schaufenster_2.dds",
+            "bay_windows_white.bmp",
+            "Glass_1.bmp",
+            "Wellblech.bmp",
+            "Fenster01.bmp",
+        ] {
             assert!(Surface::of(glossy, None).roughness < 0.5, "{glossy}");
         }
     }
@@ -524,7 +628,15 @@ mod tests {
     fn a_heights_joints_lie_below_its_tops() {
         let (w, h) = (64, 64);
         // stones at 0.6 with joints at 0.4 every 8 texels
-        let m: Vec<f32> = (0..w * h).map(|i| if i % w % 8 == 0 || i / w % 8 == 0 { 0.4 } else { 0.6 }).collect();
+        let m: Vec<f32> = (0..w * h)
+            .map(|i| {
+                if i % w % 8 == 0 || i / w % 8 == 0 {
+                    0.4
+                } else {
+                    0.6
+                }
+            })
+            .collect();
         let out = refine_height(&m, w, h, 3.0);
         assert_eq!(out.len(), w * h);
         let stone = out[3 * w + 3];
@@ -532,7 +644,11 @@ mod tests {
         assert!(stone > 240, "{stone}");
         assert!(joint < stone - 100, "{joint} {stone}");
         // a flat one stays at the top
-        assert!(refine_height(&vec![0.5; w * h], w, h, 3.0).iter().all(|v| *v == 255));
+        assert!(
+            refine_height(&vec![0.5; w * h], w, h, 3.0)
+                .iter()
+                .all(|v| *v == 255)
+        );
     }
 
     use super::*;
@@ -555,12 +671,21 @@ mod tests {
 
     /// Bricks: light stones with dark joints every 16 texels.
     fn bricks() -> Image {
-        picture(64, 64, |x, y| if x % 16 == 0 || y % 16 == 0 { 60 } else { 190 })
+        picture(
+            64,
+            64,
+            |x, y| if x % 16 == 0 || y % 16 == 0 { 60 } else { 190 },
+        )
     }
 
     #[test]
     fn a_brick_wall_gets_a_normal_map_the_game_takes_for_one() {
-        let g = generate(&bricks(), Surface::of("brick.dds", None), GenOptions::default()).unwrap();
+        let g = generate(
+            &bricks(),
+            Surface::of("brick.dds", None),
+            GenOptions::default(),
+        )
+        .unwrap();
         let n = g.normal.unwrap();
         assert_eq!((n.width, n.height), (64, 64));
         assert!(crate::pbr::looks_like_normal_map(&n));
@@ -568,7 +693,12 @@ mod tests {
 
     #[test]
     fn the_normals_lean_away_from_the_joints() {
-        let g = generate(&bricks(), Surface::of("brick.dds", None), GenOptions::default()).unwrap();
+        let g = generate(
+            &bricks(),
+            Surface::of("brick.dds", None),
+            GenOptions::default(),
+        )
+        .unwrap();
         let n = g.normal.unwrap();
         let px = |x: usize, y: usize| &n.rgba[(y * 64 + x) * 4..(y * 64 + x) * 4 + 4];
         // the joint at x = 16 is a groove: its right side faces left (red down), its left
@@ -583,17 +713,37 @@ mod tests {
 
     #[test]
     fn the_joints_are_shaded_and_rougher() {
-        let g = generate(&bricks(), Surface::of("brick.dds", None), GenOptions::default()).unwrap();
+        let g = generate(
+            &bricks(),
+            Surface::of("brick.dds", None),
+            GenOptions::default(),
+        )
+        .unwrap();
         let o = |x: usize, y: usize| &g.orm.rgba[(y * 64 + x) * 4..(y * 64 + x) * 4 + 4];
-        assert!(o(16, 8)[0] < o(8, 8)[0], "occlusion {:?} {:?}", o(16, 8), o(8, 8));
-        assert!(o(16, 8)[1] > o(8, 8)[1], "roughness {:?} {:?}", o(16, 8), o(8, 8));
+        assert!(
+            o(16, 8)[0] < o(8, 8)[0],
+            "occlusion {:?} {:?}",
+            o(16, 8),
+            o(8, 8)
+        );
+        assert!(
+            o(16, 8)[1] > o(8, 8)[1],
+            "roughness {:?} {:?}",
+            o(16, 8),
+            o(8, 8)
+        );
         assert_eq!(o(8, 8)[2], 0);
     }
 
     #[test]
     fn the_maps_tile_without_a_seam() {
         // a joint on the texture's edge: the stones beside it lean as they do at x = 16
-        let g = generate(&bricks(), Surface::of("brick.dds", None), GenOptions::default()).unwrap();
+        let g = generate(
+            &bricks(),
+            Surface::of("brick.dds", None),
+            GenOptions::default(),
+        )
+        .unwrap();
         let n = g.normal.unwrap();
         let r = |x: usize| n.rgba[(8 * 64 + x) * 4];
         assert_eq!(r(1), r(17));
@@ -605,7 +755,14 @@ mod tests {
         let plain = picture(32, 32, |_, _| 128);
         let g = generate(&plain, Surface::of("x", None), GenOptions::default()).unwrap();
         assert!(g.normal.is_none());
-        assert!(generate(&picture(8, 8, |_, _| 1), Surface::of("x", None), GenOptions::default()).is_none());
+        assert!(
+            generate(
+                &picture(8, 8, |_, _| 1),
+                Surface::of("x", None),
+                GenOptions::default()
+            )
+            .is_none()
+        );
     }
 
     #[test]
@@ -624,7 +781,9 @@ mod tests {
         assert!(Surface::of("Fenster_01.dds", None).roughness < 0.2);
         assert!(Surface::of("x.dds", Some(0)).roughness > 0.8);
         assert!(Surface::of("chrome_bar.tga", None).metal);
-        assert!(Surface::of("Grass.bmp", None).roughness > Surface::of("auto_lack.bmp", None).roughness);
+        assert!(
+            Surface::of("Grass.bmp", None).roughness > Surface::of("auto_lack.bmp", None).roughness
+        );
         assert!(Surface::of("Dachziegel.bmp", None).roughness > 0.8);
     }
 

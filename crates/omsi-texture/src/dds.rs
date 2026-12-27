@@ -581,13 +581,37 @@ pub fn encode_dxt(img: &Image) -> Vec<u8> {
 /// its chain made at every load (or once into the texture cache). Sides that are no
 /// multiples of four: one level of DXT, as `encode_dxt`.
 pub fn encode_with_mips(img: &Image) -> Vec<u8> {
+    let opaque = img.rgba.chunks_exact(4).all(|p| p[3] == 255);
+    encode_chain(img, opaque, true)
+}
+
+/// A PBR map as a BC7 file with its mip chain, each channel averaged on its own (the alpha
+/// is a height map, not coverage). The sides are made multiples of four.
+pub fn encode_map(img: &Image) -> Vec<u8> {
+    let (w, h) = [img.width, img.height]
+        .map(|v| v.max(1).next_multiple_of(4))
+        .into();
+    if (w, h) == (img.width, img.height) {
+        return encode_chain(img, false, false);
+    }
+    let rgba = crate::bc::resize(&img.rgba, img.width, img.height, w, h);
+    let img = Image {
+        width: w,
+        height: h,
+        rgba,
+        has_alpha: img.has_alpha,
+    };
+    encode_chain(&img, false, false)
+}
+
+/// `dxt1`: as DXT1, else BC7. `cutout`: the alpha is coverage (see `encode_levels`).
+fn encode_chain(img: &Image, dxt1: bool, cutout: bool) -> Vec<u8> {
     use crate::gpu::{PixelFormat, encode_levels, mip_count};
     let (w, h) = (img.width, img.height);
     if w % 4 != 0 || h % 4 != 0 || w == 0 || h == 0 {
         return encode_dxt(img);
     }
-    let opaque = img.rgba.chunks_exact(4).all(|p| p[3] == 255);
-    let (format, top) = if opaque {
+    let (format, top) = if dxt1 {
         (
             PixelFormat::Bc1,
             crate::bc::encode(&img.rgba, w, h, crate::bc::Bc::Bc1 { punch: false }).0,
@@ -596,7 +620,7 @@ pub fn encode_with_mips(img: &Image) -> Vec<u8> {
         (PixelFormat::Bc7, crate::bc7::encode(&img.rgba, w, h))
     };
     let mut levels = vec![top];
-    encode_levels(img.rgba.clone(), w, h, format, false, true, &mut levels);
+    encode_levels(img.rgba.clone(), w, h, format, false, cutout, &mut levels);
     let count = mip_count(w, h);
     let mut b = vec![0u8; 128];
     let mut put = |o: usize, v: u32| b[o..o + 4].copy_from_slice(&v.to_le_bytes());
@@ -610,10 +634,13 @@ pub fn encode_with_mips(img: &Image) -> Vec<u8> {
     put(28, count);
     put(76, 32);
     put(80, 0x4);
-    put(84, u32::from_le_bytes(if opaque { *b"DXT1" } else { *b"DX10" }));
+    put(
+        84,
+        u32::from_le_bytes(if dxt1 { *b"DXT1" } else { *b"DX10" }),
+    );
     // texture, complex, mip map
     put(108, 0x1000 | 0x8 | 0x40_0000);
-    if !opaque {
+    if !dxt1 {
         // DXGI_FORMAT_BC7_UNORM, a 2D texture, one of it
         for v in [98u32, 3, 0, 1, 0] {
             b.extend_from_slice(&v.to_le_bytes());
@@ -652,12 +679,33 @@ mod encode_tests {
             assert_eq!(&bytes[84..88], if alpha == 255 { b"DXT1" } else { b"DX10" });
             let back = decode(&bytes).unwrap();
             assert_eq!((back.width, back.height), (8, 16));
-            let off = back.rgba.iter().zip(&src.rgba).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
+            let off = back
+                .rgba
+                .iter()
+                .zip(&src.rgba)
+                .map(|(a, b)| a.abs_diff(*b))
+                .max()
+                .unwrap();
             assert!(off < 32, "{off}");
             // the game takes every level from the file, none made again
-            let (t, _) = crate::gpu::load_gpu_bytes(&bytes, std::path::Path::new("x.dds"), crate::gpu::GpuOptions { bc: true, ..Default::default() }).unwrap();
+            let (t, _) = crate::gpu::load_gpu_bytes(
+                &bytes,
+                std::path::Path::new("x.dds"),
+                crate::gpu::GpuOptions {
+                    bc: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
             assert_eq!(t.levels.len() as u32, crate::gpu::mip_count(8, 16));
-            assert_eq!(t.format, if alpha == 255 { crate::gpu::PixelFormat::Bc1 } else { crate::gpu::PixelFormat::Bc7 });
+            assert_eq!(
+                t.format,
+                if alpha == 255 {
+                    crate::gpu::PixelFormat::Bc1
+                } else {
+                    crate::gpu::PixelFormat::Bc7
+                }
+            );
         }
     }
 
@@ -669,12 +717,21 @@ mod encode_tests {
         one[28..32].copy_from_slice(&1u32.to_le_bytes());
         one[8..12].copy_from_slice(&0x81007u32.to_le_bytes());
         one.truncate(148 + 8 * 16 / 16 * 16);
-        let (t, _) = crate::gpu::load_gpu_bytes(&one, std::path::Path::new("x.dds"), crate::gpu::GpuOptions { bc: true, ..Default::default() }).unwrap();
+        let (t, _) = crate::gpu::load_gpu_bytes(
+            &one,
+            std::path::Path::new("x.dds"),
+            crate::gpu::GpuOptions {
+                bc: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
         assert_eq!(t.format, crate::gpu::PixelFormat::Bc7);
         assert_eq!(t.levels.len() as u32, crate::gpu::mip_count(8, 16));
         // the next level is the picture's colour, not a misread of its blocks
         let l1 = crate::gpu::PixelFormat::Bc7.decode_level(&t.levels[1], 4, 8, true);
-        let mean = |v: &[u8]| v.chunks_exact(4).map(|p| p[2] as u32).sum::<u32>() / (v.len() / 4) as u32;
+        let mean =
+            |v: &[u8]| v.chunks_exact(4).map(|p| p[2] as u32).sum::<u32>() / (v.len() / 4) as u32;
         assert!(mean(&l1).abs_diff(128) < 12, "{}", mean(&l1));
     }
 

@@ -112,6 +112,7 @@ fn normal_map_tilts(enhanced: bool, classic: bool) {
     let mode = format!("enhanced {enhanced}, classic {classic}");
     let _neutral = crate::lighting::neutral_for_tests();
     let mut renderer = super::lamp_shadows::lamp_shadows_renderer();
+    assert!(renderer.supports_bc());
     let mut scene = renderer.new_scene();
     let grey = renderer.add_texture(
         &mut scene,
@@ -145,7 +146,7 @@ fn normal_map_tilts(enhanced: bool, classic: bool) {
             one_sided: false,
         },
     );
-    let mut lit = |tn: [u8; 3], gl: bool, sun: Vec3| -> f32 {
+    let mut lit_as = |tn: [u8; 3], gl: bool, sun: Vec3, bc7: bool| -> f32 {
         let tex = renderer.add_texture(
             &mut scene,
             &omsi_texture::Image {
@@ -156,16 +157,28 @@ fn normal_map_tilts(enhanced: bool, classic: bool) {
             },
             false,
         );
+        let map = omsi_texture::Image {
+            width: 4,
+            height: 4,
+            rgba: [tn[0], tn[1], tn[2], 255].repeat(16),
+            has_alpha: false,
+        };
+        let map = if bc7 {
+            let o = omsi_texture::GpuOptions {
+                bc: true,
+                ..Default::default()
+            };
+            let dds = omsi_texture::dds::encode_map(&map);
+            let t = omsi_texture::gpu::load_gpu_bytes(&dds, "x.dds".as_ref(), o);
+            t.unwrap().0
+        } else {
+            omsi_texture::TextureData::from_image(map)
+        };
         renderer.add_pbr_maps(
             &mut scene,
             tex,
             &omsi_texture::pbr::PbrImages {
-                normal: Some(omsi_texture::Image {
-                    width: 4,
-                    height: 4,
-                    rgba: [tn[0], tn[1], tn[2], 255].repeat(16),
-                    has_alpha: false,
-                }),
+                normal: Some(map),
                 orm: None,
                 flags: [if gl { 2.0 } else { 1.0 }, 0.0, 0.0, 0.0],
             },
@@ -198,6 +211,12 @@ fn normal_map_tilts(enhanced: bool, classic: bool) {
         (rgba[k] as f32 + rgba[k + 1] as f32 + rgba[k + 2] as f32) / 3.0
     };
     let _ = grey;
+    // (a map that comes compressed bends the light as the same one uncompressed)
+    let mut lit = |tn: [u8; 3], gl: bool, sun: Vec3| -> f32 {
+        let (plain, bc7) = (lit_as(tn, gl, sun, false), lit_as(tn, gl, sun, true));
+        assert!((plain - bc7).abs() <= 1.5, "{mode}: {plain}, as BC7 {bc7}");
+        plain
+    };
     if classic {
         let sun = Vec3::new(0.9, 0.0, 0.45);
         let a = lit([230, 128, 200], false, sun);

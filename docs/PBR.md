@@ -30,6 +30,7 @@ suffix, as Substance, Blender, Materialize and similar tools export them.
 | Metalness | `_mm`, `_metal`, `_metallic`, `_metalness`, `_mtl` | White = metal |
 | Ambient occlusion | `_aa`, `_ao`, `_occlusion`, `_ambientocclusion`, `_ambient_occlusion` | White = open |
 | Packed ORM | `_orm`, `_arm` | Red occlusion, green roughness, blue metalness |
+| Packed ORM with height | `_ormh` | As `_orm`, the height map in its alpha |
 | Packed MRA | `_mra` | Red metalness, green roughness, blue occlusion |
 | Packed RMA | `_rma` | Red roughness, green metalness, blue occlusion |
 | Height (parallax) | `_hh`, `_height`, `_heightmap`, `_disp`, `_displacement`, `_parallax` | White = high; a grey picture |
@@ -185,7 +186,7 @@ Content without maps can get them from its own textures. On the launcher's **Mod
 - a normal map and a roughness map for each texture of a map's scenery, splines and ground.
   Buildings and other objects get a light relief: a facade is a photograph, and its painted
   windows and shadows are no dents in the wall. So do asphalt and concrete, by their names;
-- a height map (`_height`) for the ground, the splines and the objects that are roads (a crossing,
+- a height map (in the packed map's alpha, `_ormh`) for the ground, the splines and the objects that are roads (a crossing,
   a bus station: told by their meshes, which lie flat), from which the Enhanced picture draws
   cobbles, paving joints and kerbs with real depth (parallax occlusion mapping);
 - a surface for each texture: from its `.cfg` and its name (glass, water, metal, paint and
@@ -238,6 +239,8 @@ roughness by its surface, no sharper textures. The same runs from the command li
 
 - Export at the diffuse texture's resolution, or half of it.
 - Prefer one packed `_orm` file to three separate maps: one file is read instead of three.
+- Save `_nn`, `_orm` and `_ormh` as BC7 `.dds` with mipmaps: they go to the graphics card as they are
+  and take a quarter of the memory of any other file.
 - Check the green channel of a normal map. If dents look like bumps, add or remove `_gl`.
 
 ## What the maps do

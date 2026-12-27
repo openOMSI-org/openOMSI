@@ -177,10 +177,15 @@ fn make(kind: &str, target: &str, size: Option<u32>, redo: bool, fine: bool) -> 
     let mut cmd = Command::new(&game);
     cmd.arg("--root")
         .arg(&root)
-        .arg(if kind == "map" { "--pbr-map" } else { "--pbr-vehicle" })
+        .arg(if kind == "map" {
+            "--pbr-map"
+        } else {
+            "--pbr-vehicle"
+        })
         .arg(target);
     if let Some(s) = size {
-        cmd.arg("--pbr-texture-size").arg(s.clamp(256, 8192).to_string());
+        cmd.arg("--pbr-texture-size")
+            .arg(s.clamp(256, 8192).to_string());
     }
     if redo {
         cmd.arg("--pbr-redo");
@@ -254,7 +259,11 @@ fn make(kind: &str, target: &str, size: Option<u32>, redo: bool, fine: bool) -> 
                     if j.state == "running" {
                         j.state = if ok { "done" } else { "failed" };
                         if !ok && j.message.is_empty() {
-                            j.message = if last.is_empty() { "the game stopped".into() } else { last };
+                            j.message = if last.is_empty() {
+                                "the game stopped".into()
+                            } else {
+                                last
+                            };
                         }
                     }
                 }
@@ -293,7 +302,8 @@ fn remove(name: &str) -> Answer {
     if with(|j| j.as_ref().is_some_and(|j| j.state == "running")) {
         return Err("PBR maps are being made: wait until they are done or cancel them".into());
     }
-    std::fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e} (is the game running?)", dir.display()))?;
+    std::fs::remove_dir_all(&dir)
+        .map_err(|e| format!("{}: {e} (is the game running?)", dir.display()))?;
     status()
 }
 
@@ -303,10 +313,16 @@ mod tests {
 
     #[test]
     fn the_runs_lines_say_how_far_it_is() {
-        assert_eq!(progress_of("1184 textures; making their maps into D:/x"), Some((Some(0), Some(1184))));
+        assert_eq!(
+            progress_of("1184 textures; making their maps into D:/x"),
+            Some((Some(0), Some(1184)))
+        );
         assert_eq!(progress_of("  17 of 1184"), Some((Some(17), Some(1184))));
         assert_eq!(progress_of("Listing the textures of Grundorf..."), None);
-        assert_eq!(progress_of("Done in 12 s: 3 textures got maps (2 of them upscaled; 4 MB in all)"), None);
+        assert_eq!(
+            progress_of("Done in 12 s: 3 textures got maps (2 of them upscaled; 4 MB in all)"),
+            None
+        );
     }
 
     #[test]
