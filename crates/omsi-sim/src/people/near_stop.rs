@@ -22,11 +22,25 @@ mod tests {
             alias: String::new(),
             pos: DVec3::ZERO,
         };
-        let mut rider = Pax::new(1.1, 0.999);
-        rider.dest = Some("Far".into());
-        let mut asks = |m: f64| rider.wants_stop_at(&stop, seen_from(DVec3::Y * m, stop.pos), true);
-        assert!(!asks(17_000.0));
-        assert!(!asks(501.0));
-        assert!(asks(499.0));
+        // with *Passengers ask for their stop early* as without it
+        for early in [false, true] {
+            let mut rider = Pax::new(1.1, 0.999);
+            rider.dest = Some("Far".into());
+            let mut asks =
+                |m: f64| rider.wants_stop_at(&stop, seen_from(DVec3::Y * m, stop.pos), true, early);
+            assert!(!asks(17_000.0));
+            assert!(!asks(501.0));
+            assert!(asks(499.0));
+        }
+        // the last one to ring on a long leg: half of the 500 m early, else 100 m
+        for (early, last) in [(false, 100.0), (true, 250.0)] {
+            let mut rider = Pax::new(1.1, 0.0);
+            rider.dest = Some("Far".into());
+            let mut asks =
+                |m: f64| rider.wants_stop_at(&stop, seen_from(DVec3::Y * m, stop.pos), true, early);
+            assert!(!asks(17_000.0));
+            assert!(!asks(last + 1.0));
+            assert!(asks(last - 1.0));
+        }
     }
 }
