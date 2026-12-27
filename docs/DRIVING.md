@@ -165,7 +165,9 @@ coins you have most of. A piece that has run out cannot be given. The game menu'
 | `Ctrl+Alt+arrows` | aim the mirror you are looking at (kept per bus) |
 
 The free camera (`F4`) flies with `W` `A` `S` `D`, `Q` down, `E` or `Space` up, `Shift` faster.
-**Ctrl+click** on the ground there moves the bus to the nearest street.
+**Ctrl+click** on the ground there moves the bus to the nearest street. A click on an AI vehicle
+asks what to do with it: **Follow it** takes the camera to the vehicle and along with it, until you
+change the view or click it again; a timetable bus can be taken over, any other vehicle removed.
 
 Unbound by default, for you to give a key on the Controls page: **Zoom while held**
 (`view_zoom_hold`), **cabin / outside view** in one key (`view_toggle_interior`) and
