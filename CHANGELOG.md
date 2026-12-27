@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A bus depot on the test track**: solar roofs over forty bays, a workshop with ten glass doors,
+  offices and a gate, full of parked buses in the openOMSI livery: 12 m, articulated and double-decker.
+  Two start points put you there, *Bus depot* and *Bus depot, long buses*.
+- **More road works on the test track**: a chicane between cones on the long straight, narrowed lanes
+  with two steel-plate bumps on the east road, and a street with one lane left and temporary lights.
 - **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,
   punctuality, accidents and driving score on your stream, with alerts for crashes, hard braking and
   the end of a trip. *Options → Interface → Stream overlay → Set up my overlay* opens a page with a
@@ -631,6 +636,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Test track: a pole in the bus stop, a level crossing you can feel**: the street sign that stood in
+  the lay-by of the first stops, beside the training yard, is now on the grass before it, and the two
+  level crossings have raised slabs and rails, so the bus shakes when it drives over them.
 - **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
   that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
   box is now cut down to the bodywork for collisions, for the traffic and for your own bus.
