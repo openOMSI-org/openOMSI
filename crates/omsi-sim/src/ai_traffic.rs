@@ -67,6 +67,9 @@ pub mod parked;
 mod pass_yield;
 #[cfg(test)]
 mod pass_yield_tests;
+mod pile_up;
+#[cfg(test)]
+mod pile_up_tests;
 pub mod planning;
 pub mod police;
 #[cfg(test)]

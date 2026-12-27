@@ -1,0 +1,199 @@
+//! AI vehicles that run into each other: both are knocked off their routes, as the player's bus
+//! knocks a car off its (`accident`), and what one of them slides into is hit in its turn. A
+//! crash the player had no part in is seen to by itself after a while.
+
+use super::control::CAR_BOX;
+use super::*;
+use crate::ai_motion::MotionKind;
+use crate::vehicle::crash_energy;
+
+/// m/s the two close at: less is a touch in a queue, not a crash.
+const CRASH: f64 = 2.5;
+/// m the bodies are into each other before it counts.
+const DEEP: f64 = 0.05;
+/// m/s two bodies left in each other are moved apart at.
+const PART: f64 = 2.0;
+/// s the wrecks stand before somebody calls the police.
+const STANDS: f32 = 25.0;
+
+/// A crash among the traffic alone.
+#[derive(Debug)]
+pub(super) struct Scene {
+    cars: Vec<u64>,
+    left: f32,
+}
+
+impl accident::Accidents {
+    /// These cars are a player's accident now: only the player's call clears them.
+    pub(super) fn leave_scenes(&mut self, cars: &[u64]) {
+        for s in &mut self.scenes {
+            s.cars.retain(|c| !cars.contains(c));
+        }
+    }
+}
+
+struct Touch {
+    /// From the second car towards the first (unit).
+    normal: DVec2,
+    depth: f64,
+    point: DVec3,
+    /// m/s, positive while they come together.
+    closing: f64,
+}
+
+pub(super) fn bodies(c: &AiCar) -> Vec<Obb> {
+    let car = &c.vehicle;
+    let h = car.body_heading().to_radians();
+    let v = DVec2::new(h.sin(), h.cos()) * c.state.signed_speed() as f64 + c.body.impact_velocity();
+    let main = car.ty.def.crash_box().unwrap_or(CAR_BOX);
+    let rear = (car.trailers.iter())
+        .filter_map(|t| Some((t.ty.def.crash_box()?, t.position, t.body_heading())));
+    std::iter::once((main, car.position, car.body_heading()))
+        .chain(rear)
+        .map(|(bb, at, heading)| {
+            Obb::from_box(bb, at, heading).moving(v, car.physics.mass_kg, c.id)
+        })
+        .collect()
+}
+
+fn touch(a: &AiCar, b: &AiCar) -> Option<Touch> {
+    let (a, b) = (bodies(a), bodies(b));
+    let (c, closing) = (a.iter())
+        .flat_map(|x| b.iter().map(move |y| (x, y)))
+        .filter_map(|(x, y)| {
+            let c = x.contact(y)?;
+            Some((c, (y.velocity - x.velocity).dot(c.normal)))
+        })
+        .max_by(|p, q| p.0.depth.total_cmp(&q.0.depth))?;
+    Some(Touch {
+        normal: c.normal,
+        depth: c.depth,
+        point: c.point.extend(crate::collision::impact_height(c.z0, c.z1)),
+        closing,
+    })
+}
+
+fn moves(c: &AiCar) -> bool {
+    c.state.speed.abs() > 0.3 || c.body.impact_velocity().length_squared() > 0.01
+}
+
+impl TrafficSim {
+    /// After the bodies have moved.
+    pub(super) fn cars_hit_cars(&mut self, dt: f32) {
+        self.see_to_scenes(dt);
+        let reach: Vec<(DVec3, f64)> = (self.cars.iter())
+            .map(|c| {
+                let long = c.state.front.max(c.state.rear).max(c.tail);
+                (c.vehicle.position, (long + c.half_width) as f64)
+            })
+            .collect();
+        for i in 0..self.cars.len() {
+            if self.cars[i].body.kind != MotionKind::Road || !moves(&self.cars[i]) {
+                continue;
+            }
+            for j in 0..self.cars.len() {
+                let d = reach[j].0 - reach[i].0;
+                let r = reach[i].1 + reach[j].1;
+                if j == i || d.truncate().length_squared() > r * r || d.z.abs() > 4.0 {
+                    continue;
+                }
+                let other = &self.cars[j];
+                // (a pair of moving road vehicles comes up twice)
+                if other.body.kind == MotionKind::Air
+                    || (j < i && other.body.kind == MotionKind::Road && moves(other))
+                {
+                    continue;
+                }
+                if let Some(t) = touch(&self.cars[i], other).filter(|t| t.depth > DEEP) {
+                    if t.closing > CRASH {
+                        self.crash(i, j, &t);
+                    }
+                    self.part(i, j, &t, dt);
+                }
+            }
+        }
+    }
+
+    fn crash(&mut self, i: usize, j: usize, t: &Touch) {
+        let mass = [i, j].map(|k| self.cars[k].vehicle.physics.mass_kg);
+        let speed = t.closing as f32;
+        let energy = 0.5 * crash_energy(speed, mass[0], mass[1]);
+        log::info!(
+            "AI cars {} and {} crashed at {:.0} km/h at ({:.1}, {:.1})",
+            self.cars[i].id,
+            self.cars[j].id,
+            speed * 3.6,
+            t.point.x,
+            t.point.y
+        );
+        self.book_crash(i, j);
+        for (k, push, striker) in [(i, t.normal, mass[1]), (j, -t.normal, mass[0])] {
+            let car = &mut self.cars[k];
+            if car.body.kind == MotionKind::Road && !car.vehicle.ty.def.fixed {
+                car.body.knock_loose(car.state.signed_speed());
+                car.state.speed = 0.0;
+                car.state.reverse_target = None;
+                car.recovery.active = false;
+            }
+            let own = car.vehicle.physics.mass_kg;
+            let dv = car.body.collision_impulse(push, speed, striker, own);
+            let lever = (t.point - car.vehicle.position).truncate();
+            car.body
+                .collision_spin(lever, push, dv, 2.0 * car.half_width);
+            car.vehicle
+                .dented_by(t.point, push.extend(0.0), speed, energy);
+        }
+    }
+
+    /// Whose accident it is: a car the player's crash threw into another makes that one the
+    /// player's too, without a second accident being counted.
+    fn book_crash(&mut self, i: usize, j: usize) {
+        let ids = [i, j].map(|k| self.cars[k].id);
+        let known = ids.map(|id| self.accident.by_car.get(&id).copied());
+        if let Some(by) = known[0].or(known[1]) {
+            for (id, k) in ids.into_iter().zip(known) {
+                if k.is_none() {
+                    self.accident.by_car.insert(id, by);
+                }
+            }
+            self.accident.leave_scenes(&ids);
+            return;
+        }
+        let scenes = &mut self.accident.scenes;
+        match (scenes.iter_mut()).find(|s| s.cars.iter().any(|c| ids.contains(c))) {
+            Some(s) => {
+                s.cars.extend(ids);
+                s.cars.sort_unstable();
+                s.cars.dedup();
+                s.left = STANDS;
+            }
+            None => scenes.push(Scene {
+                cars: ids.to_vec(),
+                left: STANDS,
+            }),
+        }
+    }
+
+    fn see_to_scenes(&mut self, dt: f32) {
+        let mut over = Vec::new();
+        self.accident.scenes.retain_mut(|s| {
+            s.left -= dt;
+            if s.left <= 0.0 {
+                over.push(std::mem::take(&mut s.cars));
+            }
+            s.left > 0.0
+        });
+        for cars in over {
+            self.call_police(cars, false);
+        }
+    }
+
+    /// Bodies left in each other move apart; one on its route does not give way.
+    fn part(&mut self, i: usize, j: usize, t: &Touch, dt: f32) {
+        let loose = [i, j].map(|k| self.cars[k].body.is_loose());
+        let by = t.normal * t.depth.min(PART * dt as f64);
+        let share = if loose[0] && loose[1] { 0.5 } else { 1.0 };
+        self.cars[i].body.push_out(by * share);
+        self.cars[j].body.push_out(-by * share);
+    }
+}

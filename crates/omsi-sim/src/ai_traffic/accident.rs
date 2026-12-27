@@ -231,7 +231,8 @@ pub struct Accidents {
     /// Which player knocked each loose car off its route, and the number of that player's
     /// last hit on it (0 for this game's player): a call for the police covers the hits
     /// numbered before it, whatever order they arrive in.
-    by_car: HashMap<u64, (u32, u32)>,
+    pub(super) by_car: HashMap<u64, (u32, u32)>,
+    pub(super) scenes: Vec<pile_up::Scene>,
     /// This game's player: accidents new and left behind not yet shown.
     new: u32,
     fled: u32,
@@ -260,6 +261,7 @@ impl Accidents {
 
     pub(super) fn knock(&mut self, car: u64, player: u32, seq: u32) {
         self.by_car.insert(car, (player, seq));
+        self.leave_scenes(&[car]);
         if player == LOCAL {
             self.new += 1;
         } else {
@@ -348,10 +350,11 @@ impl TrafficSim {
     /// A loose car whose tile went: whoever knocked it loose left the scene.
     pub fn leave_scene(&mut self, i: usize) -> AiCar {
         let id = self.cars[i].id;
-        match self.accident.by_car.remove(&id).map_or(LOCAL, |b| b.0) {
+        match self.accident.by_car.remove(&id).map(|b| b.0) {
             _ if self.police.attends(id) => {}
-            LOCAL => self.accident.fled += 1,
-            player => self.accident.clients.entry(player).or_default().fled += 1,
+            None => {}
+            Some(LOCAL) => self.accident.fled += 1,
+            Some(player) => self.accident.clients.entry(player).or_default().fled += 1,
         }
         self.take_off(i, control::Removal::Unloaded)
     }
