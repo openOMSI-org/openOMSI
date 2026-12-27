@@ -39,7 +39,11 @@ impl PeopleSim {
                 if let Some(z) = world.walk_height_near(p.position.x, p.position.y, p.position.z) {
                     let d = z - p.position.z;
                     let still = p.vel.length() < 0.05;
-                    if d.abs() < 3.0 && (d > 0.02 || (still && d.abs() > 0.02)) {
+                    let drop = match p.state {
+                        State::Strolling(_) => walk::PATH_DROP,
+                        _ => 3.0,
+                    };
+                    if d < 3.0 && -d < drop && (d > 0.02 || (still && d.abs() > 0.02)) {
                         p.position.z = z;
                     }
                 }

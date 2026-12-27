@@ -636,6 +636,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **People on a bridge stay on it**: while a part of the map was still loading, people walking over a
+  bridge could drop onto the road below and stay there, for example on the motorway of *Grande Porto
+  2022*.
 - **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
   that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
   box is now cut down to the bodywork for collisions, for the traffic and for your own bus.
