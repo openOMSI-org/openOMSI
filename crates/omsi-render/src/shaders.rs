@@ -301,7 +301,7 @@ mod tests {
             .split_once("if (!PANE && material.params.y > 0.5) {")
             .expect("the enhanced shader must have an unlit early-return branch");
         let branch = after
-            .split_once("    let outside = weather_outside_n(")
+            .split_once("    var outside = weather_outside_n(")
             .expect("the unlit branch must end before the lit surface's weather")
             .0;
         assert!(
@@ -355,7 +355,7 @@ mod tests {
             "the mirror's early return and the lit surface must both gate the wet film"
         );
         let unlit_end = shader
-            .find("    let outside = weather_outside_n(")
+            .find("    var outside = weather_outside_n(")
             .expect("the unlit branch must end before the lit surface's weather");
         let mirror = hits
             .iter()
