@@ -227,6 +227,7 @@ impl PeopleSim {
             stroll_timer: 0.0,
             defer_populate: false,
             exact_fare: true,
+            cash_till: false,
             late_tolerance: crate::people::model::LATE_TOLERANCE,
             stamp_reject: 0.0,
             horn_heard: None,
