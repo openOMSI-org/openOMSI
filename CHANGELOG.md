@@ -636,6 +636,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Fences, hedges and barriers in rows end where OMSI 2 ends them**: a last piece could stand past the
+  end of the row, in front of a stop or out in the road, and a few whole rows that OMSI 2 does not show
+  were there, such as the wooden barriers before the stop at Orsay station on Grand Paris-Moulon.
 - **People on a bridge stay on it**: while a part of the map was still loading, people walking over a
   bridge could drop onto the road below and stay there, for example on the motorway of *Grande Porto
   2022*.
