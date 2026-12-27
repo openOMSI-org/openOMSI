@@ -123,6 +123,7 @@ Each keyword is described in a section below or on its own page.
 | `ev_Stamper<n>`, `PAX_Stamper_Used`, `PAX_Stamper<n>_Used` | A ticket was stamped at validator *n* | [Ticket validators](#ticket-validators) |
 | `(M.V.GetRadioName)`, `(M.V.GetRadioSong)` | The radio's station and song | [Bus radio display](#bus-radio-display) |
 | `Snd_Radio_Text` | Station and song text for a radio display | [Bus radio display](#bus-radio-display) |
+| `Till_Total`, `Till_Piece_<k>` | With *The change can run out* on: the value of the money in the driver's till, and how many of piece *k* it holds (from 0: the coins, then the notes, in the order of the map's money system); 0 while it is off | [Driving](DRIVING.md) |
 | `Trolley_Pole<k>_Elev`, `Trolley_Pole<k>_Azim` | Trolley pole angles | [Trolleybuses](TROLLEYBUS.md) |
 | `wind_spd`, `wind_dir`, `directional_light` | The map's wind and the sun's altitude as numbers a script can read | [Weather and orientation in scripts](#weather-and-orientation-in-scripts) |
 | `(M.V.GetRoll)`, `(M.V.GetPitch)`, `(M.V.GetYaw)`, `(M.V.GetRoadGradientAngle)`, `(M.V.GetRoadGradientPercent)` | The vehicle's angles and the road's slope | [Weather and orientation in scripts](#weather-and-orientation-in-scripts) |
@@ -341,7 +342,7 @@ them.
 
 A rear section of an articulated bus is laid out by its own file and carries the dirt of the
 front section. To look at the dirt without driving for an hour, start the game with
-`OMSI_ROAD_DIRT=spray,film,dust,wet[,slush,mud]` (each 0..1, see
+`OMSI_ROAD_DIRT=spray,film,dust,wet[,slush,mud,snow]` (each 0..1, see
 [Debug flags](DEBUG_FLAGS.md)).
 
 ## Damage

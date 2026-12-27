@@ -61,6 +61,8 @@ fn body(
         wet: dirt.wet,
         slush: dirt.slush,
         mud: dirt.mud,
+        snow: dirt.snow,
+        snow_ahead: 1.0,
         ..Default::default()
     }
 }
@@ -86,7 +88,7 @@ fn wiper_fields(v: &VehicleInstance, body: &mut VehicleDirt) {
     body.wiper_count = n as u32;
 }
 
-/// `OMSI_ROAD_DIRT=spray,film,dust,wet[,slush,mud]`: the dirt every vehicle carries, for
+/// `OMSI_ROAD_DIRT=spray,film,dust,wet[,slush,mud,snow]`: the dirt every vehicle carries, for
 /// pictures of it without the hour of driving it takes.
 fn forced() -> Option<RoadDirt> {
     let v = omsi_cfg::flags::OMSI_ROAD_DIRT.var()?;
@@ -102,28 +104,37 @@ fn forced() -> Option<RoadDirt> {
         wet: at(3),
         slush: at(4),
         mud: at(5),
+        snow: at(6),
     })
 }
 
-/// The bodies of `v` and its rear sections, with its dirt.
-fn bodies(v: &VehicleInstance) -> impl Iterator<Item = VehicleDirt> + '_ {
+/// The bodies of `v` and its rear sections, with its snow and, with the setting `on`, its dirt.
+fn bodies(v: &VehicleInstance, on: bool) -> impl Iterator<Item = VehicleDirt> + '_ {
     let d = forced().unwrap_or(v.road_dirt);
     // (a body whose file says `[procedural_dirt_off]` keeps its own dirt instead)
-    let mut front = body(&v.ty.def, v.position, v.body_rotation(), &d);
+    let of = move |def: &omsi_vehicle::Vehicle| {
+        if on && !def.procedural_dirt_off {
+            d
+        } else {
+            RoadDirt {
+                snow: d.snow,
+                ..Default::default()
+            }
+        }
+    };
+    let def = &v.ty.def;
+    let mut front = body(def, v.position, v.body_rotation(), &of(def));
     wiper_fields(v, &mut front);
-    std::iter::once(front)
-        .filter(|_| !v.ty.def.procedural_dirt_off)
-        .chain(
-            v.trailers
-                .iter()
-                .filter(|t| !t.ty.def.procedural_dirt_off)
-                .map(move |t| body(&t.ty.def, t.position, t.body_rotation(), &d)),
-        )
+    std::iter::once(front).chain(v.trailers.iter().map(move |t| {
+        let def = &t.ty.def;
+        body(def, t.position, t.body_rotation(), &of(def))
+    }))
 }
 
-/// One frame: the dirt of the `vehicles` nearest `eye` with any on them, or none (`on`: the
-/// setting). Every picture draws it, Vanilla and Vanilla+ as well as Enhanced; with the
-/// setting off the vehicles keep their own dirt overlays
+/// One frame: the dirt of the `vehicles` nearest `eye` with any on them, or only the snow
+/// clinging to them (`on`: the setting; the key 0 is the player's, whose windscreen wears its
+/// snow on its wiper films). Every picture draws it, Vanilla and Vanilla+ as well as Enhanced;
+/// with the setting off the vehicles keep their own dirt overlays
 /// (`omsi_sim::vehicle::road_dirt::set_procedural_dirt`).
 /// The picture holds `DIRT_VEHICLES` bodies (`DIRT_VEHICLES_CLASSIC` in Vanilla and
 /// Vanilla+, `Renderer::vehicle_dirt_room`); the vehicles are given them whole, nearest
@@ -131,27 +142,28 @@ fn bodies(v: &VehicleInstance) -> impl Iterator<Item = VehicleDirt> + '_ {
 /// that did not keeps its own dirt overlays, a clean one has nothing to lay on.
 pub fn frame(r: &Renderer, on: bool, eye: DVec3, vehicles: &[(u64, &VehicleInstance)]) {
     omsi_sim::vehicle::road_dirt::set_procedural_dirt(on);
-    if !on {
-        for (_, v) in vehicles {
-            v.road_dirt_drawn.store(false, Ordering::Relaxed);
-        }
-        r.set_vehicle_dirt(&[]);
-        return;
-    }
     let forced = forced().is_some();
-    let mut dirty: Vec<(f64, &VehicleInstance)> = Vec::new();
-    for (_, v) in vehicles {
-        if v.road_dirt.clean() && !forced {
-            v.road_dirt_drawn.store(true, Ordering::Relaxed);
+    let mut dirty: Vec<(f64, u64, &VehicleInstance)> = Vec::new();
+    for &(key, v) in vehicles {
+        if !forced && (v.road_dirt.clean() || !on && v.road_dirt.snow <= 0.0) {
+            v.road_dirt_drawn.store(on, Ordering::Relaxed);
         } else {
-            dirty.push((v.position.distance_squared(eye), v));
+            dirty.push((v.position.distance_squared(eye), key, v));
         }
     }
     dirty.sort_by(|a, b| a.0.total_cmp(&b.0));
     let list = allot(
-        dirty.into_iter().map(|(_, v)| v),
+        dirty.into_iter().map(|(_, key, v)| (key, v)),
         r.vehicle_dirt_room(),
-        |v| bodies(v).filter(VehicleDirt::any).collect(),
+        |key, v| {
+            let mut b: Vec<_> = bodies(v, on).filter(VehicleDirt::any).collect();
+            // shortcut: without the setting no wiper field is kept, so no windscreen takes
+            // snow; track the sweeps by the snow too when that is missed
+            if key == 0 || !on {
+                b.iter_mut().for_each(|b| b.snow_ahead = 0.0);
+            }
+            b
+        },
     );
     r.set_vehicle_dirt(&list);
 }
@@ -159,13 +171,13 @@ pub fn frame(r: &Renderer, on: bool, eye: DVec3, vehicles: &[(u64, &VehicleInsta
 /// The bodies of `vehicles` (nearest first) that fit in `room`, whole vehicles only, each
 /// told whether it got its place.
 fn allot<'a>(
-    vehicles: impl Iterator<Item = &'a VehicleInstance>,
+    vehicles: impl Iterator<Item = (u64, &'a VehicleInstance)>,
     room: usize,
-    bodies_of: impl Fn(&VehicleInstance) -> Vec<VehicleDirt>,
+    bodies_of: impl Fn(u64, &VehicleInstance) -> Vec<VehicleDirt>,
 ) -> Vec<VehicleDirt> {
     let mut list: Vec<VehicleDirt> = Vec::new();
-    for v in vehicles {
-        let b = bodies_of(v);
+    for (key, v) in vehicles {
+        let b = bodies_of(key, v);
         let fits = list.len() + b.len() <= room;
         if fits {
             list.extend(b);
