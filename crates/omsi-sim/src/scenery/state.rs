@@ -549,6 +549,8 @@ impl SceneryState {
                 Vec::new()
             };
             let fired = std::mem::take(&mut o.inst.host.fired_triggers);
+            o.inst.host.fired_trigger_vars.clear();
+            o.inst.host.fired_file_triggers.clear();
             let var_span = if o.needs_vars {
                 copy_span(&mut out.vars, &o.inst.state.vars)
             } else {

@@ -137,15 +137,19 @@ impl ScheduleSim {
             };
             (e.number.clone(), plate)
         });
-        let scheme = if ty.paint_schemes.is_empty() {
-            None
-        } else if let Some(e) = &entry {
+        let drawn = ty.traffic_schemes();
+        let scheme = if let Some(e) = &entry {
             ty.paint_schemes
                 .iter()
                 .position(|s| s.name.trim_end() == e.paint.trim_end())
-                .or_else(|| (ty.def.default_paint.trim() == "<nouse>").then_some(0))
+                .or_else(|| {
+                    let first = drawn.first().copied();
+                    first.filter(|_| ty.def.default_paint.trim() == "<nouse>")
+                })
         } else {
-            Some(((h >> 42) % ty.paint_schemes.len() as u64) as usize)
+            drawn
+                .get(((h >> 42) % drawn.len().max(1) as u64) as usize)
+                .copied()
         };
         Some(Choice {
             ty,
@@ -284,19 +288,14 @@ impl ScheduleSim {
 /// of the map's own depots where its vehicle folder has it (the group is the map author's
 /// shortcut for a fleet the `[aigroup_depot]` groups name with a depot), else the folder's
 /// first `.hof` - what Omsi.exe uses for such a bus, whose selected-hof index stays 0
-/// ("the hofs are loaded in the order the folder lists them", [`omsi_vehicle::hof::depot_files`]).
+/// ("the hofs are loaded in the order the folder lists them", [`omsi_vehicle::hof::first_depot`]).
 ///
 /// A timetable bus is spawned with this depot file: with none it got no `SetLineTo`, no
 /// `AI_target_index` and no `ai_scheduled_settarget` trigger, and a mod bus that switches
 /// its destination picture on in that trigger (the HK roller blinds, the LED matrices)
 /// drove with a blank display instead of its destination.
 pub fn pool_depot(dir: &Path, map_depots: &[&str]) -> Option<omsi_vehicle::Hof> {
-    omsi_vehicle::hof::depot_like(dir, map_depots).or_else(|| {
-        let files = omsi_vehicle::hof::depot_files(dir);
-        // (the first file that loads: one unreadable depot must not leave the bus without
-        // the displays and the stops of the rest)
-        files.iter().find_map(|p| omsi_vehicle::Hof::load(p).ok())
-    })
+    omsi_vehicle::hof::depot_like(dir, map_depots).or_else(|| omsi_vehicle::hof::first_depot(dir))
 }
 
 /// The depot file an `[aigroup_depot]` names for a vehicle: a file of that name next to the
