@@ -37,6 +37,79 @@ struct MeshUv {
     used: u64,
 }
 
+#[derive(Default)]
+struct MeshSlot {
+    uv: Option<MeshUv>,
+    /// True while this `MeshId` is present in `MeshUvTable::active`.
+    tracked: bool,
+}
+
+/// Dense `MeshId`-indexed UV table that tracks each live/pending mesh at most once in `active`
+/// even across generation replacements or budget-deferred retries.
+struct MeshUvTable {
+    slots: Vec<MeshSlot>,
+    active: Vec<MeshId>,
+}
+
+impl MeshUvTable {
+    fn new() -> Self {
+        Self {
+            slots: Vec::new(),
+            active: Vec::new(),
+        }
+    }
+
+    fn take_stale(
+        &mut self,
+        id: MeshId,
+        generation: u64,
+        frame: u64,
+    ) -> Result<Option<u64>, MeshUv> {
+        let Some(slot) = self.slots.get_mut(id) else {
+            return Ok(None);
+        };
+        let Some(e) = slot.uv.as_mut() else {
+            return Ok(None);
+        };
+        if e.generation == generation {
+            e.used = frame;
+            return Ok(Some(e.at));
+        }
+        Err(slot.uv.take().expect("there"))
+    }
+
+    fn insert(&mut self, id: MeshId, uv: MeshUv) {
+        if id >= self.slots.len() {
+            self.slots.resize_with(id + 1, MeshSlot::default);
+        }
+        if !self.slots[id].tracked {
+            self.slots[id].tracked = true;
+            self.active.push(id);
+        }
+        self.slots[id].uv = Some(uv);
+    }
+
+    fn retain(&mut self, frame: u64, mut on_evict: impl FnMut(MeshUv)) {
+        let mut i = 0;
+        while i < self.active.len() {
+            let id = self.active[i];
+            match self.slots[id].uv.as_ref() {
+                Some(e) if frame.saturating_sub(e.used) < 1200 => i += 1,
+                Some(_) => {
+                    let e = self.slots[id].uv.take().expect("there");
+                    on_evict(e);
+                    self.slots[id].tracked = false;
+                    self.active.swap_remove(i);
+                }
+                None => {
+                    self.slots[id].tracked = false;
+                    self.active.swap_remove(i);
+                }
+            }
+        }
+    }
+}
+
 /// One mesh's copy this frame.
 struct UvJob {
     vb: wgpu::Buffer,
@@ -129,6 +202,15 @@ impl TileSlots {
             }
             out.push(slot);
         }
+        // Only clear `tex_avg.tile` for previous owners that do not currently hold an active
+        // atlas tile (e.g. if A and B were evicted, A reacquired B's slot, and C later reuses
+        // A's old slot, A's `tex_avg.tile` already points to its new slot and must stay intact).
+        reassigned.retain(|&owner| {
+            !self
+                .slots
+                .get(owner)
+                .is_some_and(|&(cur, _)| cur < PENDING_SLOT)
+        });
         (out, reassigned)
     }
 
@@ -175,8 +257,7 @@ pub(super) struct TexStore {
     uv_top: u64,
     uv_free: Vec<(u64, u64)>,
     /// Dense table indexed by `MeshId` so `gather` looks up mesh UVs in O(1) without hashing.
-    meshes: Vec<Option<MeshUv>>,
-    active_meshes: Vec<MeshId>,
+    meshes: MeshUvTable,
     tile_slots: TileSlots,
     jobs: Vec<UvJob>,
     /// Uniforms read with dynamic offsets: the copies' jobs and the texture means' tiles.
@@ -302,8 +383,7 @@ impl TexStore {
             uv_cap,
             uv_top: 0,
             uv_free: Vec::new(),
-            meshes: Vec::new(),
-            active_meshes: Vec::new(),
+            meshes: MeshUvTable::new(),
             tile_slots: TileSlots::new(),
             jobs: Vec::new(),
             job_buf: uniforms("rt texture coordinates jobs", UV_BUDGET),
@@ -340,15 +420,10 @@ impl TexStore {
         m: &GpuMesh,
         frame: u64,
     ) -> Option<u32> {
-        if let Some(slot) = self.meshes.get_mut(id) {
-            if let Some(e) = slot.as_mut() {
-                if e.generation == m.generation {
-                    e.used = frame;
-                    return Some(e.at as u32);
-                }
-                let old = slot.take().expect("there");
-                page_give(&mut self.uv_free, &mut self.uv_top, old.at, old.tris);
-            }
+        match self.meshes.take_stale(id, m.generation, frame) {
+            Ok(Some(at)) => return Some(at as u32),
+            Ok(None) => {}
+            Err(old) => page_give(&mut self.uv_free, &mut self.uv_top, old.at, old.tris),
         }
         let tris = m.index_bytes / 12;
         let limits = device.limits();
@@ -379,18 +454,15 @@ impl TexStore {
             page_give(&mut self.uv_free, &mut self.uv_top, at, tris);
             return None;
         }
-        if id >= self.meshes.len() {
-            self.meshes.resize_with(id + 1, || None);
-        }
-        if self.meshes[id].is_none() {
-            self.active_meshes.push(id);
-        }
-        self.meshes[id] = Some(MeshUv {
-            generation: m.generation,
-            at,
-            tris,
-            used: frame,
-        });
+        self.meshes.insert(
+            id,
+            MeshUv {
+                generation: m.generation,
+                at,
+                tris,
+                used: frame,
+            },
+        );
         self.jobs.push(UvJob {
             vb: m.vertex_buf.clone(),
             ib: m.index_buf.clone(),
@@ -424,21 +496,9 @@ impl TexStore {
     /// returning the texture IDs whose `tex_gen` should be reset (evicted tiles plus any
     /// previously unassigned full-atlas fallback textures now that slots are free).
     pub(super) fn retain(&mut self, frame: u64) -> Vec<usize> {
-        let mut i = 0;
-        while i < self.active_meshes.len() {
-            let id = self.active_meshes[i];
-            match self.meshes[id].as_ref() {
-                Some(e) if frame.saturating_sub(e.used) < 1200 => i += 1,
-                Some(_) => {
-                    let e = self.meshes[id].take().expect("there");
-                    page_give(&mut self.uv_free, &mut self.uv_top, e.at, e.tris);
-                    self.active_meshes.swap_remove(i);
-                }
-                None => {
-                    self.active_meshes.swap_remove(i);
-                }
-            }
-        }
+        self.meshes.retain(frame, |e| {
+            page_give(&mut self.uv_free, &mut self.uv_top, e.at, e.tris);
+        });
         self.tile_slots.retain(frame)
     }
 
@@ -711,5 +771,73 @@ mod tests {
         let (assigned, reassigned) = slots.alloc(&w, 1700, 2);
         assert_eq!(assigned, vec![Some(0)]);
         assert_eq!(reassigned, vec![0]);
+    }
+
+    #[test]
+    fn reassigned_tile_clear_skips_prev_owner_holding_active_slot() {
+        let mut slots = TileSlots::new();
+        let (a, b, c, d) = (10, 20, 30, 40);
+        // Allocate A -> slot 0 and B -> slot 1, then evict both so free list is [(0, A), (1, B)].
+        let (assigned, reassigned) = slots.alloc(&[a, b], 10, 4);
+        assert_eq!(assigned, vec![Some(0), Some(1)]);
+        assert!(reassigned.is_empty());
+        let mut evicted = slots.retain(1220);
+        evicted.sort_unstable();
+        assert_eq!(evicted, vec![a, b]);
+
+        // Batch 1: A reacquires B's former slot (slot 1); B has no active tile so B is cleared.
+        let (assigned, reassigned) = slots.alloc(&[a], 1221, 4);
+        assert_eq!(assigned, vec![Some(1)]);
+        assert_eq!(reassigned, vec![b]);
+
+        // Batch 2: C reuses A's former slot (slot 0); A already owns active slot 1, so A must
+        // NOT appear in `reassigned` (otherwise rt.rs would wipe A's active `tex_avg.tile`).
+        let (assigned, reassigned) = slots.alloc(&[c], 1222, 4);
+        assert_eq!(assigned, vec![Some(0)]);
+        assert!(reassigned.is_empty());
+
+        // Same-batch order check: evict C first, then A so `(1, A)` is on top of `free`; then
+        // allocate `[D, A]` in one batch so D pops A's old slot before A acquires C's old slot.
+        // A ends the batch holding an active slot and must still be omitted from `reassigned`.
+        slots.touch(a, 1500);
+        assert_eq!(slots.retain(2450), vec![c]);
+        assert_eq!(slots.retain(2700), vec![a]);
+        let (assigned, reassigned) = slots.alloc(&[d, a], 2701, 4);
+        assert_eq!(assigned, vec![Some(1), Some(0)]);
+        assert_eq!(reassigned, vec![c]);
+    }
+
+    #[test]
+    fn mesh_uv_table_deduplicates_active_across_generation_replacements() {
+        let mut table = MeshUvTable::new();
+        let uv = |generation, at, used| MeshUv {
+            generation,
+            at,
+            tris: 12,
+            used,
+        };
+        table.insert(5, uv(1, 0, 10));
+        assert_eq!(table.active, vec![5]);
+        assert_eq!(table.take_stale(5, 1, 20).ok(), Some(Some(0)));
+
+        // Replacing generation in-place keeps `active` free of duplicate IDs.
+        assert!(table.take_stale(5, 2, 30).is_err());
+        table.insert(5, uv(2, 12, 30));
+        assert_eq!(table.active, vec![5]);
+
+        // Even if a replacement is deferred (take_stale without immediate insert), a later
+        // insert still must not duplicate the `active` entry.
+        assert!(table.take_stale(5, 3, 40).is_err());
+        assert_eq!(table.active, vec![5]);
+        table.insert(5, uv(3, 24, 40));
+        assert_eq!(table.active, vec![5]);
+
+        // Eviction removes the single entry and clears tracking so future inserts work cleanly.
+        let mut evicted = Vec::new();
+        table.retain(1300, |e| evicted.push(e.generation));
+        assert_eq!(evicted, vec![3]);
+        assert!(table.active.is_empty());
+        table.insert(5, uv(4, 36, 1301));
+        assert_eq!(table.active, vec![5]);
     }
 }
