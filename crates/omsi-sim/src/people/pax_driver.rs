@@ -341,6 +341,7 @@ impl PeopleSim {
                 }
             }
             self.paid = Some((paid, value));
+            self.card_sale = by_card;
             let pp = self.pax_mut(i).unwrap();
             pp.paid = paid;
             // paid: after the ticket (5) - or, with a fare that keeps no ticket, at once
@@ -349,7 +350,12 @@ impl PeopleSim {
             pp.reach = false;
             pp.talking = false;
             pp.look_driver = false;
-            pp.timer = if keeps_ticket { 10.0 } else { 0.0 };
+            pp.timer = match (keeps_ticket, by_card) {
+                (true, _) => 10.0,
+                // (long enough to see the card)
+                (false, true) => 1.5,
+                (false, false) => 0.0,
+            };
         } else if p.sub == 5 && tk_ok {
             // the ticket: the hand to where it comes out
             let pp = self.pax_mut(i).unwrap();
@@ -395,7 +401,7 @@ impl PeopleSim {
                 self.change_due = Some(owed);
             } else {
                 pp.sub = 8;
-                self.change_due = Some(0.0);
+                self.change_due = (!self.card_sale).then_some(0.0);
                 if !auto {
                     self.ticket_points += 2;
                 }
@@ -428,6 +434,7 @@ impl PeopleSim {
             if let Some(m) = self.money.as_mut() {
                 m.clear(true);
             }
+            self.take_card_along();
             self.change_due = None;
             self.request = None;
             self.desk_busy = None;

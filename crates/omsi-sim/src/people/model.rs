@@ -516,6 +516,8 @@ pub struct PeopleSim {
     pub exact_fare: bool,
     /// What the fares are paid with (#3466); None: as the ticket pack says.
     pub payment: Option<crate::people::card_payment::Payment>,
+    /// The fare being sold is paid by card: no change to think about.
+    pub(super) card_sale: bool,
     /// Percentage of eligible alighters allowed to continue as the same person.
     /// Defaults OFF; multiplayer owner transfer is not enabled yet.
     pub transfer_percent: f32,

@@ -9,7 +9,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 ### New and improved
 
 - **Fares by card**: passengers can pay with a card, which lies on the cash desk and is clicked like the
-  coins. *Payment* in the launcher's passenger settings chooses cash, card or both; a ticket pack can
+  coins; they take it along when they go. *Payment* in the launcher's passenger settings chooses cash, card or both; a ticket pack can
   say it itself with `[payment]`.
 - **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,
   punctuality, accidents and driving score on your stream, with alerts for crashes, hard braking and
