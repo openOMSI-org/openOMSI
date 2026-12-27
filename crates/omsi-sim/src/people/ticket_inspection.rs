@@ -254,6 +254,7 @@ mod tests {
             ],
             previous_terminus: None,
             previous_end: None,
+            next_trip: None,
         }
     }
 

@@ -68,6 +68,58 @@ fn plugin_ws_rows(app: &App) -> Vec<(String, String)> {
     ]
 }
 
+fn vr_navigator_rows(
+    app: &App,
+    pct: &dyn Fn(f32) -> String,
+    cm: &dyn Fn(f32) -> String,
+) -> Vec<(String, String)> {
+    let desc = "Navigator position (this bus)";
+    let mut rows = vec![
+        switch_row(app, "navigator", "Navigator", desc).unwrap(),
+        button(
+            "Move and rotate with the mouse...",
+            "Open",
+            desc,
+            "vr_nav_edit",
+        ),
+    ];
+    for (id, label) in [
+        ("x", "Position right / left"),
+        ("y", "Position forward / back"),
+        ("z", "Position up / down"),
+        ("width", "Display width"),
+    ] {
+        rows.extend(slider_row(app, &format!("vr_nav_{id}"), label, desc, cm));
+    }
+    for (id, label) in [
+        ("yaw", "Display rotation"),
+        ("tilt", "Display tilt"),
+        ("roll", "Display roll"),
+    ] {
+        rows.extend(slider_row(
+            app,
+            &format!("vr_nav_{id}"),
+            label,
+            desc,
+            &|v| format!("{v:.0}°"),
+        ));
+    }
+    rows.extend(slider_row(
+        app,
+        "vr_nav_opacity",
+        "Interface opacity",
+        desc,
+        pct,
+    ));
+    rows.push(button(
+        "Reset navigator position",
+        "Reset",
+        desc,
+        "vr_nav_reset",
+    ));
+    rows
+}
+
 pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let s = &app.settings;
     let file = settings_file();
@@ -105,7 +157,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "full_tank", "Start with a full tank", "Each new bus starts with its tank full (many maps have no petrol station); a saved situation keeps its own"),
         switch_row(app, "pax_stand_near_stop", "Passengers get up near their stop", "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way"),
         switch_row(app, "pax_bad_driving", "Passengers react to bad driving", "They complain about rough driving and may get off at the next stop"),
-        switch_row(app, "pax_need_sign", "Passengers board by the destination sign only", "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"), switch_row(app, "pax_make_way", "Riders in the aisle make way", "People standing in the bus step aside for those getting off, where there is room, and go back to their place"),
+        switch_row(app, "pax_need_sign", "Passengers board by the destination sign only", "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"), switch_row(app, "pax_make_way", "Riders in the aisle make way", "People standing in the bus step aside for those getting off, where there is room, and go back to their place"), switch_row(app, "pax_ride_back", "Some passengers ride back from the last stop", "A few of those who get in at the last stops of a trip stay in the bus at the end and ride back on your next trip, if it leaves within 15 minutes. Off, everybody gets off at the last stop"),
         switch_row(app, "pax_stop_numbers_exact", "Read the map's passenger numbers exactly", "Passengers: a stop the map gives 0.7 to keeps 0.7 people instead of being rounded up to 1 before the density multiplies, so a quiet hour (density under 1) can leave a stop empty; off: OMSI 2's own rounding"),
         switch_row(app, "passenger_connections", "Passenger connections between lines", "Some passengers change to another line instead of ending their trip. Single player only"),
         slider_row(app, "passenger_transfer_percent", "Connection chance", "How many of the passengers who could change to another line do so. Normally 20%", &|v|format!("{v:.0}%")).filter(|_|s.passenger_connections),
@@ -234,7 +286,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "body_in_cab", "Driver's body in the cab view", "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head"),
         switch_row(app, "driver_like_omsi", "Driver sits as in OMSI 2", "The driver sits back on the seat with his hands off the wheel, as in OMSI 2, instead of leaning forward to hold it"),
         switch_row(app, "driver", "Driver at the wheel (outside views)", "Shows the driver in the outside views and in the mirrors"),
-        character_row(app),
+        Some(character_row(app)),
     ]
         .into_iter()
         .chain(head_tracking_rows(app, &pct))
@@ -360,6 +412,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "player_collisions", "Collisions with other players", "Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear."),
         switch_row(app, "share_my_bus", "Share my bus with other players", "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent"),
         Some(button("Remote cockpit", "Open", &app.remote_description(), "remote_panel")),
+        Some(button("Stream overlay", "Open", crate::game_panels::overlay_panel::DESCRIPTION, "overlay_panel")).filter(|_| !cfg!(any(target_os = "android", target_os = "ios"))),
         Some(opens("Reset all settings...", "Everything but the language, the key bindings and the game folder goes back to how it came", "reset")),
     ]
         .into_iter()
@@ -376,51 +429,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         ("Plugins", plugin_ws_rows(app)),
     ];
     if app.vr_active() && app.player.is_some() {
-        let desc = "Navigator position (this bus)";
-        let mut rows = vec![
-            switch_row(app, "navigator", "Navigator", desc).unwrap(),
-            button(
-                "Move and rotate with the mouse...",
-                "Open",
-                desc,
-                "vr_nav_edit",
-            ),
-        ];
-        for (id, label) in [
-            ("x", "Position right / left"),
-            ("y", "Position forward / back"),
-            ("z", "Position up / down"),
-            ("width", "Display width"),
-        ] {
-            rows.extend(slider_row(app, &format!("vr_nav_{id}"), label, desc, &cm));
-        }
-        for (id, label) in [
-            ("yaw", "Display rotation"),
-            ("tilt", "Display tilt"),
-            ("roll", "Display roll"),
-        ] {
-            rows.extend(slider_row(
-                app,
-                &format!("vr_nav_{id}"),
-                label,
-                desc,
-                &|v| format!("{v:.0}°"),
-            ));
-        }
-        rows.extend(slider_row(
-            app,
-            "vr_nav_opacity",
-            "Interface opacity",
-            desc,
-            &pct,
-        ));
-        rows.push(button(
-            "Reset navigator position",
-            "Reset",
-            desc,
-            "vr_nav_reset",
-        ));
-        pages.push(("VR", rows));
+        pages.push(("VR", vr_navigator_rows(app, &pct, &cm)));
     }
     for (title, rows) in &mut pages {
         *rows = section_option_rows(title, std::mem::take(rows));

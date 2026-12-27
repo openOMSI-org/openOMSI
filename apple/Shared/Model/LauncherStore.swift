@@ -246,6 +246,7 @@ final class LauncherStore {
         var bases = [snapshot.config.root]
         if let c = snapshot.content_dir { bases.append(c) }
         if let c = snapshot.mods?.content_dir { bases.append(c) }
+        if !snapshot.data_dir.isEmpty { bases.append(snapshot.data_dir + "/builtin") }
         var found: URL?
         for b in bases where !b.isEmpty {
             for name in ["picture.jpg", "Picture.jpg", "picture.JPG"] {

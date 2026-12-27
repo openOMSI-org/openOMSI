@@ -44,6 +44,8 @@ fn the_games_options_survive_a_save() {
         ("discord_status", json!(false)),
         ("remote_cockpit", json!(true)),
         ("remote_cockpit_port", json!(9000)),
+        ("stream_overlay", json!(true)),
+        ("stream_overlay_port", json!(9100)),
         ("voice_enabled", json!(true)),
         ("share_my_bus", json!(false)),
         ("voice_mode", json!("open")),
