@@ -49,10 +49,10 @@ impl PeopleSim {
         let back = trip.next_trip.clone()?;
         // (the duty counts a stop served 35 m on)
         let from = next.saturating_sub(1);
-        let here = (from..trip.stops.len()).find(|k| {
-            let (sid, name, calls) = &trip.stops[*k];
-            *calls && (*sid == id || stop.is_named(name))
-        })?;
+        let calls = || (from..trip.stops.len()).filter(|k| trip.stops[*k].2);
+        // (by its number first: the stop before may have the same name)
+        let here = (calls().find(|k| trip.stops[*k].0 == id))
+            .or_else(|| calls().find(|k| stop.is_named(&trip.stops[*k].1)))?;
         let left: Vec<_> = trip.stops[here + 1..].iter().filter(|s| s.2).collect();
         if !(1..=STOPS_BEFORE_LAST).contains(&left.len()) {
             return None;

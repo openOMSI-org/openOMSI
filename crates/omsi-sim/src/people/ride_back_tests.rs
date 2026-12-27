@@ -78,6 +78,10 @@ fn some_who_get_in_near_the_end_go_to_a_stop_of_the_way_back() {
     Arc::make_mut(&mut h.duty.as_mut().unwrap().0).next_trip = None;
     assert_eq!(riding_back(&mut h).0, 0, "no trip back");
 
+    let (mut h, _) = waiting("ride-back-same-name", "School", 1);
+    Arc::make_mut(&mut h.duty.as_mut().unwrap().0).stops[0].1 = "School".into();
+    assert!(riding_back(&mut h).0 > 0, "two stops of one name in a row");
+
     let (mut h, _) = waiting("ride-back-early", "Market", 0);
     assert_eq!(riding_back(&mut h).0, 0, "too far from the end");
     let (mut h, _) = waiting("ride-back-end", "Harbour", 4);
