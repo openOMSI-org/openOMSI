@@ -8,10 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
-- **Choose a duty in the game as in the launcher**: the pause menu's *Line and tour* now shows the
-  lines, the tours of the line chosen and the stops of its trip side by side, with the route on a
-  small map above the stops. Another line is one click away, and the arrows step through the trips
-  with the map following. Small windows and phones keep the former lists.
+- **Give a line its own buses** (Settings → AI Lists → Lines): choose *Its own buses* and pick buses
+  of the depot by fleet number. The AI drivers of the line take them in that order, each with its own
+  plate and paint.
 - **A till that can run out of change** (off by default): the driver starts with a stock of coins and
   small notes, payments go in and change comes out. Bus mods can show it: `Till_Total`, `Till_Piece_<k>`.
 - **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,

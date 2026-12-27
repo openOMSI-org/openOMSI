@@ -142,16 +142,61 @@ impl GroupJson {
     }
 }
 
-/// What a line's buses are limited to: `only` the types, or `prefer` them with a
-/// probability (the other tours drawing from the whole depot).
+/// What a line's buses are limited to: `only` the types, `prefer` them with a probability
+/// (the other tours drawing from the whole depot), or the line's `own` buses by their fleet
+/// numbers.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct RuleJson {
     pub line: String,
-    /// `only` or `prefer`
+    /// `only`, `prefer` or `own`
     pub mode: String,
     #[serde(default = "one")]
     pub factor: f32,
     pub types: Vec<String>,
+    /// `own`: the fleet numbers of the line's buses, in the order its tours take them.
+    #[serde(default)]
+    pub numbers: Vec<String>,
+}
+
+/// The tour written for a bus of the line that no tour is left for, so that the list reads
+/// back whole.
+const NO_TOUR: &str = "-";
+
+/// The line's `own` buses on its tours: (fleet number, tour), and the types they are of. A
+/// tour takes the next bus that its depot has; tours beyond the buses get others of the
+/// types. Fleet numbers are a depot's own, so two depots may both have the number.
+fn own_buses(
+    numbers: &[String],
+    tours: &[omsi_timetable::Tour],
+    groups: &[GroupJson],
+) -> (Vec<(String, String)>, Vec<String>) {
+    let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
+    let has = |group: &GroupJson, number: &str| {
+        let of_type = |t: &&TypGroupJson| t.entries.iter().any(|e| same(&e.number, number));
+        group.typgroups.iter().find(of_type).map(|t| t.file.clone())
+    };
+    let mut left: Vec<&String> = numbers.iter().filter(|n| !n.trim().is_empty()).collect();
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    let mut types: Vec<String> = Vec::new();
+    for tour in tours {
+        // (a tour can be listed once for each kind of day: it is the same bus)
+        if pairs.iter().any(|(_, t)| same(t, &tour.number)) {
+            continue;
+        }
+        let depot = |g: &&GroupJson| g.depot && same(&g.name, &tour.ai_group);
+        let Some(group) = groups.iter().find(depot) else {
+            continue;
+        };
+        let next = (0..left.len()).find_map(|i| Some((i, has(group, left[i])?)));
+        if let Some((i, file)) = next {
+            pairs.push((left.remove(i).clone(), tour.number.clone()));
+            if !types.contains(&file) {
+                types.push(file);
+            }
+        }
+    }
+    pairs.extend(left.into_iter().map(|n| (n.clone(), NO_TOUR.to_string())));
+    (pairs, types)
 }
 
 fn one() -> f32 {
@@ -400,7 +445,10 @@ pub fn hofs(file: &str) -> Result<Vec<String>> {
 }
 
 fn rule_of(c: &CarUse) -> Option<RuleJson> {
-    let (mode, factor, types) = if !c.only_types.is_empty() {
+    let numbers: Vec<String> = c.number_tour.iter().map(|(n, _)| n.clone()).collect();
+    let (mode, factor, types) = if !numbers.is_empty() {
+        ("own", 1.0, Vec::new())
+    } else if !c.only_types.is_empty() {
         ("only", 1.0, c.only_types.clone())
     } else {
         let (f, l) = c.types_prefered.clone()?;
@@ -411,6 +459,7 @@ fn rule_of(c: &CarUse) -> Option<RuleJson> {
         mode: mode.into(),
         factor,
         types,
+        numbers,
     })
 }
 
@@ -554,21 +603,45 @@ pub fn save(
         Ok(())
     };
     let mut made = 0;
+    let data = if rules.iter().any(|r| r.mode == "own") {
+        let off = omsi_map::chrono_deactivated_lines(&chrono);
+        omsi_timetable::TimetableData::load_with_chrono(&p.map_dir, &chrono, &off)
+    } else {
+        Default::default()
+    };
     let written = (|| -> Result<()> {
         if !text.is_empty() {
             stage(lists_file.clone(), text)?;
         }
         for r in rules.iter().filter(|r| {
             !r.line.trim().is_empty()
-                && !r.types.is_empty()
-                && (r.mode == "only" || r.mode == "prefer")
+                && match r.mode.as_str() {
+                    "only" | "prefer" => !r.types.is_empty(),
+                    "own" => !r.numbers.is_empty(),
+                    _ => false,
+                }
         }) {
-            let types: String = r
-                .types
+            let own = r.mode == "own";
+            let (pairs, own_types) = if own {
+                let line = data.lines.iter().find(|l| {
+                    let name = l.name.trim();
+                    name.eq_ignore_ascii_case(r.line.trim())
+                });
+                own_buses(&r.numbers, line.map_or(&[], |l| &l.tours), groups)
+            } else {
+                Default::default()
+            };
+            let types: String = if own { &own_types } else { &r.types }
                 .iter()
                 .map(|t| format!("{}\r\n", clean(t)))
                 .collect();
-            let body = if r.mode == "only" {
+            let body = if own {
+                let pairs: String = pairs
+                    .iter()
+                    .map(|(n, tour)| format!("{}\t{}\r\n", clean(n), clean(tour)))
+                    .collect();
+                format!("[number_tour]\r\n{pairs}[end]\r\n\r\n[onlytypes]\r\n{types}[end]\r\n")
+            } else if r.mode == "only" {
                 format!("[onlytypes]\r\n{types}[end]\r\n")
             } else {
                 format!(
@@ -652,6 +725,64 @@ mod tests {
         assert_eq!(
             GroupJson::from(&GroupJson::from(&g).to_group()),
             GroupJson::from(&g)
+        );
+    }
+
+    /// A line's own buses (#5013): each tour takes the next one its depot has, a tour listed
+    /// for two kinds of day only one, and a bus without a tour stays in the list.
+    #[test]
+    fn a_lines_own_buses_go_to_its_tours_in_order() {
+        let entry = |number: &str| EntryJson {
+            number: number.into(),
+            registration: String::new(),
+            paint: String::new(),
+            from: None,
+            to: None,
+        };
+        let depot = |name: &str, file: &str, numbers: &[&str]| GroupJson {
+            name: name.into(),
+            depot: true,
+            hof: None,
+            vehicles: Vec::new(),
+            typgroups: vec![TypGroupJson {
+                file: file.into(),
+                entries: numbers.iter().map(|n| entry(n)).collect(),
+                hof: None,
+            }],
+        };
+        let groups = [
+            depot("North", "a.bus", &["1", "2", "3"]),
+            depot("South", "b.bus", &["9"]),
+        ];
+        let tour = |number: &str, group: &str| omsi_timetable::Tour {
+            number: number.into(),
+            ai_group: group.into(),
+            extra: String::new(),
+            trips: Vec::new(),
+        };
+        let tours = [
+            tour("01", "north"),
+            tour("01", "north"),
+            tour("02", "South"),
+            tour("03", "North"),
+        ];
+        let numbers: Vec<String> = ["9", "2", "1", "3"].map(String::from).to_vec();
+        let (pairs, types) = own_buses(&numbers, &tours, &groups);
+        let pairs: Vec<(&str, &str)> = pairs.iter().map(|(n, t)| (&**n, &**t)).collect();
+        assert_eq!(
+            pairs,
+            [("2", "01"), ("9", "02"), ("1", "03"), ("3", NO_TOUR)]
+        );
+        assert_eq!(types, ["a.bus", "b.bus"]);
+
+        let text = "[line]\r\n5\r\n\r\n[number_tour]\r\n2\t01\r\n3\t-\r\n[end]\r\n";
+        let file = std::env::temp_dir().join(format!("openomsi-own-{}.ocu", std::process::id()));
+        std::fs::write(&file, text).unwrap();
+        let rule = rule_of(&CarUse::load(&file).unwrap()).unwrap();
+        let _ = std::fs::remove_file(&file);
+        assert_eq!(
+            (rule.mode.as_str(), rule.numbers),
+            ("own", vec!["2".to_string(), "3".to_string()])
         );
     }
 
