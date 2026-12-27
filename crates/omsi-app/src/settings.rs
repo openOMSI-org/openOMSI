@@ -1625,6 +1625,8 @@ mod full_tank_tests;
 #[cfg(test)]
 #[rustfmt::skip]
 mod road_snow_tests;
+#[cfg(test)]
+mod enhanced_sky_tests;
 
 #[path = "settings/bus_seats.rs"]
 #[rustfmt::skip]
