@@ -10580,3 +10580,39 @@ _version: 2
   en: "{passengers} passengers will remember it"
 "{players} online":
   en: "{players} online"
+"PBR maps":
+  en: "PBR maps"
+"Makes the textures of a map or a bus sharper and gives them shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.":
+  en: "Makes the textures of a map or a bus sharper and gives them shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game."
+"The AI models are missing (see docs/PBR.md): simpler maps are made, without sharper textures.":
+  en: "The AI models are missing (see docs/PBR.md): simpler maps are made, without sharper textures."
+"Largest texture":
+  en: "Largest texture"
+"Automatic: 4096 px for buses, roads and paths, 2048 px for the rest. A large map can take 5 GB and more.":
+  en: "Automatic: 4096 px for buses, roads and paths, 2048 px for the rest. A large map can take 5 GB and more."
+"Sharper textures":
+  en: "Sharper textures"
+"Fast":
+  en: "Fast"
+"Best":
+  en: "Best"
+"Best: cleaner stone and brick, but many times slower.":
+  en: "Best: cleaner stone and brick, but many times slower."
+"Make PBR maps":
+  en: "Make PBR maps"
+"Running":
+  en: "Running"
+"Failed":
+  en: "Failed"
+"Cancelled":
+  en: "Cancelled"
+"{done} of {total} textures":
+  en: "{done} of {total} textures"
+"What is done is kept: start again to go on.":
+  en: "What is done is kept: start again to go on."
+"Delete these PBR maps?":
+  en: "Delete these PBR maps?"
+"{name} ({size}) is deleted. The old textures are back at the next start of the game.":
+  en: "{name} ({size}) is deleted. The old textures are back at the next start of the game."
+"PBR maps are being made already":
+  en: "PBR maps are being made already"
