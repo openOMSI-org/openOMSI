@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# Set while the light copy of a bag is made, the one drawn from a few metres away.
+FAR = False
 
 COLOURS = {
     "main": (0.26, 0.28, 0.32),
@@ -56,6 +58,8 @@ def unit(a, other=(0.0, 0.0, 1.0)):
 
 def curve(keys, steps=8):
     """A smooth way through `keys` (Catmull-Rom)."""
+    if FAR:
+        steps = 2 if len(keys) < 5 else 1
     out = []
     for i in range(len(keys) - 1):
         p0, p1 = keys[max(i - 1, 0)], keys[i]
@@ -120,6 +124,8 @@ class Bag:
     def sweep(self, path, wide, thick, material, out=None, square=2.0, sides=10):
         """A strap (or a cord) along `path`, `wide` and `thick` its half sizes; `out`: the way
         its flat side faces, one for all or one a point."""
+        if FAR:
+            sides = 8 if sides > 12 else 4
         rows = []
         last = len(path) - 1
         for i, p in enumerate(path):
@@ -138,9 +144,11 @@ class Bag:
         rows = [[path[0]] * sides] + rows + [[path[-1]] * sides]
         self.grid(rows, material, True)
 
-    def write(self, file, materials):
+    def write(self, file, materials, far=None):
         things = [(file.stem, None, self.parts)]
         things += [(name, axle, wheel.parts) for name, axle, wheel in self.wheels]
+        if far:
+            things.append(("far", (0.0, 0.0, 0.0), far.parts))
         used = [m for m in materials if any(p[2] == m for t in things for p in t[2])]
         blob, views, accessors, meshes = b"", [], [], []
 
@@ -229,7 +237,8 @@ class Bag:
             + struct.pack("<I4s", len(blob), b"BIN\0")
             + blob
         )
-        print(file.name, sum(len(p[1]) for t in things for p in t[2]), "triangles")
+        count = [sum(len(p[1]) for p in t[2]) for t in things]
+        print(file.name, count, "triangles")
 
 
 def shade(points, tris, pos, nrm, idx):
@@ -275,6 +284,8 @@ class Body:
     def ring(self, z, less=0.0, count=48):
         a, b, mid = self.at(z)
         a, b = max(a - less, 1e-4), max(b - less, 1e-4)
+        if FAR:
+            count = 2  # (the outline is its 16 corners, not evenly spaced)
         dense = []
         for k in range(count * 8):
             t = 2 * math.pi * k / (count * 8)
@@ -282,6 +293,8 @@ class Body:
             x = math.copysign(abs(c) ** (2 / self.n), c) * a
             y = math.copysign(abs(s) ** (2 / self.n), s) * b
             dense.append((x, y))
+        if FAR:
+            return [(x, mid + y, z) for x, y in dense]
         # (evenly spaced along the outline)
         far = [0.0]
         for p, q in zip(dense, dense[1:] + dense[:1]):
@@ -297,8 +310,11 @@ class Body:
         return out
 
     def heights(self, steps):
+        n = 2 if FAR else 5
+        steps = max(steps // 3, 2) if FAR else steps
+
         def edge(tall):
-            return [tall * (1 - math.cos(math.pi / 2 * k / 5)) for k in range(6)] if tall else [0]
+            return [tall * (1 - math.cos(math.pi / 2 * k / n)) for k in range(n + 1)] if tall else [0]
 
         low = [self.low + h for h in edge(self.foot[1])]
         high = [self.high - h for h in reversed(edge(self.head[1]))]
@@ -391,6 +407,8 @@ class Body:
         rows[-1] = (rows[-1][0] + off, *rows[-1][1:])
         over = Body(rows, self.n, self.foot, self.head)
         zs = over.heights(24)
+        if FAR:
+            zs = sorted([*zs, over.low + reach * 0.99, over.high - reach * 0.99])
         for end in ([z for z in zs if z < over.low + reach], [z for z in zs if z > over.high - reach]):
             for sx in (-1, 1):
                 for sy in (-1, 1):
@@ -408,7 +426,10 @@ class Body:
         steps = [-1, -0.96, -0.87, -0.72, -0.4]
         if min(half) < 0.03:
             steps = [-1, -0.9, -0.6]
-        steps = steps + [0] + [-s for s in reversed(steps)]
+        if FAR:
+            steps = [-1, -0.8]
+        middle = [0] if not FAR or min(half) > 0.03 else []
+        steps = steps + middle + [-s for s in reversed(steps)]
         rows = []
         for q in steps:
             row = []
@@ -475,7 +496,7 @@ def printed(bag, body, side, middle, wide, colours):
         tops = sorted(y for line in word for _, y in line)
         # (cut into rows: each stretch of a row inside the letters is a four-sided piece)
         cuts = [tops[0]]
-        step = (tops[-1] - tops[0]) / 26
+        step = (tops[-1] - tops[0]) / (9 if FAR else 26)
         for y in tops:
             if y - cuts[-1] > step * 0.5:
                 cuts.append(y)
@@ -507,7 +528,8 @@ def printed(bag, body, side, middle, wide, colours):
 def ring(bag, at, r, thick, material, axis=(1.0, 0.0, 0.0)):
     u = unit(cross(axis, (0.0, 0.31, 0.95)))
     v = cross(axis, u)
-    turn = [2 * math.pi * k / 14 for k in range(15)]
+    n = 6 if FAR else 14
+    turn = [2 * math.pi * k / n for k in range(n + 1)]
     path = [add(add(at, u, r * math.cos(t)), v, r * math.sin(t)) for t in turn]
     bag.sweep(path, thick, thick, material, axis, sides=6)
 
@@ -639,7 +661,7 @@ def flap(bag, body, half, low, high, n, material="main"):
     """A flap from the back over the top and down the front (+x) to `low`, round-cornered."""
     ways = []
     top = body.high
-    steps = 26
+    steps, wide = (8, 4) if FAR else (26, 16)
     for k in range(steps + 1):
         t = k / steps
         if t < 0.25:
@@ -664,7 +686,7 @@ def flap(bag, body, half, low, high, n, material="main"):
     for k, way in enumerate(ways):
         t = max((k / steps - 0.5) / 0.5, 0)
         w = half * (1 - t**n * 0.45)
-        rows.append([way(w * (2 * j / 16 - 1)) for j in range(17)])
+        rows.append([way(w * (2 * j / wide - 1)) for j in range(wide + 1)])
     # (thick: its underside is the same sheet, a little further in)
     under = []
     for row in rows:
@@ -1013,4 +1035,7 @@ if __name__ == "__main__":
     here = ROOT / "assets" / "props"
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else here
     for name, make in BAGS.items():
-        make().write(folder / f"{name}.glb", list(COLOURS))
+        FAR = False
+        near = make()
+        FAR = True
+        near.write(folder / f"{name}.glb", list(COLOURS), make())

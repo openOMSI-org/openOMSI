@@ -24,9 +24,15 @@ use crate::people_umbrellas::{Umbrella, Umbrellas};
 pub use carried::{in_wheelchair, pose};
 use carried::{phone, things};
 
+/// The light copy of a piece is drawn from 6 m away at a field of view of 60 degrees: the
+/// piece's size on the screen there (`set_lod_range`) for each metre of its radius.
+const FAR_SIZE: f32 = 0.32;
+
 /// A piece of somebody's: the instances of its body and of its wheels, each with its axle.
 struct Drawn {
     body: usize,
+    /// The light copy of the body that takes its place a few metres away.
+    far: Option<usize>,
     /// A backpack's own straps, seen on the lap: worn, they are the figure's (`Kit::fits`).
     straps: Option<usize>,
     wheels: Vec<(Vec3, usize)>,
@@ -35,7 +41,11 @@ struct Drawn {
 impl Drawn {
     fn all(&self) -> impl Iterator<Item = usize> + '_ {
         let wheels = self.wheels.iter().map(|w| w.1);
-        std::iter::once(self.body).chain(self.straps).chain(wheels)
+        self.bodies().chain(self.straps).chain(wheels)
+    }
+
+    fn bodies(&self) -> impl Iterator<Item = usize> + '_ {
+        std::iter::once(self.body).chain(self.far)
     }
 }
 
@@ -43,6 +53,7 @@ impl Drawn {
 /// when it comes from a model file.
 struct Variant {
     mesh: MeshId,
+    far: Option<MeshId>,
     straps: Option<MeshId>,
     wheels: Vec<(Vec3, MeshId)>,
     sets: Option<Vec<Vec<MaterialId>>>,
@@ -129,9 +140,8 @@ impl Worn {
             let turned = wheels.map(move |(axle, i)| (*i, place * self.pose.rolled.wheel(*axle)));
             let straps = drawn.straps.filter(|_| self.own_straps == Some(true));
             let straps = straps.map(|i| (i, place));
-            std::iter::once((drawn.body, place))
-                .chain(straps)
-                .chain(turned)
+            let bodies = drawn.bodies().map(move |i| (i, place));
+            bodies.chain(straps).chain(turned)
         });
         let fitted = self.fitted.zip(self.pose.straps);
         let pieces = pieces.chain(fitted.map(|((_, i), at)| (i, at)));
@@ -268,6 +278,7 @@ impl Kit {
             if models.is_empty() {
                 models.push(Variant {
                     mesh: renderer.add_mesh(scene, &mesh::build(piece)),
+                    far: None,
                     straps: None,
                     wheels: Vec::new(),
                     sets: None,
@@ -292,12 +303,14 @@ impl Kit {
         }
         let Variant {
             mesh,
+            far,
             straps,
             wheels,
             sets,
             ..
         } = &variants[variant];
-        let (mesh, straps, wheels, own) = (*mesh, *straps, wheels.clone(), sets.clone());
+        let (mesh, far, straps) = (*mesh, *far, *straps);
+        let (wheels, own) = (wheels.clone(), sets.clone());
         self.materials(renderer, scene);
         let pick = |n: usize| (mix(id, piece as u64 + 11) % n as u64) as usize;
         let mats = own
@@ -318,9 +331,15 @@ impl Kit {
         };
         let drawn = Drawn {
             body: add(mesh),
+            far: far.map(&mut add),
             straps: straps.map(&mut add),
             wheels: wheels.into_iter().map(|(axle, m)| (axle, add(m))).collect(),
         };
+        if let Some(far) = drawn.far {
+            let size = radius * FAR_SIZE;
+            renderer.set_lod_range(scene, drawn.body, size, f32::MAX);
+            renderer.set_lod_range(scene, far, 0.0, size);
+        }
         Some((variant, drawn))
     }
 
@@ -390,6 +409,8 @@ impl Kit {
                     let i =
                         renderer.add_instance(scene, mesh, glam::DVec3::ZERO, Mat4::IDENTITY, mats);
                     renderer.set_object_culling(scene, i, 0.4, 1.0, false);
+                    // (4 mm off the clothes: the shadow is the body's)
+                    renderer.set_casts_shadow(scene, i, false);
                     i
                 });
                 hidden.retain(|h| *h != inst);
@@ -452,21 +473,18 @@ impl Kit {
             let Some((_, _, drawn)) = &worn.inst[k] else {
                 continue;
             };
+            let own = show && worn.pose.straps.is_none();
             if show {
                 let place = xf * worn.pose.local[k];
-                renderer.set_transform(scene, drawn.body, at, place);
-                if let Some(straps) = drawn.straps {
-                    renderer.set_transform(scene, straps, at, place);
-                }
-                for (axle, wheel) in &drawn.wheels {
-                    let turned = worn.pose.rolled.wheel(*axle);
-                    renderer.set_transform(scene, *wheel, at, place * turned);
-                }
-                for inst in drawn.all() {
+                // (hidden straps stay behind: moving everybody's costs as much as their bags)
+                let bodies = drawn.bodies().chain(drawn.straps.filter(|_| own));
+                let wheels = drawn.wheels.iter();
+                let wheels = wheels.map(|(axle, i)| (*i, place * worn.pose.rolled.wheel(*axle)));
+                for (inst, xf) in bodies.map(|i| (i, place)).chain(wheels) {
+                    renderer.set_transform(scene, inst, at, xf);
                     renderer.set_interior(scene, inst, interior);
                 }
             }
-            let own = show && worn.pose.straps.is_none();
             if let Some(straps) = drawn.straps.filter(|_| worn.own_straps != Some(own)) {
                 renderer.set_params(scene, straps, &[], own, &[]);
                 worn.own_straps = Some(own);
@@ -533,6 +551,7 @@ fn make_models(renderer: &Renderer, scene: &mut Scene, read: Vec<Read>) -> Vec<V
             }
             Variant {
                 mesh: renderer.add_mesh(scene, &m.mesh),
+                far: m.far.as_ref().map(|f| renderer.add_mesh(scene, f)),
                 straps: m.straps.as_ref().map(|s| renderer.add_mesh(scene, s)),
                 wheels: m
                     .wheels
@@ -572,6 +591,7 @@ mod tests {
     fn everything_seen_goes_with_the_body_and_nothing_hidden() {
         let drawn = |body, wheels| Drawn {
             body,
+            far: None,
             straps: None,
             wheels,
         };

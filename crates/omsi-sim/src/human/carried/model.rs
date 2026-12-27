@@ -28,6 +28,8 @@ pub struct Model {
     pub rare: bool,
     /// The model but for its wheels.
     pub mesh: MeshData,
+    /// The same with fewer triangles, for a few metres away.
+    pub far: Option<MeshData>,
     /// A backpack's own shoulder straps (see `pack`), which `mesh` is then without.
     pub straps: Option<MeshData>,
     /// Its wheels, each about its axle, and where that is (see `wheels`).
@@ -189,16 +191,20 @@ fn load_from(pack: &Pack, piece: Piece) -> Vec<Model> {
             let stem = name[..name.len() - ".glb".len()].to_ascii_lowercase();
             let jsons: Vec<_> = pack.json.iter().chain([own]).collect();
             let (tint, colours) = palette(&jsons, piece.name(), &stem);
-            let (body, wheels) = super::wheels::cut(model);
-            let mesh = omsi_geometry::mesh_from_o3d(&body);
-            let cut = (piece == Piece::Backpack).then(|| super::pack::cut_straps(&mesh));
-            let (mesh, straps) = match cut.flatten() {
-                Some((mesh, straps)) => (mesh, Some(straps)),
-                None => (mesh, None),
+            let super::wheels::Parts { body, wheels, far } = super::wheels::cut(model);
+            let bare = |body| {
+                let mesh = omsi_geometry::mesh_from_o3d(body);
+                let cut = (piece == Piece::Backpack).then(|| super::pack::cut_straps(&mesh));
+                match cut.flatten() {
+                    Some((mesh, straps)) => (mesh, Some(straps)),
+                    None => (mesh, None),
+                }
             };
+            let (mesh, straps) = bare(&body);
             Some(Model {
                 rare: name.eq_ignore_ascii_case(RARE),
                 mesh,
+                far: far.as_ref().map(|far| bare(far).0),
                 straps,
                 wheels: wheels
                     .iter()
@@ -441,6 +447,32 @@ mod tests {
                 assert!((bottom - low).abs() < 0.02, "{name}: bottom at {bottom}");
                 assert!((top - high).abs() < 0.02, "{name}: top at {top}");
                 assert_eq!(m.tint, [0], "{name}");
+                // (the light copy is as big as the model, so nothing jumps where it takes over)
+                if let Some(far) = &m.far {
+                    let ends = |mesh: &MeshData| {
+                        let p = || mesh.positions.iter().copied();
+                        let low = p().fold(glam::Vec3::MAX, glam::Vec3::min);
+                        (low, p().fold(glam::Vec3::MIN, glam::Vec3::max))
+                    };
+                    let (near, light) = (ends(&m.mesh), ends(far));
+                    assert!(
+                        near.0.abs_diff_eq(light.0, 0.012),
+                        "{name}: {near:?} {light:?}"
+                    );
+                    assert!(
+                        near.1.abs_diff_eq(light.1, 0.012),
+                        "{name}: {near:?} {light:?}"
+                    );
+                    assert!(far.indices.len() * 4 < m.mesh.indices.len(), "{name}");
+                }
+                let redrawn = [
+                    Piece::Handbag,
+                    Piece::ShoppingBag,
+                    Piece::Briefcase,
+                    Piece::Backpack,
+                    Piece::Suitcase,
+                ];
+                assert_eq!(m.far.is_some(), redrawn.contains(&piece), "{name}");
                 // (every wheel stands on the floor and is round about its axle)
                 for (axle, w) in &m.wheels {
                     let r = |p: &glam::Vec3| p.y.hypot(p.z);

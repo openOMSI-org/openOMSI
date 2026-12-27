@@ -1042,6 +1042,9 @@ To add one, in three steps:
    In glTF coordinates (y up) the piece faces -z; the game reads that as
    x right, y forward, z up. Keep it light - the game's own are
    600 to 8700 triangles, textures at most 512 px, embedded or beside the file.
+   A node named `far` may hold the whole piece again (but for its wheels) with fewer
+   triangles: it is drawn in place of the rest from about 6 m away. The game's own bags
+   and suitcases have one of 500 to 1700 triangles.
 2. Name it `<piece>__<variant>.glb` - the piece's name, two underscores, then
    any variant name: `wheelchair__esportiva.glb`, `pram__gemeo.glb`,
    `backpack__couro.glb`. The pieces are `handbag`, `shoppingbag`, `briefcase`,
