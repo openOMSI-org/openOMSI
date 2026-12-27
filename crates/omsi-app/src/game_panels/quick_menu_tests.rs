@@ -107,37 +107,39 @@ fn a_still_cursor_leaves_the_keys_choice() {
 
 #[test]
 fn the_panel_shows_the_chosen_tiles_name_and_the_lit_and_greyed_ones() {
-    let q = QuickMenu {
-        focus: 7,
-        ..Default::default()
-    };
-    let p = q.panel_of(
-        &TileState {
-            off: vec!["ai"],
-            lit: vec!["arrows"],
-        },
-        Palette::OPENOMSI,
-    );
-    let tiles: Vec<&Element> = p
-        .children
-        .iter()
-        .take(3)
-        .flat_map(|r| match &r.kind {
-            Kind::Row { children, .. } => children.iter().collect::<Vec<_>>(),
-            _ => vec![],
-        })
-        .collect();
-    assert_eq!(tiles.len(), 15);
-    let of = |id: &str| tiles.iter().find(|t| t.id.as_deref() == Some(id)).unwrap();
-    assert!(matches!(of("repair").kind, Kind::Tile { focus: true, .. }));
-    assert!(matches!(of("ai").kind, Kind::Tile { off: true, .. }));
-    assert!(!of("ai").takes_clicks());
-    assert_eq!(of("arrows").color, Some(LIT));
-    let Kind::Row { children: foot, .. } = &p.children[3].kind else {
-        panic!()
-    };
-    assert!(matches!(&foot[0].kind, Kind::Text { text, .. } if text == "Repair"));
-    assert!(foot.iter().any(|e| e.id.as_deref() == Some("next")));
+    crate::with_test_language("ENG", || {
+        let q = QuickMenu {
+            focus: 7,
+            ..Default::default()
+        };
+        let p = q.panel_of(
+            &TileState {
+                off: vec!["ai"],
+                lit: vec!["arrows"],
+            },
+            Palette::OPENOMSI,
+        );
+        let tiles: Vec<&Element> = p
+            .children
+            .iter()
+            .take(3)
+            .flat_map(|r| match &r.kind {
+                Kind::Row { children, .. } => children.iter().collect::<Vec<_>>(),
+                _ => vec![],
+            })
+            .collect();
+        assert_eq!(tiles.len(), 15);
+        let of = |id: &str| tiles.iter().find(|t| t.id.as_deref() == Some(id)).unwrap();
+        assert!(matches!(of("repair").kind, Kind::Tile { focus: true, .. }));
+        assert!(matches!(of("ai").kind, Kind::Tile { off: true, .. }));
+        assert!(!of("ai").takes_clicks());
+        assert_eq!(of("arrows").color, Some(LIT));
+        let Kind::Row { children: foot, .. } = &p.children[3].kind else {
+            panic!()
+        };
+        assert!(matches!(&foot[0].kind, Kind::Text { text, .. } if text == "Repair"));
+        assert!(foot.iter().any(|e| e.id.as_deref() == Some("next")));
+    });
 }
 
 #[test]

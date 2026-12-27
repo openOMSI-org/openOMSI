@@ -468,3 +468,27 @@ fn a_bus_nearly_as_fast_does_not_keep_the_car_out() {
     assert!(wrong.is_empty(), "{wrong:#?}");
     assert!(out > 0 && dropped > 0, "{out} out, {dropped} dropped back");
 }
+
+/// Does a car begin to overtake a bus at 20 km/h, seeing `sight` m?
+fn overtakes_seeing(sight: f32) -> bool {
+    let f = Fixture::new();
+    let mut t = traffic(&f, road());
+    t.overtaking.on = true;
+    let me = add_car(&mut t, &f, 0, 35.0, 0xa1, Some(5.5));
+    let st = &mut car_mut(&mut t, me).state;
+    (st.accel, st.decel, st.lat_accel, st.desire) = (1.8, 2.4, 2.5, 1.0);
+    st.sight = sight;
+    (0..(60.0 / DT) as usize).any(|k| {
+        let bus = DVec3::new(0.0, 60.0 + (5.5 * DT) as f64 * k as f64, 0.0);
+        t.tick(DT, Some((bus, 0.0, BUS.0, BUS.1, 5.5)));
+        car(&t, me).is_some_and(|c| c.passing.is_some())
+    })
+}
+
+/// The fog leaves the car hardly faster than the bus: counted on the street's limit it pulled
+/// out, and was on the oncoming side for far longer than it had reckoned.
+#[test]
+fn a_bus_is_not_overtaken_in_thick_fog() {
+    assert!(overtakes_seeing(f32::INFINITY), "clear");
+    assert!(!overtakes_seeing(15.0), "fog");
+}
