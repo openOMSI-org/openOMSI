@@ -8743,6 +8743,8 @@ _version: 2
   en: "The add-on list could not be loaded. Check the internet connection and try again."
 "No longer in the catalog":
   en: "No longer in the catalog"
+"Official openOMSI plugin":
+  en: "Official openOMSI plugin"
 "This plugin was taken out of the catalog. It stays in your game until you remove it.":
   en: "This plugin was taken out of the catalog. It stays in your game until you remove it."
 "by {author}":

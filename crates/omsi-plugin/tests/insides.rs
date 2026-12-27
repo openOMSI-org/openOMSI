@@ -84,8 +84,29 @@ impl PluginIo for Game {
                 vertices: m.positions.len(),
                 triangles: m.indices.len() / 3,
                 changed: false,
+                inside: true,
+                clickable: false,
+                mirror: false,
             })
             .collect()
+    }
+    fn bus_body(&self, section: usize) -> Option<omsi_plugin::BusBody> {
+        (section == 0).then_some(omsi_plugin::BusBody {
+            size: [2.5, 12.0, 3.0],
+            middle: [0.0, 0.5, 1.5],
+            turned: false,
+            eye: Some([-0.6, 5.0, 2.0]),
+        })
+    }
+    fn bus_raycast(&mut self, ray: omsi_plugin::BusRay) -> Option<omsi_plugin::BusHit> {
+        (ray.inside && ray.max >= 2.0).then_some(omsi_plugin::BusHit {
+            distance: 1.5,
+            mesh: 3,
+            normal: [0.0, -1.0, 0.0],
+        })
+    }
+    fn scene_clearance(&self, _: [f64; 3], h: f64, reach: f64, _: [f64; 2]) -> Option<f64> {
+        (h == 180.0).then_some(reach * 0.5)
     }
     fn bus_mesh_get(&self, i: usize) -> Option<MeshGeometry> {
         self.meshes.get(i).cloned()
@@ -304,6 +325,57 @@ fn lights_and_textures_of_its_own() {
         p.hub.visuals.borrow().lights.is_empty(),
         "gone with the plugin"
     );
+}
+
+#[test]
+fn a_reversing_camera_of_its_own() {
+    let mut g = Game::default();
+    for v in ["ok", "third", "large"] {
+        g.vars.insert(v.into(), 0.0);
+    }
+    let mut p = run(
+        "rear",
+        r#"
+        n = 0
+        function on_frame()
+          n = n + 1
+          local b = omsi.bus.body()
+          assert(b.width == 2.5 and b.y == 0.5 and b.eye.x < 0 and not b.turned)
+          assert(omsi.bus.body(1) == nil)
+          local d, mesh, nx, ny = omsi.bus.raycast(b.eye, { 0, 1, 0 }, 3, { inside = true })
+          assert(d == 1.5 and mesh == 3 and ny == -1)
+          assert(omsi.bus.raycast(b.eye, { 0, 1, 0 }) == nil)
+          assert(omsi.scene.clearance({ 0, 0, 0 }, 180, 3) == 1.5)
+          assert(omsi.scene.clearance({ 0, 0, 0 }, 0, 3) == nil)
+          assert(omsi.texture.camera("rear", 64, 36, { x = 0, y = -6, z = 2.8, yaw = 180, pitch = -50, rate = n }))
+          assert(omsi.texture.camera("door", 64, 64, { x = 1, y = 2, z = 2 }))
+          omsi.set_var("third", omsi.texture.camera("more", 64, 64, { x = 1, y = 2, z = 2 }) and 0 or 1)
+          omsi.set_var("large", pcall(omsi.texture.camera, "rear", 2048, 64, { x = 0, y = 0, z = 0 }) and 0 or 1)
+          assert(omsi.mesh.set("screen", { positions = { 0,0,0, 1,0,0, 0,1,0 }, indices = { 0, 1, 2 }, texture = "rear", glow = true }))
+          omsi.set_var("ok", n)
+        end
+        "#,
+        &mut g,
+        2,
+    );
+    assert_eq!(
+        (g.vars["ok"], g.vars["third"], g.vars["large"]),
+        (2.0, 1.0, 1.0)
+    );
+    let mut v = p.hub.visuals.borrow_mut();
+    let rear = v.cameras().find(|(k, _)| k.1 == "rear").unwrap().1;
+    assert_eq!((rear.rate, rear.yaw, rear.fov), (2.0, 180.0, 60.0));
+    assert_eq!(v.texture_changes(false).len(), 2, "moved, not made again");
+    drop(v);
+    assert!(
+        p.hub.meshes.borrow_mut().changes(false)[0]
+            .1
+            .as_ref()
+            .unwrap()
+            .glow
+    );
+    p.finalize();
+    assert_eq!(p.hub.visuals.borrow().cameras().count(), 0);
 }
 
 #[test]

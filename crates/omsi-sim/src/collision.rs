@@ -7,6 +7,8 @@
 use glam::{DVec2, DVec3};
 use hashbrown::HashMap;
 
+pub mod strip;
+
 #[derive(Debug, Clone, Copy)]
 pub struct Obb {
     pub center: DVec2,
