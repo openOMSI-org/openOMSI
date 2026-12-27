@@ -33,7 +33,7 @@ export function DriveMode() {
     choose({ lan_mode: value });
     if (value === 'host') call('prepare_tunnel').catch(() => toast(t('Internet preparation could not be started. You can still set up a LAN game.'), 'error'));
   };
-  const copy = () => navigator.clipboard.writeText(session.code)
+  const copy = (code) => navigator.clipboard.writeText(code)
     .then(() => toast(t('Session code copied'), 'ok'), (e) => toast(e.message, 'error'));
   return html`<section class="drive-mode multiplayer-duty-notice" aria-label=${t('Play mode')}>
     ${mode === 'join' ? html`<${Notice} icon="users"><div class="row wrap"><div class="grow">
@@ -67,7 +67,8 @@ export function DriveMode() {
         <span class="drive-session-code selectable" title=${session.code}>${session.code}</span>
         <span class="small muted">${t(internetReady(session) ? 'Friends can join from anywhere' : 'Getting ready for friends on the internet...')}</span>
         ${session.tunnel_problem && !internetReady(session) && html`<details class="small muted"><summary>${t('Technical details')}</summary><div class="selectable">${session.tunnel_state}: ${session.tunnel_problem}</div></details>`}</div>
-      <${Button} small icon="copy" label="Copy code" onClick=${copy} /></div>`}
+      <${Button} small icon="copy" label="Copy code" onClick=${() => copy(session.code)} />
+      ${session.long_code && html`<${Button} small kind="ghost" label="Copy code for older versions" onClick=${() => copy(session.long_code)} />`}</div>`}
     ${mode === 'host' && failed && html`<${Notice} kind="danger"><b>${t('The game could not open a session')}</b><div class="muted small">${t('Another program may use the port, or a firewall or antivirus blocks it. Close the game and start the duty again.')}</div><details><summary>${t('Technical details')}</summary><div class="small selectable">${failed}</div></details></${Notice}>`}
     ${mode === 'host' && !session?.code && !failed && html`<p class="drive-mode-hint small muted">${t('Start your hosted duty first. A session code appears only after the game starts.')}</p>`}
     ${joining && html`<${JoinSessionDialog} onClose=${() => setJoining(false)} />`}

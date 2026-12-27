@@ -123,6 +123,7 @@ pub mod official;
 mod player_badge;
 pub mod remote_text;
 mod secure;
+pub mod short_code;
 pub mod tunnel;
 pub mod ws;
 pub mod ws_api;
@@ -572,10 +573,16 @@ impl SessionCode {
         })
     }
 
-    /// Where the host may be reached, best first.
+    /// Made in streamer mode (or without a network): it tells nobody where the host is.
+    pub fn hides_address(&self) -> bool {
+        self.ips.iter().all(Ipv4Addr::is_loopback)
+    }
+
+    /// Where the host may be reached, best first (nothing when only the rendezvous knows).
     pub fn addrs(&self) -> Vec<SocketAddr> {
         self.ips
             .iter()
+            .filter(|ip| !ip.is_unspecified())
             .map(|ip| SocketAddr::from((*ip, self.port)))
             .collect()
     }
@@ -1502,6 +1509,8 @@ pub struct LanSession {
     pub world_received: u64,
     /// The code as a bridge over the internet (see `bridge`): STUN, UPnP, the rendezvous.
     bridge: Option<bridge::Bridge>,
+    /// Streamer mode: the host's address is told to nobody (`host_hidden`).
+    pub hidden: bool,
     host_key: Option<std::sync::Arc<hostkey::HostKey>>,
     host_mods: Option<std::net::TcpListener>,
     /// Players who went lately (host): (nonce, name, id, when). One who comes back soon
@@ -1656,6 +1665,7 @@ impl LanSession {
             world_sent: Cell::new(0),
             world_received: 0,
             bridge: None,
+            hidden: false,
             host_key: None,
             host_mods: None,
             gone_lately: Vec::new(),
@@ -1697,9 +1707,17 @@ impl LanSession {
             // a code works over the internet too: the rendezvous tells the host's public
             // address and the host opens the way (see `bridge`); that takes a little longer
             let port = s.local_addr().map(|a| a.port()).unwrap_or(0);
-            s.bridge = bridge::Bridge::start(false, id, None, local_addrs(port), port);
-            if s.bridge.is_some() {
+            // (a host that hides its address is reached through its tunnel only, and ours would
+            // be there to read for everybody who has seen the code)
+            let hidden =
+                !s.candidates.is_empty() && s.candidates.iter().all(|a| a.ip().is_loopback());
+            if !hidden {
+                s.bridge = bridge::Bridge::start(false, id, None, local_addrs(port), port);
+            }
+            if hidden || s.bridge.is_some() {
                 s.join_timeout = s.join_timeout.max(Duration::from_secs(25));
+            }
+            if s.bridge.is_some() {
                 s.host = None;
                 // `OMSI_BRIDGE_ONLY`: forget the code's own addresses, so that only what the
                 // rendezvous tells is tried (to check that path)
@@ -1819,6 +1837,15 @@ impl LanSession {
             return None;
         }
         let port = self.local_addr()?.port();
+        if self.hidden {
+            let here = Ipv4Addr::LOCALHOST;
+            return Some(SessionCode::single(
+                PROTOCOL as u8,
+                here,
+                port,
+                self.session,
+            ));
+        }
         // the address the internet sees first (when the router kept the port: forwarded, or
         // mapped to the same one), then this machine's own
         let mut ips = code_ipv4s();

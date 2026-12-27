@@ -1,4 +1,4 @@
-# The backup tunnels of openOMSI's multiplayer (see README.md beside this file).
+# The backup tunnels and short codes of openOMSI's multiplayer (see README.md beside this file).
 name = "openomsi-tunnels"
 main = "worker.js"
 compatibility_date = "2026-09-01"
@@ -13,6 +13,14 @@ ZONE_NAME = "openomsi.net"
 name = "POOL"
 class_name = "Pool"
 
+[[durable_objects.bindings]]
+name = "CODES"
+class_name = "CodeBook"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Pool"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["CodeBook"]

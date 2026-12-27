@@ -1277,6 +1277,7 @@ html.phone, html.phone body { font-size: 15px; -webkit-tap-highlight-color: tran
 .multiplayer-steps .on { color: var(--text); }
 .multiplayer-steps .on .n { background: var(--accent-soft); color: var(--accent); }
 .multiplayer-code-row .input { min-width: 0; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.code-prefix { align-self: center; color: var(--muted); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .multiplayer-help { margin: 0; padding-left: 18px; }
 .multiplayer-help li + li { margin-top: 12px; }
 .multiplayer-help-panel > summary { padding: 16px 20px; color: var(--text-2); cursor: pointer; font-size: 12.5px; }

@@ -14,6 +14,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   preview where every figure, text and colour can be changed and every block dragged into place, in
   landscape, framed or vertical (TikTok) format, and the steps for OBS, Streamlabs and TikTok LIVE
   Studio.
+- **Short codes to play with friends**: the code of a game you host is now `OPENOMSI-K7M4P2` instead
+  of the long `OMSI-…` one, and your friends type only the last six characters. For
+  friends on an older version the launcher still copies the long code.
+- **Streamer mode** (Windows, Linux and Mac): your viewers join the game you host with a short code
+  such as `OPENOMSI-K7M4`, shown on your stream overlay, and your address is told to nobody. They
+  type only the last four characters. *Options → Interface → Streamer mode*, before you host.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.

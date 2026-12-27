@@ -44,6 +44,10 @@ export async function run(root, Component = DriveMode) {
     set({ poll: { instances: [{ running: true, lan_status: { role: 'host', code: 'OMSI-LIVE', tunnel: 'https://words.trycloudflare.com', tunnel_state: 'online', internet_ready: true } }] } });
     await sleep();
     assert(root.textContent.includes('Friends can join from anywhere'), 'A checked and posted tunnel is ready');
+    assert(!root.textContent.includes('Copy code for older versions'), 'One code needs one button');
+    set({ poll: { instances: [{ running: true, lan_status: { role: 'host', code: 'OPENOMSI-K7M4P2', long_code: 'OMSI-LIVE', tunnel: true, internet_ready: true } }] } });
+    await sleep();
+    assert(root.textContent.includes('OPENOMSI-K7M4P2') && root.textContent.includes('Copy code for older versions'), 'The long code stays within reach');
     set({ choice: { ...S.choice, lan_mode: 'off' } });
     await sleep();
     assert(root.textContent.includes('As the host, your game receives your players\' driver names, network addresses, chat and voice.'), 'The host data notice must remain visible while a hosted session is running');

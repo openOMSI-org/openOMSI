@@ -78,7 +78,12 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
             } else {
                 (*port, false)
             };
-            match LanSession::host(p, &player_name(args), world, try_next) {
+            let host = if args.hide_address {
+                LanSession::host_hidden
+            } else {
+                LanSession::host
+            };
+            match host(p, &player_name(args), world, try_next) {
                 Ok(mut s) => {
                     if args.server {
                         s.tell_strangers_the_session();
@@ -134,7 +139,7 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
                     &player_name(args),
                     world,
                     &planned,
-                    HOST_ANSWER_WAIT,
+                    crate::join::answer_wait(target, HOST_ANSWER_WAIT),
                 ) {
                     Ok(s) => Some(s),
                     Err(e) => {
@@ -148,7 +153,9 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
         _ => None,
     };
     let mut session = session?;
-    if let Some(c) = session.code() {
+    if session.hidden {
+        log::info!("LAN: streamer mode: others join with a short code, through the tunnel only");
+    } else if let Some(c) = session.code() {
         log::info!(
             "LAN: other players join with the code {}  (or by an address: {})",
             c.encode(),
@@ -280,6 +287,7 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
             ..Default::default()
         };
         open_public_gateway(&session, info, 0, true);
+        crate::short_code::keep(&session);
         host.publish_vehicles(Vec::new());
     }
     write_status(&session, &Default::default(), None);
