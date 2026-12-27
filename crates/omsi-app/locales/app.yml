@@ -7159,6 +7159,12 @@ _version: 2
   en: "Delete the page"
 "Destination sign":
   en: "Destination sign"
+"Read from the timetable":
+  en: "Read from the timetable"
+"You have no duty: there is no trip to read":
+  en: "You have no duty: there is no trip to read"
+"No depot file of this bus has line {line} to {terminus}":
+  en: "No depot file of this bus has line {line} to {terminus}"
 "Destinations":
   en: "Destinations"
 "the launcher's `{cmd}` stopped on an error (see the log)":
