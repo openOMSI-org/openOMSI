@@ -1,21 +1,36 @@
-//! How far a vehicle's body reaches at the height of its bumpers: its `[boundingbox]` is cut
-//! down to it where vehicles are crashed into (`omsi_vehicle::Vehicle::crash_box`).
+//! How far a vehicle's body, or an object, really reaches: its `[boundingbox]` is cut down to it
+//! where it is run into (`omsi_vehicle::cut_box`).
 
-use super::VehicleMesh;
+use omsi_geometry::MeshData;
 
 /// A body that covers less of its box than this is not all there (meshes missing or unread).
 const COVERED: f32 = 0.8;
 const CLEAR: f32 = 0.02;
 const BUMPER_FROM: f32 = 0.35;
+/// The roof of a bus: an object higher up is not met by one.
+const ROOF: f32 = 3.2;
 
 /// `[left, right, rear, front]` of the body around `bb`, or None where the meshes do not
 /// account for the box. The mirrors, higher up, and the shadow, on the ground, are not in it.
-pub(super) fn body_reach(meshes: &[VehicleMesh], bb: [f32; 6]) -> Option<[f32; 4]> {
-    let top = (bb[2] * 0.45).clamp(0.85, 1.6);
+pub fn body_reach<'a>(
+    meshes: impl Iterator<Item = &'a MeshData>,
+    bb: [f32; 6],
+) -> Option<[f32; 4]> {
+    let reach = reach_below(meshes, (bb[2] * 0.45).clamp(0.85, 1.6))?;
+    let covers = reach[1] - reach[0] >= COVERED * bb[0] && reach[3] - reach[2] >= COVERED * bb[1];
+    covers.then_some(reach)
+}
+
+/// `[left, right, rear, front]` of what a bus can touch of an object.
+pub fn object_reach<'a>(meshes: impl Iterator<Item = &'a MeshData>) -> Option<[f32; 4]> {
+    reach_below(meshes, ROOF)
+}
+
+fn reach_below<'a>(meshes: impl Iterator<Item = &'a MeshData>, top: f32) -> Option<[f32; 4]> {
     let mut reach = [f32::MAX, f32::MIN, f32::MAX, f32::MIN];
     for mesh in meshes {
-        let at = |i: &u32| mesh.data.positions.get(*i as usize).copied();
-        for corners in mesh.data.indices.chunks_exact(3) {
+        let at = |i: &u32| mesh.positions.get(*i as usize).copied();
+        for corners in mesh.indices.chunks_exact(3) {
             let [Some(a), Some(b), Some(c)] = [0, 1, 2].map(|k| at(&corners[k])) else {
                 continue;
             };
@@ -28,43 +43,29 @@ pub(super) fn body_reach(meshes: &[VehicleMesh], bb: [f32; 6]) -> Option<[f32; 4
             }
         }
     }
-    let covers = reach[1] - reach[0] >= COVERED * bb[0] && reach[3] - reach[2] >= COVERED * bb[1];
-    covers.then(|| {
-        let [left, right, rear, front] = reach;
-        [left - CLEAR, right + CLEAR, rear - CLEAR, front + CLEAR]
-    })
+    let [left, right, rear, front] = reach;
+    (left <= right).then_some([left - CLEAR, right + CLEAR, rear - CLEAR, front + CLEAR])
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::{Mat4, Vec3};
+    use glam::Vec3;
 
     /// A mesh of two triangles standing from corner to corner of a box.
-    fn block(lo: [f32; 3], hi: [f32; 3]) -> VehicleMesh {
+    fn block(lo: [f32; 3], hi: [f32; 3]) -> MeshData {
         let (lo, hi) = (Vec3::from(lo), Vec3::from(hi));
-        VehicleMesh {
-            def_index: 0,
-            data: omsi_geometry::MeshData {
-                positions: vec![lo, hi, lo.with_z(hi.z), hi.with_z(lo.z)],
-                indices: vec![0, 1, 2, 0, 1, 3],
-                ..Default::default()
-            },
-            file: Default::default(),
-            stamp: 0,
-            materials: Vec::new(),
-            overrides: Vec::new(),
-            pivot: Mat4::IDENTITY,
-            viewpoint: 0,
-            skin: Vec::new(),
-            keep_winding: false,
+        MeshData {
+            positions: vec![lo, hi, lo.with_z(hi.z), hi.with_z(lo.z)],
+            indices: vec![0, 1, 2, 0, 1, 3],
+            ..Default::default()
         }
     }
 
-    fn crash_box(meshes: &[VehicleMesh], bb: [f32; 6]) -> [f32; 6] {
+    fn crash_box(meshes: &[MeshData], bb: [f32; 6]) -> [f32; 6] {
         let def = omsi_vehicle::Vehicle {
             bounding_box: Some(bb),
-            body_reach: body_reach(meshes, bb),
+            body_reach: body_reach(meshes.iter(), bb),
             ..Default::default()
         };
         def.crash_box().unwrap()
@@ -96,5 +97,20 @@ mod tests {
         let seats = block([-0.6, -1.0, 0.4], [0.6, 1.0, 1.0]);
         assert_eq!(crash_box(&[seats], AUDI_A4), AUDI_A4);
         assert_eq!(crash_box(&[], AUDI_A4), AUDI_A4);
+    }
+
+    /// The stock bus stop pole: its box reaches 20 cm past the post on the side without the
+    /// sign, and the lamp far above it is out of a bus's way.
+    #[test]
+    fn a_stop_sign_is_met_at_its_post() {
+        let post = block([-0.05, -0.04, 0.0], [0.05, 0.04, 2.6]);
+        let sign = block([-0.05, -0.02, 2.0], [0.49, 0.02, 2.5]);
+        let lamp = block([-2.0, -0.2, 5.0], [0.0, 0.2, 5.2]);
+        let reach = object_reach([&post, &sign, &lamp].into_iter()).unwrap();
+        let bb = omsi_vehicle::cut_box([0.5, 0.1, 2.6, 0.0, 0.0, 1.3], reach);
+        for (got, want) in sides(bb).into_iter().zip([-0.07, 0.25, -0.05, 0.05]) {
+            assert!((got - want).abs() < 1e-4, "{bb:?}");
+        }
+        assert_eq!(object_reach([&lamp].into_iter()), None);
     }
 }
