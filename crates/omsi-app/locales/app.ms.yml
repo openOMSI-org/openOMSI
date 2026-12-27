@@ -3705,6 +3705,8 @@
 "Classic": "Klasik"
 "Information bar content": "Kandungan bar maklumat"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Mudah: laluan, destinasi, masa dan kelewatan. Terperinci: baris kedua dengan penumpang, bahan api, suhu dan jarak"
+"Solid box behind the delay": "Kotak padat di belakang kelewatan"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Masa awal atau lewat pada bar maklumat dipaparkan putih di atas kotak padat hijau, merah atau kuning jingga, supaya dapat dibaca di hadapan langit cerah atau dinding putih"
 "{value} passengers": "{value} penumpang"
 "{value} fuel": "{value} bahan api"
 "{value} outside": "{value} di luar"

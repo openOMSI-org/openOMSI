@@ -11,6 +11,7 @@ pub(super) struct Hud {
     pub accent: [u8; 4],
     pub light: bool,
     pub glass: bool,
+    pub delay_box: bool,
 }
 
 pub(super) const RADIUS: f32 = 14.0;
@@ -125,6 +126,7 @@ impl Hud {
             accent: rgba(pal.route),
             light,
             glass,
+            delay_box: false,
         }
     }
 

@@ -3996,6 +3996,8 @@
 "Classic": "Klasszikus"
 "Information bar content": "Az információs sáv tartalma"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Egyszerű: vonal, célállomás, idő és késés. Részletes: második sor az utasokkal, üzemanyaggal, hőmérsékletekkel és távolsággal"
+"Solid box behind the delay": "Tömör mező a késés mögött"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Az információs sávon a sietés vagy késés fehéren jelenik meg tömör zöld, piros vagy borostyánsárga mezőn, hogy világos ég vagy fehér fal előtt is olvasható legyen"
 "{value} passengers": "{value} utas"
 "{value} fuel": "{value} üzemanyag"
 "{value} outside": "{value} kint"

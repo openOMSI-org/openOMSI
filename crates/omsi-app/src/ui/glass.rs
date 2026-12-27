@@ -95,9 +95,8 @@ impl Ui {
         let (gap, wide_gap, pad) = (12.0 * s, 16.0 * s, 14.0 * s);
         let mut cells = Vec::new();
         for item in &info.primary {
-            // (the delay is read at a glance while driving: white on a solid plate, which
-            // does not step back with the rest of the panel)
-            let plate = (item.style == InfoItemStyle::Delay)
+            // (switched on: white on a solid plate, which does not step back with the panel)
+            let plate = (self.hud.delay_box && item.style == InfoItemStyle::Delay)
                 .then(|| hud::delay_plate(information_bar::delay_seconds(&item.value)));
             let fade = if plate.is_some() { 1.0 } else { k };
             let (text, px, color) = match item.style {
@@ -111,7 +110,13 @@ impl Ui {
                     big | BOLD,
                     self.hud.thin_delay(60.0),
                 ),
-                InfoItemStyle::Delay => (item.value.clone(), big | BOLD, [255, 255, 255, 255]),
+                InfoItemStyle::Delay if plate.is_some() => {
+                    (item.value.clone(), big | BOLD, [255, 255, 255, 255])
+                }
+                InfoItemStyle::Delay => {
+                    let late = information_bar::delay_seconds(&item.value);
+                    (item.value.clone(), big | BOLD, self.hud.thin_delay(late))
+                }
                 InfoItemStyle::SpeedLimit => (
                     item.value.clone(),
                     (10.5 * s).round() as u32 | BOLD,
@@ -134,9 +139,12 @@ impl Ui {
                 })
                 .flatten();
             let timer = (item.style == InfoItemStyle::Delay)
-                .then(|| {
-                    let px = (TIMER_ICON * s).round() as u32;
-                    self.text.icon(r, scene, "timer", px, color)
+                .then(|| match plate {
+                    Some(_) => {
+                        let px = (TIMER_ICON * s).round() as u32;
+                        self.text.icon(r, scene, "timer", px, color)
+                    }
+                    None => self.timer(r, scene, color, s),
                 })
                 .flatten();
             let w = match (&sign, limit) {

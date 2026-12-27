@@ -56,6 +56,8 @@ struct InfoItemLabels {
     icon: Option<(TextureId, f32)>,
     progress: Option<f32>,
     style: InfoItemStyle,
+    tint: Option<[u8; 4]>,
+    /// A solid plate under the item in place of the wash of its tint.
     plate: Option<[u8; 4]>,
     width: f32,
     height: f32,
@@ -233,27 +235,27 @@ impl Ui {
                     InfoItemStyle::Normal => 13.0,
                 };
                 let value_px = (value_px * s).round().max(1.0) as u32;
+                let plate = (look.delay_box && item.style == InfoItemStyle::Delay)
+                    .then(|| hud::delay_plate(delay_seconds(&item.value)));
                 let value_weight = if !secondary
                     && matches!(
                         item.style,
-                        InfoItemStyle::Clock
-                            | InfoItemStyle::Speed
-                            | InfoItemStyle::SpeedLimit
-                            | InfoItemStyle::Delay
+                        InfoItemStyle::Clock | InfoItemStyle::Speed | InfoItemStyle::SpeedLimit
                     ) {
                     BOLD
                 } else {
                     0
                 };
-                // (a stop request is a faint wash under its own colour; the delay, which is
-                // read at a glance while driving, is white on a solid plate)
-                let (tint, plate) = match item.style {
-                    InfoItemStyle::Status => (Some(hud::WARN), Some(hud::tint(hud::WARN, 41))),
-                    InfoItemStyle::Delay => (
-                        Some([255, 255, 255, 255]),
-                        Some(hud::delay_plate(delay_seconds(&item.value))),
-                    ),
-                    _ => (None, None),
+                // (what stands on the plate is bold)
+                let value_weight = match plate {
+                    Some(_) if !secondary => BOLD,
+                    _ => value_weight,
+                };
+                let tint = match item.style {
+                    InfoItemStyle::Status => Some(hud::WARN),
+                    InfoItemStyle::Delay if plate.is_some() => Some([255, 255, 255, 255]),
+                    InfoItemStyle::Delay => Some(hud::delay_color(delay_seconds(&item.value))),
+                    _ => None,
                 };
                 let label_color = hud::text(tint.unwrap_or(look.dim));
                 let value_color = match item.style {
@@ -417,6 +419,7 @@ impl Ui {
                     icon,
                     progress: item.progress,
                     style: item.style,
+                    tint,
                     plate,
                     width,
                     height,
@@ -438,7 +441,7 @@ impl Ui {
         badge_pad_y: f32,
         s: f32,
     ) {
-        let status = item.plate.is_some();
+        let status = item.tint.is_some();
         let labels_height = item.labels.iter().map(|label| label.h as f32).sum::<f32>()
             + stack_gap * item.labels.len().saturating_sub(1) as f32;
         let values_height = item.values.iter().map(|value| value.h as f32).sum::<f32>()
@@ -448,13 +451,13 @@ impl Ui {
             .iter()
             .map(|value| value.w as f32)
             .fold(0.0, f32::max);
-        if let Some(plate) = item.plate {
+        if let Some(tint) = item.tint {
             self.text.rounded(
                 r,
                 scene,
                 [item_x, item_y, item_x + item.width, item_y + item.height],
                 hud::RADIUS * s,
-                plate,
+                item.plate.unwrap_or_else(|| hud::tint(tint, 41)),
             );
         }
         if primary && item.style == InfoItemStyle::SpeedLimit {

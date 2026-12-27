@@ -585,6 +585,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("info_bar", false),
     one_of("info_bar_detail", "detailed", &["simple"]),
     one_of("hud_style", "glass", &["classic"]),
+    switch("hud_delay_box", false),
     own(
         "perf_overlay",
         || json!("off"),

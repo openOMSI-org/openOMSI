@@ -5141,6 +5141,8 @@
 "Classic": "經典"
 "Information bar content": "資訊列內容"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "簡單：路線、目的地、時間和誤點。詳細：第二列顯示乘客、燃油、溫度和行駛里程"
+"Solid box behind the delay": "誤點時間加實色底框"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "資訊列上的早到或誤點時間以白字顯示在實色的綠、紅或琥珀色底框上，即使背景是明亮的天空或白牆也看得清楚"
 "{value} passengers": "乘客 {value}"
 "{value} fuel": "燃油 {value}"
 "{value} outside": "車外 {value}"

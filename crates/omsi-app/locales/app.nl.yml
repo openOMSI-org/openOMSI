@@ -4366,6 +4366,8 @@
 "Classic": "Klassiek"
 "Information bar content": "Inhoud van de informatiebalk"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Eenvoudig: lijn, bestemming, tijd en vertraging. Uitgebreid: een tweede rij met passagiers, brandstof, temperaturen en afstand"
+"Solid box behind the delay": "Dekkend vak achter de vertraging"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "De voorsprong of vertraging op de informatiebalk staat wit op een dekkend groen, rood of oranjegeel vak, zodat die ook tegen een lichte lucht of een witte muur te lezen is"
 "{value} passengers": "{value} passagiers"
 "{value} fuel": "{value} brandstof"
 "{value} outside": "{value} buiten"

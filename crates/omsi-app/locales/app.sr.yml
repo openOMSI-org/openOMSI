@@ -5141,6 +5141,8 @@
 "Classic": "Klasičan"
 "Information bar content": "Sadržaj informacione trake"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Jednostavno: linija, odredište, vreme i kašnjenje. Detaljno: drugi red sa putnicima, gorivom, temperaturama i razdaljinom"
+"Solid box behind the delay": "Puna podloga iza kašnjenja"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Vreme ispred ili iza rasporeda na informacionoj traci ispisuje se belo na punoj zelenoj, crvenoj ili žutoj podlozi, da bi se videlo i ispred svetlog neba ili belog zida"
 "{value} passengers": "Putnici: {value}"
 "{value} fuel": "Gorivo: {value}"
 "{value} outside": "{value} napolju"

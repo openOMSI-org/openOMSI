@@ -4837,6 +4837,8 @@
 "Classic": "Clàssic"
 "Information bar content": "Contingut de la barra d'informació"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Simple: línia, destinació, hora i retard. Detallat: una segona fila amb passatgers, combustible, temperatures i distància"
+"Solid box behind the delay": "Requadre opac darrere del retard"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "L'avanç o el retard de la barra d'informació es mostra en blanc sobre un requadre opac verd, vermell o ambre, perquè es llegeixi contra un cel clar o una paret blanca"
 "{value} passengers": "{value} passatgers"
 "{value} fuel": "{value} combustible"
 "{value} outside": "{value} a fora"

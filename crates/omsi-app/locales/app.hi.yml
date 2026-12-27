@@ -3995,6 +3995,8 @@
 "Classic": "क्लासिक"
 "Information bar content": "सूचना पट्टी की सामग्री"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "सरल: लाइन, गंतव्य, समय और देरी। विस्तृत: यात्रियों, ईंधन, तापमान और दूरी वाली दूसरी पंक्ति"
+"Solid box behind the delay": "देरी के पीछे ठोस रंग का बॉक्स"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "सूचना पट्टी पर समय से आगे या पीछे का अंतर ठोस हरे, लाल या अंबर बॉक्स पर सफ़ेद अक्षरों में दिखता है, ताकि चमकीले आसमान या सफ़ेद दीवार के सामने भी पढ़ा जा सके"
 "{value} passengers": "{value} यात्री"
 "{value} fuel": "{value} ईंधन"
 "{value} outside": "बाहर {value}"

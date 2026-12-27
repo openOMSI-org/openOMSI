@@ -667,6 +667,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "head_tracking_invert_z" => s.head_tracking_invert_z,
         "timetable_win" => app.menus.timetable,
         "info_bar" => app.menus.info_bar,
+        "hud_delay_box" => s.hud_look.delay_box,
         "nav_dynamic_arrows" => s.nav_dynamic_arrows,
         "nav_map_arrows" => s.nav_map_arrows,
         "exact_fare" => s.exact_fare,
@@ -1075,6 +1076,10 @@ fn toggle_set_environment_and_graphics(
         "info_bar" => {
             app.set_info_bar(on);
             None
+        }
+        "hud_delay_box" => {
+            app.settings.hud_look.delay_box = on;
+            Some(("hud_delay_box", bit))
         }
         "nav_dynamic_arrows" => {
             app.settings.nav_dynamic_arrows = on;

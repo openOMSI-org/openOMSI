@@ -4013,6 +4013,8 @@
 "Classic": "Classico"
 "Information bar content": "Contenuto della barra informazioni"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Semplice: linea, destinazione, ora e ritardo. Dettagliato: una seconda riga con passeggeri, carburante, temperature e distanza"
+"Solid box behind the delay": "Riquadro pieno dietro il ritardo"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "L'anticipo o il ritardo nella barra delle informazioni è scritto in bianco su un riquadro pieno verde, rosso o ambra, così si legge anche contro un cielo chiaro o un muro bianco"
 "{value} passengers": "{value} passeggeri"
 "{value} fuel": "{value} carburante"
 "{value} outside": "{value} fuori"
