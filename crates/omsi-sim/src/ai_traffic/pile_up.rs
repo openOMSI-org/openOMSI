@@ -44,8 +44,7 @@ struct Touch {
 
 pub(super) fn bodies(c: &AiCar) -> Vec<Obb> {
     let car = &c.vehicle;
-    let h = car.body_heading().to_radians();
-    let v = DVec2::new(h.sin(), h.cos()) * c.state.signed_speed() as f64 + c.body.impact_velocity();
+    let v = velocity(c);
     let main = car.ty.def.crash_box().unwrap_or(CAR_BOX);
     let rear = (car.trailers.iter())
         .filter_map(|t| Some((t.ty.def.crash_box()?, t.position, t.body_heading())));
@@ -74,6 +73,18 @@ fn touch(a: &AiCar, b: &AiCar) -> Option<Touch> {
     })
 }
 
+fn velocity(c: &AiCar) -> DVec2 {
+    let h = c.vehicle.body_heading().to_radians();
+    DVec2::new(h.sin(), h.cos()) * c.state.signed_speed() as f64 + c.body.impact_velocity()
+}
+
+/// Two cars on their ways that hardly move against each other (a queue) have nothing to settle.
+fn can_hit(a: &AiCar, b: &AiCar) -> bool {
+    a.body.is_loose()
+        || b.body.is_loose()
+        || (velocity(a) - velocity(b)).length_squared() > BUMP * BUMP
+}
+
 fn moves(c: &AiCar) -> bool {
     c.state.speed.abs() > 0.3 || c.body.impact_velocity().length_squared() > 0.01
 }
@@ -82,27 +93,33 @@ impl TrafficSim {
     /// After the bodies have moved.
     pub(super) fn cars_hit_cars(&mut self, dt: f32) {
         self.see_to_scenes(dt);
-        let reach: Vec<(DVec3, f64)> = (self.cars.iter())
-            .map(|c| {
+        // (from west to east: each car looks only at those its reach comes near)
+        let mut row: Vec<(DVec3, f64, usize)> = (self.cars.iter().enumerate())
+            .map(|(k, c)| {
                 let long = c.state.front.max(c.state.rear).max(c.tail);
-                (c.vehicle.position, (long + c.half_width) as f64)
+                (c.vehicle.position, (long + c.half_width) as f64, k)
             })
             .collect();
-        for i in 0..self.cars.len() {
-            if self.cars[i].body.kind != MotionKind::Road || !moves(&self.cars[i]) {
-                continue;
-            }
-            for j in 0..self.cars.len() {
-                let d = reach[j].0 - reach[i].0;
-                let r = reach[i].1 + reach[j].1;
-                if j == i || d.truncate().length_squared() > r * r || d.z.abs() > 4.0 {
+        row.sort_unstable_by(|a, b| a.0.x.total_cmp(&b.0.x).then(a.2.cmp(&b.2)));
+        let widest = row.iter().fold(0.0, |w: f64, r| w.max(r.1));
+        for (n, &(at, reach, a)) in row.iter().enumerate() {
+            for &(to, r, b) in &row[n + 1..] {
+                let d = to - at;
+                if d.x > reach + widest {
+                    break;
+                }
+                let near = d.truncate().length_squared() <= (reach + r) * (reach + r);
+                if !near || d.z.abs() > 4.0 {
                     continue;
                 }
+                let moving = [a, b]
+                    .map(|k| self.cars[k].body.kind == MotionKind::Road && moves(&self.cars[k]));
+                let (i, j) = if moving[0] { (a, b) } else { (b, a) };
                 let other = &self.cars[j];
-                // (a pair of moving road vehicles comes up twice)
-                if other.body.kind == MotionKind::Air
-                    || (j < i && other.body.kind == MotionKind::Road && moves(other))
-                {
+                if !(moving[0] || moving[1]) || other.body.kind == MotionKind::Air {
+                    continue;
+                }
+                if !can_hit(&self.cars[i], other) {
                     continue;
                 }
                 if let Some(t) = touch(&self.cars[i], other).filter(|t| t.depth > DEEP) {
