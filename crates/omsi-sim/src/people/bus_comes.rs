@@ -8,15 +8,40 @@ use super::*;
 /// vehicles of `[type]` 2).
 pub(super) const ON_RAILS_SLOW: f64 = 3.0;
 
-/// Below which speed (m/s) somebody goes to the doors of `bn`; `late`: they run for it.
-pub(super) fn slow_enough(bn: &BusNow, late: bool) -> f64 {
-    if late {
-        3.0
-    } else if bn.cabin.rail {
-        ON_RAILS_SLOW
-    } else {
-        STANDS
+/// The speed (m/s) from which on Omsi.exe sends people to the doors of a bus at the stop.
+const COMES: f64 = 3.0;
+
+/// How hard a bus is taken to brake to its stand (m/s²).
+const BRAKES: f64 = 1.0;
+
+/// Whether somebody waiting at `at` goes to the doors of `bn` now; `late`: they run for it.
+/// Omsi.exe sends everybody from 3 m/s down: they met the front door up the road and followed
+/// it back. Here somebody goes while the bus still rolls only when the nearest door will stand
+/// the way it is now, so that no step is for nothing (#5418); the others once it stands.
+pub(super) fn goes_to_doors(bn: &BusNow, at: DVec3, late: bool) -> bool {
+    let speed = bn.speed.abs();
+    if bn.cabin.rail && !late {
+        return speed < ON_RAILS_SLOW;
     }
+    speed < STANDS || speed < COMES && (late || door_stays_that_way(bn, at))
+}
+
+/// Whether the entry nearest to where the bus will stand lies, from `at`, the same way now as
+/// it will then, and more than a step away.
+fn door_stays_that_way(bn: &BusNow, at: DVec3) -> bool {
+    let rolls = (bn.speed * bn.speed.abs() / (2.0 * BRAKES)) as f32;
+    let way = |d: &Door, on: f32| {
+        let place = Vec3::new(d.inside.x, d.inside.y + on, d.inside.z);
+        (bn.world(place) - at).truncate()
+    };
+    let nearest = bn.cabin.entries.iter().min_by(|a, b| {
+        let (a, b) = (way(a, rolls).length(), way(b, rolls).length());
+        a.total_cmp(&b)
+    });
+    nearest.is_some_and(|d| {
+        let (now, then) = (way(d, 0.0), way(d, rolls));
+        then.length() > 2.0 && now.length() > 2.0 && now.normalize().dot(then.normalize()) > 0.8
+    })
 }
 
 impl PeopleSim {

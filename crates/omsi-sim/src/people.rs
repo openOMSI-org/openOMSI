@@ -134,9 +134,11 @@ mod seat_change;
 mod stop_share;
 mod tip_up;
 pub use access::AccessPhase;
+pub use floor_feel::FloorFeel;
 #[rustfmt::skip]
 pub mod money;
 pub mod aisle_room;
+mod floor_feel;
 mod floor_room;
 pub mod make_room;
 mod near_stop;

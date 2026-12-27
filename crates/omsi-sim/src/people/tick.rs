@@ -168,17 +168,12 @@ impl PeopleSim {
         if dt > 1e-4 {
             let mut motion = HashMap::new();
             for bn in buses.iter_mut() {
-                let accel = match self.bus_motion.get(&bn.id) {
-                    Some(&(v0, h0, a0)) => {
-                        let yaw_rate = crowd::angle_diff(h0, bn.heading).to_radians() / dt as f64;
-                        let raw = DVec2::new(bn.speed * yaw_rate, (bn.speed - v0) / dt as f64)
-                            .clamp(DVec2::splat(-6.0), DVec2::splat(6.0));
-                        a0 + (raw - a0) * (1.0 - (-(dt as f64) / 0.2).exp())
-                    }
-                    None => DVec2::ZERO,
+                let mut floor = match self.bus_motion.get(&bn.id) {
+                    Some(f) => *f,
+                    None => FloorFeel::new(bn.speed, bn.heading),
                 };
-                bn.accel = accel;
-                motion.insert(bn.id, (bn.speed, bn.heading, accel));
+                bn.accel = floor.step(bn.speed, bn.heading, dt as f64);
+                motion.insert(bn.id, floor);
             }
             self.bus_motion = motion;
         }

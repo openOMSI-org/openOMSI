@@ -597,8 +597,8 @@ pub struct PeopleSim {
     /// Where the time of this tick went (stage, ms since the one before), for the slow
     /// ticks OMSI_PROFILE reports.
     pub tick_stages: Vec<(&'static str, f64)>,
-    /// Speed, heading and floor acceleration of each bus last frame (for the riders' balance).
-    pub bus_motion: HashMap<BusId, (f64, f64, DVec2)>,
+    /// How the floor of each bus accelerates (for the riders' balance).
+    pub bus_motion: HashMap<BusId, FloorFeel>,
     /// `types` has been cut down to the map's `humans.txt`.
     pub map_humans_done: bool,
     /// Those of them the map brings with it, and who keeps them among the avatars.
