@@ -616,7 +616,7 @@ speedlimit
 [object]
 0
 Sceneryobjects\Verkehrszeichen_MC\VZ_att_kurve_L_m_mast.sco
-1859
+1860
 36.1
 262
 0.000
@@ -628,7 +628,7 @@ Sceneryobjects\Verkehrszeichen_MC\VZ_att_kurve_L_m_mast.sco
 [object]
 0
 Sceneryobjects\Verkehrszeichen_MC\VZ_att_kurve_R_m_mast.sco
-1860
+1861
 68.1
 264
 0.000
@@ -640,7 +640,7 @@ Sceneryobjects\Verkehrszeichen_MC\VZ_att_kurve_R_m_mast.sco
 [object]
 0
 Sceneryobjects\Verkehrszeichen_MC\VZ_att_kurve_R_m_mast.sco
-1862
+1863
 4.1
 264
 0.000
@@ -652,7 +652,7 @@ Sceneryobjects\Verkehrszeichen_MC\VZ_att_kurve_R_m_mast.sco
 [object]
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-8658
+8663
 50.4
 249
 0
@@ -664,7 +664,7 @@ Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_73.sco
-9525
+9530
 0
 30
 0
@@ -676,7 +676,7 @@ Sceneryobjects\openOMSI Test Track\woods_73.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_74.sco
-9526
+9531
 0
 90
 0
@@ -688,7 +688,7 @@ Sceneryobjects\openOMSI Test Track\woods_74.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_75.sco
-9527
+9532
 0
 150
 0
@@ -700,7 +700,7 @@ Sceneryobjects\openOMSI Test Track\woods_75.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_76.sco
-9528
+9533
 0
 210
 0
@@ -712,7 +712,7 @@ Sceneryobjects\openOMSI Test Track\woods_76.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_77.sco
-9529
+9534
 0
 270
 0
@@ -724,7 +724,7 @@ Sceneryobjects\openOMSI Test Track\woods_77.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_89.sco
-9541
+9546
 60
 30
 0
@@ -736,7 +736,7 @@ Sceneryobjects\openOMSI Test Track\woods_89.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_90.sco
-9542
+9547
 60
 90
 0
@@ -748,7 +748,7 @@ Sceneryobjects\openOMSI Test Track\woods_90.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_91.sco
-9543
+9548
 60
 150
 0
@@ -760,7 +760,7 @@ Sceneryobjects\openOMSI Test Track\woods_91.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_92.sco
-9544
+9549
 60
 210
 0
@@ -772,7 +772,7 @@ Sceneryobjects\openOMSI Test Track\woods_92.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_93.sco
-9545
+9550
 60
 270
 0
@@ -784,7 +784,7 @@ Sceneryobjects\openOMSI Test Track\woods_93.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_106.sco
-9558
+9563
 120
 30
 0
@@ -796,7 +796,7 @@ Sceneryobjects\openOMSI Test Track\woods_106.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_107.sco
-9559
+9564
 120
 90
 0
@@ -808,7 +808,7 @@ Sceneryobjects\openOMSI Test Track\woods_107.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_108.sco
-9560
+9565
 120
 150
 0
@@ -820,7 +820,7 @@ Sceneryobjects\openOMSI Test Track\woods_108.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_109.sco
-9561
+9566
 120
 210
 0
@@ -832,7 +832,7 @@ Sceneryobjects\openOMSI Test Track\woods_109.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_110.sco
-9562
+9567
 120
 270
 0
@@ -844,7 +844,7 @@ Sceneryobjects\openOMSI Test Track\woods_110.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_123.sco
-9575
+9580
 180
 30
 0
@@ -856,7 +856,7 @@ Sceneryobjects\openOMSI Test Track\woods_123.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_124.sco
-9576
+9581
 180
 90
 0
@@ -868,7 +868,7 @@ Sceneryobjects\openOMSI Test Track\woods_124.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_125.sco
-9577
+9582
 180
 150
 0
@@ -880,7 +880,7 @@ Sceneryobjects\openOMSI Test Track\woods_125.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_126.sco
-9578
+9583
 180
 210
 0
@@ -892,7 +892,7 @@ Sceneryobjects\openOMSI Test Track\woods_126.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_127.sco
-9579
+9584
 180
 270
 0
@@ -904,7 +904,7 @@ Sceneryobjects\openOMSI Test Track\woods_127.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_140.sco
-9592
+9597
 240
 30
 0
@@ -916,7 +916,7 @@ Sceneryobjects\openOMSI Test Track\woods_140.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_141.sco
-9593
+9598
 240
 90
 0
@@ -928,7 +928,7 @@ Sceneryobjects\openOMSI Test Track\woods_141.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_142.sco
-9594
+9599
 240
 150
 0
@@ -940,7 +940,7 @@ Sceneryobjects\openOMSI Test Track\woods_142.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_143.sco
-9595
+9600
 240
 210
 0
@@ -952,7 +952,7 @@ Sceneryobjects\openOMSI Test Track\woods_143.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\woods_144.sco
-9596
+9601
 240
 270
 0
@@ -964,7 +964,7 @@ Sceneryobjects\openOMSI Test Track\woods_144.sco
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-819
+822
 0
 0
 4.475404
@@ -984,7 +984,7 @@ Splines\openOMSI Test Track\rail_r.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-820
+823
 0
 0
 12.39587
@@ -1004,7 +1004,7 @@ Splines\openOMSI Test Track\rail_r.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-821
+824
 0
 0
 15.3
@@ -1024,69 +1024,69 @@ Splines\openOMSI Test Track\rail_r.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-822
-0
-0
-15.3
-26.797876
-245
-0
-20
-0
-8.5
-8.5
-0
-0
-0
-0
-0
-
-[spline]
-0
-Splines\openOMSI Test Track\rail.sli
-823
-0
-0
-4.7
-26.797876
-245
-0
-20
-0
-8.5
-8.5
-0
-0
-0
-0
-0
-
-[spline]
-0
-Splines\openOMSI Test Track\rail_r.sli
-824
-0
-0
-15.3
-28.497876
-265
-0
-20
-0
-8.5
-8.5
-0
-0
-0
-0
-0
-
-[spline]
-0
-Splines\openOMSI Test Track\rail.sli
 825
 0
 0
+15.3
+26.797876
+245
+0
+20
+0
+8.5
+8.5
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\rail.sli
+826
+0
+0
+4.7
+26.797876
+245
+0
+20
+0
+8.5
+8.5
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\rail_r.sli
+827
+0
+0
+15.3
+28.497876
+265
+0
+20
+0
+8.5
+8.5
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\rail.sli
+828
+0
+0
 4.7
 28.497876
 265
@@ -1104,7 +1104,7 @@ Splines\openOMSI Test Track\rail.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-826
+829
 0
 0
 15.3
@@ -1124,7 +1124,7 @@ Splines\openOMSI Test Track\rail_r.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail.sli
-827
+830
 0
 0
 4.7
@@ -1144,69 +1144,69 @@ Splines\openOMSI Test Track\rail.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-846
-0
-0
-36.7
-44.913495
-295
-180
-20
-0
-8.5
-8.5
-0
-0
-0
-0
-0
-
-[spline]
-0
-Splines\openOMSI Test Track\rail.sli
-847
-0
-0
-47.3
-44.913495
-295
-180
-20
-0
-8.5
-8.5
-0
-0
-0
-0
-0
-
-[spline]
-0
-Splines\openOMSI Test Track\rail_r.sli
-848
-0
-0
-36.7
-46.613495
-275
-180
-20
-0
-8.5
-8.5
-0
-0
-0
-0
-0
-
-[spline]
-0
-Splines\openOMSI Test Track\rail.sli
 849
 0
 0
+36.7
+44.913495
+295
+180
+20
+0
+8.5
+8.5
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\rail.sli
+850
+0
+0
+47.3
+44.913495
+295
+180
+20
+0
+8.5
+8.5
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\rail_r.sli
+851
+0
+0
+36.7
+46.613495
+275
+180
+20
+0
+8.5
+8.5
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\rail.sli
+852
+0
+0
 47.3
 46.613495
 275
@@ -1224,7 +1224,7 @@ Splines\openOMSI Test Track\rail.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-850
+853
 0
 0
 36.7
@@ -1244,7 +1244,7 @@ Splines\openOMSI Test Track\rail_r.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-851
+854
 0
 0
 36.7
@@ -1264,7 +1264,7 @@ Splines\openOMSI Test Track\rail_r.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-852
+855
 0
 0
 39.307491
@@ -1284,7 +1284,7 @@ Splines\openOMSI Test Track\rail_r.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-853
+856
 0
 0
 47.00367
@@ -1304,7 +1304,7 @@ Splines\openOMSI Test Track\rail_r.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-854
+857
 0
 0
 57.698418
@@ -1324,7 +1324,7 @@ Splines\openOMSI Test Track\rail_r.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-855
+858
 0
 0
 68.475404
@@ -1344,7 +1344,7 @@ Splines\openOMSI Test Track\rail_r.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-856
+859
 0
 0
 76.39587
@@ -1364,7 +1364,7 @@ Splines\openOMSI Test Track\rail_r.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-857
+860
 0
 0
 79.3
@@ -1384,69 +1384,69 @@ Splines\openOMSI Test Track\rail_r.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-858
-0
-0
-79.3
-52.829114
-245
-0
-18.888889
-0
-8.5
-8.5
-0
-0
-0
-0
-0
-
-[spline]
-0
-Splines\openOMSI Test Track\rail.sli
-859
-0
-0
-68.7
-52.829114
-245
-0
-18.888889
-0
-8.5
-8.5
-0
-0
-0
-0
-0
-
-[spline]
-0
-Splines\openOMSI Test Track\rail_r.sli
-860
-0
-0
-79.3
-54.43467
-263.888889
-0
-18.888889
-0
-8.5
-8.5
-0
-0
-0
-0
-0
-
-[spline]
-0
-Splines\openOMSI Test Track\rail.sli
 861
 0
 0
+79.3
+52.829114
+245
+0
+18.888889
+0
+8.5
+8.5
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\rail.sli
+862
+0
+0
+68.7
+52.829114
+245
+0
+18.888889
+0
+8.5
+8.5
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\rail_r.sli
+863
+0
+0
+79.3
+54.43467
+263.888889
+0
+18.888889
+0
+8.5
+8.5
+0
+0
+0
+0
+0
+
+[spline]
+0
+Splines\openOMSI Test Track\rail.sli
+864
+0
+0
 68.7
 54.43467
 263.888889
@@ -1464,7 +1464,7 @@ Splines\openOMSI Test Track\rail.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail_r.sli
-862
+865
 0
 0
 79.3
@@ -1484,7 +1484,7 @@ Splines\openOMSI Test Track\rail_r.sli
 [spline]
 0
 Splines\openOMSI Test Track\rail.sli
-863
+866
 0
 0
 68.7

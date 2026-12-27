@@ -1,0 +1,44 @@
+----------------------
+Time Table Trip File
+----------------------
+
+Created with openMapper 0.3.15
+
+[trip]
+
+Training Centre
+184
+
+.........................
+        Stations
+.........................
+
+[station_typ2]
+10154
+
+[station_typ2]
+10145
+
+[station_typ2]
+10142
+
+[station_typ2]
+10150
+
+[station_typ2]
+10151
+
+[station_typ2]
+10144
+
+[station_typ2]
+10137
+
+
+.........................
+        Profiles
+.........................
+
+[profile]
+standard
+8.000

@@ -1,0 +1,44 @@
+----------------------
+Time Table Trip File
+----------------------
+
+Created with openMapper 0.3.15
+
+[trip]
+
+Garden Road
+181
+
+.........................
+        Stations
+.........................
+
+[station_typ2]
+10137
+
+[station_typ2]
+10138
+
+[station_typ2]
+10154
+
+[station_typ2]
+10145
+
+[station_typ2]
+10142
+
+[station_typ2]
+10143
+
+[station_typ2]
+10146
+
+
+.........................
+        Profiles
+.........................
+
+[profile]
+standard
+10.000

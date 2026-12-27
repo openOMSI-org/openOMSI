@@ -10,7 +10,7 @@ body{margin:0;width:1024px;height:280px;background:#06090f;color:#fff;font-famil
 </style></head><body>
 <div class="top"><div class="g">Departures</div><div id="c">--:--</div></div><div id="t"></div>
 <script>
-var L=[['130','Belvedere','1',10,2],['121','Forest and City','4',15,6],['124','Old Town','7',20,11],['183','Test Track, full tour','9',30,17],['100','City Park','11',12,5]],last='';
+var L=[['130','Belvedere','1',10,2],['121','Forest','4',15,6],['124','Old Square','7',20,11],['183','North Bends','9',30,17],['100','Glass Quarter','11',12,5]],last='';
 function show(){
   var o=window.omsi&&window.omsi.time; if(!o)return;
   var n=o.hour*60+o.minute, k=(o.hour<10?'0':'')+o.hour+':'+(o.minute<10?'0':'')+o.minute; if(k===last)return; last=k;

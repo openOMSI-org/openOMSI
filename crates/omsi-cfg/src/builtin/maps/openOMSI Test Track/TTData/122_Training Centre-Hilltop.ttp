@@ -1,0 +1,35 @@
+----------------------
+Time Table Trip File
+----------------------
+
+Created with openMapper 0.3.15
+
+[trip]
+
+Hilltop
+122
+
+.........................
+        Stations
+.........................
+
+[station_typ2]
+10137
+
+[station_typ2]
+10138
+
+[station_typ2]
+10140
+
+[station_typ2]
+10141
+
+
+.........................
+        Profiles
+.........................
+
+[profile]
+standard
+6.000

@@ -390,7 +390,7 @@ speedlimit
 [object]
 0
 Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
-1921
+1928
 60
 192.6
 0
@@ -403,7 +403,7 @@ Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
 [object]
 0
 Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
-1922
+1929
 160
 192.6
 0
@@ -416,7 +416,7 @@ Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
 [object]
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-1986
+1993
 20
 206
 0
@@ -428,7 +428,7 @@ Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 [object]
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-1987
+1994
 65
 206
 0
@@ -440,7 +440,7 @@ Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 [object]
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-1988
+1995
 110
 206
 0
@@ -452,7 +452,7 @@ Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 [object]
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-1989
+1996
 155
 206
 0
@@ -464,7 +464,7 @@ Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 [object]
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-1990
+1997
 200
 206
 0
@@ -476,7 +476,7 @@ Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 [object]
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-1991
+1998
 245
 206
 0
@@ -488,7 +488,7 @@ Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 [object]
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-1992
+1999
 290
 206
 0
@@ -500,7 +500,7 @@ Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 [object]
 0
 sceneryobjects\buildings_rue\haus01c.sco
-2422
+2429
 1.541
 234.046785
 0
@@ -512,7 +512,7 @@ sceneryobjects\buildings_rue\haus01c.sco
 [object]
 0
 sceneryobjects\buildings_rue\haus01a.sco
-2423
+2430
 6.3
 275.708805
 0
@@ -524,7 +524,7 @@ sceneryobjects\buildings_rue\haus01a.sco
 [object]
 0
 sceneryobjects\buildings_rue\haus01e.sco
-2438
+2445
 39.584377
 267.7
 0
@@ -536,7 +536,7 @@ sceneryobjects\buildings_rue\haus01e.sco
 [object]
 0
 sceneryobjects\buildings_rue\haus01c.sco
-2439
+2446
 41.01173
 282.1
 0
@@ -548,7 +548,7 @@ sceneryobjects\buildings_rue\haus01c.sco
 [object]
 0
 sceneryobjects\buildings_rue\haus01a.sco
-2440
+2447
 39.979593
 296.5
 0
@@ -560,7 +560,7 @@ sceneryobjects\buildings_rue\haus01a.sco
 [object]
 0
 sceneryobjects\buildings_mc\sportsground_big.sco
-2480
+2487
 207.8115
 294.885
 0
@@ -572,7 +572,7 @@ sceneryobjects\buildings_mc\sportsground_big.sco
 [object]
 0
 sceneryobjects\buildings_mc\schul_turn_02.sco
-2535
+2542
 90
 251.288
 0
@@ -584,7 +584,7 @@ sceneryobjects\buildings_mc\schul_turn_02.sco
 [object]
 0
 sceneryobjects\buildings_ddr_rue\ddr_industrial_01.sco
-2545
+2552
 12.22
 148.06
 0
@@ -596,7 +596,7 @@ sceneryobjects\buildings_ddr_rue\ddr_industrial_01.sco
 [object]
 0
 sceneryobjects\buildings_mc\bw_secondhandcars.sco
-2546
+2553
 61.22
 133.9
 0
@@ -608,7 +608,7 @@ sceneryobjects\buildings_mc\bw_secondhandcars.sco
 [object]
 0
 sceneryobjects\buildings_rue\tennis-center.sco
-2547
+2554
 148.72
 143.5
 0
@@ -620,7 +620,7 @@ sceneryobjects\buildings_rue\tennis-center.sco
 [object]
 0
 sceneryobjects\buildings_ddr_rue\ddr_barn_02.sco
-2548
+2555
 188.72
 149.5
 0
@@ -632,7 +632,7 @@ sceneryobjects\buildings_ddr_rue\ddr_barn_02.sco
 [object]
 0
 sceneryobjects\buildings_mc\bw_70s_07.sco
-2549
+2556
 222.22
 149.5
 0
@@ -644,7 +644,7 @@ sceneryobjects\buildings_mc\bw_70s_07.sco
 [object]
 0
 sceneryobjects\buildings_ddr_rue\ddr_storage_01.sco
-2550
+2557
 283.22
 146.569
 0
@@ -656,7 +656,7 @@ sceneryobjects\buildings_ddr_rue\ddr_storage_01.sco
 [object]
 0
 Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
-2721
+2728
 14.6
 277
 0.25
@@ -668,7 +668,7 @@ Sceneryobjects\Streetobjects_RUE\sodiumlight_L_whip_L.sco
 [object]
 0
 Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo30_m_mast.sco
-2839
+2846
 2
 192.8
 0
@@ -680,7 +680,7 @@ Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo30_m_mast.sco
 [object]
 0
 Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo80_m_mast.sco
-2840
+2847
 96
 192.8
 0
@@ -692,7 +692,7 @@ Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo80_m_mast.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2841
+2848
 12
 194.65
 0.029
@@ -704,7 +704,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2842
+2849
 16.2
 195.05
 0.063
@@ -716,7 +716,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2843
+2850
 20.4
 195.45
 0.1
@@ -728,7 +728,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2844
+2851
 24.6
 195.85
 0.1
@@ -740,7 +740,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2845
+2852
 28.8
 195.85
 0.1
@@ -752,7 +752,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2846
+2853
 33
 195.85
 0.1
@@ -764,7 +764,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2847
+2854
 37.2
 195.85
 0.1
@@ -776,7 +776,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2848
+2855
 41.4
 195.85
 0.1
@@ -788,7 +788,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2849
+2856
 45.6
 195.85
 0.1
@@ -800,7 +800,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2850
+2857
 49.8
 195.85
 0.1
@@ -812,7 +812,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2851
+2858
 54
 195.85
 0.1
@@ -824,7 +824,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2852
+2859
 58.2
 195.85
 0.1
@@ -836,7 +836,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2853
+2860
 62.4
 195.85
 0.1
@@ -848,7 +848,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2854
+2861
 66.6
 195.85
 0.1
@@ -860,7 +860,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2855
+2862
 70.8
 195.45
 0.1
@@ -872,7 +872,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2856
+2863
 75
 195.05
 0.063
@@ -884,7 +884,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2857
+2864
 79.2
 194.65
 0.029
@@ -896,7 +896,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2858
+2865
 25.4
 194.4
 0
@@ -908,7 +908,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
-2859
+2866
 25.4
 194.4
 1.13
@@ -920,7 +920,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2860
+2867
 28.15
 194.4
 0
@@ -932,7 +932,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2861
+2868
 30.9
 194.4
 0
@@ -944,7 +944,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
-2862
+2869
 30.9
 194.4
 1.13
@@ -956,7 +956,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2863
+2870
 33.65
 194.4
 0
@@ -968,7 +968,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2864
+2871
 36.4
 194.4
 0
@@ -980,7 +980,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
-2865
+2872
 36.4
 194.4
 1.13
@@ -992,7 +992,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2866
+2873
 39.15
 194.4
 0
@@ -1004,7 +1004,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2867
+2874
 41.9
 194.4
 0
@@ -1016,7 +1016,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
-2868
+2875
 41.9
 194.4
 1.13
@@ -1028,7 +1028,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2869
+2876
 44.65
 194.4
 0
@@ -1040,7 +1040,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2870
+2877
 47.4
 194.4
 0
@@ -1052,7 +1052,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
-2871
+2878
 47.4
 194.4
 1.13
@@ -1064,7 +1064,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2872
+2879
 50.15
 194.4
 0
@@ -1076,7 +1076,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2873
+2880
 52.9
 194.4
 0
@@ -1088,7 +1088,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
-2874
+2881
 52.9
 194.4
 1.13
@@ -1100,7 +1100,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2875
+2882
 55.65
 194.4
 0
@@ -1112,7 +1112,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2876
+2883
 58.4
 194.4
 0
@@ -1124,7 +1124,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
-2877
+2884
 58.4
 194.4
 1.13
@@ -1136,7 +1136,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2878
+2885
 61.15
 194.4
 0
@@ -1148,7 +1148,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
-2879
+2886
 61.15
 194.4
 1.13
@@ -1160,7 +1160,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_digging.sco
-2880
+2887
 43.8
 191.8
 0
@@ -1172,7 +1172,7 @@ Sceneryobjects\Streetobjects_MC\rw_digging.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_heap_1.sco
-2881
+2888
 25.5
 191.4
 0
@@ -1184,7 +1184,7 @@ Sceneryobjects\Streetobjects_MC\rw_heap_1.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_heap_2.sco
-2882
+2889
 61.6
 191.4
 0
@@ -1196,7 +1196,7 @@ Sceneryobjects\Streetobjects_MC\rw_heap_2.sco
 [object]
 0
 Sceneryobjects\Static_Vehicles_RUE\Bagger.sco
-2883
+2890
 46
 188.5
 0
@@ -1208,7 +1208,7 @@ Sceneryobjects\Static_Vehicles_RUE\Bagger.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cabin.sco
-2884
+2891
 70
 187
 0
@@ -1220,7 +1220,7 @@ Sceneryobjects\openOMSI Test Track\cabin.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2885
+2892
 236.538423
 195.152997
 0.075
@@ -1232,7 +1232,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2886
+2893
 237.124489
 204.735091
 0.075
@@ -1244,7 +1244,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2887
+2894
 239.592335
 194.778024
 0.075
@@ -1256,7 +1256,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2888
+2895
 241.341796
 204.217271
 0.075
@@ -1268,7 +1268,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2889
+2896
 242.577786
 194.033667
 0.075
@@ -1280,7 +1280,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2890
+2897
 245.464562
 203.18935
 0.080
@@ -1292,7 +1292,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2891
+2898
 245.45027
 192.931024
 0.075
@@ -1304,7 +1304,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2892
+2899
 249.431325
 201.666652
 0.080
@@ -1316,7 +1316,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2893
+2900
 248.736969
 191.310203
 0.075
@@ -1328,7 +1328,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2894
+2901
 252.718024
 200.045832
 0.080
@@ -1340,7 +1340,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2895
+2902
 252.703732
 189.787506
 0.075
@@ -1352,7 +1352,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2896
+2903
 255.590508
 198.943188
 0.080
@@ -1364,7 +1364,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2897
+2904
 256.826497
 188.759585
 0.075
@@ -1376,7 +1376,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2898
+2905
 258.575959
 198.198832
 0.080
@@ -1388,7 +1388,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2899
+2906
 261.043805
 188.241765
 0.075
@@ -1400,7 +1400,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2900
+2907
 261.629871
 197.823859
 0.080
@@ -1412,93 +1412,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2901
-265.025437
-188.576856
-0.1
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\cone.sco
-2902
-265.025437
-197.376856
-0.1
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\cone.sco
-2903
-265.025437
-192.976856
-0.1
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\cone.sco
-2904
-268.739722
-188.576856
-0.1
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\cone.sco
-2905
-268.739722
-197.376856
-0.1
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\cone.sco
-2906
-268.739722
-192.976856
-0.1
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\cone.sco
-2907
-272.454008
-188.576856
-0.1
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\cone.sco
 2908
-272.454008
-197.376856
+265.025437
+188.576856
 0.1
 0
 0
@@ -1509,6 +1425,90 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2909
+265.025437
+197.376856
+0.1
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+2910
+265.025437
+192.976856
+0.1
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+2911
+268.739722
+188.576856
+0.1
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+2912
+268.739722
+197.376856
+0.1
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+2913
+268.739722
+192.976856
+0.1
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+2914
+272.454008
+188.576856
+0.1
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+2915
+272.454008
+197.376856
+0.1
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+2916
 272.454008
 192.976856
 0.1
@@ -1520,93 +1520,9 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2910
-276.168294
-188.576856
-0.1
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\cone.sco
-2911
-276.168294
-197.376856
-0.1
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\cone.sco
-2912
-276.168294
-192.976856
-0.1
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\cone.sco
-2913
-279.882579
-188.576856
-0.1
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\cone.sco
-2914
-279.882579
-197.376856
-0.1
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\cone.sco
-2915
-279.882579
-192.976856
-0.1
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\cone.sco
-2916
-283.596865
-188.576856
-0.1
-0
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\cone.sco
 2917
-283.596865
-197.376856
+276.168294
+188.576856
 0.1
 0
 0
@@ -1617,6 +1533,90 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
 2918
+276.168294
+197.376856
+0.1
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+2919
+276.168294
+192.976856
+0.1
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+2920
+279.882579
+188.576856
+0.1
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+2921
+279.882579
+197.376856
+0.1
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+2922
+279.882579
+192.976856
+0.1
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+2923
+283.596865
+188.576856
+0.1
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+2924
+283.596865
+197.376856
+0.1
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\cone.sco
+2925
 283.596865
 192.976856
 0.1
@@ -1628,7 +1628,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2919
+2926
 287.311151
 188.576856
 0.1
@@ -1640,7 +1640,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2920
+2927
 287.311151
 197.376856
 0.1
@@ -1652,7 +1652,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2921
+2928
 287.311151
 192.976856
 0.1
@@ -1664,7 +1664,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2922
+2929
 291.292783
 188.241765
 0.075
@@ -1676,7 +1676,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2923
+2930
 290.706717
 197.823859
 0.080
@@ -1688,7 +1688,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2924
+2931
 295.51009
 188.759585
 0.075
@@ -1700,7 +1700,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2925
+2932
 293.760629
 198.198832
 0.080
@@ -1712,7 +1712,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2926
+2933
 299.632856
 189.787506
 0.075
@@ -1724,7 +1724,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2927
+2934
 296.74608
 198.943188
 0.080
@@ -1736,7 +1736,7 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cone.sco
-2929
+2936
 299.618563
 200.045832
 0.080
@@ -1748,91 +1748,91 @@ Sceneryobjects\openOMSI Test Track\cone.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2938
-258.668294
-199.6
-0.08
-270
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
-2939
-258.668294
-199.6
-1.21
-270
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\site_end.sco
-2940
-258.668294
-202.35
-0.000
-270
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
-2941
-258.668294
-202.35
-1.21
-270
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\site_end.sco
-2942
-293.668294
-199.6
-0.08
-90
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
-2943
-293.668294
-199.6
-1.21
-90
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\openOMSI Test Track\site_end.sco
-2944
-293.668294
-202.35
-0.000
-90
-0
-0
-0
-
-[object]
-0
-Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
 2945
+258.668294
+199.6
+0.08
+270
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
+2946
+258.668294
+199.6
+1.21
+270
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\site_end.sco
+2947
+258.668294
+202.35
+0.000
+270
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
+2948
+258.668294
+202.35
+1.21
+270
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\site_end.sco
+2949
+293.668294
+199.6
+0.08
+90
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
+2950
+293.668294
+199.6
+1.21
+90
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\site_end.sco
+2951
+293.668294
+202.35
+0.000
+90
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
+2952
 293.668294
 202.35
 1.21
@@ -1844,7 +1844,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2946
+2953
 263.568294
 198.4
 0.08
@@ -1856,7 +1856,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
-2947
+2954
 263.568294
 198.4
 1.21
@@ -1868,7 +1868,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2948
+2955
 266.318294
 198.4
 0.08
@@ -1880,7 +1880,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2949
+2956
 269.068294
 198.4
 0.08
@@ -1892,7 +1892,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
-2950
+2957
 269.068294
 198.4
 1.21
@@ -1904,7 +1904,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2951
+2958
 271.818294
 198.4
 0.08
@@ -1916,7 +1916,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2952
+2959
 274.568294
 198.4
 0.08
@@ -1928,7 +1928,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
-2953
+2960
 274.568294
 198.4
 1.21
@@ -1940,7 +1940,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2954
+2961
 277.318294
 198.4
 0.08
@@ -1952,7 +1952,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2955
+2962
 280.068294
 198.4
 0.08
@@ -1964,7 +1964,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
-2956
+2963
 280.068294
 198.4
 1.21
@@ -1976,7 +1976,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2957
+2964
 282.818294
 198.4
 0.08
@@ -1988,7 +1988,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2958
+2965
 285.568294
 198.4
 0.08
@@ -2000,7 +2000,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
-2959
+2966
 285.568294
 198.4
 1.21
@@ -2012,7 +2012,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_y.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\site_end.sco
-2960
+2967
 288.318294
 198.4
 0.08
@@ -2024,7 +2024,7 @@ Sceneryobjects\openOMSI Test Track\site_end.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
-2961
+2968
 288.318294
 198.4
 1.21
@@ -2036,7 +2036,7 @@ Sceneryobjects\Streetobjects_MC\rw_barrier_light_r.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_digging.sco
-2962
+2969
 270.168294
 200.8
 0.08
@@ -2048,7 +2048,7 @@ Sceneryobjects\Streetobjects_MC\rw_digging.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_digging.sco
-2963
+2970
 282.168294
 200.8
 0.08
@@ -2060,7 +2060,7 @@ Sceneryobjects\Streetobjects_MC\rw_digging.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_heap_1.sco
-2964
+2971
 263.168294
 201.6
 0.08
@@ -2072,7 +2072,7 @@ Sceneryobjects\Streetobjects_MC\rw_heap_1.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\rw_heap_2.sco
-2965
+2972
 289.168294
 201.6
 0.08
@@ -2084,7 +2084,7 @@ Sceneryobjects\Streetobjects_MC\rw_heap_2.sco
 [object]
 0
 Sceneryobjects\Static_Vehicles_RUE\Bagger.sco
-2966
+2973
 276.168294
 203.4
 0.019
@@ -2096,7 +2096,7 @@ Sceneryobjects\Static_Vehicles_RUE\Bagger.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\cabin.sco
-2967
+2974
 280.168294
 209.5
 0
@@ -2108,7 +2108,7 @@ Sceneryobjects\openOMSI Test Track\cabin.sco
 [object]
 0
 Sceneryobjects\Verkehrszeichen_MC\VZ_att_baustelle_m.sco
-2968
+2975
 140
 193.4
 0
@@ -2120,7 +2120,7 @@ Sceneryobjects\Verkehrszeichen_MC\VZ_att_baustelle_m.sco
 [object]
 0
 Sceneryobjects\Streetobjects_RUE\single_pole.sco
-2969
+2976
 140
 193.4
 0
@@ -2132,7 +2132,7 @@ Sceneryobjects\Streetobjects_RUE\single_pole.sco
 [object]
 0
 Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo50_m_mast.sco
-2970
+2977
 172
 193.4
 0
@@ -2144,7 +2144,7 @@ Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo50_m_mast.sco
 [object]
 0
 Sceneryobjects\Verkehrszeichen_MC\VZ_att_kurve_R_m_mast.sco
-2971
+2978
 204
 193.4
 0
@@ -2156,7 +2156,7 @@ Sceneryobjects\Verkehrszeichen_MC\VZ_att_kurve_R_m_mast.sco
 [object]
 0
 Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo30_m_mast.sco
-2972
+2979
 226
 193.4
 0
@@ -2168,7 +2168,7 @@ Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo30_m_mast.sco
 [object]
 0
 Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo80_m_mast.sco
-2978
+2985
 214
 206.6
 0
@@ -2180,7 +2180,7 @@ Sceneryobjects\Verkehrszeichen_MC\VZ_vb_tempo80_m_mast.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3474
+3481
 5.982143
 184.1
 0
@@ -2192,7 +2192,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
-3475
+3482
 7.982143
 185.7
 0.16
@@ -2204,7 +2204,7 @@ Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\planter.sco
-3476
+3483
 7.982143
 185.7
 0.16
@@ -2216,7 +2216,7 @@ Sceneryobjects\openOMSI Test Track\planter.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3485
+3492
 5.982143
 215.9
 0
@@ -2228,7 +2228,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3486
+3493
 14.017857
 215.9
 0
@@ -2240,7 +2240,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\parkbench_1.sco
-3487
+3494
 16.017857
 214.3
 0.16
@@ -2252,7 +2252,7 @@ Sceneryobjects\Streetobjects_MC\parkbench_1.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3488
+3495
 22.053571
 215.9
 0
@@ -2264,7 +2264,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\bike_stand.sco
-3489
+3496
 24.053571
 213.7
 0.16
@@ -2276,7 +2276,7 @@ Sceneryobjects\openOMSI Test Track\bike_stand.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\bike_mark.sco
-3490
+3497
 22.053571
 211.4
 0.09
@@ -2288,7 +2288,7 @@ Sceneryobjects\openOMSI Test Track\bike_mark.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3491
+3498
 30.089286
 215.9
 0
@@ -2300,7 +2300,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
-3492
+3499
 32.089286
 214.3
 0.16
@@ -2312,7 +2312,7 @@ Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3493
+3500
 38.125
 215.9
 0
@@ -2324,7 +2324,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3494
+3501
 46.160714
 215.9
 0
@@ -2336,7 +2336,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3495
+3502
 54.196429
 215.9
 0
@@ -2348,7 +2348,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\parkbench_1.sco
-3496
+3503
 56.196429
 214.3
 0.16
@@ -2360,7 +2360,7 @@ Sceneryobjects\Streetobjects_MC\parkbench_1.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3497
+3504
 62.232143
 215.9
 0
@@ -2372,7 +2372,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\planter.sco
-3498
+3505
 64.232143
 214.3
 0.16
@@ -2384,7 +2384,7 @@ Sceneryobjects\openOMSI Test Track\planter.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3499
+3506
 86.339286
 184.1
 0
@@ -2396,7 +2396,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\bike_mark.sco
-3500
+3507
 86.339286
 188.6
 0.09
@@ -2408,7 +2408,7 @@ Sceneryobjects\openOMSI Test Track\bike_mark.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3501
+3508
 94.375
 184.1
 0
@@ -2420,7 +2420,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3502
+3509
 102.410714
 184.1
 0
@@ -2432,7 +2432,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3503
+3510
 110.446429
 184.1
 0
@@ -2444,7 +2444,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\parkbench_1.sco
-3504
+3511
 112.446429
 185.7
 0.16
@@ -2456,7 +2456,7 @@ Sceneryobjects\Streetobjects_MC\parkbench_1.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3505
+3512
 118.482143
 184.1
 0
@@ -2468,7 +2468,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3506
+3513
 70.267857
 215.9
 0
@@ -2480,7 +2480,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
-3507
+3514
 72.267857
 214.3
 0.16
@@ -2492,7 +2492,7 @@ Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3508
+3515
 78.303571
 215.9
 0
@@ -2504,7 +2504,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\bike_stand.sco
-3509
+3516
 80.303571
 213.7
 0.16
@@ -2516,7 +2516,7 @@ Sceneryobjects\openOMSI Test Track\bike_stand.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\bike_mark.sco
-3510
+3517
 78.303571
 211.4
 0.09
@@ -2528,7 +2528,7 @@ Sceneryobjects\openOMSI Test Track\bike_mark.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3511
+3518
 86.339286
 215.9
 0
@@ -2540,7 +2540,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3512
+3519
 94.375
 215.9
 0
@@ -2552,7 +2552,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\parkbench_1.sco
-3513
+3520
 96.375
 214.3
 0.16
@@ -2564,7 +2564,7 @@ Sceneryobjects\Streetobjects_MC\parkbench_1.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3514
+3521
 102.410714
 215.9
 0
@@ -2576,7 +2576,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3515
+3522
 110.446429
 215.9
 0
@@ -2588,7 +2588,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3516
+3523
 118.482143
 215.9
 0
@@ -2600,7 +2600,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3517
+3524
 126.517857
 184.1
 0
@@ -2612,7 +2612,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\bike_mark.sco
-3518
+3525
 126.517857
 188.6
 0.09
@@ -2624,7 +2624,7 @@ Sceneryobjects\openOMSI Test Track\bike_mark.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3519
+3526
 134.553571
 184.1
 0
@@ -2636,7 +2636,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\parkbench_1.sco
-3520
+3527
 136.553571
 185.7
 0.16
@@ -2648,7 +2648,7 @@ Sceneryobjects\Streetobjects_MC\parkbench_1.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\planter.sco
-3521
+3528
 136.553571
 185.7
 0.16
@@ -2660,7 +2660,7 @@ Sceneryobjects\openOMSI Test Track\planter.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3522
+3529
 142.589286
 184.1
 0
@@ -2672,7 +2672,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3523
+3530
 150.625
 184.1
 0
@@ -2684,7 +2684,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
-3524
+3531
 152.625
 185.7
 0.16
@@ -2696,7 +2696,7 @@ Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3525
+3532
 158.660714
 184.1
 0
@@ -2708,7 +2708,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3526
+3533
 166.696429
 184.1
 0
@@ -2720,7 +2720,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3527
+3534
 174.732143
 184.1
 0
@@ -2732,7 +2732,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\parkbench_1.sco
-3528
+3535
 176.732143
 185.7
 0.16
@@ -2744,7 +2744,7 @@ Sceneryobjects\Streetobjects_MC\parkbench_1.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\bike_stand.sco
-3529
+3536
 176.732143
 186.3
 0.16
@@ -2756,7 +2756,7 @@ Sceneryobjects\openOMSI Test Track\bike_stand.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\bike_mark.sco
-3530
+3537
 174.732143
 188.6
 0.09
@@ -2768,7 +2768,7 @@ Sceneryobjects\openOMSI Test Track\bike_mark.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3531
+3538
 126.517857
 215.9
 0
@@ -2780,7 +2780,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3532
+3539
 134.553571
 215.9
 0
@@ -2792,7 +2792,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3533
+3540
 142.589286
 215.9
 0
@@ -2804,7 +2804,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3534
+3541
 150.625
 215.9
 0
@@ -2816,7 +2816,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3535
+3542
 158.660714
 215.9
 0
@@ -2828,7 +2828,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\parkbench_1.sco
-3536
+3543
 160.660714
 214.3
 0.16
@@ -2840,7 +2840,7 @@ Sceneryobjects\Streetobjects_MC\parkbench_1.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3537
+3544
 166.696429
 215.9
 0
@@ -2852,7 +2852,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\bike_mark.sco
-3538
+3545
 166.696429
 211.4
 0.09
@@ -2864,7 +2864,7 @@ Sceneryobjects\openOMSI Test Track\bike_mark.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3539
+3546
 174.732143
 215.9
 0
@@ -2876,7 +2876,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
-3540
+3547
 176.732143
 214.3
 0.16
@@ -2888,7 +2888,7 @@ Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3541
+3548
 182.767857
 184.1
 0
@@ -2900,7 +2900,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3542
+3549
 190.803571
 184.1
 0
@@ -2912,7 +2912,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\planter.sco
-3543
+3550
 192.803571
 185.7
 0.16
@@ -2924,7 +2924,7 @@ Sceneryobjects\openOMSI Test Track\planter.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3544
+3551
 198.839286
 184.1
 0
@@ -2936,7 +2936,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\parkbench_1.sco
-3545
+3552
 200.839286
 185.7
 0.16
@@ -2948,7 +2948,7 @@ Sceneryobjects\Streetobjects_MC\parkbench_1.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3546
+3553
 206.875
 184.1
 0
@@ -2960,7 +2960,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3547
+3554
 214.910714
 184.1
 0
@@ -2972,7 +2972,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\bike_stand.sco
-3548
+3555
 216.910714
 186.3
 0.16
@@ -2984,7 +2984,7 @@ Sceneryobjects\openOMSI Test Track\bike_stand.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\bike_mark.sco
-3549
+3556
 214.910714
 188.6
 0.09
@@ -2996,7 +2996,7 @@ Sceneryobjects\openOMSI Test Track\bike_mark.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3550
+3557
 222.946429
 184.1
 0
@@ -3008,7 +3008,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3551
+3558
 230.982143
 184.1
 0
@@ -3020,7 +3020,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3552
+3559
 182.767857
 215.9
 0
@@ -3032,7 +3032,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\parkbench_1.sco
-3553
+3560
 184.767857
 214.3
 0.16
@@ -3044,7 +3044,7 @@ Sceneryobjects\Streetobjects_MC\parkbench_1.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3554
+3561
 190.803571
 215.9
 0
@@ -3056,7 +3056,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3555
+3562
 198.839286
 215.9
 0
@@ -3068,7 +3068,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
-3556
+3563
 200.839286
 214.3
 0.16
@@ -3080,7 +3080,7 @@ Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3557
+3564
 206.875
 215.9
 0
@@ -3092,7 +3092,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\bike_mark.sco
-3558
+3565
 206.875
 211.4
 0.09
@@ -3104,7 +3104,7 @@ Sceneryobjects\openOMSI Test Track\bike_mark.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3559
+3566
 214.910714
 215.9
 0
@@ -3116,7 +3116,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3560
+3567
 222.946429
 215.9
 0
@@ -3128,7 +3128,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\parkbench_1.sco
-3561
+3568
 224.946429
 214.3
 0.16
@@ -3140,7 +3140,7 @@ Sceneryobjects\Streetobjects_MC\parkbench_1.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3562
+3569
 230.982143
 215.9
 0
@@ -3152,7 +3152,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3563
+3570
 240.593803
 215.557868
 0
@@ -3164,7 +3164,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3564
+3571
 267.501627
 177.076856
 0
@@ -3176,7 +3176,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\planter.sco
-3565
+3572
 269.501627
 178.676856
 0.16
@@ -3188,7 +3188,7 @@ Sceneryobjects\openOMSI Test Track\planter.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3566
+3573
 276.168294
 177.076856
 0
@@ -3200,7 +3200,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\bike_stand.sco
-3567
+3574
 278.168294
 179.276856
 0.16
@@ -3212,7 +3212,7 @@ Sceneryobjects\openOMSI Test Track\bike_stand.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\bike_mark.sco
-3568
+3575
 276.168294
 181.576856
 0.09
@@ -3224,7 +3224,7 @@ Sceneryobjects\openOMSI Test Track\bike_mark.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-3569
+3576
 284.83496
 177.076856
 0
@@ -3236,7 +3236,7 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\parkbench_1.sco
-3570
+3577
 286.83496
 178.676856
 0.16
@@ -3248,11 +3248,35 @@ Sceneryobjects\Streetobjects_MC\parkbench_1.sco
 [object]
 0
 Sceneryobjects\Streetobjects_MC\parkbench_1.sco
-4603
+4590
 5.05
-269.3
+240.7
 0.16
-270
+90
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_stand.sco
+4592
+5.05
+268.7
+0.16
+90
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\bike_mark.sco
+4593
+3.05
+266.4
+0.09
+90
 0
 0
 0
@@ -3260,7 +3284,7 @@ Sceneryobjects\Streetobjects_MC\parkbench_1.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-4604
+4594
 14.47987
 240.084744
 0
@@ -3271,20 +3295,8 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\bike_mark.sco
-4605
-13.315185
-244.43141
-0.09
-75
-0
-0
-0
-
-[object]
-0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-4606
+4595
 27.435386
 247.564614
 0
@@ -3295,12 +3307,12 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 
 [object]
 0
-Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
-4607
+Sceneryobjects\Streetobjects_MC\parkbench_1.sco
+4596
 27.718229
 250.110198
 0.16
-315
+45
 0
 0
 0
@@ -3308,7 +3320,7 @@ Sceneryobjects\Streetobjects_MC\muelleinmer_alt_orange.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\hedge.sco
-4608
+4597
 4.1
 289.5625
 0
@@ -3319,20 +3331,8 @@ Sceneryobjects\openOMSI Test Track\hedge.sco
 
 [object]
 0
-Sceneryobjects\openOMSI Test Track\planter.sco
-4609
-5.7
-291.5625
-0.16
-0
-0
-0
-0
-
-[object]
-0
 Sceneryobjects\openOMSI Test Track\villa_2.sco
-4852
+4841
 22.053571
 224.1
 0
@@ -3344,7 +3344,7 @@ Sceneryobjects\openOMSI Test Track\villa_2.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\villa_3.sco
-4853
+4842
 54.196429
 224.1
 0
@@ -3356,7 +3356,7 @@ Sceneryobjects\openOMSI Test Track\villa_3.sco
 [object]
 0
 sceneryobjects\buildings_rue\haus01c.sco
-4854
+4843
 86.339286
 176
 0
@@ -3368,7 +3368,7 @@ sceneryobjects\buildings_rue\haus01c.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\villa_1.sco
-4855
+4844
 102.410714
 175.9
 0
@@ -3380,7 +3380,7 @@ Sceneryobjects\openOMSI Test Track\villa_1.sco
 [object]
 0
 sceneryobjects\buildings_rue\haus01a.sco
-4856
+4845
 118.482143
 176
 0
@@ -3392,7 +3392,7 @@ sceneryobjects\buildings_rue\haus01a.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\villa_3.sco
-4857
+4846
 142.589286
 175.9
 0
@@ -3404,7 +3404,7 @@ Sceneryobjects\openOMSI Test Track\villa_3.sco
 [object]
 0
 sceneryobjects\buildings_rue\haus02e.sco
-4858
+4847
 158.081214
 176.7
 0
@@ -3416,7 +3416,7 @@ sceneryobjects\buildings_rue\haus02e.sco
 [object]
 0
 sceneryobjects\buildings_rue\haus01c.sco
-4859
+4848
 174.732143
 176
 0
@@ -3428,7 +3428,7 @@ sceneryobjects\buildings_rue\haus01c.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\flats_forest.sco
-4860
+4849
 134.553571
 232.85
 0
@@ -3440,7 +3440,7 @@ Sceneryobjects\openOMSI Test Track\flats_forest.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\villa_2.sco
-4861
+4850
 166.696429
 224.1
 0
@@ -3452,7 +3452,7 @@ Sceneryobjects\openOMSI Test Track\villa_2.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\villa_2.sco
-4862
+4851
 198.839286
 175.9
 0
@@ -3464,7 +3464,7 @@ Sceneryobjects\openOMSI Test Track\villa_2.sco
 [object]
 0
 sceneryobjects\buildings_rue\haus01a.sco
-4863
+4852
 214.910714
 176
 0
@@ -3476,7 +3476,7 @@ sceneryobjects\buildings_rue\haus01a.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\villa_3.sco
-4864
+4853
 230.982143
 175.9
 0
@@ -3488,7 +3488,7 @@ Sceneryobjects\openOMSI Test Track\villa_3.sco
 [object]
 0
 sceneryobjects\buildings_mc\bw_60s_02a.sco
-4865
+4854
 190.803571
 225.092
 0
@@ -3500,7 +3500,7 @@ sceneryobjects\buildings_mc\bw_60s_02a.sco
 [object]
 0
 sceneryobjects\buildings_mc\bw_80s_03.sco
-4866
+4855
 222.035929
 225.007
 0
@@ -3512,7 +3512,7 @@ sceneryobjects\buildings_mc\bw_80s_03.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\villa_1.sco
-4867
+4856
 276.168294
 168.876856
 0
@@ -3523,8 +3523,20 @@ Sceneryobjects\openOMSI Test Track\villa_1.sco
 
 [object]
 0
+Sceneryobjects\openOMSI Test Track\villa_2.sco
+4962
+33.233662
+241.766338
+0
+135
+0
+0
+0
+
+[object]
+0
 Sceneryobjects\openOMSI Test Track\d_seam.sco
-6276
+6267
 4.198965
 197.886766
 0.1
@@ -3536,7 +3548,7 @@ Sceneryobjects\openOMSI Test Track\d_seam.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_manhole.sco
-6277
+6268
 56.524457
 201.243352
 0.1
@@ -3548,7 +3560,7 @@ Sceneryobjects\openOMSI Test Track\d_manhole.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_manhole.sco
-6278
+6269
 62.269781
 198.881522
 0.1
@@ -3560,7 +3572,7 @@ Sceneryobjects\openOMSI Test Track\d_manhole.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_oil.sco
-6279
+6270
 58.726983
 202.275746
 0.1
@@ -3572,7 +3584,7 @@ Sceneryobjects\openOMSI Test Track\d_oil.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_oil.sco
-6280
+6271
 35.155285
 197.665883
 0.1
@@ -3584,7 +3596,7 @@ Sceneryobjects\openOMSI Test Track\d_oil.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_stain.sco
-6281
+6272
 53.659293
 202.235533
 0.1
@@ -3596,7 +3608,7 @@ Sceneryobjects\openOMSI Test Track\d_stain.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_stain.sco
-6282
+6273
 39.789379
 197.656047
 0.1
@@ -3608,7 +3620,7 @@ Sceneryobjects\openOMSI Test Track\d_stain.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_patch.sco
-6283
+6274
 38.955377
 197.577126
 0.1
@@ -3620,7 +3632,7 @@ Sceneryobjects\openOMSI Test Track\d_patch.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_crack.sco
-6284
+6275
 17.322681
 202.230289
 0.1
@@ -3632,7 +3644,7 @@ Sceneryobjects\openOMSI Test Track\d_crack.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_seam.sco
-6285
+6276
 41.216941
 202.188609
 0.1
@@ -3644,7 +3656,7 @@ Sceneryobjects\openOMSI Test Track\d_seam.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_manhole.sco
-6286
+6277
 84.912803
 198.672608
 0.1
@@ -3656,7 +3668,7 @@ Sceneryobjects\openOMSI Test Track\d_manhole.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_oil.sco
-6287
+6278
 84.548915
 201.96578
 0.1
@@ -3668,7 +3680,7 @@ Sceneryobjects\openOMSI Test Track\d_oil.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_stain.sco
-6288
+6279
 79.348603
 197.99286
 0.1
@@ -3680,7 +3692,7 @@ Sceneryobjects\openOMSI Test Track\d_stain.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_stain.sco
-6289
+6280
 88.195768
 197.565298
 0.1
@@ -3692,7 +3704,7 @@ Sceneryobjects\openOMSI Test Track\d_stain.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_patch.sco
-6290
+6281
 109.503695
 202.20448
 0.1
@@ -3704,7 +3716,7 @@ Sceneryobjects\openOMSI Test Track\d_patch.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_crack.sco
-6291
+6282
 96.320451
 199.789609
 0.1
@@ -3716,7 +3728,7 @@ Sceneryobjects\openOMSI Test Track\d_crack.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_crack.sco
-6292
+6283
 89.559009
 202.213419
 0.1
@@ -3728,7 +3740,7 @@ Sceneryobjects\openOMSI Test Track\d_crack.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_seam.sco
-6293
+6284
 110.239782
 197.787509
 0.1
@@ -3740,7 +3752,7 @@ Sceneryobjects\openOMSI Test Track\d_seam.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_manhole.sco
-6294
+6285
 126.97807
 199.085269
 0.1
@@ -3752,7 +3764,7 @@ Sceneryobjects\openOMSI Test Track\d_manhole.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_oil.sco
-6295
+6286
 135.253857
 202.444084
 0.1
@@ -3764,7 +3776,7 @@ Sceneryobjects\openOMSI Test Track\d_oil.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_oil.sco
-6296
+6287
 161.861039
 202.140117
 0.1
@@ -3776,7 +3788,7 @@ Sceneryobjects\openOMSI Test Track\d_oil.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_stain.sco
-6297
+6288
 131.669863
 197.738237
 0.1
@@ -3788,7 +3800,7 @@ Sceneryobjects\openOMSI Test Track\d_stain.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_stain.sco
-6298
+6289
 160.74372
 200.238375
 0.1
@@ -3800,7 +3812,7 @@ Sceneryobjects\openOMSI Test Track\d_stain.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_patch.sco
-6299
+6290
 156.443668
 202.01808
 0.1
@@ -3812,7 +3824,7 @@ Sceneryobjects\openOMSI Test Track\d_patch.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_crack.sco
-6300
+6291
 136.362611
 197.744144
 0.1
@@ -3824,7 +3836,7 @@ Sceneryobjects\openOMSI Test Track\d_crack.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_crack.sco
-6301
+6292
 137.191084
 197.736058
 0.1
@@ -3836,7 +3848,7 @@ Sceneryobjects\openOMSI Test Track\d_crack.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_seam.sco
-6302
+6293
 155.807157
 202.340928
 0.1
@@ -3848,7 +3860,7 @@ Sceneryobjects\openOMSI Test Track\d_seam.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_manhole.sco
-6303
+6294
 188.480094
 201.283729
 0.1
@@ -3860,7 +3872,7 @@ Sceneryobjects\openOMSI Test Track\d_manhole.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_oil.sco
-6304
+6295
 203.598561
 197.778362
 0.1
@@ -3872,7 +3884,7 @@ Sceneryobjects\openOMSI Test Track\d_oil.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_oil.sco
-6305
+6296
 191.832453
 202.401972
 0.1
@@ -3884,7 +3896,7 @@ Sceneryobjects\openOMSI Test Track\d_oil.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_stain.sco
-6306
+6297
 223.003945
 200.192295
 0.1
@@ -3896,7 +3908,7 @@ Sceneryobjects\openOMSI Test Track\d_stain.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_stain.sco
-6307
+6298
 219.84726
 197.550707
 0.1
@@ -3908,7 +3920,7 @@ Sceneryobjects\openOMSI Test Track\d_stain.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_patch.sco
-6308
+6299
 205.974198
 202.431282
 0.1
@@ -3920,7 +3932,7 @@ Sceneryobjects\openOMSI Test Track\d_patch.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_crack.sco
-6309
+6300
 210.329294
 202.355214
 0.1
@@ -3932,7 +3944,7 @@ Sceneryobjects\openOMSI Test Track\d_crack.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_crack.sco
-6310
+6301
 190.417706
 201.954849
 0.1
@@ -3944,7 +3956,7 @@ Sceneryobjects\openOMSI Test Track\d_crack.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_seam.sco
-6311
+6302
 184.86274
 198.011197
 0.1
@@ -3956,7 +3968,7 @@ Sceneryobjects\openOMSI Test Track\d_seam.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_seam.sco
-6312
+6303
 201.39194
 197.792356
 0.1
@@ -3968,7 +3980,7 @@ Sceneryobjects\openOMSI Test Track\d_seam.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_oil.sco
-6313
+6304
 244.636454
 200.891217
 0.1
@@ -3980,7 +3992,7 @@ Sceneryobjects\openOMSI Test Track\d_oil.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_manhole.sco
-6314
+6305
 259.106327
 192.10812
 0.1
@@ -3992,7 +4004,7 @@ Sceneryobjects\openOMSI Test Track\d_manhole.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_stain.sco
-6315
+6306
 258.09987
 193.199476
 0.1
@@ -4004,7 +4016,7 @@ Sceneryobjects\openOMSI Test Track\d_stain.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_stain.sco
-6316
+6307
 281.51369
 195.223983
 0.1
@@ -4016,7 +4028,7 @@ Sceneryobjects\openOMSI Test Track\d_stain.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_patch.sco
-6317
+6308
 273.002667
 190.976424
 0.1
@@ -4028,7 +4040,7 @@ Sceneryobjects\openOMSI Test Track\d_patch.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_manhole.sco
-6318
+6309
 294.68515
 192.452489
 0.1
@@ -4040,7 +4052,7 @@ Sceneryobjects\openOMSI Test Track\d_manhole.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_oil.sco
-7263
+7254
 14.626894
 260.377322
 0.1
@@ -4052,7 +4064,7 @@ Sceneryobjects\openOMSI Test Track\d_oil.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_manhole.sco
-7264
+7255
 21.271015
 284.639296
 0.1
@@ -4064,7 +4076,7 @@ Sceneryobjects\openOMSI Test Track\d_manhole.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_oil.sco
-7265
+7256
 17.842835
 299.098973
 0.1
@@ -4076,7 +4088,7 @@ Sceneryobjects\openOMSI Test Track\d_oil.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_stain.sco
-7266
+7257
 17.824672
 289.142645
 0.1
@@ -4088,7 +4100,7 @@ Sceneryobjects\openOMSI Test Track\d_stain.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_patch.sco
-7267
+7258
 22.401051
 277.824165
 0.1
@@ -4100,7 +4112,7 @@ Sceneryobjects\openOMSI Test Track\d_patch.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_crack.sco
-7268
+7259
 22.173899
 284.320925
 0.1
@@ -4112,7 +4124,7 @@ Sceneryobjects\openOMSI Test Track\d_crack.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_seam.sco
-7269
+7260
 22.174327
 292.543603
 0.1
@@ -4124,7 +4136,7 @@ Sceneryobjects\openOMSI Test Track\d_seam.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_drain.sco
-7270
+7261
 24.2
 274
 0.1
@@ -4136,7 +4148,7 @@ Sceneryobjects\openOMSI Test Track\d_drain.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_drain.sco
-7271
+7262
 15.8
 274
 0.1
@@ -4148,7 +4160,7 @@ Sceneryobjects\openOMSI Test Track\d_drain.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_drain.sco
-7272
+7263
 24.2
 298
 0.1
@@ -4160,7 +4172,7 @@ Sceneryobjects\openOMSI Test Track\d_drain.sco
 [object]
 0
 Sceneryobjects\openOMSI Test Track\d_drain.sco
-7273
+7264
 15.8
 298
 0.1
@@ -4172,7 +4184,7 @@ Sceneryobjects\openOMSI Test Track\d_drain.sco
 [object]
 0
 Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
-7689
+7698
 25.6
 282
 0.25
@@ -4185,7 +4197,7 @@ Garden Crescent
 [object]
 0
 Sceneryobjects\Verkehrszeichen_MC\StreetSign_1lg_pole.sco
-7696
+7705
 200
 189.6
 0.080
@@ -4197,38 +4209,53 @@ Circuit Road
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_large_02.sco
-8041
-94.630162
-290.459847
+Sceneryobjects\Trees_MC\fir_medium_02.sco
+8053
+91.930028
+293.401656
 0
-76.64163
-0
-0
-4
-Tree_Large_02.tga
-21.78
-0.926
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_large_01.sco
-8046
-80.867907
-292.399133
-0
-322.009035
+39.674493
 0
 0
 4
-Tree_Large_01.tga
-27.43
-1.025
+Fir_Medium_02.tga
+11.84
+0.598
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_06.sco
 8057
+79.368781
+299.624683
+0
+29.648554
+0
+0
+4
+Tree_Medium_06.tga
+12.17
+1.004
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_01.sco
+8058
+112.511525
+279.336682
+0
+359.517555
+0
+0
+4
+Tree_Large_01.tga
+29.69
+1.038
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_06.sco
+8067
 67.202343
 33.691413
 0
@@ -4243,7 +4270,7 @@ Tree_Medium_06.tga
 [object]
 0
 Sceneryobjects\Trees_MC\fir_medium_02.sco
-8062
+8072
 289.168298
 161.117927
 0
@@ -4258,7 +4285,7 @@ Fir_Medium_02.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_06.sco
-8063
+8073
 247.473311
 106.921664
 0
@@ -4273,7 +4300,7 @@ Tree_Medium_06.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_02.sco
-8068
+8078
 191.793955
 95.845296
 0
@@ -4287,162 +4314,117 @@ Tree_Medium_02.tga
 
 [object]
 0
+Sceneryobjects\Trees_MC\tree_medium_05.sco
+8079
+288.042259
+110.588126
+0
+297.039456
+0
+0
+4
+Tree_Medium_05.tga
+11.08
+0.914
+
+[object]
+0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8220
+8232
 5.982143
 208.6
 0.000
-77.497865
+316.976263
 0
 0
 4
 Tree_Large_01.tga
-6.70
-0.797
+6.07
+0.716
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8221
+8233
 22.053571
 208.6
 0.000
-301.878226
-0
-0
-4
-Tree_Large_01.tga
-6.10
-0.703
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8222
-38.125
-208.6
-0.000
-71.295126
-0
-0
-4
-Tree_Large_01.tga
-6.48
-0.705
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8223
-54.196429
-208.6
-0.000
-131.84296
-0
-0
-4
-Tree_Large_01.tga
-6.65
-0.738
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8224
-86.339286
-191.4
-0.000
-243.847449
-0
-0
-4
-Tree_Large_01.tga
-6.23
-0.788
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8225
-102.410714
-191.4
-0.000
-79.500143
-0
-0
-4
-Tree_Large_01.tga
-6.02
-0.765
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8226
-118.482143
-191.4
-0.000
-186.312109
-0
-0
-4
-Tree_Large_01.tga
-6.70
-0.779
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8227
-78.303571
-208.6
-0.000
-8.550021
+232.601979
 0
 0
 4
 Tree_Large_01.tga
 6.31
-0.729
+0.797
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8228
-94.375
+8234
+38.125
 208.6
 0.000
-217.668578
+284.450349
 0
 0
 4
 Tree_Large_01.tga
-6.48
-0.708
+5.90
+0.751
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8229
-126.517857
-191.4
+8235
+54.196429
+208.6
 0.000
-352.458814
+105.614656
 0
 0
 4
 Tree_Large_01.tga
-5.94
-0.765
+6.39
+0.772
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8230
-142.589286
+8236
+86.339286
 191.4
 0.000
-34.439206
+27.377353
+0
+0
+4
+Tree_Large_01.tga
+6.70
+0.707
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8237
+102.410714
+191.4
+0.000
+232.334989
+0
+0
+4
+Tree_Large_01.tga
+5.96
+0.780
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8238
+118.482143
+191.4
+0.000
+292.329545
 0
 0
 4
@@ -4453,262 +4435,322 @@ Tree_Large_01.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8231
-174.732143
-191.4
-0.000
-287.158826
-0
-0
-4
-Tree_Large_01.tga
-6.56
-0.768
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8232
-134.553571
+8239
+78.303571
 208.6
 0.000
-346.442708
-0
-0
-4
-Tree_Large_01.tga
-5.94
-0.799
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8233
-150.625
-208.6
-0.000
-11.987343
-0
-0
-4
-Tree_Large_01.tga
-6.14
-0.734
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8234
-166.696429
-208.6
-0.000
-208.339342
-0
-0
-4
-Tree_Large_01.tga
-6.46
-0.788
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8235
-182.767857
-191.4
-0.000
-49.616809
-0
-0
-4
-Tree_Large_01.tga
-6.31
-0.715
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8236
-198.839286
-191.4
-0.000
-243.074339
+246.549102
 0
 0
 4
 Tree_Large_01.tga
 6.69
-0.702
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8237
-214.910714
-191.4
-0.000
-186.640472
-0
-0
-4
-Tree_Large_01.tga
-6.16
-0.760
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8238
-230.982143
-191.4
-0.000
-199.988441
-0
-0
-4
-Tree_Large_01.tga
-6.61
-0.793
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8239
-190.803571
-208.6
-0.000
-178.867517
-0
-0
-4
-Tree_Large_01.tga
-6.67
-0.743
+0.707
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 8240
-206.875
+94.375
 208.6
 0.000
-350.850593
+357.349114
 0
 0
 4
 Tree_Large_01.tga
-5.96
-0.754
+5.91
+0.731
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 8241
-222.946429
-208.6
+126.517857
+191.4
 0.000
-254.220412
+120.793207
 0
 0
 4
 Tree_Large_01.tga
-6.42
-0.704
+6.37
+0.770
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
 8242
-239.704157
-208.312281
+142.589286
+191.4
 0.000
-314.638729
+316.640769
 0
 0
 4
 Tree_Large_01.tga
-6.02
-0.721
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8243
-276.168294
-184.376856
-0.000
-51.681853
-0
-0
-4
-Tree_Large_01.tga
-6.68
-0.724
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8565
-12
-179
-0
-137.716503
-0
-0
-4
-Tree_Large_01.tga
-14.45
-0.780
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8566
-36
-179
-0
-151.249871
-0
-0
-4
-Tree_Large_01.tga
-14.12
+6.00
 0.751
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8567
-60
-179
-0
-147.894478
+8243
+174.732143
+191.4
+0.000
+55.411942
 0
 0
 4
 Tree_Large_01.tga
-14.64
-0.726
+6.45
+0.796
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_avenue_01.sco
-8568
-252
-179
-0
-2.167524
+8244
+134.553571
+208.6
+0.000
+8.332582
 0
 0
 4
 Tree_Large_01.tga
-14.81
-0.757
+6.32
+0.733
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8245
+150.625
+208.6
+0.000
+215.487808
+0
+0
+4
+Tree_Large_01.tga
+6.35
+0.787
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8246
+166.696429
+208.6
+0.000
+334.768994
+0
+0
+4
+Tree_Large_01.tga
+6.30
+0.795
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8247
+182.767857
+191.4
+0.000
+155.418856
+0
+0
+4
+Tree_Large_01.tga
+6.70
+0.709
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8248
+198.839286
+191.4
+0.000
+194.701831
+0
+0
+4
+Tree_Large_01.tga
+6.47
+0.764
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8249
+214.910714
+191.4
+0.000
+14.427239
+0
+0
+4
+Tree_Large_01.tga
+6.61
+0.717
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8250
+230.982143
+191.4
+0.000
+74.358849
+0
+0
+4
+Tree_Large_01.tga
+6.00
+0.795
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8251
+190.803571
+208.6
+0.000
+86.740852
+0
+0
+4
+Tree_Large_01.tga
+6.01
+0.759
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8252
+206.875
+208.6
+0.000
+325.712255
+0
+0
+4
+Tree_Large_01.tga
+6.18
+0.715
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8253
+222.946429
+208.6
+0.000
+237.443921
+0
+0
+4
+Tree_Large_01.tga
+6.68
+0.737
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8254
+239.704157
+208.312281
+0.000
+212.107229
+0
+0
+4
+Tree_Large_01.tga
+6.41
+0.773
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8255
+276.168294
+184.376856
+0.000
+294.783192
+0
+0
+4
+Tree_Large_01.tga
+6.49
+0.770
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8570
+12
+179
+0
+356.975671
+0
+0
+4
+Tree_Large_01.tga
+15.86
+0.747
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8571
+36
+179
+0
+205.246296
+0
+0
+4
+Tree_Large_01.tga
+14.21
+0.724
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8572
+60
+179
+0
+353.218578
+0
+0
+4
+Tree_Large_01.tga
+14.77
+0.722
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_avenue_01.sco
+8573
+252
+179
+0
+288.563003
+0
+0
+4
+Tree_Large_01.tga
+14.84
+0.706
 
 [object]
 0
 Sceneryobjects\Ruede\forest_backdrop01.sco
-8577
+8582
 100
 55
 0
@@ -4719,23 +4761,23 @@ Sceneryobjects\Ruede\forest_backdrop01.sco
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
-8699
-280.376166
-116.53219
+Sceneryobjects\Trees_MC\tree_large_01.sco
+8725
+252.345628
+82.571699
 0
-31.025661
+133.611896
 0
 0
 4
-Tree_Medium_05.tga
-10.38
-1.052
+Tree_Large_01.tga
+11.66
+1.230
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_05.sco
-8726
+8731
 176.815945
 118.550873
 0
@@ -4749,23 +4791,23 @@ Tree_Medium_05.tga
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_03.sco
-8737
-124.361532
-156.787776
+Sceneryobjects\Trees_MC\tree_medium_01.sco
+8740
+258.791723
+245.826144
 0
-310.064112
+72.032898
 0
 0
 4
-Tree_Medium_03.tga
-14.04
-1.099
+Tree_Medium_01.tga
+6.11
+1.198
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_06.sco
-8746
+8751
 185.110507
 80.237636
 0
@@ -4780,7 +4822,7 @@ Tree_Medium_06.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_03.sco
-8780
+8787
 261.355372
 226.132972
 0
@@ -4794,23 +4836,53 @@ Tree_Medium_03.tga
 
 [object]
 0
-Sceneryobjects\Trees_MC\fir_medium_02.sco
-8805
-201.285326
-243.504384
+Sceneryobjects\Trees_MC\tree_medium_02.sco
+8791
+82.237926
+161.033184
 0
-129.495101
+308.363095
 0
 0
 4
-Fir_Medium_02.tga
-6.20
-0.593
+Tree_Medium_02.tga
+16.19
+1.169
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_01.sco
+8804
+57.908226
+90.635462
+0
+151.257337
+0
+0
+4
+Tree_Medium_01.tga
+5.91
+1.204
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_05.sco
-8808
+8806
+254.798313
+124.862987
+0
+277.715209
+0
+0
+4
+Tree_Medium_05.tga
+11.20
+0.952
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_05.sco
+8810
 3.354508
 95.350352
 0
@@ -4824,38 +4896,8 @@ Tree_Medium_05.tga
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
-8813
-63.632663
-63.489152
-0
-4.801334
-0
-0
-4
-Tree_Medium_05.tga
-5.66
-0.932
-
-[object]
-0
-Sceneryobjects\Trees_MC\fir_medium_01.sco
-8814
-234.70101
-121.591183
-0
-356.397724
-0
-0
-4
-Fir_Medium_01.tga
-5.04
-0.490
-
-[object]
-0
 Sceneryobjects\Trees_MC\tree_medium_06.sco
-8818
+8820
 234.027912
 72.527004
 0
@@ -4869,23 +4911,23 @@ Tree_Medium_06.tga
 
 [object]
 0
-Sceneryobjects\Trees_MC\fir_medium_01.sco
+Sceneryobjects\Trees_MC\tree_medium_03.sco
 8822
-67.917889
-97.691222
+210.948571
+88.791461
 0
-213.200992
+119.150374
 0
 0
 4
-Fir_Medium_01.tga
-5.15
-0.461
+Tree_Medium_03.tga
+13.29
+1.039
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_large_01.sco
-8823
+8824
 60.852112
 165.699214
 0
@@ -4899,23 +4941,8 @@ Tree_Large_01.tga
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_06.sco
-8825
-289.114368
-79.291906
-0
-206.006339
-0
-0
-4
-Tree_Medium_06.tga
-7.70
-0.963
-
-[object]
-0
 Sceneryobjects\Trees_MC\tree_medium_01.sco
-8839
+8840
 265.140277
 99.342901
 0
@@ -4930,7 +4957,7 @@ Tree_Medium_01.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_05.sco
-8848
+8850
 37.239685
 72.204662
 0
@@ -4945,7 +4972,7 @@ Tree_Medium_05.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_02.sco
-8861
+8865
 213.119377
 127.844138
 0
@@ -4960,7 +4987,7 @@ Tree_Medium_02.tga
 [object]
 0
 Sceneryobjects\Trees_MC\tree_large_02.sco
-8869
+8872
 211.30621
 62.190696
 0
@@ -4974,233 +5001,203 @@ Tree_Large_02.tga
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_large_02.sco
-8892
-11.582478
-164.668941
-0
-191.587622
-0
-0
-4
-Tree_Large_02.tga
-17.85
-0.866
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_large_01.sco
-8902
-118.90089
-248.270353
-0
-342.810732
-0
-0
-4
-Tree_Large_01.tga
-13.19
-1.124
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_large_02.sco
+Sceneryobjects\Trees_MC\tree_medium_06.sco
 8904
-213.678075
-90.093134
+174.324461
+90.317472
 0
-106.082579
+237.740051
+0
+0
+4
+Tree_Medium_06.tga
+13.65
+0.960
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_02.sco
+8911
+4.523707
+157.239651
+0
+313.378958
 0
 0
 4
 Tree_Large_02.tga
-21.01
-0.758
+23.52
+0.791
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_03.sco
+Sceneryobjects\Trees_MC\tree_medium_05.sco
 8916
-96.865041
-151.361733
+139.20922
+66.798063
 0
-38.847824
-0
-0
-4
-Tree_Medium_03.tga
-5.81
-1.146
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_medium_03.sco
-8979
-55.776555
-244.270259
-0
-84.197778
-0
-0
-4
-Tree_Medium_03.tga
-16.97
-1.210
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_large_01.sco
-9004
-28.691988
-165.149953
-0
-52.693971
-0
-0
-4
-Tree_Large_01.tga
-20.46
-1.077
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_medium_03.sco
-9007
-112.145622
-66.58859
-0
-52.450469
-0
-0
-4
-Tree_Medium_03.tga
-15.96
-1.023
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
-9017
-213.826776
-114.350413
-0
-64.699781
+262.41794
 0
 0
 4
 Tree_Medium_05.tga
-13.43
-1.043
+14.86
+0.954
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_large_02.sco
-9034
-43.369884
-234.943634
+8946
+22.204041
+135.733777
 0
-162.100188
-0
-0
-4
-Tree_Large_02.tga
-17.40
-0.816
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_large_01.sco
-9040
-172.195074
-78.364779
-0
-31.667929
-0
-0
-4
-Tree_Large_01.tga
-21.29
-1.278
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
-9051
-5.29067
-65.547994
-0
-164.434868
-0
-0
-4
-Tree_Medium_05.tga
-5.17
-1.091
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_medium_03.sco
-9061
-173.455278
-93.979774
-0
-18.340619
-0
-0
-4
-Tree_Medium_03.tga
-13.66
-1.257
-
-[object]
-0
-Sceneryobjects\Trees_MC\fir_medium_02.sco
-9071
-260.215573
-77.38916
-0
-41.086464
-0
-0
-4
-Fir_Medium_02.tga
-5.11
-0.538
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_medium_01.sco
-9074
-120.275317
-266.613091
-0
-278.696085
-0
-0
-4
-Tree_Medium_01.tga
-16.69
-1.031
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_large_02.sco
-9077
-78.339715
-157.611275
-0
-255.306795
+307.767719
 0
 0
 4
 Tree_Large_02.tga
-23.72
-0.889
+17.47
+0.983
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_02.sco
-9086
+8952
+23.11662
+174.904703
+0
+158.010685
+0
+0
+4
+Tree_Medium_02.tga
+15.52
+1.090
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_01.sco
+8991
+83.627394
+273.798628
+0
+10.158462
+0
+0
+4
+Tree_Large_01.tga
+25.89
+1.282
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_02.sco
+9018
+62.700566
+66.128214
+0
+147.397509
+0
+0
+4
+Tree_Large_02.tga
+7.41
+0.727
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_02.sco
+9032
+17.462833
+110.392993
+0
+215.390484
+0
+0
+4
+Tree_Large_02.tga
+10.78
+0.942
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_02.sco
+9033
+174.088496
+72.775276
+0
+185.894443
+0
+0
+4
+Tree_Medium_02.tga
+13.29
+1.194
+
+[object]
+0
+Sceneryobjects\Trees_MC\fir_medium_01.sco
+9075
+159.874218
+64.055839
+0
+255.686978
+0
+0
+4
+Fir_Medium_01.tga
+11.18
+0.418
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_02.sco
+9084
+8.381129
+137.773
+0
+47.453684
+0
+0
+4
+Tree_Medium_02.tga
+17.71
+1.201
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_02.sco
+9090
+91.063209
+83.81242
+0
+93.656884
+0
+0
+4
+Tree_Large_02.tga
+8.87
+0.927
+
+[object]
+0
+Sceneryobjects\Trees_MC\fir_medium_01.sco
+9091
+293.474787
+80.240628
+0
+251.527068
+0
+0
+4
+Fir_Medium_01.tga
+6.88
+0.432
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_02.sco
+9102
 290.150675
 132.062434
 0
@@ -5214,183 +5211,168 @@ Tree_Medium_02.tga
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_large_01.sco
-9087
-45.101068
-94.347269
+Sceneryobjects\Trees_MC\tree_medium_05.sco
+9130
+245.881653
+157.127262
 0
-33.291234
+112.459883
 0
 0
 4
-Tree_Large_01.tga
-13.42
-1.085
+Tree_Medium_05.tga
+5.16
+0.990
 
 [object]
 0
-Sceneryobjects\Trees_MC\fir_medium_01.sco
-9105
-151.527456
-61.305356
+Sceneryobjects\Trees_MC\fir_medium_02.sco
+9152
+131.873642
+157.753221
 0
-19.90507
-0
-0
-4
-Fir_Medium_01.tga
-17.06
-0.456
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_medium_06.sco
-9110
-254.479276
-160.806607
-0
-93.20979
+219.287111
 0
 0
 4
-Tree_Medium_06.tga
-12.26
-0.969
+Fir_Medium_02.tga
+15.18
+0.588
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_01.sco
-9117
-84.189731
-80.878176
+9160
+297.583514
+217.244998
 0
-123.146484
+83.431457
 0
 0
 4
 Tree_Medium_01.tga
-6.02
-1.235
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_medium_03.sco
-9153
-265.965002
-132.202793
-0
-308.035062
-0
-0
-4
-Tree_Medium_03.tga
-7.79
-1.156
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_large_02.sco
-9170
-21.173694
-104.205124
-0
-100.260795
-0
-0
-4
-Tree_Large_02.tga
-9.88
-0.653
+15.51
+1.225
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_06.sco
-9209
-196.920196
-118.847833
+9165
+15.879064
+74.002556
 0
-40.112161
+309.45371
 0
 0
 4
 Tree_Medium_06.tga
-15.46
-1.035
+7.65
+1.033
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_06.sco
+9180
+195.050534
+246.77355
+0
+351.377479
+0
+0
+4
+Tree_Medium_06.tga
+17.06
+0.940
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_01.sco
+9189
+94.873804
+165.506978
+0
+52.537998
+0
+0
+4
+Tree_Large_01.tga
+29.29
+1.049
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_06.sco
+9192
+290.139123
+237.235515
+0
+168.207371
+0
+0
+4
+Tree_Medium_06.tga
+13.30
+1.053
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_06.sco
+9329
+39.114444
+166.57127
+0
+87.75783
+0
+0
+4
+Tree_Medium_06.tga
+17.80
+1.061
+
+[object]
+0
+Sceneryobjects\Trees_MC\tree_large_01.sco
+9332
+50.354939
+109.016577
+0
+322.301614
+0
+0
+4
+Tree_Large_01.tga
+9.55
+1.043
 
 [object]
 0
 Sceneryobjects\Trees_MC\fir_medium_01.sco
-9245
-160.208823
-242.334876
+9340
+274.306115
+238.596688
 0
-19.740175
+348.779028
 0
 0
 4
 Fir_Medium_01.tga
-15.21
-0.477
+12.33
+0.402
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_03.sco
-9287
-286.069187
-241.379256
+Sceneryobjects\Trees_MC\fir_medium_02.sco
+9370
+60.774695
+247.206394
 0
-17.107285
-0
-0
-4
-Tree_Medium_03.tga
-15.42
-1.147
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_large_01.sco
-9310
-201.076423
-86.08476
-0
-220.57777
+13.896548
 0
 0
 4
-Tree_Large_01.tga
-23.47
-1.297
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_large_01.sco
-9385
-19.319305
-137.070755
-0
-272.831754
-0
-0
-4
-Tree_Large_01.tga
-24.73
-1.186
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_medium_03.sco
-9386
-115.238584
-283.615951
-0
-243.229897
-0
-0
-4
-Tree_Medium_03.tga
-17.63
-1.013
+Fir_Medium_02.tga
+17.65
+0.518
 
 [object]
 0
@@ -5424,38 +5406,23 @@ Tree_Large_01.tga
 
 [object]
 0
-Sceneryobjects\Trees_MC\tree_medium_02.sco
-9400
-225.582447
-104.610563
+Sceneryobjects\Trees_MC\tree_large_01.sco
+9405
+231.123504
+245.496738
 0
-326.305301
-0
-0
-4
-Tree_Medium_02.tga
-14.13
-1.080
-
-[object]
-0
-Sceneryobjects\Trees_MC\tree_medium_05.sco
-9428
-284.063137
-225.269372
-0
-95.228659
+285.629662
 0
 0
 4
-Tree_Medium_05.tga
-14.91
-0.914
+Tree_Large_01.tga
+13.38
+1.210
 
 [object]
 0
 Sceneryobjects\Trees_MC\tree_medium_03.sco
-9439
+9433
 232.686687
 89.606105
 0
@@ -5467,10 +5434,25 @@ Tree_Medium_03.tga
 14.34
 1.028
 
+[object]
+0
+Sceneryobjects\Trees_MC\tree_medium_01.sco
+9439
+206.574766
+106.917049
+0
+70.598852
+0
+0
+4
+Tree_Medium_01.tga
+14.15
+1.004
+
 [spline]
 0
 Splines\openOMSI Test Track\drive.sli
-895
+898
 0
 0
 244
@@ -5490,7 +5472,7 @@ Splines\openOMSI Test Track\drive.sli
 [spline]
 0
 Splines\openOMSI Test Track\prom_l.sli
-911
+914
 0
 0
 10
@@ -5510,7 +5492,7 @@ Splines\openOMSI Test Track\prom_l.sli
 [spline]
 0
 Splines\openOMSI Test Track\prom.sli
-912
+915
 0
 0
 82.321429
@@ -5530,7 +5512,7 @@ Splines\openOMSI Test Track\prom.sli
 [spline]
 0
 Splines\openOMSI Test Track\prom_l.sli
-913
+916
 0
 0
 66.25
@@ -5550,7 +5532,7 @@ Splines\openOMSI Test Track\prom_l.sli
 [spline]
 0
 Splines\openOMSI Test Track\prom.sli
-914
+917
 0
 0
 122.5
@@ -5570,7 +5552,7 @@ Splines\openOMSI Test Track\prom.sli
 [spline]
 0
 Splines\openOMSI Test Track\prom_l.sli
-915
+918
 0
 0
 122.5
@@ -5590,7 +5572,7 @@ Splines\openOMSI Test Track\prom_l.sli
 [spline]
 0
 Splines\openOMSI Test Track\prom.sli
-916
+919
 0
 0
 178.75
@@ -5610,7 +5592,7 @@ Splines\openOMSI Test Track\prom.sli
 [spline]
 0
 Splines\openOMSI Test Track\prom_l.sli
-917
+920
 0
 0
 178.75
@@ -5630,7 +5612,7 @@ Splines\openOMSI Test Track\prom_l.sli
 [spline]
 0
 Splines\openOMSI Test Track\prom_l.sli
-918
+921
 0
 0
 235
@@ -5650,7 +5632,7 @@ Splines\openOMSI Test Track\prom_l.sli
 [spline]
 0
 Splines\openOMSI Test Track\prom.sli
-919
+922
 0
 0
 263.168294
@@ -5670,7 +5652,7 @@ Splines\openOMSI Test Track\prom.sli
 [spline]
 0
 Splines\openOMSI Test Track\prom.sli
-1245
+1248
 0
 0
 7
@@ -5690,7 +5672,7 @@ Splines\openOMSI Test Track\prom.sli
 [spline]
 0
 Splines\openOMSI Test Track\prom.sli
-1246
+1249
 0
 0
 19.8
@@ -5710,7 +5692,7 @@ Splines\openOMSI Test Track\prom.sli
 [spline]
 0
 Splines\openOMSI Test Track\prom.sli
-1247
+1250
 0
 0
 32.6
@@ -5730,7 +5712,7 @@ Splines\openOMSI Test Track\prom.sli
 [spline]
 0
 Splines\openOMSI Test Track\prom_l.sli
-1248
+1251
 0
 0
 7.4

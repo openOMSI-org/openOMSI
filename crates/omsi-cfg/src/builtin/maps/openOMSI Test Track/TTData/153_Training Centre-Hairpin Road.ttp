@@ -1,0 +1,35 @@
+----------------------
+Time Table Trip File
+----------------------
+
+Created with openMapper 0.3.15
+
+[trip]
+
+Hairpin Road
+153
+
+.........................
+        Stations
+.........................
+
+[station_typ2]
+10137
+
+[station_typ2]
+10138
+
+[station_typ2]
+10139
+
+[station_typ2]
+10152
+
+
+.........................
+        Profiles
+.........................
+
+[profile]
+standard
+7.000

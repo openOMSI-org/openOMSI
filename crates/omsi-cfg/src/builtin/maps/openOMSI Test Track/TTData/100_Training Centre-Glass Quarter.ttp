@@ -1,0 +1,35 @@
+----------------------
+Time Table Trip File
+----------------------
+
+Created with openMapper 0.3.15
+
+[trip]
+
+Glass Quarter
+100
+
+.........................
+        Stations
+.........................
+
+[station_typ2]
+10137
+
+[station_typ2]
+10147
+
+[station_typ2]
+10148
+
+[station_typ2]
+10149
+
+
+.........................
+        Profiles
+.........................
+
+[profile]
+standard
+5.000

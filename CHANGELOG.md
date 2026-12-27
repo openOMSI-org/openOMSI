@@ -18,6 +18,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   climbs five hairpin legs at 8.5 % to a lookout with a view of the whole city. Line 130 runs there.
 - **Eastgate bus station on the test track**: twelve slanting bays under a wooden roof with solar
   panels, a hall and boards that show the time and the next departures.
+- **Every line of the test track has its own destination** on the navigator, the signs and the sheet
+  of IBIS codes: Forest, Hilltop, Hairpin Road and so on, with three new stops. Before, all of them
+  ended at *Arrivals*.
 - **A till that can run out of change** (off by default): the driver starts with a stock of coins and
   small notes, payments go in and change comes out. Bus mods can show it: `Till_Total`, `Till_Piece_<k>`.
 - **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,
