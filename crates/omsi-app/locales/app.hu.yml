@@ -103,6 +103,8 @@
 "Winter": "Tél"
 "Cars around": "Autók a közelben"
 "Passengers": "Utasok"
+"Passengers ask for their stop early": "Az utasok korán jeleznek"
+"Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it": "Mindenki a megállóig tartó út első felében jelez. Kikapcsolva néhányan csak 100 méterrel előtte"
 "Passengers are switched off. Turn them on in the launcher, under Day & weather": "Az utasok ki vannak kapcsolva. Kapcsold be őket az indítóban, a Nap és időjárás résznél"
 "Timetable buses": "Menetrendi buszok"
 "Put the bus into service on start (Shift+U)": "Busz üzembe helyezése induláskor (Shift+U)"
