@@ -52,7 +52,7 @@ pub struct SkinVertex {
     pub weights: [f32; 4],
 }
 
-/// Bone matrices a skinned mesh's palette buffer holds (`omsi_sim::human::SLOTS` is 17;
+/// Bone matrices a skinned mesh's palette buffer holds (`omsi_sim::human::SLOTS` is 25;
 /// the room is rounded up to a matrix boundary).
 const SKIN_BONES: usize = 32;
 

@@ -1074,7 +1074,7 @@ impl PeopleView {
         {
             self.kit.measure(p, st.avatar.as_ref().unwrap_or(&p.ty));
         }
-        let (backs, heads) = (&self.kit.backs, &self.kit.heads);
+        let (fits, heads) = (&self.kit.fits, &self.kit.heads);
         let carries = frame.umbrellas.is_some();
         let hour = avatars::hour();
         let frame_no = self.sync_frame;
@@ -1092,10 +1092,11 @@ impl PeopleView {
                 bones
             };
             apply_optional_bus_visual(p, st, &ty, &mut bones, enhanced, camera, dt);
-            belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, backs, dt);
+            belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, fits, dt);
             st.worn.umbrella.pose(p, &ty, &mut bones, dt);
             let held = &mut st.worn.things.held;
             things::pose(p, &ty, &mut bones, held, heads, carries, dt);
+            st.worn.close_hands(p, &ty, &mut bones);
             let (near, face_now, face_was) =
                 update_avatar_face(p, st, &ty, camera, dt, hour, frame_no);
             let PersonView {
@@ -1308,6 +1309,7 @@ impl PeopleView {
                 renderer,
                 scene,
                 p,
+                st.avatar.as_ref().unwrap_or(&p.ty),
                 &mut st.worn,
                 at,
                 xf,

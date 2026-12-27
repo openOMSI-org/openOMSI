@@ -70,25 +70,28 @@ fn the_same_person_gets_the_same_variant() {
     for id in [0, 1, 77, 1 << 30, u32::MAX] {
         for piece in Piece::ALL {
             assert_eq!(
-                variant_index(id, piece, 3),
-                variant_index(id, piece, 3),
+                variant_index(id, piece, 3, false),
+                variant_index(id, piece, 3, false),
                 "{piece:?}"
             );
-            assert!(variant_index(id, piece, 3) < 3);
+            assert!(variant_index(id, piece, 3, false) < 3);
         }
     }
     // no model and one model are the one shape there is
-    assert_eq!(variant_index(42, Piece::Wheelchair, 0), 0);
-    assert_eq!(variant_index(42, Piece::Wheelchair, 1), 0);
+    assert_eq!(variant_index(42, Piece::Wheelchair, 0, false), 0);
+    assert_eq!(variant_index(42, Piece::Wheelchair, 1, false), 0);
     // and the variants all come up, roughly evenly, over many people
     let mut counts = [0usize; 3];
     for id in 0..30_000 {
-        counts[variant_index(id, Piece::Wheelchair, 3)] += 1;
+        counts[variant_index(id, Piece::Wheelchair, 3, false)] += 1;
     }
     assert!(
         counts.iter().all(|&c| (8_500..11_500).contains(&c)),
         "{counts:?}"
     );
+    let rare = |id: &u32| variant_index(*id, Piece::ShoppingBag, 4, true) == 3;
+    let seen = (0..30_000).filter(rare).count();
+    assert!((60..140).contains(&seen), "{seen}");
 }
 
 #[test]

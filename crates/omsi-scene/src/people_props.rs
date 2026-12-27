@@ -5,12 +5,14 @@
 //! and one per wheel, kept for the next person with the same variant when somebody goes.
 
 use glam::{Affine3A, Mat4, Vec3};
+use hashbrown::HashMap;
 use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene};
+use omsi_sim::human::carried::pack::Fits;
 use omsi_sim::human::carried::things::Heads;
 use omsi_sim::human::carried::{
-    self, Backs, PIECES, Piece, mesh, mix, piece_on_floor, pieces, variant_index,
+    self, PIECES, Piece, mesh, mix, piece_on_floor, pieces, variant_index,
 };
-use omsi_sim::human::{HumanType, Pose, SLOTS};
+use omsi_sim::human::{HumanType, Pose, SLOTS, close_hand, fingers};
 use omsi_sim::people::Carry;
 use omsi_sim::view_events::PersonFrame;
 use omsi_texture::gpu::TextureData;
@@ -25,12 +27,15 @@ use carried::{phone, things};
 /// A piece of somebody's: the instances of its body and of its wheels, each with its axle.
 struct Drawn {
     body: usize,
+    /// A backpack's own straps, seen on the lap: worn, they are the figure's (`Kit::fits`).
+    straps: Option<usize>,
     wheels: Vec<(Vec3, usize)>,
 }
 
 impl Drawn {
     fn all(&self) -> impl Iterator<Item = usize> + '_ {
-        std::iter::once(self.body).chain(self.wheels.iter().map(|w| w.1))
+        let wheels = self.wheels.iter().map(|w| w.1);
+        std::iter::once(self.body).chain(self.straps).chain(wheels)
     }
 }
 
@@ -38,8 +43,10 @@ impl Drawn {
 /// when it comes from a model file.
 struct Variant {
     mesh: MeshId,
+    straps: Option<MeshId>,
     wheels: Vec<(Vec3, MeshId)>,
     sets: Option<Vec<Vec<MaterialId>>>,
+    rare: bool,
 }
 
 /// One of a piece's models as read, with its materials' pictures.
@@ -94,8 +101,12 @@ pub struct Worn {
     /// The pieces' instances, with the variant each was taken for.
     inst: [Option<(Piece, usize, Drawn)>; 2],
     pub pose: carried::Pose,
-    /// Visibility as last given to the renderer.
+    /// The straps over their shoulders while a backpack is worn: whose figure's they are, and
+    /// the instance.
+    fitted: Option<(usize, usize)>,
+    /// Visibility as last given to the renderer, and that of a backpack's own straps.
     shown: [bool; 2],
+    own_straps: Option<bool>,
     pub umbrella: Umbrella,
     pub phone: Phone,
     pub things: Things,
@@ -116,8 +127,14 @@ impl Worn {
             let place = self.pose.local[k];
             let wheels = drawn.wheels.iter();
             let turned = wheels.map(move |(axle, i)| (*i, place * self.pose.rolled.wheel(*axle)));
-            std::iter::once((drawn.body, place)).chain(turned)
+            let straps = drawn.straps.filter(|_| self.own_straps == Some(true));
+            let straps = straps.map(|i| (i, place));
+            std::iter::once((drawn.body, place))
+                .chain(straps)
+                .chain(turned)
         });
+        let fitted = self.fitted.zip(self.pose.straps);
+        let pieces = pieces.chain(fitted.map(|((_, i), at)| (i, at)));
         let small = self.phone.part().into_iter().chain(self.things.parts());
         pieces.chain(self.umbrella.parts()).chain(small)
     }
@@ -132,11 +149,27 @@ impl Worn {
     /// The phone, the book or the newspaper that person `id` holds in the pose `body`.
     pub fn look_at(&mut self, id: u32, ty: &HumanType, body: &Pose, bones: &[Affine3A; SLOTS]) {
         let read = things::read(id, ty, body, bones);
-        self.things.held.read = read;
+        self.things.held.read = read.map(|r| (r.0, r.1));
+        self.things.held.grips[1] = read.map(|r| r.2);
         self.phone.out = match read {
             Some(_) => None,
             None => phone::place(ty, body, bones),
         };
+    }
+
+    /// The fingers round what the hands hold, once the pose has everything where it is.
+    pub fn close_hands(&self, p: &PersonFrame, ty: &HumanType, bones: &mut [Affine3A; SLOTS]) {
+        fingers::open_hands(bones);
+        for side in 0..2 {
+            let small = match (side, &self.phone.out) {
+                (1, Some(phone)) => Some(phone.grip),
+                _ => self.things.held.grips[side],
+            };
+            let umbrella = self.umbrella.held.grip(p, side);
+            if let Some((hold, on)) = umbrella.or(small).or(self.pose.grips[side]) {
+                close_hand(&ty.rig, bones, side, &hold, on);
+            }
+        }
     }
 }
 
@@ -155,8 +188,10 @@ pub struct Kit {
     /// Instances of people gone, by piece and variant: a spare is only handed to a
     /// person whose id picks that same variant.
     spare: [Vec<Vec<Drawn>>; PIECES],
-    /// Where the backs of the figures are, and their heads (see `measure`).
-    pub backs: Backs,
+    /// How a backpack sits on the figures, the straps' meshes and spare instances of them, and
+    /// where the heads are (see `measure`).
+    pub fits: Fits,
+    straps: HashMap<usize, (MeshId, Vec<usize>)>,
     pub heads: Heads,
     umbrellas: Umbrellas,
     phones: Phones,
@@ -174,7 +209,8 @@ impl Default for Kit {
             colours: Vec::new(),
             trims: Vec::new(),
             spare: Default::default(),
-            backs: Backs::default(),
+            fits: Fits::default(),
+            straps: HashMap::new(),
             heads: Heads::default(),
             umbrellas: Umbrellas::default(),
             phones: Phones::default(),
@@ -188,8 +224,8 @@ impl Kit {
     pub fn measure(&mut self, p: &PersonFrame, ty: &HumanType) {
         let key = ty as *const HumanType as usize;
         if carried::needs_back(p) {
-            let back = || carried::back_of(ty);
-            self.backs.entry(key).or_insert_with(back);
+            let fit = || carried::pack::fit(ty);
+            self.fits.entry(key).or_insert_with(fit);
         }
         if things::needs_head(p) {
             let head = || things::head_of(ty);
@@ -232,14 +268,21 @@ impl Kit {
             if models.is_empty() {
                 models.push(Variant {
                     mesh: renderer.add_mesh(scene, &mesh::build(piece)),
+                    straps: None,
                     wheels: Vec::new(),
                     sets: None,
+                    rare: false,
                 });
             }
             self.meshes[piece as usize] = Some(models);
         }
         let variants = self.meshes[piece as usize].as_ref().unwrap();
-        let variant = variant_index(id, piece, variants.len());
+        let variant = variant_index(
+            id,
+            piece,
+            variants.len(),
+            variants.last().is_some_and(|v| v.rare),
+        );
         let spare = &mut self.spare[piece as usize];
         if spare.len() < variants.len() {
             spare.resize_with(variants.len(), Vec::new);
@@ -247,8 +290,14 @@ impl Kit {
         if let Some(drawn) = spare[variant].pop() {
             return Some((variant, drawn));
         }
-        let Variant { mesh, wheels, sets } = &variants[variant];
-        let (mesh, wheels, own) = (*mesh, wheels.clone(), sets.clone());
+        let Variant {
+            mesh,
+            straps,
+            wheels,
+            sets,
+            ..
+        } = &variants[variant];
+        let (mesh, straps, wheels, own) = (*mesh, *straps, wheels.clone(), sets.clone());
         self.materials(renderer, scene);
         let pick = |n: usize| (mix(id, piece as u64 + 11) % n as u64) as usize;
         let mats = own
@@ -269,6 +318,7 @@ impl Kit {
         };
         let drawn = Drawn {
             body: add(mesh),
+            straps: straps.map(&mut add),
             wheels: wheels.into_iter().map(|(axle, m)| (axle, add(m))).collect(),
         };
         Some((variant, drawn))
@@ -291,8 +341,65 @@ impl Kit {
             }
             spare[variant].push(drawn);
         }
+        self.loosen(worn, hidden);
         worn.carry = Carry::None;
         worn.shown = [false; 2];
+    }
+
+    fn loosen(&mut self, worn: &mut Worn, hidden: &mut Vec<usize>) {
+        if let Some((figure, inst)) = worn.fitted.take() {
+            hidden.push(inst);
+            if let Some((_, spare)) = self.straps.get_mut(&figure) {
+                spare.push(inst);
+            }
+        }
+    }
+
+    /// The straps of a worn backpack over the shoulders of the figure `ty`.
+    fn strap(
+        &mut self,
+        renderer: &Renderer,
+        scene: &mut Scene,
+        ty: &HumanType,
+        worn: &mut Worn,
+        (at, xf, interior): (glam::DVec3, Mat4, f32),
+        hidden: &mut Vec<usize>,
+    ) {
+        let figure = ty as *const HumanType as usize;
+        // (a model all in one piece has its own on it)
+        let loose = worn.shown[0]
+            && matches!(&worn.inst[0], Some((Piece::Backpack, _, d)) if d.straps.is_some());
+        let place = worn.pose.straps.filter(|_| loose);
+        if place.is_none() || worn.fitted.is_some_and(|f| f.0 != figure) {
+            self.loosen(worn, hidden);
+        }
+        let (Some(place), Some(fit)) = (place, self.fits.get(&figure)) else {
+            return;
+        };
+        if fit.straps.indices.is_empty() {
+            return;
+        }
+        let inst = match worn.fitted {
+            Some((_, inst)) => inst,
+            None => {
+                let made = || (renderer.add_mesh(scene, &fit.straps), Vec::new());
+                let (mesh, spare) = self.straps.entry(figure).or_insert_with(made);
+                let (mesh, spare) = (*mesh, spare.pop());
+                let inst = spare.unwrap_or_else(|| {
+                    let mats = vec![self.trims[0]];
+                    let i =
+                        renderer.add_instance(scene, mesh, glam::DVec3::ZERO, Mat4::IDENTITY, mats);
+                    renderer.set_object_culling(scene, i, 0.4, 1.0, false);
+                    i
+                });
+                hidden.retain(|h| *h != inst);
+                renderer.set_params(scene, inst, &[], true, &[]);
+                worn.fitted = Some((figure, inst));
+                inst
+            }
+        };
+        renderer.set_transform(scene, inst, at, xf * place);
+        renderer.set_interior(scene, inst, interior);
     }
 
     /// Draw person `p`'s pieces where the pose put them, the body drawn at `at` turned by
@@ -303,6 +410,7 @@ impl Kit {
         renderer: &Renderer,
         scene: &mut Scene,
         p: &PersonFrame,
+        ty: &HumanType,
         worn: &mut Worn,
         at: glam::DVec3,
         xf: Mat4,
@@ -339,6 +447,7 @@ impl Kit {
                 hidden.retain(|h| drawn.all().all(|i| i != *h));
                 worn.inst[k] = Some((piece, variant, drawn));
                 worn.shown[k] = false;
+                worn.own_straps = None;
             }
             let Some((_, _, drawn)) = &worn.inst[k] else {
                 continue;
@@ -346,6 +455,9 @@ impl Kit {
             if show {
                 let place = xf * worn.pose.local[k];
                 renderer.set_transform(scene, drawn.body, at, place);
+                if let Some(straps) = drawn.straps {
+                    renderer.set_transform(scene, straps, at, place);
+                }
                 for (axle, wheel) in &drawn.wheels {
                     let turned = worn.pose.rolled.wheel(*axle);
                     renderer.set_transform(scene, *wheel, at, place * turned);
@@ -354,13 +466,19 @@ impl Kit {
                     renderer.set_interior(scene, inst, interior);
                 }
             }
+            let own = show && worn.pose.straps.is_none();
+            if let Some(straps) = drawn.straps.filter(|_| worn.own_straps != Some(own)) {
+                renderer.set_params(scene, straps, &[], own, &[]);
+                worn.own_straps = Some(own);
+            }
             if show != worn.shown[k] {
-                for inst in drawn.all() {
+                for inst in drawn.all().filter(|i| Some(*i) != drawn.straps) {
                     renderer.set_params(scene, inst, &[], show, &[]);
                 }
                 worn.shown[k] = show;
             }
         }
+        self.strap(renderer, scene, ty, worn, drawn, hidden);
     }
 }
 
@@ -415,12 +533,14 @@ fn make_models(renderer: &Renderer, scene: &mut Scene, read: Vec<Read>) -> Vec<V
             }
             Variant {
                 mesh: renderer.add_mesh(scene, &m.mesh),
+                straps: m.straps.as_ref().map(|s| renderer.add_mesh(scene, s)),
                 wheels: m
                     .wheels
                     .iter()
                     .map(|(axle, w)| (*axle, renderer.add_mesh(scene, w)))
                     .collect(),
                 sets: Some(sets),
+                rare: m.rare,
             }
         })
         .collect()
@@ -450,7 +570,11 @@ mod tests {
 
     #[test]
     fn everything_seen_goes_with_the_body_and_nothing_hidden() {
-        let drawn = |body, wheels| Drawn { body, wheels };
+        let drawn = |body, wheels| Drawn {
+            body,
+            straps: None,
+            wheels,
+        };
         let mut worn = Worn {
             inst: [
                 Some((
@@ -470,6 +594,7 @@ mod tests {
         worn.phone.out = Some(phone::Out {
             at: Mat4::IDENTITY,
             calls: false,
+            grip: Default::default(),
         });
         worn.shown = [false, true];
         assert_eq!(seen(&worn), [4, 5]);
