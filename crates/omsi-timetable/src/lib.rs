@@ -788,25 +788,25 @@ impl TimetableData {
     /// (St-Servan's "HLP_Depot-Thiers.ttr" passes one of its stops by).
     pub fn track_of(&self, trip: &Trip) -> Option<&Track> {
         let named = trip.display_name.trim();
-        let linked = |w: &[i64]| {
-            let link = (self.stn_links.iter()).find(|l| l.from_id == w[0] && l.to_id == w[1]);
-            link.is_some_and(|l| !l.entries.is_empty())
-        };
-        if named.is_empty() && trip.stations.len() > 1 && trip.stations.windows(2).all(linked) {
-            return None;
-        }
         let name = if named.is_empty() {
             trip.name.as_str()
         } else {
             named
         };
         // (a file without any entry is no track)
-        self.tracks.iter().find(|t| {
+        let track = self.tracks.iter().find(|t| {
             !t.entries.is_empty()
                 && t.path
                     .file_stem()
                     .is_some_and(|s| s.to_string_lossy().eq_ignore_ascii_case(name))
-        })
+        })?;
+        let linked = |w: &[i64]| {
+            let link = (self.stn_links.iter()).find(|l| l.from_id == w[0] && l.to_id == w[1]);
+            link.is_some_and(|l| !l.entries.is_empty())
+        };
+        let leftover =
+            named.is_empty() && trip.stations.len() > 1 && trip.stations.windows(2).all(linked);
+        (!leftover).then_some(track)
     }
 }
 
