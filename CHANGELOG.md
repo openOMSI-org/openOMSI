@@ -625,6 +625,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
+  that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
+  box is now cut down to the bodywork for collisions, for the traffic and for your own bus.
 - **A file added while the game runs is found at once**: if the game was reading the same folder at that
   moment, it could keep the old list and miss the new file, such as a weather you had just saved, until
   the next change or start.

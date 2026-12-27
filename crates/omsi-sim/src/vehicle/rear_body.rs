@@ -199,7 +199,7 @@ impl VehicleInstance {
         dt: f32,
         crash: &mut Crash,
     ) {
-        let Some(bounding_box) = self.ty.def.bounding_box else {
+        let Some(bounding_box) = self.ty.def.crash_box() else {
             return;
         };
         let stood = (front.position, front.orientation);
@@ -283,7 +283,7 @@ impl VehicleInstance {
         };
         let behind = self.trailers[0].behind_the_front();
         crash.add_wheels(&rear.wheel_impacts, behind);
-        if let Some(bounding_box) = self.trailers[0].ty.def.bounding_box {
+        if let Some(bounding_box) = self.trailers[0].ty.def.crash_box() {
             let (pushed_from, turned_from) = (rear.position, rear.orientation);
             let joint = self.rear_joint();
             let hung_on = Some((&mut *front, [joint.rear_point, joint.front_point], true));
