@@ -12,6 +12,8 @@ use crate::vehicle::DynamicImpact;
 
 /// The player of this game, as opposed to a LAN client's session id.
 pub const LOCAL: u32 = 0;
+/// m from every player: they have left the scene.
+const LEFT_BEHIND: f64 = 300.0;
 /// Seconds between two sendings of a message that has not been answered.
 pub const RESEND: f32 = 0.5;
 
@@ -231,7 +233,8 @@ pub struct Accidents {
     /// Which player knocked each loose car off its route, and the number of that player's
     /// last hit on it (0 for this game's player): a call for the police covers the hits
     /// numbered before it, whatever order they arrive in.
-    by_car: HashMap<u64, (u32, u32)>,
+    pub(super) by_car: HashMap<u64, (u32, u32)>,
+    pub(super) scenes: Vec<pile_up::Scene>,
     /// This game's player: accidents new and left behind not yet shown.
     new: u32,
     fled: u32,
@@ -260,6 +263,7 @@ impl Accidents {
 
     pub(super) fn knock(&mut self, car: u64, player: u32, seq: u32) {
         self.by_car.insert(car, (player, seq));
+        self.leave_scenes(&[car]);
         if player == LOCAL {
             self.new += 1;
         } else {
@@ -345,15 +349,34 @@ impl TrafficSim {
         std::mem::take(&mut self.accident.new)
     }
 
-    /// A loose car whose tile went: whoever knocked it loose left the scene.
+    /// Car `i` lies on the road and nobody sees to it: a crash among the traffic, or one of a
+    /// player who has driven off. It goes once out of sight.
+    pub fn is_abandoned(&self, i: usize) -> bool {
+        let c = &self.cars[i];
+        let far = |p: DVec3| (p - c.vehicle.position).length() > LEFT_BEHIND;
+        // (a timetable bus in a crash among the traffic waits for its end: it has a trip to go on)
+        let left = match self.accident.by_car.contains_key(&c.id) {
+            true => (self.player.iter().chain(&self.others_now)).all(|p| far(p.0)),
+            false => !c.is_bus(),
+        };
+        c.body.is_loose() && !self.police.attends(c.id) && left
+    }
+
+    /// A loose car whose tile went, or left behind: whoever knocked it loose left the scene.
     pub fn leave_scene(&mut self, i: usize) -> AiCar {
         let id = self.cars[i].id;
-        match self.accident.by_car.remove(&id).map_or(LOCAL, |b| b.0) {
+        match self.accident.by_car.remove(&id).map(|b| b.0) {
             _ if self.police.attends(id) => {}
-            LOCAL => self.accident.fled += 1,
-            player => self.accident.clients.entry(player).or_default().fled += 1,
+            None => {}
+            Some(LOCAL) => self.accident.fled += 1,
+            Some(player) => self.accident.clients.entry(player).or_default().fled += 1,
         }
-        self.take_off(i, control::Removal::Unloaded)
+        let car = self.take_off(i, control::Removal::Unloaded);
+        if car.is_bus() {
+            // (the timetable sends it again for the rest of its trip)
+            self.removed_scheduled.push(id);
+        }
+        car
     }
 
     /// The LAN session began or ended: what was owed to the other side goes with it.

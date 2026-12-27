@@ -19,198 +19,198 @@ Articulated
 
   Dep.: 6:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 404.000
 
-  Dep.: 6:58:0
+  Dep.: 6:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-418.000
+410.000
 
   Dep.: 7:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 464.000
 
-  Dep.: 7:58:0
+  Dep.: 7:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-478.000
+470.000
 
   Dep.: 8:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 524.000
 
-  Dep.: 8:58:0
+  Dep.: 8:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-538.000
+530.000
 
   Dep.: 9:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 584.000
 
-  Dep.: 9:58:0
+  Dep.: 9:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-598.000
+590.000
 
   Dep.: 10:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 644.000
 
-  Dep.: 10:58:0
+  Dep.: 10:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-658.000
+650.000
 
   Dep.: 11:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 704.000
 
-  Dep.: 11:58:0
+  Dep.: 11:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-718.000
+710.000
 
   Dep.: 12:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 764.000
 
-  Dep.: 12:58:0
+  Dep.: 12:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-778.000
+770.000
 
   Dep.: 13:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 824.000
 
-  Dep.: 13:58:0
+  Dep.: 13:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-838.000
+830.000
 
   Dep.: 14:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 884.000
 
-  Dep.: 14:58:0
+  Dep.: 14:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-898.000
+890.000
 
   Dep.: 15:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 944.000
 
-  Dep.: 15:58:0
+  Dep.: 15:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-958.000
+950.000
 
   Dep.: 16:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 1004.000
 
-  Dep.: 16:58:0
+  Dep.: 16:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-1018.000
+1010.000
 
   Dep.: 17:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 1064.000
 
-  Dep.: 17:58:0
+  Dep.: 17:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-1078.000
+1070.000
 
   Dep.: 18:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 1124.000
 
-  Dep.: 18:58:0
+  Dep.: 18:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-1138.000
+1130.000
 
   Dep.: 19:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 1184.000
 
-  Dep.: 19:58:0
+  Dep.: 19:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-1198.000
+1190.000
 
   Dep.: 20:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 1244.000
 
-  Dep.: 20:58:0
+  Dep.: 20:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-1258.000
+1250.000
 
   Dep.: 21:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 1304.000
 
-  Dep.: 21:58:0
+  Dep.: 21:50:0
 [addtrip]
-184_Arrivals-Training Centre
+184_Railway Road-Training Centre
 0
-1318.000
+1310.000
 
   Dep.: 22:44:0
 [addtrip]
-184_Training Centre-Arrivals
+184_Training Centre-Railway Road
 0
 1364.000

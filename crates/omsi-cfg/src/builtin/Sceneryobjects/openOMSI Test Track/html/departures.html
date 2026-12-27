@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="omsi-engine" content="modern">
+<style>
+body{margin:0;width:1024px;height:280px;background:#06090f;color:#fff;font-family:Arial;font-weight:bold;overflow:hidden}
+.top{display:flex;height:52px;background:#ff7026;align-items:center;font-size:32px}
+.top div{padding:0 22px}.g{flex:1}
+.r{display:flex;height:45px;align-items:center;font-size:30px;border-bottom:1px solid #1c2636}
+.l{width:84px;margin:0 20px 0 22px;height:34px;line-height:34px;background:#1f6fe0;text-align:center;font-size:26px}
+.d{flex:1}.b{width:110px;color:#8fa3bd}.m{width:150px;text-align:right;padding-right:24px;color:#ffc24a}
+</style></head><body>
+<div class="top"><div class="g">Departures</div><div id="c">--:--</div></div><div id="t"></div>
+<script>
+var L=[['130','Belvedere','1',10,2],['121','Forest','4',15,6],['124','Old Square','7',20,11],['183','North Bends','9',30,17],['100','Glass Quarter','11',12,5]],last='';
+function show(){
+  var o=window.omsi&&window.omsi.time; if(!o)return;
+  var n=o.hour*60+o.minute, k=(o.hour<10?'0':'')+o.hour+':'+(o.minute<10?'0':'')+o.minute; if(k===last)return; last=k;
+  var q=L.map(function(a){return [a,(a[4]-n%a[3]+a[3])%a[3]]}).sort(function(a,b){return a[1]-b[1]});
+  document.getElementById('c').textContent=k;
+  document.getElementById('t').innerHTML=q.map(function(a){return '<div class="r"><div class="l">'+a[0][0]+'</div><div class="d">'+a[0][1]+'</div><div class="b">Bay '+a[0][2]+'</div><div class="m">'+(a[1]?a[1]+' min':'now')+'</div></div>'}).join('');
+}
+window.omsi=window.omsi||{};window.omsi.update=show;show();
+</script></body></html>

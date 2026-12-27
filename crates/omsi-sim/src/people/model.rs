@@ -414,6 +414,9 @@ pub struct PeopleSim {
     /// The `ai_varied_days` setting: `mood` and `wet` weigh on who waits at the stops.
     pub varied_days: bool,
     pub mood: crate::day_mood::DayMood,
+    /// Today for `varied_days`; the default (a working day) where the map has a curve of its
+    /// own for the day (set by the app).
+    pub today: crate::day_shape::Today,
     /// Rain or snow is falling (set by the app).
     pub wet: bool,
     /// The clock's time of day in seconds (set by the app): day tickets sell by it.

@@ -186,6 +186,7 @@ fn nested_view<'a>(
                 .collect(),
             sel: 1,
             preview: None,
+            duty: None,
             pane_first: None,
             dropdown: None,
             key: if world {

@@ -2,10 +2,10 @@
 
 use super::{button, card, grow_row, note, title};
 use crate::humans::{BusId, placed_bus_id};
-use omsi_plugin::ui::{Anchor, Panel};
+use omsi_plugin::ui::{Anchor, Element, Panel};
 use omsi_ui::theme::Palette;
 
-pub(crate) fn panel(name: &str, pal: Palette) -> Panel {
+pub(crate) fn panel(name: &str, follow: Option<Element>, pal: Palette) -> Panel {
     card(
         Anchor::Center,
         0.0,
@@ -13,14 +13,17 @@ pub(crate) fn panel(name: &str, pal: Palette) -> Panel {
         380.0,
         236,
         pal,
-        vec![
+        [
             title(&omsi_ui::tr("Take control of this bus?")),
             note(name, pal),
-            grow_row(vec![
-                button("yes", &omsi_ui::tr("Yes"), Some("check")),
-                button("no", &omsi_ui::tr("Cancel"), Some("close")),
-            ]),
-        ],
+        ]
+        .into_iter()
+        .chain(follow)
+        .chain([grow_row(vec![
+            button("yes", &omsi_ui::tr("Yes"), Some("check")),
+            button("no", &omsi_ui::tr("Cancel"), Some("close")),
+        ])])
+        .collect(),
     )
 }
 
@@ -80,19 +83,32 @@ pub(crate) fn ask(app: &mut crate::App, id: u64) -> bool {
     {
         return false;
     }
-    if app.session.duty.is_some() {
-        app.service_msg = Some((
-            omsi_ui::tr("The bus cannot be changed while a timetable is active").into_owned(),
-            4.0,
-        ));
-        return true;
-    }
-    if let Some(reason) = refused_by_session(app, id) {
+    if let Some(reason) = refusal(app, id) {
         app.service_msg = Some((reason, 4.0));
         return true;
     }
     app.menus.game_panels.take = Some(id);
     true
+}
+
+/// The map camera's click on the bus: the question comes whether or not it can be taken over,
+/// since the bus can be followed all the same; Yes then says why not.
+pub(crate) fn ask_from_map(app: &mut crate::App, id: u64) -> bool {
+    let role = app.net.lan.as_ref().map(|l| l.role);
+    if role == Some(omsi_net::Role::Client) {
+        return false;
+    }
+    app.menus.game_panels.take = Some(id);
+    true
+}
+
+/// Why the bus cannot be taken over now.
+fn refusal(app: &crate::App, id: u64) -> Option<String> {
+    if app.session.duty.is_some() {
+        let why = omsi_ui::tr("The bus cannot be changed while a timetable is active");
+        return Some(why.into_owned());
+    }
+    refused_by_session(app, id)
 }
 
 /// A LAN host drives only its session's buses (`enforce_host_session_bus`): taken over,
@@ -161,8 +177,12 @@ pub(crate) fn click(app: &mut crate::App, el: &str) {
     let Some(id) = app.menus.game_panels.take.take() else {
         return;
     };
-    if el == "yes" {
-        if let Err(e) = take(app, id) {
+    if el == "follow" {
+        super::follow_vehicle::toggle(app, id);
+    } else if el == "yes" {
+        if let Some(reason) = refusal(app, id) {
+            app.service_msg = Some((reason, 4.0));
+        } else if let Err(e) = take(app, id) {
             log::warn!("taking control of AI bus {id}: {e:#}");
             app.service_msg = Some((
                 format!("{}: {e:#}", omsi_ui::tr("The bus could not be taken over")),

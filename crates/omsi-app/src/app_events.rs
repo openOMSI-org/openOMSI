@@ -441,6 +441,7 @@ impl ApplicationHandler for App {
         // static, which Rust never drops: cloudflared outlived every session, holding the
         // port and a public tunnel open)
         crate::lan::close_public_gateway();
+        omsi_lan::short_code::wait_given_back();
         // and the launcher's LAN status file goes (Cmd+Q never returns to main's guard)
         drop(lan::StatusFileGuard);
         omsi_platform::diagnostics::ended("clean", Some(crate::support_bundle::diagnostics(self)));

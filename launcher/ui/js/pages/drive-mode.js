@@ -15,6 +15,13 @@ function internetReady(session) {
   return 'internet_ready' in session ? session.internet_ready === true : !!session.tunnel;
 }
 
+// Whether friends can come in over the internet, and what stands in the way.
+export function InternetState({ session }) {
+  const ready = internetReady(session);
+  return html`<span class="small muted">${t(ready ? 'Friends can join from anywhere' : 'Getting ready for friends on the internet...')}</span>
+    ${session.tunnel_problem && !ready && html`<details class="small muted"><summary>${t('Technical details')}</summary><div class="selectable">${session.tunnel_state}: ${session.tunnel_problem}</div></details>`}`;
+}
+
 export function DriveMode() {
   const s = useStore();
   const [joining, setJoining] = useState(false);
@@ -23,7 +30,7 @@ export function DriveMode() {
     .map((i) => i.lan_status).find((x) => x?.role === 'host');
   // (a running game that was to host and could not: its status says why - without it the page
   // only went on waiting for a code that never came)
-  const failed = !session?.code && (s.poll.instances || []).filter((i) => i.running !== false)
+  const failed = !session && (s.poll.instances || []).filter((i) => i.running !== false)
     .map((i) => i.lan_status).find((x) => x?.role === 'none' && x.error)?.error;
   const remoteMap = s.choice.lan_map;
   const mapMissing = mode === 'join' && remoteMap && Array.isArray(s.maps)
@@ -33,7 +40,7 @@ export function DriveMode() {
     choose({ lan_mode: value });
     if (value === 'host') call('prepare_tunnel').catch(() => toast(t('Internet preparation could not be started. You can still set up a LAN game.'), 'error'));
   };
-  const copy = () => navigator.clipboard.writeText(session.code)
+  const copy = (code) => navigator.clipboard.writeText(code)
     .then(() => toast(t('Session code copied'), 'ok'), (e) => toast(e.message, 'error'));
   return html`<section class="drive-mode multiplayer-duty-notice" aria-label=${t('Play mode')}>
     ${mode === 'join' ? html`<${Notice} icon="users"><div class="row wrap"><div class="grow">
@@ -62,14 +69,14 @@ export function DriveMode() {
         onInput=${(e) => choose({ session_buses: e.currentTarget.value })} />
     </div>`}
     ${(mode === 'host' || session) && html`<${Notice} icon="users">${t("As the host, your game receives your players' driver names, network addresses, chat and voice. You are responsible for what you keep of it, such as logs and bans.")}</${Notice}>`}
-    ${mode !== 'join' && session?.code && html`<div class="drive-session">
+    ${mode !== 'join' && session && html`<div class="drive-session">
       <div class="drive-session-info"><span class="small">${t('Running hosted session')}</span>
-        <span class="drive-session-code selectable" title=${session.code}>${session.code}</span>
-        <span class="small muted">${t(internetReady(session) ? 'Friends can join from anywhere' : 'Getting ready for friends on the internet...')}</span>
-        ${session.tunnel_problem && !internetReady(session) && html`<details class="small muted"><summary>${t('Technical details')}</summary><div class="selectable">${session.tunnel_state}: ${session.tunnel_problem}</div></details>`}</div>
-      <${Button} small icon="copy" label="Copy code" onClick=${copy} /></div>`}
+        ${session.code && html`<span class="drive-session-code selectable" title=${session.code}>${session.code}</span>`}
+        <${InternetState} session=${session} /></div>
+      ${session.code && html`<${Button} small icon="copy" label="Copy code" onClick=${() => copy(session.code)} />`}
+      ${session.long_code && html`<${Button} small kind="ghost" label="Copy code for older versions" onClick=${() => copy(session.long_code)} />`}</div>`}
     ${mode === 'host' && failed && html`<${Notice} kind="danger"><b>${t('The game could not open a session')}</b><div class="muted small">${t('Another program may use the port, or a firewall or antivirus blocks it. Close the game and start the duty again.')}</div><details><summary>${t('Technical details')}</summary><div class="small selectable">${failed}</div></details></${Notice}>`}
-    ${mode === 'host' && !session?.code && !failed && html`<p class="drive-mode-hint small muted">${t('Start your hosted duty first. A session code appears only after the game starts.')}</p>`}
+    ${mode === 'host' && !session && !failed && html`<p class="drive-mode-hint small muted">${t('Start your hosted duty first. A session code appears only after the game starts.')}</p>`}
     ${joining && html`<${JoinSessionDialog} onClose=${() => setJoining(false)} />`}
   </section>`;
 }

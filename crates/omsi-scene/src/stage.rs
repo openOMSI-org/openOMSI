@@ -1173,9 +1173,7 @@ impl World {
             // not either. Grundorf Island 4's `bridge_pier` row 3275328 in tile -2,0 (lateral
             // 0, start -32) is one of this kind; laid out, its piers stand in the road and
             // OMSI never shows them.
-            // (Repeaters stay as they are: their copies carry the master's numbers, and the
-            // few that read before their own spline - 8 of Berlin-Spandau's 216 - stay drawn
-            // until OMSI's way with them has been seen.)
+            // (Repeaters are left to `tile_row_objects`: they start at their own object number.)
             if a.repeater.is_none()
                 && omsi_world::map_index::row_starts_before_its_spline(a, &tile.splines)
             {

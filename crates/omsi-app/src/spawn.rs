@@ -832,6 +832,7 @@ fn new_player(
         head_omega: Vec3::ZERO,
         head_idle: Default::default(),
         steer_look: 0.0,
+        own_views: Default::default(),
         seat: Vec3::ZERO,
         mirror_offsets: crate::settings::mirror_offsets(&vt.def.path),
         mirror_shifts: crate::settings::mirror_shifts(&vt.def.path),

@@ -25,6 +25,7 @@ fn fixture(sel: usize) -> PauseView<'static> {
             ],
             sel,
             preview: None,
+            duty: None,
             pane_first: None,
             dropdown: None,
             key: crate::game_lists::ListKind::PlaceMaker.key(),

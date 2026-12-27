@@ -3,7 +3,7 @@
 pub mod sco;
 pub mod sli;
 
-pub use sco::{SceneryObject, TrafficLight, TrafficLightPhase};
+pub use sco::{AskerKind, LightAskers, SceneryObject, TrafficLight, TrafficLightPhase};
 pub use sli::{Spline, SplineProfile, SplineProfilePoint};
 
 /// A traffic path (lane) definition shared by `.sco` (`[path]`/`[path_2]`) and `.sli`.
