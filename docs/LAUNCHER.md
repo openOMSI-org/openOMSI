@@ -246,8 +246,8 @@ the copy the launcher belongs to:
 
 | Field | What it is |
 | --- | --- |
-| **Settings folder** | settings, logs, caches, the launcher's choices, controls. Empty: `~/.openomsi` |
-| **Content folder** | mods, saves, screenshots. Empty: the one beside the program |
+| **Settings folder** | settings, logs, caches, the launcher's choices, and the controls unless a content folder is chosen. Empty: `~/.openomsi` |
+| **Content folder** | mods, saves, screenshots, and its own copy of the controls, which starts with those set before one was chosen. Empty: the one beside the program |
 
 They are written to `openomsi-folders.cfg` beside the program and apply from the next start. The
 file may be written by hand as well; a relative path is taken from the program's folder, so
@@ -588,6 +588,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Passengers react to bad driving (`pax_bad_driving`) | complaints, getting off early | on |
 | Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
 | Riders in the aisle make way (`pax_make_way`) | standing riders step aside for those getting off | off |
+| Some passengers ride back from the last stop (`pax_ride_back`) | one in four of those who get in at the last three stops before the end stays aboard for the next trip, if it leaves within 15 minutes; the player's bus on a duty only | off |
 | Passenger connections between lines (`passenger_connections`) | onward trips, single player only | off |
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |
 | Passengers signal approaching buses (`passenger_hailing`) | with natural animations | off |
@@ -682,7 +683,7 @@ openOMSI starts the first time.
 | Language (`language`) | the interface's language | English |
 | Translate the remaining texts automatically (`machine_translation`) | offline, downloads 620 MB once | off |
 | The launcher rests while a game runs (`launcher_rest`) | gives the graphics card to the game | on |
-| Discord Rich Presence (`discord_status`) | your status in Discord (Discord must run on this computer) | off |
+| Discord Rich Presence (`discord_status`) | your status in Discord, with the version on the logo (Discord must run on this computer) | off |
 | Discord: the map / bus / line / next stop / multiplayer / buttons | what Discord shows | on |
 | Disable plugins (`disable_plugins`) | next game without Lua or OMSI plugins | on (new installs) |
 | WebSocket host 1–3 (`ws_host_1` to `ws_host_3`) | hosts a plugin may connect to, see [Plugins](PLUGINS.md) | not set |
