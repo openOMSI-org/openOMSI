@@ -38,7 +38,7 @@ impl Film {
         let rain = falling * (1.0 + normal_air * 0.035).min(2.0);
         let rate = if !liquid && rain > 0.0 {
             rain * (0.09 + falling * 0.10) * SNOW_SETTLING
-        } else if rain > 0.0 || washer > 0.0 {
+        } else if rain > 0.0 || (liquid && washer > 0.0) {
             rain * (0.09 + falling * 0.10) + washer * 0.8
         } else if !liquid {
             0.0 // settled snow neither runs off nor dries in the frost

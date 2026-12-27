@@ -287,7 +287,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (174759, 12757762893459288165)
+            (178437, 198941814269972514)
         );
     }
 
@@ -301,7 +301,7 @@ mod tests {
             .split_once("if (!PANE && material.params.y > 0.5) {")
             .expect("the enhanced shader must have an unlit early-return branch");
         let branch = after
-            .split_once("    let outside = weather_outside_n(")
+            .split_once("    var outside = weather_outside_n(")
             .expect("the unlit branch must end before the lit surface's weather")
             .0;
         assert!(
@@ -355,7 +355,7 @@ mod tests {
             "the mirror's early return and the lit surface must both gate the wet film"
         );
         let unlit_end = shader
-            .find("    let outside = weather_outside_n(")
+            .find("    var outside = weather_outside_n(")
             .expect("the unlit branch must end before the lit surface's weather");
         let mirror = hits
             .iter()
@@ -517,10 +517,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (204514, 16234495416152488876));
+        assert_eq!((scene.len(), fnv1a(&scene)), (204670, 13353446726833755208));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (174759, 12757762893459288165)
+            (178437, 198941814269972514)
         );
     }
 

@@ -8,6 +8,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Give a line its own buses** (Settings → AI Lists → Lines): choose *Its own buses* and pick buses
+  of the depot by fleet number. The AI drivers of the line take them in that order, each with its own
+  plate and paint.
+- **A till that can run out of change** (off by default): the driver starts with a stock of coins and
+  small notes, payments go in and change comes out. Bus mods can show it: `Till_Total`, `Till_Piece_<k>`.
+- **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,
+  punctuality, accidents and driving score on your stream, with alerts for crashes, hard braking and
+  the end of a trip. *Options → Interface → Stream overlay → Set up my overlay* opens a page with a
+  preview where every figure, text and colour can be changed and every block dragged into place, in
+  landscape, framed or vertical (TikTok) format, and the steps for OBS, Streamlabs and TikTok LIVE
+  Studio.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.
@@ -628,9 +639,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Fences, hedges and barriers in rows end where OMSI 2 ends them**: a last piece could stand past the
   end of the row, in front of a stop or out in the road, and a few whole rows that OMSI 2 does not show
   were there, such as the wooden barriers before the stop at Orsay station on Grand Paris-Moulon.
+- **People on a bridge stay on it**: while a part of the map was still loading, people walking over a
+  bridge could drop onto the road below and stay there, for example on the motorway of *Grande Porto
+  2022*.
 - **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
   that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
   box is now cut down to the bodywork for collisions, for the traffic and for your own bus.
+- **The same for objects, parked buses and other players**: bus stop signs, posts and buildings whose
+  collision box is bigger than what you see are now met where they stand, on some signs 20 cm
+  closer. Buses placed on the map and the buses of other players use their bodywork too, and an
+  articulated one is no longer a straight box while it bends.
 - **A file added while the game runs is found at once**: if the game was reading the same folder at that
   moment, it could keep the old list and miss the new file, such as a weather you had just saved, until
   the next change or start.
@@ -678,6 +696,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   out through the side of the bus ([#4979](https://github.com/openOMSI-org/openOMSI/issues/4979)).
 - **Clean wiper blades in the rain**: the drops on the glass before a wiper no longer show as white
   specks on the black blade, and the edge of the wiped field is smooth instead of stepped.
+- **Snow on the whole bus**: in a snowfall the flakes settle at the same pace on all the windows,
+  the doors, the vent windows and, outside Vanilla, the body, on both sections of an articulated bus
+  and on the other buses of the street. Before, some windows went opaque within seconds while the
+  rear section and the doors showed only drops or nothing. You can still see through the snowy
+  windows; the wipers clear the windscreen as before.
 - **Frosted and misted windows without squares**: the ice on a cold bus's windows grows as feathers,
   with the view blurred behind it, instead of square grains and stepped bands where the wipers pass.
   The drops running down a misted windscreen draw straight, unbroken tracks.

@@ -68,6 +68,58 @@ fn plugin_ws_rows(app: &App) -> Vec<(String, String)> {
     ]
 }
 
+fn vr_navigator_rows(
+    app: &App,
+    pct: &dyn Fn(f32) -> String,
+    cm: &dyn Fn(f32) -> String,
+) -> Vec<(String, String)> {
+    let desc = "Navigator position (this bus)";
+    let mut rows = vec![
+        switch_row(app, "navigator", "Navigator", desc).unwrap(),
+        button(
+            "Move and rotate with the mouse...",
+            "Open",
+            desc,
+            "vr_nav_edit",
+        ),
+    ];
+    for (id, label) in [
+        ("x", "Position right / left"),
+        ("y", "Position forward / back"),
+        ("z", "Position up / down"),
+        ("width", "Display width"),
+    ] {
+        rows.extend(slider_row(app, &format!("vr_nav_{id}"), label, desc, cm));
+    }
+    for (id, label) in [
+        ("yaw", "Display rotation"),
+        ("tilt", "Display tilt"),
+        ("roll", "Display roll"),
+    ] {
+        rows.extend(slider_row(
+            app,
+            &format!("vr_nav_{id}"),
+            label,
+            desc,
+            &|v| format!("{v:.0}°"),
+        ));
+    }
+    rows.extend(slider_row(
+        app,
+        "vr_nav_opacity",
+        "Interface opacity",
+        desc,
+        pct,
+    ));
+    rows.push(button(
+        "Reset navigator position",
+        "Reset",
+        desc,
+        "vr_nav_reset",
+    ));
+    rows
+}
+
 pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let s = &app.settings;
     let file = settings_file();
@@ -101,7 +153,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "trip_summary", "Trip summary", "At the end of each trip: its stops with the times planned and driven, to copy or to save"),
         pick("hud_style", "Style of the on-screen panels", "Thin glass: small see-through panels that step back while you drive. Classic: the former, larger panels").filter(|_| !crate::platform::MOBILE), Some(button("Arrange the on-screen panels", "Open", "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size", "hud_arrange")).filter(|_| !crate::platform::MOBILE && !app.vr_active()),
         switch_row(app, "info_bar", "Information bar (Shift+Y)", "Displays information such as the time, speed, and other details at the top of the screen"), pick("info_bar_detail", "Information bar content", "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance").filter(|_| app.menus.info_bar),
-        switch_row(app, "exact_fare", "Passengers pay the exact fare", "No change is given at the cash desk"),
+        switch_row(app, "exact_fare", "Passengers pay the exact fare", "No change is given at the cash desk"), switch_row(app, "cash_till", "The change can run out", "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still"),
         switch_row(app, "full_tank", "Start with a full tank", "Each new bus starts with its tank full (many maps have no petrol station); a saved situation keeps its own"),
         switch_row(app, "pax_stand_near_stop", "Passengers get up near their stop", "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way"),
         switch_row(app, "pax_bad_driving", "Passengers react to bad driving", "They complain about rough driving and may get off at the next stop"),
@@ -360,6 +412,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "player_collisions", "Collisions with other players", "Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear."),
         switch_row(app, "share_my_bus", "Share my bus with other players", "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent"),
         Some(button("Remote cockpit", "Open", &app.remote_description(), "remote_panel")),
+        Some(button("Stream overlay", "Open", crate::game_panels::overlay_panel::DESCRIPTION, "overlay_panel")).filter(|_| !cfg!(any(target_os = "android", target_os = "ios"))),
         Some(opens("Reset all settings...", "Everything but the language, the key bindings and the game folder goes back to how it came", "reset")),
     ]
         .into_iter()
@@ -376,51 +429,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         ("Plugins", plugin_ws_rows(app)),
     ];
     if app.vr_active() && app.player.is_some() {
-        let desc = "Navigator position (this bus)";
-        let mut rows = vec![
-            switch_row(app, "navigator", "Navigator", desc).unwrap(),
-            button(
-                "Move and rotate with the mouse...",
-                "Open",
-                desc,
-                "vr_nav_edit",
-            ),
-        ];
-        for (id, label) in [
-            ("x", "Position right / left"),
-            ("y", "Position forward / back"),
-            ("z", "Position up / down"),
-            ("width", "Display width"),
-        ] {
-            rows.extend(slider_row(app, &format!("vr_nav_{id}"), label, desc, &cm));
-        }
-        for (id, label) in [
-            ("yaw", "Display rotation"),
-            ("tilt", "Display tilt"),
-            ("roll", "Display roll"),
-        ] {
-            rows.extend(slider_row(
-                app,
-                &format!("vr_nav_{id}"),
-                label,
-                desc,
-                &|v| format!("{v:.0}°"),
-            ));
-        }
-        rows.extend(slider_row(
-            app,
-            "vr_nav_opacity",
-            "Interface opacity",
-            desc,
-            &pct,
-        ));
-        rows.push(button(
-            "Reset navigator position",
-            "Reset",
-            desc,
-            "vr_nav_reset",
-        ));
-        pages.push(("VR", rows));
+        pages.push(("VR", vr_navigator_rows(app, &pct, &cm)));
     }
     for (title, rows) in &mut pages {
         *rows = section_option_rows(title, std::mem::take(rows));

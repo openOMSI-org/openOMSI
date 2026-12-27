@@ -4,6 +4,7 @@ pub mod firewall;
 mod json;
 mod layouts;
 pub mod nav;
+pub mod overlay;
 mod pairing;
 mod picture;
 mod queue;
