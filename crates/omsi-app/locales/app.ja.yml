@@ -103,6 +103,8 @@
 "Winter": "冬"
 "Cars around": "周囲の車"
 "Passengers": "乗客"
+"Passengers ask for their stop early": "乗客が早めに降車ボタンを押す"
+"Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it": "全員が次の停留所までの前半で押します。オフでは100 m手前で初めて押す人もいます"
 "Passengers are switched off. Turn them on in the launcher, under Day & weather": "乗客はオフになっています。ランチャーの「日付と天候」でオンにしてください"
 "Timetable buses": "時刻表バス"
 "Put the bus into service on start (Shift+U)": "開始時にバスを運行状態にする(Shift+U)"
