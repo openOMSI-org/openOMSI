@@ -5,7 +5,7 @@
 //! Displays and counters are not touched.
 //!
 //! A bus that announces by itself keeps its own voice: every recording waits a moment, and once
-//! the scripts have played one the game is silent for the rest of the trip.
+//! the scripts have played one the game is silent for as long as the bus is driven.
 
 use super::announce::{self, LayoutStatus, Policy, TwoRecordings};
 use super::{PlayerDuty, ibis_stop_index, trip_terminus};
@@ -75,8 +75,6 @@ pub(super) struct Spoken {
     arrived: Option<usize>,
     approached: Option<usize>,
     due: Option<Due>,
-    /// The recordings the scripts had played when the trip began.
-    own_before: u64,
 }
 
 impl Spoken {
@@ -94,7 +92,6 @@ impl Spoken {
             *self = Spoken {
                 trip: Some(d.trip_index),
                 recordings: (!ibis).then(|| recordings(d, bus)).flatten(),
-                own_before: bus.host.file_triggers.announcements,
                 ibis,
                 ..Default::default()
             };
@@ -106,12 +103,11 @@ impl Spoken {
     }
 
     fn announce(&mut self, d: &PlayerDuty, bus: &mut VehicleInstance, now: f64, policy: Policy) {
-        let own = bus.host.file_triggers.announcements;
         let Some(recordings) = self.recordings else {
             return;
         };
-        if own != self.own_before {
-            log::info!("announcements: this bus plays its own, the game is silent on this trip");
+        if bus.host.file_triggers.announcements > 0 {
+            log::info!("announcements: this bus plays its own, the game is silent");
             self.recordings = None;
             return;
         }
@@ -158,7 +154,7 @@ impl Spoken {
         let Some(planned) = d.trip().stops.get(due.stop).filter(|s| s.stops) else {
             return;
         };
-        if due.stop != d.next_stop {
+        if due.stop != d.next_stop || still_there(due.left_at, planned.position) {
             return;
         }
         let Some(hof) = bus.host.hof.clone() else {
@@ -175,6 +171,13 @@ impl Spoken {
             ),
         }
     }
+}
+
+/// Whether the bus is still due at the stop it "left": the duty was set anew while it stood
+/// there (a trip beginning, say), so "next stop is …" would name the stop it is at.
+fn still_there(left_at: Option<glam::DVec3>, due: Option<glam::DVec3>) -> bool {
+    let near = |(a, b): (glam::DVec3, glam::DVec3)| (a - b).truncate().length() <= super::AT_STOP;
+    left_at.zip(due).is_some_and(near)
 }
 
 fn recordings(d: &PlayerDuty, bus: &VehicleInstance) -> Option<Recordings> {
@@ -264,6 +267,14 @@ mod tests {
         assert_eq!(r.of_stop(&hof, "Museum", 2, false), Some("Museum"));
         assert_eq!(r.of_stop(&hof, "Museum", 2, true), Some("Museum1"));
         assert_eq!(r.of_stop(&hof, "Hafen", 4, true), Some("Hafen1"));
+    }
+
+    #[test]
+    fn the_stop_the_bus_stands_at_is_not_the_next_one() {
+        let at = |x| Some(glam::DVec3::new(x, 0.0, 0.0));
+        assert!(still_there(at(5.0), at(0.0)));
+        assert!(!still_there(at(5.0), at(400.0)));
+        assert!(!still_there(None, at(0.0)), "an arrival");
     }
 
     #[test]

@@ -41,9 +41,17 @@ impl FileTriggers {
     }
 }
 
+/// Not among them: line and terminus for those waiting outside and the like (`92_Stadtgrenze_#ext`;
+/// only `_#terminus` is a stop's), and the nameless `.wav` of a script without a stop yet.
 fn is_announcement(name: &str, file: &str) -> bool {
-    let (name, file) = (name.to_lowercase(), file.to_lowercase());
-    !file.trim().is_empty()
+    let (name, file) = (name.to_lowercase(), file.trim().to_lowercase());
+    let recording = file.rsplit(['\\', '/']).next().unwrap_or_default();
+    let recording = recording.strip_suffix(".wav").unwrap_or(recording);
+    let of_a_stop = match recording.rsplit_once("_#") {
+        Some((_, kind)) => kind == "terminus",
+        None => !recording.is_empty(),
+    };
+    of_a_stop
         && (name.contains("ansage") || file.contains("announcement") || file.contains("\\stops\\"))
 }
 
@@ -56,12 +64,19 @@ mod tests {
         let mut t = FileTriggers::default();
         t.count("ev_IBIS_Ansagen", " ", 0.0);
         t.count("Left_trigger", "0.wav", 0.0);
+        // (what an Agora plays before the first stop)
+        let depot = "..\\..\\Announcements\\Spandau_old\\";
+        t.count("ev_IBIS_Ansagen", &format!("{depot}.wav"), 0.0);
+        let outside = format!("{depot}92_STADTGRENZE_#ext.wav");
+        t.count("ev_IBIS_Ansagen", &outside, 0.0);
         assert_eq!(t.announcements, 0);
+        t.count("ev_x", &format!("{depot}Hafen_#terminus.wav"), 0.5);
+        assert_eq!(t.announcements, 1);
         t.count("ev_IBIS_Ansagen", "gong.wav", 1.0);
         t.count("ev_sae", "..\\..\\Announcements\\Spandau\\Markt.wav", 1.0);
         t.count("futar", "stops\\11.wav", 1.0);
         t.count("futar", "sound\\stops\\a\\11.wav", 1.0);
-        assert_eq!(t.announcements, 3);
+        assert_eq!(t.announcements, 4);
     }
 
     #[test]
