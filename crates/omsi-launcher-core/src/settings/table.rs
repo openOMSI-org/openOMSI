@@ -389,6 +389,10 @@ pub(super) static SETTINGS: &[Setting] = &[
             port.unwrap_or(8642).to_string()
         },
     ),
+    switch("stream_overlay", false),
+    whole("stream_overlay_port", 8643, 1, 65535, |x| {
+        x.parse().unwrap_or(8643)
+    }),
     // the launcher gives the graphics card up while a game runs (off: it stays drawn)
     switch("launcher_rest", true),
     // iPhone, iPad, Mac: the cross-platform launcher (this one, drawn by the game) instead of

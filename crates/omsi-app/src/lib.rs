@@ -134,6 +134,7 @@ mod telemetry;
 #[rustfmt::skip]
 mod themes;
 mod remote;
+mod stream_overlay;
 use omsi_scene::threads;
 use omsi_scene::tiles;
 mod traffic;
@@ -1020,6 +1021,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             vehicle_scripts_of: None,
             object_scripts: Default::default(),
             remote: Default::default(),
+            overlay: Default::default(),
         },
         net: NetState::default(),
         service_msg: clock_note.map(|m| (m, 10.0)),

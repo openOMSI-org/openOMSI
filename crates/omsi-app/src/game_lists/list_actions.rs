@@ -75,6 +75,10 @@ pub(super) fn settings_page(
             crate::game_panels::remote_panel::open(app);
             return None;
         }
+        "overlay_panel" => {
+            crate::game_panels::overlay_panel::open(app);
+            return None;
+        }
         "seat_reset" => {
             // (this bus's views as its .bus file has them again)
             app.settings.seat = [0.0; 3];

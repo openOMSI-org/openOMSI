@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>openOMSI</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/overlay.css">
+<link rel="stylesheet" href="/studio.css">
+</head>
+<body class="studio">
+<header>
+<img src="/logo.svg" alt="openOMSI">
+<h1 data-t="Stream overlay"></h1>
+<p id="saved" role="status"></p>
+</header>
+<main>
+<div class="left">
+<div class="seg" id="formats" role="group"></div>
+<div id="desk"><div id="fit"><div id="view"><div id="scene"><i class="road"></i><i class="dash"></i></div><div id="panels"></div><div id="overlay"></div><i id="gx"></i><i id="gy"></i></div></div></div>
+<p id="warn" role="status"></p>
+<div class="row"><label><input type="checkbox" id="bar"><span data-t="The game's information bar is shown"></span></label><label><input type="checkbox" id="alone"><span data-t="Only the overlay"></span></label></div>
+<p class="hint" data-t="Drag a block or an alert to move it: it snaps to the edges, the centre, the other blocks and the game's panels. Hold Alt to place it freely."></p>
+</div>
+<aside>
+<div class="seg" id="tabs" role="group"></div>
+<div id="pane"></div>
+<div class="seg group"><button type="button" class="small" id="back" data-t="Put the blocks back"></button><button type="button" class="small" id="reset" data-t="Reset everything"></button></div>
+</aside>
+</main>
+<section>
+<div>
+<h2 data-t="Put it on your stream"></h2>
+<div class="seg" id="apps" role="group"></div>
+<ol id="steps"></ol>
+<p class="hint" data-t="Start the game before your streaming program. If the overlay stays empty, refresh the source."></p>
+</div>
+<div class="card">
+<h3 data-t="Address of the overlay"></h3>
+<p id="address"></p>
+<button type="button" id="copy" data-t="Copy"></button>
+<h3 data-t="Size"></h3>
+<p id="size"></p>
+<a id="drag" draggable="true" data-t="Drag me into OBS"></a>
+<p id="linked" role="status"></p>
+</div>
+</section>
+<script type="module" src="/studio.js"></script>
+</body>
+</html>
