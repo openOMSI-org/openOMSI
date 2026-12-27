@@ -49,6 +49,12 @@ pub(crate) fn leave_out_enhanced(options: &RenderOptions, _adapter_name: &str) -
     options.preview_only || sixteen_texture_units() || options.no_enhanced
 }
 
+/// Of Enhanced only the sky is made (`RenderOptions::enhanced_sky`): the world's Enhanced
+/// pipelines, the lamps' shadow tiles and the fog are never drawn under the plain shading.
+pub(crate) fn only_the_sky(options: &RenderOptions) -> bool {
+    options.enhanced_sky
+}
+
 /// The sky.wgsl or sky_enhanced.wgsl entry the plain pictures' dome is drawn with: OMSI 2's own
 /// sky, or the Enhanced one (`RenderOptions::enhanced_sky`) where the device can draw it.
 pub(crate) fn plain_sky(options: &RenderOptions) -> &'static str {
@@ -273,6 +279,7 @@ impl PassKit<'_> {
     ) -> Passes {
         let leave_out_enhanced = leave_out_enhanced(options, "");
         let enhanced = !leave_out_enhanced;
+        let whole = enhanced && !only_the_sky(options);
         let mut jobs: Vec<Job<Made>> = Vec::new();
         self.pass(
             format,
@@ -295,6 +302,8 @@ impl PassKit<'_> {
                         .pipeline(self.device, format, "fs_enhanced_mirror", self.msaa),
                 )
             }));
+        }
+        if whole {
             self.pass(
                 hdr_format,
                 PassShaders {
@@ -313,7 +322,7 @@ impl PassKit<'_> {
         let mut made = compile_all(self.device, jobs).into_iter();
         let pass = take(&mut made, "fs_main");
         let sky_mirror_pipeline = enhanced.then(|| one(&mut made));
-        let hdr_pass = enhanced.then(|| take(&mut made, "fs_enhanced"));
+        let hdr_pass = whole.then(|| take(&mut made, "fs_enhanced"));
         let hdr_eye_pass = None;
         let reflection_pass =
             reflections_wanted(options).then(|| ReflectionPass::new(self, options.in_window));
@@ -321,7 +330,7 @@ impl PassKit<'_> {
             pass,
             hdr_pass,
             hdr_eye_pass,
-            eye_pipeline_kit: (enhanced && options.ray_tracing).then(|| OwnedPassKit::new(self)),
+            eye_pipeline_kit: (whole && options.ray_tracing).then(|| OwnedPassKit::new(self)),
             dry_shading: super::dry::DryShading::new(self.scene, self.msaa, format, options),
             sky_mirror_pipeline,
             reflection_pass,

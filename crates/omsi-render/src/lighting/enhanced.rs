@@ -1124,9 +1124,12 @@ fn plain_light(e: Vec3, pre: f32, contrast: f32) -> Vec3 {
 
 impl Renderer {
     /// What a mirror's picture was lifted by and its contrast, which its glass takes off again
-    /// (enhanced/03_surface.wgsl `mirror_level`).
+    /// (enhanced/03_surface.wgsl `mirror_level`); a plain window's lift and contrast as well.
     fn mirror_glass(&self, lighting: &Lighting, sun_dir: Vec3, log_exposure: f32) -> [f32; 4] {
-        let metered = self.tone.exposure_log.as_ref().map_or(0.0, |l| l.ev);
+        let metered = match self.sky.sky_state.as_ref().filter(|_| lighting.plain) {
+            Some(st) => super::plain_metering(st, log_exposure),
+            None => self.tone.exposure_log.as_ref().map_or(0.0, |l| l.ev),
+        };
         let lift = (metered + lighting.night_brightness * after_sunset(sun_dir)).exp2()
             * lighting.brightness.clamp(0.0, 2.0);
         let contrast = tone_contrast(log_exposure) * lighting.colour_contrast.clamp(0.5, 1.5);

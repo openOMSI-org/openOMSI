@@ -220,8 +220,8 @@ impl Renderer {
         // FXAA on the plain graphics too, where there is no multisampling to smooth the
         // edges (the Enhanced path has it in its post passes): the picture is drawn into a
         // texture of the window's size and smoothed on its way to the window, the HUD after
-        let enhanced_light = lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced;
-        let enhanced_view = enhanced_light && !lighting.plain;
+        let enhanced_light = lighting.enhanced && self.enhanced_sky_made() && !env.no_enhanced;
+        let enhanced_view = enhanced_light && !lighting.plain && self.hdr_pass.is_some();
         let vanilla_fxaa = with_overlays
             && !temporal_frame
             && (width, height) == (full_w, full_h)

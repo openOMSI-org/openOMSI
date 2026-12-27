@@ -321,6 +321,11 @@ pub(crate) fn sixteen_texture_units() -> bool {
         && (gl_backend() || omsi_cfg::flags::OMSI_GL_TEXTURE_UNITS.is_set())
 }
 
+/// Whether this device can draw anything of Enhanced, its sky over the plain picture included.
+pub fn enhanced_possible() -> bool {
+    !sixteen_texture_units()
+}
+
 /// The camera group's entries on a device whose arrays take `path`, without the enhanced
 /// path's textures where `omit_enhanced`: on the sixteen-texture-unit path (see
 /// `sixteen_texture_units`) and whenever no enhanced pipelines or reflection probe are
