@@ -626,22 +626,23 @@ fn glass_tap(uv: vec2<f32>, lod: f32) -> vec4<f32> {
 // `defrost` how far the windscreen's defroster has cleared it (0..0.85), `fz` the height on
 // the glass in the bus's frame (-1 its bottom, 1 its top), for the drift along the bottom.
 fn glass_snow_with(in: FsIn, cover: f32, defrost: f32, fz: f32) -> vec4<f32> {
-    if (cover <= 0.0) {
-        return vec4<f32>(1.0, 1.0, 1.0, 0.0);
-    }
     // (laid out on the glass as the drops are, `pane_proj`: the film's own coordinates
     // drew the crystals and the drifts out long on the windscreen)
     let b = pane_base(in.world, in.local, in.normal, false);
     let an = abs(b.nl);
     let roof = an.z > max(an.x, an.y) * 2.0;
     let axis = select(select(1, 0, an.y >= an.x), 2, roof);
-    let m = pane_proj(b, axis).q;
-    let t = camera.post.y;
     // The defroster warms the glass that faces ahead on the panes the wipers sweep. By the
     // pane's facing and not by its film's slot: a windscreen is several slots, a side one
     // among them at its wrapped corner, and the slot's flag melted the snow on one and kept it
     // on the next, a straight seam across the glass.
-    let ahead = select(smoothstep(-0.12, 0.12, an.y - an.x), 0.0, roof) * select(0.0, 1.0, material.wipe_bounds.z != 0.0);
+    let ahead = select(smoothstep(-0.12, 0.12, an.y - an.x), 0.0, roof);
+    // (the side windows take the whole body's snow, `snow_dust`)
+    if (cover * ahead <= 0.0) {
+        return vec4<f32>(1.0, 1.0, 1.0, 0.0);
+    }
+    let m = pane_proj(b, axis).q;
+    let t = camera.post.y;
     let heat = mix(0.15, 0.45 + 0.55 * clamp(defrost / 0.85, 0.0, 1.0), ahead);
     // The flakes as they land: soft clumps of a few millimetres (sharp six-armed stars a
     // centimetre across were each a star drawn on the street behind), each staying a while
@@ -696,7 +697,12 @@ fn glass_snow_with(in: FsIn, cover: f32, defrost: f32, fz: f32) -> vec4<f32> {
         let low = 1.0 - (fz * 0.5 + 0.5);
         drift = ahead * smoothstep(0.5, 0.75, low + 0.12 * (lumps - 0.5)) * smoothstep(0.1, 0.6, cover);
     }
-    let c = cover * (0.8 + 0.4 * lumps) * (1.0 - 0.3 * heat) + drift * 0.9;
+    // Where the defroster's warm air has got to, from the bottom up as it melts the frost
+    // (`glass_frost_at`), the settled snow runs off and only the flakes just landed stay: it
+    // thinned by a third at most, and a windscreen once snowed over stayed white (#4965).
+    let reach = clamp(defrost / 0.85, 0.0, 1.0) * 2.4 - 1.2;
+    let melted = ahead * (1.0 - smoothstep(reach - 0.2, reach + 0.2, fz + 0.15 * (lumps - 0.5))) * smoothstep(0.0, 0.05, defrost);
+    let c = (cover * (0.8 + 0.4 * lumps) * (1.0 - 0.3 * heat) + drift * 0.9) * (1.0 - melted);
     let sheet = smoothstep(0.65, 1.25, c) * 0.72 + smoothstep(1.05, 1.7, c) * 0.22;
     let white = mix(vec3<f32>(0.9, 0.92, 0.96), vec3<f32>(0.97, 0.98, 1.0), smoothstep(1.0, 1.8, c));
     let solid = max(flakes * 0.9, sheet);
@@ -704,7 +710,7 @@ fn glass_snow_with(in: FsIn, cover: f32, defrost: f32, fz: f32) -> vec4<f32> {
     let wet = melt_water * 0.16 * (1.0 - solid);
     let alpha = clamp(solid + wet, 0.0, 0.97);
     let col = (white * solid + vec3<f32>(0.5, 0.55, 0.6) * wet) / max(solid + wet, 1e-4);
-    return vec4<f32>(col, alpha);
+    return vec4<f32>(col, alpha * ahead);
 }
 
 // Ice crystals on the glass at `q` (metres, y down; `px` a pixel there): 0 between them, 1 on
@@ -791,9 +797,10 @@ fn glass_frost_at(in: FsIn) -> f32 {
 }
 
 // The pale blue-white of ice on glass: bluer while it is thin, nearly white where it closes
-// over the pane.
-fn glass_frost_color(amount: f32) -> vec3<f32> {
-    return mix(vec3<f32>(0.68, 0.76, 0.86), vec3<f32>(0.95, 0.98, 1.0), amount);
+// over the pane, in the light `lit` that falls on it. (Drawn at its own colour whatever the
+// light, it stood in the windows like a lit screen at night, #4965.)
+fn glass_frost_color(amount: f32, lit: vec3<f32>) -> vec3<f32> {
+    return mix(vec3<f32>(0.68, 0.76, 0.86), vec3<f32>(0.95, 0.98, 1.0), amount) * lit;
 }
 
 // Ice `ice` (cover `f`) over the wet glass's `col` (cover `a`): the water weighs by its own

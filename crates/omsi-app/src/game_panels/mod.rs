@@ -13,12 +13,14 @@ use omsi_ui::theme::Palette;
 
 mod bus_tiles;
 mod dest_form;
+pub(crate) mod hand_over;
 mod move_here;
 mod multiplayer;
 pub(crate) mod radio_panel;
 pub(crate) mod take_control;
 pub(crate) use dest_form::open as open_dest_form;
 pub(crate) use move_here::ask as ask_move;
+pub(crate) mod overlay_panel;
 #[cfg(test)]
 mod preview;
 pub(crate) mod quick_menu;
@@ -52,10 +54,13 @@ pub(crate) struct GamePanels {
     pub(crate) view: Option<view_editor::ViewEditor>,
     pub(crate) radio: Option<radio_panel::RadioPanel>,
     pub(crate) remote: Option<remote_panel::RemotePanel>,
+    pub(crate) overlay: bool,
     pub(crate) setvars: Option<setvar_editor::SetvarEditor>,
     /// Where the map camera's click asks to move the bus to.
     pub(crate) move_to: Option<glam::DVec3>,
     pub(crate) take: Option<u64>,
+    /// The bus driven is to go to the AI: what it would do with it.
+    pub(crate) give: Option<hand_over::Offer>,
     /// The AI vehicle the map camera's click asks to take off the road (#1453).
     pub(crate) remove: Option<u64>,
     /// The phone's keyboard was asked up for a field of the panels or the LAN chat line.
@@ -73,8 +78,10 @@ impl GamePanels {
             || self.radio.is_some()
             || self.move_to.is_some()
             || self.take.is_some()
+            || self.give.is_some()
             || self.remove.is_some()
             || self.remote.is_some()
+            || self.overlay
             || self.setvars.is_some()
     }
 
@@ -275,9 +282,11 @@ impl crate::App {
                 "view" => view_editor::click(self, el),
                 "move" => move_here::click(self, el),
                 "take" => take_control::click(self, el),
+                "give" => hand_over::click(self, el),
                 "remove" => remove_car::click(self, el),
                 "radio" => radio_panel::click(self, el),
                 "remote" => remote_panel::click(self, el),
+                "overlay" => overlay_panel::click(self, el),
                 "setvars" => setvar_editor::click(self, el),
                 _ => {}
             }
@@ -309,7 +318,11 @@ impl crate::App {
             }
         }
         take_control::forget_gone(self);
+        hand_over::road_ended(self);
         remove_car::forget_gone(self);
+        if self.player.is_none() {
+            self.menus.game_panels.give = None;
+        }
         let panels: Vec<(&str, Option<Panel>)> = vec![
             (
                 "view",
@@ -351,6 +364,13 @@ impl crate::App {
                     .map(|n| take_control::panel(&n, pal)),
             ),
             (
+                "give",
+                self.menus
+                    .game_panels
+                    .give
+                    .map(|o| hand_over::panel(o, pal)),
+            ),
+            (
                 "remove",
                 self.menus
                     .game_panels
@@ -373,6 +393,13 @@ impl crate::App {
                     .remote
                     .as_ref()
                     .map(|r| r.panel(self, pal)),
+            ),
+            (
+                "overlay",
+                self.menus
+                    .game_panels
+                    .overlay
+                    .then(|| overlay_panel::panel(self, pal)),
             ),
             (
                 "setvars",
@@ -500,6 +527,7 @@ impl crate::App {
                 || gp.take.is_some()
                 || gp.remove.is_some()
                 || gp.remote.is_some()
+                || gp.overlay
                 || gp.setvars.is_some();
         };
         match (pr.kind, pr.element.as_deref()) {
@@ -583,6 +611,7 @@ impl crate::App {
             || gp.trip.take().is_some()
             || gp.radio.take().is_some()
             || gp.remote.take().is_some()
+            || std::mem::take(&mut gp.overlay)
             || gp.setvars.take().is_some()
         {
             return true;

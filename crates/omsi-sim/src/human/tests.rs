@@ -8,7 +8,7 @@ fn standard_bone_names_have_engine_ids() {
 }
 
 /// A rig like the stock adults', without a mesh.
-fn rig() -> Rig {
+pub(crate) fn rig() -> Rig {
     let def = Human {
         height: 1.77,
         seat_height: 0.82,
@@ -144,7 +144,7 @@ fn walking_plants_the_feet() {
     });
     assert!(max_slide < 1e-9, "a planted foot moved {max_slide} m");
     assert!(
-        max_drop < 0.12,
+        max_drop < 0.06,
         "the hips sank {max_drop} m in a steady walk"
     );
     assert_eq!(

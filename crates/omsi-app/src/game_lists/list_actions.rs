@@ -67,12 +67,16 @@ pub(super) fn settings_page(
             crate::game_panels::view_editor::open(app);
             return None;
         }
-        "mirror_hud_edit" | "touch_edit" => {
+        "hud_arrange" | "mirror_hud_edit" | "touch_edit" => {
             app.page_action(verb);
             return None;
         }
         "remote_panel" => {
             crate::game_panels::remote_panel::open(app);
+            return None;
+        }
+        "overlay_panel" => {
+            crate::game_panels::overlay_panel::open(app);
             return None;
         }
         "seat_reset" => {

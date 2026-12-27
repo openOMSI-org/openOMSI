@@ -1151,7 +1151,7 @@ impl Renderer {
         if f.enhanced {
             self.encode_post(&mut enc.picture, scene, &f, puddles_on, &mut timers);
         }
-        self.encode_upscale(&mut enc.picture, scene, &f, &mut timers);
+        self.encode_upscale(&mut enc.picture, scene, &f, &plan, &mut timers);
         clock.stage(self, "encode", "mirror.encode");
         self.finish_and_submit(
             enc,

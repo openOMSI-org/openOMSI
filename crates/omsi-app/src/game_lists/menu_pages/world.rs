@@ -319,6 +319,14 @@ fn sky_rows(app: &App) -> Vec<(String, String)> {
         "Freeze the weather currently in force and edit it as a custom weather.",
         "weather_custom",
     ));
+    if app.session.weather.is_some() {
+        rows.push(button(
+            "Save as preset",
+            "Save",
+            "Keeps the weather as it is now under a name, to choose again on any drive.",
+            "weather_save",
+        ));
+    }
     // how much of the sky is covered: a slider, as the launcher's panel has it (the five
     // cloud types are the points it runs between)
     rows.extend(slider_row(

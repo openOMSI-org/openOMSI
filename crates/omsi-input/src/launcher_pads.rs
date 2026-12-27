@@ -229,6 +229,7 @@ fn connected_json(d: &Devices, c: &Connected, auto: Option<&DeviceCfg>) -> Value
         "buttons": c.buttons,
         "gamepad": c.gamepad,
         "ff": c.ff_capable,
+        "ff_inverted": c.ff_starts_inverted(),
         "buttons_only": d.buttons_only(&c.name),
         "pad": PadKind::detect(&c.name, c.hardware_id).map(|k| match k {
             PadKind::Xbox => "xbox",

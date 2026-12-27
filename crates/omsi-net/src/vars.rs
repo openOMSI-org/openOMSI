@@ -482,14 +482,22 @@ struct ReceivedString {
     parts: Vec<bool>,
 }
 
+/// The string a fragment is of, by its index and version, and where in it the fragment
+/// begins (None: not a fragment).
+pub fn fragment(data: &[u8]) -> Option<(u16, u64, u32)> {
+    if *data.get(10)? != 3 {
+        return None;
+    }
+    let index = u16::from_le_bytes(data.get(HEADER..HEADER + 2)?.try_into().ok()?);
+    let version = u64::from_le_bytes(data.get(HEADER + 2..HEADER + 10)?.try_into().ok()?);
+    let offset = u32::from_le_bytes(data.get(HEADER + 14..HEADER + 18)?.try_into().ok()?);
+    Some((index, version, offset))
+}
+
 impl VarReceiver {
     pub fn completed_fragment(&self, data: &[u8]) -> Option<(u16, u64)> {
-        if *data.get(10)? != 3 {
-            return None;
-        }
+        let (index, version, _) = fragment(data)?;
         let id = u32::from_le_bytes(data.get(2..6)?.try_into().ok()?);
-        let index = u16::from_le_bytes(data.get(HEADER..HEADER + 2)?.try_into().ok()?);
-        let version = u64::from_le_bytes(data.get(HEADER + 2..HEADER + 10)?.try_into().ok()?);
         let state = self.peers.get(&id)?.1.get(&index)?;
         (state.complete && state.version == version).then_some((index, version))
     }

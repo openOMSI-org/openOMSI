@@ -21,13 +21,13 @@ use std::sync::Arc;
 use crate::view_sync::people::PeopleView;
 
 // The module's API, at the paths it always had (some only returned, never named outside).
+pub use omsi_sim::people::BusId;
 #[allow(unused_imports)]
 pub use omsi_sim::people::Person;
 #[allow(unused_imports)]
 pub use omsi_sim::people::VoiceLine;
 #[allow(unused_imports)]
 pub use omsi_sim::people::{AvatarCmd, SeatSpot};
-pub use omsi_sim::people::{BusId, DoorWants};
 #[allow(unused_imports)]
 pub use omsi_sim::people::{
     LanPerson, MirrorPose, placed_bus_id, remote_bus_id, remote_bus_player,
@@ -87,6 +87,7 @@ impl Humans {
         self.bad_driving = s.pax_bad_driving;
         self.varied_days = s.ai_varied_days;
         self.sign_only = s.pax_need_sign;
+        self.ride_back = s.pax_ride_back;
         self.stand_near_stop = s.pax_stand_near_stop;
         self.aisle_room = s.pax_make_way;
         self.entry_doors = EntryDoors::from_setting(&s.pax_entry_doors);
@@ -103,6 +104,7 @@ impl Humans {
         self.rear_door_boarding = s.rear_door_boarding;
         self.stand_chance = s.standing_chance;
         self.short_rides_stand = s.pax_short_rides_stand;
+        self.belongings = s.pax_belongings;
         self.voices = match s.pax_voices.as_str() {
             "off" => 2,
             "tickets" => 1,
@@ -176,8 +178,15 @@ impl Humans {
     }
 
     /// One of the host's people appears here (client; see `PeopleSim::mirror_add`).
-    pub fn mirror_add(&mut self, world: &World, id: u32, ty: usize, pose: &MirrorPose) -> bool {
-        self.sim.mirror_add(&*world.data(), id, ty, pose)
+    pub fn mirror_add(
+        &mut self,
+        world: &World,
+        id: u32,
+        ty: usize,
+        looks: Option<omsi_sim::people::Looks>,
+        pose: &MirrorPose,
+    ) -> bool {
+        self.sim.mirror_add(&*world.data(), id, ty, looks, pose)
     }
 
     /// `--riders n` (see `PeopleSim::seed_riders`).
@@ -251,6 +260,11 @@ impl Humans {
                         .find(|(_, _, stops)| *stops)
                         .map(|(id, name, _)| (id, name))
                 });
+                trip.next_trip = d
+                    .trips
+                    .get(at + 1)
+                    .filter(|x| !x.line.trim().is_empty() && x.departure - t.end <= LONGEST_LAYOVER)
+                    .map(|x| Arc::new(DutyTrip::of(&trip_plan(x), self.sim.stop_names.as_ref())));
                 Arc::new(trip)
             }
         };
@@ -305,13 +319,10 @@ impl Humans {
     pub fn type_file(ty: &HumanType) -> String {
         PeopleSim::type_file(ty)
     }
-
-    /// Hand a bus's scripts what the passengers want of its doors and places (see
-    /// `PeopleSim::write_door_requests`).
-    pub(crate) fn write_door_requests(b: &mut VehicleInstance, doors: &DoorWants) {
-        PeopleSim::write_door_requests(b, doors)
-    }
 }
+
+/// How long (s) people stay in the bus at its last stop to ride back (`pax_ride_back`).
+const LONGEST_LAYOVER: f64 = 900.0;
 
 /// A trip of the timetable as the passengers need it.
 fn trip_plan(trip: &crate::schedule::PlannedTrip) -> TripPlan {

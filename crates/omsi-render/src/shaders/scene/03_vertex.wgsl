@@ -16,11 +16,9 @@ struct FsIn {
     spec_sky: vec3<f32>,
     env_uv: vec2<f32>,
     wipe_uv: vec3<f32>,
-    spot_diffuse: vec3<f32>,
-    spot_ambient: vec3<f32>,
     local: vec3<f32>,
 };
-// Nine full-width locations instead of twelve partly occupied ones. All float
+// Eight locations instead of ten partly occupied ones. All float
 // components retain their precision and perspective interpolation; instance data stays flat.
 struct VsOut {
     // Match the depth prepass exactly, including the position's invariant decoration.
@@ -31,9 +29,8 @@ struct VsOut {
     @location(3) @interpolate(flat) params: vec4<f32>,
     @location(4) @interpolate(flat) params2: vec4<f32>,
     @location(5) sky_sun_z: vec4<f32>,
-    @location(6) wipe_spot_x: vec4<f32>,
-    @location(7) ambient_spot_y: vec4<f32>,
-    @location(8) local_spot_z: vec4<f32>,
+    @location(6) wipe_uv: vec3<f32>,
+    @location(7) local: vec3<f32>,
 };
 // GLSL cannot put the vertex-only invariant decoration on gl_FragCoord.
 struct SceneInput {
@@ -44,26 +41,23 @@ struct SceneInput {
     @location(3) @interpolate(flat) params: vec4<f32>,
     @location(4) @interpolate(flat) params2: vec4<f32>,
     @location(5) sky_sun_z: vec4<f32>,
-    @location(6) wipe_spot_x: vec4<f32>,
-    @location(7) ambient_spot_y: vec4<f32>,
-    @location(8) local_spot_z: vec4<f32>,
+    @location(6) wipe_uv: vec3<f32>,
+    @location(7) local: vec3<f32>,
 };
 
 fn pack_scene_varyings(v: FsIn) -> VsOut {
     return VsOut(v.clip, vec4<f32>(v.world, v.spec_sun.x), vec4<f32>(v.normal, v.spec_sun.y),
         vec4<f32>(v.uv, v.env_uv), v.params, v.params2, vec4<f32>(v.spec_sky, v.spec_sun.z),
-        vec4<f32>(v.wipe_uv, v.spot_diffuse.x), vec4<f32>(v.spot_ambient, v.spot_diffuse.y),
-        vec4<f32>(v.local, v.spot_diffuse.z));
+        v.wipe_uv, v.local);
 }
 
 fn unpack_scene_varyings(v: SceneInput) -> FsIn {
     return FsIn(v.clip, v.world_sun_x.xyz, v.normal_sun_y.xyz, v.uv_env.xy, v.params, v.params2,
         vec3<f32>(v.world_sun_x.w, v.normal_sun_y.w, v.sky_sun_z.w), v.sky_sun_z.xyz,
-        v.uv_env.zw, v.wipe_spot_x.xyz, vec3<f32>(v.wipe_spot_x.w, v.ambient_spot_y.w, v.local_spot_z.w),
-        v.ambient_spot_y.xyz, v.local_spot_z.xyz);
+        v.uv_env.zw, v.wipe_uv, v.local);
 }
 
-// Enhanced lighting is per fragment; omit the four unused classic-lighting vectors.
+// Enhanced lighting is per fragment; omit the two unused classic-lighting vectors.
 struct EnhancedVertexOut {
     @builtin(position) @invariant clip: vec4<f32>,
     @location(0) world_env_x: vec4<f32>,
@@ -93,7 +87,7 @@ fn unpack_enhanced_varyings(v: EnhancedSceneInput) -> FsIn {
     let zero = vec3<f32>(0.0);
     return FsIn(v.clip, v.world_env_x.xyz, v.normal_env_y.xyz, v.uv_wipe_xy.xy,
         v.params, v.params2, zero, zero, vec2<f32>(v.world_env_x.w, v.normal_env_y.w),
-        vec3<f32>(v.uv_wipe_xy.zw, v.local_wipe_z.w), zero, zero, v.local_wipe_z.xyz);
+        vec3<f32>(v.uv_wipe_xy.zw, v.local_wipe_z.w), v.local_wipe_z.xyz);
 }
 
 // Direct3D's D3DTSS_TCI_SPHEREMAP, by which Omsi.exe's environment stage reads the sphere
@@ -430,21 +424,12 @@ fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {
         out.normal = tree_crown_normal(in.pos, m, out.normal);
     }
     let params2 = inst_params[e * 2u + 1u];
-    // Only the classic fragment shader consumes the vertex-lit specular and headlamp terms.
-    // Enhanced computes both lighting contributions per fragment.
+    // Only the classic fragment shader consumes the vertex-lit specular terms.
+    // Enhanced computes them per fragment.
     if (classic_lighting) {
         let sp = vertex_specular(wp.xyz, out.normal);
         out.spec_sun = sp[0];
         out.spec_sky = sp[1];
-        // Never light our own body or cabin with its exterior headlamps.
-        if (camera.spot[0].w > 0.0) {
-            let own_vehicle = params2.w < -500.0 && near_player_vehicle(wp.xyz) > 0.5;
-            if (!own_vehicle) {
-                let spot = classic_spot(wp.xyz, out.normal);
-                out.spot_diffuse = spot[0];
-                out.spot_ambient = spot[1];
-            }
-        }
     }
     out.env_uv = vec2<f32>(0.5);
     if (material.params2.y > 0.0) {
@@ -541,8 +526,6 @@ fn vs_puddle_vehicle(in: VsIn) -> VsOut {
     out.params2 = inst_params[e * 2u + 1u];
     out.spec_sun = vec3<f32>(0.0);
     out.spec_sky = vec3<f32>(0.0);
-    out.spot_diffuse = vec3<f32>(0.0);
-    out.spot_ambient = vec3<f32>(0.0);
     let plane = vehicle_reflection.plane;
     // the sphere map from the reflected eye fs_puddle_vehicle shades the vehicle from
     out.env_uv = sphere_map_uv(out.world, out.normal, camera.cam_pos.xyz - 2.0 * plane.xyz * (dot(plane.xyz, camera.cam_pos.xyz) - plane.w));

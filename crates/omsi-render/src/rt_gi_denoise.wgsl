@@ -76,15 +76,35 @@ fn gi_plane_dist(z_c: f32, z_s: f32, iz_c: f32, grad_iz: vec2<f32>, off: vec2<f3
     return abs(1.0 - z_s * (iz_c + dot(grad_iz, off))) * z_c;
 }
 
+// Compact 10 x 10 workgroup tile for `cs_gi_temporal`'s 3 x 3 neighbourhood stats, cutting
+// redundant global texture reads across overlapping workgroup threads.
+var<workgroup> gi_tile_m: array<vec4<f32>, 100>;
+var<workgroup> gi_tile_c: array<vec4<f32>, 100>;
+
 @compute @workgroup_size(8, 8)
-fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
-    let q = vec2<i32>(gid.xy);
+fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) li: u32) {
     let size = vec2<i32>(textureDimensions(t_cur));
+    let origin = vec2<i32>(wid.xy) * 8 - vec2<i32>(1);
+    for (var k = i32(li); k < 100; k += 64) {
+        let s = origin + vec2<i32>(k % 10, k / 10);
+        if (all(s >= vec2<i32>(0)) && all(s < size)) {
+            gi_tile_m[k] = textureLoad(t_meta, s, 0);
+            gi_tile_c[k] = textureLoad(t_cur, s, 0);
+        } else {
+            gi_tile_m[k] = vec4<f32>(0.0);
+            gi_tile_c[k] = vec4<f32>(0.0);
+        }
+    }
+    workgroupBarrier();
+
+    let q = vec2<i32>(gid.xy);
     if (any(q >= size)) {
         return;
     }
-    let m = textureLoad(t_meta, q, 0);
-    let cur = textureLoad(t_cur, q, 0);
+    let lp = q - origin;
+    let cidx = lp.y * 10 + lp.x;
+    let m = gi_tile_m[cidx];
+    let cur = gi_tile_c[cidx];
     if (m.x <= 0.0) {
         textureStore(t_out, q, cur);
         textureStore(t_out_m, q, vec4<f32>(0.0));
@@ -107,19 +127,17 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     var d_sum = cur;
     var d_cnt = 1.0;
     for (var j = -1; j <= 1; j++) {
+        let row = (lp.y + j) * 10;
         for (var i = -1; i <= 1; i++) {
             if (i == 0 && j == 0) {
                 continue;
             }
-            let s = q + vec2<i32>(i, j);
-            if (any(s < vec2<i32>(0)) || any(s >= size)) {
-                continue;
-            }
-            let ms = textureLoad(t_meta, s, 0);
+            let si = row + lp.x + i;
+            let ms = gi_tile_m[si];
             if (ms.x <= 0.0 || abs(ms.x - m.x) >= d_tol) {
                 continue;
             }
-            let cs = textureLoad(t_cur, s, 0);
+            let cs = gi_tile_c[si];
             d_sum += cs;
             d_cnt += 1.0;
             if (dot(oct_decode(ms.zw), n) > 0.7) {
@@ -152,14 +170,15 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     // --- reprojection: keep jitter-matched `prev_view_proj` on static world & player vehicle,
     // switching to prepass motion vectors only where dynamic objects (AI cars, pedestrians,
     // doors) diverge from static reprojection
-    let pc = p.prev_view_proj * vec4<f32>(vehicle_prev(pt), 1.0);
+    let pc = p.prev_view_proj * vec4<f32>(vehicle_prev_pos(pt), 1.0);
     var hist = vec4<f32>(0.0);
     var hist_mom = vec4<f32>(0.0);
     var count = 0.0;
     var d_hist = vec4<f32>(0.0);
     var d_hist_mom = vec4<f32>(0.0);
     var d_wsum = 0.0;
-    if (p.temporal.x > 0.5) {
+    let gi_hist_ok = p.temporal.x > 0.5 && p.gi.w >= 1.5;
+    if (gi_hist_ok) {
         var have_uv = false;
         var puv = vec2<f32>(0.0);
         var ref_z = pc.w;
@@ -169,9 +188,12 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
             have_uv = true;
         }
         if (p.temporal.y > 0.5) {
+            // Prepass motion vectors are unjittered; add (prev_jitter - cur_jitter) to land in
+            // the previous frame's jittered pixel grid (DLSS / FSR 3 / MetalFX).
             let mv = textureLoad(t_motion, px, 0).xy;
-            let muv = (vec2<f32>(px) + vec2<f32>(0.5) + mv) * p.size.zw;
-            if (!have_uv || length((muv - puv) * p.size.xy) > 1.5) {
+            let muv = (vec2<f32>(px) + vec2<f32>(0.5) + mv + p.jitter.xy) * p.size.zw;
+            let diff = (muv - puv) * p.size.xy;
+            if (!have_uv || dot(diff, diff) > 0.25) {
                 ref_z = m.x;
                 ptol = 0.08 * m.x + 0.3;
                 puv = muv;
@@ -218,7 +240,7 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>) {
     // depth-matching neighbours in 3 x 3 — e.g. a 1-frame jittered gap between grass blades)
     // cannot be denoised and would splat a raw black/bright block across 4 x 4..8 x 8 pixels;
     // leave it uncovered so the main pass falls back cleanly to analytical sky + AO.
-    if (p.temporal.x > 0.5 && count < 0.5 && d_wsum <= 0.05 && d_cnt < 2.0) {
+    if (gi_hist_ok && count < 0.5 && d_wsum <= 0.05 && d_cnt < 2.0) {
         textureStore(t_out, q, vec4<f32>(0.0));
         textureStore(t_out_m, q, vec4<f32>(0.0));
         textureStore(t_out_mom, q, vec4<f32>(0.0));

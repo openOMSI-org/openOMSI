@@ -36,6 +36,24 @@ pub struct AvatarCmd {
     /// in the bus's frame as it is this frame, as its passengers are (a world point taken
     /// a frame earlier left the figure trembling behind the moving bus).
     pub aboard: Option<(BusId, Vec3)>,
+    /// Down on one knee, or bent low while walking.
+    pub crouch: bool,
+}
+
+impl AvatarCmd {
+    /// Standing at `pos`, facing `heading`: nothing more to say.
+    pub fn standing(pos: DVec3, heading: f64) -> AvatarCmd {
+        AvatarCmd {
+            pos,
+            heading,
+            vel: DVec2::ZERO,
+            lift: 0.0,
+            seat: None,
+            floor: None,
+            aboard: None,
+            crouch: false,
+        }
+    }
 }
 
 /// A seat an avatar may take: which, in which bus.
@@ -193,6 +211,37 @@ impl PeopleSim {
         if let Some(id) = self.avatars.get(&key) {
             self.avatar_hidden.insert(*id, !show);
         }
+    }
+
+    /// What the natural pose reads of a player's figure (None: person `p` is nobody's).
+    pub(crate) fn avatar_facts(&self, p: &Person) -> Option<PoseFacts> {
+        p.puppet?;
+        let (key, _) = self.avatars.iter().find(|(_, id)| **id == p.id)?;
+        let cmd = self.avatar_cmds.get(key)?;
+        let mut facts = p.pose_facts();
+        facts.crouch = cmd.crouch && cmd.seat.is_none();
+        // (off the ground: a jump of theirs, not a floor they stand on)
+        facts.air = match (cmd.seat, p.place) {
+            (None, Place::Ground) => cmd.lift.max(0.0) as f32,
+            _ => 0.0,
+        };
+        let sits = cmd.seat.and_then(|(b, k)| {
+            let bus = self.last_buses.iter().find(|x| x.id == b)?;
+            bus.cabin.seats.get(k).filter(|s| s.seated)
+        });
+        if let (Some(s), Activity::Sit) = (sits, p.activity) {
+            let ty = &p.ty;
+            let (seat, lift) = super::pose_facts::seated_pose(
+                ty.def.seat_height,
+                s.height,
+                ty.rig.seat_front(),
+                ty.rig.seat_lift,
+            );
+            facts.seat = Some(seat);
+            facts.floor_lift = lift;
+            facts.seated_level = Some((ty.def.seat_height - s.height) as f64);
+        }
+        Some(facts)
     }
 
     /// Where avatar `key` is drawn: its feet, facing, and its eyes.

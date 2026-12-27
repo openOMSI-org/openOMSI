@@ -15,11 +15,33 @@ pub fn custom_weather(choice: &str) -> Result<CustomWeather> {
     }
     let w = omsi_content::weather::Weather::load(&content_path(choice)?)
         .with_context(|| format!("reading {choice}"))?;
-    Ok(CustomWeather::from_weather(
-        &w,
-        1.0,
-        (w.ground_wet[0] / 255.0).clamp(0.0, 1.0),
-    ))
+    Ok(omsi_content::own_weather::values(&w))
+}
+
+/// Keep `custom` as a weather of the player's own called `name`; None when they have one of
+/// that name already and `replace` does not say to put this one in its place.
+pub fn save_weather(name: &str, custom: &CustomWeather, replace: bool) -> Result<Option<String>> {
+    use omsi_content::own_weather::{SaveError, save};
+    let dir = crate::content_dir().context("no content folder")?;
+    let said = |text: &str| anyhow!(crate::i18n::trf(text, &[("name", &name.trim())]));
+    match save(&dir, name, custom, replace) {
+        Ok(file) => Ok(Some(file)),
+        Err(SaveError::Exists) => Ok(None),
+        Err(SaveError::Name) => Err(said("\"{name}\" cannot be the name of a weather")),
+        Err(SaveError::Installed) => Err(said(
+            "An installed weather is called \"{name}\": choose another name",
+        )),
+        Err(SaveError::Io(e)) => Err(anyhow!(crate::i18n::trf(
+            "The weather could not be saved: {e}",
+            &[("e", &e)]
+        ))),
+    }
+}
+
+/// Delete a weather the player saved; false for any other file.
+pub fn delete_weather(file: &str) -> Result<bool> {
+    let dir = crate::content_dir().context("no content folder")?;
+    Ok(omsi_content::own_weather::delete(&dir, file)?)
 }
 
 #[cfg(test)]

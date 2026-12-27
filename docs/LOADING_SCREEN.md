@@ -19,7 +19,7 @@ Adapter discovery, indexing and other work without a reliable total use the
 indeterminate bar. Graphics confirmation presents a loading frame before work
 starts and saves the draft only after the rebuild finishes.
 
-The original nine gameplay tips appear above the status row in the interface
+Forty gameplay tips appear above the status row in the interface
 language. A random first tip changes every six seconds with a short fade. The text
 wraps to two lines on narrow windows. Tip layout is cached until the tip or window
 size changes and is released with the loading canvas.

@@ -31,6 +31,11 @@ impl App {
             || self.trip_report_shown()
     }
 
+    /// A phone's menu fills the screen: the panels under it showed through its title.
+    pub(crate) fn panels_covered(&self) -> bool {
+        self.input.touch.enabled && self.shell_takes_mouse()
+    }
+
     /// Physical pixels per point of these screens in a window `w` by `h`.
     pub(crate) fn shell_scale(&self, w: f32, h: f32) -> f32 {
         let dpi = self

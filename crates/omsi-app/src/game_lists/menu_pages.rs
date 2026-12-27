@@ -68,6 +68,58 @@ fn plugin_ws_rows(app: &App) -> Vec<(String, String)> {
     ]
 }
 
+fn vr_navigator_rows(
+    app: &App,
+    pct: &dyn Fn(f32) -> String,
+    cm: &dyn Fn(f32) -> String,
+) -> Vec<(String, String)> {
+    let desc = "Navigator position (this bus)";
+    let mut rows = vec![
+        switch_row(app, "navigator", "Navigator", desc).unwrap(),
+        button(
+            "Move and rotate with the mouse...",
+            "Open",
+            desc,
+            "vr_nav_edit",
+        ),
+    ];
+    for (id, label) in [
+        ("x", "Position right / left"),
+        ("y", "Position forward / back"),
+        ("z", "Position up / down"),
+        ("width", "Display width"),
+    ] {
+        rows.extend(slider_row(app, &format!("vr_nav_{id}"), label, desc, cm));
+    }
+    for (id, label) in [
+        ("yaw", "Display rotation"),
+        ("tilt", "Display tilt"),
+        ("roll", "Display roll"),
+    ] {
+        rows.extend(slider_row(
+            app,
+            &format!("vr_nav_{id}"),
+            label,
+            desc,
+            &|v| format!("{v:.0}°"),
+        ));
+    }
+    rows.extend(slider_row(
+        app,
+        "vr_nav_opacity",
+        "Interface opacity",
+        desc,
+        pct,
+    ));
+    rows.push(button(
+        "Reset navigator position",
+        "Reset",
+        desc,
+        "vr_nav_reset",
+    ));
+    rows
+}
+
 pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let s = &app.settings;
     let file = settings_file();
@@ -99,12 +151,13 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "live_timetable_prediction", "Live timetable prediction", "Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable"),
         slider_row(app, "live_prediction_max_speed_kmh", "Bus max speed limit", "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h", &|v| format!("{v:.0} km/h")).filter(|_| s.live_timetable_prediction),
         switch_row(app, "trip_summary", "Trip summary", "At the end of each trip: its stops with the times planned and driven, to copy or to save"),
-        switch_row(app, "info_bar", "Information bar (Shift+Y)", "Displays information such as the time, speed, and other details at the top of the screen"),
+        pick("hud_style", "Style of the on-screen panels", "Thin glass: small see-through panels that step back while you drive. Classic: the former, larger panels").filter(|_| !crate::platform::MOBILE), Some(button("Arrange the on-screen panels", "Open", "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size", "hud_arrange")).filter(|_| !crate::platform::MOBILE && !app.vr_active()),
+        switch_row(app, "info_bar", "Information bar (Shift+Y)", "Displays information such as the time, speed, and other details at the top of the screen"), pick("info_bar_detail", "Information bar content", "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance").filter(|_| app.menus.info_bar),
         switch_row(app, "exact_fare", "Passengers pay the exact fare", "No change is given at the cash desk"),
         switch_row(app, "full_tank", "Start with a full tank", "Each new bus starts with its tank full (many maps have no petrol station); a saved situation keeps its own"),
         switch_row(app, "pax_stand_near_stop", "Passengers get up near their stop", "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way"),
         switch_row(app, "pax_bad_driving", "Passengers react to bad driving", "They complain about rough driving and may get off at the next stop"),
-        switch_row(app, "pax_need_sign", "Passengers board by the destination sign only", "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"), switch_row(app, "pax_make_way", "Riders in the aisle make way", "People standing in the bus step aside for those getting off, where there is room, and go back to their place"),
+        switch_row(app, "pax_need_sign", "Passengers board by the destination sign only", "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"), switch_row(app, "pax_make_way", "Riders in the aisle make way", "People standing in the bus step aside for those getting off, where there is room, and go back to their place"), switch_row(app, "pax_ride_back", "Some passengers ride back from the last stop", "A few of those who get in at the last stops of a trip stay in the bus at the end and ride back on your next trip, if it leaves within 15 minutes. Off, everybody gets off at the last stop"),
         switch_row(app, "pax_stop_numbers_exact", "Read the map's passenger numbers exactly", "Passengers: a stop the map gives 0.7 to keeps 0.7 people instead of being rounded up to 1 before the density multiplies, so a quiet hour (density under 1) can leave a stop empty; off: OMSI 2's own rounding"),
         switch_row(app, "passenger_connections", "Passenger connections between lines", "Some passengers change to another line instead of ending their trip. Single player only"),
         slider_row(app, "passenger_transfer_percent", "Connection chance", "How many of the passengers who could change to another line do so. Normally 20%", &|v|format!("{v:.0}%")).filter(|_|s.passenger_connections),
@@ -113,12 +166,9 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "passenger_mass", "Passengers add weight to the bus", "A full bus pulls away, brakes and climbs like the heavier vehicle it is. Off: it drives the same, full or empty"),
         slider_row(app, "passenger_weight_kg", "Passenger weight", "Used for passengers who come without a weight of their own. Normally 75 kg", &|v| format!("{v:.0} kg")).filter(|_| s.passenger_mass),
         switch_row(app, "passenger_full_bus_reaction", "Passengers react to full buses", "People at a stop show that they saw it when their bus comes in full. Needs the natural passenger animations"),
+        switch_row(app, "pax_belongings", "Passengers with luggage and mobility aids", "Some people carry bags, backpacks, briefcases or suitcases, walk with a cane or a rollator, push a pram or use a wheelchair; they walk at their own pace, and with a pram or a wheelchair they stand by a door and press the pram button"),
         switch_row(app, "pax_short_rides_stand", "Short rides stand by a door", "Passengers with no set stop who ride only a few kilometres take a free standing place near an exit rather than a seat"),
-        switch_row(app, "auto_announce", "Arrival announcements at the stop", "On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS's next stop key, pressed as the driver would"),
-        switch_row(app, "announce_arrival", "…the arrival recording at the stop", "The \"… arrived\" half of each stop, pressed as the bus stands at it; off leaves the stops to their scripts").filter(|_| s.auto_announce),
-        switch_row(app, "announce_departure", "…the departure recording when pulling out", "The \"next stop is …\" half, which the bus's own scripts play; off stops the game making up for a script that does not step its counter").filter(|_| s.auto_announce),
-        switch_row(app, "announce_approach", "…the next stop on the way in", "A city that announces before the stop rather than when pulling out: the next stop's recording is played a distance before it, once a stop").filter(|_| s.auto_announce),
-        slider_row(app, "announce_approach_m", "Approach distance", "How far before the stop the approach announcement plays; two stops closer together than twice this announce halfway between them", &|v| format!("{v:.0} m")).filter(|_| s.auto_announce && s.announce_approach),
+    ]).chain(announce_rows(app)).chain([
         pick("boarding", "Boarding", "How passengers get their tickets"),
         switch_row(app, "rear_door_boarding", "Rear door boarding", "Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)"),
         pick("standing_chance", "Standing passengers", "The chance a passenger stands although a seat is free"),
@@ -204,6 +254,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         pick("view_distance", "View distance", later),
         pick("max_obj_dist", "Object distance", later),
         pick("min_obj_size", "Small objects", later),
+        pick("object_complexity", "Object complexity", "Fewer decorative objects for slower PCs, as in OMSI 2: leaves out what the map and the objects mark as less important. Roads, stops and signals always stay. From the next start"),
         pick("mirror_size", "Mirrors", later),
         pick("light_mode", "Light mode for slower phones", "Smaller smallest picture, cheaper blended surfaces, no sun shadows, objects within 600 m and the simulation on its own thread; Auto turns it on once the phone cannot keep up (from the next start)").filter(|_| crate::platform::MOBILE),
         pick("mirror_refresh", "Bus mirror refresh", "How often the mirrors are drawn: every frame, the street moves through them as smoothly as through the windscreen"),
@@ -213,6 +264,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "mirror_hud_every_frame", "Mirror panels every frame", "The mirror panels in the cab (Ctrl+M) are drawn every frame, as in ETS2, instead of taking turns with the other mirrors"),
         switch_row(app, "mirror_hud_blinkers", "Mirror panels with the indicators", "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them"),
         pick("video_memory", "Video memory", later),
+        switch_row(app, "force_minimum_loading", "Force minimum loading (9 tiles)", "Only the tile you are on and its eight neighbours stay loaded, whatever the view distance says: the least memory and loading work possible. From the next start"),
         switch_row(app, "texture_vram_saver", "Lower texture quality to save video memory", "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures near you always keep their full quality; only those far away are made smaller when the card is full."),
         switch_row(app, "texture_compression", "Compress textures on loading", later),
         switch_row(app, "gpu_texture_compression", "GPU texture compression (BC/ASTC/ETC2)", "Takes effect when the game starts the next time"),
@@ -234,6 +286,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "body_in_cab", "Driver's body in the cab view", "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head"),
         switch_row(app, "driver_like_omsi", "Driver sits as in OMSI 2", "The driver sits back on the seat with his hands off the wheel, as in OMSI 2, instead of leaning forward to hold it"),
         switch_row(app, "driver", "Driver at the wheel (outside views)", "Shows the driver in the outside views and in the mirrors"),
+        Some(character_row(app)),
     ]
         .into_iter()
         .chain(head_tracking_rows(app, &pct))
@@ -359,6 +412,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "player_collisions", "Collisions with other players", "Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear."),
         switch_row(app, "share_my_bus", "Share my bus with other players", "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent"),
         Some(button("Remote cockpit", "Open", &app.remote_description(), "remote_panel")),
+        Some(button("Stream overlay", "Open", crate::game_panels::overlay_panel::DESCRIPTION, "overlay_panel")).filter(|_| !cfg!(any(target_os = "android", target_os = "ios"))),
         Some(opens("Reset all settings...", "Everything but the language, the key bindings and the game folder goes back to how it came", "reset")),
     ]
         .into_iter()
@@ -375,56 +429,24 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         ("Plugins", plugin_ws_rows(app)),
     ];
     if app.vr_active() && app.player.is_some() {
-        let desc = "Navigator position (this bus)";
-        let mut rows = vec![
-            switch_row(app, "navigator", "Navigator", desc).unwrap(),
-            button(
-                "Move and rotate with the mouse...",
-                "Open",
-                desc,
-                "vr_nav_edit",
-            ),
-        ];
-        for (id, label) in [
-            ("x", "Position right / left"),
-            ("y", "Position forward / back"),
-            ("z", "Position up / down"),
-            ("width", "Display width"),
-        ] {
-            rows.extend(slider_row(app, &format!("vr_nav_{id}"), label, desc, &cm));
-        }
-        for (id, label) in [
-            ("yaw", "Display rotation"),
-            ("tilt", "Display tilt"),
-            ("roll", "Display roll"),
-        ] {
-            rows.extend(slider_row(
-                app,
-                &format!("vr_nav_{id}"),
-                label,
-                desc,
-                &|v| format!("{v:.0}°"),
-            ));
-        }
-        rows.extend(slider_row(
-            app,
-            "vr_nav_opacity",
-            "Interface opacity",
-            desc,
-            &pct,
-        ));
-        rows.push(button(
-            "Reset navigator position",
-            "Reset",
-            desc,
-            "vr_nav_reset",
-        ));
-        pages.push(("VR", rows));
+        pages.push(("VR", vr_navigator_rows(app, &pct, &cm)));
     }
     for (title, rows) in &mut pages {
         *rows = section_option_rows(title, std::mem::take(rows));
     }
     pages
+}
+
+/// The stops announced as the driver would.
+fn announce_rows(app: &App) -> [Option<(String, String)>; 5] {
+    let s = &app.settings;
+    [
+        switch_row(app, "auto_announce", "Arrival announcements at the stop", "On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS's next stop key, pressed as the driver would"),
+        switch_row(app, "announce_arrival", "…the arrival recording at the stop", "The \"… arrived\" half of each stop, pressed as the bus stands at it; off leaves the stops to their scripts").filter(|_| s.auto_announce),
+        switch_row(app, "announce_departure", "…the departure recording when pulling out", "The \"next stop is …\" half, which the bus's own scripts play; off stops the game making up for a script that does not step its counter").filter(|_| s.auto_announce),
+        switch_row(app, "announce_approach", "…the next stop on the way in", "A city that announces before the stop rather than when pulling out: the next stop's recording is played a distance before it, once a stop").filter(|_| s.auto_announce),
+        slider_row(app, "announce_approach_m", "Approach distance", "How far before the stop the approach announcement plays; two stops closer together than twice this announce halfway between them", &|v| format!("{v:.0} m")).filter(|_| s.auto_announce && s.announce_approach),
+    ]
 }
 
 fn extend_display_controls(app: &App, enhanced: bool, display: &mut Vec<Option<(String, String)>>) {
@@ -923,6 +945,7 @@ fn traffic_rows(app: &App, file: &serde_json::Value, later: &str) -> Vec<(String
         pick("ai_traffic_18", "Traffic at 18:00", later),
         slider_row(app, "ai_reaction", "AI reaction time", "", &pct),
         slider_row(app, "ai_honk_factor", "AI horn patience", "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing", &pct),
+        switch_row(app, "extra_bus", "Drive as an extra bus", "The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place"),
         switch_row(app, "ai_greet", "AI bus drivers greet you", "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does"),
         switch_row(app, "ai_varied_days", "Quiet and busy days", "Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2"),
         pick("ai_max_scheduled", "Timetable vehicles", later),

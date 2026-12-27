@@ -3,6 +3,18 @@
 
 use super::*;
 
+pub(super) fn sort_blended_draws(
+    keyed: &mut [(u8, f32, usize)],
+    draw_order: impl Fn(usize) -> u64,
+) {
+    keyed.sort_unstable_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then(b.1.total_cmp(&a.1))
+            .then_with(|| draw_order(a.2).cmp(&draw_order(b.2)))
+            .then(a.2.cmp(&b.2))
+    });
+}
+
 /// The late world phases, prepared before the ground's list length is known.
 pub(super) struct ObjectRun {
     pub count: [usize; 2],

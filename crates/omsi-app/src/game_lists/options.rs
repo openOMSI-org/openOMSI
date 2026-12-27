@@ -586,6 +586,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "passenger_mass" => s.passenger_mass,
         "passenger_full_bus_reaction" => s.passenger_full_bus_reaction,
         "pax_short_rides_stand" => s.pax_short_rides_stand,
+        "pax_belongings" => s.pax_belongings,
         "navigator" => {
             if app.vr_active() {
                 app.vr_nav_profile().enabled
@@ -624,6 +625,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "shadows" => s.shadows,
         "head" => s.head_movement,
         "cam_smooth" => s.driverview_smooth,
+        "extra_bus" => s.extra_bus,
         "coll_objects" => s.collision_objects,
         "coll_vehicles" => s.collision_vehicles,
         "realistic_damage" => s.realistic_damage,
@@ -671,6 +673,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "pax_bad_driving" => s.pax_bad_driving,
         "pax_need_sign" => s.pax_need_sign,
         "pax_make_way" => s.pax_make_way,
+        "pax_ride_back" => s.pax_ride_back,
         "pax_stop_numbers_exact" => s.pax_stop_numbers_exact,
         "auto_announce" => s.auto_announce,
         "announce_arrival" => s.announce_arrival,
@@ -704,6 +707,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "texture_compression" => s.texture_compression,
         "gpu_texture_compression" => s.gpu_texture_compression,
         "texture_vram_saver" => s.texture_vram_saver,
+        "force_minimum_loading" => s.force_minimum_loading,
         "driver" => s.driver,
         "alt_view" => s.alt_view,
         "precision_zoom" => s.precision_zoom,
@@ -801,9 +805,11 @@ fn toggle_set_gameplay(
             app.settings.passenger_mass = on;
             Some(("passenger_mass", bit))
         }
-        "passenger_hailing" | "passenger_hailing_requests" | "pax_need_sign" | "pax_make_way" => {
-            toggle_set_passengers(app, id, on, bit)
-        }
+        "passenger_hailing"
+        | "passenger_hailing_requests"
+        | "pax_need_sign"
+        | "pax_make_way"
+        | "pax_ride_back" => toggle_set_passengers(app, id, on, bit),
         "passenger_full_bus_reaction" => {
             app.settings.passenger_full_bus_reaction = on;
             if let Some(h) = app.session.humans.as_mut() {
@@ -817,6 +823,11 @@ fn toggle_set_gameplay(
                 h.short_rides_stand = on;
             }
             Some(("pax_short_rides_stand", bit))
+        }
+        "pax_belongings" => {
+            app.settings.pax_belongings = on;
+            let _ = app.session.humans.as_mut().map(|h| h.belongings = on);
+            Some(("pax_belongings", bit))
         }
         "navigator" => {
             if app.vr_active() {
@@ -1114,6 +1125,13 @@ fn toggle_set_environment_and_graphics(
     }
 }
 
+/// Say that the setting `key` just changed counts from the next start.
+fn from_the_next_start(app: &mut App, key: &'static str) -> &'static str {
+    let msg = omsi_ui::tr("Takes effect when the game starts the next time").into_owned();
+    app.service_msg = Some((msg, 5.0));
+    key
+}
+
 /// `toggle_set`'s second half: the picture, the screens and VR, sound, the controls and the
 /// interface (`bit` is the switch's value as kept).
 fn toggle_set_graphics_and_controls(
@@ -1233,11 +1251,7 @@ fn toggle_set_graphics_and_controls(
         }
         "gpu_texture_compression" => {
             app.settings.gpu_texture_compression = on;
-            app.service_msg = Some((
-                omsi_ui::tr("Takes effect when the game starts the next time").into_owned(),
-                5.0,
-            ));
-            Some(("gpu_texture_compression", bit))
+            Some((from_the_next_start(app, "gpu_texture_compression"), bit))
         }
         "texture_vram_saver" => {
             app.settings.texture_vram_saver = on;
@@ -1245,6 +1259,10 @@ fn toggle_set_graphics_and_controls(
                 w.set_texture_memory_saver(on);
             }
             Some(("texture_vram_saver", bit))
+        }
+        "force_minimum_loading" => {
+            app.settings.force_minimum_loading = on;
+            Some((from_the_next_start(app, "force_minimum_loading"), bit))
         }
         "driver" => {
             app.settings.driver = on;

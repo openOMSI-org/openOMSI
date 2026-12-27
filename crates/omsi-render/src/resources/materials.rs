@@ -638,23 +638,7 @@ impl Renderer {
         } else {
             bounds[3].abs()
         };
-        self.copy_material(scene, base, texture, Some((Some((mask, drops)), bounds)))
-    }
-
-    /// The snow variant of a rain film's layer on a pane without a wiper mask of its own (a
-    /// door, an opening window, a side window away from the wipers): the pane of glass that
-    /// shows settled snow while it snows, as `add_window_wetness_material`'s snow variant
-    /// does, its cover the layer's own wetness (`window_wetness` without a mask). Without it
-    /// such a pane kept drawing the rain film's water drops in a snowfall.
-    pub fn add_window_snow_material(
-        &self,
-        scene: &mut Scene,
-        base: MaterialId,
-    ) -> Option<MaterialId> {
-        let texture = scene.materials.get(base)?.texture;
-        // (no mask: `wipe_bounds.z` 0, the vertex stage lays no `wipe_uv`; `w` below zero
-        // marks the snow variant, `is_snow_pane`)
-        self.copy_material(scene, base, texture, Some((None, [0.0, 0.0, 0.0, -1.0])))
+        self.copy_material(scene, base, texture, Some(((mask, drops), bounds)))
     }
 
     pub(crate) fn copy_material(
@@ -662,7 +646,7 @@ impl Renderer {
         scene: &mut Scene,
         base: MaterialId,
         texture: Option<TextureId>,
-        wetness: Option<(Option<(TextureId, TextureId)>, [f32; 4])>,
+        wetness: Option<((TextureId, TextureId), [f32; 4])>,
     ) -> Option<MaterialId> {
         let (
             alpha,
@@ -702,12 +686,10 @@ impl Renderer {
                 src.uniform,
             )
         };
-        if let Some((maps, bounds)) = wetness {
-            if let Some((mask, drops)) = maps {
-                transmap = Some((mask, true));
-                bump = Some((drops, 0.0));
-                uniform.params[2] = 0.0;
-            }
+        if let Some(((mask, drops), bounds)) = wetness {
+            transmap = Some((mask, true));
+            bump = Some((drops, 0.0));
+            uniform.params[2] = 0.0;
             uniform.wipe_bounds = bounds;
             // the snow variant is a pane of glass, not the film of water (`emissive.w` 2)
             if bounds[3] < 0.0 && uniform.emissive[3] > 1.5 {
@@ -969,7 +951,9 @@ impl Renderer {
         let no_z_write = extra.no_z_write || screen_no_z_write;
         // a mirror's glass shows a picture this renderer drew (`add_render_texture`): the
         // enhanced shader must not brighten it as it does a display (see enhanced.wgsl)
+        // (a bus's own navigator is drawn by the game as well, but it is a screen)
         let mirror = unlit
+            && !extra.screen
             && texture
                 .and_then(|t| scene.textures.get(t))
                 .is_some_and(|t| {

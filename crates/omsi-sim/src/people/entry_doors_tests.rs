@@ -64,6 +64,7 @@ fn bus_with_paths(tag: &str, paths: &str, cabin_entries: &str) -> (PeopleSim, Bu
         why: "",
         puppet: None,
         remote: false,
+        carry: Default::default(),
     });
     h.stops.insert(
         42,
@@ -101,6 +102,10 @@ fn bus_with_paths(tag: &str, paths: &str, cabin_entries: &str) -> (PeopleSim, Bu
         }),
         entry_open: vec![true; cabin.entries.len()],
         exit_open: vec![false; cabin.exits.len()],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         cabin,
         pos: DVec3::ZERO,
@@ -207,6 +212,7 @@ fn bus_with_hitched_trailer(tag: &str) -> (PeopleSim, BusNow) {
         why: "",
         puppet: None,
         remote: false,
+        carry: Default::default(),
     });
     h.stops.insert(
         42,
@@ -244,6 +250,10 @@ fn bus_with_hitched_trailer(tag: &str) -> (PeopleSim, BusNow) {
         }),
         entry_open: vec![true; cabin.entries.len()],
         exit_open: vec![false; cabin.exits.len()],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         cabin,
         pos: DVec3::ZERO,
@@ -399,6 +409,231 @@ fn player_default_as_bus_ticket_buyers_keep_fallback_when_all_doors_are_noticket
     h.pax_mut(0).unwrap().ticket = TICKET_BUY;
     h.entry_doors = EntryDoors::AsBus;
     assert!(door_chosen(&mut h, &bus).is_some());
+}
+
+/// The stock MAN EN92 as its own files declare it (`passengercabin_EN92.cfg`,
+/// `paths_EN92.cfg`): entries at path points 0 and 2 - the two front leaves,
+/// a button each in `door-3.osc` (`bus_doorfront0`/`1`, combined off) - exits
+/// at 10 and 12, the middle ramp door, no bay, standing places by the middle
+/// door. The lift stands between the front leaves (`ramplift.osc` measures
+/// the ground at y 4.824), nearer the rear leaf's point, so that leaf is the
+/// accessible entry - and opening only the front leaf must still board by
+/// the lift, with the middle door shut and its ramp stowed. It did not: the
+/// door check read the rear leaf alone, so the wheelchair waited at an open
+/// front door until the other leaf was opened too.
+#[test]
+fn the_stock_man_boards_by_either_front_leaf_alone() {
+    use super::access_signals::{AccessSignals, CompleteSystem, LiftAt, SystemPlace};
+    let dir = std::env::temp_dir().join(format!("omsi-entry-man-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let points = [
+        (1.226, 5.189, 0.440),
+        (0.244, 4.982, 0.450),
+        (1.226, 4.496, 0.440),
+        (0.180, 4.348, 0.450),
+        (0.090, 4.073, 0.450),
+        (0.0, 3.584, 0.480),
+        (0.0, 2.705, 0.480),
+        (0.0, 1.750, 0.480),
+        (0.0, 0.666, 0.480),
+        (0.0, 0.007, 0.494),
+        (1.222, 0.007, 0.440),
+        (0.0, -0.691, 0.533),
+        (1.222, -0.691, 0.440),
+        (0.0, -1.096, 0.553),
+        (0.0, -1.874, 0.632),
+        (0.0, -3.155, 0.684),
+        (0.0, -4.616, 0.756),
+    ];
+    let links = [
+        (0, 1),
+        (1, 3),
+        (2, 3),
+        (3, 4),
+        (4, 5),
+        (5, 6),
+        (6, 7),
+        (7, 8),
+        (8, 9),
+        (9, 10),
+        (9, 11),
+        (11, 12),
+        (11, 13),
+        (13, 14),
+        (14, 15),
+        (15, 16),
+    ];
+    let mut paths = String::new();
+    for (x, y, z) in points {
+        paths += &format!("[pathpnt]\n{x}\n{y}\n{z}\n");
+    }
+    for (a, b) in links {
+        paths += &format!("[pathlink]\n{a}\n{b}\n");
+    }
+    std::fs::write(dir.join("paths.cfg"), paths).unwrap();
+    std::fs::write(
+        dir.join("cabin.cfg"),
+        "[entry]\n0\n[entry]\n2\n{noticketsale}\n[exit]\n10\n[exit]\n12\n\
+         [stamper]\n5\n0.412\n3.178\n1.741\n[ticket_sale]\n1\n-0.064\n5.075\n1.515\n\
+         [passpos]\n-0.526\n1.083\n0.482\n0\n-120\n[passpos]\n-0.893\n0.784\n0.479\n0\n90\n\
+         [passpos]\n-0.631\n0.378\n0.482\n0\n-90\n[passpos]\n-0.893\n-0.032\n0.492\n0\n90\n\
+         [passpos]\n-0.421\n-0.364\n0.516\n0\n90\n[passpos]\n-0.784\n-0.865\n0.543\n0\n0\n",
+    )
+    .unwrap();
+    let def = omsi_vehicle::Vehicle {
+        path: dir.join("MAN_EN92_main.bus"),
+        passenger_cabin: Some("cabin.cfg".into()),
+        paths: Some("paths.cfg".into()),
+        bounding_box: Some([2.472, 11.663, 2.491, 0.0, 0.001, 1.622]),
+        ..Default::default()
+    };
+    let mut cabin = Cabin::load_train(&[(&def, Vec3::ZERO, f32::INFINITY, false)]).unwrap();
+    std::fs::remove_dir_all(&dir).ok();
+    cabin.apply_access_signals(
+        AccessSignals {
+            strong: vec!["the stock ramplift.osc"],
+            complete: Some(CompleteSystem::StockLift),
+            lift_place: SystemPlace {
+                platform_at: None,
+                ready_var: None,
+                platform_mesh: Some("hublift_2".into()),
+                at: Some(Vec3::new(1.0, 4.824, 0.4)),
+                part: 0,
+            },
+            ramp_place: SystemPlace {
+                ready_var: None,
+                at: Some(Vec3::new(1.0, -0.363, 0.4)),
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        None,
+        false,
+        "MAN_EN92_main.bus",
+    );
+    assert_eq!(cabin.ramp_mode, RampMode::Lift);
+    assert_eq!(cabin.access_entry, Some(1), "the rear front leaf");
+    assert_eq!(cabin.accessible_door_point(None), Some(2));
+    assert_eq!(cabin.access_exit, None, "no exit at the front door");
+    let cabin = Arc::new(cabin);
+    // only front door open (either leaf, or both) + lift down + middle shut
+    // and ramp stowed boards; the middle door/ramp alone, and the lift up,
+    // do not - and alighting is by the same front doorway in reverse
+    for (name, entry, exit, lift, boards) in [
+        (
+            "front leaf",
+            vec![true, false],
+            vec![false, false],
+            LiftAt::Down,
+            true,
+        ),
+        (
+            "rear leaf",
+            vec![false, true],
+            vec![false, false],
+            LiftAt::Down,
+            true,
+        ),
+        (
+            "both leaves",
+            vec![true, true],
+            vec![false, false],
+            LiftAt::Down,
+            true,
+        ),
+        (
+            "middle only",
+            vec![false, false],
+            vec![true, true],
+            LiftAt::Down,
+            false,
+        ),
+        (
+            "lift up",
+            vec![true, false],
+            vec![false, false],
+            LiftAt::Up,
+            false,
+        ),
+    ] {
+        let (mut h, mut bus) = crate::people::pax_stops::brt_tests::setup("man-leaf", None);
+        bus.cabin = cabin.clone();
+        bus.entry_open = entry;
+        bus.exit_open = exit;
+        bus.lift_at = Some(lift);
+        bus.ramp_ready = lift == LiftAt::Down;
+        bus.half = DVec2::new(1.236, 5.83);
+        h.people[0].carry = Carry::Wheelchair;
+        h.people[0].position = DVec3::new(3.0, 4.8, 0.0);
+        {
+            let s = h.stops.get_mut(&42).unwrap();
+            s.pos = DVec3::new(4.0, 0.0, 0.0);
+            s.gather = DVec3::new(3.0, 4.8, 0.0);
+            s.side = 0;
+        }
+        {
+            let p = h.pax_mut(0).unwrap();
+            p.pos = DVec3::new(3.0, 4.8, 0.0);
+            p.task = Task::WaitingForBus;
+            p.bus = None;
+        }
+        // the ask names both front leaves, never the middle exits
+        h.pax_mut(0).unwrap().access_door_point = Some(2);
+        h.pax_req.insert(bus.id, (vec![false; 2], vec![false; 2]));
+        h.request_access_door(0, &bus);
+        assert_eq!(
+            h.pax_req[&bus.id],
+            (vec![true, true], vec![false, false]),
+            "{name}"
+        );
+        h.pax_mut(0).unwrap().access_door_point = None;
+        let ix: HashMap<BusId, usize> = [(bus.id, 0)].into_iter().collect();
+        let world = crate::world_data::WorldData::default();
+        for _ in 0..200 {
+            h.time += 0.1;
+            h.stops.get_mut(&42).unwrap().buses = vec![(bus.id, true)];
+            let at_stops: HashMap<BusId, BusAtStops> = [(
+                bus.id,
+                BusAtStops {
+                    next: Some(42),
+                    near: vec![42],
+                    ..Default::default()
+                },
+            )]
+            .into_iter()
+            .collect();
+            h.pax_frame(
+                0.1,
+                &world,
+                std::slice::from_ref(&bus),
+                &ix,
+                &at_stops,
+                None,
+                &mut false,
+                &mut Vec::new(),
+            );
+            if h.pax(0).unwrap().inside.is_some() {
+                break;
+            }
+        }
+        assert_eq!(h.pax(0).unwrap().inside.is_some(), boards, "{name}");
+        if boards {
+            // out by the same doorway: either front leaf open, platform up
+            bus.lift_at = Some(LiftAt::Up);
+            bus.entry_open = vec![true, false];
+            bus.exit_open = vec![false, false];
+            assert!(
+                h.access_alight_ready(0, &bus),
+                "{name}: alight by the front leaf"
+            );
+            bus.entry_open = vec![false, false];
+            bus.exit_open = vec![true, true];
+            assert!(
+                !h.access_alight_ready(0, &bus),
+                "{name}: not by the middle door"
+            );
+        }
+    }
 }
 
 /// #5113: one wing of the front double door locked, the other open.

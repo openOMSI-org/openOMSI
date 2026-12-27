@@ -115,6 +115,8 @@ pub struct AiCar {
     /// Finished (a dead end, the end of a timetable trip, given up): taken off the road as
     /// soon as nobody can see it.
     pub gone: bool,
+    /// The player gave it to the AI (`TrafficSim::kept`).
+    pub given: bool,
     /// Seconds since it was put on the road are fewer than this: its speed was a guess.
     pub fresh: f32,
     /// The car it lets go first at the next merge (by id).
@@ -1249,6 +1251,7 @@ impl TrafficSim {
             amber: None,
             passing: None,
             gone: false,
+            given: false,
             fresh: 1.5,
             merge_after: None,
             letting_bus: None,

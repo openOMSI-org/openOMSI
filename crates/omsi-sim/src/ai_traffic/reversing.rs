@@ -317,10 +317,11 @@ impl TrafficSim {
         let brake = self.cars[i].state.decel.max(1.0);
         let (target, usable) = reverse_speed_for(remaining, clear, brake);
         let (day_time, night) = (self.day_time, self.night);
+        let kept = self.kept(i);
         let car = &mut self.cars[i];
         car.state.reverse_target = Some(target);
         car.state.reverse_limit = usable;
-        if !car.state.drive(&self.net, ts.dt, None, None) {
+        if !car.state.drive(&self.net, ts.dt, None, None) && !kept {
             return None;
         }
         car.stopped = 0.0;

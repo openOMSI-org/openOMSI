@@ -54,6 +54,8 @@ impl PeopleSim {
             entry.fill(false);
             exit.fill(false);
         }
+        self.keep_tip_up_seats_folded(buses, bus_ix);
+        self.seats_come_free(buses, bus_ix);
         let player = bus_ix.get(&BusId::Player).map(|k| &buses[*k]);
         let near = at_stops.get(&BusId::Player).map_or(&[][..], |r| &r.near);
         self.missed_stop_complaints(player, near);
@@ -165,6 +167,10 @@ impl PeopleSim {
             if let BusId::Ai(id) = b {
                 let (entry_busy, exit_busy) = self.pax_busy.get(b).cloned().unwrap_or_default();
                 let places = self.pax_places.get(b).cloned().unwrap_or_default();
+                let ramp_req = buses
+                    .iter()
+                    .find(|bn| bn.id == *b)
+                    .is_some_and(|bn| self.ramp_wanted(bn));
                 self.ai_requests.push((
                     *id,
                     DoorWants {
@@ -173,6 +179,7 @@ impl PeopleSim {
                         entry_busy,
                         exit_busy,
                         places,
+                        ramp_req,
                     },
                 ));
             }
@@ -336,6 +343,7 @@ impl PeopleSim {
         bus_ix: &HashMap<BusId, usize>,
     ) {
         let p0 = self.pax(i).unwrap().clone();
+        let carry_pace = self.people[i].carry.pace() as f32;
         let bn_in = p0.inside.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k]));
         let bn_t = p0.bus.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k]));
         // the path point walked to is the target
@@ -354,6 +362,13 @@ impl PeopleSim {
                     walked_to = Some(target);
                 }
             }
+        }
+        // over the ramp or lift: its own spots, not the path point at the door's leaf
+        let via = (p0.st == 5).then(|| next_via(&p0)).flatten();
+        if let Some(spot) = via {
+            target = spot;
+            target_bus = true;
+            walked_to = Some(spot);
         }
         // walking to a door from outside: keep off the bus side (0x62ad81)
         if p0.clamp && target_bus {
@@ -398,30 +413,54 @@ impl PeopleSim {
         let mut st = p0.st;
         let mut pt = p0.pt;
         let mut link = p0.link;
+        // a wheelchair user on their bay's `[wheelchair_path]` walks its points in
+        // order, not the routing tables': the way in the mod declared, clear of the
+        // seats and the cash desk
+        let mut access_step = p0.access_step;
+        let mut access_path = p0.access_path.clone();
+        let mut access_via = p0.access_via.clone();
+        let mut on_deck = false;
+        let row = self.waits_in_row(i, bn_t);
         match st {
+            5 if via.is_some() => {
+                if dist <= 0.1 {
+                    access_via.remove(0);
+                    if access_via.is_empty() && p0.access_phase == AccessPhase::CrossingAlight {
+                        st = 7;
+                        on_deck = true;
+                    }
+                }
+            }
             5 => {
                 if p0.pt == p0.pt_target && dist <= 0.7 && p0.short {
                     st = 6;
                 } else if dist <= 0.1 {
-                    let next = match (p0.pt, p0.pt_target, bn_in) {
-                        (Some(a), Some(b), Some(bn)) => bn.cabin.route_next(a, b),
-                        _ => None,
-                    };
-                    match next {
-                        Some((n, l)) => {
-                            pt = Some(n);
-                            link = Some(l);
-                            if let Some(bn) = bn_in {
-                                step_pack = bn.cabin.link_pack.get(l).copied().flatten();
-                                room = bn.cabin.link_room.get(l).copied().unwrap_or(2.0);
+                    if let Some((&n, rest)) = access_path.split_first() {
+                        pt = Some(n);
+                        link = None;
+                        access_path = rest.to_vec();
+                        access_step += 1;
+                    } else {
+                        let next = match (p0.pt, p0.pt_target, bn_in) {
+                            (Some(a), Some(b), Some(bn)) => bn.cabin.route_next(a, b),
+                            _ => None,
+                        };
+                        match next {
+                            Some((n, l)) => {
+                                pt = Some(n);
+                                link = Some(l);
+                                if let Some(bn) = bn_in {
+                                    step_pack = bn.cabin.link_pack.get(l).copied().flatten();
+                                    room = bn.cabin.link_room.get(l).copied().unwrap_or(2.0);
+                                }
                             }
+                            None => st = 7,
                         }
-                        None => st = 7,
                     }
                 }
             }
             1 => {
-                if dist <= 0.7 && p0.short {
+                if dist <= row.map_or(0.7, |_| 0.15) && p0.short {
                     st = 2;
                 } else if dist <= 0.1 {
                     st = 3;
@@ -454,25 +493,15 @@ impl PeopleSim {
                 f
             }
         };
+        let wheelchair = self.people[i].carry == Carry::Wheelchair;
         let p = self.pax_mut(i).unwrap();
-        // Inside a bus, people going opposite ways along the aisle or the stairs stood face to
-        // face for good (the whole upper deck of a double-decker on its way out, the people
-        // coming up stopped on the stairs): held up for two seconds, they squeeze past for a
-        // second and a half, as the people on the pavements do.
-        if p.inside.is_some() {
-            if p.squeeze > 0.0 {
-                p.squeeze -= dt;
-                block = 0;
-            } else if block == 2 {
-                p.jam += dt;
-                if p.jam > 2.0 {
-                    p.jam = 0.0;
-                    p.squeeze = 1.5;
-                    block = 0;
-                }
-            } else {
-                p.jam = 0.0;
-            }
+        // (a wheelchair does not squeeze past anybody: it waits, and they make room)
+        if block == PIECE_BEHIND && p.squeeze <= 0.0 {
+            block = wait_behind(p, bn_in, dt);
+        } else if p.inside.is_some() && !wheelchair {
+            block = squeeze_past(p, block, dt);
+        } else {
+            p.jam = 0.0;
         }
         if let Some(t) = walked_to {
             p.target = t;
@@ -481,6 +510,9 @@ impl PeopleSim {
         p.st = st;
         p.pt = pt;
         p.link = link;
+        p.access_path = access_path;
+        p.access_via = access_via;
+        p.access_step = access_step;
         p.room = room;
         p.step_pack = step_pack;
         p.clamp = false;
@@ -504,11 +536,22 @@ impl PeopleSim {
                 let h = d.truncate().length();
                 slope = if h > 0.0 { d.z / h } else { f64::INFINITY };
             }
-            p.speed_des = if block < 2 { p.walk_speed } else { 0.0 };
+            p.speed_des = if block < 2 {
+                p.walk_speed * carry_pace
+            } else {
+                0.0
+            };
+            // crossing the ramp or lift and the bus moved, or the door shut: stop
+            // where they are until it is safe again, never teleported on
+            if bn_in.is_some_and(|bn| crossing_held(p, bn)) {
+                p.speed_des = 0.0;
+            }
         } else if st == 3 || st == 7 {
             head_des = p.target_yaw;
         } else if st == 9 {
             head_des = yaw_of(d.truncate());
+        } else if let (2, Some(to_bus)) = (st, row) {
+            head_des = yaw_of(to_bus);
         }
         if st == 0 {
             // standing: still on the ground under the feet, as Omsi.exe asks for it every
@@ -568,6 +611,11 @@ impl PeopleSim {
             };
         }
         p.pos += step;
+        follow_platform(p, bn_in);
+        if let (true, Some(bn)) = (on_deck, bn_in) {
+            self.capture_platform(i, bn);
+        }
+        let p = self.pax_mut(i).unwrap();
         if p.inside.is_none() && p.pax_state != 2.0 && waiting_height.is_none() {
             if let Some(stop) = p.stop {
                 if let Some(s) = self.stops.get(&stop) {
@@ -626,6 +674,10 @@ impl PeopleSim {
             let h = my_head.to_radians();
             DVec2::new(h.sin(), h.cos())
         };
+        let my_bus = (me.task == Task::WalkingToBus)
+            .then(|| me.bus.and_then(|b| bus_ix.get(&b)).map(|k| &buses[*k]))
+            .flatten();
+        let in_row = self.waits_in_row(i, my_bus).is_some();
         let (mut block, mut free_r, mut free_l) = (0u8, true, true);
         for j in among {
             let o = &self.people[j];
@@ -653,8 +705,27 @@ impl PeopleSim {
             if d.z >= 2.0 {
                 continue;
             }
+            let behind = self.piece_behind(i, fs, j, d.truncate());
+            if d.truncate().length() >= 0.6 && !behind {
+                continue;
+            }
+            // (each has a place of their own in the row: two that met on the way there
+            // would each wait for the other)
+            if in_row && o_bus == me.bus && self.waits_in_row(j, my_bus).is_some() {
+                continue;
+            }
+            // (at a door the nearer one goes first, and waits for nobody behind)
+            if my_bus.is_some_and(|bn| self.comes_after(j, i, bn)) {
+                continue;
+            }
             let d2 = d.truncate();
             let dist = d2.length();
+            if behind && dist >= 0.6 {
+                if block < 2 {
+                    block = PIECE_BEHIND;
+                }
+                continue;
+            }
             if !(dist < 0.6) {
                 continue;
             }
@@ -674,7 +745,7 @@ impl PeopleSim {
             let facing = fo.dot(fs) < 0.2 || dn.dot(fo) <= 0.0;
             if facing && o_sub == 0 {
                 if o_block == 0 {
-                    block = block.max(2);
+                    block = if block == 3 { 3 } else { 2 };
                     if side {
                         free_r = false;
                     } else {
@@ -683,10 +754,62 @@ impl PeopleSim {
                 }
                 continue;
             }
-            block = block.max(3);
+            block = 3;
         }
         (block, free_r, free_l)
     }
+
+    /// Whether what `i` pushes, facing `fs`, reaches `j` who goes the same way ahead at `d`,
+    /// or what they pull behind them.
+    fn piece_behind(&self, i: usize, fs: DVec2, j: usize, d: DVec2) -> bool {
+        let Some((front, _, half)) = self.people[i].carry.floor_reach() else {
+            return false;
+        };
+        let o = &self.people[j];
+        let (back, o_half) = (o.carry.floor_reach()).map_or((0.15, 0.2), |r| (r.1, r.2));
+        let h = o.heading.to_radians();
+        let fo = DVec2::new(h.sin(), h.cos());
+        let along = d.dot(fs);
+        along > 0.0
+            && along < (front + back) as f64
+            && d.perp_dot(fs).abs() < (half + o_half) as f64
+            && fs.dot(fo) > 0.2
+            && d.dot(fo) > 0.0
+    }
+}
+
+/// `Pax::block` of somebody who keeps the length of what they push off the one ahead.
+const PIECE_BEHIND: u8 = 4;
+
+/// Held up by the length of what they push, never for good: some whose ways cross could wait
+/// for one another. A queue at the doors of a moving bus only waits.
+fn wait_behind(p: &mut Pax, bus: Option<&BusNow>, dt: f32) -> u8 {
+    if bus.is_none_or(|bn| bn.speed.abs() < pax_task::STANDS) {
+        p.jam += dt;
+    }
+    if p.jam > 6.0 { 0 } else { PIECE_BEHIND }
+}
+
+/// Inside a bus, people going opposite ways along the aisle or the stairs stood face to face
+/// for good (the whole upper deck of a double-decker on its way out, the people coming up
+/// stopped on the stairs): held up for two seconds, they squeeze past for a second and a
+/// half, as the people on the pavements do. Returns what is in their way (`block`) now.
+fn squeeze_past(p: &mut Pax, block: u8, dt: f32) -> u8 {
+    if p.squeeze > 0.0 {
+        p.squeeze -= dt;
+        return 0;
+    }
+    if block != 2 {
+        p.jam = 0.0;
+        return block;
+    }
+    p.jam += dt;
+    if p.jam <= 2.0 {
+        return block;
+    }
+    p.jam = 0.0;
+    p.squeeze = 1.5;
+    0
 }
 
 #[cfg(test)]

@@ -156,6 +156,8 @@ pub struct Lighting {
     /// The player's vehicle (origin, heading in degrees, `[boundingbox]` w l h cx cy cz):
     /// no rain sheen or snow cover is shaded inside it.
     pub inside: Option<(DVec3, f64, [f32; 6])>,
+    /// The player looks from the driver's seat of `inside`.
+    pub driver_view: bool,
     /// `inside`'s box as the shaders tell the vehicle's own panes by: its ends moved out to
     /// the panes that stand beyond them (`VehicleInstance::glazed_box`, #4924). Whether the eye is
     /// in the vehicle still goes by `inside`: a mirror's eye just ahead of a short box was
@@ -204,6 +206,8 @@ pub struct Lighting {
     /// How far the defroster has cleared the windscreen (0..1), for the frost's clear patch
     /// and the classic pictures' snow.
     pub glass_defrost: f32,
+    /// Snow lies on the player's bus's panes (`VehicleInstance::glass_holds_snow`).
+    pub glass_snow: bool,
     /// The pitch and roll of `inside` as sin, cos, sin, cos (its `body_rotation`'s): the
     /// condensation is laid on its panes in the bus's own frame, so it stays on the glass on
     /// a hill (#3958). Level: `[0, 1, 0, 1]`.
@@ -333,6 +337,7 @@ impl Default for Lighting {
             condensation: [0.0; 4],
             glass_frost: 0.0,
             glass_defrost: 0.0,
+            glass_snow: false,
             pane_tilt: [0.0, 1.0, 0.0, 1.0],
             cabin_light: 0.0,
             lamp_shadows: false,
@@ -348,6 +353,7 @@ impl Default for Lighting {
             enhanced: false,
             classic: false,
             inside: None,
+            driver_view: false,
             inside_glass: None,
             inside_rotation: None,
             puddle_ground: None,

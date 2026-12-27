@@ -1,0 +1,18 @@
+# See README.md for the set-up.
+name = "openomsi-licence-list"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "REVOKED"
+# the ID that `npx wrangler kv namespace create` prints
+id = "PASTE-THE-NAMESPACE-ID-HERE"
+
+[vars]
+# how long a player who cannot reach the list plays on
+VALID_DAYS = "3"
+
+# no logs of who asked
+[observability]
+enabled = false

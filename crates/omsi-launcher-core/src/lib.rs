@@ -366,7 +366,7 @@ pub fn default_hof(
         .or_else(|| like(&[want.as_str()]))
         .or(Some(want.clone()).filter(|w| !w.is_empty()))
         .or_else(|| like(&map_hints))
-        .or_else(|| v.hofs.first().cloned())
+        .or_else(|| v.hofs.iter().find(|h| !is_own_depot(h)).cloned())
         .unwrap_or_default()
 }
 
@@ -553,6 +553,10 @@ fn bases() -> Vec<PathBuf> {
     if let Ok(r) = root() {
         v.push(r);
         v.extend(omsi_cfg::builtin::content_root());
+    }
+    // buses in publisher packs, after every plain folder, as the game mounts them
+    if let Some(c) = content_dir() {
+        v.extend(omsi_cfg::publisher::mount_vehicle_packs(&c, &v));
     }
     v
 }
@@ -1609,6 +1613,17 @@ pub fn list_vehicles() -> Result<Vec<VehicleInfo>> {
     list_vehicles_progress(|_, _, _| {})
 }
 
+/// Is `name` a depot of openOMSI's own content (the test track's)? No bus takes it by itself on
+/// a map that does not name it, as in the game (`omsi_vehicle::hof::first_depot`).
+fn is_own_depot(name: &str) -> bool {
+    omsi_cfg::builtin::content_root().is_some_and(|root| {
+        omsi_cfg::vfs::read_dir_paths(&root.join("HOFs"))
+            .iter()
+            .filter_map(|p| omsi_vehicle::Hof::read_name(p))
+            .any(|n| n.trim().eq_ignore_ascii_case(name.trim()))
+    })
+}
+
 /// The depot files (by `[name]`) beside bus or map file `bus` (relative to `root`) whose IBIS
 /// trips carry line `line`, the fullest first, read once per file and line.
 pub fn depot_names_with_line(root: &Path, bus: &str, line: &str) -> Vec<String> {
@@ -1625,6 +1640,7 @@ pub fn depot_names_with_line(root: &Path, bus: &str, line: &str) -> Vec<String> 
         .map(|dir| {
             let mut hofs: Vec<omsi_vehicle::Hof> = omsi_vehicle::hof::depot_files(dir)
                 .into_iter()
+                .filter(|p| !omsi_cfg::builtin::is_ours(p))
                 .filter_map(|p| omsi_vehicle::Hof::load(&p).ok())
                 .filter(|h| h.has_line(line))
                 .collect();
@@ -1698,6 +1714,10 @@ pub fn list_vehicles_progress(
                 subs.sort();
                 stamped.extend(subs);
             }
+        }
+        // (what a bus of an encrypted pack says is not written into the index)
+        if dirs.iter().any(|d| omsi_cfg::vfs::in_encrypted_pack(d)) {
+            return read_vehicle_folder(folder, dirs, lang).0;
         }
         index::cached(key, index::folder_stamp(&stamped), || {
             read_vehicle_folder(folder, dirs, lang)
@@ -1951,14 +1971,16 @@ pub struct WeatherInfo {
     pub snow: bool,
     #[serde(default)]
     pub installed: bool,
+    /// Saved by the player: it can be replaced and deleted.
+    #[serde(default)]
+    pub own: bool,
 }
 
 pub use omsi_content::weather_choice::metar_airports;
-mod airports;
 mod announce_keys;
-pub use airports::nearest_airport;
+pub use omsi_map::airports::nearest_airport;
 mod custom_weather;
-pub use custom_weather::{CustomWeather, custom_weather};
+pub use custom_weather::{CustomWeather, custom_weather, delete_weather, save_weather};
 
 pub fn list_weather() -> Result<Vec<WeatherInfo>> {
     root()?;
@@ -2063,6 +2085,7 @@ fn read_weather(f: &Path, lang: &str) -> Option<WeatherInfo> {
         precip,
         snow: w.snow,
         installed: in_content(f),
+        own: w.own && in_content(f),
     })
 }
 
@@ -2862,6 +2885,7 @@ pub fn create_profile(name: &str, sex: &str) -> Result<Profile> {
             } else {
                 sex.trim().to_string()
             },
+            employ_date: personnel::today(),
             ..Default::default()
         };
         d.save(&file)?;
@@ -2922,8 +2946,10 @@ pub fn delete_profile(name: &str) -> Result<()> {
     delete_profile_sessions(&data_dir().join("sessions"), name)
 }
 
+mod personnel;
 #[cfg(test)]
 mod profile_cleanup_tests;
+pub use personnel::{DriverDetails, driver_details, save_driver_details};
 
 // ---------------------------------------------------------------------------------------
 // key bindings: the newer of ~/.openomsi/Inputs/keyboard.cfg and the content folder's once

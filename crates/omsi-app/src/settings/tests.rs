@@ -614,18 +614,6 @@ fn photo_mode_setting_round_trip() {
 }
 
 #[test]
-fn character_models_setting_round_trip() {
-    assert_eq!(Settings::default().character_models, "original");
-    let s = Settings::from_text("character_models=mixed\n");
-    assert_eq!(s.character_models, "mixed");
-    assert!(s.to_text().contains("character_models=mixed"));
-    assert_eq!(
-        Settings::from_text("character_models=whatever\n").character_models,
-        "original"
-    );
-}
-
-#[test]
 fn passenger_animation_setting_round_trip() {
     assert_eq!(Settings::default().passenger_animation, "original");
     assert_eq!(
@@ -925,6 +913,17 @@ fn remote_cockpit_round_trips_and_is_off_by_default() {
     let s = Settings {
         remote_cockpit: true,
         remote_cockpit_port: 9000,
+        ..Default::default()
+    };
+    assert_eq!(Settings::from_text(&s.to_text()), s);
+}
+
+#[test]
+fn stream_overlay_round_trips_and_is_off_by_default() {
+    assert!(!Settings::default().stream_overlay);
+    let s = Settings {
+        stream_overlay: true,
+        stream_overlay_port: 9100,
         ..Default::default()
     };
     assert_eq!(Settings::from_text(&s.to_text()), s);
@@ -1498,3 +1497,4 @@ mod ai_recklessness_tests;
 mod pack_options;
 
 mod ai_parked;
+mod character;

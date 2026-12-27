@@ -5,7 +5,7 @@ const groups = {
     ['lighting', 'Lighting', 'ray_tracing shadow_size ssao shadows shadow_casters shadow_distance brightness night_brightness nightmap_glow shadow_blobs reflections road_glare traffic_headlights street_light light_shadows light_glow puddles'],
     ['weather', 'Weather & effects', 'clouds sun_glow cloud_quality cloud_shadows rain_quality tyre_dust driving_motion_blur* vehicle_smoke window_frost windy_trees stars_twinkle detailed_trees road_snow'],
     ['mirrors', 'Mirrors', 'mirror_*'],
-    ['resources', 'World & memory', '#World_&_memory view_distance max_obj_dist min_obj_size video_memory texture_vram_saver texture_compression gpu_texture_compression @optimise'],
+    ['resources', 'World & memory', '#World_&_memory view_distance force_minimum_loading max_obj_dist min_obj_size object_complexity video_memory texture_vram_saver texture_compression gpu_texture_compression @optimise'],
     ['profiles', 'Profiles', '#Profiles @profiles'],
   ],
   driving: [
@@ -20,7 +20,7 @@ const groups = {
     ['view', "Driver's view", 'look_* right_stick_look hands_in_cab body_in_cab alt_view mirror_hud precision_zoom zoom_* flashlight_cursor'],
     ['seat', 'Seat position', '#Seat_position seat_*'],
     ['movement', 'A head at rest', '#A_head_at_rest head_idle* steer_look* head_movement driverview_smooth'],
-    ['outside', 'Outside views', 'camera_collision driver'],
+    ['outside', 'Outside views', 'camera_collision driver driver_character'],
     ['tracking', 'Head tracking', '#Head_tracking #Rotation #Position head_tracking* tobii_edges'],
     ['triple', 'Triple screen', '#Triple_screen triple_*'],
     ['vr', 'Virtual reality', '#Virtual_reality vr*'],
@@ -37,8 +37,8 @@ const groups = {
   ],
   general: [
     ['appearance', 'Interface', '@theme @launcher_layout @launcher_size language machine_translation launcher_rest ui_* tooltips'],
-    ['hud', 'Information on screen', 'show_fps perf_overlay bench_log info_bar notes* chat* name_tags photo_mode'],
-    ['online', 'Online', 'discord_* disable_plugins ws_host_* remote_cockpit presence hardware_id player_collisions share_my_bus lan_player_teleport'],
+    ['hud', 'Information on screen', 'hud_style show_fps perf_overlay bench_log info_bar info_bar_detail notes* chat* name_tags photo_mode'],
+    ['online', 'Online', 'discord_* disable_plugins ws_host_* remote_cockpit stream_overlay presence hardware_id player_collisions share_my_bus lan_player_teleport'],
     ['navigator', 'Navigator', '#Navigator navigator nav_* @corner'],
     ['updates', 'Updates', 'update_* @version'],
     ['support', 'Support & reset', '#Reset #Support @reset @support'],

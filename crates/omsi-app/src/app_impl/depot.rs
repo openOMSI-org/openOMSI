@@ -3,6 +3,27 @@
 use super::*;
 
 impl App {
+    /// The coin or note (#3719) the key pressed hands out: a `give_change_<cents>` of the
+    /// app's shortcuts, or one written by its name into the bus's keys (#5092).
+    pub(crate) fn change_key(
+        &self,
+        code: KeyCode,
+        shift: bool,
+        ctrl: bool,
+        alt: bool,
+    ) -> Option<f32> {
+        use omsi_input::shortcuts::{SHORTCUTS, change_value};
+        let shortcut = (SHORTCUTS.iter())
+            .filter(|s| change_value(s.id).is_some())
+            .find(|s| self.shortcut_hit(s.id, code, shift, ctrl, alt));
+        if let Some(s) = shortcut {
+            return change_value(s.id);
+        }
+        let scan = omsi_input::keys::dik_code(code)?;
+        let chord = omsi_content::input::chord(shift, ctrl, alt);
+        omsi_input::shortcuts::change_bound(&self.player.as_ref()?.bindings, scan, chord)
+    }
+
     /// The shortcuts that act on the player's bus at once: `change`, a coin or note to hand
     /// out (#3719); `cabin`, the passenger compartment set to 20 °C (#1266, for the OMSI 2
     /// tools that expect a key for it), its humidity kept as `set_cabin_temperature` does.

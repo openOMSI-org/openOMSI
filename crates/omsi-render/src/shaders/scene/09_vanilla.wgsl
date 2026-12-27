@@ -227,7 +227,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     var dirt = vec4<f32>(0.0);
     let dirt_pane = mode > 1.5 && material.emissive.w > 0.5 && material.flags.x < 0.5;
     dirt_wet = 0.0;
-    if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && material.extra.x < 0.5 && (u32(material.params2.w + 0.5) & 160u) == 0u) {
+    if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && material.extra.x < 0.5 && (u32(material.params2.w + 0.5) & 160u) == 0u && (PANE || !is_snow_pane())) {
         dirt = road_dirt_of(in.world, n, dirt_pane, DIRT_CLASSIC);
         albedo = mix(albedo, dirt.rgb, dirt.a);
     }
@@ -255,13 +255,17 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     let tree_unlamped = classic_picture() && material.params.y > 0.1 && material.params.y < 0.2;
     let map_lamps = select(1.0, 0.0, (material.params.y > 0.2 && material.params.y < 0.3) || lm_only || tree_unlamped);
     let lamp_light = point_lights(in.world, n, map_lamps);
-    // The headlight is lit at the vertices: see `classic_spot`.
-    var light = diffuse + lamp_light + in.spot_diffuse + in.spot_ambient;
+    // (never on our own body or cabin)
+    var spot = array<vec3<f32>, 2>(vec3<f32>(0.0), vec3<f32>(0.0));
+    if (camera.spot[0].w > 0.0 && !(in.params2.w < -500.0 && near_player_vehicle(in.world) > 0.5)) {
+        spot = classic_spot(in.world, n);
+    }
+    var light = diffuse + lamp_light + spot[0] + spot[1];
     // D3D lights the material's diffuse colour with the sun, the light from above and the
     // lamps, and its ambient colour with the ambient light (C) and the headlight's ambient
     // light. Omsi.exe makes every o3d slot's ambient white (0x7c62f8), so a white sign
     // texture on a green material shows white in the shade, not green.
-    let ambient_light = camera.ambient.xyz * ao + in.spot_ambient;
+    let ambient_light = camera.ambient.xyz * ao + spot[1];
     let mat_light = material.color.rgb * (light - ambient_light) + material.ambient.rgb * ambient_light;
     let light_mapped = !PANE && material.params2.x > 0.5 && material.extra.x < 0.5;
     // The low-range Vanilla+ target has no exposure/tonemapping. Saturate the
@@ -366,7 +370,10 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // [interiorlight]: the saloon lamps on the meshes and passengers they illuminate (in
     // a light-mapped material's vertex light already, above)
     if (!light_mapped && !classic) {
-        lit = lit + tex.rgb * interior_lamps(in.world, n, lamp_code);
+        // (the material's colour in it, as the classic picture has it: an
+        // untextured tinted mesh - a passenger's prop - took the lamps'
+        // white whole and washed to white inside the bus)
+        lit = lit + tex.rgb * material.color.rgb * interior_lamps(in.world, n, lamp_code);
     }
     // (Vanilla+: the map's lamps light the ground, as they light the roads)
     if (!PANE && material.extra.w > 0.5 && !terrain_map) {
@@ -658,6 +665,11 @@ fn encoded_blend_alpha(rgb: vec3<f32>, a: f32, light: vec3<f32>) -> f32 {
     return clamp((over - d) / span, 0.0, a);
 }
 
+// The daylight on a surface, as OMSI's numbers have it (encoded).
+fn vanilla_daylight() -> vec3<f32> {
+    return clamp(camera.sun_color.rgb * camera.sun_dir.w / PI + camera.sky_color.rgb * 0.75 + camera.ambient.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 // The rain film on a pane in the classic pictures: the drops, the runners and the blur of the
 // wet glass as the enhanced picture draws them (`glass_water`, enhanced/07_glass.wgsl
 // `glass_film`), lit by the classic picture's own sky (`rain_env_vanilla`). Without the
@@ -678,6 +690,9 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     let dims = vec2<f32>(textureDimensions(t_env));
     let uv0 = in.clip.xy / dims;
     let mist_col = rain_env_vanilla(vec3<f32>(0.0, 0.0, 0.5)) * 0.9;
+    // (ice is white: it takes the whole daylight, not the horizon's colour, #4965)
+    let day = vanilla_daylight();
+    let frost_lit = select(day, srgb_decode(day), camera.sky_color.w > 0.5);
     // the view through the wet glass between the drops, softened by the film of water
     // (ice scatters it more than the water does)
     let veil_lod = log2(max(dims.y * (mix(0.002, 0.006, clamp(g.veil / 0.3, 0.0, 1.0)) + 0.012 * icy), 1.0));
@@ -746,7 +761,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     if (a <= 1e-4) {
         if (frost > 0.001) {
             let f = clamp(frost, 0.0, 1.0);
-            return vec4<f32>(min(glass_frost_color(f), vec3<f32>(1.5)), f);
+            return vec4<f32>(min(glass_frost_color(f, frost_lit), vec3<f32>(1.5)), f);
         }
         return vec4<f32>(0.0);
     }
@@ -754,7 +769,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     if (frost > 0.001) {
         // Ice lies over the drops: a pale sheet on top, opaque where it closes over the pane.
         let f = clamp(frost, 0.0, 1.0);
-        return min(frost_over(col, a, glass_frost_color(f), f), vec4<f32>(1.5));
+        return min(frost_over(col, a, glass_frost_color(f, frost_lit), f), vec4<f32>(1.5));
     }
     return vec4<f32>(min(col, vec3<f32>(1.5)), a);
 }
@@ -862,8 +877,7 @@ fn plain_pbr_specular(in: FsIn, n: vec3<f32>, geo_n: vec3<f32>, v: vec3<f32>, f0
         // sampler for a texture in a shader; and scaled by the [matl_envmap] strength, as
         // Enhanced scales a PBR set's reflection by it.)
         // (decoded, as every light here: OMSI's numbers multiply the encoded texture)
-        let day = clamp(camera.sun_color.rgb * camera.sun_dir.w / PI + camera.sky_color.rgb * 0.75 + camera.ambient.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
-        let sphere = textureSampleBias(t_env, s_ao, in.env_uv, rough * 6.0).rgb * srgb_decode(day);
+        let sphere = textureSampleBias(t_env, s_ao, in.env_uv, rough * 6.0).rgb * srgb_decode(vanilla_daylight());
         env = mix(env, sphere, clamp(camera.cam_pos.w, 0.0, 1.0)) * min(material.params2.y, 1.0);
     }
     s = s + env * ms.rgb * ao * horizon_occlusion(r, geo_n);
@@ -922,8 +936,8 @@ fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, 
         let l = lights[li];
         var c = vec3<f32>(0.0);
         if (l.dir.w >= -1.5 && l.extra.z != 0.0) {
-            // a Direct3D spot of the classic picture (`d3d_spot`): the player's own is lit at
-            // the vertices, and has no highlight here
+            // a Direct3D spot of the classic picture (`d3d_spot`): the player's own
+            // (`classic_spot`) has no highlight here
             if (l.extra.z < 0.0) {
                 continue;
             }

@@ -1,12 +1,75 @@
 //! What the machine has and gives back: physical memory, the texture budget, and returning freed memory to the system.
 
 use super::*;
-pub(crate) use omsi_platform::memory::{available_memory, physical_memory, process_memory};
+pub(crate) use omsi_platform::memory::{available_memory, physical_memory};
 pub use omsi_platform::memory::{release_free_memory, short_of_memory};
 
 pub(crate) use omsi_scene::memory_recovery::{
     keep_texture_budget_while_loading, react_to_out_of_memory,
 };
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use mimalloc as _;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+unsafe extern "C" {
+    fn mi_collect(force: bool);
+    #[cfg(any(windows, target_os = "macos"))]
+    fn mi_process_info(
+        elapsed: *mut usize,
+        user: *mut usize,
+        system: *mut usize,
+        resident: *mut usize,
+        resident_peak: *mut usize,
+        asked: *mut usize,
+        asked_peak: *mut usize,
+        faults: *mut usize,
+    );
+}
+
+/// The memory left and the machine's, when little is left.
+pub(crate) fn nearly_full() -> Option<(u64, u64)> {
+    available_memory()
+        .zip(physical_memory())
+        .filter(|(f, t)| *f < (t / 20).max(512_000_000))
+}
+
+/// Bytes the game holds: what it asked of the system on Windows (what is in RAM falls when
+/// Windows moves it to the disk), its resident memory elsewhere.
+pub(crate) fn process_memory() -> Option<u64> {
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        let (mut unused, mut resident, mut asked) = (0usize, 0usize, 0usize);
+        let u = &raw mut unused;
+        // SAFETY: every pointer is to a usize that outlives the call
+        unsafe {
+            mi_process_info(u, u, u, &mut resident, u, &mut asked, u, u);
+        }
+        Some(if cfg!(windows) { asked } else { resident } as u64)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        omsi_platform::memory::process_memory()
+    }
+}
+
+/// For the memory watch only: the allocator keeps freed memory for each thread on its own, and
+/// each thread stops for about a millisecond to give it back.
+pub(crate) fn give_back_all_freed_memory() {
+    release_free_memory();
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        // SAFETY: only returns memory nobody holds
+        let collect = || unsafe { mi_collect(true) };
+        let t = std::time::Instant::now();
+        collect();
+        log::info!(
+            "memory: freed memory given back, {:.1?} on this thread",
+            t.elapsed()
+        );
+        rayon::spawn_broadcast(move |_| collect());
+        omsi_scene::threads::background_pool().spawn_broadcast(move |_| collect());
+    }
+}
 
 /// A phone's system is short of memory and ends apps next: the textures give way, the far
 /// ones first, and the heap's free pages go back.
@@ -90,7 +153,14 @@ pub(crate) fn video_memory_limit(settings: &settings::Settings) -> u64 {
         .unwrap_or(settings.video_memory as u64);
     let requested = mb.saturating_mul(1_000_000);
     let limit = bounded_video_memory(requested, card);
-    if requested > limit && card > 0 {
+    // The effective limit is recalculated every time, but identical clamp notices
+    // should not flood the log on every frame. Reset when the request fits again.
+    static LAST_CLAMP: std::sync::Mutex<ClampNotice> = std::sync::Mutex::new(ClampNotice(None));
+    let should_log = LAST_CLAMP
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .should_log(requested, card);
+    if should_log {
         // (the "8 GB" choice on an 8 GB card: what it can hold, which is what was meant)
         log::info!(
             "video memory {mb} MB is more than the graphics card holds: {:.0} MB",
@@ -103,6 +173,18 @@ pub(crate) fn video_memory_limit(settings: &settings::Settings) -> u64 {
     {
         Some(n) => safe_video_memory(limit, n),
         None => limit,
+    }
+}
+
+/// Tracks the most recent over-budget request, not the effective memory budget.
+struct ClampNotice(Option<(u64, u64)>);
+
+impl ClampNotice {
+    fn should_log(&mut self, requested: u64, card: u64) -> bool {
+        let current = (card > 0 && requested > card).then_some((requested, card));
+        let changed = current.is_some() && current != self.0;
+        self.0 = current;
+        changed
     }
 }
 
@@ -204,6 +286,25 @@ mod tests {
         assert_eq!(super::bounded_video_memory(lower, card), lower);
         assert_eq!(super::bounded_video_memory(unknown_card, 0), unknown_card);
         assert_eq!(super::bounded_video_memory(0, 0), 0);
+    }
+
+    #[test]
+    fn video_memory_clamp_notice_only_logs_changes() {
+        let mut notice = super::ClampNotice(None);
+        let card = 3_779_000_000;
+        let request = 4_000_000_000;
+        assert!(notice.should_log(request, card));
+        for _ in 0..120 {
+            assert!(!notice.should_log(request, card));
+            assert_eq!(super::bounded_video_memory(request, card), card);
+        }
+        assert!(notice.should_log(6_000_000_000, card));
+        assert!(notice.should_log(6_000_000_000, card - 1));
+        assert!(!notice.should_log(card, card));
+        assert!(notice.should_log(request, card));
+        assert!(!notice.should_log(0, card));
+        assert!(!notice.should_log(request, 0));
+        assert!(notice.should_log(request, card));
     }
 
     #[test]

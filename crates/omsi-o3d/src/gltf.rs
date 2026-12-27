@@ -3,7 +3,7 @@
 //! beside it or packed into the file), its skin and its morph targets.
 
 use crate::import::{Builder, base64, embedded_texture, from_rh, percent_decode, texture_name};
-use crate::{Bone, BoneWeight, Joint, Material, Mesh, Morph, O3dError};
+use crate::{Bone, BoneWeight, Joint, Material, Mesh, Morph, O3dError, Part};
 use glam::{Mat4, Vec2, Vec3};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -101,6 +101,7 @@ pub fn parse_glb_or_gltf(bytes: &[u8], path: &Path) -> Result<Mesh, O3dError> {
     let mut joint_rest: HashMap<usize, Vec3> = HashMap::new();
     for node in &order {
         let Some(mesh) = node.mesh() else { continue };
+        let first = b.mesh.vertices.len() as u32;
         let skin = node.skin();
         // a skinned mesh is drawn where its joints put it (the node's own transform does
         // not count); a plain one where its node is
@@ -236,6 +237,13 @@ pub fn parse_glb_or_gltf(bytes: &[u8], path: &Path) -> Result<Mesh, O3dError> {
                     }
                 }
             }
+        }
+        if let (Some(name), None) = (node.name(), &skin) {
+            b.mesh.parts.push(Part {
+                name: name.to_string(),
+                origin: from_rh(xf.w_axis.truncate()),
+                vertices: first..b.mesh.vertices.len() as u32,
+            });
         }
     }
     if used_default || b.mesh.materials.is_empty() {

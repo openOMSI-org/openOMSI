@@ -718,6 +718,13 @@ impl DirectInput {
             .any(|d| d.name == name && d.ff.is_some() && force_flipped_for(d.hardware_id))
     }
 
+    /// See `controllers::ffb::starts_inverted`.
+    pub fn starts_inverted(&self, name: &str) -> bool {
+        self.devices.iter().any(|d| {
+            d.name == name && d.ff.is_some() && crate::controllers::starts_inverted(d.hardware_id)
+        })
+    }
+
     /// `hwnd`: the window the devices belong to; `ff`: take the devices for force feedback
     /// (the game's window: they then answer only while it is in front, as in OMSI).
     pub fn new(hwnd: isize, ff: bool) -> Option<DirectInput> {

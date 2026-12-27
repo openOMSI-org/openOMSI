@@ -92,6 +92,9 @@ pub(crate) fn replace_join_transport(client: Option<(omsi_net::ws::WsClient, Str
     set_path(client.map(|(client, url)| WsPath::new(None, Some(client), Some(url))));
 }
 
+/// How the line that says a session's address on the internet begins.
+pub const REACHABLE_LINE: &str = "tunnel: the session is reachable at ";
+
 /// The public address the session is reached at through the tunnel (host), once it is
 /// meant to work: checked from outside, or published after the checks could not tell. None
 /// while it starts or a failed one is being replaced (an old address is not shown).
@@ -253,7 +256,7 @@ impl tunnel_watch::Env for LiveTunnel {
     }
 
     fn start(&mut self, transport: omsi_net::tunnel::Transport) -> Result<(), String> {
-        if omsi_cfg::flags::OMSI_RELAY.live_os().is_some() {
+        if omsi_net::tunnel::relay().is_some() {
             match omsi_net::tunnel::Tunnel::start_relay(self.game, self.port) {
                 Ok(t) => return self.adopt(t),
                 Err(e) => log::warn!("relay: {e}; a Cloudflare tunnel instead"),
@@ -306,7 +309,7 @@ impl tunnel_watch::Env for LiveTunnel {
     fn publish(&mut self, url: &str) -> bool {
         let ok = omsi_net::bridge::post_tunnel(&self.key, url);
         if ok {
-            log::info!("tunnel: the session is reachable at {url}");
+            log::info!("{REACHABLE_LINE}{url}");
         }
         ok
     }
@@ -825,6 +828,44 @@ mod tests {
         assert_eq!(direct_of(&format!("http://{}", dead.addr)), None);
     }
 
+    /// The status is asked beside `/tcp`, not under it: a live tunnel was passed over, and the
+    /// host's mods never came.
+    #[test]
+    fn a_live_tunnel_answers_at_its_tcp_address() {
+        let any = std::net::SocketAddr::from(([127, 0, 0, 1], 0));
+        let live = omsi_net::ws::WsGateway::start(any, any, Default::default()).unwrap();
+        assert!(tunnel_answers(&tcp_of(format!("ws://{}/ws", live.addr))));
+        let closed = std::net::TcpListener::bind(any)
+            .unwrap()
+            .local_addr()
+            .unwrap();
+        assert!(!tunnel_answers(&tcp_of(format!("ws://{closed}/ws"))));
+    }
+
+    /// The relay serves a session below `/s/<id>-<port>`: its status is asked there.
+    #[test]
+    fn a_relay_sessions_status_is_asked_below_its_prefix() {
+        use std::io::{BufRead, BufReader, Write};
+        let relay = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let addr = relay.local_addr().unwrap();
+        let asked = std::thread::spawn(move || {
+            let (mut c, _) = relay.accept().unwrap();
+            let mut lines = BufReader::new(c.try_clone().unwrap()).lines();
+            let first = lines.next().unwrap().unwrap();
+            while lines.next().is_some_and(|l| !l.unwrap().is_empty()) {}
+            let body = omsi_net::ws::ServerInfo::default().to_json();
+            let n = body.len();
+            write!(
+                c,
+                "HTTP/1.1 200 OK\r\nContent-Length: {n}\r\nConnection: close\r\n\r\n{body}"
+            )
+            .unwrap();
+            first
+        });
+        assert!(tunnel_answers(&format!("ws://{addr}/s/abc-27100/tcp")));
+        assert_eq!(asked.join().unwrap(), "GET /s/abc-27100/status HTTP/1.1");
+    }
+
     /// Every session starts with every bus offered: a server joined before (on a phone the
     /// launcher and the game share one process) no longer limits a drive alone or the next
     /// server, and an answer late for an ended session is dropped (#1183).
@@ -926,6 +967,12 @@ fn tunnel_tcp(session: u64) -> Option<String> {
         .map(tcp_of)
 }
 
+/// Whether the host's status comes through its tunnel, given as a `…/tcp` address.
+fn tunnel_answers(tcp: &str) -> bool {
+    omsi_net::ws::http_base(tcp.strip_suffix("/tcp").unwrap_or(tcp))
+        .is_some_and(|b| omsi_net::ws::reachable(&b, Duration::from_secs(5)))
+}
+
 /// The way the host's mods connection goes when its TCP port is out of reach: the WebSocket
 /// this game came in through; else the host's tunnel, when its server answers there; else the
 /// host's own web port (`host_web_gateway`). A quick tunnel whose host side is gone answers
@@ -953,9 +1000,7 @@ pub(crate) fn mods_tunnel(
         return Some((tcp_of(url), route));
     }
     if let Some(url) = tunnel_tcp(session) {
-        let answers = omsi_net::ws::http_base(&url)
-            .is_some_and(|b| omsi_net::ws::reachable(&b, Duration::from_secs(5)));
-        if answers {
+        if tunnel_answers(&url) {
             let current = Arc::new(std::sync::Mutex::new(url.clone()));
             let route: omsi_net::ws::TcpRoute = Arc::new(move |failed| {
                 let mut c = current.lock().unwrap_or_else(|e| e.into_inner());

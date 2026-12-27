@@ -23,14 +23,93 @@ pub(super) fn bind(port: u16) -> io::Result<(UdpSocket, Option<TcpListener>)> {
     Ok((udp, Some(listener)))
 }
 
-#[cfg(not(windows))]
+/// The host's receive queue: a full session sends thousands of datagrams a second, and the
+/// system default (64 KiB on Windows) overflows within a frame, dropping them unseen.
+const UDP_RECEIVE_BUFFER: usize = 8 << 20;
+const UDP_SEND_BUFFER: usize = 2 << 20;
+
 fn udp_socket(port: u16) -> io::Result<UdpSocket> {
+    let socket = bind_udp(port)?;
+    // A system that grants less still hosts: only a refusal outright is logged.
+    match buffers::grow(&socket, UDP_RECEIVE_BUFFER, UDP_SEND_BUFFER) {
+        Ok((receive, send)) => log::info!(
+            "LAN host UDP buffers: receive {} KiB, send {} KiB",
+            receive >> 10,
+            send >> 10
+        ),
+        Err(e) => log::warn!("LAN host UDP buffers left at the system default: {e}"),
+    }
+    Ok(socket)
+}
+
+#[cfg(not(windows))]
+fn bind_udp(port: u16) -> io::Result<UdpSocket> {
     UdpSocket::bind(("0.0.0.0", port))
 }
 
 #[cfg(windows)]
-fn udp_socket(port: u16) -> io::Result<UdpSocket> {
+fn bind_udp(port: u16) -> io::Result<UdpSocket> {
     windows::udp_socket(port)
+}
+
+#[cfg(unix)]
+mod buffers {
+    use std::io;
+    use std::net::UdpSocket;
+    use std::os::fd::AsRawFd;
+
+    /// Ask for both sizes and report what the system actually granted.
+    pub(super) fn grow(
+        socket: &UdpSocket,
+        receive: usize,
+        send: usize,
+    ) -> io::Result<(usize, usize)> {
+        set(socket, libc::SO_RCVBUF, receive)?;
+        set(socket, libc::SO_SNDBUF, send)?;
+        Ok((get(socket, libc::SO_RCVBUF)?, get(socket, libc::SO_SNDBUF)?))
+    }
+
+    fn set(socket: &UdpSocket, option: libc::c_int, size: usize) -> io::Result<()> {
+        let value = libc::c_int::try_from(size).unwrap_or(libc::c_int::MAX);
+        let r = unsafe {
+            libc::setsockopt(
+                socket.as_raw_fd(),
+                libc::SOL_SOCKET,
+                option,
+                (&value as *const libc::c_int).cast(),
+                std::mem::size_of::<libc::c_int>() as libc::socklen_t,
+            )
+        };
+        if r == 0 {
+            Ok(())
+        } else {
+            Err(io::Error::last_os_error())
+        }
+    }
+
+    pub(super) fn get(socket: &UdpSocket, option: libc::c_int) -> io::Result<usize> {
+        let mut value: libc::c_int = 0;
+        let mut len = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+        let r = unsafe {
+            libc::getsockopt(
+                socket.as_raw_fd(),
+                libc::SOL_SOCKET,
+                option,
+                (&mut value as *mut libc::c_int).cast(),
+                &mut len,
+            )
+        };
+        if r == 0 {
+            Ok(value.max(0) as usize)
+        } else {
+            Err(io::Error::last_os_error())
+        }
+    }
+}
+
+#[cfg(windows)]
+mod buffers {
+    pub(super) use super::windows::grow_buffers as grow;
 }
 
 #[cfg(not(windows))]
@@ -181,6 +260,19 @@ impl LanSession {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn host_udp_socket_asks_for_a_larger_receive_queue() {
+        let default = std::net::UdpSocket::bind(("127.0.0.1", 0)).unwrap();
+        let before = super::buffers::get(&default, libc::SO_RCVBUF).unwrap();
+        let (receive, send) =
+            super::buffers::grow(&default, super::UDP_RECEIVE_BUFFER, super::UDP_SEND_BUFFER)
+                .unwrap();
+        // Linux caps the request at rmem_max but still grants more than its default.
+        assert!(receive > before, "receive {receive} <= default {before}");
+        assert!(send > 0);
+    }
+
     use super::*;
 
     #[test]

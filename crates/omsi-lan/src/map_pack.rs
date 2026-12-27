@@ -44,6 +44,8 @@ pub struct Packed {
     pub copied: usize,
     pub kept: usize,
     pub missing: Vec<String>,
+    /// Files left out because they are in an encrypted publisher pack.
+    pub protected: Vec<String>,
 }
 
 /// Pack `map` (see `map_cfg`) to `to`: a folder, or a `.zip` file.
@@ -68,7 +70,17 @@ pub fn pack(map: &str, to: &Path) -> Result<Packed> {
     }
     let t0 = Instant::now();
     eprintln!("Listing what {cfg} needs...");
-    let (files, missing) = crate::mods::session_files(&cfg, None, None, None);
+    let (mut files, missing) = crate::mods::session_files(&cfg, None, None, None);
+    // files of encrypted publisher packs are never copied out: the server's owner installs
+    // the pack there
+    let mut protected = Vec::new();
+    files.retain(|(rel, src)| {
+        let sealed = omsi_cfg::vfs::is_sealed(src);
+        if sealed {
+            protected.push(rel.clone());
+        }
+        !sealed
+    });
     let total: u64 = files
         .iter()
         .filter_map(|(_, p)| omsi_cfg::vfs::file_size(p))
@@ -86,6 +98,7 @@ pub fn pack(map: &str, to: &Path) -> Result<Packed> {
         files: files.len(),
         bytes: total,
         missing,
+        protected,
         ..Default::default()
     };
     let mut said = Instant::now();
@@ -210,6 +223,16 @@ fn write_report(to: &Path, cfg: &str, p: &Packed) -> Result<()> {
             text.push('\n');
         }
     }
+    if !p.protected.is_empty() {
+        text.push_str(&format!(
+            "\n# left out, in an encrypted publisher pack: install the pack on the server ({}):\n",
+            p.protected.len()
+        ));
+        for m in &p.protected {
+            text.push_str(m);
+            text.push('\n');
+        }
+    }
     let name = format!(
         "openomsi-map-pack-{}.txt",
         cfg.split('/')
@@ -234,6 +257,15 @@ pub fn run(map: &str, to: &Path) -> Result<()> {
         p.kept,
         to.display()
     );
+    if !p.protected.is_empty() {
+        eprintln!(
+            "{} files were left out: they are in an encrypted publisher pack, which the server installs itself",
+            p.protected.len()
+        );
+        for m in p.protected.iter().take(20) {
+            eprintln!("  {m}");
+        }
+    }
     if !p.missing.is_empty() {
         eprintln!(
             "{} files the map names are not on this machine (the server and its players lack them too):",

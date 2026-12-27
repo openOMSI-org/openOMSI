@@ -3,6 +3,7 @@
 //! A tile is 300 m × 300 m; the terrain grid has 61 × 61 samples (5 m spacing).
 
 pub mod ailists;
+pub mod airports;
 pub mod calendar;
 pub mod extended_dens;
 pub mod global;

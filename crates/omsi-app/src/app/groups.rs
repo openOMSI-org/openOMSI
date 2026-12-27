@@ -73,6 +73,8 @@ pub(crate) struct NetState {
     pub(crate) room: crate::app_impl::rooms::RoomSwitch,
     /// Other players on foot whose avatars are drawn: their ids and figures (`kind`).
     pub(crate) remote_walkers: Vec<(u32, u64)>,
+    /// Where they are drawn, between two states of theirs.
+    pub(crate) walker_glides: hashbrown::HashMap<u32, omsi_lan::walkers::Glide>,
     /// The player on foot is in this other player's bus (see `lan`: drawn from inside).
     pub(crate) inside_remote: Option<u32>,
     /// A dedicated server said we administer it (`admin`).
@@ -154,6 +156,7 @@ pub(crate) struct Integrations {
     /// The scenery objects whose Lua scripts run (see `plugin_io::object`).
     pub(crate) object_scripts: crate::plugin_io::object::ObjectScripts,
     pub(crate) remote: crate::remote::RemoteCockpit,
+    pub(crate) overlay: omsi_remote::overlay::Overlay,
 }
 
 /// How the frames go and what is measured or scripted about them: the frame rate, the
@@ -694,6 +697,10 @@ pub(crate) struct MenuState {
     /// OMSI's timetable window (`view_set_schedule`, Insert).
     pub(crate) timetable: bool,
     pub(crate) hud_resize: Option<(usize, f32, [f32; 2], f32)>,
+    /// The mouse arranges the panels (`hud_arrange`), and the one it holds: which, where it
+    /// was taken and its size.
+    pub(crate) hud_arrange: bool,
+    pub(crate) hud_drag: Option<(usize, [f32; 2], [f32; 2])>,
     /// The notifications on the screen (the server's `notify`, the plugins', the update
     /// check's and the game's own), oldest first.
     pub(crate) notices: Vec<crate::ui::Notice>,
@@ -759,6 +766,8 @@ pub(crate) struct SessionState {
     pub(crate) career: career::Career,
     pub(crate) depot_base: omsi_launcher_lib::depot::Outing,
     pub(crate) depot_prev: Option<crate::depot_bus::DepotSwitch>,
+    /// The depot bus the AI was given: its car in the traffic and its id in the depot.
+    pub(crate) depot_given: Option<(u64, String)>,
     /// The duty's stops with their times as driven, kept in a file (`journey`).
     pub(crate) journey: Option<crate::journey::Journey>,
     /// How wet the roads are (0..1), built up by rain and dried by the sun.

@@ -32,15 +32,6 @@ impl Traffic {
         parts
     }
 
-    /// The cars of car `ci`'s train, front to back, each with whether it is turned round
-    /// (the first, the one that drives, is not).
-    pub(crate) fn consist(&self, ci: usize) -> Vec<(Arc<VehicleType>, bool)> {
-        let v = &self.sim.cars[ci].vehicle;
-        std::iter::once((v.ty.clone(), false))
-            .chain(v.trailers.iter().map(|t| (t.ty.clone(), t.reversed)))
-            .collect()
-    }
-
     /// Couple `cars` behind car `ci` instead of the ones it has (a train made up anew).
     pub(crate) fn set_trailers(&mut self, ci: usize, cars: &[(Arc<VehicleType>, bool)]) {
         let c = &mut self.sim.cars[ci];
@@ -66,12 +57,7 @@ impl Traffic {
         behind: &[usize],
         reversed: bool,
     ) {
-        let cars: Vec<(Arc<VehicleType>, bool)> = self
-            .consist(ci)
-            .into_iter()
-            .rev()
-            .map(|(t, r)| (t, !r))
-            .collect();
+        let cars = self.sim.consist_turned(ci);
         let Some((lead, lead_turned)) = cars.first().cloned() else {
             return;
         };
@@ -114,32 +100,15 @@ impl Traffic {
             Some(0.0),
             None,
         );
-        let Some(mut new) = self.sim.cars.pop() else {
+        let Some(new) = self.sim.cars.pop() else {
             return;
         };
-        let old = &mut self.sim.cars[ci];
-        // its service goes with it (its line and destination are set for the trip it takes
-        // on); the way it drives, from where it stands
-        new.vehicle.host.hof = old.vehicle.host.hof.clone();
-        new.bus = old.bus.take();
-        new.state.max_speed_kmh = old.state.max_speed_kmh;
-        new.state.length = old.state.length;
-        new.state.accel = old.state.accel;
-        new.state.decel = old.state.decel;
-        new.state.lat_accel = old.state.lat_accel;
-        new.state.min_gap = old.state.min_gap;
-        new.state.speed = 0.0;
-        new.consist_reversed = reversed;
-        let old = std::mem::replace(&mut self.sim.cars[ci], new);
+        let old = self.sim.lead_with(ci, new, reversed);
         self.drop_sounds(old.id);
         self.events.push(TrafficEvent::DetachedReleased { id });
         self.set_trailers(ci, &cars[1..]);
-        self.seed_rail_trail(ci, behind);
-        let c = &mut self.sim.cars[ci];
-        let trail = &c.rail_trail;
-        let (state, net) = (&c.state, &self.sim.net);
-        c.vehicle
-            .retrail(0.0, &|d| Some(rail_behind(trail, state, net, d)));
+        self.sim.stand_on_track(ci, behind);
+        let c = &self.sim.cars[ci];
         let after: Vec<DVec3> = std::iter::once(c.vehicle.position)
             .chain(c.vehicle.trailers.iter().map(|t| t.position))
             .collect();
@@ -164,91 +133,5 @@ impl Traffic {
                 .join(" + "),
             moved
         );
-    }
-
-    /// The track behind rail car `ci` as it has just been put on its lane: back along its
-    /// lane and then `behind` (the lanes before it, nearest last), for its coupled cars.
-    pub(super) fn seed_rail_trail(&mut self, ci: usize, behind: &[usize]) {
-        let c = &mut self.sim.cars[ci];
-        let net = &self.sim.net;
-        let odo = c.state.odometer as f64;
-        let mut pts: Vec<(f64, DVec3)> = Vec::new();
-        let (mut lane, mut s) = (c.state.lane, c.state.s);
-        let mut back = behind.iter().rev();
-        let mut d = 0.0f64;
-        while d <= RAIL_TRAIL {
-            pts.push((odo - d, net.lanes[lane].at(s.max(0.0)).0));
-            s -= 1.0;
-            if s < 0.0 {
-                match back.next() {
-                    Some(&l) => {
-                        s += net.lanes[l].length();
-                        lane = l;
-                    }
-                    None => break,
-                }
-            }
-            d += 1.0;
-        }
-        c.rail_trail = pts.into_iter().rev().collect();
-    }
-
-    /// The vehicles coupled behind `ty` (its rear sections, trailers, the cars of a unit),
-    /// each with whether it is turned round, loaded (once per file). As Omsi.exe builds a
-    /// consist (0x70a174): towards the back of the train a vehicle goes on with its
-    /// `[couple_back]`, or with its `[couple_front]` when it is itself turned round; the
-    /// coupled one is turned round when the coupling's flag says so, against the one it
-    /// hangs on; and a coupling back to the file it came from that turns nothing round is
-    /// not followed. (Following `[couple_back]` whatever the way, the Berlin A3's unit -
-    /// the S car and its K car turned round behind it, whose own `[couple_back]` names the
-    /// S car again - went on S, K, S, K, S, none of them turned.)
-    pub(crate) fn trailer_chain(&mut self, ty: &Arc<VehicleType>) -> Vec<(Arc<VehicleType>, bool)> {
-        self.coupled_chain(ty, false, true)
-    }
-
-    /// See [`Traffic::trailer_chain`]: from `ty` (turned round: `rev`) towards the back of
-    /// the train, or towards its front, the nearest first.
-    pub(crate) fn coupled_chain(
-        &mut self,
-        ty: &Arc<VehicleType>,
-        rev: bool,
-        toward_back: bool,
-    ) -> Vec<(Arc<VehicleType>, bool)> {
-        let key = (ty.def.path.clone(), rev, toward_back);
-        if let Some(chain) = self.sim.coupled_chains.get(&key) {
-            return chain.clone();
-        }
-        let mut out = Vec::new();
-        let (mut lead, mut lead_rev) = (ty.clone(), rev);
-        let mut seen = vec![lead.def.path.clone()];
-        for _ in 0..crate::spawn::MAX_COUPLED_PARTS {
-            let Some((path, r)) = crate::spawn::next_coupled(&lead.def, lead_rev, toward_back)
-            else {
-                break;
-            };
-            // a consist that comes round again ends here (see `spawn::chain_has_part`)
-            if crate::spawn::chain_has_part(&seen, &path) {
-                break;
-            }
-            let root = self.sim.root.clone();
-            let t = self
-                .sim
-                .trailer_types
-                .entry(path.clone())
-                .or_insert_with(|| match VehicleType::load_ai(&root, &path) {
-                    Ok(t) => Some(Arc::new(t)),
-                    Err(e) => {
-                        log::warn!("trailer {}: {e}", path.display());
-                        None
-                    }
-                });
-            let Some(t) = t.clone() else { break };
-            out.push((t.clone(), r));
-            seen.push(path);
-            lead = t;
-            lead_rev = r;
-        }
-        self.sim.coupled_chains.insert(key, out.clone());
-        out
     }
 }

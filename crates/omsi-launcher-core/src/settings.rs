@@ -181,7 +181,7 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
         let preset = json!({
             "graphics": graphics[i], "ray_tracing": i == 5, "msaa": msaa[i], "anisotropy": anisotropy[i],
             "shadow_size": shadow[i], "clouds": true, "rain_quality": rain[i], "windy_trees": !low, "detailed_trees": !low,
-            "view_distance": view[i], "min_obj_size": obj_size[i], "max_obj_dist": obj_dist[i],
+            "view_distance": view[i], "min_obj_size": obj_size[i], "max_obj_dist": obj_dist[i], "object_complexity": if low { 1 } else { 3 },
             "mirror_size": mirror[i], "mirror_refresh": refresh[i], "mirror_quality": mirror_quality[i], "render_scale": scale[i],
             "detail_textures": !low, "ssao": !low, "shadows": !low, "reflections": 1.0, "road_glare": 1.0, "traffic_headlights": 1.0,
             "light_shadows": light_shadows[i], "cloud_shadows": i >= 3, "light_glow": i >= 3, "volumetric_fog": true,

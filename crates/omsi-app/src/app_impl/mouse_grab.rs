@@ -256,6 +256,7 @@ impl App {
             && !self.input.input_away
             && !self.integrations.plugin_focus()
             && !self.game_panels_mouse()
+            && !self.menus.hud_arrange
             && self.menus.game_menu.is_none()
             && self.photo.is_none()
     }

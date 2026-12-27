@@ -62,6 +62,10 @@ fn arriving_ai_uses_the_timetable_stop_not_a_neighbour() {
         speed: 0.0,
         entry_open: vec![true],
         exit_open: vec![true],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         interior: 0.0,
         air: CabinAir::default(),
@@ -1037,6 +1041,7 @@ fn the_people_waiting_keep_the_floor_of_their_place() {
             why: "",
             puppet: None,
             remote: false,
+            carry: Default::default(),
         }
     };
     let floor = |h: &mut PeopleSim, task, spot| {
@@ -1110,6 +1115,7 @@ fn a_player_standing_at_a_stop_has_the_buses_stop() {
             mode: PuppetMode::Avatar,
         }),
         remote: false,
+        carry: Default::default(),
     };
     let cases = [
         (DVec3::new(2.0, 12.0, 0.0), 0.0, Place::Ground, true),
@@ -1149,6 +1155,7 @@ fn at_the_terminus_nobody_boards_before_the_display_is_changed() {
         ],
         previous_terminus: Some("Scunthorpe Bus Station".into()),
         previous_end: None,
+        next_trip: None,
     });
     let takes = Takes::Duty {
         trip,
@@ -1185,6 +1192,7 @@ fn past_the_terminus_an_unchanged_sign_no_longer_keeps_people_off() {
         ],
         previous_terminus: Some("Scunthorpe Bus Station".into()),
         previous_end: None,
+        next_trip: None,
     });
     let waiting: HashSet<String> = ["Gainsborough".to_string()].into_iter().collect();
     // left the terminus: the duty is due at Ashby now
@@ -1239,6 +1247,7 @@ fn trip_after(previous: &str, terminus: &str) -> Arc<DutyTrip> {
         ],
         previous_terminus: Some(previous.into()),
         previous_end: Some((9, "Scunthorpe Arrivals".into())),
+        next_trip: None,
     })
 }
 
