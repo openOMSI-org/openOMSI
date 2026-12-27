@@ -27,7 +27,7 @@ jobs:
       - name: Test the rules
         if: matrix.service != 'presence'
         working-directory: services/${{ matrix.service }}
-        run: node --test logic.test.mjs
+        run: node --test
       - name: Deploy
         working-directory: services/${{ matrix.service }}
         env:

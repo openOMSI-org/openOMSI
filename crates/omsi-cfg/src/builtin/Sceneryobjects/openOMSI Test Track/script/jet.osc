@@ -1,0 +1,24 @@
+'The plane's place is a function of the time of day: everybody online sees the same one. jet_t runs smoothly and follows the clock.
+{init}
+	-9 (S.L.jet_t)
+{end}
+{frame}
+	(L.L.jet_t) (L.S.Timegap) + (S.L.jet_t)
+	(L.S.Time) (C.L.jet_off) + 435 % s0
+	l0 (L.L.jet_t) - abs 0.4 >
+	{if}
+		l0 (S.L.jet_t)
+	{endif}
+	(L.L.jet_t) (F.L.jet_cx) (S.L.jet_x)
+	(L.L.jet_t) (F.L.jet_cy) (S.L.jet_y)
+	(L.L.jet_t) (F.L.jet_cz) (S.L.jet_z)
+	(L.L.jet_t) (F.L.jet_ch) (S.L.jet_h)
+	(L.L.jet_t) (F.L.jet_cp) (S.L.jet_p)
+	(L.L.jet_t) (F.L.jet_cr) (S.L.jet_r)
+	(L.L.jet_t) (F.L.jet_cv) (S.L.jet_v)
+	(L.L.jet_t) (F.L.jet_cg) (S.L.jet_g)
+	(L.L.jet_t) (F.L.jet_cs) (S.L.jet_s)
+	(L.L.jet_s) 0.5 > (S.L.jet_s)
+	(L.L.jet_g) 0.5 > (L.L.jet_s) && (S.L.jet_g)
+	(L.S.Time) 1.2 % 0.12 < (L.L.jet_s) && (S.L.jet_b)
+{end}

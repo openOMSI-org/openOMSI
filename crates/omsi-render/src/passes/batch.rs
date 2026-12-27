@@ -785,6 +785,7 @@ impl Renderer {
                 (rank, dist, i)
             })
             .collect();
+        order::panes_before_vehicles(scene, cam_rel, blend_by_origin, &mut keyed);
         // (a total order even where a distance is NaN - an instance at a NaN position:
         // partial_cmp's "equal" for it broke the sort's order, and since Rust 1.81 the
         // sort panics on that, which ended the game)

@@ -47,6 +47,8 @@ pub(crate) enum Action {
     Side(usize),
     /// A click in the timetable beside a line's tours (see `App::tour_pane_click`).
     Pane(usize),
+    /// Another line, chosen beside a line's tours.
+    DutyLine(String),
     /// Entry `i` of the open drop-down.
     Dropdown(usize),
     /// The open drop-down closes without a choice.
@@ -107,6 +109,8 @@ pub(crate) struct Shell {
     pub(crate) over_ui: bool,
     /// The line the keyboard chose last frame (to scroll it into view when it changes).
     pub(crate) last_sel: Option<(u64, usize)>,
+    /// The line marked last beside its tours (to scroll it into view when it changes).
+    duty_line: Option<u64>,
     /// Where the mouse rests while a gamepad has the menu (`pointer_rests`).
     resting: Option<Vec2>,
     /// How many cards the pause menu's page has side by side.
@@ -173,6 +177,7 @@ impl Shell {
             behind: (0, 0),
             over_ui: false,
             last_sel: None,
+            duty_line: None,
             resting: None,
             card_columns: 2,
             dd_anchor: None,
