@@ -962,10 +962,10 @@ impl Traffic {
         if let Some(h) = &traffic_hof {
             self.show_service_trip(id, h);
         }
-        // (the road's caution from the first step, not only from the next frame's weather)
+        // (the weather's caution from the first step, not only from the next frame's)
         if let Some(environment) = &self.script_environment {
             if let Some(car) = self.sim.cars.iter_mut().find(|c| c.id == id) {
-                car.state.caution = environment.caution();
+                environment.apply_driver(&mut car.state);
             }
         }
         if self.sim.debug_population && kind == LaneKind::Street {
