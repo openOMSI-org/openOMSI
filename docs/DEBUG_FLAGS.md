@@ -554,6 +554,7 @@ comparing the two.
 | `OMSI_NO_CLOUD_SHADOW_FIELD` | flag | Enhanced: the clouds' shadow is one number for the whole picture again, not a field over the land (A/B). |
 | `OMSI_NO_CORONAS` | flag | No light coronas. |
 | `OMSI_NO_CULL` | flag | Draw every mesh from both sides (A/B). |
+| `OMSI_NO_DEPTH_BATCHING` | flag | Draw consecutive opaque material ranges separately in depth and shadow passes to compare command counts and frame times. |
 | `OMSI_NO_DRAW_ORDER_DEPTH` | flag | An object's surfaces in one plane, two objects of a tile in one plane, and a spline laid on an earlier one at its height, without the draw order's depth step (A/B). |
 | `OMSI_NO_ENHANCED` | flag | Enhanced settings drawn with the plain path. |
 | `OMSI_NO_ENVMAP` | flag | No environment maps. |
