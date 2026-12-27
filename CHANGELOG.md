@@ -619,6 +619,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **A file added while the game runs is found at once**: if the game was reading the same folder at that
+  moment, it could keep the old list and miss the new file, such as a weather you had just saved, until
+  the next change or start.
 - **The launcher no longer keeps the processor busy for minutes over a map**: on a map with a large
   light paved square (Saint-Servan for one), the first reading of the map's overview took five
   minutes and up to 2.6 GB of memory, and started again if the launcher was closed before its end.
