@@ -52,7 +52,7 @@ export const settingToken = (row) => typeof row.key === 'string' ? row.key : row
 export const settingLabel = (row) => row.label || customLabels[row.id] || row.title || '';
 export const settingId = (tab, row) => tab.id + ':' + settingToken(row);
 export const isSettingVisible = (row, settings, platform, { onPhone = platform === 'android', inTauri = true } = {}) => {
-  if ((row.id === 'launcher_layout' || row.id === 'driver_character') && onPhone) return false;
+  if (row.id === 'launcher_layout' && onPhone) return false;
   if (row.id === 'launcher_size' && !inTauri) return false;
   return !row.when || row.when(settings, platform);
 };

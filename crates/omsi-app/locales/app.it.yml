@@ -274,6 +274,8 @@
 "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set": "Salgono solo quando l'indicatore mostra una destinazione adatta a loro, come in OMSI 2; disattivato, un autobus in servizio prende i passeggeri della sua linea anche senza indicatore impostato"
 "Riders in the aisle make way": "I passeggeri in piedi lasciano passare"
 "People standing in the bus step aside for those getting off, where there is room, and go back to their place": "Chi sta in piedi nell'autobus si sposta per chi scende, dove c'è spazio, e poi torna al suo posto"
+"Some passengers ride back from the last stop": "Alcuni passeggeri tornano indietro dal capolinea"
+"A few of those who get in at the last stops of a trip stay in the bus at the end and ride back on your next trip, if it leaves within 15 minutes. Off, everybody gets off at the last stop": "Alcuni di quelli che salgono alle ultime fermate di una corsa restano sull'autobus al capolinea e tornano indietro con la tua corsa successiva, se parte entro 15 minuti. Disattivato, al capolinea scendono tutti"
 "They complain about rough driving and may get off at the next stop": "Si lamentano della guida brusca e possono scendere alla fermata successiva"
 "Arrival announcements at the stop": "Annunci di arrivo alla fermata"
 "On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS's next stop key, pressed as the driver would": "Nei file deposito con due registrazioni per fermata (le mappe cinesi), quella di arrivo suona quando l'autobus raggiunge la fermata: il tasto «prossima fermata» dell'IBIS, premuto come farebbe l'autista"
