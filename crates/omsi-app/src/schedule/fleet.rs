@@ -33,6 +33,34 @@ pub(super) const FLEET_IDLE: std::time::Duration = std::time::Duration::from_sec
 /// the card's memory while the scenery round the player lost its detail (#4031).
 pub(super) const FLEET_IDLE_SHORT: std::time::Duration = std::time::Duration::from_secs(5);
 
+/// Let go of the vehicle sets nobody uses that are neither in `keep` nor the random traffic's.
+pub(crate) fn trim_fleet(
+    world: &World,
+    traffic: &Traffic,
+    renderer: &Renderer,
+    scene: &mut Scene,
+    mut keep: HashSet<crate::scene::VehicleKey>,
+) {
+    keep.extend(
+        traffic
+            .random_sets()
+            .into_iter()
+            .map(|(t, s)| (t.def.path.clone(), s)),
+    );
+    // (OMSI_FLEET_IDLE=<s> shortens the wait, for tests)
+    let idle = omsi_cfg::flags::OMSI_FLEET_IDLE
+        .parse::<f32>()
+        .map(std::time::Duration::from_secs_f32)
+        .unwrap_or(if world.textures_over_budget() {
+            FLEET_IDLE_SHORT
+        } else {
+            FLEET_IDLE
+        });
+    if world.trim_vehicle_sets(renderer, scene, &keep, idle) > 0 {
+        crate::release_free_memory();
+    }
+}
+
 impl Schedule {
     /// Upload the vehicles of the buses on the road at `day_time` and of the departures of the
     /// next minutes before the first frame, so that they spawn without a hitch; the rest of
@@ -308,25 +336,8 @@ impl Schedule {
             .iter()
             .map(|(t, s)| (t.def.path.clone(), *s))
             .chain(self.fleet_reading.keys().cloned())
-            .chain(
-                traffic
-                    .random_sets()
-                    .into_iter()
-                    .map(|(t, s)| (t.def.path.clone(), s)),
-            )
             .collect();
-        // (OMSI_FLEET_IDLE=<s> shortens the wait, for tests)
-        let idle = omsi_cfg::flags::OMSI_FLEET_IDLE
-            .parse::<f32>()
-            .map(std::time::Duration::from_secs_f32)
-            .unwrap_or(if world.textures_over_budget() {
-                FLEET_IDLE_SHORT
-            } else {
-                FLEET_IDLE
-            });
-        if world.trim_vehicle_sets(renderer, scene, &keep, idle) > 0 {
-            crate::release_free_memory();
-        }
+        trim_fleet(world, traffic, renderer, scene, keep);
         let prefetch = world.vehicle_prefetch(renderer);
         for (ty, scheme) in sets {
             let key = (ty.def.path.clone(), scheme);

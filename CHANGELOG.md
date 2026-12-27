@@ -10,6 +10,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Profiles for the AI lists** (#4257): *Settings → AI Lists → Save as profile* keeps a map's cars, depots and
   line rules under a name, and the *Profile* list goes from one set to another, or back to the map's own.
+- **An overlay for streamers** (Windows, Linux and Mac): show your line, the next stop, passengers,
+  punctuality, accidents and driving score on your stream, with alerts for crashes, hard braking and
+  the end of a trip. *Options → Interface → Stream overlay → Set up my overlay* opens a page with a
+  preview where every figure, text and colour can be changed and every block dragged into place, in
+  landscape, framed or vertical (TikTok) format, and the steps for OBS, Streamlabs and TikTok LIVE
+  Studio.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.
@@ -58,6 +64,37 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   have driven already do not see it; *Setup → Start the setup assistant* opens it at any time.
 - **The OMSI 2 folder is easier to choose** on Windows, Linux and Android: the folder around it (a
   Steam library's `common`) or one inside it (`maps`) is understood too.
+- **A test track with a training yard and a city**: *openOMSI Test Track* is always in the list of
+  maps. A circuit with a long straight, speed bumps, a hairpin, cobbles and other rough surfaces, hill
+  starts at 6, 10 and 12 %, S-bends, a narrow lane and a roundabout. In the yard: bay and parallel
+  parking, a reversing dock, a slalom, narrow gates and the 12.5 m turning circle, each with a board
+  that explains it, and a lane round road works. Around it an old town with ten tight cobbled corners,
+  a business district of glass towers, a shopping centre, houses, a park, works and farms: about 570
+  buildings, lit at night, avenues with trees, cycle tracks, pavements and benches, five junctions with
+  traffic lights, a railway with two level crossings, a lake, speed limits, guard rails and road works. Thirteen
+  lines, by the length of your bus and by how hard it should be: 121 to 124 for 10 to 12 m and double
+  deckers, 151 to 154 for 15 m, 181 to 184 for 18 m; the last figure is easy, medium, hard or old town.
+  Line 100 is a calm tour of the city centre.
+  At its terminus the buses wait in a lane of their own, and there is more to see: a big wheel by the
+  lake, wind turbines, solar panels, hot-air balloons, a bus wash and a 4.2 m height gate.
+- **An openOMSI livery for the buses of OMSI 2**: *openOMSI Test Bus*, white and graphite, for every
+  MAN SD200, SD202, NL202 and NG272, and for the Citaro Facelift mods (`GPM_MB_Citaro_Facelift` and
+  the 12 m `MB_O530_Facelift`) of players who have them. On the NL202 and NG272 the display becomes a
+  colour LED panel: the line in orange, the destination in white, then the openOMSI logo and a running
+  text. Without a line it shows the logo, or one of nine signs with their own pictures: not in service,
+  driver training, test drive, private hire, out of order, free ride, happy holidays, race day and the
+  logo alone. A sheet in the cab lists the IBIS codes of the test track's lines and signs. All buses
+  of the test track's traffic wear the livery, those of other maps do not.
+- **Liveries for mod makers**: a repaint can hold only the new paint (`body.tga.paint.png`), which the
+  game lays over the bodywork of the texture the player has; name any texture of the model, not only its
+  `[CTCTexture]` slots; and bring an HTML page for the bus's display. See
+  [docs/MODDING.md](docs/MODDING.md#liveries).
+- **Some passengers ride back from the last stop**, as an option: a few of those who get in at the
+  last three stops before the end stay in the bus there and go back with you, if your next trip leaves
+  within 15 minutes. *Settings → Gameplay → Passengers → Some passengers ride back from the last stop*,
+  off by default. A bus that shows no destination still empties.
+- **Navigator: a street's name ends where the next street's sign stands**: the first name found was
+  carried on through long bends over streets that have a sign of their own.
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
   also for everybody who played before. When a drive falls under it, the game lowers the costly
   graphics for that drive, says so, and raises them again when there is room. It keeps only what
@@ -128,7 +165,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   officer, at the wheel and on foot. Always one of the high quality people, also with
   *Character models* on *Original*; they are downloaded once (about 250 MB). Online the others see
   you as who you chose, once they have those people themselves; until then the map's driver
-  stands in, as in older versions. Not on phones.
+  stands in, as in older versions. Phones and tablets have it too.
 - **You crouch and jump for the others to see**: on foot, your character bends its knees, creeps
   along, leaves the ground and lands as you do; before, only your own view moved. Other
   players on foot also move smoothly instead of in small jerks.
@@ -585,9 +622,49 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A volume for the passengers' voices**: *Sound → Passengers*, in the game and in the launcher (#4875).
 - **A dead zone per axis**: steering and each pedal of a wheel can have their own dead zone, in the game menu and the launcher (#1344).
 - **Head tracking**: the UDP port opentrack sends to can be changed, when another program needs 4242 (#5174).
+- **Online play: less delay between players on a busy dedicated server**: a server passes each
+  player's position on as it arrives, not once per step of its own simulation, and packs all that
+  the others sent into one packet per player, not only their positions. Players far from each other
+  no longer get each other's sounds and display texts. The other players' buses are shown with a
+  delay that follows the connection. Games and servers of the version before still play together
+  with these.
+- **Your version on Discord**: with *Discord Rich Presence* on, pointing at the openOMSI logo shows the
+  version you play.
 
 ### Fixes
 
+- **Fewer crashes with cars you did not touch**: some cars and buses are made with a collision box
+  that stands out of their body, up to 26 cm ahead of the nose of the *Audi A4* in the traffic. The
+  box is now cut down to the bodywork for collisions, for the traffic and for your own bus.
+- **A file added while the game runs is found at once**: if the game was reading the same folder at that
+  moment, it could keep the old list and miss the new file, such as a weather you had just saved, until
+  the next change or start.
+- **The launcher no longer keeps the processor busy for minutes over a map**: on a map with a large
+  light paved square (Saint-Servan for one), the first reading of the map's overview took five
+  minutes and up to 2.6 GB of memory, and started again if the launcher was closed before its end.
+  It now takes seconds, and any map's first reading leaves most of the processor free. The square is
+  no longer drawn as yellow road paint, on the navigator either.
+- **Online play through an internet address loses fewer messages on Windows**: a message that came at
+  the wrong moment could be lost, for the host and for the players. On every system, the goodbye of a
+  player who leaves also reaches the host when it is a moment late, so their bus does not stay behind.
+- **Buses without a depot file no longer get the test track's**: on every other map too, such a bus in
+  the traffic showed *Service trip*, the sign of *openOMSI Test Track*, and your own started with that
+  depot. Now only a map that names the depot gives it to a bus by itself; it stays in the list to choose.
+- **A new content folder keeps your keys and your wheel**: after choosing a *Content folder* in the
+  launcher's Setup, the keys, the game controllers and the controls profiles seemed to be gone. The
+  new folder now starts with those you had set before you chose a content folder.
+- **HTML displays no longer fill the memory**: a display or a tablet that writes its page anew at
+  each update kept every element it ever made, for as long as the bus was there. This holds for
+  elements the page's script made or looked up as well. With the built-in HTML engine it also kept
+  what the page's functions left behind at each update, and the whole page stayed in memory after
+  its bus had gone.
+- **The game keeps an eye on its own memory**: once a minute *game.log* says what the
+  display pages, sounds and waiting pictures hold, and when memory grows a lot, which part grew. A
+  display page that fills more than 64 MB is started again, and stopped if it does so a fourth time.
+- **Less memory lost in long sessions**: more of what a session no longer needs is given back. Each
+  change of the clouds kept the sky before it, a change of bus kept its ticket blocks and trolley
+  poles, and without a timetable the buses you had driven stayed in graphics memory. Parked and
+  distant vehicles kept a list of every sound nobody heard.
 - **Phones and tablets: the menu is easier to read**: the information bar, the frame rate, the
   performance panel and the stop list no longer show through the pause menu's title and buttons. The
   stop list no longer flickers between two sizes, and it leaves the doors, gears and pedals free.
@@ -645,7 +722,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The server's launcher starts it again when the map's loader breaks off**, goes on showing the
   log after a line in another encoding, and does not leave the server running when it is closed.
 - **Frost and snow on the panes**: the frost glowed white in the dark (#4965); it is now as dark as
-  the night around it, and the defroster clears the snow too, in Vanilla and Enhanced.
+  the night around it and white by day, and the defroster clears the snow too, in Vanilla and
+  Enhanced.
 - **Multiplayer: all of another player's passengers are seen**: past about twenty getting in at
   once the host threw away what they look like, and they stayed invisible to everybody else; so
   did anybody whose description was lost on the way.
@@ -1066,6 +1144,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The session is saved also when you have no bus at the end**: after *Remove this vehicle* the hours, the
   kilometres and the tickets were lost.
 - **Multiplayer, on foot**: a player who has no bus of their own is seen walking smoothly by the others, no longer in steps of a second.
+- **Multiplayer: the host's mods arrive through its tunnel or relay again**: when the host's TCP port was
+  out of reach, a player who joined by code or address asked for the host at a wrong address, took its
+  tunnel for a dead one, and the other players' buses and the host's map were never downloaded (since 0.3.62).
 
 ### Fixes
 

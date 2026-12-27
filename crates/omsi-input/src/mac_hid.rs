@@ -5,9 +5,14 @@
 //! simulation page's steering and clutch. Here every axis element is its own axis, in the
 //! order the device declares them, as DirectInput lists them on Windows (slider 0, 1).
 
-use objc2_core_foundation::{CFArray, CFDictionary, CFNumber, CFRetained, CFSet, CFString};
+use objc2_core_foundation::{
+    CFArray, CFDictionary, CFNumber, CFRetained, CFRunLoop, CFSet, CFString,
+};
 use objc2_io_kit::{IOHIDDevice, IOHIDElement, IOHIDElementType, IOHIDManager, IOHIDValue};
 use std::ptr::NonNull;
+
+/// A run loop mode of our own: running it handles the manager's news and nothing else.
+const RUN_LOOP_MODE: &str = "openomsi.hid";
 
 struct Axis {
     element: CFRetained<IOHIDElement>,
@@ -39,7 +44,8 @@ pub struct MacHid {
     manager: CFRetained<IOHIDManager>,
     devices: Vec<Device>,
     last_scan: Option<std::time::Instant>,
-    count: isize,
+    /// The devices of the last scan, in address order (each held by `devices` or the manager)
+    seen: Option<Vec<usize>>,
 }
 
 // (the manager and the devices are only touched from the thread that polls the controllers)
@@ -83,6 +89,17 @@ impl MacHid {
         };
         let matchers = CFArray::from_retained_objects(&[matcher(4), matcher(5), matcher(8)]);
         unsafe { manager.set_device_matching_multiple(Some(matchers.as_opaque())) };
+        // The manager hears of a device connected or removed later only through a run loop.
+        // Without one a wheel switched on after the game's start was never found here, and
+        // was read through gilrs, which turns the axes round that it takes for a stick's Y:
+        // a brake pedal at rest was fully pressed and the bus did not move.
+        let Some(run_loop) = CFRunLoop::current() else {
+            log::warn!("HID: no run loop; wheels and pedals are read through gilrs");
+            return None;
+        };
+        unsafe {
+            manager.schedule_with_run_loop(&run_loop, &CFString::from_static_str(RUN_LOOP_MODE))
+        };
         if manager.open(0) != 0 {
             log::warn!(
                 "HID: cannot open the device manager; wheels and pedals are read through gilrs"
@@ -93,7 +110,7 @@ impl MacHid {
             manager,
             devices: Vec::new(),
             last_scan: None,
-            count: -1,
+            seen: None,
         };
         h.scan();
         Some(h)
@@ -108,19 +125,24 @@ impl MacHid {
             return;
         }
         self.last_scan = Some(std::time::Instant::now());
+        CFRunLoop::run_in_mode(Some(&CFString::from_static_str(RUN_LOOP_MODE)), 0.0, false);
         let Some(set) = self.manager.devices() else {
             self.devices.clear();
-            self.count = 0;
+            self.seen = None;
             return;
         };
         let set: &CFSet = &set;
         let n = set.count();
-        if n == self.count {
-            return;
-        }
-        self.count = n;
         let mut raw: Vec<*const std::ffi::c_void> = vec![std::ptr::null(); n.max(0) as usize];
         unsafe { set.values(raw.as_mut_ptr()) };
+        // (not their number: a wheel that changes its mode leaves as one device and comes
+        // back as another between two scans)
+        let mut seen: Vec<usize> = raw.iter().map(|p| *p as usize).collect();
+        seen.sort_unstable();
+        if self.seen.as_ref() == Some(&seen) {
+            return;
+        }
+        self.seen = Some(seen);
         self.devices.clear();
         for p in raw {
             let Some(p) = NonNull::new(p as *mut IOHIDDevice) else {
