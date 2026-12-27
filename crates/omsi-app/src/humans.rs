@@ -88,6 +88,7 @@ impl Humans {
         self.bad_driving = s.pax_bad_driving;
         self.varied_days = s.ai_varied_days;
         self.sign_only = s.pax_need_sign;
+        self.ride_back = s.pax_ride_back;
         self.stand_near_stop = s.pax_stand_near_stop;
         self.aisle_room = s.pax_make_way;
         self.entry_doors = EntryDoors::from_setting(&s.pax_entry_doors);
@@ -304,6 +305,11 @@ impl Humans {
                         .find(|(_, _, stops)| *stops)
                         .map(|(id, name, _)| (id, name))
                 });
+                trip.next_trip = d
+                    .trips
+                    .get(at + 1)
+                    .filter(|x| !x.line.trim().is_empty() && x.departure - t.end <= LONGEST_LAYOVER)
+                    .map(|x| Arc::new(DutyTrip::of(&trip_plan(x), self.sim.stop_names.as_ref())));
                 Arc::new(trip)
             }
         };
@@ -359,6 +365,9 @@ impl Humans {
         PeopleSim::type_file(ty)
     }
 }
+
+/// How long (s) people stay in the bus at its last stop to ride back (`pax_ride_back`).
+const LONGEST_LAYOVER: f64 = 900.0;
 
 /// A trip of the timetable as the passengers need it.
 fn trip_plan(trip: &crate::schedule::PlannedTrip) -> TripPlan {

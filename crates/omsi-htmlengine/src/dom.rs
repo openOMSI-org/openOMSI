@@ -2,6 +2,7 @@
 //! CSS parser that turns style sheets into rules.
 
 use super::text::*;
+use std::collections::HashSet;
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Node {
@@ -40,6 +41,8 @@ pub(crate) struct Rule {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Dom {
     pub(crate) nodes: Vec<Node>,
+    /// Places in `nodes` whose element is gone, for the next ones.
+    free: Vec<usize>,
     pub(crate) rules: Vec<Rule>,
     pub(crate) scripts: Vec<String>,
     pub(crate) body: usize,
@@ -206,8 +209,7 @@ impl Dom {
                 return;
             }
         }
-        let t = self.nodes.len();
-        self.nodes.push(Node {
+        let t = self.add(Node {
             tag: "#text".into(),
             text: Some(s),
             parent: Some(idx),
@@ -216,6 +218,69 @@ impl Dom {
         self.drop_kids(idx);
         self.nodes[idx].kids = vec![t];
         self.generation += 1;
+    }
+
+    fn add(&mut self, n: Node) -> usize {
+        match self.free.pop() {
+            Some(i) => {
+                self.nodes[i] = n;
+                i
+            }
+            None => {
+                self.nodes.push(n);
+                self.nodes.len() - 1
+            }
+        }
+    }
+
+    pub(crate) fn used(&self) -> usize {
+        self.nodes.len() - self.free.len()
+    }
+
+    pub(crate) fn bytes(&self) -> usize {
+        let texts = |l: &[(String, String)]| -> usize {
+            l.iter().map(|(a, b)| a.len() + b.len() + 48).sum()
+        };
+        self.nodes
+            .iter()
+            .map(|n| {
+                size_of::<Node>()
+                    + n.text.as_ref().map_or(0, String::len)
+                    + n.kids.capacity() * 8
+                    + texts(&n.inline)
+                    + texts(&n.on)
+            })
+            .sum()
+    }
+
+    pub(crate) fn top_of(&self, mut idx: usize) -> usize {
+        while let Some(p) = self.nodes[idx].parent {
+            idx = p;
+        }
+        idx
+    }
+
+    /// Forget the pieces taken off the page whose topmost element is not one of `tops`.
+    pub(crate) fn free_all_but(&mut self, tops: &HashSet<usize>) -> HashSet<usize> {
+        let free: HashSet<usize> = self.free.iter().copied().collect();
+        let gone: HashSet<usize> = (0..self.nodes.len())
+            .filter(|i| !free.contains(i) && !tops.contains(&self.top_of(*i)))
+            .collect();
+        for &i in &gone {
+            self.nodes[i] = Node::default();
+        }
+        self.free.extend(&gone);
+        gone
+    }
+
+    /// Every element of the page from top to bottom.
+    fn in_order(&self) -> impl Iterator<Item = usize> + '_ {
+        let mut next = vec![0];
+        std::iter::from_fn(move || {
+            let i = next.pop()?;
+            next.extend(self.nodes[i].kids.iter().rev());
+            Some(i)
+        })
     }
 
     /// The node's children leave the page (a script may still hold them).
@@ -227,11 +292,10 @@ impl Dom {
 
     /// A new element that hangs nowhere yet (`document.createElement`).
     pub(crate) fn create(&mut self, tag: &str) -> usize {
-        self.nodes.push(Node {
+        self.add(Node {
             tag: tag.to_string(),
             ..Node::default()
-        });
-        self.nodes.len() - 1
+        })
     }
 
     pub(crate) fn detach(&mut self, idx: usize) {
@@ -268,8 +332,7 @@ impl Dom {
         let mut n = src.nodes[s].clone();
         n.parent = Some(parent);
         n.kids.clear();
-        let idx = self.nodes.len();
-        self.nodes.push(n);
+        let idx = self.add(n);
         self.nodes[parent].kids.push(idx);
         for &k in &src.nodes[s].kids {
             self.copy_from(src, k, idx);
@@ -288,9 +351,9 @@ impl Dom {
     }
 
     pub(crate) fn by_id(&self, id: &str) -> Option<usize> {
-        (0..self.nodes.len()).find(|&i| {
+        self.in_order().find(|&i| {
             let n = &self.nodes[i];
-            n.text.is_none() && !n.id.is_empty() && n.id == id && self.is_inside(i, 0)
+            n.text.is_none() && !n.id.is_empty() && n.id == id
         })
     }
 
@@ -330,8 +393,8 @@ impl Dom {
 
     pub(crate) fn query(&self, sel: &str) -> Option<usize> {
         let chains: Vec<Chain> = sel.split(',').map(parse_chain).collect();
-        (0..self.nodes.len())
-            .find(|&i| chains.iter().any(|c| self.matches(i, c)) && self.is_inside(i, 0))
+        self.in_order()
+            .find(|&i| chains.iter().any(|c| self.matches(i, c)))
     }
 }
 

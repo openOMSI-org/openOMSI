@@ -33,9 +33,17 @@ jobs:
       - name: Ray tracing smoke test
         env:
           RUST_MIN_STACK: "67108864"
+          MALLOC_ARENA_MAX: "2"
           RUST_LOG: wgpu_core=warn,wgpu_hal=warn,omsi_render=info
           RUST_BACKTRACE: "1"
-        run: cargo test --release -p omsi-render --test rt_smoke -- --ignored --nocapture
+        # a process for each test: lavapipe frees its compiled shaders (9 GB and more) only when it ends
+        run: |
+          smoke() { cargo test --release -p omsi-render --test rt_smoke -- --ignored "$@"; }
+          tests=$(smoke --list | sed -n 's/: test$//p')
+          [ -n "$tests" ]
+          failed=0
+          for t in $tests; do smoke --nocapture --exact "$t" || failed=1; done
+          exit $failed
 
   d3d12:
     name: Direct3D 12 (WARP)

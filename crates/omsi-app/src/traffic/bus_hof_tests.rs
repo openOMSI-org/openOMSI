@@ -51,12 +51,12 @@ fn the_host_and_a_lan_copy_show_the_service_trip() {
     assert_eq!(copy.var("AI_Scheduled_AtStation"), Some(0.0));
 }
 
-/// A depot that names no service trip, or a folder without one: the bus stays blank, and a
-/// host's car without a depot and line leaves the copy's sign alone.
+/// A depot that names no service trip: the bus stays blank, and a host's car without a depot
+/// and line leaves the copy's sign alone. (A folder without a depot: `pool_depot` of omsi-sim,
+/// tested there in a process of its own, as the shared depots are the whole process's.)
 #[test]
 fn without_a_service_trip_nothing_is_shown() {
     let dir = std::env::temp_dir().join(format!("openomsi-no-service-{}", std::process::id()));
-    assert!(service_trip_depot(&dir.join("no depot"), &[]).is_none());
     std::fs::create_dir_all(&dir).unwrap();
     let depot = DEPOT.replace("[servicetrip]\nNot in service\n", "");
     std::fs::write(dir.join("Test.hof"), depot).unwrap();

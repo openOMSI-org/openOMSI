@@ -128,6 +128,7 @@ pub mod crossing;
 #[cfg(test)]
 mod given_bus_tests;
 mod ramp_doors;
+mod ride_back;
 mod seat_change;
 mod stop_share;
 mod tip_up;
