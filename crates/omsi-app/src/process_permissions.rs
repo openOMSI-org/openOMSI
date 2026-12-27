@@ -82,7 +82,8 @@ impl crate::App {
         let Some(surface) = self.gfx.surface.as_ref() else {
             return false;
         };
-        let (w, h) = (surface.config.width as f32, surface.config.height as f32);
+        let (w, h) = (surface.config.width, surface.config.height);
+        let area = self.settings.shell_area((w, h));
         if self.shell.process_prompt != Some(prompt.id) {
             self.shell.process_dialog = Default::default();
             self.shell.process_prompt = Some(prompt.id);
@@ -111,12 +112,12 @@ impl crate::App {
             .unwrap_or(1.0);
         let scale = dpi
             * crate::ui::size_factor(
-                h,
+                area[3],
                 dpi,
                 self.settings.ui_scale,
                 self.settings.ui_scale_window,
             );
-        self.shell.begin(w, h, scale, dt);
+        self.shell.begin_on(area, w as f32, scale, dt);
         self.shell.opaque = false;
         if let Some(decision) = draw(&mut self.shell.ui, &prompt, &mut self.shell.process_dialog) {
             self.shell

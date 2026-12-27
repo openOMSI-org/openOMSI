@@ -714,6 +714,29 @@ fn pause_settings_scale_keeps_stationary_pointer_in_physical_pixels() {
     assert_eq!(sh.ui.input.mouse, Vec2::new(200.0, 100.0));
 }
 
+/// The left one of two monitors beside the main one: the screens lie on the main one, for the
+/// eye and for the mouse.
+#[test]
+fn screens_lie_on_the_main_one_of_several_monitors() {
+    let mut sh = Shell::new();
+    sh.pointer(2020.0, 100.0);
+    let main = [1920.0, 0.0, 1920.0, 1080.0];
+    sh.begin_on(main, 3840.0, 2.0, 0.016);
+    assert_eq!(sh.ui.size, Vec2::new(960.0, 540.0));
+    assert_eq!(sh.ui.input.mouse, Vec2::new(50.0, 50.0));
+    sh.pointer(1920.0, 0.0);
+    assert_eq!(sh.ui.input.mouse, Vec2::ZERO);
+    sh.ui
+        .p()
+        .rect(Rect::new(0.0, 0.0, 960.0, 540.0), omsi_ui::Color::BLACK);
+    sh.finish();
+    let layer = &sh.drawn.as_ref().unwrap().layers[0];
+    assert_eq!(layer.clip, [1920.0, 0.0, 3840.0, 1080.0]);
+    // (a pixel p of the layout is drawn at (p - x) / width of the window)
+    let at = |p: f32| (p - layer.viewport[0]) / layer.viewport[2] * 3840.0;
+    assert_eq!((at(0.0), at(960.0)), (1920.0, 3840.0));
+}
+
 #[test]
 fn pause_date_field_opens_calendar_without_changing_clock() {
     let mut sh = Shell::new();

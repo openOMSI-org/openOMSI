@@ -11,7 +11,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Two screens with a projection of their own** (#2046): the triple screen mode now also works with two equal
   monitors, the main one and one on its left or right, for a side window and its mirror beside the
   windscreen. *Settings → Camera → Two or three screens → Screens in the row*; angles, frames and distances
-  are set as for three.
+  are set as for three. The pause menu, the trip report and the questions of plugins now lie on the main
+  screen with three screens too.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.

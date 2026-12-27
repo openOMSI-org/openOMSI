@@ -779,6 +779,16 @@ const HUD_ASPECT: f32 = 16.0 / 9.0;
 
 #[rustfmt::skip]
 impl Settings {
+    /// Where the pause menu and the other full pages lie: the main one of several monitors
+    /// with the interface on it, otherwise the whole window (also with `hud_safe_area`).
+    pub fn shell_area(&self, size: (u32, u32)) -> [f32; 4] {
+        if self.triple.enabled {
+            self.hud_viewport(size)
+        } else {
+            [0.0, 0.0, size.0 as f32, size.1 as f32]
+        }
+    }
+
     /// HUD coordinates occupy the centre panel with a triple screen, or the whole window
     /// unless `hud_safe_area` asks for a centred 16:9 area on a desktop window. World picking
     /// always keeps the full window's physical coordinates.

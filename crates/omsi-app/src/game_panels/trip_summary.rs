@@ -52,11 +52,12 @@ impl App {
             .gfx
             .surface
             .as_ref()
-            .map(|s| (s.config.width as f32, s.config.height as f32))
+            .map(|s| (s.config.width, s.config.height))
         else {
             return false;
         };
-        let scale = self.shell_scale(w, h);
+        let area = self.settings.shell_area((w, h));
+        let scale = self.shell_scale(area[2], area[3]);
         crate::themes::sync(&self.settings.ui_theme_pack, self.settings.is_light_theme());
         let Some(report) = self.menus.game_panels.trip.as_mut() else {
             return false;
@@ -71,7 +72,7 @@ impl App {
                 window.set_cursor_visible(true);
             }
         }
-        self.shell.begin(w, h, scale, dt);
+        self.shell.begin_on(area, w as f32, scale, dt);
         self.shell.opaque = false;
         let k = 1.0 / self.shell.scale;
         let (l, t, r, b) = crate::platform::safe_insets();
