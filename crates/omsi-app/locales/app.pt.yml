@@ -5168,6 +5168,8 @@
 "Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice.": "Guarda com um nome os carros, as garagens e as regras de linha mostrados aqui, para voltar a eles com uma só escolha."
 "Replace the unsaved changes?": "Substituir as alterações não salvas?"
 "The profile takes the place of the changes you have not saved.": "O perfil toma o lugar das alterações que você não salvou."
+"Its own buses": "Seus próprios ônibus"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Os turnos desta linha pegam estes ônibus nesta ordem, com seu número de frota, placa e pintura. Os demais turnos recebem outros ônibus dos mesmos tipos. Números e pinturas são definidos nos ônibus da garagem. Em cada dia fazem os primeiros turnos desse dia."
 "The change can run out": "O troco pode acabar"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "O motorista começa com um caixa de moedas e notas pequenas: os pagamentos entram, o troco sai. Reabasteça no menu do jogo, em Veículo, parado"
 "Refill the till": "Reabastecer o caixa"

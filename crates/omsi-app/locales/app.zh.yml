@@ -5188,6 +5188,8 @@
 "Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice.": "以一个名称保存此处显示的车辆、车场和线路规则，之后选一下即可恢复。"
 "Replace the unsaved changes?": "要替换未保存的更改吗？"
 "The profile takes the place of the changes you have not saved.": "配置将取代您尚未保存的更改。"
+"Its own buses": "专属车辆"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "本线路的班次按此顺序使用这些车辆，保留其车队编号、车牌和涂装。其余班次使用同车型的其他车辆。编号和涂装在车场车辆中设置。每天都由这些车跑当天最前面的班次。"
 "The change can run out": "零钱可能用完"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "司机开始时有一个装有硬币和小额纸币的钱箱：收到的钱放进去，找零从中取出。停车时可在游戏菜单的车辆页面补充"
 "Refill the till": "补充钱箱"

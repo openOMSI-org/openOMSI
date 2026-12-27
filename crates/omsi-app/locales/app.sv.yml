@@ -4606,6 +4606,8 @@
 "Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice.": "Behåller bilarna, depåerna och linjereglerna som visas här under ett namn, för att återgå till dem med ett enda val."
 "Replace the unsaved changes?": "Ersätta de osparade ändringarna?"
 "The profile takes the place of the changes you have not saved.": "Profilen tar platsen för de ändringar du inte har sparat."
+"Its own buses": "Egna bussar"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Linjens omlopp tar de här bussarna i den här ordningen, med deras vagnsnummer, skylt och lackering. Övriga omlopp får andra bussar av samma typer. Nummer och lackeringar ställs in bland depåns bussar. Varje dag kör de dagens första omlopp."
 "The change can run out": "Växeln kan ta slut"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Föraren börjar med en kassa av mynt och små sedlar: betalningar går in, växeln går ut. Fyll på den i spelmenyn under Fordon när bussen står still"
 "Refill the till": "Fyll på kassan"

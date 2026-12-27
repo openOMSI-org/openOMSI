@@ -5157,6 +5157,8 @@
 "Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice.": "Garde sous un nom les voitures, les dépôts et les règles de ligne affichés ici, pour y revenir en un seul choix."
 "Replace the unsaved changes?": "Remplacer les modifications non enregistrées ?"
 "The profile takes the place of the changes you have not saved.": "Le profil prend la place des modifications que vous n'avez pas enregistrées."
+"Its own buses": "Ses propres bus"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Les services de cette ligne prennent ces bus dans cet ordre, avec leur numéro de parc, leur plaque et leur livrée. Les autres services reçoivent d'autres bus des mêmes types. Les numéros et les livrées se règlent dans les bus du dépôt. Chaque jour, ils prennent les premiers services de ce jour."
 "The change can run out": "La monnaie peut manquer"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Le conducteur commence avec une caisse de pièces et de petits billets : les paiements y entrent, la monnaie en sort. À remplir dans le menu du jeu, page Véhicule, à l'arrêt"
 "Refill the till": "Remplir la caisse"

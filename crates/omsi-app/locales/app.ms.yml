@@ -3721,6 +3721,8 @@
 "Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice.": "Menyimpan kereta, depot dan peraturan laluan yang ditunjukkan di sini dengan satu nama, untuk kembali kepadanya dengan satu pilihan."
 "Replace the unsaved changes?": "Gantikan perubahan yang belum disimpan?"
 "The profile takes the place of the changes you have not saved.": "Profil menggantikan perubahan yang belum anda simpan."
+"Its own buses": "Bas sendiri"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Giliran laluan ini mengambil bas-bas ini mengikut susunan ini, dengan nombor armada, plat dan catnya. Giliran selebihnya mendapat bas lain daripada jenis yang sama. Nombor dan cat ditetapkan pada bas depoh. Setiap hari bas-bas ini mengambil giliran pertama hari itu."
 "The change can run out": "Wang baki boleh habis"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Pemandu bermula dengan peti syiling dan wang kertas kecil: bayaran masuk, baki keluar. Isi semula dalam menu permainan di bawah Kenderaan ketika berhenti"
 "Refill the till": "Isi semula peti wang"

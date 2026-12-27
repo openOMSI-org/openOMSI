@@ -4010,6 +4010,8 @@
 "Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice.": "Захоўвае паказаныя тут машыны, дэпо і правілы ліній пад назвай, каб вярнуцца да іх адным выбарам."
 "Replace the unsaved changes?": "Замяніць незахаваныя змены?"
 "The profile takes the place of the changes you have not saved.": "Профіль зойме месца незахаваных змен."
+"Its own buses": "Свае аўтобусы"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Выезды гэтай лініі бяруць гэтыя аўтобусы ў гэтым парадку, з іх бартавым нумарам, нумарным знакам і афарбоўкай. Астатнія выезды атрымліваюць іншыя аўтобусы тых жа тыпаў. Нумары і афарбоўкі задаюцца ў аўтобусах парка. Кожны дзень яны ідуць на першыя выезды гэтага дня."
 "The change can run out": "Рэшта можа скончыцца"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Кіроўца пачынае з касай манет і дробных банкнот: аплата ідзе ў касу, рэшта выдаецца з яе. Папоўніць можна ў меню гульні ў раздзеле транспарту, стоячы"
 "Refill the till": "Папоўніць касу"

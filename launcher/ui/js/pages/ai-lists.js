@@ -315,8 +315,30 @@ function setRule(line, patch) {
   if (patch === null) {
     if (i >= 0) rules.splice(i, 1);
   } else if (i >= 0) rules[i] = { ...rules[i], ...patch };
-  else rules.push({ line: line.name, mode: 'only', factor: 1, types: [], ...patch });
+  else rules.push({ line: line.name, mode: 'only', factor: 1, types: [], numbers: [], ...patch });
   change({ rules });
+}
+
+/** The line's own buses (#5013), by their fleet numbers: every one a bus of its depots. */
+function OwnBuses({ line, rule }) {
+  const numbers = rule.numbers || [];
+  const buses = ai()
+    .groups.filter((g) => g.depot && line.groups.some((n) => same(n, g.name)))
+    .flatMap((g) => g.typgroups.flatMap((tg) => tg.entries.map((e) => ({ file: tg.file, number: String(e.number).trim(), paint: e.paint }))))
+    .filter((b) => b.number);
+  const text = (b) => [nameOf(b.file), b.paint].filter(Boolean).join(', ');
+  const free = buses.filter((b) => !numbers.some((n) => same(n, b.number)));
+  return html`<div class="ail-rows">
+    <p class="muted">${t('The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.')}</p>
+    ${numbers.map((n, i) => {
+      const b = buses.find((x) => same(x.number, n));
+      return html`<div class=${'ail-row' + (b && focused(b.file) ? ' on' : '')} key=${n} onClick=${() => b && focusOn(b.file, b.paint)}>
+        <span class="grow"><b>${n}</b><small>${b ? text(b) : ''}</small></span>
+        <${Button} kind="ghost" small icon="trash" title="Remove" onClick=${() => setRule(line, { numbers: numbers.filter((_, j) => j !== i) })} />
+      </div>`;
+    })}
+    <${Select} value=${null} placeholder="Add bus" raw options=${free.map((b) => [b.number, `${b.number}: ${text(b)}`])} disabled=${!free.length} onChange=${(n) => setRule(line, { numbers: [...numbers, n] })} />
+  </div>`;
 }
 
 function LinesTab() {
@@ -342,9 +364,10 @@ function LinesTab() {
           <div class="card-body ail-stack">
             ${sel.map_rule && !rule && html`<${Notice}>${t('The map has rules of its own for this line (a bus type or a fleet number for some of its tours). Choosing one here goes before them.')}</${Notice}>`}
             <${Segmented} value=${rule ? rule.mode : 'map'} onChange=${(m) => (m === 'map' ? setRule(sel, null) : setRule(sel, { mode: m }))}
-              options=${[['map', 'As the map has it'], ['only', 'Only these types'], ['prefer', 'Mostly these types']]} />
+              options=${[['map', 'As the map has it'], ['only', 'Only these types'], ['prefer', 'Mostly these types'], ['own', 'Its own buses']]} />
             ${rule && rule.mode === 'prefer' && html`<${Slider} label="Tours that get one of these types" value=${Math.round(rule.factor * 100)} min=${10} max=${100} step=${5} format=${(v) => v + '%'} onChange=${(v) => setRule(sel, { factor: v / 100 })} />`}
-            ${rule && html`<div class="ail-rows">
+            ${rule?.mode === 'own' && html`<${OwnBuses} line=${sel} rule=${rule} />`}
+            ${rule && rule.mode !== 'own' && html`<div class="ail-rows">
               ${rule.types.map((f, i) => html`<div class=${'ail-row' + (focused(f) ? ' on' : '')} key=${i} onClick=${() => focusOn(f)}>
                 <span class="grow"><b>${nameOf(f)}</b><small>${folderOf(f)}</small></span>
                 <${Button} kind="ghost" small icon="trash" title="Remove" onClick=${() => setRule(sel, { types: rule.types.filter((_, j) => j !== i) })} />
@@ -356,7 +379,7 @@ function LinesTab() {
           </div>`
         : html`<${Empty} icon="route" title="No lines use a depot here" />`}
     </div>
-    <${Stage} file=${a.focus?.file || rule?.types[0]} />
+    <${Stage} file=${a.focus?.file || rule?.types[0]} paint=${a.focus?.paint || ''} />
   </div>`;
 }
 

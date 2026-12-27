@@ -4011,6 +4011,8 @@
 "Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice.": "यहाँ दिखाई गई कारों, डिपो और लाइन नियमों को एक नाम से रखता है, ताकि एक चुनाव से उन पर लौटा जा सके।"
 "Replace the unsaved changes?": "बिना सहेजे बदलाव बदलें?"
 "The profile takes the place of the changes you have not saved.": "प्रोफ़ाइल उन बदलावों की जगह लेगी जिन्हें आपने सहेजा नहीं है।"
+"Its own buses": "अपनी बसें"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "इस लाइन के टूर इन बसों को इसी क्रम में लेते हैं, उनके बेड़ा नंबर, प्लेट और रंग के साथ। बाकी टूर को उन्हीं प्रकारों की दूसरी बसें मिलती हैं। नंबर और रंग डिपो की बसों में तय होते हैं। हर दिन वे उस दिन के पहले टूर पर जाती हैं।"
 "The change can run out": "छुट्टे ख़त्म हो सकते हैं"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "चालक सिक्कों और छोटे नोटों वाले गल्ले से शुरू करता है: भुगतान अंदर जाता है, छुट्टे बाहर आते हैं। रुककर खेल मेनू में वाहन पृष्ठ पर इसे भरें"
 "Refill the till": "गल्ला भरें"

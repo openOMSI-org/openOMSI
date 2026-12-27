@@ -5157,6 +5157,8 @@
 "Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice.": "Чува овде приказане аутомобиле, депое и правила линија под именом, да им се вратите једним избором."
 "Replace the unsaved changes?": "Заменити несачуване измене?"
 "The profile takes the place of the changes you have not saved.": "Профил заузима место измена које нисте сачували."
+"Its own buses": "Сопствени аутобуси"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Поласци ове линије узимају ове аутобусе овим редом, са њиховим гаражним бројем, таблицом и бојама. Остали добијају друге аутобусе истих типова. Бројеви и боје подешавају се код аутобуса гараже. Сваког дана иду на прве поласке тог дана."
 "The change can run out": "Кусур може да нестане"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Возач почиње са касом кованица и ситних новчаница: уплате улазе, кусур излази. Допуни је у менију игре, на страници возила, док стојиш"
 "Refill the till": "Допуни касу"

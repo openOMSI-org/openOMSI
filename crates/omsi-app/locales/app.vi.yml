@@ -3721,6 +3721,8 @@
 "Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice.": "Giữ các xe, bãi xe và quy tắc tuyến đang hiển thị dưới một tên, để quay lại chỉ với một lần chọn."
 "Replace the unsaved changes?": "Thay các thay đổi chưa lưu?"
 "The profile takes the place of the changes you have not saved.": "Hồ sơ sẽ thay cho những thay đổi bạn chưa lưu."
+"Its own buses": "Xe riêng của tuyến"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.": "Các ca của tuyến này lấy những xe này theo thứ tự, với số xe, biển số và màu sơn của chúng. Các ca còn lại nhận xe khác cùng loại. Số xe và màu sơn được đặt ở phần xe của bến. Mỗi ngày các xe này chạy những ca đầu tiên của ngày đó."
 "The change can run out": "Tiền thối có thể hết"
 "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still": "Tài xế bắt đầu với ngăn tiền xu và tiền giấy nhỏ: tiền vé đi vào, tiền thối đi ra. Nạp lại trong menu trò chơi ở mục Xe khi xe đứng yên"
 "Refill the till": "Nạp lại ngăn tiền"
