@@ -494,6 +494,8 @@ pub struct Navigator {
     pub classic_2d: bool,
     /// What the bus's badge says, drawn in place of its arrow (the `nav_badge` setting, #5110).
     pub badge: Option<String>,
+    /// Where that badge stands on the city map: no entry point's name goes there.
+    own_tag: Option<Rect>,
     /// The navigator is a widget: dragged anywhere and resized by its corner (`nav_widget`).
     pub widget: bool,
     /// The thin glass look (`hud_style`): texts on the map instead of cards, the grip only
@@ -713,6 +715,7 @@ impl Navigator {
             show_3d: true,
             classic_2d: false,
             badge: None,
+            own_tag: None,
             widget: true,
             glass: false,
             hovered: false,

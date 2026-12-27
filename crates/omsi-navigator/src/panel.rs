@@ -428,6 +428,8 @@ impl Navigator {
                 &pal,
             );
         }
+        let turn = (angle_diff(view.heading, f.heading) as f32).to_radians();
+        self.own_badge(&mut p, view.on_screen(f.bus), turn, s);
         // the package's places: its icons on the map, the municipality and the street under it
         let icon_verts = self.minimap_icons(
             view.layer.view_proj,
@@ -1063,7 +1065,7 @@ impl Navigator {
         }
         if let Some(bp) = view.on_screen(f.bus) {
             let a = (angle_diff(view.heading, f.heading) as f32).to_radians();
-            self.own_mark(ui, bp, a, s, style::LIGHT.route);
+            self.own_arrow(ui, bp, a, s, style::LIGHT.route);
         }
     }
 

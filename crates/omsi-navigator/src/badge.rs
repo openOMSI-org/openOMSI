@@ -97,17 +97,17 @@ impl Navigator {
         Some(badge.rect(&self.fonts, at))
     }
 
-    /// The bus itself: its badge, else the arrow.
-    pub(super) fn own_mark(
-        &mut self,
-        ui: &mut Painter,
-        at: Vec2,
-        angle: f32,
-        s: f32,
-        arrow: Color,
-    ) {
-        let Some(text) = self.badge.as_deref() else {
-            puck(ui, at, angle, 10.0 * s, arrow);
+    /// The bus as an arrow, where it has no badge.
+    pub(super) fn own_arrow(&self, ui: &mut Painter, at: Vec2, angle: f32, s: f32, c: Color) {
+        if self.badge.is_none() {
+            puck(ui, at, angle, 10.0 * s, c);
+        }
+    }
+
+    /// The bus as a badge, if it has one: after the map's entry points and the chosen
+    /// destinations, which would cover its text.
+    pub(super) fn own_badge(&mut self, ui: &mut Painter, at: Option<Vec2>, angle: f32, s: f32) {
+        let (Some(at), Some(text)) = (at, self.badge.as_deref()) else {
             return;
         };
         let badge = Badge {

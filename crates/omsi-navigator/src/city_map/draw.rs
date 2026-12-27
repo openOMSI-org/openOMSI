@@ -163,6 +163,8 @@ impl Navigator {
             true,
             &pal,
         );
+        let turn = ((f.heading as f64).to_radians() - view.phi) as f32;
+        self.own_badge(&mut p, view.on_screen(f.bus), turn, s);
         let icon_verts = self.city_icons(&on_screen, win, s);
         // --- the cards: the trip top left, the buttons top right, the scale bottom left
         let pad = 14.0 * s;
@@ -433,7 +435,8 @@ impl Navigator {
             );
         }
         // (the bus's own tag keeps its place: it is drawn last, over whatever is there)
-        taken.extend(view.on_screen(f.bus).and_then(|p| self.own_place(p, s)));
+        self.own_tag = view.on_screen(f.bus).and_then(|p| self.own_place(p, s));
+        taken.extend(self.own_tag);
         for pl in &f.players {
             let Some(p) = view.on_screen(pl.position).filter(|p| win.contains(*p)) else {
                 continue;
@@ -465,7 +468,7 @@ impl Navigator {
         }
         if let Some(bp) = view.on_screen(f.bus) {
             let a = ((f.heading as f64).to_radians() - phi) as f32;
-            self.own_mark(ui, bp, a, s, pal.route);
+            self.own_arrow(ui, bp, a, s, pal.route);
         }
     }
 
