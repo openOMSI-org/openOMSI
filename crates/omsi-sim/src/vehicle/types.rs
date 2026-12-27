@@ -775,8 +775,8 @@ impl VehicleType {
                 }
             }
         }
-        def.body_reach =
-            (def.bounding_box).and_then(|bb| super::crash_box::body_reach(&meshes, bb));
+        def.body_reach = (def.bounding_box)
+            .and_then(|bb| super::crash_box::body_reach(meshes.iter().map(|m| &m.data), bb));
         if !keep_meshes {
             // a `[smoothskin]` mesh (the bellows of an articulated bus, `[setbone]`-bound to
             // the joint's dummies) keeps its vertices and its bones even for an AI copy: it
