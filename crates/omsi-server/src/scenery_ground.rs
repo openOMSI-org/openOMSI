@@ -268,8 +268,14 @@ fn cut_holes(
         }
         let rims: Vec<_> = omsi_geometry::hole_mesh_rims(hole, &pose.rot, pose.pos)
             .iter()
+            .map(|rim| omsi_geometry::inset_rim(rim))
+            .collect();
+        if !rims.is_empty() && omsi_geometry::rims_above_ground(&rims, ground_at) {
+            continue;
+        }
+        let rims: Vec<_> = rims
+            .into_iter()
             .map(|rim| {
-                let rim = omsi_geometry::inset_rim(rim);
                 let ring: Vec<DVec2> = rim.iter().map(|p| p.truncate()).collect();
                 (rim, ring)
             })

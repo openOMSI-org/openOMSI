@@ -74,6 +74,20 @@ impl App {
         self.gfx.sim_view.traffic.waved = Some((p.vehicle.position, ahead.truncate()));
     }
 
+    /// The game menu's "Refill the till", standing still (#3464).
+    pub(crate) fn refill_till(&mut self) {
+        let speed = self.player.as_ref().map(|p| p.vehicle.physics.speed.abs());
+        let money = (self.session.humans.as_mut()).and_then(|h| h.sim.money.as_mut());
+        let told = match (money, speed) {
+            (Some(m), Some(speed)) if speed < 0.3 => {
+                m.fill_till();
+                "The till is full again"
+            }
+            _ => "Stop the bus to refill the till",
+        };
+        self.service_msg = Some((omsi_ui::tr(told).into_owned(), 4.0));
+    }
+
     /// One of the depot services of the game menu: "refuel", "wash" or "repair", asked for
     /// by `by` (the `service` event's). The host's are done where the bus stands, and their
     /// repair fills the tank too.
