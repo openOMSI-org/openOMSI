@@ -6,6 +6,7 @@ use glam::{DVec3, Mat4, Vec3};
 use omsi_plugin::{BusBody, BusHit, BusRay};
 use omsi_sim::collision::{Obb, strip};
 use omsi_sim::people::Place;
+use omsi_sim::vehicle::MeshProps;
 use omsi_sim::{VehicleInstance, VehicleType};
 use std::collections::HashMap;
 
@@ -47,11 +48,11 @@ pub(crate) fn body(app: &App, section: usize) -> Option<BusBody> {
 pub(crate) fn raycast(app: &mut App, ray: BusRay) -> Option<BusHit> {
     let p = app.player.as_ref()?;
     let v = &p.vehicle;
-    let (ty, moved): (&VehicleType, &[Mat4]) = match ray.section {
-        0 => (&v.ty, &v.mesh_transforms),
+    let (ty, moved, shown): (&VehicleType, &[Mat4], &[MeshProps]) = match ray.section {
+        0 => (&v.ty, &v.mesh_transforms, &v.mesh_props),
         n => {
             let t = v.trailers.get(n - 1)?;
-            (&t.ty, &t.mesh_transforms)
+            (&t.ty, &t.mesh_transforms, &t.mesh_props)
         }
     };
     let spheres = &mut app.gfx.plugin_drawn.rays;
@@ -68,7 +69,11 @@ pub(crate) fn raycast(app: &mut App, ray: BusRay) -> Option<BusHit> {
     let mut best: Option<BusHit> = None;
     for (i, m) in ty.meshes.iter().enumerate() {
         let glass = || (ty.model.meshes[m.def_index].materials.iter()).any(|m| m.alpha == 2);
-        if (ray.inside && ray.section == 0 && !drawn_inside(v, i)) || (!ray.glass && glass()) {
+        let hidden = shown.get(i).is_some_and(|p| !p.visible);
+        if hidden
+            || (ray.inside && ray.section == 0 && !drawn_inside(v, i))
+            || (!ray.glass && glass())
+        {
             continue;
         }
         let back = moved.get(i).copied().unwrap_or(Mat4::IDENTITY).inverse();

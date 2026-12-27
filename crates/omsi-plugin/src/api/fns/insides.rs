@@ -347,7 +347,7 @@ pub(crate) static FNS: &[ApiFn] = &[
             o("options", "table")
         ],
         "distance, mesh index, nx, ny, nz or nothing",
-        "What a ray from `from` `{x, y, z}` along `dir` `{x, y, z}` first meets of the player's bus itself, both in its model's frame (x right, y forward, z up), within `max` metres (default 20): how far, which mesh (as `bus.meshes` numbers them) and the way the surface there faces. `options`: `section` (1, 2, ...: a section coupled behind, in its own frame), `inside` true for what is drawn from inside the bus only, `glass` true to stop at the windows too.",
+        "What a ray from `from` `{x, y, z}` along `dir` `{x, y, z}` first meets of the player's bus itself, both in its model's frame (x right, y forward, z up), within `max` metres (default 20): how far, which mesh (as `bus.meshes` numbers them) and the way the surface there faces. `options`: `section` (1, 2, ...: a section coupled behind, in its own frame), `inside` true for what is drawn from inside the bus only, `glass` true to stop at the windows too. Meshes hidden at the moment are passed through. The shape is the model's own: dents and `bus.mesh_set` do not change it.",
         NEW,
         None,
         true,
