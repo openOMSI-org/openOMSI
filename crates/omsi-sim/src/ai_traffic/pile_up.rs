@@ -171,7 +171,6 @@ impl TrafficSim {
             t.point.x,
             t.point.y
         );
-        self.book_crash(i, j);
         for (k, push, striker) in [(i, t.normal, mass[1]), (j, -t.normal, mass[0])] {
             let car = &mut self.cars[k];
             if car.body.kind == MotionKind::Road && !car.vehicle.ty.def.fixed {
@@ -188,20 +187,36 @@ impl TrafficSim {
             car.vehicle
                 .dented_by(t.point, push.extend(0.0), speed, energy);
         }
+        self.book_crash(i, j);
     }
 
-    /// Whose accident it is: a car the player's crash threw into another makes that one the
-    /// player's too, without a second accident being counted.
+    /// Whose accident it is, for the cars knocked loose: a car the player's crash threw into
+    /// another makes that one the player's too, without a second accident being counted, and
+    /// one run into a wreck the police see to is theirs as well.
     pub(super) fn book_crash(&mut self, i: usize, j: usize) {
-        let ids = [i, j].map(|k| self.cars[k].id);
-        let known = ids.map(|id| self.accident.by_car.get(&id).copied());
-        if let Some(by) = known[0].or(known[1]) {
-            for (id, k) in ids.into_iter().zip(known) {
-                if k.is_none() {
-                    self.accident.by_car.insert(id, by);
-                }
+        let loose = [i, j].map(|k| &self.cars[k]).into_iter();
+        let (police, ids): (Vec<u64>, Vec<u64>) = (loose.filter(|c| c.body.is_loose()))
+            .map(|c| c.id)
+            .partition(|&id| self.police.on_call(id));
+        // (it is on its way to an accident and drives on by itself)
+        self.open_scene(&police);
+        if self.police.sees_to(&ids, &self.accident.by_car) {
+            self.accident.leave_scenes(&ids);
+            return;
+        }
+        let by_car = &mut self.accident.by_car;
+        if let Some(by) = ids.iter().find_map(|id| by_car.get(id).copied()) {
+            for &id in &ids {
+                by_car.entry(id).or_insert(by);
             }
             self.accident.leave_scenes(&ids);
+            return;
+        }
+        self.open_scene(&ids);
+    }
+
+    fn open_scene(&mut self, ids: &[u64]) {
+        if ids.is_empty() {
             return;
         }
         let scenes = &mut self.accident.scenes;

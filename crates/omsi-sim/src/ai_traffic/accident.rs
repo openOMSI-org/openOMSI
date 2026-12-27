@@ -354,10 +354,12 @@ impl TrafficSim {
     pub fn is_abandoned(&self, i: usize) -> bool {
         let c = &self.cars[i];
         let far = |p: DVec3| (p - c.vehicle.position).length() > LEFT_BEHIND;
-        c.body.is_loose()
-            && !self.police.attends(c.id)
-            && (!self.accident.by_car.contains_key(&c.id)
-                || (self.player.iter().chain(&self.others_now)).all(|p| far(p.0)))
+        // (a timetable bus in a crash among the traffic waits for its end: it has a trip to go on)
+        let left = match self.accident.by_car.contains_key(&c.id) {
+            true => (self.player.iter().chain(&self.others_now)).all(|p| far(p.0)),
+            false => !c.is_bus(),
+        };
+        c.body.is_loose() && !self.police.attends(c.id) && left
     }
 
     /// A loose car whose tile went, or left behind: whoever knocked it loose left the scene.
@@ -369,7 +371,12 @@ impl TrafficSim {
             Some(LOCAL) => self.accident.fled += 1,
             Some(player) => self.accident.clients.entry(player).or_default().fled += 1,
         }
-        self.take_off(i, control::Removal::Unloaded)
+        let car = self.take_off(i, control::Removal::Unloaded);
+        if car.is_bus() {
+            // (the timetable sends it again for the rest of its trip)
+            self.removed_scheduled.push(id);
+        }
+        car
     }
 
     /// The LAN session began or ended: what was owed to the other side goes with it.

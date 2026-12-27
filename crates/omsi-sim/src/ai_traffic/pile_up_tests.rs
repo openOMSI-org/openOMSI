@@ -101,10 +101,10 @@ fn a_pile_up_that_goes_on_is_cleared_all_the_same() {
     let mut held = 0.0;
     for k in 0..3000 {
         if k % 250 == 0 {
-            t.book_crash(0, 1);
             for c in &mut t.cars {
                 c.body.set_loose(true);
             }
+            t.book_crash(0, 1);
         }
         t.advance(0.02, None);
         if !car(&t, a).body.is_loose() && !car(&t, b).body.is_loose() {
@@ -197,4 +197,48 @@ fn cars_closing_up_in_a_queue_do_not_crash() {
                 .is_none_or(|c| !c.body.is_loose())
         }));
     }
+}
+
+#[test]
+fn a_timetable_bus_is_not_lost_in_a_crash() {
+    let f = Fixture::new();
+    let mut t = blind_crossing(&f);
+    let bus = add_car(&mut t, &f, 0, 60.0, 1, Some(0.0));
+    add_car(&mut t, &f, 0, 64.0, 2, Some(0.0));
+    t.cars[0].bus = Some(Box::new(bus_service::BusService::new(Vec::new())));
+    for c in &mut t.cars {
+        c.body.set_loose(true);
+    }
+    t.book_crash(0, 1);
+    assert!(!t.is_abandoned(0) && t.is_abandoned(1), "it stays");
+    for _ in 0..50 * 25 {
+        t.cars_hit_cars(0.02);
+    }
+    assert!(!t.cars[0].body.is_loose() && !t.cars[0].gone, "goes on");
+    assert!(t.cars[1].gone);
+    // its ground is unloaded
+    t.leave_scene(0);
+    assert_eq!(t.removed_scheduled, [bus], "sent again");
+    t.leave_scene(0);
+    assert_eq!(t.removed_scheduled, [bus], "a car has no trip");
+}
+
+#[test]
+fn a_vehicle_that_is_not_knocked_loose_is_in_no_accident() {
+    let f = Fixture::new();
+    let mut t = blind_crossing(&f);
+    let wreck = add_car(&mut t, &f, 0, 60.0, 1, Some(0.0));
+    let tram = add_car(&mut t, &f, 0, 64.0, 2, Some(0.0));
+    let car = add_car(&mut t, &f, 0, 68.0, 3, Some(0.0));
+    t.cars[0].body.set_loose(true);
+    t.accident.by_car.insert(wreck, (accident::LOCAL, 1));
+    t.book_crash(0, 1);
+    assert!(!t.accident.by_car.contains_key(&tram));
+    t.cars[2].body.set_loose(true);
+    t.book_crash(1, 2);
+    assert!(!t.accident.by_car.contains_key(&car), "nobody's accident");
+    for _ in 0..50 * 45 {
+        t.cars_hit_cars(0.02);
+    }
+    assert!(t.cars[2].gone && !t.cars[1].gone && !t.cars[0].gone);
 }
