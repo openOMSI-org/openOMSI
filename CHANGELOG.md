@@ -662,6 +662,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Timetable buses show their destination again**: most of those put on the road after the map had
+  loaded drove with a blank sign since 0.3.65.
 - **Multiplayer: the people at the stop no longer wait for the open doors to move.** Your game asked
   the host for them only once the bus stood with a door open, and only every ten seconds when the
   host had not heard of the bus yet. They are asked for as it rolls in, and again after a second; on

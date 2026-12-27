@@ -111,6 +111,21 @@ fn put_out(events: &[TrafficEvent]) -> HashSet<u64> {
         .collect()
 }
 
+/// The cars whose renders are not made yet, or not made anew (`events` wait, see
+/// `TrafficView::hold`).
+fn waits_for_renders(events: &[TrafficEvent]) -> HashSet<u64> {
+    events
+        .iter()
+        .filter_map(|e| match e {
+            TrafficEvent::Spawned { id, .. }
+            | TrafficEvent::Detached { id }
+            | TrafficEvent::TrailerAdded { id, .. }
+            | TrafficEvent::TrailersReleased { id } => Some(*id),
+            _ => None,
+        })
+        .collect()
+}
+
 /// How far off (m) a bus driver sees the player's wave.
 const WAVE_SEEN: f64 = 60.0;
 
@@ -522,12 +537,17 @@ impl Traffic {
         self.sim.show_between();
         // where the cars and their meshes are drawn, as data (`FrameSnapshot`)
         self.sim.snapshot_into(&mut self.snapshot);
+        // (a car without its renders is not shown, so that its looks stay with it: the
+        // picture of its sign is drawn once, and was gone before there was a sign to put it on)
+        let waiting = waits_for_renders(&self.events);
         for c in &mut self.snapshot.cars {
-            c.shown &= !view.fresh.contains(&c.id);
+            c.shown &= !view.fresh.contains(&c.id)
+                && !waiting.contains(&c.id)
+                && view.cars.contains_key(&c.id);
         }
         self.sync_drivers(view, world, renderer, scene);
         self.sync_lamps(world, scenery, renderer, scene);
-        self.sync_cars(view, world, renderer, scene);
+        self.sync_cars(view, &waiting, world, renderer, scene);
         self.sim.show_actual();
     }
 
@@ -897,6 +917,7 @@ impl Traffic {
     fn sync_cars(
         &mut self,
         view: &mut TrafficView,
+        waiting: &HashSet<u64>,
         world: &World,
         renderer: &Renderer,
         scene: &mut Scene,
@@ -923,7 +944,8 @@ impl Traffic {
         self.sim
             .snapshot_looks(&mut self.snapshot, &mut self.looks, &limits);
         let snap = &self.snapshot;
-        for frame in &snap.cars {
+        // (a train about to be made anew stays for this picture as it was drawn)
+        for frame in snap.cars.iter().filter(|c| !waiting.contains(&c.id)) {
             let Some(r) = view.cars.get_mut(&frame.id) else {
                 continue;
             };
@@ -1214,6 +1236,10 @@ mod tests {
         };
         assert_eq!(put_out(&[out(3), out(5)]).len(), 2);
         assert!(put_out(&[TrafficEvent::Detached { id: 3 }, out(3)]).is_empty());
+        // both wait for their renders, a car that has gone does not
+        let events = [TrafficEvent::Released { id: 7 }, out(3), out(5)];
+        assert_eq!(waits_for_renders(&events), HashSet::from([3, 5]));
+        assert!(waits_for_renders(&[]).is_empty());
     }
 
     /// A far lamp gets its turn once in every `LAMP_TURNS` frames, and the lamps' turns are

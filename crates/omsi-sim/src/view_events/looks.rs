@@ -134,7 +134,9 @@ impl FrameSnapshot {
 impl crate::ai_traffic::TrafficSim {
     /// The looks of every car in view into `out` (whose cars, taken by `snapshot_into`, are
     /// these cars in this order), doing the simulation's side of drawing them as the view
-    /// sync did it: their pages and text textures run, the uploads taken.
+    /// sync did it: their pages and text textures run, the uploads taken. Nothing is taken of
+    /// a car that is not `shown`: a picture is handed out once, and what nobody puts on the
+    /// car is lost to it until its sign changes.
     pub fn snapshot_looks(
         &mut self,
         out: &mut FrameSnapshot,
@@ -151,7 +153,7 @@ impl crate::ai_traffic::TrafficSim {
         for (c, frame) in self.cars.iter_mut().zip(out.cars.iter_mut()) {
             debug_assert_eq!(c.id, frame.id);
             frame.looks = None;
-            if !c.vehicle.ai_visuals {
+            if !frame.shown {
                 continue;
             }
             let t = tracker.cars.entry(c.id).or_default();
@@ -301,3 +303,7 @@ impl crate::ai_traffic::TrafficSim {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "looks_tests.rs"]
+mod tests;
