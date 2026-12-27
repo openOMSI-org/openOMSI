@@ -8,6 +8,26 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A bus depot on the test track**: solar roofs over forty bays, a workshop with ten glass doors,
+  offices and a gate, full of parked buses in the openOMSI livery: 12 m, articulated and double-decker.
+  Two start points put you there, *Bus depot* and *Bus depot, long buses*.
+- **More road works on the test track**: a chicane between cones on the long straight, narrowed lanes
+  with two steel-plate bumps on the east road, and a street with one lane left and temporary lights.
+- **A mountain road on the test track**: east of the city a river now runs along a range of wooded
+  mountains. The road crosses it on a lift bridge that opens for a ferry, goes through a tunnel and
+  climbs five hairpin legs at 8.5 % to a lookout with a view of the whole city. Line 130 runs there.
+  At the top there are a mountain bar with a terrace, a fire, strings of lights and bays for buses.
+- **Eastgate bus station on the test track**: twelve slanting bays under a wooden roof with solar
+  panels, a hall and boards that show the time and the next departures.
+- **An airport on the test track**: planes land, taxi to the terminal and take off again, one about every
+  two and a half minutes. Line 140, the airport shuttle, runs there from the Training Centre, and there
+  is a start point *Airport*.
+- **A canal through the old town of the test track**: small bridges, flower boxes, boats and café
+  terraces, with two streets crossing it.
+- **Every line of the test track has its own destination** on the navigator, the signs and the sheet
+  of IBIS codes: Forest, Hilltop, Hairpin Road and so on, with three new stops. Before, all of them
+  ended at *Arrivals*.
+  On the display a plane tows the word *Airport* along, and *Belvedere* and *Eastgate* have pictures.
 - **Give a line its own buses** (Settings → AI Lists → Lines): choose *Its own buses* and pick buses
   of the depot by fleet number. The AI drivers of the line take them in that order, each with its own
   plate and paint.
@@ -642,6 +662,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Test track: a pole in the bus stop, a level crossing you can feel**: the street sign that stood in
+  the lay-by of the first stops, beside the training yard, is now on the grass before it, and the two
+  level crossings have raised slabs and rails, so the bus shakes when it drives over them.
+  The guard rails on the right of the road now turn their smooth side to it, not their posts.
 - **Fences, hedges and barriers in rows end where OMSI 2 ends them**: a last piece could stand past the
   end of the row, in front of a stop or out in the road, and a few whole rows that OMSI 2 does not show
   were there, such as the wooden barriers before the stop at Orsay station on Grand Paris-Moulon.

@@ -1,0 +1,54 @@
+[version]
+14
+
+[terrain]
+
+[variable_terrain]
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_221.sco
+10580
+30
+60
+0
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_222.sco
+10581
+30
+180
+0
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_238.sco
+10597
+150
+60
+0
+0
+0
+0
+0
+
+[object]
+0
+Sceneryobjects\openOMSI Test Track\woods_239.sco
+10598
+150
+180
+0
+0
+0
+0
+0
