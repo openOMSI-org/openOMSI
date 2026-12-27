@@ -81,6 +81,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   game lays over the bodywork of the texture the player has; name any texture of the model, not only its
   `[CTCTexture]` slots; and bring an HTML page for the bus's display. See
   [docs/MODDING.md](docs/MODDING.md#liveries).
+- **Some passengers ride back from the last stop**, as an option: a few of those who get in at the
+  last three stops before the end stay in the bus there and go back with you, if your next trip leaves
+  within 15 minutes. *Settings → Gameplay → Passengers → Some passengers ride back from the last stop*,
+  off by default. A bus that shows no destination still empties.
 - **Navigator: a street's name ends where the next street's sign stands**: the first name found was
   carried on through long bends over streets that have a sign of their own.
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
