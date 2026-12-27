@@ -301,17 +301,22 @@ pub const SOUND_EXTENSIONS: [&str; 9] = [
     "wav", "ogg", "flac", "mp3", "m4a", "aac", "aiff", "aif", "caf",
 ];
 
-/// Read and decode a clip (any thread).
-pub fn read_clip(path: &Path) -> Option<Arc<Clip>> {
-    let bytes = match omsi_cfg::vfs::read(path) {
-        Ok(b) => b,
-        // a sound a mod converted to another format and left the name in its sound.cfg
-        // (`horn.wav` shipped as `horn.ogg`): the same name in a format read here
-        Err(_) => SOUND_EXTENSIONS
+/// A sound file's bytes.
+pub(crate) fn read_sound(path: &Path) -> std::io::Result<Vec<u8>> {
+    // a sound a mod converted to another format and left the name in its sound.cfg
+    // (`horn.wav` shipped as `horn.ogg`): the same name in a format read here
+    omsi_cfg::vfs::read(path).or_else(|e| {
+        SOUND_EXTENSIONS
             .iter()
             .filter(|e| path.extension().is_none_or(|x| !x.eq_ignore_ascii_case(e)))
-            .find_map(|e| omsi_cfg::vfs::read(&path.with_extension(e)).ok())?,
-    };
+            .find_map(|e| omsi_cfg::vfs::read(&path.with_extension(e)).ok())
+            .ok_or(e)
+    })
+}
+
+/// Read and decode a clip (any thread).
+pub fn read_clip(path: &Path) -> Option<Arc<Clip>> {
+    let bytes = read_sound(path).ok()?;
     // (by content: a `.wav` that is an MP3 is common)
     let clip = match crate::wav::parse_any(&bytes) {
         Ok(w) => Some(Arc::new(Clip {

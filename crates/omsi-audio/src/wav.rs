@@ -154,35 +154,43 @@ pub fn parse_wav(bytes: &[u8]) -> Result<WavData> {
     }))
 }
 
-/// More than two channels mixed down to two (ITU: the centre and the surrounds at -3 dB, the
-/// LFE left out), in WAV's channel order FL FR FC LFE BL BR SL SR; mono and stereo as they are.
+/// One frame of any number of channels as two: more are mixed down (ITU: the centre and the
+/// surrounds at -3 dB, the LFE left out), in WAV's channel order FL FR FC LFE BL BR SL SR.
+pub(crate) fn stereo_frame(f: &[f32]) -> [f32; 2] {
+    const K: f32 = std::f32::consts::FRAC_1_SQRT_2;
+    let (mut l, mut r) = match *f {
+        [] => return [0.0; 2],
+        [one] => return [one; 2],
+        [l, r] => return [l, r],
+        // left: FL, FC, BL, SL; right: FR, FC, BR, SR (beyond 8 channels: the rest by parity)
+        [l, r, c, ..] => (l + K * c, r + K * c),
+    };
+    // (scaled by what one side sums up, so that nothing clips)
+    let mut side = 1.0 + K;
+    for (i, s) in f.iter().enumerate().skip(4) {
+        if i % 2 == 0 {
+            l += K * s;
+            side += K;
+        } else {
+            r += K * s;
+        }
+    }
+    [l / side, r / side]
+}
+
+/// More than two channels mixed down to two (see [`stereo_frame`]); mono and stereo as they are.
 pub fn to_stereo(w: WavData) -> WavData {
     let ch = w.channels as usize;
     if ch <= 2 {
         return w;
     }
-    const K: f32 = std::f32::consts::FRAC_1_SQRT_2;
     let mut out = Vec::with_capacity(w.samples.len() / ch * 2);
+    let mut frame = vec![0.0; ch];
     for f in w.samples.chunks_exact(ch) {
-        let s = |i: usize| f.get(i).map(|v| *v as f32).unwrap_or(0.0);
-        // left: FL, FC, BL, SL; right: FR, FC, BR, SR (beyond 8 channels: the rest by parity)
-        let (mut l, mut r) = (s(0), s(1));
-        if ch >= 3 {
-            l += K * s(2);
-            r += K * s(2);
+        for (to, from) in frame.iter_mut().zip(f) {
+            *to = *from as f32;
         }
-        for i in 4..ch {
-            if i % 2 == 0 {
-                l += K * s(i);
-            } else {
-                r += K * s(i);
-            }
-        }
-        // (scaled by what one side sums up, so that nothing clips)
-        let side = 1.0 + K + K * (4..ch).filter(|i| i % 2 == 0).count() as f32;
-        let norm = 1.0 / side;
-        out.push((l * norm).round().clamp(-32768.0, 32767.0) as i16);
-        out.push((r * norm).round().clamp(-32768.0, 32767.0) as i16);
+        out.extend(stereo_frame(&frame).map(|s| s.round().clamp(-32768.0, 32767.0) as i16));
     }
     WavData {
         sample_rate: w.sample_rate,

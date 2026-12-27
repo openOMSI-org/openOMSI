@@ -3,7 +3,7 @@
 //! at once. One thread reads for all of them.
 
 use crate::stream::StreamBuf;
-use crate::wav::Decoder;
+use crate::wav::{Decoder, stereo_frame};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -106,7 +106,7 @@ struct Reading {
 
 impl Reading {
     fn open(job: &Job) -> anyhow::Result<Reading> {
-        let bytes: Arc<[u8]> = omsi_cfg::vfs::read(&job.path)?.into();
+        let bytes: Arc<[u8]> = crate::mixer::read_sound(&job.path)?.into();
         let seconds = Decoder::new(bytes.clone())?.length()?;
         let mut r = Reading {
             decoder: Decoder::new(bytes)?,
@@ -123,9 +123,8 @@ impl Reading {
         while !self.ended && !self.buf.is_closed() && self.buf.waiting() < AHEAD {
             match self.decoder.next() {
                 Ok(Some((rate, channels, samples))) => {
-                    let right = usize::from(channels > 1);
                     let frames = samples.chunks_exact(channels.max(1));
-                    self.buf.push(rate, frames.map(|f| [f[0], f[right]]));
+                    self.buf.push(rate, frames.map(stereo_frame));
                 }
                 Ok(None) => self.ended = true,
                 Err(e) => {
@@ -183,15 +182,19 @@ mod tests {
 
     /// A rising ramp, mono, as a WAV file.
     fn ramp(name: &str, frames: usize) -> PathBuf {
-        let data: Vec<u8> = (0..frames)
-            .flat_map(|i| ((i / 4) as i16).to_le_bytes())
-            .collect();
+        wav(name, 1, (0..frames).map(|i| (i / 4) as i16))
+    }
+
+    fn wav(name: &str, channels: u16, samples: impl Iterator<Item = i16>) -> PathBuf {
+        let data: Vec<u8> = samples.flat_map(i16::to_le_bytes).collect();
         let mut b = b"RIFF".to_vec();
         b.extend((36 + data.len() as u32).to_le_bytes());
-        b.extend(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
+        b.extend(b"WAVEfmt \x10\0\0\0\x01\0");
+        b.extend(channels.to_le_bytes());
         b.extend(22_050u32.to_le_bytes());
-        b.extend(44_100u32.to_le_bytes());
-        b.extend(b"\x02\0\x10\0data");
+        b.extend((44_100 * channels as u32).to_le_bytes());
+        b.extend((2 * channels).to_le_bytes());
+        b.extend(b"\x10\0data");
         b.extend((data.len() as u32).to_le_bytes());
         b.extend(data);
         let path = std::env::temp_dir().join(format!("{name}-{}.wav", std::process::id()));
@@ -232,6 +235,23 @@ mod tests {
             assert_eq!(heard, frames - 1);
             let _ = std::fs::remove_file(path);
         }
+    }
+
+    #[test]
+    fn another_format_of_the_name_is_found_and_six_channels_are_mixed_as_in_a_clip() {
+        let frame = [1000, 2000, 3000, 9000, 4000, 5000];
+        let path = wav("recording-six", 6, frame.repeat(2000).into_iter());
+        let clip = crate::mixer::read_clip(&path.with_extension("ogg")).unwrap();
+        let r = Recording::open(&path.with_extension("ogg"));
+        within("opened", || r.seconds().is_some());
+        assert!(r.seconds() > Some(0.0));
+        let mut tap = r.buf.take_tap().unwrap();
+        tap.sync(&r.buf);
+        let (first, _) = tap.pair().unwrap();
+        for (heard, want) in first.iter().zip(&clip.samples) {
+            assert!((heard * 32768.0 - *want as f32).abs() < 1.0, "{first:?}");
+        }
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]
