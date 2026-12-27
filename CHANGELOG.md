@@ -666,6 +666,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the host for them only once the bus stood with a door open, and only every ten seconds when the
   host had not heard of the bus yet. They are asked for as it rolls in, and again after a second; on
   a dedicated server from 50 km/h on.
+- **A replacement for missing display fonts can be chosen in multiplayer too** (*Vehicle options →
+  Display and driver → Missing font replacement*). It changes your own game only: the other players'
+  games go on using their own fonts.
 - **People raise a hand to their bus, and react to a full one, with the Original animation too**, not
   only with the natural one.
 - **Multiplayer: the others see the character you chose**, at the wheel and on foot, with nothing in

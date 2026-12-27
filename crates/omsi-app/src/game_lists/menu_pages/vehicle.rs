@@ -296,9 +296,6 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
 }
 
 fn font_rows(app: &App) -> Vec<(String, String)> {
-    if app.net.lan.is_some() || crate::input_script::on_server(&app.args) {
-        return Vec::new();
-    }
     let mut rows = Vec::new();
     let value = app
         .player
