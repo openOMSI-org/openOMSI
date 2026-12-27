@@ -345,12 +345,21 @@ impl Renderer {
             ],
         });
         scene.sky_bind_group = Some(bg);
-        scene.sky_textures = Some(crate::scene::SkyTextures {
+        let ids = |s: crate::scene::SkyTextures| {
+            let more = [s.clouds, s.vanilla_clouds, s.sun];
+            s.gradients.into_iter().chain(more.into_iter().flatten())
+        };
+        let now = crate::scene::SkyTextures {
             gradients: textures,
             clouds,
             vanilla_clouds,
             sun,
-        });
+        };
+        if let Some(before) = scene.sky_textures.replace(now) {
+            for t in ids(before).filter(|t| !ids(now).any(|n| n == *t)) {
+                self.free_texture(scene, t);
+            }
+        }
     }
 
     /// The sky bind group made again with the textures it was last given, for a rebuilt

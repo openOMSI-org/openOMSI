@@ -239,23 +239,28 @@ mod tests {
         assert_eq!(id_of("Humans/openOMSI/.hum"), None);
     }
 
-    /// Every adult once; the launcher offers the same ones in the same order (its pictures
+    /// Every adult once; the launchers offer the same ones in the same order (their pictures
     /// are cut from one sheet by their places in it).
     #[test]
-    fn the_launcher_has_the_same_list() {
+    fn the_launchers_have_the_same_list() {
         let ours: Vec<String> = all().map(|c| c.0).collect();
         assert_eq!(ours.len(), 58);
         let once: std::collections::HashSet<&String> = ours.iter().collect();
         assert_eq!(once.len(), ours.len());
-        let js = std::fs::read_to_string(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../launcher/ui/js/characters.js"),
-        )
-        .unwrap();
-        let theirs: Vec<&str> = js
-            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
-            .filter(|w| w.matches('_').count() == 2 && w.as_bytes()[w.len() - 1].is_ascii_digit())
-            .collect();
-        assert_eq!(theirs, ours);
+        for list in [
+            "launcher/ui/js/characters.js",
+            "apple/Shared/Pages/CharacterPicker.swift",
+        ] {
+            let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+            let text = std::fs::read_to_string(root.join(list)).unwrap();
+            let theirs: Vec<&str> = text
+                .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                .filter(|w| {
+                    w.matches('_').count() == 2 && w.as_bytes()[w.len() - 1].is_ascii_digit()
+                })
+                .collect();
+            assert_eq!(theirs, ours, "{list}");
+        }
     }
 
     #[test]

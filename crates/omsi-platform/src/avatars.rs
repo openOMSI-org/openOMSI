@@ -194,8 +194,7 @@ static FETCHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::
 /// drawn from the next drive on.
 pub fn fetch_if_missing() {
     static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if cfg!(target_os = "android")
-        || !needs_fetch(find_dir().as_deref())
+    if !needs_fetch(find_dir().as_deref())
         || STARTED.swap(true, std::sync::atomic::Ordering::Relaxed)
     {
         return;

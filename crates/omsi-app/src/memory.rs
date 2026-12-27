@@ -1,12 +1,75 @@
 //! What the machine has and gives back: physical memory, the texture budget, and returning freed memory to the system.
 
 use super::*;
-pub(crate) use omsi_platform::memory::{available_memory, physical_memory, process_memory};
+pub(crate) use omsi_platform::memory::{available_memory, physical_memory};
 pub use omsi_platform::memory::{release_free_memory, short_of_memory};
 
 pub(crate) use omsi_scene::memory_recovery::{
     keep_texture_budget_while_loading, react_to_out_of_memory,
 };
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use mimalloc as _;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+unsafe extern "C" {
+    fn mi_collect(force: bool);
+    #[cfg(any(windows, target_os = "macos"))]
+    fn mi_process_info(
+        elapsed: *mut usize,
+        user: *mut usize,
+        system: *mut usize,
+        resident: *mut usize,
+        resident_peak: *mut usize,
+        asked: *mut usize,
+        asked_peak: *mut usize,
+        faults: *mut usize,
+    );
+}
+
+/// The memory left and the machine's, when little is left.
+pub(crate) fn nearly_full() -> Option<(u64, u64)> {
+    available_memory()
+        .zip(physical_memory())
+        .filter(|(f, t)| *f < (t / 20).max(512_000_000))
+}
+
+/// Bytes the game holds: what it asked of the system on Windows (what is in RAM falls when
+/// Windows moves it to the disk), its resident memory elsewhere.
+pub(crate) fn process_memory() -> Option<u64> {
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        let (mut unused, mut resident, mut asked) = (0usize, 0usize, 0usize);
+        let u = &raw mut unused;
+        // SAFETY: every pointer is to a usize that outlives the call
+        unsafe {
+            mi_process_info(u, u, u, &mut resident, u, &mut asked, u, u);
+        }
+        Some(if cfg!(windows) { asked } else { resident } as u64)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        omsi_platform::memory::process_memory()
+    }
+}
+
+/// For the memory watch only: the allocator keeps freed memory for each thread on its own, and
+/// each thread stops for about a millisecond to give it back.
+pub(crate) fn give_back_all_freed_memory() {
+    release_free_memory();
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        // SAFETY: only returns memory nobody holds
+        let collect = || unsafe { mi_collect(true) };
+        let t = std::time::Instant::now();
+        collect();
+        log::info!(
+            "memory: freed memory given back, {:.1?} on this thread",
+            t.elapsed()
+        );
+        rayon::spawn_broadcast(move |_| collect());
+        omsi_scene::threads::background_pool().spawn_broadcast(move |_| collect());
+    }
+}
 
 /// A phone's system is short of memory and ends apps next: the textures give way, the far
 /// ones first, and the heap's free pages go back.

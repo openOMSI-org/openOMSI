@@ -84,14 +84,12 @@ pub struct TrolleyView {
     chunk_count: usize,
     frogs: Vec<FrogDraw>,
     poles: Vec<PoleDraw>,
-    mat_pole: Option<MaterialId>,
-    mat_rope: Option<MaterialId>,
-    boom_meshes: Vec<MeshId>,
-    unit_rope: Option<MeshId>,
     arc_fx: ArcFx,
     /// What this view put in the scene itself (frogs, insulators, poles and ropes): taken out
     /// again by `release`. The wires lie in the scene once for all the buses of a map.
     owned: Vec<usize>,
+    meshes: Vec<MeshId>,
+    mats: Vec<MaterialId>,
     /// Sparks the view has taken from the bus's rig since it began (for logs and tests).
     pub sparks_seen: u32,
 }
@@ -129,6 +127,7 @@ impl TrolleyView {
             scene.trolley_wire_drawn.push(key);
         }
         let mut owned: Vec<usize> = Vec::new();
+        let mut meshes: Vec<MeshId> = Vec::new();
         for (_, spans) in cells.into_iter().filter(|_| !net.drawn_by_map && !drawn) {
             let centre = net.spans[spans[0]].pts[0];
             let mut m = new_mesh();
@@ -207,11 +206,13 @@ impl TrolleyView {
             );
             renderer.begin_object(scene);
             let bm = renderer.add_mesh(scene, &body);
+            meshes.push(bm);
             owned.push(renderer.add_instance(scene, bm, node.pos, Mat4::IDENTITY, vec![mat_body]));
             let mut tg = new_mesh();
             tube(&mut tg, &[Vec3::ZERO, Vec3::Y * 1.8], 0.022, 6);
             renderer.begin_object(scene);
             let tm = renderer.add_mesh(scene, &tg);
+            meshes.push(tm);
             let tongue = renderer.add_instance(
                 scene,
                 tm,
@@ -251,7 +252,12 @@ impl TrolleyView {
             }
             renderer.begin_object(scene);
             let im = renderer.add_mesh(scene, &m);
+            meshes.push(im);
             owned.push(renderer.add_instance(scene, im, node.pos, Mat4::IDENTITY, vec![mat_ins]));
+        }
+        let mut mats = vec![mat_body, mat_tongue, mat_ins];
+        if chunk_count == 0 {
+            mats.push(mat_wire);
         }
         log::info!(
             "trolley wires: {} spans in {} chunks, {} frogs",
@@ -264,12 +270,10 @@ impl TrolleyView {
             chunk_count,
             frogs,
             poles: Vec::new(),
-            mat_pole: None,
-            mat_rope: None,
-            boom_meshes: Vec::new(),
-            unit_rope: None,
             arc_fx: ArcFx::default(),
             owned,
+            meshes,
+            mats,
             sparks_seen: 0,
         }
     }
@@ -279,6 +283,12 @@ impl TrolleyView {
     pub fn release(&mut self, renderer: &Renderer, scene: &mut Scene) {
         for i in self.owned.drain(..) {
             renderer.remove_instance(scene, i);
+        }
+        for m in self.meshes.drain(..) {
+            renderer.free_mesh(scene, m);
+        }
+        for m in self.mats.drain(..) {
+            renderer.free_material(scene, m);
         }
         self.poles.clear();
         self.frogs.clear();
@@ -302,12 +312,12 @@ impl TrolleyView {
         );
         let mat_rope =
             renderer.add_material(scene, None, AlphaMode::Opaque, [0.55, 0.5, 0.4, 1.0], false);
-        self.mat_pole = Some(mat_pole);
-        self.mat_rope = Some(mat_rope);
         let mut rope = new_mesh();
         tube(&mut rope, &[Vec3::ZERO, Vec3::Y], 0.007, 4);
         renderer.begin_object(scene);
-        self.unit_rope = Some(renderer.add_mesh(scene, &rope));
+        let unit_rope = renderer.add_mesh(scene, &rope);
+        self.meshes.push(unit_rope);
+        self.mats.extend([mat_pole, mat_rope]);
         for p in &g.rig.poles {
             let l = p.def.length;
             let mut m = new_mesh();
@@ -322,13 +332,13 @@ impl TrolleyView {
             );
             renderer.begin_object(scene);
             let mesh = renderer.add_mesh(scene, &m);
-            self.boom_meshes.push(mesh);
+            self.meshes.push(mesh);
             let draw = p.def.visible;
             let boom =
                 renderer.add_instance(scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![mat_pole]);
             let ropei = renderer.add_instance(
                 scene,
-                self.unit_rope.unwrap(),
+                unit_rope,
                 DVec3::ZERO,
                 Mat4::IDENTITY,
                 vec![mat_rope],
