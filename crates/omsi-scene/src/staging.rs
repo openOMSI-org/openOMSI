@@ -77,6 +77,8 @@ pub struct ObjectType {
     /// A sphere round each LOD 0 mesh in its own frame, parallel to `meshes` (worked out on
     /// first use, see [`ObjectType::mesh_spheres`]).
     pub mesh_spheres: std::sync::OnceLock<Vec<(glam::Vec3, f32)>>,
+    /// See [`ObjectType::crash_box`].
+    pub crash_box: std::sync::OnceLock<Option<[f32; 6]>>,
 }
 
 impl ObjectType {
@@ -295,6 +297,28 @@ impl ObjectType {
         }
         let (s, c) = (hi - lo, (hi + lo) * 0.5);
         Some([s.x, s.y, s.z, c.x, c.y, c.z])
+    }
+
+    /// The `[boundingbox]` vehicles run into: cut down to the model where it stands out of it.
+    /// (Not one that moves, or with a mesh that could not be read.)
+    pub fn crash_box(&self) -> Option<[f32; 6]> {
+        *self.crash_box.get_or_init(|| {
+            use omsi_sim::vehicle::crash_box::{body_reach, object_reach};
+            let bb = self.sco.bounding_box?;
+            let whole = !self.model.lods.is_empty()
+                && self.meshes.len() == self.model.lod_meshes(0).len()
+                && (self.model.lod_meshes(0).iter()).all(|m| m.animations.is_empty());
+            let meshes = self.meshes.iter().map(|m| &m.0);
+            let reach = if self.sco.fixed || self.sco.crash_mode_pole.is_some() {
+                object_reach(meshes)
+            } else {
+                body_reach(meshes, bb)
+            };
+            Some(match reach.filter(|_| whole) {
+                Some(reach) => omsi_vehicle::cut_box(bb, reach),
+                None => bb,
+            })
+        })
     }
 
     /// Bytes of the meshes the type keeps on the CPU.

@@ -666,7 +666,7 @@ impl World {
                     ));
             }
         } else if solid && !ot.sco.no_collision && !is_surface && !ot.meshes.is_empty() {
-            if let Some(bb) = ot.sco.bounding_box {
+            if let Some(bb) = ot.crash_box() {
                 // Ignore flat decals and oversized helpers - and anything whose top stays
                 // under a bus floor: a manhole cover's half-metre box centred on the road
                 // (ViewApp's Kanaldeckel) stands 25 cm proud of the asphalt, and a
@@ -1555,6 +1555,7 @@ mod embedded_light_tests {
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
             mesh_spheres: Default::default(),
+            crash_box: Default::default(),
             crossing_meshes: Default::default(),
         }
     }
@@ -1845,6 +1846,7 @@ mod hidden_script_tests {
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
             mesh_spheres: Default::default(),
+            crash_box: Default::default(),
             crossing_meshes: Default::default(),
         })
     }
@@ -1960,6 +1962,7 @@ mod script_lamp_tests {
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
             mesh_spheres: Default::default(),
+            crash_box: Default::default(),
             crossing_meshes: Default::default(),
         }
     }
