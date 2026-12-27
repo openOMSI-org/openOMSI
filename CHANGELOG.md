@@ -81,6 +81,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   game lays over the bodywork of the texture the player has; name any texture of the model, not only its
   `[CTCTexture]` slots; and bring an HTML page for the bus's display. See
   [docs/MODDING.md](docs/MODDING.md#liveries).
+- **Some passengers ride back from the last stop**, as an option: a few of those who get in at the
+  last three stops before the end stay in the bus there and go back with you, if your next trip leaves
+  within 15 minutes. *Settings → Gameplay → Passengers → Some passengers ride back from the last stop*,
+  off by default. A bus that shows no destination still empties.
 - **Navigator: a street's name ends where the next street's sign stands**: the first name found was
   carried on through long bends over streets that have a sign of their own.
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
@@ -153,7 +157,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   officer, at the wheel and on foot. Always one of the high quality people, also with
   *Character models* on *Original*; they are downloaded once (about 250 MB). Online the others see
   you as who you chose, once they have those people themselves; until then the map's driver
-  stands in, as in older versions. Not on phones.
+  stands in, as in older versions. Phones and tablets have it too.
 - **You crouch and jump for the others to see**: on foot, your character bends its knees, creeps
   along, leaves the ground and lands as you do; before, only your own view moved. Other
   players on foot also move smoothly instead of in small jerks.
@@ -616,9 +620,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   no longer get each other's sounds and display texts. The other players' buses are shown with a
   delay that follows the connection. Games and servers of the version before still play together
   with these.
+- **Your version on Discord**: with *Discord Rich Presence* on, pointing at the openOMSI logo shows the
+  version you play.
 
 ### Fixes
 
+- **A file added while the game runs is found at once**: if the game was reading the same folder at that
+  moment, it could keep the old list and miss the new file, such as a weather you had just saved, until
+  the next change or start.
 - **The launcher no longer keeps the processor busy for minutes over a map**: on a map with a large
   light paved square (Saint-Servan for one), the first reading of the map's overview took five
   minutes and up to 2.6 GB of memory, and started again if the launcher was closed before its end.
