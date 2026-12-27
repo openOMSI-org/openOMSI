@@ -1247,6 +1247,7 @@ fn trip_after(previous: &str, terminus: &str) -> Arc<DutyTrip> {
         ],
         previous_terminus: Some(previous.into()),
         previous_end: Some((9, "Scunthorpe Arrivals".into())),
+        next_trip: None,
     })
 }
 
