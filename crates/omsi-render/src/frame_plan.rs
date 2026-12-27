@@ -208,6 +208,59 @@ pub(crate) fn encode_batches<'a, E: wgpu::util::RenderEncoder<'a>>(
     encode_batches_filtered(pass, scene, batches, |_| true, pipeline);
 }
 
+fn depth_batching() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| !omsi_cfg::flags::OMSI_NO_DEPTH_BATCHING.is_set())
+}
+
+/// Opaque depth draws read the instance's transform, visibility and surface
+/// code, all shared by its slots. Depth steps and their plane normals belong
+/// to one slot, so never borrow a stepped entry or replace one.
+pub(crate) fn depth_entry(inst: &Instance, slot: u32, kind: u8) -> u32 {
+    if kind == PIPE_OPAQUE
+        && depth_batching()
+        && inst.object_step == 0
+        && inst.slot_levels.first().copied().unwrap_or(0) == 0
+        && inst.slot_levels.get(slot as usize).copied().unwrap_or(0) == 0
+    {
+        inst.base
+    } else {
+        inst.base + slot
+    }
+}
+
+/// Join adjacent index ranges only when every copy has the same depth entry
+/// in the same order. A missing range, an alpha cut or a changed instance
+/// list must end the run. The colour pass still uses every material slot.
+pub(crate) fn join_depth_ranges(
+    batches: &mut Vec<Batch>,
+    list: &[u32],
+    opaque: impl Fn(u8) -> bool,
+) {
+    if !depth_batching() {
+        return;
+    }
+    let entries = |b: &Batch| &list[b.instances.start as usize..b.instances.end as usize];
+    batches.dedup_by(|next, prev| {
+        if prev.mesh != next.mesh
+            || prev.pipe != next.pipe
+            || !opaque(prev.pipe)
+            || prev.material != 0
+            || next.material != 0
+            || prev.first.checked_add(prev.count) != Some(next.first)
+            || prev.count % 3 != 0
+            || entries(prev) != entries(next)
+        {
+            return false;
+        }
+        let Some(count) = prev.count.checked_add(next.count) else {
+            return false;
+        };
+        prev.count = count;
+        true
+    });
+}
+
 /// Record the batches accepted by `include`, setting pipeline, buffers and material only
 /// when they change.
 pub(crate) fn encode_batches_filtered<'a, E: wgpu::util::RenderEncoder<'a>>(
