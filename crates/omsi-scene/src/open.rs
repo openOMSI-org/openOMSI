@@ -959,6 +959,7 @@ fn navigation_map_scoped(
         roads.extend(r);
         names.extend(n);
     }
+    lanes.shrink_to_fit();
     let positions = places_by_id(positions);
     log::info!(
         "navigation map: {} roads without a path for cars",

@@ -92,6 +92,11 @@ impl App {
                 .lan
                 .is_some()
                 .then(|| crate::player_list::count(self)),
+            code: self
+                .net
+                .lan
+                .as_ref()
+                .and_then(omsi_lan::short_code::public_code),
             panels: self.overlay_panels(),
         }
     }
