@@ -124,6 +124,11 @@ reminder at the start of a drive says how many.
 | `Home` | ticket desk camera |
 | `Insert` | timetable view |
 
+With **The change can run out** (Settings → Gameplay) you have a till: 20 of each coin and 3 of each
+of the smaller notes. What you take off the desk goes in and what you give comes out, so give the
+coins you have most of. A piece that has run out cannot be given. The game menu's **Refill the till**
+(page *Vehicle*) fills it while the bus stands still.
+
 ### Destination sign and IBIS
 
 | Key | What it does |
