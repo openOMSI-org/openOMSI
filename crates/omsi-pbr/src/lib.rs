@@ -320,6 +320,12 @@ fn is_smooth(name: &str) -> bool {
         ])
 }
 
+/// Whether a run made `src`'s maps in `dir` already: its `_orm.png` is written last.
+fn is_made(src: &Path, dir: &Path) -> bool {
+    let stem = src.file_stem().unwrap_or_default().to_string_lossy();
+    dir.join(format!("{stem}_orm.png")).is_file()
+}
+
 /// The maps of one texture (and its upscaled copy) into `dir`.
 fn make(
     src: &Path,
@@ -407,7 +413,7 @@ fn make(
         up = upscaled(a, &img, &stem, kind)?;
     }
     std::fs::create_dir_all(dir)?;
-    let mut bytes = save(&g.orm, &dir.join(format!("{stem}_orm.png")))?;
+    let mut bytes = 0;
     if let Some(nm) = &g.normal {
         bytes += save(nm, &dir.join(format!("{stem}_nn.png")))?;
     }
@@ -422,6 +428,10 @@ fn make(
         std::fs::write(dir.join(format!("{stem}.dds")), dds)?;
         copy_sidecars(src, dir);
     }
+    // (last and whole: a run stopped before it makes this texture again, see `is_made`)
+    let part = dir.join(format!("{stem}_orm.part.png"));
+    bytes += save(&g.orm, &part)?;
+    std::fs::rename(&part, dir.join(format!("{stem}_orm.png")))?;
     Ok(Some((bytes, g.normal.is_some(), upscaled)))
 }
 
@@ -455,7 +465,8 @@ fn one(
         n.authored.fetch_add(1, Ordering::Relaxed);
         return;
     }
-    if !redo && !found.is_empty() {
+    // (this run's own folder is no content root, so `find` does not see what a stopped run made)
+    if !redo && (!found.is_empty() || is_made(src, dir)) {
         n.done.fetch_add(1, Ordering::Relaxed);
         return;
     }
@@ -764,6 +775,27 @@ pub fn run(r: PbrRun) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stopped_run_goes_on_from_what_it_made() {
+        let d = std::env::temp_dir().join(format!("omsi-pbr-resume-{}", std::process::id()));
+        let (src, out) = (d.join("wall.png"), d.join("out"));
+        std::fs::create_dir_all(&d).unwrap();
+        let noise = |x, y| image::Rgb([(x * 37 + y * 91) as u8, (x * y) as u8, 90]);
+        image::RgbImage::from_fn(64, 64, noise).save(&src).unwrap();
+        let run = || {
+            let n = Counts::default();
+            let opt = GenOptions::default();
+            one(&src, &out, &out, false, opt, None, Kind::Object, &n);
+            (n.made.into_inner(), n.done.into_inner())
+        };
+        assert_eq!(run(), (1, 0));
+        assert_eq!(run(), (0, 1));
+        // stopped before the last file: made again
+        std::fs::remove_file(out.join("wall_orm.png")).unwrap();
+        assert_eq!(run(), (1, 0));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     #[test]
     fn asphalt_is_smooth_and_laid_stones_are_not() {
