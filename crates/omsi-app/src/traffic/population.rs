@@ -384,6 +384,7 @@ impl Traffic {
                 // player looked)
                 (dist > VISIBLE_RANGE * 1.3 && from_eye > NEAR_HIDE)
                     || self.out_of_sight(world, c, r)
+                    || self.sim.jam_head_goes(i, r)
                     || (c.gone && c.stopped > 240.0 && from_eye > 40.0)
                     || (c.gone
                         && c.progress.1 > PHANTOM_WAIT

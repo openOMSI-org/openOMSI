@@ -4616,6 +4616,8 @@
 "AI cars overtake a slow bus": "Els cotxes de la IA avancen un autobús lent"
 "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops": "En una carretera d'un carril per sentit, un cotxe darrere d'un autobús lent l'avança quan l'altre costat està lliure prou estona. Desactivat: espera que l'autobús s'aturi"
 "AI bus drivers greet you": "Els conductors d'autobús de la IA et saluden"
+"AI bus drivers flash their headlights": "Els conductors IA fan ràfegues de llums"
+"Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does": "Els conductors dels autobusos amb horari us fan ràfegues amb les llargues, i també entre ells, en creuar-vos; no tots ho fan"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "Els conductors dels autobusos de línia que vénen de cara et saluden amb la mà quan us creueu; no ho fan tots"
 "Quiet and busy days": "Dies tranquils i dies moguts"
 "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "Els caps de setmana i festius són més tranquils, i els divendres l'hora punta de la tarda arriba abans. Cada vegada que s'inicia el joc toca un dia més tranquil o més mogut, i la pluja o la neu porten menys cotxes i més gent a les parades. El trànsit mai no supera la densitat que has triat. Desactivat: com a l'OMSI 2"
