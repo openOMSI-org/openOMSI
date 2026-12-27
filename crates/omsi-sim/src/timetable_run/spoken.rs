@@ -5,11 +5,13 @@
 //! Displays and counters are not touched.
 //!
 //! A bus that announces by itself keeps its own voice: every recording waits a moment, and once
-//! the scripts have played one the game is silent for as long as the bus is driven.
+//! the scripts have played one the game is silent for the rest of the trip, or for as long as the
+//! bus is driven where that one was a stop's.
 
 use super::announce::{self, LayoutStatus, Policy, TwoRecordings};
 use super::{PlayerDuty, ibis_stop_index, trip_terminus};
 use crate::VehicleInstance;
+use crate::host::file_triggers::FileTriggers;
 use omsi_vehicle::Hof;
 use std::path::PathBuf;
 
@@ -75,6 +77,8 @@ pub(super) struct Spoken {
     arrived: Option<usize>,
     approached: Option<usize>,
     due: Option<Due>,
+    /// How many recordings of their own the scripts had played last step.
+    heard: u64,
 }
 
 impl Spoken {
@@ -87,14 +91,21 @@ impl Spoken {
         now: f64,
         policy: Policy,
     ) -> bool {
+        let hof = bus.host.hof.clone();
+        let own = self.listen(&mut bus.host.file_triggers, hof.as_deref());
         if self.trip != Some(d.trip_index) {
             let ibis = bus.has_trigger("IBIS_vor") && bus.var("IBIS_busstop").is_some();
             *self = Spoken {
                 trip: Some(d.trip_index),
-                recordings: (!ibis).then(|| recordings(d, bus)).flatten(),
+                recordings: (!ibis && !bus.host.file_triggers.names_stops)
+                    .then(|| recordings(d, bus))
+                    .flatten(),
                 ibis,
+                heard: self.heard,
                 ..Default::default()
             };
+        } else if own && self.recordings.take().is_some() {
+            log::info!("announcements: this bus plays its own, the game is silent");
         }
         if !self.ibis {
             self.announce(d, bus, now, policy);
@@ -102,15 +113,21 @@ impl Spoken {
         !self.ibis
     }
 
+    /// Whether the scripts have played a recording of their own since the last step. One of a
+    /// stop is remembered with the bus: it names the stops on its next trips too. Another one (a
+    /// key's "please move down the bus") is not.
+    fn listen(&mut self, own: &mut FileTriggers, hof: Option<&Hof>) -> bool {
+        if std::mem::replace(&mut self.heard, own.announcements) == own.announcements {
+            return false;
+        }
+        own.names_stops |= names_a_stop(hof, &own.last_announcement);
+        true
+    }
+
     fn announce(&mut self, d: &PlayerDuty, bus: &mut VehicleInstance, now: f64, policy: Policy) {
         let Some(recordings) = self.recordings else {
             return;
         };
-        if bus.host.file_triggers.announcements > 0 {
-            log::info!("announcements: this bus plays its own, the game is silent");
-            self.recordings = None;
-            return;
-        }
         let at = d.at_stop();
         let left = self.at_stop.replace(at) == Some(true) && !at;
         let stop = d.next_stop;
@@ -201,6 +218,21 @@ fn file(bus: &VehicleInstance, hof: &Hof, ident: &str, last: bool) -> Option<Str
     })
 }
 
+/// Is `file` the recording of a stop: one of the depot file's, or from a folder of stops?
+fn names_a_stop(hof: Option<&Hof>, file: &str) -> bool {
+    let file = file.trim().to_lowercase().replace('/', "\\");
+    let name = file.rsplit('\\').next().unwrap_or_default();
+    let name = name.strip_suffix(".wav").unwrap_or(name);
+    let mut stops = hof
+        .iter()
+        .flat_map(|h| h.info_busstop_lists.iter().flatten());
+    file.contains("\\stops\\")
+        || stops.any(|ident| {
+            let ident = ident.trim().to_lowercase();
+            names(&ident, true).iter().any(|n| n == name)
+        })
+}
+
 fn names(ident: &str, last: bool) -> Vec<String> {
     // (as the sounds are opened: `%` for what a file name cannot have)
     let ident = ident.replace(['/', '?', '*', '"', '<', '>', '|'], "%");
@@ -275,6 +307,28 @@ mod tests {
         assert!(still_there(at(5.0), at(0.0)));
         assert!(!still_there(at(5.0), at(400.0)));
         assert!(!still_there(None, at(0.0)), "an arrival");
+    }
+
+    /// A key's recording silences the game for one trip, a stop's for as long as the bus is driven.
+    #[test]
+    fn only_a_stop_s_recording_is_a_voice_of_the_bus() {
+        let hof = hof(&["Markt", "Ch/Str", "Hafen"]);
+        let depot = "..\\..\\Announcements\\Depot\\";
+        for (file, stop) in [
+            (format!("{depot}Bitte durchgehen.wav"), false),
+            ("gong.wav".to_string(), false),
+            (format!("{depot}MARKT.wav"), true),
+            (format!("{depot}Ch%Str.wav"), true),
+            (format!("{depot}Hafen_#terminus.wav"), true),
+            ("sound\\stops\\11.wav".to_string(), true),
+        ] {
+            let (mut spoken, mut own) = (Spoken::default(), FileTriggers::default());
+            assert!(!spoken.listen(&mut own, Some(&hof)));
+            own.count("ev_Ansage", &file, 1.0);
+            assert!(spoken.listen(&mut own, Some(&hof)), "{file}: heard");
+            assert!(!spoken.listen(&mut own, Some(&hof)), "{file}: once");
+            assert_eq!(own.names_stops, stop, "{file}");
+        }
     }
 
     #[test]

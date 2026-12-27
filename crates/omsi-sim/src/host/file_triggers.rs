@@ -16,13 +16,18 @@ pub struct FileTriggers {
     /// The stop announcements among the fresh ones, by their trigger's or their folder's name:
     /// what tells the game that a bus announces by itself (`timetable_run::spoken`).
     pub announcements: u64,
+    /// The file of the last of them.
+    pub last_announcement: String,
+    /// One of them was a stop of the depot file: the bus names the stops by itself, on every
+    /// trip (told by `timetable_run::spoken`).
+    pub names_stops: bool,
     /// The triggers of the last [`REPEAT_GAP`], their files and when they fired last.
     recent: Vec<(String, String, f64)>,
 }
 
 impl FileTriggers {
     /// `name` fired with `file` at `now` (s of play).
-    pub(super) fn count(&mut self, name: &str, file: &str, now: f64) {
+    pub(crate) fn count(&mut self, name: &str, file: &str, now: f64) {
         self.fired += 1;
         // (the clock goes back where a situation is loaded)
         self.recent
@@ -35,7 +40,10 @@ impl FileTriggers {
             *at = now;
         } else {
             self.fresh += 1;
-            self.announcements += is_announcement(name, file) as u64;
+            if is_announcement(name, file) {
+                self.announcements += 1;
+                self.last_announcement = file.to_string();
+            }
             self.recent.push((name.to_string(), file.to_string(), now));
         }
     }

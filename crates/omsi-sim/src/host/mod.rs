@@ -9,7 +9,7 @@ use parking_lot::Mutex;
 use std::sync::Arc;
 
 mod draw;
-mod file_triggers;
+pub(crate) mod file_triggers;
 mod info;
 
 /// How many stops a page's departures are kept for at the same time (`omsi.getDepartures`).
@@ -1431,6 +1431,23 @@ mod tests {
             h.fired_file_triggers,
             vec![("ev_door".into(), "door.wav".into())]
         );
+    }
+
+    /// An announcement of the game is heard here and by the others in the bus, once, and is not
+    /// taken for the bus's own voice.
+    #[test]
+    fn an_announcement_of_the_game_is_heard_by_everybody_and_not_the_bus_s_own() {
+        let mut h = VehicleHost::default();
+        h.capture_sound_triggers = true;
+        h.announce("..\\..\\Announcements\\Depot\\Markt.wav");
+        assert_eq!(h.fired_file_triggers.len(), 1);
+        let sent = &h.network_sound_triggers;
+        assert_eq!(sent.len(), 1);
+        assert_eq!(
+            sent[0].1.as_deref(),
+            Some("..\\..\\Announcements\\Depot\\Markt.wav")
+        );
+        assert_eq!(h.file_triggers.announcements, 0);
     }
 }
 
