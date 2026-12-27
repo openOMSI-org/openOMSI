@@ -72,6 +72,16 @@ fn a_hand_closes_and_opens_again() {
         assert!(on(&m, slot) > 0, "slot {slot} has nothing of the mesh");
     }
     assert!(m.skin.iter().all(|i| is_hand(i, 1) && !is_hand(i, 0)));
+    let light = |i: &Influence| i.weight[..i.n as usize].iter().any(|w| *w < 1e-3);
+    assert!(!m.skin.iter().any(light), "a bone that moves nothing");
+    // (all four weights, as the graphics card reads them)
+    let sum = |i: &Influence| i.weight.iter().sum::<f32>();
+    assert!(m.skin.iter().all(|i| (sum(i) - 1.0).abs() < 1e-4));
+    assert!(
+        m.skin
+            .iter()
+            .all(|i| i.weight[i.n as usize..].iter().all(|w| *w == 0.0))
+    );
     let mut bones = [Affine3A::from_rotation_z(0.4); SLOTS];
     open_hands(&mut bones);
     let open = bones;

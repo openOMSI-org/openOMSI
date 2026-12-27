@@ -618,9 +618,20 @@ pub(super) fn move_weight(inf: &mut Influence, from: usize, to: usize, share: f3
     if moved < 1e-3 {
         return;
     }
+    // (a bone left with nothing goes: each one more makes the vertex slower to skin)
+    let all = inf.weight[k] - moved < 1e-3;
     if let Some(e) = (0..inf.n as usize).find(|&e| inf.slot[e] as usize == to) {
+        let moved = if all { inf.weight[k] } else { moved };
         inf.weight[k] -= moved;
         inf.weight[e] += moved;
+        if all {
+            inf.n -= 1;
+            let last = inf.n as usize;
+            inf.slot.swap(k, last);
+            inf.weight.swap(k, last);
+        }
+    } else if all {
+        inf.slot[k] = to as u8;
     } else if (inf.n as usize) < 4 {
         inf.weight[k] -= moved;
         let e = inf.n as usize;
