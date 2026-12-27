@@ -220,9 +220,8 @@ impl Navigator {
                 let next = next_on_route(net, &r.lanes, k + 1, &f.stops, i + 1)
                     .map_or(far, |n| n.1 + 1);
                 // (a skipped stop is better than no way at all)
-                [next, far].into_iter().filter(|&hi| k + 1 < hi).find_map(|hi| {
-                    way_back(net, f.bus, f.heading, &r.lanes[k + 1..hi], max)
-                        .map(|(p, j)| (p, k + 1 + j))
+                [(k + 1, next), (base, far)].into_iter().filter(|(lo, hi)| lo < hi).find_map(|(lo, hi)| {
+                    way_back(net, f.bus, f.heading, &r.lanes[lo..hi], max).map(|(p, j)| (p, lo + j))
                 })
             });
         if let Some((path, join)) = way {

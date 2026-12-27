@@ -789,7 +789,7 @@ impl TimetableData {
     pub fn track_of(&self, trip: &Trip) -> Option<&Track> {
         let named = trip.display_name.trim();
         let name = if named.is_empty() {
-            trip.name.as_str()
+            trip.name.trim()
         } else {
             named
         };
@@ -798,7 +798,7 @@ impl TimetableData {
             !t.entries.is_empty()
                 && t.path
                     .file_stem()
-                    .is_some_and(|s| s.to_string_lossy().eq_ignore_ascii_case(name))
+                    .is_some_and(|s| s.to_string_lossy().trim().eq_ignore_ascii_case(name))
         })?;
         let linked = |w: &[i64]| {
             let link = (self.stn_links.iter()).find(|l| l.from_id == w[0] && l.to_id == w[1]);
@@ -843,6 +843,8 @@ mod line_tests {
         trip.display_name.clear();
         data.stn_links.pop();
         assert!(data.track_of(&trip).is_some(), "a leg has no link");
+        trip.name = "T ".into();
+        assert!(data.track_of(&trip).is_some(), "a space ends the file name");
         data.stn_links.push(link(2, 3));
         trip.stations_legacy = vec![vec!["1".into()], vec!["2".into()]];
         trip.stations.clear();
