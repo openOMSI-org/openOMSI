@@ -224,7 +224,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
         .gfx
         .renderer
         .as_ref()
-        .is_some_and(|r| !r.options.no_enhanced);
+        .is_some_and(|r| !r.options.no_enhanced && !r.options.enhanced_sky);
     let cone = lights::ConeWeather {
         enhanced,
         ..cx.weather

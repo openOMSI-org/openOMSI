@@ -164,7 +164,7 @@ fn destination_invalid_coordinates_are_ignored() {
     );
 }
 
-fn frame(bus: DVec3) -> NavFrame<'static> {
+pub(super) fn frame(bus: DVec3) -> NavFrame<'static> {
     NavFrame {
         traffic: None,
         touch: false,

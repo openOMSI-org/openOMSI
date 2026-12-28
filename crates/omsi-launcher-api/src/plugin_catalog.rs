@@ -48,6 +48,29 @@ pub(crate) fn list() -> Answer {
     Ok(json!({ "plugins": plugins }))
 }
 
+/// `{id: data address}` of the entries' pictures, apart from `list` so the page need not wait.
+// shortcut: every picture is loaded when Browse opens, load them by page past about 100 plugins
+pub(crate) fn pictures() -> Answer {
+    let list = entries().map_err(err)?;
+    let mut out = serde_json::Map::new();
+    for some in list.chunks(8) {
+        let got: Vec<_> = std::thread::scope(|s| {
+            let jobs: Vec<_> = some
+                .iter()
+                .map(|e| s.spawn(|| cat::picture(e, &fetch)))
+                .collect();
+            jobs.into_iter().map(|j| j.join().ok().flatten()).collect()
+        });
+        for (e, pic) in some.iter().zip(got) {
+            if let Some((kind, bytes)) = pic {
+                let data = omsi_serverlist::publish::base64(&bytes);
+                out.insert(e.id.clone(), json!(format!("data:{kind};base64,{data}")));
+            }
+        }
+    }
+    Ok(Value::Object(out))
+}
+
 /// The plugins the catalog installed that it no longer lists (taken out of openOMSI-Plugins):
 /// the page shows them so they can be removed; nothing is removed by itself, as a plugin's
 /// saved data goes with it.

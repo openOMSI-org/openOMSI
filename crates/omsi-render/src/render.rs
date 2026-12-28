@@ -1049,7 +1049,7 @@ impl Renderer {
             || !f.lamp_shadows.is_empty()
             || !self.pending_skin.borrow().is_empty();
         let depth_work =
-            f.prepass_on || plan.ground.active() || f.enhanced || f.rt_frame || probe_redraw;
+            f.prepass_on || plan.ground.active() || f.enhanced_sky || f.rt_frame || probe_redraw;
         let make = |label| {
             self.device
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) })

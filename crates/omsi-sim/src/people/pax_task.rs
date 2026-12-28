@@ -353,16 +353,15 @@ impl PeopleSim {
         })
     }
 
-    /// `Task::ToBus` set up: the bus comes. Omsi.exe has everybody walk to the stop's gather
-    /// point, a metre from its pole, however far from it they wait and the bus will stand:
-    /// they walked away from the bus and came back to get in. Here they stay where they wait,
-    /// up from the bench, until it stands; only somebody running for it, or not at the stop
-    /// yet, goes to the gather point.
+    /// `Task::ToBus` set up: the bus comes. As in Omsi.exe everybody walks to the stop's gather
+    /// point, a metre from its pole, to show that they want to get on. With
+    /// [`Self::board_when_stopped`], and in a wheelchair, they stay where they wait instead.
     fn set_task_bus_comes(&mut self, i: usize) {
         let Some(p) = self.pax(i) else { return };
         let stop = p.stop.and_then(|s| self.stops.get(&s));
         let gather = stop.map(|s| s.gather);
-        let waits_here = p.late.is_none()
+        let waits_here = (self.board_when_stopped || self.wheelchair(i))
+            && p.late.is_none()
             && stop.is_some_and(|s| {
                 (p.pos - s.pos).truncate().length() < (s.length as f64).max(10.0) + 10.0
             });
@@ -628,9 +627,8 @@ impl PeopleSim {
             Task::ToBus => {
                 let Some(stop) = p.stop else { return };
                 if let Some(bn) = bn {
-                    // (Omsi.exe sends them to the doors from 3 m/s down: they met the front door
-                    // up the road and followed it back. Who runs for the bus still does)
-                    let slow = bn.speed.abs() < if p.late.is_some() { 3.0 } else { STANDS };
+                    // (3 m/s as in Omsi.exe; a wheelchair user asks for the ramp on setting off)
+                    let slow = bn.speed.abs() < if self.wheelchair(i) { STANDS } else { 3.0 };
                     if slow && self.in_stop_box(stop, bn.id) {
                         // A seat in a disconnected trailer needs an entry on this side
                         // too; otherwise a passenger reserves it and can never board.

@@ -465,6 +465,12 @@ table.table { width: 100%; border-collapse: collapse; }
 .map-row .pic { width: 76px; height: 46px; flex: none; }
 .map-row .pic.placeholder svg { width: 20px; height: 20px; }
 .addon-icon { width: 48px; height: 48px; flex: none; border-radius: 12px; }
+.plugin-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
+.plugin-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.plugin-cover { aspect-ratio: 16 / 9; border-radius: 0; }
+.plugin-card-body { display: flex; flex-direction: column; gap: 10px; flex: 1; padding: 14px; }
+.official { display: inline-flex; margin-left: 4px; vertical-align: -3px; color: #1d9bf0; }
+.plugin-actions { margin-top: auto; }
 .addon-icon.placeholder svg { width: 24px; height: 24px; }
 .map-row .grow { display: flex; flex-direction: column; min-width: 0; }
 .map-row b { font-weight: 600; }
