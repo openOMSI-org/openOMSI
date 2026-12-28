@@ -51,7 +51,7 @@ pub(super) struct TreeShape {
     cover: Vec<f32>,
     /// Whether anything at all shows in the cell.
     any: Vec<bool>,
-    /// How bright its leaves are, against the picture's mean.
+    /// How bright its leaves are, against the picture's mean; below nothing for bark.
     light: Vec<f32>,
     season: Season,
 }
@@ -77,6 +77,7 @@ impl TreeShape {
         let mut texels = vec![0u32; GRID * GRID];
         let mut kept = vec![0u32; GRID * GRID];
         let mut light = vec![0.0f32; GRID * GRID];
+        let mut bark = vec![0u32; GRID * GRID];
         let mut any = vec![!t.has_alpha; GRID * GRID];
         if t.has_alpha {
             let rgba = t.format.decode_level(&t.levels[level], w, h, true);
@@ -87,6 +88,7 @@ impl TreeShape {
                 if p[3] >= 128 {
                     kept[cell] += 1;
                     light[cell] += p[..3].iter().map(|&c| c as f32).sum::<f32>();
+                    bark[cell] += u32::from(p[0] as f32 > 1.1 * p[1] as f32);
                 }
                 any[cell] |= p[3] >= 32;
             }
@@ -100,9 +102,15 @@ impl TreeShape {
                 }
             })
             .collect();
-        let mean = light.iter().sum::<f32>() / kept.iter().sum::<u32>().max(1) as f32;
-        for (l, &k) in light.iter_mut().zip(&kept) {
+        let all = kept.iter().sum::<u32>();
+        let mean = light.iter().sum::<f32>() / all.max(1) as f32;
+        // (where most of the picture is brown or red, those are its leaves)
+        let green = bark.iter().sum::<u32>() * 2 < all;
+        for ((l, &k), &b) in light.iter_mut().zip(&kept).zip(&bark) {
             *l /= (k as f32 * mean).max(1.0);
+            if green {
+                *l *= 1.0 - 4.0 * b as f32 / k.max(1) as f32;
+            }
         }
         TreeShape {
             cover,
@@ -152,7 +160,7 @@ impl TreeShape {
     }
 
     /// The rows of the crown (bottom first) with their edges; none for a picture that is no
-    /// tree in leaf: bare branches, a flower, a sign.
+    /// tree in leaf: bare branches, grass, a sign.
     fn crown(&self) -> Vec<(f32, f32, f32)> {
         let rows: Vec<_> = (0..GRID)
             .rev()
@@ -161,10 +169,15 @@ impl TreeShape {
                 Some((1.0 - (y as f32 + 0.5) / GRID as f32, l, r))
             })
             .collect();
-        let widest = rows.iter().map(|r| r.2 - r.1).fold(0.0, f32::max);
+        let width = |r: &(f32, f32, f32)| r.2 - r.1;
+        let widest = rows.iter().map(width).fold(0.0, f32::max);
+        let middle = rows.iter().position(|r| width(r) == widest).unwrap_or(0);
+        // (down to the trunk only: a young tree's stakes stand as wide as a crown)
+        let trunk = rows[..middle].iter().rposition(|r| width(r) < 0.4 * widest);
         let crown: Vec<_> = rows
             .into_iter()
-            .skip_while(|r| r.0 < 0.1 || r.2 - r.1 < 0.4 * widest)
+            .skip(trunk.map_or(0, |t| t + 1))
+            .skip_while(|r| r.0 < 0.1)
             .collect();
         let area: f32 = crown.iter().map(|r| r.2 - r.1).sum();
         let leaves: f32 = crown
@@ -180,6 +193,8 @@ impl TreeShape {
             Season::Winter | Season::Snow => 0.75,
             _ => 0.45,
         };
+        // (without a trunk it is a bush, up to 0.83 grass or flowers)
+        let full = if trunk.is_some() { full } else { 0.85 };
         // (a picture without gaps is a wall or a sign)
         if widest < 0.2
             || area > 0.95 * GRID as f32
@@ -397,6 +412,13 @@ mod tests {
 
     /// A trunk with a round crown on it.
     fn picture(leaf: impl Fn(f32, f32) -> bool) -> TextureData {
+        painted(leaf, |_, _| [40, 90, 30])
+    }
+
+    fn painted(
+        leaf: impl Fn(f32, f32) -> bool,
+        colour: impl Fn(f32, f32) -> [u8; 3],
+    ) -> TextureData {
         let n = 128;
         let mut rgba = Vec::new();
         for y in 0..n {
@@ -405,7 +427,8 @@ mod tests {
                     (x as f32 + 0.5) / n as f32,
                     1.0 - (y as f32 + 0.5) / n as f32,
                 );
-                rgba.extend([40, 90, 30, if leaf(u, z) { 255 } else { 0 }]);
+                rgba.extend(colour(u, z));
+                rgba.push(if leaf(u, z) { 255 } else { 0 });
             }
         }
         TextureData::from_image(Image {
@@ -478,6 +501,46 @@ mod tests {
         let branches = |u: f32, z: f32| tree(u, z) && ((u + z) * 20.0).fract() < 0.6;
         assert_eq!(of(&branches, "Texture/oak.tga").ranges.len(), 2);
         assert_eq!(of(&branches, "Texture/Winter/oak.tga").ranges.len(), 1);
+    }
+
+    #[test]
+    fn no_tuft_is_cut_out_of_the_trunk() {
+        let trunk = |u: f32| (u - 0.5).abs() < 0.06;
+        let pine = painted(tree, |u, _| {
+            if trunk(u) {
+                [150, 90, 60]
+            } else {
+                [40, 90, 30]
+            }
+        });
+        let m = tree_mesh_data(&TreeShape::of(&pine));
+        let middles: Vec<f32> = (m.normals.iter().zip(&m.uvs))
+            .filter(|(n, _)| n.z == 3.0 || n.z == 5.0)
+            .map(|(_, uv)| uv.x)
+            .collect();
+        let on_bark = middles.iter().filter(|u| trunk(**u)).count();
+        assert!(
+            on_bark * 10 <= middles.len(),
+            "{on_bark} of {}",
+            middles.len()
+        );
+    }
+
+    #[test]
+    fn grass_gets_no_tufts_and_a_bush_does() {
+        let ranges = |t: &TextureData| tree_mesh_data(&TreeShape::of(t)).ranges.len();
+        let bush = |u: f32, z: f32| (u - 0.5).hypot(z - 0.3) < 0.4;
+        assert_eq!(ranges(&picture(bush)), 2);
+        let grass = |u: f32, z: f32| bush(u, z) && (u * 40.0).fract() < 0.7;
+        assert_eq!(ranges(&picture(grass)), 1);
+    }
+
+    #[test]
+    fn a_young_trees_stakes_are_no_crown() {
+        let staked =
+            |u: f32, z: f32| tree(u, z) || (z < 0.25 && ((u - 0.5).abs() - 0.2).abs() < 0.03);
+        let crown = TreeShape::of(&picture(staked)).crown();
+        assert!(crown[0].0 > 0.3, "{:?}", crown[0]);
     }
 
     #[test]
