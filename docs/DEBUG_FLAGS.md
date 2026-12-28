@@ -189,6 +189,7 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 | `OMSI_REMOTE_SCRIPTS_FULL` | flag | LAN: every other player's bus runs its scripts every frame, far from the camera too (A/B). Without it they run every 4 frames from 120 m and every 12 beyond 500 m. |
 | `OMSI_NO_HARDWARE_ID` | flag | LAN: the game sends no hardware identifier (a host can then turn the player away, and cannot ban the machine). |
 | `OMSI_OFFICIAL_KEY` | file | The official server's signing key. |
+| `OMSI_CRASH_REPORTS_URL` | URL; default: built-in | Base URL of the crash report service. |
 | `OMSI_NO_PRESENCE` | flag | No presence ("playing now") service. |
 | `OMSI_PRESENCE_URL` | URL; default: built-in | Base URL of the presence ("playing now") service. |
 | `OMSI_NO_UPDATE` | flag | No update check. |

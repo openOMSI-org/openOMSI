@@ -11,6 +11,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
   leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
   discreet, and a repair takes them off (realistic damage on).
+- **Anonymous crash reports, only if you want them**: the launcher asks once whether a game that ended
+  on an error may send a short technical report, and shows you exactly what is in it. Nothing is sent
+  before you say yes. openOMSI adds no name, account, file, log, chat or identifier; the map and the
+  bus go under the name of their folder. It travels encrypted, your internet address is not stored,
+  and every report is deleted after 30 days.
 - **The launcher of iPhone, iPad and Mac (App Store) has caught up with Windows and Linux**: every
   setting is there, with the same tabs, search and favourites. *Controls → Game controllers* sets up
   wheels, pedals, gamepads and button boxes, with force feedback and a profile for each bus. New pages:
