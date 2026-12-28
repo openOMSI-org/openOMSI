@@ -206,7 +206,38 @@ pub(crate) fn add_mark(
             add_dent(renderer, scene, render, ty, d);
         }
         BodyMark::Scratch(s) => {
-            add_scratch(renderer, scene, render, ty, position, s, local(s.mesh));
+            // (on the body as it is now: a dented panel is scratched where it was pushed to)
+            let dented = render.damaged.iter().find(|(m, _, _)| *m == s.mesh);
+            let fresh = match dented {
+                Some((_, _, data)) => shape::scratch_mesh(data, &s.scratch),
+                None => match ty.mesh_data(s.mesh) {
+                    Some(data) => shape::scratch_mesh(&data, &s.scratch),
+                    None => return,
+                },
+            };
+            add_to_layer(
+                renderer,
+                scene,
+                render,
+                position,
+                s.mesh,
+                fresh,
+                local(s.mesh),
+            );
+        }
+        BodyMark::Scuff(s) => {
+            if let Some(wheel) = ty.mesh_data(s.mesh) {
+                let fresh = shape::scuff_mesh(&wheel, &s.scuff);
+                add_to_layer(
+                    renderer,
+                    scene,
+                    render,
+                    position,
+                    s.mesh,
+                    fresh,
+                    local(s.mesh),
+                );
+            }
         }
         BodyMark::PaneLost { mesh, point } => lose_pane(renderer, scene, render, ty, *mesh, *point),
         BodyMark::Repaired => repair(renderer, scene, render),
@@ -249,31 +280,22 @@ fn add_dent(
     render.damaged.push((d.mesh, id, data));
 }
 
-/// A scratch on mesh `s.mesh`, added to that mesh's scratch layer (one overlay a mesh,
-/// made anew with each scratch it takes).
-fn add_scratch(
+/// A scratch or a scuff (`fresh`) added to the scratch layer of mesh `mesh` (one overlay a
+/// mesh, made anew with each scratch it takes).
+fn add_to_layer(
     renderer: &Renderer,
     scene: &mut Scene,
     render: &mut VehicleRender,
-    ty: &omsi_sim::VehicleType,
     position: glam::DVec3,
-    s: &omsi_sim::vehicle::VehicleScratch,
+    mesh: usize,
+    mut fresh: omsi_geometry::MeshData,
     local: glam::Mat4,
 ) {
-    // (on the body as it is now: a dented panel is scratched where it was pushed to)
-    let dented = render.damaged.iter().find(|(m, _, _)| *m == s.mesh);
-    let mut fresh = match dented {
-        Some((_, _, data)) => shape::scratch_mesh(data, &s.scratch),
-        None => match ty.mesh_data(s.mesh) {
-            Some(data) => shape::scratch_mesh(&data, &s.scratch),
-            None => return,
-        },
-    };
     if fresh.indices.is_empty() {
         return;
     }
     let layer = render.glass_cracks.iter().position(|&(m, instance, _)| {
-        m == s.mesh && render.scratch_layers.iter().any(|(i, _)| *i == instance)
+        m == mesh && render.scratch_layers.iter().any(|(i, _)| *i == instance)
     });
     match layer {
         Some(k) => {
@@ -305,15 +327,17 @@ fn add_scratch(
                 [0.045, 0.042, 0.038, 0.13],
             ];
             let mats = overlay_materials(renderer, scene, render, colors);
-            // (an instance keeps the slots of its first mesh: a later scratch may need this one)
-            if fresh.ranges.iter().all(|r| r.2 != shape::SLOT_RUB) {
-                let first = fresh.indices.len() as u32;
-                fresh.indices.extend([0; 3]);
-                fresh.ranges.push((first, 3, shape::SLOT_RUB));
+            // (an instance keeps the slots of its first mesh: a later scratch may need them all)
+            for slot in 0..colors.len() as u32 {
+                if fresh.ranges.iter().all(|r| r.2 != slot) {
+                    let first = fresh.indices.len() as u32;
+                    fresh.indices.extend([0; 3]);
+                    fresh.ranges.push((first, 3, slot));
+                }
             }
             let id = renderer.add_mesh(scene, &fresh);
             let instance = renderer.add_instance(scene, id, position, local, mats);
-            render.glass_cracks.push((s.mesh, instance, id));
+            render.glass_cracks.push((mesh, instance, id));
             render.scratch_layers.push((instance, fresh));
         }
     }

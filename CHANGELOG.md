@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
+  leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
+  discreet, and a repair takes them off (realistic damage on).
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
   picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
   A blue check marks the plugins of the openOMSI team.

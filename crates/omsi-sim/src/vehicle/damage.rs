@@ -17,7 +17,9 @@ use omsi_vehicle::GlassKind;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 mod faults;
+mod kerbs;
 pub use faults::{set_engine_damage, set_lamp_damage, set_steering_damage};
+pub use kerbs::VehicleScuff;
 
 static REALISTIC: AtomicBool = AtomicBool::new(true);
 
@@ -61,6 +63,8 @@ pub struct VehicleScratch {
 pub enum BodyMark {
     Dent(VehicleDent),
     Scratch(VehicleScratch),
+    /// A wheel rubbed along a kerb.
+    Scuff(VehicleScuff),
     /// A shattered tempered pane fell out of its frame: the pane of the mesh round the
     /// point (the mesh's frame) is no longer drawn (a bus's windows may be one mesh).
     PaneLost {
@@ -107,6 +111,10 @@ pub struct DamageState {
     pub panes: u32,
     faults: faults::Faults,
     scrape: Option<Scrape>,
+    /// A kerb marked a wheel.
+    scuffed: bool,
+    /// The wheels a kerb can mark, looked up once.
+    wheels: Option<Vec<kerbs::Wheel>>,
     /// Shattered panes about to fall out: (mesh, seconds left, where it was hit).
     falling: Vec<(usize, f32, Vec3)>,
     /// A misfire: seconds of it left, seconds to the next.
@@ -162,6 +170,7 @@ impl DamageState {
         self.engine > 0.0
             || self.panes > 0
             || self.scratches > 0
+            || self.scuffed
             || self.body() > 0.0
             || self.faults.any()
     }
@@ -618,6 +627,7 @@ impl VehicleInstance {
             }
         }
         self.age_damage(dt);
+        self.scuff_wheels(dt);
         self.each_part(|v| {
             if v.damage.at_work() {
                 v.age_damage(dt);
