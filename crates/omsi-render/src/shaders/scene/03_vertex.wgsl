@@ -358,9 +358,9 @@ fn scene_clip(e: u32, wp: vec4<f32>, nw: vec3<f32>) -> vec4<f32> {
 }
 
 // How far off a tree shows its tufts, in its own heights (omsi-scene's `tree_shape`).
-const TUFT_REACH: f32 = 5.0;
+const TUFT_REACH: f32 = 4.0;
 // And a hedge its own, in metres (omsi-scene's `hedge`).
-const HEDGE_REACH: f32 = 35.0;
+const HEDGE_REACH: f32 = 22.0;
 
 fn is_hedge() -> bool {
     return material.sway.x > 1.5;
@@ -512,22 +512,24 @@ fn scene_place_at(local: vec3<f32>, normal: vec3<f32>, uv: vec2<f32>, m: mat4x4<
     if (!is_tuft(normal) || is_trunk(normal)) {
         return own;
     }
-    let wide = length(m[0].xyz);
-    let high = length(m[2].xyz);
-    let eye = camera.cam_pos.xyz;
     let near = tuft_near(m);
-    let along = select(vec2<f32>(uv.x - 0.5, 0.0), vec2<f32>(0.0, uv.x - 0.5), normal.z > 3.5);
-    let on_card = vec3<f32>(along, 1.0 - uv.y);
-    var flat = own.xyz;
-    if (!is_hedge()) {
-        flat = (m * vec4<f32>(on_card, 1.0)).xyz + tree_sway(on_card, m);
-    }
-    let to_eye = safe_normal(eye - own.xyz);
-    let right = safe_normal(vec3<f32>(-to_eye.y, to_eye.x, 0.0));
-    let up = cross(to_eye, right);
+    let to_eye = safe_normal(camera.cam_pos.xyz - own.xyz);
     let out = own.xy - m[3].xy;
     let side = dot(out, to_eye.xy) / max(length(out) * length(to_eye.xy), 1e-4);
     let size = select(smoothstep(-0.5, -0.15, side), 1.0, is_hedge());
+    if (size <= 0.0 && near >= 1.0) {
+        return own;
+    }
+    let wide = length(m[0].xyz);
+    let high = length(m[2].xyz);
+    let along = select(vec2<f32>(uv.x - 0.5, 0.0), vec2<f32>(0.0, uv.x - 0.5), normal.z > 3.5);
+    let on_card = vec3<f32>(along, 1.0 - uv.y);
+    var flat = own.xyz;
+    if (!is_hedge() && near < 1.0) {
+        flat = (m * vec4<f32>(on_card, 1.0)).xyz + tree_sway(on_card, m);
+    }
+    let right = safe_normal(vec3<f32>(-to_eye.y, to_eye.x, 0.0));
+    let up = cross(to_eye, right);
     let stir = tuft_stir(local, m, time);
     let corner = vec2<f32>(normal.x * wide, normal.y * high) * size;
     let turned = corner * cos(stir.w) + vec2<f32>(-corner.y, corner.x) * sin(stir.w);

@@ -7,7 +7,7 @@ use crate::vehicle_materials::material_alpha;
 use glam::{Vec2, Vec3};
 
 /// How far off a hedge shows its tufts, in metres (03_vertex.wgsl `HEDGE_REACH`).
-const HEDGE_REACH: f32 = 35.0;
+const HEDGE_REACH: f32 = 22.0;
 /// Taller plants are trees or a forest's backdrop.
 const TALLEST: f32 = 4.5;
 const MOST_TUFTS: usize = 200;
