@@ -35,7 +35,11 @@ metar_station =
 vehicles =
 share_positions = 0
 
-# players may drive a bus the server does not have (no bus is sent to it)
+# pass mods on to players, as far as their authors allow it. 1 = you accept the terms in
+# docs/SERVER.md ("Passing mods on")
+mod_sharing = 0
+
+# players may drive a bus the server does not have
 accept_uploads = 1
 
 # the map is not passed on to players who join without it (they install it themselves)

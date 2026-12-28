@@ -281,19 +281,42 @@ never hit.
 
 For players and for the authors and publishers of add-ons.
 
-**What is shared.** A game you host passes no files on: each player installs the map, what it uses and the buses they want to see. A dedicated server can offer its own buses, and its map with `share_maps = 1`: encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder.
+**Off until you turn it on.** No mod leaves your computer and none is downloaded before you have read and accepted the terms: launcher, *Settings > General > Online > Share mods with other players*. This holds for everybody, also with settings of an earlier version. If the terms change, you are asked again. A dedicated server has `mod_sharing` for it ([Server](SERVER.md#passing-mods-on)). While it is off, players see another bus in place of one they do not have.
 
-**What is never shared.** Of a map and what it uses, or of a server's own buses, a folder is kept back as a whole when:
+**What is shared.** Only mods whose author allows it, with the file described below. Being free to download is no permission. With sharing on, that is:
+
+- your bus, to the players you meet who lack it, and theirs to you;
+- on a session you host, also the allowed buses your players send: your game keeps them and passes them on;
+- a dedicated server's own buses, and its map with `share_maps = 1`.
+
+It is encrypted on the way, sealed on the disk, and never written into anybody's `Vehicles` or `maps` folder.
+
+**What is never shared,** whatever that file says. A folder is kept back as a whole when:
 
 - one of its models is a protected OMSI 2 mesh (`.o3d` version 7 with the protection flags), the form payware ships in;
 - its author put a marker file named `openomsi-noshare.txt` (or `noshare`, `noshare.txt`) in its folder;
 - it comes from an openOMSI publisher pack that is protected, or that says it may not be passed on.
 
-Then the players see their own copy if they have it, and are told which map to install.
+**Before you join.** When you choose a session, the launcher shows its mods: the players' buses, the map, the map's objects and splines, and its AI traffic. For each one you lack it says what happens: another bus or a green box is shown, you install it yourself (with a link to its page, where the author gave one), or it is downloaded for this session. Nothing is downloaded unless you choose it there. Sessions of earlier versions have no such list, and nothing is downloaded from them.
 
-**For authors and publishers.** To keep an add-on out of multiplayer sharing, ship its models protected, or put an empty `openomsi-noshare.txt` in the vehicle's or map's folder.
+**For authors: allowing it.** Put a text file named `openomsi-share.txt` in the folder of the vehicle, map, object or spline:
 
-**Its limits.** An add-on without protection or marker cannot be told from freeware: when a host shares a map, the objects it uses are looked at in this way. A modified client can save what it is given to render.
+```text
+share  = yes
+author = Jane Doe
+link   = https://example.org/my-bus
+also   = Fonts/MyBus.oft
+also   = Sounds/MyBus/
+```
+
+- `share = yes` allows it. Without the file, or with anything else, the mod is not passed on.
+- `author` and `link` are optional. Players who lack the mod see them, also when `share` is `no`.
+- `also` names what the mod keeps outside its folder, a file or a folder ending in `/`. It cannot speak for another vehicle, map, object or spline: each needs its own author's file.
+- A signed publisher pack that allows sharing needs no such file.
+
+**For players and hosts.** You answer for what leaves your computer or server. Never add the file to a mod that is not yours.
+
+**Its limits.** The file is its author's statement, not a lock: the game cannot tell who wrote it. Only protected models and signed packs are a technical barrier. A modified client can save what it is given to render.
 
 ## Connections and firewall
 

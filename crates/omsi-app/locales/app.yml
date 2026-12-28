@@ -10766,3 +10766,71 @@ _version: 2
   en: "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings."
 "Anonymous, encrypted, and only if you say yes.":
   en: "Anonymous, encrypted, and only if you say yes."
+"Mods of this session":
+  en: "Mods of this session"
+"What this session uses, what is missing here and what happens with it. Nothing is downloaded unless you choose it here.":
+  en: "What this session uses, what is missing here and what happens with it. Nothing is downloaded unless you choose it here."
+"Buses of the players":
+  en: "Buses of the players"
+"Nobody drives a bus yet.":
+  en: "Nobody drives a bus yet."
+"Objects and splines of the map":
+  en: "Objects and splines of the map"
+"AI traffic":
+  en: "AI traffic"
+"Shown as another bus":
+  en: "Shown as another bus"
+"Shown as a green box":
+  en: "Shown as a green box"
+"Install it before you join":
+  en: "Install it before you join"
+"Not shown until you install it":
+  en: "Not shown until you install it"
+"Downloaded for this session":
+  en: "Downloaded for this session"
+"Mod page":
+  en: "Mod page"
+"{n} of {all} missing":
+  en: "{n} of {all} missing"
+"All {all} installed":
+  en: "All {all} installed"
+"and {n} more":
+  en: "and {n} more"
+"The host could not say what its map uses.":
+  en: "The host could not say what its map uses."
+"Looking up what the map uses...":
+  en: "Looking up what the map uses..."
+"Download what the authors allow ({n}, {size})":
+  en: "Download what the authors allow ({n}, {size})"
+"Kept apart from your own mods, for multiplayer only.":
+  en: "Kept apart from your own mods, for multiplayer only."
+"No author of what is missing allows it to be passed on.":
+  en: "No author of what is missing allows it to be passed on."
+"This host passes no mods on.":
+  en: "This host passes no mods on."
+"Download and continue":
+  en: "Download and continue"
+"Share mods with other players":
+  en: "Share mods with other players"
+"Off: your bus stays on this computer and nothing is downloaded. On: only mods whose author allows it go from player to player. Applies from the next start of the game.":
+  en: "Off: your bus stays on this computer and nothing is downloaded. On: only mods whose author allows it go from player to player. Applies from the next start of the game."
+"Your bus {bus}: its author allows sharing it.":
+  en: "Your bus {bus}: its author allows sharing it."
+"Your bus {bus}: its author has not allowed sharing it, so it stays here.":
+  en: "Your bus {bus}: its author has not allowed sharing it, so it stays here."
+"Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.":
+  en: "Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go."
+"Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.":
+  en: "Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours."
+"If you host, your game also keeps the allowed buses the other players send and passes them on.":
+  en: "If you host, your game also keeps the allowed buses the other players send and passes them on."
+"What comes from others is checked, kept apart from your own mods and never replaces them.":
+  en: "What comes from others is checked, kept apart from your own mods and never replaces them."
+"You can turn this off at any time. If these terms change, you are asked again.":
+  en: "You can turn this off at any time. If these terms change, you are asked again."
+"Turn on sharing":
+  en: "Turn on sharing"
+"How authors allow it":
+  en: "How authors allow it"
+"I have read this and agree":
+  en: "I have read this and agree"

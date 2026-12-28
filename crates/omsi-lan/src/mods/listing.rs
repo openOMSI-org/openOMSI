@@ -185,6 +185,7 @@ mod tests {
                         sha256: "0".repeat(64),
                     })
                     .collect(),
+                allowed_only: true,
             },
             files.iter().map(PathBuf::from).collect(),
         )

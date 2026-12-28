@@ -94,6 +94,9 @@ pub struct ServerCfg {
     pub share_ai: bool,
     /// Players may drive a bus the server lacks (`mods::upload::any_bus`); no bus is sent.
     pub accept_uploads: bool,
+    /// The version of the terms of sharing mods the owner agreed to (`mods::upload::TERMS`; 0:
+    /// none, nothing is passed on).
+    pub mod_sharing: u32,
     /// Days a bus players sent is kept when nobody uses it (`mods::vehicles::collect`).
     pub uploads_keep_days: u64,
     /// How many of the buses players sent stand parked in the world, for any player to take
@@ -267,12 +270,19 @@ share_positions = 0
 # tour, trip and destination; no player data is added by this
 share_ai = 0
 
-# 1: players may drive a bus this server does not have (the others see another bus in its
-# place; no bus is sent to the server). 0: the launcher offers only the server's buses
+# pass mods on: the map (share_maps), the server's own buses and the buses its players send, to
+# the players who lack them. Only mods whose author allows it in the mod's folder go, whatever
+# is set here (openomsi-share.txt, see docs/SERVER.md). 0 = nothing leaves this server. 1 = you
+# have read and accept the terms in docs/SERVER.md: you answer for what your server passes on
+mod_sharing = 0
+# 1: players may drive a bus this server does not have (the others get it if mod_sharing is on
+# and its author allows it, else they see another bus in its place). 0: the launcher offers
+# only the server's buses
 accept_uploads = 1
 # a player who joins without the server's map gets it from the server (the map and the
-# objects, splines and vehicles it uses - gigabytes for a big map). Off: players install the
-# map themselves and are told which one is missing. 1 = on, 0 = off
+# objects, splines and vehicles it uses - gigabytes for a big map), as far as mod_sharing is on
+# and their authors allow it. Off: players install the map themselves and are told which one is
+# missing. 1 = on, 0 = off
 share_maps = 0
 
 # voice chat: players who switched it on in their settings talk with a key held, nearby (heard
@@ -325,6 +335,7 @@ impl ServerCfg {
     /// its players' buses, how long it keeps the ones nobody drives, and whether it passes
     /// the map on to players who join without it.
     pub fn apply_to_mods(&self) {
+        crate::mods::upload::agree(self.mod_sharing);
         crate::mods::upload::accept(self.accept_uploads);
         crate::mods::vehicles::keep_for_days(self.uploads_keep_days);
         crate::parked::allow(if crate::mods::upload::accepting() {
@@ -434,6 +445,7 @@ impl ServerCfg {
             share_positions: flag("share_positions", false),
             share_ai: flag("share_ai", false),
             accept_uploads: flag("accept_uploads", true),
+            mod_sharing: num("mod_sharing", 0).clamp(0, 1000) as u32,
             uploads_keep_days: num("uploads_keep_days", 30).clamp(1, 3650) as u64,
             parked_buses: num("parked_buses", 0).clamp(0, 536) as usize,
             share_maps: flag("share_maps", true),

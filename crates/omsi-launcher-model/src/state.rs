@@ -948,6 +948,7 @@ impl State {
             // The native launcher has no server-fleet consent dialog yet. Never
             // silently authorize a download from this entry point.
             allow_server_fleet: false,
+            take_host_mods: false,
             session_buses: Some(c.session_buses.clone())
                 .filter(|b| c.lan_mode == "host" && !b.trim().is_empty())
                 .map(|b| b.trim().to_string()),

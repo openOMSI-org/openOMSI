@@ -14,6 +14,7 @@ mod lines;
 mod photos;
 mod plugin_catalog;
 mod profiles;
+mod session_mods;
 mod steam;
 mod timetable;
 mod updates;
@@ -1323,7 +1324,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             std::thread::spawn(omsi_net::tunnel::ensure_cloudflared);
             Ok(Value::Null)
         }
-        _ => Err(format!("unknown command {cmd}")),
+        _ => session_mods::answer(cmd, args),
     }
 }
 

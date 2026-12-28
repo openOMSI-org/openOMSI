@@ -339,6 +339,7 @@ pub fn share_mods(args: &mut LanConfig, lan: &mut LanSession) -> Option<crate::m
             }
         }
         Role::Client => {
+            crate::mods::upload::take_from_host(args.take_host_mods);
             // (a joining player notes what it reads: what its bus uses, `mods::upload`)
             omsi_cfg::vfs::record_reads(true);
             local_fleet::wait_for_welcome(args, lan);

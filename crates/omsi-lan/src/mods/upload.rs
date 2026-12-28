@@ -1,4 +1,4 @@
-//! (Nothing of this runs in the game now: `players_buses_travel`.)
+//! (None of this runs before the player, or the server's owner, agreed to it: `agree`.)
 //!
 //! Players' buses for everybody: a player whose bus the server does not have sends the
 //! server the files that bus uses, the server keeps them sealed and passes them on with its

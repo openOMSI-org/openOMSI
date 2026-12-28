@@ -59,6 +59,10 @@ pub struct Duty {
     /// Explicit per-launch authorization for server-defined vehicle content.
     #[serde(default)]
     pub allow_server_fleet: bool,
+    /// Fetch the mods of the session joined whose authors let them be passed on (the answer in
+    /// the overview of its mods).
+    #[serde(default)]
+    pub take_host_mods: bool,
     /// A hosted session's buses (#1464): the ones its players may drive, `;`-separated, bus
     /// files or folders. Empty: every bus.
     #[serde(default)]
@@ -302,6 +306,9 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
             }
             if d.allow_server_fleet {
                 a.push("--allow-server-fleet".into());
+            }
+            if d.take_host_mods {
+                a.push("--take-host-mods".into());
             }
         } else {
             return Err(anyhow!(

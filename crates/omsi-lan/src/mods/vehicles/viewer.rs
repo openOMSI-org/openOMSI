@@ -411,7 +411,11 @@ impl Viewer {
             .name("bus-by-content".into())
             .spawn(move || {
                 let core = (!exact).then_some(core.as_str());
-                let w = if crate::mods::upload::players_buses_travel() {
+                // (a host asks nobody: it takes what its players send it)
+                let hosting = crate::mods::upload::host().is_none();
+                let may = crate::mods::upload::taking()
+                    || hosting && crate::mods::upload::players_buses_travel();
+                let w = if may {
                     self.make_sure(&root, &fp, core, &bus, &paint, allow_server_fleet)
                 } else {
                     self.without_other_players(&root, &fp, &bus, &paint, allow_server_fleet)

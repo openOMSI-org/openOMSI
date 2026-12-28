@@ -52,6 +52,20 @@ pub(super) fn tick(
             );
         }
     }
+    // (what the launcher of whoever joins shows, `GET /mods`; a server says it with its status)
+    if lan.role == Role::Host && !args.server {
+        static TOLD: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+        let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
+        if told.is_none_or(|t| t.elapsed() > Duration::from_secs(1)) {
+            *told = Some(Instant::now());
+            crate::mods::overview::driven(
+                lan.peers()
+                    .map(|p| &p.pose)
+                    .chain(std::iter::once(mine))
+                    .map(|p| (p.bus.as_str(), p.content.as_str())),
+            );
+        }
+    }
     // the buses kept here that are driven now are in use, on a server as on a player's game (a
     // joining game's were kept a month from the day they came, however often they were met:
     // then they were fetched again)

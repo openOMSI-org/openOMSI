@@ -41,13 +41,37 @@ pub(in crate::mods) struct Sender {
 
 static SENDER: std::sync::LazyLock<Sender> = std::sync::LazyLock::new(Sender::default);
 
-/// Do players' buses go from game to game? No: they stay with their players, and are neither
-/// sent, taken in, passed on nor fetched. Nothing in the game turns this on; the tests of how
-/// files travel do, each for itself (`let_buses_travel`).
-static BUSES_TRAVEL: AtomicBool = AtomicBool::new(false);
+/// The version of the terms of sharing mods a player or a server's owner agrees to. A new one
+/// here asks everybody again: an older answer counts as none.
+pub const TERMS: u32 = 1;
+
+/// Did who runs this game or server agree to the terms (`TERMS`)? Until then mods stay with
+/// their players: none is sent, taken in, passed on nor fetched.
+static AGREED: AtomicBool = AtomicBool::new(false);
+/// Does this game fetch what the session it joins may pass on? Asked at every join.
+static TAKING: AtomicBool = AtomicBool::new(false);
+
+/// The terms agreed to (their version; 0: none), from the settings or `server.cfg`.
+pub fn agree(terms: u32) {
+    let on = terms >= TERMS;
+    AGREED.store(on, Ordering::SeqCst);
+    if !on {
+        uploads().withdraw_own();
+    }
+}
+
+/// The player's answer for the session joined: fetch what its authors let be passed on?
+pub fn take_from_host(on: bool) {
+    TAKING.store(on, Ordering::SeqCst);
+}
 
 pub(crate) fn players_buses_travel() -> bool {
-    BUSES_TRAVEL.load(Ordering::SeqCst)
+    AGREED.load(Ordering::SeqCst)
+}
+
+/// May this game fetch from the host (`take_from_host`)?
+pub(crate) fn taking() -> bool {
+    players_buses_travel() && TAKING.load(Ordering::SeqCst)
 }
 
 /// Until it is dropped; taken after `vehicles::TEST_LOCK`, so no other test sees it.
@@ -56,14 +80,16 @@ pub(crate) struct BusesTravel;
 
 #[cfg(test)]
 pub(crate) fn let_buses_travel() -> BusesTravel {
-    BUSES_TRAVEL.store(true, Ordering::SeqCst);
+    AGREED.store(true, Ordering::SeqCst);
+    TAKING.store(true, Ordering::SeqCst);
     BusesTravel
 }
 
 #[cfg(test)]
 impl Drop for BusesTravel {
     fn drop(&mut self) {
-        BUSES_TRAVEL.store(false, Ordering::SeqCst);
+        AGREED.store(false, Ordering::SeqCst);
+        TAKING.store(false, Ordering::SeqCst);
     }
 }
 

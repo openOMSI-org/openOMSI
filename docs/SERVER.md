@@ -208,8 +208,9 @@ The address is shown to whoever asks the server's status.
 | Key | Default | What it sets |
 |---|---|---|
 | `vehicles` | empty | The buses players may drive, separated by `;` ([below](#allowed-buses)). Empty: every bus on the server (and with `accept_uploads = 1`, any bus a player has). |
-| `accept_uploads` | `1` (missing: `0`) | `1`: players may drive a bus the server does not have. No bus is sent to the server ([Players' buses](#players-buses)). |
-| `share_maps` | `0` | A player who joins without the server's map gets it from the server, with everything it uses ([below](#sharing-the-map)). |
+| `accept_uploads` | `1` (missing: `0`) | `1`: players may drive a bus the server does not have. The others see another bus, or get it with `mod_sharing = 1` ([Players' buses](#players-buses)). |
+| `mod_sharing` | `0` | `1`: mods are passed on to players, as far as their authors allow it. You accept the [terms](#passing-mods-on) with it. |
+| `share_maps` | `0` | With `mod_sharing = 1`: a player who joins without the server's map gets it from the server, with everything it uses ([below](#sharing-the-map)). |
 | `share_positions` | `0` | `GET /players` on the web port tells anyone the players' names, buses, lines and positions ([below](#web-endpoints)). |
 | `share_ai` | `0` | `GET /buses` on the web port tells anyone where the AI timetable buses are, with line, tour, trip and destination ([below](#web-endpoints)). No player data. |
 | `allow_player_teleport` | `0` | `1`: every player may teleport their **own** bus (F4 map, navigator map, start points). `0`: only admins and moderators. It never moves another player. |
@@ -238,7 +239,8 @@ Ids are lower-case letters, digits, `.`, `_` and `-`, at most 64 characters; up 
 
 #### Sharing the map
 
-With `share_maps = 1`, a player who joins without the server's map downloads it and everything it uses: objects, splines, vehicles. For a big map that is gigabytes.
+With `mod_sharing = 1` and `share_maps = 1`, a player who joins without the server's map downloads it and everything it uses: objects, splines, vehicles. For a big map that is gigabytes.
+Only the folders whose author allows it go ([Passing mods on](#passing-mods-on)); the launcher lists the others for the player before they join.
 With `0`, players install the map themselves and are told which one is missing.
 
 To put a map on the server with everything it uses, pack it into the server's content folder:
@@ -296,11 +298,21 @@ Old keys `voice_server_uid`, `voice_channel` and `voice_channel_password` are ig
 
 ## Players' buses
 
-Buses stay with their players: the server takes no player's bus and passes none on.
+With `mod_sharing = 0`, buses stay with their players: the server takes no player's bus and passes none on. With `1`, it keeps the allowed buses its players send and passes them on ([Passing mods on](#passing-mods-on)).
 
-- A player who meets a bus they do not have sees another one in its place, and a message names the player and the bus.
+- A player who meets a bus they do not have and cannot get sees another one in its place, and a message names the player and the bus.
 - With `vehicles` empty and `accept_uploads = 1`, players may drive any bus they have. With `accept_uploads = 0`, the launcher offers the buses the server has.
-- With a `vehicles` list, players who lack one of those buses can download it from the server ([Allowed buses](#allowed-buses)). List only buses you may redistribute. A bus that is protected or marked by its author is left out ([Sharing and paid content](MULTIPLAYER.md#sharing-and-paid-content)).
+- With a `vehicles` list, and `mod_sharing = 1`, players who lack one of those buses can download it from the server ([Allowed buses](#allowed-buses)), if its author allows it.
+
+### Passing mods on
+
+`mod_sharing` is `0` on every server until its owner sets it, also after an update. With `mod_sharing = 1` you accept these terms:
+
+1. Only mods whose author allows it are passed on: `openomsi-share.txt` in the mod's folder, or a signed publisher pack that says so ([Sharing and paid content](MULTIPLAYER.md#sharing-and-paid-content)). Free to download does not mean free to pass on.
+2. You answer for what your server passes on, including the buses its players send. Never add the author's file to a mod that is not yours.
+3. Protected mods and those marked by their author never go, whatever is set.
+
+The change takes effect at the next start. `GET /mods` tells the launchers what the server uses and which of it they can get, so players see it before they join.
 
 ## Administration
 
@@ -575,6 +587,7 @@ The web port (`web_port`, also behind the tunnel) answers:
 |---|---|
 | `GET /` | A small page with the name, message, map and players. |
 | `GET /status` | JSON: `name`, `motd`, `map`, `players`, `max_players`, `version`, `date`, `time`, `weather`, `protocol`, `vehicles`, the announced fleet, `plugins` (the suggested catalog ids, when there are any), and `world` (AI cars, buses, parked cars, people walking, waiting and aboard, traffic and passenger density). |
+| `GET /mods` | JSON: `sharing`, `map`, `buses`, `parts` and `traffic`, each mod with `path`, `share` (a player who lacks it can get it), `bytes`, `author` and `link`. `ready` is `false` until what the map uses has been looked up. No player is named. |
 | `GET /icon.png` | The server icon. |
 | `GET /players` | Only with `share_positions = 1`, else `404`. |
 | `GET /buses` | Only with `share_ai = 1`, else `404`. |

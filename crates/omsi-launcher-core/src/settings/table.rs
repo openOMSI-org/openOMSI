@@ -466,6 +466,9 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("voice_talker_list", true),
     switch("voice_all_off", false),
     switch("player_collisions", false),
+    // (the version of the terms of sharing mods the player agreed to; 0: none, see
+    // `omsi_lan::mods::upload::TERMS`)
+    whole("mod_sharing", 0, 0, 1000, |x| x.parse().unwrap_or(0)),
     own(
         "pause_quick_actions",
         || json!("default"),

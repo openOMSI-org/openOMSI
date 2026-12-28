@@ -74,6 +74,9 @@ mod tests {
 
     #[test]
     fn a_hosting_game_passes_nothing_on() {
+        let _lock = super::super::vehicles::TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let content =
             std::env::temp_dir().join(format!("openomsi-map-extras-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&content);
@@ -103,6 +106,8 @@ mod tests {
             assert_eq!(m.entries.len(), sources.len());
             m.entries.into_iter().map(|e| e.path).collect()
         };
+        assert!(listed(true).is_empty(), "nobody agreed to the terms");
+        let _travel = upload::let_buses_travel();
         assert!(listed(false).is_empty());
         assert_eq!(listed(true).len(), 3);
         omsi_cfg::remove_content_root(&content);
