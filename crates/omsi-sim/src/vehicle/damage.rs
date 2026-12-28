@@ -17,7 +17,9 @@ use omsi_vehicle::GlassKind;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 mod faults;
+mod kerbs;
 pub use faults::{set_engine_damage, set_lamp_damage, set_steering_damage};
+pub use kerbs::VehicleScuff;
 
 static REALISTIC: AtomicBool = AtomicBool::new(true);
 
@@ -61,6 +63,8 @@ pub struct VehicleScratch {
 pub enum BodyMark {
     Dent(VehicleDent),
     Scratch(VehicleScratch),
+    /// A wheel rubbed along a kerb.
+    Scuff(VehicleScuff),
     /// A shattered tempered pane fell out of its frame: the pane of the mesh round the
     /// point (the mesh's frame) is no longer drawn (a bus's windows may be one mesh).
     PaneLost {
@@ -96,6 +100,16 @@ struct Scrape {
     idle: f32,
 }
 
+/// The body rubbing along something, as it is heard.
+#[derive(Debug, Clone, Copy)]
+struct Rub {
+    /// Where (the vehicle's frame) and how fast (m/s).
+    at: Vec3,
+    speed: f32,
+    /// Seconds without contact.
+    idle: f32,
+}
+
 /// The damage a vehicle carries. 0 is sound, 1 wrecked.
 #[derive(Debug, Clone, Default)]
 pub struct DamageState {
@@ -107,6 +121,11 @@ pub struct DamageState {
     pub panes: u32,
     faults: faults::Faults,
     scrape: Option<Scrape>,
+    /// A kerb marked a wheel.
+    scuffed: bool,
+    /// The wheels a kerb can mark, looked up once.
+    wheels: Option<Vec<kerbs::Wheel>>,
+    rub: Option<Rub>,
     /// Shattered panes about to fall out: (mesh, seconds left, where it was hit).
     falling: Vec<(usize, f32, Vec3)>,
     /// A misfire: seconds of it left, seconds to the next.
@@ -162,6 +181,7 @@ impl DamageState {
         self.engine > 0.0
             || self.panes > 0
             || self.scratches > 0
+            || self.scuffed
             || self.body() > 0.0
             || self.faults.any()
     }
@@ -169,6 +189,7 @@ impl DamageState {
     /// Whether there is anything for `VehicleInstance::age_damage` to do.
     fn at_work(&self) -> bool {
         self.scrape.is_some()
+            || self.rub.is_some()
             || !self.falling.is_empty()
             || self.engine > 0.0
             || self.smoke.is_some()
@@ -404,6 +425,11 @@ impl VehicleInstance {
         self.bend_steering(point, energy, seed);
         if spec.scratches {
             let tangent = slide - into * slide.dot(into);
+            self.damage.rub = Some(Rub {
+                at: point,
+                speed: tangent.length().max(speed),
+                idle: 0.0,
+            });
             if tangent.length() > 0.7 {
                 // the contact runs back along the body the way the body slid past
                 let length = (tangent.length() * 0.15).clamp(0.12, 1.6);
@@ -544,6 +570,11 @@ impl VehicleInstance {
         if tangent.length() < 0.8 || into == Vec3::ZERO {
             return;
         }
+        self.damage.rub = Some(Rub {
+            at: point,
+            speed: tangent.length(),
+            idle: 0.0,
+        });
         let dir = -tangent.normalize();
         match self.damage.scrape.as_mut() {
             Some(s) if s.last.distance(point) < 0.8 && s.dir.dot(dir) > 0.7 => {
@@ -563,6 +594,20 @@ impl VehicleInstance {
                 });
             }
         }
+    }
+
+    /// Where in the world the bodywork is being marked, and how fast it slides there (m/s): the
+    /// fastest of the front and the coupled parts.
+    pub fn rubbing(&self) -> Option<(DVec3, f32)> {
+        let front = self
+            .damage
+            .rub
+            .map(|r| (self.position, self.world_transform(), r));
+        let parts = (self.trailers.iter())
+            .filter_map(|t| Some((t.position, t.world_transform(), t.damage.rub?)));
+        (front.into_iter().chain(parts))
+            .map(|(origin, m, r)| (origin + m.transform_vector3(r.at).as_dvec3(), r.speed))
+            .max_by(|a, b| a.1.total_cmp(&b.1))
     }
 
     fn finish_scrape(&mut self) {
@@ -618,6 +663,7 @@ impl VehicleInstance {
             }
         }
         self.age_damage(dt);
+        self.scuff_wheels(dt);
         self.each_part(|v| {
             v.damage.faults.tick(dt);
             if v.damage.at_work() {
@@ -652,6 +698,12 @@ impl VehicleInstance {
 
     /// The slide's scratch, the falling panes and the engine of one body.
     fn age_damage(&mut self, dt: f32) {
+        if let Some(r) = self.damage.rub.as_mut() {
+            r.idle += dt;
+            if r.idle > 0.2 {
+                self.damage.rub = None;
+            }
+        }
         // the slide: drawn in lengths as it goes, ended when the contact is lost
         if let Some(mut s) = self.damage.scrape {
             s.idle += dt;

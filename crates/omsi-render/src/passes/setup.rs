@@ -812,7 +812,7 @@ impl Renderer {
             ],
             glass: glass_uniform(lighting),
             spot: classic_spot(&scene.lights, ro),
-            ground: ground_flag(lighting.enhanced, lighting.ground_bump),
+            ground: ground_uniform(lighting, camera.position),
         }
     }
 
@@ -1009,9 +1009,13 @@ fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
     ]
 }
 
-/// The camera uniform's `ground`: x is on only for the Enhanced `ground_bump` option.
-fn ground_flag(enhanced: bool, bump: bool) -> [f32; 4] {
-    [(enhanced && bump) as u8 as f32, 0.0, 0.0, 0.0]
+/// The camera uniform's `ground`: x is on only for the Enhanced `ground_bump` option, y the
+/// player's van's bonnet seen from outside (`Lighting::inside_bonnet`).
+fn ground_uniform(lighting: &Lighting, eye: DVec3) -> [f32; 4] {
+    let outside = (lighting.inside.as_ref()).is_some_and(|v| !point_in_vehicle_box(eye, v));
+    let bonnet = lighting.inside_bonnet.filter(|_| outside).unwrap_or(-1.0);
+    let bump = lighting.enhanced && lighting.ground_bump;
+    [f32::from(bump), bonnet, 0.0, 0.0]
 }
 
 /// The camera uniform's `spot`: the player's `[spotlight]`, the one classic player spot

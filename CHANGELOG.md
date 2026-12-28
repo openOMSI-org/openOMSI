@@ -8,6 +8,32 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
+  leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
+  discreet, and a repair takes them off (realistic damage on).
+- **The launcher of iPhone, iPad and Mac (App Store) has caught up with Windows and Linux**: every
+  setting is there, with the same tabs, search and favourites. *Controls → Game controllers* sets up
+  wheels, pedals, gamepads and button boxes, with force feedback and a profile for each bus. New pages:
+  *Plugins*, *Add-ons* and *Troubleshooting*, and on the Mac *AI Lists*, the model test and what is
+  new in each version. The pages are in groups. Saves can be renamed, and public servers are listed.
+- **The Mac App Store launcher has the new look**: a *Home* page with the background photos, your duty and
+  *Start the duty*, and in a large window a *Drive* page with the map behind everything. The iPad has
+  them too, and the iPhone has the new colours.
+- **The launcher's map on iPhone, iPad and Mac shows the roads, the route and the stops**: it was
+  black, with the starting points alone.
+- **Depot on Android**: *More → Depot* holds your own buses. On a tablet, *More → Timetable* opens the
+  timetable editor.
+- **Real horns for the AI vehicles**: cars, lorries and buses honk with recordings of real horns
+  instead of the synthetic ones of OMSI 2, and each vehicle keeps its own. A mod's own horn stays.
+- **Scraping along something is heard**: when the bus slides along a wall, a post or a car and gets
+  a mark on its paint, you hear the metal scrape for as long as it lasts, louder the faster you go.
+- **Passengers knock on the door for real**: five recordings of knuckles on a glass door replace the
+  computed sound.
+- **Recorded sounds for the trolleybus's gear**: the shoes on the wire, the arcs, the contactors,
+  the frogs and the pole's hook are recordings now. No sound of the game is computed any more.
+- **A game you host no longer sends its map**: players install the map themselves, and the game says
+  which one is missing. A player who has the map still gets the few objects they lack, up to 50 MB.
+  A dedicated server sends its map only with `share_maps = 1`, as before.
 - **Passengers may fall over when you drive roughly**: a bend taken too fast or hard braking now and
   then throws somebody who is on their feet off balance. They cry out, go down on their hands and
   knees or onto their back, and get up again; never more than three at once. *Passengers react to bad
@@ -15,6 +41,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
   picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
   A blue check marks the plugins of the openOMSI team.
+- **A plugin can be for some systems only**: with `platforms` in `plugin.json` its author chooses among
+  Windows, macOS, Linux, Android and iOS, and *Plugins → Browse* shows it on those only.
 - **Plugins can have cameras of their own**: a plugin shows a live picture on a screen it puts in the
   bus (`omsi.texture.camera`, meshes that glow), asks how far the next solid thing is
   (`omsi.scene.clearance`) and what a ray meets of the bus (`omsi.bus.raycast`, `omsi.bus.body`).
@@ -681,6 +709,26 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Somebody with a free hand signals to your bus**: with hand signals on, people with luggage were chosen
+  to raise the arm that held it, so nobody was seen to signal. They now raise the other arm, and
+  somebody with both hands full leaves it to the next person (#5486).
+- **Level crossings stay shut until the train is through**: on maps where a traffic light program works
+  the barriers, they could open again with the train still on the crossing (#5462).
+- **Rear door boarding works on more buses**: with *Rear door boarding* on, or *Entry doors* set to
+  *Rear door only*, nobody got in at the back of a bus whose rear doors are made as exits only. The
+  *Entry doors* choice is hidden while *Rear door boarding* is on, because it has no effect then (#5480).
+- **HTML displays write Chinese and Korean** with a font of your system, on Android too. Before, boxes
+  or nothing stood in place of the characters on some systems (#5351).
+- **Far street lamps keep a soft glow in Enhanced**: from a distance their halo turned into a hard
+  disc (#5385).
+- **The bonnet of a van is lit as its outside**: seen from outside, the bonnet and the front edge of the
+  roof were shaded as if they were in the cabin (#5468).
+- **Petrol stations light their forecourt in Enhanced with lamp shadows on**: the canopy kept the light
+  of its own lamp off the ground (#5314).
+- **Plugin panels work on phones and tablets**: their buttons, sliders and tabs now take a finger, and
+  a panel can be dragged. Before, a tap went through them to the bus. They now lie between the wheel and
+  the pedals, not under them, and one too large for the room there is drawn smaller, so its buttons
+  can be reached.
 - **Phones in light mode: a less blurred picture**: the street seen from the cab and the outside views
   are lightly sharpened, small screens (720 lines) keep a few more lines, and photos are taken at full size.
 - **Phones in light mode: passengers no longer show through the bus in photos**: with the photo mode

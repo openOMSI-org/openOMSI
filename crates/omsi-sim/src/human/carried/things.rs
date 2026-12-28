@@ -233,7 +233,7 @@ pub fn head_of(ty: &HumanType) -> Option<Head> {
 }
 
 /// The hand that has the drink.
-const LEFT: usize = 0;
+pub(super) const LEFT: usize = 0;
 /// How far from the wrist the foot of a book is (of the hand's length).
 const NEAR: f32 = 0.42;
 /// How far below its middle a cup or a can is held (m): the thumb's tip came out of the lid.

@@ -528,6 +528,16 @@ pub fn hands(p: &PersonFrame, other: Option<usize>) -> ([bool; 2], Pack) {
     (busy, pack)
 }
 
+/// Whether person `p` has a hand to raise at a bus. `umbrellas`: see `PeopleFrame`.
+pub fn has_free_hand(p: &PersonFrame, umbrellas: Option<bool>) -> bool {
+    let drink = umbrellas.and_then(|_| things::drink(p.id, p.carry));
+    let umbrella = umbrellas == Some(true) && umbrella::owns(p.id, p.carry);
+    let other = drink
+        .map(|_| things::LEFT)
+        .or_else(|| umbrella.then(|| umbrella::hand(p.id, p.carry)));
+    hands(p, other).0 != [true; 2]
+}
+
 pub fn piece_on_floor(p: Piece) -> bool {
     matches!(
         p,
