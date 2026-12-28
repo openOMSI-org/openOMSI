@@ -645,8 +645,9 @@ fn a_tram_is_left_and_entered_by_its_cab() {
     let mut h = crate::humans::Humans::new(std::path::Path::new("/nonexistent"), &mut view);
     let tram = place(true);
     assert!(tram.ty.def.is_rail());
-    // (headed east: the cab 5 m ahead of the middle, its right to the south)
-    let cab = DVec3::new(105.2, 50.0, 0.0);
+    // (headed east: the cab ahead of the middle, its right to the south)
+    let cab = h.driver_place(&tram);
+    assert!(cab.x > 104.0, "{cab:?}");
     for (side, south) in [(1.0, true), (-1.0, false)] {
         let out = super::cab::way_out(&mut h, None, &tram, &[], side, cab).expect("out");
         assert_eq!(out.y < 50.0, south, "{out:?}");
