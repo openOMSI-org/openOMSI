@@ -60,6 +60,12 @@ pub fn begin(
     name: &str,
     password: &str,
 ) -> Result<(Login, Confirmation)> {
+    let (name, password) = (&as_steam_reads(name), &as_steam_reads(password));
+    // (Steam's page keeps the first 64)
+    let password = &password[..password.len().min(64)];
+    if name.is_empty() || password.is_empty() {
+        bail!(REFUSED);
+    }
     let mut req = Writer::new();
     req.str(1, name);
     let body = cm.service("Authentication.GetPasswordRSAPublicKey#1", &req, false)?;
@@ -73,6 +79,11 @@ pub fn begin(
         false,
     )?;
     parse_begin(&body)
+}
+
+/// Steam's own sign-in page drops the letters outside ASCII, so a right password sent with them is refused.
+fn as_steam_reads(text: &str) -> String {
+    text.chars().filter(char::is_ascii).collect()
 }
 
 fn request(device: &str, name: &str, secret: &str, timestamp: u64) -> Writer {
@@ -207,7 +218,7 @@ mod tests {
         let hex = |s: &str| BigUint::parse_bytes(s.as_bytes(), 16).unwrap();
         for _ in 0..20 {
             let c = base64::engine::general_purpose::STANDARD
-                .decode(encrypt("pässword 1", N, "010001").unwrap())
+                .decode(encrypt("password 1", N, "010001").unwrap())
                 .unwrap();
             assert_eq!(c.len(), 128);
             // (the leading 0 of the block is not in the number)
@@ -216,10 +227,15 @@ mod tests {
                 .to_bytes_be();
             assert_eq!((block.len(), block[0]), (127, 2));
             let zero = block.iter().position(|b| *b == 0).unwrap();
-            assert_eq!(&block[zero + 1..], "pässword 1".as_bytes());
+            assert_eq!(&block[zero + 1..], "password 1".as_bytes());
         }
         assert!(encrypt(&"x".repeat(118), N, "010001").is_err());
         assert!(encrypt("x", "", "").is_err());
+    }
+
+    #[test]
+    fn drops_the_letters_steam_drops() {
+        assert_eq!(as_steam_reads("pässwörd 1€"), "psswrd 1");
     }
 
     #[test]
