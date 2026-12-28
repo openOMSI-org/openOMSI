@@ -155,7 +155,7 @@ final class PadMarkView: UIView {
         CATransaction.setDisableActions(true)
         line.frame = bounds.insetBy(dx: does.inside ? 0 : -5, dy: does.inside ? 0 : -5)
         line.borderWidth = 3
-        // (white: the amber would not show on an amber button)
+        // (white: the orange would not show on an orange button)
         line.borderColor = UIColor(Theme.text).cgColor
         line.cornerRadius = min(12, line.frame.height / 2)
         CATransaction.commit()
