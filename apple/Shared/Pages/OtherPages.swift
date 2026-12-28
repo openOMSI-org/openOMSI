@@ -71,6 +71,7 @@ struct MultiplayerPage: View {
             ForEach(store.snapshot.servers) { s in
                 ServerCard(server: s, joined: store.snapshot.joined_server == s.address)
             }
+            PublicServers()
         }
     }
 
@@ -83,6 +84,71 @@ struct MultiplayerPage: View {
             store.act("server_add", ["name": name, "address": a]); address = ""; name = ""
         } label: { Label("Add server", systemImage: "plus") }
             .buttonStyle(.secondary).disabled(address.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+}
+
+private struct PublicServers: View {
+    @Environment(LauncherStore.self) private var store
+    @State private var list: [Entry]?
+    @State private var error = ""
+    @State private var loading = false
+    @State private var joining: String?
+
+    struct Entry: Decodable, Identifiable, Sendable {
+        var id, address, name: String
+        var motd, map, version, icon: String?
+        var players, max_players: Int?
+        var covered: Bool?
+    }
+
+    var body: some View {
+        Card("Public servers", hint: "Servers whose owners chose to list them.", actions: AnyView(Button { Task { await load() } } label: { Label(list == nil ? "Show the public list" : "Refresh", systemImage: "arrow.clockwise") }.buttonStyle(.launcher(.plain, small: true)).disabled(loading))) {
+            if loading { ProgressView().controlSize(.small) }
+            if !error.isEmpty { Text(tr("The public list could not be loaded: {err}", ["err": error])).font(.inter(12.5)).foregroundStyle(Theme.danger) }
+            if list?.isEmpty == true { EmptyState(icon: "globe", text: "No public servers right now.") }
+            ForEach(list ?? []) { e in
+                HStack(alignment: .top, spacing: 14) {
+                    DataPicture(url: e.icon, icon: "globe").frame(width: 40, height: 40).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: e.name).font(.inter(14.5, .semibold))
+                        Text(verbatim: facts(e)).font(.inter(12.5)).foregroundStyle(Theme.muted)
+                        if let m = e.motd, !m.isEmpty { Text(verbatim: m).font(.inter(13)).foregroundStyle(Theme.text2).lineLimit(3) }
+                    }
+                    Spacer(minLength: 8)
+                    if !store.snapshot.servers.contains(where: { $0.address == e.address }) {
+                        Button { add(e) } label: { Image(systemName: "plus") }.buttonStyle(.launcher(.ghost, small: true)).help("Add to my servers").accessibilityLabel(Text("Add to my servers"))
+                    }
+                    Button("Select server") { join(e) }.buttonStyle(.launcher(.primary, small: true)).disabled(joining != nil)
+                }
+            }
+        }
+    }
+
+    private func facts(_ e: Entry) -> String {
+        let map = e.map.map { $0.replacingOccurrences(of: "\\", with: "/").replacingOccurrences(of: "/global.cfg", with: "").replacingOccurrences(of: "maps/", with: "") }
+        return [map, tr("{n} of {max} players", ["n": "\(e.players ?? 0)", "max": "\(e.max_players ?? 0)"]), e.version].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private func load() async {
+        loading = true
+        error = ""
+        do { list = try await offMain { try Bridge.api([Entry].self, "public_servers") } } catch { self.error = error.localizedDescription }
+        loading = false
+    }
+
+    private func add(_ e: Entry) { store.act("server_add", ["name": e.covered == true ? "" : e.name, "address": e.address]) }
+
+    private func join(_ e: Entry) {
+        joining = e.id
+        Task {
+            if await store.ask(JSON.self, "server_query", ["address": e.address]) != nil {
+                add(e)
+                store.act("server_join", ["address": e.address])
+                store.page = .drive
+                store.phoneTab = "drive"
+            }
+            joining = nil
+        }
     }
 }
 
@@ -351,33 +417,29 @@ struct ProfilePage: View {
 struct ControlsPage: View {
     @Environment(LauncherStore.self) private var store
     @State private var keyboard = GCKeyboard.coalesced != nil
+    /// Counts the changes of profile: the keys and the controllers are read again.
+    @State private var stamp = 0
 
     var body: some View {
+        @Bindable var store = store
         let touch = store.platform == "ios"
-        let keys = !touch || keyboard
-        PageScroll("Controls", subtitle: touch ? "Touch, tilt and game controllers." : "Keys, wheels and gamepads.") {
-            TwoColumns {
-                if touch {
-                    Card("Touch controls") {
-                        SettingSelect(label: "Door buttons", key: "touch_door_mode", options: [("standard", "Standard (physical doors)"), ("direct", "Direct OMSI triggers")])
-                        Text("Tilt steering is switched in the game (the steering wheel button). A game controller (Xbox, PlayStation, MFi) works as soon as it is connected.").font(.inter(13)).foregroundStyle(Theme.muted)
-                    }
+        let tabs: [(String, LocalizedStringKey)] = (touch ? [("touch", "Touch controls")] : []) + (!touch || keyboard ? [("keys", "Keyboard")] : []) + [("devices", "Game controllers")]
+        let tab = tabs.contains { $0.0 == store.controlsTab } ? store.controlsTab : tabs[0].0
+        PageScroll("Controls", subtitle: tab == "touch" ? "Touch, tilt and game controllers." : tab == "keys" ? "Click a key and press the new one (hold Shift, Ctrl or Alt for a combination); Escape leaves it as it is." : "Your wheel, pedals, gamepad or button box: set them up, give their buttons what they do and check that they answer.") {
+            UnderlineTabs(items: tabs, selection: Binding(get: { tab }, set: { store.controlsTab = $0 }))
+            if tab == "touch" {
+                Card("Touch controls") {
+                    SettingRows("touch_door_mode", "touch_steer_calm", "touch_classic_wheel", "touch_classic_pedals", "touch_pedal_length", "touch_pedal_deadzone", "touch_camera_mode", "touch_camera_return", "touch_on_foot_hud", "touch_hide_with_pad")
+                    Text("Tilt steering is switched in the game (the steering wheel button). A game controller (Xbox, PlayStation, MFi) works as soon as it is connected.").font(.inter(13)).foregroundStyle(Theme.muted)
                 }
-                Card("Key bindings") {
-                    if !keys {
-                        Notice(text: String(localized: "The keys of the game are OMSI's Inputs/keyboard.cfg: the openOMSI launcher of Windows and Linux sets them on its Controls page, which reads and writes the same file."))
-                    }
-                    SettingSelect(label: "Driving keys", key: "drive_keys", options: [("omsi", "Custom controls (Controls page)"), ("simple", "W A S D + arrows"), ("wasd", "W A S D only"), ("arrows", "Arrow keys only")])
+            } else {
+                InputProfiles { stamp += 1 }
+                if tab == "keys" {
+                    Card("Key bindings") { SettingRows("drive_keys") }
+                    KeyEditor().id(stamp)
+                } else {
+                    ControllersPage().id(stamp)
                 }
-            } right: {
-                Card("Game controllers") {
-                    SettingSelect(label: "Gamepad type", key: "pad_type", options: [("auto", "Automatic"), ("xbox", "Xbox"), ("ps4", "PlayStation 4"), ("ps5", "PlayStation 5")])
-                    SettingToggle(label: "Default gamepad buttons (indicators, doors, views, gears, menu, pause)", key: "pad_buttons", fallback: true)
-                    SettingToggle(label: "Force feedback and vibration", key: "ff_enabled", fallback: true)
-                }
-            }
-            if keys {
-                KeyEditor()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .GCKeyboardDidConnect)) { _ in keyboard = true }
@@ -458,6 +520,8 @@ struct ModsPage: View {
     @State private var mode = "auto"
     @State private var open: String?
     @State private var removing: ModEntry?
+    @State private var plan: RemovePlan?
+    @AppStorage("hofDeclined") private var declined = ""
     @State private var choosingHofs = false
     @State private var lastPath = ""
     @State private var dropOver = false
@@ -469,6 +533,15 @@ struct ModsPage: View {
                 if let w = store.snapshot.mods?.waiting, !w.isEmpty {
                     Card("Waiting for their bus", hint: "Packs installed before the bus they belong to: they go in once it is there.") {
                         ForEach(w, id: \.self) { Text($0).font(.inter(14)).foregroundStyle(Theme.text2) }
+                    }
+                }
+                ForEach((store.snapshot.mods?.hof_offers ?? []).filter { !declined.split(separator: "\n").map(String.init).contains($0.map) }, id: \.map) { o in
+                    Card(plainKey(tr("Share the HOF files of {map} with every bus?", ["map": o.map])), hint: "Every bus can then show this map's lines and destinations. Some maps have one HOF file per company or bus: sharing them can give buses with their own IBIS wrong destinations.") {
+                        Text(verbatim: o.files.joined(separator: ", ")).font(.inter(12.5)).foregroundStyle(Theme.muted).textSelection(.enabled)
+                        HStack(spacing: 8) {
+                            Button("Share with every bus") { shareHofs(o.map) }.buttonStyle(.launcher(.primary, small: true))
+                            Button("Not for this map") { declined += "\n\(o.map)" }.buttonStyle(.launcher(.plain, small: true))
+                        }
                     }
                 }
                 if let h = store.snapshot.mods?.hof_warnings, !h.isEmpty {
@@ -509,7 +582,34 @@ struct ModsPage: View {
         .confirm("Delete this mod?", item: $removing) { m in
             Button("Delete", role: .destructive) { store.act("mod_remove", ["id": m.id]) }
         } message: { m in
-            Text(tr("{name} and its files are deleted from the content folder. Switch it off instead to keep it.", ["name": m.name]))
+            Text(verbatim: removal(m))
+        }
+    }
+
+    private struct RemovePlan: Decodable, Sendable { var freed: [String]; var kept: [String]; var bytes: UInt64 }
+
+    private func removal(_ m: ModEntry) -> String {
+        var text = [tr("{name} and its files are deleted from the content folder. Switch it off instead to keep it.", ["name": m.name])]
+        if let p = plan, !p.freed.isEmpty { text.append(tr("Folders of objects and splines that no other map uses go with it: {n}, {size}.", ["n": "\(p.freed.count)", "size": formatBytes(p.bytes)])) }
+        if let p = plan, !p.kept.isEmpty { text.append(tr("Folders of objects and splines that another map still uses stay: {n}.", ["n": "\(p.kept.count)"])) }
+        return text.joined(separator: "\n\n")
+    }
+
+    /// Asked with what goes along; a mod whose plan cannot be made is not deleted.
+    private func askRemoval(_ m: ModEntry) {
+        Task {
+            guard let p = await store.ask(RemovePlan.self, "mod_remove_preview", ["id": m.id]) else { return }
+            plan = p
+            removing = m
+        }
+    }
+
+    private func shareHofs(_ map: String) {
+        Task {
+            guard let n = await store.ask(Int.self, "share_map_hofs", ["map": map]) else { return }
+            store.say(String(localized: n > 0 ? "HOF files added for every bus." : "These HOF files were already there."), error: false)
+            store.act("mods")
+            store.act("reload")
         }
     }
 
@@ -653,7 +753,7 @@ struct ModsPage: View {
                     ProgressView().controlSize(.small).tint(Theme.accent)
                 } else {
                     Toggle("", isOn: Binding(get: { m.enabled }, set: { store.act("mod_toggle", ["id": m.id, "on": $0]) })).labelsHidden().toggleStyle(.launcher)
-                    Button { removing = m } label: { Image(systemName: "trash") }
+                    Button { askRemoval(m) } label: { Image(systemName: "trash") }
                         .buttonStyle(.launcher(.ghost, small: true)).help("Delete this mod (asks first; switch it off instead to keep it)")
                 }
             }

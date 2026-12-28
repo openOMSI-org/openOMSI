@@ -85,3 +85,13 @@ export function readFavourites(text) {
   try { const value = JSON.parse(text); return new Set(Array.isArray(value) ? value.filter((id) => typeof id === 'string') : []); }
   catch { return new Set(); }
 }
+
+export const fold = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+export function matchesSetting(entry, words, settings, t) {
+  const { row, tab, group } = entry;
+  const help = typeof row.help === 'function' ? row.help(settings) : row.help;
+  const texts = [settingLabel(row), help, tab.label, group.label];
+  const text = fold([...texts, ...texts.filter(Boolean).map((text) => t(text)), typeof row.key === 'string' && row.key].join(' '));
+  return words.every((word) => text.includes(word));
+}
