@@ -126,8 +126,11 @@ impl LanSession {
             .peers
             .iter()
             .filter_map(|(id, p)| {
-                let ip = p.addr?.ip().to_canonical();
-                Some((*id, self.ping(*id), self.pings.busy.contains(&ip)))
+                let at = p.addr?;
+                // (mods through the relay come from 127.0.0.1: any of its players' then)
+                let ips = [at.ip().to_canonical(), crate::ws::source_of(at)];
+                let busy = ips.iter().any(|ip| self.pings.busy.contains(ip));
+                Some((*id, self.ping(*id), busy))
             })
             .collect();
         let list: String = if self.pings.turns % LIST_EVERY == 0 {
@@ -212,6 +215,16 @@ mod tests {
         assert_eq!(p.judge(10.0, &all), [Verdict::Warn(2, 900)]);
         assert_eq!(p.judge(19.9, &all), []);
         assert_eq!(p.judge(20.0, &all), [Verdict::SendAway(2, 900)]);
+    }
+
+    #[test]
+    fn a_player_behind_the_gateway_goes_by_their_own_address() {
+        let at = SocketAddr::from(([127, 0, 0, 1], 9));
+        let own = std::net::IpAddr::from([192, 0, 2, 7]);
+        let known = crate::ws::GatewayClient::register(at, own);
+        assert_eq!(crate::ws::source_of(at), own);
+        drop(known);
+        assert_eq!(crate::ws::source_of(at), at.ip());
     }
 
     #[test]

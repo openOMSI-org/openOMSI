@@ -769,7 +769,7 @@ fn handle(
         channel::prove(key, hello[2], &keys.public_hex())
     )?;
     let (send, receive) = keys.finish(session, false, hello[2])?;
-    let to = out.peer_addr().ok().map(|a| a.ip().to_canonical());
+    let to = out.peer_addr().ok().map(omsi_net::ws::source_of);
     let mut out = SecureWriter::new(out, send);
     out.to = to;
     let mut input = SecureReader::new(input, receive);

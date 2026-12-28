@@ -94,7 +94,7 @@ impl LanSession {
             .filter(|(_, sync)| sync.trip.known(now));
         known
             .filter_map(|(id, sync)| {
-                let ip = peers.get(id)?.addr?.ip().to_canonical();
+                let ip = crate::ws::source_of(peers.get(id)?.addr?);
                 Some((ip, sync.trip.extra(now)))
             })
             .collect()
