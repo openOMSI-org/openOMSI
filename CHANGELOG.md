@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A game you host no longer sends its map**: players install the map themselves, and the game says
+  which one is missing. A player who has the map still gets the few objects they lack, up to 50 MB.
+  A dedicated server sends its map only with `share_maps = 1`, as before.
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
   picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
   A blue check marks the plugins of the openOMSI team.

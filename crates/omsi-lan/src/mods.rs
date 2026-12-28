@@ -288,6 +288,46 @@ pub struct ModSource {
     pub map: String,
     pub bus: Option<String>,
     pub weather: Option<String>,
+    /// The map itself goes to the players too (a server's `share_maps`); a player's game that
+    /// hosts passes on only what the map uses.
+    pub whole_map: bool,
+}
+
+/// Is `path` a file of a map's own folder?
+fn is_map_file(path: &str) -> bool {
+    path.split(['/', '\\'])
+        .next()
+        .is_some_and(|top| top.eq_ignore_ascii_case("maps"))
+}
+
+/// The most a player who has the host's map fetches of the objects it lacks for it.
+const MAP_EXTRAS: u64 = 50 << 20;
+
+/// Of the missing files `todo`, those of the smallest folders (`guard::group_of`) that fit in
+/// `budget` together, and the folders left out.
+fn few_missing(entries: &[Entry], todo: &[usize], budget: u64) -> (Vec<usize>, Vec<String>) {
+    let mut sizes: HashMap<String, u64> = HashMap::new();
+    for k in todo {
+        *sizes.entry(guard::group_of(&entries[*k].path)).or_default() += entries[*k].size;
+    }
+    let mut groups: Vec<(u64, String)> = sizes.into_iter().map(|(g, n)| (n, g)).collect();
+    groups.sort();
+    let mut total = 0u64;
+    let fit = groups
+        .iter()
+        .take_while(|(n, _)| {
+            total = total.saturating_add(*n);
+            total <= budget
+        })
+        .count();
+    let left_out: Vec<String> = groups.split_off(fit).into_iter().map(|(_, g)| g).collect();
+    let taken: HashSet<String> = groups.into_iter().map(|(_, g)| g).collect();
+    let todo = todo
+        .iter()
+        .copied()
+        .filter(|k| taken.contains(&guard::group_of(&entries[*k].path)))
+        .collect();
+    (todo, left_out)
 }
 
 /// The files the host's session uses that are not stock content, with where each is read
@@ -311,7 +351,15 @@ fn collect(args: &ModSource, sharing: bool) -> (Manifest, Vec<PathBuf>) {
     // what is protected payware or kept back by its author stays here (`guard`): a map that is
     // is not passed on at all (the players install it, as with `share_maps = 0`); of the rest
     // only the vehicles, objects and splines that are stay here
-    let (entries, sources) = not_kept_back(&args.map, entries, sources, &guard::Packs::installed());
+    let (mut entries, mut sources) =
+        not_kept_back(&args.map, entries, sources, &guard::Packs::installed());
+    if !args.whole_map {
+        (entries, sources) = entries
+            .into_iter()
+            .zip(sources)
+            .filter(|(e, _)| !is_map_file(&e.path))
+            .unzip();
+    }
     let total: u64 = entries.iter().map(|e| e.size).sum();
     log::info!(
         "LAN mods: {} files ({:.1} MB) of this session are not stock content and go to joining players (listed in {:.1} s)",
@@ -1064,6 +1112,10 @@ pub struct Report {
     pub refused: Vec<String>,
     /// Files of vehicles this machine has of its own (each file it has), left as they are here.
     pub kept_own: usize,
+    /// Folders the host's map uses that are not here and too big to fetch (`MAP_EXTRAS`).
+    pub left_out: Vec<String>,
+    /// The host's map, when it is not installed here and the host does not send it.
+    pub lacks_map: Option<String>,
 }
 
 /// Is `rel` a file of a vehicle (`Vehicles/<name>/...`, `Trains/<name>/...`) this machine has
@@ -1297,6 +1349,21 @@ fn fetch_with(
         return Err(format!("{} files are too many", manifest.entries.len()));
     }
     let mut report = Report::default();
+    // (a list without the map's own files is of use only to a player who has the map)
+    let extras_only =
+        selected_request.is_none() && !manifest.entries.iter().any(|e| is_map_file(&e.path));
+    let no_map = extras_only
+        && !manifest.map.is_empty()
+        && omsi_cfg::find_in_roots(&manifest.map).is_none_or(|(r, _)| omsi_cfg::is_sandbox(&r));
+    if no_map {
+        log::info!(
+            "LAN mods: {} is not installed here: nothing of what it uses is fetched",
+            manifest.map
+        );
+        upload::remember_host(host, session);
+        report.lacks_map = Some(manifest.map);
+        return Ok(report);
+    }
     // which of them this machine lacks (or has in another version)
     let mut todo: Vec<usize> = Vec::new();
     let mut total = 0u64;
@@ -1432,6 +1499,19 @@ fn fetch_with(
         total += e.size;
     }
     save_hash_cache(&cache);
+    if extras_only && total > MAP_EXTRAS {
+        (todo, report.left_out) = few_missing(&manifest.entries, &todo, MAP_EXTRAS);
+        total = todo.iter().map(|k| manifest.entries[*k].size).sum();
+        // (the host's own bus comes when it is drawn: `vehicles::want`)
+        let bus = guard::group_of(&manifest.bus);
+        report.left_out.retain(|g| *g != bus);
+        if !report.left_out.is_empty() {
+            log::warn!(
+                "LAN mods: too big to fetch, to be installed with the map: {}",
+                report.left_out.join(", ")
+            );
+        }
+    }
     // A selected bus cannot be considered ready if even one required file was
     // rejected; silently continuing can produce missing meshes or white paint.
     if selected_request.is_some() && !report.refused.is_empty() {
@@ -1650,6 +1730,76 @@ fn fetch_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hosting_game_lists_what_the_map_uses_but_not_the_map() {
+        let content =
+            std::env::temp_dir().join(format!("openomsi-map-extras-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&content);
+        let write = |rel: &str, text: &str| {
+            let p = content.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        };
+        write("maps/ExtrasTest/global.cfg", "[name]\nExtrasTest\n");
+        write(
+            "maps/ExtrasTest/tile_0_0.map",
+            "[object]\n0\nSceneryobjects\\ExtrasTest\\bench.sco\n",
+        );
+        write(
+            "Sceneryobjects/ExtrasTest/bench.sco",
+            "[friendlyname]\nbench\n",
+        );
+        omsi_cfg::add_content_root(content.clone());
+        let listed = |whole_map| -> Vec<String> {
+            let source = ModSource {
+                root: content.join("no-installation"),
+                map: "maps/ExtrasTest/global.cfg".into(),
+                whole_map,
+                ..Default::default()
+            };
+            let (m, sources) = collect(&source, false);
+            assert_eq!(m.entries.len(), sources.len());
+            m.entries.into_iter().map(|e| e.path).collect()
+        };
+        let extras = listed(false);
+        assert_eq!(extras, ["Sceneryobjects/ExtrasTest/bench.sco"]);
+        assert_eq!(listed(true).len(), 3);
+        omsi_cfg::remove_content_root(&content);
+        let _ = std::fs::remove_dir_all(&content);
+    }
+
+    #[test]
+    fn a_player_fetches_a_few_missing_objects_only() {
+        let entry = |path: &str, size| Entry {
+            path: path.into(),
+            size,
+            sha256: String::new(),
+        };
+        let entries = [
+            entry("Sceneryobjects/Big/a.sco", 1),
+            entry("Sceneryobjects/Big/texture/a.dds", 90),
+            entry("Sceneryobjects/Bench/b.sco", 10),
+            entry("Splines/Road/r.sli", 20),
+            entry("Sceneryobjects/Here/h.sco", 5),
+        ];
+        let (todo, left_out) = few_missing(&entries, &[0, 1, 2, 3], 50);
+        assert_eq!(todo, [2, 3]);
+        assert_eq!(left_out, ["sceneryobjects/big"]);
+        assert_eq!(few_missing(&entries, &[2, 3], 30), (vec![2, 3], vec![]));
+    }
+
+    /// A player without the map takes nothing of what it uses.
+    #[test]
+    fn nothing_is_fetched_for_a_map_that_is_not_installed() {
+        let (addr, dir, session) = serve_files(&[("Sceneryobjects/M/x.sco", b"[mesh]\n".to_vec())]);
+        let mut map = "maps/Mine/global.cfg".to_string();
+        let r = fetch(&dir, &mut map, addr, session, &mut |_, _, _| {}).unwrap();
+        assert_eq!((r.fetched, r.had), (0, 0));
+        assert_eq!(r.lacks_map.as_deref(), Some("maps/M/global.cfg"));
+        assert_eq!(map, "maps/Mine/global.cfg");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn paths_that_are_refused() {
