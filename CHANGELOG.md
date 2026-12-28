@@ -20,6 +20,21 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   black, with the starting points alone.
 - **Depot on Android**: *More → Depot* holds your own buses. On a tablet, *More → Timetable* opens the
   timetable editor.
+- **Real horns for the AI vehicles**: cars, lorries and buses honk with recordings of real horns
+  instead of the synthetic ones of OMSI 2, and each vehicle keeps its own. A mod's own horn stays.
+- **Scraping along something is heard**: when the bus slides along a wall, a post or a car and gets
+  a mark on its paint, you hear the metal scrape for as long as it lasts, louder the faster you go.
+- **Passengers knock on the door for real**: five recordings of knuckles on a glass door replace the
+  computed sound.
+- **Recorded sounds for the trolleybus's gear**: the shoes on the wire, the arcs, the contactors,
+  the frogs and the pole's hook are recordings now. No sound of the game is computed any more.
+- **A game you host no longer sends its map**: players install the map themselves, and the game says
+  which one is missing. A player who has the map still gets the few objects they lack, up to 50 MB.
+  A dedicated server sends its map only with `share_maps = 1`, as before.
+- **Passengers may fall over when you drive roughly**: a bend taken too fast or hard braking now and
+  then throws somebody who is on their feet off balance. They cry out, go down on their hands and
+  knees or onto their back, and get up again; never more than three at once. *Passengers react to bad
+  driving* turns it off.
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
   picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
   A blue check marks the plugins of the openOMSI team.
@@ -681,6 +696,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Phones in light mode: a less blurred picture**: the street seen from the cab and the outside views
+  are lightly sharpened, small screens (720 lines) keep a few more lines, and photos are taken at full size.
+- **Phones in light mode: passengers no longer show through the bus in photos**: with the photo mode
+  opened from the driver's seat, the people on board were drawn over the body of some buses.
 - **Signing in to Steam on a phone works with that phone alone**: the button that opened the Steam app
   did nothing there, because the Steam app does not take the link of a QR code as a scanned one. You
   now type your Steam account name and password, then approve in the Steam app or type the Steam Guard
@@ -688,6 +707,23 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   phone, and a sign-in is no longer lost while you are in the Steam app.
 - **What a plugin put in the bus stays after joining a room on another map**: its meshes were not made
   again there until the plugin changed them, so a screen or a part could be missing.
+- **AI buses show their destination again**: a timetable bus that came on the road while you drove had
+  a blank destination sign, on roller blinds above all, until its text changed (#5465, #5447).
+- **Timetable buses come to a terminus while you watch it** on more maps: where a trip follows the links
+  between its stops, most of them stayed away until you looked elsewhere.
+- **The bus no longer sinks into the ground when the driver gets up**: a driver made with a character
+  tool that writes his weight as `75` instead of `0.075` weighed 75 tonnes (#5268).
+- **Trams: get out and in again with G**: in a tram or train without a driver's place in its cabin
+  file, or without a cabin, the driver's place is now where the cab camera is (#5276).
+- **Outside view: hedges and fences no longer push the camera** when *Camera collisions* is switched
+  off. Only the road and the terrain keep it up (#5452).
+- **The radio in the cab no longer echoes in tunnels**, on maps with a tunnel echo of their own (#5451).
+- **No freeze when the first train or tram of a line comes near**: vehicles of the timetable's simple
+  groups are read while the map loads. Two underground trains held the picture for 3.9 s (#5433).
+- **Walls you could drive through are solid**: of a wall made of two triangles only one stopped the bus,
+  so a building could be entered through half of its front. The whole wall counts now.
+- **The tail lamps of an articulated bus break too**: a blow at the rear section makes its lamps flicker
+  or go out, as it does on a bus in one piece.
 - **The navigator goes by every stop of the trip**: on maps with an old track file left beside a trip,
   such as Saint-Servan's runs between the depot and Thiers, the blue line followed that file and passed
   by a stop. It now takes the way from stop to stop, as the buses of the timetable and the launcher's

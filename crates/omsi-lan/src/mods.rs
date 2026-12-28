@@ -47,6 +47,7 @@ pub mod hofs;
 mod host_bus;
 pub mod identity;
 mod listing;
+mod map_extras;
 mod paced;
 mod pieces;
 pub mod placeholder;
@@ -288,6 +289,9 @@ pub struct ModSource {
     pub map: String,
     pub bus: Option<String>,
     pub weather: Option<String>,
+    /// The map itself goes to the players too (a server's `share_maps`); a player's game that
+    /// hosts passes on only what the map uses.
+    pub whole_map: bool,
 }
 
 /// The files the host's session uses that are not stock content, with where each is read
@@ -311,7 +315,11 @@ fn collect(args: &ModSource, sharing: bool) -> (Manifest, Vec<PathBuf>) {
     // what is protected payware or kept back by its author stays here (`guard`): a map that is
     // is not passed on at all (the players install it, as with `share_maps = 0`); of the rest
     // only the vehicles, objects and splines that are stay here
-    let (entries, sources) = not_kept_back(&args.map, entries, sources, &guard::Packs::installed());
+    let (mut entries, mut sources) =
+        not_kept_back(&args.map, entries, sources, &guard::Packs::installed());
+    if !args.whole_map {
+        (entries, sources) = map_extras::without_the_map(entries, sources);
+    }
     let total: u64 = entries.iter().map(|e| e.size).sum();
     log::info!(
         "LAN mods: {} files ({:.1} MB) of this session are not stock content and go to joining players (listed in {:.1} s)",
@@ -1064,6 +1072,10 @@ pub struct Report {
     pub refused: Vec<String>,
     /// Files of vehicles this machine has of its own (each file it has), left as they are here.
     pub kept_own: usize,
+    /// Folders the host's map uses that are not here and too big to fetch (`MAP_EXTRAS`).
+    pub left_out: Vec<String>,
+    /// The host's map, when it is not installed here and the host does not send it.
+    pub lacks_map: Option<String>,
 }
 
 /// Is `rel` a file of a vehicle (`Vehicles/<name>/...`, `Trains/<name>/...`) this machine has
@@ -1297,6 +1309,13 @@ fn fetch_with(
         return Err(format!("{} files are too many", manifest.entries.len()));
     }
     let mut report = Report::default();
+    // (a list without the map's own files is of use only to a player who has the map)
+    let extras_only = selected_request.is_none() && map_extras::only(&manifest.entries);
+    if extras_only && map_extras::lacks(&manifest.map) {
+        upload::remember_host(host, session);
+        report.lacks_map = Some(manifest.map);
+        return Ok(report);
+    }
     // which of them this machine lacks (or has in another version)
     let mut todo: Vec<usize> = Vec::new();
     let mut total = 0u64;
@@ -1432,6 +1451,10 @@ fn fetch_with(
         total += e.size;
     }
     save_hash_cache(&cache);
+    if extras_only {
+        (todo, report.left_out) = map_extras::limit(&manifest, todo);
+        total = todo.iter().map(|k| manifest.entries[*k].size).sum();
+    }
     // A selected bus cannot be considered ready if even one required file was
     // rejected; silently continuing can produce missing meshes or white paint.
     if selected_request.is_some() && !report.refused.is_empty() {
@@ -1650,6 +1673,18 @@ fn fetch_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A player without the map takes nothing of what it uses.
+    #[test]
+    fn nothing_is_fetched_for_a_map_that_is_not_installed() {
+        let (addr, dir, session) = serve_files(&[("Sceneryobjects/M/x.sco", b"[mesh]\n".to_vec())]);
+        let mut map = "maps/Mine/global.cfg".to_string();
+        let r = fetch(&dir, &mut map, addr, session, &mut |_, _, _| {}).unwrap();
+        assert_eq!((r.fetched, r.had), (0, 0));
+        assert_eq!(r.lacks_map.as_deref(), Some("maps/M/global.cfg"));
+        assert_eq!(map, "maps/Mine/global.cfg");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn paths_that_are_refused() {

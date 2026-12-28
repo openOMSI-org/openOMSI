@@ -109,6 +109,8 @@ pub struct CarFrame {
     /// Whether it is drawn at all (`VehicleInstance::ai_visuals`); a car out of sight has no
     /// parts in the snapshot.
     pub shown: bool,
+    /// Its renders are still to be made: its looks stay with it until then.
+    pub waits: bool,
     parts: Span,
     /// Its looks, when it is in view and they were taken (see [`FrameSnapshot::looks`]).
     looks: Option<u32>,
@@ -181,6 +183,7 @@ impl FrameSnapshot {
         self.cars.push(CarFrame {
             id,
             shown: vehicle.ai_visuals,
+            waits: false,
             parts,
             looks: None,
         });
@@ -505,6 +508,7 @@ mod tests {
         snap.cars.push(CarFrame {
             id: 7,
             shown: false,
+            waits: false,
             parts: Span::default(),
             looks: None,
         });
