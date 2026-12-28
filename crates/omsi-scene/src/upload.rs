@@ -1,5 +1,6 @@
 //! Textures, object types and the ground on the GPU; the tile upload pipeline.
 use super::*;
+use crate::tree_shape::{TreeShape, tree_mesh_data};
 
 impl World {
     /// Texture names (with their search folders) a prepared tile will ask for that are not
@@ -284,7 +285,7 @@ impl World {
                 },
             )
         };
-        let tree_mesh = renderer.add_mesh(scene, &tree_quad_mesh());
+        let tree_mesh = renderer.add_mesh(scene, &tree_mesh_data(&TreeShape::whole()));
         gpu.ground = Some(GroundGpu {
             season,
             ground_id,

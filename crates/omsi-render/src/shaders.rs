@@ -287,7 +287,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (178781, 16873932883877216631)
+            (178982, 10621209047976496501)
         );
     }
 
@@ -511,16 +511,17 @@ mod tests {
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     /// And the daylight through the saloon's windows, and its lamps' light off the lining.
+    /// And the trees' tufts and falling leaves.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (204975, 5194580164210192440));
+        assert_eq!((scene.len(), fnv1a(&scene)), (212722, 14212518055139711439));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (178781, 16873932883877216631)
+            (178982, 10621209047976496501)
         );
     }
 

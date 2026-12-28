@@ -102,7 +102,11 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         let nuv = select(buv, vec2<f32>(in.uv.x, 1.0 - in.uv.y), terrain);
         night_sample = sample_nightmap(nuv);
     }
-    tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv);
+    tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv, in.wipe_uv.x);
+    if (detailed_trees() && is_tree_card()) {
+        crown_lift = in.wipe_uv.y;
+        tex = vec4<f32>(tex.rgb * in.wipe_uv.z, tex.a);
+    }
     let mode = select(material.params.x, 0.0, OPAQUE_SCENE);
     // Keep the filtered fractional coverage, but tighten its transition around the cutout
     // edge before MSAA turns it into sample coverage. The MSAA depth prepass skips these
@@ -763,7 +767,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             direct = e_sun * mix(leaf * max(nl, 0.0), crown_light, crown_share(n));
             if (tree) {
                 // (what the leaves on the sun's side let through, tinted by them)
-                direct = direct + enh.sun.rgb * ((1.0 - shadow) * cloud * beam * 0.08) * leaf
+                direct = direct + enh.sun.rgb * ((1.0 - shadow) * cloud * beam * select(0.08, 0.2, is_tree_card())) * leaf
                     * (sf.albedo / max(max(sf.albedo.r, max(sf.albedo.g, sf.albedo.b)), 1e-3));
             }
         } else if (nl > 0.0) {

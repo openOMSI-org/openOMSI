@@ -601,10 +601,15 @@ impl World {
                     },
                 );
                 let m = gpu.material(renderer, scene, m);
+                let mesh = found
+                    .as_ref()
+                    .and_then(|f| self.tree_shape(&f.1, images))
+                    .map(|s| crate::tree_shape::add_tree_mesh(renderer, scene, &s));
                 gpu.trees.insert(
                     tkey.clone(),
                     TreeGpu {
                         material: m,
+                        mesh,
                         texture: found.map(|f| f.1),
                         users: 0,
                     },
@@ -616,13 +621,14 @@ impl World {
                 tg.trees.push(tkey.clone());
             }
             let mat = tr.material;
+            let mesh = tr.mesh.unwrap_or(tree_mesh);
             let xf = tree_card_turn(*heading)
                 * Mat4::from_scale(glam::Vec3::new(
                     *width as f32,
                     *width as f32,
                     *height as f32,
                 ));
-            let _ = instance!(gpu, renderer, scene, tg; renderer.add_instance(scene, tree_mesh, *pos, xf, vec![mat]));
+            let _ = instance!(gpu, renderer, scene, tg; renderer.add_instance(scene, mesh, *pos, xf, vec![mat]));
             pl.trees += 1;
         }
         pl.next = end;

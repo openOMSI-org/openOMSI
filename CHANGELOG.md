@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Trees with depth**: close up, a tree is no longer two flat pictures but a full crown of leaves,
+  made from the map's own tree pictures. The leaves stir in the wind, a little even in a calm. In
+  autumn they come off one by one and fall to the ground, and in winter the last crowns thin out.
+  It is part of *Detailed trees* and *Windy trees*.
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
   picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
   A blue check marks the plugins of the openOMSI team.

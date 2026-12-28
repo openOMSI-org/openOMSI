@@ -74,6 +74,7 @@ mod spline_layers;
 mod stage;
 mod staging;
 mod terrain_paint;
+mod tree_shape;
 mod upload;
 mod world;
 pub use scripted::DayKind;

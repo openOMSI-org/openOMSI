@@ -149,7 +149,11 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         night_sample = sample_nightmap(nuv);
     }
     if (!PANE) {
-        tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv);
+        tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv, in.wipe_uv.x);
+        if (detailed_trees() && is_tree_card()) {
+            crown_lift = in.wipe_uv.y;
+            tex = vec4<f32>(tex.rgb * in.wipe_uv.z, tex.a);
+        }
     }
     let mode = select(material.params.x, 0.0, OPAQUE_SCENE);
     // Zero final alpha contributes nothing: skip lighting (as Enhanced). Water

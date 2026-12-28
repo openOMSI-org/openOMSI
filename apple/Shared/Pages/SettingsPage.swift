@@ -188,7 +188,7 @@ struct SettingsPage: View {
             if !enhanced {
                 SettingToggle(label: "Sun glow", key: "sun_glow", fallback: true, help: "Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2")
             }
-            SettingToggle(label: "Detailed trees", key: "detailed_trees", fallback: true, help: "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time")
+            SettingToggle(label: "Detailed trees", key: "detailed_trees", fallback: true, help: "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn")
             SettingToggle(label: "Road dirt on the vehicles", key: "procedural_dirt", fallback: true, help: "The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2")
             if !classic {
                 SettingToggle(label: "Built-up snow on roads and roofs", key: "road_snow", fallback: false, help: "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2")

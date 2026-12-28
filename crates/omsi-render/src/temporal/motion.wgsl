@@ -23,6 +23,7 @@ struct MotionOut {
     @builtin(position) @invariant clip: vec4<f32>,
     @location(2) uv: vec2<f32>,
     @location(3) @interpolate(flat) params: vec4<f32>,
+    @location(4) middle: f32,
     @location(5) cur: vec4<f32>,
     @location(6) prev: vec4<f32>,
     @location(7) world: vec3<f32>,
@@ -34,6 +35,7 @@ struct MotionIn {
     @builtin(position) clip: vec4<f32>,
     @location(2) uv: vec2<f32>,
     @location(3) @interpolate(flat) params: vec4<f32>,
+    @location(4) middle: f32,
     @location(5) cur: vec4<f32>,
     @location(6) prev: vec4<f32>,
     @location(7) world: vec3<f32>,
@@ -72,7 +74,8 @@ fn vs_motion(in: VsIn) -> MotionOut {
     let local = vec4<f32>(in.pos, 1.0);
     let wp = m * local;
     var out: MotionOut;
-    let swayed = wp + vec4<f32>(tree_sway(in.pos, m), 0.0);
+    let swayed = scene_place(in.pos, in.normal, in.uv, m);
+    out.middle = tuft_middle(in.normal);
     out.clip = scene_clip(e, swayed, (m * vec4<f32>(in.normal, 0.0)).xyz);
     out.world = swayed.xyz;
     let pr = inst_params[e * 2u];
@@ -118,7 +121,7 @@ fn fs_motion(in: MotionIn) -> @location(0) vec4<f32> {
 
 @fragment
 fn fs_motion_test(in: MotionIn) -> @location(0) vec4<f32> {
-    cutout_coverage(in.uv, in.params, camera.lod.x, tree_card_fade(in.world, in.uv));
+    cutout_coverage(in.uv, in.params, camera.lod.x, tree_card_fade(in.world, in.uv, in.middle));
     return motion_pixels(in.cur, in.prev);
 }
 
@@ -135,7 +138,7 @@ fn fs_late_motion(in: MotionIn) -> LateMotionOut {
 
 @fragment
 fn fs_late_motion_test(in: MotionIn) -> LateMotionOut {
-    cutout_coverage(in.uv, in.params, camera.lod.x, tree_card_fade(in.world, in.uv));
+    cutout_coverage(in.uv, in.params, camera.lod.x, tree_card_fade(in.world, in.uv, in.middle));
     return late(in);
 }
 

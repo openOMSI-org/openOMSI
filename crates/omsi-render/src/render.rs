@@ -1011,6 +1011,7 @@ impl Renderer {
                 self.cull_restrict.clone()
             },
         };
+        scene.near_ranges = crate::pipelines::scene::details_trees(&self.options);
         let f = self.begin_frame(scene, env, args, &mut clock);
         let sh = self.plan_shadow_cache(scene, &f);
         let (vp_mat, cu, probe_redraw) = self.frame_uniforms(scene, &f, &sh, &mut clock);

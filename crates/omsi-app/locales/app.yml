@@ -2819,8 +2819,8 @@ _version: 2
   en: "Windy trees"
 "Detailed trees":
   en: "Detailed trees"
-"Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time":
-  en: "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time"
+"Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn":
+  en: "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn"
 "Automated manual gearbox (shifts a manual gearbox for you by the engine speed)":
   en: "Automated manual gearbox (shifts a manual gearbox for you by the engine speed)"
 "Stick steers like a wheel (a wheel seen as a gamepad)":
@@ -2997,8 +2997,8 @@ _version: 2
   en: "Latching switch | choose its action or behaviour"
 "Choose its action or switch behaviour":
   en: "Choose its action or switch behaviour"
-"The trees' leaves bend and sway in the wind and its gusts; with no wind they stand still":
-  en: "The trees' leaves bend and sway in the wind and its gusts; with no wind they stand still"
+"The trees' leaves bend and sway in the wind and its gusts, and stir a little when it is calm":
+  en: "The trees' leaves bend and sway in the wind and its gusts, and stir a little when it is calm"
 "Built-up snow on roads and roofs":
   en: "Built-up snow on roads and roofs"
 "Road dirt on the vehicles":
