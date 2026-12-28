@@ -93,6 +93,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Streamer mode** (Windows, Linux and Mac): your viewers join the game you host with a short code
   such as `OPENOMSI-K7M4`, shown on your stream overlay, and your address is told to nobody. They
   type only the last four characters. *Options → Interface → Streamer mode*, before you host.
+- **What passengers carry sits in their hands**: fingers close round phones, cups, bottles, books,
+  umbrellas, bag handles, canes and the grips of prams and rollators, where these things used to
+  float beside an open hand. A backpack is sized to its wearer, lies on their back and has its
+  straps over their shoulders; seated passengers rest their hands on it. For mod authors: your
+  backpacks are now sized to their wearer too, and loose parts that reach more than 3 cm forward of
+  the origin count as the straps, which show only on the lap ([docs/MODDING.md](docs/MODDING.md)).
+- **New bags** (#5413): shopping bags, handbags, briefcases, backpacks and wheeled suitcases are
+  modelled anew, three of each. And very rarely, somebody has a quite special shopping bag.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.
