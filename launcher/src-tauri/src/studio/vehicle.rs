@@ -916,7 +916,8 @@ impl Vehicle {
                     opaque,
                     script: h.script,
                     direct: h.direct,
-                    text_decal: h.clamp && h.text.is_some() && blend,
+                    // SD85 uses a white text atlas for the plate without texadress_clamp.
+                    text_decal: (h.clamp || base == "kennzeichen.bmp") && h.text.is_some() && blend,
                 };
                 let tex = sources.add(source.clone());
                 let ctc = parts.iter().any(|p| {

@@ -60,6 +60,8 @@
 .ss-options b { padding-right: 16px; }
 .ss-options svg { position: absolute; top: 9px; right: 8px; }
 .ss-custom { gap: 5px; }
+.ss-custom button { flex: none; white-space: nowrap; }
+.ss-custom input { flex: 1; }
 .ss-custom button, .ss-menu button, .ss footer button:last-child { border: 1px solid var(--line); }
 .ss footer { padding: 11px; justify-content: space-between; border-top: 1px solid var(--line); font-size: 13px; }
 .ss-stage { min-width: 0; min-height: 0; position: relative; }
