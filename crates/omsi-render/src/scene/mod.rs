@@ -322,6 +322,8 @@ pub struct Scene {
     /// ... and up or down: the vehicles' roof heights in their parameters are redone too.
     pub(crate) origin_moved_z: bool,
     pub(crate) cache_bounds: bool,
+    /// The pipelines place the near ranges (`GpuMesh::near`).
+    pub(crate) near_ranges: bool,
     pub(crate) bounds_meshes: Vec<bool>,
     /// The meshes ever reshaped (skinned), and the instances drawing one of them, so that a
     /// new pose rescans those instead of the whole scene; stale when an instance's mesh changes.

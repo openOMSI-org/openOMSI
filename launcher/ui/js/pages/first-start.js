@@ -11,6 +11,7 @@ import { PhotoCredit } from '../backdrop.js';
 import { AutoSetupQuestion, STEPS, autoSetupOffered, useAutoSetup } from './auto-setup.js';
 import { withoutMaker } from './bus-list.js';
 import { SteamCard } from './steam.js';
+import { CrashReportsChoice } from '../crash-reports.js';
 
 const STORE = 'https://store.steampowered.com/app/252530/';
 const QUESTIONS = STEPS.filter(([id]) => id !== 'end');
@@ -112,20 +113,22 @@ function FindOmsi() {
     <div class="row muted small">${look.busy && html`<${Spinner} />`}<${Button} small kind="ghost" icon="search" label="Check again" disabled=${look.busy} onClick=${() => takeRoot()} /></div>`;
 }
 
-function Ready({ setup }) {
+function Ready({ setup, reports, setReports }) {
   const s = useStore();
   const bus = curBus();
   const chip = (icon, text) => html`<span class="home-chip fs-chip"><${Icon} name=${icon} size=${16} />${text}</span>`;
   return html`${s.vehicles && s.maps
       ? bus && html`<div class="home-chips">${chip('map', mapName(s.choice.map))}${chip('bus', withoutMaker(bus.name, bus.manufacturer))}</div>`
       : html`<div class="row muted small"><${Spinner} />${t('Reading the buses…')}</div>`}
-    <${AutoSetupQuestion} now="end" setup=${setup} />`;
+    <${AutoSetupQuestion} now="end" setup=${setup} />
+    <${CrashReportsChoice} value=${reports} onChange=${setReports} />`;
 }
 
 export function FirstStart() {
   const s = useStore();
   const [step, setStep] = useState(0);
   const setup = useAutoSetup();
+  const [reports, setReports] = useState(s.settings.crash_reports);
   const last = step === STOPS.length - 1;
   const lesson = Array.isArray(s.cache.tutorials) ? s.cache.tutorials[0] : null;
   useEffect(() => {
@@ -138,12 +141,13 @@ export function FirstStart() {
     set({ onboarding: false, rootLook: null, page: S.boot.root ? 'home' : 'setup' });
   };
   const go = async (drive) => {
-    if (!(await setup.apply())) return;
+    if (!(await saveSettings({ crash_reports: reports })) || !(await setup.apply())) return;
     leave();
     if (drive) start(drive);
   };
   const title = step === 0 ? 'Welcome to openOMSI' : last ? 'All set!' : QUESTIONS[step - 1][1];
-  const canDrive = !setup.busy && s.maps?.length > 0 && s.vehicles?.length > 0 && !!curBus();
+  const ready = !setup.busy && setup.plans && reports !== 'ask';
+  const canDrive = ready && s.maps?.length > 0 && s.vehicles?.length > 0 && !!curBus();
   return html`<div class="fs">
     <main class="fs-card">
       <div class="fs-banner"><img src="first-start.jpg" alt="" /><${PhotoCredit} class="home-credit" photo=${BANNER} /></div>
@@ -154,16 +158,16 @@ export function FirstStart() {
       </header>
       <div class="fs-body" key=${step}>
         <h1>${t(title)}</h1>
-        ${step === 0 ? html`<${FindOmsi} />` : last ? html`<${Ready} setup=${setup} />` : html`<${AutoSetupQuestion} now=${QUESTIONS[step - 1][0]} setup=${setup} />`}
+        ${step === 0 ? html`<${FindOmsi} />` : last ? html`<${Ready} setup=${setup} reports=${reports} setReports=${setReports} />` : html`<${AutoSetupQuestion} now=${QUESTIONS[step - 1][0]} setup=${setup} />`}
       </div>
       <footer class="fs-foot">
         ${step > 0 && html`<${Button} icon="left" label="Back" disabled=${setup.busy} onClick=${() => setStep(step - 1)} />`}
         ${step === 0 && html`<${Button} kind="ghost" label="Not now" onClick=${leave} />`}
         <span class="grow"></span>
         ${last
-          ? html`<${Button} kind="ghost" label="See the launcher first" disabled=${setup.busy || !setup.plans} onClick=${() => go()} />
-              ${lesson && html`<${Button} big icon="book" label="Start the tutorial" disabled=${setup.busy || !setup.plans} onClick=${() => go({ tutorial: lesson.number })} />`}
-              <${Button} big kind="primary" icon="play" label="Start driving" disabled=${!canDrive || !setup.plans} onClick=${() => go({ line: null, tour: null, trip: null, whole_tour: false })} />`
+          ? html`<${Button} kind="ghost" label="See the launcher first" disabled=${!ready} onClick=${() => go()} />
+              ${lesson && html`<${Button} big icon="book" label="Start the tutorial" disabled=${!ready} onClick=${() => go({ tutorial: lesson.number })} />`}
+              <${Button} big kind="primary" icon="play" label="Start driving" disabled=${!canDrive} onClick=${() => go({ line: null, tour: null, trip: null, whole_tour: false })} />`
           : html`<${Button} big kind="primary" label="Next" disabled=${step === 0 ? !s.boot.root : !setup.plans} onClick=${() => setStep(step + 1)} />`}
       </footer>
     </main>

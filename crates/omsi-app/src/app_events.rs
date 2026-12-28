@@ -177,7 +177,9 @@ impl ApplicationHandler for App {
         self.save_career();
         self.save_session();
         omsi_cfg::writes_done();
-        omsi_platform::diagnostics::save(crate::support_bundle::diagnostics(self));
+        let mut record = crate::support_bundle::diagnostics(self);
+        record["background"] = serde_json::json!(true);
+        omsi_platform::diagnostics::save(record);
         // (a phone's app in the background is often ended without `exiting`)
         omsi_render::pipeline_cache::save();
     }
@@ -441,6 +443,7 @@ impl ApplicationHandler for App {
         // static, which Rust never drops: cloudflared outlived every session, holding the
         // port and a public tunnel open)
         crate::lan::close_public_gateway();
+        omsi_lan::short_code::wait_given_back();
         // and the launcher's LAN status file goes (Cmd+Q never returns to main's guard)
         drop(lan::StatusFileGuard);
         omsi_platform::diagnostics::ended("clean", Some(crate::support_bundle::diagnostics(self)));
@@ -909,6 +912,23 @@ impl App {
     }
 }
 
+/// What the bus's badge on the maps says: its plate, else its line, else its number.
+pub(crate) fn map_badge(p: &Player, line: Option<&str>) -> String {
+    let v = &p.vehicle;
+    let plate = v.ty.program.str_var("ident");
+    let plate = plate.and_then(|i| v.state.str_vars.get(i as usize));
+    let number = v.number();
+    [
+        plate.map_or("", |s| s.trim()),
+        line.unwrap_or("").trim(),
+        number.trim(),
+    ]
+    .into_iter()
+    .find(|s| !s.is_empty())
+    .unwrap_or_default()
+    .to_string()
+}
+
 /// The outside air from the weather and the cabin air the vehicle scripts/engine maintain.
 /// OMSI exposes both to every bus as Weather_Temperature and Cabinair_Temp.
 pub(crate) fn vehicle_temperatures(p: &Player) -> (f32, f32) {
@@ -935,6 +955,7 @@ struct InfoLineData {
     temperatures: Option<(String, String)>,
     passengers: Option<(&'static str, String)>,
     fuel: Option<f32>,
+    battery: Option<f32>,
 }
 
 /// How the information bar is shown: the settings `hud_style` and `info_bar_detail`, and whether
@@ -996,9 +1017,10 @@ fn info_bar(data: InfoLineData) -> crate::ui::InfoBar {
         info.secondary
             .push(item(label, value, InfoItemStyle::Detail));
     }
-    if let Some(progress) = data.fuel {
+    for (label, progress) in [("Fuel", data.fuel), ("Battery", data.battery)] {
+        let Some(progress) = progress else { continue };
         let mut fuel = item(
-            "Fuel",
+            label,
             format!("{:.0}%", progress * 100.0),
             InfoItemStyle::Fuel,
         );
@@ -1019,6 +1041,7 @@ fn thin_info_bar(data: InfoLineData, navigator: bool) -> crate::ui::InfoBar {
         temperatures: None,
         passengers: None,
         fuel: None,
+        battery: None,
         ..data
     };
     if navigator {
@@ -1030,6 +1053,8 @@ fn thin_info_bar(data: InfoLineData, navigator: bool) -> crate::ui::InfoBar {
         data.passengers.map(|(_, n)| words("{value} passengers", n)),
         data.fuel
             .map(|fuel| words("{value} fuel", format!("{:.0} %", fuel * 100.0))),
+        data.battery
+            .map(|level| words("{value} battery", format!("{:.0} %", level * 100.0))),
         data.temperatures.map(|(outside, cabin)| {
             [
                 words("{value} outside", outside),
@@ -1095,10 +1120,12 @@ fn info_line(
             )
         });
         // the tank as the bus's script says it (OMSI's RL_TankContent: tank_percent)
+        let charge = p.vehicle.charge();
+        data.battery = charge.map(|c| c.level);
         data.fuel = p
             .vehicle
             .var("tank_percent")
-            .filter(|v| v.is_finite())
+            .filter(|v| v.is_finite() && charge.is_none_or(|c| c.hybrid))
             .map(|tank| tank.clamp(0.0, 1.0));
         if let Some(d) = duty {
             if let Some(trip) = d.trips.get(d.trip_index) {
@@ -1259,6 +1286,7 @@ mod info_tests {
             temperatures: Some(("15 °C".into(), "20 °C".into())),
             passengers: Some(("Passengers", "4/65".into())),
             fuel: Some(0.8),
+            battery: None,
             ..Default::default()
         };
         crate::with_test_language("ENG", || {
@@ -1297,6 +1325,7 @@ mod info_tests {
             temperatures: Some(("15 °C".into(), "20 °C".into())),
             passengers: Some(("Passengers", "4/65".into())),
             fuel: Some(0.8),
+            battery: None,
             ..Default::default()
         });
         assert_eq!(

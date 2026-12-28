@@ -288,6 +288,7 @@ impl Shell {
             }
         };
         let Some(window) = new_window(event_loop) else {
+            omsi_platform::diagnostics::ended("clean", None);
             crate::apple_bridge::game_ended();
             return;
         };

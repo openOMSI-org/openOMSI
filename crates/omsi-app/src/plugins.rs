@@ -658,6 +658,21 @@ impl PluginIo for Io<'_> {
     fn bus_mesh_get(&self, index: usize) -> Option<omsi_plugin::MeshGeometry> {
         crate::plugin_io::insides::bus_mesh_get(self.app()?, index)
     }
+    fn bus_body(&self, section: usize) -> Option<omsi_plugin::BusBody> {
+        crate::plugin_io::bus_shape::body(self.app()?, section)
+    }
+    fn bus_raycast(&mut self, ray: omsi_plugin::BusRay) -> Option<omsi_plugin::BusHit> {
+        crate::plugin_io::bus_shape::raycast(self.app_mut()?, ray)
+    }
+    fn scene_clearance(
+        &self,
+        from: [f64; 3],
+        heading: f64,
+        reach: f64,
+        strip: [f64; 2],
+    ) -> Option<f64> {
+        crate::plugin_io::bus_shape::clearance(self.app()?, from, heading, reach, strip)
+    }
     fn bus_mesh_set(&mut self, index: usize, g: omsi_plugin::MeshGeometry) -> Result<(), String> {
         let a = self.app_mut().ok_or("no game")?;
         crate::plugin_io::insides::bus_mesh_set(a, index, g)
@@ -1035,6 +1050,9 @@ impl PluginIo for Io<'_> {
             let c = &v.physics.controls;
             [c.throttle, c.brake, c.clutch, c.steering]
         })
+    }
+    fn bus_lane(&self) -> Option<op::BusLane> {
+        pbus::lane(self.app()?)
     }
     fn bus_track(&self) -> Option<op::TrackPos> {
         let app = self.app()?;

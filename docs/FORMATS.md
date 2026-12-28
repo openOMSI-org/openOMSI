@@ -452,6 +452,47 @@ reproduces the `prev`/`next` spline chains and the `[splinehelper]` connections 
 - `[traffic_light_stop] light time ifAnf` and `[traffic_light_jump] light time ifAnf target`
   are points on the cycle clock. `ifAnf` 1 means "nobody is asking at `light`", 0 "somebody is
   asking".
+- openOMSI only: `[approachdist_for]` after a light says who may ask it: `bus` (players, timetable
+  buses and buses of the random traffic), `scheduled` (whoever drives a timetable trip) or `player`.
+  `[approach_min_delay] seconds` lets only a vehicle on a trip ask that is at least that late. Both
+  can be used together. OMSI 2 skips the two lines, so there every vehicle asks.
+  People on foot can still ask a light they cross at.
+
+  A light that turns green for a timetable bus at least a minute late, asked from 80 m, and that
+  stays red while nobody asks (the clock waits at 0.1 s; the light is index 0 in its crossing):
+
+  ```
+  [traffic_light]
+  bus
+  [phase]
+  0
+  5
+  [phase]
+  3
+  1
+  [phase]
+  6
+  10
+  [phase]
+  8
+  3
+  [phase]
+  0
+  0
+  [approachdist]
+  80
+  [approachdist_for]
+  scheduled
+  [approach_min_delay]
+  60
+
+  [traffic_light_stop]
+  0
+  0.1
+  1
+  ```
+
+  A light only for buses needs a path of its own that is open to buses and closed to cars.
 
 How stops and jumps work:
 
@@ -880,7 +921,7 @@ door_0
 - `anim_rot` turns about the **x axis** of the origin frame; `anim_trans` slides along it.
   Doors turn that axis up with `origin_rot_y -90`, wheels spin about it directly.
 - `origin_from_mesh` takes the pivot matrix stored in the `.o3d`: its first row is the axis,
-  its fourth row the origin.
+  its fourth row the origin. It replaces the `origin_*` lines before it; those after it apply.
 - Several blocks on one mesh compose **in file order**: the first transforms the mesh first,
   and later ones act on the result. The SD200's door leaves are the test case (−170° about the
   fold, then +80.5° about the post).
@@ -1491,6 +1532,8 @@ Weekday
 
 A "type 1 (old)" trip (trains, and whole mod maps such as Novi Sad) uses `[station]` records
 and runs on the track its `[trip]` names ("1 Klisa-Liman I" → `1_Klisa-Liman1.ttr`).
+A `[station_typ2]` trip that names no track goes by its station links, even where a `.ttr` of
+its own name was left in the folder; that file counts only where a leg has no link.
 
 ### Tracks, lines and car use
 
@@ -1601,7 +1644,9 @@ x0..x1 (x1 exclusive).
 - Ticket pack (`.otp`): `[ticketpack]` (stamper probability, ticket-buying probability,
   chattiness, complaint probability), `[voicepath]`, and `[ticket]`/`[ticket_2]` blocks: name,
   English name, max stations, minimum age, maximum age, price, display string. `[ticket_2]`
-  adds a day-ticket flag and a probability.
+  adds a day-ticket flag and a probability. openOMSI's own `[payment]` (one line: `cash`, `both`
+  or `card`) says what the driver takes; without it cash. OMSI 2 passes over it. For a card no
+  money changes hands, so neither `ev_ticketsale_givemoney` nor `ev_ticketsale_takemoney` runs.
 - Item lists (`.cti`): `[item] name variable texture` and `[setvar] name value`.
 
 ### Situations (.osn)

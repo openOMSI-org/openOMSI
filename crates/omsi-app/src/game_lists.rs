@@ -1238,6 +1238,7 @@ mod clock_lines;
 mod controls_page;
 mod dropdowns;
 mod duty;
+pub(crate) mod duty_page;
 mod graphics;
 pub(crate) mod key_page;
 mod list_actions;

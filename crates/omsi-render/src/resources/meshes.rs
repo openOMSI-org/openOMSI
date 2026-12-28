@@ -24,6 +24,9 @@ pub struct GpuMesh {
     /// lamp's shadow tile kept from an earlier frame is drawn anew when it changes.
     pub(crate) pose: u32,
     pub ranges: Vec<(u32, u32, u32)>,
+    /// How many ranges are drawn from afar, and how close (in the instance's heights) the
+    /// rest join them (see `Renderer::set_near_ranges`).
+    pub(crate) near: Option<(usize, f32)>,
     pub bounds_center: Vec3,
     pub bounds_radius: f32,
     /// Half the size of the mesh's box about `bounds_center`.
@@ -52,7 +55,7 @@ pub struct SkinVertex {
     pub weights: [f32; 4],
 }
 
-/// Bone matrices a skinned mesh's palette buffer holds (`omsi_sim::human::SLOTS` is 17;
+/// Bone matrices a skinned mesh's palette buffer holds (`omsi_sim::human::SLOTS` is 25;
 /// the room is rounded up to a matrix boundary).
 const SKIN_BONES: usize = 32;
 
@@ -403,6 +406,7 @@ impl MeshPage {
             generation: next_gen(),
             pose: 0,
             ranges: data.ranges.clone(),
+            near: None,
             bounds_center: center,
             bounds_radius: half.length(),
             bounds_half: half,
@@ -418,6 +422,13 @@ impl MeshPage {
 }
 
 impl GpuMesh {
+    /// The ranges seen from everywhere: what shadows, rays and the roof map take.
+    pub(crate) fn far_ranges(&self) -> &[(u32, u32, u32)] {
+        &self.ranges[..self
+            .near
+            .map_or(self.ranges.len(), |n| n.0.min(self.ranges.len()))]
+    }
+
     pub(crate) fn left_out(vertex_buf: wgpu::Buffer, index_buf: wgpu::Buffer) -> GpuMesh {
         GpuMesh {
             vertex_buf,
@@ -432,6 +443,7 @@ impl GpuMesh {
             generation: next_gen(),
             pose: 0,
             ranges: Vec::new(),
+            near: None,
             bounds_center: Vec3::ZERO,
             bounds_radius: 0.0,
             bounds_half: Vec3::ZERO,
@@ -882,12 +894,14 @@ impl Renderer {
 
     /// Put the mesh in `bones`' pose (the transforms of `omsi_sim::human::skin`, in the
     /// mesh's frame): its vertices are written on the GPU at the next picture. False when
-    /// the mesh is not skinned that way.
+    /// the mesh is not skinned that way. The first `body` bones bound it: a bent finger's
+    /// would swing the whole body's sphere away.
     pub fn pose_skinned_mesh(
         &self,
         scene: &mut Scene,
         id: MeshId,
         bones: &[glam::Affine3A],
+        body: usize,
     ) -> bool {
         let Some(m) = scene.meshes.get_mut(id) else {
             return false;
@@ -914,7 +928,11 @@ impl Renderer {
             .write_buffer(&skin.bones, 0, bytemuck::cast_slice(&palette));
         // the bound of the pose, from the rest sphere (see `posed_bounds`)
         if skin.rest_radius > 0.0 {
-            let (centre, r) = posed_bounds(skin.rest_center, skin.rest_radius, bones);
+            let (centre, r) = posed_bounds(
+                skin.rest_center,
+                skin.rest_radius,
+                &bones[..body.min(bones.len())],
+            );
             m.bounds_center = centre;
             m.bounds_radius = r;
             m.bounds_half = Vec3::splat(r);

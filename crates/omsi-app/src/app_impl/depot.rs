@@ -106,7 +106,8 @@ impl App {
             } else {
                 "veh_wash"
             };
-            if !p.vehicle.service(name, 0.0) {
+            let electric = kind == "refuel" && p.vehicle.electric_charge().is_some();
+            if !p.vehicle.service(name, 0.0) && !electric {
                 self.service_msg = Some((
                     if kind == "refuel" {
                         format!("this vehicle has no fuel pump handling ({name})")
@@ -122,7 +123,7 @@ impl App {
                 p.vehicle.road_dirt = omsi_sim::vehicle::RoadDirt::default();
                 p.vehicle.set_engine_var("Dirt_Norm", 0.0);
             }
-            let from = p.vehicle.var("engine_tank_content").unwrap_or(0.0);
+            let from = filled(&p.vehicle);
             self.session.pumping = Some(Pumping {
                 kind: if kind == "refuel" { "refuel" } else { "wash" },
                 idle: 0.0,
@@ -130,7 +131,9 @@ impl App {
                 by,
             });
             self.service_msg = Some((
-                if kind == "refuel" {
+                if electric {
+                    "Charging... (drive off to stop)"
+                } else if kind == "refuel" {
                     "Refuelling... (drive off to stop)"
                 } else {
                     "Washing..."
@@ -224,16 +227,21 @@ impl PlayerPart<'_> {
             *self.pumping = None;
             return;
         };
-        let (name, var) = if kind == "refuel" {
-            ("veh_tank", "engine_tank_content")
-        } else {
-            ("veh_wash", "Dirt_Wiped")
+        let electric = kind == "refuel" && p.vehicle.electric_charge().is_some();
+        let amount = |v: &omsi_sim::VehicleInstance| {
+            if kind == "refuel" {
+                filled(v)
+            } else {
+                v.var("Dirt_Wiped").unwrap_or(0.0)
+            }
         };
         if p.vehicle.physics.velocity_kmh().abs() > 2.0 {
-            let now = p.vehicle.var(var).unwrap_or(0.0);
+            let now = amount(&p.vehicle);
             *self.pumping = None;
             *service_msg = Some((
-                if kind == "refuel" {
+                if electric {
+                    "Charging stopped"
+                } else if kind == "refuel" {
                     "Refuelling stopped"
                 } else {
                     "Washing stopped"
@@ -253,9 +261,13 @@ impl PlayerPart<'_> {
             );
             return;
         }
-        let before = p.vehicle.var(var).unwrap_or(0.0);
-        p.vehicle.service(name, dt);
-        let now = p.vehicle.var(var).unwrap_or(0.0);
+        let before = amount(&p.vehicle);
+        if kind == "refuel" {
+            p.vehicle.pump(dt);
+        } else {
+            p.vehicle.service("veh_wash", dt);
+        }
+        let now = amount(&p.vehicle);
         let idle = if (now - before).abs() > 1e-4 {
             0.0
         } else {
@@ -263,7 +275,9 @@ impl PlayerPart<'_> {
         };
         if idle > SERVICE_SETTLE {
             *self.pumping = None;
-            let line = if kind == "refuel" {
+            let line = if electric {
+                format!("charged: {now:.0} %")
+            } else if kind == "refuel" {
                 format!("refuelled: {now:.0} l in the tank")
             } else {
                 format!("washed: dirt {:.0}%", now * 100.0)
@@ -283,10 +297,23 @@ impl PlayerPart<'_> {
         } else {
             *self.pumping = Some(Pumping { idle, ..pumping });
             if kind == "refuel" {
-                *service_msg = Some((format!("Refuelling: {now:.0} l"), 1.0));
+                let line = if electric {
+                    format!("Charging: {now:.0} %")
+                } else {
+                    format!("Refuelling: {now:.0} l")
+                };
+                *service_msg = Some((line, 1.0));
             }
         }
     }
+}
+
+/// What the pump fills: the litres in the tank, or an electric bus's charge in %.
+fn filled(v: &omsi_sim::VehicleInstance) -> f32 {
+    v.electric_charge().map_or_else(
+        || v.var("engine_tank_content").unwrap_or(0.0),
+        |c| c.level * 100.0,
+    )
 }
 
 /// The plugins hear of a depot service (`service`: what, asked by whom, how much).

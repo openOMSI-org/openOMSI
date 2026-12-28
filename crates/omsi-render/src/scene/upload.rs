@@ -95,6 +95,8 @@ impl Renderer {
         }
         Self::prepare_bounds(scene);
         scene.bind_groups.clear();
+        // (a loading leaves room for thousands behind)
+        scene.bind_groups.shrink_to(256);
         let moved_z = std::mem::take(&mut scene.origin_moved_z);
         let profile = omsi_cfg::flags::OMSI_PROFILE.is_set();
         let t0 = std::time::Instant::now();

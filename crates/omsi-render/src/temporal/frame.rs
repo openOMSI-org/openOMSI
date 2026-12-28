@@ -80,6 +80,7 @@ struct TemporalPrev {
     origin: DVec3,
     render: (u32, u32),
     output: (u32, u32),
+    time: f32,
 }
 
 pub(crate) enum Runtime {
@@ -126,6 +127,7 @@ pub(crate) struct TemporalFrame {
     pub(crate) reset: bool,
     aspect: f32,
     dt: f32,
+    time: f32,
 }
 
 pub(super) fn halton(mut i: u32, base: u32) -> f32 {
@@ -597,6 +599,7 @@ impl Renderer {
             f.camera,
             f.ro,
         );
+        let time = self.animation_time(f.lighting);
         let Some(pipes) = self.temporal_pipes.as_ref() else {
             return vp_plain;
         };
@@ -674,6 +677,14 @@ impl Renderer {
                 origin_delta.z,
                 MAX_FRAME_JUMP,
             ],
+            time: [
+                prev.map(|p| time - p.time)
+                    .filter(|passed| (0.0..1.0).contains(passed))
+                    .unwrap_or(0.0),
+                0.0,
+                0.0,
+                0.0,
+            ],
         };
         self.queue
             .write_buffer(&d.motion_buf, 0, bytemuck::bytes_of(&mu));
@@ -684,6 +695,7 @@ impl Renderer {
             reset: prev.is_none() || jumped,
             aspect: f.aspect,
             dt: f.dt,
+            time,
         });
         shift * vp_plain
     }
@@ -854,6 +866,7 @@ impl Renderer {
             origin: ro,
             render,
             output: full,
+            time: frame.time,
         });
         // (`upscale.wgsl`'s third mode: the upscalers return the sRGB-encoded numbers they were
         // given, and writing them to the sRGB window unconverted would encode them twice)

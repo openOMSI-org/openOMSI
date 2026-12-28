@@ -26,7 +26,7 @@ pub(crate) use headlamp_shadow::{
     HEADLAMP_SHADOW_REACH, VehicleBox, headlamp_shadow, own_headlamp,
 };
 #[cfg(test)]
-pub(crate) use setup::glass_picture_needed;
+pub(crate) use setup::{glass_picture_needed, skin_out_of_sight};
 pub(crate) use shadow::{CabinMotion, LampTiles};
 pub(crate) use shadow_plan::ShadowPlan;
 
@@ -178,6 +178,8 @@ pub(crate) struct FrameCtx<'a> {
     pub lead_view: bool,
     pub enhanced_frame: bool,
     pub enhanced: bool,
+    /// The Enhanced sky is made for this view: `enhanced`, or its sky over the plain shading.
+    pub enhanced_sky: bool,
     pub puddles_wanted: bool,
     pub reflection_frame: bool,
     /// No rain, wet or snow to shade (pipelines/dry.rs `dry_frame`).

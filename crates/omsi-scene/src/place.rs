@@ -551,16 +551,15 @@ impl World {
             Some(known.unwrap_or_else(|| {
                 let program = ot.sco.traffic_lights.iter().map(|l| (l.phases.iter().map(|p| (p.state, p.duration)).collect(), l.approach_dist)).collect();
                 let mut c = TrafficLightController::from_program(program, ot.sco.traffic_lights_group, &ot.sco.traffic_light_stop, &ot.sco.traffic_light_jump);
+                c.set_askers(ot.sco.traffic_lights.iter().map(|l| l.askers).collect());
                 // The other times of day (`[traffic_light_time]`, openOMSI's own line): the
                 // object runs each of these programs in its window, the file's own otherwise.
                 if !ot.sco.traffic_light_times.is_empty() {
                     let times = ot.sco.traffic_light_times.iter().map(|t| {
                         let program = t.lights.iter().map(|l| (l.phases.iter().map(|p| (p.state, p.duration)).collect(), l.approach_dist)).collect();
-                        omsi_sim::traffic::TimedProgram {
-                            from: f64::from(t.from),
-                            to: f64::from(t.to),
-                            program: omsi_sim::traffic::LightProgram::from_parts(program, t.group, &t.stop, &t.jump),
-                        }
+                        let mut program = omsi_sim::traffic::LightProgram::from_parts(program, t.group, &t.stop, &t.jump);
+                        program.askers = t.lights.iter().map(|l| l.askers).collect();
+                        omsi_sim::traffic::TimedProgram { from: f64::from(t.from), to: f64::from(t.to), program }
                     }).collect();
                     c.set_time_programs(times);
                 }
@@ -1286,7 +1285,8 @@ fn object_lights(
         ot.sco
             .map_lights
             .iter()
-            .map(|ml| embedded_pole_light(ot, glam::Vec3::from(ml.pos)))
+            // (a petrol station's lamp is written into its canopy, which kept it off the ground)
+            .map(|ml| ot.sco.is_petrol_station || embedded_pole_light(ot, glam::Vec3::from(ml.pos)))
             .collect()
     });
     for (k, ml) in ot.sco.map_lights.iter().enumerate() {
@@ -1672,6 +1672,21 @@ mod embedded_light_tests {
             &fixture,
             glam::Vec3::new(0.0, 0.0, 3.0)
         ));
+    }
+
+    #[test]
+    fn a_petrol_stations_canopy_does_not_shade_its_own_lamp() {
+        let mut fixture = pole_fixture();
+        fixture.sco.crash_mode_pole = None;
+        for (station, owner) in [(false, None), (true, Some(456))] {
+            fixture.sco.is_petrol_station = station;
+            fixture.embedded_lights = Default::default();
+            let mut state = TileState::default();
+            let at = (DVec3::ZERO, Mat4::IDENTITY);
+            object_lights(&mut state, &fixture, at.0, at.1, None, 456, &[]);
+            assert!(state.lights.iter().all(|l| l.shadow_owner == owner));
+            assert!(!state.lights.is_empty());
+        }
     }
 
     #[test]

@@ -29,18 +29,20 @@ fn without_a_bus_there_is_nothing_to_give() {
 
 #[test]
 fn each_question_says_what_becomes_of_the_bus() {
-    let of = |offer| {
-        let mut out = Vec::new();
-        texts(&panel(offer, Palette::OPENOMSI).children, &mut out);
-        out
-    };
-    let trip = of(Offer::Trip);
-    assert!(trip.contains(&"Yes".to_string()) && trip.contains(&"Cancel".to_string()));
-    let (off_route, free) = (
-        of(Offer::ServiceTrip { duty: true }),
-        of(Offer::ServiceTrip { duty: false }),
-    );
-    assert!(trip != off_route && off_route != free && trip != free);
+    crate::with_test_language("ENG", || {
+        let of = |offer| {
+            let mut out = Vec::new();
+            texts(&panel(offer, Palette::OPENOMSI).children, &mut out);
+            out
+        };
+        let trip = of(Offer::Trip);
+        assert!(trip.contains(&"Yes".to_string()) && trip.contains(&"Cancel".to_string()));
+        let (off_route, free) = (
+            of(Offer::ServiceTrip { duty: true }),
+            of(Offer::ServiceTrip { duty: false }),
+        );
+        assert!(trip != off_route && off_route != free && trip != free);
+    });
 }
 
 #[test]
@@ -86,31 +88,37 @@ fn with_rider(a: &mut crate::App, owner: u32) -> omsi_net::LanSession {
 
 #[test]
 fn a_bus_another_player_rides_in_is_not_given_away() {
-    let mut a = app();
-    let _rider = with_rider(&mut a, 7);
-    assert!(!carries_a_player(&a), "in a third player's bus");
-    let _rider = with_rider(&mut a, 1);
-    assert!(carries_a_player(&a));
-    a.menus.game_panels.give = Some(Offer::Trip);
-    click(&mut a, "yes");
-    let (why, _) = a.service_msg.clone().unwrap();
-    assert!(why.starts_with("Another player is riding"), "{why}");
+    crate::with_test_language("ENG", || {
+        let mut a = app();
+        let _rider = with_rider(&mut a, 7);
+        assert!(!carries_a_player(&a), "in a third player's bus");
+        let _rider = with_rider(&mut a, 1);
+        assert!(carries_a_player(&a));
+        a.menus.game_panels.give = Some(Offer::Trip);
+        click(&mut a, "yes");
+        let (why, _) = a.service_msg.clone().unwrap();
+        assert!(why.starts_with("Another player is riding"), "{why}");
+    });
 }
 
 #[test]
 fn the_autopilot_is_offered_for_a_trip_alone() {
-    let has = |offer| {
-        let mut out = Vec::new();
-        texts(&panel(offer, Palette::OPENOMSI).children, &mut out);
-        out.contains(&"Autopilot".to_string())
-    };
-    assert!(has(Offer::Trip));
-    assert!(!has(Offer::ServiceTrip { duty: true }) && !has(Offer::ServiceTrip { duty: false }));
-    // without a trip it says what it needs, and stays off
-    let mut a = app();
-    a.menus.game_panels.give = Some(Offer::Trip);
-    click(&mut a, "autopilot");
-    assert!(a.input.autopilot.is_none() && a.service_msg.is_some());
+    crate::with_test_language("ENG", || {
+        let has = |offer| {
+            let mut out = Vec::new();
+            texts(&panel(offer, Palette::OPENOMSI).children, &mut out);
+            out.contains(&"Autopilot".to_string())
+        };
+        assert!(has(Offer::Trip));
+        assert!(
+            !has(Offer::ServiceTrip { duty: true }) && !has(Offer::ServiceTrip { duty: false })
+        );
+        // without a trip it says what it needs, and stays off
+        let mut a = app();
+        a.menus.game_panels.give = Some(Offer::Trip);
+        click(&mut a, "autopilot");
+        assert!(a.input.autopilot.is_none() && a.service_msg.is_some());
+    });
 }
 
 /// The small questions are asked in the language of the game, buttons and all.
@@ -128,8 +136,8 @@ fn the_questions_speak_the_games_language() {
     crate::with_test_language("DEU", || {
         let panels = [
             panel(Offer::Trip, pal),
-            take_control::panel("x", pal),
-            remove_car::panel("x", pal),
+            take_control::panel("x", None, pal),
+            remove_car::panel("x", None, pal),
             move_here::panel(Default::default(), pal),
             view_editor::ViewEditor::default().panel_of(&values, pal),
         ];

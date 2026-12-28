@@ -912,6 +912,7 @@ impl World {
             glass_cracks: Vec::new(),
             damage_originals: Vec::new(),
             scratch_layers: Vec::new(),
+            wheels: Vec::new(),
             hidden: false,
             interior_lamps: std::cell::Cell::new(None),
             interior_blocks: std::cell::OnceCell::new(),

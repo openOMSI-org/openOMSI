@@ -16,6 +16,9 @@ fn turn_lesson(t: &mut crate::tutorial::Tutorial, tap: LessonTap) {
     }
 }
 
+const NO_SHORT_CODE_YET: &str =
+    "The short code is not ready yet: it comes once your game can be reached from the internet";
+
 impl App {
     /// What a finger at `p` does to the tutorial's page.
     pub(crate) fn lesson_tap(&self, p: Vec2) -> Option<LessonTap> {
@@ -1002,12 +1005,13 @@ impl crate::App {
     /// Put the session's server code on the clipboard.
     pub(crate) fn copy_server_code(&mut self) {
         // (the host's code; a player or a server's join code or address as it was entered)
-        let Some(code) = self
-            .net
-            .lan
-            .as_ref()
-            .and_then(|l| l.code())
-            .map(|c| c.encode())
+        let lan = self.net.lan.as_ref();
+        if lan.is_some_and(|l| l.hidden && omsi_lan::short_code::join_code(l).is_none()) {
+            self.service_msg = Some((NO_SHORT_CODE_YET.into(), 4.0));
+            return;
+        }
+        let Some(code) = lan
+            .and_then(omsi_lan::short_code::join_code)
             .or_else(|| self.args.lan_join.clone())
             .filter(|c| !c.trim().is_empty())
         else {

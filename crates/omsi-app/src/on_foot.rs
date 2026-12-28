@@ -15,6 +15,7 @@ mod door_requests;
 mod ground;
 mod others;
 mod parked;
+pub(crate) mod ride_buttons;
 mod wheel;
 pub(crate) use others::remote_walkers;
 pub(crate) use parked::{ParkedTransfer, parked_drawn};
@@ -552,10 +553,12 @@ impl App {
         let half =
             v.ty.def
                 .bounding_box
-                .map(|b| (b[0] as f64 * 0.5, b[1] as f64 * 0.5 + b[4] as f64))
-                .unwrap_or((1.25, 5.5));
+                .map(|b| b[0] as f64 * 0.5)
+                .unwrap_or(1.25);
         let pos = doors.first().copied().unwrap_or_else(|| {
-            let xy = v.position.truncate() + fwd * (half.1 - 1.8) + right * (half.0 + 0.6);
+            let cab = self.session.humans.as_mut().map(|h| h.driver_place(v));
+            let along = cab.map_or(0.0, |c| (c - v.position).truncate().dot(fwd));
+            let xy = v.position.truncate() + fwd * along + right * (half + 0.6);
             DVec3::new(xy.x, xy.y, v.position.z)
         });
         let pos = match self
@@ -914,12 +917,10 @@ impl App {
             let v = &q.vehicle;
             let door = h
                 .vehicle_driver_door(v)
-                .or_else(|| h.driver_stand(v).and_then(|l| h.vehicle_cabin_world(v, l)));
-            if let Some(d) = door {
-                let dist = (d - pos).truncate().length();
-                if dist < DOOR_REACH + 0.6 && best.map(|b| dist < b.1).unwrap_or(true) {
-                    best = Some((k, dist));
-                }
+                .unwrap_or_else(|| h.driver_place(v));
+            let dist = (door - pos).truncate().length();
+            if dist < DOOR_REACH + 0.6 && best.map(|b| dist < b.1).unwrap_or(true) {
+                best = Some((k, dist));
             }
         }
         best.map(|b| b.0)
@@ -947,10 +948,11 @@ impl App {
         let Some((k, seat)) = p.vehicle.cab_near(pos, 3.8) else {
             return false;
         };
-        let front = self.session.humans.as_mut().and_then(|h| {
-            h.driver_stand(&p.vehicle)
-                .and_then(|l| h.vehicle_cabin_world(&p.vehicle, l))
-        });
+        let front = self
+            .session
+            .humans
+            .as_mut()
+            .map(|h| h.driver_place(&p.vehicle));
         if front.is_some_and(|s| (s - pos).truncate().length() < (seat - pos).truncate().length()) {
             return false;
         }
@@ -1148,9 +1150,8 @@ impl App {
         // beside the own bus's cab, on either side (a bus without a door by its driver, or
         // one got out of on the other side): back at the wheel too
         let cab = self.player.as_ref().and_then(|p| {
-            let v = &p.vehicle;
             let h = self.session.humans.as_mut()?;
-            h.driver_stand(v).and_then(|l| h.vehicle_cabin_world(v, l))
+            Some(h.driver_place(&p.vehicle))
         });
         if cab
             .map(|c| (c - pos).truncate().length() < 3.8)

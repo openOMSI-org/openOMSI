@@ -59,6 +59,7 @@ pub(super) fn bones(
         seated_level,
         crouch,
         air,
+        fall: _,
     } = p.facts;
     // (a wheelchair user sits all the time: on the chair, their feet on its footrest)
     let chair = belongings::in_wheelchair(p);
@@ -147,6 +148,7 @@ pub(super) fn bones(
         busy,
         pack,
         phone_walking: !p.puppet,
+        reads: carried::things::reading(p.id, ty.manner().child).is_some(),
         // The simulation's renderer still places a seated person at hip - model height.
         // The IK foot floor is hip - physical seat height, which can be higher.
         origin: origin + glam::DVec3::Z * floor_lift as f64,

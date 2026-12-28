@@ -1,4 +1,4 @@
-# Deploys the Cloudflare Workers in services/ (presence counter, server list, backup tunnels) from main.
+# Deploys the Cloudflare Workers in services/ (presence counter, server list, backup tunnels, crash reports) from main.
 # Needs the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
 name: Services
 
@@ -21,13 +21,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [presence, serverlist, tunnels]
+        service: [presence, serverlist, tunnels, reports]
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
       - name: Test the rules
         if: matrix.service != 'presence'
         working-directory: services/${{ matrix.service }}
-        run: node --test logic.test.mjs
+        run: node --test
       - name: Deploy
         working-directory: services/${{ matrix.service }}
         env:

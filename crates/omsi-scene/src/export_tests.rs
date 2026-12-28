@@ -37,6 +37,9 @@ fn export(root: &Path, rel: &str, out: &Path) -> Result<()> {
 
 #[test]
 fn a_bus_of_an_encrypted_pack_is_not_exported() {
+    let _guard = crate::object_path_tests::PUBLISHER_WORLD_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let root = std::env::temp_dir().join(format!("omsi-scene-export-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let (content, install) = (root.join("content"), root.join("install"));
@@ -158,6 +161,9 @@ fn vehicle(dir: &Path, flags: u8) -> Arc<VehicleType> {
 
 #[test]
 fn a_protected_mesh_is_not_written_out() {
+    let _guard = crate::object_path_tests::PUBLISHER_WORLD_TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let dir = std::env::temp_dir().join(format!("omsi-export-{}", std::process::id()));
     let free = vehicle(&dir.join("free"), 0);
     let protected = vehicle(&dir.join("protected"), 3);

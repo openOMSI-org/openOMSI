@@ -150,6 +150,7 @@ impl PeopleSim {
             pardon_max: 0,
             shut_doors: Default::default(),
             door_knocks: Default::default(),
+            cries: Vec::new(),
             missed_stop: Default::default(),
             started: false,
             strolling: false,
@@ -197,6 +198,7 @@ impl PeopleSim {
             lan_population_boost: 1.0,
             varied_days: false,
             mood: crate::day_mood::DayMood::of_session(),
+            today: Default::default(),
             wet: false,
             time_of_day: 12.0 * 3600.0,
             delay: 0.0,
@@ -226,6 +228,8 @@ impl PeopleSim {
             stroll_timer: 0.0,
             defer_populate: false,
             exact_fare: true,
+            payment: None,
+            card_sale: false,
             cash_till: false,
             late_tolerance: crate::people::model::LATE_TOLERANCE,
             stamp_reject: 0.0,
@@ -243,6 +247,7 @@ impl PeopleSim {
             visual_full_bus_reaction: false,
             bad_driving: true,
             sign_only: false,
+            ask_early: false,
             ride_back: false,
             aisle_room: false,
             asides: 0,
@@ -1252,6 +1257,7 @@ impl PeopleSim {
             self.desk_busy = None;
             self.request = None;
             self.change_due = None;
+            self.take_card_along();
         }
     }
 }

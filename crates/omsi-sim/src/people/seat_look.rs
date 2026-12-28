@@ -101,7 +101,8 @@ impl PeopleSim {
             return Some(Vec3::from(seat.pos) - Vec3::Z * 0.5);
         }
         let stand = self.driver_stand(v)?;
-        Some(Vec3::new(super::avatar::DRIVER_SEAT.x, stand.y, stand.z))
+        let seat = super::avatar::driver_seat(v, Some(&cabin));
+        Some(Vec3::new(seat.x, stand.y, stand.z))
     }
 }
 
@@ -216,5 +217,18 @@ mod tests {
                 people.place_looked_at(BusId::Player, feet, Look { eye, dir }, Some(floor), 2.5);
             assert_eq!(place, Some(Place::Wheel), "{tag}");
         }
+    }
+
+    /// OMSI 2's own rail cars name no `[drivpos]`: the driver of a long one stood up in the
+    /// middle of it, out of reach of the wheel and of every door (#5276).
+    #[test]
+    fn without_a_drivers_position_the_camera_shows_the_cab() {
+        let (mut v, mut people) = bus("tram", "[entry]\n0\n");
+        std::sync::Arc::make_mut(&mut v.ty).def.cameras_driver = vec![omsi_vehicle::Camera {
+            pos: [0.0, -3.4, 2.1],
+            ..Default::default()
+        }];
+        assert_eq!(people.driver_stand(&v), Some(Vec3::new(0.0, -3.0, 0.4)));
+        assert_eq!(people.driver_floor(&v), Some(Vec3::new(0.0, -3.0, 0.4)));
     }
 }

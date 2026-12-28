@@ -165,7 +165,9 @@ coins you have most of. A piece that has run out cannot be given. The game menu'
 | `Ctrl+Alt+arrows` | aim the mirror you are looking at (kept per bus) |
 
 The free camera (`F4`) flies with `W` `A` `S` `D`, `Q` down, `E` or `Space` up, `Shift` faster.
-**Ctrl+click** on the ground there moves the bus to the nearest street.
+**Ctrl+click** on the ground there moves the bus to the nearest street. A click on an AI vehicle
+asks what to do with it: **Follow it** takes the camera to the vehicle and along with it, until you
+change the view or click it again; a timetable bus can be taken over, any other vehicle removed.
 
 Unbound by default, for you to give a key on the Controls page: **Zoom while held**
 (`view_zoom_hold`), **cabin / outside view** in one key (`view_toggle_interior`) and
@@ -358,8 +360,9 @@ Who gets on your bus:
 
 With **Passengers pay the exact fare** off (the default, as in OMSI), they overpay and you hand out
 change. With
-**Passengers react to bad driving** off, nobody complains or gets off early because of rough
-driving.
+**Passengers react to bad driving** off, nobody complains, falls over or gets off early because of
+rough driving. With it on, a bend taken too fast or hard braking now and then throws somebody who is
+on their feet to the floor, three at most: they cry out, and get up again after a moment.
 
 ### Passenger weight
 
@@ -371,7 +374,8 @@ alone: its centre of gravity and moments of inertia stay what its `.bus` file gi
 they stand or sit. In an articulated bus each section carries its own riders.
 
 - A passenger's weight is the `[mass]` of their `.hum` file (in tonnes, as OMSI writes it:
-  `0.075` is 75 kg). A file without one counts as **Passenger weight** (75 kg unless changed).
+  `0.075` is 75 kg; a number above 1 is taken as kg). A file without one counts as
+  **Passenger weight** (75 kg unless changed).
 - In `settings.cfg`, `passenger_weight_fixed=1` gives everybody **Passenger weight** whatever
   their file says, and `passenger_weight_spread` (percent) varies each person's weight either
   way by up to that much, the same for one person for the whole ride.
@@ -392,6 +396,12 @@ On foot, press **Ctrl+Alt+S** within 3.2 m of an entry point outside a bus, or o
 inside the bus you ride in. The request stays until the door opens, or until you leave the
 point, change buses or step through a door. AI buses and other players' buses answer it; an exit
 request also makes an AI bus serve its next stop.
+
+Riding in an AI bus you can also click its **stop buttons** within reach (2 m), where the bus has
+them: the button works in the bus as for its riders, and it serves its next stop. A button held
+down comes back up when you let go of the mouse or leave the bus. On another player's server the
+AI buses are the host's: there a button asks for the stop as Ctrl+Alt+S does, so stand within
+3.2 m of an exit.
 
 ### The journey log
 
@@ -417,7 +427,7 @@ what you drive, and **Resume**. The mouse works it, and so do `Up` / `Down`, `En
 | **World options…** | clock and date, weather, temperature and wind, traffic, passengers, object editor |
 | **City map** | the whole map from above |
 | **Find a street…** | a street by its name |
-| **Line and tour…** | change or choose the duty |
+| **Line and tour…** | change or choose the duty: the lines, the tours, and the stops of the trip with its route on a map |
 | **Skip the next stop** | see [Skipping a stop](#skipping-a-stop) |
 | **End the tour** | end the duty, keep driving |
 | **Save the situation** | the quick save |
@@ -509,7 +519,8 @@ and the blocks can be dragged anywhere. Changes show on the stream at once.
 
 Start the game before the streaming program; if the overlay stays empty, refresh the source there.
 Only the computer that runs the game can open these pages, and they cannot control the bus. They
-never show your address or the code of a multiplayer game.
+never show your address. In [streamer mode](MULTIPLAYER.md#streamer-mode) they show the short code
+your viewers can join with.
 
 ## HUD and notes
 
