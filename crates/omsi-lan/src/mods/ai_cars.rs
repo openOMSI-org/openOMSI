@@ -5,15 +5,15 @@
 //! (`offer`), and a game that has none by that name asks for it (`AICAR <file>`) and fetches it
 //! as it does another player's bus (`vehicles::ai_car`): sealed, for the session's play.
 //!
-//! Only a vehicle that is in the host's traffic is ever listed, in every paint it has, and never
-//! one that is protected or whose author keeps it back (`guard`), nor on a server that
-//! keeps its traffic's vehicles to itself (`share_ai_cars = 0`).
+//! Only a vehicle of the host's traffic on this map, in this session, is ever listed, in every paint it has, and never
+//! one that is protected or whose author keeps it back (`guard`), and nothing
+//! at all unless a server says so (`share_ai_cars = 1`).
 
 use super::*;
 
 /// Whether the vehicles of the AI traffic go to players who do not have them (`share_ai_cars`
-/// of a server; a game that hosts a session shares them).
-static SHARE_AI_CARS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+/// of a server; a game that hosts a session keeps them).
+static SHARE_AI_CARS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 pub fn share_ai_cars(on: bool) {
     SHARE_AI_CARS.store(on, std::sync::atomic::Ordering::Relaxed);
@@ -66,6 +66,12 @@ pub(crate) fn offer(file: &str, path: &Path, given: bool) {
         .or_insert_with(|| (path.to_path_buf(), given));
 }
 
+/// The host's traffic starts anew (a session, another map): the vehicles of the last one are
+/// not asked for any more.
+pub fn forget() {
+    *OFFERED.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
 /// Where `file` is read from, if the traffic has it. The player's own bus goes to nobody while
 /// they keep it to themselves (`sharing`), whoever drives it.
 fn offered(file: &str, sharing: bool) -> Option<PathBuf> {
@@ -107,12 +113,17 @@ pub(super) fn package(
     })
 }
 
+/// The offers are the whole program's: one test of them at a time.
+#[cfg(test)]
+pub(crate) static OFFERS_IN_TEST: Mutex<()> = Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn a_bus_the_player_keeps_to_themselves_is_not_offered_when_the_ai_drives_it() {
+        let _one = OFFERS_IN_TEST.lock().unwrap_or_else(|e| e.into_inner());
         let (file, path) = ("Vehicles/Given_Test/my.bus", Path::new("/x/my.bus"));
         offer(file, path, true);
         assert_eq!(offered(file, false), None);
@@ -127,5 +138,8 @@ mod tests {
         // (nothing outside the content folders has a name)
         offer("/etc/passwd.bus", path, false);
         assert_eq!(offered("/etc/passwd.bus", true), None);
+        // (another session, or another map: the last one's vehicles are asked for no more)
+        forget();
+        assert_eq!(offered(file, true), None);
     }
 }

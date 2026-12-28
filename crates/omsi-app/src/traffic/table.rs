@@ -23,6 +23,10 @@ impl Traffic {
         if refresh {
             self.table_meta_t = self.sim.time;
         }
+        // (no car told of yet: a new session, or another map)
+        if self.table.is_empty() {
+            omsi_lan::mods::ai_cars::forget();
+        }
         self.table.begin(self.sim.time as f64);
         for c in &self.sim.cars {
             let v = &c.vehicle;

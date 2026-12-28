@@ -69,6 +69,10 @@ impl HeadlessTrafficSync {
         if refresh {
             self.meta_time = traffic.time;
         }
+        // (no car told of yet: a new session, or another map)
+        if self.table.is_empty() {
+            omsi_lan::mods::ai_cars::forget();
+        }
         self.table.begin(traffic.time as f64);
         for car in &traffic.cars {
             let vehicle = &car.vehicle;

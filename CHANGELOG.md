@@ -750,11 +750,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   in OMSI 2, and the lamps light it at night.
 - **Multiplayer: every player sees the same AI traffic.** A car, bus or truck that only the host has
   installed was left out for everybody without it, and others stopped for nothing. Now a green box of
-  its size drives there at once, and your game fetches the vehicle from the host while you play. What
-  its author keeps back is never sent, and a dedicated server can switch it off (`share_ai_cars`,
-  on by default). Everything a host sends to the players this way now goes only as fast as its line
-  and theirs allow, so the game itself does not stutter while somebody downloads. A player's game
-  sends its own bus to the host the same way. (A grey box is a player whose bus is on its way.)
+  its size drives there at once. A dedicated server can also give the vehicle to those players while
+  they play (`share_ai_cars`, off by default); what its author keeps back is never sent. Everything a
+  host sends to the players now goes only as fast as its line and theirs allow, so the game itself does
+  not stutter while somebody downloads. A player's game sends its own bus to the host the same way.
+  (A grey box is a player whose bus is on its way.)
 - **Multiplayer: the AI traffic no longer hops back.** On an uneven connection a car that braked was
   drawn past where it stopped and jumped back once the host told. Your game now draws as far behind
   the host as the connection asks for (0.16 to 0.45 seconds), lets a braking car brake on, and makes
@@ -783,8 +783,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   faded away and came back as the bus drew level. Refs #4940
 - **Multiplayer: the people at the stop no longer wait for the open doors to move.** Your game asked
   the host for them only once the bus stood with a door open, and only every ten seconds when the
-  host had not heard of the bus yet. They are asked for as it rolls in, and again after a second; on
-  a dedicated server from 50 km/h on.
+  host had not heard of the bus yet. They are asked for as the first door opens, and again after a
+  second; on a dedicated server, which takes back who does not get in, from 50 km/h on.
 - **A replacement for missing display fonts can be chosen in multiplayer too** (*Vehicle options →
   Display and driver → Missing font replacement*). It changes your own game only: the other players'
   games go on using their own fonts.

@@ -188,6 +188,8 @@ mod tests {
                 root.join("Vehicles").join(name).join("car.bus"),
             )
         };
+        let offers = &ai_cars::OFFERS_IN_TEST;
+        let _one = offers.lock().unwrap_or_else(|e| e.into_inner());
         for name in ["Only_Host", "Marked"] {
             let (rel, path) = file(name);
             ai_cars::offer(&rel, &path, false);
@@ -203,6 +205,10 @@ mod tests {
         let server = crate::mods::server::serve(listener, key, &source).unwrap();
         let v = Viewer::default();
         let get = |rel: &str| v.fetch_ai_car(host, session, rel);
+        // (off until the server says so)
+        let no = get("Vehicles/Only_Host/car.bus").unwrap_err();
+        assert!(matches!(no, Failure::HostSays(_)), "{no}");
+        ai_cars::share_ai_cars(true);
         let (path, bytes) = get("vehicles\\only_host\\CAR.bus").expect("the host gives it");
         assert!(bytes > 0 && !path.starts_with(&root), "{}", path.display());
         let ty = omsi_sim::VehicleType::load_ai(&root, &path).expect("it loads from its mount");

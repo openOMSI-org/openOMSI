@@ -26,9 +26,11 @@ pub struct Arrival {
 }
 
 impl Arrival {
-    /// Whether the bus takes people on now: standing with a door open, or rolling in from
-    /// `from` m/s (at least `COMES`) down until it has stood shut for `OPENS_SOON`. Not one
-    /// parked with its doors shut, nor one that has closed them and pulls out. `slack` widens
+    /// Whether the bus takes people on now: standing with a door open, or, where the host takes
+    /// back who does not get in (`from` above 0), rolling in from `from` m/s (at least `COMES`)
+    /// down until it has stood shut for `OPENS_SOON`. A host that keeps nobody would lose the
+    /// people of a stop a bus only creeps past. Not one parked with its doors shut, nor one
+    /// that has closed them and pulls out. `slack` widens
     /// the limits: a server knows the bus as it was a moment ago.
     pub fn step(&mut self, speed: f64, open: bool, dt: f64, from: f64, slack: f64) -> bool {
         let speed = speed.abs();
@@ -41,7 +43,7 @@ impl Arrival {
             self.stood += dt;
             self.comes &= !open && self.stood < OPENS_SOON * slack;
         }
-        self.comes || stands && open
+        self.comes && from > 0.0 || stands && open
     }
 }
 

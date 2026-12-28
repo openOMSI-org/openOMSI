@@ -215,7 +215,7 @@ The host (or the server) owns the world. Each player owns their own bus.
 How it works in play:
 
 - **One world.** A joining game simulates no traffic and no people. It draws the host's world 160 ms in the past (up to 450 ms on an uneven connection), so it moves smoothly between the host's updates.
-- **Passengers.** When your bus rolls into a stop, your game asks the host for the people waiting there. On a dedicated server they are yours from 50 km/h and 55 m before the stop, to get up and signal; whoever does not get in goes back to the server. Nobody is ever on two buses.
+- **Passengers.** When your bus stands at a stop with a door open, your game asks the host for the people waiting there. On a dedicated server they are yours from 50 km/h and 55 m before the stop, to get up and signal; whoever does not get in goes back to the server. Nobody is ever on two buses.
   Everybody sees the passengers in everybody's bus.
 - **Timetable tours.** The host's timetable leaves the tour you drive to you. Its AI bus comes back from the next departure when you leave.
 - **Other players' buses** are drawn and heard where they stand, and the AI traffic treats them as obstacles.
@@ -241,7 +241,7 @@ A player who has the map and lacks a few things it uses (objects, splines, AI ve
 - Each file is checked against a SHA-256 hash.
 - A dedicated server passes its map on only when its owner sets [`share_maps = 1`](SERVER.md#sharing-the-map).
 - A big add-on map takes the host a while to list after it starts. A joining game waits for it.
-- A vehicle of the AI traffic that you do not have - from the host's OMSI 2 folder too - is fetched while you drive, one after the other, and its own picture appears once it is here. Until then a green box of its kind's size drives in its place, so nobody runs into a car they cannot see. (A grey box is a player.) A vehicle the host may not or does not want to pass on (`share_ai_cars = 0` on a dedicated server, [paid content](#sharing-and-paid-content)) stays a box.
+- A green box drives in the place of an AI vehicle that you do not have, of its kind's size, so nobody runs into a car they cannot see. (A grey box is a player.) A dedicated server can pass such vehicles on (`share_ai_cars = 1`, off by default), from its OMSI 2 folder too: they are then fetched while you drive, one after the other, and each one's own picture appears once it is here. What may not be passed on ([paid content](#sharing-and-paid-content)) stays a box.
 
 The downloads travel encrypted and are stored sealed in `~/.openomsi/lan-store`. They are meant for playing the session, not for keeping. Copying them out of the game's folders gives unreadable files.
 This is obfuscation, not a lock: the decryption runs on your own computer.

@@ -65,6 +65,8 @@ pub struct Pose {
     pub pitch: f64,
     pub bank: f64,
     pub speed: f64,
+    /// How fast it goes up, on a slope (m/s).
+    pub climb: f64,
     pub steer: f64,
     pub blinker: u8,
     pub brake: bool,
@@ -391,6 +393,7 @@ impl ClientTable {
                 pitch: a.pitch_deg(),
                 bank: a.bank_deg(),
                 speed: a.speed_ms(),
+                climb: 0.0,
                 steer: a.steer_deg(),
                 blinker,
                 brake,
@@ -402,6 +405,7 @@ impl ClientTable {
         };
         if ms >= last.ms {
             let mut going = last.row.speed_ms();
+            let mut climb = 0.0;
             let (pos, heading) = if s.len() >= 2 && last.row.speed_ms().abs() >= 0.1 {
                 let prev = &s[s.len() - 2];
                 let span = ((last.ms - prev.ms) / 1000.0).max(0.02);
@@ -437,8 +441,11 @@ impl ClientTable {
                 } else {
                     ((b[2] - a[2]) / span).clamp(-6.0, 6.0)
                 };
+                // (up the slope as far as it drives on)
+                climb = vz * going / speed;
+                let up = vz * v / speed;
                 (
-                    [b[0] + mid.sin() * v, b[1] + mid.cos() * v, b[2] + vz * dt],
+                    [b[0] + mid.sin() * v, b[1] + mid.cos() * v, b[2] + up],
                     (last.row.heading_deg() + turn * dt).rem_euclid(360.0),
                 )
             } else {
@@ -446,6 +453,7 @@ impl ClientTable {
             };
             let mut out = pose(&last.row, pos, heading, ms > last.ms, false, &last.row);
             out.speed = going;
+            out.climb = climb;
             return Some(out);
         }
         let first = s.front()?;
@@ -483,6 +491,7 @@ impl ClientTable {
         out.pitch = lerp(a.row.pitch_deg(), b.row.pitch_deg(), t);
         out.bank = lerp(a.row.bank_deg(), b.row.bank_deg(), t);
         out.speed = lerp(a.row.speed_ms(), b.row.speed_ms(), t);
+        out.climb = (pb[2] - pa[2]) * 1000.0 / (b.ms - a.ms).max(1.0);
         out.steer = lerp(a.row.steer_deg(), b.row.steer_deg(), t);
         Some(out)
     }

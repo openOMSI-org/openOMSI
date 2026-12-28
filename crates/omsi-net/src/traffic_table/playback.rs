@@ -134,7 +134,7 @@ impl Glide {
         let along = moved[0] * fx + moved[1] * fy;
         let across = moved[0] * rx + moved[1] * ry;
         // what it should have moved by, and what a new pose made of it
-        let hop = [along - was.speed * dt, across, moved[2]];
+        let hop = [along - was.speed * dt, across, moved[2] - was.climb * dt];
         let far = hop.iter().map(|h| h * h).sum::<f64>().sqrt();
         if now.teleported || was.teleported || far > GIVE_UP {
             *self = Glide::new(now);
@@ -282,15 +282,16 @@ mod tests {
         (stop + pull * t * t / 2.0, pull * t)
     }
 
-    /// What a player sees of that car over a line: how far it goes back in all, the longest
-    /// step of a frame beyond what its speed makes, and the furthest it is drawn off its place.
+    /// What a player sees of that car over a line, up a 10 % slope: how far it goes back in all,
+    /// the longest step of a frame beyond what its speed makes, and the furthest it is drawn off
+    /// its place and off the road, above or below.
     /// `stall`: every two seconds the host stands still for so long (s; a slow server).
-    fn seen(down: Link, stall: f64, glide: bool) -> (f64, f64, f64) {
+    fn seen(down: Link, stall: f64, glide: bool) -> [f64; 4] {
         let mut net = Loopback::new(down, Link::new(0.0, 0.03, 0.0, 9));
         let mut table = TrafficTable::default();
         let mut time = HostTime::default();
         let (mut play, mut drawn): (Option<f64>, Option<Glide>) = (None, None);
-        let (mut back, mut leap, mut off) = (0.0f64, 0.0f64, 0.0f64);
+        let [mut back, mut leap, mut off, mut sunk] = [0.0f64; 4];
         let mut last: Option<f64> = None;
         let mut driven = 0.0;
         let dt = 1.0 / 60.0;
@@ -301,7 +302,18 @@ mod tests {
             }
             let (y, v) = stop_and_go(driven);
             table.begin(net.now + dt);
-            let row = Row::from_state([500.0, y, 0.0], 0.0, 0.0, 0.0, v, 0.0, 0, false, false, 0);
+            let row = Row::from_state(
+                [500.0, y, 0.1 * y],
+                0.0,
+                0.0,
+                0.0,
+                v,
+                0.0,
+                0,
+                false,
+                false,
+                0,
+            );
             let look = || Look {
                 file: "Vehicles/A/a.bus".into(),
                 scheme: None,
@@ -350,17 +362,18 @@ mod tests {
             } else {
                 told
             };
-            let y = pose.pos[1];
+            let [_, y, z] = pose.pos;
             if net.now > 6.0 {
                 if let Some(l) = last {
                     back += (l - y).max(0.0);
                     leap = leap.max((y - l) - 14.0 * dt);
                 }
                 off = off.max((y - stop_and_go(at / 1000.0).0).abs());
+                sunk = sunk.max((z - 0.1 * y).abs());
             }
             last = Some(y);
         }
-        (back, leap, off)
+        [back, leap, off, sunk]
     }
 
     #[test]
@@ -368,14 +381,15 @@ mod tests {
         // (loss, latency, spread)
         for (loss, latency, jitter) in [(0.0, 0.02, 0.0), (0.03, 0.05, 0.09), (0.1, 0.08, 0.2)] {
             let line = || Link::new(loss, latency, jitter, 77);
-            let (back, leap, off) = seen(line(), 0.0, true);
-            let (raw, raw_leap, _) = seen(line(), 0.0, false);
+            let [back, leap, off, sunk] = seen(line(), 0.0, true);
+            let [raw, raw_leap, ..] = seen(line(), 0.0, false);
             println!(
-                "{loss} {jitter}: back {back:.3} (was {raw:.3}), leap {leap:.3} (was {raw_leap:.3}), off {off:.2}"
+                "{loss} {jitter}: back {back:.3} (was {raw:.3}), leap {leap:.3} (was {raw_leap:.3}), off {off:.2}, off the road {sunk:.3}"
             );
             assert!(back < 0.02, "it goes back {back} m");
             assert!(leap < 0.12, "a step of {leap} m too many");
             assert!(off < 1.5, "drawn {off} m from its place");
+            assert!(sunk < 0.1, "{sunk} m above or below the road");
         }
     }
 
@@ -385,8 +399,8 @@ mod tests {
     fn a_car_never_hops_back_when_the_host_stalls() {
         for stall in [0.25, 0.4] {
             let line = || Link::new(0.02, 0.04, 0.03, 5);
-            let (back, leap, _) = seen(line(), stall, true);
-            let (raw, raw_leap, _) = seen(line(), stall, false);
+            let [back, leap, ..] = seen(line(), stall, true);
+            let [raw, raw_leap, ..] = seen(line(), stall, false);
             println!(
                 "stall {stall}: back {back:.3} (was {raw:.3}), leap {leap:.3} (was {raw_leap:.3})"
             );
@@ -404,6 +418,7 @@ mod tests {
             pitch: 0.0,
             bank: 0.0,
             speed: 0.0,
+            climb: 0.0,
             steer: 0.0,
             blinker: 0,
             brake: false,

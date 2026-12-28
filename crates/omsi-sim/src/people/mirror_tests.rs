@@ -171,13 +171,29 @@ fn asked_at(name: &str, handed_from: f64) -> (f64, f64) {
     panic!("nobody was asked for");
 }
 
-/// They are asked for as the bus rolls in, not once it stands with a door open: they stood
-/// still until then and for as long as the host took to answer.
+/// A server that takes them back hands them over while the bus is on its way to the stop. A
+/// game that hosts keeps nobody: there they are asked for at the open doors, or a bus creeping
+/// past in a queue took them out of the world for everybody.
 #[test]
 fn people_are_asked_for_while_our_bus_rolls_in() {
     let (_, speed) = asked_at("mirror-rolls-in", 0.0);
-    assert!(speed > 1.0 && speed < 3.0, "at {speed:.1} m/s");
-    // (a server that takes them back: already on the way there, but near the stop only)
+    assert_eq!(speed, 0.0);
+    let (mut h, mut bus, ix) = client("mirror-creeps", "Elsewhere", 1);
+    bus.entry_open.fill(false);
+    for (y, speed) in [
+        (-20.0, 5.0),
+        (-4.0, 1.0),
+        (0.0, 0.0),
+        (4.0, 1.0),
+        (9.0, 2.0),
+    ] {
+        (bus.pos, bus.speed) = (DVec3::Y * y, speed);
+        assert!(
+            stand(&mut h, &bus, &ix).is_empty(),
+            "creeping past at {y} m"
+        );
+    }
+    // (already on the way there, but near the stop only)
     let (far, speed) = asked_at("mirror-comes", 50.0 / 3.6);
     assert!(far > 45.0 && far < 55.0, "{far:.1} m before the stop");
     assert!(speed > 8.0, "at {speed:.1} m/s");

@@ -606,7 +606,7 @@ impl PeopleSim {
     }
 
     /// The host's people waiting at the stop our bus comes to (client): ask for them. Only
-    /// once the bus rolls into that stop's box to take people on (`Arrival`), or on its way
+    /// once the bus stands in that stop's box with a door open (`Arrival`), or on its way
     /// there where the host takes back who does not get in (`handed_from`): claiming from up
     /// to 60 m away, rolling past, took over everybody at every nearby platform, and whoever
     /// did not board then waited (and was ticked) for the rest of the session.
