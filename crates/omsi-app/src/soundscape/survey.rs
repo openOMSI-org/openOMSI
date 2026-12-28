@@ -16,17 +16,13 @@ pub fn wall(c: &CollisionWorld, ear: DVec3, side: usize) -> f32 {
     let a = side as f64 * std::f64::consts::TAU / WALLS as f64;
     let way = DVec3::new(a.sin(), a.cos(), 0.1);
     let mut far = None;
-    // (the box found first need not be the nearest)
+    // (the box found first need not be the nearest: looked for again, just short of it)
     for _ in 0..4 {
-        let to = far.unwrap_or(WALL_REACH as f64);
+        let to = far.map_or(WALL_REACH as f64, |f: f64| f - 0.1);
         let Some(o) = c.ray_blocker(ear, ear + way * to, HALF, HEIGHT) else {
             break;
         };
-        let at = to * entered(&o, ear, ear + way * to);
-        if far.is_some_and(|f| at > f - 0.05) {
-            break;
-        }
-        far = Some(at.max(0.5));
+        far = Some((to * entered(&o, ear, ear + way * to)).max(0.5));
     }
     far.map_or(0.0, |f| f as f32)
 }
