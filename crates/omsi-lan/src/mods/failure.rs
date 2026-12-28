@@ -24,6 +24,8 @@ pub(crate) mod says {
     pub(crate) const WHAT: &str = "what";
     /// A host that takes no buses from its players.
     pub(crate) const TAKES_NO_UPLOADS: &str = "this server takes no uploads";
+    /// Players' buses stay with their players (an older game asks for one).
+    pub(crate) const STAYS: &str = "players' buses are not passed on";
     /// A bus that is protected payware or that its author keeps to themselves (`guard`).
     pub(crate) const KEPT_BACK: &str = "a protected bus is not passed on";
 }
@@ -46,6 +48,8 @@ pub(crate) enum Failure {
     /// A dedicated server that takes no uploads is the host itself: nobody to fetch a player's
     /// version from, now or later - its own bus of that path stands in at once (`settled`).
     OwnBusesOnly,
+    /// A player's bus that is not installed here: another stands in at once (`settled`).
+    NotInstalled,
     /// Our bus is protected payware or its author keeps it back (`guard`): nothing was sent.
     KeptBack(String),
     /// Anything else: a bad answer, a check that failed here.
@@ -57,6 +61,7 @@ const NO_HOST: &str = "no host to ask yet";
 const NOT_DRIVEN: &str = "no longer driven here";
 const NOT_HERE_YET: &str = "no such bus here yet";
 const UNREACHABLE: &str = "cannot reach ";
+const NOT_INSTALLED: &str = "not installed here";
 const OWN_BUSES_ONLY: &str = "this server takes no uploads: its own bus of that path stands in";
 
 impl Failure {
@@ -88,7 +93,7 @@ impl Failure {
 
     /// Settled for the session: never asked for again, and another bus stands in at once.
     pub(crate) fn settled(&self) -> bool {
-        matches!(self, Failure::OwnBusesOnly)
+        matches!(self, Failure::OwnBusesOnly | Failure::NotInstalled)
     }
 
     /// How long to wait before asking again: soon for a bus on its way, a little longer for a
@@ -127,6 +132,7 @@ impl fmt::Display for Failure {
             Failure::NotDriven => f.write_str(NOT_DRIVEN),
             Failure::NotHereYet => f.write_str(NOT_HERE_YET),
             Failure::OwnBusesOnly => f.write_str(OWN_BUSES_ONLY),
+            Failure::NotInstalled => f.write_str(NOT_INSTALLED),
             Failure::KeptBack(why) => f.write_str(why),
             Failure::Other(s) => f.write_str(s),
         }

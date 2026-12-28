@@ -360,7 +360,7 @@ fn after_a_kept_back_bus_another_bus_is_still_offered() {
     let _ = std::fs::remove_dir_all(&store_dir);
 }
 
-/// A host that keeps its bus to itself (`share_my_bus` off) lists none of it for the joining
+/// A host that keeps its bus to itself (`upload::sharing` off) lists none of it for the joining
 /// players (`collect`); sharing, it goes as before.
 #[test]
 fn a_host_that_does_not_share_its_bus_lists_none_of_it() {
@@ -455,7 +455,7 @@ fn nothing_kept_is_served_while_the_start_checks_it() {
 }
 
 /// Greptile on #4942: a hosting game kept its own bus for the joining players; the player turns
-/// `share_my_bus` off. The bus leaves the store - its list and its files, also the copy kept in
+/// `upload::sharing` off. The bus leaves the store - its list and its files, also the copy kept in
 /// memory of the files served last - and nobody can ask for it by its fingerprint any more.
 #[test]
 fn the_hosts_own_bus_is_withdrawn_when_it_stops_sharing() {

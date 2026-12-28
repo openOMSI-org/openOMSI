@@ -823,6 +823,8 @@ pub struct Pose {
     pub content: String,
     /// Height (m) of the box around the vehicle, for a stand-in of its size; 0: not known.
     pub height: f32,
+    /// The vehicle's name as its file gives it (maker and type); empty from an older game.
+    pub bus_name: String,
     pub x: f64,
     pub y: f64,
     pub z: f64,
@@ -900,8 +902,9 @@ impl Pose {
             ""
         };
         let tail = format!(
-            "|{content}|{:.2}",
-            finite_or(self.height, 0.0).clamp(0.0, 10.0)
+            "|{content}|{:.2}|{}",
+            finite_or(self.height, 0.0).clamp(0.0, 10.0),
+            clean_text(&self.bus_name, MAX_FIELD)
         );
         // the display texts get what room is left in one datagram (long vehicle and figure
         // paths and a destination in another alphabet made an INFO too long to be taken in:
@@ -969,6 +972,10 @@ impl Pose {
                 .and_then(|h| h.trim().parse::<f32>().ok())
                 .filter(|h| h.is_finite() && (0.0..=10.0).contains(h))
                 .unwrap_or(0.0),
+            bus_name: parts
+                .get(17)
+                .map(|n| clean_text(n, MAX_FIELD))
+                .unwrap_or_default(),
             ..Default::default()
         })
     }
@@ -990,6 +997,7 @@ impl Pose {
         self.table = info.table;
         self.content = info.content.clone();
         self.height = info.height;
+        self.bus_name = info.bus_name.clone();
     }
 
     /// Take the state of `s`, keeping the who-and-what.
@@ -1012,6 +1020,7 @@ impl Pose {
             table: keep.table,
             content: keep.content,
             height: keep.height,
+            bus_name: keep.bus_name,
             ..s
         };
     }

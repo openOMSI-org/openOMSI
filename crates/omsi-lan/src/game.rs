@@ -23,6 +23,7 @@ pub use crate::clock::host_time_now;
 use crate::clock::{clock_gap, host_clock_now};
 use crate::script_texture::{script_texture_subscription_table, script_texture_table};
 use crate::variable_schema;
+pub mod another_bus;
 mod buses;
 mod car_sync;
 pub mod points;
@@ -375,6 +376,8 @@ pub struct LanGame {
     /// tried: tried again only after a while (every frame, a server read a big add-on bus
     /// it could not load over and over and stood still for everybody).
     failed: hashbrown::HashMap<(u32, String), std::time::Instant>,
+    /// Who drives a bus that is not installed here, as cards for the player.
+    pub another_bus: another_bus::Told,
     /// Our vehicle's variable table (by its program), for `omsi_net::vars`.
     my_vars: Option<(usize, Arc<VarTable>)>,
     my_var_schema: Option<String>,
@@ -877,6 +880,11 @@ pub fn my_pose(
         paint,
         content,
         height: bb[2],
+        bus_name: another_bus::spoken_name(
+            &v.ty.def.manufacturer,
+            &v.ty.def.type_name,
+            &v.ty.def.path,
+        ),
         line,
         destination,
         tour: String::new(),
@@ -2160,6 +2168,7 @@ pub fn tick_receive(
         let Some(rv) = game.remotes.get_mut(&pose.id) else {
             continue;
         };
+        game.another_bus.met(rv, &pose, player.as_deref());
         // line and destination on the displays
         let want = (pose.line.clone(), pose.destination.clone());
         if want != rv.shown && !want.1.is_empty() {

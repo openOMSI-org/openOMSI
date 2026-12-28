@@ -41,10 +41,13 @@ pub(in crate::mods) struct Sender {
 
 static SENDER: std::sync::LazyLock<Sender> = std::sync::LazyLock::new(Sender::default);
 
-/// Whether the player shares their bus (`share_my_bus` of the settings): on unless turned off.
+/// Do players' buses go from game to game? No: they stay with their players, and are neither
+/// sent, taken in, passed on nor fetched. (The tests still cover how files travel.)
+pub(crate) const PLAYERS_BUSES_TRAVEL: bool = cfg!(test);
+
 static SHARING: AtomicBool = AtomicBool::new(true);
 
-/// The player's setting: our bus goes to the servers we join (and, hosting, to the players who
+/// Our bus goes to the servers we join (and, hosting, to the players who
 /// join us). Off, nothing of it is listed or sent: the others see a stand-in, or their own copy.
 /// Turned off while hosting, what was listed of it is withdrawn: the host's list is made again
 /// without it (`mods::listing`) and the bus it kept for the others leaves its store
@@ -57,7 +60,7 @@ pub fn set_sharing(on: bool) {
 }
 
 pub fn sharing() -> bool {
-    SHARING.load(Ordering::SeqCst)
+    PLAYERS_BUSES_TRAVEL && SHARING.load(Ordering::SeqCst)
 }
 
 /// The host's own bus as it goes to joining players (`sharing`: the player's setting): not at
@@ -165,7 +168,7 @@ impl Sender {
             return;
         };
         if !sharing() {
-            log::info!("uploads: the player does not share their bus: nothing is sent");
+            log::info!("uploads: players' buses stay with their players: nothing is sent");
             return;
         }
         if bus.is_empty()

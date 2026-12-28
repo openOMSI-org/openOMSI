@@ -45,6 +45,11 @@ pub fn accepting() -> bool {
     uploads().accepting()
 }
 
+/// May the players of this dedicated server drive a bus it does not have (`accept_uploads`)?
+pub fn any_bus() -> bool {
+    uploads().accept.load(Ordering::Relaxed)
+}
+
 /// Whether a player's game hosting a session takes the joining players' buses, as a server
 /// does: yes, unless `OMSI_NO_LAN_UPLOADS` (a player who hosts for strangers keeps their disk
 /// to themselves; their own bus is still sent to the others).
@@ -578,7 +583,7 @@ impl Uploads {
     }
 
     pub(in crate::mods) fn accepting(&self) -> bool {
-        self.accept.load(Ordering::Relaxed)
+        PLAYERS_BUSES_TRAVEL && self.accept.load(Ordering::Relaxed)
     }
 
     pub(in crate::mods) fn open(&self) {

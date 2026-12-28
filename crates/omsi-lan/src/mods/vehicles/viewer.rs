@@ -378,7 +378,11 @@ impl Viewer {
         let spawned = std::thread::Builder::new()
             .name("bus-by-content".into())
             .spawn(move || {
-                let w = self.make_sure(&root, &fp, &bus, &paint, allow_server_fleet);
+                let w = if crate::mods::upload::PLAYERS_BUSES_TRAVEL {
+                    self.make_sure(&root, &fp, &bus, &paint, allow_server_fleet)
+                } else {
+                    self.without_other_players(&root, &fp, &bus, &paint, allow_server_fleet)
+                };
                 match &w {
                     Wanted::Local(_) => {}
                     Wanted::Mounted(_) => {
@@ -393,6 +397,34 @@ impl Viewer {
             self.set(&key, Wanted::Failed("no thread".into()));
         }
         Wanted::Pending(0, 0)
+    }
+
+    /// `bus` as it is installed here, else the server's own copy of it, never another player's.
+    pub(super) fn without_other_players(
+        &self,
+        root: &Path,
+        fp: &str,
+        bus: &str,
+        paint: &str,
+        allow_server_fleet: bool,
+    ) -> Wanted {
+        if allow_server_fleet && (is_open() || open()) {
+            if let Ok(path) = local_copy(root, fp, bus, paint) {
+                return Wanted::Local(path);
+            }
+            match self.fetch_official(fp, bus, paint) {
+                Ok(()) => {
+                    if let Some(p) = bus_file(fp) {
+                        return Wanted::Mounted(p);
+                    }
+                }
+                Err(e) => log::info!("vehicles: {bus} ({paint}): no server copy as {fp}: {e}"),
+            }
+        }
+        match omsi_net::vehicle_path(bus).and_then(|rel| omsi_cfg::find_in_roots(&rel)) {
+            Some((r, p)) if !omsi_cfg::is_sandbox(&r) => Wanted::Local(p),
+            _ => Wanted::Failed(Failure::NotInstalled),
+        }
     }
 
     pub(super) fn make_sure(

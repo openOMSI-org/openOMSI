@@ -535,12 +535,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ones and the ones the map's author placed. It switched the dynamic ones only.
 - ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms
   forward, in front of the wheel. The hands were down between the legs. The option stays off by default.
-- **Paid add-ons are no longer passed on in multiplayer**: a bus or map with protected (payware)
-  models, with an author's `openomsi-noshare.txt` in its folder, or from a protected publisher
-  pack is no longer sent to the server, kept by it, or passed on to other players. Servers remove
-  such buses they kept before when they start. A new setting, *Share my bus with other players*
-  (on by default), lets you keep your own bus to yourself. See
-  [Sharing and paid content](docs/MULTIPLAYER.md#sharing-and-paid-content).
+- **Buses stay with their players in multiplayer**: no player's bus is sent to the others any more.
+  If you have the same bus you see your own copy, whatever its version; if not, you see another
+  bus in its place at once, and a message names the player and the bus the first time you meet.
+  The setting *Share my bus with other players* is gone, and so are the server's `parked_buses`.
+  A server still offers the buses of its own `vehicles` list. A map or bus with protected models,
+  or with its author's `openomsi-noshare.txt` in its folder, is not passed on by a host or a
+  server either. See [Sharing and paid content](docs/MULTIPLAYER.md#sharing-and-paid-content).
 - **Vanilla and Vanilla+ draw faster**: the painted ground (roads and pavements painted on the
   tiles) no longer shades the parts its paint leaves empty. The picture is the same; on an
   RX 7900 XT a frame takes 5-20 % less time than in 0.3.62, most on graphics-bound machines.

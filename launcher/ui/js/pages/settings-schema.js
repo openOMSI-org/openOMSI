@@ -645,7 +645,6 @@ const general = {
         { type: 'toggle', key: 'player_collisions', label: 'Collisions with other players', help: 'Multiplayer: your bus and those of players who also turned this on can crash into each other, with the usual damage. Nobody can hit you in the first 10 seconds after you appear.' },
         // our bus to the servers we join (on unless turned off; protected payware never goes)
         { type: 'toggle', key: 'lan_player_teleport', label: 'Others can move their own bus', help: 'In a LAN game you host, the other players can put their own bus elsewhere with the map or a start point. Off, only you move vehicles' },
-        { type: 'toggle', key: 'share_my_bus', label: 'Share my bus with other players', help: 'Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent' },
         { type: 'custom', id: 'version' },
         // every setting at once: at the end, not the first control one sees
         { type: 'section', title: 'Reset' },

@@ -746,7 +746,7 @@ fn handle(
         out.write_all(b"ERR not this session\n")?;
         return Ok(());
     }
-    // the list may still be being made (hashing a big map takes a while); `share_my_bus`
+    // the list may still be being made (hashing a big map takes a while); `upload::sharing`
     // turned off later withdraws the host's bus from it (`listing`)
     let Some((mut slot, mut data)) = listing.wait_or_say(stopped, &mut out)? else {
         return Ok(());

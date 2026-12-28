@@ -391,7 +391,7 @@ pub fn publish_vehicles(
     installed: impl FnOnce() -> Vec<String> + Send + 'static,
 ) {
     let takes = match crate::server_cfg::SERVER_VEHICLES.get() {
-        Some(_) => crate::mods::upload::accepting(),
+        Some(_) => crate::mods::upload::any_bus(),
         None => crate::mods::upload::a_hosting_game_takes_uploads(),
     };
     if only.is_empty() && takes {

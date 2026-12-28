@@ -641,7 +641,7 @@ fn start_verified_parked_buses(
     map: &crate::world::HostWorld,
     sim: &CpuSimulation,
 ) {
-    if cfg.parked_buses == 0 {
+    if cfg.parked_buses == 0 || !omsi_lan::mods::upload::accepting() {
         return;
     }
     let spots: Vec<omsi_lan::parked::Spot> = map

@@ -220,7 +220,7 @@ How it works in play:
 - **Timetable tours.** The host's timetable leaves the tour you drive to you. Its AI bus comes back from the next departure when you leave.
 - **Other players' buses** are drawn and heard where they stand, and the AI traffic treats them as obstacles.
   Their doors, wipers, needles, displays, script sounds and script variables follow their owner's game.
-- **A bus you do not have.** If the server accepts players' buses, you get the real bus ([see below](#other-players-buses)). Otherwise a stand-in of your own type is drawn.
+- **A bus you do not have.** You see another bus in its place, as a rule the one you drive yourself, and a message says who drives what when you meet that player ([see below](#other-players-buses)).
 
 A player on foot can ride in another player's bus. To ask for a door, stand within 3.2 m of an entry point outside a bus (or an exit point inside the bus you ride) and press `Ctrl+Alt+S`. The request goes to the bus's owner, or to the host for an AI bus. The key is **Passenger: request entry / exit** in **Controls**.
 
@@ -251,15 +251,11 @@ A server can suggest plugins of the openOMSI plugin catalog. When you select it 
 
 ### Other players' buses
 
-A server with `accept_uploads = 1` (the default) takes the bus of a player who joins with one it lacks, and passes it on to everybody.
-A session a player hosts does the same.
-To keep your bus to yourself, turn off **Share my bus with other players** (launcher: Settings, Online; in the game: the options list). The others then see a stand-in, or their own copy if they have the same bus.
+Buses stay with their players: openOMSI sends no player's bus to anybody.
 
-- Only what your game actually loaded for that bus is sent: the variant and paint you drive, the shared folders it points into, the fonts of its displays.
-- Stock OMSI 2 content is never sent. Programs, libraries and plugins are refused.
-- You send it under the loading screen (*Getting your bus to the server*). After three minutes the rest goes on in the background.
-- Other players fetch it when your bus first comes into view (*Downloading another player's bus: 40%*). Meanwhile they see a grey box of its size.
-- Nothing is written into anybody's `Vehicles` folder.
+- If you have the same bus installed, you see your own copy, whatever its version.
+- If not, you see another bus in its place, as a rule the one you drive yourself. The first time that player comes near, a message names them and their bus, so that you can install it.
+- A dedicated server can still offer the buses of its own list ([Buses from the server](#buses-from-the-server)).
 
 ### Collisions between players
 
@@ -287,19 +283,19 @@ never hit.
 
 For players and for the authors and publishers of add-ons.
 
-**What is shared.** When you play together, the other players need your bus and the host's map to see them. openOMSI passes those files on for the session: encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder. Freeware works as it always has, with nothing to set up.
+**What is shared.** Players' buses are not: each player installs the buses they want to see. The host's map and what it uses are passed on for the session: encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder.
 
-**What is never shared.** A vehicle or map is kept back as a whole when:
+**What is never shared.** Of a map and what it uses, or of a server's own buses, a folder is kept back as a whole when:
 
 - one of its models is a protected OMSI 2 mesh (`.o3d` version 7 with the protection flags), the form payware ships in;
 - its author put a marker file named `openomsi-noshare.txt` (or `noshare`, `noshare.txt`) in its folder;
 - it comes from an openOMSI publisher pack that is protected, or that says it may not be passed on.
 
-Then the other players see a stand-in, or their own copy if they bought the same add-on, and the map's players are told which map to install. A server removes such buses it kept before.
+Then the players see their own copy if they have it, and are told which map to install.
 
 **For authors and publishers.** To keep an add-on out of multiplayer sharing, ship its models protected, or put an empty `openomsi-noshare.txt` in the vehicle's or map's folder.
 
-**What this does not stop.** Payware that is not protected and has no marker looks like freeware to openOMSI and is shared; add the marker to keep it out. The server's operator can read the files players send, because the key is on the server machine. A modified open-source client can always save what it is given to render, and no open-source game can fully prevent that.
+**Its limits.** An add-on without protection or marker cannot be told from freeware: when a host shares a map, the objects it uses are looked at in this way. A modified client can save what it is given to render.
 
 ## Connections and firewall
 

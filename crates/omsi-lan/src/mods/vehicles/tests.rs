@@ -1411,3 +1411,22 @@ fn a_local_files_hash_is_remembered_for_the_next_game() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// What the game does with another player's bus: the installed one of that path, whatever its
+/// version, else nothing, at once and for good.
+#[test]
+fn another_players_bus_is_the_one_installed_here_or_none() {
+    let _turn = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mine = temp("not-fetched");
+    let bus = mine.join("Vehicles/OnlyMine/x.bus");
+    std::fs::create_dir_all(bus.parent().unwrap()).unwrap();
+    std::fs::write(&bus, "[model]\n").unwrap();
+    omsi_cfg::add_content_root(mine.clone());
+    let fp = format!("v2-{}", "a1".repeat(32));
+    let of = |rel: &str| viewer().without_other_players(&mine, &fp, rel, "", false);
+    assert!(matches!(of("Vehicles/OnlyMine/x.bus"), Wanted::Local(p) if p == bus));
+    let gone = of("Vehicles/OnlyTheirs/y.bus");
+    assert!(matches!(&gone, Wanted::Failed(why) if why.settled()));
+    omsi_cfg::remove_content_root(&mine);
+    let _ = std::fs::remove_dir_all(&mine);
+}

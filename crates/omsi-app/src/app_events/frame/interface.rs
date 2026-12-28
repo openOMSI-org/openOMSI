@@ -411,6 +411,17 @@ impl App {
                 },
             );
         }
+        for text in self.net.remotes.another_bus.notes.drain(..) {
+            crate::ui::push_notice(
+                &mut self.menus.notices,
+                crate::ui::Notice {
+                    kind: crate::ui::NoticeKind::Info,
+                    text,
+                    left: 10.0,
+                    total: 10.0,
+                },
+            );
+        }
         for n in self.menus.notices.iter_mut() {
             n.left -= dt;
         }
