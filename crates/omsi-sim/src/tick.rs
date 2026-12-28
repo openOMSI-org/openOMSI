@@ -204,6 +204,16 @@ fn part_between(prev: &Mat4, cur: &Mat4, alpha: f32) -> Mat4 {
     if !step.is_finite() || (turn.determinant() - 1.0).abs() > 1e-3 {
         return *cur;
     }
+    // Turned about a stretched pivot (the Scania Citywide's heating knobs): volume kept, but no
+    // rotation, and read as one the part swings metres away. The trace still gives its angle.
+    if !(turn.transpose() * turn).abs_diff_eq(Mat3::IDENTITY, 1e-4) {
+        let trace = turn.x_axis.x + turn.y_axis.y + turn.z_axis.z;
+        return if trace < 1.0 + 2.0 * 1f32.cos() {
+            *cur
+        } else {
+            *prev + (*cur - *prev) * alpha
+        };
+    }
     let moved = step.w_axis.truncate();
     let (axis, angle) = Quat::from_mat3(&turn).normalize().to_axis_angle();
     let (axis, angle) = if angle > std::f32::consts::PI {
@@ -550,6 +560,29 @@ mod tests {
             assert_eq!(part_between(&Mat4::IDENTITY, &cur, 0.5), cur);
             let back = part_between(&cur, &Mat4::IDENTITY, 0.5);
             assert_eq!(back, Mat4::IDENTITY);
+        }
+    }
+
+    #[test]
+    fn a_knob_with_a_stretched_pivot_stays_on_its_panel() {
+        use glam::{Vec3, Vec4};
+        // the Scania Citywide's `Panel_button_kond2.o3d`, in the model frame
+        let centre = Vec3::new(-1.1386, 5.3236, 1.3851);
+        let pivot = Mat4::from_cols(
+            Vec4::new(0.0874, 0.0177, 1.1159, 0.0),
+            Vec4::new(1.1166, 0.0, -0.0874, 0.0),
+            Vec4::new(0.0, 1.0006, 0.0, 0.0),
+            centre.extend(1.0),
+        );
+        let at = |deg: f32| pivot * Mat4::from_rotation_x(deg.to_radians()) * pivot.inverse();
+        for from in [0.0, 30.0, 60.0, 90.0, 120.0] {
+            for step in [1.0, 5.0, 20.0, 50.0, 90.0] {
+                for alpha in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                    let m = part_between(&at(from), &at(from + step), alpha);
+                    let off = (m.transform_point3(centre) - centre).length();
+                    assert!(off < 1e-3, "{from} + {step} at {alpha}: {off} m");
+                }
+            }
         }
     }
 

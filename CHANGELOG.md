@@ -725,6 +725,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The tail of a bus swings out as far as in OMSI 2**: buses whose `[boundingbox]` or `[cog]` lies off
   the middle turned about the wrong point. A three-axle bus from a player's report swung its tail out
   1.5 m on full lock instead of 1 m. Some buses now turn a little differently, as they do in OMSI 2 (#4103).
+- **Heating knobs stay on their panel**: on some buses, such as the Scania Citywide and the Volvo of the
+  Valiant Citybus Family, they flew off or turned off centre while the mouse moved them. A click or a
+  very small turn no longer sends them to the other end by itself either.
+- **Buttons with two turning points**: where a model gives one by hand and then `origin_from_mesh`, only
+  the second counts, as in OMSI 2.
 - **Pedestrians keep to the lights**: some crossed on red, because they were put out in the middle of a
   crossing, set off from halfway along a pavement, or took the last second of a green after a long wait.
   They now start only while the green gives them time to get across. Where a crossing has no light for
