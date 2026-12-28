@@ -154,3 +154,63 @@ fn compact_vehicle_coronas_only_change_the_picture_with_glow_enabled() {
         assert_eq!(original == vehicle, !glow, "Glow of lights: {glow}");
     }
 }
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn a_lamp_with_equal_cones_shows_from_the_side() {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut renderer = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa: 1,
+            ssao: false,
+            fxaa: false,
+            render_scale: 1.0,
+            ..Default::default()
+        },
+    ))
+    .expect("test renderer");
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 90.0,
+        near: 0.1,
+        far: 100.0,
+    };
+    let half_cone = |deg: f32| (deg * 0.5).to_radians().cos();
+    for enhanced in [false, true] {
+        let light = Lighting {
+            enhanced,
+            shadows: false,
+            sun_dir: -Vec3::Z,
+            sun_intensity: 0.0,
+            fog_density: 0.0,
+            night: 1.0,
+            ..Default::default()
+        };
+        // the lamp faces 60 degrees away from the eye
+        let mut picture = |inner: f32, outer: f32, brightness: f32| {
+            let mut scene = renderer.new_scene();
+            scene.coronas = vec![Corona {
+                position: DVec3::new(0.0, 3.0, 0.0),
+                size: 1.0,
+                color: [1.0, 0.6, 0.0],
+                brightness,
+                direction: Vec3::new(60f32.to_radians().sin(), -60f32.to_radians().cos(), 0.0),
+                inner_cos: half_cone(inner),
+                cone_cos: half_cone(outer),
+                ..Default::default()
+            }];
+            renderer
+                .render_to_image(&mut scene, 64, 64, &camera, &light)
+                .unwrap()
+        };
+        let half = picture(170.0, 175.0, 0.5);
+        assert_eq!(picture(30.0, 30.0, 1.0), half, "enhanced: {enhanced}");
+        assert_ne!(picture(30.0, 30.0, 0.0), half, "enhanced: {enhanced}");
+    }
+}

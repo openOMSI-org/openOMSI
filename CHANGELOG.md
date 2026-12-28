@@ -737,6 +737,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Side indicators of the New Flyer show from every angle**: a lamp whose model gives it equal inner
+  and outer cones went dark as soon as you left its axis. It now shows at half strength all round, as in
+  OMSI 2. Some lamps of the Citaro and of other buses declare such cones too (#3223).
 - **Rain on the windows costs less**: the drops the wipers sweep are drawn by the graphics card, no longer
   painted by the processor and sent to it, and they move in every frame at every rain quality.
 - **No rain inside the bus**: seen from the driver's or a passenger's seat, window posts, door frames,
