@@ -2,11 +2,22 @@
 //! of the mouse and the fingers, and what its buttons do.
 
 use crate::App;
-use omsi_trip_ui::{Ask, TripReport};
+use omsi_trip_ui::{Added, Ask, TripReport};
 use omsi_ui::tr;
 
 /// The bus driving on (km/h) closes a report that opened by itself.
 const DRIVES_ON: f32 = 5.0;
+
+/// The rows of the plugins that run now: a plugin that stops takes its rows out of an open
+/// report.
+fn added(plugins: Option<&omsi_plugin::Plugins>) -> Vec<Added> {
+    let Some(p) = plugins else { return Vec::new() };
+    let rows = |t: &omsi_plugin::ui::TripRows| Added {
+        title: t.title.clone(),
+        rows: t.rows.clone(),
+    };
+    p.ui.borrow().trip_rows().iter().map(rows).collect()
+}
 
 impl App {
     /// Whether the report has the screen: the bus's touch controls are off it then, and the
@@ -52,15 +63,17 @@ impl App {
             .gfx
             .surface
             .as_ref()
-            .map(|s| (s.config.width as f32, s.config.height as f32))
+            .map(|s| (s.config.width, s.config.height))
         else {
             return false;
         };
-        let scale = self.shell_scale(w, h);
+        let area = self.settings.shell_area((w, h));
+        let scale = self.shell_scale(area[2], area[3]);
         crate::themes::sync(&self.settings.ui_theme_pack, self.settings.is_light_theme());
         let Some(report) = self.menus.game_panels.trip.as_mut() else {
             return false;
         };
+        report.added = added(self.integrations.plugins.as_ref());
         if report.just_opened() {
             // (a click meant for the bus answers nothing here)
             self.shell.ui.discard_input();
@@ -71,7 +84,7 @@ impl App {
                 window.set_cursor_visible(true);
             }
         }
-        self.shell.begin(w, h, scale, dt);
+        self.shell.begin_on(area, w as f32, scale, dt);
         self.shell.opaque = false;
         let k = 1.0 / self.shell.scale;
         let (l, t, r, b) = crate::platform::safe_insets();

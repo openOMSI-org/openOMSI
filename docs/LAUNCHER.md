@@ -368,8 +368,8 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
-| Windy trees (`windy_trees`) | foliage sways in the wind | on |
-| Detailed trees (`detailed_trees`) | no streaky leaves close up, shaded crowns | on |
+| Windy trees (`windy_trees`) | foliage sways in the wind, a little even in a calm | on |
+| Detailed trees (`detailed_trees`) | full crowns of leaves close up, falling leaves in autumn | on |
 | Built-up snow on roads and roofs (`road_snow`) | snow builds up, with ruts and tracks | off |
 | Road dirt on the vehicles (`procedural_dirt`) | Enhanced: road dirt where it lands, washed by rain; off: the bus's own dirt as in OMSI 2 | on |
 
@@ -523,8 +523,9 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Dead zone (`head_tracking_dead_zone`) | Tobii, 0–1° | 0.1° |
 | Yaw, pitch, roll, X, Y, Z sensitivity | per axis, 0 switches it off | 100 % |
 | Invert yaw … Invert Z | per axis | off |
-| Three screen projections (`triple_screen`) | | off |
-| Span three monitors at startup (`triple_span`) | | on |
+| Two or three screens (`triple_screen`) | a projection of its own for each screen | off |
+| Screens in the row (`triple_layout`) | Three screens, Main screen and left screen, Main screen and right screen | Three screens |
+| Span the monitors at startup (`triple_span`) | | on |
 | HUD on centre screen (`triple_hud_center`) | | on |
 | Visible width of one panel (`triple_width_mm`) | | 600 mm |
 | Eye to centre screen (`triple_distance_mm`) | | 650 mm |
@@ -537,8 +538,8 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Bus mirror refresh (`vr_mirror_rate`) | Off, 8/s to 360/s, Every frame | 16/s |
 | Show headset picture on monitor (`vr_desktop_mirror`) | | on |
 
-**Reset head-tracking axes** sets all six to 15 % and not inverted. Triple screens:
-[Triple screen](triple-screen.md). VR: [Virtual reality](VR.md).
+**Reset head-tracking axes** sets all six to 15 % and not inverted. Several screens:
+[Two or three screens](triple-screen.md). VR: [Virtual reality](VR.md).
 
 ## Sound settings
 
@@ -602,6 +603,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Short rides stand by a door (`pax_short_rides_stand`) | | off |
 | Passengers with luggage and mobility aids (`pax_belongings`) | bags, backpacks, suitcases, canes, rollators, prams and wheelchairs; prams and wheelchairs press the pram button (`door_kinderwagenwunsch`) | on |
 | Arrival announcements at the stop (`auto_announce`) | depot files with two recordings per stop | off |
+| …also on buses without a standard IBIS (`announce_universal`) | the game plays the recordings itself where the bus has no `IBIS_vor` key or `IBIS_busstop` counter; a bus that announces by itself is left alone | off |
 | How many passengers (`pax_density`) | 0–200 % | 100 % |
 | Read the map's passenger numbers exactly (`pax_stop_numbers_exact`) | a stop's numbers as the map writes them, not rounded as in OMSI 2 | off |
 | Ability to get up (`get_up`) | `Ctrl+Shift+G` gets up and walks | off |
@@ -706,6 +708,7 @@ openOMSI starts the first time.
 | Arrange the on-screen panels (in the game's settings) | the mouse moves the information bar, the next stops, the frame rate and the navigator, and changes their size; `Backspace` puts them back, `Esc` ends | |
 | Information bar (`info_bar`) | time, speed and more at the top of the screen (`Shift+Y`) | off |
 | Information bar content (`info_bar_detail`) | Simple, or Detailed: a second row with passengers, fuel, temperatures and distance | Detailed |
+| Solid box behind the delay (`hud_delay_box`) | the time ahead or behind on the information bar in white on a solid green, red or amber box, in both panel styles | off |
 | Notes in the top-left corner (`notes`) | and each kind of note | on |
 | Notes: tickets and change on the right (`notes_tickets_right`) | for head tracking | off |
 | Chat in online games (`chat`) | | on |

@@ -51,6 +51,7 @@ impl VehicleInstance {
         // (its turning line the follower's: `[rot_pnt_long]`, or its axle where the file gives
         // none - its axles steer about it, `body_curvature`)
         body.rot_pnt_long = part.axle_long;
+        body.pivot_long = part.axle_long;
         body.realistic = front.realistic;
         body.place(part.position, part.heading);
         // on the joint from the start, at the follower's angles: placed where the follower
@@ -140,7 +141,7 @@ impl VehicleInstance {
         let curvature = part.body_curvature(
             (
                 steer.clamp(-1.0, 1.0) * front.inv_min_turn_radius,
-                front.rot_pnt_long,
+                front.pivot_long,
             ),
             front.heading_pitch_bank().0,
             rear.heading_pitch_bank().0,

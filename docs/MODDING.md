@@ -1024,7 +1024,7 @@ claims a bay or forces a lift on another player's bus.
 
 What passengers carry - bags, a backpack, a briefcase, a suitcase, a cane, a
 rollator, a pram, a wheelchair - is drawn from models. The game has three of
-each in it (`assets/props` of the source). Your own go into the props folder,
+each in it (`assets/props` of the source), and a fourth shopping bag that one carrier in 300 has. Your own go into the props folder,
 `~/.openomsi/props` (or the folder `OMSI_PROPS_DIR` names): they join the game's,
 and one with the same name takes its place. `<piece>.glb` is a piece's base model
 and `props.json` beside it declares, per piece, the materials that take a colour
@@ -1036,9 +1036,15 @@ To add one, in three steps:
 
 1. Make the model a `.glb` in metres, at its real size, already in the piece's
    frame (the table below): the game does not rescale, turn or re-anchor it.
+   Only a backpack is fitted to its wearer: sized to their back and laid on it. Loose
+   parts of it that reach over 3 cm forward of the origin are its straps: they show when
+   it is held on the lap, and the game draws straps over the shoulders while it is worn.
    In glTF coordinates (y up) the piece faces -z; the game reads that as
    x right, y forward, z up. Keep it light - the game's own are
-   600 to 8500 triangles, textures at most 512 px, embedded or beside the file.
+   600 to 8700 triangles, textures at most 512 px, embedded or beside the file.
+   A node named `far` may hold the whole piece again (but for its wheels) with fewer
+   triangles: it is drawn in place of the rest from about 6 m away. The game's own bags
+   and suitcases have one of 500 to 1700 triangles.
 2. Name it `<piece>__<variant>.glb` - the piece's name, two underscores, then
    any variant name: `wheelchair__esportiva.glb`, `pram__gemeo.glb`,
    `backpack__couro.glb`. The pieces are `handbag`, `shoppingbag`, `briefcase`,
@@ -1318,6 +1324,40 @@ add-on needs two things:
 
 The map's masts and hangers stay the map's own objects. Every key and variable is on the
 [Trolleybuses](TROLLEYBUS.md) page. Converting existing add-ons: [Trolleybus mods](TROLLEY_MODS.md).
+
+## Electric and hybrid buses
+
+The game works out the energy of a battery bus itself and writes the charge into the bus's own
+variable after the scripts have run, so dashboards and the cut-off at an empty battery go on
+working. What the scripts take from that variable each frame is not used. A charge they give the
+standing bus is kept.
+
+The game finds the battery in one of two ways:
+
+- a variable with `batt` or `akku` in its name and a constant of the same name with `_capacity`,
+  `_kapazitaet` or `_max` (`electric_battery` and `electric_battery_capacity`). Names beginning with
+  `elec_` are the 24 V battery and are left alone. As a diesel may have such a variable too, two of
+  these must hold: the `[friendlyname]` says that the bus is electric, the variable's name does
+  (`electric`, `elektr`, `traction`, `traktion`, `hochvolt`), the scripts keep no
+  `engine_tank_content`;
+- `engine_tank_content` and `engine_tank_capacity`, when the `[friendlyname]` says that the bus is
+  electric (`electric`, `Elec`, `E-Bus`, `eCitaro`, `12E`...) and names no other drive.
+
+A capacity from 100 to 800 is taken as kWh; any other counts as 350 kWh. Traction comes from
+`M_Wheel`. Braking charges the battery: a negative `M_Wheel`, and, with the brake pedal down, 70 % of
+the wheels' brake forces, as the motor of a real bus does most of the pedal's braking.
+Auxiliaries, heating and cooling run while `engine_on` is 1. Trolleybuses are not concerned.
+
+A hybrid is one of two kinds:
+
+- with a battery variable whose name has `hybrid` in it (`hybrid_battery` and
+  `hybrid_battery_capacity`), the scripts run the battery themselves. They are taken to count by the
+  frame, for OMSI's 30 frames a second;
+- with `hyb` in its `[friendlyname]` and no such variable, the game holds a battery of 5 kWh. Braking
+  fills it, and its motor of up to 80 kW takes over part of the fuel the scripts burn.
+
+HTML displays read `battery.charge`, `.energyKwh`, `.capacityKwh` and `.powerKw`
+([HTMLTEXTURE.md](HTMLTEXTURE.md)).
 
 ## Rail vehicles and routes
 

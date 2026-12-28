@@ -585,6 +585,7 @@ pub(super) static SETTINGS: &[Setting] = &[
         |page| field_of_view(page_number(page, "triple_fov_deg", 0.0)).to_string(),
     ),
     switch("triple_screen", false),
+    word("triple_layout", "three", triple_layout),
     switch("triple_span", true),
     number("triple_width_mm", 600.0, 200.0, 2000.0).whole_default(),
     number("triple_distance_mm", 650.0, 200.0, 3000.0).whole_default(),
@@ -593,6 +594,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("info_bar", false),
     one_of("info_bar_detail", "detailed", &["simple"]),
     one_of("hud_style", "glass", &["classic"]),
+    switch("hud_delay_box", false),
     own(
         "perf_overlay",
         || json!("off"),
@@ -721,6 +723,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("announce_arrival", true),
     switch("announce_departure", true),
     switch("announce_approach", false),
+    switch("announce_universal", false),
     loose_number("announce_approach_m", 120.0, 0.0, 1000.0).whole_default(),
     number("triple_left_angle_deg", 45.0, 0.0, 90.0).whole_default(),
     number("triple_right_angle_deg", 45.0, 0.0, 90.0).whole_default(),

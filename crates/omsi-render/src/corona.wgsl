@@ -152,7 +152,7 @@ fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOu
             let inner = in.extra.x;
             let outer = in.dir.w;
             let ang = acos(clamp(dot(axis, vdir), -1.0, 1.0));
-            var from_side = select(0.0, 1.0, ang > inner);
+            var from_side = 0.5;
             if (outer > inner + 0.0001) {
                 from_side = clamp((ang - inner) / (outer - inner), 0.0, 1.0);
             }
@@ -200,7 +200,7 @@ fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOu
         // seen from the side it shows, from within its inner cone the glow does instead,
         // and from behind (2..3 rad off its axis) it fades out
         let ang = acos(clamp(dot(axis, vdir), -1.0, 1.0));
-        var from_side = select(0.0, 1.0, ang > inner);
+        var from_side = 0.5;
         if (outer > inner + 0.0001) {
             from_side = clamp((ang - inner) / (outer - inner), 0.0, 1.0);
         }
@@ -238,7 +238,8 @@ fn corona_vertex(in: CoronaIn, iid: u32, glare: f32, enhanced: bool) -> CoronaOu
         let ang = acos(clamp(dot(normalize(in.dir.xyz), view_dir), -1.0, 1.0));
         let outer = acos(clamp(in.dir.w, -1.0, 1.0));
         let inner = select(0.0, acos(clamp(in.extra.x, -1.0, 1.0)), in.extra.x >= -1.0);
-        let k = clamp((outer - ang) / max(outer - inner, 0.0001), 0.0, 1.0);
+        // (equal cones: Omsi.exe's interpolation, 0x7f0aa0, gives the mean at every angle)
+        let k = select(clamp((outer - ang) / max(outer - inner, 0.0001), 0.0, 1.0), 0.5, outer - inner < 0.0001);
         if (enhanced) {
             // (smoothly into the cone, and a trace of it outside, in front of the lamp)
             let front = clamp(1.0 - (ang - outer) / 0.6, 0.0, 1.0) * select(0.0, 1.0, ang < 1.65);

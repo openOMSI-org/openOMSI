@@ -100,6 +100,11 @@ pub(crate) struct Shell {
     glass_taken: Option<std::time::Instant>,
     /// Physical pixels per point of the last frame.
     pub(crate) scale: f32,
+    /// Where the screens lie across the window, in physical pixels: their left edge and the
+    /// window's width (the main one of several monitors, `begin_on`).
+    place: (f32, f32),
+    /// The part of the window's picture behind the screens (x, width).
+    behind: (u32, u32),
     /// The mouse was over a panel of the screens in the last frame.
     pub(crate) over_ui: bool,
     /// The line the keyboard chose last frame (to scroll it into view when it changes).
@@ -168,6 +173,8 @@ impl Shell {
             glass: None,
             glass_taken: None,
             scale: 1.0,
+            place: (0.0, 0.0),
+            behind: (0, 0),
             over_ui: false,
             last_sel: None,
             duty_line: None,
@@ -181,6 +188,17 @@ impl Shell {
     /// A frame of the screens begins: the window's size in physical pixels and how many of
     /// them make a point.
     pub(crate) fn begin(&mut self, width: f32, height: f32, scale: f32, dt: f32) {
+        self.begin_on([0.0, 0.0, width, height], width, scale, dt);
+    }
+
+    /// `begin` on a part of a window `window` pixels wide: the main one of several monitors
+    /// (`Settings::shell_area`; x, y, width, height, as high as the window).
+    pub(crate) fn begin_on(&mut self, area: [f32; 4], window: f32, scale: f32, dt: f32) {
+        let [left, _, width, height] = area;
+        // (the mouse rests where it is on the monitors when the screens move to another one)
+        self.ui.input.mouse.x += (self.place.0 - left) / self.scale;
+        self.place = (left, window);
+        self.behind = (left as u32, width as u32);
         // Keep pointer capture in the same coordinate space until its release is handled.
         let captured = self.ui.active.is_some() && (self.ui.input.down || self.ui.input.released);
         let next_scale = if captured {
@@ -216,7 +234,14 @@ impl Shell {
     /// The frame of the screens is drawn: its layers kept for `render`.
     pub(crate) fn finish(&mut self) {
         self.over_ui = self.ui.over_ui;
-        let (layers, verts, ranges) = self.ui.finish();
+        let (mut layers, verts, ranges) = self.ui.finish();
+        let (left, window) = self.place;
+        for l in &mut layers {
+            l.viewport[0] = -left / self.scale;
+            l.viewport[2] = window / self.scale;
+            l.clip[0] += left;
+            l.clip[2] += left;
+        }
         self.drawn = Some(Drawn {
             layers,
             verts,
@@ -260,7 +285,7 @@ impl Shell {
 
     pub(crate) fn pointer(&mut self, x: f32, y: f32) {
         self.resting = None;
-        self.ui.input.mouse = Vec2::new(x, y) / self.scale;
+        self.ui.input.mouse = Vec2::new(x - self.place.0, y) / self.scale;
     }
 
     /// A gamepad chooses: what lies under the resting mouse, or where a finger was last, is not
@@ -279,10 +304,11 @@ impl Shell {
     }
 
     pub(crate) fn onto_slider(&self, start: Vec2, p: Vec2) -> Option<Vec2> {
+        let left = Vec2::new(self.place.0, 0.0);
         self.ui
-            .onto_slider(start / self.scale, p / self.scale)
+            .onto_slider((start - left) / self.scale, (p - left) / self.scale)
             .filter(|_| self.showing() && self.dd_anchor.is_none())
-            .map(|q| q * self.scale)
+            .map(|q| q * self.scale + left)
     }
 
     pub(crate) fn button(&mut self, pressed: bool) {
@@ -352,9 +378,13 @@ impl Shell {
             return;
         };
         let format = *format;
+        // (only what lies behind the screens: the main one of several monitors)
+        let (all, (x, width)) = (src.size(), self.behind);
+        let x = x.min(all.width.saturating_sub(1));
         let size = wgpu::Extent3d {
+            width: width.clamp(1, (all.width - x).max(1)),
             depth_or_array_layers: 1,
-            ..src.size()
+            ..all
         };
         let (w, h) = (size.width.max(1), size.height.max(1));
         let factor = ((blur * 0.5).round().max(1.0) as u32)
@@ -423,7 +453,9 @@ impl Shell {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("glass: copy"),
             });
-        enc.copy_texture_to_texture(src.as_image_copy(), g.copy.0.as_image_copy(), size);
+        let mut part = src.as_image_copy();
+        part.origin.x = x;
+        enc.copy_texture_to_texture(part, g.copy.0.as_image_copy(), size);
         r.queue.submit([enc.finish()]);
         let mut from = (g.copy.1, w, h);
         // (a texel apart going down, half a texel coming up)

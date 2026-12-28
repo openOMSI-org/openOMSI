@@ -50,6 +50,8 @@ const mobile = (s, p) => p === 'android' || p === 'ios';
 const android = (s, p) => p === 'android';
 const windows = (s, p) => p === 'windows';
 const tripleOn = (s) => !!s.triple_screen;
+const tripleHas = (s, side) => tripleOn(s) && (!['left', 'right'].includes(s.triple_layout) || s.triple_layout === side);
+const tripleAll = (s) => tripleHas(s, 'left') && tripleHas(s, 'right');
 const vrOn = (s, p) => windows(s, p) && !!s.vr;
 // (what `Settings::temporal_upscaling` tells: DLSS, FSR 3 or MetalFX take the place of the anti-aliasing and the render scale)
 // (the upscalers `temporal_upscalers` may name, as `omsi_cfg::upscaler_files::label` calls them)
@@ -165,7 +167,7 @@ const graphics = {
         { type: 'toggle', key: 'sun_glow', label: 'Sun glow', help: 'Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2', when: (s) => !enhanced(s) },
         { type: 'toggle', key: 'driving_motion_blur', label: 'Driving motion blur', help: 'All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp' },
         { type: 'slider', key: 'driving_motion_blur_intensity', label: 'Driving motion blur strength', min: 0, max: 1, step: 0.05, def: 0.5, format: pct, store: snap(0.05), when: (s) => !!s.driving_motion_blur },
-        { type: 'toggle', key: 'detailed_trees', label: 'Detailed trees', help: 'Close up, the trees\' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time' },
+        { type: 'toggle', key: 'detailed_trees', label: 'Detailed trees', help: 'Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn' },
         // (the snow built up on the roads and the vehicles' roofs; the classic picture shows the season's snow only)
         { type: 'toggle', key: 'procedural_dirt', label: 'Road dirt on the vehicles', help: 'The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus\'s own dirt, as in OMSI 2' },
         { type: 'toggle', key: 'road_snow', label: 'Built-up snow on roads and roofs', help: 'While it snows, snow builds up on the roads and on the vehicles\' roofs, with ruts and tyre tracks, and thaws again; off: the weather\'s own snow on road, as in OMSI 2', when: (s) => !classic(s) },
@@ -362,17 +364,19 @@ const camera = {
         { type: 'toggle', key: 'head_tracking_invert_z', label: 'Invert Z' },
         // (15 %, not the 100 % a new file starts with: as the old page reset them)
         { type: 'button', label: 'Reset head-tracking axes', icon: 'refresh', patch: () => Object.fromEntries([...headTrackingKeys.map((k) => [k, 15]), ...headTrackingInverts.map((k) => [k, false])]) },
-        { type: 'section', title: 'Triple screen' },
-        { type: 'toggle', key: 'triple_screen', label: 'Three screen projections' },
-        { type: 'toggle', key: 'triple_span', label: 'Span three monitors at startup' },
+        { type: 'section', title: 'Two or three screens' },
+        { type: 'toggle', key: 'triple_screen', label: 'Two or three screens', help: 'A projection of its own for each screen; OpenXR takes priority' },
+        { type: 'select', key: 'triple_layout', label: 'Screens in the row', help: 'Which screens stand beside the main one', options: [['three', 'Three screens'], ['left', 'Main screen and left screen'], ['right', 'Main screen and right screen']], when: tripleOn },
+        { type: 'toggle', key: 'triple_span', label: 'Span the monitors at startup' },
         { type: 'toggle', key: 'triple_hud_center', label: 'HUD on centre screen' },
-        { type: 'note', text: 'Three equal screens in a horizontal row. OpenXR takes priority.', when: tripleOn },
+        { type: 'note', text: 'Three equal screens in a horizontal row. OpenXR takes priority.', when: tripleAll },
+        { type: 'note', text: 'Two equal screens side by side. OpenXR takes priority.', when: (s) => tripleOn(s) && !tripleAll(s) },
         { type: 'slider', key: 'triple_width_mm', label: 'Visible width of one panel', min: 200, max: 2000, step: 10, def: 600, format: mm, when: tripleOn },
         // (a new distance gives the field of view back to the geometry)
         { type: 'slider', key: 'triple_distance_mm', label: 'Eye to centre screen', min: 200, max: 3000, step: 10, def: 650, format: mm, also: { triple_fov_deg: 0 }, when: tripleOn },
         { type: 'slider', key: 'triple_bezel_mm', label: 'Both frames at each join', min: 0, max: 100, step: 1, def: 0, format: mm, when: tripleOn },
-        { type: 'slider', key: 'triple_left_angle_deg', label: 'Left screen inward angle', min: 0, max: 90, step: 1, def: 45, format: deg, when: tripleOn },
-        { type: 'slider', key: 'triple_right_angle_deg', label: 'Right screen inward angle', min: 0, max: 90, step: 1, def: 45, format: deg, when: tripleOn },
+        { type: 'slider', key: 'triple_left_angle_deg', label: 'Left screen inward angle', min: 0, max: 90, step: 1, def: 45, format: deg, when: (s) => tripleHas(s, 'left') },
+        { type: 'slider', key: 'triple_right_angle_deg', label: 'Right screen inward angle', min: 0, max: 90, step: 1, def: 45, format: deg, when: (s) => tripleHas(s, 'right') },
         { type: 'slider', key: 'triple_eye_height_mm', label: 'Eye above screen centre', min: -500, max: 500, step: 1, def: 0, format: mm, when: tripleOn },
         // (OpenXR is built into the Windows game only)
         { type: 'section', title: 'Virtual reality', when: windows },
@@ -492,6 +496,7 @@ const gameplay = {
         { type: 'toggle', key: 'announce_arrival', label: "…the arrival recording at the stop", help: "The \"… arrived\" half of each stop, pressed as the bus stands at it; off leaves the stops to their scripts", when: (s) => !!s.auto_announce },
         { type: 'toggle', key: 'announce_departure', label: "…the departure recording when pulling out", help: "The \"next stop is …\" half, which the bus's own scripts play; off stops the game making up for a script that does not step its counter", when: (s) => !!s.auto_announce },
         { type: 'toggle', key: 'announce_approach', label: "…the next stop on the way in", help: "A city that announces before the stop rather than when pulling out: the next stop's recording is played a distance before it, once a stop", when: (s) => !!s.auto_announce },
+        { type: 'toggle', key: 'announce_universal', label: "…also on buses without a standard IBIS", help: "Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once", when: (s) => !!s.auto_announce },
         { type: 'slider', key: 'announce_approach_m', label: "Approach distance", help: "How far before the stop the approach announcement plays; two stops closer together than twice this announce halfway between them", min: 20, max: 500, step: 10, def: 120, format: (v) => `${v} m`, store: round, when: (s) => !!s.auto_announce && !!s.announce_approach },
         { type: 'slider', key: 'pax_density', label: 'How many passengers', min: 0, max: 2, step: 0.1, def: 1, format: pct, store: r2 },
         { type: 'toggle', key: 'pax_stop_numbers_exact', label: "Read the map's passenger numbers exactly", help: "Passengers: a stop the map gives 0.7 to keeps 0.7 people instead of being rounded up to 1 before the density multiplies, so a quiet hour (density under 1) can leave a stop empty; off: OMSI 2's own rounding" },
@@ -605,6 +610,7 @@ const general = {
         { type: 'select', key: 'hud_style', label: 'Style of the on-screen panels', options: [['glass', 'Thin glass'], ['classic', 'Classic']], help: 'Thin glass: small see-through panels that step back while you drive. Classic: the former, larger panels' },
         { type: 'toggle', key: 'info_bar', label: 'Information bar (Shift+Y)' },
         { type: 'select', key: 'info_bar_detail', label: 'Information bar content', options: [['simple', 'Simple'], ['detailed', 'Detailed']], help: 'Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance' },
+        { type: 'toggle', key: 'hud_delay_box', label: 'Solid box behind the delay', help: 'The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall' },
         { type: 'toggle', key: 'notes', label: 'Notes in the top-left corner' },
         { type: 'toggle', key: 'notes_driving', label: 'Notes: why the bus does not move', when: (s) => s.notes !== false },
         { type: 'toggle', key: 'notes_script', label: "Notes: the bus's own messages", when: (s) => s.notes !== false },

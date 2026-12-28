@@ -300,7 +300,9 @@ impl VehicleInstance {
         self.apply_scheme_vars_each_frame();
         self.run_control_cables();
         let p = self.ty.program.clone();
+        let supply = self.supply_before_scripts();
         self.vm.run_frame(&p, &mut self.state, &mut self.host);
+        self.step_supply(supply, dt);
         // and once more after them: what is drawn is the scheme's (see the method)
         self.apply_scheme_vars_each_frame();
         self.show_radio_text();
@@ -595,11 +597,13 @@ impl VehicleInstance {
         self.run_collision_trigger();
         let p = self.ty.program.clone();
         crate::timetable_run::apply_pending_destination(self);
+        let supply = self.supply_before_scripts();
         if p.frame_ai.is_empty() {
             self.vm.run_frame(&p, &mut self.state, &mut self.host);
         } else {
             self.vm.run_frame_ai(&p, &mut self.state, &mut self.host);
         }
+        self.step_supply(supply, dt);
         // Apply the native poles after scripted AI poses, before updating animations.
         self.step_ai_trolley(dt);
         self.clear_pax_requests();
@@ -672,7 +676,7 @@ impl VehicleInstance {
     /// pointed at (`RigidBody::steer_axles`), or an AI vehicle's bicycle model's.
     pub(super) fn turning(&self) -> (f32, f32) {
         if let Some(rb) = &self.rigid {
-            return (rb.kappa, rb.rot_pnt_long);
+            return (rb.kappa, rb.pivot_long);
         }
         let (rot, wheelbase) = crate::ai_motion::rotation_point(&self.ty.def);
         (self.physics.steer_deg.to_radians().tan() / wheelbase, rot)

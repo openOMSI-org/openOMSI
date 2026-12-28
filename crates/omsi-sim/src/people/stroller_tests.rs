@@ -22,7 +22,7 @@ fn street() -> Network {
 }
 
 /// A driver at the origin looking along the street.
-fn driver(net: &Network, name: &str) -> PeopleSim {
+pub(super) fn driver(net: &Network, name: &str) -> PeopleSim {
     let mut sim = PeopleSim::new(Path::new("/nonexistent"), 200);
     let dir = std::env::temp_dir().join(format!("omsi-stroll-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

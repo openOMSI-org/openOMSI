@@ -622,6 +622,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "head_tracking_invert_z" => s.head_tracking_invert_z,
         "timetable_win" => app.menus.timetable,
         "info_bar" => app.menus.info_bar,
+        "hud_delay_box" => s.hud_look.delay_box,
         "nav_dynamic_arrows" => s.nav_dynamic_arrows,
         "nav_map_arrows" => s.nav_map_arrows,
         "exact_fare" => s.exact_fare,
@@ -636,6 +637,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "announce_arrival" => s.announce_arrival,
         "announce_departure" => s.announce_departure,
         "announce_approach" => s.announce_approach,
+        "announce_universal" => s.announce_universal,
         "collision_pedestrians" => s.collision_pedestrians,
         "ssao" => s.ssao,
         "ssao_cheap" => s.ssao_cheap,
@@ -763,7 +765,8 @@ fn toggle_set_gameplay(
             app.settings.passenger_mass = on;
             Some(("passenger_mass", bit))
         }
-        "cash_till"
+        "announce_universal"
+        | "cash_till"
         | "passenger_hailing"
         | "passenger_hailing_requests"
         | "pax_need_sign"
@@ -1039,10 +1042,7 @@ fn toggle_set_environment_and_graphics(
             app.menus.timetable = on;
             None
         }
-        "info_bar" => {
-            app.set_info_bar(on);
-            None
-        }
+        "info_bar" | "hud_delay_box" => super::menu_pages::set_info_bar_switch(app, id, on, bit),
         "nav_dynamic_arrows" => {
             app.settings.nav_dynamic_arrows = on;
             Some(("nav_dynamic_arrows", bit))

@@ -1351,6 +1351,8 @@ pub(super) struct SplineGpu {
 
 pub(super) struct TreeGpu {
     pub(super) material: MaterialId,
+    /// Cut to the picture (`None`: the plain cards).
+    pub(super) mesh: Option<MeshId>,
     pub(super) texture: Option<PathBuf>,
     pub(super) users: usize,
 }

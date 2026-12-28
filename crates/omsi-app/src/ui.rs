@@ -360,6 +360,8 @@ pub struct Frame<'a> {
     pub light: bool,
     /// The thin glass look (`hud_style`); the classic one otherwise.
     pub glass: bool,
+    /// The delay on the information bar is white on a solid plate (`hud_delay_box`).
+    pub delay_box: bool,
     /// How fast the bus goes (km/h) and how far its next stop is (m): the glass panels step back on the road.
     pub speed: f32,
     pub stop_distance: Option<f64>,
@@ -661,6 +663,7 @@ impl Ui {
         let s = f.scale.max(0.5) * f.ui_scale;
         self.text.backdrop = f.opacity;
         self.hud = hud::Hud::new(f.light, f.glass);
+        self.hud.delay_box = f.delay_box;
         self.info_moved = f.places[0].is_some();
         self.motion
             .step(if f.arrange { 0.0 } else { f.speed }, f.stop_distance, dt);
