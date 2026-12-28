@@ -921,7 +921,7 @@ door_0
 - `anim_rot` turns about the **x axis** of the origin frame; `anim_trans` slides along it.
   Doors turn that axis up with `origin_rot_y -90`, wheels spin about it directly.
 - `origin_from_mesh` takes the pivot matrix stored in the `.o3d`: its first row is the axis,
-  its fourth row the origin.
+  its fourth row the origin. It replaces the `origin_*` lines before it; those after it apply.
 - Several blocks on one mesh compose **in file order**: the first transforms the mesh first,
   and later ones act on the result. The SD200's door leaves are the test case (−170° about the
   fold, then +80.5° about the post).
