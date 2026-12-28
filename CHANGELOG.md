@@ -669,6 +669,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Phones in light mode: a less blurred picture**: the street seen from the cab and the outside views
+  are lightly sharpened, small screens (720 lines) keep a few more lines, and photos are taken at full size.
+- **Phones in light mode: passengers no longer show through the bus in photos**: with the photo mode
+  opened from the driver's seat, the people on board were drawn over the body of some buses.
 - **Signing in to Steam on a phone works with that phone alone**: the button that opened the Steam app
   did nothing there, because the Steam app does not take the link of a QR code as a scanned one. You
   now type your Steam account name and password, then approve in the Steam app or type the Steam Guard
