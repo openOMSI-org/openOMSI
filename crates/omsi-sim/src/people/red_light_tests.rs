@@ -87,6 +87,12 @@ fn nobody_starts_late_in_a_green_however_long_they_waited() {
 }
 
 #[test]
+fn the_last_instant_of_a_green_is_too_late() {
+    let t = own_light(vec![(6, 50.0), (0, 50.0)], 50.0 - 1e-9);
+    assert_eq!(starts(&t, 0.0, 0.0), Err(GREEN_TOO_SHORT));
+}
+
+#[test]
 fn a_green_shorter_than_the_walk_is_taken_as_it_comes() {
     // the cars get theirs 40 s after the 8 s of green
     let at = |time| {

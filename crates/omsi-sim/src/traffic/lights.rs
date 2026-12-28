@@ -858,19 +858,21 @@ impl TrafficLightController {
             Some(p) if !p.is_empty() => p,
             _ => return f32::INFINITY,
         };
-        let cycle = self.cycle_len() as f32;
-        let x = self.time.rem_euclid(self.cycle_len()) as f32;
+        // (in f64 as `state_at`: rounded to f32, the last instant of a green had the red's time)
+        let cycle = self.cycle_len();
+        let x = self.time.rem_euclid(cycle);
         // the schedule of one cycle: (state, start, end); a last phase of length 0 (or a
         // cycle longer than the phases) lasts until the cycle ends
-        let mut spans: Vec<(i32, f32, f32)> = Vec::new();
+        let mut spans: Vec<(i32, f64, f64)> = Vec::new();
         let mut start = 0.0;
-        for (k, (state, dur)) in phases.iter().enumerate() {
+        for (k, &(state, dur)) in phases.iter().enumerate() {
+            let dur = f64::from(dur);
             let end = if k + 1 == phases.len() {
                 cycle.max(start + dur)
             } else {
                 start + dur
             };
-            spans.push((*state, start, end));
+            spans.push((state, start, end));
             start = end;
         }
         let Some(k) = spans.iter().position(|s| x < s.2).or(Some(spans.len() - 1)) else {
@@ -887,7 +889,7 @@ impl TrafficLightController {
             left += spans[j].2 - spans[j].1;
             j = (j + 1) % spans.len();
         }
-        left
+        left as f32
     }
 
     /// OMSI light states as the stock lamp scripts read them: 0..2 red, 3..5 red and
