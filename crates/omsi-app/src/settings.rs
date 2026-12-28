@@ -90,12 +90,10 @@ pub struct Settings {
     /// Passengers pay the exact fare (no change to give at the cash desk). Off by default:
     /// they put down money as in OMSI, most often more than the fare (#2741).
     pub exact_fare: bool,
-    pub pax_bad_driving: bool, pub pax_need_sign: bool, pub pax_make_way: bool, pub pax_ask_early: bool, pub cash_till: bool, pub pax_ride_back: bool,
+    pub pax_bad_driving: bool, pub pax_need_sign: bool, pub pax_make_way: bool, pub pax_ask_early: bool, pub cash_till: bool, pub pax_ride_back: bool, pub pax_payment: String,
     /// Which doors the passengers may get in through (#3124): `as_bus` (as the vehicle
     /// says), `first` (the front door only), `first_two`, or `last` (the rear door only).
     pub pax_entry_doors: String,
-    /// What fares are paid with: `pack` (as the ticket pack says), `cash`, `both`, `card`.
-    pub pax_payment: String,
     /// The IBIS's stop follows the duty's as the bus serves them (#2267): off, the driver
     /// presses the IBIS's "next stop" key as in OMSI; only where the game types the IBIS.
     pub ibis_auto_stop: bool,
@@ -1009,8 +1007,7 @@ impl Settings {
                 "detail_textures" | "fractal" => s.detail_textures = b(v),
                 "ground_bump" => s.ground_bump = b(v),
                 "exact_fare" => s.exact_fare = b(v),
-                "pax_bad_driving" => s.pax_bad_driving = b(v), "pax_need_sign" => s.pax_need_sign = b(v), "pax_make_way" => s.pax_make_way = b(v), "pax_ask_early" => s.pax_ask_early = b(v),
-                "pax_payment" => s.pax_payment = omsi_sim::people::card_payment::Payment::from_word(v).map_or_else(|| "pack".into(), |_| v.trim().to_ascii_lowercase()), "cash_till" => s.cash_till = b(v), "pax_ride_back" => s.pax_ride_back = b(v),
+                "pax_bad_driving" => s.pax_bad_driving = b(v), "pax_need_sign" => s.pax_need_sign = b(v), "pax_make_way" => s.pax_make_way = b(v), "pax_ask_early" => s.pax_ask_early = b(v), "pax_payment" => s.pax_payment = omsi_sim::people::card_payment::Payment::from_word(v).map_or_else(|| "pack".into(), |_| v.trim().to_ascii_lowercase()), "cash_till" => s.cash_till = b(v), "pax_ride_back" => s.pax_ride_back = b(v),
                 "pax_entry_doors" => s.pax_entry_doors = omsi_sim::people::entry_doors::EntryDoors::from_setting(v).writing().to_string(),
                 "pax_no_ticket" => s.pax_no_ticket = b(v),
                 "pax_stamp_reject_percent" => s.pax_stamp_reject_percent = bounded_float(v, 0.0, 10.0, 0.0),
