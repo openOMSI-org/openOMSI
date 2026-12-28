@@ -737,6 +737,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The launcher offers to test your wheel's direction**: a force feedback wheel that was never tested gets
+  a line on *Home* and on its page under *Controls → Game controllers*. A wheel that pushes the wrong
+  way pulls away from the centre; the test finds out in a few seconds, and never starts by itself (#5111).
+- ***Wheel rotation* and *Full lock at* say what they do**, in the launcher and in the game. *1:1* turns
+  your wheel and the one in the cab alike.
 - **Side indicators of the New Flyer show from every angle**: a lamp whose model gives it equal inner
   and outer cones went dark as soon as you left its axis. It now shows at half strength all round, as in
   OMSI 2. Some lamps of the Citaro and of other buses declare such cones too (#3223).

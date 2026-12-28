@@ -217,7 +217,8 @@ without setting up (see [Driving](DRIVING.md#gamepad)).
 | Vibration | shakes, kerb jolts, road and engine tremble | 100 % |
 | Invert force feedback | for a wheel that pushes the wrong way | off (on for a Logitech G27 or G29 on Windows) |
 
-**Test the direction** checks the direction (take your hands off the wheel). A Logitech G923 is
+**Test the direction** checks the direction (take your hands off the wheel). Until a direction is
+saved, *Home* and the wheel's page offer the test. A Logitech G923 is
 turned round by itself. **Reset tuning** puts the tuning back. Changes are saved in
 `~/.openomsi/Inputs/gamectrler.cfg`, the tuning in a section `[openOMSI.FFTuning]` that OMSI 2
 ignores. A running game takes them the next time you drive, or at once with **Reload saved
