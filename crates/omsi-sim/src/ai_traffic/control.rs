@@ -435,6 +435,17 @@ impl TrafficSim {
         }
     }
 
+    /// The player riding in the timetable bus `id` pressed a stop button: the bus serves its next
+    /// stop. The bell alone (`request_stop`) does not make it: an AI passenger who rings is
+    /// counted among the `stop_wishes` as well, the player is not.
+    pub fn ring_for_stop(&mut self, id: u64) {
+        self.request_stop(id);
+        let car = self.cars.iter_mut().find(|c| c.id == id);
+        if let Some(b) = car.and_then(|c| c.bus.as_mut()) {
+            b.rung = true;
+        }
+    }
+
     /// A rider of the timetable bus `id` with a pram or a wheelchair pressed the pram button.
     pub fn request_pram(&mut self, id: u64) {
         if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {

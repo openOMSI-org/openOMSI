@@ -78,6 +78,10 @@ pub fn trigger_leaves(program: &omsi_script::Program, name: &str) -> Vec<String>
 /// (`bus_door_0` / `bus_door_0_close`, written `open|close`: the one that fits the leaf's
 /// state is fired). None when the model's doors cannot be told apart this way.
 fn doorways(ty: &crate::VehicleType) -> Option<Vec<Vec<String>>> {
+    // (an AI copy has let the leaves go, whatever button on one it kept)
+    if ty.is_ai_copy() {
+        return None;
+    }
     // where each leaf is along the bus (the centre of the meshes it moves)
     let mut at: Vec<(String, f32, u32)> = Vec::new();
     for vm in &ty.meshes {

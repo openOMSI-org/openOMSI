@@ -3831,6 +3831,18 @@ _version: 2
   en: "Stops"
 "Tickets":
   en: "Tickets"
+"Payment":
+  en: "Payment"
+"As the ticket pack says":
+  en: "As the ticket pack says"
+"Cash only":
+  en: "Cash only"
+"Cash and card":
+  en: "Cash and card"
+"Card only":
+  en: "Card only"
+"What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due":
+  en: "What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due"
 "Crashes":
   en: "Crashes"
 "takings":
