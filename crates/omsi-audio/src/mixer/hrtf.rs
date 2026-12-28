@@ -165,7 +165,8 @@ impl Ears {
                     *x = *y;
                 }
                 for start in (0..count).step_by(GLIDE) {
-                    let t = (first + (start + GLIDE / 2) * k) as f32 * step;
+                    let end = (start + GLIDE).min(count);
+                    let t = ((first + (start + end) / 2 * k) as f32 * step).min(1.0);
                     let filter = if still {
                         to.filter
                     } else {
@@ -173,7 +174,6 @@ impl Ears {
                             from.filter[n] + (to.filter[n] - from.filter[n]) * t
                         })
                     };
-                    let end = (start + GLIDE).min(count);
                     for (i, heard) in lane[start..end + TAPS - 1].windows(TAPS).enumerate() {
                         out[(first + (start + i) * k) * 2 + ear] += dot(heard, &filter);
                     }
@@ -326,6 +326,40 @@ mod tests {
                         assert!(off < 1.0, "{d} {hz} Hz at {rate}, ear {e}: {off} dB");
                     }
                 }
+            }
+        }
+    }
+
+    /// In a block of any length a turning sound stays between where it was and where it goes.
+    #[test]
+    fn a_short_block_does_not_turn_too_far() {
+        let table = Table::ready(48_000);
+        let (ahead, behind) = (Vec3::new(0.6, 0.8, 0.0), Vec3::new(0.6, -0.8, 0.0));
+        let mut seed = 1u32;
+        let noise: Vec<f32> = (0..512)
+            .map(|_| {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                (seed >> 16) as f32 / 32_768.0 - 1.0
+            })
+            .collect();
+        for frames in [1, 4, 20, 40] {
+            let last = |from: Vec3, to: Vec3| {
+                let mut ears = Ears::new(48_000);
+                let mut work = vec![0.0; work_len(48_000, 512)];
+                let mut out = vec![0.0; 1024];
+                ears.hear(&table, from, &noise, &mut out, &mut work);
+                out.fill(0.0);
+                ears.hear(&table, to, &noise[..frames], &mut out, &mut work);
+                out.truncate(frames * 2);
+                out
+            };
+            let (a, b) = (last(ahead, ahead), last(behind, behind));
+            for (i, y) in last(ahead, behind).iter().enumerate() {
+                let (low, high) = (a[i].min(b[i]) - 1e-4, a[i].max(b[i]) + 1e-4);
+                assert!(
+                    (low..=high).contains(y),
+                    "{frames} frames, {i}: {y} not in {low}..{high}"
+                );
             }
         }
     }
