@@ -247,18 +247,23 @@ mod tests {
 
     /// What a player sees of that car over a line: how far it goes back in all, the longest
     /// step of a frame beyond what its speed makes, and the furthest it is drawn off its place.
-    fn seen(down: Link, glide: bool) -> (f64, f64, f64) {
+    /// `stall`: every two seconds the host stands still for so long (s; a slow server).
+    fn seen(down: Link, stall: f64, glide: bool) -> (f64, f64, f64) {
         let mut net = Loopback::new(down, Link::new(0.0, 0.03, 0.0, 9));
         let mut table = TrafficTable::default();
         let mut time = HostTime::default();
         let (mut play, mut drawn): (Option<f64>, Option<Glide>) = (None, None);
         let (mut back, mut leap, mut off) = (0.0f64, 0.0f64, 0.0f64);
         let mut last: Option<f64> = None;
+        let mut driven = 0.0;
         let dt = 1.0 / 60.0;
         for _ in 0..(120.0 / dt) as usize {
-            let t = net.now + dt;
-            let (y, v) = stop_and_go(t);
-            table.begin(t);
+            let stalled = net.now % 2.0 < stall;
+            if !stalled {
+                driven += dt;
+            }
+            let (y, v) = stop_and_go(driven);
+            table.begin(net.now + dt);
             let row = Row::from_state([500.0, y, 0.0], 0.0, 0.0, 0.0, v, 0.0, 0, false, false, 0);
             let look = || Look {
                 file: "Vehicles/A/a.bus".into(),
@@ -270,7 +275,15 @@ mod tests {
                 .unwrap();
             table.finish();
             let before = net.client.stats.datagrams;
-            net.step(&table, [500.0, y, 0.0], dt as f32);
+            // (nothing leaves a host that stands still, but what is under way arrives)
+            net.step(
+                &table,
+                [500.0, y, 0.0],
+                if stalled { 0.0 } else { dt as f32 },
+            );
+            if stalled {
+                net.now += dt;
+            }
             let ours = net.now * 1000.0 + 123_456.0;
             if net.client.stats.datagrams > before {
                 time.heard(ours, net.client.stamp().unwrap());
@@ -318,14 +331,31 @@ mod tests {
         // (loss, latency, spread)
         for (loss, latency, jitter) in [(0.0, 0.02, 0.0), (0.03, 0.05, 0.09), (0.1, 0.08, 0.2)] {
             let line = || Link::new(loss, latency, jitter, 77);
-            let (back, leap, off) = seen(line(), true);
-            let (raw, raw_leap, _) = seen(line(), false);
+            let (back, leap, off) = seen(line(), 0.0, true);
+            let (raw, raw_leap, _) = seen(line(), 0.0, false);
             println!(
                 "{loss} {jitter}: back {back:.3} (was {raw:.3}), leap {leap:.3} (was {raw_leap:.3}), off {off:.2}"
             );
             assert!(back < 0.02, "it goes back {back} m");
             assert!(leap < 0.12, "a step of {leap} m too many");
             assert!(off < 1.5, "drawn {off} m from its place");
+        }
+    }
+
+    /// A server that cannot keep up stands still for a moment again and again, and its cars
+    /// with it: their speed says more than they drove.
+    #[test]
+    fn a_car_never_hops_back_when_the_host_stalls() {
+        for stall in [0.25, 0.4] {
+            let line = || Link::new(0.02, 0.04, 0.03, 5);
+            let (back, leap, _) = seen(line(), stall, true);
+            let (raw, raw_leap, _) = seen(line(), stall, false);
+            println!(
+                "stall {stall}: back {back:.3} (was {raw:.3}), leap {leap:.3} (was {raw_leap:.3})"
+            );
+            assert!(back < 0.02, "it goes back {back} m");
+            assert!(leap < 0.25, "a step of {leap} m too many");
+            assert!(raw > 1.0, "drawn as told it does: {raw}");
         }
     }
 

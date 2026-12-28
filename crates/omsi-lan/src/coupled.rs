@@ -3,7 +3,7 @@
 //! more cars behind that, which no file names: each of those has a row of its own, whose look
 //! says so and to which nothing is coupled.
 
-use crate::mirror::relative_file;
+use crate::mods::ai_cars::told;
 use omsi_net::traffic_table::{Kind, Look, Meta, Row, TrafficTable};
 use omsi_sim::VehicleInstance;
 use omsi_sim::ai_traffic::TrafficSim;
@@ -59,7 +59,7 @@ pub fn write_trains(
             .count();
         for (k, t) in car.vehicle.trailers.iter().enumerate().skip(known) {
             let key = car.id | (k as u64 + 1) << PLACE_SHIFT;
-            let file = format!("{ALONE}{}", relative_file(&t.ty.def.path, root));
+            let file = format!("{ALONE}{}", told(&t.ty.def.path, root, car.given));
             renew(table, key, &file);
             let paint = car.scheme.and_then(|s| t.ty.paint_schemes.get(s));
             let look = || Look {

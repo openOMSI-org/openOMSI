@@ -239,6 +239,7 @@ What the host's session uses beyond the OMSI 2 folder itself is offered to joini
 - Maps installed directly into the OMSI 2 folder are not passed on: every player needs them installed.
 - A big add-on map takes the host a while to list after it starts. A joining game waits for it.
 - If the map is not installed and not offered, the HUD says which map is missing.
+- A vehicle of the AI traffic that you do not have - from the host's OMSI 2 folder too - is fetched while you drive, one after the other, and its own picture appears once it is here. Until then a green box of its kind's size drives in its place, so nobody runs into a car they cannot see. (A grey box is a player.) A vehicle the host may not or does not want to pass on (`share_maps = 0`, [paid content](#sharing-and-paid-content)) stays a box.
 
 The downloads travel encrypted and are stored sealed in `~/.openomsi/lan-store`. They are meant for playing the session, not for keeping. Copying them out of the game's folders gives unreadable files.
 This is obfuscation, not a lock: the decryption runs on your own computer.
@@ -287,7 +288,7 @@ never hit.
 
 For players and for the authors and publishers of add-ons.
 
-**What is shared.** When you play together, the other players need your bus and the host's map to see them. openOMSI passes those files on for the session: encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder. Freeware works as it always has, with nothing to set up.
+**What is shared.** When you play together, the other players need your bus, the host's map and the vehicles of the AI traffic to see them. openOMSI passes those files on for the session: encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder. Freeware works as it always has, with nothing to set up.
 
 **What is never shared.** A vehicle or map is kept back as a whole when:
 

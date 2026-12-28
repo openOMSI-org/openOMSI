@@ -36,6 +36,7 @@
 //! vehicle, and a run of one is cut short when it would not end (`omsi_script`'s budget).
 //! No plugin is ever loaded from the session folder (`omsi_cfg::mark_sandbox`).
 
+pub mod ai_cars;
 mod budget;
 mod bus_files;
 mod channel;
@@ -824,19 +825,14 @@ fn handle(
                     server_fleet::exact(root, &bus, &paint)
                         .and_then(|p| fleet_not_kept_back(&bus, p))
                 });
-                match selected {
-                    Ok(package) => {
-                        let m = identity::VehicleManifest {
-                            bus: package.0.bus.clone(),
-                            entries: package.0.entries.clone(),
-                        };
-                        active = package;
-                        let body = serde_json::to_vec(&m).unwrap_or_default();
-                        writeln!(out, "OK {}", body.len())?;
-                        out.write_all(&body)?;
-                    }
-                    Err(why) => writeln!(out, "ERR {why}")?,
-                }
+                list_vehicle(selected, &mut active, &mut out)?;
+            }
+            // a vehicle of the host's AI traffic a player does not have (`ai_cars`)
+            ["AICAR", file_hex] => {
+                let selected = server_fleet::unhex_text(file_hex)
+                    .ok_or("invalid vehicle".to_string())
+                    .and_then(|file| ai_cars::package(fleet_cache, root, &file));
+                list_vehicle(selected, &mut active, &mut out)?;
             }
             ["GET", idx] => {
                 let sources = &active.1;
@@ -899,6 +895,26 @@ fn handle(
             },
         }
     }
+}
+
+/// The list of one vehicle (`FLEETINFO`, `AICAR`), whose files the next `GET`s name, or why not.
+fn list_vehicle(
+    selected: Result<server_fleet::Package, String>,
+    active: &mut server_fleet::Package,
+    out: &mut impl Write,
+) -> std::io::Result<()> {
+    let package = match selected {
+        Ok(p) => p,
+        Err(why) => return writeln!(out, "ERR {why}"),
+    };
+    let m = identity::VehicleManifest {
+        bus: package.0.bus.clone(),
+        entries: package.0.entries.clone(),
+    };
+    *active = package;
+    let body = serde_json::to_vec(&m).unwrap_or_default();
+    writeln!(out, "OK {}", body.len())?;
+    out.write_all(&body)
 }
 
 /// A server's own bus (`server_fleet`) goes to its players unless it is protected payware or

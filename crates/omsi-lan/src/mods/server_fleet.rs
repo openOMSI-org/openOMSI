@@ -3,7 +3,7 @@
 use super::*;
 use crate::server_cfg::SERVER_VEHICLES;
 
-type Package = Arc<(Manifest, Vec<PathBuf>)>;
+pub(super) type Package = Arc<(Manifest, Vec<PathBuf>)>;
 
 /// A fleet bus's complete list (every paint) as the fleet check made it at the start, with
 /// its paints' names and each source's size and time: a player asking for the bus
@@ -293,7 +293,7 @@ fn gathered(root: &Path, ty: &omsi_sim::VehicleType) -> Result<Vec<(String, Path
     Ok(upload::listed(root, all.into_iter().collect()))
 }
 
-fn model_manifest(
+pub(super) fn model_manifest(
     root: &Path,
     bus: &str,
     ty: &omsi_sim::VehicleType,

@@ -14,15 +14,55 @@ impl Viewer {
         if !self.driven(fp) {
             return Err(Failure::NotDriven);
         }
-        let (raw, mut out, mut input) = failure::open(host, session)?;
-        writeln!(
-            out,
+        let request = format!(
             "FLEETINFO {} {}",
             crate::mods::server_fleet::hex_text(bus),
             crate::mods::server_fleet::hex_text(paint)
-        )
-        .and_then(|_| out.flush())
-        .map_err(|e| e.to_string())?;
+        );
+        let mut progress = None;
+        let (_, total) = self.fetch_listed(
+            failure::open(host, session)?,
+            &request,
+            bus,
+            MAX_BUS_DOWNLOAD,
+            |m| match m.fingerprint() == fp {
+                true => Ok(()),
+                false => {
+                    Err("the server's bus or repaint differs from this player's version".into())
+                }
+            },
+            |got, total| match &progress {
+                Some(p) => Progress::add(p, got),
+                None => {
+                    self.set(fp, Wanted::Pending(0, total));
+                    progress = Some(Progress::new(self, fp, 0, total));
+                }
+            },
+        )?;
+        log::info!(
+            "vehicles: the official server's remote bus {bus} ({paint}) is verified ({:.1} MB)",
+            total as f64 / 1e6
+        );
+        Ok(())
+    }
+
+    /// The vehicle `bus` of the host's own list, asked for with `request` on the connection
+    /// `on`: the list checked (`right`: is it the one wanted?), the files not here fetched one
+    /// after the other - `most` bytes at most, told of to `came` (first 0 of all, then each) -
+    /// and the vehicle kept. Its fingerprint and the bytes fetched.
+    pub(super) fn fetch_listed(
+        &self,
+        on: crate::mods::Connection,
+        request: &str,
+        bus: &str,
+        most: u64,
+        right: impl FnOnce(&VehicleManifest) -> Result<(), Failure>,
+        mut came: impl FnMut(u64, u64),
+    ) -> Result<(String, u64), Failure> {
+        let (raw, mut out, mut input) = on;
+        writeln!(out, "{request}")
+            .and_then(|_| out.flush())
+            .map_err(|e| e.to_string())?;
         let len = failure::reply(&mut input)?.ok_or("no official server fleet list")?;
         if len > 256 << 20 {
             return Err("the list is too large".into());
@@ -39,9 +79,7 @@ impl Viewer {
         {
             return Err("the server offered another vehicle".into());
         }
-        if manifest.fingerprint() != fp {
-            return Err("the server's bus or repaint differs from this player's version".into());
-        }
+        right(&manifest)?;
         if let Some(bad) = manifest
             .entries
             .iter()
@@ -54,7 +92,7 @@ impl Viewer {
             .iter()
             .try_fold(0u64, |n, &k| n.checked_add(manifest.entries[k].size))
             .ok_or("server bus is too large")?;
-        if total > MAX_BUS_DOWNLOAD {
+        if total > most {
             return Err("server bus exceeds the download limit".into());
         }
         use std::sync::atomic::Ordering;
@@ -68,8 +106,7 @@ impl Viewer {
             return Err("too much server vehicle content requested this session".into());
         }
         let mut reserved = Reserved(&self.fetched, total, false);
-        self.set(fp, Wanted::Pending(0, total));
-        let progress = Progress::new(self, fp, 0, total);
+        came(0, total);
         for &k in &missing {
             let e = &manifest.entries[k];
             writeln!(out, "GET {k}")
@@ -96,16 +133,12 @@ impl Viewer {
             }
             crate::mods::quarantine::screen(&e.path, &bytes)?;
             put(e, &bytes)?;
-            progress.add(e.size);
+            came(e.size, total);
         }
         let _ = writeln!(out, "BYE").and_then(|_| out.flush());
         let _ = raw.shutdown(std::net::Shutdown::Both);
-        commit(manifest)?;
+        let (fp, _) = commit(manifest)?;
         reserved.2 = true;
-        log::info!(
-            "vehicles: the official server's remote bus {bus} ({paint}) is verified ({:.1} MB)",
-            total as f64 / 1e6
-        );
-        Ok(())
+        Ok((fp, total))
     }
 }

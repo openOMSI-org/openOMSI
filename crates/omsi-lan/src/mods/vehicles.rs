@@ -151,8 +151,8 @@ pub(crate) use kept::*;
 pub(in crate::mods) use local_files::*;
 pub(in crate::mods) use recompress::*;
 pub use room::*;
-pub use viewer::SharedFonts;
 pub(crate) use viewer::*;
+pub use viewer::{SharedFonts, ai_car};
 
 /// What the player's Retry bus sync started (#4386).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

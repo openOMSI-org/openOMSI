@@ -134,6 +134,10 @@ struct Mirror {
     waiting: (usize, usize, usize),
     /// Descriptions asked for and when.
     wanted: HashMap<Key, Instant>,
+    /// Cars a box stands for, with the host's file (`cars`), and when it was last
+    /// looked whether that one is here now.
+    stood_in: HashMap<u32, String>,
+    looked: Option<Instant>,
     /// Vehicle types by file: loaded, being loaded, or not to be had.
     types: HashMap<PathBuf, Option<Arc<VehicleType>>>,
     loading: HashSet<PathBuf>,
@@ -997,12 +1001,13 @@ impl LanWorld {
             let rate = (lan.world_received - m.bytes_at) as f32 / 4.0 / 1024.0;
             m.bytes_at = lan.world_received;
             log::info!(
-                "LAN world from the host: {} cars ({} drawn; {} waiting for a context, {} for a type, {} left out), {} people ({} drawn), ids {:016X}; {:.1} KB/s; drawn {:.0} ms behind the host; {} passengers handed to us, {} not",
+                "LAN world from the host: {} cars ({} drawn; {} waiting for a context, {} for a type, {} left out, {} as a box), {} people ({} drawn), ids {:016X}; {:.1} KB/s; drawn {:.0} ms behind the host; {} passengers handed to us, {} not",
                 table.len(),
                 m.drawn_cars.len(),
                 m.waiting.0,
                 m.waiting.1,
                 m.waiting.2,
+                m.stood_in.len(),
                 m.people.len(),
                 m.drawn_people.len(),
                 ids_hash,
@@ -1052,6 +1057,7 @@ impl Mirror {
             m.shown.clear();
             m.odometer.clear();
             m.glide.clear();
+            m.stood_in.clear();
             m.time = Default::default();
             m.contexts.clear();
             m.context_heard.clear();
@@ -1171,141 +1177,6 @@ impl Mirror {
         }
         if !want.is_empty() {
             lan.want(&want);
-        }
-    }
-
-    /// Vehicle types loaded in the background.
-    fn take_loaded_types(&mut self) {
-        let m = self;
-        if m.loaded_tx.is_none() {
-            let (tx, rx) = mpsc::channel();
-            m.loaded_tx = Some(tx);
-            m.loaded_rx = Some(rx);
-        }
-        if let Some(rx) = m.loaded_rx.as_ref() {
-            while let Ok((path, ty)) = rx.try_recv() {
-                m.loading.remove(&path);
-                if ty.is_none() {
-                    log::warn!(
-                        "LAN: the host's vehicle {} cannot be loaded here",
-                        path.display()
-                    );
-                }
-                m.types.insert(path, ty);
-            }
-        }
-    }
-
-    /// The host's cars that are gone taken away, the new ones made (their types loaded in
-    /// the background first).
-    #[allow(clippy::too_many_arguments)]
-    fn add_and_remove_cars(
-        &mut self,
-        table: &ClientTable,
-        t: &mut Traffic,
-        view: &mut SimView,
-        args: &LanConfig,
-        world: &World,
-        renderer: &Renderer,
-        scene: &mut Scene,
-    ) {
-        let m = self;
-        let gone: Vec<u32> = m
-            .drawn_cars
-            .iter()
-            .copied()
-            .filter(|raw| !TrafficId::from_raw(*raw).is_some_and(|id| table.get(id).is_some()))
-            .collect();
-        for id in gone {
-            t.remove_car(id as u64);
-            crate::view_sync::apply_traffic(t, &mut view.traffic, world, renderer, scene);
-            m.drawn_cars.remove(&id);
-            m.shown.remove(&id);
-            m.odometer.remove(&id);
-            m.glide.remove(&id);
-        }
-        let new: Vec<TrafficId> = table
-            .ids()
-            .filter(|id| !m.drawn_cars.contains(&id.raw()))
-            .collect();
-        m.waiting = (0, 0, 0);
-        for tid in new {
-            let id = tid.raw();
-            let Some(row) = table.get(tid) else { continue };
-            let Some(look) = table.look(row) else {
-                m.waiting.2 += 1;
-                continue;
-            };
-            let (file, alone) = omsi_lan::coupled::file_of(look);
-            let (file, scheme, paint) = (file.to_string(), look.scheme, look.paint.clone());
-            let hof_name = row.meta.hof.clone();
-            // Never run init with an incomplete host timetable. (A train's further car has none:
-            // the first one's stands for the train.)
-            let context = m.contexts.get(&id).cloned();
-            let Some(context) = context.or_else(|| alone.then(Default::default)) else {
-                m.waiting.0 += 1;
-                continue;
-            };
-            let Some(path) = local_file(&args.root, &file) else {
-                if m.types.insert(PathBuf::from(&file), None).is_none() {
-                    log::warn!(
-                        "LAN: the host's vehicle {file} is not installed here; it is left out"
-                    );
-                }
-                m.waiting.2 += 1;
-                continue;
-            };
-            let ty = match m.types.get(&path) {
-                Some(Some(ty)) => ty.clone(),
-                Some(None) => {
-                    m.waiting.2 += 1;
-                    continue;
-                }
-                None => match t.loaded_type(&path) {
-                    Some(ty) => {
-                        m.types.insert(path.clone(), Some(ty.clone()));
-                        ty
-                    }
-                    None => {
-                        if m.loading.insert(path.clone()) {
-                            let tx = m.loaded_tx.clone().unwrap();
-                            let root = args.root.clone();
-                            std::thread::spawn(move || {
-                                let ty = VehicleType::load_ai(&root, &path).ok().map(Arc::new);
-                                let _ = tx.send((path, ty));
-                            });
-                        }
-                        m.waiting.1 += 1;
-                        continue;
-                    }
-                },
-            };
-            let Some(first) = table.newest(tid) else {
-                m.waiting.2 += 1;
-                continue;
-            };
-            // the repaint by its name: the index counts the host's repaints, and this game
-            // may have others installed (#2018); one it does not have is not guessed at
-            let scheme = if paint.is_empty() {
-                scheme.map(|s| s as usize)
-            } else {
-                ty.paint_schemes
-                    .iter()
-                    .position(|p| p.name.trim().eq_ignore_ascii_case(&paint))
-            };
-            t.add_mirror_car(
-                world,
-                id as u64,
-                ty.clone(),
-                scheme,
-                &context,
-                mirror_hof(&mut m.hofs, world, &ty, &hof_name),
-                DVec3::new(first.pos[0], first.pos[1], first.pos[2]),
-                first.heading,
-                alone,
-            );
-            crate::view_sync::apply_traffic(t, &mut view.traffic, world, renderer, scene);
-            m.drawn_cars.insert(id);
         }
     }
 
@@ -1750,6 +1621,7 @@ fn mirror_hof(
 }
 pub(crate) use display::{car_meta, names_a_destination, show_car_destination};
 
+mod cars;
 mod claims;
 mod context;
 mod lifecycle;

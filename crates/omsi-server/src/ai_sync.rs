@@ -100,7 +100,7 @@ impl HeadlessTrafficSync {
                 at_station,
             );
             let look = || Look {
-                file: omsi_lan::mirror::relative_file(&vehicle.ty.def.path, root),
+                file: omsi_lan::mods::ai_cars::told(&vehicle.ty.def.path, root, car.given),
                 scheme: car.scheme.map(|scheme| scheme.min(254) as u8),
                 paint: car
                     .scheme

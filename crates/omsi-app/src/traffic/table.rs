@@ -55,7 +55,7 @@ impl Traffic {
                 at_station,
             );
             let look = || Look {
-                file: omsi_lan::mirror::relative_file(&v.ty.def.path, root),
+                file: omsi_lan::mods::ai_cars::told(&v.ty.def.path, root, c.given),
                 // (the paint scheme it is drawn with: a host's cars are all its own, never a
                 // LAN mirror's, whose `scheme` is unset)
                 scheme: c.scheme.map(|s| s.min(254) as u8),

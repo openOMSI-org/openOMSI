@@ -3,7 +3,9 @@
 
 use super::*;
 use crate::mods::failure::{self, Failure};
+mod ai_cars;
 mod fleet;
+pub use ai_cars::ai_car;
 
 /// A font library shared by the vehicles that write with it (the world's, or one fetched
 /// bus's own).
