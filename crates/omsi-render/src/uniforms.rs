@@ -37,7 +37,7 @@ pub(crate) struct CameraUniform {
     pub(crate) post: [f32; 4],
     /// The player's vehicle as a box the weather does not reach into: origin (render-origin
     /// relative) and sin(heading); cos(heading) and the half extents; the box centre offset
-    /// and whether there is one.
+    /// and whether there is one (and a quarter: `setup::skin_out_of_sight`).
     pub(crate) inside_a: [f32; 4],
     pub(crate) inside_b: [f32; 4],
     pub(crate) inside_c: [f32; 4],
@@ -80,7 +80,8 @@ pub(crate) struct CameraUniform {
     /// w: the air's temperature (degC, `Lighting::air_temp`): the wet panes' film.
     pub(crate) lod: [f32; 4],
     /// x frost on the player's bus's panes (0..1), y how far its defroster has cleared the
-    /// windscreen (0..1); drawn on the same metric pane frame as the rain drops.
+    /// windscreen (0..1); drawn on the same metric pane frame as the rain drops; z 1 while
+    /// snow falls or lies on them (the rain films show no water then).
     pub(crate) glass: [f32; 4],
     /// The classic picture's headlight, Omsi.exe's one Direct3D spot light (the player's
     /// `[spotlight]`, see the scene shader's `classic_spot`): [0] xyz where its light leaves
@@ -92,7 +93,9 @@ pub(crate) struct CameraUniform {
     /// `shaders_validate_and_match_the_uniforms`.)
     pub(crate) spot: [[f32; 4]; 4],
     /// x: the `ground_bump` graphics option: fine relief read from the ground texture where no
-    /// normal map is supplied (Enhanced only). The rest is free.
+    /// normal map is supplied (Enhanced only).
+    /// y: how far behind the front of the `inside_*` box the roof of a van starts, seen from
+    /// outside; else -1. The rest is free.
     pub(crate) ground: [f32; 4],
 }
 
@@ -233,4 +236,5 @@ pub(crate) struct MotionUniform {
     pub(crate) vp_inv: [[f32; 4]; 4],
     pub(crate) params: [f32; 4],
     pub(crate) origin_delta: [f32; 4],
+    pub(crate) time: [f32; 4],
 }

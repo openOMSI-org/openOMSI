@@ -32,6 +32,9 @@ pub(crate) fn restore(v: &mut VehicleInstance, id: &str) {
         .cloned()
         .collect();
     let (n, _) = v.restore_script_state(&kept, &[]);
+    if let Some(charge) = b.charge() {
+        v.set_electric_charge(charge);
+    }
     log::info!(
         "depot bus {} ({id}): {n} of {} wear variables restored",
         b.name,
@@ -56,6 +59,11 @@ pub(crate) fn wear(v: &VehicleInstance) -> Vec<(String, f32)> {
         }
     }
     out.push((depot::DIRT.into(), v.dirt));
+    if let Some(c) = v.electric_charge() {
+        out.retain(|(n, _)| !n.eq_ignore_ascii_case(depot::FUEL));
+        out.push((depot::CHARGE.into(), c.level));
+        out.push((depot::CAPACITY.into(), c.capacity_kwh));
+    }
     out
 }
 

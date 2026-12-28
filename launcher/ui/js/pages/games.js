@@ -8,6 +8,7 @@ import { t, ago } from '../i18n.js';
 import { call } from '../api.js';
 import { Button, Card, Empty, Notice, PageHead, Tag, useConfirm } from '../ui.js';
 import { pollNow, busName, mapName } from '../data.js';
+import { InternetState } from './drive-mode.js';
 
 
 export function GamesPage() {
@@ -71,15 +72,17 @@ function Game({ g, ask }) {
 function Lobby({ lan }) {
   const players = lan.players || [];
   const chat = (lan.chat || []).slice(-6);
-  const copy = () => navigator.clipboard.writeText(lan.code).then(() => toast(t('Session code copied'), 'ok'), (e) => toast(t(e.message), 'error'));
+  const copy = (code) => navigator.clipboard.writeText(code).then(() => toast(t('Session code copied'), 'ok'), (e) => toast(t(e.message), 'error'));
   return html`<div class="stack lobby" style="padding:0 20px 18px;gap:12px">
-    ${lan.role === 'host' && lan.code && html`<div class="session-code">
+    ${lan.role === 'host' && html`<div class="session-code">
       <div class="grow">
         <div class="section-title">${t('Session code')}</div>
-        <div class="code selectable">${lan.code}</div>
-        <div class="muted small">${t('Drive')} → ${t('Join friends')}</div>
+        ${lan.code && html`<div class="code selectable">${lan.code}</div>
+        <div class="muted small">${t('Drive')} → ${t('Join friends')}</div>`}
+        <${InternetState} session=${lan} />
       </div>
-      <${Button} kind="primary" icon="copy" label="Copy code" onClick=${copy} />
+      ${lan.code && html`<${Button} kind="primary" icon="copy" label="Copy code" onClick=${() => copy(lan.code)} />`}
+      ${lan.long_code && html`<${Button} kind="ghost" small label="Copy code for older versions" onClick=${() => copy(lan.long_code)} />`}
     </div>`}
     ${lan.role === 'client' && html`<div class=${'small ' + (lan.connected ? 'ok-text' : 'warn-text')}>${
       lan.rejected ? t('Not connected: {why}', { why: lan.rejected }) : lan.connected ? t('Connected to {host}', { host: lan.host_name || '' }) : t('connecting...')

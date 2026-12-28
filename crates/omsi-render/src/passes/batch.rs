@@ -180,7 +180,7 @@ fn opaque_items(
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
-    for &(i, _, _) in visible {
+    for &(i, z, _) in visible {
         let inst = &scene.instances[i];
         if inst.ordered {
             blended.push(i);
@@ -190,7 +190,7 @@ fn opaque_items(
         let mut has_blend = false;
         let cull = culls_back_faces(scene, inst);
         let unlit = unlit_code(scene, inst, unlit);
-        for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
+        for (ri, (_, _, slot)) in scene.seen_ranges(inst, z).iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
                 warn_invalid_material(inst.mesh, *slot, mat_id);
@@ -785,6 +785,7 @@ impl Renderer {
                 (rank, dist, i)
             })
             .collect();
+        order::panes_before_vehicles(scene, cam_rel, blend_by_origin, &mut keyed);
         // (a total order even where a distance is NaN - an instance at a NaN position:
         // partial_cmp's "equal" for it broke the sort's order, and since Rust 1.81 the
         // sort panics on that, which ended the game)

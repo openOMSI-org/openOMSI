@@ -2,6 +2,7 @@
 //! and the plain `[aigroup_2]` pools.
 
 use super::*;
+use rayon::prelude::*;
 
 impl ScheduleSim {
     /// The bus the player drives from now on (None: on foot, or no bus of the drive). A depot
@@ -33,7 +34,7 @@ impl ScheduleSim {
         ) = match (&train, self.depots.get(&group).filter(|v| !v.is_empty())) {
             (Some(cars), _) => {
                 let ty = cars[0].0.clone();
-                let hof = self.pool_hof(ty.def.dir(), world);
+                let hof = self.pool_hof(ty.def.dir(), &group, world);
                 (ty, Vec::new(), hof)
             }
             (None, Some(vehicles)) => {
@@ -112,12 +113,13 @@ impl ScheduleSim {
                     let pool = self.pool(&root, world, &group);
                     pool.get((h % pool.len().max(1) as u64) as usize).cloned()?
                 };
-                // The group names no depot file, so Omsi.exe leaves the bus's selected-hof
-                // index at 0: it runs with the depot of its own folder (see [`pool_depot`]).
+                // The depot file the group names; where it names none, Omsi.exe leaves the
+                // bus's selected-hof index at 0: it runs with the depot of its own folder
+                // (see [`pool_depot`]).
                 // Without one such a bus got no `SetLineTo`, no `AI_target_index` and no
                 // `ai_scheduled_settarget` trigger at all - and a mod bus that switches its
                 // destination picture on in that trigger drove with a blank display.
-                let hof = self.pool_hof(ty.def.dir(), world);
+                let hof = self.pool_hof(ty.def.dir(), &group, world);
                 (ty, Vec::new(), hof)
             }
         };
@@ -220,9 +222,26 @@ impl ScheduleSim {
         }
     }
 
-    /// The vehicles of the plain `[aigroup_2]` pools loaded so far.
-    pub fn pooled_types(&self) -> Vec<Arc<VehicleType>> {
-        self.pools.values().flatten().cloned().collect()
+    /// The vehicles of the plain `[aigroup_2]` pools loaded so far, each with its group.
+    pub fn pooled_types(&self) -> Vec<(String, Arc<VehicleType>)> {
+        self.pools
+            .iter()
+            .flat_map(|(group, types)| types.iter().map(|ty| (group.clone(), ty.clone())))
+            .collect()
+    }
+
+    /// Load the pools of today's departures: loaded when the first trip came near, two of
+    /// them held a frame for 3.9 s (#5433).
+    pub fn load_pools(&mut self, world: &dyn TimetableWorld) {
+        let groups: HashSet<String> = (0..self.departures.len())
+            .filter(|&i| self.runs(i))
+            .map(|i| self.departures[i].ai_group.to_ascii_lowercase())
+            .filter(|g| self.trains.get(g).is_none_or(|t| t.is_empty()))
+            .filter(|g| self.depots.get(g).is_none_or(|v| v.is_empty()))
+            .collect();
+        for group in groups {
+            self.pool(world.root(), world, &group);
+        }
     }
 
     /// Vehicles of a plain `[aigroup_2]`, loaded on first use and kept.
@@ -233,24 +252,21 @@ impl ScheduleSim {
         group: &str,
     ) -> &[Arc<VehicleType>] {
         if !self.pools.contains_key(group) {
-            let mut out = Vec::new();
-            for g in world
+            let files: Vec<&str> = world
                 .ailists()
                 .groups
                 .iter()
                 .filter(|g| !g.is_depot && g.name.to_ascii_lowercase() == group)
-            {
-                for v in &g.vehicles {
-                    if v.file.to_ascii_lowercase().ends_with(".zug") {
-                        continue;
-                    }
-                    let path = omsi_cfg::resolve_path(root, &v.file);
-                    match VehicleType::load_ai(root, &path) {
-                        Ok(t) => out.push(Arc::new(t)),
-                        Err(e) => log::warn!("AI group '{}' vehicle {}: {e}", g.name, v.file),
-                    }
-                }
-            }
+                .flat_map(|g| g.vehicles.iter().map(|v| v.file.as_str()))
+                .filter(|file| !file.to_ascii_lowercase().ends_with(".zug"))
+                .collect();
+            let load = |file: &&str| {
+                VehicleType::load_ai(root, &omsi_cfg::resolve_path(root, file))
+                    .map(Arc::new)
+                    .map_err(|e| log::warn!("AI group '{group}' vehicle {file}: {e}"))
+                    .ok()
+            };
+            let out: Vec<_> = files.par_iter().filter_map(load).collect();
             if !out.is_empty() {
                 log::info!(
                     "AI group '{group}': {} vehicles loaded for its timetable trips",
@@ -262,14 +278,26 @@ impl ScheduleSim {
         self.pools.get(group).map(|v| v.as_slice()).unwrap_or(&[])
     }
 
-    /// The depot file a plain `[aigroup_2]` vehicle or `.zug` train runs with (see [`pool_depot`]),
-    /// looked up once per vehicle folder.
+    /// The depot file a vehicle or `.zug` train of the plain `[aigroup_2]` `group` runs with:
+    /// the one the group names, where the vehicle's folder (or the shared `HOFs`) has it, else
+    /// the folder's own (see [`pool_depot`]). Looked up once per vehicle folder and name: the
+    /// groups of a map may share a folder and name different depots.
     pub fn pool_hof(
         &mut self,
         dir: &Path,
+        group: &str,
         world: &dyn TimetableWorld,
     ) -> Option<Arc<omsi_vehicle::Hof>> {
-        if let Some(h) = self.pool_hofs.get(dir) {
+        let named = world
+            .ailists()
+            .groups
+            .iter()
+            .filter(|g| !g.is_depot && g.name.eq_ignore_ascii_case(group))
+            .find_map(|g| g.hof.as_deref())
+            .unwrap_or_default()
+            .trim();
+        let key = (dir.to_path_buf(), named.to_ascii_lowercase());
+        if let Some(h) = self.pool_hofs.get(&key) {
             return h.clone();
         }
         let names: Vec<&str> = world
@@ -278,13 +306,15 @@ impl ScheduleSim {
             .iter()
             .filter_map(|g| g.hof.as_deref())
             .collect();
-        let h = pool_depot(dir, &names).map(Arc::new);
-        self.pool_hofs.insert(dir.to_path_buf(), h.clone());
+        let h = omsi_vehicle::hof::depot_in(dir, named)
+            .or_else(|| pool_depot(dir, &names))
+            .map(Arc::new);
+        self.pool_hofs.insert(key, h.clone());
         h
     }
 }
 
-/// The depot file of a bus whose AI group names none (a plain `[aigroup_2]` pool): the one
+/// The depot file of a bus whose AI group names none it has (a plain `[aigroup_2]` pool): the one
 /// of the map's own depots where its vehicle folder has it (the group is the map author's
 /// shortcut for a fleet the `[aigroup_depot]` groups name with a depot), else the folder's
 /// first `.hof` - what Omsi.exe uses for such a bus, whose selected-hof index stays 0

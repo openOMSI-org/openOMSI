@@ -67,6 +67,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             tex = diffuse_border(textureSampleLevel(t_diffuse, s_diffuse, duv, enh.led.y), duv);
         } else if (!PANE && is_snow_pane()) {
             tex = glass_snow(in, film_water);
+            // (clear glass, most of a wiped windscreen: nothing to light)
+            if (tex.a <= 0.0) {
+                return vec4<f32>(0.0);
+            }
         } else {
             tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x + road_mip_bias(in.params2.w, terrain)), duv);
         }
@@ -98,7 +102,11 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         let nuv = select(buv, vec2<f32>(in.uv.x, 1.0 - in.uv.y), terrain);
         night_sample = sample_nightmap(nuv);
     }
-    tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv);
+    tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv, in.wipe_uv.x);
+    if (detailed_trees() && has_tufts()) {
+        crown_lift = in.wipe_uv.y;
+        tex = vec4<f32>(tex.rgb * in.wipe_uv.z, tex.a);
+    }
     let mode = select(material.params.x, 0.0, OPAQUE_SCENE);
     // Keep the filtered fractional coverage, but tighten its transition around the cutout
     // edge before MSAA turns it into sample coverage. The MSAA depth prepass skips these
@@ -165,9 +173,11 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         }
         if (dist < 30.0 && (is_mirror || in.params2.w < -500.0)) {
             let dn = safe_normal(in.normal);
-            let wet_v = clamp(camera.shadow.w * 1.3, 0.0, 1.0) * weather_outside_n(in.world, dn, false, in.params2.w)
-                * rear_section_open(in.world, dn, in.params2.w)
+            var wet_v = clamp(camera.shadow.w * 1.3, 0.0, 1.0) * weather_outside_n(in.world, dn, false, in.params2.w)
                 * (1.0 - clamp(enh.weather.y, 0.0, 1.0));
+            if (wet_v > 0.01) {
+                wet_v *= saloon_open(in.world, dn, in.params2.w);
+            }
             if (wet_v > 0.01) {
                 drops = vehicle_drops(in.world, in.local, dn, wet_v, camera.post.y, drop_dw, drop_dl);
             }
@@ -211,12 +221,14 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         return vec4<f32>(c * aer.a + aer.rgb * pre, alpha);
     }
     let base_normal = safe_normal(in.normal);
-    let outside = weather_outside_n(in.world, base_normal, terrain, in.params2.w);
+    var outside = weather_outside_n(in.world, base_normal, terrain, in.params2.w);
     // where the rain reaches: out in the weather (no roof mask: no texture unit left for one,
-    // see `camera_layout_entries`), nor in the rear section's saloon
+    // see `camera_layout_entries`), nor aboard the player's bus
     var rain_reach = outside;
-    if (!DRY && WET) {
-        rain_reach *= rear_section_open(in.world, base_normal, in.params2.w);
+    // (a vehicle's parts out in the rain alone: asked for every wet pixel of the street it cost
+    // a small graphics chip 2 % of its frames)
+    if (!DRY && WET && in.params2.w < -500.0 && outside > 0.0) {
+        rain_reach *= saloon_open(in.world, base_normal, in.params2.w);
     }
     // the normal as the content gives it: never turned towards the viewer (Direct3D does
     // not either, and OMSI's foliage points every leaf's normal up so the whole crown is lit
@@ -615,8 +627,12 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // (not on a slot marked `[matl_nodirt]`: material.params2.w's bit 32)
     if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
         dirt_wet = 0.0;
-        let dirt = road_dirt(in.world, n, glass);
-        if (dirt.a > 0.0 && (u32(material.params2.w + 0.5) & 128u) == 0u) {
+        var dirt = vec4<f32>(0.0);
+        // (none in the cabin, which a door leaf with its normals inside out passes for)
+        if (glass || outside > 0.0 || dot(n, v) < -0.15) {
+            dirt = road_dirt(in.world, n, glass);
+        }
+        if (dirt.a > 0.0 && (u32(material.params2.w + 0.5) & 128u) == 0u && (PANE || !is_snow_pane())) {
             albedo = mix(albedo, dirt.rgb, dirt.a);
             ambient_albedo = mix(ambient_albedo, dirt.rgb, dirt.a);
             rough = mix(rough, clamp(dirt_rough, 0.2, 1.0), dirt.a);
@@ -624,6 +640,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             metal = metal * (1.0 - dirt.a);
             if (glass) {
                 alpha = mix(alpha, 1.0, dirt.a * 0.85);
+            } else {
+                outside = 1.0;
             }
         }
         // Wet rain film and droplet beading over all exterior non-glass vehicle surfaces
@@ -753,7 +771,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             direct = e_sun * mix(leaf * max(nl, 0.0), crown_light, crown_share(n));
             if (tree) {
                 // (what the leaves on the sun's side let through, tinted by them)
-                direct = direct + enh.sun.rgb * ((1.0 - shadow) * cloud * beam * 0.08) * leaf
+                direct = direct + enh.sun.rgb * ((1.0 - shadow) * cloud * beam * select(0.08, 0.2, is_tree_card())) * leaf
                     * (sf.albedo / max(max(sf.albedo.r, max(sf.albedo.g, sf.albedo.b)), 1e-3));
             }
         } else if (nl > 0.0) {
@@ -858,9 +876,12 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     if (screen_ao && camera.clouds.w > 2.5 && !(glass || mode > 1.5)) {
         gi = gi_at(in.clip.xy, in.world);
         if (gi.a >= 0.0) {
+            // Modulate bounced irradiance by its L1 SH dominant direction so normal maps and
+            // smooth vertex normals catch directional bounce light while keeping flat surfaces exact.
+            let dir_k = select(1.0, clamp((0.5 + 0.5 * dot(gi_dir_val.xyz, n)) / max(gi_dir_val.w, 0.25), 0.25, 2.0), gi_dir_val.w > 0.0);
             let sky_occ = min(ao, gi.a * pbr_ao);
             e_amb = mix(sky_e * sky_occ, cab_e * CAB_AMBIENT * ao, GI_CAB_SHARE * in_cab)
-                + gi.rgb * pbr_ao + flash_irradiance(n) * ao * (1.0 - 0.7 * in_cab);
+                + gi.rgb * dir_k * pbr_ao + flash_irradiance(n) * ao * (1.0 - 0.7 * in_cab);
         }
     }
 //VK     if (screen_ao && in_cab < 1.0) {

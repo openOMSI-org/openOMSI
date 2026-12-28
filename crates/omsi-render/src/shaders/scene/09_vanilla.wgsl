@@ -149,7 +149,11 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         night_sample = sample_nightmap(nuv);
     }
     if (!PANE) {
-        tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv);
+        tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv, in.wipe_uv.x);
+        if (detailed_trees() && has_tufts()) {
+            crown_lift = in.wipe_uv.y;
+            tex = vec4<f32>(tex.rgb * in.wipe_uv.z, tex.a);
+        }
     }
     let mode = select(material.params.x, 0.0, OPAQUE_SCENE);
     // Zero final alpha contributes nothing: skip lighting (as Enhanced). Water
@@ -227,7 +231,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     var dirt = vec4<f32>(0.0);
     let dirt_pane = mode > 1.5 && material.emissive.w > 0.5 && material.flags.x < 0.5;
     dirt_wet = 0.0;
-    if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && material.extra.x < 0.5 && (u32(material.params2.w + 0.5) & 160u) == 0u) {
+    if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && material.extra.x < 0.5 && (u32(material.params2.w + 0.5) & 160u) == 0u && (PANE || !is_snow_pane())) {
         dirt = road_dirt_of(in.world, n, dirt_pane, DIRT_CLASSIC);
         albedo = mix(albedo, dirt.rgb, dirt.a);
     }
@@ -423,8 +427,10 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
             let env_light = clamp(camera.sun_color.r * camera.sun_dir.w + camera.sky_color.r + camera.ambient.r, 0.05, 1.0) * env_night;
             var wet = 0.0;
             if (!DRY) {
-                wet = camera.shadow.w * weather_outside_n(in.world, n, false, in.params2.w)
-                    * rear_section_open(in.world, n, in.params2.w);
+                wet = camera.shadow.w * weather_outside_n(in.world, n, false, in.params2.w);
+                if (wet > 0.0 && in.params2.w < -500.0) {
+                    wet *= saloon_open(in.world, n, in.params2.w);
+                }
             }
             lit = lit * (1.0 - 0.30 * wet);
             // the water film mirrors the (overcast) sky a little, mostly at grazing

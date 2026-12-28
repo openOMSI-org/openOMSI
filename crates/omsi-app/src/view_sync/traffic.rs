@@ -111,6 +111,17 @@ fn put_out(events: &[TrafficEvent]) -> HashSet<u64> {
         .collect()
 }
 
+/// The cars whose renders, or a coupled car's, are still to be made from `events`.
+fn unmade(events: &[TrafficEvent]) -> HashSet<u64> {
+    events
+        .iter()
+        .filter_map(|e| match e {
+            TrafficEvent::Spawned { id, .. } | TrafficEvent::TrailerAdded { id, .. } => Some(*id),
+            _ => None,
+        })
+        .collect()
+}
+
 /// How far off (m) a bus driver sees the player's wave.
 const WAVE_SEEN: f64 = 60.0;
 
@@ -522,13 +533,29 @@ impl Traffic {
         self.sim.show_between();
         // where the cars and their meshes are drawn, as data (`FrameSnapshot`)
         self.sim.snapshot_into(&mut self.snapshot);
+        // (a sign's text is handed over once: taken before there is something to show it on,
+        // it was lost and the bus drove with a blank sign, #5465)
+        let unmade = unmade(&self.events);
         for c in &mut self.snapshot.cars {
             c.shown &= !view.fresh.contains(&c.id);
+            c.waits = unmade.contains(&c.id);
         }
         self.sync_drivers(view, world, renderer, scene);
         self.sync_lamps(world, scenery, renderer, scene);
         self.sync_cars(view, world, renderer, scene);
         self.sim.show_actual();
+    }
+
+    /// Where vehicle `id` is drawn this frame (its place and heading), between its last two
+    /// ticks; where the simulation has it while it is out of sight.
+    pub(crate) fn drawn_pose(&self, id: u64) -> Option<(glam::DVec3, f64)> {
+        let frame = self.snapshot.cars.iter().find(|c| c.id == id);
+        let body = frame.and_then(|c| self.snapshot.parts(c).first());
+        let sim = self.sim.car_pose(id)?;
+        Some(body.map_or(sim, |b| {
+            let way = b.rotation.y_axis;
+            (b.position, f64::from(way.x.atan2(way.y)).to_degrees())
+        }))
     }
 
     pub(crate) fn follow_drawn(&self, view: &TrafficView, renderer: &Renderer, scene: &mut Scene) {
@@ -911,7 +938,7 @@ impl Traffic {
         self.sim
             .snapshot_looks(&mut self.snapshot, &mut self.looks, &limits);
         let snap = &self.snapshot;
-        for frame in &snap.cars {
+        for frame in snap.cars.iter().filter(|c| !c.waits) {
             let Some(r) = view.cars.get_mut(&frame.id) else {
                 continue;
             };

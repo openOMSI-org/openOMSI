@@ -685,7 +685,9 @@ impl State {
         let t = self.choice.lan_addr.clone();
         self.spawn(move || Msg::Join(core::check_join(&t)));
         // the host's status (its buses): at the code's addresses, else through its tunnel
-        if omsi_net::looks_like_code(&self.choice.lan_addr) {
+        if omsi_net::looks_like_code(&self.choice.lan_addr)
+            || omsi_net::short_code::is_short_code(&self.choice.lan_addr)
+        {
             let code = self.choice.lan_addr.clone();
             self.spawn(move || Msg::Server {
                 info: host_status(&code),

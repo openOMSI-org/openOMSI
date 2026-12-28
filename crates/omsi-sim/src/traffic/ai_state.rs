@@ -18,6 +18,8 @@ const PLAN_LANES: usize = 10;
 const JOINT_BLEND: f32 = 6.0;
 /// Seconds of signalling before a lane change begins to move sideways.
 pub const SIGNAL_BEFORE_CHANGE: f32 = 1.2;
+/// How much harder than usual a driver pulls away while joining a road (`brisk_until`).
+const JOIN_ACCEL: f32 = 1.4;
 
 /// One AI vehicle moving on the network: where it is along its lanes and which way it is
 /// going. The body that follows this way is `ai_motion::AiBody`.
@@ -97,9 +99,14 @@ pub struct AiState {
     /// long they take to move off when the way clears (s). `accel` is how hard they pull
     /// away and `decel` how hard they like to brake.
     pub desire: f32,
+    /// At least this much of the limit is driven whatever `desire` says (0: no such pace):
+    /// in a motorway's overtaking lane (`ai_traffic::motorway`).
+    pub pace: f32,
     pub headway: f32,
     /// How the road holds them back: 1 dry, less on a wet or snowy road (slower, further back).
     pub caution: f32,
+    /// How far they can see (m): in fog no faster than they can stop within it.
+    pub sight: f32,
     pub min_gap: f32,
     pub accept_gap: f32,
     pub reaction: f32,
@@ -117,6 +124,9 @@ pub struct AiState {
     /// At most this much acceleration for now (m/s²): edging out round something standing
     /// close ahead.
     pub accel_cap: Option<f32>,
+    /// Up to this odometer reading the driver pulls away briskly: joining a road, it gets up
+    /// to that road's speed at once (`ai_traffic::junctions::joining`).
+    pub brisk_until: f32,
     /// The hardest braking of ordinary driving (m/s²): a light that turned yellow late, a
     /// car pulling in close ahead. Needing more than this is an emergency (`command`).
     pub ordinary_brake: f32,
@@ -378,8 +388,10 @@ impl AiState {
             signal_time: 0.0,
             lat_accel: 2.8,
             desire: 1.0,
+            pace: 0.0,
             headway: 1.4,
             caution: 1.0,
+            sight: f32::INFINITY,
             min_gap: 2.0,
             accept_gap: 4.0,
             reaction: 0.7,
@@ -390,6 +402,7 @@ impl AiState {
             start_timer: 0.0,
             acc: 0.0,
             accel_cap: None,
+            brisk_until: 0.0,
             ordinary_brake: ORDINARY_BRAKE,
             emergency_brake: MAX_BRAKE,
             jerk: JERK,
@@ -985,11 +998,15 @@ impl AiState {
         let Some(lane) = net.lanes.get(self.lane) else {
             return 0.0;
         };
-        // (an emergency vehicle on its drive pulls away hard)
-        let (a, b) = (
-            self.accel.max(0.1) * if self.priority_drive { 1.6 } else { 1.0 },
-            self.decel.max(0.5),
-        );
+        // (an emergency vehicle on its drive pulls away hard, one joining a road briskly)
+        let eager = if self.priority_drive {
+            1.6
+        } else if self.odometer < self.brisk_until {
+            JOIN_ACCEL
+        } else {
+            1.0
+        };
+        let (a, b) = (self.accel.max(0.1) * eager, self.decel.max(0.5));
         let v = self.speed;
         // a rail vehicle's pull falls with speed at constant power (and its adhesion with it)
         let a = power_limited(a, self.rail_power, v);
@@ -1000,9 +1017,13 @@ impl AiState {
                 (l.speed_limit_kmh * EMERGENCY_LIMIT_FACTOR)
                     .min(l.speed_limit_kmh + EMERGENCY_LIMIT_PLUS)
             } else {
-                l.speed_limit_kmh * self.desire
+                l.speed_limit_kmh * self.desire.max(self.pace)
             };
-            wanted.min(self.max_speed_kmh).max(3.0) / 3.6 * self.caution
+            let v = wanted.min(self.max_speed_kmh).max(3.0) / 3.6;
+            if l.kind == LaneKind::Air {
+                return v; // (an aircraft flies by its instruments, and on no road)
+            }
+            self.weather_speed(v)
         };
         let mut v0 = limit(lane);
         if let Some(cap) = self.speed_cap {

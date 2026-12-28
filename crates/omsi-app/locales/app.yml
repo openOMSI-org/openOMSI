@@ -279,6 +279,10 @@ _version: 2
   en: "Cars around"
 "Passengers":
   en: "Passengers"
+"Passengers ask for their stop early":
+  en: "Passengers ask for their stop early"
+"Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it":
+  en: "Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it"
 "Timetable buses":
   en: "Timetable buses"
 "Put the bus into service on start (Shift+U)":
@@ -453,6 +457,26 @@ _version: 2
   en: "Clouds"
 "Fullscreen":
   en: "Fullscreen"
+"Two or three screens":
+  en: "Two or three screens"
+"A projection of its own for each screen; OpenXR takes priority":
+  en: "A projection of its own for each screen; OpenXR takes priority"
+"Screens in the row":
+  en: "Screens in the row"
+"Which screens stand beside the main one":
+  en: "Which screens stand beside the main one"
+"Three screens":
+  en: "Three screens"
+"Main screen and left screen":
+  en: "Main screen and left screen"
+"Main screen and right screen":
+  en: "Main screen and right screen"
+"Two equal screens side by side. OpenXR takes priority.":
+  en: "Two equal screens side by side. OpenXR takes priority."
+"Span the monitors at startup":
+  en: "Span the monitors at startup"
+"Borderless across the equal monitors in one horizontal row; restart required":
+  en: "Borderless across the equal monitors in one horizontal row; restart required"
 "V-sync":
   en: "V-sync"
 "World & memory":
@@ -639,6 +663,10 @@ _version: 2
   en: "Riders in the aisle make way"
 "People standing in the bus step aside for those getting off, where there is room, and go back to their place":
   en: "People standing in the bus step aside for those getting off, where there is room, and go back to their place"
+"Some passengers ride back from the last stop":
+  en: "Some passengers ride back from the last stop"
+"A few of those who get in at the last stops of a trip stay in the bus at the end and ride back on your next trip, if it leaves within 15 minutes. Off, everybody gets off at the last stop":
+  en: "A few of those who get in at the last stops of a trip stay in the bus at the end and ride back on your next trip, if it leaves within 15 minutes. Off, everybody gets off at the last stop"
 "They complain about rough driving and may get off at the next stop":
   en: "They complain about rough driving and may get off at the next stop"
 "Arrival announcements at the stop":
@@ -1243,6 +1271,10 @@ _version: 2
   en: "Expected"
 "Number plate":
   en: "Number plate"
+"Bus badge instead of the arrow":
+  en: "Bus badge instead of the arrow"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names":
+  en: "On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names"
 "LED glow":
   en: "LED glow"
 "LED mip strength":
@@ -2453,6 +2485,8 @@ _version: 2
   en: "Ended tours"
 "Filter lines...":
   en: "Filter lines..."
+"Map lines":
+  en: "Map lines"
 "a trip":
   en: "a trip"
 "Server":
@@ -2527,8 +2561,6 @@ _version: 2
   en: "As in OMSI; off: the right button only looks round"
 "Automated manual gearbox":
   en: "Automated manual gearbox"
-"Borderless across three equal monitors in one horizontal row; restart required":
-  en: "Borderless across three equal monitors in one horizontal row; restart required"
 "All doors, any bus":
   en: "All doors, any bus"
 "Both frames at each join":
@@ -2657,8 +2689,6 @@ _version: 2
   en: "Shows the launcher or your map, bus, line and multiplayer status in Discord."
 "Snow":
   en: "Snow"
-"Span three monitors at startup":
-  en: "Span three monitors at startup"
 "Swap":
   en: "Swap"
 "Swap for another vehicle":
@@ -2677,18 +2707,12 @@ _version: 2
   en: "The launcher rests while a game runs (gives the graphics card to the game)"
 "Three equal screens in a horizontal row. OpenXR takes priority.":
   en: "Three equal screens in a horizontal row. OpenXR takes priority."
-"Three physical screen projections; OpenXR takes priority":
-  en: "Three physical screen projections; OpenXR takes priority"
-"Three screen projections":
-  en: "Three screen projections"
 "Tools":
   en: "Tools"
 "Top left":
   en: "Top left"
 "Top right":
   en: "Top right"
-"Triple screen":
-  en: "Triple screen"
 "triple screen: the window spans three monitors, fullscreen is left alone":
   en: "triple screen: the window spans three monitors, fullscreen is left alone"
 "Vertical eye offset":
@@ -2805,8 +2829,8 @@ _version: 2
   en: "Windy trees"
 "Detailed trees":
   en: "Detailed trees"
-"Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time":
-  en: "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time"
+"Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn":
+  en: "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn"
 "Automated manual gearbox (shifts a manual gearbox for you by the engine speed)":
   en: "Automated manual gearbox (shifts a manual gearbox for you by the engine speed)"
 "Stick steers like a wheel (a wheel seen as a gamepad)":
@@ -2847,6 +2871,10 @@ _version: 2
   en: "Vehicle loaded"
 "Cloud quality":
   en: "Cloud quality"
+"Enhanced sky":
+  en: "Enhanced sky"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)":
+  en: "Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier":
   en: "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier"
 "DXT/BC textures stay compressed on the GPU":
@@ -2983,8 +3011,8 @@ _version: 2
   en: "Latching switch | choose its action or behaviour"
 "Choose its action or switch behaviour":
   en: "Choose its action or switch behaviour"
-"The trees' leaves bend and sway in the wind and its gusts; with no wind they stand still":
-  en: "The trees' leaves bend and sway in the wind and its gusts; with no wind they stand still"
+"The trees' leaves bend and sway in the wind and its gusts, and stir a little when it is calm":
+  en: "The trees' leaves bend and sway in the wind and its gusts, and stir a little when it is calm"
 "Built-up snow on roads and roofs":
   en: "Built-up snow on roads and roofs"
 "Road dirt on the vehicles":
@@ -3489,6 +3517,12 @@ _version: 2
   en: "Move here"
 "View editor":
   en: "View editor"
+"Driver view":
+  en: "Driver view"
+"Added view":
+  en: "Added view"
+"Add a view here":
+  en: "Add a view here"
 "The driver's view of this vehicle; the cab behind shows each change.":
   en: "The driver's view of this vehicle; the cab behind shows each change."
 "Eye left / right":
@@ -3807,6 +3841,18 @@ _version: 2
   en: "Stops"
 "Tickets":
   en: "Tickets"
+"Payment":
+  en: "Payment"
+"As the ticket pack says":
+  en: "As the ticket pack says"
+"Cash only":
+  en: "Cash only"
+"Cash and card":
+  en: "Cash and card"
+"Card only":
+  en: "Card only"
+"What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due":
+  en: "What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due"
 "Crashes":
   en: "Crashes"
 "takings":
@@ -5311,6 +5357,10 @@ _version: 2
   en: "Choose from the depot file"
 "Announcement (Q)":
   en: "Announcement (Q)"
+"…also on buses without a standard IBIS":
+  en: "…also on buses without a standard IBIS"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once":
+  en: "Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once"
 "Drive another vehicle":
   en: "Drive another vehicle"
 "Drive another vehicle...":
@@ -6119,8 +6169,6 @@ _version: 2
   en: "Confirm session"
 "Confirm the session first, then choose your bus on the Drive page. The game has not connected yet.":
   en: "Confirm the session first, then choose your bus on the Drive page. The game has not connected yet."
-"Paste the complete code from your friend.":
-  en: "Paste the complete code from your friend."
 "Checking the session...":
   en: "Checking the session..."
 "Could not read the session details":
@@ -7155,6 +7203,12 @@ _version: 2
   en: "Delete the page"
 "Destination sign":
   en: "Destination sign"
+"Read from the timetable":
+  en: "Read from the timetable"
+"You have no duty: there is no trip to read":
+  en: "You have no duty: there is no trip to read"
+"No depot file of this bus has line {line} to {terminus}":
+  en: "No depot file of this bus has line {line} to {terminus}"
 "Destinations":
   en: "Destinations"
 "the launcher's `{cmd}` stopped on an error (see the log)":
@@ -8549,6 +8603,18 @@ _version: 2
   en: "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"
 "AI Lists":
   en: "AI Lists"
+"Save as profile":
+  en: "Save as profile"
+"Not kept as a profile":
+  en: "Not kept as a profile"
+"The map's own lists":
+  en: "The map's own lists"
+"Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice.":
+  en: "Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice."
+"Replace the unsaved changes?":
+  en: "Replace the unsaved changes?"
+"The profile takes the place of the changes you have not saved.":
+  en: "The profile takes the place of the changes you have not saved."
 "Choose which AI cars and buses a map's traffic is made of, and which buses run on which line. You choose from the vehicles you have installed; nothing new is added, and the map's own lists stay as they are.":
   en: "Choose which AI cars and buses a map's traffic is made of, and which buses run on which line. You choose from the vehicles you have installed; nothing new is added, and the map's own lists stay as they are."
 "Saved. The next game you start uses these lists.":
@@ -8707,6 +8773,8 @@ _version: 2
   en: "The add-on list could not be loaded. Check the internet connection and try again."
 "No longer in the catalog":
   en: "No longer in the catalog"
+"Official openOMSI plugin":
+  en: "Official openOMSI plugin"
 "This plugin was taken out of the catalog. It stays in your game until you remove it.":
   en: "This plugin was taken out of the catalog. It stays in your game until you remove it."
 "by {author}":
@@ -8841,8 +8909,6 @@ _version: 2
   en: "Connection protocol"
 "Select a server to prepare your bus, or save its address for later. No game starts yet.":
   en: "Select a server to prepare your bus, or save its address for later. No game starts yet."
-"Paste the complete session code from your friend.":
-  en: "Paste the complete session code from your friend."
 "Head tracking: centre again":
   en: "Head tracking: centre again"
 "Head position reset":
@@ -9494,14 +9560,32 @@ _version: 2
   en: "The Steam sign-in has expired: sign in again."
 "A Steam download is running already.":
   en: "A Steam download is running already."
-"Sign in with the Steam app":
-  en: "Sign in with the Steam app"
-"The Steam app opens on this phone: approve the sign-in there, then come back.":
-  en: "The Steam app opens on this phone: approve the sign-in there, then come back."
+"Sign in with your Steam account: the OMSI 2 and the DLC on it are downloaded from Steam into a folder of their own. Your password goes to Steam only and is not kept.":
+  en: "Sign in with your Steam account: the OMSI 2 and the DLC on it are downloaded from Steam into a folder of their own. Your password goes to Steam only and is not kept."
+"Steam account name (not your e-mail address)":
+  en: "Steam account name (not your e-mail address)"
+"Sign in to Steam":
+  en: "Sign in to Steam"
+"Open the Steam app and approve the sign-in, then come back here.":
+  en: "Open the Steam app and approve the sign-in, then come back here."
+"Type the code from the Steam app (Steam Guard) here.":
+  en: "Type the code from the Steam app (Steam Guard) here."
+"Steam sent you a code by e-mail. Type it here.":
+  en: "Steam sent you a code by e-mail. Type it here."
+"Open the link in the e-mail from Steam, then come back here.":
+  en: "Open the link in the e-mail from Steam, then come back here."
+"Steam Guard code":
+  en: "Steam Guard code"
+"This code is not right. Try again.":
+  en: "This code is not right. Try again."
+"Steam does not accept this name and password.":
+  en: "Steam does not accept this name and password."
+"Too many tries. Wait a while, then try again.":
+  en: "Too many tries. Wait a while, then try again."
+"Steam refused this sign-in or it has expired. Start again.":
+  en: "Steam refused this sign-in or it has expired. Start again."
 "Scan a QR code from another phone instead":
   en: "Scan a QR code from another phone instead"
-"Open in the Steam app":
-  en: "Open in the Steam app"
 "The openOMSI launcher ({launcher}) could not open its window ({why}).":
   en: "The openOMSI launcher ({launcher}) could not open its window ({why})."
 "The launcher's log, to attach to a report: {log}":
@@ -9946,12 +10030,16 @@ _version: 2
   en: "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops"
 "AI bus drivers greet you":
   en: "AI bus drivers greet you"
+"AI bus drivers flash their headlights":
+  en: "AI bus drivers flash their headlights"
+"Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does":
+  en: "Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does":
   en: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does"
 "Quiet and busy days":
   en: "Quiet and busy days"
-"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2":
-  en: "Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2"
+"Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2":
+  en: "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2"
 "AI drives through cars parked in its lane":
   en: "AI drives through cars parked in its lane"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it":
@@ -10392,6 +10480,10 @@ _version: 2
   en: "Information bar content"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance":
   en: "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance"
+"Solid box behind the delay":
+  en: "Solid box behind the delay"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall":
+  en: "The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall"
 "{value} passengers":
   en: "{value} passengers"
 "{value} fuel":
@@ -10408,3 +10500,271 @@ _version: 2
   en: "Drag a panel to move it, pull its corner to resize it"
 "Backspace: everything back in its place. Esc: done":
   en: "Backspace: everything back in its place. Esc: done"
+"Its own buses":
+  en: "Its own buses"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.":
+  en: "The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day."
+"The change can run out":
+  en: "The change can run out"
+"The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still":
+  en: "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still"
+"Refill the till":
+  en: "Refill the till"
+"Refill":
+  en: "Refill"
+"Coins and small notes for the change, as at the start of a shift":
+  en: "Coins and small notes for the change, as at the start of a shift"
+"The till is full again":
+  en: "The till is full again"
+"Stop the bus to refill the till":
+  en: "Stop the bus to refill the till"
+"No {} left in the till: give other pieces, or refill it in the game menu":
+  en: "No {} left in the till: give other pieces, or refill it in the game menu"
+"A driver joins":
+  en: "A driver joins"
+"Accident":
+  en: "Accident"
+"Accidents":
+  en: "Accidents"
+"Add openomsi.org":
+  en: "Add openomsi.org"
+"Address of the overlay":
+  en: "Address of the overlay"
+"Alerts":
+  en: "Alerts"
+"Bus and map":
+  en: "Bus and map"
+"Chat":
+  en: "Chat"
+"Click Add source, choose Link and paste the address.":
+  en: "Click Add source, choose Link and paste the address."
+"Comments and gifts":
+  en: "Comments and gifts"
+"Copied":
+  en: "Copied"
+"Crash!":
+  en: "Crash!"
+"Distance driven":
+  en: "Distance driven"
+"Distance to the stop":
+  en: "Distance to the stop"
+"Drag a block or an alert to move it: it snaps to the edges, the centre, the other blocks and the game's panels. Hold Alt to place it freely.":
+  en: "Drag a block or an alert to move it: it snaps to the edges, the centre, the other blocks and the game's panels. Hold Alt to place it freely."
+"Drag me into OBS":
+  en: "Drag me into OBS"
+"Drag the orange button into the OBS window. That is all.":
+  en: "Drag the orange button into the OBS window. That is all."
+"Driving score":
+  en: "Driving score"
+"End of the trip":
+  en: "End of the trip"
+"Follow me!":
+  en: "Follow me!"
+"Follow it":
+  en: "Follow it"
+"Stop following":
+  en: "Stop following"
+"The camera goes with this vehicle until you change the view":
+  en: "The camera goes with this vehicle until you change the view"
+"Frame colour":
+  en: "Frame colour"
+"Framed landscape":
+  en: "Framed landscape"
+"In the game: Options → Interface → Stream overlay → Set up my overlay.":
+  en: "In the game: Options → Interface → Stream overlay → Set up my overlay."
+"In the list, keep this source above the game.":
+  en: "In the list, keep this source above the game."
+"It does not work? Under Sources, click +, then Browser.":
+  en: "It does not work? Under Sources, click +, then Browser."
+"Its page opens in your browser: choose what it shows, move the blocks, and follow the steps to add it to OBS, Streamlabs or TikTok LIVE Studio.":
+  en: "Its page opens in your browser: choose what it shows, move the blocks, and follow the steps to add it to OBS, Streamlabs or TikTok LIVE Studio."
+"Landscape format":
+  en: "Landscape format"
+"Leave out what the game's bar already shows":
+  en: "Leave out what the game's bar already shows"
+"Main colour":
+  en: "Main colour"
+"Make the picture of the game smaller and put it right below the figures.":
+  en: "Make the picture of the game smaller and put it right below the figures."
+"Make the picture of the game smaller, so that it fills the hole of the frame.":
+  en: "Make the picture of the game smaller, so that it fills the hole of the frame."
+"Move up":
+  en: "Move up"
+"Name and viewers":
+  en: "Name and viewers"
+"New player":
+  en: "New player"
+"Next stops":
+  en: "Next stops"
+"Not saved: is the game still running?":
+  en: "Not saved: is the game still running?"
+"Nothing shows? Add the overlay in OBS and use its virtual camera in TikTok LIVE Studio.":
+  en: "Nothing shows? Add the overlay in OBS and use its virtual camera in TikTok LIVE Studio."
+"Only the overlay":
+  en: "Only the overlay"
+"Only this computer can open it.":
+  en: "Only this computer can open it."
+"Overlay connected: it works.":
+  en: "Overlay connected: it works."
+"Panel opacity":
+  en: "Panel opacity"
+"Panels":
+  en: "Panels"
+"Paste the address, set the width to {w} and the height to {h}, then click OK.":
+  en: "Paste the address, set the width to {w} and the height to {h}, then click OK."
+"Players online":
+  en: "Players online"
+"Port {port} is taken by another program":
+  en: "Port {port} is taken by another program"
+"Progress along the line":
+  en: "Progress along the line"
+"Put it on your stream":
+  en: "Put it on your stream"
+"Put the blocks back":
+  en: "Put the blocks back"
+"Reset everything":
+  en: "Reset everything"
+"Right on time":
+  en: "Right on time"
+"Round corners":
+  en: "Round corners"
+"Seconds on the screen":
+  en: "Seconds on the screen"
+"Service figures":
+  en: "Service figures"
+"Set the size to {w} × {h}.":
+  en: "Set the size to {w} × {h}."
+"Set up my overlay":
+  en: "Set up my overlay"
+"Size":
+  en: "Size"
+"Start the game before your streaming program. If the overlay stays empty, refresh the source.":
+  en: "Start the game before your streaming program. If the overlay stays empty, refresh the source."
+"Stop on time":
+  en: "Stop on time"
+"Stops on time":
+  en: "Stops on time"
+"Stream overlay":
+  en: "Stream overlay"
+"Style":
+  en: "Style"
+"Text":
+  en: "Text"
+"The game fills in:":
+  en: "The game fills in:"
+"The game's bar":
+  en: "The game's bar"
+"The game's information bar is shown":
+  en: "The game's information bar is shown"
+"The openOMSI logo always shows in the vertical format. It can be moved like the other blocks.":
+  en: "The openOMSI logo always shows in the vertical format. It can be moved like the other blocks."
+"Tickets sold":
+  en: "Tickets sold"
+"Too much for the room there is: untick something or make it smaller.":
+  en: "Too much for the room there is: untick something or make it smaller."
+"Trip finished: {score}":
+  en: "Trip finished: {score}"
+"Under Sources, click + and choose Browser Source.":
+  en: "Under Sources, click + and choose Browser Source."
+"Vertical (TikTok)":
+  en: "Vertical (TikTok)"
+"Waiting for your streaming program…":
+  en: "Waiting for your streaming program…"
+"Your line, next stop, passengers and score on your stream, for OBS, Streamlabs or TikTok":
+  en: "Your line, next stop, passengers and score on your stream, for OBS, Streamlabs or TikTok"
+"Your message":
+  en: "Your message"
+"Your text":
+  en: "Your text"
+"accidents":
+  en: "accidents"
+"already in the bar":
+  en: "already in the bar"
+"drivers online":
+  en: "drivers online"
+"hard braking":
+  en: "hard braking"
+"openOMSI logo":
+  en: "openOMSI logo"
+"tickets":
+  en: "tickets"
+"{force} at {speed}":
+  en: "{force} at {speed}"
+"{passengers} passengers will remember it":
+  en: "{passengers} passengers will remember it"
+"{players} online":
+  en: "{players} online"
+"Streamer mode":
+  en: "Streamer mode"
+"Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host":
+  en: "Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host"
+"The short code is not ready yet: it comes once your game can be reached from the internet":
+  en: "The short code is not ready yet: it comes once your game can be reached from the internet"
+"No game has this code now. Check it, or wait until the host's game shows a new one.":
+  en: "No game has this code now. Check it, or wait until the host's game shows a new one."
+"Too many wrong codes. Try again in ten minutes.":
+  en: "Too many wrong codes. Try again in ten minutes."
+"The code could not be looked up. Check your internet connection and try again.":
+  en: "The code could not be looked up. Check your internet connection and try again."
+"Type the characters of the short code, or paste the complete code.":
+  en: "Type the characters of the short code, or paste the complete code."
+"Copy code for older versions":
+  en: "Copy code for older versions"
+"Join code":
+  en: "Join code"
+"Join me:":
+  en: "Join me:"
+"accident":
+  en: "accident"
+"driver online":
+  en: "driver online"
+"passenger":
+  en: "passenger"
+"ticket":
+  en: "ticket"
+"The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode.":
+  en: "The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode."
+"Charge":
+  en: "Charge"
+"Charges the battery of the current vehicle":
+  en: "Charges the battery of the current vehicle"
+"Charging... (drive off to stop)":
+  en: "Charging... (drive off to stop)"
+"Charging stopped":
+  en: "Charging stopped"
+"Charging: {now:.0} %":
+  en: "Charging: {now:.0} %"
+"charged: {now:.0} %":
+  en: "charged: {now:.0} %"
+"{value} battery":
+  en: "{value} battery"
+"energy used":
+  en: "energy used"
+"Battery low":
+  en: "Battery low"
+"Send crash reports":
+  en: "Send crash reports"
+"Help fix crashes?":
+  en: "Help fix crashes?"
+"When a game ends on an error, openOMSI can send the project a short technical report. Reports of the last 30 days are included.":
+  en: "When a game ends on an error, openOMSI can send the project a short technical report. Reports of the last 30 days are included."
+"A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.":
+  en: "A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus."
+"The map and the bus are sent under the name of their folder: a person's name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map.":
+  en: "The map and the bus are sent under the name of their folder: a person's name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map."
+"Never sent: your files, the log, the chat or an identifier. openOMSI never adds your name. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings.":
+  en: "Never sent: your files, the log, the chat or an identifier. openOMSI never adds your name. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings."
+"See exactly what is sent":
+  en: "See exactly what is sent"
+"Send reports":
+  en: "Send reports"
+"No thanks":
+  en: "No thanks"
+"Nothing is waiting. After a crash, a report of this computer would look like this:":
+  en: "Nothing is waiting. After a crash, a report of this computer would look like this:"
+"These reports are waiting to be sent:":
+  en: "These reports are waiting to be sent:"
+"If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.":
+  en: "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings."
+"Anonymous, encrypted, and only if you say yes.":
+  en: "Anonymous, encrypted, and only if you say yes."

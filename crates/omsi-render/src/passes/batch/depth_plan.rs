@@ -64,7 +64,7 @@ pub(super) fn prepass_items(
                 .get(&origin_key(inst.origin))
                 .is_some_and(|&o| inst.draw_order > o);
         let cull = culls_back_faces(scene, inst);
-        for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
+        for (ri, (_, _, slot)) in scene.seen_ranges(inst, z).iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
                 warn_invalid_material(inst.mesh, *slot, mat_id);

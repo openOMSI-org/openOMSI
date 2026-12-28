@@ -233,6 +233,7 @@ impl Renderer {
                     if lighting.enhanced
                         && !enhanced
                         && !with_overlays
+                        && !f.enhanced_sky
                         && self.sky.sky_state.is_some()
                         && !f.env.no_enhanced =>
                 {

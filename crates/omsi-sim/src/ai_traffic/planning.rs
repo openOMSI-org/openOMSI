@@ -914,8 +914,7 @@ impl TrafficSim {
         // just past the obstacle, no red light close after it. (A car that had passed at speed
         // came back in behind one braking for a red light and braked at 4.5 m/s².)
         let merge_at = st.front + real + obstacle_len;
-        let v_cap =
-            ((lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6).clamp(4.0, PASS_SPEED);
+        let v_cap = super::overtake::pass_speed(st, lane);
         let v_back = (st.speed * st.speed + 2.0 * st.accel * 0.85 * until_d)
             .sqrt()
             .min(v_cap);
@@ -1362,8 +1361,7 @@ impl TrafficSim {
             return;
         };
         let lane = &self.net.lanes[st.lane];
-        let v_cap =
-            ((lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6).clamp(4.0, PASS_SPEED);
+        let v_cap = super::overtake::pass_speed(st, lane);
         let creep = if p.creep {
             (p.block + CREEP_PAST - st.odometer).max(0.0)
         } else {

@@ -113,8 +113,10 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
     match cmd {
         "init" => {
             prepare_once();
+            crate::launcher::install();
             let mut g = STATE.lock().unwrap_or_else(|e| e.into_inner());
             if g.is_none() {
+                omsi_platform::crash_reports::send();
                 *g = Some(State::new());
                 LISTS_REV.fetch_add(1, Ordering::Relaxed);
             }
@@ -199,19 +201,35 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
             omsi_launcher_api::call(c, a.get("args").unwrap_or(&json!({})), &Apple)
                 .map_err(anyhow::Error::msg)
         }
+        "photo" => photo(),
         _ => with_state(|s| state_call(s, cmd, &a)),
     }
+}
+
+/// The next background photo, as a file: a reply is text.
+fn photo() -> anyhow::Result<Value> {
+    let bytes = omsi_launcher_api::call_bytes("backdrop_photo", &json!({}), &Apple)
+        .map_err(anyhow::Error::msg)?;
+    let end = bytes
+        .iter()
+        .position(|b| *b == b'\n')
+        .ok_or_else(|| anyhow::anyhow!("a photo without its description"))?;
+    let head: Value = serde_json::from_slice(&bytes[..end])?;
+    let path = core::cache_dir().join("launcher-backdrop");
+    std::fs::create_dir_all(core::cache_dir())?;
+    std::fs::write(&path, &bytes[end + 1..])?;
+    Ok(json!({ "path": path, "credit": head["credit"] }))
 }
 
 struct Apple;
 
 impl omsi_launcher_api::Platform for Apple {
-    fn renderer(
-        &self,
-        _req: Value,
-        _wait: std::time::Duration,
-    ) -> Result<(Value, Vec<u8>), String> {
-        Err("the Apple launcher draws its pictures through openomsi_preview_frame".into())
+    fn renderer(&self, req: Value, wait: std::time::Duration) -> Result<(Value, Vec<u8>), String> {
+        static SERVICE: std::sync::OnceLock<crate::launcher::InProcess> =
+            std::sync::OnceLock::new();
+        SERVICE
+            .get_or_init(crate::launcher::InProcess::start)
+            .ask(req, wait)
     }
     fn probe(&self) -> Option<Result<Value, String>> {
         Some(Ok(
@@ -260,7 +278,19 @@ fn tick(s: &mut State, dt: f32) {
         s.loading_content,
     );
     let lines_before = (s.lines_for.clone(), s.lines.len(), s.loading_lines);
+    let running: Vec<String> = s
+        .instances
+        .iter()
+        .filter(|i| i.running)
+        .map(|i| i.id.clone())
+        .collect();
     s.update(dt);
+    if running
+        .iter()
+        .any(|id| !s.instances.iter().any(|i| i.running && i.id == *id))
+    {
+        omsi_platform::crash_reports::send();
+    }
     if before
         != (
             s.maps.len(),
@@ -299,6 +329,27 @@ fn tick(s: &mut State, dt: f32) {
     }
 }
 
+/// The depot file of the duty, read from the disk again only when the choice or the content
+/// changed: the launcher asks four times a second.
+fn default_hof(s: &State) -> String {
+    static KEPT: Mutex<(Option<Value>, String)> = Mutex::new((None, String::new()));
+    let c = &s.choice;
+    let key = json!([
+        LISTS_REV.load(Ordering::Relaxed),
+        s.config.root,
+        c.map,
+        c.bus,
+        c.date,
+        c.free,
+        c.line
+    ]);
+    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    if kept.0.as_ref() != Some(&key) {
+        *kept = (Some(key), s.default_hof());
+    }
+    kept.1.clone()
+}
+
 fn snapshot(s: &mut State) -> Value {
     let preview = {
         let p = PREVIEW_STATE.lock().unwrap_or_else(|e| e.into_inner());
@@ -310,7 +361,7 @@ fn snapshot(s: &mut State) -> Value {
     let saved: Vec<Value> = s
         .saved_situations()
         .iter()
-        .map(|x| json!({ "file": x.file.to_string_lossy(), "name": x.name, "saved": x.saved }))
+        .map(|x| json!({ "file": x.file.to_string_lossy(), "name": x.name, "saved": x.saved, "slot": x.slot, "editable": x.editable }))
         .collect();
     let servers: Vec<Value> = s
         .servers
@@ -344,7 +395,7 @@ fn snapshot(s: &mut State) -> Value {
         "loading_lines": s.loading_lines,
         "counts": { "maps": s.maps.len(), "vehicles": s.vehicles.len(), "weathers": s.weathers.len(), "lines": s.lines.len() },
         "choice": s.choice,
-        "default_hof": s.default_hof(),
+        "default_hof": default_hof(s),
         "season": s.season(),
         "first_trip": s.first_trip(),
         "picked_trip": s.picked_trip(),
@@ -587,6 +638,7 @@ fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
         "save_settings" => {
             core::save_settings(&s.settings)?;
             s.settings_dirty = 0.0;
+            omsi_platform::crash_reports::send();
         }
         "graphics_profile_save" => {
             let name = core::save_graphics_profile(&st("name"), &s.settings)?;

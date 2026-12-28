@@ -5,9 +5,7 @@ use glam::Vec2;
 
 const LIMIT: usize = 128;
 const RAIN_LIMIT: usize = LIMIT - 4; // leave room for runoff from the wiper banks
-const MAP: usize = 512;
 const TRAIL: usize = 4;
-const BAND: usize = 32;
 // Enlarge the visible footprint without changing the water volume, pinning or runoff.
 // Millimetre-sized caps otherwise fade into subpixel specks from the driver's seat (#3019).
 // The enlargement follows the rain: a drizzle's drops are small beads, a downpour's are the
@@ -81,19 +79,60 @@ pub struct Drops {
     next: [i32; LIMIT],
     seed: u32,
     arrivals: f32,
-    pub canvas: Canvas,
-}
-
-pub struct Canvas {
     /// The drops' enlargement and widest radius (see `look`).
     look: [f32; 2],
-    size: Vec2,
-    dirty: Vec<usize>,
-    bands: [[u16; 2]; MAP / BAND],
-    pub image: omsi_texture::Image,
+}
+
+/// One stamp of the drops canvas, in pane metres: a capsule from `a` to `b` of
+/// `radius` metres. A trail stamp's water filament is a quarter of its radius
+/// (its cleared track the full width), a head stamp's is the whole radius.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stamp {
+    pub a: Vec2,
+    pub b: Vec2,
+    pub radius: f32,
+    pub trail: bool,
 }
 
 impl Drops {
+    /// The pane's size in metres (the coordinate space the drops live in).
+    pub fn size(&self) -> Vec2 {
+        self.size
+    }
+
+    /// Every stamp of the current drops, in paint order (each drop's trail
+    /// segments, then its head): the input of the GPU splat that draws the
+    /// drops canvas.
+    pub fn stamps(&self) -> Vec<Stamp> {
+        let mut out = Vec::with_capacity(self.drops.len() * 2);
+        for drop in &self.drops {
+            let radius = drop.paint_radius(self.look);
+            // A short, narrowing filament is distinct from the rounded moving head.
+            if drop.velocity.length_squared() > 0.0001 {
+                let mut start = drop.pos;
+                for (k, &end) in drop.tail.iter().enumerate() {
+                    let fade = 1.0 - k as f32 / TRAIL as f32;
+                    if start.distance_squared(end) > 1e-10 {
+                        out.push(Stamp {
+                            a: start,
+                            b: end,
+                            radius: radius * fade,
+                            trail: true,
+                        });
+                    }
+                    start = end;
+                }
+            }
+            out.push(Stamp {
+                a: drop.pos,
+                b: drop.pos,
+                radius,
+                trail: false,
+            });
+        }
+        out
+    }
+
     pub fn new(size: Vec2, wet: f32, seed: u32) -> Self {
         let grid = [
             (size.x / 0.02).ceil() as usize,
@@ -107,7 +146,7 @@ impl Drops {
             next: [-1; LIMIT],
             seed,
             arrivals: 0.0,
-            canvas: Canvas::new(size),
+            look: [DROP_SCALE, DROP_CAP],
         };
         // Match an already wet script state without making all the drops the same age.
         // Larger visible caps need fewer collectors to obstruct the view.
@@ -166,7 +205,7 @@ impl Drops {
     ) {
         let steps = (dt / (1.0 / 60.0)).ceil().max(1.0) as usize;
         let step = dt / steps as f32;
-        self.canvas.look = look(rain);
+        self.look = look(rain);
         for drop in &mut self.drops {
             drop.previous = drop.pos;
         }
@@ -269,278 +308,30 @@ impl Drops {
         }
         self.drops.retain(|d| d.water > 0.0);
     }
-
-    pub fn paint(&mut self) -> bool {
-        self.canvas.paint(&self.drops)
-    }
-}
-
-impl Canvas {
-    fn new(size: Vec2) -> Self {
-        let mut image = omsi_texture::Image {
-            width: MAP as u32,
-            height: MAP as u32,
-            rgba: vec![0; MAP * MAP * 4],
-            has_alpha: true,
-        };
-        for pixel in image.rgba.chunks_exact_mut(4) {
-            pixel[..2].fill(128);
-        }
-        Self {
-            look: [DROP_SCALE, DROP_CAP],
-            size,
-            dirty: Vec::with_capacity(MAP * MAP / 8),
-            bands: [[u16::MAX, 0]; MAP / BAND],
-            image,
-        }
-    }
-
-    pub fn take(&mut self) -> Canvas {
-        let empty = Self {
-            look: self.look,
-            size: self.size,
-            dirty: Vec::new(),
-            bands: [[u16::MAX, 0]; MAP / BAND],
-            image: omsi_texture::Image {
-                width: 0,
-                height: 0,
-                rgba: Vec::new(),
-                has_alpha: true,
-            },
-        };
-        std::mem::replace(self, empty)
-    }
-
-    pub fn reset(&mut self) {
-        *self = Self::new(self.size);
-    }
-
-    pub fn changed(&self) -> impl Iterator<Item = [u32; 4]> + '_ {
-        self.bands
-            .iter()
-            .enumerate()
-            .filter(|(_, b)| b[0] <= b[1])
-            .map(|(k, b)| {
-                [
-                    b[0] as u32,
-                    (k * BAND) as u32,
-                    (b[1] - b[0] + 1) as u32,
-                    BAND as u32,
-                ]
-            })
-    }
-
-    fn mark(&mut self, i: usize) {
-        let band = &mut self.bands[i / MAP / BAND];
-        let x = (i % MAP) as u16;
-        band[0] = band[0].min(x);
-        band[1] = band[1].max(x);
-    }
-
-    /// RG is the cap slope, B a cleared runner track, A water coverage. Reuses the
-    /// material's bump binding. Clear only touched pixels, not the entire map.
-    pub fn paint(&mut self, drops: &[Drop]) -> bool {
-        let changed = !self.dirty.is_empty() || !drops.is_empty();
-        self.bands = [[u16::MAX, 0]; MAP / BAND];
-        for k in 0..self.dirty.len() {
-            let i = self.dirty[k];
-            self.image.rgba[i * 4..i * 4 + 4].copy_from_slice(&[128, 128, 0, 0]);
-            self.mark(i);
-        }
-        self.dirty.clear();
-        for drop in drops {
-            let pos = drop.pos;
-            let radius = drop.paint_radius(self.look);
-            let tail = drop.tail;
-            // A short, narrowing filament is distinct from the rounded moving head.
-            if drop.velocity.length_squared() > 0.0001 {
-                let mut start = pos;
-                for (k, &end) in tail.iter().enumerate() {
-                    let fade = 1.0 - k as f32 / TRAIL as f32;
-                    if start.distance_squared(end) > 1e-10 {
-                        self.stamp(start, end, radius * fade, true);
-                    }
-                    start = end;
-                }
-            }
-            self.stamp(pos, pos, radius, false);
-        }
-        changed
-    }
-
-    fn stamp(&mut self, a: Vec2, b: Vec2, radius: f32, trail: bool) {
-        let scale = Vec2::splat(MAP as f32) / self.size;
-        let aa = (self.size / MAP as f32).max_element() * 0.6;
-        let lo = ((a.min(b) - Vec2::splat(radius + aa)) * scale)
-            .floor()
-            .max(Vec2::ZERO);
-        let hi = ((a.max(b) + Vec2::splat(radius + aa)) * scale)
-            .ceil()
-            .min(Vec2::splat((MAP - 1) as f32));
-        let edge = b - a;
-        let inverse_length = edge.length_squared().max(1e-10).recip();
-        let water_radius = if trail { radius * 0.25 } else { radius };
-        let reach = (radius + aa) * (radius + aa);
-        for y in lo.y as usize..=hi.y as usize {
-            // Clip a diagonal trail per row instead of visiting its mostly empty rectangle.
-            let (left, right) = if edge.y.abs() > 1e-8 {
-                let centre = (y as f32 + 0.5) / scale.y - a.y;
-                let t0 = ((centre - radius - aa) / edge.y).clamp(0.0, 1.0);
-                let t1 = ((centre + radius + aa) / edge.y).clamp(0.0, 1.0);
-                let x0 = a.x + edge.x * t0;
-                let x1 = a.x + edge.x * t1;
-                (
-                    ((x0.min(x1) - radius - aa) * scale.x).floor().max(lo.x),
-                    ((x0.max(x1) + radius + aa) * scale.x).ceil().min(hi.x),
-                )
-            } else {
-                (lo.x, hi.x)
-            };
-            for x in left as usize..=right as usize {
-                let pos = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / scale;
-                let t = ((pos - a).dot(edge) * inverse_length).clamp(0.0, 1.0);
-                let offset = pos - a.lerp(b, t);
-                let distance_squared = offset.length_squared();
-                if distance_squared >= reach {
-                    continue;
-                }
-                let distance = distance_squared.sqrt();
-                let coverage = ((radius + aa - distance) / (2.0 * aa)).clamp(0.0, 1.0)
-                    * (radius / aa).min(1.0);
-                // The collected channel is as wide as the head; only the water
-                // filament left in its centre is thin.
-                let track = if trail {
-                    (coverage * 255.0 + 0.5) as u8
-                } else {
-                    0
-                };
-                let water_coverage = ((water_radius + aa - distance) / (2.0 * aa)).clamp(0.0, 1.0)
-                    * (water_radius / aa).min(1.0);
-                let alpha = (water_coverage * 255.0 + 0.5) as u8;
-                if alpha == 0 && track == 0 {
-                    continue;
-                }
-                let i = y * MAP + x;
-                self.mark(i);
-                let pixel = &mut self.image.rgba[i * 4..i * 4 + 4];
-                if pixel[2] == 0 && pixel[3] == 0 {
-                    self.dirty.push(i);
-                }
-                if trail {
-                    pixel[2] = pixel[2].max(track);
-                }
-                if pixel[3] < alpha {
-                    let slope = (offset / water_radius.max(1e-5)).clamp_length_max(1.0) * 0.5;
-                    pixel[0] = (128.5 + slope.x * 127.0) as u8;
-                    pixel[1] = (128.5 + slope.y * 127.0) as u8;
-                    pixel[3] = alpha;
-                }
-            }
-        }
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn paint_every_pixel(drops: &mut Drops) {
-        for i in drops.canvas.dirty.drain(..) {
-            drops.canvas.image.rgba[i * 4..i * 4 + 4].copy_from_slice(&[128, 128, 0, 0]);
-        }
-        for i in 0..drops.drops.len() {
-            let drop = &drops.drops[i];
-            let (pos, radius, tail) = (drop.pos, drop.paint_radius(drops.canvas.look), drop.tail);
-            if drop.velocity.length_squared() > 0.0001 {
-                let mut start = pos;
-                for (k, &end) in tail.iter().enumerate() {
-                    if start.distance_squared(end) > 1e-10 {
-                        stamp_every_pixel(
-                            drops,
-                            start,
-                            end,
-                            radius * (1.0 - k as f32 / TRAIL as f32),
-                            true,
-                        );
-                    }
-                    start = end;
-                }
-            }
-            stamp_every_pixel(drops, pos, pos, radius, false);
-        }
-    }
-
-    fn stamp_every_pixel(drops: &mut Drops, a: Vec2, b: Vec2, radius: f32, trail: bool) {
-        let scale = Vec2::splat(MAP as f32) / drops.size;
-        let aa = (drops.size / MAP as f32).max_element() * 0.6;
-        let lo = ((a.min(b) - Vec2::splat(radius + aa)) * scale)
-            .floor()
-            .max(Vec2::ZERO);
-        let hi = ((a.max(b) + Vec2::splat(radius + aa)) * scale)
-            .ceil()
-            .min(Vec2::splat((MAP - 1) as f32));
-        let edge = b - a;
-        let inverse_length = edge.length_squared().max(1e-10).recip();
-        let water_radius = if trail { radius * 0.25 } else { radius };
-        for y in lo.y as usize..=hi.y as usize {
-            for x in lo.x as usize..=hi.x as usize {
-                let pos = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / scale;
-                let t = ((pos - a).dot(edge) * inverse_length).clamp(0.0, 1.0);
-                let offset = pos - a.lerp(b, t);
-                let distance = offset.length();
-                let coverage = ((radius + aa - distance) / (2.0 * aa)).clamp(0.0, 1.0)
-                    * (radius / aa).min(1.0);
-                let track = if trail {
-                    (coverage * 255.0 + 0.5) as u8
-                } else {
-                    0
-                };
-                let water_coverage = ((water_radius + aa - distance) / (2.0 * aa)).clamp(0.0, 1.0)
-                    * (water_radius / aa).min(1.0);
-                let alpha = (water_coverage * 255.0 + 0.5) as u8;
-                if alpha == 0 && track == 0 {
-                    continue;
-                }
-                let i = y * MAP + x;
-                let pixel = &mut drops.canvas.image.rgba[i * 4..i * 4 + 4];
-                if pixel[2] == 0 && pixel[3] == 0 {
-                    drops.canvas.dirty.push(i);
-                }
-                if trail {
-                    pixel[2] = pixel[2].max(track);
-                }
-                if pixel[3] < alpha {
-                    let slope = (offset / water_radius.max(1e-5)).clamp_length_max(1.0) * 0.5;
-                    pixel[0] = (128.5 + slope.x * 127.0) as u8;
-                    pixel[1] = (128.5 + slope.y * 127.0) as u8;
-                    pixel[3] = alpha;
-                }
-            }
-        }
-    }
-
     #[test]
-    fn visible_caps_cover_more_glass_without_changing_their_water() {
+    fn visible_caps_are_enlarged_without_changing_their_water() {
+        let mut drops = Drops::new(Vec2::ONE, 0.0, 1);
         let drop = Drop::new(Vec2::splat(0.5), 8.0);
-        let mut physical = Canvas::new(Vec2::ONE);
-        physical.stamp(drop.pos, drop.pos, drop.radius(), false);
-        let mut visible = Canvas::new(Vec2::ONE);
-        visible.paint(std::slice::from_ref(&drop));
-        let coverage = |canvas: &Canvas| {
-            canvas
-                .image
-                .rgba
-                .chunks_exact(4)
-                .map(|p| p[3] as u32)
-                .sum::<u32>()
-        };
-        assert!(coverage(&visible) > coverage(&physical) * 3);
+        drops.look = [DROP_SCALE, DROP_CAP];
+        // the stamp's radius is the physical radius enlarged (capped), its water untouched
+        let physical = drop.radius();
+        let shown = drop.paint_radius(drops.look);
+        assert!(shown > physical);
         assert_eq!(drop.water, 8.0);
-        assert!((drop.radius() - 0.002).abs() < 1e-6);
-        // Wiping the last drop also removes its enlarged footprint.
-        assert!(visible.paint(&[]));
-        assert!(visible.image.rgba.chunks_exact(4).all(|p| p[3] == 0));
-        assert!(!visible.paint(&[]));
+        assert!((physical - 0.002).abs() < 1e-6);
+        drops.drops.push(drop);
+        let stamps = drops.stamps();
+        assert_eq!(stamps.len(), 1);
+        assert!((stamps[0].radius - shown).abs() < 1e-9);
+        // an empty pane stamps nothing (its canvas clears)
+        drops.drops.clear();
+        assert!(drops.stamps().is_empty());
     }
 
     #[test]
@@ -555,71 +346,9 @@ mod tests {
     }
 
     #[test]
-    fn painted_drops_match_a_drop_painted_over_its_whole_square() {
-        for (size, seed) in [
-            (Vec2::new(2.4, 1.2), 7u32),
-            (Vec2::new(0.6, 0.9), 11),
-            (Vec2::new(1.1, 0.5), 3),
-        ] {
-            let mut fast = Drops::new(size, 0.7, seed);
-            let mut whole = Drops::new(size, 0.7, seed);
-            for step in 0..400 {
-                for drops in [&mut fast, &mut whole] {
-                    drops.advance(1.0 / 60.0, 1.0, -Vec2::Y, Vec2::new(0.4, 0.1), 0.2, |_| 1.0);
-                }
-                if step % 2 == 0 {
-                    fast.paint();
-                    paint_every_pixel(&mut whole);
-                    assert!(
-                        fast.canvas.image.rgba == whole.canvas.image.rgba,
-                        "seed {seed} step {step}"
-                    );
-                    assert_eq!(
-                        fast.canvas.dirty, whole.canvas.dirty,
-                        "seed {seed} step {step}"
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn every_repainted_pixel_lies_in_a_changed_band() {
-        for (size, seed) in [(Vec2::new(2.4, 1.2), 7u32), (Vec2::new(0.6, 0.9), 11)] {
-            let mut drops = Drops::new(size, 0.7, seed);
-            for step in 0..300 {
-                drops.advance(1.0 / 60.0, 1.0, -Vec2::Y, Vec2::new(0.4, 0.1), 0.2, |_| 1.0);
-                if step % 2 == 1 {
-                    continue;
-                }
-                let before = drops.canvas.image.rgba.clone();
-                drops.paint();
-                let bands: Vec<_> = drops.canvas.changed().collect();
-                for (i, (a, b)) in before
-                    .chunks_exact(4)
-                    .zip(drops.canvas.image.rgba.chunks_exact(4))
-                    .enumerate()
-                {
-                    if a != b {
-                        let (x, y) = ((i % MAP) as u32, (i / MAP) as u32);
-                        assert!(
-                            bands.iter().any(|r| x >= r[0]
-                                && x < r[0] + r[2]
-                                && y >= r[1]
-                                && y < r[1] + r[3]),
-                            "seed {seed} step {step} pixel {x},{y}"
-                        );
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn a_long_update_keeps_all_elapsed_motion_and_empty_glass_needs_no_upload() {
+    fn a_long_update_keeps_all_elapsed_motion() {
         let mut whole = Drops::new(Vec2::ONE, 0.0, 1);
         let mut split = Drops::new(Vec2::ONE, 0.0, 1);
-        assert!(!whole.paint());
         for pop in [&mut whole, &mut split] {
             pop.drops.push(Drop::new(Vec2::splat(0.5), 27.0));
         }
@@ -629,10 +358,8 @@ mod tests {
         }
         assert!(whole.drops[0].pos.distance(split.drops[0].pos) < 1e-5);
         assert!(whole.drops[0].pos.y < 0.48);
-        assert!(whole.paint());
         whole.drops.clear();
-        assert!(whole.paint());
-        assert!(!whole.paint());
+        assert!(whole.stamps().is_empty());
     }
 
     #[test]
@@ -665,45 +392,6 @@ mod tests {
     }
 
     #[test]
-    fn a_runner_clears_a_wider_channel_than_its_thin_water_filament() {
-        let mut drops = Drops::new(Vec2::ONE, 0.0, 1);
-        drops
-            .canvas
-            .stamp(Vec2::new(0.5, 0.3), Vec2::new(0.5, 0.7), 0.0022, true);
-        assert!(
-            drops
-                .canvas
-                .image
-                .rgba
-                .chunks_exact(4)
-                .any(|p| p[2] > 150 && p[3] < 100)
-        );
-    }
-
-    #[test]
-    fn clipping_trails_keeps_the_whole_capsule_in_both_directions() {
-        for (a, b) in [
-            (Vec2::new(0.2, 0.3), Vec2::new(0.8, 0.7)),
-            (Vec2::new(0.8, 0.7), Vec2::new(0.2, 0.3)),
-            (Vec2::new(0.2, 0.3), Vec2::new(0.8, 0.3)),
-            (Vec2::new(0.2, 0.3), Vec2::new(0.2, 0.7)),
-        ] {
-            let mut drops = Drops::new(Vec2::ONE, 0.0, 1);
-            drops.canvas.stamp(a, b, 0.0022, true);
-            for y in 0..MAP {
-                for x in 0..MAP {
-                    let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / MAP as f32;
-                    let edge = b - a;
-                    let t = ((p - a).dot(edge) / edge.length_squared()).clamp(0.0, 1.0);
-                    if p.distance(a + edge * t) < 0.0022 {
-                        assert!(drops.canvas.image.rgba[(y * MAP + x) * 4 + 2] > 0);
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
     fn small_drops_pin_large_drops_fall_and_air_can_reverse_them() {
         let mut drops = Drops::new(Vec2::ONE, 0.0, 1);
         drops.drops.push(Drop::new(Vec2::new(0.25, 0.5), 0.5));
@@ -733,7 +421,40 @@ mod tests {
         assert!(!drops.drops.iter().any(|d| d.pos == original));
         assert!(drops.drops.iter().any(|d| d.velocity.y < -0.02));
         assert!(drops.arrivals < 1.0);
-        drops.paint();
-        assert!(drops.canvas.image.rgba.chunks_exact(4).any(|p| p[3] > 0));
+        assert!(!drops.stamps().is_empty());
+    }
+
+    #[test]
+    fn stamps_match_the_drops() {
+        let mut drops = Drops::new(Vec2::ONE, 0.0, 1);
+        let mut runner = Drop::new(Vec2::new(0.5, 0.5), 8.0);
+        drops.look = [2.0, 0.0022];
+        runner.velocity = -Vec2::Y;
+        runner.tail = [
+            Vec2::new(0.5, 0.52),
+            Vec2::new(0.5, 0.55),
+            Vec2::new(0.5, 0.55),
+            Vec2::new(0.5, 0.6),
+        ];
+        drops.drops.push(runner);
+        drops.drops.push(Drop::new(Vec2::new(0.25, 0.25), 1.0));
+        let stamps = drops.stamps();
+        // the runner: three trail segments (the zero-length one is skipped) and its head,
+        // the still drop: its head only
+        assert_eq!(stamps.len(), 5);
+        let head = stamps[3];
+        assert!(!head.trail);
+        assert_eq!(head.a, Vec2::new(0.5, 0.5));
+        assert_eq!(head.b, head.a);
+        assert!((head.radius - 0.002 * 2.0).abs() < 1e-6);
+        assert!(stamps[..3].iter().all(|s| s.trail));
+        assert_eq!(stamps[0].a, Vec2::new(0.5, 0.5));
+        assert_eq!(stamps[0].b, Vec2::new(0.5, 0.52));
+        assert!((stamps[0].radius - head.radius).abs() < 1e-6);
+        assert!((stamps[1].radius - head.radius * 0.75).abs() < 1e-6);
+        assert!((stamps[2].radius - head.radius * 0.25).abs() < 1e-6);
+        assert!(!stamps[4].trail);
+        // an empty pane stamps nothing
+        assert!(Drops::new(Vec2::ONE, 0.0, 1).stamps().is_empty());
     }
 }

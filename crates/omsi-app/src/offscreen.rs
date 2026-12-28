@@ -235,7 +235,6 @@ fn pose_player(
         tv.update(renderer, scene, 0.0, &mut p.vehicle);
     }
     p.panto_fx.update(0.0, &mut p.vehicle);
-    p.finish_window_paints(renderer, scene);
     crate::scene::sync_vehicle_damage(
         renderer,
         scene,
@@ -276,7 +275,7 @@ fn world_lights(
         eye,
         vehicles,
         lights::ConeWeather {
-            enhanced: !renderer.options.no_enhanced,
+            enhanced: !renderer.options.no_enhanced && !renderer.options.enhanced_sky,
             ..lights::ConeWeather::of(weather, daylight.night)
         },
         lights::VehicleSmoke::from_setting(vehicle_smoke),

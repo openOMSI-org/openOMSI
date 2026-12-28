@@ -48,6 +48,40 @@ impl EntryDoors {
 }
 
 impl PeopleSim {
+    /// Whether passenger `i` of `bn` boards by the accessible door alone: a wheelchair user,
+    /// or a pram for the bay.
+    pub(super) fn by_access_door(&self, i: usize, bn: &BusNow) -> bool {
+        let bay = || {
+            let seat = self.pax(i).and_then(|p| p.seat);
+            (seat.and_then(|k| bn.cabin.seats.get(k))).is_some_and(|s| s.wheelchair)
+        };
+        self.wheelchair(i) || (self.people[i].carry == Carry::Pram && bay())
+    }
+
+    /// The door point passenger `i` boards `bn` by where that is not one of its entries by
+    /// number: the accessible door, or an exit let in through (`exits_let_in`).
+    pub(super) fn boarding_point(&self, i: usize, bn: &BusNow) -> Option<usize> {
+        match self.by_access_door(i, bn) {
+            true => self.access_door_point_of(i, bn),
+            false => self.pax(i)?.access_door_point,
+        }
+    }
+
+    /// The exits of the player's bus that let people in as well: with rear door boarding, or
+    /// the rear door alone chosen, those at a doorway without an `[entry]`. Most buses give
+    /// their rear doors as exits only, and the settings did nothing on them (#5480).
+    pub(super) fn exits_let_in(&self, bn: &BusNow) -> Vec<usize> {
+        let wanted = self.rear_door_boarding || self.entry_doors == EntryDoors::Last;
+        if !wanted || bn.id != BusId::Player {
+            return Vec::new();
+        }
+        let is_entry = |point| (bn.cabin.entries.iter()).any(|d| in_doorway(bn, point, d));
+        (bn.cabin.exits.iter().enumerate())
+            .filter(|(_, d)| d.point.is_some_and(|point| !is_entry(point)))
+            .map(|(k, _)| k)
+            .collect()
+    }
+
     /// sub_625b98: the entry to walk to, every frame on the way (the nearest open one or
     /// one with a button; one selling tickets for a buyer), and its index for the request.
     pub fn choose_entry(&mut self, i: usize, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) {
@@ -74,11 +108,7 @@ impl PeopleSim {
         let is_inspector = p.is_inspector;
         // a wheelchair user boards by the accessible door only (the bay
         // path's, or the ramp/lift door); a pram in the bay likewise
-        let in_bay = p
-            .seat
-            .and_then(|k| bn.cabin.seats.get(k))
-            .is_some_and(|s| s.wheelchair);
-        let access_door = self.wheelchair(i) || (self.people[i].carry == Carry::Pram && in_bay);
+        let access_door = self.by_access_door(i, bn);
         // a ramp at each side: the one at the side they board by, and its door
         let ramp_point = (self.wheelchair(i) && bn.cabin.access_signals.picks_door())
             .then(|| {
@@ -129,9 +159,26 @@ impl PeopleSim {
                         .is_some_and(|(_, who)| self.comes_after(who, i, bn))
             })
         };
-        let doors = self.entry_doors;
-        let entry_count = bn.cabin.entries.len();
-        let group_entries = bn.cabin.in_group(bn.cabin.entry_points(), group);
+        // (rear door boarding is for every door, whatever the other setting says)
+        let doors = match self.rear_door_boarding {
+            true => EntryDoors::AsBus,
+            false => self.entry_doors,
+        };
+        // the entries, then the exits that let people in: a door's number counts through both
+        let let_in = match access_door {
+            true => Vec::new(),
+            false => self.exits_let_in(bn),
+        };
+        let own_entries = bn.cabin.entries.len();
+        let entry_count = own_entries + let_in.len();
+        let door_at = |k: usize| match k.checked_sub(own_entries) {
+            None => bn.cabin.entries.get(k),
+            Some(j) => let_in.get(j).and_then(|e| bn.cabin.exits.get(*e)),
+        };
+        let kept = self.door_kept(bn).map(|(point, _)| point);
+        let mut points = bn.cabin.entry_points();
+        points.extend(let_in.iter().map(|e| bn.cabin.exits[*e].point));
+        let group_entries = bn.cabin.in_group(points, group);
         // (a shut wing gives way to the open one beside it, #5113)
         let other_wing = |k: usize| bn.cabin.open_wing_beside(k, &bn.entry_open);
         let allowed = |k: usize| {
@@ -141,11 +188,7 @@ impl PeopleSim {
         };
         let has_allowed = group_entries.iter().enumerate().any(|(k, point)| {
             point.is_some()
-                && bn
-                    .cabin
-                    .entries
-                    .get(k)
-                    .is_some_and(|door| entry_on_platform(side, door.side))
+                && door_at(k).is_some_and(|door| entry_on_platform(side, door.side))
                 && (is_inspector || allowed(k))
         });
         let list: Vec<_> = group_entries
@@ -158,11 +201,10 @@ impl PeopleSim {
                 if busy_door.is_some() && busy_door == point {
                     return None;
                 }
-                if bn
-                    .cabin
-                    .entries
-                    .get(k)
-                    .is_some_and(|door| entry_on_platform(side, door.side))
+                if k >= own_entries && kept.is_some() && kept == point {
+                    return None;
+                }
+                if door_at(k).is_some_and(|door| entry_on_platform(side, door.side))
                     && other_wing(k).is_none()
                     && (!is_player || is_inspector || !has_allowed || allowed(k))
                 {
@@ -172,9 +214,15 @@ impl PeopleSim {
                 }
             })
             .collect();
-        let flags = bn.cabin.entry_flags();
+        let mut flags = bn.cabin.entry_flags();
+        // (nobody sells tickets at an exit)
+        flags.resize(entry_count, (true, false));
         let open: Vec<bool> = (0..list.len())
-            .map(|k| bn.entry_open.get(k).copied().unwrap_or(false))
+            .map(|k| match k.checked_sub(own_entries) {
+                None => bn.entry_open.get(k),
+                Some(j) => bn.exit_open.get(let_in[j]),
+            })
+            .map(|o| o.copied().unwrap_or(false))
             .collect();
         // on the bay's path the ticket is already dealt with (see `set_task`)
         let is_buying = p.ticket == TICKET_BUY
@@ -266,6 +314,8 @@ impl PeopleSim {
         p.door = pt.and_then(|t| list.iter().position(|e| *e == Some(t)));
         if access_point.is_some() {
             p.access_door_point = access_point;
+        } else if !access_door {
+            p.access_door_point = pt.filter(|_| p.door.is_some_and(|d| d >= own_entries));
         }
         if p.access_phase == AccessPhase::WaitingRampBoard {
             p.access_door = p.door;

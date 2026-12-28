@@ -11,10 +11,7 @@ fn main() {
     let mut pts = Vec::new();
     for m in &t.meshes {
         for (i, inf) in m.skin.iter().enumerate() {
-            let best = (0..inf.n as usize)
-                .max_by(|a, b| inf.weight[*a].total_cmp(&inf.weight[*b]))
-                .map(|k| inf.slot[k]);
-            if best == Some(12) {
+            if omsi_sim::human::is_hand(inf, 1) {
                 pts.push(m.data.positions[i]);
             }
         }

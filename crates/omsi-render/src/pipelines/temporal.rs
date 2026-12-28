@@ -123,7 +123,10 @@ pub(crate) fn build(
                     module: &shader,
                     entry_point: Some("vs_motion"),
                     buffers: &[scene.vertex_layout.clone()],
-                    compilation_options: Default::default(),
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: scene.trees,
+                        ..Default::default()
+                    },
                 },
                 primitive: one_sided_primitive(cull),
                 depth_stencil: Some(wgpu::DepthStencilState {

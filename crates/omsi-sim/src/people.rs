@@ -43,7 +43,7 @@ use crate::ai_traffic::TrafficSim;
 use crate::crowd::{self, Block, CrowdParams, PathGraph, Walker};
 use crate::human::{Activity, ClothingConditions, HumanType};
 use crate::human_omsi::{AnimInput, OmsiAnim};
-use crate::traffic::{LaneKind, Network};
+use crate::traffic::{Aspect, LaneKind, Network, TrafficLightController};
 use glam::{DVec2, DVec3, Mat4, Vec3};
 use hashbrown::{HashMap, HashSet};
 use omsi_vehicle::PassengerCabin;
@@ -128,6 +128,7 @@ pub mod crossing;
 #[cfg(test)]
 mod given_bus_tests;
 mod ramp_doors;
+mod ride_back;
 mod seat_change;
 mod stop_share;
 mod tip_up;
@@ -135,9 +136,12 @@ pub use access::AccessPhase;
 #[rustfmt::skip]
 pub mod money;
 pub mod aisle_room;
+pub mod card_payment;
+mod fall;
 mod floor_room;
 pub mod make_room;
 mod near_stop;
+mod till;
 #[rustfmt::skip]
 pub mod world;
 #[cfg(test)]
@@ -180,6 +184,8 @@ mod no_ticket_tests;
 #[rustfmt::skip]
 mod late_tolerance_tests;
 #[cfg(test)]
+mod red_light_tests;
+#[cfg(test)]
 mod stroller_tests;
 #[cfg(test)]
 mod stuck_tests;
@@ -197,6 +203,8 @@ mod boarding_queue_tests;
 mod door_complaints_tests;
 #[cfg(test)]
 mod door_knock_tests;
+#[cfg(test)]
+mod fall_tests;
 #[cfg(test)]
 mod mirror_tests;
 #[cfg(test)]
@@ -224,6 +232,7 @@ pub use avatar::{AvatarCmd, SeatSpot};
 pub use belongings::Carry;
 pub use bodies::{BodyOp, BodyOps};
 pub use door_requests::DoorRequest;
+pub use fall::Cry;
 pub use mirror::{
     HandedPerson, LanPerson, Looks, MirrorPose, placed_bus_id, remote_bus_id, remote_bus_player,
 };

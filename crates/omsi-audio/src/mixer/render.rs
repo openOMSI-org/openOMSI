@@ -436,14 +436,41 @@ impl Mixer {
         let spaced = self
             .space
             .begin(&mut self.voices, &listener, ch, rate, frames);
-        for v in self.voices.iter_mut() {
-            if v.finished {
-                continue;
+        // (OMSI's own reverb takes the whole mix: what plays in the cab goes in after it)
+        for dry in [false, true] {
+            if dry {
+                let echoed = spaced && self.space.echo(out, ch, frames, &listener);
+                // (a tunnel without the recording of one)
+                let tunnel = if spaced && listener.acoustics && listener.reverb_mix <= 0.0 {
+                    listener.echo[0] * listener.open.clamp(0.0, 1.0) * 0.4
+                } else {
+                    0.0
+                };
+                let (time, mix) = if tunnel > 0.0 {
+                    (1.8, tunnel)
+                } else {
+                    (listener.reverb_time.min(3.0), listener.reverb_mix.min(1.0))
+                };
+                if !echoed && mix > 0.001 && time > 0.05 {
+                    self.reverb.process(out, ch, rate, time, mix);
+                }
             }
-            if spaced && v.params.position.is_some() {
-                self.space.mix(v, out, ch, frames, rate, &listener, stereo);
-            } else {
-                mix_voice(v, out, ch, frames, rate, &listener, stereo);
+            for v in self.voices.iter_mut() {
+                if v.finished || dry != (v.params.indoors && !listener.acoustics) {
+                    continue;
+                }
+                if spaced && v.params.position.is_some() {
+                    self.space.mix(v, out, ch, frames, rate, &listener, stereo);
+                } else {
+                    mix_voice(v, out, ch, frames, rate, &listener, stereo);
+                }
+            }
+            // (a NaN that got into the mix would stay in the reverb's lines for good and reach
+            // the device as a burst: dropped here)
+            for s in out.iter_mut() {
+                if !s.is_finite() {
+                    *s = 0.0;
+                }
             }
         }
         if self.voices.iter().any(|v| v.finished) {
@@ -462,28 +489,6 @@ impl Mixer {
                 }
                 let _ = self.back.push(Back::Ended(v));
             }
-        }
-        // (a NaN that got into the mix would stay in the reverb's lines for good and reach
-        // the device as a burst: dropped here)
-        for s in out.iter_mut() {
-            if !s.is_finite() {
-                *s = 0.0;
-            }
-        }
-        let echoed = spaced && self.space.echo(out, ch, frames, &listener);
-        // (a tunnel without the recording of one)
-        let tunnel = if spaced && listener.acoustics && listener.reverb_mix <= 0.0 {
-            listener.echo[0] * listener.open.clamp(0.0, 1.0) * 0.4
-        } else {
-            0.0
-        };
-        let (time, mix) = if tunnel > 0.0 {
-            (1.8, tunnel)
-        } else {
-            (listener.reverb_time.min(3.0), listener.reverb_mix.min(1.0))
-        };
-        if !echoed && mix > 0.001 && time > 0.05 {
-            self.reverb.process(out, ch, rate, time, mix);
         }
         // The master limiter: a busy street sums past full scale, and cut off hard there the
         // sound crackled and squeaked. Loud moments are turned down (at once) and back up

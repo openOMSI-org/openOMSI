@@ -160,6 +160,8 @@ pub struct Pax {
     /// the stops left on the player's trip once there is a duty (`restored_dest`). Riding
     /// 1..20 km instead, they stayed aboard where everybody gets off (#4406).
     pub restored: bool,
+    /// The player's next trip, which they stay aboard for at the last stop (`ride_back`).
+    pub rides_back: Option<Arc<DutyTrip>>,
     /// The place reserved in the bus (+0x610).
     pub seat: Option<usize>,
     /// They stand because they would rather (`seat_change`).
@@ -192,6 +194,8 @@ pub struct Pax {
     pub kerb_room: Option<super::make_room::Room>,
     /// Stepped aside in the aisle for somebody getting off (#4987).
     pub aside: Option<super::aisle_room::Aside>,
+    /// Thrown to the floor by the driving (see `fall`).
+    pub fall: Option<super::fall::Fall>,
     /// `HeightOfSeat` (+0x648) and `PAX_State` (+0x64c: 0 stand, 1 walk, 2 sit).
     pub seat_h: f32,
     pub pax_state: f32,
@@ -309,6 +313,7 @@ impl Pax {
             stop_request_random,
             stop_request_at: None,
             restored: false,
+            rides_back: None,
             seat: None,
             stands: false,
             ticket: TICKET_NONE,
@@ -326,6 +331,7 @@ impl Pax {
             scan_fails: 0,
             kerb_room: None,
             aside: None,
+            fall: None,
             seat_h: 0.0,
             pax_state: 0.0,
             timer: 0.0,
@@ -366,13 +372,29 @@ impl Pax {
         }
     }
 
+    /// `pax_state` as drawn: 0 stand (or lie, fallen), 1 walk, 2 sit.
+    pub(super) fn posture(&self) -> u8 {
+        match self.fall {
+            Some(_) => 0,
+            None => self.pax_state.round().clamp(0.0, 2.0) as u8,
+        }
+    }
+
     /// Still where they got in, the bus standing or only just moving off: nobody gets out
     /// again there.
     pub(super) fn just_boarded(&self, km: f64) -> bool {
         self.boarded_km.is_some_and(|at| km - at < 0.03)
     }
 
-    pub fn wants_stop_at(&mut self, stop: &RequestStop, bus_pos: DVec3, departing: bool) -> bool {
+    /// Whether they ask for `stop` now, the bus at `bus_pos`: from a point drawn once, as the
+    /// bus leaves the stop before (`departing`); in the first half of the way with `early`.
+    pub fn wants_stop_at(
+        &mut self,
+        stop: &RequestStop,
+        bus_pos: DVec3,
+        departing: bool,
+        early: bool,
+    ) -> bool {
         if !self.dest.as_ref().is_some_and(|dest| stop.is_named(dest)) {
             return false;
         }
@@ -388,7 +410,12 @@ impl Pax {
                 return false;
             }
             // Keep a nonzero random interval even when the stops are close together.
-            let late = (distance * 0.5).min(LATEST_REQUEST);
+            let half = distance * 0.5;
+            let late = if early {
+                half
+            } else {
+                half.min(LATEST_REQUEST)
+            };
             let request_m = late + (distance - late) * self.stop_request_random;
             self.stop_request_at = Some((stop.id, request_m));
         }
@@ -607,6 +634,9 @@ pub struct DutyTrip {
     /// The stop that trip ended at (its last stop, the object and its name), where the bus
     /// may stand before it moves on to this trip's first: its arrival stand.
     pub previous_end: Option<(i64, String)>,
+    /// The duty's trip after it, where the bus soon goes on in service: for those who ride
+    /// back (`ride_back`).
+    pub next_trip: Option<Arc<DutyTrip>>,
 }
 
 impl DutyTrip {
@@ -633,6 +663,7 @@ impl DutyTrip {
                 .collect(),
             previous_terminus: None,
             previous_end: None,
+            next_trip: None,
         }
     }
 }

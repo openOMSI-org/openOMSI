@@ -115,6 +115,12 @@ pub struct AiCar {
     /// Finished (a dead end, the end of a timetable trip, given up): taken off the road as
     /// soon as nobody can see it.
     pub gone: bool,
+    /// It gave up because it held up a jam (`jams`).
+    pub jam_head: bool,
+    /// Seconds it has been held, without getting on, by something that does not go away or by
+    /// cars that wait for it in turn (`in_circle`, this step).
+    pub jam_time: f32,
+    pub in_circle: bool,
     /// The player gave it to the AI (`TrafficSim::kept`).
     pub given: bool,
     /// Seconds since it was put on the road are fewer than this: its speed was a guess.
@@ -451,13 +457,13 @@ pub const DEFAULT_BOX: [f32; 6] = [2.5, 12.0, 3.0, 0.0, 0.0, 1.5];
 /// The bodies of a vehicle and of the parts coupled to it, where they stand.
 pub fn vehicle_bodies(v: &VehicleInstance) -> Vec<crate::collision::Obb> {
     let mut out = vec![crate::collision::Obb::from_box(
-        v.ty.def.bounding_box.unwrap_or(DEFAULT_BOX),
+        v.ty.def.crash_box().unwrap_or(DEFAULT_BOX),
         v.position,
         v.body_heading(),
     )];
     for t in &v.trailers {
         out.push(crate::collision::Obb::from_box(
-            t.ty.def.bounding_box.unwrap_or(DEFAULT_BOX),
+            t.ty.def.crash_box().unwrap_or(DEFAULT_BOX),
             t.position,
             t.body_heading(),
         ));
@@ -1251,6 +1257,9 @@ impl TrafficSim {
             amber: None,
             passing: None,
             gone: false,
+            jam_head: false,
+            jam_time: 0.0,
+            in_circle: false,
             given: false,
             fresh: 1.5,
             merge_after: None,

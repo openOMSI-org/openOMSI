@@ -284,6 +284,8 @@ pub(crate) struct Player {
     pub(crate) head_idle: crate::head_idle::HeadIdle,
     /// How far the driver's view is turned into the steering (degrees of yaw; see `move_head`).
     pub(crate) steer_look: f32,
+    /// `ViewState::own_views`, for the cameras.
+    pub(crate) own_views: std::sync::Arc<omsi_vehicle::own_views::OwnViews>,
     /// The driver's seat moved (Settings → seat position; bus frame, m).
     pub(crate) seat: Vec3,
     /// The player's turn of each mirror (yaw, pitch degrees; Ctrl+Alt+arrows in the cab).
@@ -619,11 +621,7 @@ impl Player {
         if let Some(wipers) = self.render.window_wipers.as_mut() {
             wipers.clear_snow();
         }
-        for trailer in &mut self.trailer_renders {
-            if let Some(wipers) = trailer.window_wipers.as_mut() {
-                wipers.clear_snow();
-            }
-        }
+        self.vehicle.road_dirt.snow = 0.0;
     }
 
     pub(crate) fn action(&mut self, name: &str, pressed: bool) -> bool {

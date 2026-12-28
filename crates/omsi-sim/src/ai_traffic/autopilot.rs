@@ -118,6 +118,7 @@ impl Bus {
         let ahead = (centre - v.position).dot(DVec3::new(h.sin(), h.cos(), 0.0)) as f32;
         let def = &v.ty.def;
         let axle = def.axles.iter().map(|a| a.long).fold(f32::MIN, f32::max);
+        let pivot = (v.rigid.as_ref()).map_or(def.rot_pnt_long, |rb| rb.pivot_long);
         Bus {
             position: v.position,
             heading: v.heading,
@@ -125,8 +126,8 @@ impl Bus {
             front: half_len + ahead,
             rear: half_len - ahead,
             half_width,
-            pivot: def.rot_pnt_long,
-            wheelbase: (axle - def.rot_pnt_long).clamp(1.0, 15.0),
+            pivot,
+            wheelbase: (axle - pivot).clamp(1.0, 15.0),
             lock: def.inv_min_turn_radius,
             doors_open,
             key_doors_open,
@@ -144,13 +145,14 @@ impl Due {
     }
 }
 
-/// Somebody is on the way into the player's bus or out of it.
+/// Somebody is on the way into the player's bus or out of it, or has fallen over in it.
 pub fn at_the_doors(people: &PeopleSim) -> bool {
     people.people.iter().any(|h| match &h.state {
         State::Pax(x) => match x.task {
             // (not `ToBus`: they see it, but it is full or stands where nobody gets on)
             Task::WalkingToBus => x.bus == Some(BusId::Player),
             Task::InBusToExit => x.inside == Some(BusId::Player),
+            _ if x.fall.is_some() => true,
             _ => false,
         },
         _ => false,

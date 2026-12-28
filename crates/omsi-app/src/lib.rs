@@ -134,6 +134,7 @@ mod telemetry;
 #[rustfmt::skip]
 mod themes;
 mod remote;
+mod stream_overlay;
 use omsi_scene::threads;
 use omsi_scene::tiles;
 mod traffic;
@@ -452,7 +453,7 @@ pub fn run() -> Result<()> {
     // a game session's start goes into the start guard's journal (a version whose sessions
     // keep failing before their first frames is healed at the launcher's next start)
     omsi_guard::start(omsi_guard::journal::Kind::Game);
-    let event_loop = game_event_loop()?;
+    let event_loop = game_event_loop().inspect_err(|_| omsi_platform::diagnostics::ended("clean", None))?;
     // SIGTERM (the launcher's Stop) and Ctrl+C end the session the way Escape does
     let proxy = event_loop.create_proxy();
     quit::install(move |_| {
@@ -595,8 +596,17 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
 
 /// The game for `args`, ready for its window; None when there is no window to open (a
 /// picture or a model was written instead).
+pub(crate) fn make_app(args: Args) -> Result<Option<App>> {
+    let app = build_app(args);
+    // (turned away by a server, or its bus did not come: said to the player, not a crash)
+    if !matches!(app, Ok(Some(_))) {
+        omsi_platform::diagnostics::ended("clean", None);
+    }
+    app
+}
+
 #[rustfmt::skip]
-pub(crate) fn make_app(mut args: Args) -> Result<Option<App>> {
+fn build_app(mut args: Args) -> Result<Option<App>> {
     if let (Some(map), Some(to)) = (args.pack_map.clone(), args.pack_to.clone()) {
         omsi_lan::map_pack::run(&map, &to)?;
         return Ok(None);
@@ -616,10 +626,12 @@ pub(crate) fn make_app(mut args: Args) -> Result<Option<App>> {
     }
     apply_situation(&mut args)?;
     // `openomsi`: the official server, wherever its tunnel is today (see omsi_net::official)
-    if let Some(t) = args.lan_join.clone().filter(|t| omsi_net::official::is_alias(t)) {
+    if let Some(t) = args.lan_join.clone().filter(|t| omsi_net::official::is_looked_up(t)) {
         match omsi_net::official::resolve_target(&t) {
             Ok(url) => {
-                log::info!("LAN: the official server is at {url}");
+                if omsi_net::official::is_alias(&t) {
+                    log::info!("LAN: the official server is at {url}");
+                }
                 args.lan_join = Some(url);
             }
             Err(e) => log::warn!("LAN: {e}"),
@@ -640,7 +652,7 @@ pub(crate) fn make_app(mut args: Args) -> Result<Option<App>> {
         place_on_duty(&mut args);
     }
     if args.export_glb.is_none() {
-        omsi_platform::diagnostics::game_started();
+        omsi_platform::diagnostics::game_started(args.offscreen.is_none());
     }
     let settings = settings::Settings::load();
     omsi_plugin::ws::set_setting_hosts(&[settings.ws_host_1.clone(), settings.ws_host_2.clone(), settings.ws_host_3.clone()]);
@@ -656,7 +668,9 @@ pub(crate) fn make_app(mut args: Args) -> Result<Option<App>> {
     let settings_text = std::fs::read_to_string(omsi_launcher_lib::data_dir().join("settings.cfg")).ok();
     omsi_lan::bans::allow_hardware_id(omsi_launcher_lib::settings_from_text(settings_text.as_deref()).get("hardware_id").and_then(|v| v.as_bool()).unwrap_or(true));
     let mut lan = if args.export_glb.is_none() {
-        lan::start(&args.lan_config(), &lan::AppLanHost { args: &args, world: None })
+        let hide_address = settings.streamer_mode && !platform::MOBILE;
+        let config = omsi_lan::config::LanConfig { hide_address, ..args.lan_config() };
+        lan::start(&config, &lan::AppLanHost { args: &args, world: None })
     } else {
         None
     };
@@ -776,7 +790,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             mirror_hud: Default::default(),
             window_hidden: false,
             route_arrows: Default::default(),
-            plugin_cables: Default::default(),
+            plugin_drawn: Default::default(),
             plugin_meshes: Default::default(),
             hidden_frames: 0,
             stand_in: None,
@@ -878,6 +892,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             placing: None,
             admin_list: None,
             list_kind: None,
+            duty_page: None,
             key_capture: None,
             key_ask: None,
             ctrl_add_action: false,
@@ -913,10 +928,13 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             f1_reset: None,
             view_yaw: 0.0,
             view_fov: None,
+            own_views: Default::default(),
             head_idle_hold: Default::default(),
             eyes: Default::default(),
             ego: false,
             free_ride: Default::default(),
+            follow: None,
+            follow_ride: Default::default(),
             flashlight: false,
             flashlight_aim: None,
             in_cab: false,
@@ -1020,6 +1038,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             vehicle_scripts_of: None,
             object_scripts: Default::default(),
             remote: Default::default(),
+            overlay: Default::default(),
         },
         net: NetState::default(),
         service_msg: clock_note.map(|m| (m, 10.0)),

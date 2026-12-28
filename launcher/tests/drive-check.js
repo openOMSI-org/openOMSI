@@ -625,7 +625,7 @@ async function firstStart() {
     if (body && body.scrollWidth > body.clientWidth + 1) out.push(`${what}: scrolls sideways`);
   };
   try {
-    set({ onboarding: true, boot: { ...S.boot, root: null } });
+    set({ onboarding: true, boot: { ...S.boot, root: null }, settings: { ...S.settings, crash_reports: 'ask' } });
     await settle(400);
     if (!button('Next')?.disabled) out.push('goes on without OMSI 2');
     if (document.querySelectorAll('.fs-way').length !== 3) out.push('not three ways to OMSI 2');
@@ -643,9 +643,13 @@ async function firstStart() {
       await settle(200);
     }
     fits('start');
+    if (!button('Start driving')?.disabled) out.push('goes on without an answer about crash reports');
+    button('No')?.click();
+    await settle(200);
     if (button('Start driving')?.disabled !== false) out.push('the first drive cannot start');
     button('See the launcher first')?.click();
-    await settle(300);
+    for (let i = 0; i < 50 && S.onboarding; i++) await settle(100);
+    await settle(100);
     if (S.onboarding || document.querySelector('.fs') || S.page !== 'home') out.push('does not end on the Home page');
     if (S.settings.min_fps !== 45) out.push('the settings were not taken');
   } finally {

@@ -3,12 +3,11 @@
 
 use glam::{Vec2, Vec3};
 use omsi_geometry::MeshData;
-use omsi_render::{MaterialId, Renderer, Scene, TextureId};
+use omsi_render::{DropStamp, MaterialId, Renderer, Scene, TextureId};
 use omsi_sim::VehicleInstance;
 #[cfg(test)]
 use omsi_sim::vehicle::wiper_blades::{blade_ends, combined_blade_ends};
-use omsi_weather::window_drops::{Canvas, Drops};
-use rayon::prelude::*;
+use omsi_weather::window_drops::Drops;
 
 mod pane;
 use pane::PaneStep;
@@ -118,12 +117,13 @@ struct Film {
     texture: TextureId,
     drops: Drops,
     drops_texture: TextureId,
-    paint_phase: f32,
     mask_phase: f32,
     mask_due: bool,
-    paint_due: bool,
-    painted: bool,
-    pending: Option<std::sync::mpsc::Receiver<(Canvas, bool)>>,
+    /// The stamps last handed to the GPU splat: while they are unchanged the
+    /// canvas already holds them, so the pane is not re-splat (and does not
+    /// invalidate mirror visibility) — as the CPU canvas skipped unchanged
+    /// uploads.
+    splatted: Option<Vec<DropStamp>>,
     runoff_time: f32,
     points: Vec<Vec3>,
     /// Contiguous finite-point spans per row (`y, x0, x1`), built once from `points`
@@ -146,17 +146,6 @@ struct Film {
     /// are skipped, as they would rewrite the same bytes.
     enc_key: Option<(u8, u8)>,
     bounds: [f32; 4],
-    /// Another film's glass lies over this one (`under_layers`): it shows no snow.
-    under: bool,
-}
-
-/// A pane with a rain film and no wetness mask: its layer's material while it rains and the
-/// snow variant it wears while it snows (`Renderer::add_window_snow_material`).
-struct SnowPane {
-    mesh: usize,
-    slot: usize,
-    rain: MaterialId,
-    snow: MaterialId,
     /// Another film's glass lies over this one (`under_layers`): it shows no snow.
     under: bool,
 }
@@ -198,27 +187,12 @@ fn rain_film_slot(
         })
 }
 
-impl SnowPane {
-    fn material(&self, liquid: bool) -> MaterialId {
-        if liquid { self.rain } else { self.snow }
-    }
-
-    /// How much of its script's wetness the pane shows as snow: what has gathered since it was
-    /// cleared by hand, and nothing under another layer (`under_layers`).
-    fn snow_share(&self, cover: f32) -> f32 {
-        if self.under { 0.0 } else { cover }
-    }
-}
-
 pub struct WindowWipers {
     blades: Vec<Blade>,
     films: Vec<Film>,
-    snow_panes: Vec<SnowPane>,
     time: f64,
     /// `drain_water`'s working storage.
     mobile: Vec<(usize, f32)>,
-    /// Cover on un-masked snow panes (0 = manually cleared .. 1 = snow-covered).
-    snow_pane_cover: f32,
 }
 
 // (one choice for the material uploader and the wipers; a bus's texture rain drew rings, #5018)
@@ -234,16 +208,14 @@ impl WindowWipers {
         render: &crate::VehicleRender,
         rain_quality: u8,
     ) -> Self {
-        // Only procedural liquid films are optional. Every eligible pane still
-        // needs its snow material and manual snow clearing, even with texture rain.
         let procedural =
             procedural_wipers_enabled(rain_quality, omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set());
         let instances = &render.instances;
         // (the blades are found once per type: `omsi_sim::vehicle::wiper_blades`, which the
         // road dirt's wiper fields use too)
-        // (found with texture rain too: the panes they sweep get no settled snow then)
-        let mut blades: Vec<Blade> = omsi_sim::vehicle::wiper_blades::blades(&vehicle.ty)
+        let blades: Vec<Blade> = omsi_sim::vehicle::wiper_blades::blades(&vehicle.ty)
             .iter()
+            .filter(|_| procedural)
             .map(|b| {
                 let previous = b
                     .ends
@@ -256,8 +228,6 @@ impl WindowWipers {
                 }
             })
             .collect();
-        // Panes the blades sweep, without procedural films: snow on them could not be wiped.
-        let mut swept: Vec<(usize, usize)> = Vec::new();
         let mut films = Vec::new();
         if !blades.is_empty() {
             for (mesh, vm) in vehicle.ty.meshes.iter().enumerate() {
@@ -289,10 +259,6 @@ impl WindowWipers {
                             p.distance_squared(a.lerp(c, t)) < 1.8 * 1.8
                         })
                     }) {
-                        continue;
-                    }
-                    if !procedural {
-                        swept.push((mesh, slot));
                         continue;
                     }
                     // (a mesh left out by OMSI_HIDE_MESH / OMSI_ONLY_MESH keeps an empty
@@ -335,7 +301,7 @@ impl WindowWipers {
                         wetness,
                         (mesh * 7919 + slot * 104729 + 1) as u32,
                     );
-                    let drops_texture = renderer.add_data_texture(scene, &drops.canvas.image);
+                    let drops_texture = renderer.add_drops_texture(scene);
                     let material = renderer
                         .add_window_wetness_material(
                             scene,
@@ -387,12 +353,9 @@ impl WindowWipers {
                         texture,
                         drops,
                         drops_texture,
-                        paint_phase: 1.0,
                         mask_phase: 1.0,
                         mask_due: false,
-                        paint_due: false,
-                        painted: false,
-                        pending: None,
+                        splatted: None,
                         runoff_time: 0.0,
                         points,
                         spans,
@@ -409,49 +372,6 @@ impl WindowWipers {
                 }
             }
         }
-        // Every other pane with a rain film (the doors, the opening windows, the side windows
-        // away from the wipers) has no mask: it shows the script's wetness as water drops, and
-        // while it snows the same wetness as settled snow, as the masked panes do.
-        let mut snow_panes = Vec::new();
-        for (mesh, vm) in vehicle.ty.meshes.iter().enumerate() {
-            for slot in 0..vm.materials.len() {
-                if !rain_film_slot(vehicle, render, mesh, slot)
-                    || films.iter().any(|f| f.mesh == mesh && f.slot == slot)
-                    || swept.contains(&(mesh, slot))
-                {
-                    continue;
-                }
-                let Some(&inst) = instances.get(mesh) else {
-                    continue;
-                };
-                let Some(&base) = scene.instances[inst].materials.get(slot) else {
-                    continue;
-                };
-                // (a custom transmap stays under its script's control, as on the films)
-                if scene.materials[base].transmap.is_some() {
-                    continue;
-                }
-                if let Some(snow) = renderer.add_window_snow_material(scene, base) {
-                    snow_panes.push(SnowPane {
-                        mesh,
-                        slot,
-                        rain: base,
-                        snow,
-                        under: false,
-                    });
-                }
-            }
-        }
-        // (the snow panes' glass on the same grid as the films', for `under_layers`)
-        let pane_points: Vec<Option<(Vec<Vec3>, [f32; 4])>> = snow_panes
-            .iter()
-            .map(|p| {
-                vehicle
-                    .ty
-                    .mesh_data(p.mesh)
-                    .and_then(|data| film_points_in_cab(&data, p.slot, None))
-            })
-            .collect();
         let faces = |mesh: usize, slot, bounds: [f32; 4]| {
             vehicle.ty.mesh_data(mesh).map_or(0.0, |data| {
                 glass_faces(&data, slot, vehicle.mesh_transforms[mesh], bounds[2] < 0.0)
@@ -463,54 +383,37 @@ impl WindowWipers {
                 let faces = faces(f.mesh, f.slot, f.bounds);
                 (f.mesh, f.points.as_slice(), f.bounds, faces)
             })
-            .chain(snow_panes.iter().zip(&pane_points).filter_map(|(p, pts)| {
-                let (v, b) = pts.as_ref()?;
-                Some((p.mesh, v.as_slice(), *b, faces(p.mesh, p.slot, *b)))
-            }))
             .collect();
         let mut under = under_layers(&layers, &vehicle.mesh_transforms).into_iter();
         for film in &mut films {
             film.under = under.next().unwrap_or(false);
         }
-        for (pane, pts) in snow_panes.iter_mut().zip(&pane_points) {
-            if pts.is_some() {
-                pane.under = under.next().unwrap_or(false);
-            }
-        }
+        // (stagger the panes' mask encodes over the second)
         let count = films.len();
         for (k, film) in films.iter_mut().enumerate() {
-            film.paint_phase = first_paint_phase(k, count);
-            film.mask_phase = film.paint_phase;
+            film.mask_phase = first_paint_phase(k, count);
         }
         log::debug!(
-            "window wipers: {} blades, {} wetness masks, {} panes without one, {} under another",
+            "window wipers: {} blades, {} wetness masks, {} under another",
             blades.len(),
             films.len(),
-            snow_panes.len(),
             films.iter().filter(|f| f.under).count()
-                + snow_panes.iter().filter(|p| p.under).count()
         );
-        if !procedural {
-            blades.clear();
-        }
         Self {
             blades,
             films,
-            snow_panes,
             time: vehicle.host.clock.run_time,
             mobile: Vec::new(),
-            snow_pane_cover: 1.0,
         }
     }
 
-    /// Manually clear settled snow from all windows and side panes (#2283).
+    /// Manually clear settled snow from the windscreen (#2283).
     pub fn clear_snow(&mut self) {
-        self.snow_pane_cover = 0.0;
         for film in &mut self.films {
             film.unwiped = 0.0;
             film.wet.fill(0.0);
             film.drops.drops.clear();
-            film.drops.canvas.reset();
+            // (the GPU canvas clears at this frame's splat: no drops stamp it)
             film.local = false;
             film.enc_key = None;
             // (due at once, paused or not: the cleared pane shows without waiting a repaint)
@@ -526,24 +429,22 @@ impl WindowWipers {
         self.films
             .iter()
             .flat_map(|f| [f.material, f.snow_material])
-            .chain(self.snow_panes.iter().map(|p| p.snow))
     }
 
-    /// `rain_quality`: the rain's (see `rain::quality_of`): below high the films are drawn
-    /// half as often.
+    /// (kept for the caller's sake: the films are splat every frame whatever the rain's
+    /// quality, `rain::quality_of` - the GPU pass is that cheap)
     pub fn update(
         &mut self,
         renderer: &Renderer,
         scene: &mut Scene,
         vehicle: &VehicleInstance,
         instances: &[usize],
-        rain_quality: u8,
+        _rain_quality: u8,
     ) {
         let now = vehicle.host.clock.run_time;
         let dt = (now - self.time).max(0.0) as f32;
         self.time = now;
-        let liquid = vehicle.host.precip_type != 2.0 || vehicle.host.temperature > 0.0;
-        self.update_snow_panes(renderer, scene, vehicle, instances, (liquid, dt));
+        let liquid = !vehicle.glass_holds_snow();
         if self.films.is_empty() {
             return;
         }
@@ -590,123 +491,51 @@ impl WindowWipers {
                 film.wipe_by(&self.blades, vehicle, &step);
                 film.let_runner_go(&step, force);
             }
-            // (painted and uploaded 30 times a second; 15 at a lower rain quality)
-            let every = if rain_quality >= 2 {
-                1.0 / 30.0
+            // (the canvas is splat on the GPU every frame: a clear and a few
+            // hundred instanced stamps cost less than the CPU upload at 30 Hz
+            // did, and the drops are never a frame stale)
+            if liquid {
+                // Also discard initial seeds which landed outside the mesh's slot.
+                film.drop_strays();
             } else {
-                1.0 / 15.0
-            };
-            if repaint_due(&mut film.paint_phase, dt, every) {
-                if liquid {
-                    // Also discard initial seeds which landed outside the mesh's slot.
-                    film.drop_strays();
-                } else {
-                    film.drops.drops.clear();
-                }
-                film.paint_due = true;
+                film.drops.drops.clear();
             }
             film.encode(renderer, scene, (film_visible, dt), previous_wetness);
             if film_visible {
                 film.show(renderer, scene, vehicle, instances[film.mesh], liquid);
             }
         }
-        self.paint_films(renderer, scene);
+        // (hand each changed pane's stamps to the GPU splat: the canvas is
+        // drawn there at 512 and never uploaded from the CPU at all; a pane
+        // whose stamps are unchanged keeps its canvas as it is, with no
+        // re-splat and no mirror-visibility invalidation)
+        let mut owned: Vec<(TextureId, Vec2, Vec<DropStamp>)> =
+            Vec::with_capacity(self.films.len());
+        for film in &mut self.films {
+            let stamps: Vec<DropStamp> = film
+                .drops
+                .stamps()
+                .into_iter()
+                .map(|s| DropStamp {
+                    a: s.a,
+                    b: s.b,
+                    radius: s.radius,
+                    trail: s.trail,
+                })
+                .collect();
+            if film.splatted.as_deref() == Some(stamps.as_slice()) {
+                continue;
+            }
+            owned.push((film.drops_texture, film.drops.size(), stamps.clone()));
+            film.splatted = Some(stamps);
+        }
+        let batch: Vec<(TextureId, Vec2, &[DropStamp])> = owned
+            .iter()
+            .map(|(id, size, stamps)| (*id, *size, stamps.as_slice()))
+            .collect();
+        renderer.splat_drops_batch(scene, &batch);
         for blade in &mut self.blades {
             blade.previous = blade.current;
-        }
-    }
-
-    /// The snow on the panes no procedural film covers.
-    fn update_snow_panes(
-        &mut self,
-        renderer: &Renderer,
-        scene: &mut Scene,
-        vehicle: &VehicleInstance,
-        instances: &[usize],
-        (liquid, dt): (bool, f32),
-    ) {
-        if liquid {
-            self.snow_pane_cover = 1.0;
-        } else if dt > 0.0 {
-            let falling = vehicle.host.falling_precip();
-            if falling > 0.0 {
-                self.snow_pane_cover = (self.snow_pane_cover + falling * 0.04 * dt).clamp(0.0, 1.0);
-            }
-        }
-        for pane in &self.snow_panes {
-            let inst = instances[pane.mesh];
-            let material = pane.material(liquid);
-            if scene.instances[inst].materials.get(pane.slot) != Some(&material) {
-                renderer.set_material(scene, inst, pane.slot, material);
-            }
-            let share = pane.snow_share(self.snow_pane_cover);
-            if !liquid && share < 1.0 {
-                let mut alpha = scene.instances[inst].slot_alpha.clone();
-                let props = &vehicle.mesh_props[pane.mesh];
-                let wanted = props.slot_alpha.get(pane.slot).copied().unwrap_or(1.0) * share;
-                if alpha.get(pane.slot).is_some_and(|a| *a != wanted) {
-                    alpha[pane.slot] = wanted;
-                    let visible = scene.instances[inst].visible;
-                    renderer.set_params(scene, inst, &alpha, visible, &props.slot_uv);
-                }
-            }
-        }
-    }
-
-    /// Paint the drops that are due: a film's first picture now, the others on the drops' pool.
-    fn paint_films(&mut self, renderer: &Renderer, scene: &mut Scene) {
-        let pool = drops_pool();
-        for film in &mut self.films {
-            film.take_back(renderer, scene, false);
-        }
-        let first = |film: &Film| film.paint_due && (!film.painted || pool.is_none());
-        if self.films.iter().any(first) {
-            let paint = |films: &mut Vec<Film>| -> Vec<bool> {
-                films
-                    .par_iter_mut()
-                    .map(|film| first(film) && film.drops.paint())
-                    .collect()
-            };
-            let painted = match pool {
-                Some(pool) => pool.install(|| paint(&mut self.films)),
-                None => paint(&mut self.films),
-            };
-            for (film, painted) in self.films.iter_mut().zip(painted) {
-                if first(film) {
-                    film.paint_due = false;
-                    film.painted = true;
-                    if painted {
-                        renderer.update_texture(
-                            scene,
-                            film.drops_texture,
-                            &film.drops.canvas.image,
-                        );
-                    }
-                }
-            }
-        }
-        if let Some(pool) = pool {
-            for film in &mut self.films {
-                if !film.paint_due || film.pending.is_some() {
-                    continue;
-                }
-                film.paint_due = false;
-                film.drop_strays();
-                let mut canvas = film.drops.canvas.take();
-                let drops = film.drops.drops.clone();
-                let (done, receiver) = std::sync::mpsc::channel();
-                film.pending = Some(receiver);
-                pool.spawn(move || {
-                    let changed = canvas.paint(&drops);
-                    let _ = done.send((canvas, changed));
-                });
-            }
-        }
-    }
-
-    pub fn finish_paints(&mut self, renderer: &Renderer, scene: &mut Scene) {
-        for film in &mut self.films {
-            film.take_back(renderer, scene, true);
         }
     }
 }
@@ -722,52 +551,6 @@ impl Film {
                 && points[drop_pixel(d.pos, bounds)].is_finite()
         });
     }
-
-    fn take_back(&mut self, renderer: &Renderer, scene: &mut Scene, wait: bool) {
-        let Some(pending) = &self.pending else { return };
-        let got = if wait {
-            pending
-                .recv()
-                .map_err(|_| std::sync::mpsc::TryRecvError::Disconnected)
-        } else {
-            pending.try_recv()
-        };
-        match got {
-            Ok((canvas, changed)) => {
-                self.drops.canvas = canvas;
-                self.pending = None;
-                if changed {
-                    for rect in self.drops.canvas.changed() {
-                        renderer.update_texture_rect(
-                            scene,
-                            self.drops_texture,
-                            &self.drops.canvas.image,
-                            rect,
-                        );
-                    }
-                }
-            }
-            Err(std::sync::mpsc::TryRecvError::Empty) => {}
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                self.pending = None;
-                self.drops.canvas.reset();
-                self.painted = false;
-                self.paint_due = true;
-            }
-        }
-    }
-}
-
-fn drops_pool() -> Option<&'static rayon::ThreadPool> {
-    static POOL: std::sync::OnceLock<Option<rayon::ThreadPool>> = std::sync::OnceLock::new();
-    POOL.get_or_init(|| {
-        rayon::ThreadPoolBuilder::new()
-            .num_threads(2)
-            .thread_name(|_| "window drops".into())
-            .build()
-            .ok()
-    })
-    .as_ref()
 }
 
 fn first_paint_phase(k: usize, count: usize) -> f32 {

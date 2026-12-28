@@ -589,9 +589,10 @@ impl Renderer {
         }
         self.temporal_forget();
         let views = rig.views(camera, width, height);
-        // all three panels have the same size: they share the size-keyed targets
-        let pw = panel_width(width);
-        if self.targets.triple_targets.as_ref().map(|t| t.0) != Some((width, height)) {
+        // all panels have the same size: they share the size-keyed targets
+        let pw = rig.panel_width(width);
+        let made = self.targets.triple_targets.as_ref();
+        if made.map(|t| (t.0, t.1.len())) != Some(((width, height), views.len())) {
             let targets = views
                 .iter()
                 .map(|v| {
@@ -649,9 +650,11 @@ impl Renderer {
         let overlays = std::mem::take(&mut scene.overlays);
         let overlay_res = std::mem::take(&mut scene.overlay_res);
         let env_heading = self.env_heading.replace(Some(camera.yaw));
-        // Centre meters exposure and updates shared lighting once. All panels
+        // The main panel meters exposure and updates shared lighting once. All panels
         // then use that same exposure and sun shadow atlas.
-        for (turn, i) in [1, 0, 2].into_iter().enumerate() {
+        let main = rig.layout.main();
+        let sides = (0..views.len()).filter(|i| *i != main);
+        for (turn, i) in std::iter::once(main).chain(sides).enumerate() {
             let view = self.targets.triple_targets.as_ref().unwrap().1[i].0.clone();
             self.swap_triple_culling(i);
             self.render_inner(
@@ -1011,6 +1014,7 @@ impl Renderer {
                 self.cull_restrict.clone()
             },
         };
+        scene.near_ranges = crate::pipelines::scene::details_trees(&self.options);
         let f = self.begin_frame(scene, env, args, &mut clock);
         let sh = self.plan_shadow_cache(scene, &f);
         let (vp_mat, cu, probe_redraw) = self.frame_uniforms(scene, &f, &sh, &mut clock);
@@ -1049,7 +1053,7 @@ impl Renderer {
             || !f.lamp_shadows.is_empty()
             || !self.pending_skin.borrow().is_empty();
         let depth_work =
-            f.prepass_on || plan.ground.active() || f.enhanced || f.rt_frame || probe_redraw;
+            f.prepass_on || plan.ground.active() || f.enhanced_sky || f.rt_frame || probe_redraw;
         let make = |label| {
             self.device
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) })

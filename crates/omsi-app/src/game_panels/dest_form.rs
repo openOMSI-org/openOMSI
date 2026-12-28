@@ -1,9 +1,13 @@
 //! The destination form (the quick menu's destination tile, OMSI's `Tform_setline`): the
-//! route number and two free lines of text for the displays, "Select" to set them and
-//! "Clear display" to leave the displays empty. A first line that names one of the depot
-//! file's destinations (and no second line) picks that destination, its roller blind
-//! included; any other text becomes a destination of its own (`Hof::with_free_text`), which
-//! the matrix displays show through their scripts.
+//! depot file, the route number and two free lines of text for the displays, "Select" to set
+//! them all at once and "Clear display" to leave the displays empty. A first line that names
+//! one of the depot file's destinations (and no second line) picks that destination, its
+//! roller blind included; any other text becomes a destination of its own
+//! (`Hof::with_free_text`), which the matrix displays show through their scripts. The depot
+//! file and the destination can be picked from lists in the form, and the duty's trip can fill
+//! it in ([`pick`], #5133).
+
+mod pick;
 
 use super::{button, card, grow_row, input, note, text, title};
 use omsi_plugin::api::Value;
@@ -16,13 +20,26 @@ pub(crate) struct DestForm {
     pub route: String,
     pub lines: [String; 2],
     pub(super) said: Option<String>,
+    /// The name of the depot file the form chooses from.
+    pub(super) depot: String,
+    /// Another depot file than the bus's, given to it by "Select".
+    pub(super) hof: Option<std::sync::Arc<omsi_vehicle::Hof>>,
+    /// The row of the depot file `lines[0]` was picked from.
+    pub(super) pick: Option<usize>,
+    pub(super) list: Option<pick::List>,
 }
 
 impl DestForm {
     pub(crate) fn panel(&self, pal: Palette) -> Panel {
         let help = self.said.as_deref().map(str::to_owned).unwrap_or_else(|| omsi_ui::tr("A destination of the depot file is found by its name; any other text is shown as it is typed.").into_owned());
+        if let Some(list) = &self.list {
+            let list = list.elements(pal);
+            return card(Anchor::Center, 0.0, 0.0, 420.0, 236, pal, list);
+        }
+        let depot = format!("{}: {}", omsi_ui::tr("Depot file"), self.depot);
         let children = vec![
             title(&omsi_ui::tr("Destination display")),
+            grow_row(vec![button("depot", &depot, Some("expand_more"))]),
             text(&omsi_ui::tr("Route number"), 13.0, Weight::Medium),
             input("route", &self.route, "137", 12),
             text(&omsi_ui::tr("Destination, two lines"), 13.0, Weight::Medium),
@@ -39,6 +56,11 @@ impl DestForm {
                 &omsi_ui::tr("Choose from the depot file"),
                 Some("view_list"),
             )]),
+            grow_row(vec![button(
+                "timetable",
+                &omsi_ui::tr("Read from the timetable"),
+                Some("departure_board"),
+            )]),
             grow_row(vec![
                 button("clear", &omsi_ui::tr("Clear display"), Some("delete")),
                 button("select", &omsi_ui::tr("Select"), Some("check")),
@@ -47,6 +69,20 @@ impl DestForm {
             note(&help, pal),
         ];
         card(Anchor::Center, 0.0, 0.0, 420.0, 236, pal, children)
+    }
+
+    /// The row of `hof` the form means: the one picked, while its name still stands there,
+    /// else the one [`named`].
+    fn terminus(&self, hof: &omsi_vehicle::Hof) -> Option<usize> {
+        let [name, second] = &self.lines;
+        self.pick
+            .filter(|_| second.trim().is_empty())
+            .filter(|&ti| {
+                hof.termini
+                    .get(ti)
+                    .is_some_and(|t| t.menu_name().trim() == name)
+            })
+            .or_else(|| named(hof, &self.lines))
     }
 }
 
@@ -59,14 +95,17 @@ pub(crate) fn open(app: &mut crate::App) {
     let route = crate::game_lists::form_route(&p.vehicle, p.blind_pick.as_ref());
     let shown = p.vehicle.host.hof.as_deref().and_then(|hof| {
         let ti = crate::schedule::shown_destination(&p.vehicle, hof, p.blind_pick.as_ref())?;
-        hof.termini.get(ti).map(|t| t.menu_name())
+        hof.termini.get(ti).map(|t| (ti, t.menu_name()))
     });
+    let depot = p.vehicle.host.hof.as_ref();
     let mut form = DestForm {
         route,
+        depot: depot.map_or_else(|| "-".into(), |h| h.name.trim().to_string()),
         ..Default::default()
     };
-    if let Some(name) = shown.filter(|n| n != omsi_vehicle::hof::FREE_TEXT) {
-        form.lines[0] = name;
+    if let Some((ti, name)) = shown.filter(|(_, n)| n != omsi_vehicle::hof::FREE_TEXT) {
+        form.lines[0] = name.trim().to_string();
+        form.pick = Some(ti);
     }
     app.menus.game_panels.dest = Some(form);
 }
@@ -80,11 +119,17 @@ pub(crate) fn change(app: &mut crate::App, id: &str, value: &Value) {
         "route" => f.route = s.clone(),
         "line1" => f.lines[0] = s.clone(),
         "line2" => f.lines[1] = s.clone(),
+        "find" => {
+            if let Some(l) = f.list.as_mut() {
+                l.set_find(s);
+            }
+        }
         _ => {}
     }
     if id == "line1" || id == "line2" {
-        let lines = f.lines.clone();
-        let hof = app.player.as_ref().and_then(|p| p.vehicle.host.hof.clone());
+        let form = f.clone();
+        let lines = form.lines.clone();
+        let hof = pick::hof_of(app, &form);
         let said = hof.and_then(|hof| found(&hof, &lines));
         if let Some(f) = app.menus.game_panels.dest.as_mut() {
             f.said = said;
@@ -160,24 +205,26 @@ fn found(hof: &omsi_vehicle::Hof, lines: &[String; 2]) -> Option<String> {
 pub(crate) fn click(app: &mut crate::App, id: &str) {
     match id {
         "close" => app.menus.game_panels.dest = None,
-        "list" => {
-            app.menus.game_panels.dest = None;
-            app.open_list(crate::game_lists::ListKind::Destinations);
-            if app.menus.chooser.is_some() && app.menus.game_menu.is_none() {
-                app.open_game_menu();
-            }
-        }
+        "timetable" => pick::from_timetable(app),
         "select" | "clear" => {
             let Some(form) = app.menus.game_panels.dest.clone() else {
                 return;
             };
             let clear = id == "clear";
             let said = set(app, &form, clear);
+            let bus = app.player.as_ref();
+            if !clear && bus.is_some_and(|p| p.vehicle.host.hof.is_some()) {
+                app.menus.game_panels.dest = None;
+                app.service_msg = Some((said, 3.0));
+                return;
+            }
             if let Some(f) = app.menus.game_panels.dest.as_mut() {
                 f.said = Some(said);
                 if clear {
                     *f = DestForm {
                         said: f.said.take(),
+                        depot: std::mem::take(&mut f.depot),
+                        hof: f.hof.take(),
                         ..Default::default()
                     };
                 }
@@ -185,7 +232,9 @@ pub(crate) fn click(app: &mut crate::App, id: &str) {
         }
         // (Enter in a field is a click on it: as "Select")
         "route" | "line1" | "line2" => click(app, "select"),
-        _ => {}
+        _ => {
+            pick::click(app, id);
+        }
     }
 }
 
@@ -197,6 +246,11 @@ fn set(app: &mut crate::App, form: &DestForm, clear: bool) -> String {
         form.lines.clone()
     };
     let route = form.route.trim();
+    let depot = form.hof.as_ref().filter(|_| !clear);
+    if let (Some(h), Some(p)) = (depot, app.player.as_mut()) {
+        p.vehicle.host.hof = Some(h.clone());
+        p.vehicle.set_yard(&h.name);
+    }
     if !clear && lines.iter().all(|l| l.trim().is_empty()) {
         if !route.is_empty() {
             crate::game_lists::set_route_by_hand(app, route);
@@ -206,6 +260,9 @@ fn set(app: &mut crate::App, form: &DestForm, clear: bool) -> String {
             None => String::new(),
             Some(p) if p.vehicle.host.hof.is_none() => {
                 omsi_ui::tr("This bus has no depot file (.hof) with destinations").into_owned()
+            }
+            Some(_) if route.is_empty() && depot.is_some() => {
+                omsi_ui::i18n::tr_fill("Depot file: {}", &[("{}", &form.depot)])
             }
             Some(_) => omsi_ui::tr("Route number set").into_owned(),
         };
@@ -234,7 +291,8 @@ fn set(app: &mut crate::App, form: &DestForm, clear: bool) -> String {
     let non_ibis = !clear && !route.is_empty() && !crate::game_lists::numeric_ibis_line(route);
     let display = (non_ibis && crate::game_lists::display_route_line(route)).then_some(route);
     let keep = !clear && crate::game_lists::route_keeps_blind(&form.route);
-    let (ti, msg) = match named(&hof, &lines) {
+    let end = (!clear).then(|| form.terminus(&hof)).flatten();
+    let (ti, msg) = match end {
         Some(ti) => {
             p.set_destination_by_hand_with_display(&hof, &line, display, ti, keep);
             (
@@ -374,7 +432,7 @@ mod tests {
         let form = DestForm {
             route: "52".into(),
             lines: ["Krankenhaus".into(), String::new()],
-            said: None,
+            ..Default::default()
         };
         set(&mut app, &form, false);
         let v = &mut app.player.as_mut().unwrap().vehicle;
@@ -447,7 +505,7 @@ mod tests {
         let form = DestForm {
             route: "R56".into(),
             lines: ["Rathaus".into(), String::new()],
-            said: None,
+            ..Default::default()
         };
         let msg = set(&mut app, &form, false);
         assert!(msg.contains("Rathaus"));
@@ -471,7 +529,7 @@ mod tests {
         let form2 = DestForm {
             route: "CE19".into(),
             lines: ["Rathaus".into(), String::new()],
-            said: None,
+            ..Default::default()
         };
         set(&mut app, &form2, false);
         let v3 = &mut app.player.as_mut().unwrap().vehicle;
@@ -487,7 +545,7 @@ mod tests {
         let sym = DestForm {
             route: "-10".into(),
             lines: ["Rathaus".into(), String::new()],
-            said: None,
+            ..Default::default()
         };
         set(&mut app, &sym, false);
         let p = app.player.as_ref().unwrap();

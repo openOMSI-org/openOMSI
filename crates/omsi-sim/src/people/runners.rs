@@ -585,6 +585,12 @@ impl PeopleSim {
             // (to the pavement at the stop: the stop's object stands out at the kerb)
             why = if crosses_street(net, q.truncate(), net.lanes[lane].at(s0).0.truncate()) {
                 "the walk starts across the street"
+            } else if self
+                .ped
+                .as_mut()
+                .is_some_and(|p| p.crosses_on(net, &legs[0]))
+            {
+                "the walk starts over a crossing"
             } else if !world.has_ground(q.x, q.y) {
                 "the walk starts where nothing is loaded"
             } else if self.seen(q) {

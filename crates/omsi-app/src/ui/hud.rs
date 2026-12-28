@@ -11,6 +11,7 @@ pub(super) struct Hud {
     pub accent: [u8; 4],
     pub light: bool,
     pub glass: bool,
+    pub delay_box: bool,
 }
 
 pub(super) const RADIUS: f32 = 14.0;
@@ -81,6 +82,10 @@ pub(super) const WARN: [u8; 4] = [235, 170, 60, 255];
 pub(super) const ON_TIME: [u8; 4] = [47, 168, 79, 255];
 pub(super) const LATE: [u8; 4] = rgba(style::TRAFFIC[2]);
 pub(super) const EARLY: [u8; 4] = rgba(style::TRAFFIC[0]);
+/// The delay's plates on the information bar: solid, and dark enough for white text.
+const ON_TIME_PLATE: [u8; 4] = [31, 122, 58, 255];
+const LATE_PLATE: [u8; 4] = [179, 38, 30, 255];
+const EARLY_PLATE: [u8; 4] = [138, 90, 0, 255];
 
 const fn rgba(c: Color) -> [u8; 4] {
     let [r, g, b, a] = c.0;
@@ -121,6 +126,7 @@ impl Hud {
             accent: rgba(pal.route),
             light,
             glass,
+            delay_box: false,
         }
     }
 
@@ -163,6 +169,18 @@ pub(super) fn delay_color(seconds: f32) -> [u8; 4] {
         EARLY
     } else {
         ON_TIME
+    }
+}
+
+/// The information bar's delay plate. It is opaque whatever the panels' opacity, so that
+/// the delay reads over any cab while the rest of the bar stays see-through.
+pub(super) fn delay_plate(seconds: f32) -> [u8; 4] {
+    if seconds > 59.0 {
+        LATE_PLATE
+    } else if seconds < -59.0 {
+        EARLY_PLATE
+    } else {
+        ON_TIME_PLATE
     }
 }
 
@@ -360,6 +378,9 @@ mod tests {
         assert_eq!(delay_color(120.0), LATE);
         assert_eq!(delay_color(-120.0), EARLY);
         assert_eq!(delay_color(30.0), ON_TIME);
+        assert_eq!(delay_plate(120.0), LATE_PLATE);
+        assert_eq!(delay_plate(-120.0), EARLY_PLATE);
+        assert_eq!(delay_plate(30.0), ON_TIME_PLATE);
     }
 
     #[test]

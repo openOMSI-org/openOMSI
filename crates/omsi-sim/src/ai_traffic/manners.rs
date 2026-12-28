@@ -59,8 +59,10 @@ pub(super) type Body = Option<(f32, f32)>;
 impl TrafficSim {
     /// What car `i` keeps behind out of courtesy, if nearer than `lead`: an AI bus pulling
     /// out of its bay where the map's laws say so (`let_ai_bus_out`), a car waiting to move
-    /// over into its lane (`let_merger_in`).
+    /// over into its lane (`let_merger_in`) - or, no courtesy, one joining its road ahead of
+    /// it (`joining_lead`).
     pub(super) fn courtesy_lead(&mut self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
+        let lead = self.joining_lead(i, lead, by_lane);
         let lead = self.let_ai_bus_out(i, lead, by_lane);
         self.let_merger_in(i, lead, by_lane)
     }
@@ -264,6 +266,10 @@ impl TrafficSim {
             if f.car == i || (f.z - z).abs() > 3.0 {
                 continue;
             }
+            // (nor for one that waits beside the road to join it)
+            if f.speed.abs() < 0.5 && self.waits_to_join(f.car, way) {
+                continue;
+            }
             beside(f.center, f.fwd, f.half_len as f32, f.half_w as f32, f.speed);
         }
         // (the player's bus and the LAN players' alike)
@@ -300,12 +306,14 @@ impl TrafficSim {
     }
 
     /// Behind a bus or a lorry (the player's bus too), car `i` keeps `HEAVY_HEADWAY` times
-    /// its own time gap. `lead`: what it follows, its length and speed (`lead_body`).
+    /// its own time gap, and on a fast road more to anybody (`motorway_pace`). `lead`: what
+    /// it follows, its length and speed (`lead_body`).
     fn keep_back_from_heavy(&mut self, i: usize, lead: Option<(f32, f32)>) {
         let heavy = lead.is_some_and(|(len, _)| len >= HEAVY_LEN);
+        let road = self.motorway_pace(i);
         let car = &mut self.cars[i];
         let own = *car.headway_own.get_or_insert(car.state.headway);
-        car.state.headway = if heavy { own * HEAVY_HEADWAY } else { own };
+        car.state.headway = own * road * if heavy { HEAVY_HEADWAY } else { 1.0 };
     }
 
     /// Car `i` flashes its hazards coming fast up to standing traffic (`JAM_WARN_SPEED`), the
