@@ -136,10 +136,10 @@ impl Schedule {
                 }
             }
         }
-        let pooled: Vec<Arc<VehicleType>> = self.sim.pooled_types();
-        for ty in &pooled {
+        let pooled: Vec<(String, Arc<VehicleType>)> = self.sim.pooled_types();
+        for (group, ty) in &pooled {
             if seen.insert(ty.def.path.clone()) {
-                let hof = self.sim.pool_hof(ty.def.dir(), &*world.data());
+                let hof = self.sim.pool_hof(ty.def.dir(), group, &*world.data());
                 crate::traffic::warm_up(world, ty, hof);
             }
         }
