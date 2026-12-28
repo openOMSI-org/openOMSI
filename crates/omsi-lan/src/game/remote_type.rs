@@ -18,6 +18,27 @@ pub(super) struct RemoteType {
     pub(super) reads: Vec<std::path::PathBuf>,
 }
 
+/// What was known of a player's bus when it was made here.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Known {
+    ready: bool,
+    hopeless: bool,
+}
+
+impl Known {
+    pub(super) fn of(content: &str) -> Self {
+        Known {
+            ready: crate::mods::vehicles::ready(content),
+            hopeless: crate::mods::vehicles::hopeless(content),
+        }
+    }
+
+    /// The box made then gives way: to the bus itself, or to the one that stands in for it.
+    pub(super) fn box_is_over(self, now: Known) -> bool {
+        now.ready && !self.ready || now.hopeless && !self.hopeless
+    }
+}
+
 /// The players' buses are read and made before a server's parked ones (`tick_receive` takes
 /// them in that order), and one parked bus is made, or let go to be made again, a frame: a
 /// game that comes back to a yard has them read already, and two dozen made in one frame
@@ -204,5 +225,21 @@ fn fallback_type(
         Some(Ok(ty)) => Fallback::Ready(ty, "the server's first bus"),
         Some(Err(path)) => Fallback::Reading(path),
         None => Fallback::None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_box_gives_way_once_the_bus_is_known_not_to_be_had() {
+        let known = |ready, hopeless| Known { ready, hopeless };
+        let asked = known(false, false);
+        assert!(!asked.box_is_over(asked));
+        assert!(asked.box_is_over(known(true, false)));
+        assert!(asked.box_is_over(known(false, true)));
+        // (nothing here to stand in: the box is not made again every frame)
+        assert!(!known(false, true).box_is_over(known(false, true)));
     }
 }

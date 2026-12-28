@@ -8,8 +8,8 @@ const MET_WITHIN_M: f64 = 250.0;
 /// Said once for each player and bus.
 #[derive(Default)]
 pub struct Told {
-    /// The cards' texts, taken by the view.
-    pub notes: Vec<String>,
+    /// Player and bus of each card, taken by the view.
+    pub notes: Vec<(String, String)>,
     said: hashbrown::HashSet<(u32, String)>,
 }
 
@@ -26,7 +26,7 @@ impl Told {
             && player.is_some_and(|p| p.position.distance(at) < MET_WITHIN_M)
             && self.said.insert((pose.id, pose.bus.clone()))
         {
-            self.notes.push(note(pose));
+            self.notes.push((pose.name.clone(), bus_of(pose)));
         }
     }
 }
@@ -45,14 +45,11 @@ pub(super) fn spoken_name(maker: &str, type_name: &str, file: &std::path::Path) 
         .join(" ")
 }
 
-/// In English, for the game to translate.
-fn note(pose: &Pose) -> String {
-    let bus = match pose.bus_name.as_str() {
+fn bus_of(pose: &Pose) -> String {
+    match pose.bus_name.as_str() {
         "" => spoken_name("", "", std::path::Path::new(&pose.bus)),
         name => name.to_string(),
-    };
-    let player = &pose.name;
-    format!("{player} drives {bus}, which you do not have: another bus is shown in its place")
+    }
 }
 
 #[cfg(test)]
@@ -60,17 +57,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_player_whose_bus_is_not_here_is_named_with_that_bus() {
+    fn a_bus_is_named_as_its_game_says_else_by_its_file() {
         let mut pose = Pose {
-            name: "Ada".into(),
             bus: "Vehicles/MAN_SD200/MAN_SD77.bus".into(),
             bus_name: "MAN NL 263".into(),
             ..Default::default()
         };
-        assert!(note(&pose).starts_with("Ada drives MAN NL 263, which"));
+        assert_eq!(bus_of(&pose), "MAN NL 263");
         // (an older game sends no name: its file's)
         pose.bus_name.clear();
-        assert!(note(&pose).starts_with("Ada drives MAN SD77, which"));
+        assert_eq!(bus_of(&pose), "MAN SD77");
         assert_eq!(
             spoken_name("MAN", " ", std::path::Path::new("a/NL_202.bus")),
             "MAN NL 202"
