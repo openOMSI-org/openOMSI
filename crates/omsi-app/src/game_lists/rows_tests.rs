@@ -62,11 +62,12 @@ fn the_font_replacement_is_offered_in_multiplayer() {
     let mut app = bus_with_termini();
     let rows = |app: &App| {
         let page = listed(app, ListKind::Vehicle(0));
-        ["= bus_font_fallback", "= bus_font_refresh"].map(|a| page.contains(a))
+        ["= bus_font_fallback", "= bus_font_refresh", "= reload"].map(|a| page.contains(a))
     };
-    assert_eq!(rows(&app), [true; 2]);
+    assert_eq!(rows(&app), [true; 3]);
     app.net.lan = joined_client().net.lan;
-    assert_eq!(rows(&app), [true; 2]);
+    // (reading the whole bus again puts it down anew: alone only)
+    assert_eq!(rows(&app), [true, true, false]);
 }
 
 #[test]

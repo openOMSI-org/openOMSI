@@ -319,12 +319,15 @@ fn font_rows(app: &App) -> Vec<(String, String)> {
         "Rescan installed fonts",
         "bus_font_refresh",
     ));
-    rows.push(button(
-        "Reload this vehicle",
-        "Reload",
-        "Read the vehicle's files again (.bus, model and sound configuration, scripts) and drive it from here",
-        "reload",
-    ));
+    // (alone only: it puts the bus down anew)
+    if app.net.lan.is_none() && !crate::input_script::on_server(&app.args) {
+        rows.push(button(
+            "Reload this vehicle",
+            "Reload",
+            "Read the vehicle's files again (.bus, model and sound configuration, scripts) and drive it from here",
+            "reload",
+        ));
+    }
     rows
 }
 
