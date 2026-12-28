@@ -481,3 +481,29 @@ fn the_panels_go_where_no_control_is() {
     t.panel = true;
     assert_eq!(t.free_room(whole), whole);
 }
+
+#[test]
+fn a_panel_is_one_fingers_until_it_lifts_or_the_game_goes_away() {
+    use super::Role;
+    use clap::Parser;
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    let p = glam::Vec2::new(100.0, 100.0);
+    let finger = |id, role| super::Touched {
+        id,
+        start: p,
+        pos: p,
+        role,
+        moved: false,
+        since: std::time::Instant::now(),
+    };
+    app.input.touch.fingers = vec![finger(1, Role::Panel(true)), finger(2, Role::Brake)];
+    app.integrations.plugin_panels.finger = true;
+    assert!(app.panel_finger(p).is_none(), "beside the panels");
+    assert!(
+        app.integrations.plugin_panels.finger,
+        "the first finger still holds it"
+    );
+    app.panels_lost();
+    assert!(!app.integrations.plugin_panels.finger);
+    assert_eq!(app.input.touch.fingers.len(), 1, "the pedal's stays");
+}

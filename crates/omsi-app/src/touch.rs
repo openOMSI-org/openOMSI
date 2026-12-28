@@ -22,6 +22,7 @@ pub(crate) use composite::composite;
 mod editor;
 mod layout;
 mod paint;
+mod panels;
 #[cfg(test)]
 mod tests;
 
@@ -179,7 +180,8 @@ enum Role {
     /// #940), where it then stays - out of the middle of the screen, which it covered on a
     /// phone (#1138).
     Navigator,
-    Panel,
+    /// A panel; whether what it holds there is this finger's.
+    Panel(bool),
     /// The editor: the control under the finger, and how far its centre is from the finger.
     Place(Option<(&'static str, Vec2)>),
 }
@@ -548,8 +550,8 @@ impl App {
             Role::Clutch
         } else if vehicle && t.on_the_wheel(p) {
             turn
-        } else if self.game_panel_touch(p.x, p.y) || self.plugin_touch(p.x, p.y) {
-            Role::Panel
+        } else if let Some(panel) = self.panel_finger(p) {
+            panel
         } else if self.lesson_tap(p).is_some() {
             Role::Look
         } else if self
@@ -744,10 +746,7 @@ impl App {
             Role::Place(Some((id, grip))) if self.input.touch.fingers[k].moved => {
                 self.touch_edit_put(id, p + grip, 0.0)
             }
-            Role::Panel => {
-                self.input.cursor = (p.x, p.y);
-                let _ = self.integrations.plugin_drag_move(p.x, p.y) || self.game_panel_drag(p.x);
-            }
+            Role::Panel(true) => self.panel_follow(p),
             Role::MenuSlider => {
                 let q = self.shell.onto_slider(start, p).unwrap_or(p);
                 self.on_cursor(q.x, q.y);
@@ -913,7 +912,8 @@ impl App {
                     self.touch_edit_keep("touch_layout");
                 }
             }
-            Role::Panel => self.panel_let_go(),
+            Role::Panel(true) => self.panel_let_go(),
+            Role::Panel(false) => {}
             Role::Navigator => {
                 if f.moved {
                     self.on_cursor(p.x, p.y);

@@ -793,10 +793,12 @@ pub fn place(p: &Panel, w: f32, h: f32, screen: Vec2) -> Vec2 {
     Vec2::new(along(ax, w, screen.x, p.x), along(ay, h, screen.y, p.y))
 }
 
-/// How much smaller a card `h` high is drawn to fit a screen `room` high (a phone's), its last
+/// How much smaller a card of `w` x `h` is drawn to fit `room` (a phone's screen), its last
 /// buttons included; half at the least, as nobody could read it below that.
-fn fit(h: f32, room: f32) -> f32 {
-    (room / h.max(1.0)).clamp(0.5, 1.0)
+fn fit(w: f32, h: f32, room: Vec2) -> f32 {
+    (room.x / w.max(1.0))
+        .min(room.y / h.max(1.0))
+        .clamp(0.5, 1.0)
 }
 
 /// A card cut off at the height `h` (its own pixels): what lies below is not drawn - the
@@ -991,8 +993,6 @@ pub fn draw_card(
 struct Card {
     revision: u64,
     scale: f32,
-    /// The scale it was laid out for; `scale` is less for a card higher than the screen.
-    base: f32,
     backdrop: f32,
     pal: Palette,
     laid: Laid,
@@ -1004,10 +1004,33 @@ struct Card {
     /// A notification's place in the stack (logical), eased.
     y: Option<f32>,
     seen: u64,
+    /// Larger than the room even at the least scale (`fit`).
+    cropped: bool,
     /// The height it came to before it was cut off to fit the navigator's board, and the
-    /// room there it was cut off to (the panels' room for a card of its own).
+    /// room there it was cut off to (infinite for a card of its own).
     full_h: f32,
     room: f32,
+}
+
+impl Card {
+    fn set_scale(&mut self, scale: f32) {
+        if self.scale != scale {
+            self.scale = scale;
+            self.drawn = None;
+        }
+    }
+
+    /// Its place in `room` (x, y, w, h; physical pixels), `k` of them to a logical one, drawn
+    /// smaller when it does not fit.
+    fn put(&mut self, p: &Panel, by: (f32, f32), room: [f32; 4], k: f32) {
+        let size = Vec2::new(room[2] / k, room[3] / k);
+        let shrunk = fit(self.laid.w, self.laid.h, size);
+        self.set_scale(k * shrunk);
+        let (w, h) = (self.laid.w * shrunk, self.laid.h * shrunk);
+        self.cropped = w > size.x + 0.5 || h > size.y + 0.5;
+        let at = input::moved(place(p, w, h, size), by, w, h, size);
+        self.origin = Vec2::new(room[0], room[1]) + (at * k).round();
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -1153,7 +1176,6 @@ impl PluginPanels {
             self.typing = typing.clone();
         }
         let mut cards: Vec<Key> = Vec::new();
-        let place_in = Vec2::new(f.room[2] / k, f.room[3] / k);
         // (the first panel for the navigator's board is the one there; another waits)
         let mut dock_taken = false;
         let mut dock_said = None;
@@ -1183,7 +1205,6 @@ impl PluginPanels {
             let card = self.cards.entry(key.clone()).or_insert_with(|| Card {
                 revision: u64::MAX,
                 scale: 0.0,
-                base: 0.0,
                 backdrop: 0.0,
                 pal: Palette::OPENOMSI,
                 laid: Laid::default(),
@@ -1192,13 +1213,13 @@ impl PluginPanels {
                 origin: Vec2::ZERO,
                 y: None,
                 seen: 0,
+                cropped: false,
                 full_h: 0.0,
                 room: 0.0,
             });
             // (the most a panel in the board may be high, in its own pixels)
-            let room = dock.map_or(place_in.y, |d| (d.room / ck).floor().max(1.0));
+            let room = dock.map_or(f32::INFINITY, |d| (d.room / ck).floor().max(1.0));
             if card.revision != e.revision
-                || card.base != ck
                 || card.backdrop != f.backdrop
                 || card.pal != f.palette
                 || card.laid.w != width
@@ -1223,20 +1244,15 @@ impl PluginPanels {
                 };
                 card.full_h = card.laid.h;
                 card.room = room;
-                card.scale = ck;
-                if dock.is_some() {
-                    cut(&mut card.laid, room);
-                } else {
-                    card.scale *= fit(card.laid.h, room);
-                }
+                cut(&mut card.laid, room);
                 card.revision = e.revision;
-                card.base = ck;
                 card.backdrop = f.backdrop;
                 card.pal = f.palette;
                 card.drawn = None;
             }
             match dock {
                 Some(d) => {
+                    card.set_scale(ck);
                     let map = card.laid.map.map(|(r, cards)| DockedMap {
                         rect: [
                             (r.x * ck).round(),
@@ -1264,15 +1280,7 @@ impl PluginPanels {
                     let Some(at) = d.at else { continue };
                     card.origin = Vec2::new(at.x.round(), at.y.round());
                 }
-                None => {
-                    let shrunk = card.scale / ck;
-                    let (w, h) = (card.laid.w * shrunk, card.laid.h * shrunk);
-                    let at = input::moved(place(&e.panel, w, h, place_in), e.moved, w, h, place_in);
-                    card.origin = Vec2::new(
-                        f.room[0] + (at.x * k).round(),
-                        f.room[1] + (at.y * k).round(),
-                    );
-                }
+                None => card.put(&e.panel, e.moved, f.room, k),
             }
             cards.push(key);
         }
@@ -1301,7 +1309,6 @@ impl PluginPanels {
             let card = self.cards.entry(key.clone()).or_insert_with(|| Card {
                 revision: 0,
                 scale: 0.0,
-                base: 0.0,
                 backdrop: 0.0,
                 pal: Palette::OPENOMSI,
                 laid: Laid::default(),
@@ -1310,6 +1317,7 @@ impl PluginPanels {
                 origin: Vec2::ZERO,
                 y: None,
                 seen: 0,
+                cropped: false,
                 full_h: 0.0,
                 room: f32::INFINITY,
             });

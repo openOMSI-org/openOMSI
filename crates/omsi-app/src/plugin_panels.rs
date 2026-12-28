@@ -47,16 +47,20 @@ impl crate::App {
         let Some(p) = self.integrations.plugins.as_ref() else {
             return false;
         };
-        let mut ui = p.ui.borrow_mut();
-        if !self.integrations.plugin_panels.finger_at(&ui, x, y) {
-            ui.release_focus();
+        if !self.plugin_under(x, y) {
+            p.ui.borrow_mut().release_focus();
             return false;
         }
-        drop(ui);
         self.input.cursor = (x, y);
         self.integrations.plugin_panels.finger = true;
         self.plugin_click(true);
         true
+    }
+
+    /// Whether a finger at `(x, y)` is on a plugin's panel.
+    pub(crate) fn plugin_under(&self, x: f32, y: f32) -> bool {
+        let i = &self.integrations;
+        (i.plugins.as_ref()).is_some_and(|p| i.plugin_panels.finger_at(&p.ui.borrow(), x, y))
     }
 
     /// The finger on a panel, a plugin's or the game's own, is lifted.

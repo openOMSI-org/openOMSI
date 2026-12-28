@@ -45,11 +45,12 @@ pub struct Press {
     pub hit: bool,
 }
 
-/// A panel's place moved by where the player dragged it, kept on the screen.
+/// A panel's place moved by where the player dragged it, kept on the screen; one larger than
+/// the screen goes up and left until its far edge is there.
 pub fn moved(at: Vec2, by: (f32, f32), w: f32, h: f32, screen: Vec2) -> Vec2 {
     Vec2::new(
-        (at.x + by.0).clamp(0.0, (screen.x - w).max(0.0)),
-        (at.y + by.1).clamp(0.0, (screen.y - h).max(0.0)),
+        (at.x + by.0).clamp((screen.x - w).min(0.0), (screen.x - w).max(0.0)),
+        (at.y + by.1).clamp((screen.y - h).min(0.0), (screen.y - h).max(0.0)),
     )
 }
 
@@ -114,8 +115,9 @@ impl PluginPanels {
             // (each card at its own scale: the navigator's for the panel in its board, which
             // stays where the navigator puts it)
             let k = card.scale.max(0.25);
-            let draggable =
-                e.panel.draggable && e.panel.anchor != omsi_plugin::ui::Anchor::Navigator;
+            // (one that does not fit is dragged to see the rest of it, whatever its plugin says)
+            let draggable = (e.panel.draggable || card.cropped)
+                && e.panel.anchor != omsi_plugin::ui::Anchor::Navigator;
             let local = (Vec2::new(x, y) - card.origin) / k;
             if !Rect::new(0.0, 0.0, card.laid.w, card.laid.h).contains(local) {
                 continue;
@@ -187,7 +189,7 @@ mod tests {
             origin,
             y: None,
             seen: panels.frame,
-            base: 1.0,
+            cropped: false,
             full_h: h,
             room: f32::INFINITY,
         };
@@ -298,6 +300,12 @@ mod tests {
         assert!(panels.finger_at(&ui, 420.0, 20.0), "its button");
         assert!(!panels.finger_at(&ui, 600.0, 80.0), "beside it: the cab's");
         assert!(!panels.finger_at(&ui, 900.0, 20.0));
+        let plain = panels.cards.get_mut(&Key::Panel(1, "plain".into()));
+        plain.unwrap().cropped = true;
+        assert!(
+            panels.finger_at(&ui, 600.0, 80.0),
+            "one that does not fit is dragged"
+        );
     }
 
     /// A panel that fills the navigator's frame takes a click without the mouse on its
@@ -340,7 +348,7 @@ mod tests {
             origin: Vec2::new(0.0, 0.0),
             y: None,
             seen: panels.frame,
-            base: 1.0,
+            cropped: false,
             full_h: 0.0,
             room: f32::INFINITY,
         };
