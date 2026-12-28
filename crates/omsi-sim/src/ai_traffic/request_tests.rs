@@ -431,6 +431,35 @@ fn the_players_rear_sections_keep_the_light_asked() {
     assert!(run(track_to_crossing(200.0), car(180.0), true));
 }
 
+/// A crossing's track 10 m long under train cars 27 m long: asked wherever the train stands
+/// over it, also between a car's middle and its rear or between two cars. It was not asked
+/// there for a moment, and the barriers opened under the train (#5462).
+#[test]
+fn a_crossing_shorter_than_a_train_car_stays_asked_under_it() {
+    let f = Fixture::new();
+    let mut t = traffic(&f, track_to_crossing(200.0));
+    let on = (0..t.net.lanes.len())
+        .find(|&l| t.net.lanes[l].traffic_light.is_some())
+        .expect("the crossing's track");
+    let (lo, hi) = (t.net.lanes[on].at(0.0).0.y, t.net.lanes[on].at(1e6).0.y);
+    assert!(hi - lo < 13.0, "a short track: {lo} .. {hi}");
+    t.lights = vec![program(Some(0.0))];
+    for step in 0..=220 {
+        // (the middle of the first of three cars, 28 m from each other)
+        let front = lo + 0.5 * step as f64;
+        let parts: Vec<lights::TailPart> = (0..3)
+            .map(|k| (DVec3::new(0.0, front - 28.0 * k as f64, 0.0), 0.0, 13.5))
+            .collect();
+        let rear = front - 56.0 - 13.5;
+        let asked = !t.tail_lights(&parts, LaneKind::Rail).is_empty();
+        if front > lo + 0.1 && rear < hi - 0.1 {
+            assert!(asked, "the train from {front} back to {rear} stands on it");
+        } else if rear > hi + 3.0 {
+            assert!(!asked, "the train has left, its rear at {rear}");
+        }
+    }
+}
+
 /// An AI car whose front has just driven off the light's path asks it until its rear has.
 #[test]
 fn an_ai_cars_rear_on_the_path_keeps_the_light_asked() {

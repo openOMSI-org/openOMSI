@@ -19,6 +19,12 @@ pub fn tail_parts(v: &crate::VehicleInstance, rear: f32) -> Vec<TailPart> {
         .collect()
 }
 
+fn add_lane(out: &mut Vec<usize>, lane: Option<usize>) {
+    if let Some(l) = lane.filter(|l| !out.contains(l)) {
+        out.push(l);
+    }
+}
+
 /// How long after it comes on a red still counts as late for a reckless driver (s).
 const LATE_RED_SECONDS: f64 = 1.0;
 
@@ -26,8 +32,7 @@ impl TrafficSim {
     /// The lights of the lanes a vehicle's sections still stand on (#3248): asked until its
     /// last section has left a light's lane, not only while its front is on it - the
     /// barrier closed on an articulated bus's rear section, a level crossing opened under a
-    /// train's last cars. The lane under each section's middle and rear, of `kind`; on the
-    /// rails either way along the track.
+    /// train's last cars. The lanes under them, of `kind`; on the rails either way along the track.
     pub fn tail_lights(&self, parts: &[TailPart], kind: LaneKind) -> Vec<(usize, usize)> {
         let mut out = Vec::new();
         for lane in self.tail_lanes(parts, kind) {
@@ -40,29 +45,60 @@ impl TrafficSim {
         out
     }
 
-    /// The lanes under the middle and the rear of each section (see [`Self::tail_lights`]).
+    /// The lanes under the sections from the first one's middle to the last one's rear (see
+    /// [`Self::tail_lights`]). Between two points on different lanes the ones in between
+    /// count too: with only each section's middle and rear asked, a crossing's track shorter
+    /// than half a train car was left for a moment between two of them, and the barriers
+    /// opened under the train (#5462).
     pub(super) fn tail_lanes(&self, parts: &[TailPart], kind: LaneKind) -> Vec<usize> {
         let mut out = Vec::new();
+        let mut before: Option<(DVec3, Option<usize>)> = None;
         for &(pos, heading, rear) in parts {
             let h = heading.to_radians();
             let back = DVec3::new(h.sin(), h.cos(), 0.0) * rear.max(0.0) as f64;
             for p in [pos, pos - back] {
-                let turns: &[f64] = if kind == LaneKind::Rail {
-                    &[0.0, 180.0]
-                } else {
-                    &[0.0]
-                };
-                let lane = turns
-                    .iter()
-                    .find_map(|t| self.net.lane_along(p, heading + t, kind, 2.5, 45.0));
-                if let Some((l, ..)) = lane {
-                    if !out.contains(&l) {
-                        out.push(l);
-                    }
+                let here = (p, self.lane_under(p, heading, kind));
+                // (sections that far apart are not coupled: one not placed yet)
+                if let Some(b) = before.filter(|b| b.0.distance(p) < 60.0) {
+                    self.lanes_between(b, here, heading, kind, &mut out);
                 }
+                add_lane(&mut out, here.1);
+                before = Some(here);
             }
         }
         out
+    }
+
+    /// The lane of `kind` under `p` for a vehicle heading `heading`, on the rails either way.
+    fn lane_under(&self, p: DVec3, heading: f64, kind: LaneKind) -> Option<usize> {
+        let turns: &[f64] = if kind == LaneKind::Rail {
+            &[0.0, 180.0]
+        } else {
+            &[0.0]
+        };
+        turns
+            .iter()
+            .find_map(|t| self.net.lane_along(p, heading + t, kind, 2.5, 45.0))
+            .map(|l| l.0)
+    }
+
+    /// The lanes between two places of a vehicle, looked up only where they differ.
+    fn lanes_between(
+        &self,
+        a: (DVec3, Option<usize>),
+        b: (DVec3, Option<usize>),
+        heading: f64,
+        kind: LaneKind,
+        out: &mut Vec<usize>,
+    ) {
+        if (a.1.is_some() && a.1 == b.1) || a.0.distance(b.0) < 2.0 {
+            return;
+        }
+        let p = (a.0 + b.0) * 0.5;
+        let mid = (p, self.lane_under(p, heading, kind));
+        add_lane(out, mid.1);
+        self.lanes_between(a, mid, heading, kind, out);
+        self.lanes_between(mid, b, heading, kind, out);
     }
 
     /// Ask the lights of [`Self::tail_lights`].
