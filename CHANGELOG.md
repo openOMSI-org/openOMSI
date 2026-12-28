@@ -671,6 +671,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **What a plugin put in the bus stays after joining a room on another map**: its meshes were not made
   again there until the plugin changed them, so a screen or a part could be missing.
+- **Walls you could drive through are solid**: of a wall made of two triangles only one stopped the bus,
+  so a building could be entered through half of its front. The whole wall counts now.
+- **The tail lamps of an articulated bus break too**: a blow at the rear section makes its lamps flicker
+  or go out, as it does on a bus in one piece.
 - **The navigator goes by every stop of the trip**: on maps with an old track file left beside a trip,
   such as Saint-Servan's runs between the depot and Thiers, the blue line followed that file and passed
   by a stop. It now takes the way from stop to stop, as the buses of the timetable and the launcher's

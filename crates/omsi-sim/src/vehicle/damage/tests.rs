@@ -660,12 +660,15 @@ fn a_blow_puts_out_the_lamp_it_hits_and_no_other() {
     let mut v = lit_bus();
     let right = Vec3::new(1.0, 6.0, 0.7);
     v.take_hit(right, -Vec3::Y, 1.5, 9_000.0, Vec3::ZERO);
-    assert!(!v.lamps_hurt(), "a small knock breaks no lamp");
+    assert!(
+        v.damage.faults.lamps.is_empty(),
+        "a small knock breaks no lamp"
+    );
     v.take_hit(right, -Vec3::Y, 6.0, 150_000.0, Vec3::ZERO);
-    let levels = |v: &VehicleInstance| [0, 1, 2].map(|k| v.lamp_level(k));
+    let levels = |v: &VehicleInstance| [0, 1, 2].map(|k| v.lamp_level(0, k));
     assert_eq!(levels(&v), [0.0, 1.0, 1.0]);
-    assert!(v.beam_out(Vec3::new(0.9, 6.0, 0.7)));
-    assert!(!v.beam_out(Vec3::new(-0.9, 6.0, 0.7)));
+    assert!(v.beam_out(0, Vec3::new(0.9, 6.0, 0.7)));
+    assert!(!v.beam_out(0, Vec3::new(-0.9, 6.0, 0.7)));
     v.repair_damage();
     assert_eq!(levels(&v), [1.0; 3]);
 }
@@ -677,12 +680,12 @@ fn a_lamp_hit_less_hard_flickers() {
     let (mut dark, mut lit) = (0, 0);
     for _ in 0..600 {
         v.update_damage(0.05);
-        if v.lamp_level(0) < 0.5 {
+        if v.lamp_level(0, 0) < 0.5 {
             dark += 1;
         } else {
             lit += 1;
         }
-        assert_eq!(v.lamp_level(1), 1.0);
+        assert_eq!(v.lamp_level(0, 1), 1.0);
     }
     assert!(dark > 60 && lit > dark, "{dark} dark, {lit} lit");
 }
