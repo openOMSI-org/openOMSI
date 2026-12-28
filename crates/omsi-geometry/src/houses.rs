@@ -231,11 +231,9 @@ mod tests {
             Vec3::new(5.0, 20.0, 12.0),
             0,
         )]);
-        let roof = columns(&[slab(
-            Vec3::new(-5.0, -5.0, 4.5),
-            Vec3::new(5.0, 5.0, 5.5),
-            0,
-        )]);
+        let post = slab(Vec3::new(-5.0, -5.0, 0.0), Vec3::new(-4.7, -4.7, 5.0), 0);
+        let over = slab(Vec3::new(-5.0, -5.0, 4.5), Vec3::new(5.0, 5.0, 5.5), 0);
+        let roof = columns(&[post, over]);
         let tree = columns(&[slab(
             Vec3::new(-5.0, -5.0, 0.0),
             Vec3::new(5.0, 5.0, 9.0),
