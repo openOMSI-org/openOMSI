@@ -747,6 +747,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   decides how it feels, for example the centring spring of Logitech G HUB (#1778). On Windows.
 - ***Wheel rotation* and *Full lock at* say what they do**, in the launcher and in the game. *1:1* turns
   your wheel and the one in the cab alike.
+- **Steering wheels up to 2700°**: *Wheel rotation*, *Full lock at* and *Cab wheel rotation* stopped at
+  1800°, and some buses turn their steering wheel further than that.
 - **Side indicators of the New Flyer show from every angle**: a lamp whose model gives it equal inner
   and outer cones went dark as soon as you left its axis. It now shows at half strength all round, as in
   OMSI 2. Some lamps of the Citaro and of other buses declare such cones too (#3223).

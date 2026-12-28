@@ -1129,7 +1129,7 @@ fn lamp_shadows_on_by_default_and_round_trip_through_the_launcher() {
 }
 
 /// The cab wheel's rotation: the bus's own (0) at first and in a file from before it; under 90
-/// Automatic, else rounded within 180..=1800, as the launcher reads it; kept through both
+/// Automatic, else rounded within 180..=2700, as the launcher reads it; kept through both
 /// writers.
 #[test]
 fn cab_wheel_rotation_defaults_to_the_bus_and_is_clamped() {
@@ -1149,8 +1149,8 @@ fn cab_wheel_rotation_defaults_to_the_bus_and_is_clamped() {
         ("120", 180),
         ("180", 180),
         ("900.4", 900),
-        ("1800", 1800),
-        ("5000", 1800),
+        ("2700", 2700),
+        ("5000", 2700),
     ] {
         assert_eq!(
             Settings::from_text(&format!("cab_wheel_rotation={text}\n")).cab_wheel_rotation,
