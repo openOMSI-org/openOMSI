@@ -46,8 +46,9 @@ pub struct Moment<'a> {
 
 /// Seconds between two looks at what stands around (or when the listener jumped).
 const LOOK_EVERY: f32 = 0.5;
-/// Ways looked for walls in a frame (all of them some fifteen times a second).
-const SIDES_A_FRAME: usize = 3;
+/// Buildings are looked for this often (s), some ways at a time.
+const SURVEY_EVERY: f32 = 1.0 / 30.0;
+const SIDES_A_SURVEY: usize = 3;
 /// One-shots heard at once at most.
 const MAX_EVENTS_AT_ONCE: usize = 6;
 
@@ -87,6 +88,7 @@ pub struct Soundscape {
     pub walls: [f32; omsi_audio::WALLS],
     /// The nearest wall every way, a few ways looked at a frame.
     sides: [f32; omsi_audio::WALLS],
+    surveyed: f32,
     next_side: usize,
     acoustics_on: bool,
     echo_given: bool,
@@ -128,6 +130,7 @@ impl Soundscape {
             echo: [0.0; 2],
             walls: [0.0; omsi_audio::WALLS],
             sides: [0.0; omsi_audio::WALLS],
+            surveyed: SURVEY_EVERY,
             next_side: 0,
             echo_given: false,
             acoustics_on: false,
@@ -223,10 +226,15 @@ impl Soundscape {
                 }
             }
         }
+        self.look(m);
+        self.surveyed += m.dt;
+        if self.surveyed < SURVEY_EVERY {
+            return;
+        }
+        self.surveyed = (self.surveyed - SURVEY_EVERY).min(SURVEY_EVERY);
         let data = w.data.peek();
         let boxes = &data.lists.collision;
-        self.look(m);
-        for _ in 0..SIDES_A_FRAME {
+        for _ in 0..SIDES_A_SURVEY {
             self.sides[self.next_side] = survey::wall(boxes, m.ear, self.next_side);
             self.next_side = (self.next_side + 1) % omsi_audio::WALLS;
         }
