@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Passengers may fall over when you drive roughly**: a bend taken too fast or hard braking now and
+  then throws somebody who is on their feet off balance. They cry out, go down on their hands and
+  knees or onto their back, and get up again; never more than three at once. *Passengers react to bad
+  driving* turns it off.
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
   picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
   A blue check marks the plugins of the openOMSI team.

@@ -1,5 +1,6 @@
 //! Audio.
 
+pub mod cry;
 pub mod knock;
 pub mod mixer;
 pub mod packs;

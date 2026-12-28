@@ -423,6 +423,9 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                 }
                 let vol = cx.common.settings.vol_passengers;
                 play_knocks(cx.people.humans.as_mut(), a, vol);
+                if let Some(h) = cx.people.humans.as_mut() {
+                    play_cries(h, a, &mut cx.sound.cries, vol, cx.view.cam.in_cab);
+                }
                 let inside = cx.view.cam.heard_inside;
                 let __tm = Instant::now();
                 // openOMSI's ambience; with its recordings the street's rain is its own
@@ -713,5 +716,36 @@ fn play_knocks(humans: Option<&mut crate::humans::Humans>, a: &omsi_audio::Audio
             ..Default::default()
         };
         a.play(omsi_audio::knock::on_door(), params);
+    }
+}
+
+/// The riders of the player's bus crying out as they fall, wherever the bus has taken them.
+fn play_cries(
+    humans: &mut crate::humans::Humans,
+    a: &omsi_audio::AudioEngine,
+    playing: &mut Vec<(omsi_audio::VoiceId, u32)>,
+    gain: f32,
+    in_cab: bool,
+) {
+    playing.retain(|(voice, speaker)| {
+        let who = humans.people.iter().find(|x| x.id == *speaker);
+        if let (Some((params, _)), Some(x)) = (a.voice_state(*voice), who) {
+            let position = Some((x.position + DVec3::Z * 1.4).as_vec3());
+            a.set_params(*voice, omsi_audio::VoiceParams { position, ..params });
+        }
+        a.is_playing(*voice)
+    });
+    for cry in humans.take_cries() {
+        let clip = omsi_audio::cry::out(cry.high, cry.speaker);
+        crate::view_sync::people::speak(cry.speaker, &clip);
+        let params = omsi_audio::VoiceParams {
+            gain,
+            // (no two people sound alike)
+            pitch: 0.96 + 0.02 * (cry.speaker % 5) as f32,
+            position: Some(cry.position.as_vec3()),
+            range: 3.0,
+            ..Default::default()
+        };
+        playing.push((a.play(clip, params.in_the_cab(in_cab)), cry.speaker));
     }
 }
