@@ -512,6 +512,8 @@ fn depth_inside(
 pub(super) fn tight_front() -> VehicleType {
     let mut front = front_section(true);
     front.def.inv_min_turn_radius = 1.0 / 11.0;
+    // (it turns 2.7 m behind the origin: this counts from the box's centre)
+    front.def.rot_pnt_long = -3.2;
     front
 }
 

@@ -696,6 +696,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The tail of a bus swings out as far as in OMSI 2**: buses whose `[boundingbox]` or `[cog]` lies off
+  the middle turned about the wrong point. A three-axle bus from a player's report swung its tail out
+  1.5 m on full lock instead of 1 m. Some buses now turn a little differently, as they do in OMSI 2 (#4103).
 - **Phones in light mode: a less blurred picture**: the street seen from the cab and the outside views
   are lightly sharpened, small screens (720 lines) keep a few more lines, and photos are taken at full size.
 - **Phones in light mode: passengers no longer show through the bus in photos**: with the photo mode

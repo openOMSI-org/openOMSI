@@ -125,7 +125,7 @@ impl Bus {
             front: half_len + ahead,
             rear: half_len - ahead,
             half_width,
-            pivot: def.rot_pnt_long,
+            pivot: (v.rigid.as_ref()).map_or(def.rot_pnt_long, |rb| rb.pivot_long),
             wheelbase: (axle - def.rot_pnt_long).clamp(1.0, 15.0),
             lock: def.inv_min_turn_radius,
             doors_open,
