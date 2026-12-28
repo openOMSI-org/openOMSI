@@ -346,7 +346,7 @@ impl PluginIo for Game {
             lane: 9,
             s: 3.5,
             lane_length: 24.0,
-            speed_limit_kmh: 30.0,
+            speed_limit_kmh: Some(30.0),
             junction: true,
             turn: 2,
             stop_sign: true,

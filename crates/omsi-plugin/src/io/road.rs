@@ -20,7 +20,7 @@ pub struct BusLane {
     pub lane: usize,
     pub s: f32,
     pub lane_length: f32,
-    pub speed_limit_kmh: f32,
+    pub speed_limit_kmh: Option<f32>,
     /// A path of a junction (of a scenery object), not of a road.
     pub junction: bool,
     /// The way its drivers indicate: 0 none, 1 left, 2 right.
