@@ -1270,6 +1270,8 @@
 "Stop requested": "Поискано спиране"
 "Bus display": "Табло на автобуса"
 "Announcement (Q)": "Съобщение (Q)"
+"…also on buses without a standard IBIS": "…и в автобуси без стандартен IBIS"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "Когато автобусът няма клавиш на IBIS, играта сама пуска записите от депо файла по спирките на наряда. Автобус, който обявява сам, запазва своя глас. Изключете го, ако чувате два гласа едновременно"
 "Add a note": "Добавяне на бележка"
 "People at once": "Хора наведнъж"
 "Radio: louder": "Радио: по-силно"

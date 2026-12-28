@@ -1943,6 +1943,8 @@
 "Drive it on that day": "Їхати в цей день"
 "Choose from the depot file": "Вибрати з файлу депо"
 "Announcement (Q)": "Оголошення (Q)"
+"…also on buses without a standard IBIS": "…також в автобусах без звичайного IBIS"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "Якщо в автобусі немає клавіші IBIS, гра сама програє записи депо за зупинками наряду. Автобус, який оголошує сам, зберігає свій голос. Вимкніть, якщо чуєте два голоси одночасно"
 "Drive another vehicle": "Сісти в інший автобус"
 "Drive another vehicle...": "Сісти в інший автобус..."
 "Choose which of the vehicles standing in the world to drive": "Виберіть, яким із автобусів у світі керувати"

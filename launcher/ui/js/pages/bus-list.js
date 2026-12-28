@@ -57,7 +57,7 @@ const curMapRefusal = (v) => transportRefusal(curMap(), v);
 /** The arrival announcements are on and this bus's scripts have no IBIS forward key for them
  *  to press: they stay silent on it (#3281). */
 const NO_ANNOUNCE = "This bus's IBIS has no forward key, so the arrival announcements stay silent on it.";
-const noAnnounce = (v) => !!S.settings?.auto_announce && v.auto_announce === false;
+const noAnnounce = (v) => !!S.settings?.auto_announce && !S.settings.announce_universal && v.auto_announce === false;
 
 function BusRow({ v, label, sub, indent, chosen }) {
   return html`<div class=${'bus-row bus' + (indent === 2 ? ' deep' : '') + (chosen ? ' on' : '')} aria-current=${chosen} ...${press(() => takeBus(v.file))}>

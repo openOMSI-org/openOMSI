@@ -723,6 +723,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("announce_arrival", true),
     switch("announce_departure", true),
     switch("announce_approach", false),
+    switch("announce_universal", false),
     loose_number("announce_approach_m", 120.0, 0.0, 1000.0).whole_default(),
     number("triple_left_angle_deg", 45.0, 0.0, 90.0).whole_default(),
     number("triple_right_angle_deg", 45.0, 0.0, 90.0).whole_default(),

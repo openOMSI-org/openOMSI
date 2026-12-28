@@ -2496,6 +2496,8 @@
 "Drive it on that day": "Kör den den dagen"
 "Choose from the depot file": "Välj ur depåfilen"
 "Announcement (Q)": "Utrop (Q)"
+"…also on buses without a standard IBIS": "…även i bussar utan vanlig IBIS"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "Saknar bussen IBIS-knappen spelar spelet själv upp depåfilens inspelningar efter tjänstens hållplatser. En buss som ropar ut själv behåller sin egen röst. Stäng av det om du hör två röster samtidigt"
 "Drive another vehicle": "Kör ett annat fordon"
 "Drive another vehicle...": "Kör ett annat fordon..."
 "Choose which of the vehicles standing in the world to drive": "Välj vilket av fordonen i världen du kör"

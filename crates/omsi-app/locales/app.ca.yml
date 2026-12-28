@@ -2657,6 +2657,8 @@
 "Drive it on that day": "Conduir-la aquell dia"
 "Choose from the depot file": "Tria del fitxer de cotxeres"
 "Announcement (Q)": "Avís (Q)"
+"…also on buses without a standard IBIS": "…també en autobusos sense IBIS estàndard"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "Si l'autobús no té la tecla IBIS, el joc mateix reprodueix els enregistraments del dipòsit segons les parades del servei. Un autobús que ja anuncia conserva la seva veu. Desactiveu-ho si sentiu dues veus alhora"
 "Drive another vehicle": "Conduir un altre vehicle"
 "Drive another vehicle...": "Conduir un altre vehicle..."
 "Choose which of the vehicles standing in the world to drive": "Tria quin dels vehicles del món conduir"
