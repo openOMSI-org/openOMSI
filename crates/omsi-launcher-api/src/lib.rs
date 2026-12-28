@@ -1004,6 +1004,12 @@ pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
     answer(cmd, args, p).map_err(|e| core::i18n::tr(&e))
 }
 
+fn tour_buses(map: &str, group: &str, date: &str) -> Answer {
+    let buses = core::tour_buses(map, group, date).into_iter();
+    let each = |(file, paint, number)| json!({ "file": file, "paint": paint, "number": number });
+    Ok(json!(buses.map(each).collect::<Vec<_>>()))
+}
+
 fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
     match cmd {
         "bootstrap" => bootstrap(p),
@@ -1031,16 +1037,11 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "vehicles" => vehicles(p),
         "weather" => weather(),
         "nearest_airport" => nearest_airport(arg::<String>(args, "map")?),
-        "tour_buses" => Ok(json!(
-            core::tour_buses(
-                &arg::<String>(args, "map")?,
-                &arg::<String>(args, "group")?,
-                &arg::<String>(args, "date")?
-            )
-            .into_iter()
-            .map(|(file, paint, number)| json!({ "file": file, "paint": paint, "number": number }))
-            .collect::<Vec<_>>()
-        )),
+        "tour_buses" => tour_buses(
+            &arg::<String>(args, "map")?,
+            &arg::<String>(args, "group")?,
+            &arg::<String>(args, "date")?,
+        ),
         c if weather::COMMANDS.contains(&c) => weather::answer(c, args),
         "lines" => lines(arg::<String>(args, "map")?, arg::<String>(args, "date")?),
         "ibis" => ibis(
