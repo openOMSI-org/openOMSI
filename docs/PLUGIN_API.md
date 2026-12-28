@@ -343,6 +343,21 @@ Whether the bus kneels.
 
 *Since 0.2.22.*
 
+### omsi.bus.lane
+
+`omsi.bus.lane()` → table or nil
+
+The street lane the player's bus drives along, chosen by its heading too ([`omsi.map.lane`](#omsimaplane) gives the nearest one, a crossing street's as well): `{lane, s, lane_length, speed_limit, junction, turn, stop_sign, traffic_light}` - the lane (an index into the map's lanes), the metres from its start and its length, the limit in km/h, whether it is a path of a junction, the side drivers indicate on it (`"left"`, `"right"` or `nil`) and whether a stop sign or a traffic light stands at its start. `nil` off the lanes and for a rail vehicle.
+
+The limit is the map's `[rule] speedlimit`, or 50 where the map gives none. On a junction's paths it is often lower than the signs say: it is how fast the AI takes the bend.
+
+*Not in a release yet.*
+
+```lua
+local l = omsi.bus.lane()
+if l and l.junction and l.turn then print("indicate", l.turn) end
+```
+
 ### omsi.bus.mass
 
 `omsi.bus.mass()` → number or nil
