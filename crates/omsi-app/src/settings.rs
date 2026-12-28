@@ -786,27 +786,6 @@ const HUD_ASPECT: f32 = 16.0 / 9.0;
 
 #[rustfmt::skip]
 impl Settings {
-    /// HUD coordinates occupy the centre panel with a triple screen, or the whole window
-    /// unless `hud_safe_area` asks for a centred 16:9 area on a desktop window. World picking
-    /// always keeps the full window's physical coordinates.
-    pub fn hud_viewport(&self, size: (u32, u32)) -> [f32; 4] {
-        if self.triple.enabled && self.triple_hud_center && !self.vr_requested() && size.0 >= 3 {
-            // (the centre panel, as the renderer draws it)
-            let w = omsi_render::panel_width(size.0);
-            [w as f32, 0.0, w as f32, size.1 as f32]
-        } else if self.triple.enabled
-            || self.vr_requested()
-            || crate::platform::MOBILE
-            || !self.hud_safe_area
-        {
-            // (three panels, a headset and a phone place their own interface; never shrink
-            // theirs, and leave OMSI 2's edge-to-edge layout alone unless asked)
-            [0.0, 0.0, size.0 as f32, size.1 as f32]
-        } else {
-            let w = (size.1 as f32 * HUD_ASPECT).floor().min(size.0 as f32);
-            [((size.0 as f32 - w) * 0.5).floor(), 0.0, w, size.1 as f32]
-        }
-    }
     pub fn is_light_theme(&self) -> bool {
         self.ui_theme == "light"
     }
@@ -1268,6 +1247,7 @@ impl Settings {
 
     fn read_triple_setting(&mut self, key: &str, v: &str) {
         match key {
+            "triple_layout" => self.triple.layout = omsi_render::Layout::from_setting(omsi_launcher_lib::triple_layout(v)),
             "triple_fov_deg" => {
                 self.triple.fov_deg = v
                     .parse::<f32>()
@@ -1403,7 +1383,7 @@ impl Settings {
             "triple_hud_center={}\nhud_safe_area={}\ntriple_fov_deg={}\nfov={}\n",
             self.triple_hud_center as u8, self.hud_safe_area as u8, self.triple.fov_deg, self.fov
         ));
-        text.push_str(&format!("triple_screen={}\ntriple_span={}\ntriple_width_mm={}\ntriple_distance_mm={}\ntriple_bezel_mm={}\ntriple_left_angle_deg={}\ntriple_right_angle_deg={}\ntriple_eye_height_mm={}\n", self.triple.enabled as u8, self.triple_span as u8, self.triple.width_mm, self.triple.distance_mm, self.triple.bezel_mm, self.triple.left_angle_deg, self.triple.right_angle_deg, self.triple.eye_height_mm));
+        text.push_str(&format!("triple_screen={}\ntriple_layout={}\ntriple_span={}\ntriple_width_mm={}\ntriple_distance_mm={}\ntriple_bezel_mm={}\ntriple_left_angle_deg={}\ntriple_right_angle_deg={}\ntriple_eye_height_mm={}\n", self.triple.enabled as u8, self.triple.layout.setting(), self.triple_span as u8, self.triple.width_mm, self.triple.distance_mm, self.triple.bezel_mm, self.triple.left_angle_deg, self.triple.right_angle_deg, self.triple.eye_height_mm));
         text.push_str(&format!("steer_look={}\nsteer_look_angle={}\nsteer_look_response={}\nhead_idle={}\nhead_idle_pace={}\ncab_wheel_shake={}\nlook_sens={}\nlook_smoothing_ms={}\nblinker_cancel={}\nzoom_hold_amount={}\nzoom_hold_latch={}\nflashlight_cursor={}\nothers_detail={}\nsoftware_cursor={}\n", self.steer_look as u8, self.steer_look_angle, self.steer_look_response, self.head_idle, self.head_idle_pace, self.cab_wheel_shake, self.look_sens, self.look_smoothing_ms, self.blinker_cancel as u8, self.zoom_hold_amount, self.zoom_hold_latch as u8, self.flashlight_cursor as u8, self.others_detail as u8, self.software_cursor as u8));
         text.push_str(&format!("seat_pitch_deg={}\n", self.seat_pitch_deg));
         text.push_str(&format!("cab_wheel_rotation={}\n", self.cab_wheel_rotation));

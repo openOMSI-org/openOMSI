@@ -15,6 +15,40 @@ pub(super) fn resolution_value(v: &str) -> Option<(u32, u32)> {
 }
 
 impl super::Settings {
+    /// Where the pause menu and the other full pages lie: the main one of several monitors
+    /// with the interface on it, otherwise the whole window (also with `hud_safe_area`).
+    pub fn shell_area(&self, size: (u32, u32)) -> [f32; 4] {
+        if self.triple.enabled {
+            self.hud_viewport(size)
+        } else {
+            [0.0, 0.0, size.0 as f32, size.1 as f32]
+        }
+    }
+
+    /// HUD coordinates occupy the centre panel with a triple screen, or the whole window
+    /// unless `hud_safe_area` asks for a centred 16:9 area on a desktop window. World picking
+    /// always keeps the full window's physical coordinates.
+    pub fn hud_viewport(&self, size: (u32, u32)) -> [f32; 4] {
+        if self.triple.enabled && self.triple_hud_center && !self.vr_requested() && size.0 >= 3 {
+            // (the main panel, as the renderer draws it)
+            let (x, w) = self.triple.main_panel(size.0);
+            [x as f32, 0.0, w as f32, size.1 as f32]
+        } else if self.triple.enabled
+            || self.vr_requested()
+            || crate::platform::MOBILE
+            || !self.hud_safe_area
+        {
+            // (three panels, a headset and a phone place their own interface; never shrink
+            // theirs, and leave OMSI 2's edge-to-edge layout alone unless asked)
+            [0.0, 0.0, size.0 as f32, size.1 as f32]
+        } else {
+            let w = (size.1 as f32 * super::HUD_ASPECT)
+                .floor()
+                .min(size.0 as f32);
+            [((size.0 as f32 - w) * 0.5).floor(), 0.0, w, size.1 as f32]
+        }
+    }
+
     /// The fullscreen 3D picture's size cap: the window size's, or on macOS the player's own
     /// fullscreen resolution when set. None when not fullscreen or spanning three monitors.
     #[rustfmt::skip]

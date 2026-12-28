@@ -238,11 +238,11 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(
             app,
             "triple_screen",
-            "Triple screen",
-            "Three physical screen projections; OpenXR takes priority",
+            "Two or three screens",
+            "A projection of its own for each screen; OpenXR takes priority",
         ),
     ];
-    extend_display_controls(app, shown("colour_grade"), &mut display);
+    extend_display_controls(app, &file, shown("colour_grade"), &mut display);
     let display: Vec<(String, String)> = display.into_iter().chain([
         switch_row(app, "vsync", "V-sync", "Waits for the screen's refresh"),
         pick("max_fps", "Frame limit", "Frames a second at most"),
@@ -475,9 +475,14 @@ fn announce_rows(app: &App) -> [Option<(String, String)>; 6] {
     ]
 }
 
-fn extend_display_controls(app: &App, enhanced: bool, display: &mut Vec<Option<(String, String)>>) {
+fn extend_display_controls(
+    app: &App,
+    file: &serde_json::Value,
+    enhanced: bool,
+    display: &mut Vec<Option<(String, String)>>,
+) {
     if app.settings.triple.enabled {
-        display.extend(triple_rows(app));
+        display.extend(triple_rows(app, file));
     }
     display.extend(display_colour_rows(app, enhanced));
 }
@@ -900,8 +905,15 @@ fn hud_safe_area_row(app: &App) -> Option<(String, String)> {
     .filter(|_| !crate::platform::MOBILE)
 }
 
-fn triple_rows(app: &App) -> Vec<Option<(String, String)>> {
+fn triple_rows(app: &App, file: &serde_json::Value) -> Vec<Option<(String, String)>> {
+    let layout = app.settings.triple.layout;
     vec![
+        select_row(
+            file,
+            "triple_layout",
+            "Screens in the row",
+            "Which screens stand beside the main one",
+        ),
         switch_row(
             app,
             "triple_hud_center",
@@ -911,8 +923,8 @@ fn triple_rows(app: &App) -> Vec<Option<(String, String)>> {
         switch_row(
             app,
             "triple_span",
-            "Span three monitors at startup",
-            "Borderless across three equal monitors in one horizontal row; restart required",
+            "Span the monitors at startup",
+            "Borderless across the equal monitors in one horizontal row; restart required",
         ),
         slider_row(
             app,
@@ -941,14 +953,16 @@ fn triple_rows(app: &App) -> Vec<Option<(String, String)>> {
             "Left screen angle",
             "Inward angle from a flat row",
             &|v| format!("{v:.0}°"),
-        ),
+        )
+        .filter(|_| layout != omsi_render::Layout::Right),
         slider_row(
             app,
             "triple_right_angle_deg",
             "Right screen angle",
             "Inward angle from a flat row",
             &|v| format!("{v:.0}°"),
-        ),
+        )
+        .filter(|_| layout != omsi_render::Layout::Left),
         slider_row(
             app,
             "triple_eye_height_mm",

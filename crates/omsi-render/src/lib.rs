@@ -72,7 +72,7 @@ pub use temporal::{
 pub(crate) use temporal::{
     TEMPORAL_MASK_FORMAT, TEMPORAL_MOTION_FORMAT, TemporalFrame, TemporalPipelines, TemporalState,
 };
-pub use triple::{ScreenView, TripleScreen, panel_width};
+pub use triple::{Layout, ScreenView, TripleScreen};
 pub use uniforms::*;
 pub use view::*;
 

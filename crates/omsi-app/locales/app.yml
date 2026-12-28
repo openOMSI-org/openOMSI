@@ -457,6 +457,26 @@ _version: 2
   en: "Clouds"
 "Fullscreen":
   en: "Fullscreen"
+"Two or three screens":
+  en: "Two or three screens"
+"A projection of its own for each screen; OpenXR takes priority":
+  en: "A projection of its own for each screen; OpenXR takes priority"
+"Screens in the row":
+  en: "Screens in the row"
+"Which screens stand beside the main one":
+  en: "Which screens stand beside the main one"
+"Three screens":
+  en: "Three screens"
+"Main screen and left screen":
+  en: "Main screen and left screen"
+"Main screen and right screen":
+  en: "Main screen and right screen"
+"Two equal screens side by side. OpenXR takes priority.":
+  en: "Two equal screens side by side. OpenXR takes priority."
+"Span the monitors at startup":
+  en: "Span the monitors at startup"
+"Borderless across the equal monitors in one horizontal row; restart required":
+  en: "Borderless across the equal monitors in one horizontal row; restart required"
 "V-sync":
   en: "V-sync"
 "World & memory":
@@ -2541,8 +2561,6 @@ _version: 2
   en: "As in OMSI; off: the right button only looks round"
 "Automated manual gearbox":
   en: "Automated manual gearbox"
-"Borderless across three equal monitors in one horizontal row; restart required":
-  en: "Borderless across three equal monitors in one horizontal row; restart required"
 "All doors, any bus":
   en: "All doors, any bus"
 "Both frames at each join":
@@ -2671,8 +2689,6 @@ _version: 2
   en: "Shows the launcher or your map, bus, line and multiplayer status in Discord."
 "Snow":
   en: "Snow"
-"Span three monitors at startup":
-  en: "Span three monitors at startup"
 "Swap":
   en: "Swap"
 "Swap for another vehicle":
@@ -2691,18 +2707,12 @@ _version: 2
   en: "The launcher rests while a game runs (gives the graphics card to the game)"
 "Three equal screens in a horizontal row. OpenXR takes priority.":
   en: "Three equal screens in a horizontal row. OpenXR takes priority."
-"Three physical screen projections; OpenXR takes priority":
-  en: "Three physical screen projections; OpenXR takes priority"
-"Three screen projections":
-  en: "Three screen projections"
 "Tools":
   en: "Tools"
 "Top left":
   en: "Top left"
 "Top right":
   en: "Top right"
-"Triple screen":
-  en: "Triple screen"
 "triple screen: the window spans three monitors, fullscreen is left alone":
   en: "triple screen: the window spans three monitors, fullscreen is left alone"
 "Vertical eye offset":
