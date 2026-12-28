@@ -673,6 +673,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   again there until the plugin changed them, so a screen or a part could be missing.
 - **AI buses show their destination again**: a timetable bus that came on the road while you drove had
   a blank destination sign, on roller blinds above all, until its text changed (#5465, #5447).
+- **Timetable buses come to a terminus while you watch it** on more maps: where a trip follows the links
+  between its stops, most of them stayed away until you looked elsewhere.
 - **The bus no longer sinks into the ground when the driver gets up**: a driver made with a character
   tool that writes his weight as `75` instead of `0.075` weighed 75 tonnes (#5268).
 - **Trams: get out and in again with G**: in a tram or train without a driver's place in its cabin
