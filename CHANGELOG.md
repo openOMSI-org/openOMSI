@@ -8,6 +8,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Real horns for the AI vehicles**: cars, lorries and buses honk with recordings of real horns
+  instead of the synthetic ones of OMSI 2, and each vehicle keeps its own. A mod's own horn stays.
+- **Scraping along something is heard**: when the bus slides along a wall, a post or a car and gets
+  a mark on its paint, you hear the metal scrape for as long as it lasts, louder the faster you go.
+- **Passengers knock on the door for real**: five recordings of knuckles on a glass door replace the
+  computed sound.
+- **Recorded sounds for the trolleybus's gear**: the shoes on the wire, the arcs, the contactors,
+  the frogs and the pole's hook are recordings now. No sound of the game is computed any more.
 - **A game you host no longer sends its map**: players install the map themselves, and the game says
   which one is missing. A player who has the map still gets the few objects they lack, up to 50 MB.
   A dedicated server sends its map only with `share_maps = 1`, as before.
