@@ -13,7 +13,7 @@ check your content, and how to report a bug.
 | Stuck at a bridge or an invisible wall on a mod map | **Esc → Options →** *Collisions with objects* off (also in **Settings → Gameplay**) |
 | Keys do not do what you set | the **Controls** page says which driving keys preset is in use (Settings → Driving → *Driving keys*) |
 | The bus does not move | read the notes in the top-left corner: parking brake, air pressure, gearbox. See [Driving](DRIVING.md#starting-a-bus) |
-| Multiplayer: you do not meet the others | everyone needs the host's map; a map installed through the Mods page is passed on, one in the OMSI 2 folder is not. See [Playing together](MULTIPLAYER.md) |
+| Multiplayer: you do not meet the others | everyone needs the host's map installed: a game you host does not send it. See [Playing together](MULTIPLAYER.md) |
 | A bus or a map shows errors | check it with the Model test (see [Checking content](#checking-content)) |
 | DLSS or FSR 3 is not offered | see [Graphics](GRAPHICS.md#upscaling): Windows, DirectX 12 or Vulkan, and the vendor's DLLs beside the game |
 | No radio | see [Radio](RADIO.md#when-nothing-plays) |

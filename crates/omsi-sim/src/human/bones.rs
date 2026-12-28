@@ -850,7 +850,7 @@ impl Pose {
 
 /// Which way the front of the upper arm (along `a1`) and of the forearm (along `c1`) faces,
 /// the elbow pointing to `pole`.
-fn elbow_fronts(a1: Vec3, c1: Vec3, pole: Vec3) -> (Vec3, Vec3) {
+pub(super) fn elbow_fronts(a1: Vec3, c1: Vec3, pole: Vec3) -> (Vec3, Vec3) {
     let mut f = c1 - a1 * a1.dot(c1);
     if f.length_squared() < 1e-6 {
         f = pole.cross(a1).cross(a1) * -1.0;

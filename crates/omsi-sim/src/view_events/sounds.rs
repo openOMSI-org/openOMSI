@@ -15,8 +15,8 @@ pub struct SoundFrame {
     cars: Vec<CarSound>,
     vars: Vec<f32>,
     parts: Vec<Mat4>,
-    /// The cars that honked (`TrafficSim::honked`) and are on the road: (heavy, where, type).
-    pub honks: Vec<(bool, DVec3, Arc<VehicleType>)>,
+    /// The cars that honked (`TrafficSim::honked`) and are on the road: (id, heavy, where, type).
+    pub honks: Vec<(u64, bool, DVec3, Arc<VehicleType>)>,
 }
 
 /// One AI car, as its sounds read it.
@@ -132,7 +132,7 @@ impl crate::ai_traffic::TrafficSim {
         for (id, heavy) in std::mem::take(&mut self.honked) {
             if let Some(c) = self.cars.iter().find(|c| c.id == id) {
                 out.honks
-                    .push((heavy, c.vehicle.position, c.vehicle.ty.clone()));
+                    .push((id, heavy, c.vehicle.position, c.vehicle.ty.clone()));
             }
         }
     }

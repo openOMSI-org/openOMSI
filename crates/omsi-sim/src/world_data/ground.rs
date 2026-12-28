@@ -355,6 +355,23 @@ impl WorldData {
         self.drive_probe(x, y, top).below
     }
 
+    /// [`Self::camera_ground`] of the roads and the terrain alone: a hedge or a fence laid as
+    /// a spline is no ground (#5452).
+    pub fn camera_bare_ground(&self, x: f64, y: f64, top: f64) -> Option<f64> {
+        let key = tile_key(x, y);
+        let (lx, ly) = local(key, x, y);
+        let (surface, terrain) = self.ground.tile(key);
+        let surface = surface.map(|s| &**s);
+        let road = surface.and_then(|s| s.sample_road(lx, ly));
+        let hill = terrain
+            .map(|t| ground_height(surface, t, lx, ly))
+            .filter(|h| !surface.is_some_and(|s| s.cut_at(lx, ly, *h, surface_flush())));
+        let bare = road.into_iter().chain(hill).map(f64::from);
+        bare.filter(|h| *h <= top)
+            .reduce(f64::max)
+            .or_else(|| self.camera_ground(x, y, top))
+    }
+
     /// Whether the ground at world (x, y) is loaded.
     pub fn has_ground(&self, x: f64, y: f64) -> bool {
         self.ground.terrains.contains_key(&tile_key(x, y))

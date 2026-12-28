@@ -39,6 +39,7 @@ pub(in crate::human::carried) fn somebody() -> PersonFrame {
             seated_level: None,
             crouch: false,
             air: 0.0,
+            fall: None,
         },
         state: "",
         hail_target: None,
