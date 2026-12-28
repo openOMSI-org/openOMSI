@@ -718,3 +718,70 @@ fn riders_leave_by_the_open_wing_of_a_door_whose_wings_share_a_point() {
     }
     assert!(h.pax(0).is_none_or(|p| p.inside.is_none()), "got off");
 }
+
+/// #5480: the stock MAN's cabin, its rear door an `[exit]` only.
+#[test]
+fn rear_door_boarding_lets_people_in_through_a_door_that_is_an_exit_only() {
+    let (mut h, mut bus) = bus_with_cabin_entries(
+        "exit-only",
+        "[entry]\n0\n\n[entry]\n0\n{noticketsale}\n\n[exit]\n2\n\n",
+    );
+    h.pax_mut(0).unwrap().pos = DVec3::new(-3.0, -4.0, 0.0);
+    bus.entry_open = vec![true, true];
+    bus.exit_open = vec![true];
+    let rear = 2;
+    assert_ne!(door_chosen(&mut h, &bus), Some(rear), "off: the front door");
+    h.entry_doors = EntryDoors::Last;
+    assert_eq!(door_chosen(&mut h, &bus), Some(rear), "the rear door only");
+    h.entry_doors = EntryDoors::First;
+    h.rear_door_boarding = true;
+    assert_eq!(
+        door_chosen(&mut h, &bus),
+        Some(rear),
+        "whatever the other setting"
+    );
+    h.pax_mut(0).unwrap().ticket = TICKET_BUY;
+    assert_ne!(
+        door_chosen(&mut h, &bus),
+        Some(rear),
+        "tickets are sold in front"
+    );
+
+    h.pax_mut(0).unwrap().ticket = TICKET_NONE;
+    h.pax_mut(0).unwrap().door_since = None;
+    bus.exit_open = vec![false];
+    assert_eq!(
+        door_chosen(&mut h, &bus),
+        Some(rear),
+        "shut: asked for first"
+    );
+    h.pax_mut(0).unwrap().door_since = Some(h.time - OTHER_DOOR_AFTER * 1.1);
+    assert_ne!(door_chosen(&mut h, &bus), Some(rear), "then the open one");
+    assert_eq!(h.pax(0).unwrap().access_door_point, None);
+
+    // and in they go, with nothing of the way in left for the way out
+    let bus_ix: HashMap<BusId, usize> = [(BusId::Player, 0)].into_iter().collect();
+    let world = crate::world_data::WorldData::default();
+    h.pax_mut(0).unwrap().door_since = None;
+    h.left_shut.clear();
+    bus.exit_open = vec![true];
+    h.pax_mut(0).unwrap().seat = Some(0);
+    h.set_task(
+        0,
+        Task::WalkingToBus,
+        std::slice::from_ref(&bus),
+        &bus_ix,
+        &world,
+    );
+    assert_eq!(h.pax(0).unwrap().access_door_point, Some(2));
+    assert_eq!(h.boarding_point(0, &bus), Some(2));
+    h.set_task(
+        0,
+        Task::InBusToPlace,
+        std::slice::from_ref(&bus),
+        &bus_ix,
+        &world,
+    );
+    let p = h.pax(0).unwrap();
+    assert_eq!((p.inside, p.access_door_point), (Some(BusId::Player), None));
+}

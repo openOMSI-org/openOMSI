@@ -65,7 +65,7 @@ The list is kept in `crates/omsi-cfg/src/flags.rs`. A test there fails when the 
 | `OMSI_CHARACTER_MODELS` | `original` or `improved`; default: the setting | Character models for this session: OMSI's people, or the Microsoft Rocketbox avatars (drawn on this computer only). |
 | `OMSI_PAX_ANIMATION` | `original` or `enhanced`; default: the setting | Passenger animation for this session: OMSI's, or procedural IK. |
 | `OMSI_HTML_ENGINE` | `modern`; default `classic` | Run every `[htmltexture]` page on the modern engine (flexbox, modern JavaScript), not only pages that ask for it with `<meta name="omsi-engine" content="modern">`. For comparing the two. |
-| `OMSI_HTML_FALLBACK_FONT` | font file | Font for HTML page characters that Inter lacks (Hangul, CJK). Without it: Malgun Gothic (Windows) or AppleGothic (macOS). |
+| `OMSI_HTML_FALLBACK_FONT` | font file | Font for HTML page characters that Inter lacks (Hangul, CJK). Without it: the system's Korean and Chinese fonts. |
 | `OMSI_HTML_FALLBACK_FONT_BOLD` | font file | The bold face for `OMSI_HTML_FALLBACK_FONT`. |
 
 See [Graphics](GRAPHICS.md) for what the renderers and upscalers do, and [Virtual reality](VR.md) for VR.
@@ -189,6 +189,7 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 | `OMSI_REMOTE_SCRIPTS_FULL` | flag | LAN: every other player's bus runs its scripts every frame, far from the camera too (A/B). Without it they run every 4 frames from 120 m and every 12 beyond 500 m. |
 | `OMSI_NO_HARDWARE_ID` | flag | LAN: the game sends no hardware identifier (a host can then turn the player away, and cannot ban the machine). |
 | `OMSI_OFFICIAL_KEY` | file | The official server's signing key. |
+| `OMSI_CRASH_REPORTS_URL` | URL; default: built-in | Base URL of the crash report service. |
 | `OMSI_NO_PRESENCE` | flag | No presence ("playing now") service. |
 | `OMSI_PRESENCE_URL` | URL; default: built-in | Base URL of the presence ("playing now") service. |
 | `OMSI_NO_UPDATE` | flag | No update check. |

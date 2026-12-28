@@ -116,6 +116,7 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
             crate::launcher::install();
             let mut g = STATE.lock().unwrap_or_else(|e| e.into_inner());
             if g.is_none() {
+                omsi_platform::crash_reports::send();
                 *g = Some(State::new());
                 LISTS_REV.fetch_add(1, Ordering::Relaxed);
             }
@@ -277,7 +278,19 @@ fn tick(s: &mut State, dt: f32) {
         s.loading_content,
     );
     let lines_before = (s.lines_for.clone(), s.lines.len(), s.loading_lines);
+    let running: Vec<String> = s
+        .instances
+        .iter()
+        .filter(|i| i.running)
+        .map(|i| i.id.clone())
+        .collect();
     s.update(dt);
+    if running
+        .iter()
+        .any(|id| !s.instances.iter().any(|i| i.running && i.id == *id))
+    {
+        omsi_platform::crash_reports::send();
+    }
     if before
         != (
             s.maps.len(),
@@ -625,6 +638,7 @@ fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
         "save_settings" => {
             core::save_settings(&s.settings)?;
             s.settings_dirty = 0.0;
+            omsi_platform::crash_reports::send();
         }
         "graphics_profile_save" => {
             let name = core::save_graphics_profile(&st("name"), &s.settings)?;
