@@ -569,19 +569,13 @@ pub fn encode_map(img: &Image) -> Vec<u8> {
 
 /// `img`, its sides multiples of four, as `encode_map` writes it.
 fn encode_chain(img: &Image) -> Vec<u8> {
-    use crate::gpu::{PixelFormat, encode_levels, mip_count};
     let (w, h) = (img.width, img.height);
     let mut levels = vec![crate::bc7::encode(&img.rgba, w, h)];
-    encode_levels(
-        img.rgba.clone(),
-        w,
-        h,
-        PixelFormat::Bc7,
-        false,
-        false,
-        &mut levels,
-    );
-    let count = mip_count(w, h);
+    let (mut rgba, mut lw, mut lh) = (img.rgba.clone(), w, h);
+    for _ in 1..crate::gpu::mip_count(w, h) {
+        (rgba, lw, lh) = halved_data(&rgba, lw, lh);
+        levels.push(crate::bc7::encode(&rgba, lw, lh));
+    }
     let mut b = vec![0u8; 128];
     let mut put = |o: usize, v: u32| b[o..o + 4].copy_from_slice(&v.to_le_bytes());
     put(0, u32::from_le_bytes(*b"DDS "));
@@ -591,7 +585,7 @@ fn encode_chain(img: &Image) -> Vec<u8> {
     put(12, h);
     put(16, w);
     put(20, levels[0].len() as u32);
-    put(28, count);
+    put(28, levels.len() as u32);
     put(76, 32);
     put(80, 0x4);
     put(84, u32::from_le_bytes(*b"DX10"));
@@ -605,6 +599,56 @@ fn encode_chain(img: &Image) -> Vec<u8> {
         b.extend_from_slice(l);
     }
     b
+}
+
+/// The next mip level of data (a normal, a roughness, a height): the plain average of 2x2
+/// texels, each channel on its own. As sRGB colours, slopes that cancel out left a tilt.
+fn halved_data(rgba: &[u8], w: u32, h: u32) -> (Vec<u8>, u32, u32) {
+    let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+    let at =
+        |x: u32, y: u32, c: usize| rgba[(y.min(h - 1) * w + x.min(w - 1)) as usize * 4 + c] as u32;
+    let mut out = Vec::with_capacity((nw * nh * 4) as usize);
+    for y in (0..nh).map(|y| y * 2) {
+        for x in (0..nw).map(|x| x * 2) {
+            for c in 0..4 {
+                let sum = at(x, y, c) + at(x + 1, y, c) + at(x, y + 1, c) + at(x + 1, y + 1, c);
+                out.push(((sum + 2) / 4) as u8);
+            }
+        }
+    }
+    (out, nw, nh)
+}
+
+/// The blocks of a BC7 file with its whole mip chain, as `encode_map` writes it (None: any
+/// other file). For PBR maps only: a colour texture's alpha has to be looked at first.
+pub fn map_blocks(b: &[u8]) -> Option<crate::TextureData> {
+    let u = |o: usize| Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?));
+    if b.get(..4)? != b"DDS " || b.get(84..88)? != b"DX10" || !matches!(u(128)?, 97..=99) {
+        return None;
+    }
+    let (h, w) = (u(12)?, u(16)?);
+    let fits = |v: u32| v > 0 && v % 4 == 0 && v as usize <= crate::MAX_DIMENSION;
+    // (a cube map is no map of a surface)
+    if !fits(w) || !fits(h) || u(112)? & 0x200 != 0 || u(28)? != crate::gpu::mip_count(w, h) {
+        return None;
+    }
+    let format = crate::PixelFormat::Bc7;
+    let mut rest = &b[148..];
+    let mut levels = Vec::new();
+    for l in 0..u(28)? {
+        let (level, after) =
+            rest.split_at_checked(format.level_bytes((w >> l).max(1), (h >> l).max(1)))?;
+        levels.push(level.to_vec());
+        rest = after;
+    }
+    Some(crate::TextureData {
+        width: w,
+        height: h,
+        format,
+        levels,
+        has_alpha: true,
+        gpu_mips: false,
+    })
 }
 
 #[cfg(test)]
@@ -643,43 +687,43 @@ mod encode_tests {
                 .unwrap();
             assert!(off < 32, "{off}");
             // the game takes every level from the file, none made again
-            let (t, _) = crate::gpu::load_gpu_bytes(
-                &bytes,
-                std::path::Path::new("x.dds"),
-                crate::gpu::GpuOptions {
-                    bc: true,
-                    ..Default::default()
-                },
-            )
-            .unwrap();
+            let t = map_blocks(&bytes).unwrap();
             assert_eq!(t.levels.len() as u32, crate::gpu::mip_count(8, 16));
-            assert_eq!(t.format, crate::gpu::PixelFormat::Bc7);
+            // a file cut short, or without its chain, is not taken as it is
+            assert!(map_blocks(&bytes[..bytes.len() - 1]).is_none());
+            let mut one = bytes.clone();
+            one[28] = 1;
+            assert!(map_blocks(&one).is_none());
         }
     }
 
     #[test]
-    fn a_bc7_file_of_one_level_gets_its_chain_from_bc7() {
-        let src = picture(100);
-        let mut one = encode_map(&src);
-        // the top level alone, as a tool writes it without mips
-        one[28..32].copy_from_slice(&1u32.to_le_bytes());
-        one[8..12].copy_from_slice(&0x81007u32.to_le_bytes());
-        one.truncate(148 + 8 * 16 / 16 * 16);
-        let (t, _) = crate::gpu::load_gpu_bytes(
-            &one,
-            std::path::Path::new("x.dds"),
-            crate::gpu::GpuOptions {
-                bc: true,
-                ..Default::default()
-            },
-        )
-        .unwrap();
-        assert_eq!(t.format, crate::gpu::PixelFormat::Bc7);
-        assert_eq!(t.levels.len() as u32, crate::gpu::mip_count(8, 16));
-        // the next level is the picture's colour, not a misread of its blocks
-        let l1 = crate::gpu::PixelFormat::Bc7.decode_level(&t.levels[1], 4, 8, true);
-        let mean =
-            |v: &[u8]| v.chunks_exact(4).map(|p| p[2] as u32).sum::<u32>() / (v.len() / 4) as u32;
-        assert!(mean(&l1).abs_diff(128) < 12, "{}", mean(&l1));
+    fn a_maps_smaller_levels_are_its_plain_average() {
+        // slopes of 0.9 left and right in turn; roughness 0.3 and 0.9; a height in the alpha
+        let texel = |x: u32| {
+            if x % 2 == 0 {
+                [243, 77, 255, 0]
+            } else {
+                [13, 230, 0, 255]
+            }
+        };
+        let img = Image {
+            width: 32,
+            height: 32,
+            rgba: (0..32 * 32).flat_map(|i| texel(i % 32)).collect(),
+            has_alpha: true,
+        };
+        let t = map_blocks(&encode_map(&img)).unwrap();
+        for (l, level) in t.levels.iter().enumerate().skip(1) {
+            let side = (32u32 >> l).max(1);
+            let px = t.format.decode_level(level, side, side, true);
+            for (c, want) in [128u8, 154, 128, 128].into_iter().enumerate() {
+                assert!(
+                    px[c].abs_diff(want) <= 3,
+                    "level {l}, channel {c}: {}",
+                    px[c]
+                );
+            }
+        }
     }
 }

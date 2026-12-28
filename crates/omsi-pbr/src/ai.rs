@@ -123,6 +123,7 @@ impl Ai {
         let env = ort::init_from(&lib)
             .with_context(|| lib.display().to_string())?
             .with_name("openomsi-pbr")
+            .with_telemetry(false)
             .build()?;
         #[cfg(windows)]
         let (eps, device) = (

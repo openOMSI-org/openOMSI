@@ -293,6 +293,9 @@ pub(super) fn files_of(root: &Path, bus: &str) -> Vec<(String, PathBuf)> {
         .collect();
     let mut read: HashMap<String, (String, PathBuf)> = HashMap::new();
     for p in omsi_cfg::vfs::reads() {
+        if omsi_cfg::made_here(&p) {
+            continue;
+        }
         let Some(r) = roots
             .iter()
             .filter(|r| p.starts_with(r))

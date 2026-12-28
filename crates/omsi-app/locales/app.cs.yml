@@ -4170,6 +4170,7 @@
 "{players} online": "Online: {players}"
 "PBR maps": "PBR mapy"
 "Gives the textures of a map or a bus shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.": "Na tomto počítači dodá texturám mapy nebo autobusu lesk, silnicím a cestám i hloubku. Uloží se do vlastní složky modu, která se použije od příštího spuštění hry."
+"The maps take a little more graphics memory: about 80 MB for a large map.": "PBR mapy zaberou o něco více grafické paměti: asi 80 MB u velké mapy."
 "The AI models are missing (see docs/PBR.md): simpler maps are made.": "Chybí modely AI (viz docs/PBR.md): vytvoří se jednodušší PBR mapy."
 "Make PBR maps": "Vytvořit PBR mapy"
 "Running": "Probíhá"

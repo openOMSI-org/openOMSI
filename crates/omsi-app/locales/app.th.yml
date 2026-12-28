@@ -3865,6 +3865,7 @@
 "{players} online": "ออนไลน์ {players} คน"
 "PBR maps": "แผนที่ PBR"
 "Gives the textures of a map or a bus shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.": "เพิ่มความเงาให้เท็กซ์เจอร์ของแผนที่หรือรถบัส และเพิ่มความลึกให้ถนนและทางเดิน บนคอมพิวเตอร์เครื่องนี้ ไฟล์จะอยู่ในโฟลเดอร์ม็อดของตัวเองและใช้ตั้งแต่เปิดเกมครั้งถัดไป"
+"The maps take a little more graphics memory: about 80 MB for a large map.": "แผนที่ PBR ใช้หน่วยความจำกราฟิกเพิ่มขึ้นเล็กน้อย: ประมาณ 80 MB สำหรับแผนที่ขนาดใหญ่"
 "The AI models are missing (see docs/PBR.md): simpler maps are made.": "ไม่พบโมเดล AI (ดู docs/PBR.md): จะสร้างแผนที่ PBR แบบง่ายกว่า"
 "Make PBR maps": "สร้างแผนที่ PBR"
 "Running": "กำลังทำงาน"

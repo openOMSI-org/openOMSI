@@ -5332,6 +5332,7 @@
 "{players} online": "В сети: {players}"
 "PBR maps": "PBR-карты"
 "Gives the textures of a map or a bus shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.": "Добавляет текстурам карты или автобуса на этом компьютере блеск, а дорогам и дорожкам — глубину. Они попадают в отдельную папку мода и используются со следующего запуска игры."
+"The maps take a little more graphics memory: about 80 MB for a large map.": "PBR-карты занимают немного больше видеопамяти: около 80 МБ для большой карты."
 "The AI models are missing (see docs/PBR.md): simpler maps are made.": "Нет моделей ИИ (см. docs/PBR.md): будут созданы более простые PBR-карты."
 "Make PBR maps": "Создать PBR-карты"
 "Running": "Выполняется"

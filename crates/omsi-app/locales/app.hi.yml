@@ -4155,6 +4155,7 @@
 "{players} online": "{players} ऑनलाइन"
 "PBR maps": "PBR मैप"
 "Gives the textures of a map or a bus shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.": "इस कंप्यूटर पर किसी मैप या बस के टेक्सचर को चमक, तथा सड़कों और पगडंडियों को गहराई देता है। वे अपने अलग मॉड फ़ोल्डर में जाते हैं और गेम के अगले आरंभ से इस्तेमाल होते हैं।"
+"The maps take a little more graphics memory: about 80 MB for a large map.": "PBR मैप थोड़ी अधिक ग्राफ़िक्स मेमोरी लेते हैं: बड़े मैप के लिए लगभग 80 MB।"
 "The AI models are missing (see docs/PBR.md): simpler maps are made.": "AI मॉडल मौजूद नहीं हैं (docs/PBR.md देखें): सरल PBR मैप बनाए जाएँगे।"
 "Make PBR maps": "PBR मैप बनाएँ"
 "Running": "चल रहा है"

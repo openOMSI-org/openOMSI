@@ -5295,6 +5295,7 @@
 "{players} online": "Na mreži: {players}"
 "PBR maps": "PBR mape"
 "Gives the textures of a map or a bus shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.": "Na ovom računaru daje teksturama mape ili autobusa sjaj, a putevima i stazama dubinu. Smeštaju se u sopstvenu fasciklu moda, koja se koristi od sledećeg pokretanja igre."
+"The maps take a little more graphics memory: about 80 MB for a large map.": "PBR mape zauzimaju malo više grafičke memorije: oko 80 MB za veliku mapu."
 "The AI models are missing (see docs/PBR.md): simpler maps are made.": "Nedostaju AI modeli (vidi docs/PBR.md): prave se jednostavnije PBR mape."
 "Make PBR maps": "Napravi PBR mape"
 "Running": "U toku"

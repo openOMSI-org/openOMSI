@@ -4168,6 +4168,7 @@
 "{players} online": "{players} çevrimiçi"
 "PBR maps": "PBR haritaları"
 "Gives the textures of a map or a bus shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.": "Bir haritanın veya otobüsün dokularına bu bilgisayarda parlaklık, yollara ve kaldırımlara derinlik verir. Kendi mod klasörlerine konur ve oyunun bir sonraki başlatılışından itibaren kullanılır."
+"The maps take a little more graphics memory: about 80 MB for a large map.": "PBR haritaları biraz daha fazla grafik belleği kullanır: büyük bir haritada yaklaşık 80 MB."
 "The AI models are missing (see docs/PBR.md): simpler maps are made.": "Yapay zekâ modelleri eksik (bkz. docs/PBR.md): daha basit PBR haritaları oluşturulur."
 "Make PBR maps": "PBR haritaları oluştur"
 "Running": "Çalışıyor"

@@ -3916,6 +3916,7 @@
 "{players} online": "{players}명 접속 중"
 "PBR maps": "PBR 맵"
 "Gives the textures of a map or a bus shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.": "이 컴퓨터에서 맵이나 버스의 텍스처에 광택을 더하고, 도로와 보도에는 깊이감을 줍니다. 별도의 모드 폴더에 저장되며 다음 게임 시작부터 사용됩니다."
+"The maps take a little more graphics memory: about 80 MB for a large map.": "PBR 맵은 그래픽 메모리를 조금 더 사용합니다. 큰 맵에서 약 80MB입니다."
 "The AI models are missing (see docs/PBR.md): simpler maps are made.": "AI 모델이 없습니다(docs/PBR.md 참조). 간단한 PBR 맵을 만듭니다."
 "Make PBR maps": "PBR 맵 만들기"
 "Running": "실행 중"

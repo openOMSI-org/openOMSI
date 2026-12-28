@@ -299,33 +299,24 @@ jobs:
           Get-ChildItem dist/windows/amd_fidelityfx_*.dll | Select-Object Name,Length
       # The AI models of the PBR map generator (Mods page, docs/PBR.md) and ONNX Runtime, which
       # runs them, beside the program: a folder of their own the installer would leave out. The
-      # models are CC0; their author publishes them for PyTorch only, so they are converted here
-      # from a pinned commit. ONNX Runtime is Microsoft's MIT-licensed package, checked by its
-      # published hash and signature. DirectML is not bundled: Windows' own is used.
-      - uses: actions/setup-python@v7
-        if: matrix.arch == 'x64'
-        with:
-          python-version: "3.12"
-          architecture: x64
+      # models are CC0; their author publishes them for PyTorch only, so they were converted once
+      # (scripts/pbr-models.py, PBRify_Remix 190db5378909749bdbad0f951b5724ba066ea32d) and are
+      # taken by the SHA-256 recorded here. ONNX Runtime is Microsoft's MIT-licensed package,
+      # checked by its published hash and signature. DirectML is not bundled: Windows' own is used.
       - name: PBR models and ONNX Runtime (x64)
         if: matrix.arch == 'x64'
         shell: pwsh
         env:
-          PBRIFY_COMMIT: 190db5378909749bdbad0f951b5724ba066ea32d
+          MODELS_URL: https://github.com/JDCustard/openOMSI/releases/download/pbrify-onnx-1/pbrify-onnx-1.zip
+          MODELS_SHA256: 71668d8d2c96d80e0a69a1b549206c800878b09e37050917a130ef4079fac8fe
           ORT_VERSION: 1.24.4
           ORT_SHA512: ZjOyv495vhfVXoTJp2utRyn8ir1TFIvCj0B9JP8QZGBXS0oFx+lY7ZCZqSdnVShQX6EtxYi2T3VOtYXcmBTV4A==
         run: |
           $ErrorActionPreference = "Stop"
-          $PSNativeCommandUseErrorActionPreference = $true
-          git init -q pbrify
-          git -C pbrify remote add origin https://github.com/Kim2091/PBRify_Remix
-          git -C pbrify sparse-checkout set --no-cone /LICENSE /Models/*.pth
-          git -C pbrify fetch -q --depth 1 --filter=blob:none origin $env:PBRIFY_COMMIT
-          git -C pbrify checkout -q FETCH_HEAD
-          if ((git -C pbrify rev-parse HEAD) -ne $env:PBRIFY_COMMIT) { throw "PBRify commit mismatch" }
-          python -m pip install --quiet torch==2.9.1 spandrel==0.4.2 onnx==1.19.1 onnxruntime==1.23.2
-          python scripts/pbr-models.py pbrify dist/windows
-          Copy-Item pbrify/LICENSE dist/windows/LICENSE-PBRify.txt
+          Invoke-WebRequest $env:MODELS_URL -OutFile models.zip
+          $have = (Get-FileHash models.zip -Algorithm SHA256).Hash.ToLower()
+          if ($have -ne $env:MODELS_SHA256) { throw "PBR models: SHA-256 $have, expected $env:MODELS_SHA256" }
+          Expand-Archive models.zip -DestinationPath dist/windows
           $id = "microsoft.ml.onnxruntime.directml"
           Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/$id/$env:ORT_VERSION/$id.$env:ORT_VERSION.nupkg" -OutFile ort.zip
           $have = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes("$PWD/ort.zip")))

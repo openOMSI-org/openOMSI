@@ -197,12 +197,7 @@ fn ready(p: &Path, o: GpuOptions) -> Option<TextureData> {
     if !o.bc || !p.extension()?.eq_ignore_ascii_case("dds") {
         return None;
     }
-    let bytes = omsi_cfg::vfs::read(p).ok()?;
-    if bytes.get(84..88)? != b"DX10" || !matches!(bytes.get(128)?, 97..=99) {
-        return None;
-    }
-    let (t, _) = crate::gpu::load_gpu_bytes(&bytes, p, o).ok()?;
-    (t.format == crate::PixelFormat::Bc7).then_some(t)
+    crate::dds::map_blocks(&omsi_cfg::vfs::read(p).ok()?)
 }
 
 /// A level of `t` of some 64 texels a side as a picture, to tell what it shows.

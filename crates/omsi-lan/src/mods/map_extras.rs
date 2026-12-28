@@ -108,6 +108,13 @@ mod tests {
             "[friendlyname]\nbench\n",
         );
         omsi_cfg::add_content_root(content.clone());
+        // PBR maps made on this computer stay here
+        let made = content.join("Mods/PBR - ExtrasTest");
+        write("Mods/PBR - ExtrasTest/openomsi-pbr.txt", "");
+        for f in ["Sceneryobjects/ExtrasTest/bench", "maps/ExtrasTest/grass"] {
+            write(&format!("Mods/PBR - ExtrasTest/{f}_orm.dds"), "");
+        }
+        omsi_cfg::add_content_root(made.clone());
         let listed = |whole_map| -> Vec<String> {
             let source = ModSource {
                 root: content.join("no-installation"),
@@ -122,6 +129,7 @@ mod tests {
         let extras = listed(false);
         assert_eq!(extras, ["Sceneryobjects/ExtrasTest/bench.sco"]);
         assert_eq!(listed(true).len(), 3);
+        omsi_cfg::remove_content_root(&made);
         omsi_cfg::remove_content_root(&content);
         let _ = std::fs::remove_dir_all(&content);
     }

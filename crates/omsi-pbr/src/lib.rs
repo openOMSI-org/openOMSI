@@ -16,7 +16,7 @@ use omsi_texture::pbr_gen::{self, GenOptions, Surface};
 use parking_lot::Mutex;
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
 
 const EXTS: [&str; 6] = ["dds", "bmp", "tga", "png", "jpg", "jpeg"];
@@ -38,7 +38,7 @@ pub struct PbrRun<'a> {
 }
 
 /// The note in a folder of maps, which marks it as one `--pbr-redo` may empty.
-const README: &str = "openomsi-pbr.txt";
+const README: &str = omsi_cfg::PBR_NOTE;
 
 #[derive(Default)]
 struct Counts {
@@ -47,6 +47,8 @@ struct Counts {
     authored: AtomicUsize,
     done: AtomicUsize,
     failed: AtomicUsize,
+    /// The disk filled up: the run ends.
+    disk_full: AtomicBool,
     bytes: AtomicU64,
 }
 
@@ -299,6 +301,33 @@ fn make(
     Ok(Some((bytes, g.normal.is_some())))
 }
 
+/// Bytes the maps of `todo` take at most: two of a byte a texel, with their mip chains.
+fn space_for(todo: &[(String, PathBuf, Kind)], side: u32) -> u64 {
+    let of = |kind: &Kind| {
+        let side = u64::from(if *kind == Kind::Object {
+            side / 2
+        } else {
+            side
+        });
+        side * side * 8 / 3
+    };
+    todo.iter().map(|t| of(&t.2)).sum()
+}
+
+/// Whether a run that ended did its work: not with a full disk, nor when most textures failed
+/// (a lost graphics card fails every one after it).
+fn verdict(n: &Counts) -> Result<()> {
+    let c = |a: &AtomicUsize| a.load(Ordering::Relaxed);
+    if n.disk_full.load(Ordering::Relaxed) {
+        bail!("the disk is full: make room and start again to go on");
+    }
+    let (failed, good) = (c(&n.failed), c(&n.made) + c(&n.plain) + c(&n.done));
+    if failed > good + c(&n.authored) {
+        bail!("{failed} textures failed, only {good} have maps: start again to go on");
+    }
+    Ok(())
+}
+
 /// Whether a map lies in a folder of maps this tool made (another map's: they share their
 /// objects and splines), which has its note in it.
 fn made_by_us(p: &Path) -> bool {
@@ -344,6 +373,10 @@ fn one(
         }
         Err(e) => {
             log::warn!("{}: {e}", src.display());
+            let io = e.downcast_ref::<std::io::Error>();
+            if io.is_some_and(|e| e.kind() == std::io::ErrorKind::StorageFull) {
+                n.disk_full.store(true, Ordering::Relaxed);
+            }
             n.failed.fetch_add(1, Ordering::Relaxed);
         }
     }
@@ -500,6 +533,13 @@ fn is_vehicle_texture(rel: &str) -> bool {
     ext_ok && stem_ok && !not_a_surface && !l.contains("/night/") && !l.contains("#low")
 }
 
+/// The folder in `out` for the maps of the texture `rel`.
+fn folder_of(out: &Path, rel: &str) -> PathBuf {
+    Path::new(rel)
+        .parent()
+        .map_or(out.to_path_buf(), |p| out.join(p))
+}
+
 pub fn run(r: PbrRun) -> Result<()> {
     let (target, name) = Target::of(&r)?;
     let vehicle = matches!(target, Target::Vehicle(_));
@@ -580,13 +620,34 @@ pub fn run(r: PbrRun) -> Result<()> {
     // (first: a run stopped half way leaves a folder that is known as ours, to go on with
     // or to delete)
     std::fs::create_dir_all(&out)?;
+    let mut left = todo.clone();
+    left.retain(|(rel, src, _)| !is_made(src, &folder_of(&out, rel)));
+    let need = space_for(&left, r.opt.max_side);
+    if let Some(free) = omsi_cfg::disk_space::free_space(&out).filter(|f| *f < need) {
+        bail!(
+            "not enough disk space: the maps can take {} MB, {} MB are free",
+            need / 1_000_000,
+            free / 1_000_000
+        );
+    }
     std::fs::write(out.join(README), readme)?;
     let n = Counts::default();
     let seen = AtomicUsize::new(0);
     let said = Mutex::new(Instant::now());
     todo.par_iter().for_each(|(rel, src, kind)| {
-        let dir = Path::new(rel).parent().map_or(out.clone(), |p| out.join(p));
-        one(src, &dir, &out, r.redo, r.opt, ai.as_ref(), *kind, &n);
+        if n.disk_full.load(Ordering::Relaxed) {
+            return;
+        }
+        one(
+            src,
+            &folder_of(&out, rel),
+            &out,
+            r.redo,
+            r.opt,
+            ai.as_ref(),
+            *kind,
+            &n,
+        );
         let k = seen.fetch_add(1, Ordering::Relaxed) + 1;
         let mut s = said.lock();
         if s.elapsed().as_secs() >= 2 {
@@ -594,6 +655,7 @@ pub fn run(r: PbrRun) -> Result<()> {
             eprintln!("  {k} of {}", todo.len());
         }
     });
+    verdict(&n)?;
     let c = |a: &AtomicUsize| a.load(Ordering::Relaxed);
     eprintln!(
         "Done in {:.0} s: {} textures got maps ({:.0} MB in all), {} plain ones only a roughness, \
@@ -640,6 +702,24 @@ mod tests {
         std::fs::remove_file(out.join("wall_orm.dds")).unwrap();
         assert_eq!(run(), (1, 0));
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_run_that_mostly_failed_is_no_success() {
+        let run = |made: usize, failed: usize, disk_full: bool| {
+            verdict(&Counts {
+                made: made.into(),
+                failed: failed.into(),
+                disk_full: disk_full.into(),
+                ..Default::default()
+            })
+        };
+        assert!(run(100, 3, false).is_ok());
+        assert!(run(3, 100, false).is_err());
+        assert!(run(100, 1, true).is_err());
+        let one = |kind| [(String::new(), PathBuf::new(), kind)];
+        assert_eq!(space_for(&one(Kind::Ground), 512), 512 * 512 * 8 / 3);
+        assert_eq!(space_for(&one(Kind::Object), 512), 256 * 256 * 8 / 3);
     }
 
     #[test]

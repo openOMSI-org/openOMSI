@@ -5303,6 +5303,7 @@
 "{players} online": "{players} online"
 "PBR maps": "PBR-Maps"
 "Gives the textures of a map or a bus shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.": "Gibt den Texturen einer Karte oder eines Busses auf diesem Computer Glanz, Straßen und Wegen auch Tiefe. Sie kommen in einen eigenen Mod-Ordner und gelten ab dem nächsten Start des Spiels."
+"The maps take a little more graphics memory: about 80 MB for a large map.": "Die PBR-Maps brauchen etwas mehr Grafikspeicher: etwa 80 MB bei einer großen Karte."
 "The AI models are missing (see docs/PBR.md): simpler maps are made.": "Die KI-Modelle fehlen (siehe docs/PBR.md): Es werden einfachere Maps erstellt."
 "Make PBR maps": "PBR-Maps erstellen"
 "Running": "Läuft"

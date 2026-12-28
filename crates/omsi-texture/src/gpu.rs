@@ -270,7 +270,7 @@ pub struct Prepared {
 }
 
 /// Mip levels 1.. of `rgba` as blocks of `format`.
-pub(crate) fn encode_levels(
+fn encode_levels(
     mut rgba: Vec<u8>,
     mut w: u32,
     mut h: u32,
@@ -594,8 +594,6 @@ fn dds_blocks(bytes: &[u8]) -> Option<(PixelFormat, u32, u32, u32, usize)> {
             70..=72 => (PixelFormat::Bc1, 148),
             73..=75 => (PixelFormat::Bc2, 148),
             76..=78 => (PixelFormat::Bc3, 148),
-            // (the PBR maps, `dds::encode_map`)
-            97..=99 => (PixelFormat::Bc7, 148),
             _ => return None,
         },
         _ => return None,
@@ -778,7 +776,7 @@ fn load_gpu_decoded(
                     // a single level gets its chain like D3DX makes it: filtered in RGBA and
                     // compressed again (the top level stays the file's own)
                     if levels.len() == 1 && mip_count(w, h) > 1 {
-                        let rgba = format.decode_level(&levels[0], w, h, has_alpha);
+                        let rgba = bc::decode(&levels[0], w, h, format.bc(has_alpha));
                         encode_levels(rgba, w, h, format, has_alpha, true, &mut levels);
                     }
                     return Ok((

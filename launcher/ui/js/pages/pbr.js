@@ -58,7 +58,7 @@ export function PbrCard() {
   return html`<${Card} title="PBR maps">
     ${confirm}
     <div class="stack">
-      <p class="muted small" style="margin:0">${t('Gives the textures of a map or a bus shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.')}</p>
+      <p class="muted small" style="margin:0">${t('Gives the textures of a map or a bus shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.')} ${t('The maps take a little more graphics memory: about 80 MB for a large map.')}</p>
       ${st && !st.models && html`<${Notice} kind="warn">${t('The AI models are missing (see docs/PBR.md): simpler maps are made.')}</${Notice}>`}
       <${Segmented} full value=${kind} options=${[['map', 'Map'], ['vehicle', 'Bus']]} onChange=${setKind} />
       <${Select} raw value=${chosen} options=${options} placeholder=${kind === 'map' ? 'Choose a map' : 'Choose a bus'} disabled=${running} onChange=${(v) => setTarget({ ...target, [kind]: v })} />

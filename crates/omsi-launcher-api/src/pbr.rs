@@ -17,8 +17,8 @@ use std::time::Instant;
 
 type Answer = Result<Value, String>;
 
-/// The note a run leaves in its folder (`omsi_pbr::README`).
-const README: &str = "openomsi-pbr.txt";
+/// The note a run leaves in its folder.
+const README: &str = omsi_cfg::PBR_NOTE;
 /// A model the AI maps need (`omsi_pbr::ai::NORMAL`): the folder has the models when it has this.
 const MODEL: &str = "1x-PBRify_NormalV3.onnx";
 
