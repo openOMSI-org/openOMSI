@@ -95,7 +95,9 @@ impl TrafficSim {
     }
 
     /// Car `i`, `room` m before the joint on lane `l`, gives way to car `j` (`theirs` m
-    /// before it on lane `m`): may it go in ahead of it all the same?
+    /// before it on lane `m`): may it go in ahead of it all the same? Also where the map
+    /// says of neither lane that it gives way, as at the entries of some motorways: there
+    /// whoever claimed the joint first held the other, however far off.
     pub(super) fn joins_ahead(
         &self,
         mine: (usize, usize, f32),
@@ -112,8 +114,7 @@ impl TrafficSim {
         (m, theirs, speed): (usize, f32, f32),
     ) -> bool {
         speed > JOIN_SPEED
-            && self.joins(l, m)
-            && self.net.must_yield(l, m)
+            && !self.net.must_yield(m, l)
             && First::new(&self.cars[i], room).leaves_room((theirs, speed.max(ROAD_SPEED)), JOINING)
     }
 
@@ -151,12 +152,11 @@ impl TrafficSim {
             && o.state.speed > JOIN_SPEED
             && !o.yielding
             && !o.light_hold
-            && self.joins(l, m)
             && First::new(o, theirs).leaves_room((room, self.cars[i].state.speed), spare)
     }
 
     /// Does car `j` stand in a lane of its own, short of where that lane runs into the way of
-    /// another car (its lanes ahead, `way`) and gives way to it? However close the two lanes
+    /// another car (its lanes ahead, `way`) without having the right of way there? However close the two lanes
     /// lie there, it is not in the way: the traffic it waits for does not slow down for it.
     pub(in crate::ai_traffic) fn waits_to_join(&self, j: usize, way: &[(usize, f32)]) -> bool {
         let st = &self.cars[j].state;
@@ -167,8 +167,7 @@ impl TrafficSim {
                 self.net.crossings[m].iter().any(|c| {
                     c.merge
                         && way.iter().any(|w| w.0 == c.other)
-                        && self.joins(m, c.other)
-                        && self.net.must_yield(m, c.other)
+                        && !self.net.must_yield(c.other, m)
                 })
             })
     }
@@ -242,11 +241,12 @@ mod tests {
     /// A main road north (lanes 0, the junction's 1, 2) and a slip road beside it (3), which
     /// runs into it over 40 m (4), `[rule]` priorities as the stock maps set them.
     fn slip_road() -> Network {
-        slip_road_beside(5.0)
+        slip_road_beside(5.0, 170.0, 64.0)
     }
 
-    /// The same with the slip road `x` m beside the main road.
-    fn slip_road_beside(x: f64) -> Network {
+    /// The same with the slip road `x` m beside the main road, its last piece from `y` on
+    /// with this priority (the main road's is 192).
+    fn slip_road_beside(x: f64, y: f64, priority: f32) -> Network {
         let object = |mut lane: crate::traffic::Lane, path: u16, priority: f32| {
             lane.source = 2;
             lane.priority = priority;
@@ -257,15 +257,15 @@ mod tests {
             });
             lane
         };
-        let slip = vec![DVec3::new(x, 170.0, 0.0), DVec3::new(0.0, 210.0, 0.0)];
+        let slip = vec![DVec3::new(x, y, 0.0), DVec3::new(0.0, 210.0, 0.0)];
         let slip = LaneBuilder::polyline(slip, LaneKind::Street, 3.0);
         let mut net = Network {
             lanes: vec![
                 street(DVec3::ZERO, 0.0, 170.0),
                 object(street(DVec3::new(0.0, 170.0, 0.0), 0.0, 40.0), 0, 192.0),
                 street(DVec3::new(0.0, 210.0, 0.0), 0.0, 300.0),
-                street(DVec3::new(x, 70.0, 0.0), 0.0, 100.0),
-                object(slip, 1, 64.0),
+                street(DVec3::new(x, 70.0, 0.0), 0.0, y - 70.0),
+                object(slip, 1, priority),
             ],
             ..Default::default()
         };
@@ -276,9 +276,9 @@ mod tests {
     /// A car on the slip road and one on the main road `behind` m behind it, both at the
     /// road's speed: (did the slip road's go in first, its slowest speed on the way, the
     /// main road's hardest braking).
-    fn joining(behind: f32) -> (bool, f32, f32) {
+    fn joining(behind: f32, priority: f32) -> (bool, f32, f32) {
         let f = Fixture::new();
-        let mut t = traffic(&f, slip_road());
+        let mut t = traffic(&f, slip_road_beside(5.0, 170.0, priority));
         assert!(t.net.crossings[4].iter().any(|c| c.other == 1 && c.merge));
         let side = add_car(&mut t, &f, 3, 60.0, 0x61, Some(12.0));
         let main = add_car(&mut t, &f, 0, 130.0 - behind, 0x62, Some(12.0));
@@ -301,72 +301,67 @@ mod tests {
 
     #[test]
     fn a_car_at_speed_joins_ahead_of_one_with_room_behind_it() {
-        let (first, slowest, hardest) = joining(45.0);
-        assert!(first, "the slip road's car waited for one 45 m behind it");
-        assert!(slowest > 7.0, "it slowed down to {slowest:.1} m/s");
-        assert!(hardest > -2.5, "the road's car braked at {hardest:.1} m/s²");
-    }
-
-    /// The hardest braking (m/s²) of a car on the main road, its front `room` m before the
-    /// joint at `v` m/s, when the slip road's car has its front 6 m into it at 12 m/s.
-    fn comes_up_behind(room: f32, v: f32) -> f32 {
-        let f = Fixture::new();
-        let mut t = traffic(&f, slip_road());
-        let place = |c: &crate::traffic::Crossing| (c.at - c.before, c.other_at - c.other_before);
-        let c = t.net.crossings[1].iter().find(|c| c.other == 4 && c.merge);
-        let (mine, its) = place(c.unwrap());
-        add_car(&mut t, &f, 4, 0.0, 0x61, Some(12.0));
-        let main = add_car(&mut t, &f, 0, 100.0, 0x62, Some(v));
-        for (k, s) in [(0, its + 6.0), (1, 170.0 + mine - room)] {
-            let st = &mut t.cars[k].state;
-            st.s = s - st.front;
+        // (the second: the map gives neither the right of way)
+        for priority in [64.0, 192.0] {
+            let (first, slowest, hardest) = joining(45.0, priority);
+            assert!(first, "the slip road's car waited for one 45 m behind it");
+            assert!(slowest > 7.0, "it slowed down to {slowest:.1} m/s");
+            assert!(hardest > -2.5, "the road's car braked at {hardest:.1} m/s²");
         }
-        let mut hardest = 0.0f32;
-        for _ in 0..100 {
-            t.tick(0.05, None);
-            hardest = hardest.min(t.cars.iter().find(|c| c.id == main).unwrap().state.acc);
-        }
-        hardest
     }
 
     #[test]
     fn a_car_in_the_joint_already_is_followed_not_stopped_for() {
-        for (room, v) in [(9.0, 14.0), (13.0, 16.0)] {
-            let hardest = comes_up_behind(room, v);
+        let f = Fixture::new();
+        for priority in [64.0, 192.0] {
+            let mut t = traffic(&f, slip_road_beside(5.0, 170.0, priority));
+            add_car(&mut t, &f, 4, 10.0, 0x61, Some(9.0));
+            add_car(&mut t, &f, 1, 0.0, 0x62, Some(9.0));
+            // the slip road's car at 49 km/h, its front `into` m in the joint; the road's at
+            // `v` m/s, `room` m before it
+            let mut follows = |into: f32, (room, v): (f32, f32)| {
+                (t.cars[0].state.speed, t.cars[1].state.speed) = (13.5, v);
+                t.follows_in((1, 1, room), (0, 4, -into))
+            };
+            // (seen at the A100 on X10 Berlin: both braked at 8 m/s²)
+            assert!(follows(2.0, (12.5, 15.9)), "57 km/h, 10 m behind it");
+            assert!(follows(2.0, (17.0, 19.3)), "69 km/h, 14 m behind it");
+            // no room to come down to its speed, and side by side
+            assert!(!follows(2.0, (8.0, 22.0)));
+            assert!(!follows(2.0, (2.0, 13.5)));
+        }
+    }
+
+    // (one that just stands there: `a_car_slows_down_to_squeeze_past_what_stands_close_beside_it`)
+    #[test]
+    fn the_road_does_not_slow_down_for_a_car_that_waits_to_join() {
+        let f = Fixture::new();
+        for priority in [64.0, 192.0] {
+            // (2.1 m from lane to lane: 0.3 m between the bodies)
+            let mut t = traffic(&f, slip_road_beside(2.1, 174.0, priority));
+            assert!(t.net.crossings[4].iter().any(|c| c.other == 1 && c.merge));
+            let side = add_car(&mut t, &f, 3, 90.0, 0x61, Some(0.0));
+            let main = add_car(&mut t, &f, 0, 20.0, 0x62, Some(13.0));
+            let mut slowest = f32::MAX;
+            for _ in 0..400 {
+                let waits = t.cars.iter_mut().find(|c| c.id == side).unwrap();
+                (waits.state.speed, waits.state.max_speed_kmh) = (0.0, 0.0);
+                t.tick(0.05, None);
+                let c = t.cars.iter().find(|c| c.id == main).unwrap();
+                if c.state.lane == 0 && c.state.s > 140.0 {
+                    slowest = slowest.min(c.state.speed);
+                }
+            }
             assert!(
-                hardest > -4.5,
-                "{room} m behind at {v} m/s: braked at {hardest:.1} m/s²"
+                slowest > 10.0,
+                "it slowed to {slowest:.1} m/s for one that waits ({priority})"
             );
         }
     }
 
-    /// (One that just stands there, `a_car_slows_down_to_squeeze_past_what_stands_close_beside_it`.)
-    #[test]
-    fn the_road_does_not_slow_down_for_a_car_that_waits_to_join() {
-        let f = Fixture::new();
-        // (2.1 m from lane to lane: 0.3 m between the bodies)
-        let mut t = traffic(&f, slip_road_beside(2.1));
-        let side = add_car(&mut t, &f, 3, 90.0, 0x61, Some(0.0));
-        let main = add_car(&mut t, &f, 0, 20.0, 0x62, Some(13.0));
-        let mut slowest = f32::MAX;
-        for _ in 0..200 {
-            let waits = t.cars.iter_mut().find(|c| c.id == side).unwrap();
-            (waits.state.speed, waits.state.max_speed_kmh) = (0.0, 0.0);
-            t.tick(0.05, None);
-            let c = t.cars.iter().find(|c| c.id == main).unwrap();
-            if c.state.lane == 0 && c.state.s > 100.0 {
-                slowest = slowest.min(c.state.speed);
-            }
-        }
-        assert!(
-            slowest > 10.0,
-            "it slowed to {slowest:.1} m/s for one that waits"
-        );
-    }
-
     #[test]
     fn a_car_does_not_join_beside_one_on_the_road() {
-        let (first, _, hardest) = joining(0.0);
+        let (first, _, hardest) = joining(0.0, 64.0);
         assert!(!first, "the slip road's car went in beside the road's");
         assert!(hardest > -2.5, "the road's car braked at {hardest:.1} m/s²");
     }
