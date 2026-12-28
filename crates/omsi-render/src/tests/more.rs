@@ -941,14 +941,6 @@ fn a_set_resolution_caps_the_scene_of_a_larger_window() {
 }
 
 #[test]
-fn light_mode_keeps_enough_lines_on_a_small_screen() {
-    assert_eq!(light_min_scale(2392, 1080), LIGHT_MIN_SCALE);
-    assert_eq!(light_min_scale(1600, 720), 0.4);
-    assert_eq!(light_min_scale(720, 1600), 0.4);
-    assert_eq!(light_min_scale(320, 200), 1.0);
-}
-
-#[test]
 fn surface_depth_coverage_excludes_glass_and_terrain_masks() {
     assert!(surface_depth_coverage(
         RenderPhase::Spline,

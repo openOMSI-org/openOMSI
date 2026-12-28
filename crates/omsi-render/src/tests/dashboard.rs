@@ -153,3 +153,11 @@ fn nobody_aboard_shows_through_the_bus_from_a_camera_flown_out_of_it() {
     let from_outside = |driver_view| picture_from(-6.0, 0.5, Before::Aboard, driver_view);
     assert!(from_outside(true) == from_outside(false));
 }
+
+#[test]
+fn light_mode_keeps_enough_lines_on_a_small_screen() {
+    assert_eq!(light_min_scale(2392, 1080), LIGHT_MIN_SCALE);
+    assert_eq!(light_min_scale(1600, 720), 0.4);
+    assert_eq!(light_min_scale(720, 1600), 0.4);
+    assert_eq!(light_min_scale(320, 200), 1.0);
+}
