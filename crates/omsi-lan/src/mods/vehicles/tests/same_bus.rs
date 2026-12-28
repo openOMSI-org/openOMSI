@@ -120,7 +120,11 @@ fn another_version_of_a_bus_is_not_taken_for_it() {
     let store = temp("other-store");
     open_for_test(&store);
     let (root, dir) = free_bus("OtherBus");
+    std::fs::create_dir_all(dir.join("texture/SummerDry")).unwrap();
+    std::fs::write(dir.join("texture/SummerDry/body.bmp"), "BM dry").unwrap();
     let (m, core) = announced(&root, &dir);
+    let listed = |f: &str| m.entries.iter().any(|e| e.path.ends_with(f));
+    assert!(listed("SummerDry/body.bmp") && listed("Winter/body.bmp"));
     let fp = m.fingerprint();
     host_with_the_list_alone(&m);
     let ours = |f: &str| dir.join(f);
@@ -141,12 +145,14 @@ fn another_version_of_a_bus_is_not_taken_for_it() {
         }
         std::fs::write(ours(file), was).unwrap();
     }
-    // a picture it names is not here, and is in the driver's
-    std::fs::remove_file(ours("texture/body.bmp")).unwrap();
-    omsi_cfg::content_changed();
-    for core in [core.as_str(), ""] {
-        let w = found(&root, &dir, &fp, Some(core));
-        assert!(matches!(w, Wanted::Failed(_)), "without its picture: {w:?}");
+    // a picture it names is not here, and is in the driver's: here are only a season's
+    for gone in ["texture/body.bmp", "texture/Winter/body.bmp"] {
+        std::fs::remove_file(ours(gone)).unwrap();
+        omsi_cfg::content_changed();
+        for core in [core.as_str(), ""] {
+            let w = found(&root, &dir, &fp, Some(core));
+            assert!(matches!(w, Wanted::Failed(_)), "without {gone}: {w:?}");
+        }
     }
     let _ = std::fs::remove_dir_all(&store);
     let _ = std::fs::remove_dir_all(&root);

@@ -17,11 +17,18 @@ use std::path::{Path, PathBuf};
 const MAX_COUPLED_PARTS: usize = 32;
 
 /// The season folders a texture may have a copy in (`omsi_texture::season_chain`).
-const SEASONS: &[&str] = &["wintersnowfall", "wintersnow", "winter", "fall", "spring"];
+const SEASONS: &[&str] = &[
+    "wintersnowfall",
+    "wintersnow",
+    "winter",
+    "fall",
+    "spring",
+    "summerdry",
+];
 
 /// What a bus reads (`of_parts`).
 #[derive(Default, Clone)]
-pub(crate) struct Listed {
+pub struct Listed {
     /// Every file it may read.
     pub files: Vec<PathBuf>,
     /// Those of them that make it the bus it is (`Found::own`).
