@@ -3,12 +3,11 @@
 //! The body is bent to what it holds (`hold`) whichever animation poses it, and every piece
 //! is placed from the bones of the pose. `mesh` makes a piece when no model of it is found.
 
-use super::{Activity, HAND, HumanType, MAIN, Pack, SLOTS, hold};
+use super::{Activity, HAND, Hold, HumanType, MAIN, Pack, Rig, SLOTS, hold};
 use crate::people::belongings::WHEELCHAIR_SEAT;
 use crate::people::{Carry, Place};
 use crate::view_events::PersonFrame;
 use glam::{Affine3A, Mat4, Vec3};
-use hashbrown::HashMap;
 use std::f32::consts::PI;
 
 #[cfg(test)]
@@ -16,6 +15,7 @@ mod carried_tests;
 pub(super) mod chair;
 pub mod mesh;
 pub mod model;
+pub mod pack;
 pub mod phone;
 pub mod things;
 pub mod umbrella;
@@ -72,13 +72,20 @@ impl Piece {
     }
 }
 
+const RARE_IN: u64 = 300;
+
 /// Which of `count` variants of `piece` person `id` gets: the same for the same id on
 /// every computer (a LAN client draws the host's people with their own), as long as both
-/// have the same models in the props folder. No variant (the made-up shape) or one: 0.
-pub fn variant_index(id: u32, piece: Piece, count: usize) -> usize {
+/// have the same models in the props folder. With `rare` the last is hardly ever seen: one
+/// person in `RARE_IN` who has the piece. No variant (the made-up shape) or one: 0.
+pub fn variant_index(id: u32, piece: Piece, count: usize, rare: bool) -> usize {
     if count <= 1 {
         return 0;
     }
+    if rare && mix(id, piece as u64 + 8111) % RARE_IN == 0 {
+        return count - 1;
+    }
+    let count = count - rare as usize;
     (mix(id, piece as u64 + 7919) % count as u64) as usize
 }
 
@@ -120,6 +127,10 @@ pub struct Pose {
     /// Of a piece on wheels, as they go over the floor.
     pub rolled: wheels::Rolled,
     pub umbrella: umbrella::Held,
+    /// The hands (left, right) round what they hold.
+    pub grips: [Option<(Hold, f32)>; 2],
+    /// The shoulders' frame while a backpack is on them: where its straps go (`pack::Fit`).
+    pub straps: Option<Mat4>,
 }
 
 /// How `slot` has moved from the pose `stood` to `bones`.
@@ -133,39 +144,20 @@ impl Pose {
     pub fn fall(&mut self, p: &PersonFrame, stood: &[Affine3A; SLOTS], bones: &[Affine3A; SLOTS]) {
         for (local, piece) in self.local.iter_mut().zip(pieces(p.carry, p.id)) {
             let slot = match piece {
-                None | Some((Piece::Suitcase, _)) => continue,
+                None => continue,
+                Some((Piece::Suitcase, side)) => {
+                    self.grips[side] = None;
+                    continue;
+                }
                 Some((Piece::Backpack, _)) => MAIN,
                 Some((_, side)) => HAND[side],
             };
             *local = moved(stood, bones, slot) * *local;
         }
+        if let Some(straps) = &mut self.straps {
+            *straps = moved(stood, bones, MAIN) * *straps;
+        }
     }
-}
-
-/// Where the back of a figure is: its depth behind the spine (m, negative) and the height of
-/// the shoulder blades, by type (`Arc` address).
-pub type Backs = HashMap<usize, (f32, f32)>;
-
-/// The back of `ty` in its rest pose: the rearmost point of its mesh across the shoulder
-/// blades, near the middle.
-pub fn back_of(ty: &HumanType) -> (f32, f32) {
-    let r = &ty.rig;
-    let z = r.waist.z * 0.3 + r.neck.z * 0.7;
-    let back = ty
-        .meshes
-        .iter()
-        .flat_map(|m| m.data.positions.iter())
-        .filter(|v| v.x.abs() < 0.1 && (v.z - z).abs() < 0.08)
-        .map(|v| v.y)
-        .fold(f32::INFINITY, f32::min);
-    (
-        if back.is_finite() {
-            back.clamp(-0.3, 0.0)
-        } else {
-            -0.12
-        },
-        z,
-    )
 }
 
 /// Whether drawing person `p` needs the back of their figure.
@@ -235,7 +227,7 @@ const DOORWAY: f32 = 0.12;
 /// How far a piece reaches sideways of its anchor (m), for keeping it in the saloon.
 fn piece_radius(piece: Piece) -> f32 {
     match piece {
-        Piece::Backpack => 0.28,
+        Piece::Backpack => 0.17,
         Piece::Handbag | Piece::ShoppingBag => 0.24,
         Piece::Briefcase => 0.26,
         Piece::Cane => 0.12,
@@ -263,6 +255,27 @@ fn contain_delta(anchor: Vec3, at: Vec3, heading: f64, radius: f32) -> Vec3 {
     Vec3::new(shift.dot(right), shift.dot(fwd), 0.0)
 }
 
+/// How thick handles, straps and grips are (m).
+const HANDLE: f32 = 0.011;
+
+/// The hand of `side` round something `HANDLE` thick at `at`, its fingers along `fingers` and
+/// its palm facing `palm`: where the thing is in it then, as far as the arm reaches.
+fn grab(
+    rig: &Rig,
+    bones: &mut [Affine3A; SLOTS],
+    grips: &mut [Option<(Hold, f32)>; 2],
+    side: usize,
+    at: Vec3,
+    [fingers, palm]: [Vec3; 2],
+) -> Vec3 {
+    let grip = rig.hands[side].bar(HANDLE);
+    let to = grip.reach(fingers, palm);
+    hold::hold_hand(rig, bones, side, at - to, 1.0);
+    hold::turn_hand(rig, bones, side, fingers, palm);
+    grips[side] = Some((grip, 1.0));
+    hold::wrist_at(rig, bones, side) + to
+}
+
 /// Bend the body to what person `p` carries and work out where each piece goes, in the
 /// person's model frame (`worn`). `dt`: seconds since their last pose.
 pub fn pose(
@@ -270,10 +283,12 @@ pub fn pose(
     ty: &HumanType,
     bones: &mut [Affine3A; SLOTS],
     worn: &mut Pose,
-    backs: &Backs,
+    fits: &pack::Fits,
     dt: f32,
 ) {
     worn.show = [false; 2];
+    worn.grips = [None; 2];
+    worn.straps = None;
     let list = pieces(p.carry, p.id);
     if list[0].is_none() {
         return;
@@ -314,6 +329,13 @@ pub fn pose(
     let right = fwd.cross(Vec3::Z);
     let to_body = |v: Vec3| Vec3::new(v.dot(right), v.dot(fwd), v.z);
     let to_model = |v: Vec3| right * v.x + fwd * v.y + Vec3::Z * v.z;
+    // (the fingers along the first, the palm to the second: forward over a bar or a handle
+    // across, down over a grip that points forward)
+    let over = [fwd * 0.8 - Vec3::Z * 0.6, -Vec3::Z * 0.8 - fwd * 0.6];
+    let atop = |out: f32| {
+        let out = right * out;
+        [out * 0.5 - Vec3::Z * 0.866, -out * 0.866 - Vec3::Z * 0.5]
+    };
     let sh = [0, 1].map(|s| to_body(hold::shoulder_at(rig, bones, s)));
     for (k, piece) in list.iter().enumerate() {
         let Some((piece, side)) = *piece else {
@@ -327,8 +349,10 @@ pub fn pose(
                 // would be through the wall
                 let hips = to_body(hold::hips_at(rig, bones));
                 let at = Vec3::new(0.0, hips.y + 0.3, hips.z + 0.38);
-                hold::hold_hand(rig, bones, side, to_model(at), 1.0);
-                floor_frame(fwd, to_model(at))
+                floor_frame(
+                    fwd,
+                    grab(rig, bones, &mut worn.grips, side, to_model(at), over),
+                )
             }
             Piece::Handbag | Piece::ShoppingBag | Piece::Briefcase => {
                 // the arm hangs with the weight, swinging as the pose swings it
@@ -344,28 +368,50 @@ pub fn pose(
                     s.z - reach * 0.97,
                 );
                 hold::hold_hand(rig, bones, side, to_model(target), 1.0);
-                floor_frame(fwd, hold::wrist_at(rig, bones, side) - Vec3::Z * 0.07)
+                let grip = rig.hands[side].bar(HANDLE);
+                worn.grips[side] = Some((grip, 1.0));
+                let [fingers, palm, _] = rig.hands[side].axes(bones, side);
+                let at = hold::wrist_at(rig, bones, side) + grip.reach(fingers, palm);
+                floor_frame(fwd, at)
             }
             Piece::Backpack if lap => {
                 // on the lap, back panel to the belly: on the back of a corner
                 // seat it is through the seat back and the window
+                let Some(fit) = fits.get(&(ty as *const HumanType as usize)) else {
+                    continue;
+                };
                 let hips = to_body(hold::hips_at(rig, bones));
-                let at = Vec3::new(0.0, hips.y + 0.16, hips.z + 0.2);
-                floor_frame(-fwd, to_model(at))
+                let ahead = (fit.belly + 0.01).max(0.13 * rig.scale);
+                let up = 0.27 * fit.size + 0.03 * rig.scale;
+                let at = to_model(Vec3::new(hips.x, hips.y + ahead, hips.z + up));
+                // (the hands over its rounded top)
+                for (sd, out) in [(0, -1.0), (1, 1.0)] {
+                    let round = 0.09 * rig.scale;
+                    let grip = rig.hands[sd].bar(round);
+                    let ways = [(fwd - right * out * 0.45).normalize(), -Vec3::Z];
+                    let top = at
+                        + fwd * (0.1 * fit.size)
+                        + right * (out * 0.055 * rig.scale)
+                        + Vec3::Z * (pack::TOP * fit.size - round + 0.004);
+                    hold::hold_hand(rig, bones, sd, top - grip.reach(ways[0], ways[1]), 1.0);
+                    hold::turn_hand(rig, bones, sd, ways[0], ways[1]);
+                    worn.grips[sd] = Some((grip, 1.0));
+                }
+                floor_frame(-fwd, at) * Mat4::from_scale(Vec3::splat(fit.size))
             }
             Piece::Backpack => {
-                let (back, z) = backs
-                    .get(&(ty as *const HumanType as usize))
-                    .copied()
-                    .unwrap_or((-0.12, rig.neck.z - 0.2));
-                Mat4::from(hold::torso(bones)) * Mat4::from_translation(Vec3::new(0.0, back, z))
+                let Some(fit) = fits.get(&(ty as *const HumanType as usize)) else {
+                    continue;
+                };
+                let torso = Mat4::from(hold::torso(bones));
+                worn.straps = Some(torso);
+                torso * fit.at
             }
             Piece::Cane if lap => {
                 // upright between the knees, tip on the floor ahead of the seat
                 let hips = to_body(hold::hips_at(rig, bones));
-                let grip = Vec3::new(0.0, hips.y + 0.3, hips.z + 0.32);
-                hold::hold_hand(rig, bones, side, to_model(grip), 1.0);
-                let grip = hold::wrist_at(rig, bones, side) - Vec3::Z * 0.05;
+                let grip = to_model(Vec3::new(0.0, hips.y + 0.3, hips.z + 0.27));
+                let grip = grab(rig, bones, &mut worn.grips, side, grip, atop(out));
                 let c = (grip.z / CANE).clamp(0.0, 1.0);
                 let down = -Vec3::Z * c + fwd * (1.0 - c * c).sqrt();
                 upright_frame(-down, fwd, grip)
@@ -373,9 +419,9 @@ pub fn pose(
             Piece::Cane => {
                 // planted a little ahead and out, moved on with every other step
                 let step = (p.anim.phase * PI).sin() * 0.1 * walking;
-                let target = Vec3::new(s.x + out * 0.1, s.y + 0.14 + step, s.z - reach * 0.88);
-                hold::hold_hand(rig, bones, side, to_model(target), 1.0);
-                let grip = hold::wrist_at(rig, bones, side) - Vec3::Z * 0.05;
+                let up = (s.z - reach * 0.88 - 0.05).max(CANE * 0.97);
+                let grip = to_model(Vec3::new(s.x + out * 0.1, s.y + 0.14 + step, up));
+                let grip = grab(rig, bones, &mut worn.grips, side, grip, atop(out));
                 let c = (grip.z / CANE).clamp(0.0, 1.0);
                 let along = (fwd * 0.85 + right * out * 0.5).normalize();
                 let down = -Vec3::Z * c + along * (1.0 - c * c).sqrt();
@@ -387,23 +433,34 @@ pub fn pose(
                 let up = (SUITCASE + 0.06).clamp(s.z - reach * 0.9, s.z - 0.2);
                 let target = Vec3::new(s.x + out * 0.1, s.y - 0.1, s.z - reach * 0.95)
                     .lerp(Vec3::new(s.x + out * 0.18, s.y + 0.12, up), 1.0 - walking);
-                hold::hold_hand(rig, bones, side, to_model(target), 1.0);
-                let grip = hold::wrist_at(rig, bones, side) - Vec3::Z * 0.06;
                 let toward = (fwd * walking - right * out * (1.0 - walking)).normalize_or(fwd);
+                // (pulled with the palm backwards, standing with it inwards)
+                let palm = (-fwd * walking - right * out * (1.0 - walking)).normalize_or(-fwd);
+                let ways = [-Vec3::Z, palm];
+                let handle = to_model(target) - Vec3::Z * 0.06;
+                let grip = grab(rig, bones, &mut worn.grips, side, handle, ways);
                 let c = (grip.z / SUITCASE).clamp(0.0, 1.0);
                 let up = Vec3::Z * c + toward * (1.0 - c * c).sqrt();
                 upright_frame(up, toward, grip - up * SUITCASE)
             }
             Piece::Rollator | Piece::Pram => {
                 let (height, half) = match piece {
-                    Piece::Rollator => (ROLLATOR_GRIP + 0.05, ROLLATOR_HALF),
-                    _ => (PRAM_BAR + 0.05, 0.19),
+                    Piece::Rollator => (ROLLATOR_GRIP, ROLLATOR_HALF),
+                    _ => (PRAM_BAR, 0.19),
                 };
-                let (mid, y, z) = push_grips(sh, reach * 0.93, height, half);
-                for (sd, x) in [(0, -half), (1, half)] {
-                    hold::hold_hand(rig, bones, sd, to_model(Vec3::new(mid + x, y, z)), 1.0);
+                let ways = |out: f32| match piece {
+                    Piece::Rollator => atop(out),
+                    _ => over,
+                };
+                let [fingers, palm] = ways(1.0);
+                let to = to_body(rig.hands[1].bar(HANDLE).reach(fingers, palm));
+                let (mid, y, z) =
+                    push_grips(sh, reach * 0.93, height - to.z, (half - to.x).max(0.05));
+                for (sd, out) in [(0, -1.0), (1, 1.0)] {
+                    let bar = to_model(Vec3::new(mid + out * half, y + to.y, z + to.z));
+                    grab(rig, bones, &mut worn.grips, sd, bar, ways(out));
                 }
-                floor_frame(fwd, to_model(Vec3::new(mid, y, 0.0)))
+                floor_frame(fwd, to_model(Vec3::new(mid, y + to.y, 0.0)))
             }
             Piece::Wheelchair => {
                 if seated {
@@ -414,7 +471,9 @@ pub fn pose(
                 let chair = Vec3::new(hips.x, hips.y + CHAIR_AHEAD, 0.0);
                 for sd in 0..2 {
                     let rim = to_model(chair + worn.drive.wrist(sd));
-                    hold::hold_hand(rig, bones, sd, rim, worn.drive.hands());
+                    let on = worn.drive.hands();
+                    hold::hold_hand(rig, bones, sd, rim, on);
+                    worn.grips[sd] = Some((rig.hands[sd].bar(HANDLE), on));
                 }
                 floor_frame(fwd, to_model(chair))
             }
@@ -424,7 +483,12 @@ pub fn pose(
         }
         let local = match in_bus {
             Some(at) if speed < 0.15 => {
-                let anchor = Vec3::new(local.w_axis.x, local.w_axis.y, local.w_axis.z);
+                // (a pack's middle is behind its origin)
+                let middle = match piece {
+                    Piece::Backpack => -Vec3::Y * 0.11,
+                    _ => Vec3::ZERO,
+                };
+                let anchor = local.transform_point3(middle);
                 let delta = contain_delta(anchor, at, p.lheading, piece_radius(piece));
                 if piece == Piece::Wheelchair {
                     // (whoever sits in it goes with it)

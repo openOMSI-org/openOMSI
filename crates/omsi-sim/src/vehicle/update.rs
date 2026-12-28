@@ -672,7 +672,7 @@ impl VehicleInstance {
     /// pointed at (`RigidBody::steer_axles`), or an AI vehicle's bicycle model's.
     pub(super) fn turning(&self) -> (f32, f32) {
         if let Some(rb) = &self.rigid {
-            return (rb.kappa, rb.rot_pnt_long);
+            return (rb.kappa, rb.pivot_long);
         }
         let (rot, wheelbase) = crate::ai_motion::rotation_point(&self.ty.def);
         (self.physics.steer_deg.to_radians().tan() / wheelbase, rot)
