@@ -583,6 +583,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Standing passengers (`standing_chance`) | Never, 5 % to Always | 5 % |
 | Passenger animations (`passenger_animation`) | Original OMSI, or Natural (procedural, with IK) | Original OMSI |
 | Character models (`character_models`) | Original, High quality (Rocketbox avatars), or Mixed (half of the people each) | Original |
+| Payment (`pax_payment`) | As the ticket pack says, Cash only, Cash and card (half of the buyers each), Card only. A card lies on the cash desk and is clicked like the coins; no change is due | As the ticket pack says |
 | Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change, as in OMSI | off |
 | The change can run out (`cash_till`) | the driver has a till of 20 of each coin and 3 of each small note; payments go in, change comes out | off |
 | Passengers get up near their stop (`pax_stand_near_stop`) | on long legs they ring and get up in the last 500 m | off |
