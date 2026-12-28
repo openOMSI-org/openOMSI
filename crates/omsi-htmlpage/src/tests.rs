@@ -1210,3 +1210,29 @@ fn install_decoder() {
             .map_err(|e| e.to_string())
     });
 }
+
+/// A page in the background shows and does what it would with the game waiting for it.
+#[test]
+fn a_page_in_the_background_ends_up_the_same() {
+    let html = "<body style='margin:0;background:#000;color:#fff'><p id='a'>0</p><script>
+        omsi.update = (u) => {
+            document.getElementById('a').textContent = String(u.vars.speed);
+            omsi.setVar('seen', u.vars.speed);
+        };</script></body>";
+    let vars = [("speed".to_string(), 42.0)];
+    let mut waited = EngineRenderer::new(64, 32, html);
+    waited.set_vars(&vars, &[]);
+    let events = waited.take_events();
+    let picture = waited.poll_frame().unwrap();
+
+    let mut page = EngineRenderer::new(64, 32, html);
+    page.set_background();
+    page.set_vars(&vars, &[]);
+    assert!(page.poll_frame().is_none(), "nothing is waited for");
+    while page.busy() {
+        std::thread::yield_now();
+    }
+    assert_eq!(page.take_events(), events);
+    assert_eq!(page.take_events(), []);
+    assert_eq!(page.poll_frame(), Some(picture));
+}

@@ -82,6 +82,13 @@ pub trait HtmlRenderer: Send {
     fn take_departure_wants(&mut self) -> Vec<String> {
         Vec::new()
     }
+    /// Let the page work on by itself: nobody waits for it, and what it did comes back at a
+    /// later [`Self::poll_frame`].
+    fn set_background(&mut self) {}
+    /// A page in the background is still at work on what it was given last.
+    fn busy(&mut self) -> bool {
+        false
+    }
     /// What the page holds now. A backend that does not count leaves this as it is.
     fn memory(&self) -> PageMemory {
         PageMemory::default()
@@ -471,6 +478,9 @@ pub(crate) fn drive_pages(
 ) -> PageOutput {
     let mut out = PageOutput::default();
     for t in pages.iter_mut() {
+        if t.renderer.busy() {
+            continue;
+        }
         let api_changed = api.is_some_and(|a| t.last_api.as_ref() != Some(a));
         let env_changed = t.last_env.as_ref() != Some(env);
         let departures_changed = departures.is_some_and(|d| t.last_departures.as_ref() != Some(d));
@@ -719,6 +729,15 @@ impl VehicleInstance {
                     .with_asset_dirs(asset_dirs(&dirs, file)),
             );
         }
+    }
+
+    /// [`Self::update_html_textures`] without waiting for the pages: what they did comes back
+    /// at a later call.
+    pub fn update_html_textures_in_background(&mut self) {
+        for t in &mut self.html_textures {
+            t.renderer.set_background();
+        }
+        self.update_html_textures();
     }
 
     pub fn update_html_textures(&mut self) {

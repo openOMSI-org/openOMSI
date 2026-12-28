@@ -64,6 +64,7 @@ struct CarTrack {
     strs: Vec<String>,
     displays_far: bool,
     display_tick: u64,
+    page_tick: Option<u64>,
     skin_keys: Vec<(u32, usize, Vec<Mat4>)>,
 }
 
@@ -131,6 +132,9 @@ impl FrameSnapshot {
     }
 }
 
+/// How often the display pages of a bus nobody operates are brought up to date.
+const PAGES_PER_SECOND: f64 = 8.0;
+
 impl crate::ai_traffic::TrafficSim {
     /// The looks of every car in view into `out` (whose cars, taken by `snapshot_into`, are
     /// these cars in this order), doing the simulation's side of drawing them as the view
@@ -165,7 +169,12 @@ impl crate::ai_traffic::TrafficSim {
                 }
             }
             // the body's pages, its interior lamps, its text textures, its scripts' pictures
-            v.update_html_textures();
+            // (the pages of a bus nobody operates: a few times a second, the buses in turns)
+            let page_tick = (self.time as f64 * PAGES_PER_SECOND + c.id as f64 * 0.37) as u64;
+            if !t.displays_far && t.page_tick != Some(page_tick) {
+                t.page_tick = Some(page_tick);
+                v.update_html_textures_in_background();
+            }
             let mut lamps = vec![lamps_on(&v.ty, |n| v.var(n), &mut out.lamps)];
             let mut text_uploads = Vec::new();
             for i in v.update_text_textures() {

@@ -13,12 +13,30 @@ const PAGE_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
 type Job = Box<dyn FnOnce(&mut PageCore) + Send>;
 
+/// What a page in the background did since the game last looked.
+#[derive(Default)]
+struct Done {
+    events: Vec<(String, f32)>,
+    triggers: Vec<String>,
+    requests: Vec<omsi_sim::htmltex::HtmlRequest>,
+    departure_wants: Vec<String>,
+    frame: Option<Vec<u8>>,
+}
+
+/// The state of a page nobody waits for (see [`HtmlRenderer::set_background`]).
+#[derive(Default)]
+struct Background {
+    pending: Option<mpsc::Receiver<Done>>,
+    done: Done,
+}
+
 /// The engine as an [`HtmlRenderer`].
 pub struct EngineRenderer {
     tx: Option<mpsc::Sender<Job>>,
     worker: Option<std::thread::JoinHandle<()>>,
     /// The page did not answer in time: it is asked nothing more, nor waited for.
     stuck: std::cell::Cell<bool>,
+    background: Option<Background>,
     pub(crate) wait: std::time::Duration,
 }
 
@@ -35,7 +53,6 @@ impl EngineRenderer {
         api: omsi_sim::htmltex::PageApi,
     ) -> EngineRenderer {
         let (tx, rx) = mpsc::channel::<Job>();
-        let (ready_tx, ready_rx) = mpsc::channel::<()>();
         let html = html.to_string();
         let worker = std::thread::Builder::new()
             .name("html page".into())
@@ -43,7 +60,6 @@ impl EngineRenderer {
             .stack_size(32 << 20)
             .spawn(move || {
                 let mut core = PageCore::new(width, height, &html, api);
-                let _ = ready_tx.send(());
                 while let Ok(job) = rx.recv() {
                     // a script that brings Boa down takes the page with it, not the game
                     let r =
@@ -55,11 +71,11 @@ impl EngineRenderer {
                 }
             })
             .ok();
-        let up = worker.is_some() && ready_rx.recv().is_ok();
         EngineRenderer {
-            tx: up.then_some(tx),
+            tx: worker.is_some().then_some(tx),
             worker,
             stuck: Default::default(),
+            background: None,
             wait: PAGE_WAIT,
         }
     }
@@ -95,6 +111,18 @@ impl EngineRenderer {
             self.stuck.set(true);
         }
         r.ok()
+    }
+
+    /// Tell the page something. The game waits until it is done, except in the background.
+    fn tell(&self, f: impl FnOnce(&mut PageCore) + Send + 'static) {
+        if self.background.is_none() {
+            self.call(f);
+        } else if let Some(tx) = self.tx.as_ref().filter(|_| !self.stuck.get()) {
+            let _ = tx.send(Box::new(move |c| {
+                c.start();
+                f(c)
+            }));
+        }
     }
 
     /// The page's time is set directly (the tests move the clock).
@@ -168,10 +196,24 @@ impl Drop for EngineRenderer {
     }
 }
 
+/// The page's picture, if it changed since the last one.
+fn new_frame(c: &mut PageCore) -> Option<Vec<u8>> {
+    c.clock();
+    c.run_timers();
+    let generation = c.st.borrow().dom.generation;
+    if !c.dirty && generation == c.rendered_gen {
+        return None;
+    }
+    c.dirty = false;
+    let frame = c.render();
+    c.rendered_gen = c.st.borrow().dom.generation;
+    Some(frame)
+}
+
 impl HtmlRenderer for EngineRenderer {
     fn set_vars(&mut self, num: &[(String, f32)], strs: &[(String, String)]) {
         let (num, strs) = (num.to_vec(), strs.to_vec());
-        self.call(move |c| {
+        self.tell(move |c| {
             c.clock();
             c.set_vars(&num, &strs);
         });
@@ -179,12 +221,12 @@ impl HtmlRenderer for EngineRenderer {
 
     fn set_vehicle(&mut self, api: &omsi_sim::vehicle_api::ApiValue) {
         let api = api.clone();
-        self.call(move |c| c.omsi_set("vehicle", &api));
+        self.tell(move |c| c.omsi_set("vehicle", &api));
     }
 
     fn set_env(&mut self, env: &omsi_sim::vehicle_api::ApiValue) {
         let env = env.clone();
-        self.call(move |c| {
+        self.tell(move |c| {
             if matches!(env, omsi_sim::vehicle_api::ApiValue::Map(_)) {
                 c.omsi_merge(&env);
             }
@@ -214,18 +256,30 @@ impl HtmlRenderer for EngineRenderer {
     }
 
     fn poll_frame(&mut self) -> Option<Vec<u8>> {
-        let frame = self.call(|c| {
-            c.clock();
-            c.run_timers();
-            let generation = c.st.borrow().dom.generation;
-            if !c.dirty && generation == c.rendered_gen {
-                return None;
-            }
-            c.dirty = false;
-            let frame = c.render();
-            c.rendered_gen = c.st.borrow().dom.generation;
-            Some(frame)
-        });
+        if let Some(b) = self.background.as_mut() {
+            let frame = b.done.frame.take();
+            let (rtx, rrx) = mpsc::channel();
+            let tx = self.tx.as_ref()?;
+            tx.send(Box::new(move |c| {
+                c.start();
+                let frame = new_frame(c);
+                let mut st = c.st.borrow_mut();
+                let done = Done {
+                    events: std::mem::take(&mut st.events),
+                    triggers: std::mem::take(&mut st.triggers),
+                    requests: std::mem::take(&mut st.requests),
+                    departure_wants: std::mem::take(&mut st.departure_wants),
+                    frame,
+                };
+                drop(st);
+                let _ = rtx.send(done);
+                c.sweep();
+            }))
+            .ok()?;
+            b.pending = Some(rrx);
+            return frame;
+        }
+        let frame = self.call(new_frame);
         // (the last call of a frame: the game does not wait for this one)
         if let Some(tx) = self.tx.as_ref().filter(|_| !self.stuck.get()) {
             let _ = tx.send(Box::new(PageCore::sweep));
@@ -234,11 +288,17 @@ impl HtmlRenderer for EngineRenderer {
     }
 
     fn take_events(&mut self) -> Vec<(String, f32)> {
+        if let Some(b) = self.background.as_mut() {
+            return std::mem::take(&mut b.done.events);
+        }
         self.call(|c| std::mem::take(&mut c.st.borrow_mut().events))
             .unwrap_or_default()
     }
 
     fn take_triggers(&mut self) -> Vec<String> {
+        if let Some(b) = self.background.as_mut() {
+            return std::mem::take(&mut b.done.triggers);
+        }
         self.call(|c| std::mem::take(&mut c.st.borrow_mut().triggers))
             .unwrap_or_default()
     }
@@ -253,22 +313,46 @@ impl HtmlRenderer for EngineRenderer {
         });
     }
 
+    fn set_background(&mut self) {
+        self.background.get_or_insert_with(Default::default);
+    }
+
+    fn busy(&mut self) -> bool {
+        let Some(b) = self.background.as_mut() else {
+            return false;
+        };
+        match b.pending.as_ref().map(mpsc::Receiver::try_recv) {
+            Some(Err(mpsc::TryRecvError::Empty)) => return true,
+            Some(Ok(done)) => b.done = done,
+            // (a page that stopped: it has nothing more to say)
+            Some(Err(mpsc::TryRecvError::Disconnected)) | None => {}
+        }
+        b.pending = None;
+        false
+    }
+
     fn set_depot(&mut self, depot: &omsi_sim::vehicle_api::ApiValue) {
         let depot = depot.clone();
-        self.call(move |c| c.omsi_set("depot", &depot));
+        self.tell(move |c| c.omsi_set("depot", &depot));
     }
 
     fn take_requests(&mut self) -> Vec<omsi_sim::htmltex::HtmlRequest> {
+        if let Some(b) = self.background.as_mut() {
+            return std::mem::take(&mut b.done.requests);
+        }
         self.call(|c| std::mem::take(&mut c.st.borrow_mut().requests))
             .unwrap_or_default()
     }
 
     fn set_departures(&mut self, departures: &omsi_sim::vehicle_api::ApiValue) {
         let departures = departures.clone();
-        self.call(move |c| c.omsi_set("departures", &departures));
+        self.tell(move |c| c.omsi_set("departures", &departures));
     }
 
     fn take_departure_wants(&mut self) -> Vec<String> {
+        if let Some(b) = self.background.as_mut() {
+            return std::mem::take(&mut b.done.departure_wants);
+        }
         self.call(|c| std::mem::take(&mut c.st.borrow_mut().departure_wants))
             .unwrap_or_default()
     }
