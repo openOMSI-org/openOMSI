@@ -146,7 +146,8 @@ fn a_loop_has_no_gap_where_it_turns() {
 /// What a pure tone played off its own rate has beside itself, in dB against the tone.
 #[test]
 fn a_loop_played_slower_stays_clean() {
-    let hz = 5_512.5;
+    // (a whole number of waves in the loop, so that its seam adds nothing)
+    let hz = 5_510.0;
     let clip = Arc::new(Clip {
         sample_rate: 44_100,
         channels: 1,
