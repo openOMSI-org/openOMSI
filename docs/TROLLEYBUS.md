@@ -721,8 +721,7 @@ sound itself, with its own trigger.
 
 ## Sounds
 
-The gear makes its own sounds from noise and decaying tones, with no files. A vehicle or a map
-can replace them.
+The gear plays recordings that come with the game. A vehicle or a map can replace them.
 
 | Sound | When | Replaced by |
 | --- | --- | --- |
@@ -835,8 +834,8 @@ in `trolley.txt`, with a warning.
 * It plays once, at the frog, whenever the selected leg really changes: by radio, a contact plate
   or a manual setting.
 * Repeated selections, rejected requests and the initial state make no sound.
-* It defaults to `off`, so existing maps stay silent. `switch on` uses a generated metallic
-  clack.
+* It defaults to `off`, so existing maps stay silent. `switch on` plays the game's own
+  metallic clack.
 * Several vehicles share the network's events, so one movement plays once, not once per bus.
 
 ### How the built-in sounds are heard
