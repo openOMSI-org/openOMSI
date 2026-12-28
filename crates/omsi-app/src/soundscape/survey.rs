@@ -8,7 +8,7 @@ use omsi_geometry::HousesAround;
 /// A way round a corner this much longer than the straight one is not heard as one (m).
 const DETOUR: f64 = 40.0;
 /// How far beside the straight way corners are looked for (m).
-const BESIDE: [f64; 4] = [4.0, 9.0, 16.0, 26.0];
+const BESIDE: [f64; 7] = [4.0, 6.5, 9.0, 12.5, 16.0, 21.0, 26.0];
 
 /// The houses around the listener.
 pub fn houses(ground: &omsi_sim::world_data::GroundTiles, ear: DVec3) -> HousesAround<'_> {
