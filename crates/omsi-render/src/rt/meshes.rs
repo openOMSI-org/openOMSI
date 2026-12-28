@@ -112,7 +112,7 @@ pub(super) fn traced_ranges(scene: &Scene, inst: &Instance) -> (RangeBits, Range
     let m = &scene.meshes[inst.mesh];
     if m.ranges.len() <= 64 {
         let (mut solid, mut cut, mut glass) = (0u64, 0u64, 0u64);
-        for (ri, &(_, count, slot)) in m.ranges.iter().enumerate() {
+        for (ri, &(_, count, slot)) in m.far_ranges().iter().enumerate() {
             if count < 3 {
                 continue;
             }
@@ -148,7 +148,7 @@ pub(super) fn traced_ranges(scene: &Scene, inst: &Instance) -> (RangeBits, Range
     }
     let (mut solid, mut cut, mut glass) =
         (RangeBits::empty(), RangeBits::empty(), RangeBits::empty());
-    for (ri, &(_, count, slot)) in m.ranges.iter().enumerate() {
+    for (ri, &(_, count, slot)) in m.far_ranges().iter().enumerate() {
         if count < 3 {
             continue;
         }

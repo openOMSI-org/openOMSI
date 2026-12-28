@@ -368,8 +368,8 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
-| Windy trees (`windy_trees`) | foliage sways in the wind | on |
-| Detailed trees (`detailed_trees`) | no streaky leaves close up, shaded crowns | on |
+| Windy trees (`windy_trees`) | foliage sways in the wind, a little even in a calm | on |
+| Detailed trees (`detailed_trees`) | full crowns of leaves close up, falling leaves in autumn | on |
 | Built-up snow on roads and roofs (`road_snow`) | snow builds up, with ruts and tracks | off |
 | Road dirt on the vehicles (`procedural_dirt`) | Enhanced: road dirt where it lands, washed by rain; off: the bus's own dirt as in OMSI 2 | on |
 
@@ -523,8 +523,9 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Dead zone (`head_tracking_dead_zone`) | Tobii, 0–1° | 0.1° |
 | Yaw, pitch, roll, X, Y, Z sensitivity | per axis, 0 switches it off | 100 % |
 | Invert yaw … Invert Z | per axis | off |
-| Three screen projections (`triple_screen`) | | off |
-| Span three monitors at startup (`triple_span`) | | on |
+| Two or three screens (`triple_screen`) | a projection of its own for each screen | off |
+| Screens in the row (`triple_layout`) | Three screens, Main screen and left screen, Main screen and right screen | Three screens |
+| Span the monitors at startup (`triple_span`) | | on |
 | HUD on centre screen (`triple_hud_center`) | | on |
 | Visible width of one panel (`triple_width_mm`) | | 600 mm |
 | Eye to centre screen (`triple_distance_mm`) | | 650 mm |
@@ -537,8 +538,8 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Bus mirror refresh (`vr_mirror_rate`) | Off, 8/s to 360/s, Every frame | 16/s |
 | Show headset picture on monitor (`vr_desktop_mirror`) | | on |
 
-**Reset head-tracking axes** sets all six to 15 % and not inverted. Triple screens:
-[Triple screen](triple-screen.md). VR: [Virtual reality](VR.md).
+**Reset head-tracking axes** sets all six to 15 % and not inverted. Several screens:
+[Two or three screens](triple-screen.md). VR: [Virtual reality](VR.md).
 
 ## Sound settings
 

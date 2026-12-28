@@ -611,9 +611,7 @@ impl Renderer {
         CameraUniform {
             post: [
                 if enhanced { 1.0 } else { 0.0 },
-                lighting
-                    .animation_time
-                    .unwrap_or_else(|| self.started.elapsed().as_secs_f32()),
+                self.animation_time(lighting),
                 // (z: the roads are kept clear of the snow, `Lighting::roads_clear`)
                 if lighting.roads_clear { 1.0 } else { 0.0 },
                 // (the sun's height on the screen is read by no shader any more: the close
@@ -760,11 +758,11 @@ impl Renderer {
                 let now = self.started.elapsed().as_secs_f64();
                 let (drift, last) = self.tree_gust_drift.get();
                 let drift = (drift
-                    + lighting.wind.truncate().as_dvec2() * (now - last).clamp(0.0, 1.0))
+                    + tree_wind(lighting.wind).as_dvec2() * (now - last).clamp(0.0, 1.0))
                 .rem_euclid(glam::DVec2::splat(1000.0));
                 self.tree_gust_drift.set((drift, now));
                 let wind = if lighting.windy_trees {
-                    lighting.wind.truncate()
+                    tree_wind(lighting.wind)
                 } else {
                     glam::Vec2::ZERO
                 };
@@ -1047,6 +1045,23 @@ fn classic_spot(lights: &[crate::PointLight], ro: DVec3) -> [[f32; 4]; 4] {
         ],
         [source.x, source.y, source.z, 0.0],
     ]
+}
+
+impl Renderer {
+    /// The clock the scene moves by (s).
+    pub(crate) fn animation_time(&self, lighting: &Lighting) -> f32 {
+        lighting
+            .animation_time
+            .unwrap_or_else(|| self.started.elapsed().as_secs_f32())
+    }
+}
+
+/// The wind the trees stand in: the weather's, and light air in a calm. Most of OMSI's fair
+/// weathers have no wind at all, and the whole street stood still in them.
+fn tree_wind(weather: Vec3) -> glam::Vec2 {
+    const LIGHT_AIR: f32 = 2.5;
+    let wind = weather.truncate();
+    wind + glam::Vec2::X * (LIGHT_AIR - wind.length()).max(0.0)
 }
 
 #[cfg(test)]
