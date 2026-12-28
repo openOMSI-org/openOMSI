@@ -465,7 +465,9 @@ impl Mixer {
                 if v.finished || dry != (v.params.indoors && !listener.acoustics) {
                     continue;
                 }
-                if spaced && v.params.position.is_some() {
+                if pass_unheard(v, frames, rate, &listener) {
+                    self.space.leave(&mut v.space);
+                } else if spaced && v.params.position.is_some() {
                     self.space.mix(v, out, ch, frames, rate, &listener, stereo);
                 } else {
                     mix_voice(v, out, ch, frames, rate, &listener, stereo);
@@ -548,6 +550,32 @@ impl Mixer {
 /// treble and added a hiss to every loop played off its own rate).
 pub(super) fn cubic([a, b, c, d]: [f32; 4], t: f32) -> f32 {
     b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)))
+}
+
+/// A gain nobody hears: under the last bit of a 16-bit sound.
+const SILENT: f32 = 1.0 / 32_768.0;
+
+/// A recorded voice nobody hears in this block, before it nor after it: played on, not mixed.
+pub(super) fn pass_unheard(v: &mut Voice, frames: usize, rate: u32, listener: &Listener) -> bool {
+    let far = v.params.position.map_or(1.0, |p| {
+        distance_gain(v.params.range, (p - listener.position).length())
+    });
+    let n = v.clip.frames();
+    if v.stream.is_some() || n == 0 || v.cur_gain > SILENT || v.params.gain * far > SILENT {
+        return false;
+    }
+    (v.cur_gain, v.lp_fresh) = (0.0, true);
+    v.pos += step(v, rate) * frames as f64;
+    if v.pos >= n as f64 {
+        v.finished = !v.params.looping;
+        v.pos %= n as f64;
+    }
+    true
+}
+
+/// How far a voice goes on in its recording from one frame to the next.
+fn step(v: &Voice, rate: u32) -> f64 {
+    (v.params.pitch * v.doppler.2).max(0.01) as f64 * v.clip.sample_rate as f64 / rate as f64
 }
 
 /// Voice `v` mixed into `out` (`frames` frames of `ch` channels at `rate`).
@@ -643,7 +671,7 @@ pub(super) fn mix_voice(
         v.finished = true;
         return;
     }
-    let step = (v.params.pitch * v.doppler.2).max(0.01) as f64 * clip.sample_rate as f64 / dev_rate;
+    let step = step(v, rate);
     // one-pole low-pass: alpha such that the filter's -3dB point sits at `lowpass_hz`
     let lp_alpha = if v.params.lowpass_hz > 0.0 {
         1.0 - (-2.0 * std::f32::consts::PI * v.params.lowpass_hz / dev_rate as f32).exp()

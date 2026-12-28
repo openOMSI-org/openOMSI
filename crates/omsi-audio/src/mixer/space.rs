@@ -157,6 +157,14 @@ impl Space {
         true
     }
 
+    /// A voice went silent: its ears are free, and what it kept of the way to it is old.
+    pub(super) fn leave(&mut self, s: &mut VoiceSpace) {
+        for e in [s.ears.take(), s.twin.take()].into_iter().flatten() {
+            self.taken[e as usize] = false;
+        }
+        (s.hidden_now, s.alpha, s.low) = (None, None, [0.0; 2]);
+    }
+
     /// A voice with a place, mixed into `out`.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn mix(

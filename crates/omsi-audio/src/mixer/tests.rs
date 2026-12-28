@@ -143,6 +143,42 @@ fn a_loop_has_no_gap_where_it_turns() {
     assert!(out.iter().all(|x| (*x - 0.5).abs() < 1e-3), "{out:?}");
 }
 
+/// A sound turned down to nothing is not mixed, and goes on where it would have been.
+#[test]
+fn a_sound_nobody_hears_plays_on() {
+    let clip = Arc::new(Clip {
+        sample_rate: 48_000,
+        channels: 1,
+        samples: (0..1_000).map(|i| i * 30).collect(),
+    });
+    for acoustics in [false, true] {
+        let (mut s, _cmd, _back) = shared_with(2);
+        s.shared.listener.store(&Listener {
+            forward: Vec3::Y,
+            right: Vec3::X,
+            acoustics,
+            headphones: acoustics,
+            ..Default::default()
+        });
+        let mut heard = voice(clip.clone(), 0.5);
+        heard.params.position = Some(Vec3::Y);
+        let mut unheard = voice(clip.clone(), 0.0);
+        unheard.params.position = Some(Vec3::Y);
+        let mut once = voice(clip.clone(), 0.0);
+        once.params.looping = false;
+        s.voices.extend([heard, unheard, once]);
+        let mut out = vec![0.0f32; 2 * 700];
+        s.render(&mut out);
+        assert_eq!(s.voices.len(), 3);
+        s.render(&mut out);
+        assert_eq!(s.voices.len(), 2, "the one that does not loop has ended");
+        assert!((s.voices[0].pos - s.voices[1].pos).abs() < 1e-6);
+        s.voices[1].params.gain = 0.5;
+        s.render(&mut out);
+        assert!(s.voices[1].cur_gain > 0.4, "heard again");
+    }
+}
+
 /// What a pure tone played off its own rate has beside itself, in dB against the tone.
 #[test]
 fn a_loop_played_slower_stays_clean() {
