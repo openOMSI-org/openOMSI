@@ -12,6 +12,10 @@ const ENOUGH: usize = 3;
 const BEST_FOR: f64 = 60.0;
 /// A player who has not answered for this long (s) is not counted at all (away, loading).
 const SILENT: f64 = 10.0;
+/// Unanswered for longer than this (s), the wait itself tells how long the way takes.
+const WAITED: f64 = 3.0;
+/// How much one answer counts towards the ping.
+const EVEN: f64 = 0.15;
 
 #[derive(Debug, Clone, Default)]
 pub struct Trip {
@@ -20,6 +24,8 @@ pub struct Trip {
     best: Option<(f64, f64)>,
     since: f64,
     heard: Option<f64>,
+    /// How long the way takes, evened out over about a second.
+    calm: Option<f64>,
 }
 
 impl Trip {
@@ -38,6 +44,7 @@ impl Trip {
             }
         });
         self.heard = Some(now);
+        self.calm = Some(self.calm.map_or(took, |c| c + (took - c) * EVEN));
         self.recent.push_back((now, took));
         self.forget(now);
     }
@@ -51,6 +58,17 @@ impl Trip {
     /// Whether the player answers at all.
     pub fn known(&self, now: f64) -> bool {
         self.heard.is_some_and(|t| now - t < SILENT)
+    }
+
+    /// How long the way there and back takes (s).
+    pub fn ping(&self, now: f64) -> Option<f64> {
+        let waited = now - self.heard?;
+        let calm = self.calm?;
+        Some(if waited > WAITED {
+            waited.max(calm)
+        } else {
+            calm
+        })
     }
 
     /// How much longer than at best the way takes now (s); `None` while too little is heard.
@@ -85,6 +103,7 @@ mod tests {
         // one answer held up by a long frame
         let at = answer(&mut t, 0.9);
         assert!(t.extra(at).unwrap() < 0.01);
+        assert!(t.ping(at).unwrap() < 0.2);
         // all of them late
         for _ in 0..8 {
             answer(&mut t, 0.25);
@@ -93,6 +112,8 @@ mod tests {
         assert!((t.extra(at).unwrap() - 0.2).abs() < 0.01);
         // silence says nothing, and in the end the player is not counted
         assert_eq!(t.extra(at + 2.0), None);
+        assert!((t.ping(at + 2.0).unwrap() - 0.25).abs() < 0.03);
+        assert_eq!(t.ping(at + 5.0), Some(5.0));
         assert!(t.known(at + 2.0) && !t.known(at + 11.0));
     }
 }

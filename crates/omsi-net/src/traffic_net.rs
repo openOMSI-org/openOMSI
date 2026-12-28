@@ -79,8 +79,12 @@ impl LanSession {
     }
 
     /// The players who answer the traffic's datagrams: their address, and how much longer than
-    /// at best (s) the way there and back takes now, if enough came lately to tell (host).
+    /// at best (s) the way there and back takes now, if enough came lately to tell. For a
+    /// client the one way to its host, as the host tells it.
     pub fn ways(&mut self) -> Vec<(std::net::IpAddr, Option<f64>)> {
+        if self.role == Role::Client {
+            return self.way_to_host().into_iter().collect();
+        }
         let now = self.started.elapsed().as_secs_f64();
         let peers = &self.peers;
         let known = self

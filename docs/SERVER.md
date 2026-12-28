@@ -166,10 +166,23 @@ Admins change it while the server runs with `passengers <factor>`. Nobody alread
 | `port` | `27015` | UDP port of the session. The same number on TCP carries the mods and players' buses. |
 | `web_port` | `27025` | TCP port of the web gateway: status, icon, WebSocket players, web panel. If it is taken, the server picks another and logs which. |
 | `max_players` | `16` | Player limit, 1 to 64. |
+| `max_ping` | `0` | Highest ping in ms, 100 to 5000. Who stays above it for `max_ping_secs` seconds is sent away, and may come back ([below](#ping)). `0`: nobody is. |
+| `max_ping_secs` | `20` | How many seconds on end a player may be above `max_ping`, 5 to 600. Halfway they get a warning. |
 | `tunnel` | `1` | Start a free Cloudflare quick tunnel in front of the web port and print its `https://….trycloudflare.com` address. The game downloads `cloudflared` if needed. If the address does not answer, the server prints a backup one (`https://p-….openomsi.net`), where the web panel does not work. |
 | `relay` | `0` | `1`: put the public address on [openOMSI's own relay](RELAY.md) instead of a quick tunnel; `host:port`: on a relay of your own that you trust ([below](#relay)). Needs `tunnel = 1`. |
 | `public_address` | empty | Where players reach the web port without the tunnel ([below](#public-address)). |
 | `gateway_proxy_header` | `x-forwarded-for` | How a reverse proxy on this machine names a WebSocket player's address: `x-forwarded-for` or `cf-connecting-ip` ([below](#behind-a-reverse-proxy)). |
+
+#### Ping
+
+The ping is how long a player's game takes to answer the server. It stands beside the name in the game's player list, in the server's panel and in the console's `list`. One frame of the player's game is included, so a very low frame rate raises it.
+
+With `max_ping = 500`, a player who stays above 500 ms for `max_ping_secs` seconds is sent away. Halfway they are warned. They are not banned and can join again. Nobody is sent away while:
+
+- no other player is below the limit: then the server's own line is slow, or there is nobody to disturb;
+- maps or buses are on their way to or from that player, since the download is what fills their line then.
+
+A change in `server.cfg` applies with `reload`.
 
 #### Relay
 
@@ -477,7 +490,7 @@ Objects:
 
 - `session`: `{"role": "admin"|"moderator"|"dispatcher", "permissions": ["view", "dispatch", "moderate", "world"], "actor": "web#2 (address)", "expires_in": seconds}`.
 - `server`: `{"name", "map", "version", "players", "max_players", "time": "HH:MM", "clock", "clock_speed", "real_time", "weather", "metar", "traffic", "traffic_max", "timetable", "passengers", "passenger_density", "passenger_density_max", "waiting", "walking", "aboard", "cars", "buses"}`, as published about a second ago (`age_ms`).
-- A player: `{"id", "conn", "name", "state": "joining"|"driving"|"on_foot"|"aboard", "vehicle", "line", "tour", "aboard", "online_secs", "voice_muted", "admin"}`. No position, no address, and no delay or next stop: only the player's own game knows those.
+- A player: `{"id", "conn", "name", "state": "joining"|"driving"|"on_foot"|"aboard", "vehicle", "line", "tour", "aboard", "online_secs", "voice_muted", "ping_ms", "admin"}`. `ping_ms` is `null` while it is not known. No position, no address, and no delay or next stop: only the player's own game knows those.
 - An operation record: `{"id", "actor", "op", "summary", "target": {"id", "conn"} or null, "target_name", "status", "message", "at"}`.
 
 Operations for `POST /api/admin/ops`:

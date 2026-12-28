@@ -7,6 +7,9 @@
 //! There is a share for everything that goes out, held back when the way to *every* player
 //! grows longer (this machine's own line is full), and one for each address, held back when
 //! only the way to that player does (theirs is): one bad connection slows nobody else.
+//!
+//! A player's game does the same with the bus it sends to the host, by what the host tells it
+//! of the way (`omsi_net::ping`).
 
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -210,6 +213,7 @@ fn line() -> Option<&'static Mutex<Line>> {
 
 /// Wait until `bytes` may go out to `to`; `waits`: it can wait for what cannot.
 pub(super) fn pace(bytes: usize, to: Option<IpAddr>, waits: bool) {
+    transfer(to);
     let Some(line) = line() else { return };
     let wait = {
         let mut line = line.lock().unwrap_or_else(|e| e.into_inner());
@@ -221,8 +225,31 @@ pub(super) fn pace(bytes: usize, to: Option<IpAddr>, waits: bool) {
     }
 }
 
-/// The host's step of a frame: the speed follows the way to the players.
+/// Mods went to or came from an address this lately (s): its line is filled by them.
+const BUSY: f64 = 10.0;
+static TRANSFERS: Mutex<Vec<(IpAddr, Instant)>> = Mutex::new(Vec::new());
+
+/// Mods go to `ip` or come from it now.
+pub(super) fn transfer(ip: Option<IpAddr>) {
+    let Some(ip) = ip else { return };
+    let mut all = TRANSFERS.lock().unwrap_or_else(|e| e.into_inner());
+    all.retain(|(other, at)| *other != ip && at.elapsed().as_secs_f64() < BUSY);
+    all.push((ip, Instant::now()));
+}
+
+/// A step of a frame: the speed follows the way to the players (a host's), or to the host (a
+/// player's, whose own bus goes there).
 pub fn follow(lan: &mut omsi_net::LanSession) {
+    if lan.role == omsi_net::Role::Host {
+        let all = TRANSFERS.lock().unwrap_or_else(|e| e.into_inner());
+        let busy = all
+            .iter()
+            .filter(|(_, at)| at.elapsed().as_secs_f64() < BUSY)
+            .map(|(ip, _)| *ip)
+            .collect();
+        drop(all);
+        lan.set_busy(busy);
+    }
     if let Some(line) = line() {
         let ways = lan.ways();
         let mut line = line.lock().unwrap_or_else(|e| e.into_inner());

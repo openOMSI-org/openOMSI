@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Everybody's ping in the player list** of a multiplayer session, beside the name, and in the
+  dedicated server's panel and `list`. A server can send away who stays above a limit
+  (`max_ping`, off by default; `max_ping_secs`), after a warning. Nobody goes for a line that a
+  download is filling, or when everybody is slow.
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
   picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
   A blue check marks the plugins of the openOMSI team.
@@ -678,8 +682,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   its size drives there at once, and your game fetches the vehicle from the host while you play. What
   its author keeps back is never sent, and a dedicated server can switch it off (`share_ai_cars`,
   on by default). Everything a host sends to the players this way now goes only as fast as its line
-  and theirs allow, so the game itself does not stutter while somebody downloads. (A grey box is a
-  player whose bus is on its way.)
+  and theirs allow, so the game itself does not stutter while somebody downloads. A player's game
+  sends its own bus to the host the same way. (A grey box is a player whose bus is on its way.)
 - **Multiplayer: the AI traffic no longer hops back.** On an uneven connection a car that braked was
   drawn past where it stopped and jumped back once the host told. Your game now draws as far behind
   the host as the connection asks for (0.16 to 0.45 seconds), lets a braking car brake on, and makes

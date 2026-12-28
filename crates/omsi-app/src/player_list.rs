@@ -51,7 +51,9 @@ pub(crate) fn players(app: &App) -> Vec<Player> {
         return Vec::new();
     };
     if crate::admin_panel::remote(app) && !app.net.admin_panel.players.is_empty() {
-        return app.net.admin_panel.players.clone();
+        let mut v = app.net.admin_panel.players.clone();
+        v.iter_mut().for_each(|p| p.ping_ms = lan.ping(p.id));
+        return v;
     }
     let mut v = omsi_lan::admin::players(lan, &omsi_lan::admin::ServerAdmin::default());
     if !v.iter().any(|p| p.id == lan.my_id) {
@@ -78,6 +80,7 @@ pub(crate) fn players(app: &App) -> Vec<Player> {
             aboard: None,
             online_secs: 0,
             voice_muted: false,
+            ping_ms: lan.ping(lan.my_id),
             admin: (lan.role == omsi_net::Role::Host).then_some(Role::Admin),
         });
     }
@@ -117,7 +120,8 @@ fn describe(app: &App, p: &Player, tr: &dyn Fn(&str) -> String) -> String {
     } else {
         String::new()
     };
-    format!("{what}{bus}{crew}")
+    let ping = p.ping_ms.map(|ms| format!(", {ms} ms"));
+    format!("{what}{bus}{crew}{}", ping.unwrap_or_default())
 }
 
 /// The role a player is shown with: the host of a session, an admin or a moderator.

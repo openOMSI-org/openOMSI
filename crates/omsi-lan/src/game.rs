@@ -1950,6 +1950,9 @@ pub fn tick_receive(
     frame: &LanInput,
 ) -> Vec<WorldUpdate> {
     let Sent { mut updates, gone } = sent;
+    if lan.role == Role::Client {
+        crate::mods::line::follow(lan);
+    }
     let world = host.world();
     // the host's world: taken over at a late welcome, the clock kept in step
     if let (Role::Client, Some(clock)) = (lan.role, frame.clock) {

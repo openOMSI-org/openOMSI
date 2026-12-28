@@ -249,6 +249,7 @@ const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = 
 const day = s => new Date(s * 1000).toLocaleString(lang === "pt" ? "pt-BR" : "en-GB", { dateStyle: "short", timeStyle: "short" });
 // (`web#1 (127.0.0.1)`: this very page; the address says nothing here)
 const byWhom = a => a.replace(/ \([\d.:a-f]+\)$/i, "");
+const pingOf = p => p.ping_ms != null && `${p.ping_ms} ms`;
 const busName = v => (v || "").split(/[\\/]/).pop().replace(/\.(bus|ovh)$/i, "");
 // `box` drawn again only when what it shows changed, the button that had the focus keeping it.
 function drawIn(box, sign, make) {
@@ -264,7 +265,7 @@ function showPlayers(players, on) {
   put("n-players", players.length ? `(${players.length})` : "");
   const q = $("who").value.trim().toLowerCase();
   const rows = players.filter(p => `${p.name} #${p.id}`.toLowerCase().includes(q)).map(p => [p.id, p.conn, p.name,
-    [p.admin && T(p.admin), p.voice_muted && T("muted")].filter(Boolean).join(", "), p.state === "driving" ? busName(p.vehicle) : T(p.state),
+    [p.admin && T(p.admin), p.voice_muted && T("muted"), pingOf(p)].filter(Boolean).join(", "), p.state === "driving" ? busName(p.vehicle) : T(p.state),
     [p.line, p.tour].filter(Boolean).join(" / ") || "-", seconds(p.online_secs)]);
   drawIn($("players"), [on, players.length, rows], () => rows.length
     ? [table([T("player"), T("vehicle"), T("line"), T("online"), ""], rows.map(([id, conn, name, tags, ...cells]) =>
@@ -299,7 +300,7 @@ function showPlayer() {
   put("pl-name", picked.name);
   $("pl-gone").hidden = !!p;
   put("pl-facts", !p ? "" : [`#${p.id}`, p.admin && T(p.admin), T(p.state), busName(p.vehicle), p.line && T("lineOf", { v: p.line }),
-    T("onlineFor", { v: seconds(p.online_secs) }), p.voice_muted && T("muted")].filter(Boolean).join(" · "));
+    T("onlineFor", { v: seconds(p.online_secs) }), p.voice_muted && T("muted"), pingOf(p)].filter(Boolean).join(" · "));
   const tag = `${picked.id}#${picked.conn}`;
   const orders = [["repair", `service repair ${tag}`], ["refuel", `service refuel ${tag}`], ["wash", `service wash ${tag}`], ["unstick", `unstick ${tag}`],
     p?.voice_muted ? ["unmute", `vunmute ${tag}`] : ["mute", `vmute ${tag}`]];

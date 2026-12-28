@@ -120,6 +120,7 @@ mod discovery;
 mod host_ports;
 pub mod hostkey;
 pub mod official;
+pub mod ping;
 mod player_badge;
 pub mod remote_text;
 mod secure;
@@ -1476,6 +1477,7 @@ pub struct LanSession {
     world_in: Vec<(Instant, world::WorldFrame)>,
     /// The AI traffic table's side of the session (see `traffic_net`).
     traffic: traffic_net::TrafficNet,
+    pings: ping::Pings,
     /// Every script variable of our vehicle going out (`vars.rs`), and the others' coming in.
     var_sender: vars::VarSender,
     animation_sender: vars::AnimationSender,
@@ -1659,6 +1661,7 @@ impl LanSession {
             reads_batches: !omsi_cfg::flags::OMSI_NO_STATE_BATCH.is_set(),
             world_in: Vec::new(),
             traffic: Default::default(),
+            pings: Default::default(),
             var_sender: vars::VarSender::default(),
             animation_sender: vars::AnimationSender::default(),
             schema_sender: vars::VarSender::default(),
@@ -2562,6 +2565,7 @@ impl LanSession {
             self.send_own(dt, mine);
         }
         self.receive(&mut gone);
+        self.tick_pings(dt);
         self.log_traffic_stats();
         self.traffic_flush();
         let peers: Vec<u32> = self.peers.keys().copied().collect();

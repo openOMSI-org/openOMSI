@@ -787,6 +787,7 @@ fn handle(
             return Ok(());
         }
         let req: Vec<&str> = line.split_whitespace().collect();
+        line::transfer(out.to);
         // (its files, the `GET`s that follow, go as unhurried as the list they are of)
         if req.first() != Some(&"GET") {
             out.unhurried = req.first() == Some(&"AICAR");

@@ -341,6 +341,7 @@ impl LanSession {
                     });
                 }
             }
+            ("PING", Role::Client) => self.on_pings(field(&parts, 1), field(&parts, 2)),
             ("NOTE", Role::Client) => {
                 let text = clean_text(field(&parts, 1), 200);
                 if !text.is_empty() {

@@ -179,7 +179,7 @@ Everything about it is in [Voice chat](VOICE.md).
 
 ## Player list and moderation
 
-`Esc` → **Player list...** shows every player by name and number, what they drive or do, and their role.
+`Esc` → **Player list...** shows every player by name and number, their ping, what they drive or do, and their role. The ping is how long their game takes to answer the host, in milliseconds. The host itself has none.
 Pick a player to open their page:
 
 - **Voice chat: audible. Mute them** / **Voice chat: muted. Hear them again** mutes that player for you only. Everybody can do this.

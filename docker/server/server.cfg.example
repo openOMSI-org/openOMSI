@@ -18,6 +18,10 @@ port = 27015
 web_port = 27025
 max_players = 16
 
+# who stays above this ping (ms) for max_ping_secs seconds is sent away; 0 = nobody
+max_ping = 0
+max_ping_secs = 20
+
 # no Cloudflare tunnel in a local test: the players join at this machine's address
 tunnel = 0
 radius = 0
