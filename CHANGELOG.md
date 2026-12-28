@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
+  leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
+  discreet, and a repair takes them off (realistic damage on).
 - **The launcher of iPhone, iPad and Mac (App Store) has caught up with Windows and Linux**: every
   setting is there, with the same tabs, search and favourites. *Controls → Game controllers* sets up
   wheels, pedals, gamepads and button boxes, with force feedback and a profile for each bus. New pages:
