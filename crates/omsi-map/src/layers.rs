@@ -162,6 +162,11 @@ impl Layers {
         }
         let mut ranges = [Vec::new(), Vec::new(), Vec::new()];
         let mut out = Layers::read(&map, key, Some(&mut ranges))?;
+        // (the cache's upkeep removes what was used longest ago)
+        let _ = std::fs::File::options()
+            .write(true)
+            .open(path)
+            .and_then(|f| f.set_modified(std::time::SystemTime::now()));
         let [land, paved, paint] = ranges;
         out.mapped = Some(std::sync::Arc::new(Mapped {
             map,

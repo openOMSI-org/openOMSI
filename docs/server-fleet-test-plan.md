@@ -76,7 +76,7 @@ See [Dedicated server](SERVER.md) for the server settings.
 
 | Area | Check |
 |---|---|
-| Storage budgets | Budgets stay soft: 1 GB local cache, 4 GB client LAN downloads, textures 700 MB by default within the shared local budget. Active games and fresh partial transfers may exceed them; idle maintenance brings eligible content back toward the limits. |
+| Storage budgets | Budgets stay soft: 2 GB local cache, 4 GB client LAN downloads, textures 700 MB by default within the shared local budget. Active games and fresh partial transfers may exceed them; idle maintenance brings eligible content back toward the limits. |
 | Cleanup lease | Start a game from the CLI, open **Troubleshooting**: manual and automatic cleanup are blocked until it exits. A crash must release its process-held lease. |
 | Retained blobs | Host a game, close it, then clear client downloads. Retained server blobs survive; unrelated downloads are reclaimed. An empty upload directory must not disable cleanup. |
 | Graphics confirmation | Edit graphics, change a gameplay option, cancel: only graphics revert. Close or crash without confirming: unconfirmed graphics were never saved. Test Back and Esc, and leave the confirmation open for 20 seconds. |
