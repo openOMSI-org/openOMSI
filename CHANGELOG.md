@@ -11,7 +11,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **You decide about mods between players**: no mod goes to or comes from other players until you
   have read and accepted the terms in the settings (*Share mods with other players*, off for
   everybody). Even then, only mods go whose author allows it with a file in the mod's folder
-  (`openomsi-share.txt`). A dedicated server has `mod_sharing`, off as well.
+  (`openomsi-share.txt`). A dedicated server has `mod_sharing`, off as well. Paid add-ons (DLC)
+  from Steam never go, whatever that file says, a renamed copy of one of their models included.
 - **The mods of a session, before you join**: its players' buses, the map, the map's objects and
   splines, and the AI traffic, what you lack of them and what happens with each. You choose there
   whether to download what authors allow.

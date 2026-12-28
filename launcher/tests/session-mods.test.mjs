@@ -16,6 +16,13 @@ test('one version of the terms everywhere', () => {
   assert.equal(number('apple/Shared/Views/ModSharing.swift', /static let terms = (\d+)/), terms);
 });
 
+test('a paid add-on is said to be one, whatever its author file says', () => {
+  const word = new Function(`${web.slice(web.indexOf('export const busWord'), web.indexOf('/** The setting: turned')).replace('export ', '')}; return busWord;`)();
+  assert.match(word({ paid: true, share: false }), /paid add-on from Steam/);
+  assert.match(word({ paid: false, share: true }), /allows sharing/);
+  assert.match(word({ paid: false, share: false }), /has not allowed/);
+});
+
 test('the overview counts what is missing and what its author lets go', () => {
   const body = web.slice(web.indexOf('export function overview'), web.indexOf('const SHOWN'));
   const overview = new Function(`${body.replace('export ', '')}; return overview;`)();

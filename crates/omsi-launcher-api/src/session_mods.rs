@@ -42,7 +42,8 @@ fn session_mods(address: String) -> Answer {
 }
 
 /// May the mod `path` (a file of it, `Vehicles/<folder>/x.bus`, or its folder) be passed on? What
-/// its author's file says; `said` is false where there is none. The game looks further before it
+/// its author's file says; `said` is false where there is none, `paid` true for a paid add-on from
+/// Steam, which never may. The game looks further before it
 /// sends anything: a protected model never goes, nor a file nobody spoke for.
 fn mod_permission(path: String) -> Answer {
     let path = path.replace('\\', "/");
@@ -50,11 +51,17 @@ fn mod_permission(path: String) -> Answer {
     if folder.len() < 2 || folder.contains(&"..") {
         return Err("no mod's path".into());
     }
-    let word = omsi_cfg::find_in_roots(&folder.join("/"))
-        .and_then(|(_, dir)| share_permission::in_folder(&dir));
+    let rel = folder.join("/");
+    let dir = omsi_cfg::find_in_roots(&rel).map(|(_, dir)| dir);
+    let paid = dir
+        .as_deref()
+        .is_some_and(|d| omsi_cfg::steam_dlc::Paid::installed().in_folder(&rel, d));
+    let word = dir.and_then(|dir| share_permission::in_folder(&dir));
     let said = word.is_some();
     let w = word.unwrap_or_default();
-    Ok(json!({ "said": said, "share": w.share, "author": w.author, "link": w.link }))
+    Ok(
+        json!({ "said": said, "paid": paid, "share": w.share && !paid, "author": w.author, "link": w.link }),
+    )
 }
 
 #[cfg(test)]

@@ -294,6 +294,7 @@ It is encrypted on the way, sealed on the disk, and never written into anybody's
 **What is never shared,** whatever that file says. A folder is kept back as a whole when:
 
 - one of its models is a protected OMSI 2 mesh (`.o3d` version 7 with the protection flags), the form payware ships in;
+- it holds a file of a paid add-on (DLC) from Steam. The game knows them from Steam's own notes on that computer, or from its own download from Steam, by the file's path, and a model also by its content, so a renamed copy is found too. When a DLC is installed but its files are not known, nothing of that OMSI 2 folder is shared;
 - its author put a marker file named `openomsi-noshare.txt` (or `noshare`, `noshare.txt`) in its folder;
 - it comes from an openOMSI publisher pack that is protected, or that says it may not be passed on.
 
@@ -316,7 +317,7 @@ also   = Sounds/MyBus/
 
 **For players and hosts.** You answer for what leaves your computer or server. Never add the file to a mod that is not yours.
 
-**Its limits.** The file is its author's statement, not a lock: the game cannot tell who wrote it. Only protected models and signed packs are a technical barrier. A modified client can save what it is given to render.
+**Its limits.** The file is its author's statement, not a lock: the game cannot tell who wrote it. Only protected models, Steam's paid add-ons and signed packs are a technical barrier, and Steam's add-ons only on a computer that has them: a server without them cannot recognise them. A modified client can save what it is given to render.
 
 ## Connections and firewall
 

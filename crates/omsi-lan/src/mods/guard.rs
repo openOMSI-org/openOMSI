@@ -6,6 +6,8 @@
 //! publisher pack that may be passed on. It is kept back all the same when:
 //! - one of its meshes is a protected OMSI 2 mesh (`omsi_o3d::is_protected`: version 7 with
 //!   the protection flags, the form payware ships in) - one such file marks the whole folder;
+//! - it holds a file of a paid add-on from Steam (`omsi_cfg::steam_dlc`), by its path or as a
+//!   copied model, whatever the author's file says;
 //! - its author put a marker file in its folder (`NOSHARE`);
 //! - one of its files belongs to a publisher pack (`omsi_cfg::publisher`) that is protected
 //!   (has a content key) or says it may not be passed on.
@@ -33,6 +35,8 @@ pub(crate) const NOSHARE: &[&str] = &["openomsi-noshare.txt", "noshare", "noshar
 pub(crate) enum Kept {
     /// A protected mesh (this file).
     Protected(String),
+    /// A file of a paid add-on from Steam.
+    Paid(String),
     /// Its author's marker in this folder.
     NoShare(String),
     /// A file of a protected or not-to-be-passed-on publisher pack.
@@ -45,6 +49,7 @@ impl std::fmt::Display for Kept {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Kept::Protected(p) => write!(f, "{p} is a protected (payware) model"),
+            Kept::Paid(p) => write!(f, "{p} belongs to a paid add-on from Steam"),
             Kept::NoShare(d) => write!(f, "its author marked {d} as not to be shared"),
             Kept::Pack(p) => write!(
                 f,
@@ -124,6 +129,8 @@ fn has_marker(dir: &Path) -> bool {
 #[derive(Default)]
 pub(crate) struct Packs {
     restricted: HashMap<String, bool>,
+    /// The paid add-ons from Steam this machine knows of.
+    pub(crate) dlc: std::sync::Arc<omsi_cfg::steam_dlc::Paid>,
     /// A test of how files travel, not of who allowed it.
     #[cfg(test)]
     pub(crate) no_word_needed: bool,
@@ -132,7 +139,10 @@ pub(crate) struct Packs {
 impl Packs {
     /// From every content root that trusts a publisher (`Publishers.json`).
     pub(crate) fn installed() -> Packs {
-        let mut p = Packs::default();
+        let mut p = Packs {
+            dlc: omsi_cfg::steam_dlc::Paid::installed(),
+            ..Default::default()
+        };
         #[cfg(test)]
         {
             p.no_word_needed = !NEEDS_WORD.load(std::sync::atomic::Ordering::SeqCst);
@@ -309,6 +319,10 @@ pub(crate) fn kept<'a>(
             out.insert(g, Kept::Pack(f.rel.to_string()));
             continue;
         }
+        if packs.dlc.has(f.rel, f.source) {
+            out.insert(g, Kept::Paid(f.rel.to_string()));
+            continue;
+        }
         if is_mesh(f.rel) && head_of(f.source).is_some_and(|h| omsi_o3d::is_protected(&h)) {
             out.insert(g, Kept::Protected(f.rel.to_string()));
             continue;
@@ -385,13 +399,17 @@ pub(crate) fn came_kept(
             return Some(Kept::NoShare(group_of(&e.path)));
         }
     }
-    if let Some(e) = m
-        .entries
-        .iter()
-        .filter(|e| is_mesh(&e.path))
-        .find(|e| read(e).is_some_and(|d| omsi_o3d::is_protected(&d)))
-    {
-        return Some(Kept::Protected(e.path.clone()));
+    if let Some(e) = m.entries.iter().find(|e| packs.dlc.names(&e.path)) {
+        return Some(Kept::Paid(e.path.clone()));
+    }
+    for e in m.entries.iter().filter(|e| is_mesh(&e.path)) {
+        let Some(d) = read(e) else { continue };
+        if omsi_o3d::is_protected(&d) {
+            return Some(Kept::Protected(e.path.clone()));
+        }
+        if packs.dlc.is(&d) {
+            return Some(Kept::Paid(e.path.clone()));
+        }
     }
     let words: HashMap<String, Statement> = m
         .entries

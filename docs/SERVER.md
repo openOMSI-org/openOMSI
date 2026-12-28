@@ -310,7 +310,7 @@ With `mod_sharing = 0`, buses stay with their players: the server takes no playe
 
 1. Only mods whose author allows it are passed on: `openomsi-share.txt` in the mod's folder, or a signed publisher pack that says so ([Sharing and paid content](MULTIPLAYER.md#sharing-and-paid-content)). Free to download does not mean free to pass on.
 2. You answer for what your server passes on, including the buses its players send. Never add the author's file to a mod that is not yours.
-3. Protected mods and those marked by their author never go, whatever is set.
+3. Protected mods, paid add-ons from Steam that this computer has, and mods marked by their author never go, whatever is set.
 
 The change takes effect at the next start. `GET /mods` tells the launchers what the server uses and which of it they can get, so players see it before they join.
 

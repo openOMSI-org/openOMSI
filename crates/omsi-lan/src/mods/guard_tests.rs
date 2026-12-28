@@ -306,6 +306,38 @@ fn only_what_its_author_allows_goes() {
         assert!(matches!(kept.get(g), Some(Kept::NotAllowed(_))), "{g}");
     }
     assert!(matches!(kept.get("vehicles/pay"), Some(Kept::Protected(_))));
+    // a paid add-on from Steam, by its path or as a renamed copy of its model (the SHA-1 of
+    // `FREE_MESH`), whatever the author's file says; what is not part of it still goes
+    let sha1 = ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, FREE_MESH);
+    let sha1: String = sha1.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+    let size = FREE_MESH.len() as u64;
+    for (paid, by) in [
+        (("Vehicles\\Yes\\y.bus", 1, "00"), "Vehicles/Yes/y.bus"),
+        (
+            ("Vehicles/Dlc/d.o3d", size, sha1.as_str()),
+            "Vehicles/Yes/model/body.o3d",
+        ),
+    ] {
+        let mut dlc = omsi_cfg::steam_dlc::Paid::default();
+        dlc.add((paid.0.into(), paid.1, paid.2.into()));
+        let packs = Packs {
+            dlc: dlc.into(),
+            ..Default::default()
+        };
+        let why = Kept::Paid(by.into());
+        assert_eq!(judge(&files, &packs).get("vehicles/yes"), Some(&why));
+        let entries = files[..2].iter().map(|(p, at, sha)| Entry {
+            path: p.clone(),
+            size: std::fs::metadata(at).unwrap().len(),
+            sha256: sha.clone(),
+        });
+        let came = crate::mods::identity::VehicleManifest {
+            bus: files[0].0.clone(),
+            entries: entries.collect(),
+        };
+        let read = |e: &Entry| std::fs::read(dir.join(&e.path)).ok();
+        assert_eq!(came_kept(&came, &packs, read), Some(why));
+    }
     // another file in the shared folder: nobody spoke for it
     files.extend(write(&dir, &[("Fonts/Other.oft", b"other")]));
     assert_eq!(

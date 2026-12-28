@@ -41,6 +41,11 @@ export function ModTerms({ onClose, onAgree }) {
   </${Dialog}>`;
 }
 
+/** What the setting says of the chosen bus (`mod_permission`'s answer). */
+export const busWord = (word) => (word.paid ? 'Your bus {bus}: it has files of a paid add-on from Steam, so it is never shared.'
+  : word.share ? 'Your bus {bus}: its author allows sharing it.'
+    : 'Your bus {bus}: its author has not allowed sharing it, so it stays here.');
+
 /** The setting: turned on only through the terms. */
 export function ModSharingRow() {
   const s = useStore();
@@ -54,7 +59,7 @@ export function ModSharingRow() {
   return html`<div class="setting-row">
     <div class="name">${t('Share mods with other players')}
       <small class="muted" style="display:block;font-weight:400">${t('Off: your bus stays on this computer and nothing is downloaded. On: only mods whose author allows it go from player to player. Applies from the next start of the game.')}</small>
-      ${word?.bus === bus && html`<small class="muted" style="display:block;font-weight:400">${t(word.share ? 'Your bus {bus}: its author allows sharing it.' : 'Your bus {bus}: its author has not allowed sharing it, so it stays here.', { bus: busName(bus) })}</small>`}
+      ${word?.bus === bus && html`<small class="muted" style="display:block;font-weight:400">${t(busWord(word), { bus: busName(bus) })}</small>`}
     </div>
     <${Toggle} checked=${agreed(s.settings)} onChange=${(on) => (on ? setTerms(true) : saveSettings({ mod_sharing: 0 }))} />
     ${terms && html`<${ModTerms} onClose=${() => setTerms(false)} />`}
@@ -69,7 +74,7 @@ const folderName = (path) => path.split('/').pop().replace(/_/g, ' ');
 export function overview(mods) {
   const part = (list) => {
     const missing = (list || []).filter((m) => !m.installed);
-    return { all: (list || []).length, missing: [...missing].sort((a, b) => b.share - a.share || a.path.localeCompare(b.path)) };
+    return { all: (list || []).length, only: list?.length === 1 ? list[0].path : '', missing: [...missing].sort((a, b) => b.share - a.share || a.path.localeCompare(b.path)) };
   };
   const map = part(mods.map ? [mods.map] : []);
   const [buses, parts, traffic] = [part(mods.buses), part(mods.parts), part(mods.traffic)];
@@ -80,10 +85,10 @@ export function overview(mods) {
 const SHOWN = 100;
 
 function Part({ title, icon, part, name, without, take, empty, children }) {
-  const { all, missing } = part;
+  const { all, only, missing } = part;
   return html`<section class="session-mods-part">
     <h3 class="row" style="gap:8px"><${Icon} name=${icon} />${t(title)}<span class="grow"></span>
-      <span class=${'small ' + (missing.length ? 'warn-text' : 'muted')}>${all > 0 && t(all === 1 && !missing.length ? 'Installed' : missing.length ? '{n} of {all} missing' : 'All {all} installed', { n: missing.length, all })}</span></h3>
+      <span class=${'small ' + (missing.length ? 'warn-text' : 'muted')}>${only && !missing.length ? html`${name(only)} <${Icon} name="check" size=${16} />` : all > 0 && t(missing.length ? '{n} of {all} missing' : 'All {all} installed', { n: missing.length, all })}</span></h3>
     ${children}
     ${!all && empty && html`<p class="muted small">${t(empty)}</p>`}
     ${missing.length > 0 && html`<ul class="session-mods-list">${missing.slice(0, SHOWN).map((m) => html`<li key=${m.path}>
