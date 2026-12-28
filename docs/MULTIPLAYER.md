@@ -232,15 +232,9 @@ A game without this encryption cannot join, and is told to update.
 
 ### The host's mods
 
-**A game you host never sends its map or a vehicle.** Every player installs the map before joining; the HUD says which map is missing.
+**A game you host sends no files.** Every player installs the map and what it uses (objects, splines, vehicles) before joining; the HUD says which map is missing. What a player lacks is not drawn in their game.
 
-A player who has the map and lacks a few things it uses (objects, splines, people from the host's content folder or archives) gets them from the host:
-
-- At most 50 MB, the smallest folders first. What does not fit is left out, and the game asks to install the whole map.
-- A joining game downloads them before it loads the map, and keeps them for next time.
-- Each file is checked against a SHA-256 hash.
-- A dedicated server passes its map on only when its owner sets [`share_maps = 1`](SERVER.md#sharing-the-map).
-- A big add-on map takes the host a while to list after it starts. A joining game waits for it.
+A dedicated server passes its map and what the map uses on only when its owner sets [`share_maps = 1`](SERVER.md#sharing-the-map). A joining game then downloads what it lacks before it loads the map, checks each file against a SHA-256 hash, and keeps it for next time.
 
 The downloads travel encrypted and are stored sealed in `~/.openomsi/lan-store`. They are meant for playing the session, not for keeping. Copying them out of the game's folders gives unreadable files.
 This is obfuscation, not a lock: the decryption runs on your own computer.
@@ -285,7 +279,7 @@ never hit.
 
 For players and for the authors and publishers of add-ons.
 
-**What is shared.** Players' buses are not, and neither are the map of a game you host and its vehicles: each player installs them. A few objects of the host's map that a player lacks are passed on for the session: encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder. A dedicated server can offer its own buses, and its map with `share_maps = 1`.
+**What is shared.** A game you host passes no files on: each player installs the map, what it uses and the buses they want to see. A dedicated server can offer its own buses, and its map with `share_maps = 1`: encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder.
 
 **What is never shared.** Of a map and what it uses, or of a server's own buses, a folder is kept back as a whole when:
 
@@ -317,7 +311,7 @@ If nothing answers within 10 seconds, the joining game gives up and says why tha
 | Port | Protocol | Used for |
 |---|---|---|
 | 27015 | UDP | The session. A host on a busy machine takes the next free port up to 27024. |
-| 27015 | TCP | The host's mods. |
+| 27015 | TCP | The files a dedicated server shares. |
 | 27025 | TCP | A dedicated server's web port (status, WebSocket players). |
 
 The host's firewall must let the game receive UDP on its port. On Windows, allow it for public networks too: Windows treats a Hamachi network as public.
@@ -340,8 +334,8 @@ The full list of flags is in [Command line](COMMAND_LINE.md).
 - The host's firewall must allow UDP 27015-27024. On Windows, allow it for public networks too.
 - Some mobile and carrier networks change the port for every connection. Two such networks cannot be connected directly. The host can forward UDP 27015 on the router, both players can use a VPN, or you can play on a dedicated server.
 
-**"Host's mods could not be downloaded" (objects of the map are missing)**
-- A joining game reaches the host's mods on TCP 27015, the same number as the session's UDP port. A router that forwards only UDP lets the game in, but not the mods: the host forwards TCP 27015 as well (or the port the host's game says it uses).
+**"Host's mods could not be downloaded" (a dedicated server that shares its map or buses)**
+- A joining game reaches the server's mods on TCP 27015, the same number as the session's UDP port. A router that forwards only UDP lets the game in, but not the mods: the host forwards TCP 27015 as well (or the port the host's game says it uses).
 - Without that, the mods go through the host's tunnel or a dedicated server's web port. A tunnel whose host side is gone is passed over, and the log says so (`LAN mods: the host's tunnel … does not answer`).
 - AI vehicles that are not installed on the joining game are left out of its world: install them with the map.
 

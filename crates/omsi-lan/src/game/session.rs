@@ -321,7 +321,7 @@ fn mod_source(args: &LanConfig) -> crate::mods::ModSource {
         map: args.map.clone(),
         bus: args.bus.clone(),
         weather: args.weather.clone(),
-        whole_map: args.server,
+        passed_on: args.server,
     }
 }
 
@@ -351,7 +351,9 @@ pub fn share_mods(args: &mut LanConfig, lan: &mut LanSession) -> Option<crate::m
             };
             let note = |lan: &mut LanSession, text: String| {
                 lan.warnings.retain(|w| !w.starts_with("Host's mods"));
-                lan.warnings.push(text);
+                if !text.is_empty() {
+                    lan.warnings.push(text);
+                }
                 write_status(lan, &Default::default(), None);
             };
             note(lan, "Host's mods: looking what is needed...".into());
@@ -464,10 +466,12 @@ pub fn share_mods(args: &mut LanConfig, lan: &mut LanSession) -> Option<crate::m
                         format!(
                             "Host's mods: {map} is not installed here, install that map to meet the others"
                         )
-                    } else if r.left_out.is_empty() {
+                    } else if !r.left_out.is_empty() {
+                        "Host's mods: nothing fetched".to_string()
+                    } else if r.had > 0 {
                         "Host's mods: everything the host uses is installed here".to_string()
                     } else {
-                        "Host's mods: nothing fetched".to_string()
+                        String::new()
                     };
                     if !r.left_out.is_empty() {
                         text.push_str(&format!(

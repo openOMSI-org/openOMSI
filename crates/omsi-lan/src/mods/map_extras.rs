@@ -1,13 +1,13 @@
-//! What a player's game that hosts passes on for its map: the few objects a player who has
-//! the map lacks for it, never the map itself nor a vehicle.
+//! What a joining player takes of a list without the host's map: a few objects, if the map is
+//! installed here.
 
 use super::*;
 
-/// Is `path` in one of these top `folders`?
-fn is_in(path: &str, folders: &[&str]) -> bool {
+/// Is `path` a file of a map's own folder?
+fn is_map_file(path: &str) -> bool {
     path.split(['/', '\\'])
         .next()
-        .is_some_and(|top| folders.iter().any(|f| top.eq_ignore_ascii_case(f)))
+        .is_some_and(|top| top.eq_ignore_ascii_case("maps"))
 }
 
 /// The most a player who has the host's map fetches of the objects it lacks for it.
@@ -41,21 +41,9 @@ fn few_missing(manifest: &Manifest, todo: &[usize], budget: u64) -> (Vec<usize>,
     (todo, left_out)
 }
 
-/// The host's files without the map's own and without vehicles.
-pub(super) fn objects_only(
-    entries: Vec<Entry>,
-    sources: Vec<PathBuf>,
-) -> (Vec<Entry>, Vec<PathBuf>) {
-    entries
-        .into_iter()
-        .zip(sources)
-        .filter(|(e, _)| !is_in(&e.path, &["maps", "Vehicles", "Trains"]))
-        .unzip()
-}
-
 /// Is that a host's list without the map's own files?
 pub(super) fn only(entries: &[Entry]) -> bool {
-    !entries.iter().any(|e| is_in(&e.path, &["maps"]))
+    !entries.iter().any(|e| is_map_file(&e.path))
 }
 
 /// Is the host's `map` not installed here?
@@ -85,7 +73,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_hosting_game_lists_what_the_map_uses_but_not_the_map() {
+    fn a_hosting_game_passes_nothing_on() {
         let content =
             std::env::temp_dir().join(format!("openomsi-map-extras-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&content);
@@ -104,45 +92,21 @@ mod tests {
             "[friendlyname]\nbench\n",
         );
         omsi_cfg::add_content_root(content.clone());
-        let listed = |whole_map| -> Vec<String> {
+        let listed = |passed_on| -> Vec<String> {
             let source = ModSource {
                 root: content.join("no-installation"),
                 map: "maps/ExtrasTest/global.cfg".into(),
-                whole_map,
+                passed_on,
                 ..Default::default()
             };
             let (m, sources) = collect(&source, false);
             assert_eq!(m.entries.len(), sources.len());
             m.entries.into_iter().map(|e| e.path).collect()
         };
-        let extras = listed(false);
-        assert_eq!(extras, ["Sceneryobjects/ExtrasTest/bench.sco"]);
+        assert!(listed(false).is_empty());
         assert_eq!(listed(true).len(), 3);
         omsi_cfg::remove_content_root(&content);
         let _ = std::fs::remove_dir_all(&content);
-    }
-
-    #[test]
-    fn neither_the_map_nor_a_vehicle_is_passed_on() {
-        let paths = [
-            "maps/M/global.cfg",
-            "Vehicles/Car/car.sco",
-            "vehicles\\Bus\\a.bus",
-            "Trains/Tram/tram.zug",
-            "Sceneryobjects/Vehicles/bench.sco",
-        ];
-        let entry = |path: &&str| Entry {
-            path: path.to_string(),
-            size: 1,
-            sha256: String::new(),
-        };
-        let (kept, sources) = objects_only(
-            paths.iter().map(entry).collect(),
-            paths.iter().map(PathBuf::from).collect(),
-        );
-        assert_eq!(kept.len(), 1);
-        assert_eq!(kept[0].path, paths[4]);
-        assert_eq!(sources, [PathBuf::from(paths[4])]);
     }
 
     #[test]

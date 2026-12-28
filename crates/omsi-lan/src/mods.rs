@@ -1,6 +1,6 @@
-//! The host's mods for the players who join: the objects, splines and people the host's map
-//! uses that are not stock OMSI 2 content, and the mod fonts, go to every player who joins,
-//! for the session only (the map and its vehicles from a server's `share_maps` alone).
+//! A dedicated server's mods for the players who join: with `share_maps`, whatever of its
+//! session is not stock OMSI 2 content - its map, the objects, splines, vehicles and people the
+//! map uses, and the mod fonts - for the session only. A player's game that hosts sends none.
 //!
 //! The host serves the list of those files and the files themselves over TCP, on the same
 //! port number as its LAN session (UDP). It serves nothing but the files of that list, by
@@ -289,14 +289,20 @@ pub struct ModSource {
     pub map: String,
     pub bus: Option<String>,
     pub weather: Option<String>,
-    /// The map itself goes to the players too (a server's `share_maps`); a player's game that
-    /// hosts passes on only the objects the map uses, no vehicle.
-    pub whole_map: bool,
+    /// A server's `share_maps`; a player's game that hosts passes nothing on.
+    pub passed_on: bool,
 }
 
 /// The files the host's session uses that are not stock content, with where each is read
 /// from (a folder or a mounted archive); the host's bus among them only `sharing` it.
 fn collect(args: &ModSource, sharing: bool) -> (Manifest, Vec<PathBuf>) {
+    if !args.passed_on {
+        let none = Manifest {
+            map: args.map.replace('\\', "/"),
+            ..Default::default()
+        };
+        return (none, Vec::new());
+    }
     let t0 = Instant::now();
     let (list, _) = session_files(
         &args.map,
@@ -315,11 +321,7 @@ fn collect(args: &ModSource, sharing: bool) -> (Manifest, Vec<PathBuf>) {
     // what is protected payware or kept back by its author stays here (`guard`): a map that is
     // is not passed on at all (the players install it, as with `share_maps = 0`); of the rest
     // only the vehicles, objects and splines that are stay here
-    let (mut entries, mut sources) =
-        not_kept_back(&args.map, entries, sources, &guard::Packs::installed());
-    if !args.whole_map {
-        (entries, sources) = map_extras::objects_only(entries, sources);
-    }
+    let (entries, sources) = not_kept_back(&args.map, entries, sources, &guard::Packs::installed());
     let total: u64 = entries.iter().map(|e| e.size).sum();
     log::info!(
         "LAN mods: {} files ({:.1} MB) of this session are not stock content and go to joining players (listed in {:.1} s)",
