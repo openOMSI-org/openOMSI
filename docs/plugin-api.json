@@ -5285,6 +5285,27 @@
       "permission": "ui"
     },
     {
+      "name": "ui.set_trip_summary",
+      "group": "ui",
+      "since": "unreleased",
+      "doc": "Puts the plugin's own rows on the page the game shows at the end of a trip, under the game's figures: a title and a list of `{ label, value }`, 8 at most, each text at most 40 characters and shown as it is. They stay until the next call; without rows they go. Set them when `trip_done` comes, for the trip that has just ended.",
+      "params": [
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "rows",
+          "type": "table",
+          "optional": true
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "ui"
+    },
+    {
       "name": "ui.show",
       "group": "ui",
       "since": "0.2.22",

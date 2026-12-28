@@ -409,6 +409,21 @@ end)
 
 The label (at most 40 characters) is shown as given, so write it in the player's language. The icon is a Material Symbols name; without one, or with an unknown one, the line gets the plugins' icon. The lines go when the plugin stops; `omsi.ui.remove_menu_item` takes one out earlier.
 
+### Rows at the end of a trip
+
+`omsi.ui.set_trip_summary` adds a block of rows to the page the game shows when a trip ends, in that page's own look:
+
+```lua
+local late = 0
+omsi.on("trip_start", function() late = 0 end)
+omsi.on("stop_arrive", function(_, _, _, delay) if delay > 120 then late = late + 1 end end)
+omsi.on("trip_done", function()
+  omsi.ui.set_trip_summary("My company", { { "Stops reached late", late } })
+end)
+```
+
+The texts are shown as given. A plugin has one block of at most 8 rows; it stays until the next call, and `omsi.ui.set_trip_summary()` takes it away. *Copy* and *Save* on that page leave it out.
+
 ### An interface theme
 
 A plugin can bring a look for the game's own screens: menu colours, frosted-glass panels over the picture, a loading screen with the plugin's logo (which can itself be the loading bar). A `theme.json` in the plugin's folder makes it a theme with the plugin's name; see [Interface themes](THEMES.md).

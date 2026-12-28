@@ -197,10 +197,15 @@ fn a_trip_with_nothing_on_record_still_draws() {
     s.rows.truncate(1);
     (s.km, s.driven, s.delay, s.tally) = (None, None, None, None);
     (s.line, s.head) = (String::new(), String::new());
+    let added = || Added {
+        title: "Traffic offences".into(),
+        rows: vec![("Red light × 2".into(), "270 €".into())],
+    };
     for size in SIZES {
         for table in [false, true] {
             let mut rep = TripReport::new(s.clone(), false);
             rep.table = table;
+            rep.added.push(added());
             assert_eq!(frame(&mut Ui::new(), &mut rep, size, 0.1), None);
         }
     }

@@ -23,8 +23,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   (`omsi.scene.clearance`) and what a ray meets of the bus (`omsi.bus.raycast`, `omsi.bus.body`).
   The *Reversing camera* plugin is made with them.
 - **Plugins know the lane the bus drives along** (`omsi.bus.lane`): its speed limit, the side to
-  indicate, and whether a stop sign or a traffic light stands at its start. The *Traffic offences*
-  plugin is made with it.
+  indicate, and whether a stop sign or a traffic light stands at its start. They can also add rows
+  of their own to the page at the end of a trip (`omsi.ui.set_trip_summary`). The *Traffic
+  offences* plugin is made with both.
 - **A bus depot on the test track**: solar roofs over forty bays, a workshop with ten glass doors,
   offices and a gate, full of parked buses in the openOMSI livery: 12 m, articulated and double-decker.
   Two start points put you there, *Bus depot* and *Bus depot, long buses*.

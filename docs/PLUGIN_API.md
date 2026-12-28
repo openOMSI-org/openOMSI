@@ -2562,6 +2562,22 @@ Parameters: `id` string.
 if omsi.ui.theme() == "" then omsi.ui.set_theme("myplugin") end
 ```
 
+### omsi.ui.set_trip_summary
+
+`omsi.ui.set_trip_summary([title], [rows])` → true, or false and the reason
+
+Puts the plugin's own rows on the page the game shows at the end of a trip, under the game's figures: a title and a list of `{ label, value }`, 8 at most, each text at most 40 characters and shown as it is. They stay until the next call; without rows they go. Set them when `trip_done` comes, for the trip that has just ended.
+
+Parameters: `title` string, optional; `rows` table, optional.
+
+*Not in a release yet. Permission: `ui`.*
+
+```lua
+omsi.on("trip_done", function()
+  omsi.ui.set_trip_summary("My company", { { "Coffee breaks", 2 } })
+end)
+```
+
 ### omsi.ui.show
 
 `omsi.ui.show(panel, [on])` → boolean

@@ -2,7 +2,7 @@
 //! of the mouse and the fingers, and what its buttons do.
 
 use crate::App;
-use omsi_trip_ui::{Ask, TripReport};
+use omsi_trip_ui::{Added, Ask, TripReport};
 use omsi_ui::tr;
 
 /// The bus driving on (km/h) closes a report that opened by itself.
@@ -61,6 +61,14 @@ impl App {
         let Some(report) = self.menus.game_panels.trip.as_mut() else {
             return false;
         };
+        if let Some(p) = &self.integrations.plugins {
+            let ui = p.ui.borrow();
+            let added = ui.trip_rows().iter().map(|t| Added {
+                title: t.title.clone(),
+                rows: t.rows.clone(),
+            });
+            report.added = added.collect();
+        }
         if report.just_opened() {
             // (a click meant for the bus answers nothing here)
             self.shell.ui.discard_input();
