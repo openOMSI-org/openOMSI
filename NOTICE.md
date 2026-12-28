@@ -29,6 +29,7 @@ See [CONTRIBUTORS.md](CONTRIBUTORS.md) for community recognition and [dependency
 | HTM | [Apache-2.0 license](launcher/ui/vendor/htm-LICENSE.txt) |
 | Portraits of the driver's characters (`launcher/ui/characters.webp`) | Rendered from the [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox), [MIT notice](launcher/ui/characters-LICENSE.txt) |
 | Models of what passengers carry (`assets/props`) | [Made for openOMSI](assets/props/CREDITS.txt), from code, without anybody else's models or textures |
+| Passengers crying out (`crates/omsi-audio/data/cries`) | Recordings from Freesound, [CC0 1.0, with their authors](crates/omsi-audio/data/cries/CREDITS.txt) |
 | jpeg-encoder | This software is based in part on the work of the Independent JPEG Group. |
 
 Vendor binaries retain their own terms. The applicable pinned SDK licenses, allowlists and packaging configuration must be checked for each release. This index does not grant a linking exception or establish compatibility with proprietary runtimes.

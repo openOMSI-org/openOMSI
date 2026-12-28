@@ -840,3 +840,30 @@ fn what_the_acoustics_cost() {
         );
     }
 }
+
+/// A tunnel's reverb is the street's: the radio in the cab stays dry (#5451).
+#[test]
+fn the_radio_in_the_cab_does_not_echo_in_a_tunnel() {
+    let tail = |indoors: bool| {
+        let clip = Arc::new(Clip {
+            sample_rate: 48_000,
+            channels: 1,
+            samples: vec![16_384; 4_800],
+        });
+        let (mut s, _cmd, _back) = shared();
+        s.shared.listener.store(&Listener {
+            reverb_time: 2.0,
+            reverb_mix: 0.8,
+            ..Default::default()
+        });
+        let mut v = voice(clip, 1.0);
+        v.params.looping = false;
+        v.params.indoors = indoors;
+        s.voices.push(v);
+        let mut out = vec![0.0f32; 24_000];
+        s.render(&mut out);
+        out[9_600..].iter().map(|x| x * x).sum::<f32>()
+    };
+    assert!(tail(false) > 0.01, "{}", tail(false));
+    assert_eq!(tail(true), 0.0);
+}

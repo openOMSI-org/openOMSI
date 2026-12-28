@@ -5,7 +5,7 @@
 //! reads the simulation itself.
 
 use super::*;
-use crate::human::Activity;
+use crate::human::{Activity, Tumble};
 use crate::people::pax::Task;
 
 /// See the module.
@@ -27,6 +27,8 @@ pub struct PoseFacts {
     /// ground in a jump (m).
     pub crouch: bool,
     pub air: f32,
+    /// Falling over in a bus driven hard, or getting up again.
+    pub fall: Option<Tumble>,
 }
 
 /// Only riders standing still at their standing place are steadied against the sway: queued,
@@ -65,7 +67,7 @@ impl Person {
     pub fn pose_facts(&self) -> PoseFacts {
         let (activity, seat, reach, floor_lift, hold) = match &self.state {
             State::Pax(x) => {
-                let kind = x.pax_state.round().clamp(0.0, 2.0) as u8;
+                let kind = x.posture();
                 let activity = match kind {
                     2 => Activity::Sit,
                     1 => Activity::Walk,
@@ -94,7 +96,7 @@ impl Person {
                 });
                 let hold = grip_for_standing_rider(
                     x.inside.is_some(),
-                    x.task == Task::SittingInBus && kind == 0,
+                    x.task == Task::SittingInBus && kind == 0 && x.fall.is_none(),
                     kind == 1,
                     x.reach,
                 );
@@ -118,6 +120,10 @@ impl Person {
             seated_level,
             crouch: false,
             air: 0.0,
+            fall: match &self.state {
+                State::Pax(x) => x.fall.map(|f| f.tumble(x.yaw)),
+                _ => None,
+            },
         }
     }
 }

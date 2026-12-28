@@ -443,6 +443,7 @@ impl AudioEngine {
     pub fn new() -> AudioEngine {
         crate::trace::engine("device");
         crate::recorded::prepare();
+        crate::cry::prepare();
         let mut engine = AudioEngine::with_mixer(48_000, 2, muted(), false, false);
         let thread = device::DeviceThread::start(
             engine.shared.clone(),

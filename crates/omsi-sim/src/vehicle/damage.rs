@@ -655,6 +655,7 @@ impl VehicleInstance {
         }
         self.age_damage(dt);
         self.each_part(|v| {
+            v.damage.faults.tick(dt);
             if v.damage.at_work() {
                 v.age_damage(dt);
             }

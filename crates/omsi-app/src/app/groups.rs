@@ -26,6 +26,8 @@ pub(crate) struct SoundState {
     pub(crate) voices_waiting: Vec<(omsi_sim::people::VoiceLine, Instant)>,
     /// The player's bus scraping along something, while it does.
     pub(crate) scrape: Option<omsi_audio::VoiceId>,
+    /// Who is crying out in the player's bus, which takes the sound along.
+    pub(crate) cries: Vec<(omsi_audio::VoiceId, u32)>,
 }
 
 impl SoundState {
@@ -42,6 +44,7 @@ impl SoundState {
             foot_in: None,
             voices_waiting: Vec::new(),
             scrape: None,
+            cries: Vec::new(),
         }
     }
 }
