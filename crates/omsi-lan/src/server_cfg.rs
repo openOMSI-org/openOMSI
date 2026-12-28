@@ -281,7 +281,8 @@ parked_buses = 0
 # a player who joins without the server's map gets it from the server (the map and the
 # objects, splines and vehicles it uses - gigabytes for a big map). Off: players install the
 # map themselves and are told which one is missing; the server's bandwidth goes to the
-# players' buses. 1 = on, 0 = off
+# players' buses. The AI traffic's vehicles a player lacks go by this as well: off, the
+# player sees a green box in their place. 1 = on, 0 = off
 share_maps = 0
 
 # voice chat: players who switched it on in their settings talk with a key held, nearby (heard
