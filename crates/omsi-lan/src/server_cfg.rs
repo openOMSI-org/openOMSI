@@ -259,7 +259,7 @@ share_positions = 0
 share_ai = 0
 
 # 1: players may drive a bus this server does not have (the others see another bus in its
-# place; no bus is sent to the server). 0: only the buses the server has. 1 = on, 0 = off
+# place; no bus is sent to the server). 0: the launcher offers only the server's buses
 accept_uploads = 1
 # a player who joins without the server's map gets it from the server (the map and the
 # objects, splines and vehicles it uses - gigabytes for a big map). Off: players install the
