@@ -42,8 +42,30 @@ pub(in crate::mods) struct Sender {
 static SENDER: std::sync::LazyLock<Sender> = std::sync::LazyLock::new(Sender::default);
 
 /// Do players' buses go from game to game? No: they stay with their players, and are neither
-/// sent, taken in, passed on nor fetched. (The tests still cover how files travel.)
-pub(crate) const PLAYERS_BUSES_TRAVEL: bool = cfg!(test);
+/// sent, taken in, passed on nor fetched. Nothing in the game turns this on; the tests of how
+/// files travel do, each for itself (`let_buses_travel`).
+static BUSES_TRAVEL: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn players_buses_travel() -> bool {
+    BUSES_TRAVEL.load(Ordering::SeqCst)
+}
+
+/// Until it is dropped; taken after `vehicles::TEST_LOCK`, so no other test sees it.
+#[cfg(test)]
+pub(crate) struct BusesTravel;
+
+#[cfg(test)]
+pub(crate) fn let_buses_travel() -> BusesTravel {
+    BUSES_TRAVEL.store(true, Ordering::SeqCst);
+    BusesTravel
+}
+
+#[cfg(test)]
+impl Drop for BusesTravel {
+    fn drop(&mut self) {
+        BUSES_TRAVEL.store(false, Ordering::SeqCst);
+    }
+}
 
 static SHARING: AtomicBool = AtomicBool::new(true);
 
@@ -60,7 +82,7 @@ pub fn set_sharing(on: bool) {
 }
 
 pub fn sharing() -> bool {
-    PLAYERS_BUSES_TRAVEL && SHARING.load(Ordering::SeqCst)
+    players_buses_travel() && SHARING.load(Ordering::SeqCst)
 }
 
 /// The host's own bus as it goes to joining players (`sharing`: the player's setting): not at

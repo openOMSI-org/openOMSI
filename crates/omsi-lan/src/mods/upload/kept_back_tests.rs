@@ -8,7 +8,7 @@ use crate::mods::guard::tests::{FREE_MESH, PROTECTED};
 use std::net::TcpListener;
 use std::sync::Arc;
 
-fn temp(name: &str) -> PathBuf {
+pub(super) fn temp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("openomsi-keptback-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
@@ -16,7 +16,7 @@ fn temp(name: &str) -> PathBuf {
 }
 
 /// A mods server of this game's own code on a free port: its address and session.
-fn server() -> (SocketAddr, u64) {
+pub(super) fn server() -> (SocketAddr, u64) {
     let key = Arc::new(omsi_net::hostkey::HostKey::generate().unwrap());
     let session = key.session();
     let ready = crate::mods::listing::Listing::fixed((Manifest::default(), Vec::new()));
@@ -40,7 +40,7 @@ fn server() -> (SocketAddr, u64) {
     (host, session)
 }
 
-fn write(dir: &Path, files: &[(&str, &[u8])]) -> Vec<(String, PathBuf)> {
+pub(super) fn write(dir: &Path, files: &[(&str, &[u8])]) -> Vec<(String, PathBuf)> {
     files
         .iter()
         .map(|(rel, data)| {
@@ -52,7 +52,7 @@ fn write(dir: &Path, files: &[(&str, &[u8])]) -> Vec<(String, PathBuf)> {
         .collect()
 }
 
-fn manifest_of(bus: &str, files: &[(String, PathBuf)]) -> VehicleManifest {
+pub(super) fn manifest_of(bus: &str, files: &[(String, PathBuf)]) -> VehicleManifest {
     VehicleManifest {
         bus: bus.into(),
         entries: hashed(files),
@@ -67,6 +67,7 @@ fn a_player_who_does_not_share_sends_nothing() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let store_dir = temp("off-store");
     super::super::vehicles::open_for_test(&store_dir);
     accept(true);
@@ -100,6 +101,7 @@ fn a_protected_bus_is_neither_sent_nor_kept() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let store_dir = temp("prot-store");
     super::super::vehicles::open_for_test(&store_dir);
     accept(true);
@@ -165,6 +167,7 @@ fn a_bus_of_a_restricted_pack_sent_anyway_is_not_kept() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let store_dir = temp("pack-store");
     super::super::vehicles::open_for_test(&store_dir);
     accept(true);
@@ -319,6 +322,7 @@ fn after_a_kept_back_bus_another_bus_is_still_offered() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
+    let _travel = crate::mods::upload::let_buses_travel();
     let store_dir = temp("after-kept-store");
     super::super::vehicles::open_for_test(&store_dir);
     accept(true);

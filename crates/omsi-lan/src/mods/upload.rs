@@ -1,4 +1,4 @@
-//! (Nothing of this runs in the game now: `PLAYERS_BUSES_TRAVEL`.)
+//! (Nothing of this runs in the game now: `players_buses_travel`.)
 //!
 //! Players' buses for everybody: a player whose bus the server does not have sends the
 //! server the files that bus uses, the server keeps them sealed and passes them on with its
@@ -55,6 +55,8 @@ mod own_bus;
 mod requests;
 mod sending;
 mod server;
+#[cfg(test)]
+mod stay_tests;
 #[cfg(test)]
 mod tests;
 

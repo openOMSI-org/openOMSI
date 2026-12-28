@@ -583,7 +583,7 @@ impl Uploads {
     }
 
     pub(in crate::mods) fn accepting(&self) -> bool {
-        PLAYERS_BUSES_TRAVEL && self.accept.load(Ordering::Relaxed)
+        players_buses_travel() && self.accept.load(Ordering::Relaxed)
     }
 
     pub(in crate::mods) fn open(&self) {

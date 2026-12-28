@@ -378,7 +378,7 @@ impl Viewer {
         let spawned = std::thread::Builder::new()
             .name("bus-by-content".into())
             .spawn(move || {
-                let w = if crate::mods::upload::PLAYERS_BUSES_TRAVEL {
+                let w = if crate::mods::upload::players_buses_travel() {
                     self.make_sure(&root, &fp, &bus, &paint, allow_server_fleet)
                 } else {
                     self.without_other_players(&root, &fp, &bus, &paint, allow_server_fleet)
