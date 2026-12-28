@@ -468,7 +468,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Force feedback and vibration (`ff_enabled`) | off: the game sends the wheel no forces | on |
+| Force feedback and vibration (`ff_enabled`) | off: the game sends the wheel no forces and, on Windows, leaves it to its own software | on |
 | Invert force feedback by default (`ff_invert`) | wheels with a saved direction keep their own | off |
 | Road texture vibration (`ff_road_vib`) | Off to 400 % | Normal |
 | Impact vibration (`ff_impact_vib`) | Off to 400 % | Normal |

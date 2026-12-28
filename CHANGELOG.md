@@ -737,9 +737,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **A kerb pushes the steering wheel back**: with a force feedback wheel, a front tyre pressed against a
+  kerb now turns the wheel away from it, on either side and even at walking pace. Before, a kerb only
+  shook the wheel. *Impact vibration* sets how strong it is (#2977, #3456).
 - **The launcher offers to test your wheel's direction**: a force feedback wheel that was never tested gets
   a line on *Home* and on its page under *Controls → Game controllers*. A wheel that pushes the wrong
   way pulls away from the centre; the test finds out in a few seconds, and never starts by itself (#5111).
+- **Force feedback off lets go of the wheel**: the game no longer holds it for itself, so its own software
+  decides how it feels, for example the centring spring of Logitech G HUB (#1778). On Windows.
 - ***Wheel rotation* and *Full lock at* say what they do**, in the launcher and in the game. *1:1* turns
   your wheel and the one in the cab alike.
 - **Side indicators of the New Flyer show from every angle**: a lamp whose model gives it equal inner
