@@ -46,10 +46,17 @@ test('a phone and a store build leave out what they cannot have', () => {
   for (const key of ['fullscreen', 'vsync', 'mouse_sens', 'triple_screen', 'head_tracking', 'pedal_brake', 'update_check', 'vr', 'graphics_api']) assert.ok(!keys(ios).includes(key), key);
   for (const key of ['touch_pedal_length', 'touch_steer_calm', 'pax_ask_early', 'volume', 'reset', 'support']) assert.ok(keys(ios).includes(key), key);
   for (const key of ['fullscreen', 'fullscreen_resolution', 'mouse_sens', 'triple_screen', 'update_check']) assert.ok(keys(mac).includes(key), key);
-  for (const key of ['touch_pedal_length', 'theme', 'launcher_size', 'graphics_api', 'update_auto']) assert.ok(!keys(mac).includes(key), key);
+  for (const key of ['touch_pedal_length', 'launcher_size', 'graphics_api', 'update_auto']) assert.ok(!keys(mac).includes(key), key);
   assert.ok(!page({}, ios).tabs.some((tab) => tab.id === 'ailists'));
   const rates = page({ max_fps: 0 }, ios, { keys: ['max_fps'] }).rows[0].options.map(([value]) => value);
   assert.deepEqual(rates, ['0', '30', '45', '60', '120']);
+});
+
+test('Swift draws every custom row it is given', () => {
+  const source = readFileSync(new URL('../../apple/Shared/Pages/SettingsPage.swift', import.meta.url), 'utf8');
+  const custom = source.slice(source.indexOf('private var custom: some View')).split('default: EmptyView()')[0];
+  const drawn = [...custom.matchAll(/case "(\w+)"/g)].map((m) => m[1]);
+  for (const env of [ios, mac]) for (const row of everything({}, env)) if (row.type === 'custom') assert.ok(drawn.includes(row.key), row.key);
 });
 
 test('a change is kept as the web page keeps it', () => {

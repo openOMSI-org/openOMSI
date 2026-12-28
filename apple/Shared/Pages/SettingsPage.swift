@@ -183,6 +183,10 @@ struct SettingRow: View {
         case "radio": RadioStations()
         case "corner": CornerRow(fallback: phone ? "top-center" : "bottom-left", phone: phone)
         case "driver_character": DriverCharacterRow()
+        case "theme":
+            LabeledRow("Interface theme") {
+                SelectField(options: [(value: "dark", label: String(localized: "Dark")), (value: "light", label: String(localized: "Light theme"))], selection: store.setting("ui_theme")?.string ?? "dark") { store.act("settings", ["values": ["ui_theme": $0]]) }
+            }
         case "version": VersionRow()
         case "reset": ResetRow()
         case "support": SupportRow()

@@ -8,7 +8,7 @@ import { SETTINGS_TABS } from './settings-schema.js';
 import { settingsGroups, settingToken, settingLabel, settingId, isSettingVisible, isSettingControl, readFavourites, fold, matchesSetting } from './settings-layout.js';
 import { num, same, asStored } from './settings-values.js';
 
-const WEB_ONLY = ['@theme', '@launcher_layout', '@launcher_size', '@nvidia_dlss_install', 'graphics_api', 'update_auto'];
+const WEB_ONLY = ['@launcher_layout', '@launcher_size', '@nvidia_dlss_install', 'graphics_api', 'update_auto'];
 // (an iPhone or iPad has no wheel, no window, no head tracker and no second screen)
 const NOT_ON_IOS_GROUPS = ['driving:mouse', 'camera:tracking', 'camera:triple'];
 const NOT_ON_IOS = [
