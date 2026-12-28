@@ -1050,6 +1050,9 @@ impl PluginIo for Io<'_> {
             [c.throttle, c.brake, c.clutch, c.steering]
         })
     }
+    fn bus_lane(&self) -> Option<op::BusLane> {
+        pbus::lane(self.app()?)
+    }
     fn bus_track(&self) -> Option<op::TrackPos> {
         let app = self.app()?;
         let r = app.player.as_ref()?.rail.as_ref()?;

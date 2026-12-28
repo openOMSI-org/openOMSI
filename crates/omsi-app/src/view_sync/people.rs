@@ -18,7 +18,7 @@ use glam::{DVec3, Mat4, Vec3};
 use hashbrown::HashMap;
 use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene};
 use omsi_sim::VehicleInstance;
-use omsi_sim::human::{HumanType, skin};
+use omsi_sim::human::{BODY_SLOTS, HumanType, skin};
 use omsi_sim::people::cabin::DrawnBus;
 use omsi_sim::people::{BodyOp, BusId, Place};
 use omsi_sim::view_events::{PeopleFrame, PersonFrame};
@@ -1067,6 +1067,7 @@ impl PeopleView {
         } else {
             HashMap::new()
         };
+        let t_measure = std::time::Instant::now();
         for ((p, st), _) in frame
             .people
             .iter()
@@ -1076,7 +1077,11 @@ impl PeopleView {
         {
             self.kit.measure(p, st.avatar.as_ref().unwrap_or(&p.ty));
         }
-        let (backs, heads) = (&self.kit.backs, &self.kit.heads);
+        let ms = t_measure.elapsed().as_secs_f64() * 1e3;
+        if ms > 20.0 {
+            log::info!("people: figures measured for what they carry in {ms:.1} ms");
+        }
+        let (fits, heads) = (&self.kit.fits, &self.kit.heads);
         let carries = frame.umbrellas.is_some();
         let hour = avatars::hour();
         let frame_no = self.sync_frame;
@@ -1094,7 +1099,7 @@ impl PeopleView {
                 bones
             };
             apply_optional_bus_visual(p, st, &ty, &mut bones, enhanced, camera, dt);
-            belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, backs, dt);
+            belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, fits, dt);
             st.worn.umbrella.pose(p, &ty, &mut bones, dt);
             let held = &mut st.worn.things.held;
             things::pose(p, &ty, &mut bones, held, heads, carries, dt);
@@ -1103,6 +1108,8 @@ impl PeopleView {
                 omsi_sim::human::tumble(&ty.rig, &mut bones, fall);
                 st.worn.fall(p, &stood, &bones);
             }
+            // (last: a fall moves the hands, not the fingers)
+            st.worn.close_hands(p, &ty, &mut bones);
             let (near, face_now, face_was) =
                 update_avatar_face(p, st, &ty, camera, dt, hour, frame_no);
             let PersonView {
@@ -1248,8 +1255,8 @@ impl PeopleView {
                                 st.skin_ready[k] =
                                     renderer.set_mesh_skin(scene, *id, &m.data, &skin);
                             }
-                            ok &=
-                                st.skin_ready[k] && renderer.pose_skinned_mesh(scene, *id, &bones);
+                            ok &= st.skin_ready[k]
+                                && renderer.pose_skinned_mesh(scene, *id, &bones, BODY_SLOTS);
                             if !ok {
                                 break;
                             }
@@ -1315,6 +1322,7 @@ impl PeopleView {
                 renderer,
                 scene,
                 p,
+                st.avatar.as_ref().unwrap_or(&p.ty),
                 &mut st.worn,
                 at,
                 xf,

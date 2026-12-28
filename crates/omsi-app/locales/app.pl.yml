@@ -4308,6 +4308,8 @@
 "Classic": "Klasyczny"
 "Information bar content": "Zawartość paska informacji"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Prosty: linia, cel, godzina i opóźnienie. Szczegółowy: drugi wiersz z pasażerami, paliwem, temperaturami i dystansem"
+"Solid box behind the delay": "Pełne tło pod opóźnieniem"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Wyprzedzenie lub opóźnienie na pasku informacji jest wypisane na biało na pełnym zielonym, czerwonym lub bursztynowym polu, aby było czytelne na tle jasnego nieba lub białej ściany"
 "{value} passengers": "Pasażerowie: {value}"
 "{value} fuel": "Paliwo: {value}"
 "{value} outside": "{value} na zewnątrz"

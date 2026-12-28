@@ -2,7 +2,7 @@
 //! then, a book or a newspaper instead of the phone, and headphones. Like an umbrella nothing
 //! of it is the simulation's or goes over the network: who has what follows from the id.
 
-use super::super::{HAND, HEAD, Pose as Body, about};
+use super::super::{HAND, HEAD, Hold, Pose as Body, about, smoothstep};
 use super::mesh::Shape;
 use super::{Activity, HumanType, Piece, SLOTS, hold, mix, phone, pieces};
 use crate::people::Carry;
@@ -159,15 +159,21 @@ pub fn read(
     ty: &HumanType,
     body: &Body,
     bones: &[Affine3A; SLOTS],
-) -> Option<(Thing, Mat4)> {
+) -> Option<(Thing, Mat4, (Hold, f32))> {
     let [looks, calls] = body.phone();
     if looks < 0.3 || calls > looks {
         return None;
     }
     let thing = reading(id, ty.manner().child)?;
-    // (a flat page lies on the fingertips; they go into the fold of the book)
-    let above = if thing == Thing::Paper { 0.066 } else { 0.05 };
-    Some((thing, phone::on_fingers(ty, bones, 0.11, above)?))
+    // (from its foot, the fingers up behind it and the thumb in front; how high its middle is
+    // over its foot, and how thick it is there)
+    let (high, thick) = match thing {
+        Thing::Paper => (0.12, 0.008),
+        _ => (0.089, 0.012),
+    };
+    let grip = ty.rig.hands[1].slab(2.0 * high, thick, Some(NEAR));
+    let at = phone::in_hand(ty, bones, &grip, PI * 0.5, 0.0)?;
+    Some((thing, at, (grip, smoothstep(0.1, 0.7, looks))))
 }
 
 /// Where a head's face and ears are, by its mesh in the rest pose (model frame).
@@ -228,10 +234,8 @@ pub fn head_of(ty: &HumanType) -> Option<Head> {
 
 /// The hand that has the drink.
 pub(super) const LEFT: usize = 0;
-/// Where the middle of a drink is in the hand that holds it: along the fingers from the
-/// wrist and off the palm, before its own radius (m).
-const GRIP: f32 = 0.085;
-const PALM: f32 = 0.026;
+/// How far from the wrist the foot of a book is (of the hand's length).
+const NEAR: f32 = 0.42;
 /// How far below its middle a cup or a can is held (m): the thumb's tip came out of the lid.
 const LOW: f32 = 0.022;
 /// A drink's radius in the hand, and its rim: how high above the hand and how wide (m).
@@ -251,6 +255,8 @@ const DRINKS: f32 = 1.5;
 pub struct Held {
     pub drink: Option<(Thing, Mat4)>,
     pub read: Option<(Thing, Mat4)>,
+    /// The fingers of each hand round the drink and what is read, and how far closed.
+    pub grips: [Option<(Hold, f32)>; 2],
     pub worn: Option<(Thing, Mat4)>,
     /// Until the next sip (s), then how long it has gone on; how often there was one.
     wait: f32,
@@ -376,7 +382,9 @@ fn hold_drink(
         (fingers, palm, back * Vec3::Z)
     };
     // (from the wrist to the drink's middle)
-    let to = |fingers: Vec3, palm: Vec3| (fingers * GRIP + palm * PALM) * sc + palm * r;
+    let grip = rig.hands[LEFT].bar(r);
+    held.grips[LEFT] = Some((grip, 1.0));
+    let to = |fingers: Vec3, palm: Vec3| grip.reach(fingers, palm);
     let shoulder = hold::shoulder_at(rig, bones, LEFT);
     let right = fwd.cross(Vec3::Z);
     let low = shoulder + (fwd * 0.23 + right * 0.02 - Vec3::Z * 0.3) * sc;

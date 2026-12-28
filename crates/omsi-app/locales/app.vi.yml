@@ -3754,6 +3754,8 @@
 "Classic": "Cổ điển"
 "Information bar content": "Nội dung thanh thông tin"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Đơn giản: tuyến, điểm đến, giờ và độ trễ. Chi tiết: thêm hàng thứ hai với hành khách, nhiên liệu, nhiệt độ và quãng đường"
+"Solid box behind the delay": "Ô màu đặc phía sau độ trễ"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Thời gian sớm hoặc trễ trên thanh thông tin hiện bằng chữ trắng trên ô màu đặc xanh lá, đỏ hoặc hổ phách, để vẫn đọc được khi phía sau là trời sáng hoặc tường trắng"
 "{value} passengers": "{value} hành khách"
 "{value} fuel": "{value} nhiên liệu"
 "{value} outside": "{value} bên ngoài"

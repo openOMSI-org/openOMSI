@@ -42,8 +42,8 @@ use cab_fold::{fold_head, omsi_seat_fold};
 use glam::{DVec3, Mat4, Vec3};
 use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene, TextureId};
 use omsi_sim::human::{
-    Activity, HumanType, Pose, PoseInput, curl_hands, grip_centres, hand_slot, skin, skin_from,
-    slots_from_omsi,
+    Activity, HumanType, Pose, PoseInput, curl_hands, grip_centres, hand_slot, is_hand, skin,
+    skin_from, slots_from_omsi,
 };
 use omsi_sim::human_omsi::{AnimInput, OmsiAnim};
 use std::sync::Arc;
@@ -537,11 +537,7 @@ impl DriverFigure {
                     .iter()
                     .map(|inf| {
                         (0..2)
-                            .find(|&side| {
-                                (0..inf.n as usize).any(|j| {
-                                    inf.slot[j] as usize == hand_slot(side) && inf.weight[j] > 0.5
-                                })
-                            })
+                            .find(|&side| is_hand(inf, side))
                             .map(|side| side as i8)
                             .unwrap_or(-1)
                     })

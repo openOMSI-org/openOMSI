@@ -5184,6 +5184,8 @@
 "Classic": "კლასიკური"
 "Information bar content": "საინფორმაციო ზოლის შინაარსი"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "მარტივი: ხაზი, დანიშნულება, დრო და დაგვიანება. დეტალური: მეორე რიგი მგზავრებით, საწვავით, ტემპერატურითა და მანძილით"
+"Solid box behind the delay": "მუქი ჩარჩო დაგვიანების უკან"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "საინფორმაციო ზოლზე გასწრება ან დაგვიანება თეთრად იწერება მთლიან მწვანე, წითელ ან ქარვისფერ ჩარჩოზე, რომ კაშკაშა ცის ან თეთრი კედლის ფონზეც იკითხებოდეს"
 "{value} passengers": "{value} მგზავრი"
 "{value} fuel": "{value} საწვავი"
 "{value} outside": "{value} გარეთ"

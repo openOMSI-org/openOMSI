@@ -3753,6 +3753,8 @@
 "Classic": "Klasiko"
 "Information bar content": "Laman ng information bar"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Simple: linya, destinasyon, oras at pagkaantala. Detalyado: ikalawang hanay na may mga pasahero, gasolina, temperatura at layo"
+"Solid box behind the delay": "Solidong kahon sa likod ng pagkaantala"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Ang oras na nauuna o nahuhuli sa information bar ay puti sa ibabaw ng solidong berde, pula o amber na kahon, para mabasa kahit maliwanag na langit o puting pader ang nasa likod"
 "{value} passengers": "{value} pasahero"
 "{value} fuel": "{value} gasolina"
 "{value} outside": "{value} sa labas"

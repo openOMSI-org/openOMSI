@@ -2234,6 +2234,8 @@
 "Classic": "Класически"
 "Information bar content": "Съдържание на информационната лента"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Просто: линия, направление, час и закъснение. Подробно: втори ред с пътници, гориво, температури и разстояние"
+"Solid box behind the delay": "Плътна подложка зад отклонението от разписанието"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Избързването или закъснението в информационната лента се изписва в бяло върху плътна зелена, червена или кехлибарена подложка, за да се чете на фона на светло небе или бяла стена"
 "{value} passengers": "{value} пътници"
 "{value} fuel": "{value} гориво"
 "{value} outside": "{value} навън"

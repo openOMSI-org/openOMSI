@@ -4142,6 +4142,8 @@
 "Classic": "Класичний"
 "Information bar content": "Вміст інформаційного рядка"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Простий: маршрут, кінцева, час і запізнення. Детально: другий рядок із пасажирами, паливом, температурою та відстанню"
+"Solid box behind the delay": "Суцільна плашка під відхиленням від розкладу"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Випередження або запізнення на інформаційній панелі пишеться білим на суцільній зеленій, червоній чи бурштиновій плашці, щоб його було видно на тлі яскравого неба або білої стіни"
 "{value} passengers": "Пасажири: {value}"
 "{value} fuel": "Паливо: {value}"
 "{value} outside": "{value} зовні"
