@@ -567,7 +567,9 @@ impl PeopleSim {
 
     /// Keep strollers on the pavements near the player, and people walking up to the stops.
     pub fn populate_on_foot(&mut self, world: &dyn World, net: &Network, dt: f32) {
-        let Some(mut ped) = self.ped.take() else { return };
+        let Some(mut ped) = self.ped.take() else {
+            return;
+        };
         self.populate_on_foot_with(&mut ped, world, net, dt);
         self.ped = Some(ped);
     }

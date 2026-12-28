@@ -624,7 +624,8 @@ impl PeopleSim {
     ) -> Result<(), &'static str> {
         if !next.from_end(net)
             && !ped.as_deref_mut().is_some_and(|p| {
-                p.is_tap(next.lane, next.a) || (p.crosses_on(net, next) && !p.starts_on_road(net, next))
+                p.is_tap(next.lane, next.a)
+                    || (p.crosses_on(net, next) && !p.starts_on_road(net, next))
             })
         {
             return Ok(());
