@@ -758,6 +758,8 @@
 "Vehicle loading stopped unexpectedly": "Biglang huminto ang pag-load ng sasakyan"
 "Vehicle loaded": "Na-load ang sasakyan"
 "Cloud quality": "Kalidad ng ulap"
+"Enhanced sky": "Langit ng Enhanced"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: ang langit, mga ulap at sikat ng araw ng Enhanced sa larawan ng Vanilla+; mas maraming trabaho para sa graphics card (magkakabisa sa susunod na pagsisimula ng laro)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier"
 "DXT/BC textures stay compressed on the GPU": "DXT/BC textures stay compressed on the GPU"
 "Look left / right": "Tumingin sa kaliwa / kanan"

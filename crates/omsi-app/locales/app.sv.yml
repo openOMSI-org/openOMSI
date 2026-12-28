@@ -1408,6 +1408,8 @@
 "Vehicle loading stopped unexpectedly": "Fordonsinläsningen stoppades oväntat"
 "Vehicle loaded": "Fordonet har laddats"
 "Cloud quality": "Molnkvalitet"
+"Enhanced sky": "Himlen från Enhanced"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: himlen, molnen och solljuset från Enhanced över Vanilla+-bilden; mer arbete för grafikkortet (gäller från nästa gång spelet startas)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "Förbättrad: volymetriska moln beräknas i färre steg – snabbare, något grynigare"
 "DXT/BC textures stay compressed on the GPU": "DXT/BC-texturer förblir komprimerade på grafikkortet"
 "CAVOK": "CAVOK"

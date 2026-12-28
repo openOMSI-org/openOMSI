@@ -1251,6 +1251,8 @@
 "Vehicle loading stopped unexpectedly": "Wczytywanie pojazdu nieoczekiwanie się przerwało"
 "Vehicle loaded": "Pojazd wczytany"
 "Cloud quality": "Jakość chmur"
+"Enhanced sky": "Niebo z Enhanced"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: niebo, chmury i światło słońca z Enhanced nad obrazem Vanilla+; więcej pracy dla karty graficznej (działa od następnego uruchomienia gry)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "Ulepszona: chmury wolumetryczne liczone w mniejszej liczbie kroków - szybciej, nieco bardziej ziarniście"
 "DXT/BC textures stay compressed on the GPU": "Tekstury DXT/BC pozostają skompresowane na GPU"
 "Look left / right": "Patrz w lewo / w prawo"

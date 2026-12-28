@@ -759,6 +759,8 @@
 "Vehicle loading stopped unexpectedly": "Việc tải phương tiện dừng đột ngột"
 "Vehicle loaded": "Đã tải phương tiện"
 "Cloud quality": "Chất lượng mây"
+"Enhanced sky": "Bầu trời của Enhanced"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: bầu trời, mây và ánh nắng của Enhanced trên hình ảnh Vanilla+; card đồ họa làm việc nhiều hơn (có hiệu lực từ lần khởi động trò chơi sau)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "Nâng cao: mây thể tích được tính với ít bước hơn - nhanh hơn, hơi nhiễu hạt"
 "DXT/BC textures stay compressed on the GPU": "Giữ texture DXT/BC ở dạng nén trên GPU"
 "Look left / right": "Nhìn trái / phải"

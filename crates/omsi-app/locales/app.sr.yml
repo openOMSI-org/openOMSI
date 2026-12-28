@@ -1416,6 +1416,8 @@
 "Vehicle loading stopped unexpectedly": "Utovar vozila je neočekivano stao"
 "Vehicle loaded": "Vozilo napunjeno"
 "Cloud quality": "Kvalitet oblaka"
+"Enhanced sky": "Небо из Enhanced"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: небо, облаци и сунчева светлост из Enhanced изнад слике Vanilla+; више посла за графичку картицу (важи од следећег покретања игре)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "Poboljšano: volumetrijski oblaci su marširali u manje koraka - brže, malo zrnatije"
 "DXT/BC textures stay compressed on the GPU": "DKST/BC teksture ostaju komprimovane na GPU-u"
 "CAVOK": "CAVOK"

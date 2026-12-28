@@ -1415,6 +1415,8 @@
 "Vehicle loading stopped unexpectedly": "მანქანის ჩატვირთვა მოულოდნელად შეწყდა"
 "Vehicle loaded": "მანქანა ჩაიტვირთა"
 "Cloud quality": "ღრუბლების ხარისხი"
+"Enhanced sky": "Enhanced-ის ცა"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: Enhanced-ის ცა, ღრუბლები და მზის შუქი Vanilla+-ის გამოსახულებაზე; მეტი დატვირთვა ვიდეობარათისთვის (ამოქმედდება თამაშის შემდეგ გაშვებაზე)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "გაუმჯობესებული: მოცულობითი ღრუბლები ნაკლები ბიჯით გამოითვლება - უფრო სწრაფი, ოდნავ მარცვლოვანი"
 "DXT/BC textures stay compressed on the GPU": "DXT/BC ტექსტურები GPU-ზე შეკუმშული რჩება"
 "CAVOK": "CAVOK (მოწმენდილი ცა)"

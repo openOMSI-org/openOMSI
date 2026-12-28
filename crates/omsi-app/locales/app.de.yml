@@ -1416,6 +1416,8 @@
 "Vehicle loading stopped unexpectedly": "Laden des Fahrzeugs unerwartet abgebrochen"
 "Vehicle loaded": "Fahrzeug geladen"
 "Cloud quality": "Wolkenqualität"
+"Enhanced sky": "Himmel aus Enhanced"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: Himmel, Wolken und Sonnenlicht aus Enhanced über dem Vanilla+-Bild; mehr Arbeit für die Grafikkarte (wirkt ab dem nächsten Spielstart)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "Erweitert: die Volumenwolken in weniger Schritten berechnet - schneller, etwas körniger"
 "DXT/BC textures stay compressed on the GPU": "DXT/BC-Texturen bleiben auf der GPU komprimiert"
 "CAVOK": "CAVOK"

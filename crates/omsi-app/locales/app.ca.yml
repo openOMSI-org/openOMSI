@@ -1416,6 +1416,8 @@
 "Vehicle loading stopped unexpectedly": "La càrrega del vehicle s'ha aturat inesperadament"
 "Vehicle loaded": "Vehicle carregat"
 "Cloud quality": "Qualitat dels núvols"
+"Enhanced sky": "Cel d'Enhanced"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: el cel, els núvols i la llum del sol d'Enhanced sobre la imatge de Vanilla+; més feina per a la targeta gràfica (s'aplica en iniciar el joc la propera vegada)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "Millorat: els núvols volumètrics es calculen amb menys passos - més ràpid, una mica més granulat"
 "DXT/BC textures stay compressed on the GPU": "Les textures DXT/BC es mantenen comprimides a la GPU"
 "CAVOK": "Cel serè i bona visibilitat"
