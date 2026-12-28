@@ -8,6 +8,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **See a map's whole network before you choose it**: the route button on a map in *Choose a map* shows
+  every line over its roads, a colour each, with a legend. Click a line, on the map or in the
+  list, to drive it. On the *Drive* page, *Show every line on the map* does the same for the map you
+  are on.
+- **The launcher's map answers sooner on big maps**: the timetable is read once instead of at every
+  click on a line.
 - **Trees with depth**: close up, a tree is no longer two flat pictures but a round trunk
   under a full crown of leaves, made from the map's own tree pictures. Shrubs and hedges get
   leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in

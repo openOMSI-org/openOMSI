@@ -10768,3 +10768,11 @@ _version: 2
   en: "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings."
 "Anonymous, encrypted, and only if you say yes.":
   en: "Anonymous, encrypted, and only if you say yes."
+"Show every line on the map":
+  en: "Show every line on the map"
+"Click a line to drive it.":
+  en: "Click a line to drive it."
+"Choose this map":
+  en: "Choose this map"
+"This map has no line to draw.":
+  en: "This map has no line to draw."

@@ -3952,3 +3952,7 @@
 "No": "아니요"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "게임이 오류로 끝나면 openOMSI가 프로젝트에 짧은 기술 보고서를 보낼 수 있습니다. 파일, 채팅, 식별자는 절대 보내지 않습니다. openOMSI는 이름을 절대 추가하지 않습니다. 보고서는 30일 후 삭제되며 설정에서 답변을 바꿀 수 있습니다."
 "Anonymous, encrypted, and only if you say yes.": "익명으로, 암호화하여, 동의할 때만 보냅니다."
+"Show every line on the map": "지도에 모든 노선 표시"
+"Click a line to drive it.": "운전할 노선을 클릭하세요."
+"Choose this map": "이 맵 선택"
+"This map has no line to draw.": "이 맵에는 표시할 노선이 없습니다."

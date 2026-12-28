@@ -4191,3 +4191,7 @@
 "No": "नहीं"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "अगर कोई गेम त्रुटि के साथ बंद होता है, तो openOMSI प्रोजेक्ट को एक छोटी तकनीकी रिपोर्ट भेज सकता है। आपकी फ़ाइलें, चैट या कोई पहचानकर्ता कभी नहीं भेजा जाता। openOMSI कभी आपका नाम नहीं जोड़ता। रिपोर्ट 30 दिनों के बाद हटा दी जाती हैं और आप सेटिंग्स में अपना जवाब बदल सकते हैं।"
 "Anonymous, encrypted, and only if you say yes.": "गुमनाम, एन्क्रिप्टेड, और केवल आपकी सहमति से।"
+"Show every line on the map": "मैप पर सभी लाइनें दिखाएँ"
+"Click a line to drive it.": "चलाने के लिए किसी लाइन पर क्लिक करें।"
+"Choose this map": "यह मैप चुनें"
+"This map has no line to draw.": "इस मैप में दिखाने के लिए कोई लाइन नहीं है।"

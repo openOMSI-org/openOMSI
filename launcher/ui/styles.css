@@ -682,7 +682,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .cp-pip .routemap .legend, .cp-pip .routemap .credit { display: none; }
 :root:not([data-theme="light"]) .routemap { background: #22322a; }
 :root:not([data-theme="light"]) .routemap .state { color: #98989d; }
-:root:not([data-theme="light"]) .routemap .legend { color: #f2f2f7; background: rgba(44, 44, 46, 0.92); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
+:root:not([data-theme="light"]) .routemap :is(.legend, .net-legend) { color: #f2f2f7; background: rgba(44, 44, 46, 0.92); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
 :root:not([data-theme="light"]) .routemap .credit { color: #98989d; background: rgba(44, 44, 46, 0.85); }
 .cp-pip-tag { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 16px); padding: 3px 8px; border-radius: 4px; background: rgba(14, 14, 14, 0.75); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lay-classicplus .stage-caption { left: auto; right: 16px; top: auto; bottom: 16px; }
@@ -847,6 +847,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .tile-star { position: absolute; top: 8px; right: 8px; z-index: 1; background: var(--surface-2); opacity: 0; transition: opacity 0.12s; }
 .tile-wrap:hover .tile-star, .tile-star.on, .tile-star:focus-visible { opacity: 1; }
 @media (hover: none) { .tile-star { opacity: 1; } }
+.tile-wrap .tile-lines { position: absolute; top: 8px; left: 8px; z-index: 1; background: var(--surface-2); }
 .tile-del { position: absolute; top: 8px; right: 48px; z-index: 1; background: var(--surface-2); opacity: 0; transition: opacity 0.12s; }
 .tile-wrap:hover .tile-del, .tile-del:focus-visible { opacity: 1; }
 @media (hover: none) { .tile-del { opacity: 1; } }
@@ -869,10 +870,21 @@ table.table { width: 100%; border-collapse: collapse; }
 .viewer { position: relative; height: 340px; background: #1a1a1a; flex: none; overflow: hidden; touch-action: none; }
 .viewer.in-card { width: 100%; height: auto; aspect-ratio: 2 / 1; min-height: 250px; max-height: 40vh; border-radius: var(--radius-sm); }
 .viewer .state.corner { inset: auto 12px 12px auto; }
+.network-preview { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 14px; height: min(68vh, 720px); }
+.network-preview .np-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.network-preview .pick-list { flex: 1; height: auto; min-height: 0; overflow: auto; }
+.network-preview .routemap { position: relative; height: 100%; border-radius: var(--radius-sm); }
+@media (max-width: 760px) { .network-preview { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.4fr); } }
 .routemap { position: relative; border-radius: var(--radius-sm); background: #d8ecc8; overflow: hidden; touch-action: none; cursor: grab; }
 .routemap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .routemap .state { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: #4a4a4f; pointer-events: none; }
 .routemap .legend { position: absolute; left: 10px; bottom: 8px; font-size: 11.5px; color: #1c1c1e; background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); padding: 3px 10px; border-radius: 10px; pointer-events: none; }
+.routemap .net-legend { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-height: 88px; overflow: auto; padding: 5px; border-radius: 10px; cursor: default; color: #1c1c1e; background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); }
+.routemap .credit ~ .net-legend { bottom: 34px; }
+.net-legend .chip { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border: 0; border-radius: 7px; background: none; color: inherit; font: 600 12px Inter, sans-serif; cursor: pointer; }
+.net-legend .chip.on, .net-legend .chip:hover, .net-legend .chip:focus-visible { background: rgba(127, 127, 127, 0.28); }
+.net-legend .chip i { width: 16px; height: 5px; border-radius: 3px; }
+.cp-pip .net-legend { display: none; }
 .routemap .credit { position: absolute; right: 10px; bottom: 8px; max-width: 55%; font-size: 10.5px; color: #6e6e73; background: rgba(255, 255, 255, 0.85); padding: 2px 8px; border-radius: 8px; pointer-events: none; text-align: right; }
 
 .viewer canvas { width: 100%; height: 100%; display: block; cursor: grab; object-fit: cover; }

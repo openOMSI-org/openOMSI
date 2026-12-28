@@ -9,3 +9,4 @@ description = "Timetables: TTData (bus stops, station links, trips, tracks, line
 omsi-cfg = { path = "../omsi-cfg" }
 omsi-transit = { path = "../omsi-transit" }
 log.workspace = true
+rayon.workspace = true

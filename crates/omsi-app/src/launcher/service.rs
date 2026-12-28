@@ -331,7 +331,9 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                 let (map, date, trip) = (s("map"), s("date"), s("trip"));
                 let surface = req.get("surface").and_then(Value::as_bool).unwrap_or(true);
                 let flag = |k: &str| req.get(k).and_then(Value::as_bool).unwrap_or(false);
-                let detail = if flag("route_only") {
+                let detail = if flag("network") {
+                    omsi_launcher_model::mapview::Detail::Network
+                } else if flag("route_only") {
                     omsi_launcher_model::mapview::Detail::Route
                 } else if flag("editor") {
                     omsi_launcher_model::mapview::Detail::Editor
