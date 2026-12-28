@@ -393,7 +393,7 @@ pub fn refine_normal(rgb: &[[f32; 3]], w: usize, h: usize, strength: f32) -> Ima
 /// out, as the normal map's, and set so that the highest of the surface (the stones' tops, a
 /// kerb) is white and a cobble's joint some way down. The renderer's relief is a fixed depth
 /// (2.5 cm, `POM_DEPTH`): `gain` 3 puts a joint the model made 0.2 down at about 1.5 cm,
-/// and the model's faint tremble on asphalt at a few millimetres.
+/// and the model's faint tremble on asphalt at a few millimetres; laid stones take more.
 pub fn refine_height(model: &[f32], w: usize, h: usize, gain: f32) -> Vec<u8> {
     if model.len() != w * h || model.is_empty() {
         return Vec::new();

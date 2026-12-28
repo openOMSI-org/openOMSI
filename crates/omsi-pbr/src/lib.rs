@@ -134,7 +134,8 @@ fn save(img: &omsi_texture::Image, to: &Path) -> Result<u64> {
     Ok(dds.len() as u64)
 }
 
-/// Whether a texture is lettering or a sign by its name.
+/// Whether a texture is lettering, a sign or a road marking by its name: flat paint. (With a
+/// relief, the stripes of a sheet of markings slid into each other: a white line along a lane.)
 fn is_sign(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     [
@@ -155,6 +156,8 @@ fn is_sign(name: &str) -> bool {
         "linienliste",
         "fahrplan",
         "aushang",
+        "markier",
+        "marking",
     ]
     .iter()
     .any(|w| n.contains(w))
@@ -255,8 +258,10 @@ fn make(
             };
             (m.normal(&planes)?, m.roughness(&planes)?, heights)
         };
+        // (laid stones: joints a centimetre down)
+        let gain = if is_smooth(&stem) { 3.0 } else { 6.0 };
         height = heights.map(|hm| {
-            pbr_gen::refine_height(&hm, small.width as usize, small.height as usize, 3.0)
+            pbr_gen::refine_height(&hm, small.width as usize, small.height as usize, gain)
         });
         let n = normal.w * normal.h;
         let rgb: Vec<[f32; 3]> = (0..n)
@@ -700,7 +705,7 @@ mod tests {
         assert!(!is_vehicle_texture(
             "Vehicles/MAN_SD200/Texture/SD77_LOD_env_alpha.bmp"
         ));
-        assert!(is_sign("StrSchild_1"));
+        assert!(is_sign("StrSchild_1") && is_sign("2_markierungen"));
         assert!(!is_sign("str_kopfgr01"));
     }
 
