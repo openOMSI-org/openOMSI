@@ -149,7 +149,26 @@ mod seat_clearance_tests {
 }
 
 /// Where the driver sits (the hip, bus frame) in a cabin that gives no driver's position.
-pub(super) const DRIVER_SEAT: Vec3 = Vec3::new(-0.8, 4.5, 1.0);
+const DRIVER_SEAT: Vec3 = Vec3::new(-0.8, 4.5, 1.0);
+
+/// The driver's eyes over the hip (m).
+const EYES_OVER_HIP: f32 = 0.75;
+
+/// Where the driver of `v` sits (the hip, vehicle frame). Rail vehicles and trams name no
+/// `[drivpos]`, many have no cabin at all: theirs is under the driver's camera (#5276).
+pub(super) fn driver_seat(v: &VehicleInstance, cabin: Option<&Cabin>) -> Vec3 {
+    let def = &v.ty.def;
+    let camera = || {
+        let cams = &def.cameras_driver;
+        let eyes = cams.get(def.camera_std).or(cams.first())?;
+        Some(Vec3::from(eyes.pos) - Vec3::Z * EYES_OVER_HIP)
+    };
+    cabin
+        .and_then(|c| c.data.driver_positions.first())
+        .map(|d| Vec3::from(d.pos))
+        .or_else(camera)
+        .unwrap_or(DRIVER_SEAT)
+}
 
 impl PeopleSim {
     /// Put avatar `key` where `cmd` says, made on its first call and when `figure` changes.
@@ -355,12 +374,7 @@ impl PeopleSim {
             return Some(d);
         }
         let cabin = self.cabin_for(v)?;
-        let seat = cabin
-            .data
-            .driver_positions
-            .first()
-            .map(|d| Vec3::from(d.pos))
-            .unwrap_or(DRIVER_SEAT);
+        let seat = driver_seat(v, Some(&cabin));
         let door = cabin
             .entries
             .iter()
@@ -627,16 +641,23 @@ impl PeopleSim {
         ))
     }
 
+    /// The floor by the driver's place of vehicle `v` (the world): where its driver stands up,
+    /// or in a vehicle with nowhere to stand (no cabin, no paths) under the seat itself.
+    pub fn driver_place(&mut self, v: &VehicleInstance) -> DVec3 {
+        let stand = self.driver_stand(v);
+        stand
+            .and_then(|l| self.vehicle_cabin_world(v, l))
+            .unwrap_or_else(|| {
+                let seat = driver_seat(v, self.cabin_for(v).as_deref()) - Vec3::Z * 0.5;
+                v.position + v.body_rotation().transform_point3(seat).as_dvec3()
+            })
+    }
+
     /// Where the driver stands up in vehicle `v`'s cabin: the cabin's path point nearest the
     /// driver's seat (bus frame).
     pub fn driver_stand(&mut self, v: &VehicleInstance) -> Option<Vec3> {
         let cabin = self.cabin_for(v)?;
-        let seat = cabin
-            .data
-            .driver_positions
-            .first()
-            .map(|d| Vec3::from(d.pos))
-            .unwrap_or(DRIVER_SEAT);
+        let seat = driver_seat(v, Some(&cabin));
         // the driver's position is the hip, half a metre over the cab floor: a double
         // decker's upper deck lies straight over the cab and was as near in plan, and the
         // driver who got up stood in the roof over the windscreen

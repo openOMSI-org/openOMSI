@@ -139,6 +139,7 @@ pub use floor_feel::FloorFeel;
 #[rustfmt::skip]
 pub mod money;
 pub mod aisle_room;
+mod fall;
 mod floor_feel;
 mod floor_room;
 pub mod make_room;
@@ -206,6 +207,8 @@ mod door_complaints_tests;
 #[cfg(test)]
 mod door_knock_tests;
 #[cfg(test)]
+mod fall_tests;
+#[cfg(test)]
 mod mirror_tests;
 #[cfg(test)]
 mod restored_riders_tests;
@@ -232,6 +235,7 @@ pub use avatar::{AvatarCmd, SeatSpot};
 pub use belongings::Carry;
 pub use bodies::{BodyOp, BodyOps};
 pub use door_requests::DoorRequest;
+pub use fall::Cry;
 pub use mirror::{
     HandedPerson, LanPerson, Looks, MirrorPose, placed_bus_id, remote_bus_id, remote_bus_player,
 };

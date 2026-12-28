@@ -286,7 +286,6 @@ impl ScheduleSim {
             tile_coords,
             trains,
             pools: HashMap::new(),
-            reading: HashMap::new(),
             pool_hofs: HashMap::new(),
             pending: Default::default(),
             tour_prev,

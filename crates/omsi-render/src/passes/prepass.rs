@@ -180,8 +180,8 @@ impl Renderer {
         probe_redraw: bool,
         timers: &mut PassTimers,
     ) {
-        let (enhanced, lead_view) = (f.enhanced, f.lead_view);
-        if !(enhanced && (lead_view || probe_redraw)) {
+        let lead_view = f.lead_view;
+        if !(f.enhanced_sky && (lead_view || probe_redraw)) {
             return;
         }
         let (Some(probe), Some(sky_bg)) = (self.tone.probe.as_mut(), scene.sky_bind_group.as_ref())

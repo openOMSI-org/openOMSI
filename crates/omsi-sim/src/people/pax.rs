@@ -11,8 +11,8 @@
 //!   - within 60 m, facing the stop's way (sub_61f238) - that still rolls faster than 2 m/s,
 //!   or stands in the stop's box, sends them to the stop's gather point (task 2).
 //! * task 2 (no name): walking to the gather point, 0.7 m short of it - here they stay where
-//!   they wait (`set_task_bus_comes`). When the bus stands (under 3 m/s, see `goes_to_doors`) in
-//!   the box, a free place in it is reserved (sub_7e910c: a random free `[passpos]`, seat or
+//!   they wait (`set_task_bus_comes`). When the bus stands (under 3 m/s, here 0.5) in the
+//!   box, a free place in it is reserved (sub_7e910c: a random free `[passpos]`, seat or
 //!   standing place - no free place, nobody gets on), the ticket is decided (sub_5ce4e0)
 //!   and they walk to the bus (3).
 //! * `WalkingToBus` (3): to the nearest entry that is open or has a button (and sells
@@ -194,6 +194,8 @@ pub struct Pax {
     pub kerb_room: Option<super::make_room::Room>,
     /// Stepped aside in the aisle for somebody getting off (#4987).
     pub aside: Option<super::aisle_room::Aside>,
+    /// Thrown to the floor by the driving (see `fall`).
+    pub fall: Option<super::fall::Fall>,
     /// `HeightOfSeat` (+0x648) and `PAX_State` (+0x64c: 0 stand, 1 walk, 2 sit).
     pub seat_h: f32,
     pub pax_state: f32,
@@ -329,6 +331,7 @@ impl Pax {
             scan_fails: 0,
             kerb_room: None,
             aside: None,
+            fall: None,
             seat_h: 0.0,
             pax_state: 0.0,
             timer: 0.0,
@@ -366,6 +369,14 @@ impl Pax {
             access_via: Vec::new(),
             ramp_pressed: f64::NEG_INFINITY,
             access_hold: false,
+        }
+    }
+
+    /// `pax_state` as drawn: 0 stand (or lie, fallen), 1 walk, 2 sit.
+    pub(super) fn posture(&self) -> u8 {
+        match self.fall {
+            Some(_) => 0,
+            None => self.pax_state.round().clamp(0.0, 2.0) as u8,
         }
     }
 

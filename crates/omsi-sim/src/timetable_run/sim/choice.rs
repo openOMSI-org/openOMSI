@@ -2,6 +2,7 @@
 //! and the plain `[aigroup_2]` pools.
 
 use super::*;
+use rayon::prelude::*;
 
 impl ScheduleSim {
     /// The bus the player drives from now on (None: on foot, or no bus of the drive). A depot
@@ -225,32 +226,17 @@ impl ScheduleSim {
         self.pools.values().flatten().cloned().collect()
     }
 
-    /// Whether the vehicles of departure `i` are in memory. A pool that is not is read on a
-    /// thread of its own from the first time this is asked: read in the frame its first trip
-    /// came up in, six cars of an underground stood the picture still for 3.9 s (#5433).
-    pub fn vehicles_read(&mut self, i: usize, world: &dyn TimetableWorld) -> bool {
-        let group = self.departures[i].ai_group.to_ascii_lowercase();
-        if self.trains.contains_key(&group)
-            || self.depots.get(&group).is_some_and(|v| !v.is_empty())
-            || self.pools.contains_key(&group)
-        {
-            return true;
-        }
-        if let Some(read) = self.reading.get(&group) {
-            return read.is_finished();
-        }
-        let (root, files) = (world.root().to_path_buf(), pool_files(world, &group));
-        let name = group.clone();
-        match std::thread::Builder::new()
-            .name("ai-pool".into())
-            .spawn(move || read_pool(&root, &name, &files))
-        {
-            Ok(read) => {
-                self.reading.insert(group, read);
-                false
-            }
-            // (no thread to be had: read where it is needed)
-            Err(_) => true,
+    /// Load the pools of today's departures: loaded when the first trip came near, two of
+    /// them held a frame for 3.9 s (#5433).
+    pub fn load_pools(&mut self, world: &dyn TimetableWorld) {
+        let groups: HashSet<String> = (0..self.departures.len())
+            .filter(|&i| self.runs(i))
+            .map(|i| self.departures[i].ai_group.to_ascii_lowercase())
+            .filter(|g| self.trains.get(g).is_none_or(|t| t.is_empty()))
+            .filter(|g| self.depots.get(g).is_none_or(|v| v.is_empty()))
+            .collect();
+        for group in groups {
+            self.pool(world.root(), world, &group);
         }
     }
 
@@ -262,8 +248,27 @@ impl ScheduleSim {
         group: &str,
     ) -> &[Arc<VehicleType>] {
         if !self.pools.contains_key(group) {
-            let ahead = self.reading.remove(group).and_then(|read| read.join().ok());
-            let out = ahead.unwrap_or_else(|| read_pool(root, group, &pool_files(world, group)));
+            let files: Vec<&str> = world
+                .ailists()
+                .groups
+                .iter()
+                .filter(|g| !g.is_depot && g.name.to_ascii_lowercase() == group)
+                .flat_map(|g| g.vehicles.iter().map(|v| v.file.as_str()))
+                .filter(|file| !file.to_ascii_lowercase().ends_with(".zug"))
+                .collect();
+            let load = |file: &&str| {
+                VehicleType::load_ai(root, &omsi_cfg::resolve_path(root, file))
+                    .map(Arc::new)
+                    .map_err(|e| log::warn!("AI group '{group}' vehicle {file}: {e}"))
+                    .ok()
+            };
+            let out: Vec<_> = files.par_iter().filter_map(load).collect();
+            if !out.is_empty() {
+                log::info!(
+                    "AI group '{group}': {} vehicles loaded for its timetable trips",
+                    out.len()
+                );
+            }
             self.pools.insert(group.to_string(), out);
         }
         self.pools.get(group).map(|v| v.as_slice()).unwrap_or(&[])
@@ -289,34 +294,6 @@ impl ScheduleSim {
         self.pool_hofs.insert(dir.to_path_buf(), h.clone());
         h
     }
-}
-
-/// The vehicle files of the plain `[aigroup_2]` groups named `group`.
-fn pool_files(world: &dyn TimetableWorld, group: &str) -> Vec<String> {
-    let groups = world.ailists().groups.iter();
-    groups
-        .filter(|g| !g.is_depot && g.name.to_ascii_lowercase() == group)
-        .flat_map(|g| &g.vehicles)
-        .filter(|v| !v.file.to_ascii_lowercase().ends_with(".zug"))
-        .map(|v| v.file.clone())
-        .collect()
-}
-
-fn read_pool(root: &Path, group: &str, files: &[String]) -> Vec<Arc<VehicleType>> {
-    let mut out = Vec::new();
-    for file in files {
-        match VehicleType::load_ai(root, &omsi_cfg::resolve_path(root, file)) {
-            Ok(t) => out.push(Arc::new(t)),
-            Err(e) => log::warn!("AI group '{group}' vehicle {file}: {e}"),
-        }
-    }
-    if !out.is_empty() {
-        log::info!(
-            "AI group '{group}': {} vehicles loaded for its timetable trips",
-            out.len()
-        );
-    }
-    out
 }
 
 /// The depot file of a bus whose AI group names none (a plain `[aigroup_2]` pool): the one

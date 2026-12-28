@@ -91,6 +91,7 @@ impl Schedule {
         let t0 = std::time::Instant::now();
         let Some(t) = traffic else { return };
         self.fleet_near = centers.to_vec();
+        self.sim.load_pools(&*world.data());
         let sets = self.upcoming_sets(world, t, day_time, None);
         // a few sets at a time: read on the workers, uploaded, and the copies let go
         let mut most_held = 0usize;
@@ -240,10 +241,6 @@ impl Schedule {
         let mut seen: HashSet<crate::scene::VehicleKey> = HashSet::new();
         for i in self.sim.upcoming(day_time, fleet_ahead()) {
             if !self.comes_near(i, until) {
-                continue;
-            }
-            // (while driving, vehicles not in memory yet are waited for, not read here)
-            if until.is_some() && !self.sim.vehicles_read(i, &*world.data()) {
                 continue;
             }
             let Some(c) = self.sim.choose(i, &*world.data()) else {

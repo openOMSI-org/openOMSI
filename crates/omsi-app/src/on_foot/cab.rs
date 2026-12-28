@@ -10,7 +10,7 @@ const CAB_REACH: f64 = 3.8;
 const CAB_OUT_REACH: f64 = 2.5;
 
 /// The driver's place of `v` on the cab's floor (the world): where its driver stands up, on
-/// rails also the floor under the seat; without a passenger cabin to go by, behind the front.
+/// rails also the floor under the seat; without either as `Humans::driver_place` has it.
 fn cab_points(h: &mut Humans, v: &VehicleInstance) -> Vec<DVec3> {
     let mut at: Vec<glam::Vec3> = h.driver_stand(v).into_iter().collect();
     if v.ty.def.is_rail() {
@@ -22,9 +22,7 @@ fn cab_points(h: &mut Humans, v: &VehicleInstance) -> Vec<DVec3> {
     if !at.is_empty() {
         return at;
     }
-    let front = (v.ty.def.bounding_box).map_or(5.5, |b| b[1] * 0.5 + b[4]);
-    let place = glam::Vec3::new(0.0, front - 1.8, 0.0);
-    vec![v.position + v.body_rotation().transform_point3(place).as_dvec3()]
+    vec![h.driver_place(v)]
 }
 
 fn distance(h: &mut Humans, v: &VehicleInstance, pos: DVec3) -> f64 {

@@ -359,7 +359,7 @@ impl ServerCfg {
             0
         });
         crate::mods::share_maps(self.share_maps);
-        crate::mods::share_ai_cars(self.share_ai_cars);
+        crate::mods::ai_cars::share_ai_cars(self.share_ai_cars);
     }
 
     /// The ping above which a player is sent away, if any is.

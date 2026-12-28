@@ -276,7 +276,7 @@ They come from OMSI 2's `Tutorials` folder.
 
 ## Troubleshooting page
 
-**Help → Troubleshooting** (not on phones) has two tabs:
+**Help → Troubleshooting** has two tabs (phones have the Overview only):
 
 - **Overview**: problems by content (packs waiting for their bus, buses missing parts, map depot
   files, failed installs), with a fresh scan. **Disk cache and multiplayer downloads** shows
@@ -354,6 +354,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Road glare (`road_glare`) | Enhanced: highlights on roads, 0–200 % | 100 % |
 | Traffic headlight brightness (`traffic_headlights`) | other vehicles' headlamps, 0–200 % | 100 % |
 | Clouds (`clouds`) | | on |
+| Enhanced sky (`enhanced_sky`) | Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; from the next start | off |
 | Sun glow (`sun_glow`) | Vanilla and Vanilla+: the glow and star round the sun while it is in sight, as in OMSI 2 | on |
 | Driving motion blur (`driving_motion_blur`) | the view streaks away from the centre with speed; with its strength (`driving_motion_blur_intensity`), 0–100 % | off, 50 % |
 | Cloud quality (`cloud_quality`) | Enhanced: High or Low | High |
@@ -585,7 +586,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change, as in OMSI | off |
 | The change can run out (`cash_till`) | the driver has a till of 20 of each coin and 3 of each small note; payments go in, change comes out | off |
 | Passengers get up near their stop (`pax_stand_near_stop`) | on long legs they ring and get up in the last 500 m | off |
-| Passengers react to bad driving (`pax_bad_driving`) | complaints, getting off early | on |
+| Passengers react to bad driving (`pax_bad_driving`) | complaints, falling over, getting off early | on |
 | Passengers ask for their stop early (`pax_ask_early`) | on: everybody rings in the first half of the way to the stop; off: anywhere along it, the last ones 100 m before | off |
 | Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
 | Riders in the aisle make way (`pax_make_way`) | standing riders step aside for those getting off | off |

@@ -204,6 +204,7 @@ impl App {
         self.sound.ambience = None;
         self.sound.soundscape = None;
         self.sound.voices_waiting.clear();
+        self.sound.cries.clear();
         if let Some(audio) = self.sound.audio.as_ref() {
             self.sound.radio.stop(audio);
             self.sound.milezero.update(audio, false, 0.0);

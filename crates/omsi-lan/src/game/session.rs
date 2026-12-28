@@ -321,6 +321,7 @@ fn mod_source(args: &LanConfig) -> crate::mods::ModSource {
         map: args.map.clone(),
         bus: args.bus.clone(),
         weather: args.weather.clone(),
+        whole_map: args.server,
     }
 }
 
@@ -453,15 +454,27 @@ pub fn share_mods(args: &mut LanConfig, lan: &mut LanSession) -> Option<crate::m
             args.map = map;
             match result {
                 Ok(r) => {
-                    let text = if r.fetched > 0 {
+                    let mut text = if r.fetched > 0 {
                         format!(
                             "Host's mods: {} files ({:.0} MB) fetched (kept for the next join)",
                             r.fetched,
                             r.bytes as f64 / 1e6
                         )
-                    } else {
+                    } else if let Some(map) = &r.lacks_map {
+                        format!(
+                            "Host's mods: {map} is not installed here, install that map to meet the others"
+                        )
+                    } else if r.left_out.is_empty() {
                         "Host's mods: everything the host uses is installed here".to_string()
+                    } else {
+                        "Host's mods: nothing fetched".to_string()
                     };
+                    if !r.left_out.is_empty() {
+                        text.push_str(&format!(
+                            "; {} folders this map uses are missing here and too big to send: install the whole map",
+                            r.left_out.len()
+                        ));
+                    }
                     note(lan, text);
                     let mine = world_info(args);
                     lan.set_world(mine);

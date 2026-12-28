@@ -268,8 +268,6 @@ pub struct ScheduleSim {
     /// Plain `[aigroup_2]` vehicle pools, loaded the first time a trip asks for one
     /// (the Tegel approaches are flown by the group's own aircraft, not by depot buses).
     pools: HashMap<String, Vec<Arc<VehicleType>>>,
-    /// The pools a thread is reading ahead (`vehicles_read`).
-    reading: HashMap<String, std::thread::JoinHandle<Vec<Arc<VehicleType>>>>,
     /// Per vehicle folder: the depot file a plain `[aigroup_2]` vehicle or `.zug` runs with
     /// (see [`pool_depot`]), looked up the first time such a vehicle is chosen.
     pool_hofs: HashMap<PathBuf, Option<Arc<omsi_vehicle::Hof>>>,

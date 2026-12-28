@@ -497,7 +497,7 @@ impl PeopleSim {
                             .map(|d| own(Vec3::from(d.pos) + Vec3::Z * 0.65)),
                         _ => None,
                     };
-                    let kind = x.pax_state.round().clamp(0.0, 2.0) as u8;
+                    let kind = x.posture();
                     let pack = match (x.step_pack, bn) {
                         (Some(k), Some(b)) => {
                             b.cabin.step_packs.get(k).cloned().map(|pk| (b.id, pk))

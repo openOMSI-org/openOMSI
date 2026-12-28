@@ -665,3 +665,28 @@ fn a_tram_is_left_and_entered_by_its_cab() {
     // a bus goes by its doors
     assert!(super::cab::way_out(&mut h, None, &place(false), &[], 1.0, cab).is_none());
 }
+
+/// A tram without a passenger cabin (#5276): out beside its cab, and G there is back at the
+/// wheel.
+#[test]
+fn the_driver_gets_out_of_a_tram_without_a_cabin_and_in_again() {
+    use clap::Parser;
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    app.settings.get_up = true;
+    let mut tram = crate::schedule::tests::script_test_vehicle("", "", "");
+    let def = &mut Arc::make_mut(&mut tram.ty).def;
+    def.bounding_box = Some([2.4, 30.0, 3.4, 0.0, 0.0, 1.7]);
+    def.cameras_driver = vec![omsi_vehicle::Camera {
+        pos: [0.0, 9.0, 2.6],
+        ..Default::default()
+    }];
+    app.player = Some(crate::spawn::test_player(tram, vec![]));
+    app.get_up();
+    let at = app.session.on_foot.as_ref().expect("on foot").pos;
+    assert!(
+        (at.x.abs() - 1.8).abs() < 0.01 && (at.y - 9.0).abs() < 0.01,
+        "{at}"
+    );
+    assert!(app.foot_key(KeyCode::KeyG, true, false, false, false));
+    assert!(app.session.on_foot.is_none(), "{:?}", app.service_msg);
+}

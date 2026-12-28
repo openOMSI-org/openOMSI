@@ -1,7 +1,7 @@
 //! Passengers' tasks (sub_62e42c): setting one up and what each task does every frame.
 
 use super::boarding_order::Turn;
-use super::bus_comes::{ON_RAILS_SLOW, goes_to_doors};
+use super::bus_comes::ON_RAILS_SLOW;
 use super::pax_stops::{away_from_side, away_point, entry_on_platform, scan_roll};
 use super::*;
 
@@ -592,8 +592,9 @@ impl PeopleSim {
             Task::ToBus => {
                 let Some(stop) = p.stop else { return };
                 if let Some(bn) = bn {
-                    let goes = goes_to_doors(bn, p.pos, p.late.is_some());
-                    if goes && self.in_stop_box(stop, bn.id) {
+                    // (3 m/s as in Omsi.exe; a wheelchair user asks for the ramp on setting off)
+                    let slow = bn.speed.abs() < if self.wheelchair(i) { STANDS } else { 3.0 };
+                    if slow && self.in_stop_box(stop, bn.id) {
                         // A seat in a disconnected trailer needs an entry on this side
                         // too; otherwise a passenger reserves it and can never board.
                         let side = self.preferred_entry_side(stop, bn, p.pos);

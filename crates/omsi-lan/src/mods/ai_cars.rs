@@ -11,6 +11,34 @@
 
 use super::*;
 
+/// Whether the vehicles of the AI traffic go to players who do not have them (`share_ai_cars`
+/// of a server; a game that hosts a session shares them).
+static SHARE_AI_CARS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub fn share_ai_cars(on: bool) {
+    SHARE_AI_CARS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The list of one vehicle (`FLEETINFO`, `AICAR`), whose files the next `GET`s name, or why not.
+pub(super) fn list_vehicle(
+    selected: Result<server_fleet::Package, String>,
+    active: &mut server_fleet::Package,
+    out: &mut impl Write,
+) -> std::io::Result<()> {
+    let package = match selected {
+        Ok(p) => p,
+        Err(why) => return writeln!(out, "ERR {why}"),
+    };
+    let m = identity::VehicleManifest {
+        bus: package.0.bus.clone(),
+        entries: package.0.entries.clone(),
+    };
+    *active = package;
+    let body = serde_json::to_vec(&m).unwrap_or_default();
+    writeln!(out, "OK {}", body.len())?;
+    out.write_all(&body)
+}
+
 /// The vehicle files of the host's traffic, by name in lower case, and whether each is there
 /// only as the player's own bus, given to the AI.
 static OFFERED: Mutex<Option<HashMap<String, (PathBuf, bool)>>> = Mutex::new(None);

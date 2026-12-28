@@ -11,7 +11,10 @@ mod key_actions;
 mod pads;
 mod service;
 pub(crate) mod showroom;
-#[cfg_attr(not(target_os = "android"), allow(unused_imports))]
+#[cfg_attr(
+    not(any(target_os = "android", target_os = "macos", target_os = "ios")),
+    allow(unused_imports)
+)]
 pub(crate) use service::InProcess;
 pub(crate) use service::run as run_service;
 

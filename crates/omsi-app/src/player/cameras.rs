@@ -221,7 +221,7 @@ impl Player {
         if back.length_squared() < 0.5 {
             return cam;
         }
-        let raised = camera_arm::over_ground(world, centre, back, want as f64);
+        let raised = camera_arm::over_ground(world, centre, back, want as f64, objects);
         cam.pitch -= (raised.z.asin() - back.z.asin()).to_degrees() as f32;
         let back = raised;
         let right = cam.right().as_dvec3().normalize_or_zero();

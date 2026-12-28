@@ -1,5 +1,6 @@
 use super::*;
 use crate::ai_traffic::lateral_tests::{Fixture, street, traffic};
+use crate::ai_traffic::service_tests;
 use crate::traffic::{LaneKind, Network};
 
 /// A timetable's bus is put on the road a picture or two before its renders are made. Its
@@ -55,4 +56,31 @@ fn a_bus_not_shown_yet_keeps_its_sign() {
     assert_eq!(picture(false), None, "made, but not shown yet");
     assert_eq!(picture(true), Some((true, 1, 1)), "the sign goes up");
     assert_eq!(picture(true), Some((false, 0, 0)), "once");
+}
+
+/// A bus whose renders are not made yet keeps what its sign shows: taken then, it was
+/// lost, and the bus drove with a blank sign until its text changed (#5465).
+#[test]
+fn a_car_keeps_its_looks_until_it_can_be_drawn() {
+    let f = service_tests::Fixture::new();
+    let mut t = service_tests::road(&f);
+    service_tests::add_car(&mut t, &f, 1, 100.0, 5.0);
+    t.cars[0].vehicle.state.str_vars = vec!["Hauptbahnhof".into()];
+    let limits = LookLimits {
+        displays_far: 100.0,
+        skin_distance: 100.0,
+        upload_budget: 1 << 20,
+    };
+    let (mut out, mut tracker) = (FrameSnapshot::default(), LookTracker::default());
+    let mut sent = |shown: bool, waits: bool| {
+        t.snapshot_into(&mut out);
+        (out.cars[0].shown, out.cars[0].waits) = (shown, waits);
+        t.snapshot_looks(&mut out, &mut tracker, &limits);
+        let looks = out.looks(&out.cars[0]);
+        looks.map(|l| l.str_changes.clone())
+    };
+    assert_eq!(sent(true, true), None);
+    assert_eq!(sent(false, false), None);
+    assert_eq!(sent(true, false), Some(vec![(0, "Hauptbahnhof".into())]));
+    assert_eq!(sent(true, false), Some(Vec::new()));
 }

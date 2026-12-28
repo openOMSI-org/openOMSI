@@ -855,8 +855,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// The cars of a coming trip are read beside the frames, and are there when it is due
-    /// (#5433).
+    /// The cars of the day's trips are read with the map, and are there when one is due (#5433).
     #[test]
     fn a_pool_is_read_ahead_of_its_trip() {
         let dir = std::env::temp_dir().join(format!("omsi_pool_ahead_{}", std::process::id()));
@@ -890,11 +889,11 @@ mod tests {
             one_off: false,
             yesterday: false,
         });
-        assert!(!s.vehicles_read(0, &w) && s.reading.len() == 1);
-        // (due before it is read: waited for, and read once)
-        assert!(s.choose(0, &w).is_some());
-        assert!(s.vehicles_read(0, &w) && s.reading.is_empty());
+        s.load_pools(&w);
+        assert_eq!(s.pools["u-bahn"].len(), 1);
+        // (nothing is read from the disk any more when the trip is due)
         std::fs::remove_dir_all(&dir).unwrap();
+        assert!(s.choose(0, &w).is_some());
     }
 
     #[test]

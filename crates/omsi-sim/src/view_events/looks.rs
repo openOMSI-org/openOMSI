@@ -153,7 +153,7 @@ impl crate::ai_traffic::TrafficSim {
         for (c, frame) in self.cars.iter_mut().zip(out.cars.iter_mut()) {
             debug_assert_eq!(c.id, frame.id);
             frame.looks = None;
-            if !frame.shown {
+            if !frame.shown || frame.waits {
                 continue;
             }
             let t = tracker.cars.entry(c.id).or_default();
