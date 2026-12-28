@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dictionaryLibrary, dictionaryLanguage, checkPack } from '../ui/js/dictionary-library.js';
-import { describe } from '../ui/js/setvar-pins.js';
+import { describe, readDictionary } from '../ui/js/setvar-pins.js';
 
 const sample = JSON.stringify({ global: { vis_x: { label: 'Custom' } } });
 const pack = JSON.stringify({ vehicles: { Test: { vis_x: { label: 'Pack', description: 'shared' } } } });
@@ -48,9 +48,28 @@ test('the single legacy import stays assigned to its original language', () => {
 
 test('checking a pack ignores formatting, rejects bad data and never installs it', () => {
   for (const lang of ['en','de','zh']) {
-    const raw = readFileSync(new URL('../setvar-dictionaries/setvar-dictionary.' + lang + '.json', import.meta.url),'utf8');
+    const dir = new URL('../setvar-dictionaries/' + lang + '/', import.meta.url);
+    const raw = readFileSync(new URL('global.json', dir),'utf8');
+    const { vehicleFolders } = JSON.parse(raw);
+    for (const folder of vehicleFolders) {
+      const file = readFileSync(new URL('vehicles/' + folder + '.json', dir),'utf8');
+      assert.equal(checkPack(file, sample), file);
+      assert.ok(Object.keys(JSON.parse(file).vehicles).every(scope =>
+        scope === folder || scope.startsWith('Vehicles/' + folder + '/')));
+    }
     assert.equal(checkPack(raw, sample), raw);
     assert.equal(checkPack(raw, JSON.stringify(JSON.parse(raw))), null);
   }
   for (const bad of ['<html>', '{}', '{"global":{}}']) assert.throws(() => checkPack(bad, sample));
+});
+
+test('SWB6128V8 sticker labels are scoped to the verified bus, not the whole pack', () => {
+  const file = new URL('../setvar-dictionaries/zh/vehicles/[Public]SWB6128V8.json', import.meta.url);
+  const dictionary = readDictionary(readFileSync(file, 'utf8'));
+  const variable = { name:'stickers_shjtk' };
+  const family = 'Vehicles/[Public]SWB6128V8/';
+  const active = describe(dictionary, family + 'SWB6128V8_SC9DF260Q5_QJ6MT_2018.bus', variable);
+  assert.equal(active.options['0'], '隐藏');
+  assert.equal(active.options['1'], '显示');
+  assert.equal(describe(dictionary, family + 'other.bus', variable).label, variable.name);
 });

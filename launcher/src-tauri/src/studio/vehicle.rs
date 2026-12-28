@@ -518,9 +518,6 @@ fn classify(c: &mut Catalog, parts: &[Part], meshes: &[Mesh]) {
     for (k, v) in &mut c.vars {
         v.category = cti::category(v);
         v.options.entry("0".into()).or_default();
-        if v.options.len() == 1 {
-            v.options.insert("1".into(), String::new());
-        }
         if !v.from_paint && cti::onboard(k) && !k.starts_with("vis_") && !k.starts_with("setvar_") {
             continue;
         }

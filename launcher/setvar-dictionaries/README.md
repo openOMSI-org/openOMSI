@@ -1,19 +1,35 @@
 # Setvar dictionaries
 
-These UTF-8 JSON files contain labels for vehicle variables and their options. They contain no bus models or game textures.
+Use **Drive → Setvars → Dictionaries → Use bundled dictionary** to install the selected language offline. **Check now** compares the installed copy with the files on openOMSI's main branch. **Install** accepts the update. **Download** installs directly. All files for that language must load before the installed copy changes.
 
-| Language | JSON |
-| --- | --- |
-| English | [setvar-dictionary.en.json](setvar-dictionary.en.json) |
-| Simplified Chinese | [setvar-dictionary.zh.json](setvar-dictionary.zh.json) |
-| German | [setvar-dictionary.de.json](setvar-dictionary.de.json) |
-
-In the desktop launcher open **Drive → Setvars → Dictionaries**. Choose a language and select **Use bundled dictionary** to work offline. **Check now** compares the selected file on openOMSI’s main branch with the installed community copy. It downloads the JSON for comparison and waits for **Install** to apply it. **Download** installs directly. No update runs in the background.
-
-To save a standalone copy, select a file above and use GitHub's **Download raw file** button. You can import it as a personal dictionary. Personal entries override community entries, so use the community section for labels you want to update regularly.
+**Export JSON** saves a complete, portable dictionary. The personal import also accepts a single vehicle file. Importing replaces the previous personal dictionary for that language. Personal entries override community entries.
 
 ## Contribute
 
-Edit only the language you know. Match the folder under `Vehicles` or use a full relative bus path. Preserve variable names and values. Test on the bus, mention the model and repaint in the pull request and omit game files. See the [format and precedence](../../docs/LAUNCHER.md#part-names-and-setvars).
+Pick one language and edit the smallest applicable file.
 
-Submit changes to this directory in the openOMSI repository. The dictionaries are distributed under the [MIT license](LICENSE).
+| Language | Shared labels and folder index | Vehicle files |
+|---|---|---|
+| English | [global.json](en/global.json) | [vehicles](en/vehicles/) |
+| Simplified Chinese | [global.json](zh/global.json) | [vehicles](zh/vehicles/) |
+| German | [global.json](de/global.json) | [vehicles](de/vehicles/) |
+
+1. Find the folder containing the bus under OMSI's `Vehicles` directory. The folder name determines the vehicle family, irrespective of the displayed manufacturer, model or repaint.
+2. Edit `<language>/vehicles/<folder>.json`. For a **new** folder, also add its exact name to `vehicleFolders` in that language's `global.json`. The filename must match the index, including case. Do not add a generated combined file.
+3. Use a folder key for shared entries and a relative `.bus` path for exceptions. Each scope overrides only the fields it supplies. The example below illustrates both scopes with sample names.
+4. Test on the actual vehicle. Submit a pull request to openOMSI naming the bus and repaint you used. Keep original variable names and numeric values. Do not include game assets.
+
+```json
+{
+  "vehicles": {
+    "ExamplePack": {
+      "vis_ac": { "label": "Air conditioning", "category": "accessories" }
+    },
+    "Vehicles/ExamplePack/City.bus": {
+      "vis_ac": { "label": "Roof air conditioner" }
+    }
+  }
+}
+```
+
+The launcher build and the updater assemble these sources into the same [import format](../../docs/LAUNCHER.md#part-names-and-setvars). Only use `global` for entries that apply across packs. The dictionaries are distributed under the [MIT license](LICENSE).

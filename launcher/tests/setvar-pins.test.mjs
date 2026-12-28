@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { thumbnailContext, frameSize, displayedPins, inCategory, dictionaryStore, describe, pinGroups, readDictionary } from '../ui/js/setvar-pins.js';
+import { optionValues, thumbnailContext, frameSize, displayedPins, inCategory, dictionaryStore, describe, pinGroups, readDictionary } from '../ui/js/setvar-pins.js';
 
 const bus = 'Vehicles/Test/Example.bus';
 const variable = { name:'vis_wheels' };
@@ -139,4 +139,12 @@ test('switching the active option keeps its thumbnails across overrides and auto
   assert.notEqual(key({ wheel: '0' }), initial);
   assert.notEqual(key({ wheel: '1' }, 'Blue'), initial);
   assert.notEqual(key({ wheel: '1' }, 'Red', true), initial);
+});
+
+test('a CTI with only zero retains the model visibility option and its thumbnail', () => {
+  const paint = { value:'0', paints:['S2R-0067'] };
+  const values = optionValues([paint], ['1','0','1.0','invalid']);
+  assert.deepEqual(values, [paint, { value:'1', paints:[] }]);
+  assert.deepEqual(optionValues([paint]), [paint]);
+  assert.deepEqual(optionValues([], ['10','2']).map(x => x.value), ['0','2','10']);
 });

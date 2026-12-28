@@ -213,6 +213,36 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires a local installation with SWB6128V8"]
+    fn sticker_value_from_mesh() {
+        let meta = run(
+            "load",
+            &json!({"bus":"Vehicles/[Public]SWB6128V8/SWB6128V8_SC9DF260Q5_QJ6MT_2018.bus"}),
+        )
+        .unwrap();
+        let var = meta["vars"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["name"] == "stickers_shjtk")
+            .unwrap();
+        assert!(var["options"]["0"].is_string() && var["options"]["1"].is_string());
+        let mut args = json!({"id":meta["id"], "paint":"S2R-0067", "setvars":{}});
+        let original = run("sample", &args).unwrap();
+        args["setvars"]["stickers_shjtk"] = json!("1");
+        assert_ne!(
+            run("sample", &args).unwrap()["visible"],
+            original["visible"]
+        );
+        args["setvars"]["stickers_shjtk"] = json!("0");
+        assert_eq!(
+            run("sample", &args).unwrap()["visible"],
+            original["visible"]
+        );
+        run("release", &args).unwrap();
+    }
+
+    #[test]
     #[ignore = "requires a local installation with MAN A20"]
     fn a20_change_and_restore() {
         let meta = run(

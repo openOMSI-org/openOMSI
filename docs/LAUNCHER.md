@@ -124,8 +124,10 @@ Under **Personal dictionary**, **Import JSON** reads a local UTF-8 file up to
 Optional `category` values are `engine`, `transmission`, `fuel` and `accessories`.
 Optional `side` values are `exterior` and `interior`. Studio aliases such as
 `gearbox`, `parts` and the Chinese category names are also accepted.
-Supply at least one of the objects `global` and `vehicles`. The vehicle folder
-overrides global fields, then a full relative path such as `Vehicles/Test/Example.bus`
+Supply at least one of the objects `global` and `vehicles`. The folder containing the .bus file determines the family, regardless of the
+manufacturer or repaint shown in Drive. Community sources use one file per
+family in each language. The launcher combines them for installation and export.
+The vehicle folder overrides global fields, then a full relative path such as `Vehicles/Test/Example.bus`
 overrides the folder. Keys ignore case and accept either path separator. Labels and
 option names are limited to 80 characters, descriptions to 240. The dictionary only
 names existing variables and values.

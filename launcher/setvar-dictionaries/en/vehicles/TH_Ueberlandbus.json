@@ -1,0 +1,13 @@
+{
+  "vehicles": {
+    "TH_Ueberlandbus": {
+      "vis_klimaanlage": {
+        "options": {
+          "0": "Bare roof",
+          "1": "Roof heater",
+          "2": "Roof air conditioner"
+        }
+      }
+    }
+  }
+}

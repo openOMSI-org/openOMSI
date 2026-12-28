@@ -1,0 +1,249 @@
+{
+  "vehicles": {
+    "CW_IVECOBUS_LOWENTRY_FAMILY": {
+      "engine_sv_req": {
+        "label": "Motorvariante",
+        "description": "Motor für dieses Fahrzeug auswählen.",
+        "category": "engine"
+      },
+      "gearbox_achse_req": {
+        "label": "Achsübersetzung",
+        "description": "Übersetzung der Hinterachse auswählen.",
+        "category": "gearbox"
+      },
+      "gearbox_sv_req": {
+        "label": "Getriebevariante",
+        "description": "Getriebe für dieses Fahrzeug auswählen.",
+        "category": "gearbox"
+      },
+      "sv_ac_service": {
+        "label": "Dachklimaanlage",
+        "description": "Klimagerät auf dem Dach auswählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_ads_driver_req": {
+        "label": "Werberahmen hinter dem Fahrer",
+        "description": "Werberahmen an der Trennwand hinter dem Fahrer anbringen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_ads_frontDoor_req": {
+        "label": "Werberahmen am Einstieg",
+        "description": "Werberahmen an der Trennwand der Vordertür anbringen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_bus_phase": {
+        "label": "Innenraumgeneration",
+        "description": "Luftkanäle und Dachverkleidung passend zur Bauserie wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_carpets": {
+        "label": "Teppich am Fahrerplatz",
+        "description": "Teppich am Fahrerplatz und am vorderen Einstieg verlegen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_curtains_req": {
+        "label": "Fahrgastraumgardinen",
+        "description": "Gardinen an den Seitenfenstern ein- oder ausblenden.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_additional_rollo": {
+        "label": "Seitenrollo",
+        "description": "Sonnenrollo am linken Fahrerfenster anbringen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_alarm": {
+        "label": "Alarmtaster",
+        "description": "Ausführung des Alarmtasters am Armaturenbrett wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_brakevalve_sw": {
+        "label": "Bremsschalter",
+        "description": "Schalter für die Feststell- oder Haltestellenbremse wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_contact_type": {
+        "label": "Zündschloss",
+        "description": "Bauart des Zündschlosses wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_doors_sw_pos": {
+        "label": "Türtaster",
+        "description": "Anordnung der Türtaster auf dem Armaturenbrett auswählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_display_back": {
+        "label": "Heckanzeige",
+        "description": "Linienanzeige am Heck wählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_color": {
+        "label": "Anzeigefarbe",
+        "description": "Leuchtfarbe der Zielanzeige wählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_front": {
+        "label": "Frontanzeige",
+        "description": "Größe der vorderen Zielanzeige wählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_front_extCover": {
+        "label": "Außenblende der Frontanzeige",
+        "description": "Äußere Verkleidung der Frontanzeige wählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_front_intCover": {
+        "label": "Innenblende der Frontanzeige",
+        "description": "Innenverkleidung hinter der Frontanzeige auswählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_display_i_front_req": {
+        "label": "Fahrgastanzeige vorn",
+        "description": "Bildschirm für Fahrgastinformationen im vorderen Bereich wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_display_i_middle_req": {
+        "label": "Fahrgastanzeige in der Mitte",
+        "description": "Bildschirm in der Wagenmitte auswählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_display_side_L": {
+        "label": "Linke Seitenanzeige",
+        "description": "Zielanzeige auf der linken Fahrzeugseite einstellen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_side_R": {
+        "label": "Rechte Seitenanzeige",
+        "description": "Zielanzeige auf der rechten Fahrzeugseite einstellen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_door_lights_exterior": {
+        "label": "Türaußenbeleuchtung",
+        "description": "Außenbeleuchtung der Einstiege auswählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_door_plastic_req": {
+        "label": "Türinnenverkleidung",
+        "description": "Kunststoffabdeckungen innen an den Türen anbringen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_doors_cover": {
+        "label": "Türverkleidung unten",
+        "description": "Untere Außenverkleidung der Türen auswählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_doors_toplights_c": {
+        "label": "Einstiegsbeleuchtung",
+        "description": "Leuchten über den Einstiegen im Innenraum wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_front_lights_req": {
+        "label": "Frontbeleuchtung",
+        "description": "Haupt- und Nebelscheinwerfer auswählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_heater_callback": {
+        "label": "Heizkörper",
+        "description": "Heizungsverkleidung im Fußbereich wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_kamera": {
+        "label": "Rückfahrkamera",
+        "description": "Kamera über der Heckscheibe anbringen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_logos_cway_req": {
+        "label": "Crossway-Schriftzug",
+        "description": "Schriftzug an den Fahrzeugseiten und auf dem Dach anzeigen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_logos_ivecorear_req": {
+        "label": "IVECO-Hecklogo",
+        "description": "IVECO-Emblem am Heck anzeigen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_mirrors_cover": {
+        "label": "Spiegelgehäuse",
+        "description": "Abdeckungen der Außenspiegel auswählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_phasesys_dashassets": {
+        "label": "Kontrollleuchten",
+        "description": "Schalter und Leuchten passend zur Bauserie wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_radio": {
+        "label": "Radioeinbauort",
+        "description": "Einbauposition des Radios am Fahrerplatz wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_school_sign": {
+        "label": "Schulbusschilder",
+        "description": "Klappschilder an Front- und Heckscheibe anbringen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_side_lights_req": {
+        "label": "Seitenmarkierungsleuchten",
+        "description": "Markierungsleuchten an den Seiten und am Heck wählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_side_speaker": {
+        "label": "Außenlautsprecher",
+        "description": "Lautsprecher für Ansagen auf der rechten Fahrzeugseite montieren.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_usb_req": {
+        "label": "USB-Ladebuchsen",
+        "description": "Ladebuchsen an den Seitenwänden im Fahrgastraum anbringen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_wheels": {
+        "label": "Radausführung",
+        "description": "Felgen und Radkappen auswählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_windows": {
+        "label": "Seitenfenster",
+        "description": "Öffnungsart der Seitenfenster wählen.",
+        "category": "parts",
+        "side": "exterior"
+      }
+    }
+  }
+}

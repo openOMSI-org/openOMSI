@@ -132,3 +132,14 @@ export function thumbnailContext({ paint, values, lights }, name) {
   const others = Object.entries(values).filter(([key]) => key !== name);
   return JSON.stringify([paint, lights, others]);
 }
+
+// Paints may all use the same value even though [visible] supports another.
+// Preserve the launcher's paint names and numeric spelling for existing options.
+export function optionValues(paints, model = []) {
+  const options = new Map(paints.map(option => [Number(option.value), option]));
+  for (const value of ['0', ...model]) {
+    const n = Number(value);
+    if (Number.isFinite(n) && !options.has(n)) options.set(n, {value, paints:[]});
+  }
+  return [...options.values()].sort((a,b) => Number(a.value) - Number(b.value));
+}

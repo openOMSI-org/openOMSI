@@ -29,6 +29,7 @@ export async function load(host, pins, bus, stop, signal) {
   const resolve = name => vars.get(lower(name)) || {name};
 
   return {
+    options: name => Object.keys(resolve(name).options || {}),
     async update(paintName, setvars, lights) {
       const rev = ++revision;
       const valid = () => rev === revision;

@@ -6,7 +6,7 @@ import { library } from './dictionary-library.js';
 import { DictionaryPanel } from './dictionary-panel.js';
 import { t, language } from './i18n.js';
 import { choose, selectableVehicles, canPreviewBus } from './data.js';
-import { describe, inCategory, thumbnailContext } from './setvar-pins.js';
+import { describe, inCategory, thumbnailContext, optionValues } from './setvar-pins.js';
 import { icon } from './studio-icons.js';
 
 const categories = [['engine','Engine','engine'],['transmission','Transmission','gear'],
@@ -57,6 +57,7 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
   const entries = useMemo(() => new Map(variables.map(v => [v.name, describe(dictionary, bus.file, v)])), [dictionary, variables]);
   const current = entries.get(name);
   const variable = variables.find(v => v.name === name);
+  const options = variable && optionValues(variable.values, preview?.options(name));
   const edited = n => Object.hasOwn(values,n);
   const label = n => edited(n) ? entries.get(n).options[values[n]] || values[n] : t('Automatic');
   const rows = variables.filter(v => {
@@ -158,7 +159,7 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
     if (!preview || !revision || fallback || !allowed) return;
     if (!variable) return preview.cancelPictures();
     let valid = true;
-    preview.thumbnails(name, optionsFor(variable).map(x => x.value), (value, src) => {
+    preview.thumbnails(name, options.map(x => x.value), (value, src) => {
       if (valid) thumbnails(prev => ({...prev, [value]:src}));
     }).catch(error => console.warn('Option preview unavailable', error));
     return () => { valid = false; };
@@ -219,7 +220,7 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
         <span>${current ? t('Options') : rows.length}</span>
         <button class="ss-info" title=${bus.file} onClick=${() => setMenu(!menu)}>${icon('info')}</button>
       </div>
-      ${current ? html`<${Details} key=${name} images=${images} entry=${current} variable=${variable} value=${values[name] ?? ''}
+      ${current ? html`<${Details} key=${name} images=${images} entry=${current} variable=${variable} options=${options} value=${values[name] ?? ''}
         setPart=${setPart} related=${nearby.length > 1 && select(t('Options'),name,nearby.map(n => [n,entries.get(n)?.label || n]),selectPart)} />`
       : html`<div class="ss-filters">
         ${category === 'accessories' && html`<nav>${[['exterior','Exterior'],['interior','Interior']].map(([id,text]) =>
@@ -261,15 +262,8 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
   </div>`;
 }
 
-function optionsFor(variable) {
-  const list = [...variable.values];
-  if (!list.some(x => x.value === '0')) list.unshift({value:'0', paints:[]});
-  return list;
-}
-
-function Details({entry,variable,value,setPart,related,images}) {
+function Details({entry,variable,value,setPart,related,images,options:list}) {
   const [custom, edit] = useState('');
-  const list = optionsFor(variable);
   const number = custom.trim().replace(',', '.');
   return html`<div class="ss-detail">
     ${related}

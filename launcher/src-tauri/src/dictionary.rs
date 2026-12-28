@@ -2,54 +2,62 @@
 use std::io::Read;
 use std::time::Duration;
 
-const LIMIT: usize = 2 * 1024 * 1024;
+#[path = "dictionary_pack.rs"]
+mod pack;
+use pack::LIMIT;
 
 fn bundled(lang: &str) -> Result<&'static str, String> {
     match lang {
-        "en" => Ok(include_str!(
-            "../../setvar-dictionaries/setvar-dictionary.en.json"
-        )),
-        "zh" => Ok(include_str!(
-            "../../setvar-dictionaries/setvar-dictionary.zh.json"
-        )),
-        "de" => Ok(include_str!(
-            "../../setvar-dictionaries/setvar-dictionary.de.json"
-        )),
+        "en" => Ok(include_str!(concat!(
+            env!("OUT_DIR"),
+            "/setvar-dictionary.en.json"
+        ))),
+        "zh" => Ok(include_str!(concat!(
+            env!("OUT_DIR"),
+            "/setvar-dictionary.zh.json"
+        ))),
+        "de" => Ok(include_str!(concat!(
+            env!("OUT_DIR"),
+            "/setvar-dictionary.de.json"
+        ))),
         _ => Err("language".into()),
     }
 }
 
 fn download(source: &str, lang: &str) -> Result<String, String> {
     let built_in = bundled(lang)?;
-    let path = match source {
+    match source {
         "bundled" => return Ok(built_in.to_owned()),
-        "openOMSI" => "openOMSI-org/openOMSI/main/launcher/setvar-dictionaries",
+        "openOMSI" => {}
         _ => return Err("source".into()),
-    };
-    let url = format!("https://raw.githubusercontent.com/{path}/setvar-dictionary.{lang}.json");
-    let response = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(18))
-        .redirects(0)
-        .build()
-        .get(&url)
-        .call()
-        .map_err(|e| match e {
-            ureq::Error::Status(404, _) => "missing",
-            _ => "network",
-        })?;
-    if response.status() != 200 {
-        return Err("network".into());
     }
-    let mut text = String::new();
-    response
-        .into_reader()
-        .take(LIMIT as u64 + 1)
-        .read_to_string(&mut text)
-        .map_err(|_| "read")?;
-    if text.len() > LIMIT {
-        return Err("size".into());
-    }
-    Ok(text)
+    let agent = ureq::AgentBuilder::new().redirects(0).build();
+    let base =
+        "https://raw.githubusercontent.com/openOMSI-org/openOMSI/main/launcher/setvar-dictionaries";
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    pack::assemble(|file| {
+        let timeout = deadline
+            .checked_duration_since(std::time::Instant::now())
+            .ok_or("network")?;
+        let response = agent
+            .get(&format!("{base}/{lang}/{file}"))
+            .timeout(timeout)
+            .call()
+            .map_err(|e| match e {
+                ureq::Error::Status(404, _) => "missing",
+                _ => "network",
+            })?;
+        if response.status() != 200 {
+            return Err("network".into());
+        }
+        let mut text = String::new();
+        response
+            .into_reader()
+            .take(LIMIT as u64 + 1)
+            .read_to_string(&mut text)
+            .map_err(|_| "read")?;
+        Ok(text)
+    })
 }
 
 #[tauri::command]

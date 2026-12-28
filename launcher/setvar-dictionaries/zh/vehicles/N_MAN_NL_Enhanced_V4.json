@@ -1,0 +1,72 @@
+{
+  "vehicles": {
+    "N_MAN_NL_Enhanced_V4": {
+      "vis_doortype_1": {
+        "options": {
+          "0": "Bode 旧款",
+          "1": "Bode 旧款（后期机构）",
+          "2": "Webasto-Kiekert 电动门",
+          "3": "Webasto-Kiekert",
+          "4": "Bode",
+          "5": "Bode AST Euro 2",
+          "6": "Bode AST Euro 3",
+          "7": "SST 电动门（高版）",
+          "8": "SST Ventura"
+        }
+      },
+      "vis_doortype_2": {
+        "options": {
+          "0": "Bode 旧款",
+          "1": "Bode 旧款（后期机构）",
+          "2": "Webasto-Kiekert 电动门",
+          "3": "Webasto-Kiekert",
+          "4": "Bode",
+          "5": "Bode AST Euro 2",
+          "6": "Bode AST Euro 3",
+          "7": "SST 电动门（高版）",
+          "8": "SST Ventura"
+        }
+      },
+      "vis_doortype_3": {
+        "options": {
+          "0": "Bode 旧款",
+          "1": "Bode 旧款（后期机构）",
+          "2": "Webasto-Kiekert 电动门",
+          "3": "Webasto-Kiekert",
+          "4": "Bode",
+          "5": "Bode AST Euro 2",
+          "6": "Bode AST Euro 3",
+          "7": "SST 电动门（高版）",
+          "8": "SST Ventura"
+        }
+      },
+      "vis_doortype_4": {
+        "options": {
+          "0": "Bode 旧款",
+          "1": "Bode 旧款（后期机构）",
+          "2": "Webasto-Kiekert 电动门",
+          "3": "Webasto-Kiekert",
+          "4": "Bode",
+          "5": "Bode AST Euro 2",
+          "6": "Bode AST Euro 3",
+          "7": "SST 电动门（高版）",
+          "8": "SST Ventura"
+        }
+      },
+      "vis_mirror_type": {
+        "options": {
+          "0": "长款",
+          "1": "短款"
+        }
+      },
+      "vis_reg_plate_size": {
+        "options": {
+          "0": "标准",
+          "1": "意大利",
+          "2": "瑞士",
+          "3": "芬兰"
+        }
+      }
+    }
+  }
+}
