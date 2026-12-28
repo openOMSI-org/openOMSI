@@ -1,0 +1,22 @@
+The horns of the AI vehicles, the knocking on the bus door, the gear of the trolleybuses and the bodywork scraping along
+something. Recordings published under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/), checked 2026-12-28; cut, brought to the
+same loudness and re-encoded for openOMSI.
+
+horn-1.mp3: Joseph Sardin, https://bigsoundbank.com/recent-car-horn-2-s0258.html
+horn-2.mp3: Joseph Sardin, https://bigsoundbank.com/recent-car-horn-5-s0850.html
+horn-3.mp3: Joseph Sardin, https://bigsoundbank.com/recent-car-horn-6-s0968.html
+horn-4.mp3: Joseph Sardin, https://bigsoundbank.com/horn-3-s3506.html
+heavy-1.mp3: Joseph Sardin, https://bigsoundbank.com/bus-horn-s3594.html
+heavy-2.mp3: Joseph Sardin, https://bigsoundbank.com/bus-horns-s3593.html
+knock-1.mp3: Joseph Sardin, https://bigsoundbank.com/knock-on-a-glass-door-1-s0319.html
+knock-2.mp3: Joseph Sardin, https://bigsoundbank.com/knock-on-the-glass-door-2-s0320.html
+knock-3.mp3, knock-4.mp3, knock-5.mp3: Joseph Sardin, https://bigsoundbank.com/striking-at-a-glass-door-s0198.html
+scrape.flac: USC Red Library, "R16-43-Metal Rattling and Dragging", https://archive.org/details/Red_Library_Metal
+trolley-hiss.flac: Joseph Sardin, https://bigsoundbank.com/long-welding-1-s0950.html
+trolley-arc.mp3: Joseph Sardin, https://bigsoundbank.com/electric-shock-s0134.html
+trolley-thud.mp3, trolley-frog-1.mp3, trolley-frog-2.mp3: USC Red Library, "R08-55-Metal Clanks", https://archive.org/details/Red_Library_Metal
+trolley-contactor-1.mp3: Joseph Sardin, https://bigsoundbank.com/industrial-switch-1-s3061.html
+trolley-contactor-2.mp3: Joseph Sardin, https://bigsoundbank.com/industrial-switch-3-s3063.html
+trolley-hook-1.mp3: Joseph Sardin, https://bigsoundbank.com/barn-lock-locking-s1540.html
+trolley-hook-2.mp3: Joseph Sardin, https://bigsoundbank.com/barn-lock-unlocking-s1539.html

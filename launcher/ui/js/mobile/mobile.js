@@ -30,6 +30,8 @@ import { SetupPage } from '../pages/setup.js';
 import { AutoSetupOffer } from '../pages/auto-setup.js';
 import { AddonsPage } from '../pages/addons.js';
 import { PluginsPage } from '../pages/plugins.js';
+import { DepotPage } from '../pages/depot.js';
+import { TimetablePage } from '../pages/timetable.js';
 
 const TABS = [
   ['drive', 'Drive', 'bus'],
@@ -40,19 +42,23 @@ const TABS = [
   ['more', 'More', 'help'],
 ];
 
+const MORE = ['games', 'tutorials', 'setup', 'addons', 'plugins', 'troubleshoot', 'depot', 'timetable'];
+// the timetable editor's three columns fit a tablet, not a phone
+const wide = () => innerWidth >= 1000;
+
 export function MobileApp() {
   const s = useStore();
   // (the keys and the game controllers open from Settings, #2308: they fell back to Drive)
-  const page = TABS.some((x) => x[0] === s.page) || ['games', 'tutorials', 'setup', 'controls', 'addons', 'plugins', 'troubleshoot'].includes(s.page) ? s.page : 'drive';
-  const Body = { drive: MobileDrive, multiplayer: MultiplayerPage, profile: ProfilePage, mods: ModsPage, troubleshoot: TroubleshootPage, settings: SettingsPage, more: More, games: GamesPage, tutorials: TutorialsPage, setup: SetupPage, controls: ControlsPage, addons: AddonsPage, plugins: PluginsPage }[page];
+  const page = TABS.some((x) => x[0] === s.page) || s.page === 'controls' || MORE.includes(s.page) ? s.page : 'drive';
+  const Body = { drive: MobileDrive, multiplayer: MultiplayerPage, profile: ProfilePage, mods: ModsPage, troubleshoot: TroubleshootPage, settings: SettingsPage, more: More, games: GamesPage, tutorials: TutorialsPage, setup: SetupPage, controls: ControlsPage, addons: AddonsPage, plugins: PluginsPage, depot: DepotPage, timetable: TimetablePage }[page];
   const running = s.poll.instances?.length || 0;
   return html`<div class="m-shell">
     <nav class="m-rail">
-      ${TABS.map(([id, label, icon]) => html`<button class=${'m-tab' + (page === id || (id === 'more' && ['games', 'tutorials', 'setup', 'addons', 'plugins', 'troubleshoot'].includes(page)) || (id === 'settings' && page === 'controls') ? ' on' : '')} onClick=${() => set({ page: id })}>
+      ${TABS.map(([id, label, icon]) => html`<button class=${'m-tab' + (page === id || (id === 'more' && MORE.includes(page)) || (id === 'settings' && page === 'controls') ? ' on' : '')} onClick=${() => set({ page: id })}>
         <${Icon} name=${icon} size=${22} /><span>${t(label)}</span>${id === 'more' && running > 0 && html`<i class="m-dot"></i>`}
       </button>`)}
     </nav>
-    <main class=${'m-main' + (page === 'drive' ? ' m-flush' : '')}>${html`<${Body} />`}</main>
+    <main class=${'m-main' + (page === 'drive' || page === 'timetable' ? ' m-flush' : '')}>${html`<${Body} />`}</main>
   </div>`;
 }
 
@@ -65,11 +71,13 @@ function More() {
   return html`<div class="m-page">
     <h1 class="m-title">${t('More')}</h1>
     <div class="m-group">
+      ${item('depot', 'Depot', 'garage')}
       ${item('games', 'Running games', 'gamepad', running ? String(running) : null)}
       ${item('troubleshoot', 'Troubleshooting', 'alert', problems(s).length ? String(problems(s).length) : null)}
       ${item('tutorials', 'Tutorials', 'book')}
       ${item('setup', 'Setup', 'folder')}
       ${item('addons', 'Add-ons', 'globe')}
+      ${wide() && item('timetable', 'Timetable', 'clock')}
       ${item('plugins', 'Plugins', 'power')}
     </div>
     <p class="m-foot">openOMSI ${s.boot?.version || ''}</p>

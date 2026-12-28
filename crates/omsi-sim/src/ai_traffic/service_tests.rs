@@ -146,7 +146,7 @@ fn add_bus(t: &mut TrafficSim, f: &Fixture, id: u64, s: f32, speed: f32, depart:
     )
 }
 
-pub(super) fn add_car(t: &mut TrafficSim, f: &Fixture, id: u64, s: f32, speed: f32) -> u64 {
+pub(crate) fn add_car(t: &mut TrafficSim, f: &Fixture, id: u64, s: f32, speed: f32) -> u64 {
     let vehicle = VehicleInstance::new(
         f.ty.clone(),
         crate::VehicleHost::new(crate::SimClock::default()),
@@ -626,6 +626,48 @@ fn an_unwanted_stop_is_passed_and_a_timing_point_served() {
             logs[0]
         );
         assert!(car(&t, bus).bus.as_ref().unwrap().missed.is_empty());
+    }
+}
+
+/// The player aboard rang: the bus serves the next stop though nobody else wants it, and only
+/// that one. Too late for a stop, the ring holds for the one after it.
+#[test]
+fn a_bus_the_player_rang_in_serves_its_next_stop_once() {
+    let f = Fixture::new();
+    // (rung at once, or with the first stop already behind the bus's front)
+    for (rung_at, served) in [(0.0, STOP_S), (STOP_S + 5.0, STOP_S + 200.0)] {
+        let mut t = road(&f);
+        t.stop_wishes = Some((Default::default(), Default::default()));
+        let bus = add_bus(&mut t, &f, 1, 200.0, 8.0, 0.0);
+        let b = t.cars[0].bus.as_mut().unwrap();
+        for (id, s) in [(98, STOP_S + 200.0), (97, STOP_S + 400.0), (99, 1450.0)] {
+            b.stops.push_back(Stop {
+                ri: 0,
+                s,
+                bay: 0.0,
+                depart: 8.0 * 3600.0,
+                id,
+                side: 0.0,
+            });
+        }
+        b.last_stop = Some(99);
+        let mut rang = false;
+        let mut opened: Vec<f32> = Vec::new();
+        let mut was_open = false;
+        run(&mut t, &[bus], 90.0, |t, _| {
+            if !rang && t.cars[0].state.s >= rung_at {
+                rang = true;
+                t.ring_for_stop(bus);
+            }
+            let c = &t.cars[0];
+            if c.at_station() && !was_open {
+                opened.push(c.state.s);
+            }
+            was_open = c.at_station();
+        });
+        assert!(rang && !t.cars[0].bus.as_ref().unwrap().rung);
+        assert_eq!(opened.len(), 1, "rung at {rung_at}: {opened:?}");
+        assert!((opened[0] - served).abs() < 5.0, "{opened:?}, not {served}");
     }
 }
 

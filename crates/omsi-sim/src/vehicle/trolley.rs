@@ -550,7 +550,7 @@ impl VehicleInstance {
     }
 
     /// The driven wheels' radius (m).
-    fn driven_radius(&self) -> f32 {
+    pub(super) fn driven_radius(&self) -> f32 {
         let a = self
             .ty
             .def

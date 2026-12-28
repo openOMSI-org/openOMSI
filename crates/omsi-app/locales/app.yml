@@ -279,6 +279,10 @@ _version: 2
   en: "Cars around"
 "Passengers":
   en: "Passengers"
+"Passengers ask for their stop early":
+  en: "Passengers ask for their stop early"
+"Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it":
+  en: "Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it"
 "Timetable buses":
   en: "Timetable buses"
 "Put the bus into service on start (Shift+U)":
@@ -453,6 +457,26 @@ _version: 2
   en: "Clouds"
 "Fullscreen":
   en: "Fullscreen"
+"Two or three screens":
+  en: "Two or three screens"
+"A projection of its own for each screen; OpenXR takes priority":
+  en: "A projection of its own for each screen; OpenXR takes priority"
+"Screens in the row":
+  en: "Screens in the row"
+"Which screens stand beside the main one":
+  en: "Which screens stand beside the main one"
+"Three screens":
+  en: "Three screens"
+"Main screen and left screen":
+  en: "Main screen and left screen"
+"Main screen and right screen":
+  en: "Main screen and right screen"
+"Two equal screens side by side. OpenXR takes priority.":
+  en: "Two equal screens side by side. OpenXR takes priority."
+"Span the monitors at startup":
+  en: "Span the monitors at startup"
+"Borderless across the equal monitors in one horizontal row; restart required":
+  en: "Borderless across the equal monitors in one horizontal row; restart required"
 "V-sync":
   en: "V-sync"
 "World & memory":
@@ -1247,6 +1271,10 @@ _version: 2
   en: "Expected"
 "Number plate":
   en: "Number plate"
+"Bus badge instead of the arrow":
+  en: "Bus badge instead of the arrow"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names":
+  en: "On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names"
 "LED glow":
   en: "LED glow"
 "LED mip strength":
@@ -2533,8 +2561,6 @@ _version: 2
   en: "As in OMSI; off: the right button only looks round"
 "Automated manual gearbox":
   en: "Automated manual gearbox"
-"Borderless across three equal monitors in one horizontal row; restart required":
-  en: "Borderless across three equal monitors in one horizontal row; restart required"
 "All doors, any bus":
   en: "All doors, any bus"
 "Both frames at each join":
@@ -2663,8 +2689,6 @@ _version: 2
   en: "Shows the launcher or your map, bus, line and multiplayer status in Discord."
 "Snow":
   en: "Snow"
-"Span three monitors at startup":
-  en: "Span three monitors at startup"
 "Swap":
   en: "Swap"
 "Swap for another vehicle":
@@ -2683,18 +2707,12 @@ _version: 2
   en: "The launcher rests while a game runs (gives the graphics card to the game)"
 "Three equal screens in a horizontal row. OpenXR takes priority.":
   en: "Three equal screens in a horizontal row. OpenXR takes priority."
-"Three physical screen projections; OpenXR takes priority":
-  en: "Three physical screen projections; OpenXR takes priority"
-"Three screen projections":
-  en: "Three screen projections"
 "Tools":
   en: "Tools"
 "Top left":
   en: "Top left"
 "Top right":
   en: "Top right"
-"Triple screen":
-  en: "Triple screen"
 "triple screen: the window spans three monitors, fullscreen is left alone":
   en: "triple screen: the window spans three monitors, fullscreen is left alone"
 "Vertical eye offset":
@@ -2811,8 +2829,8 @@ _version: 2
   en: "Windy trees"
 "Detailed trees":
   en: "Detailed trees"
-"Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time":
-  en: "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time"
+"Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn":
+  en: "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn"
 "Automated manual gearbox (shifts a manual gearbox for you by the engine speed)":
   en: "Automated manual gearbox (shifts a manual gearbox for you by the engine speed)"
 "Stick steers like a wheel (a wheel seen as a gamepad)":
@@ -2853,6 +2871,10 @@ _version: 2
   en: "Vehicle loaded"
 "Cloud quality":
   en: "Cloud quality"
+"Enhanced sky":
+  en: "Enhanced sky"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)":
+  en: "Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier":
   en: "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier"
 "DXT/BC textures stay compressed on the GPU":
@@ -2989,8 +3011,8 @@ _version: 2
   en: "Latching switch | choose its action or behaviour"
 "Choose its action or switch behaviour":
   en: "Choose its action or switch behaviour"
-"The trees' leaves bend and sway in the wind and its gusts; with no wind they stand still":
-  en: "The trees' leaves bend and sway in the wind and its gusts; with no wind they stand still"
+"The trees' leaves bend and sway in the wind and its gusts, and stir a little when it is calm":
+  en: "The trees' leaves bend and sway in the wind and its gusts, and stir a little when it is calm"
 "Built-up snow on roads and roofs":
   en: "Built-up snow on roads and roofs"
 "Road dirt on the vehicles":
@@ -3819,6 +3841,18 @@ _version: 2
   en: "Stops"
 "Tickets":
   en: "Tickets"
+"Payment":
+  en: "Payment"
+"As the ticket pack says":
+  en: "As the ticket pack says"
+"Cash only":
+  en: "Cash only"
+"Cash and card":
+  en: "Cash and card"
+"Card only":
+  en: "Card only"
+"What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due":
+  en: "What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due"
 "Crashes":
   en: "Crashes"
 "takings":
@@ -8735,6 +8769,8 @@ _version: 2
   en: "The add-on list could not be loaded. Check the internet connection and try again."
 "No longer in the catalog":
   en: "No longer in the catalog"
+"Official openOMSI plugin":
+  en: "Official openOMSI plugin"
 "This plugin was taken out of the catalog. It stays in your game until you remove it.":
   en: "This plugin was taken out of the catalog. It stays in your game until you remove it."
 "by {author}":
@@ -9520,14 +9556,32 @@ _version: 2
   en: "The Steam sign-in has expired: sign in again."
 "A Steam download is running already.":
   en: "A Steam download is running already."
-"Sign in with the Steam app":
-  en: "Sign in with the Steam app"
-"The Steam app opens on this phone: approve the sign-in there, then come back.":
-  en: "The Steam app opens on this phone: approve the sign-in there, then come back."
+"Sign in with your Steam account: the OMSI 2 and the DLC on it are downloaded from Steam into a folder of their own. Your password goes to Steam only and is not kept.":
+  en: "Sign in with your Steam account: the OMSI 2 and the DLC on it are downloaded from Steam into a folder of their own. Your password goes to Steam only and is not kept."
+"Steam account name (not your e-mail address)":
+  en: "Steam account name (not your e-mail address)"
+"Sign in to Steam":
+  en: "Sign in to Steam"
+"Open the Steam app and approve the sign-in, then come back here.":
+  en: "Open the Steam app and approve the sign-in, then come back here."
+"Type the code from the Steam app (Steam Guard) here.":
+  en: "Type the code from the Steam app (Steam Guard) here."
+"Steam sent you a code by e-mail. Type it here.":
+  en: "Steam sent you a code by e-mail. Type it here."
+"Open the link in the e-mail from Steam, then come back here.":
+  en: "Open the link in the e-mail from Steam, then come back here."
+"Steam Guard code":
+  en: "Steam Guard code"
+"This code is not right. Try again.":
+  en: "This code is not right. Try again."
+"Steam does not accept this name and password.":
+  en: "Steam does not accept this name and password."
+"Too many tries. Wait a while, then try again.":
+  en: "Too many tries. Wait a while, then try again."
+"Steam refused this sign-in or it has expired. Start again.":
+  en: "Steam refused this sign-in or it has expired. Start again."
 "Scan a QR code from another phone instead":
   en: "Scan a QR code from another phone instead"
-"Open in the Steam app":
-  en: "Open in the Steam app"
 "The openOMSI launcher ({launcher}) could not open its window ({why}).":
   en: "The openOMSI launcher ({launcher}) could not open its window ({why})."
 "The launcher's log, to attach to a report: {log}":
@@ -9972,6 +10026,10 @@ _version: 2
   en: "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops"
 "AI bus drivers greet you":
   en: "AI bus drivers greet you"
+"AI bus drivers flash their headlights":
+  en: "AI bus drivers flash their headlights"
+"Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does":
+  en: "Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does":
   en: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does"
 "Quiet and busy days":
@@ -10418,6 +10476,10 @@ _version: 2
   en: "Information bar content"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance":
   en: "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance"
+"Solid box behind the delay":
+  en: "Solid box behind the delay"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall":
+  en: "The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall"
 "{value} passengers":
   en: "{value} passengers"
 "{value} fuel":
@@ -10658,3 +10720,47 @@ _version: 2
   en: "ticket"
 "The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode.":
   en: "The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode."
+"Charge":
+  en: "Charge"
+"Charges the battery of the current vehicle":
+  en: "Charges the battery of the current vehicle"
+"Charging... (drive off to stop)":
+  en: "Charging... (drive off to stop)"
+"Charging stopped":
+  en: "Charging stopped"
+"Charging: {now:.0} %":
+  en: "Charging: {now:.0} %"
+"charged: {now:.0} %":
+  en: "charged: {now:.0} %"
+"{value} battery":
+  en: "{value} battery"
+"energy used":
+  en: "energy used"
+"Battery low":
+  en: "Battery low"
+"Send crash reports":
+  en: "Send crash reports"
+"Help fix crashes?":
+  en: "Help fix crashes?"
+"When a game ends on an error, openOMSI can send the project a short technical report. Reports of the last 30 days are included.":
+  en: "When a game ends on an error, openOMSI can send the project a short technical report. Reports of the last 30 days are included."
+"A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.":
+  en: "A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus."
+"The map and the bus are sent under the name of their folder: a person's name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map.":
+  en: "The map and the bus are sent under the name of their folder: a person's name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map."
+"Never sent: your files, the log, the chat or an identifier. openOMSI never adds your name. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings.":
+  en: "Never sent: your files, the log, the chat or an identifier. openOMSI never adds your name. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings."
+"See exactly what is sent":
+  en: "See exactly what is sent"
+"Send reports":
+  en: "Send reports"
+"No thanks":
+  en: "No thanks"
+"Nothing is waiting. After a crash, a report of this computer would look like this:":
+  en: "Nothing is waiting. After a crash, a report of this computer would look like this:"
+"These reports are waiting to be sent:":
+  en: "These reports are waiting to be sent:"
+"If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.":
+  en: "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings."
+"Anonymous, encrypted, and only if you say yes.":
+  en: "Anonymous, encrypted, and only if you say yes."

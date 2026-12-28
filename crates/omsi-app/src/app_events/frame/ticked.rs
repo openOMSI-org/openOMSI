@@ -68,6 +68,7 @@ impl App {
     /// into the scene and under the camera, then back where the simulation has it.
     pub(super) fn frame_player_view(&mut self, dt: f32) {
         self.frame_replay();
+        self.ride_button_frame();
         self.note_followed();
         // a walker stepping into or out of the bus hears its cab by degrees
         let walker = self.foot_sound_amount(dt);

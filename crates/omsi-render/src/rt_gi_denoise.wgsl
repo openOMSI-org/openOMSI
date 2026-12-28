@@ -75,6 +75,14 @@ fn gi_pow16(x: f32) -> f32 {
     return x8 * x8;
 }
 
+fn gi_oct_encode(n: vec3<f32>) -> vec2<f32> {
+    let q = n.xy / max(abs(n.x) + abs(n.y) + abs(n.z), 1e-6);
+    if (n.z >= 0.0) {
+        return q;
+    }
+    return (vec2<f32>(1.0) - abs(q.yx)) * select(vec2<f32>(-1.0), vec2<f32>(1.0), q >= vec2<f32>(0.0));
+}
+
 fn gi_plane_dist(z_c: f32, z_s: f32, iz_c: f32, grad_iz: vec2<f32>, off: vec2<f32>) -> f32 {
     return abs(1.0 - z_s * (iz_c + dot(grad_iz, off))) * z_c;
 }
@@ -183,12 +191,51 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgr
                 cur_clean = vec4<f32>(cur.rgb * k_ff, cur.a);
                 cur_dir_clean = cur_dir * k_ff;
             }
+        } else if (d_cnt >= 3.0) {
+            let dm = d_sum / d_cnt;
+            let cl = luma(cur.rgb);
+            let dlm = luma(dm.rgb);
+            let cap = max(dlm * 2.5 + 0.05, lmean * 2.0 + 0.05);
+            let k_ff = select(1.0, cap / max(cl, 1e-6), cl > cap);
+            // Cap single-ray clear-sky horizon spikes (up to 3.0) on isolated 1-cell edges.
+            let sky_c = min(cur.a, max(dm.a * 1.5, 1.5));
+            cur_clean = vec4<f32>(cur.rgb * k_ff, sky_c);
+            cur_dir_clean = cur_dir * k_ff;
         }
     }
     // --- reprojection: keep jitter-matched `prev_view_proj` on static world & player vehicle,
     // switching to prepass motion vectors only where dynamic objects (AI cars, pedestrians,
     // doors) diverge from static reprojection
     let pc = p.prev_view_proj * vec4<f32>(vehicle_prev_pos(pt), 1.0);
+    // Min-slope screen-space 1/z gradient from the 10 x 10 tile (0 extra texture reads) so
+    // grazing-angle roads, sidewalks and walls keep reprojection intact during bus motion.
+    let iz_cur = 1.0 / max(m.x, 1e-4);
+    var gx_iz = 0.0;
+    var bx_iz = 1e30;
+    let ml = gi_tile_m[cidx - 1].x;
+    if (ml > 0.0) {
+        let d = (iz_cur - 1.0 / ml);
+        if (abs(d) < bx_iz) { bx_iz = abs(d); gx_iz = d; }
+    }
+    let mr = gi_tile_m[cidx + 1].x;
+    if (mr > 0.0) {
+        let d = (1.0 / mr - iz_cur);
+        if (abs(d) < bx_iz) { bx_iz = abs(d); gx_iz = d; }
+    }
+    var gy_iz = 0.0;
+    var by_iz = 1e30;
+    let mu = gi_tile_m[cidx - 10].x;
+    if (mu > 0.0) {
+        let d = (iz_cur - 1.0 / mu);
+        if (abs(d) < by_iz) { by_iz = abs(d); gy_iz = d; }
+    }
+    let md = gi_tile_m[cidx + 10].x;
+    if (md > 0.0) {
+        let d = (1.0 / md - iz_cur);
+        if (abs(d) < by_iz) { by_iz = abs(d); gy_iz = d; }
+    }
+    let grad_iz_t = vec2<f32>(gx_iz, gy_iz);
+
     var hist = vec4<f32>(0.0);
     var hist_dir = vec3<f32>(0.0);
     var hist_mom = vec4<f32>(0.0);
@@ -196,7 +243,10 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgr
     var d_hist = vec4<f32>(0.0);
     var d_hist_dir = vec3<f32>(0.0);
     var d_hist_mom = vec4<f32>(0.0);
+    var d_csum = 0.0;
+    var d_nsum = vec3<f32>(0.0);
     var d_wsum = 0.0;
+    var wsum_n = 0.0;
     let gi_hist_ok = p.temporal.x > 0.5 && p.gi.w >= 1.5;
     if (gi_hist_ok) {
         var have_uv = false;
@@ -225,6 +275,8 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgr
             let f = (puv * p.size.xy - vec2<f32>(f32(GI_OFF) + 0.5)) / f32(GI_DIV);
             let b = vec2<i32>(floor(f));
             let fr = f - floor(f);
+            let iz_ref = 1.0 / max(ref_z, 1e-4);
+            let z_cap = 0.25 * max(ref_z, 0.1) + 0.5;
             var wsum = 0.0;
             var csum = 0.0;
             for (var j = 0; j <= 1; j++) {
@@ -233,36 +285,98 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgr
                     if (all(s >= vec2<i32>(0)) && all(s < size)) {
                         let pm = textureLoad(t_prev_m, s, 0);
                         let w = select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1);
-                        if (pm.x > 0.0 && abs(pm.x - ref_z) < ptol && w > 1e-3) {
-                            let prev_c = textureLoad(t_prev, s, 0);
-                            let prev_d = textureLoad(t_dir_prev, s, 0).xyz;
-                            let prev_mm = textureLoad(t_prev_mom, s, 0);
-                            d_hist += prev_c * w;
-                            d_hist_dir += prev_d * w;
-                            d_hist_mom += prev_mm * w;
-                            d_wsum += w;
-                            if (dot(oct_decode(pm.zw), n) > 0.8) {
-                                hist += prev_c * w;
-                                hist_dir += prev_d * w;
-                                hist_mom += prev_mm * w;
-                                csum += pm.y * w;
-                                wsum += w;
+                        if (pm.x > 0.0 && w > 1e-3 && abs(pm.x - ref_z) < z_cap) {
+                            let pdist = min(
+                                gi_plane_dist(ref_z, pm.x, iz_ref, grad_iz_t, vec2<f32>(s) - f),
+                                abs(pm.x - ref_z),
+                            );
+                            if (pdist < ptol) {
+                                let prev_c = textureLoad(t_prev, s, 0);
+                                let prev_d = textureLoad(t_dir_prev, s, 0).xyz;
+                                let prev_mm = textureLoad(t_prev_mom, s, 0);
+                                let pn = oct_decode(pm.zw);
+                                d_hist += prev_c * w;
+                                d_hist_dir += prev_d * w;
+                                d_hist_mom += prev_mm * w;
+                                d_csum += pm.y * w;
+                                d_nsum += pn * w;
+                                d_wsum += w;
+                                if (dot(pn, n) > 0.5) {
+                                    hist += prev_c * w;
+                                    hist_dir += prev_d * w;
+                                    hist_mom += prev_mm * w;
+                                    csum += pm.y * w;
+                                    wsum += w;
+                                }
                             }
                         }
                     }
                 }
             }
+            wsum_n = wsum;
             if (wsum > 0.05) {
                 hist /= wsum;
                 hist_dir /= wsum;
                 hist_mom /= wsum;
                 count = csum / wsum;
             }
+            // If 2 x 2 reprojection missed by depth (moving past poles/wipers/fences or
+            // sub-pixel depth jumps in grass/branches), search 3 x 3 in converged previous
+            // history: same-depth for thin edges/foliage (cnt < 4), or strict same-plane +
+            // same-normal (dot > 0.7) for flat surfaces disoccluding behind thin occluders.
+            if (count < 0.5 && d_wsum <= 0.05) {
+                let pc_cell = clamp(vec2<i32>(round(f)), vec2<i32>(0), size - vec2<i32>(1));
+                let s_tol = min(d_tol, 0.06 * max(ref_z, 0.1) + 0.15);
+                var r_hist = vec4<f32>(0.0);
+                var r_hist_dir = vec3<f32>(0.0);
+                var r_hist_mom = vec4<f32>(0.0);
+                var sw_n = 0.0;
+                var sc_n = 0.0;
+                for (var jj = -1; jj <= 1; jj++) {
+                    for (var ii = -1; ii <= 1; ii++) {
+                        let s = pc_cell + vec2<i32>(ii, jj);
+                        if (all(s >= vec2<i32>(0)) && all(s < size)) {
+                            let pm = textureLoad(t_prev_m, s, 0);
+                            if (pm.x > 0.0 && pm.y > 1.5 && abs(pm.x - ref_z) < z_cap) {
+                                let pdist = min(
+                                    gi_plane_dist(ref_z, pm.x, iz_ref, grad_iz_t, vec2<f32>(s) - f),
+                                    abs(pm.x - ref_z),
+                                );
+                                if (pdist < s_tol) {
+                                    let w = 1.0 / (1.0 + f32(ii * ii + jj * jj));
+                                    let pn = oct_decode(pm.zw);
+                                    if (cnt < 4.0) {
+                                        d_hist += textureLoad(t_prev, s, 0) * w;
+                                        d_hist_dir += textureLoad(t_dir_prev, s, 0).xyz * w;
+                                        d_hist_mom += textureLoad(t_prev_mom, s, 0) * w;
+                                        d_csum += pm.y * w;
+                                        d_nsum += pn * w;
+                                        d_wsum += w;
+                                    } else if (dot(pn, n) > 0.7) {
+                                        r_hist += textureLoad(t_prev, s, 0) * w;
+                                        r_hist_dir += textureLoad(t_dir_prev, s, 0).xyz * w;
+                                        r_hist_mom += textureLoad(t_prev_mom, s, 0) * w;
+                                        sc_n += pm.y * w;
+                                        sw_n += w;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (cnt >= 4.0 && sw_n > 0.05) {
+                    hist = r_hist / sw_n;
+                    hist_dir = r_hist_dir / sw_n;
+                    hist_mom = r_hist_mom / sw_n;
+                    // Cap rescued disocclusion age so real shadows behind thick occluders still converge quickly.
+                    count = min(sc_n / sw_n * 0.5, 6.0);
+                }
+            }
         }
     }
-    // An isolated sub-grid 1-spp sliver (zero temporal history even by depth, and zero
+    // An isolated sub-grid 1-spp sliver (zero temporal history even by 3 x 3 depth, and zero
     // depth-matching neighbours in 3 x 3 — e.g. a 1-frame jittered gap between grass blades)
-    // cannot be denoised and would splat a raw black/bright block across 4 x 4..8 x 8 pixels;
+    // cannot be denoised and would splat a raw black/bright block across 4 x 4..12 x 12 pixels;
     // leave it uncovered so the main pass falls back cleanly to analytical sky + AO.
     if (gi_hist_ok && count < 0.5 && d_wsum <= 0.05 && d_cnt < 2.0) {
         textureStore(t_out, q, vec4<f32>(0.0));
@@ -288,24 +402,35 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgr
     var dir_out = cur_dir_clean;
     var lmom = vec2<f32>(cl, cl * cl);
     var hit_t = m.y;
-    if (count < 0.5) {
-        // Seed freshly disoccluded surfaces from same-surface neighbours; when a 1-cell edge
-        // (curb face, decal step, noisy grass normal) has no normal-matched history or 3 x 3
-        // neighbour, seed from depth-matched history / 3 x 3 neighbours so 1-spp rays do not
-        // flash black or bright on jittered edges.
+    var out_n_enc = m.zw;
+    let d_count = select(0.0, d_csum / d_wsum, d_wsum > 0.05);
+    let dn_len = length(d_nsum);
+    let dn = select(n, d_nsum / max(dn_len, 1e-4), dn_len > 1e-4);
+    // On thin edges/foliage/dashboard trim (cnt < 4) where depth_normal tilted this frame or
+    // moved onto a fresh cell, keep converged depth-matched history, sample count and a
+    // stabilized normal so cs_gi_atrous does not isolate raw 1-spp blocks under motion or
+    // temporal upscaling. Real multi-cell walls/floors have cnt >= 4 and keep sharp 90-deg corners.
+    let thin_tilt = cnt < 4.0 && d_wsum > 0.05 && (count < 0.5 || dot(dn, n) < 0.88 || count < 0.5 * d_count || (wsum_n < 0.5 * d_wsum && count < 0.6 * d_count));
+    if (thin_tilt) {
+        let dh = d_hist / d_wsum;
+        let dhd = d_hist_dir / d_wsum;
+        let dhm = d_hist_mom / d_wsum;
+        total = min(d_count + 1.0, p.temporal.w);
+        let d_alpha = min(1.0 / total, 0.03);
+        c = mix(dh, cur_clean, d_alpha);
+        dir_out = mix(dhd, cur_dir_clean, d_alpha);
+        lmom = mix(dhm.xy, lmom, d_alpha);
+        hit_t = mix(dhm.z, m.y, d_alpha);
+        let blended_n = mix(dn, n, 0.06);
+        let bn_len = length(blended_n);
+        out_n_enc = select(m.zw, gi_oct_encode(blended_n / bn_len), bn_len > 1e-4);
+    } else if (count < 0.5) {
         if (cnt >= 2.0) {
             c = mix(cur_clean, s_mean, 0.7);
             dir_out = mix(cur_dir_clean, s_dir_mean, 0.7);
             let sl = luma(c.rgb);
             lmom = vec2<f32>(sl, sl * sl + spatial_var * 0.5);
-        } else if (d_wsum > 0.05) {
-            let dh = d_hist / d_wsum;
-            let dhm = d_hist_mom / d_wsum;
-            c = mix(dh, cur_clean, 0.15);
-            dir_out = mix(d_hist_dir / d_wsum, cur_dir_clean, 0.15);
-            lmom = dhm.xy;
-            hit_t = dhm.z;
-        } else {
+        } else if (d_cnt >= 2.0) {
             c = mix(cur_clean, d_sum / d_cnt, 0.85);
             dir_out = mix(cur_dir_clean, d_dir_sum / d_cnt, 0.85);
             let sl = luma(c.rgb);
@@ -320,7 +445,7 @@ fn cs_gi_temporal(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgr
     let temporal_var = max(lmom.y - lmom.x * lmom.x, 0.0);
     let variance = mix(spatial_var, temporal_var, smoothstep(2.0, 6.0, total));
     textureStore(t_out, q, c);
-    textureStore(t_out_m, q, vec4<f32>(m.x, total, m.zw));
+    textureStore(t_out_m, q, vec4<f32>(m.x, total, out_n_enc));
     textureStore(t_out_mom, q, vec4<f32>(lmom, hit_t, variance));
     textureStore(t_dir_out, q, vec4<f32>(dir_out, 0.0));
 }
@@ -363,6 +488,15 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
     var wsum = 0.25;
     var sky_sum = c.a * 0.25;
     var sky_wsum = 0.25;
+    // Soft non-orthogonal depth fallback for isolated 1-cell thin bevels/curbs/poles/foliage
+    // where gi_pow16(nd) rejects all surrounding neighbours (leaving sky_wsum near 0.25).
+    // Flat surfaces and 90-degree corners always have >= 3 same-normal taps (sky_wsum >= 0.56),
+    // keeping smoothstep == 1.0 (zero fallback, crisp 90-degree corner separation).
+    var fb_rgb = c.rgb * 0.25;
+    var fb_dir = d_c * 0.25;
+    var fb_w = 0.25;
+    var fb_sky = c.a * 0.25;
+    var fb_sw = 0.25;
     for (var j = -1; j <= 1; j++) {
         let kj = k[abs(j)];
         for (var i = -1; i <= 1; i++) {
@@ -378,7 +512,7 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
                 continue;
             }
             let nd = dot(oct_decode(ms.zw), n);
-            if (nd <= 0.25) {
+            if (nd <= 0.15) {
                 continue;
             }
             let cs = textureLoad(t_cur, s, 0);
@@ -390,21 +524,40 @@ fn cs_gi_atrous(@builtin(global_invocation_id) gid: vec3<u32>) {
                 abs(ms.x - m.x),
             );
             let r2 = f32(i * i + j * j);
-            let w_base = k[abs(i)] * kj * gi_pow16(nd);
-            // Sky visibility uses pure geometric (plane + normal) weight so single-ray dark
-            // outliers on curved trims and cockpit buttons smooth cleanly instead of locking in.
-            let w_sky = w_base * exp(pdist * inv_ptol);
-            let w = w_sky * exp(r2 * contact_k + abs(luma(cs.rgb) - lc) * inv_phi_l);
-            rgb_sum += cs.rgb * w;
-            dir_sum += ds * w;
-            wsum += w;
-            sky_sum += cs.a * w_sky;
-            sky_wsum += w_sky;
+            let w_geo = k[abs(i)] * kj * exp(pdist * inv_ptol);
+            let dl = abs(luma(cs.rgb) - lc) * inv_phi_l;
+            if (nd > 0.25) {
+                // Sky visibility uses pure geometric (plane + normal) weight so single-ray dark
+                // outliers on curved trims and cockpit buttons smooth cleanly instead of locking in.
+                let w_sky = w_geo * gi_pow16(nd);
+                let w = w_sky * exp(r2 * contact_k + dl);
+                rgb_sum += cs.rgb * w;
+                dir_sum += ds * w;
+                wsum += w;
+                sky_sum += cs.a * w_sky;
+                sky_wsum += w_sky;
+            }
+            let w_fb_s = w_geo * (nd * nd);
+            let w_fb = w_fb_s * exp(r2 * contact_k + dl * 0.25);
+            fb_rgb += cs.rgb * w_fb;
+            fb_dir += ds * w_fb;
+            fb_w += w_fb;
+            fb_sky += cs.a * w_fb_s;
+            fb_sw += w_fb_s;
         }
     }
     let inv_w = 1.0 / max(wsum, 1e-5);
-    textureStore(t_out, q, vec4<f32>(rgb_sum * inv_w, sky_sum / max(sky_wsum, 1e-5)));
-    textureStore(t_dir_out, q, vec4<f32>(dir_sum * inv_w, 0.0));
+    let inv_fb_w = 1.0 / max(fb_w, 1e-5);
+    let w_blend = smoothstep(0.28, 0.54, wsum);
+    let out_rgb = mix(fb_rgb * inv_fb_w, rgb_sum * inv_w, w_blend);
+    let out_dir = mix(fb_dir * inv_fb_w, dir_sum * inv_w, w_blend);
+    let out_sky = mix(
+        fb_sky / max(fb_sw, 1e-5),
+        sky_sum / max(sky_wsum, 1e-5),
+        smoothstep(0.28, 0.54, sky_wsum),
+    );
+    textureStore(t_out, q, vec4<f32>(out_rgb, out_sky));
+    textureStore(t_dir_out, q, vec4<f32>(out_dir, 0.0));
 }
 
 fn gi_pack_dir(rgb: vec3<f32>, dir_v: vec3<f32>, n0: vec3<f32>) -> vec4<f32> {

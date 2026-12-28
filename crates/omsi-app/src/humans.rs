@@ -76,6 +76,7 @@ impl Humans {
         use omsi_sim::people::{entry_doors::EntryDoors, free_drive::FreeDriveFill};
         let enhanced = s.passenger_animation == "enhanced";
         self.exact_fare = s.exact_fare;
+        self.payment = omsi_sim::people::card_payment::Payment::from_word(&s.pax_payment);
         self.cash_till = s.cash_till;
         self.transfer_percent = if transfers && s.passenger_connections {
             s.passenger_transfer_percent
@@ -88,6 +89,7 @@ impl Humans {
         self.bad_driving = s.pax_bad_driving;
         self.varied_days = s.ai_varied_days;
         self.sign_only = s.pax_need_sign;
+        self.ask_early = s.pax_ask_early;
         self.ride_back = s.pax_ride_back;
         self.stand_near_stop = s.pax_stand_near_stop;
         self.aisle_room = s.pax_make_way;

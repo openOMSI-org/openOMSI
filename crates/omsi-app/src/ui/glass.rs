@@ -7,6 +7,9 @@ const EDGE: f32 = 14.0;
 const TIMER_ICON: f32 = 16.0;
 /// The delay's stopwatch and the gap after it.
 const TIMER: f32 = 19.0;
+/// The room beside the delay on its solid plate, and the plate's height.
+const PLATE_PAD: f32 = 6.0;
+const PLATE_HEIGHT: f32 = 22.0;
 const SPARK_EVERY: f32 = 0.1;
 
 #[derive(Default)]
@@ -16,6 +19,7 @@ pub(super) struct Spark {
 }
 
 struct Cell {
+    plate: Option<[u8; 4]>,
     sign: Option<Label>,
     limit: Option<TextureId>,
     timer: Option<TextureId>,
@@ -91,6 +95,10 @@ impl Ui {
         let (gap, wide_gap, pad) = (12.0 * s, 16.0 * s, 14.0 * s);
         let mut cells = Vec::new();
         for item in &info.primary {
+            // (switched on: white on a solid plate, which does not step back with the panel)
+            let plate = (self.hud.delay_box && item.style == InfoItemStyle::Delay)
+                .then(|| hud::delay_plate(information_bar::delay_seconds(&item.value)));
+            let fade = if plate.is_some() { 1.0 } else { k };
             let (text, px, color) = match item.style {
                 InfoItemStyle::Route => {
                     let room = (320.0 * s).min(f.width * 0.3);
@@ -102,6 +110,9 @@ impl Ui {
                     big | BOLD,
                     self.hud.thin_delay(60.0),
                 ),
+                InfoItemStyle::Delay if plate.is_some() => {
+                    (item.value.clone(), big | BOLD, [255, 255, 255, 255])
+                }
                 InfoItemStyle::Delay => {
                     let late = information_bar::delay_seconds(&item.value);
                     (item.value.clone(), big | BOLD, self.hud.thin_delay(late))
@@ -113,7 +124,9 @@ impl Ui {
                 ),
                 _ => (item.value.clone(), big | BOLD, self.hud.ink),
             };
-            let text = self.text.label_op(r, scene, &text, px, hud::text(color), k);
+            let text = self
+                .text
+                .label_op(r, scene, &text, px, hud::text(color), fade);
             let sign = item.badge.as_deref().map(|line| {
                 let px = (12.5 * s).round() as u32 | BOLD;
                 self.text
@@ -126,7 +139,13 @@ impl Ui {
                 })
                 .flatten();
             let timer = (item.style == InfoItemStyle::Delay)
-                .then(|| self.timer(r, scene, color, s))
+                .then(|| match plate {
+                    Some(_) => {
+                        let px = (TIMER_ICON * s).round() as u32;
+                        self.text.icon(r, scene, "timer", px, color)
+                    }
+                    None => self.timer(r, scene, color, s),
+                })
                 .flatten();
             let w = match (&sign, limit) {
                 (Some(sign), _) => sign_width(sign, s) + 8.0 * s + text.w as f32,
@@ -137,7 +156,9 @@ impl Ui {
                 }
                 _ => text.w as f32,
             };
+            let w = w + plate.map_or(0.0, |_| 2.0 * PLATE_PAD * s);
             cells.push(Cell {
+                plate,
                 sign,
                 limit,
                 timer,
@@ -180,8 +201,15 @@ impl Ui {
                     .push((tex, [at, y0, at + 22.0 * s, y0 + 22.0 * s]));
                 put(scene, &c.text, at + (c.w - c.text.w as f32) * 0.5, cy);
             } else if let Some(tex) = c.timer {
-                put_timer(scene, tex, at, cy, s);
-                put(scene, &c.text, at + TIMER * s, cy);
+                let mut x = at;
+                if let Some(color) = c.plate {
+                    let half = 0.5 * PLATE_HEIGHT * s;
+                    let plate = [at, cy - half, at + c.w, cy + half];
+                    self.text.rounded(r, scene, plate, 4.0 * s, color);
+                    x += PLATE_PAD * s;
+                }
+                put_timer(scene, tex, x, cy, s);
+                put(scene, &c.text, x + TIMER * s, cy);
             } else if c.sign.is_none() {
                 put(scene, &c.text, at, cy);
             } else {

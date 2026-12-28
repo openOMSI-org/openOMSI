@@ -24,6 +24,10 @@ pub(crate) struct SoundState {
     /// Passengers' lines whose clip is still being read, with when they were said (see the
     /// surroundings stage: spoken once read, let go after two seconds).
     pub(crate) voices_waiting: Vec<(omsi_sim::people::VoiceLine, Instant)>,
+    /// The player's bus scraping along something, while it does.
+    pub(crate) scrape: Option<omsi_audio::VoiceId>,
+    /// Who is crying out in the player's bus, which takes the sound along.
+    pub(crate) cries: Vec<(omsi_audio::VoiceId, u32)>,
 }
 
 impl SoundState {
@@ -39,6 +43,8 @@ impl SoundState {
             voice_mutes: crate::voice_chat::load_mutes(),
             foot_in: None,
             voices_waiting: Vec::new(),
+            scrape: None,
+            cries: Vec::new(),
         }
     }
 }
@@ -351,8 +357,8 @@ pub(crate) struct GfxState {
     pub(crate) window_hidden: bool,
     /// OMSI 2's route arrows over the road (the `nav_dynamic_arrows` setting).
     pub(crate) route_arrows: crate::route_arrows::RouteArrows,
-    /// The plugins' cables in the scene (`omsi.cable`).
-    pub(crate) plugin_cables: omsi_scene::plugin_cables::PluginCables,
+    /// The plugins' cables (`omsi.cable`) and cameras in the scene.
+    pub(crate) plugin_drawn: crate::plugin_io::Drawn,
     /// The plugins' own meshes in the world (`omsi.mesh`).
     pub(crate) plugin_meshes: omsi_scene::plugin_meshes::PluginMeshes,
     /// Frames the window was hidden for (they are not drawn).
@@ -803,7 +809,7 @@ pub(crate) struct Pumping {
     pub(crate) kind: &'static str,
     /// The seconds the tank or the dirt has not changed (it ends after `SERVICE_SETTLE`).
     pub(crate) idle: f32,
-    /// The litres in the tank when the pump started (the `service` event's amount).
+    /// The litres in the tank (the % of a battery) when the pump started (the `service` event's amount).
     pub(crate) from: f32,
     /// Who started it (the `service` event's `by`).
     pub(crate) by: &'static str,

@@ -12,6 +12,7 @@ mod lamp_tiles;
 mod light_map_atlas;
 mod lightning;
 mod lights;
+mod plain_sky;
 mod sky_sched;
 mod sun_glow;
 
@@ -26,5 +27,6 @@ pub(crate) use lamp_tiles::*;
 pub use light_map_atlas::*;
 pub(crate) use lightning::*;
 pub use lights::*;
+pub(crate) use plain_sky::*;
 pub(crate) use sky_sched::*;
 pub(crate) use sun_glow::*;

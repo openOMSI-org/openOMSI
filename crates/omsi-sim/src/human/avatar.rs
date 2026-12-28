@@ -331,6 +331,7 @@ impl HumanType {
         let rig = Rig::measure(&def, &joints, &meshes);
         for m in meshes.iter_mut() {
             split_feet(m, &rig);
+            super::fingers::split_hands(m, &rig);
         }
         let model_dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
         Ok(HumanType {

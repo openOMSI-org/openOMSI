@@ -601,6 +601,7 @@ impl World {
             for p in prepared.iter_mut() {
                 p.images = decoded.clone();
             }
+            self.prepare_tree_shapes(prepared, &decoded);
             // (and how a surface object's pictures blend, which `type_gpu` reads from the whole
             // file: 30-60 ms on the thread that draws for St-Servan's crossings and depot)
             let mut seen: hashbrown::HashSet<*const ObjectType> = hashbrown::HashSet::new();

@@ -36,6 +36,7 @@ models! {
     "rollator__tres-rodas"
     "shoppingbag"
     "shoppingbag__feira"
+    "shoppingbag__openomsi"
     "shoppingbag__reutilizavel"
     "suitcase"
     "suitcase__tecido"

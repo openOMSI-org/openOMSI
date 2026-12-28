@@ -403,3 +403,20 @@ fn an_extra_bus_leaves_the_tour_to_the_ai() {
         "the player's tour is known still"
     );
 }
+
+/// Departures are looked for every two seconds: a bus due since the last look stands at its
+/// first stop, where it may come in view (it was put a few metres on, and never came).
+#[test]
+fn a_bus_due_since_the_last_look_starts_at_its_first_stop() {
+    let f = Fixture::new();
+    let (mut sim, mut t, world) = town(&f);
+    let mut placed = |late: f64| {
+        let p = sim.place_departure(0, &world, &mut t, 36_000.0 + late, None);
+        let p = p.ok().expect("on the road");
+        (p.leg, (p.frac * 100.0).round())
+    };
+    assert_eq!(placed(0.0), (0, 0.0));
+    assert_eq!(placed(2.0), (0, 0.0));
+    assert_eq!(placed(30.0), (0, 50.0));
+    assert_eq!(placed(110.0), (1, 50.0));
+}

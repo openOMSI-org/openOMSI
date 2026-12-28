@@ -3,7 +3,9 @@
 //! Each needs the game's own permission for what it changes (`ui`, `vehicle_write`).
 
 use super::{def, o, p, rec};
-use crate::api::visuals::{LightFrame, MAX_SIDE, PluginLight, TextureSource};
+use crate::api::visuals::{
+    LightFrame, MAX_CAMERA_SIDE, MAX_SIDE, PluginCamera, PluginLight, TextureSource,
+};
 use crate::api::{ApiError, ApiFn, Value};
 use crate::io::HeldControls;
 
@@ -136,6 +138,36 @@ fn own_file(c: &mut crate::api::Ctx<'_>, rel: &str) -> Result<std::path::PathBuf
     crate::api::paths::inside(&folder, rel)
 }
 
+fn camera(f: &str, v: &Value) -> Result<PluginCamera, ApiError> {
+    let pos = three(Some(v)).ok_or_else(|| err(f, "camera is {x, y, z, ...}"))?;
+    let n = |k: &str, d: f64| match v.get(k).filter(|x| !x.is_nil()) {
+        None => Ok(d as f32),
+        Some(x) => (x.as_f64().filter(|x| x.is_finite()))
+            .map(|x| x as f32)
+            .ok_or_else(|| err(f, format!("{k} must be a number"))),
+    };
+    let frame = match v.get("frame").and_then(Value::as_str) {
+        None | Some("bus") => LightFrame::Bus,
+        Some("world") => LightFrame::World,
+        Some(o) => {
+            return Err(err(
+                f,
+                format!("frame is \"world\" or \"bus\", not \"{o}\""),
+            ));
+        }
+    };
+    Ok(PluginCamera {
+        frame,
+        section: n("section", 0.0)?.max(0.0) as usize,
+        pos,
+        yaw: n("yaw", 0.0)?,
+        pitch: n("pitch", 0.0)?.clamp(-89.0, 89.0),
+        fov: n("fov", 60.0)?.clamp(5.0, 120.0),
+        rate: n("rate", 15.0)?.clamp(0.0, 30.0),
+        light: n("light", 0.0)?.clamp(0.0, 1.0),
+    })
+}
+
 pub(crate) static FNS: &[ApiFn] = &[
     def!(
         "light.set",
@@ -239,6 +271,42 @@ pub(crate) static FNS: &[ApiFn] = &[
                 Ok(())
             } else {
                 Err("the plugin's textures would hold too many pixels".into())
+            }))
+        }
+    ),
+    def!(
+        "texture.camera",
+        "scene",
+        [
+            p("id", "string"),
+            p("width", "integer"),
+            p("height", "integer"),
+            p("camera", "table")
+        ],
+        "true, or false and the reason",
+        "Makes texture `id` of the plugin the live picture of a camera of its own: a reversing camera, a door camera, a television in the saloon. `camera` is `{x, y, z, yaw, pitch, fov, frame, section, rate, light}`: `frame` `\"bus\"` (the player's bus's model frame, the default; `section` 1, 2, ... a section coupled behind) or `\"world\"`, `yaw` degrees clockwise from the front (or north), `pitch` up, `fov` the vertical field of view (default 60), `rate` pictures a second (default 15, at most 30; 0 keeps the last one), `light` the least light in it, 0 to 1. Set it again to move it. Every picture draws the scene once more: set `rate` to 0 while nobody looks. At most 1024 pixels a side and 2 cameras a plugin.",
+        NEW,
+        Ui,
+        true,
+        |c, a| {
+            const F: &str = "texture.camera";
+            let id = a.str(0)?;
+            let (width, height) = (size(F, &a, 1)?, size(F, &a, 2)?);
+            if width.max(height) > MAX_CAMERA_SIDE {
+                return Err(err(F, format!("at most {MAX_CAMERA_SIDE} pixels a side")));
+            }
+            let camera = camera(F, a.table(3)?)?;
+            let owner = c.state().owner;
+            let source = TextureSource::Camera {
+                width,
+                height,
+                camera,
+            };
+            let ok = (c.state().hub.visuals.borrow_mut()).set_texture(owner, &id, source);
+            Ok::<_, ApiError>(super::core::ok_or_reason(if ok {
+                Ok(())
+            } else {
+                Err("the plugin has 2 cameras already, or too many textures".into())
             }))
         }
     ),
@@ -453,6 +521,40 @@ pub(crate) static FNS: &[ApiFn] = &[
                 c.io()
                     .scene_raycast(from, dir, max)
                     .map(|p| p.map(Value::Num)),
+            ))
+        }
+    ),
+    def!(
+        "scene.clearance",
+        "map",
+        [
+            p("from", "table"),
+            p("heading", "number"),
+            p("reach", "number"),
+            o("options", "table")
+        ],
+        "number or nil",
+        "How far it is from `from` `{x, y, z}` (map metres) towards `heading` (degrees clockwise from north) to the first solid thing within `reach` metres (at most 50): the map's objects, the traffic, other players' buses and the people on foot, not the player's own bus. `options`: `width` of the strip looked at (default 1) and its `height` over `from` (default 2). `nil` when it is clear: a parking sensor, a brake assistant.",
+        NEW,
+        None,
+        false,
+        |c, a| {
+            const F: &str = "scene.clearance";
+            let from = three(Some(a.get(0))).ok_or_else(|| err(F, "from is {x, y, z}"))?;
+            let (heading, reach) = (a.num(1)?, a.num(2)?);
+            let o = |k: &str, d: f64| a.get(3).get(k).and_then(Value::as_f64).unwrap_or(d);
+            let (width, height) = (o("width", 1.0), o("height", 2.0));
+            if ![heading, reach, width, height]
+                .iter()
+                .all(|x| x.is_finite())
+            {
+                return Err(err(F, "the numbers must be finite"));
+            }
+            Ok::<_, ApiError>(c.io().scene_clearance(
+                from,
+                heading,
+                reach.clamp(0.0, 50.0),
+                [width.clamp(0.05, 20.0), height.clamp(0.05, 20.0)],
             ))
         }
     ),

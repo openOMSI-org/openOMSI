@@ -97,7 +97,7 @@ fn main() {
                 yaw_ss += yaw / 60.0;
                 // side slip where the bus turns about (the rear axle line): zero when it
                 // follows its wheels, the drift angle when it does not
-                let x_at = v_body.x - rb.omega.z * (def.rot_pnt_long - rb.cog.y);
+                let x_at = v_body.x - rb.omega.z * (rb.pivot_long - rb.cog.y);
                 slip_ss += x_at.atan2(v_body.y).to_degrees().abs() / 60.0;
                 roll_ss += bank.abs() / 60.0;
             }

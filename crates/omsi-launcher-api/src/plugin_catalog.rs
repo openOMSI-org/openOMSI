@@ -24,28 +24,56 @@ fn entries() -> anyhow::Result<Vec<cat::Entry>> {
 }
 
 /// `{plugins: [entry + {installed, update, source}]}`, then `{id, name, installed, removed}`
-/// of each plugin the catalog installed and no longer lists.
+/// of each plugin the catalog installed and no longer lists. A plugin for other systems is left
+/// out, unless it is installed (to be removed).
 pub(crate) fn list() -> Answer {
     let list = entries().map_err(err)?;
     let dir = cat::plugins_dir().ok();
     let gone = dir.as_deref().map(|d| gone(d, &list)).unwrap_or_default();
     let plugins: Vec<Value> = list
         .into_iter()
-        .map(|e| {
+        .filter_map(|e| {
             let installed = dir.as_deref().and_then(|d| cat::installed(d, &e.id));
+            let here = e.runs_on(std::env::consts::OS);
+            if !here && installed.is_none() {
+                return None;
+            }
             let update = installed
                 .as_deref()
                 .and_then(cat::version)
                 .is_some_and(|have| cat::version(&e.version).is_some_and(|new| new > have));
             let mut v = serde_json::to_value(&e).unwrap_or(Value::Null);
             v["installed"] = json!(installed);
-            v["update"] = json!(update);
+            v["update"] = json!(update && here);
             v["source"] = json!(format!("{}{}", cat::SOURCE_URL, e.id));
-            v
+            Some(v)
         })
         .chain(gone)
         .collect();
     Ok(json!({ "plugins": plugins }))
+}
+
+/// `{id: data address}` of the entries' pictures, apart from `list` so the page need not wait.
+// shortcut: every picture is loaded when Browse opens, load them by page past about 100 plugins
+pub(crate) fn pictures() -> Answer {
+    let list = entries().map_err(err)?;
+    let mut out = serde_json::Map::new();
+    for some in list.chunks(8) {
+        let got: Vec<_> = std::thread::scope(|s| {
+            let jobs: Vec<_> = some
+                .iter()
+                .map(|e| s.spawn(|| cat::picture(e, &fetch)))
+                .collect();
+            jobs.into_iter().map(|j| j.join().ok().flatten()).collect()
+        });
+        for (e, pic) in some.iter().zip(got) {
+            if let Some((kind, bytes)) = pic {
+                let data = omsi_serverlist::publish::base64(&bytes);
+                out.insert(e.id.clone(), json!(format!("data:{kind};base64,{data}")));
+            }
+        }
+    }
+    Ok(Value::Object(out))
 }
 
 /// The plugins the catalog installed that it no longer lists (taken out of openOMSI-Plugins):
@@ -76,6 +104,7 @@ pub(crate) fn install(id: &str) -> Answer {
     let e = list
         .iter()
         .find(|e| e.id == id)
+        .filter(|e| e.runs_on(std::env::consts::OS))
         .ok_or_else(|| format!("{id} is not in the plugin catalog"))?;
     let dir = cat::plugins_dir().map_err(err)?;
     cat::install(&dir, e, &|url| fetch(url, 2 << 20)).map_err(err)?;

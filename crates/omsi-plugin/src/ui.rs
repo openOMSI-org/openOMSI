@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 mod menu;
-pub use menu::{MAX_MENU_ITEMS, MAX_MENU_LABEL, MenuItem};
+pub use menu::{MAX_MENU_ITEMS, MAX_MENU_LABEL, MAX_TRIP_ROWS, MenuItem, TripRows};
 mod theme;
 pub use theme::{ThemeInfo, themes_for_load};
 mod dock;
@@ -488,6 +488,8 @@ pub struct UiState {
     typing: Option<Typing>,
     /// The plugins' lines in the pause menu, in the order they were first set.
     menu: Vec<MenuItem>,
+    /// The plugins' rows on the page at the end of a trip.
+    trip: Vec<TripRows>,
     /// Lines chosen, for their plugins' next frame.
     menu_picks: Vec<(u64, String)>,
     /// The navigator's board (None: the navigator shows none).
@@ -513,6 +515,7 @@ impl Default for UiState {
             serial: 0,
             typing: None,
             menu: Vec::new(),
+            trip: Vec::new(),
             menu_picks: Vec::new(),
             dock: None,
             themes,
@@ -602,6 +605,7 @@ impl UiState {
             self.focus = None;
         }
         self.menu.retain(|m| m.owner != owner);
+        self.trip.retain(|t| t.owner != owner);
         self.menu_picks.retain(|m| m.0 != owner);
     }
 
