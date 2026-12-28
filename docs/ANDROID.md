@@ -48,7 +48,7 @@ The launcher and the game share one app and one window.
 - Press **Start** in the launcher and the game opens in the same window.
 - End the session with **Quit** in the game menu (or the back key, then **Quit**). You return to the launcher, as you left it.
 - The launcher is laid out for a phone: text at least at the system's size, settings in one column. A finger on a list that has reached its end scrolls the page on.
-- On a phone the launcher has a rail of tabs. Pages without a tab (Add-ons, Plugins, Setup, Tutorials and others) are under **More**.
+- On a phone the launcher has a rail of tabs. Pages without a tab (Depot, Add-ons, Plugins, Setup, Tutorials and others) are under **More**; Timetable is there on a tablet.
 
 The bus preview and the city map in the launcher are drawn by the game itself.
 

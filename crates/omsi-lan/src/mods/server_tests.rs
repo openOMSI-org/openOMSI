@@ -15,6 +15,7 @@ fn hosting_with_accept(
         map: String::new(),
         bus: None,
         weather: None,
+        whole_map: false,
     };
     (serve_with_accept(listener, key, &source, accept), address)
 }
@@ -125,6 +126,7 @@ fn selected_bus_request_is_rejected_without_an_authorized_fleet() {
         map: String::new(),
         bus: None,
         weather: None,
+        whole_map: false,
     };
     let server = serve_with_accept(listener, key, &source, TcpListener::accept)
         .expect("local test server starts");
