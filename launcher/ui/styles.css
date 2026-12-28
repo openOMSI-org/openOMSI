@@ -682,7 +682,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .cp-pip .routemap .legend, .cp-pip .routemap .credit { display: none; }
 :root:not([data-theme="light"]) .routemap { background: #22322a; }
 :root:not([data-theme="light"]) .routemap .state { color: #98989d; }
-:root:not([data-theme="light"]) .routemap :is(.legend, .net-legend) { color: #f2f2f7; background: rgba(44, 44, 46, 0.92); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
+:root:not([data-theme="light"]) .routemap .legend { color: #f2f2f7; background: rgba(44, 44, 46, 0.92); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
 :root:not([data-theme="light"]) .routemap .credit { color: #98989d; background: rgba(44, 44, 46, 0.85); }
 .cp-pip-tag { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 16px); padding: 3px 8px; border-radius: 4px; background: rgba(14, 14, 14, 0.75); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lay-classicplus .stage-caption { left: auto; right: 16px; top: auto; bottom: 16px; }
@@ -879,11 +879,11 @@ table.table { width: 100%; border-collapse: collapse; }
 .routemap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .routemap .state { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: #4a4a4f; pointer-events: none; }
 .routemap .legend { position: absolute; left: 10px; bottom: 8px; font-size: 11.5px; color: #1c1c1e; background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); padding: 3px 10px; border-radius: 10px; pointer-events: none; }
-.routemap .net-legend { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-height: 88px; overflow: auto; padding: 5px; border-radius: 10px; cursor: default; color: #1c1c1e; background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); }
+.routemap .net-legend { position: absolute; left: 8px; right: 8px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-height: 80px; overflow: auto; cursor: default; }
 .routemap .credit ~ .net-legend { bottom: 34px; }
-.net-legend .chip { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border: 0; border-radius: 7px; background: none; color: inherit; font: 600 12px Inter, sans-serif; cursor: pointer; }
-.net-legend .chip.on, .net-legend .chip:hover, .net-legend .chip:focus-visible { background: rgba(127, 127, 127, 0.28); }
-.net-legend .chip i { width: 16px; height: 5px; border-radius: 3px; }
+.net-legend .chip { padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.net-legend .line-badge { display: block; min-width: 26px; max-width: 130px; padding: 2px 7px; border-radius: 6px; font: 700 11.5px/17px Inter, sans-serif; text-align: center; }
+.net-legend:has(.on) .chip:not(.on) { opacity: 0.35; }
 .cp-pip .net-legend { display: none; }
 .routemap .credit { position: absolute; right: 10px; bottom: 8px; max-width: 55%; font-size: 10.5px; color: #6e6e73; background: rgba(255, 255, 255, 0.85); padding: 2px 8px; border-radius: 8px; pointer-events: none; text-align: right; }
 

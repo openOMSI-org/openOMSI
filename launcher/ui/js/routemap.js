@@ -12,7 +12,7 @@ import { call } from './api.js';
 import { t, plain } from './i18n.js';
 import { Spinner } from './ui.js';
 import { S } from './store.js';
-import { lineColor, strandAt, strandPaths, strandsOf } from './network.js';
+import { lineColor, mix, strandAt, strandPaths, strandsOf } from './network.js';
 
 const cache = new Map();
 
@@ -653,23 +653,30 @@ function drawNetwork(g, net, hover, v, W, H) {
     g.stroke(path);
   };
   g.globalAlpha = hover < 0 ? 1 : 0.3;
-  for (const [line, w, path] of net.paths) stroke(line < 0 ? LOOK.netEdge : net.colors[line].color, w, path);
+  for (const [line, w, path] of net.paths) stroke(line < 0 ? LOOK.netEdge : lineColor(line).color, w, path);
   g.globalAlpha = 1;
   if (hover >= 0) {
     const own = new Path2D();
     for (const s of net.strands) if (s.on.includes(hover)) for (let i = 0; i + 1 < s.p.length; i += 2) own[i ? 'lineTo' : 'moveTo'](s.p[i], s.p[i + 1]);
-    stroke(LOOK.netEdge, 9, own);
-    stroke(net.colors[hover].color, 6, own);
+    stroke(LOOK.netEdge, 7.5, own);
+    stroke(lineColor(hover).color, 5, own);
   }
   g.restore();
+}
+
+/** A line's number in its colour. */
+export function LineBadge({ line, place }) {
+  const { color, text } = lineColor(place);
+  return html`<span class="line-badge ellipsis" style=${`background:${color};color:${text}`}>${plain(line.name)}</span>`;
 }
 
 const MIN_MPP = 0.15;
 const MAX_MPP = 200;
 
 /** `network`: every line instead of a trip's route, `{ lines, hover, onHover, onLine }` - the lines as
- * `linesOf` lists them (none yet: null), the place of the one to bring out, and what a click on one does. */
-export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, height = 340, inset, editor, network }) {
+ * `linesOf` lists them (none yet: null), the place of the one to bring out, and what a click on one does.
+ * `color`: the trip's route in its line's colour. */
+export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, height = 340, inset, editor, network, color }) {
   const box = useRef();
   const cv = useRef();
   const legend = useRef();
@@ -700,7 +707,7 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
   const net = useMemo(() => {
     if (!lines || !ways?.pieces) return null;
     const strands = strandsOf(ways, lines);
-    return { lines, strands, colors: lines.map((_, i) => lineColor(i)) };
+    return { lines, strands };
   }, [ways, lines]);
   const ed = useRef(editor);
   ed.current = editor;
@@ -908,13 +915,13 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     }
     // the route and the cards in the game's colours where it gave them
     const P = (groundUp && G.palette) || null;
-    const routeColor = P?.route || LOOK.route;
+    const routeColor = color || P?.route || LOOK.route;
     const X = (x) => W / 2 + (x - v.cx) / v.mpp;
     const Y = (y) => H / 2 - (y - v.cy) / v.mpp;
     g.save();
     toMap(g, v, W, H);
-    for (const [color, wide] of [[P?.route_edge || LOOK.routeEdge, 7], [routeColor, 4.6]]) {
-      g.strokeStyle = color;
+    for (const [css, wide] of [[color ? mix(color, 0, 0.35) : P?.route_edge || LOOK.routeEdge, 7], [routeColor, 4.6]]) {
+      g.strokeStyle = css;
       g.lineWidth = wide * v.mpp;
       g.stroke(routePath(R));
     }
@@ -959,7 +966,7 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
         g.roundRect(lx, y - 10, w, 20, 7);
         g.fill();
         g.restore();
-        g.fillStyle = routeColor;
+        g.fillStyle = color && light ? mix(color, 0, 0.35) : routeColor;
         g.fillText(plain(st.time), lx + 7, y + 4);
         g.fillStyle = P?.card_text || LOOK.text;
         g.fillText(plain(st.name), lx + 7 + g.measureText(`${st.time}  `).width, y + 4);
@@ -1061,7 +1068,7 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     }, 150);
     request();
   };
-  useEffect(() => request(), [data, rt, net, network?.hover, hover, hoverStop, editor, entry, stops.map((x) => `${x.time} ${x.name}`).join('|')]);
+  useEffect(() => request(), [data, rt, net, color, network?.hover, hover, hoverStop, editor, entry, stops.map((x) => `${x.time} ${x.name}`).join('|')]);
   useEffect(() => () => {
     clearTimeout(settle.current);
     cancelAnimationFrame(frame.current);
@@ -1235,7 +1242,7 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     ${net?.strands.length > 0 && data && !data.error && html`<div class="net-legend" ref=${legend} style=${free ? `left:${free.l + 8}px;right:${free.r + 8}px;bottom:${free.b + 8}px` : ''}
         onPointerDown=${own} onPointerUp=${own} onPointerMove=${own} onWheel=${own}>
       ${net.lines.map((l, i) => html`<button type="button" class=${'chip' + (i === network.hover ? ' on' : '')} title=${[l.name, ...l.termini].join(' - ')} onMouseEnter=${() => hoverLine(i)} onMouseLeave=${() => hoverLine(-1)} onClick=${() => network.onLine(l)}>
-        <i style=${`background:${net.colors[i].color}`}></i>${plain(l.name)}
+        <${LineBadge} line=${l} place=${i} />
       </button>`)}
     </div>`}
     ${data && !data.error && !editor && !network && html`<div class="legend">${t('{roads} roads | {stops} stops | {entries} entry points', { roads: data.roads.length, stops: rt?.stops.length || 0, entries: data.entries.length })}</div>`}

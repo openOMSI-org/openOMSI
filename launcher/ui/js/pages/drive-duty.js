@@ -5,10 +5,10 @@ import { Icon } from '../icons.js';
 import { Button, Field, Select, Toggle, Segmented, Picture, Notice, Spinner, Search } from '../ui.js';
 import { tourId, choose, curMap, curTour, pickedTrip, mapName, duty, busFile, realDate, loadIbis } from '../data.js';
 import { call } from '../api.js';
-import { RouteMap } from '../routemap.js';
+import { LineBadge, RouteMap } from '../routemap.js';
 import { lineChoice, setLineTab, isChosen } from './tour-lists.js';
 import { MapPicker } from './map-picker.js';
-import { LineBadge, driveNetwork } from './network-view.js';
+import { driveNetwork, dutyColor } from './network-view.js';
 import { hms, mapPicture, depotRun, tripAt, lineMatches, findTours, tourRoute, chooseLine, chooseTour, pickTrip, Notes, tripLength, tripTime, TripEnds, entryName } from './drive.js';
 
 export function MapRow() {
@@ -70,7 +70,7 @@ export function Lines({ choice }) {
     <div class="pick-list" ref=${ref} role="listbox">
       ${found.length === 0 && html`<p class="muted small" style="padding:8px">${t('No line matches.')}</p>`}
       ${found.map((l) => html`<button type="button" role="option" aria-selected=${l === line} class=${'line-row' + (l === line ? ' on' : '')} onClick=${() => (l !== line || s.network) && chooseLine(l)} onMouseEnter=${() => s.network && set({ networkHover: lines.indexOf(l) })} onMouseLeave=${() => s.network && set({ networkHover: -1 })} title=${[l.name, ...l.termini].join(' - ')}>
-        ${s.network ? html`<${LineBadge} line=${l} place=${lines.indexOf(l)} />` : html`<span class="line-badge ellipsis">${l.name}</span>`}
+        <${LineBadge} line=${l} place=${lines.indexOf(l)} />
         <span class="grow ellipsis muted">${l.termini.join(' - ')}</span>
         <span class="muted small row count" title=${t('Tours of this line on the chosen day')}><${Icon} name="calendar" size=${13} />${l.tours.filter((x) => x.runs).length}</span>
       </button>`)}
@@ -302,7 +302,7 @@ export function DutyStage() {
   const trip = trips[current];
   return html`<div class="duty-stage">
     ${trip
-      ? html`<${RouteMap} network=${network} map=${c.map} date=${c.date} trip=${network ? '' : trip.name} entry=${c.entry} height=${0}
+      ? html`<${RouteMap} network=${network} map=${c.map} date=${c.date} trip=${network ? '' : trip.name} color=${dutyColor()} entry=${c.entry} height=${0}
           stops=${network ? [] : trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name }))} onEntry=${(entry) => choose({ entry })} />`
       : html`<div class="stage-empty"><${Icon} name="route" size=${40} /></div>`}
     <${Roadbook} tour=${tour} trips=${trips} current=${current} now=${now} />

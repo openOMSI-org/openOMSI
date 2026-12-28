@@ -34,6 +34,14 @@ test('lines that share a road lie side by side, the first on the same side which
   }
 });
 
+test('pieces of one road become one stretch, which keeps its sides on the way back', () => {
+  const pieces = [[0, 0, 100, 0], [200, 0, 100, 0], [230, 0, 330, 0]].map((p) => ({ p, w: [0, 1] }));
+  assert.deepEqual(strandsOf({ ways: net.ways, pieces }, lines).map((s) => s.p), [[330, 0, 230, 0, 200, 0, 100, 0, 100, 0, 0, 0]]);
+  const loop = [[0, 0, 100, 0], [100, 0, 100, 15], [100, 15, 0, 15]].map((p) => ({ p, w: [0, 1] }));
+  const strands = strandsOf({ ways: net.ways, pieces: loop }, lines);
+  for (const y of [0, 15]) assert.equal(strandAt(strands, 40, y + strandWidth(2) / 2, 1), 0);
+});
+
 test('neighbouring lines have colours of their own', () => {
-  assert.equal(new Set(Array.from({ length: 60 }, (_, i) => lineColor(i).color)).size, 60);
+  assert.equal(new Set(Array.from({ length: 24 }, (_, i) => lineColor(i).color)).size, 24);
 });

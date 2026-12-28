@@ -3,15 +3,26 @@
 
 import { depotRun, tripOfLine } from './pages/tour-lists.js';
 
+// blue, orange, aqua, yellow, magenta, green, violet, red: neighbours stay apart for colour-blind eyes too
+const HUES = {
+  dark: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
+  light: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
+};
+
+/** `hex` with the share `k` of white (1) or black (0) in it. */
+export function mix(hex, white, k) {
+  const part = (i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + 255 * white * k);
+  return `#${[1, 3, 5].map((i) => part(i).toString(16).padStart(2, '0')).join('')}`;
+}
+
 /** The colour of the line at place `i` of its list, and the text that reads on it. */
 export function lineColor(i) {
-  const h = (i * 137.508) % 360;
-  const l = [0.56, 0.7, 0.45][i % 3];
-  const a = 0.5 * Math.min(l, 1 - l);
-  const f = (n) => l - a * Math.max(-1, Math.min((n + h / 30) % 12 - 3, 9 - ((n + h / 30) % 12), 1));
-  const [r, g, b] = [f(0), f(8), f(4)];
-  const css = (x) => Math.round(x * 255);
-  return { color: `rgb(${css(r)},${css(g)},${css(b)})`, text: 0.3 * r + 0.59 * g + 0.11 * b > 0.55 ? '#101214' : '#ffffff' };
+  const hues = HUES[globalThis.document?.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
+  // (a ninth line takes the first hue again, lighter, then darker)
+  const round = Math.floor(i / 8) % 3;
+  const color = round ? mix(hues[i % 8], round === 1 ? 1 : 0, round === 1 ? 0.45 : 0.35) : hues[i % 8];
+  const [r, g, b] = [1, 3, 5].map((k) => parseInt(color.slice(k, k + 2), 16));
+  return { color, text: 0.3 * r + 0.59 * g + 0.11 * b > 150 ? '#101214' : '#ffffff' };
 }
 
 /** The stretches of road of `net` (`route_map` with `network`) that `lines` drive, each with the
@@ -27,20 +38,91 @@ export function strandsOf(net, lines) {
     }
   });
   const ways = net.ways.map((names) => names.flatMap((n) => [...(of.get(n) || [])]));
-  const out = [];
+  const shared = new Map();
   for (const { p, w } of net.pieces) {
     const on = [...new Set(w.flatMap((k) => ways[k]))].sort((a, b) => a - b);
     if (!on.length || p.length < 4) continue;
-    // (one side is the first line's whichever way the road was drawn; the sides change over on
-    // a slant, as many streets run due north or due east)
-    const slant = p[p.length - 2] - p[0] + 0.4 * (p[p.length - 1] - p[1]);
-    out.push({ p, on, side: slant >= 0 ? 1 : -1 });
+    const key = on.join();
+    if (!shared.has(key)) shared.set(key, { on, pieces: [] });
+    shared.get(key).pieces.push(p);
   }
+  return [...shared.values()].flatMap(({ on, pieces }) => joined(pieces).flatMap((p) => sided(p).map((x) => ({ ...x, on }))));
+}
+
+/** `p` in parts that each keep to one side: the first line lies on the same side of a road
+ * whichever way it is driven. The sides change over on a slant, as many streets run due north
+ * or due east, and only once the road has clearly turned. */
+function sided(p) {
+  const out = [];
+  let side = 0;
+  let from = 0;
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    let j = i + 2;
+    while (j + 3 < p.length && Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]) < 25) j += 2;
+    const [x, y] = [p[j] - p[i], p[j + 1] - p[i + 1]];
+    const slant = (0.93 * x + 0.37 * y) / (Math.hypot(x, y) || 1);
+    if (!side) side = slant >= 0 ? 1 : -1;
+    else if (slant * side < -0.35) {
+      out.push({ p: p.slice(from, i + 2), side });
+      [side, from] = [-side, i];
+    }
+  }
+  out.push({ p: p.slice(from), side });
+  return out.filter((x) => x.p.length >= 4);
+}
+
+const turned = (p) => {
+  const out = [];
+  for (let i = p.length - 2; i >= 0; i -= 2) out.push(p[i], p[i + 1]);
+  return out;
+};
+
+/** The direction of the segment of `p` that starts at `i`. */
+function heading(p, i) {
+  const [x, y] = [p[i + 2] - p[i], p[i + 3] - p[i + 1]];
+  const l = Math.hypot(x, y) || 1;
+  return [x / l, y / l];
+}
+
+/** Pieces of road put end to end where one goes on as the other. */
+function joined(pieces) {
+  const left = pieces.map((p) => ({ p, back: turned(p) }));
+  const grow = (p) => {
+    for (;;) {
+      const [x, y] = [p[p.length - 2], p[p.length - 1]];
+      const [hx, hy] = heading(p, p.length - 4);
+      let best = null;
+      let bd = Infinity;
+      left.forEach((piece, i) => {
+        for (const q of [piece.p, piece.back]) {
+          const [dx, dy] = [q[0] - x, q[1] - y];
+          const d = Math.hypot(dx, dy);
+          if (d >= bd || d > 150) continue;
+          const [qx, qy] = heading(q, 0);
+          const same = hx * qx + hy * qy;
+          // (farther: a crossing the map has no road for, straight ahead)
+          if (d <= 20 ? same > -0.3 : same > 0.8 && hx * dx + hy * dy > 0.9 * d) [best, bd] = [{ q, i }, d];
+        }
+      });
+      if (!best) return p;
+      left.splice(best.i, 1);
+      p = [...p, ...best.q];
+    }
+  };
+  const out = [];
+  while (left.length) out.push(grow(turned(grow(left.pop().p))));
   return out;
 }
 
+/** `p` without the points nearer than `min` to the one before. */
+function thinned(p, min) {
+  const out = [p[0], p[1]];
+  for (let i = 2; i < p.length - 2; i += 2) if (Math.hypot(p[i] - out.at(-2), p[i + 1] - out.at(-1)) >= min) out.push(p[i], p[i + 1]);
+  return [...out, p[p.length - 2], p[p.length - 1]];
+}
+
 /** How wide each of `n` lines on one road is drawn, in pixels. */
-export const strandWidth = (n) => Math.min(4, 15 / n);
+export const strandWidth = (n) => Math.min(3.5, 15 / n);
 
 /** How far line `k` of a stretch lies beside the road, in pixels to the left of its points. */
 const offset = (s, k) => s.side * ((s.on.length - 1) / 2 - k) * strandWidth(s.on.length);
@@ -68,8 +150,9 @@ export function strandPaths(strands, mpp) {
   };
   for (const s of strands) {
     const w = strandWidth(s.on.length);
-    beside(at(-1, w * s.on.length + 2.5), s.p, 0);
-    s.on.forEach((line, k) => beside(at(line, w), s.p, offset(s, k) * mpp));
+    const p = thinned(s.p, 5 * mpp);
+    beside(at(-1, w * s.on.length + 2), p, 0);
+    s.on.forEach((line, k) => beside(at(line, w), p, offset(s, k) * mpp));
   }
   return [...out.values()].sort((a, b) => a[0] - b[0]);
 }

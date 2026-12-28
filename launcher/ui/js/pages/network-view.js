@@ -6,9 +6,9 @@ import { t } from '../i18n.js';
 import { call } from '../api.js';
 import { Button, Notice, Spinner } from '../ui.js';
 import { choose, fitDateToMap, unpackLines } from '../data.js';
-import { RouteMap } from '../routemap.js';
+import { LineBadge, RouteMap } from '../routemap.js';
 import { lineColor } from '../network.js';
-import { linesOf } from './tour-lists.js';
+import { lineChoice, linesOf } from './tour-lists.js';
 import { chooseLine } from './drive.js';
 import { LineTabs } from './drive-duty.js';
 
@@ -63,8 +63,9 @@ export function NetworkPreview({ map, onBack, onChosen }) {
   </div>`;
 }
 
-/** A line's number in its colour on the network map. */
-export function LineBadge({ line, place }) {
-  const { color, text } = lineColor(place);
-  return html`<span class="line-badge ellipsis" style=${`background:${color};color:${text}`}>${line.name}</span>`;
+/** The colour of the duty's line, as in the list and on the network map. */
+export function dutyColor() {
+  const { lines, line } = lineChoice();
+  const i = lines.indexOf(line);
+  return i < 0 ? undefined : lineColor(i).color;
 }
