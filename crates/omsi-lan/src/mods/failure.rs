@@ -28,6 +28,10 @@ pub(crate) mod says {
     pub(crate) const STAYS: &str = "players' buses are not passed on";
     /// A bus that is protected payware or that its author keeps to themselves (`guard`).
     pub(crate) const KEPT_BACK: &str = "a protected bus is not passed on";
+    /// A bus the server has, but no admin of it has approved yet.
+    pub(crate) const WAITS: &str = "an admin of this server has to approve this bus first";
+    /// A bus an admin of the server refused.
+    pub(crate) const REFUSED: &str = "an admin of this server refused this bus";
 }
 
 /// What a request to the host came to, when it did not get its answer.
@@ -90,6 +94,7 @@ impl Failure {
     pub(crate) fn coming(&self) -> bool {
         matches!(self, Failure::NotDriven | Failure::NotHereYet)
             || self.host_says(says::NO_SUCH_BUS)
+            || self.host_says(says::WAITS)
             || self.unreached()
     }
 

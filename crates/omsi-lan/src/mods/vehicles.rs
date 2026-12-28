@@ -33,6 +33,8 @@ struct Vehicles {
     withheld: HashMap<String, String>,
     /// By fingerprint: the files a kept bus is without (`<fp>.withheld.json` beside its list).
     withheld_of: HashMap<String, Vec<Withheld>>,
+    /// The admins' words on the buses (`approval`).
+    words: approval::Words,
 }
 
 /// A file a bus is kept and drawn without: its path in the bus's list, and why it was refused
@@ -88,6 +90,9 @@ pub(in crate::mods) struct Buses {
     unvetted: AtomicBool,
     /// The check is under way (one at a time).
     vetting: AtomicBool,
+    /// A bus goes to others only with an admin's word (`approval`): always, but in the tests of
+    /// how files travel.
+    approval: AtomicBool,
 }
 
 impl Default for Buses {
@@ -106,6 +111,7 @@ impl Default for Buses {
             leases: Mutex::default(),
             unvetted: AtomicBool::new(false),
             vetting: AtomicBool::new(false),
+            approval: AtomicBool::new(!cfg!(test)),
         }
     }
 }
@@ -140,6 +146,7 @@ pub(crate) fn mounted(path: &Path) -> Option<(String, String)> {
     omsi_net::is_fingerprint(fp).then(|| (fp.to_string(), file.to_string()))
 }
 
+mod approval;
 mod kept;
 mod local_files;
 mod recompress;
@@ -147,6 +154,10 @@ mod room;
 mod viewer;
 
 // (each part's items, as reachable as they were when this was one file)
+#[cfg(test)]
+pub(in crate::mods) use approval::ask_for_test;
+pub(in crate::mods) use approval::{came, file_may_go, may_go, word_on};
+pub use approval::{decide, mods};
 pub(crate) use kept::*;
 pub(in crate::mods) use local_files::*;
 pub(in crate::mods) use recompress::*;

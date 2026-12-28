@@ -7,7 +7,9 @@
 //! - `NOTE`, which openOMSI's own download from Steam writes into the OMSI 2 folder.
 //!
 //! A file is known by its path, and a model also by its content, so a renamed copy is found too.
-//! Where a DLC is installed but its files are not known, all of that OMSI 2 folder counts as paid. A machine that has none of these notes knows nothing here.
+//! Where a DLC is installed but its files are not known, all of that OMSI 2 folder counts as
+//! paid. So does an OMSI 2 with no such notes at all (a copy, the box edition, a machine
+//! without Steam): nothing tells its DLC from the rest. Mods in a folder of their own go.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -26,7 +28,7 @@ pub struct Paid {
     paths: HashSet<String>,
     /// Models by content: SHA-1 by size.
     models: HashMap<u64, HashSet<String>>,
-    /// OMSI 2 folders with a DLC whose files are not known.
+    /// OMSI 2 folders of which nobody can tell what is paid.
     unknown: Vec<PathBuf>,
 }
 
@@ -77,6 +79,9 @@ impl Paid {
                 .filter_map(|r| Some(r.ancestors().nth(3)?.to_path_buf())),
         );
         let mut seen = HashSet::new();
+        // (the OMSI 2 folders Steam's notes tell of)
+        let mut told = HashSet::new();
+        let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
         for library in &libraries {
             let apps = library.join("steamapps");
             let acf = apps.join(format!("appmanifest_{APP}.acf"));
@@ -87,6 +92,7 @@ impl Paid {
                 continue;
             };
             let (folder, depots) = dlc_depots(&text);
+            told.insert(real(&apps.join("common").join(&folder)));
             for (depot, manifest) in depots {
                 let name = format!("depotcache/{depot}_{manifest}.manifest");
                 let files = libraries
@@ -107,6 +113,16 @@ impl Paid {
                 Ok(text) => text.lines().filter_map(noted).for_each(|f| paid.add(f)),
                 // (downloaded before there was a note)
                 Err(_) if root.join(DOWNLOADED).is_file() => paid.unknown.push(root.clone()),
+                // (a copy: no note says what of it is a DLC)
+                Err(_)
+                    if !told.contains(&real(root)) && crate::install_search::is_install(root) =>
+                {
+                    log::info!(
+                        "Steam DLC: {} came without Steam's notes: nothing in it is shared",
+                        root.display()
+                    );
+                    paid.unknown.push(root.clone());
+                }
                 Err(_) => {}
             }
         }

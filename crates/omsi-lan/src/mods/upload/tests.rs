@@ -88,11 +88,10 @@ fn offer2(
     ((raw, out, input), plan)
 }
 
-/// A player's game hosting a session keeps its own bus in its store as a server keeps one
-/// sent to it - by the fingerprint its player announces, so the joining players fetch it
-/// by that; a file refused for what it is is withheld, as ever.
+/// A bus is kept by the fingerprint its player announces, so the others fetch it by that; a
+/// file refused for what it is is withheld.
 #[test]
-fn a_hosting_game_keeps_its_own_bus_for_the_others() {
+fn a_bus_is_kept_by_the_fingerprint_its_player_announces() {
     let _turn = super::super::vehicles::TEST_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());

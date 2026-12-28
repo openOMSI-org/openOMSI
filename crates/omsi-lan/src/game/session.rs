@@ -328,12 +328,9 @@ fn mod_source(args: &LanConfig) -> crate::mods::ModSource {
 pub fn share_mods(args: &mut LanConfig, lan: &mut LanSession) -> Option<crate::mods::Server> {
     match lan.role {
         Role::Host => {
-            // (a player's game hosting a session takes the joining players' buses as a server
-            // does, and keeps its own for them: `mods::upload::keep_own`; a server takes them
-            // as its server.cfg says)
-            if !args.server {
-                crate::mods::upload::accept(crate::mods::upload::a_hosting_game_takes_uploads());
-            }
+            // (a player's game hosting a session takes no buses in and passes none on; a server
+            // takes them as its server.cfg says)
+            crate::mods::upload::passes_on(args.server);
             if let (Some(listener), Some(key)) = (lan.take_mods_listener(), lan.host_key()) {
                 return crate::mods::serve(listener, key, &mod_source(args));
             }

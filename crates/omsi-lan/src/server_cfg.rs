@@ -270,8 +270,8 @@ share_positions = 0
 # tour, trip and destination; no player data is added by this
 share_ai = 0
 
-# pass mods on: the map (share_maps), the server's own buses and the buses its players send, to
-# the players who lack them. Only mods whose author allows it in the mod's folder go, whatever
+# pass mods on: the map (share_maps), the server's own buses and the buses its players send, each
+# of these once an admin approved it, to the players who lack them. Only mods whose author allows it in the mod's folder go, whatever
 # is set here (openomsi-share.txt, see docs/SERVER.md). 0 = nothing leaves this server. 1 = you
 # have read and accept the terms in docs/SERVER.md: you answer for what your server passes on
 mod_sharing = 0

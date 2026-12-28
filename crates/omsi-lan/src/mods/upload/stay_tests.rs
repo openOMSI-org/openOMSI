@@ -45,12 +45,6 @@ fn our_bus_is_sent_to_nobody() {
     sender.tick(&store, BUS, "", own());
     std::thread::sleep(SETTLE + Duration::from_millis(100));
     sender.tick(&store, BUS, "", own());
-    // hosting: not kept for those who join
-    let hosting: &'static Uploads = Box::leak(Box::default());
-    hosting.accept(true);
-    hosting.open();
-    hosting.keep_own(&store, BUS, "", own());
-    std::thread::sleep(Duration::from_millis(200));
     assert!(!listed.load(Ordering::Relaxed), "it is not even listed");
     assert!(vehicles::kept_fingerprints().is_empty());
     accept(false);

@@ -151,7 +151,7 @@ impl BusRequests {
             request,
             Request::Manifest(_) | Request::Blob(_) | Request::Piece { .. }
         );
-        if asks_for_one && !super::players_buses_travel() {
+        if asks_for_one && !super::passing_on() {
             return writeln!(out, "ERR {}", says::STAYS);
         }
         match request {

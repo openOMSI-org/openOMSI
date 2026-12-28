@@ -204,6 +204,7 @@ impl Viewer {
         match self.wanted().get(fp) {
             Some((Wanted::Failed(why), _, fails)) => {
                 why.settled()
+                    || why.host_says(failure::says::WAITS)
                     || (!why.coming() && *fails >= GIVE_UP)
                     || since.is_some_and(|s| s >= FALL_BACK_AFTER)
             }

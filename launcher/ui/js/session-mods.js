@@ -18,7 +18,7 @@ const open = (url) => call('open_url', { url }).catch((e) => toast(t(e.message),
 const TERMS = [
   'Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod\'s folder. Paid and protected mods never go.',
   'Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author\'s file to a mod that is not yours.',
-  'If you host, your game also keeps the allowed buses the other players send and passes them on.',
+  'A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.',
   'What comes from others is checked, kept apart from your own mods and never replaces them.',
 ];
 

@@ -70,7 +70,8 @@ fn answer() -> SessionMods {
             look,
         )
     });
-    let sharing = upload::players_buses_travel();
+    // (a player's game that hosts passes nothing on)
+    let sharing = upload::players_buses_travel() && source.passed_on;
     // (only once somebody asks, and not on the gateway's thread: it reads the whole map)
     if look {
         let map = source.map.clone();
@@ -120,7 +121,8 @@ fn answer() -> SessionMods {
 /// A bus somebody drives: passed on once this host has it whole (`vehicles::commit` took it, so
 /// its author allows it).
 fn bus(path: &str, fp: &str, sharing: bool) -> SessionMod {
-    let kept = vehicles::manifest(fp).filter(|_| sharing && vehicles::vetted());
+    let kept =
+        vehicles::manifest(fp).filter(|_| sharing && vehicles::vetted() && vehicles::may_go(fp));
     let mut said = folder_word(&guard::group_of(path));
     if let Some(m) = &kept {
         let word = format!("{}/{}", guard::group_of(&m.bus), share_permission::FILE);

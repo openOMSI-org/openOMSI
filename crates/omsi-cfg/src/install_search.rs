@@ -25,7 +25,7 @@ fn home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-fn is_install(p: &Path) -> bool {
+pub(crate) fn is_install(p: &Path) -> bool {
     p.is_dir() && crate::missing_original_essentials(p).is_empty()
 }
 

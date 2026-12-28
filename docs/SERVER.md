@@ -298,7 +298,7 @@ Old keys `voice_server_uid`, `voice_channel` and `voice_channel_password` are ig
 
 ## Players' buses
 
-With `mod_sharing = 0`, buses stay with their players: the server takes no player's bus and passes none on. With `1`, it keeps the allowed buses its players send and passes them on ([Passing mods on](#passing-mods-on)).
+With `mod_sharing = 0`, buses stay with their players: the server takes no player's bus and passes none on. With `1`, it keeps the allowed buses its players send and passes on those you approve ([Passing mods on](#passing-mods-on)).
 
 - A player who meets a bus they do not have and cannot get sees another one in its place, and a message names the player and the bus.
 - With `vehicles` empty and `accept_uploads = 1`, players may drive any bus they have. With `accept_uploads = 0`, the launcher offers the buses the server has.
@@ -312,7 +312,17 @@ With `mod_sharing = 0`, buses stay with their players: the server takes no playe
 2. You answer for what your server passes on, including the buses its players send. Never add the author's file to a mod that is not yours.
 3. Protected mods, paid add-ons from Steam that this computer has, and mods marked by their author never go, whatever is set.
 
-The change takes effect at the next start. `GET /mods` tells the launchers what the server uses and which of it they can get, so players see it before they join.
+**You approve each bus first.** A bus the server does not have is checked and kept, and goes to nobody until an admin approves it. Until then the others see another bus, and its player is told. Once approved, the players there get it at once, without joining again.
+
+- See and decide: the server's launcher (**Mods**), the web panel (**Players' mods**), or `mods`, `approve <number>` and `refuse <number>` in the console.
+- You see the bus, its size, who drives it, and the author and link its file names. That file is no proof of who wrote it: look before you approve.
+- A refused bus is deleted and not taken again. You can approve it later; its player's game then sends it anew.
+- Your word is for that version of the bus: with one file changed it is another, and waits again. It holds after a restart (`vehicles/approvals.json` in the server's mod store). Buses kept by an earlier version wait too.
+- A bus the server has itself, file for file, needs no approval.
+
+**Your own mods on a server without Steam.** The server cannot tell which files of a copied OMSI 2 are paid, so it passes nothing on from that folder, the map included. Put the mods you want to pass on into a content folder of their own.
+
+The change of `mod_sharing` takes effect at the next start. `GET /mods` tells the launchers what the server uses and which of it they can get, so players see it before they join.
 
 ## Administration
 
@@ -322,7 +332,7 @@ The server has three roles. The role comes from the password given, and the serv
 |---|---|
 | Dispatcher | In the web panel only: see the server and its players, give a duty and take it back, write to one player or to everybody. Nothing else: nobody sent away, no bans, no world. |
 | Moderator | Everything a dispatcher may. See the server and its players. Send players away and ban them for the session (not admins). Chat, private words and notices. Duties, services, `unstick`, `goto`. Mute a player's voice. |
-| Admin | Everything a moderator may, plus the world: clock, its speed, weather, traffic, passengers. `bring` and `bringall`. Bans in all your sessions, and lifting bans. |
+| Admin | Everything a moderator may, plus the world: clock, its speed, weather, traffic, passengers. `bring` and `bringall`. Bans in all your sessions, and lifting bans. Approving players' mods. |
 
 There are four ways to administer. All go through the same checks and the same audit log:
 
@@ -362,6 +372,7 @@ The menus send these lines. `POST /admin` takes the same lines.
 | `hwban <player> session [12h\|3d] [reason]` | moderator | Ban the machine from this server. Without a duration: until lifted. |
 | `hwban <player> all [12h\|3d] [reason]` | admin | Ban the machine from all your sessions. |
 | `unban <ban id>` | admin | Lift a machine ban. |
+| `approve <mod number>`, `refuse <mod number>` | admin | Let a bus a player sent go to the others, or delete it and take it no more. At least the first 8 digits. `mods` in the console lists them. |
 | `say <text>` | moderator | Chat line to everybody. |
 | `tell <player> <text>` | moderator | Private word to one player. |
 | `notify <all\|player> <id> <seconds> <kind> <text>` | moderator | A notice card. `kind`: `info`, `warn`, `alert`, `action`, `success`. Seconds 2 to 30. |
@@ -464,6 +475,7 @@ All JSON on the web port. The login token goes in `Authorization: Bearer <token>
 | `POST /api/admin/ops` (an operation) | `202 {"op"}` queued. `400` invalid, `403` not for this role, `503` too many waiting. |
 | `GET /api/admin/ops/<id>` | `200 {"op"}`. `404` no longer kept (the audit log has it). |
 | `GET /api/admin/bans` | `403` for a dispatcher. `200 {"bans": [{"id", "name", "reason", "by", "at", "until", "scope"}], "age_ms"}`. No identifiers. |
+| `GET /api/admin/mods` | Admins only, else `403`. `200 {"mods": [{"id", "bus", "author", "link", "bytes", "ok", "by", "from"}], "age_ms"}`. `ok` is `null` while it waits. |
 | `GET /api/admin/chat?after=<seq>` | `200 {"chat": [{"seq", "at", "id", "name", "text"}]}`: the last 300 lines after `seq`; `id` is null for the server's own. |
 | `GET /api/admin/events?audit_after=<seq>` | `200 {"ops": the last 50 records, "audit": entries after seq}`. A dispatcher gets their own records and no audit entries. |
 
@@ -482,6 +494,7 @@ Operations for `POST /api/admin/ops`:
 | `{"op": "ban", "target": {…}, "reason": "…"}` (this server run) | moderator |
 | `{"op": "hwban", "target": {…}, "reason": "…", "scope": "session"\|"all", "hours": 24}` | moderator for `session`, admin for `all` |
 | `{"op": "unban", "id": "0badf00d"}` | admin |
+| `{"op": "mod", "id": "v2-…", "ok": true}` | admin |
 | `{"op": "say", "text": "…"}` / `{"op": "tell", "target": {…}, "text": "…"}` (160 characters) | dispatcher |
 | `{"op": "duty", "target": {…}, "line": "12", "tour": "A", "trip": 0, "stop": 0}` (`trip` and `stop` count from 0 and default to it) | dispatcher |
 | `{"op": "duty_off", "target": {…}}` | dispatcher |

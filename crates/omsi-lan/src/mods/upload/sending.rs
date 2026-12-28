@@ -55,14 +55,26 @@ static TAKING: AtomicBool = AtomicBool::new(false);
 pub fn agree(terms: u32) {
     let on = terms >= TERMS;
     AGREED.store(on, Ordering::SeqCst);
-    if !on {
-        uploads().withdraw_own();
-    }
 }
 
 /// The player's answer for the session joined: fetch what its authors let be passed on?
 pub fn take_from_host(on: bool) {
     TAKING.store(on, Ordering::SeqCst);
+}
+
+/// Does this game or server answer for the buses it keeps? A player's game that hosts does not.
+static PASSES_ON: AtomicBool = AtomicBool::new(true);
+
+/// A session is hosted here: by a dedicated server, which passes mods on, or by a player's game.
+pub(crate) fn passes_on(dedicated: bool) {
+    PASSES_ON.store(dedicated, Ordering::SeqCst);
+    if !dedicated {
+        accept(false);
+    }
+}
+
+pub(super) fn passing_on() -> bool {
+    players_buses_travel() && PASSES_ON.load(Ordering::SeqCst)
 }
 
 pub(crate) fn players_buses_travel() -> bool {
@@ -95,16 +107,10 @@ impl Drop for BusesTravel {
 
 static SHARING: AtomicBool = AtomicBool::new(true);
 
-/// Our bus goes to the servers we join (and, hosting, to the players who
-/// join us). Off, nothing of it is listed or sent: the others see a stand-in, or their own copy.
-/// Turned off while hosting, what was listed of it is withdrawn: the host's list is made again
-/// without it (`mods::listing`) and the bus it kept for the others leaves its store
-/// (`Uploads::withdraw_own`).
+/// Our bus goes to the dedicated servers we join. Off, nothing of it is listed or sent: the
+/// others see a stand-in, or their own copy.
 pub fn set_sharing(on: bool) {
     SHARING.store(on, Ordering::SeqCst);
-    if !on {
-        uploads().withdraw_own();
-    }
 }
 
 pub fn sharing() -> bool {
@@ -297,6 +303,31 @@ impl Sender {
                 self.keep_back(bus);
                 show(
                     kept_back_line("the server found a protected (payware) model in it"),
+                    0,
+                    0,
+                    false,
+                );
+            }
+            Err(e) if e.host_says(says::WAITS) => {
+                log::info!("uploads: {bus} waits for the server's admin");
+                if !quiet {
+                    show(
+                        format!(
+                            "The server has your bus ({name}): the others see it once an admin there approves it"
+                        ),
+                        0,
+                        0,
+                        false,
+                    );
+                }
+            }
+            Err(e) if e.host_says(says::REFUSED) => {
+                log::info!("uploads: {bus}: the server's admin refused it");
+                self.keep_back(bus);
+                show(
+                    format!(
+                        "An admin of this server refused your bus ({name}): the others see another one in its place"
+                    ),
                     0,
                     0,
                     false,

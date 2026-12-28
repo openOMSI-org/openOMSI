@@ -126,17 +126,9 @@ pub(super) fn tick(
         &mine.paint,
         crate::mods::upload::own_files(&args.root, player),
     );
-    // our bus to a server that lacks it, and the others' buses it passes on (`mods::upload`);
-    // a hosting game keeps its own bus for the players who join it
+    // our bus to a server that lacks it, and the others' buses it passes on (`mods::upload`)
     if lan.role == Role::Client {
         crate::mods::upload::tick(
-            &args.root,
-            &mine.bus,
-            &mine.paint,
-            crate::mods::upload::own_files(&args.root, player),
-        );
-    } else if !args.server {
-        crate::mods::upload::keep_own(
             &args.root,
             &mine.bus,
             &mine.paint,

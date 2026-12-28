@@ -25,7 +25,7 @@ struct ModSharingRow: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod's folder. Paid and protected mods never go.")
                 Text("Free to download does not mean free to pass on. You answer for what leaves this computer: never add the author's file to a mod that is not yours.")
-                Text("If you host, your game also keeps the allowed buses the other players send and passes them on.")
+                Text("A game you host passes no mods on. Only dedicated servers do, and an admin there approves each bus first.")
                 Text("What comes from others is checked, kept apart from your own mods and never replaces them.")
                 Text("You can turn this off at any time. If these terms change, you are asked again.")
                 Toggle("I have read this and agree", isOn: $read).toggleStyle(.launcher)

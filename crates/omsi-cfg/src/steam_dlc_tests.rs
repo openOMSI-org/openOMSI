@@ -109,3 +109,39 @@ fn our_own_download_notes_its_dlc() {
     assert!(paid.names("vehicles/b/b.bus") && !paid.has("Vehicles/A/a.bus", &free));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// An OMSI 2 without Steam (a copy on a server, the box edition): its DLC cannot be told from
+/// the rest, so nothing in its folder goes. A mod in a folder of its own does.
+#[test]
+fn an_omsi_2_without_steam_keeps_all_of_its_folder_back() {
+    let dir = std::env::temp_dir().join(format!("openomsi-dlc-copy-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let steam = dir.join("steam");
+    let (copy, own) = (dir.join("srv/OMSI 2"), dir.join("mods"));
+    let installed = steam.join("steamapps/common/OMSI 2");
+    for omsi in [&copy, &installed] {
+        for e in crate::ORIGINAL_ESSENTIALS {
+            let p = omsi.join(e);
+            if e.contains('.') {
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                std::fs::write(p, "").unwrap();
+            } else {
+                std::fs::create_dir_all(p).unwrap();
+            }
+        }
+    }
+    std::fs::create_dir_all(&own).unwrap();
+    let roots = [copy.clone(), own.clone()];
+    let paid = Paid::look(&[], &roots);
+    let bus = "Vehicles/A/a.bus";
+    assert!(
+        paid.has(bus, &copy.join(bus)) && paid.in_folder("Vehicles/A", &copy.join("Vehicles/A"))
+    );
+    assert!(!paid.has(bus, &own.join(bus)));
+    // one that Steam installed, with no DLC: Steam's notes say so
+    let acf = "\"AppState\"\n{\n\t\"installdir\"\t\t\"OMSI 2\"\n}\n";
+    std::fs::write(steam.join("steamapps/appmanifest_252530.acf"), acf).unwrap();
+    let paid = Paid::look(&[steam], std::slice::from_ref(&installed));
+    assert!(!paid.has(bus, &installed.join(bus)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
