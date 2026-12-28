@@ -519,6 +519,10 @@ pub struct PeopleSim {
     pub defer_populate: bool,
     /// Passengers pay the exact fare: no change is ever due.
     pub exact_fare: bool,
+    /// What the fares are paid with (#3466); None: as the ticket pack says.
+    pub payment: Option<crate::people::card_payment::Payment>,
+    /// The fare being sold is paid by card: no change to think about.
+    pub(super) card_sale: bool,
     /// The driver's change can run out (#3464, `people::till`).
     pub cash_till: bool,
     /// Percentage of eligible alighters allowed to continue as the same person.
