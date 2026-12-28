@@ -155,7 +155,12 @@ impl TrafficSim {
             })
             .collect();
         let mut l = crate::traffic::LaneBuilder::polyline(pts, la.kind, la.width);
-        l.speed_limit_kmh = la.speed_limit_kmh.min(lb.speed_limit_kmh);
+        l.speed_limit_kmh = match (la.speed_limit_kmh, lb.speed_limit_kmh) {
+            (Some(va), Some(vb)) => Some(va.min(vb)),
+            (Some(va), None) => Some(va.min(self.laws.default_speed_limit_kmh)),
+            (None, Some(vb)) => Some(vb.min(self.laws.default_speed_limit_kmh)),
+            _ => None,
+        };
         l.name = "(timetable connector)".into();
         l.density = 0.0;
         l.no_cars = true;

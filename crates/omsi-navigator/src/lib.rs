@@ -26,6 +26,7 @@
 use glam::{DVec2, DVec3, Mat3, Mat4, Vec2, Vec3};
 use hashbrown::HashMap;
 use omsi_render::{Renderer, Scene, TextureId};
+use omsi_sim::ai_traffic::laws::TrafficLaws;
 use omsi_sim::traffic::{LaneKind, Network};
 use omsi_ui::paint::Align;
 use omsi_ui::{Atlas, Color, Draw, Fonts, Gpu, Layer, Painter, Rect, Weight};
@@ -557,6 +558,7 @@ pub struct Navigator {
     screen: Option<Screen>,
     screen_state: screen::ScreenState,
     live_prediction: live_prediction::LivePredictionState,
+    laws: TrafficLaws,
 }
 
 /// Screen position of a world point (relative to the anchor) in target pixels.
@@ -629,7 +631,7 @@ fn map_samples(format: wgpu::TextureFormat) -> u32 {
 }
 
 impl Navigator {
-    pub fn new(enabled: bool, opacity: f32, corner: &str) -> Navigator {
+    pub fn new(enabled: bool, opacity: f32, corner: &str, laws: &TrafficLaws) -> Navigator {
         Navigator {
             panel_overlay: None,
             cockpit_display: false,
@@ -749,7 +751,8 @@ impl Navigator {
             first: true,
             screen: None,
             screen_state: Default::default(),
-            live_prediction: Default::default(),
+            live_prediction: LivePredictionState::with_laws(laws),
+            laws: laws.clone(),
         }
     }
 
@@ -1456,6 +1459,8 @@ mod remote_picture;
 pub use city_map::*;
 use lines_panel::*;
 pub use remote_picture::RemoteFrame;
+
+use crate::live_prediction::LivePredictionState;
 #[cfg(test)]
 mod tests;
 

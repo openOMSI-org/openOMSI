@@ -1,6 +1,8 @@
 //! One lane of the network: its kind, its points and the curve through them, what may use it,
 //! and the builders that lay lanes along arcs and polylines.
 
+use crate::ai_traffic::laws;
+
 use super::*;
 use std::cell::Cell;
 
@@ -52,7 +54,8 @@ pub struct Lane {
     pub curvature: Vec<f32>,
     /// Cumulative distance at each point.
     pub dist: Vec<f32>,
-    pub speed_limit_kmh: f32,
+    /// Speed limit in km/h (None means that the default value per kind or country will be used).
+    pub speed_limit_kmh: Option<f32>,
     /// Lanes reachable from the end of this one.
     pub next: Vec<usize>,
     /// Traffic light controlling entry into this lane: (object instance, light index).
@@ -383,6 +386,18 @@ impl Lane {
     pub fn end_heading(&self) -> f32 {
         *self.headings.last().unwrap()
     }
+
+    /// Non-finable speed limit according to the `laws`.
+    pub fn adjusted_speed_limit_kmh(&self, laws: &laws::TrafficLaws) -> f32 {
+        match self.kind {
+            LaneKind::Air => AIR_NO_LIMIT_KMH,
+            _ => {
+                self.speed_limit_kmh.unwrap_or(laws.default_speed_limit_kmh)
+                    * (1.0 + laws.speeding_tolerance_percentage)
+                    + laws.speeding_tolerance_kmh
+            }
+        }
+    }
 }
 
 /// Speed limit of a flight path without a `[rule] speedlimit` (km/h): none, the aircraft
@@ -465,11 +480,6 @@ impl LaneBuilder {
     ) -> Lane {
         let dist = cumulative(&points);
         let dirs = headings.iter().map(|&h| heading_dir(h as f64)).collect();
-        let speed_limit_kmh = if kind == LaneKind::Air {
-            AIR_NO_LIMIT_KMH
-        } else {
-            50.0
-        };
         Lane {
             key: None,
             reversed: false,
@@ -480,7 +490,7 @@ impl LaneBuilder {
             dirs,
             curvature,
             dist,
-            speed_limit_kmh,
+            speed_limit_kmh: None,
             next: Vec::new(),
             traffic_light: None,
             turn: 0,

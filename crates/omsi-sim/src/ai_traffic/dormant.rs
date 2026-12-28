@@ -176,7 +176,8 @@ impl TrafficSim {
                 let d = &mut self.dormant[i];
                 let lane = &self.net.lanes[d.lane];
                 // (waits at lights and junctions taken as a quarter off the speed limit)
-                d.speed = (lane.speed_limit_kmh.min(60.0) / 3.6 * 0.75).max(2.0);
+                d.speed =
+                    (lane.adjusted_speed_limit_kmh(&self.laws).min(60.0) / 3.6 * 0.75).max(2.0);
                 d.s += d.speed * dt;
                 let mut guard = 0;
                 while d.s > self.net.lanes[d.lane].length() && guard < 32 {

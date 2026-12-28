@@ -1242,7 +1242,7 @@ impl TrafficSim {
         strict: bool,
         by_lane: &HashMap<usize, Vec<(usize, f32, f32, bool)>>,
     ) -> Option<(u64, f32)> {
-        let limit = self.net.lanes[opp].speed_limit_kmh / 3.6;
+        let limit = self.net.lanes[opp].adjusted_speed_limit_kmh(&self.laws) / 3.6;
         let look = (limit.clamp(8.0, 20.0) * (t_need + 1.0) + 20.0).min(300.0);
         let lanes = self.net.upstream(opp, from, look, 48);
         for &(l, off, into) in &lanes {
@@ -1288,8 +1288,8 @@ impl TrafficSim {
                 }
                 let v = o.state.speed;
                 let v_max = ((self.net.lanes[l]
-                    .speed_limit_kmh
-                    .max(self.net.lanes[opp].speed_limit_kmh)
+                    .adjusted_speed_limit_kmh(&self.laws)
+                    .max(self.net.lanes[opp].adjusted_speed_limit_kmh(&self.laws))
                     * o.state.desire)
                     .min(o.state.max_speed_kmh)
                     / 3.6)

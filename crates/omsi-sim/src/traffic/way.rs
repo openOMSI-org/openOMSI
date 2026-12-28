@@ -10,7 +10,7 @@ use hashbrown::HashMap;
 /// Seconds to drive a lane at about the speed its limit allows in a town (a bus never reaches
 /// more than 60 or so, and does not crawl either).
 pub fn lane_time(l: &super::Lane) -> f32 {
-    let v = (l.speed_limit_kmh.clamp(15.0, 60.0) / 3.6) * 0.85;
+    let v = (l.speed_limit_kmh.unwrap_or(50.0).clamp(15.0, 60.0) / 3.6) * 0.85;
     l.length().max(0.5) / v
 }
 
@@ -81,7 +81,12 @@ fn way_search(
     // the route still to drive from each lane of it (s)
     let mut to_go = vec![0.0f32; window.len() + 1];
     for k in (0..window.len()).rev().filter(|_| along) {
-        to_go[k] = to_go[k + 1] + net.lanes.get(window[k]).map(lane_time).unwrap_or(0.0);
+        to_go[k] = to_go[k + 1]
+            + net
+                .lanes
+                .get(window[k])
+                .map(|x| lane_time(x))
+                .unwrap_or(0.0);
     }
     let mut targets: HashMap<usize, usize> = HashMap::new();
     for (k, &l) in window.iter().enumerate() {

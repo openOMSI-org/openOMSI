@@ -185,7 +185,7 @@ pub fn road_geometry(net: &Network) -> Vec<MapRoad> {
             roads.push(MapRoad {
                 points: lane.points.clone(),
                 width: lane.width.max(2.6),
-                main: lane.speed_limit_kmh >= 55.0,
+                main: lane.speed_limit_kmh.map(|v| v >= 55.0).unwrap_or(false),
             });
         }
     }
@@ -242,7 +242,9 @@ pub fn road_geometry(net: &Network) -> Vec<MapRoad> {
             roads.push(MapRoad {
                 points,
                 width: hi - lo,
-                main: lanes[start..end].iter().any(|l| l.speed_limit_kmh >= 55.0),
+                main: lanes[start..end]
+                    .iter()
+                    .any(|l| l.speed_limit_kmh.map(|v| v >= 55.0).unwrap_or(false)),
             });
             start = end;
         }
@@ -266,7 +268,8 @@ pub fn road_geometry(net: &Network) -> Vec<MapRoad> {
                 roads.push(MapRoad {
                     points: vec![lane.end(), next.start()],
                     width: lane.width.min(next.width).max(2.6),
-                    main: lane.speed_limit_kmh >= 55.0 && next.speed_limit_kmh >= 55.0,
+                    main: lane.speed_limit_kmh.map(|v| v >= 55.0).unwrap_or(false)
+                        && next.speed_limit_kmh.map(|v| v >= 55.0).unwrap_or(false),
                 });
             }
         }

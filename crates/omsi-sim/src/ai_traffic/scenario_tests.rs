@@ -346,7 +346,7 @@ fn a_queue_moves_off_without_closing_up_or_braking_hard() {
     // nobody runs into the one ahead, nobody brakes hard, and the queue is on its way
     let f = Fixture::new();
     let mut lanes = vec![street(DVec3::ZERO, 0.0, 900.0)];
-    lanes[0].speed_limit_kmh = 50.0;
+    lanes[0].speed_limit_kmh = Some(50.0);
     let mut net = Network {
         lanes,
         ..Default::default()

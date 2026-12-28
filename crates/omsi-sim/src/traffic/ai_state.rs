@@ -1,6 +1,8 @@
 //! An AI road vehicle's driving: the lanes it plans ahead, lane and route changes, the speed
 //! it wants (curves, leads, lights, stops) and the command it gives its body.
 
+use crate::ai_traffic::laws::TrafficLaws;
+
 use super::*;
 mod forks;
 mod laid_way;
@@ -152,6 +154,8 @@ pub struct AiState {
     /// `P / (m v)` once the starting effort is no longer what limits it. None for a road vehicle.
     pub rail_power: Option<f32>,
     pub bend: BendCache,
+    /// Traffic laws that the AI vehicle is driving under
+    pub laws: TrafficLaws,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -341,7 +345,7 @@ pub(super) fn smooth01(t: f32) -> f32 {
 const TRAP_DEPTH: u32 = 3;
 
 impl AiState {
-    pub fn new(lane: usize, s: f32, seed: u64) -> AiState {
+    pub fn new(lane: usize, s: f32, seed: u64, laws: &TrafficLaws) -> AiState {
         AiState {
             traffic_pool: None,
             veh_type: 0,
@@ -405,6 +409,7 @@ impl AiState {
             speed_cap: None,
             rail_power: None,
             bend: BendCache::default(),
+            laws: laws.clone(),
         }
     }
 
@@ -1000,10 +1005,10 @@ impl AiState {
             // (the bonus is the driver's whole margin: his own liking for speed on top of it
             // would take him past it)
             let wanted = if self.priority_drive {
-                (l.speed_limit_kmh * EMERGENCY_LIMIT_FACTOR)
-                    .min(l.speed_limit_kmh + EMERGENCY_LIMIT_PLUS)
+                (l.adjusted_speed_limit_kmh(&self.laws) * EMERGENCY_LIMIT_FACTOR)
+                    .min(l.adjusted_speed_limit_kmh(&self.laws) + EMERGENCY_LIMIT_PLUS)
             } else {
-                l.speed_limit_kmh * self.desire
+                l.adjusted_speed_limit_kmh(&self.laws) * self.desire
             };
             let v = wanted.min(self.max_speed_kmh).max(3.0) / 3.6;
             if l.kind == LaneKind::Air {
