@@ -6322,7 +6322,7 @@
         "by",
         "amount"
       ],
-      "doc": "The player's bus was serviced or moved. `kind`: `\"refuel\"` (amount: litres put in), `\"wash\"` (amount: the dirt left), `\"repair\"` (amount: the game minutes it took), `\"reset\"` or `\"teleport\"`; `by`: `\"player\"`, `\"plugin\"`, `\"host\"` or `\"game\"`.",
+      "doc": "The player's bus was serviced or moved. `kind`: `\"refuel\"` (amount: litres put in, % for an electric bus), `\"wash\"` (amount: the dirt left), `\"repair\"` (amount: the game minutes it took), `\"reset\"` or `\"teleport\"`; `by`: `\"player\"`, `\"plugin\"`, `\"host\"` or `\"game\"`.",
       "since": "0.2.21"
     },
     {

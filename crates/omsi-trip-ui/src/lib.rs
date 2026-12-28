@@ -587,6 +587,7 @@ fn figures(ui: &mut Ui, rep: &TripReport, r: Rect, phone: bool) -> f32 {
     }
     if let Some(t) = s.tally {
         rows.push(("passengers", t.stepped_in.to_string()));
+        rows.extend(t.consumption());
     }
     if rows.is_empty() {
         return 0.0;

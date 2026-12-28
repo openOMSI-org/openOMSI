@@ -236,6 +236,7 @@ Use `omsi.locale` to pick your texts, with English as fallback.
 | `engine.running`, `.rpm`, `.throttle`, `.brake`, `.clutch`, `.gear`, `.tankContent` | Drive train and pedals |
 | `electrics.on`, `.busbarMain`, `.busbarAvailable`, `.failure` | On-board electrics |
 | `battery.on` | Battery switch, `null` if the bus has none |
+| `battery.charge` (%), `.energyKwh`, `.capacityKwh`, `.powerKw`, `.hybrid` | Traction battery of an electric or hybrid bus (`powerKw` is negative while braking charges it, `hybrid` says that it has a diesel too), `null` for other buses |
 | `doors.count`, `.anyOpen` | Number of door leaves (`door_0`, `door_1` …), whether any is open |
 | `doors.list[i].number`, `.open` (0-1), `.isOpen` | One door; `list[0]` is door 1 |
 | `passengers.onboard` | People aboard |

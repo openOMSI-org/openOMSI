@@ -661,6 +661,7 @@ fn depot_get() -> Answer {
                 o.remove("wear");
                 o.insert("odometer".into(), json!(b.odometer()));
                 o.insert("fuel".into(), json!(b.fuel()));
+                o.insert("charge".into(), json!(b.charge()));
                 o.insert("dirt".into(), json!(b.dirt()));
                 o.insert("faults".into(), json!(b.faults()));
             }

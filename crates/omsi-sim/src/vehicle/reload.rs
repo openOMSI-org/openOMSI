@@ -19,6 +19,7 @@ impl VehicleInstance {
         self.props_plan = PropsPlan::default();
         self.program_ids = std::sync::OnceLock::new();
         self.glazed_box = std::sync::OnceLock::new();
+        self.supply = std::sync::OnceLock::new();
     }
 
     /// The `.bus` file read again (`def`, as `Vehicle::load` gives it): its cameras, mirrors,

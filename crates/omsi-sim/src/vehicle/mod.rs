@@ -14,6 +14,8 @@ use omsi_vehicle::Vehicle;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+mod battery;
+pub use battery::{Battery, Charge, Used};
 mod damage;
 mod engine_vars;
 mod hits;
@@ -335,6 +337,10 @@ pub struct VehicleInstance {
     /// The program's own variables the engine uses every frame (see `program_ids`).
     program_ids: std::sync::OnceLock<program_ids::ProgramIds>,
     glazed_box: std::sync::OnceLock<Option<[f32; 6]>>,
+    supply: std::sync::OnceLock<battery::Supply>,
+    battery: Battery,
+    /// The brakes' force on all wheels in this step, N.
+    brake_force: f32,
     /// A trolleybus's poles and traction (see `trolley`); None for every other vehicle.
     pub trolley: Option<Box<TrolleyGear>>,
     /// A rail vehicle's pantograph against the wire (see `panto`); None without one.

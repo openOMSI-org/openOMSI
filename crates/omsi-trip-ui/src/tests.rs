@@ -37,6 +37,9 @@ fn summary(grade: Grade) -> TripSummary {
         content: 22,
         tickets_asked: 9,
         ticket_points: 17,
+        metres: 6400.0,
+        fuel_litres: 1.4,
+        energy_kwh: 7.3,
         ..Default::default()
     };
     let (served, on_time, punctuality, tally) = match grade {
