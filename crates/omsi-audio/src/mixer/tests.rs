@@ -192,6 +192,10 @@ fn a_loop_played_slower_stays_clean() {
             .collect(),
     });
     let e = AudioEngine::capture(48_000);
+    e.set_listener(Listener {
+        acoustics: true,
+        ..Default::default()
+    });
     e.play(
         clip,
         VoiceParams {
@@ -953,6 +957,83 @@ fn a_clip_is_read_the_same_by_every_way() {
             assert!((r - render::cubic(wr, 0.3)).abs() < 1e-5, "{channels} {i}");
         }
     }
+}
+
+/// The acoustics and the headphones switched while an engine runs beside a wall: no step in the
+/// sound, and nothing left of what played before they were last on.
+#[test]
+fn switching_the_acoustics_does_not_click() {
+    let l = |acoustics, headphones| Listener {
+        acoustics,
+        headphones,
+        echo: [0.6, 0.6],
+        walls: [8.0; WALLS],
+        ..Default::default()
+    };
+    let tone = Arc::new(Clip {
+        sample_rate: 44_100,
+        channels: 1,
+        samples: (0..44_100)
+            .map(|i| {
+                ((i as f32 / 44_100.0 * 200.0 * std::f32::consts::TAU).sin() * 16_000.0) as i16
+            })
+            .collect(),
+    });
+    let place = Arc::new(Clip {
+        sample_rate: 48_000,
+        channels: 1,
+        samples: (0..48_000)
+            .map(|i| {
+                if i == 0 {
+                    32_000
+                } else {
+                    (i * 7919 % 4_001) as i16
+                }
+            })
+            .collect(),
+    });
+    let step = |out: &[f32]| {
+        let bend = |w: &[f32]| (w[4] - 2.0 * w[2] + w[0]).abs();
+        out.windows(5).map(bend).fold(0.0f32, f32::max)
+    };
+    let e = AudioEngine::capture(48_000);
+    e.set_echo(place.clone(), place);
+    e.look_around(|_, _| (0.0, None));
+    e.set_listener(l(true, true));
+    let engine = e.play(
+        tone,
+        VoiceParams {
+            gain: 0.3,
+            looping: true,
+            position: Some(Vec3::new(6.0, 3.0, 0.0)),
+            ..Default::default()
+        },
+    );
+    let ways = [
+        (false, false),
+        (true, false),
+        (false, false),
+        (true, true),
+        (false, true),
+    ];
+    for (acoustics, headphones) in ways.into_iter().chain([(true, true)]) {
+        e.render_capture(48_000);
+        let steady = step(&e.render_capture(24_000));
+        e.set_listener(l(acoustics, headphones));
+        let turned = step(&e.render_capture(24_000));
+        let after = step(&e.render_capture(24_000));
+        assert!(
+            turned < steady.max(after) * 1.5,
+            "to {acoustics} {headphones}: {turned}, else {steady} and {after}"
+        );
+    }
+    e.set_listener(l(false, false));
+    e.render_capture(4_800);
+    e.stop(engine);
+    e.render_capture(4_800);
+    e.set_listener(l(true, true));
+    let after = e.render_capture(48_000);
+    assert!(after.iter().all(|x| x.abs() < 1e-4), "an old echo");
 }
 
 /// `cargo test --release -p omsi-audio -- --ignored --nocapture what_the_acoustics_cost`

@@ -18,8 +18,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **3D sound for headphones comes on by itself** when the computer says that headphones are what it
   plays on, and goes off again on loudspeakers. *Settings → Sound → 3D sound for headphones* has
   *Auto*, *On* and *Off*; choose *On* when your headphones are taken for loudspeakers.
-- **Cleaner engines, announcements and radio**: a sound played faster or slower than it was recorded,
-  as every engine is, keeps its treble and no longer has a faint hiss beside it.
+- **Cleaner engines, announcements and radio** with *Buildings and echoes* or *3D sound for
+  headphones* on: a sound played faster or slower than it was recorded, as every engine is, keeps its
+  treble and no longer has a faint hiss beside it.
 - **Trees with depth**: close up, a tree is no longer two flat pictures but a round trunk
   under a full crown of leaves, made from the map's own tree pictures. Shrubs and hedges get
   leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in

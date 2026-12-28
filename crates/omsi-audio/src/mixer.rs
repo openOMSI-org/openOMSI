@@ -1,4 +1,4 @@
-//! A small software mixer on top of cpal: voices with per-sample cubic resampling (pitch),
+//! A small software mixer on top of cpal: voices with per-sample resampling (pitch),
 //! gain, looping and Omsi.exe's 3D model (inverse-distance attenuation beyond a `[3d]`
 //! sound's range, a pan of a few dB - see [`pan_gains`]).
 //!

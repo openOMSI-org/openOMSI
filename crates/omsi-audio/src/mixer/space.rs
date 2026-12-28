@@ -157,6 +157,23 @@ impl Space {
         true
     }
 
+    /// The switches were turned: nothing from before is heard after.
+    pub(super) fn start_over(&mut self, voices: &mut [Voice]) {
+        for v in voices {
+            v.space = VoiceSpace {
+                hidden: v.space.hidden,
+                corner: v.space.corner,
+                ..Default::default()
+            };
+        }
+        self.walls.start_over();
+        self.cabin.start_over();
+        if let Some(e) = &mut self.echo {
+            e.start_over();
+        }
+        (self.through, self.through_gain) = ([0.0; 2], 0.0);
+    }
+
     /// A voice went silent: its ears are free, and what it kept of the way to it is old.
     pub(super) fn leave(&mut self, s: &mut VoiceSpace) {
         for e in [s.ears.take(), s.twin.take()].into_iter().flatten() {

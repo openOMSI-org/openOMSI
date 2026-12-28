@@ -300,6 +300,10 @@ pub(super) struct Mixer {
     /// The master volume now, on its way to the listener's (after the limiter: before it,
     /// a mix the limiter turns down got back what the slider took off).
     master: f32,
+    /// The acoustics and the 3D sound for headphones as they are mixed now, and the gain that
+    /// goes through nothing when they are switched (two ways to mix do not meet in one place).
+    switches: Option<(bool, bool)>,
+    switching: f32,
     pub(super) space: super::space::Space,
     cmds: spsc::Consumer<Cmd>,
     back: spsc::Producer<Back>,
@@ -323,6 +327,8 @@ impl Mixer {
             reverb: Reverb::ready(rate, ch),
             limiter: 1.0,
             master: shared.listener.load().master.max(0.0),
+            switches: None,
+            switching: 1.0,
             space: super::space::Space::ready(rate),
             cmds,
             back,
@@ -431,8 +437,17 @@ impl Mixer {
         for s in out.iter_mut() {
             *s = 0.0;
         }
-        let listener = self.shared.listener.load();
+        let mut listener = self.shared.listener.load();
         self.take_in(listener.position);
+        let asked = (listener.acoustics, listener.headphones);
+        let now = *self.switches.get_or_insert(asked);
+        if now != asked && self.switching == 0.0 {
+            self.switches = Some(asked);
+            self.space.start_over(&mut self.voices);
+        } else {
+            (listener.acoustics, listener.headphones) = now;
+        }
+        let switched = self.switches == Some(asked);
         let ch = self.shared.channels.load(Ordering::Relaxed).max(1);
         let frames = out.len() / ch;
         let rate = self.shared.sample_rate.load(Ordering::Relaxed).max(1);
@@ -539,6 +554,13 @@ impl Mixer {
                 }
             }
         }
+        if !switched || self.switching < 1.0 {
+            let step = if switched { 1.0 } else { -1.0 } / (0.01 * rate as f32);
+            for f in out.chunks_exact_mut(ch) {
+                self.switching = (self.switching + step).clamp(0.0, 1.0);
+                f.iter_mut().for_each(|x| *x *= self.switching);
+            }
+        }
         let muted = self.shared.muted;
         for s in out.iter_mut() {
             *s = if muted { 0.0 } else { s.clamp(-1.0, 1.0) };
@@ -564,7 +586,25 @@ fn cubic_weights(t: f32) -> [f32; 4] {
     .map(|w| w * (0.5 / 32_768.0))
 }
 
-/// `clip` at `t` of the way from frame `i` to the next, left and right.
+/// `clip` at `t` of the way from frame `i` to the next, left and right, on a straight line.
+#[inline(always)]
+fn clip_near(clip: &Clip, frames: usize, i: usize, t: f32, looping: bool) -> (f32, f32) {
+    let next = match i + 1 {
+        n if n < frames => n,
+        _ if looping => 0,
+        _ => i,
+    };
+    let ch = clip.channels as usize;
+    let side = |c: usize| {
+        let a = clip.samples[i * ch + c] as f32 / 32768.0;
+        let b = clip.samples[next * ch + c] as f32 / 32768.0;
+        a + (b - a) * t
+    };
+    let l = side(0);
+    (l, if ch > 1 { side(1) } else { l })
+}
+
+/// [`clip_near`] through four frames, see [`cubic`].
 #[inline(always)]
 pub(super) fn clip_at(clip: &Clip, frames: usize, i: usize, t: f32, looping: bool) -> (f32, f32) {
     let w = cubic_weights(t);
@@ -643,6 +683,8 @@ pub(super) fn mix_voice(
         }
     }
     let target_gain = (v.params.gain * spatial_gain).max(0.0);
+    // (with both switches off a sound costs what it did without them)
+    let fine = listener.acoustics || listener.headphones;
     if let Some(sb) = v.stream.clone() {
         let lp_alpha = if v.params.lowpass_hz > 0.0 {
             1.0 - (-2.0 * std::f32::consts::PI * v.params.lowpass_hz / dev_rate as f32).exp()
@@ -667,7 +709,14 @@ pub(super) fn mix_voice(
             // silence while the buffer fills (at the start, after a stall)
             let Some(four) = buf.around() else { break };
             let t = v.pos as f32;
-            let [mut l, mut r] = [0, 1].map(|c| cubic(four.map(|x| x[c]), t));
+            let [mut l, mut r] = [0, 1].map(|c| {
+                let four = four.map(|x| x[c]);
+                if fine {
+                    cubic(four, t)
+                } else {
+                    four[1] + (four[2] - four[1]) * t
+                }
+            });
             if v.params.lowpass_hz > 0.0 {
                 if std::mem::take(&mut v.lp_fresh) {
                     v.lp = [l, r];
@@ -732,7 +781,11 @@ pub(super) fn mix_voice(
             i0 = (v.pos as usize).min(nframes - 1);
         }
         let t = (v.pos - i0 as f64) as f32;
-        let (l, r) = clip_at(clip, nframes, i0, t, v.params.looping);
+        let (l, r) = if fine {
+            clip_at(clip, nframes, i0, t, v.params.looping)
+        } else {
+            clip_near(clip, nframes, i0, t, v.params.looping)
+        };
         let (l, r) = if v.params.lowpass_hz > 0.0 {
             if std::mem::take(&mut v.lp_fresh) {
                 v.lp = [l, r];

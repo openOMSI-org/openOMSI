@@ -173,6 +173,13 @@ impl<const N: usize> Echo<N> {
         self.rate == rate
     }
 
+    pub(super) fn start_over(&mut self) {
+        self.heard.fill(Spectrum::ZERO);
+        self.input = [0.0; SIZE];
+        self.output = [[0.0; BLOCK]; 2];
+        self.quiet = usize::MAX;
+    }
+
     /// The echo of `send` (mono) added to `out` (`ch` channels), `amount` of each place's.
     pub(super) fn process(
         &mut self,

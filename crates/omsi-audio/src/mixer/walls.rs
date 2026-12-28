@@ -53,6 +53,12 @@ impl Walls {
         }
     }
 
+    pub(super) fn start_over(&mut self) {
+        self.line.fill(0.0);
+        self.walls.iter_mut().for_each(|w| w.level = 0.0);
+        (self.low, self.gain) = (0.0, 0.0);
+    }
+
     /// `line[past..]` for the next block's sounds, to be filled before [`Walls::throw_back`].
     pub(super) fn heard(&mut self, frames: usize) -> &mut [f32] {
         &mut self.line[self.past..self.past + frames]
