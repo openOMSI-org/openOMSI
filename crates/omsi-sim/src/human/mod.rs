@@ -39,6 +39,7 @@ pub mod carried;
 pub mod clips;
 pub mod clothing;
 mod crouch;
+pub mod fingers;
 mod gesture;
 mod hail_look;
 mod hail_motion;
@@ -61,6 +62,7 @@ mod tests;
 mod tumble;
 mod wall;
 
+pub use fingers::{Hold, close_hand, is_hand};
 #[cfg(test)]
 use rig::split_feet;
 pub use rig::{HumanMesh, HumanType, Influence, Joints, Rig};
@@ -84,8 +86,11 @@ pub const BONE_HAND_L: i32 = -13;
 pub const BONE_HAND_R: i32 = -14;
 
 /// Bone transform slots: the thirteen engine bones (id -2 … -14 → slot 0 … 12), the two
-/// feet split off the shins and the toes split off the feet.
-pub const SLOTS: usize = 17;
+/// feet split off the shins, the toes split off the feet, and the fingers' three joints and
+/// the thumbs split off the hands.
+pub const SLOTS: usize = 25;
+/// The slots before the fingers and thumbs, which never reach out of the body's bounds.
+pub const BODY_SLOTS: usize = 17;
 const THIGH: [usize; 2] = [0, 1];
 const SHIN: [usize; 2] = [2, 3];
 const UPPER: [usize; 2] = [4, 5];
@@ -96,6 +101,8 @@ const HEAD: usize = 10;
 const HAND: [usize; 2] = [11, 12];
 const FOOT: [usize; 2] = [13, 14];
 const TOE: [usize; 2] = [15, 16];
+const FINGERS: [[usize; 3]; 2] = [[17, 18, 19], [20, 21, 22]];
+const THUMB: [usize; 2] = [23, 24];
 /// Index 0 is the left side, 1 the right; this is the sign of x on that side.
 const SIDE: [f32; 2] = [-1.0, 1.0];
 
@@ -186,6 +193,8 @@ pub struct PoseInput<'a> {
     pub pack: Pack,
     /// May look at a phone or talk into it walking (not a player's figure).
     pub phone_walking: bool,
+    /// It is a book or a newspaper they look at, not a phone.
+    pub reads: bool,
     /// Acceleration of the floor under the person (a moving bus), model frame, m/s².
     pub sway: Vec2,
     /// On one knee, or walking bent low (a player's figure).
@@ -217,6 +226,7 @@ impl Default for PoseInput<'_> {
             busy: [false; 2],
             pack: Pack::None,
             phone_walking: false,
+            reads: false,
             sway: Vec2::ZERO,
             crouch: false,
             air: 0.0,

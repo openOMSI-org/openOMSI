@@ -14,6 +14,8 @@ use omsi_vehicle::Vehicle;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+mod battery;
+pub use battery::{Battery, Charge, Used};
 mod damage;
 mod engine_vars;
 mod hits;
@@ -22,7 +24,7 @@ use engine_vars::Ev;
 pub use pax_vars::PaxVars;
 mod reload;
 pub use damage::{
-    BodyMark, BrokenGlass, DamageState, DynamicImpact, VehicleDent, VehicleScratch,
+    BodyMark, BrokenGlass, DamageState, DynamicImpact, VehicleDent, VehicleScratch, VehicleScuff,
     realistic_damage, set_engine_damage, set_lamp_damage, set_realistic_damage,
     set_steering_damage,
 };
@@ -59,6 +61,7 @@ mod rail;
 mod rear_body;
 pub mod start_state;
 mod stock_ramp;
+mod stop_button;
 mod sway;
 mod track_feel;
 mod trailer;
@@ -80,6 +83,7 @@ pub use pose::*;
 pub use program_ids::ScriptedCabinAir;
 pub use props::*;
 pub use rail::RailEnv;
+pub use stop_button::is_stop_button;
 pub use sway::SwayRole;
 pub use track_feel::BogieGround;
 pub use trailer::*;
@@ -336,6 +340,11 @@ pub struct VehicleInstance {
     /// The program's own variables the engine uses every frame (see `program_ids`).
     program_ids: std::sync::OnceLock<program_ids::ProgramIds>,
     glazed_box: std::sync::OnceLock<Option<[f32; 6]>>,
+    supply: std::sync::OnceLock<battery::Supply>,
+    battery: Battery,
+    /// The brakes' force on all wheels in this step, N.
+    brake_force: f32,
+    bonnet: std::sync::OnceLock<Option<f32>>,
     /// A trolleybus's poles and traction (see `trolley`); None for every other vehicle.
     pub trolley: Option<Box<TrolleyGear>>,
     /// A rail vehicle's pantograph against the wire (see `panto`); None without one.

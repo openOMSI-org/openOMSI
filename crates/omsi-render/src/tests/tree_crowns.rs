@@ -287,3 +287,108 @@ fn crossed_tree_cards_do_not_blacken_each_other() {
     assert!(sunny > shaded + 5.0, "sun side {sunny}, far side {shaded}");
     assert!(shaded > 0.5 * sunny, "sun side {sunny}, far side {shaded}");
 }
+
+/// How dark the ground is under a tree's shadow, its leaves' normals `up` long.
+fn ground_light(detailed_trees: bool, up: f32) -> f32 {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut r = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            detailed_trees,
+            msaa: 1,
+            ssao: false,
+            fxaa: false,
+            render_scale: 1.0,
+            ..Default::default()
+        },
+    ))
+    .expect("test renderer");
+    let mut scene = r.new_scene();
+    let quad = |corners: [Vec3; 4], up: f32| MeshData {
+        positions: corners.to_vec(),
+        normals: vec![Vec3::Z * up; 4],
+        uvs: [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]]
+            .map(glam::Vec2::from)
+            .to_vec(),
+        ranges: vec![(0, 6, 0)],
+        indices: vec![0, 1, 2, 0, 2, 3],
+        one_sided: false,
+    };
+    let ground = [(-40.0, -40.0), (40.0, -40.0), (40.0, 40.0), (-40.0, 40.0)]
+        .map(|(x, y)| Vec3::new(x, y, 0.0));
+    let ground = r.add_mesh(&mut scene, &quad(ground, 1.0));
+    let grey = r.add_material(
+        &mut scene,
+        None,
+        AlphaMode::Opaque,
+        [0.5, 0.5, 0.5, 1.0],
+        false,
+    );
+    r.add_instance(&mut scene, ground, DVec3::ZERO, Mat4::IDENTITY, vec![grey]);
+    let card =
+        [(-5.0, 2.0), (5.0, 2.0), (5.0, 12.0), (-5.0, 12.0)].map(|(x, z)| Vec3::new(x, 0.0, z));
+    let card = r.add_mesh(&mut scene, &quad(card, up));
+    let leaves = r.add_texture(
+        &mut scene,
+        &omsi_texture::Image {
+            width: 4,
+            height: 4,
+            rgba: [90, 120, 60, 255].repeat(16),
+            has_alpha: true,
+        },
+        false,
+    );
+    let extra = MaterialExtra {
+        tree: true,
+        ..Default::default()
+    };
+    let leaves = r.add_material_extra(
+        &mut scene,
+        Some(leaves),
+        AlphaMode::Test,
+        [1.0; 4],
+        false,
+        None,
+        None,
+        None,
+        None,
+        [0.0; 3],
+        extra,
+    );
+    r.add_instance(&mut scene, card, DVec3::ZERO, Mat4::IDENTITY, vec![leaves]);
+    let camera = Camera {
+        position: DVec3::new(0.0, 7.0, 1.7),
+        yaw: 0.0,
+        pitch: -80.0,
+        roll: 0.0,
+        fov_deg: 60.0,
+        near: 0.1,
+        far: 100.0,
+    };
+    let sun = Lighting {
+        shadows: true,
+        sun_dir: Vec3::new(0.0, -1.0, 1.0).normalize(),
+        sun_intensity: 1.0,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    let picture = r
+        .render_to_image(&mut scene, SIZE, SIZE, &camera, &sun)
+        .unwrap();
+    let green: u32 = picture.chunks_exact(4).map(|p| p[1] as u32).sum();
+    green as f32 / (SIZE * SIZE) as f32
+}
+
+/// The birch of a winter picture had half its leaves and the shadow of all of them.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn a_crown_thinned_by_the_winter_casts_a_thinned_shadow() {
+    let _neutral = crate::lighting::neutral_for_tests();
+    let (summer, winter) = (ground_light(true, 1.0), ground_light(true, 1.2));
+    let (plain, plain_winter) = (ground_light(false, 1.0), ground_light(false, 1.2));
+    eprintln!("detailed {summer} {winter}, without {plain} {plain_winter}");
+    assert!(winter > summer * 1.1, "summer {summer}, winter {winter}");
+    assert!((plain_winter - plain).abs() < 1.0, "{plain} {plain_winter}");
+}

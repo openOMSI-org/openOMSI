@@ -152,7 +152,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         slider_row(app, "live_prediction_max_speed_kmh", "Bus max speed limit", "Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h", &|v| format!("{v:.0} km/h")).filter(|_| s.live_timetable_prediction),
         switch_row(app, "trip_summary", "Trip summary", "At the end of each trip: its stops with the times planned and driven, to copy or to save"),
         pick("hud_style", "Style of the on-screen panels", "Thin glass: small see-through panels that step back while you drive. Classic: the former, larger panels").filter(|_| !crate::platform::MOBILE), Some(button("Arrange the on-screen panels", "Open", "Move the information bar, the next stops, the frame rate and the navigator where you want them, and change their size", "hud_arrange")).filter(|_| !crate::platform::MOBILE && !app.vr_active()),
-        switch_row(app, "info_bar", "Information bar (Shift+Y)", "Displays information such as the time, speed, and other details at the top of the screen"), pick("info_bar_detail", "Information bar content", "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance").filter(|_| app.menus.info_bar),
+    ]).chain(info_bar_rows(app, &file)).chain([
         switch_row(app, "exact_fare", "Passengers pay the exact fare", "No change is given at the cash desk"), switch_row(app, "cash_till", "The change can run out", "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still"),
         switch_row(app, "full_tank", "Start with a full tank", "Each new bus starts with its tank full (many maps have no petrol station); a saved situation keeps its own"),
         switch_row(app, "pax_stand_near_stop", "Passengers get up near their stop", "On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way"),
@@ -216,7 +216,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         pick("puddles", if shown("ray_tracing") { "Real-Time Reflections" } else { "Puddles" }, "The wet roads' reflections in the rain: Low only near the bus and in fewer rays, much cheaper; Off none (the reflections on paint and glass stay)").filter(|_| app.settings.reflections > 0.0),
         switch_row(app, "rain_lights", "Lights on in a downpour", "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on"),
         switch_row(app, "window_frost", "Frosted windows", "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again"),
-        switch_row(app, "windy_trees", "Windy trees", "The trees' leaves bend and sway in the wind and its gusts; with no wind they stand still"), switch_row(app, "stars_twinkle", "Twinkling stars", "On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)"), switch_row(app, "detailed_trees", "Detailed trees", "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time"),
+        switch_row(app, "windy_trees", "Windy trees", "The trees' leaves bend and sway in the wind and its gusts, and stir a little when it is calm"), switch_row(app, "stars_twinkle", "Twinkling stars", "On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)"), switch_row(app, "detailed_trees", "Detailed trees", "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn"),
         switch_row(app, "road_snow", "Built-up snow on roads and roofs", "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2").filter(|_| shown("road_snow")),
         switch_row(app, "procedural_dirt", "Road dirt on the vehicles", "The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2").filter(|_| shown("procedural_dirt")),
     ]
@@ -238,11 +238,11 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(
             app,
             "triple_screen",
-            "Triple screen",
-            "Three physical screen projections; OpenXR takes priority",
+            "Two or three screens",
+            "A projection of its own for each screen; OpenXR takes priority",
         ),
     ];
-    extend_display_controls(app, shown("colour_grade"), &mut display);
+    extend_display_controls(app, &file, shown("colour_grade"), &mut display);
     let display: Vec<(String, String)> = display.into_iter().chain([
         switch_row(app, "vsync", "V-sync", "Waits for the screen's refresh"),
         pick("max_fps", "Frame limit", "Frames a second at most"),
@@ -438,21 +438,51 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     pages
 }
 
+/// The information bar's switch, and what shows only while it is on.
+fn info_bar_rows(app: &App, file: &serde_json::Value) -> [Option<(String, String)>; 3] {
+    [
+        switch_row(app, "info_bar", "Information bar (Shift+Y)", "Displays information such as the time, speed, and other details at the top of the screen"),
+        select_row(file, "info_bar_detail", "Information bar content", "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance").filter(|_| app.menus.info_bar),
+        switch_row(app, "hud_delay_box", "Solid box behind the delay", "The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall").filter(|_| app.menus.info_bar),
+    ]
+}
+
+/// What the information bar's two switches do; the key and value to keep for the next game.
+pub(super) fn set_info_bar_switch(
+    app: &mut App,
+    id: &str,
+    on: bool,
+    bit: String,
+) -> Option<(&'static str, String)> {
+    if id == "info_bar" {
+        app.set_info_bar(on);
+        return None;
+    }
+    app.settings.hud_look.delay_box = on;
+    Some(("hud_delay_box", bit))
+}
+
 /// The stops announced as the driver would.
-fn announce_rows(app: &App) -> [Option<(String, String)>; 5] {
+fn announce_rows(app: &App) -> [Option<(String, String)>; 6] {
     let s = &app.settings;
     [
         switch_row(app, "auto_announce", "Arrival announcements at the stop", "On depot files that keep two recordings per stop (the Chinese maps), the arrival one is played as the bus reaches the stop: the IBIS's next stop key, pressed as the driver would"),
         switch_row(app, "announce_arrival", "…the arrival recording at the stop", "The \"… arrived\" half of each stop, pressed as the bus stands at it; off leaves the stops to their scripts").filter(|_| s.auto_announce),
         switch_row(app, "announce_departure", "…the departure recording when pulling out", "The \"next stop is …\" half, which the bus's own scripts play; off stops the game making up for a script that does not step its counter").filter(|_| s.auto_announce),
         switch_row(app, "announce_approach", "…the next stop on the way in", "A city that announces before the stop rather than when pulling out: the next stop's recording is played a distance before it, once a stop").filter(|_| s.auto_announce),
+        switch_row(app, "announce_universal", "…also on buses without a standard IBIS", "Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once"),
         slider_row(app, "announce_approach_m", "Approach distance", "How far before the stop the approach announcement plays; two stops closer together than twice this announce halfway between them", &|v| format!("{v:.0} m")).filter(|_| s.auto_announce && s.announce_approach),
     ]
 }
 
-fn extend_display_controls(app: &App, enhanced: bool, display: &mut Vec<Option<(String, String)>>) {
+fn extend_display_controls(
+    app: &App,
+    file: &serde_json::Value,
+    enhanced: bool,
+    display: &mut Vec<Option<(String, String)>>,
+) {
     if app.settings.triple.enabled {
-        display.extend(triple_rows(app));
+        display.extend(triple_rows(app, file));
     }
     display.extend(display_colour_rows(app, enhanced));
 }
@@ -875,8 +905,15 @@ fn hud_safe_area_row(app: &App) -> Option<(String, String)> {
     .filter(|_| !crate::platform::MOBILE)
 }
 
-fn triple_rows(app: &App) -> Vec<Option<(String, String)>> {
+fn triple_rows(app: &App, file: &serde_json::Value) -> Vec<Option<(String, String)>> {
+    let layout = app.settings.triple.layout;
     vec![
+        select_row(
+            file,
+            "triple_layout",
+            "Screens in the row",
+            "Which screens stand beside the main one",
+        ),
         switch_row(
             app,
             "triple_hud_center",
@@ -886,8 +923,8 @@ fn triple_rows(app: &App) -> Vec<Option<(String, String)>> {
         switch_row(
             app,
             "triple_span",
-            "Span three monitors at startup",
-            "Borderless across three equal monitors in one horizontal row; restart required",
+            "Span the monitors at startup",
+            "Borderless across the equal monitors in one horizontal row; restart required",
         ),
         slider_row(
             app,
@@ -916,14 +953,16 @@ fn triple_rows(app: &App) -> Vec<Option<(String, String)>> {
             "Left screen angle",
             "Inward angle from a flat row",
             &|v| format!("{v:.0}°"),
-        ),
+        )
+        .filter(|_| layout != omsi_render::Layout::Right),
         slider_row(
             app,
             "triple_right_angle_deg",
             "Right screen angle",
             "Inward angle from a flat row",
             &|v| format!("{v:.0}°"),
-        ),
+        )
+        .filter(|_| layout != omsi_render::Layout::Left),
         slider_row(
             app,
             "triple_eye_height_mm",

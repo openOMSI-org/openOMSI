@@ -461,17 +461,6 @@ fn mouse_pedal_strength_is_saved_and_clamped() {
 }
 
 #[test]
-fn triple_hud_defaults_to_the_centre_panel_and_can_span() {
-    let mut s = super::Settings::from_text("triple_screen=1\n");
-    assert_eq!(s.hud_viewport((5760, 1080)), [1920.0, 0.0, 1920.0, 1080.0]);
-    assert_eq!(s.hud_viewport((5761, 1080)), [1921.0, 0.0, 1921.0, 1080.0]);
-    s.triple_hud_center = false;
-    assert_eq!(s.hud_viewport((5761, 1080)), [0.0, 0.0, 5761.0, 1080.0]);
-    let s = super::Settings::from_text("triple_screen=0\n");
-    assert_eq!(s.hud_viewport((1920, 1080)), [0.0, 0.0, 1920.0, 1080.0]);
-}
-
-#[test]
 fn ultrawide_hud_is_full_window_unless_a_safe_area_is_asked_for() {
     let s = super::Settings::from_text("");
     assert!(!s.hud_safe_area);
@@ -1493,6 +1482,7 @@ fn the_mirror_panels_following_the_indicators_is_off_at_first_and_kept() {
 mod ai_recklessness_tests;
 /// The settings this pack adds: sharing our bus, the cheap SSAO.
 mod pack_options;
+mod triple_hud;
 
 mod ai_parked;
 mod character;

@@ -158,12 +158,7 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
     }
     let mut service: Vec<(String, String)> = Vec::new();
     if has {
-        service.push(button(
-            "Refuel",
-            "Refuel",
-            "Fills the tank of the current vehicle",
-            "refuel",
-        ));
+        service.push(fill_button(app));
         service.extend(care_rows(app));
         // (#3452: the bus made ready by hand - set to a value, the scripts carry on from it)
         service.extend(slider_row(
@@ -329,6 +324,27 @@ fn font_rows(app: &App) -> Vec<(String, String)> {
         ));
     }
     rows
+}
+
+fn fill_button(app: &App) -> (String, String) {
+    if app
+        .player
+        .as_ref()
+        .is_some_and(|p| p.vehicle.electric_charge().is_some())
+    {
+        return button(
+            "Charge",
+            "Charge",
+            "Charges the battery of the current vehicle",
+            "refuel",
+        );
+    }
+    button(
+        "Refuel",
+        "Refuel",
+        "Fills the tank of the current vehicle",
+        "refuel",
+    )
 }
 
 /// Wash and repair, and "Refill the till" where the change can run out (#3464).

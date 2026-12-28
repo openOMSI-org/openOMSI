@@ -126,6 +126,40 @@ fn passenger_hailing_requests_is_off_at_first_and_survives_both_settings_writers
 }
 
 #[test]
+fn announce_universal_is_off_at_first_and_survives_both_settings_writers() {
+    assert!(!Settings::from_text("version=1\n").announce_universal);
+    for on in [true, false] {
+        let settings = Settings {
+            announce_universal: on,
+            ..Default::default()
+        };
+        assert_eq!(settings.announce_policy().universal, on);
+        let native = settings.to_text();
+        let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), false);
+        assert_eq!(launcher["announce_universal"], on);
+        let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+        assert_eq!(Settings::from_text(&text).announce_universal, on);
+    }
+}
+
+#[test]
+fn what_fares_are_paid_with_is_the_ticket_packs_until_set() {
+    assert_eq!(Settings::from_text("version=1\n").pax_payment, "pack");
+    for word in ["cash", "both", "card", "pack"] {
+        let settings = Settings {
+            pax_payment: word.into(),
+            ..Default::default()
+        };
+        let native = settings.to_text();
+        let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), false);
+        assert_eq!(launcher["pax_payment"], word);
+        let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+        assert_eq!(Settings::from_text(&text).pax_payment, word);
+    }
+    assert_eq!(Settings::from_text("pax_payment=gold").pax_payment, "pack");
+}
+
+#[test]
 fn ai_greet_flash_is_off_at_first_and_survives_both_settings_writers() {
     assert!(!Settings::from_text("version=1\n").ai_greet_flash);
     for on in [true, false] {

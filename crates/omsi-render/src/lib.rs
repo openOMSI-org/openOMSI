@@ -72,7 +72,7 @@ pub use temporal::{
 pub(crate) use temporal::{
     TEMPORAL_MASK_FORMAT, TEMPORAL_MOTION_FORMAT, TemporalFrame, TemporalPipelines, TemporalState,
 };
-pub use triple::{ScreenView, TripleScreen, panel_width};
+pub use triple::{Layout, ScreenView, TripleScreen};
 pub use uniforms::*;
 pub use view::*;
 
@@ -316,6 +316,8 @@ pub struct Renderer {
     pending_skin: std::cell::RefCell<Vec<MeshId>>,
     /// The skinning pass's layout and pipeline, made when the first mesh is skinned.
     skin_pipelines: std::cell::OnceCell<crate::resources::SkinPipelines>,
+    /// The rain films' drops splat pass, made when the first pane paints on the GPU.
+    drops_splat: std::cell::OnceCell<crate::resources::DropsSplat>,
     /// What a freed mesh and a freed material hold (see `free_mesh`), made once.
     freed: std::cell::OnceCell<Freed>,
     /// Enhanced+: the ray tracer (on a device with ray queries, see `RenderOptions::ray_tracing`).

@@ -639,6 +639,7 @@ impl App {
             let map_open = self.menus.navigator.as_ref().is_some_and(|n| n.map_open());
             let frame = crate::plugin_ui::PanelsFrame {
                 hud,
+                room: self.input.touch.free_room(hud),
                 scale: dpi * size,
                 hidden: vr_active
                     || self.menus.game_menu.is_some()
@@ -846,6 +847,7 @@ impl App {
                 opacity: ui::backdrop(self.settings.ui_opacity),
                 light: self.settings.is_light_theme(),
                 glass: look.glass,
+                delay_box: look.delay_box,
                 speed: self.player.as_ref().map_or(0.0, speed_kmh),
                 stop_distance: nav_shown.and_then(|n| n.next_stop_distance()),
                 sizes: self.settings.hud_sizes,

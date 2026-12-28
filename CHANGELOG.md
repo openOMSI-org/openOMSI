@@ -12,6 +12,19 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   dedicated server's panel and `list`. A server can send away who stays above a limit
   (`max_ping`, off by default; `max_ping_secs`), after a warning. Nobody goes for a line that a
   download is filling, or when everybody is slow.
+- **Trees with depth**: close up, a tree is no longer two flat pictures but a round trunk
+  under a full crown of leaves, made from the map's own tree pictures. Shrubs and hedges get
+  leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in
+  a strong wind. In autumn they come off one by one and fall to the ground, and in winter the last
+  crowns thin out. It is part of *Detailed trees* and *Windy trees*.
+- **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
+  leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
+  discreet, and a repair takes them off (realistic damage on).
+- **Anonymous crash reports, only if you want them**: the launcher asks once whether a game that ended
+  on an error may send a short technical report, and shows you exactly what is in it. Nothing is sent
+  before you say yes. openOMSI adds no name, account, file, log, chat or identifier; the map and the
+  bus go under the name of their folder. It travels encrypted, your internet address is not stored,
+  and every report is deleted after 30 days.
 - **The launcher of iPhone, iPad and Mac (App Store) has caught up with Windows and Linux**: every
   setting is there, with the same tabs, search and favourites. *Controls → Game controllers* sets up
   wheels, pedals, gamepads and button boxes, with force feedback and a profile for each bus. New pages:
@@ -39,13 +52,29 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   then throws somebody who is on their feet off balance. They cry out, go down on their hands and
   knees or onto their back, and get up again; never more than three at once. *Passengers react to bad
   driving* turns it off.
+- **Electric buses have a real battery**: the game works out the energy itself, in kWh, from the force
+  at the wheels, the weight and the speed. Braking charges the battery again, and heating or air
+  conditioning costs range on cold and hot days. Before, some electric buses ran empty twice as fast
+  as in OMSI 2, and others burnt diesel. *Charge* in the game menu, at a depot or a petrol station,
+  and *Start with a full tank* fill the battery. The information bar shows the charge, and a bus of
+  your depot keeps it and counts the kWh used.
+- **Hybrid buses save fuel**: braking fills a small battery whose motor then takes work off the
+  diesel, and the charge shows beside the fuel. A hybrid with a battery of its own, such as the Volvo
+  7900 H, uses it at the pace of OMSI 2 instead of twice as fast.
+- **The trip report shows the consumption**: litres and l/100 km, or kWh and kWh/km.
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
   picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
   A blue check marks the plugins of the openOMSI team.
+- **A plugin can be for some systems only**: with `platforms` in `plugin.json` its author chooses among
+  Windows, macOS, Linux, Android and iOS, and *Plugins → Browse* shows it on those only.
 - **Plugins can have cameras of their own**: a plugin shows a live picture on a screen it puts in the
   bus (`omsi.texture.camera`, meshes that glow), asks how far the next solid thing is
   (`omsi.scene.clearance`) and what a ray meets of the bus (`omsi.bus.raycast`, `omsi.bus.body`).
   The *Reversing camera* plugin is made with them.
+- **Plugins know the lane the bus drives along** (`omsi.bus.lane`): its speed limit, the side to
+  indicate, and whether a stop sign or a traffic light stands at its start. They can also add rows
+  of their own to the page at the end of a trip (`omsi.ui.set_trip_summary`). The *Traffic
+  offences* plugin is made with both.
 - **A bus depot on the test track**: solar roofs over forty bays, a workshop with ten glass doors,
   offices and a gate, full of parked buses in the openOMSI livery: 12 m, articulated and double-decker.
   Two start points put you there, *Bus depot* and *Bus depot, long buses*.
@@ -83,6 +112,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Streamer mode** (Windows, Linux and Mac): your viewers join the game you host with a short code
   such as `OPENOMSI-K7M4`, shown on your stream overlay, and your address is told to nobody. They
   type only the last four characters. *Options → Interface → Streamer mode*, before you host.
+- **What passengers carry sits in their hands**: fingers close round phones, cups, bottles, books,
+  umbrellas, bag handles, canes and the grips of prams and rollators, where these things used to
+  float beside an open hand. A backpack is sized to its wearer, lies on their back and has its
+  straps over their shoulders; seated passengers rest their hands on it. For mod authors: your
+  backpacks are now sized to their wearer too, and loose parts that reach more than 3 cm forward of
+  the origin count as the straps, which show only on the lap ([docs/MODDING.md](docs/MODDING.md)).
+- **New bags** (#5413): shopping bags, handbags, briefcases, backpacks and wheeled suitcases are
+  modelled anew, three of each. And very rarely, somebody has a quite special shopping bag.
 - **A lighter look for the panels on the screen** (computers): the information bar, the frame rate,
   the next stops and the texts on the navigator are now small see-through panels of thin glass. They
   step back while you drive, and the stop list keeps only the next stop until the bus comes near it.
@@ -93,6 +130,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   rate and the navigator anywhere, and change their size. Backspace puts everything back.
 - **The performance panel costs less**: with every panel shown, its *Detailed* view takes less than
   half the processor time it took. Its figures now change twice a second.
+- **A solid box behind the delay, if you want it**: a new switch, *Solid box behind the delay* (off by default, in
+  *Settings* with the information bar's options), shows the time ahead or behind in white on a solid
+  green, red or amber box, in the thin glass look and in *Classic*. It helps when the coloured figure
+  is hard to read against a bright sky or a white wall.
 - **Daylight comes into the bus through its windows** (Enhanced): seats, floor and ceiling are lit
   by the window beside them instead of evenly everywhere, so the saloon has depth and patches of sun
   stand out. At night the saloon's lamps also light what faces away from them, and seat backs are no
@@ -774,6 +815,46 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   and let a scripted pantograph find the wire.
 - **A signal stays at stop until the last car has left its route.** It could show go again as soon as
   the first car was past.
+- **Rain on the windows costs less**: the drops the wipers sweep are drawn by the graphics card, no longer
+  painted by the processor and sent to it, and they move in every frame at every rain quality.
+- **No rain inside the bus**: seen from the driver's or a passenger's seat, window posts, door frames,
+  handrails by the wall and the frame of a roof hatch no longer carry raindrops, nor do the glass
+  screens in the rear section of an articulated bus. The windows and the outside mirrors keep theirs.
+- **AI buses use the depot file their AI list names**: a timetable bus of a plain vehicle group
+  (`[aigroup_2]`) whose group names a `.hof` now runs with that file. Before, it could get another
+  depot file of its folder, often the first one, and show a wrong destination or none.
+- **The tail of a bus swings out as far as in OMSI 2**: buses whose `[boundingbox]` or `[cog]` lies off
+  the middle turned about the wrong point. A three-axle bus from a player's report swung its tail out
+  1.5 m on full lock instead of 1 m. Some buses now turn a little differently, as they do in OMSI 2 (#4103).
+- **Heating knobs stay on their panel**: on some buses, such as the Scania Citywide and the Volvo of the
+  Valiant Citybus Family, they flew off or turned off centre while the mouse moved them. A click or a
+  very small turn no longer sends them to the other end by itself either.
+- **Buttons with two turning points**: where a model gives one by hand and then `origin_from_mesh`, only
+  the second counts, as in OMSI 2.
+- **Pedestrians keep to the lights**: some crossed on red, because they were put out in the middle of a
+  crossing, set off from halfway along a pavement, or took the last second of a green after a long wait.
+  They now start only while the green gives them time to get across. Where a crossing has no light for
+  pedestrians, they wait until the cars have red.
+- **Somebody with a free hand signals to your bus**: with hand signals on, people with luggage were chosen
+  to raise the arm that held it, so nobody was seen to signal. They now raise the other arm, and
+  somebody with both hands full leaves it to the next person (#5486).
+- **Level crossings stay shut until the train is through**: on maps where a traffic light program works
+  the barriers, they could open again with the train still on the crossing (#5462).
+- **Rear door boarding works on more buses**: with *Rear door boarding* on, or *Entry doors* set to
+  *Rear door only*, nobody got in at the back of a bus whose rear doors are made as exits only. The
+  *Entry doors* choice is hidden while *Rear door boarding* is on, because it has no effect then (#5480).
+- **HTML displays write Chinese and Korean** with a font of your system, on Android too. Before, boxes
+  or nothing stood in place of the characters on some systems (#5351).
+- **Far street lamps keep a soft glow in Enhanced**: from a distance their halo turned into a hard
+  disc (#5385).
+- **The bonnet of a van is lit as its outside**: seen from outside, the bonnet and the front edge of the
+  roof were shaded as if they were in the cabin (#5468).
+- **Petrol stations light their forecourt in Enhanced with lamp shadows on**: the canopy kept the light
+  of its own lamp off the ground (#5314).
+- **Plugin panels work on phones and tablets**: their buttons, sliders and tabs now take a finger, and
+  a panel can be dragged. Before, a tap went through them to the bus. They now lie between the wheel and
+  the pedals, not under them, and one too large for the room there is drawn smaller, so its buttons
+  can be reached.
 - **Phones in light mode: a less blurred picture**: the street seen from the cab and the outside views
   are lightly sharpened, small screens (720 lines) keep a few more lines, and photos are taken at full size.
 - **Phones in light mode: passengers no longer show through the bus in photos**: with the photo mode

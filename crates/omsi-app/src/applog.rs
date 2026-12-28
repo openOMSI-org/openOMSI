@@ -17,6 +17,7 @@ pub(crate) struct LogState {
     support_recorded: bool,
     first_frame_logged: bool,
     pub(crate) frame_times: GameFrames,
+    driven_frames: u32,
     pub(crate) memory: crate::memory_watch::MemoryWatch,
 }
 
@@ -198,6 +199,12 @@ impl App {
         }
         if self.player.is_some() && !self.paused && !self.gfx.window_hidden {
             self.perf.log_state.frame_times.add(&self.view, dt);
+            self.perf.log_state.driven_frames = self.perf.log_state.driven_frames.saturating_add(1);
+            // (a crash in the first minute is one while driving, not while loading; twice, as a save
+            // is left out while the one before is still being written)
+            if matches!(self.perf.log_state.driven_frames, 60 | 600) {
+                omsi_platform::diagnostics::save(crate::support_bundle::diagnostics(self));
+            }
         }
         // (compared in place: the message was copied every frame it stood on the screen)
         if self.service_msg.as_ref().map(|m| &m.0) != self.perf.log_state.last_msg.as_ref() {

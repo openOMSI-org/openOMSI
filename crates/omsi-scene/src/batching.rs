@@ -748,6 +748,9 @@ impl GpuCache {
             if gone {
                 let t = self.trees.remove(&key).unwrap();
                 self.free_material(renderer, scene, t.material);
+                if let Some(mesh) = t.mesh {
+                    renderer.free_mesh(scene, mesh);
+                }
                 if let Some(p) = t.texture {
                     self.release_texture(renderer, scene, &p);
                 }

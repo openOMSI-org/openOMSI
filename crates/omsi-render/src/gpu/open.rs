@@ -1291,6 +1291,7 @@ impl Renderer {
             pending_meshes: Default::default(),
             pending_skin: Default::default(),
             skin_pipelines: std::cell::OnceCell::new(),
+            drops_splat: std::cell::OnceCell::new(),
             freed: std::cell::OnceCell::new(),
             rt,
             mesh_pages: false,

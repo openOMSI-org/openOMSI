@@ -22,7 +22,7 @@ const groups = {
     ['movement', 'A head at rest', '#A_head_at_rest head_idle* steer_look* head_movement driverview_smooth'],
     ['outside', 'Outside views', 'camera_collision driver driver_character'],
     ['tracking', 'Head tracking', '#Head_tracking #Rotation #Position head_tracking* tobii_edges'],
-    ['triple', 'Triple screen', '#Triple_screen triple_*'],
+    ['triple', 'Two or three screens', '#Two_or_three_screens triple_*'],
     ['vr', 'Virtual reality', '#Virtual_reality vr*'],
   ],
   sound: [
@@ -37,8 +37,8 @@ const groups = {
   ],
   general: [
     ['appearance', 'Interface', '@theme @launcher_layout @launcher_size language machine_translation launcher_rest ui_* tooltips'],
-    ['hud', 'Information on screen', 'hud_style show_fps perf_overlay bench_log info_bar info_bar_detail notes* chat* name_tags photo_mode'],
-    ['online', 'Online', 'discord_* disable_plugins ws_host_* remote_cockpit stream_overlay streamer_mode presence hardware_id player_collisions share_my_bus lan_player_teleport'],
+    ['hud', 'Information on screen', 'hud_style show_fps perf_overlay bench_log info_bar info_bar_detail hud_delay_box notes* chat* name_tags photo_mode'],
+    ['online', 'Online', 'discord_* disable_plugins ws_host_* remote_cockpit stream_overlay streamer_mode presence @crash_reports hardware_id player_collisions share_my_bus lan_player_teleport'],
     ['navigator', 'Navigator', '#Navigator navigator nav_* @corner'],
     ['updates', 'Updates', 'update_* @version'],
     ['support', 'Support & reset', '#Reset #Support @reset @support'],

@@ -166,6 +166,9 @@ pub struct Lighting {
     /// in the vehicle still goes by `inside`: a mirror's eye just ahead of a short box was
     /// taken for the cab's, and its picture was sorted and lit as the cab's.
     pub inside_glass: Option<[f32; 6]>,
+    /// How far behind the front of `inside_glass` the roof starts, over a bonnet
+    /// (`VehicleInstance::bonnet`): seen from outside, all ahead of it is the vehicle's skin (#5468).
+    pub inside_bonnet: Option<f32>,
     /// The player's vehicle's body rotation (pitch and roll as well as heading): the
     /// saloon's lamps look down from the vehicle's own frame (`LampShadow::cabin`). Without
     /// it the heading alone stands in.
@@ -360,6 +363,7 @@ impl Default for Lighting {
             inside: None,
             driver_view: false,
             inside_glass: None,
+            inside_bonnet: None,
             inside_rotation: None,
             puddle_ground: None,
             puddle_normal: Vec3::Z,

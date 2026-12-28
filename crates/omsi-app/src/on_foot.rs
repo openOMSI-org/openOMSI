@@ -16,6 +16,7 @@ mod door_requests;
 mod ground;
 mod others;
 mod parked;
+pub(crate) mod ride_buttons;
 mod wheel;
 pub(crate) use others::remote_walkers;
 pub(crate) use parked::{ParkedTransfer, parked_drawn};
