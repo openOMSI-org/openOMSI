@@ -8,10 +8,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
-- **Pick parts on the bus preview.** Open *Setvars* in the desktop exterior view and select
-  a pin to edit a part. Import an optional [local dictionary](docs/LAUNCHER.md#part-names-and-setvars)
-  to see readable names and descriptions across buses and launcher restarts.
-
 - **An update no longer leaves a slow game slow**: on computers, *Minimum frame rate* is now 30 fps,
   also for everybody who played before. When a drive falls under it, the game lowers the costly
   graphics for that drive, says so, and raises them again when there is room. It keeps only what
@@ -23,6 +19,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   bus knocks after 2 to 5 seconds, and at once when you pull away without them. How soon goes by the
   map's ticket pack (`whinge_prop`); it is silent there with 0, or with *Passenger voices* set to
   anything but *Greetings and tickets* (#4986).
+- **Pick parts on the bus preview.** Open *Setvars* in the desktop exterior view and select
+  a pin to edit a part. Import an optional [local dictionary](docs/LAUNCHER.md#part-names-and-setvars)
+  to see readable names and descriptions across buses and launcher restarts.
+
 - **3D sound for headphones** (*Settings → Sound*, off at first): each sound comes from where it is,
   behind you too - your bus's engine at the back, the car overtaking, the rear door, the bus leaving
   the stop across the road.
