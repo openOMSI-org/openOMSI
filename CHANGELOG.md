@@ -14,6 +14,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   come round, no longer through the wall. Lying snow makes a street echo less.
 - **Buildings and echoes are on for everybody on a computer**, once after this update also where they
   were off. Turn them off again in *Settings → Sound* and they stay off. Phones keep them off.
+- **3D sound for headphones comes on by itself** when the computer says that headphones are what it
+  plays on, and goes off again on loudspeakers. *Settings → Sound → 3D sound for headphones* has
+  *Auto*, *On* and *Off*; choose *On* when your headphones are taken for loudspeakers.
 - **Cleaner engines, announcements and radio**: a sound played faster or slower than it was recorded,
   as every engine is, keeps its treble and no longer has a faint hiss beside it.
 - **Passengers may fall over when you drive roughly**: a bend taken too fast or hard braking now and

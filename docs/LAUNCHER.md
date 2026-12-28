@@ -551,7 +551,7 @@ automatic steering turn is suppressed while VR or head tracking controls the vie
 | Traffic (`vol_ai`) | AI vehicles | 100 % |
 | Surroundings (`vol_scenery`) | scenery sounds | 100 % |
 | Doppler effect (`doppler`) | | on |
-| 3D sound for headphones (`audio_headphones`) | each `[3d]` sound comes from where it is, all round the head; no effect with 5.1 or 7.1 output | off |
+| 3D sound for headphones (`audio_headphones`) | each `[3d]` sound comes from where it is, all round the head; Auto: when the system says the sound comes out of headphones; no effect with 5.1 or 7.1 output | Auto, Off on phones |
 | Buildings and echoes (`audio_acoustics`) | buildings hide the sounds behind them, far sounds are duller, walls beside you throw sounds back, tunnels, streets and the inside of your bus echo | on, off on phones |
 | Ambience (`ambient`) | places, weather, nature, town | on |
 | Ambience volume (`vol_ambient`) | | 80 % |

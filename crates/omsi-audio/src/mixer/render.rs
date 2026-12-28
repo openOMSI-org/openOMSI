@@ -213,6 +213,8 @@ pub(super) struct Shared {
     /// `set_stereo`).
     pub(super) doppler: AtomicBool,
     pub(super) stereo: AtomicU32,
+    /// The device played on is headphones, as far as the system says.
+    pub(super) headset: AtomicBool,
 }
 
 impl Shared {
@@ -227,6 +229,7 @@ impl Shared {
             taken: AtomicU64::new(0),
             doppler: AtomicBool::new(true),
             stereo: AtomicU32::new(10),
+            headset: AtomicBool::new(false),
         }
     }
 

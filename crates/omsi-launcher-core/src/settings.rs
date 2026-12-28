@@ -225,7 +225,7 @@ pub fn route_arrows_from_text(text: &str) -> (bool, bool) {
 }
 
 /// A phone's defaults where they are not a computer's.
-fn phone_defaults() -> [(&'static str, Value); 13] {
+fn phone_defaults() -> [(&'static str, Value); 14] {
     [
         ("anisotropy", json!(4)),
         ("ssao", json!(false)),
@@ -240,6 +240,7 @@ fn phone_defaults() -> [(&'static str, Value); 13] {
         ("sim_thread", json!(false)),
         ("min_fps", json!(0)),
         ("audio_acoustics", json!(false)),
+        ("audio_headphones", json!("off")),
     ]
 }
 
@@ -355,9 +356,13 @@ fn migrate(v: &mut Value, version: i64, phone: bool) {
     if version < 8 && !phone && v["min_fps"] == 0 {
         v["min_fps"] = json!(30);
     }
-    // before version 9 the launcher wrote its default `audio_acoustics=0` for everybody
+    // before version 9 the launcher wrote its defaults `audio_acoustics=0` and
+    // `audio_headphones=0` for everybody
     if version < 9 && !phone {
         v["audio_acoustics"] = json!(true);
+        if v["audio_headphones"] == "off" {
+            v["audio_headphones"] = json!("auto");
+        }
     }
 }
 

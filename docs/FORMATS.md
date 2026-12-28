@@ -1422,7 +1422,8 @@ How an entry plays:
   The sub-woofer gets nothing of it: the receiver's bass management feeds it. Off (the
   default, and on two speakers whatever the option), `[sound_stereo]` pans the sound
   across the pair as OMSI 2 does.
-* With *3D sound for headphones* on (`audio_headphones=1`, two channels), the loudest `[3d]`
+* With *3D sound for headphones* on (`audio_headphones=on`, or `auto` and a
+  headset is what the system plays on; two channels), the loudest `[3d]`
   sounds (32; 10 on phones) are heard through a head's own filters for their direction and the
   delay between the ears instead of `[sound_stereo]`'s pan. A sound without `[3d]` has no place
   and stays as it is. From inside the bus, the two channels of a stereo recording of its own are

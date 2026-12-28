@@ -11,6 +11,7 @@
 
 mod device;
 mod echo;
+mod headset;
 mod hrtf;
 mod render;
 mod space;
@@ -782,6 +783,11 @@ impl AudioEngine {
 
     pub fn listener_position(&self) -> Vec3 {
         self.game.lock().listener.position
+    }
+
+    /// The sound comes out of headphones, as far as the system says.
+    pub fn on_headset(&self) -> bool {
+        self.shared.headset.load(Ordering::Relaxed)
     }
 
     pub(crate) fn headphones(&self) -> bool {
