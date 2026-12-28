@@ -947,6 +947,11 @@ impl World {
         self.data.peek().camera_ground(x, y, top)
     }
 
+    /// The same without hedges, fences and walls (see `WorldData::camera_bare_ground`).
+    pub fn camera_bare_ground(&self, x: f64, y: f64, top: f64) -> Option<f64> {
+        self.data.peek().camera_bare_ground(x, y, top)
+    }
+
     /// Local visible road plane under a vehicle (see `WorldData::puddle_surface`).
     pub fn puddle_surface(&self, position: DVec3) -> Option<(f64, glam::Vec3)> {
         self.data.peek().puddle_surface(position)

@@ -943,10 +943,10 @@ fn the_ground_stops_the_outside_camera_without_object_collisions() {
     let pivot = glam::DVec3::new(100.0, 100.0, 1.5);
     let back = glam::DVec3::new(0.0, -1.0, -0.3).normalize();
     let right = glam::DVec3::X;
-    let skim = crate::camera_arm::over_ground(&world, pivot, back, 18.0);
+    let skim = crate::camera_arm::over_ground(&world, pivot, back, 18.0, true);
     let level = glam::DVec3::new(0.0, -1.0, 0.3).normalize();
     assert_eq!(
-        crate::camera_arm::over_ground(&world, pivot, level, 18.0),
+        crate::camera_arm::over_ground(&world, pivot, level, 18.0, true),
         level
     );
     for (back, objects) in [(back, false), (back, true), (skim, false), (skim, true)] {
@@ -987,7 +987,7 @@ fn the_outside_camera_follows_a_slope() {
     let pivot = pivot.with_z(ground(pivot) + 1.5);
     for (north, drop) in [(-1.0, 0.0), (-1.0, -0.3), (1.0, -0.3)] {
         let back = DVec3::new(0.0, north, drop).normalize();
-        let raised = crate::camera_arm::over_ground(&world, pivot, back, 18.0);
+        let raised = crate::camera_arm::over_ground(&world, pivot, back, 18.0, true);
         let up = raised.cross(DVec3::X).normalize();
         for objects in [false, true] {
             let free =
@@ -1003,7 +1003,7 @@ fn the_outside_camera_follows_a_slope() {
     }
     let downhill = DVec3::new(0.0, 1.0, 0.0);
     assert_eq!(
-        crate::camera_arm::over_ground(&world, pivot, downhill, 18.0),
+        crate::camera_arm::over_ground(&world, pivot, downhill, 18.0, true),
         downhill
     );
 }
@@ -1028,13 +1028,41 @@ fn the_outside_camera_keeps_to_its_own_side_of_a_bridge() {
     // under the deck, coming out from under it, going in under it, and on it
     for (y, floor) in [(130.0, 0.0), (110.0, 0.0), (150.0, 0.0), (130.0, 6.0)] {
         let pivot = DVec3::new(100.0, y, floor + 1.5);
-        let raised = crate::camera_arm::over_ground(&world, pivot, back, 18.0);
+        let raised = crate::camera_arm::over_ground(&world, pivot, back, 18.0, true);
         let eye = pivot + raised * 18.0;
         assert!(
             (0.6..1.2).contains(&(eye.z - floor)),
             "from y {y} over {floor}: {eye}"
         );
     }
+}
+
+/// A hedge laid as a spline is an object: with the camera collisions off it neither lifts the
+/// outside camera nor stops it (#5452).
+#[test]
+fn a_hedge_is_no_ground_without_object_collisions() {
+    let fixture = Fixture::new();
+    fixture.write("global.cfg", "[name]\nHedge\n[map]\n0\n0\ntile_0_0.map\n");
+    fixture.write(
+        "hedge.sli",
+        "[texture]\nhedge.bmp\n[profile]\n0\n[profilepnt]\n-1.0\n0.58\n0\n1\n[profilepnt]\n1.0\n0.58\n1\n1\n",
+    );
+    fixture.write("tile_0_0.map", "[version]\n14\n[spline]\n0\nhedge.sli\n1\n0\n0\n40\n0\n40\n0\n20\n0\n0\n0\n0\n0\n0\n0\n0\n\n");
+    let world = World::open(&fixture.0, &fixture.0.join("global.cfg"), 20261001).unwrap();
+    let (prepared, _) = world.prepare_tiles(&[(0, 0, fixture.0.join("tile_0_0.map"))]);
+    assert_eq!(prepared.len(), 1);
+    // from beside the hedge, across it, just over the ground
+    let pivot = DVec3::new(35.0, 50.0, 1.5);
+    let back = DVec3::new(1.0, 0.0, -0.06).normalize();
+    let up = back.cross(-DVec3::Y).normalize();
+    let arm = |objects| {
+        let raised = crate::camera_arm::over_ground(&world, pivot, back, 10.0, objects);
+        let free =
+            crate::camera_arm::free_length(&world, pivot, back, -DVec3::Y, up, 10.0, objects);
+        (raised == back, free > 9.99)
+    };
+    assert_eq!(arm(true), (false, false), "the hedge is in the way");
+    assert_eq!(arm(false), (true, true));
 }
 
 /// The cap of the options leaves other spaces empty when a tile comes in again: the traffic
