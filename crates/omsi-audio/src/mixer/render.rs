@@ -558,7 +558,8 @@ impl Mixer {
             let step = if switched { 1.0 } else { -1.0 } / (0.01 * rate as f32);
             for f in out.chunks_exact_mut(ch) {
                 self.switching = (self.switching + step).clamp(0.0, 1.0);
-                f.iter_mut().for_each(|x| *x *= self.switching);
+                let g = self.switching * self.switching * (3.0 - 2.0 * self.switching);
+                f.iter_mut().for_each(|x| *x *= g);
             }
         }
         let muted = self.shared.muted;
@@ -753,6 +754,24 @@ pub(super) fn mix_voice(
         buf.publish(&sb);
         return;
     }
+    let gains = (target_gain, [left, right], surround);
+    if fine {
+        mix_clip(v, out, ch, frames, rate, gains, clip_at);
+    } else {
+        mix_clip(v, out, ch, frames, rate, gains, clip_near);
+    }
+}
+
+/// A recorded voice into `out`, its frames read by `read` ([`clip_near`] or [`clip_at`]).
+fn mix_clip(
+    v: &mut Voice,
+    out: &mut [f32],
+    ch: usize,
+    frames: usize,
+    rate: u32,
+    (target_gain, [left, right], surround): (f32, [f32; 2], Option<[f32; 6]>),
+    read: impl Fn(&Clip, usize, usize, f32, bool) -> (f32, f32),
+) {
     let clip = &v.clip;
     let nframes = clip.frames();
     if nframes == 0 {
@@ -762,7 +781,7 @@ pub(super) fn mix_voice(
     let step = step(v, rate);
     // one-pole low-pass: alpha such that the filter's -3dB point sits at `lowpass_hz`
     let lp_alpha = if v.params.lowpass_hz > 0.0 {
-        1.0 - (-2.0 * std::f32::consts::PI * v.params.lowpass_hz / dev_rate as f32).exp()
+        1.0 - (-2.0 * std::f32::consts::PI * v.params.lowpass_hz / rate as f32).exp()
     } else {
         1.0
     };
@@ -781,11 +800,7 @@ pub(super) fn mix_voice(
             i0 = (v.pos as usize).min(nframes - 1);
         }
         let t = (v.pos - i0 as f64) as f32;
-        let (l, r) = if fine {
-            clip_at(clip, nframes, i0, t, v.params.looping)
-        } else {
-            clip_near(clip, nframes, i0, t, v.params.looping)
-        };
+        let (l, r) = read(clip, nframes, i0, t, v.params.looping);
         let (l, r) = if v.params.lowpass_hz > 0.0 {
             if std::mem::take(&mut v.lp_fresh) {
                 v.lp = [l, r];
