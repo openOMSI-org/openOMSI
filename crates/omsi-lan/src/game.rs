@@ -869,13 +869,14 @@ pub fn my_pose(
     let bus = content_relative(&v.ty.def.path, &args.root);
     let paint = current_paint(args, v);
     // what the bus is, by its content (worked out in the background: empty until then)
-    let content = crate::mods::upload::own_fingerprint(&bus, &paint);
+    let (content, core) = crate::mods::upload::own_fingerprint(&bus, &paint);
     Pose {
         id: 0,
         name: String::new(),
         bus,
         paint,
         content,
+        core,
         height: bb[2],
         line,
         destination,
@@ -2102,7 +2103,7 @@ pub fn tick_receive(
             crate::mods::vehicles::want(
                 &args.root,
                 pose.id,
-                &pose.content,
+                [&pose.content, &pose.core],
                 &pose.bus,
                 &pose.paint,
                 args.allow_server_fleet,

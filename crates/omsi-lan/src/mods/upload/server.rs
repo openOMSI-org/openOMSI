@@ -567,7 +567,7 @@ pub(crate) fn keep_own(
     root: &Path,
     bus: &str,
     paint: &str,
-    own: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
+    own: impl FnOnce() -> crate::mods::bus_files::Listed + Send + 'static,
 ) {
     uploads().keep_own(root, bus, paint, own);
 }
@@ -621,7 +621,7 @@ impl Uploads {
         root: &Path,
         bus: &str,
         paint: &str,
-        own: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
+        own: impl FnOnce() -> crate::mods::bus_files::Listed + Send + 'static,
     ) {
         // (the joining players get our bus only when we share it: `set_sharing`)
         if bus.is_empty() || !self.serving() || !sharing() {

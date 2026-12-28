@@ -300,7 +300,7 @@ Stock OMSI 2 content and files that came from the server are never sent. Program
 A bus or paint changed in the game is sent the same way.
 
 **How others get it.** Each game names the bus by its fingerprint, a hash over its list of files.
-A game that already has the same bus file for file uses its own copy. Otherwise it downloads that exact version from the server, never another version at the same path. At most three buses download at once.
+A game that already has the same bus uses its own copy: the same `.bus`, scripts, meshes and sounds, and the same pictures of that paint. What else lies beside them does not matter - more repaints, other fonts, a list of numbers of the player's own. Otherwise it downloads that exact version from the server, never another version at the same path. At most three buses download at once.
 
 **Transfer.** Files go in pieces of 1 MiB, compressed when that helps, over four connections at once.
 An interrupted transfer resumes where it stopped. A file counts only when its SHA-256 matches its list and it passes the content checks. A bus is drawn only when all its files are there.

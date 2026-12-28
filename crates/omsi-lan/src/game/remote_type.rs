@@ -61,7 +61,7 @@ pub(super) fn remote_type(
             match crate::mods::vehicles::want(
                 &args.root,
                 pose.id,
-                &pose.content,
+                [&pose.content, &pose.core],
                 &pose.bus,
                 &pose.paint,
                 args.allow_server_fleet,

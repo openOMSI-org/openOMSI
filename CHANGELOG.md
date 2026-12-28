@@ -681,6 +681,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   drawn past where it stopped and jumped back once the host told. Your game now draws as far behind
   the host as the connection asks for (0.16 to 0.45 seconds), lets a braking car brake on, and makes
   up for a wrong guess while the car drives.
+- **Multiplayer: a bus you have is no longer downloaded again.** Two players with the same bus were
+  told apart by one more repaint in the folder, another font, a number list of their own, or winter
+  in one game and summer in the other. Now what makes the bus is compared: its files, scripts, meshes
+  and sounds, and the pictures of that paint. This works on servers that take no players' buses too.
+  A bus fetched once also stays as long as you keep meeting it: it went after 30 days, however often
+  it was used.
 - **Dedicated server: the traffic keeps its time where nobody walks and no light stands.** The players'
   games read the server's clock only from what tells of people and lights: without either, the cars
   stood still or ran out of step.

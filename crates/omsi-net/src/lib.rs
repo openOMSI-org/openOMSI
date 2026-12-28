@@ -825,6 +825,9 @@ pub struct Pose {
     /// What the vehicle is, by its content (`v2-` and 64 hex digits, the fingerprint of every
     /// file it uses: `lan_mods::identity`); empty when not known (an older game, or not yet).
     pub content: String,
+    /// The fingerprint of what makes the vehicle the one it is, without what differs between
+    /// two players who both have it (`omsi_lan::mods::bus_files`); empty from an older game.
+    pub core: String,
     /// Height (m) of the box around the vehicle, for a stand-in of its size; 0: not known.
     pub height: f32,
     pub x: f64,
@@ -895,7 +898,7 @@ impl Pose {
             clean_text(&self.tour, MAX_FIELD),
         );
         let figure = human_path(&self.figure).unwrap_or_default();
-        // the vehicle's fingerprint and height go last (an older game reads the fields it
+        // the vehicle's fingerprint, height and `core` go last (an older game reads the fields it
         // knows and passes these by); their room is kept first, so long texts or pictures
         // never make an INFO too long to be taken in, nor cut what the bus is
         let content = if is_fingerprint(&self.content) {
@@ -903,8 +906,13 @@ impl Pose {
         } else {
             ""
         };
+        let core = if is_fingerprint(&self.core) {
+            self.core.as_str()
+        } else {
+            ""
+        };
         let tail = format!(
-            "|{content}|{:.2}",
+            "|{content}|{:.2}|{core}",
             finite_or(self.height, 0.0).clamp(0.0, 10.0)
         );
         // the display texts get what room is left in one datagram (long vehicle and figure
@@ -973,6 +981,12 @@ impl Pose {
                 .and_then(|h| h.trim().parse::<f32>().ok())
                 .filter(|h| h.is_finite() && (0.0..=10.0).contains(h))
                 .unwrap_or(0.0),
+            core: parts
+                .get(17)
+                .map(|c| c.trim())
+                .filter(|c| is_fingerprint(c))
+                .map(str::to_string)
+                .unwrap_or_default(),
             ..Default::default()
         })
     }
@@ -994,6 +1008,7 @@ impl Pose {
         self.table = info.table;
         self.content = info.content.clone();
         self.height = info.height;
+        self.core = info.core.clone();
     }
 
     /// Take the state of `s`, keeping the who-and-what.
@@ -1016,6 +1031,7 @@ impl Pose {
             table: keep.table,
             content: keep.content,
             height: keep.height,
+            core: keep.core,
             ..s
         };
     }
