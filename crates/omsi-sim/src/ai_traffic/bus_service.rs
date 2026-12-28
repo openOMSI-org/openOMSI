@@ -151,6 +151,9 @@ pub struct BusService {
     near_d: f32,
     /// Whether it serves the front stop, once that is settled (`SKIP_DECIDE`).
     serve: Option<bool>,
+    /// The player aboard rang for the next stop (`TrafficSim::ring_for_stop`): it serves the next
+    /// one it can, whoever else wants it.
+    pub rung: bool,
     /// The trip's last station: always served.
     pub last_stop: Option<i64>,
     /// Stops the timetable has it serve in any case, and those it serves when it would be
@@ -449,6 +452,7 @@ impl BusService {
             terminus: String::new(),
             near_d: f32::INFINITY,
             serve: None,
+            rung: false,
             last_stop: None,
             always: Vec::new(),
             serve_early: Vec::new(),
@@ -712,6 +716,7 @@ impl BusService {
                 self.stops.front().map(|s| s.id)
             );
         }
+        self.rung = false;
         let layover = std::mem::take(&mut self.layover);
         let rail = ctx
             .net

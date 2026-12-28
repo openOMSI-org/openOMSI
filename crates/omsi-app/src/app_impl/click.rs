@@ -6,6 +6,10 @@ use super::*;
 
 impl App {
     pub(super) fn left_now(&mut self, pressed: bool) {
+        // (first of all: a held button comes back up whatever the cursor is over by now)
+        if !pressed {
+            self.release_ride_button();
+        }
         if self.xr.vr_nav_edit.is_some() {
             return;
         }
@@ -52,6 +56,10 @@ impl App {
         // in another player's bus: a passenger, whose clicks work nothing of it (they
         // went to the driver's game, which worked its switches for them)
         if self.view == "foot" && self.net.inside_remote.is_some() {
+            return;
+        }
+        // a stop button of the AI bus the player rides in: nearer than anything outside it
+        if pressed && self.press_ride_button() {
             return;
         }
         // a page (`[htmltexture]`) on a scenery object: pressed and released like the bus's own

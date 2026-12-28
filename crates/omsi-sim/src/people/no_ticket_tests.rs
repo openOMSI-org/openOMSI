@@ -150,6 +150,37 @@ fn a_fare_without_a_ticket_goes_straight_to_the_change() {
     );
 }
 
+/// A sale by card (#3466): no change is spoken of, and the card goes with the passenger whether
+/// the driver clicked it or not. A coin left on the desk stays.
+#[test]
+fn the_passenger_takes_the_card_along() {
+    use super::card_payment::{CARD, Payment};
+    for laid_down in [true, false] {
+        let (mut h, bus) = at_the_desk(&format!("card-{laid_down}"), true);
+        h.payment = Some(Payment::Card);
+        step(&mut h, &bus);
+        h.pax_mut(0).unwrap().timer = 0.0;
+        step(&mut h, &bus);
+        let card = |op: &BodyOp| matches!(op, BodyOp::Coins { coins, .. } if coins[..] == [CARD]);
+        assert!(h.pax(0).unwrap().timer > 0.0, "the card is seen");
+        let m = h.money.as_mut().unwrap();
+        m.placed.push((7, Mat4::IDENTITY, 0, false, None));
+        if laid_down {
+            m.placed.push((8, Mat4::IDENTITY, CARD, false, None));
+            h.bodies.ops.retain(|op| !card(op));
+        }
+        for _ in 0..2 {
+            h.pax_mut(0).unwrap().timer = 0.0;
+            step(&mut h, &bus);
+            assert_eq!(h.change_due, None, "nothing about change");
+        }
+        assert_eq!(h.boarded, 1);
+        assert!(!h.bodies.ops.iter().any(card));
+        let left = &h.money.as_ref().unwrap().placed;
+        assert_eq!(left.iter().map(|p| p.0).collect::<Vec<_>>(), [7]);
+    }
+}
+
 #[test]
 fn with_a_ticket_the_sale_still_waits_for_it() {
     let (mut h, bus) = at_the_desk("ticket", false);
