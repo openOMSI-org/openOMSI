@@ -611,9 +611,7 @@ impl Renderer {
         CameraUniform {
             post: [
                 if enhanced { 1.0 } else { 0.0 },
-                lighting
-                    .animation_time
-                    .unwrap_or_else(|| self.started.elapsed().as_secs_f32()),
+                self.animation_time(lighting),
                 // (z: the roads are kept clear of the snow, `Lighting::roads_clear`)
                 if lighting.roads_clear { 1.0 } else { 0.0 },
                 // (the sun's height on the screen is read by no shader any more: the close
@@ -1043,6 +1041,15 @@ fn classic_spot(lights: &[crate::PointLight], ro: DVec3) -> [[f32; 4]; 4] {
         ],
         [source.x, source.y, source.z, 0.0],
     ]
+}
+
+impl Renderer {
+    /// The clock the scene moves by (s).
+    pub(crate) fn animation_time(&self, lighting: &Lighting) -> f32 {
+        lighting
+            .animation_time
+            .unwrap_or_else(|| self.started.elapsed().as_secs_f32())
+    }
 }
 
 /// The wind the trees stand in: the weather's, and light air in a calm. Most of OMSI's fair

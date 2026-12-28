@@ -24,6 +24,7 @@ fn vs_shadow(in: VsIn) -> ShadowOut {
     out.clip = camera.light_view_proj * wp;
     out.uv = in.uv + pr.zw;
     out.uv_shift = pr.zw;
+    out.middle = tuft_middle(in.normal);
     return out;
 }
 
@@ -41,6 +42,7 @@ fn vs_shadow_close(in: VsIn) -> ShadowOut {
     out.clip = camera.light_view_proj_close * wp;
     out.uv = in.uv + pr.zw;
     out.uv_shift = pr.zw;
+    out.middle = tuft_middle(in.normal);
     return out;
 }
 
@@ -58,6 +60,7 @@ fn vs_shadow_far(in: VsIn) -> ShadowOut {
     out.clip = camera.light_view_proj_far * wp;
     out.uv = in.uv + pr.zw;
     out.uv_shift = pr.zw;
+    out.middle = tuft_middle(in.normal);
     return out;
 }
 
@@ -82,6 +85,7 @@ fn vs_shadow_lamp(in: VsIn) -> ShadowOut {
     out.clip = camera.lamp_view_proj[k] * wp;
     out.uv = in.uv + pr.zw;
     out.uv_shift = pr.zw;
+    out.middle = tuft_middle(in.normal);
     return out;
 }
 
@@ -117,7 +121,12 @@ fn fs_puddle_glass_depth(in: DepthIn) {
 // (the shadow and rain maps, drawn at their own size: their textures' mips as they are)
 @fragment
 fn fs_shadow_test(in: ShadowIn) {
-    cutout_coverage(in.uv, vec4<f32>(0.0, 0.0, in.uv_shift), 0.0, 1.0);
+    // (a crown thinned by the winter casts the shadow of the leaves it has left)
+    var fade = 1.0;
+    if (detailed_trees()) {
+        fade = leaves_left(in.uv, smoothstep(0.0, 0.7, in.middle));
+    }
+    cutout_coverage(in.uv, vec4<f32>(0.0, 0.0, in.uv_shift), 0.0, fade);
 }
 
 // the depth-only passes' (`vs_depth`) fragment shaders: plain, cut out, a transmap's

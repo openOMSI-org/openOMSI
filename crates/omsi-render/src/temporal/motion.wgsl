@@ -15,6 +15,8 @@ struct Motion {
     // xyz: last frame's render origin minus this one's, w: the most an object may move in a
     // frame and still be the same object (`MAX_FRAME_JUMP`)
     origin_delta: vec4<f32>,
+    // x: how long ago the last frame was, by the scene's clock (s)
+    time: vec4<f32>,
 };
 @group(3) @binding(0) var<uniform> motion: Motion;
 @group(3) @binding(1) var<storage, read> prev_models: array<vec4<f32>>;
@@ -79,7 +81,7 @@ fn vs_motion(in: VsIn) -> MotionOut {
     out.clip = scene_clip(e, swayed, (m * vec4<f32>(in.normal, 0.0)).xyz);
     out.world = swayed.xyz;
     let pr = inst_params[e * 2u];
-    out.uv = in.uv + pr.zw;
+    out.uv = scene_uv(in.uv, in.normal, m) + pr.zw;
     out.params = pr;
     out.cur = motion.vp * wp;
     let to_eye = camera.cam_pos.xyz - wp.xyz;
@@ -98,6 +100,15 @@ fn vs_motion(in: VsIn) -> MotionOut {
         }
     } else {
         out.prev = motion.vp_prev_here * wp;
+    }
+    // (a tree's tuft or falling leaf is not where the mesh has it)
+    if (is_tuft(in.normal)) {
+        var was = swayed;
+        if (is_leaf(in.normal)) {
+            was = vec4<f32>(leaf_place(in.pos, in.normal.xy, m, camera.post.y - motion.time.x), 1.0);
+        }
+        out.cur = motion.vp * swayed;
+        out.prev = motion.vp_prev_here * was;
     }
     if (pr.y < 0.5) {
         out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);

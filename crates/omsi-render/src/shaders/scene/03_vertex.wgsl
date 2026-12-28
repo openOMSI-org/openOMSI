@@ -359,8 +359,17 @@ fn is_tuft(normal: vec3<f32>) -> bool {
     return is_tree_card() && normal.z > 1.5;
 }
 
-// 0 on a tuft's rim, 1 in its middle and on everything else but a crown thinned by the winter.
+// A vertex of the round trunk a tree has close by (`add_trunk` in omsi-scene).
+fn is_trunk(normal: vec3<f32>) -> bool {
+    return is_tree_card() && normal.z > 8.0;
+}
+
+// 0 on a tuft's rim, 1 in its middle and on everything else but a crown thinned by the winter;
+// 2 on a round trunk, which `tree_card_fade` leaves whole.
 fn tuft_middle(normal: vec3<f32>) -> f32 {
+    if (is_trunk(normal)) {
+        return 2.0;
+    }
     let card = select(1.0, 0.38, is_tree_card() && normal.z > 1.1);
     return select(card, fract(normal.z * 0.5) * 2.0, is_tuft(normal));
 }
@@ -387,6 +396,9 @@ fn tree_detail(local: vec3<f32>, normal: vec3<f32>, m: mat4x4<f32>) -> vec3<f32>
     let near = tuft_near(m);
     // (no two trees of a row the same green)
     let tint = 1.0 + 0.1 * sin(tree_phase(m));
+    if (is_trunk(normal)) {
+        return vec3<f32>(middle, 0.0, tint);
+    }
     if (!is_tuft(normal)) {
         let crown = smoothstep(material.sway.y, material.sway.y + 0.15, local.z);
         return vec3<f32>(middle, 0.0, tint * (1.0 - 0.3 * near * crown));
@@ -425,17 +437,17 @@ fn tuft_stir(middle: vec3<f32>, m: mat4x4<f32>) -> vec4<f32> {
 }
 
 fn is_leaf(normal: vec3<f32>) -> bool {
-    return is_tree_card() && normal.z > 6.5;
+    return is_tree_card() && normal.z > 6.5 && normal.z < 8.0;
 }
 
 // A leaf an autumn tree loses: it comes off at a twig, rocks down to the ground turning over,
 // drifts with the wind, lies there a while, and is gone; then the next one comes off.
-fn leaf_place(leaf: vec3<f32>, corner: vec2<f32>, m: mat4x4<f32>) -> vec3<f32> {
+fn leaf_place(leaf: vec3<f32>, corner: vec2<f32>, m: mat4x4<f32>, time: f32) -> vec3<f32> {
     let own = fract(dot(leaf, vec3<f32>(37.1, 17.7, 53.3)));
     let high = leaf.z * length(m[2].xyz);
     let falls = high / 0.9;
     let cycle = falls + 5.0 + 9.0 * own;
-    let turns = camera.post.y / cycle + own + tree_phase(m) * 0.16;
+    let turns = time / cycle + own + tree_phase(m) * 0.16;
     let since = fract(turns) * cycle;
     let s = min(since, falls);
     // (never from the same twig twice)
@@ -461,10 +473,21 @@ fn leaf_place(leaf: vec3<f32>, corner: vec2<f32>, m: mat4x4<f32>) -> vec3<f32> {
 // the change; behind the trunk, where the cards hide it, it shrinks to nothing.
 fn scene_place(local: vec3<f32>, normal: vec3<f32>, uv: vec2<f32>, m: mat4x4<f32>) -> vec4<f32> {
     if (is_leaf(normal)) {
-        return vec4<f32>(leaf_place(local, normal.xy, m), 1.0);
+        return vec4<f32>(leaf_place(local, normal.xy, m, camera.post.y), 1.0);
     }
-    let own = m * vec4<f32>(local, 1.0) + vec4<f32>(tree_sway(local, m), 0.0);
-    if (!is_tuft(normal)) {
+    var at = local;
+    if (detailed_trees() && is_tree_card()) {
+        // Close by the round trunk stands in for the flat one: it swells round it first, then
+        // the flat one folds into its middle.
+        let turn = 2.0 * tuft_near(m);
+        if (is_trunk(normal)) {
+            at -= vec3<f32>(normal.xy, 0.0) * (1.0 - min(turn, 1.0));
+        } else if (!is_tuft(normal)) {
+            at += vec3<f32>(normal.xy, 0.0) * clamp(turn - 1.0, 0.0, 1.0);
+        }
+    }
+    let own = m * vec4<f32>(at, 1.0) + vec4<f32>(tree_sway(at, m), 0.0);
+    if (!is_tuft(normal) || is_trunk(normal)) {
         return own;
     }
     let wide = length(m[0].xyz);
@@ -485,6 +508,19 @@ fn scene_place(local: vec3<f32>, normal: vec3<f32>, uv: vec2<f32>, m: mat4x4<f32
     let turned = corner * cos(stir.w) + vec2<f32>(-corner.y, corner.x) * sin(stir.w);
     let tuft = own.xyz + stir.xyz + right * turned.x + up * turned.y;
     return vec4<f32>(mix(flat, tuft, near), 1.0);
+}
+
+// A vertex's place in the picture. A round trunk shows its bark to the eye from every side: laid
+// round it, the picture was stretched to a blur and met itself in a seam.
+fn scene_uv(uv: vec2<f32>, normal: vec3<f32>, m: mat4x4<f32>) -> vec2<f32> {
+    if (!is_trunk(normal)) {
+        return uv;
+    }
+    let to_eye = camera.cam_pos.xy - m[3].xy;
+    let right = vec2<f32>(-to_eye.y, to_eye.x) / max(length(to_eye), 1e-4);
+    let out = (m * vec4<f32>(normal.xy, 0.0, 0.0)).xy / length(m[0].xyz);
+    // (its very edge is see-through)
+    return uv + vec2<f32>(0.85 * dot(out, right), 0.0);
 }
 
 fn is_tree_card() -> bool {
@@ -518,13 +554,21 @@ fn leaf_noise(cell: vec2<f32>) -> f32 {
     );
 }
 
+fn leaves_left(uv: vec2<f32>, left: f32) -> f32 {
+    if (left <= 0.0 || left >= 1.0) {
+        return left;
+    }
+    let leaf = mix(leaf_noise(uv * 32.0), leaf_noise(uv * 118.0), 0.6);
+    return smoothstep(leaf - 0.05, leaf + 0.05, left);
+}
+
 // How much of a leaf picture seen side-on is left: it thins out leaf by leaf towards its edge
 // on view. Cut at one angle, it ended in a straight line that moved along ahead of the bus.
 fn tree_card_fade(world: vec3<f32>, uv: vec2<f32>, middle: f32) -> f32 {
     // Shrubs and hedges bend from the ground (up to 3 m in foliage_sway).
     // Keep their long side visible between the short crosswise cards.
     let crown_mesh = material.sway.x > 0.5 && material.sway.z - material.sway.y > 3.0;
-    if (!detailed_trees() || (!is_tree_card() && !crown_mesh)) {
+    if (!detailed_trees() || (!is_tree_card() && !crown_mesh) || middle > 1.5) {
         return 1.0;
     }
     let c = cross(dpdx(world), dpdy(world));
@@ -537,11 +581,7 @@ fn tree_card_fade(world: vec3<f32>, uv: vec2<f32>, middle: f32) -> f32 {
     let facing = abs(dot(normalize(n.xy + vec2<f32>(1e-6, 0.0)), normalize(v)));
     // (a tuft is leafy at its rim as well: cut straight, it would show as a tile)
     let left = mix(1.0, smoothstep(0.1, 0.5, facing), upright) * smoothstep(0.0, 0.7, middle);
-    if (left <= 0.0 || left >= 1.0) {
-        return left;
-    }
-    let leaf = mix(leaf_noise(uv * 32.0), leaf_noise(uv * 118.0), 0.6);
-    return smoothstep(leaf - 0.05, leaf + 0.05, left);
+    return leaves_left(uv, left);
 }
 
 fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {
@@ -559,8 +599,12 @@ fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {
     out.clip = scene_clip(e, wp, nw);
     out.world = wp.xyz;
     out.local = in.pos;
-    out.normal = safe_normal(nw);
-    if (detailed_trees() && is_tree_crown()) {
+    // (a tree card's normal says more than its way, `tree_mesh_data`)
+    out.normal = safe_normal(select(nw, m[2].xyz, is_tree_card()));
+    if (is_trunk(in.normal)) {
+        // (half upright like the tufts: level, its far side from the sun stood black)
+        out.normal = safe_normal(safe_normal((m * vec4<f32>(in.normal.xy, 0.0, 0.0)).xyz) + vec3<f32>(0.0, 0.0, 0.8));
+    } else if (detailed_trees() && is_tree_crown()) {
         let tuft = is_tuft(in.normal);
         out.normal = tree_crown_normal(in.pos, m, select(out.normal, vec3<f32>(0.0, 0.0, 1.0), tuft));
         if (tuft) {
@@ -585,7 +629,7 @@ fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {
     }
     // (a texture-rain film, `MaterialExtra::texture_rain`: its drops a third the size)
     let k = select(1.0, 3.0, material.sway.x < 0.5 && material.sway.w < -1.5);
-    out.uv = (in.uv + pr.zw) * k;
+    out.uv = (scene_uv(in.uv, in.normal, m) + pr.zw) * k;
     out.params = vec4<f32>(pr.xy, pr.zw * k);
     out.params2 = params2;
     out.wipe_uv = tree_detail(in.pos, in.normal, m);
@@ -630,11 +674,13 @@ struct ShadowOut {
     @builtin(position) @invariant clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
     @location(1) @interpolate(flat) uv_shift: vec2<f32>,
+    @location(2) @interpolate(flat) middle: f32,
 };
 struct ShadowIn {
     @builtin(position) clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
     @location(1) @interpolate(flat) uv_shift: vec2<f32>,
+    @location(2) @interpolate(flat) middle: f32,
 };
 
 @vertex
@@ -651,7 +697,7 @@ fn vs_depth(in: VsIn) -> DepthOut {
     let wp = scene_place(in.pos, in.normal, in.uv, m);
     out.clip = scene_clip(e, wp, (m * vec4<f32>(in.normal, 0.0)).xyz);
     out.world = wp.xyz;
-    out.uv = in.uv + pr.zw;
+    out.uv = scene_uv(in.uv, in.normal, m) + pr.zw;
     out.params = pr;
     // (a tree is no surface)
     out.surf = select(inst_params[e * 2u + 1u].w, tuft_middle(in.normal), is_tree_crown());

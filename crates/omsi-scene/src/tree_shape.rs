@@ -1,5 +1,5 @@
-//! A `[tree]`'s two crossed cards cut to their picture, and the tufts that round out its
-//! crown close by.
+//! A `[tree]`'s two crossed cards cut to their picture, and what stands in for them close by:
+//! a round trunk, and the tufts that round out its crown.
 use super::*;
 use crate::terrain_paint::{SHRUB_CARD_PIVOT, TREE_CARD_PIVOT};
 use glam::{Vec2, Vec3};
@@ -7,6 +7,8 @@ use glam::{Vec2, Vec3};
 const GRID: usize = 64;
 const TUFTS: usize = 44;
 const TUFT_CORNERS: usize = 7;
+const TRUNK_SIDES: usize = 8;
+const TRUNK_RINGS: usize = 6;
 /// The leaves a tree in its autumn picture keeps losing.
 const LEAVES: usize = 40;
 /// How far off a tree shows its tufts, in its own heights (03_vertex.wgsl `TUFT_REACH`).
@@ -207,17 +209,97 @@ impl TreeShape {
     }
 }
 
+/// A piece of a trunk: how high its middle is, how far beside the card's middle, half as wide.
+#[derive(Clone, Copy)]
+struct Bark {
+    z: f32,
+    beside: f32,
+    half: f32,
+}
+
+impl TreeShape {
+    /// The bare trunk under the crown, from the ground up; none where the picture has more
+    /// than one trunk down there (stakes, several stems, grass, a bush).
+    fn trunk(&self) -> Vec<Bark> {
+        let cell = 1.0 / GRID as f32;
+        let wide = |y| self.crown_row(y).map_or(0.0, |(l, r)| r - l);
+        let widest = (0..GRID).map(wide).fold(0.0, f32::max);
+        let mut trunk: Vec<Bark> = Vec::new();
+        let mut last = f32::MAX;
+        let ground = (0..GRID).rev().find(|&y| wide(y) > 0.0).unwrap_or(0);
+        for y in (0..=ground).rev() {
+            let Some((l, r)) = self.crown_row(y) else {
+                break;
+            };
+            let cells = ((l * GRID as f32) as usize).saturating_sub(1)
+                ..((r * GRID as f32) as usize + 1).min(GRID);
+            let bark: f32 = cells.clone().map(|x| self.cover[y * GRID + x]).sum();
+            let middle: f32 = cells
+                .map(|x| self.cover[y * GRID + x] * (x as f32 + 0.5))
+                .sum();
+            // (air between the edges: leaves all at once, stems that part a little more every row)
+            if r - l > (1.3 * bark + 1.0) * cell {
+                if r - l < 2.0 * last {
+                    return Vec::new();
+                }
+                break;
+            }
+            if r - l > (0.4 * widest).min(0.2) {
+                break;
+            }
+            last = r - l;
+            trunk.push(Bark {
+                z: 1.0 - (y as f32 + 0.5) * cell,
+                beside: middle / bark * cell - 0.5,
+                half: bark * cell * 0.5,
+            });
+        }
+        let mut halves: Vec<f32> = trunk.iter().map(|b| b.half).collect();
+        halves.sort_by(f32::total_cmp);
+        let usual = halves.get(halves.len() / 2).copied().unwrap_or(0.0);
+        // (where it widens the branches begin; at the foot those are its roots)
+        if let Some(end) = trunk.iter().skip(3).position(|b| b.half > 1.35 * usual) {
+            trunk.truncate(end + 3);
+        }
+        // (the topmost row has the first leaves in it)
+        trunk.pop();
+        if trunk.len() < 4 || trunk[0].z > 0.05 {
+            return Vec::new();
+        }
+        for b in &mut trunk {
+            b.half = b.half.min(1.5 * usual);
+        }
+        trunk
+    }
+}
+
+/// Where the trunk's middle is at a height: between the two cards' own, which stand crosswise.
+fn trunk_middle(trunk: &[Bark], z: f32) -> Vec3 {
+    let nearest = (trunk.iter()).min_by(|a, b| (a.z - z).abs().total_cmp(&(b.z - z).abs()));
+    let beside = nearest.map_or(0.0, |b| b.beside * 0.5);
+    Vec3::new(beside, beside, z)
+}
+
 /// The tree's mesh, its foot at the origin, one unit wide and high: the crossed cards as the
-/// first range and, where the picture shows a crown, its tufts as the second.
+/// first range and, where the picture shows them, its trunk and tufts as the second.
 pub(super) fn tree_mesh_data(shape: &TreeShape) -> MeshData {
     let mut m = MeshData::default();
     let crown = shape.crown();
     // (03_vertex.wgsl `tuft_middle` thins the leaves out where the normal is longer than 1)
     let thin = shape.season == Season::Winter && !crown.is_empty();
-    let edges: Vec<_> = ROWS.windows(2).map(|z| shape.edges(z[0], z[1])).collect();
+    let trunk = shape.trunk();
+    let trunk_top = trunk.last().map_or(0.0, |b| b.z + 0.5 / GRID as f32);
+    let mut rows = ROWS.to_vec();
+    if !trunk.is_empty() {
+        rows.extend([trunk_top; 2]);
+        rows.sort_by(f32::total_cmp);
+    }
+    let edges: Vec<_> = (rows.windows(2))
+        .map(|z| (z[0] < z[1]).then(|| shape.edges(z[0], z[1])).flatten())
+        .collect();
     for across in [Vec3::X, Vec3::Y] {
         let mut below = None;
-        for (r, &z) in ROWS.iter().enumerate() {
+        for (r, &z) in rows.iter().enumerate() {
             let bands = [r.checked_sub(1), Some(r)];
             let band = |b: Option<usize>| b.and_then(|b| edges.get(b).copied().flatten());
             let Some((left, right)) = bands
@@ -229,14 +311,23 @@ pub(super) fn tree_mesh_data(shape: &TreeShape) -> MeshData {
                 continue;
             };
             let base = m.positions.len() as u32;
-            let up = if thin && z > TREE_CARD_PIVOT {
+            let bark = z < trunk_top || (z == trunk_top && rows.get(r + 1) == Some(&z));
+            let up = if thin && z > TREE_CARD_PIVOT && !bark {
                 1.2
             } else {
                 1.0
             };
             for u in [left, 0.5f32.clamp(left, right), right] {
-                m.positions.push(across * (u - 0.5) + Vec3::Z * z);
-                m.normals.push(Vec3::Z * up);
+                let at = across * (u - 0.5) + Vec3::Z * z;
+                // (xy: the way to the round trunk's middle, where `scene_place` folds the flat
+                // one away close by)
+                let fold = if bark {
+                    trunk_middle(&trunk, z) - at
+                } else {
+                    Vec3::ZERO
+                };
+                m.positions.push(at);
+                m.normals.push(fold.truncate().extend(up));
                 m.uvs.push(Vec2::new(u, 1.0 - z));
             }
             if let Some(b) = below.filter(|_| edges[r - 1].is_some()) {
@@ -254,11 +345,52 @@ pub(super) fn tree_mesh_data(shape: &TreeShape) -> MeshData {
         m.normals.push(Vec3::Z);
         m.uvs.push(Vec2::ZERO);
     }
+    let near = m.indices.len() as u32;
+    add_trunk(&mut m, &trunk);
     add_tufts(&mut m, &crown, shape);
+    if m.indices.len() as u32 > near {
+        m.ranges.push((near, m.indices.len() as u32 - near, 0));
+    }
     if shape.season == Season::Fall {
         add_leaves(&mut m, &crown, shape);
     }
     m
+}
+
+/// The trunk as a tube. The normals hold how far each vertex stands from the trunk's middle, and
+/// 9: 03_vertex.wgsl `scene_uv` lays the picture's bark over the side seen.
+fn add_trunk(m: &mut MeshData, trunk: &[Bark]) {
+    if trunk.is_empty() {
+        return;
+    }
+    let half_row = 0.5 / GRID as f32;
+    let first = m.positions.len() as u32;
+    for ring in 0..TRUNK_RINGS {
+        let bark = trunk[ring * (trunk.len() - 1) / (TRUNK_RINGS - 1)];
+        let z = match ring {
+            0 => bark.z - half_row,
+            _ if ring == TRUNK_RINGS - 1 => bark.z + half_row,
+            _ => bark.z,
+        };
+        let middle = trunk_middle(trunk, bark.z).with_z(z);
+        for k in 0..TRUNK_SIDES {
+            let turn = k as f32 / TRUNK_SIDES as f32 * std::f32::consts::TAU;
+            let out = Vec2::from_angle(turn) * bark.half;
+            m.positions.push(middle + out.extend(0.0));
+            m.normals.push(out.extend(9.0));
+            m.uvs.push(Vec2::new(0.5 + bark.beside, 1.0 - z));
+        }
+    }
+    let sides = TRUNK_SIDES as u32;
+    for ring in 0..TRUNK_RINGS as u32 - 1 {
+        for k in 0..sides {
+            let (a, b) = (
+                first + ring * sides + k,
+                first + ring * sides + (k + 1) % sides,
+            );
+            m.indices.extend([a, b, b + sides, a, b + sides, a + sides]);
+        }
+    }
 }
 
 /// Pieces of the picture set round the trunk. 03_vertex.wgsl `scene_place` turns each to the
@@ -269,7 +401,6 @@ fn add_tufts(m: &mut MeshData, crown: &[(f32, f32, f32)], shape: &TreeShape) {
     if area <= 0.0 {
         return;
     }
-    let first = m.indices.len() as u32;
     let tufts = if shape.season == Season::Winter {
         TUFTS / 2
     } else {
@@ -322,7 +453,6 @@ fn add_tufts(m: &mut MeshData, crown: &[(f32, f32, f32)], shape: &TreeShape) {
             m.indices.extend([base, base + 1 + k, base + 1 + next]);
         }
     }
-    m.ranges.push((first, m.indices.len() as u32 - first, 0));
 }
 
 /// Single leaves out of the crown, which 03_vertex.wgsl `leaf_place` lets fall to the ground:
@@ -399,7 +529,7 @@ impl World {
     }
 }
 
-/// The mesh of a tree's picture on the GPU; its tufts are drawn only close by.
+/// The mesh of a tree's picture on the GPU; its trunk and tufts are drawn only close by.
 pub(super) fn add_tree_mesh(renderer: &Renderer, scene: &mut Scene, shape: &TreeShape) -> MeshId {
     let mesh = renderer.add_mesh(scene, &tree_mesh_data(shape));
     renderer.set_near_ranges(scene, mesh, 1, TUFT_REACH);
@@ -474,11 +604,47 @@ mod tests {
 
     #[test]
     fn only_a_crown_in_leaf_gets_tufts() {
-        let ranges = |t: &TextureData| tree_mesh_data(&TreeShape::of(t)).ranges.len();
-        assert_eq!(ranges(&picture(tree)), 2);
+        let tufts = |t: &TextureData| tufts(&tree_mesh_data(&TreeShape::of(t)));
+        assert_eq!(tufts(&picture(tree)), TUFTS);
         let bare = |u: f32, z: f32| tree(u, z) && (u * 40.0).fract() < 0.2;
-        assert_eq!(ranges(&picture(bare)), 1);
-        assert_eq!(ranges(&picture(|_, z| z < 0.2)), 1);
+        assert_eq!(tufts(&picture(bare)), 0);
+        assert_eq!(tufts(&picture(|_, z| z < 0.2)), 0);
+    }
+
+    fn tufts(m: &MeshData) -> usize {
+        (m.normals.iter())
+            .filter(|n| n.z == 3.0 || n.z == 5.0)
+            .count()
+    }
+
+    #[test]
+    fn a_trunk_is_round_and_the_flat_one_folds_into_it() {
+        let leaning = |u: f32, z: f32| {
+            (u - 0.5).hypot(z - 0.65) < 0.3 || ((u - 0.54).abs() < 0.03 && z < 0.5)
+        };
+        let m = &tree_mesh_data(&TreeShape::of(&picture(leaning)));
+        let of = |code: f32| (0..m.normals.len()).filter(move |&i| m.normals[i].z == code);
+        assert_eq!(of(9.0).count(), TRUNK_RINGS * TRUNK_SIDES);
+        for i in of(9.0).filter(|&i| m.positions[i].z < 0.3) {
+            let middle = m.positions[i].truncate() - m.normals[i].truncate();
+            assert!((middle - Vec2::splat(0.02)).length() < 0.004, "{middle}");
+            assert!(
+                (m.uvs[i].x - 0.54).abs() < 0.03,
+                "off the bark: {}",
+                m.uvs[i]
+            );
+        }
+        let low = of(1.0).filter(|&i| m.positions[i].z < 0.3 && m.uvs[i] != Vec2::ZERO);
+        for i in low {
+            let folded = m.positions[i].truncate() + m.normals[i].truncate();
+            assert!((folded - Vec2::splat(0.02)).length() < 0.004, "{folded}");
+        }
+        let staked =
+            |u: f32, z: f32| tree(u, z) || (z < 0.25 && ((u - 0.5).abs() - 0.09).abs() < 0.01);
+        assert!(TreeShape::of(&picture(staked)).trunk().is_empty());
+        let stems =
+            |u: f32, z: f32| tree(u, z) || ((u - 0.5).abs() - 0.3 * z).abs() < 0.02 && z < 0.5;
+        assert!(TreeShape::of(&picture(stems)).trunk().is_empty());
     }
 
     #[test]
@@ -488,7 +654,7 @@ mod tests {
             shape.season = Season::of(Path::new(path));
             tree_mesh_data(&shape)
         };
-        let thinned = |m: &MeshData| m.normals.iter().any(|n| *n == Vec3::Z * 1.2);
+        let thinned = |m: &MeshData| m.normals.iter().any(|n| n.z == 1.2);
         assert_eq!(of(&tree, "Texture/oak.tga").ranges.len(), 2);
         assert_eq!(
             of(&tree, "Texture/Fall/oak.dds").ranges.len(),
@@ -499,8 +665,8 @@ mod tests {
         assert!(winter.ranges.len() == 2 && thinned(&winter));
         assert!(!thinned(&of(&tree, "Texture/WinterSnow/fir.tga")));
         let branches = |u: f32, z: f32| tree(u, z) && ((u + z) * 20.0).fract() < 0.6;
-        assert_eq!(of(&branches, "Texture/oak.tga").ranges.len(), 2);
-        assert_eq!(of(&branches, "Texture/Winter/oak.tga").ranges.len(), 1);
+        assert_eq!(tufts(&of(&branches, "Texture/oak.tga")), TUFTS);
+        assert_eq!(tufts(&of(&branches, "Texture/Winter/oak.tga")), 0);
     }
 
     #[test]
@@ -528,11 +694,11 @@ mod tests {
 
     #[test]
     fn grass_gets_no_tufts_and_a_bush_does() {
-        let ranges = |t: &TextureData| tree_mesh_data(&TreeShape::of(t)).ranges.len();
+        let tufts = |t: &TextureData| tufts(&tree_mesh_data(&TreeShape::of(t)));
         let bush = |u: f32, z: f32| (u - 0.5).hypot(z - 0.3) < 0.4;
-        assert_eq!(ranges(&picture(bush)), 2);
+        assert_eq!(tufts(&picture(bush)), TUFTS);
         let grass = |u: f32, z: f32| bush(u, z) && (u * 40.0).fract() < 0.7;
-        assert_eq!(ranges(&picture(grass)), 1);
+        assert_eq!(tufts(&picture(grass)), 0);
     }
 
     #[test]

@@ -376,11 +376,7 @@ impl SceneBase {
                     }),
                     buffers: &[self.vertex_layout.clone()],
                     compilation_options: wgpu::PipelineCompilationOptions {
-                        constants: if fs == "fs_surface_depth" {
-                            &[]
-                        } else {
-                            self.trees
-                        },
+                        constants: self.trees,
                         ..Default::default()
                     },
                 },
@@ -873,7 +869,10 @@ fn depth_pipeline(
                 // (the place and the cut-out's coverage only: see `vs_depth`)
                 entry_point: Some("vs_depth"),
                 buffers: &[scene.vertex_layout.clone()],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: scene.trees,
+                    ..Default::default()
+                },
             },
             primitive: one_sided_primitive(cull),
             depth_stencil: Some(wgpu::DepthStencilState {
