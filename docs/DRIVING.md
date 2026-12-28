@@ -360,8 +360,9 @@ Who gets on your bus:
 
 With **Passengers pay the exact fare** off (the default, as in OMSI), they overpay and you hand out
 change. With
-**Passengers react to bad driving** off, nobody complains or gets off early because of rough
-driving.
+**Passengers react to bad driving** off, nobody complains, falls over or gets off early because of
+rough driving. With it on, a bend taken too fast or hard braking now and then throws somebody who is
+on their feet to the floor, three at most: they cry out, and get up again after a moment.
 
 ### Passenger weight
 
@@ -373,7 +374,8 @@ alone: its centre of gravity and moments of inertia stay what its `.bus` file gi
 they stand or sit. In an articulated bus each section carries its own riders.
 
 - A passenger's weight is the `[mass]` of their `.hum` file (in tonnes, as OMSI writes it:
-  `0.075` is 75 kg). A file without one counts as **Passenger weight** (75 kg unless changed).
+  `0.075` is 75 kg; a number above 1 is taken as kg). A file without one counts as
+  **Passenger weight** (75 kg unless changed).
 - In `settings.cfg`, `passenger_weight_fixed=1` gives everybody **Passenger weight** whatever
   their file says, and `passenger_weight_spread` (percent) varies each person's weight either
   way by up to that much, the same for one person for the whole ride.

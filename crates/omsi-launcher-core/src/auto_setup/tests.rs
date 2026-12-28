@@ -209,12 +209,9 @@ fn only_a_new_player_without_a_duty_gets_the_bus_ready() {
 
 #[test]
 fn both_launchers_have_a_name_for_every_change() {
-    let swift = include_str!("../../../../apple/Shared/Pages/SettingsPage.swift");
-    let swift = swift.split("static let rows").nth(1).unwrap();
-    let web = concat!(
-        include_str!("../../../../launcher/ui/js/pages/settings-schema.js"),
-        include_str!("../../../../launcher/ui/js/pages/optimise.js"),
-    );
+    let schema = include_str!("../../../../launcher/ui/js/pages/settings-schema.js");
+    let web = include_str!("../../../../launcher/ui/js/pages/optimise.js");
+    let apple = include_str!("../../../../launcher/ui/js/pages/settings-native.js");
     use style::{Drive::*, Style::*};
     let mut upscaled = false;
     for drive in [Keyboard, Mouse, Gamepad, Wheel] {
@@ -235,12 +232,13 @@ fn both_launchers_have_a_name_for_every_change() {
             {
                 let key = &c.key;
                 upscaled |= key == "upscale_quality";
-                assert!(swift.contains(&format!("\"{key}\": (")), "Swift: {key}");
-                assert!(
-                    web.contains(&format!("key: '{key}'"))
-                        || web.contains(&format!("key === '{key}'")),
-                    "web: {key}"
-                );
+                for (launcher, own) in [("web", web), ("Apple", apple)] {
+                    assert!(
+                        schema.contains(&format!("key: '{key}'"))
+                            || own.contains(&format!("key === '{key}'")),
+                        "{launcher}: {key}"
+                    );
+                }
             }
         }
     }
