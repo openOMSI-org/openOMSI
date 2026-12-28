@@ -101,7 +101,7 @@ pub(super) static SETTINGS: &[Setting] = &[
         |page| mirror_size(page_whole(page, "mirror_size", 256)).to_string(),
     ),
     switch("audio_headphones", false),
-    switch("audio_acoustics", false),
+    switch("audio_acoustics", true),
     switch("doppler", true),
     // #2037: five speakers for the [3d] sounds
     switch("audio_surround", false),

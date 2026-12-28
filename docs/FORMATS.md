@@ -1430,9 +1430,10 @@ How an entry plays:
   to 6 dB of treble: the engine is heard at the back. A door's sound (`door`, `tuer` or `tür` in
   its file, trigger or curve variable) placed on the bus's middle line, as in the stock MANs, comes
   from the nearest `[entry]` or `[exit]` of the player's bus instead, as loud as before.
-* With *Buildings and echoes* on (`audio_acoustics=1`), a `[3d]` sound behind a building is
-  quieter and duller, one far off loses its treble, and a tunnel, a street of houses or a
-  `[triggerbox_setreverb]` echoes it. An entry heard only from the cab (`[viewpoint]` with 2 and
+* With *Buildings and echoes* on (`audio_acoustics=1`, as it is on computers), a `[3d]` sound behind
+  a building is quieter and duller and heard from the corner it comes round, one far off loses its
+  treble, and a tunnel, a street of houses (less under snow) or a `[triggerbox_setreverb]` echoes
+  it. The nearest wall on each side, up to 30 m away, throws it back from there. An entry heard only from the cab (`[viewpoint]` with 2 and
   without 1) is left alone. The inside of the bus answers the bus's own `[3d]` sounds with a short
   echo of its own. The tunnel's and street's echoes come from the ambience's recordings; without them only
   tunnels and trigger boxes echo.
