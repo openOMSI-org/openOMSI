@@ -163,8 +163,79 @@ impl InProcess {
     }
 }
 
+fn map_file(map: &str) -> PathBuf {
+    // (registers the content folders: no preview may have done it yet)
+    let _ = omsi_launcher_lib::content_dir();
+    omsi_cfg::find_in_roots(map)
+        .map(|(_, p)| p)
+        .or_else(|| omsi_launcher_lib::content_path(map).ok())
+        .unwrap_or_else(|| PathBuf::from(map))
+}
+
+/// Answer a request for a map, on a worker; false for any other request. `serve` cannot take
+/// them: on a first start it builds the preview's shaders for half a minute.
+fn map_request(req: &Value, reply: &Reply) -> bool {
+    let id = req.get("id").cloned().unwrap_or(Value::Null);
+    let s = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let f = |k: &str, d: f64| req.get(k).and_then(Value::as_f64).unwrap_or(d);
+    match req.get("cmd").and_then(Value::as_str).unwrap_or("") {
+        "map" => {
+            let out = reply.clone();
+            let (map, date, trip) = (s("map"), s("date"), s("trip"));
+            let surface = req.get("surface").and_then(Value::as_bool).unwrap_or(true);
+            let flag = |k: &str| req.get(k).and_then(Value::as_bool).unwrap_or(false);
+            let detail = if flag("network") {
+                omsi_launcher_model::mapview::Detail::Network
+            } else if flag("route_only") {
+                omsi_launcher_model::mapview::Detail::Route
+            } else if flag("editor") {
+                omsi_launcher_model::mapview::Detail::Editor
+            } else {
+                omsi_launcher_model::mapview::Detail::Map
+            };
+            std::thread::spawn(move || {
+                let global = map_file(&map);
+                let v = omsi_launcher_model::mapview::export_with(
+                    &map, &global, &date, &trip, 0.6, surface, detail,
+                );
+                out(&id, json!({ "ok": true }), v.to_string().as_bytes());
+            });
+        }
+        "map_ground" => {
+            let out = reply.clone();
+            let (map, date) = (s("map"), s("date"));
+            let (x, y, reach, mpp) = (f("x", 0.0), f("y", 0.0), f("reach", 1500.0), f("mpp", 2.0));
+            let light = req.get("light").and_then(Value::as_bool).unwrap_or(false);
+            std::thread::spawn(move || {
+                let global = map_file(&map);
+                let body = map_ground(
+                    &map,
+                    &global,
+                    &date,
+                    glam::DVec2::new(x, y),
+                    reach,
+                    mpp,
+                    light,
+                );
+                out(&id, json!({ "ok": true }), &body);
+            });
+        }
+        _ => return false,
+    }
+    true
+}
+
 /// Answer requests until they stop coming.
 fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
+    let (tx, rest) = std::sync::mpsc::channel::<Value>();
+    let maps = reply.clone();
+    std::thread::spawn(move || {
+        for req in rx {
+            if !map_request(&req, &maps) && tx.send(req).is_err() {
+                break;
+            }
+        }
+    });
     let send = |id: &Value, head: Value, body: &[u8]| reply(id, head, body);
     let mut renderer: Option<Renderer> = None;
     let mut quality = Quality::now();
@@ -191,7 +262,7 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
         tx
     };
     let mut last = Instant::now();
-    while let Ok(req) = rx.recv() {
+    while let Ok(req) = rest.recv() {
         let id = req.get("id").cloned().unwrap_or(Value::Null);
         let s = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("").to_string();
         let f = |k: &str, d: f64| req.get(k).and_then(Value::as_f64).unwrap_or(d);
@@ -325,54 +396,6 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                     }
                     _ => send(&id, head, &[]),
                 }
-            }
-            "map" => {
-                let out = reply.clone();
-                let (map, date, trip) = (s("map"), s("date"), s("trip"));
-                let surface = req.get("surface").and_then(Value::as_bool).unwrap_or(true);
-                let flag = |k: &str| req.get(k).and_then(Value::as_bool).unwrap_or(false);
-                let detail = if flag("network") {
-                    omsi_launcher_model::mapview::Detail::Network
-                } else if flag("route_only") {
-                    omsi_launcher_model::mapview::Detail::Route
-                } else if flag("editor") {
-                    omsi_launcher_model::mapview::Detail::Editor
-                } else {
-                    omsi_launcher_model::mapview::Detail::Map
-                };
-                std::thread::spawn(move || {
-                    let global = omsi_cfg::find_in_roots(&map)
-                        .map(|(_, p)| p)
-                        .or_else(|| omsi_launcher_lib::content_path(&map).ok())
-                        .unwrap_or_else(|| PathBuf::from(&map));
-                    let v = omsi_launcher_model::mapview::export_with(
-                        &map, &global, &date, &trip, 0.6, surface, detail,
-                    );
-                    out(&id, json!({ "ok": true }), v.to_string().as_bytes());
-                });
-            }
-            "map_ground" => {
-                let out = reply.clone();
-                let (map, date) = (s("map"), s("date"));
-                let (x, y, reach, mpp) =
-                    (f("x", 0.0), f("y", 0.0), f("reach", 1500.0), f("mpp", 2.0));
-                let light = req.get("light").and_then(Value::as_bool).unwrap_or(false);
-                std::thread::spawn(move || {
-                    let global = omsi_cfg::find_in_roots(&map)
-                        .map(|(_, p)| p)
-                        .or_else(|| omsi_launcher_lib::content_path(&map).ok())
-                        .unwrap_or_else(|| PathBuf::from(&map));
-                    let body = map_ground(
-                        &map,
-                        &global,
-                        &date,
-                        glam::DVec2::new(x, y),
-                        reach,
-                        mpp,
-                        light,
-                    );
-                    out(&id, json!({ "ok": true }), &body);
-                });
             }
             "pads" => pads.ask(req, reply.clone()),
             "key_actions" => {
