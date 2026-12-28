@@ -9,6 +9,7 @@
 //! | `us` | no | to the kerb side, after a stop | in the order of arrival |
 //! | `de` | yes (StVO §20(5)) | no | no |
 //! | `gb` | yes (Highway Code r. 223) | no | no |
+//! | `ru` | yes (Road Traffic Laws 18.3) | no | no |
 //!
 //! Brazil's CTB matches OMSI on these points: a red light holds every movement (art. 208)
 //! and the law gives a bus leaving its stop no right of way.
@@ -22,7 +23,7 @@ pub struct TrafficLaws {
     /// Cars let a bus indicating out of its stop pull out: one coming up behind it stops
     /// short of it if it can do so comfortably (German StVO §20(5), "Omnibussen des
     /// Linienverkehrs ... ist das Abfahren von gekennzeichneten Haltestellen zu
-    /// ermöglichen"; the British Highway Code's rule 223).
+    /// ermöglichen"; the British Highway Code's rule 223; Russian Road Traffic Laws clause 18.3).
     pub let_bus_out: bool,
     /// A car turning to the kerb side (right, left on a left-hand-traffic map) may go on
     /// against a red light once it has come to a halt at the line, when no traffic and no
@@ -48,7 +49,7 @@ impl TrafficLaws {
                 all_way_stop: true,
                 ..none
             }),
-            "de" | "gb" | "uk" => Some(TrafficLaws {
+            "de" | "gb" | "uk" | "ru" => Some(TrafficLaws {
                 let_bus_out: true,
                 ..none
             }),
