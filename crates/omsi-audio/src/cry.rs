@@ -13,6 +13,11 @@ const LOW: &[&[u8]] = &[
     include_bytes!("../data/cries/low-2.mp3"),
 ];
 
+/// Reads the cries on a thread of its own, so that the first one does not hold up the picture.
+pub(crate) fn prepare() {
+    std::thread::spawn(|| out(true, 0));
+}
+
 /// The cry of `speaker`, always the same one: a woman's or a child's (`high`), or a man's.
 pub fn out(high: bool, speaker: u32) -> Arc<Clip> {
     static CLIPS: OnceLock<[Vec<Arc<Clip>>; 2]> = OnceLock::new();

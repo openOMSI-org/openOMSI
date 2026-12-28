@@ -423,7 +423,9 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                 }
                 let vol = cx.common.settings.vol_passengers;
                 play_knocks(cx.people.humans.as_mut(), a, vol);
-                play_cries(cx.people.humans.as_mut(), a, vol, cx.view.cam.in_cab);
+                if let Some(h) = cx.people.humans.as_mut() {
+                    play_cries(h, a, &mut cx.sound.cries, vol, cx.view.cam.in_cab);
+                }
                 let inside = cx.view.cam.heard_inside;
                 let __tm = Instant::now();
                 // openOMSI's ambience; with its recordings the street's rain is its own
@@ -717,14 +719,23 @@ fn play_knocks(humans: Option<&mut crate::humans::Humans>, a: &omsi_audio::Audio
     }
 }
 
-/// The riders of the player's bus crying out as they fall, where they stood.
+/// The riders of the player's bus crying out as they fall, wherever the bus has taken them.
 fn play_cries(
-    humans: Option<&mut crate::humans::Humans>,
+    humans: &mut crate::humans::Humans,
     a: &omsi_audio::AudioEngine,
+    playing: &mut Vec<(omsi_audio::VoiceId, u32)>,
     gain: f32,
     in_cab: bool,
 ) {
-    for cry in humans.map(|h| h.take_cries()).unwrap_or_default() {
+    playing.retain(|(voice, speaker)| {
+        let who = humans.people.iter().find(|x| x.id == *speaker);
+        if let (Some((params, _)), Some(x)) = (a.voice_state(*voice), who) {
+            let position = Some((x.position + DVec3::Z * 1.4).as_vec3());
+            a.set_params(*voice, omsi_audio::VoiceParams { position, ..params });
+        }
+        a.is_playing(*voice)
+    });
+    for cry in humans.take_cries() {
         let clip = omsi_audio::cry::out(cry.high, cry.speaker);
         crate::view_sync::people::speak(cry.speaker, &clip);
         let params = omsi_audio::VoiceParams {
@@ -735,6 +746,6 @@ fn play_cries(
             range: 3.0,
             ..Default::default()
         };
-        a.play(clip, params.in_the_cab(in_cab));
+        playing.push((a.play(clip, params.in_the_cab(in_cab)), cry.speaker));
     }
 }

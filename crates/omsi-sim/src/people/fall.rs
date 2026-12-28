@@ -2,6 +2,7 @@
 //! their feet to the floor. They cry out, lie there a moment and get up again.
 
 use super::*;
+use crate::crowd::project_on_segment;
 use crate::human::Tumble;
 
 /// The chance of it for each of them, each time.
@@ -22,6 +23,8 @@ const FROM_SIDE: f64 = 0.4;
 /// How far it may be from where people walk or stand (m): a cabin does not tell where its
 /// partitions are.
 const FROM_WAY: f64 = 0.45;
+/// How much higher or lower it may be there (m): another deck and the stairs are no floor.
+const LEVEL: f64 = 0.15;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Fall {
@@ -81,38 +84,36 @@ impl Fall {
 }
 
 /// The way down for somebody at `at` who is `thrown` that way: the nearest to it with the floor
-/// free. None: they fall against something and stay on their feet.
-pub(super) fn way_down(bus: &BusNow, at: DVec2, thrown: DVec2) -> Option<DVec2> {
+/// free and level. None: they fall against something and stay on their feet.
+pub(super) fn way_down(bus: &BusNow, at: DVec3, thrown: DVec2) -> Option<DVec2> {
     let cabin = &bus.cabin;
-    let near = |p: DVec2, q: DVec2, far: f64| p.distance_squared(q) < far * far;
-    let point = |k: i32| {
-        let q = cabin.graph.points.get(k as usize)?;
-        Some(q.truncate().as_dvec2())
-    };
+    let near =
+        |p: DVec2, q: Vec3, far: f64| p.distance_squared(q.truncate().as_dvec2()) < far * far;
+    let level = |z: f32| (z as f64 - at.z).abs() < LEVEL;
+    let point = |k: i32| cabin.graph.points.get(k as usize);
     let walked = |p: DVec2| {
         cabin.links.iter().any(|(a, b, _)| {
             point(*a).zip(point(*b)).is_some_and(|(a, b)| {
-                near(p, crate::crowd::project_on_segment(p, a, b).0, FROM_WAY)
+                let (from, to) = (a.truncate().as_dvec2(), b.truncate().as_dvec2());
+                let q = a.lerp(*b, project_on_segment(p, from, to).1 as f32);
+                level(q.z) && near(p, q, FROM_WAY)
             })
         })
     };
-    let seat = |s: &Seat| s.pos.truncate().as_dvec2();
     let free = |dir: &DVec2| {
         LIES.iter().all(|far| {
-            let p = at + *dir * *far;
-            let (off, here) = (p - bus.centre, at - bus.centre);
+            let p = at.truncate() + *dir * *far;
+            let (off, here) = (p - bus.centre, at.truncate() - bus.centre);
+            let mut seats = cabin.seats.iter();
             off.x.abs() < (bus.half.x - FROM_SIDE).max(here.x.abs())
                 && off.y.abs() < bus.half.y - FROM_SIDE
-                && !cabin
-                    .seats
-                    .iter()
-                    .any(|s| s.seated && near(p, seat(s), FROM_SEAT))
+                && !seats.clone().any(|s| {
+                    // (a seat may stand on a step)
+                    s.seated && (s.floor.z as f64 - at.z).abs() < 0.45 && near(p, s.pos, FROM_SEAT)
+                })
                 && (*far < 0.0
                     || walked(p)
-                    || cabin
-                        .seats
-                        .iter()
-                        .any(|s| !s.seated && near(p, seat(s), FROM_WAY)))
+                    || seats.any(|s| !s.seated && level(s.pos.z) && near(p, s.pos, FROM_WAY)))
         })
     };
     (0..13)
@@ -142,7 +143,7 @@ impl PeopleSim {
                 break;
             }
             if self.may_fall(i) && self.rand_f() < CHANCE {
-                let at = self.pax(i).unwrap().pos.truncate();
+                let at = self.pax(i).unwrap().pos;
                 let Some(dir) = way_down(bus, at, thrown) else {
                     continue;
                 };

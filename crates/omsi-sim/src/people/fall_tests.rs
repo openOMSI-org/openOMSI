@@ -14,6 +14,7 @@ fn standing(tag: &str, n: u32) -> PeopleSim {
     for i in 0..h.people.len() {
         let p = h.pax_mut(i).unwrap();
         (p.bus, p.inside) = (Some(BusId::Player), Some(BusId::Player));
+        p.pos = DVec3::Z * 0.5;
     }
     h
 }
@@ -28,6 +29,7 @@ fn bus(tag: &str, seats: &[(f32, f32)]) -> BusNow {
         .iter()
         .map(|(x, y)| Seat {
             pos: Vec3::new(*x, *y, 0.9),
+            floor: Vec3::new(*x, *y, 0.5),
             seated: true,
             ..one.clone()
         })
@@ -37,7 +39,7 @@ fn bus(tag: &str, seats: &[(f32, f32)]) -> BusNow {
 
 #[test]
 fn they_go_down_where_the_floor_is_free() {
-    let (at, right) = (DVec2::ZERO, DVec2::X);
+    let (at, right) = (DVec3::Z * 0.5, DVec2::X);
     assert_eq!(
         way_down(&bus("fall-free", &[]), at, DVec2::Y),
         Some(DVec2::Y)
@@ -54,6 +56,26 @@ fn they_go_down_where_the_floor_is_free() {
     // hemmed in, they stay on their feet
     let round = [(0.0, 0.8), (0.0, -0.8), (0.8, 0.0), (-0.8, 0.0)];
     assert_eq!(way_down(&bus("fall-round", &round), at, right), None);
+}
+
+#[test]
+fn nobody_falls_on_the_stairs_or_over_the_well_of_a_double_decker() {
+    let mut b = bus(
+        "fall-decks",
+        &[(0.0, 0.8), (0.0, -0.8), (0.8, 0.0), (-0.8, 0.0)],
+    );
+    let cabin = Arc::get_mut(&mut b.cabin).unwrap();
+    // the lower deck along the bus, the stairs up from its middle, the upper deck behind them
+    let points = [(3.0, 0.5), (0.0, 0.5), (-2.0, 2.5), (-5.0, 2.5)];
+    cabin.graph.points = points.map(|(y, z)| Vec3::new(0.0, y, z)).to_vec();
+    cabin.links = vec![(0, 1, false), (1, 2, false), (2, 3, false)];
+    let way = |y: f64, z: f64, dir| way_down(&b, DVec3::new(0.0, y, z), dir);
+    for dir in [DVec2::Y, -DVec2::Y, DVec2::X] {
+        assert_eq!(way(-1.0, 1.5, dir), None, "on the stairs");
+    }
+    // upstairs the seats below are in nobody's way, and the lower floor is not theirs
+    assert_eq!(way(-3.0, 2.5, -DVec2::Y), Some(-DVec2::Y));
+    assert_eq!(way(-2.2, 2.5, DVec2::Y), None);
 }
 
 fn fallen(h: &PeopleSim) -> usize {
