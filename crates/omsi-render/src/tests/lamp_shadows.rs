@@ -566,3 +566,55 @@ fn a_part_that_moves_in_the_saloon_is_left_out_of_its_lamps_tiles_until_it_stops
     motion.update(&scene, &moved);
     assert_eq!(still(&motion), [true, true, false]);
 }
+
+/// A mesh can name saloon lamps for both sides of a panel (#5464). Only the
+/// inside gets light bounced off the lining. Direct light can reach either side.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn saloon_fill_stays_inside_the_vehicle() {
+    let mut renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let grey = renderer.add_material(
+        &mut scene,
+        None,
+        AlphaMode::Opaque,
+        [0.8, 0.8, 0.8, 1.0],
+        false,
+    );
+    let panel = renderer.add_mesh(
+        &mut scene,
+        &quad(Vec3::Z * 2.0, 2, Vec3::new(2.0, 2.0, 0.0)),
+    );
+    let id = renderer.add_instance(&mut scene, panel, DVec3::ZERO, Mat4::IDENTITY, vec![grey]);
+    renderer.set_roof(&mut scene, id, Some(2.0));
+    let slot = renderer.alloc_interior_lights(&mut scene, 1);
+    renderer.set_interior_lamps(&mut scene, id, slot, 1);
+    let mut sample = |height: f32, z: f64, intensity: f32| {
+        let mut lighting = night();
+        lighting.lamp_shadows = false;
+        lighting.inside = Some((DVec3::ZERO, 0.0, [4.0, 4.0, height, 0.0, 0.0, height * 0.5]));
+        renderer.set_interior_light(
+            &mut scene,
+            slot,
+            PointLight {
+                position: DVec3::new(0.0, 0.0, z),
+                radius: 100.0,
+                core: 1.0,
+                color: [1.0; 3],
+                intensity,
+                ..Default::default()
+            },
+        );
+        let pixels = renderer
+            .render_to_image(&mut scene, 64, 64, &from_above(5.0), &lighting)
+            .unwrap();
+        i32::from(pixels[4 * (32 * 64 + 32)])
+    };
+    let dark = sample(2.0, 1.0, 0.0);
+    let behind = sample(2.0, 1.0, 1.0);
+    let direct = sample(2.0, 3.0, 1.0);
+    let inside = sample(4.0, 1.0, 1.0);
+    assert!((behind - dark).abs() <= 2, "outside: {dark} -> {behind}");
+    assert!(direct > dark + 10, "direct: {dark} -> {direct}");
+    assert!(inside > dark + 10, "inside: {dark} -> {inside}");
+}

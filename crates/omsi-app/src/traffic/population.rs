@@ -699,6 +699,9 @@ impl Traffic {
                 Vec::new()
             };
             let admitted = admission.pass_for(Some(class), now, host, &mut budgets, |r| {
+                if self.sim.lane_closed(r.lane) {
+                    return Verdict::Deny(Denial::NoPath);
+                }
                 // nobody may see it appear (the first population is the world as it loads)
                 if kind == LaneKind::Street
                     && !initial
@@ -819,6 +822,9 @@ impl Traffic {
             // (a woken car is counted on its lane already: the lane may be full, not over)
             let populations = self.sim.lane_populations();
             let verdicts = decide_batch(&requests, &mut budgets, |r| {
+                if self.sim.lane_closed(r.lane) {
+                    return Verdict::Deny(Denial::NoPath);
+                }
                 let p = r.pos;
                 if !world.has_ground(p.x, p.y) {
                     return Verdict::Deny(Denial::NoGround);
@@ -1304,6 +1310,9 @@ impl Traffic {
         let (lane, s, _) = self
             .net
             .nearest_lane(at, omsi_sim::traffic::LaneKind::Street)?;
+        if self.sim.lane_closed(lane) {
+            return None;
+        }
         let sets = self.random_sets();
         let pick = match model {
             Some(m) => {
