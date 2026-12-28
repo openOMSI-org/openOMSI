@@ -276,7 +276,7 @@ fn world_lights(
         eye,
         vehicles,
         lights::ConeWeather {
-            enhanced: !renderer.options.no_enhanced,
+            enhanced: !renderer.options.no_enhanced && !renderer.options.enhanced_sky,
             ..lights::ConeWeather::of(weather, daylight.night)
         },
         lights::VehicleSmoke::from_setting(vehicle_smoke),
