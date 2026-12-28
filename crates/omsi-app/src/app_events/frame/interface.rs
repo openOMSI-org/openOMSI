@@ -639,6 +639,7 @@ impl App {
             let map_open = self.menus.navigator.as_ref().is_some_and(|n| n.map_open());
             let frame = crate::plugin_ui::PanelsFrame {
                 hud,
+                room: self.input.touch.free_room(hud),
                 scale: dpi * size,
                 hidden: vr_active
                     || self.menus.game_menu.is_some()
