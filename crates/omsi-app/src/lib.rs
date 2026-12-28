@@ -193,6 +193,7 @@ mod trolley_mouse;
 pub(crate) mod trolley_net;
 #[rustfmt::skip]
 mod min_fps;
+mod note_topics;
 mod optimiser;
 mod session_log;
 #[rustfmt::skip]

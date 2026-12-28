@@ -214,6 +214,7 @@ impl App {
         Vec<(String, crate::ui::NoticeKind)>,
         Option<String>,
     ) {
+        use crate::note_topics;
         use crate::ui::{NoticeKind, note_key};
         // (key, text, kind): the key names the condition, whose text may carry a value
         let mut said: Vec<(String, String, NoticeKind)> = Vec::new();
@@ -307,12 +308,16 @@ impl App {
         if let Some((msg, left)) = self.service_msg.as_mut() {
             *left -= dt;
             if *left > 0.0 {
-                let kind = message_kind(&omsi_ui::i18n::english(msg));
-                say(format!("message {msg}"), msg.clone(), kind);
+                let english = omsi_ui::i18n::english(msg);
+                let kind = message_kind(&english);
+                if self.settings.tells(note_topics::topic(&english, kind)) {
+                    say(format!("message {msg}"), msg.clone(), kind);
+                }
             }
         }
         self.service_msg = self.service_msg.take().filter(|(_, l)| *l > 0.0);
-        if let Some(lan) = self.net.lan.as_ref() {
+        let online = self.settings.tells(note_topics::Topic::Online);
+        if let Some(lan) = self.net.lan.as_ref().filter(|_| online) {
             for t in lan::hud_lines(lan) {
                 say(t.clone(), t, NoticeKind::Info);
             }
@@ -382,7 +387,9 @@ impl App {
             }
         }
         // (the cursor no longer works the cab: how to have it back)
-        if crate::plugin_ui::focused(&self.integrations.plugins) {
+        if self.settings.tells(note_topics::Topic::HowTo)
+            && crate::plugin_ui::focused(&self.integrations.plugins)
+        {
             say(
                 "plugin focus".into(),
                 crate::plugin_ui::FOCUS_NOTE.into(),
@@ -399,7 +406,10 @@ impl App {
             .note_watch
             .frame(dt, &said, &mut self.menus.notices);
         self.integrations.update_watch.tick(&mut self.menus.notices);
-        if let Some((before, text, left)) = omsi_lan::mods::upload::notice() {
+        let about = self.settings.note_topics;
+        if let Some((before, text, left)) =
+            omsi_lan::mods::upload::notice().filter(|_| about[note_topics::Topic::Online as usize])
+        {
             self.menus.notices.retain(|n| n.text != before);
             crate::ui::push_notice(
                 &mut self.menus.notices,
@@ -1059,9 +1069,16 @@ fn message_kind(msg: &str) -> crate::ui::NoticeKind {
     .any(|w| m.contains(w))
     {
         NoticeKind::Alert
-    } else if m.contains("slow") || m.contains("only the host") || m.contains("the host sets") {
+    } else if ["slow", "only the host", "the host sets", "not installed"]
+        .iter()
+        .any(|w| m.contains(w))
+    {
         NoticeKind::Warn
-    } else if m.starts_with("press ") || m.contains(". press ") || m.starts_with("on foot") {
+    } else if m.contains(". press ")
+        || ["press ", "on foot", "placing: ", "move the mouse"]
+            .iter()
+            .any(|w| m.starts_with(w))
+    {
         NoticeKind::Action
     } else if m.contains("saved") || m.contains("applied") || m.contains("reloaded") {
         NoticeKind::Success

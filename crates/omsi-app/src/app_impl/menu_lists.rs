@@ -240,7 +240,7 @@ impl App {
                     self.settings.ws_host_3.clone(),
                 ]);
                 self.service_msg = Some((
-                    omsi_ui::tr("WebSocket host allow-list updated").into_owned(),
+                    omsi_ui::i18n::tr_fill("WebSocket host allow-list updated", &[]),
                     3.0,
                 ));
             }

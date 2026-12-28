@@ -277,7 +277,10 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                     && app.renderer.as_ref().is_some_and(|r| !r.lamp_cube_maps())
                 {
                     app.service_msg = Some((
-                        omsi_ui::tr("Takes effect when the game starts the next time").into_owned(),
+                        omsi_ui::i18n::tr_fill(
+                            "Takes effect when the game starts the next time",
+                            &[],
+                        ),
                         5.0,
                     ));
                 }
@@ -309,7 +312,7 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                     }
                 });
                 app.service_msg = Some((
-                    omsi_ui::tr("Graphics preset selected. Confirm to apply.").into_owned(),
+                    omsi_ui::i18n::tr_fill("Graphics preset selected. Confirm to apply.", &[]),
                     5.0,
                 ));
             }
@@ -330,7 +333,7 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                 }
             });
             app.service_msg = Some((
-                omsi_ui::tr("Graphics preset selected. Confirm to apply.").into_owned(),
+                omsi_ui::i18n::tr_fill("Graphics preset selected. Confirm to apply.", &[]),
                 5.0,
             ));
         }
@@ -822,10 +825,10 @@ pub(super) fn sync_live(app: &mut App) {
             && !r.set_upscaler(o.fsr1, o.fsr_sharpness, o.render_scale)
         {
             app.service_msg = Some((
-                omsi_ui::tr(
+                omsi_ui::i18n::tr_fill(
                     "FSR 1 does not run on this graphics driver: the standard upscaler stays",
-                )
-                .into_owned(),
+                    &[],
+                ),
                 6.0,
             ));
         }

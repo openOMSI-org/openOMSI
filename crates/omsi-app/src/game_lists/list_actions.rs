@@ -248,7 +248,7 @@ pub(super) fn move_to_spot(app: &mut App, arg: &str) {
         Some((pos, heading)) => {
             if crate::admin::request_teleport(app, pos, heading) {
                 app.service_msg = Some((
-                    omsi_ui::tr("The bus stands at the start point").into_owned(),
+                    omsi_ui::i18n::tr_fill("The bus stands at the start point", &[]),
                     3.0,
                 ));
                 app.service_event("teleport", app.menu_by(), None);

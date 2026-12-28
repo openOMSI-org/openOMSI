@@ -711,6 +711,8 @@ openOMSI starts the first time.
 | Solid box behind the delay (`hud_delay_box`) | the time ahead or behind on the information bar in white on a solid green, red or amber box, in both panel styles | off |
 | Notes in the top-left corner (`notes`) | and each kind of note | on |
 | Notes: tickets and change on the right (`notes_tickets_right`) | for head tracking | off |
+| Notes by topic (`notes_weather`, `notes_view`, `notes_controls`, `notes_passengers`, `notes_accidents`, `notes_online`, `notes_alerts`, `notes_howto`, `notes_other`) | one switch for each: weather and time, cameras and mirrors, the bus's controls, what passengers say, accidents, online play, errors and warnings, what to do next, all other messages | on |
+| Notifications from plugins, from the server (`notes_plugins`, `notes_server`) | shown even with the notes off, unless switched off here | on |
 | Chat in online games (`chat`) | | on |
 | Chat size (`chat_size`) | 50–300 %; `Ctrl+wheel` over the chat too | 100 % |
 | Other players' names above their buses (`name_tags`) | | on |

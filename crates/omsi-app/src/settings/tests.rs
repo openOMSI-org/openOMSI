@@ -1299,7 +1299,9 @@ fn the_note_kinds_go_round_the_file() {
         s.notes_tickets,
         s.notes_tickets_right,
     ) = (false, true, false, true, true);
+    s.note_topics[crate::note_topics::Topic::View as usize] = false;
     let back = Settings::from_text(&s.to_text());
+    assert_eq!(back.note_topics, s.note_topics);
     assert_eq!(
         (
             back.notes_driving,
