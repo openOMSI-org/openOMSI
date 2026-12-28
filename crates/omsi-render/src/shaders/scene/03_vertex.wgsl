@@ -176,7 +176,7 @@ fn wind_grip(speed: f32) -> f32 {
 // Around that lean the tree swings at its own natural frequency (0.2 .. 1 Hz, lower the
 // taller it is), its amplitude and phase wandering slowly as a resonance driven by
 // turbulence does, and a little across the wind; the crown's top lags its middle a little.
-// With no wind nothing moves.
+// On an ordinary day `wind_grip` holds most of it back: a crown that always bows looks wrong.
 fn tree_sway(local: vec3<f32>, m: mat4x4<f32>) -> vec3<f32> {
     let sw = material.sway;
     if (sw.x < 0.5) {
