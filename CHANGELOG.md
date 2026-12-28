@@ -673,6 +673,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   are lightly sharpened, small screens (720 lines) keep a few more lines, and photos are taken at full size.
 - **Phones in light mode: passengers no longer show through the bus in photos**: with the photo mode
   opened from the driver's seat, the people on board were drawn over the body of some buses.
+- **What a plugin put in the bus stays after joining a room on another map**: its meshes were not made
+  again there until the plugin changed them, so a screen or a part could be missing.
 - **The navigator goes by every stop of the trip**: on maps with an old track file left beside a trip,
   such as Saint-Servan's runs between the depot and Thiers, the blue line followed that file and passed
   by a stop. It now takes the way from stop to stop, as the buses of the timetable and the launcher's
