@@ -674,7 +674,11 @@ fn model_lights_into(
                 vehicle_lamp: exterior_mesh && is_exterior_lamp_channel(&l.variable),
                 direction: dir,
                 cone_cos: half_cos(outer),
-                inner_cos: if inner > 0.0 { half_cos(inner) } else { -2.0 },
+                inner_cos: if inner > 0.0 || inner == outer {
+                    half_cos(inner)
+                } else {
+                    -2.0
+                },
                 // an omnidirectional light has no face to show: it turns to the viewer
                 rotating: if l.omni {
                     2

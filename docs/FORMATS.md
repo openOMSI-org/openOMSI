@@ -1051,7 +1051,8 @@ alpha. OMSI lets puffs fall through the road, so the road cuts them off in a str
   factor, z offset, effect bits, fade time, optional texture. It is read into the same lamp as a
   `[light_enh_2]` (omnidirectional, turned to the viewer).
 - `[light_enh_2]`: position, direction, up, omni, rotating, rgb, size, cone inner/outer,
-  variable, factor, z offset, parameters, cone, time constant, bitmap.
+  variable, factor, z offset, parameters, cone, time constant, bitmap. Equal inner and outer
+  cones give half the brightness at every angle, as in OMSI.
 - `[spotlight]` (vehicle): position, direction, rgb, range, inner, outer. The active one is
   chosen by `Spot_Select` (negative = none).
 - `[interiorlight] variable range r g b x y z`.

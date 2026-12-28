@@ -38,6 +38,10 @@ pub(crate) fn keep_near_glow_visible(c: &mut Corona, eye: DVec3) {
     if c.beam || c.halo || c.direction.length_squared() < 0.5 || !(c.cone_cos > -1.0) {
         return;
     }
+    // equal cones already show at every angle, and widening one would make them differ
+    if c.inner_cos == c.cone_cos {
+        return;
+    }
     let to_eye = eye - c.position;
     let dist = to_eye.length();
     if !(dist > 0.0 && dist < NEAR_GLOW_DIST as f64) {
@@ -1262,6 +1266,15 @@ mod near_glow_tests {
         let before = c.cone_cos;
         keep_near_glow_visible(&mut c, DVec3::new(0.0, -3.0, -1.0));
         assert_eq!(c.cone_cos, before);
+    }
+
+    /// The New Flyer's side indicators declare `30 30` (#3223).
+    #[test]
+    fn a_lamp_with_equal_cones_is_not_widened() {
+        let mut c = signal();
+        c.inner_cos = c.cone_cos;
+        keep_near_glow_visible(&mut c, DVec3::new(0.0, 3.0, -3.0));
+        assert_eq!(c.cone_cos, signal().cone_cos);
     }
 
     /// The fog cone and the halo are lit fog, not the lens's glare: their angles are the
