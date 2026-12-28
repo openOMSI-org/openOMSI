@@ -617,6 +617,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("detailed_trees", true),
     // Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, on in its stock options.cfg)
     switch("sun_glow", true),
+    // Vanilla+: the sky, the clouds and the sunlight of Enhanced (#1343)
+    switch("enhanced_sky", false),
     // opt-in; off preserves the weather's classic snow on roads
     switch("road_snow", false),
     // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
@@ -683,6 +685,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_bad_driving", true),
     switch("pax_need_sign", false),
     switch("pax_make_way", false),
+    switch("pax_ask_early", false),
     switch("cash_till", false),
     switch("pax_ride_back", false),
     number("pax_late_tolerance_min", 5.0, 0.0, 120.0),

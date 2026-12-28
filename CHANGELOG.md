@@ -8,6 +8,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
+  picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
+  A blue check marks the plugins of the openOMSI team.
+- **Plugins can have cameras of their own**: a plugin shows a live picture on a screen it puts in the
+  bus (`omsi.texture.camera`, meshes that glow), asks how far the next solid thing is
+  (`omsi.scene.clearance`) and what a ray meets of the bus (`omsi.bus.raycast`, `omsi.bus.body`).
+  The *Reversing camera* plugin is made with them.
 - **A bus depot on the test track**: solar roofs over forty bays, a workshop with ten glass doors,
   offices and a gate, full of parked buses in the openOMSI livery: 12 m, articulated and double-decker.
   Two start points put you there, *Bus depot* and *Bus depot, long buses*.
@@ -662,6 +669,21 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Phones in light mode: a less blurred picture**: the street seen from the cab and the outside views
+  are lightly sharpened, small screens (720 lines) keep a few more lines, and photos are taken at full size.
+- **Phones in light mode: passengers no longer show through the bus in photos**: with the photo mode
+  opened from the driver's seat, the people on board were drawn over the body of some buses.
+- **Signing in to Steam on a phone works with that phone alone**: the button that opened the Steam app
+  did nothing there, because the Steam app does not take the link of a QR code as a scanned one. You
+  now type your Steam account name and password, then approve in the Steam app or type the Steam Guard
+  code. The password goes to Steam only and is not kept. The QR code stays for whoever has a second
+  phone, and a sign-in is no longer lost while you are in the Steam app.
+- **What a plugin put in the bus stays after joining a room on another map**: its meshes were not made
+  again there until the plugin changed them, so a screen or a part could be missing.
+- **The navigator goes by every stop of the trip**: on maps with an old track file left beside a trip,
+  such as Saint-Servan's runs between the depot and Thiers, the blue line followed that file and passed
+  by a stop. It now takes the way from stop to stop, as the buses of the timetable and the launcher's
+  map do. After a missed stop or a wrong turn, the new way no longer cuts out the stops that follow.
 - **No more white passengers after an update**: with *High quality* character models, a new set of
   characters was put in place while the game was still drawing the old one, and people who are not in
   the new set, such as pilots, turned white. It now waits for the next start of the game.
@@ -758,11 +780,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   for them once they stand before it with the ramp or lift out, and only against those farther
   away. Whoever gets off by that door goes first, and those outside step aside for a wheelchair
   user getting off. While the ramp or lift stays in, the others walk round them and get in.
-- **People at a stop no longer walk away from the bus to come back and get in**: as it rolled in,
-  everybody went to a point beside the stop's pole, wherever they waited and wherever the bus was
-  going to stand, and from 11 km/h down they walked to meet its door, which passed them. They stay
-  where they wait now, up from the bench, and walk straight to the door once it stands. Who runs
-  for the bus still runs.
+- **People at a stop come to meet the bus again**: since 0.3.65 they stood still until it had stopped.
+  They get up and walk up as it rolls in, as in OMSI 2 (#5418). To have them wait where they are until
+  the bus stands, turn on *Settings → Gameplay → Passengers wait for open doors*.
 - **"Place a vehicle" no longer stays on the screen after a bus is put down at once**: the menu closed but
   its list did not, and stood over the game in the old look without the bus's picture. The same went for
   a save's name and a route number typed in.
