@@ -73,6 +73,16 @@ fn as_omsi_had_it_the_stops_passengers_set_off_as_the_bus_rolls_in() {
 }
 
 #[test]
+fn as_omsi_had_it_they_go_to_the_doors_below_three_metres_a_second() {
+    for (tag, speed, goes) in [("doors-slow", 2.5, true), ("doors-fast", 3.5, false)] {
+        let (mut h, buses, bus_ix, world) = waiting_at_a_stop(tag, speed, false);
+        step(&mut h, &buses, &bus_ix, &world);
+        let task = step(&mut h, &buses, &bus_ix, &world);
+        assert_eq!(task == Task::WalkingToBus, goes, "{tag}: {task:?}");
+    }
+}
+
+#[test]
 fn with_the_setting_on_nobody_walks_to_a_bus_still_rolling_in() {
     let (mut h, buses, bus_ix, world) = waiting_at_a_stop("rolling-wait", 5.0, true);
     h.board_when_stopped = true;

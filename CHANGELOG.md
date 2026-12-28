@@ -771,11 +771,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   for them once they stand before it with the ramp or lift out, and only against those farther
   away. Whoever gets off by that door goes first, and those outside step aside for a wheelchair
   user getting off. While the ramp or lift stays in, the others walk round them and get in.
-- **People at a stop no longer walk away from the bus to come back and get in**: as it rolled in,
-  everybody went to a point beside the stop's pole, wherever they waited and wherever the bus was
-  going to stand, and from 11 km/h down they walked to meet its door, which passed them. They stay
-  where they wait now, up from the bench, and walk straight to the door once it stands. Who runs
-  for the bus still runs.
+- **People at a stop come to meet the bus again**: since 0.3.65 they stood still until it had stopped.
+  They get up and walk up as it rolls in, as in OMSI 2 (#5418). To have them wait where they are until
+  the bus stands, turn on *Settings → Gameplay → Passengers wait for open doors*.
 - **"Place a vehicle" no longer stays on the screen after a bus is put down at once**: the menu closed but
   its list did not, and stood over the game in the old look without the bus's picture. The same went for
   a save's name and a route number typed in.
