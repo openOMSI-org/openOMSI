@@ -613,6 +613,19 @@ fn figures(ui: &mut Ui, rep: &TripReport, r: Rect, phone: bool) -> f32 {
     tall
 }
 
+/// Where a row's label and value go: a value too long for the row leaves the label the room
+/// it needs, half the row at most.
+fn halves(fonts: &Fonts, label: &str, value: &str, px: f32, row: Rect) -> (Rect, Rect) {
+    const GAP: f32 = 10.0;
+    let name = fonts.width_as_is(label, px, Weight::Regular) + GAP;
+    let much = fonts.width_as_is(value, px, Weight::Medium);
+    let much = much.min((row.w - name).max(row.w * 0.5));
+    (
+        Rect::new(row.x, row.y, row.w - much - GAP, row.h),
+        Rect::new(row.right() - much, row.y, much, row.h),
+    )
+}
+
 /// A panel of rows, what on the left and how much on the right, under its title if it has one.
 fn list(
     ui: &mut Ui,
@@ -638,11 +651,10 @@ fn list(
         if k > 0 || head > 0.0 {
             hairline(ui, inner, at.y);
         }
-        let wide = ui.fonts.width_as_is(value, px, Weight::Medium) + 10.0;
-        let name = Rect::new(at.x, at.y, at.w - wide, h);
+        let (name, much) = halves(&ui.fonts, label, value, px, at);
         let ink = th().ink_2;
         plain(ui, label, name, px, Weight::Regular, ink, Align::Left);
-        plain(ui, value, at, px, Weight::Medium, th().ink, Align::Right);
+        plain(ui, value, much, px, Weight::Medium, th().ink, Align::Right);
     }
     ui.pop_clip();
     tall

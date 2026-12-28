@@ -8,6 +8,17 @@ use omsi_ui::tr;
 /// The bus driving on (km/h) closes a report that opened by itself.
 const DRIVES_ON: f32 = 5.0;
 
+/// The rows of the plugins that run now: a plugin that stops takes its rows out of an open
+/// report.
+fn added(plugins: Option<&omsi_plugin::Plugins>) -> Vec<Added> {
+    let Some(p) = plugins else { return Vec::new() };
+    let rows = |t: &omsi_plugin::ui::TripRows| Added {
+        title: t.title.clone(),
+        rows: t.rows.clone(),
+    };
+    p.ui.borrow().trip_rows().iter().map(rows).collect()
+}
+
 impl App {
     /// Whether the report has the screen: the bus's touch controls are off it then, and the
     /// mouse, the wheel and the fingers are the report's.
@@ -61,14 +72,7 @@ impl App {
         let Some(report) = self.menus.game_panels.trip.as_mut() else {
             return false;
         };
-        if let Some(p) = &self.integrations.plugins {
-            let ui = p.ui.borrow();
-            let added = ui.trip_rows().iter().map(|t| Added {
-                title: t.title.clone(),
-                rows: t.rows.clone(),
-            });
-            report.added = added.collect();
-        }
+        report.added = added(self.integrations.plugins.as_ref());
         if report.just_opened() {
             // (a click meant for the bus answers nothing here)
             self.shell.ui.discard_input();

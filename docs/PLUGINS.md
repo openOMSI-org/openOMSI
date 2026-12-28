@@ -422,7 +422,7 @@ omsi.on("trip_done", function()
 end)
 ```
 
-The texts are shown as given. A plugin has one block of at most 8 rows; it stays until the next call, and `omsi.ui.set_trip_summary()` takes it away. *Copy* and *Save* on that page leave it out.
+The texts are shown as given, and cut with "…" where a narrow screen has no room for them. A plugin has one block of at most 8 rows; it stays until the next call, and `omsi.ui.set_trip_summary()` takes it away. *Copy* and *Save* on that page leave it out.
 
 ### An interface theme
 

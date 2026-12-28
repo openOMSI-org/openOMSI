@@ -505,6 +505,22 @@ fn a_line_in_the_pause_menu_is_heard_when_chosen() {
 }
 
 #[test]
+fn a_plugin_switched_off_leaves_no_rows_at_the_end_of_a_trip() {
+    let mut g = Game::new();
+    let src = r#"
+        omsi.ui.set_trip_summary("Fines", { { "Red light", "135 €" } })
+        omsi.on("menu_item", function() while true do end end)
+        omsi.ui.set_menu_item("x", "x")
+    "#;
+    let mut p = run("rows", src, &mut g, 1);
+    let owner = p.ui.borrow().trip_rows()[0].owner;
+    p.ui.borrow_mut().pick_menu_item(owner, "x");
+    p.frame(&mut g);
+    assert!(p.lua[0].disabled);
+    assert!(p.ui.borrow().trip_rows().is_empty());
+}
+
+#[test]
 fn the_navigators_board_is_told_to_the_plugin() {
     let mut g = Game::new();
     let src = r##"
