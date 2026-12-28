@@ -524,7 +524,7 @@ fn fs_enhanced(in: CoronaOut) -> @location(0) vec4<f32> {
         // takes the core's HDR peak for the halo)
         let halo = vec3<f32>(tail) * max(lit, vec3<f32>(0.25)) * in.color.a * scale;
         let soft = vec3<f32>(0.9) * (vec3<f32>(1.0) - exp(-halo / vec3<f32>(0.9)));
-        var light = in.color.rgb * (shape * in.color.a * scale + soft);
+        var light = in.color.rgb * shape * in.color.a * scale;
         if (compact) {
             // (a vehicle lamp's glow held to a few times white: bright enough that the glow
             // pass gives it a small halo, not so bright that a tail lamp floods the screen)
@@ -542,14 +542,16 @@ fn fs_enhanced(in: CoronaOut) -> @location(0) vec4<f32> {
         let sprite_px = 1.0 / max(px_round, 1e-4);
         let small = 1.0 - smoothstep(3.0, 8.0, sprite_px);
         if (small > 0.0) {
-            let s = max(0.42, 0.75 * px_round);
+            let s = max(0.3, 0.75 * px_round);
             let bell = exp(-0.5 * r * r / (s * s)) * (1.0 - smoothstep(1.0 - px_round, 1.0, r));
             let point = in.color.rgb * max(lit, vec3<f32>(0.25)) * in.color.a * scale;
             let top = max(point.r, max(point.g, point.b));
             let spot = point * (3.0 / max(top, 3.0)) * bell;
             light = mix(light, spot, small);
         }
-        return vec4<f32>(light, 1.0);
+        // (the glare stays round the far lamp's spot too: without it the spot was a disc with
+        // a hard edge, #5385)
+        return vec4<f32>(light + in.color.rgb * soft, 1.0);
     }
     return vec4<f32>(in.color.rgb * shape * in.color.a * scale, 1.0);
 }

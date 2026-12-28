@@ -177,7 +177,9 @@ impl ApplicationHandler for App {
         self.save_career();
         self.save_session();
         omsi_cfg::writes_done();
-        omsi_platform::diagnostics::save(crate::support_bundle::diagnostics(self));
+        let mut record = crate::support_bundle::diagnostics(self);
+        record["background"] = serde_json::json!(true);
+        omsi_platform::diagnostics::save(record);
         // (a phone's app in the background is often ended without `exiting`)
         omsi_render::pipeline_cache::save();
     }

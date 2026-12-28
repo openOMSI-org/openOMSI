@@ -343,6 +343,7 @@ impl VehicleInstance {
             supply: std::sync::OnceLock::new(),
             battery: Default::default(),
             brake_force: 0.0,
+            bonnet: std::sync::OnceLock::new(),
             trolley,
             rail_env: None,
             rail_scripted: false,

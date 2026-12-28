@@ -10,6 +10,7 @@ struct Onboarding: View {
     @State private var pickMissing: [String]?
     @State private var freeSpace: Int64?
     @State private var looking = false
+    @State private var reports = "ask"
 
     /// OMSI 2 without add-ons is 4.4 GB on the disk.
     private static let copySize: Int64 = 4_500_000_000
@@ -39,7 +40,7 @@ struct Onboarding: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
             .onChange(of: geo.size.width > geo.size.height) { _, landscape in
-                if landscape && step == 2 && phone { finish() }
+                if landscape && step == 2 && phone && reports != "ask" { done() }
             }
         }
         .font(.inter(14))
@@ -243,16 +244,20 @@ struct Onboarding: View {
                 StatTile(icon: "map.fill", value: count(store.snapshot.counts.maps), label: "Maps")
                 StatTile(icon: "bus.fill", value: count(store.snapshot.counts.vehicles), label: "Buses")
             }
+            CrashReportsChoice(value: $reports)
             Spacer(minLength: 12)
-            if phone {
+            if phone && reports == "ask" {
+                EmptyView()
+            } else if phone {
                 TurnPhone()
                 Text("Turn your phone, and let's go!").font(.inter(20, .bold)).multilineTextAlignment(.center)
-                Button("Let's go") { finish() }.buttonStyle(.ghost)
+                Button("Let's go") { done() }.buttonStyle(.ghost)
             } else {
-                Button { finish() } label: { Label("Let's go", systemImage: "arrow.right") }
-                    .buttonStyle(.launcher(.primary, big: true, wide: true))
+                Button { done() } label: { Label("Let's go", systemImage: "arrow.right") }
+                    .buttonStyle(.launcher(.primary, big: true, wide: true)).disabled(reports == "ask")
             }
         }
+        .onAppear { if reports == "ask" { reports = store.setting("crash_reports")?.string ?? "ask" } }
     }
 
     private func count(_ n: Int) -> String {
@@ -324,6 +329,12 @@ struct Onboarding: View {
     private func orient() {
         store.onboardingStep = step
         Platform.updateLauncherOrientation(turn: step < 2)
+    }
+
+    private func done() {
+        store.set("crash_reports", reports)
+        store.act("save_settings")
+        finish()
     }
 
     private func finish() {

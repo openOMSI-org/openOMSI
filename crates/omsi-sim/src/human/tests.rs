@@ -609,7 +609,8 @@ fn every_way_of_standing_puts_the_hands_where_it_should() {
         (Idle::Crossed, |w, s| {
             w.y > 0.1 && w.z > 1.1 && w.x * s > 0.0
         }),
-        (Idle::Phone, |w, _| w.y > 0.1 && w.z > 1.0),
+        // (in the right hand; the left one hangs)
+        (Idle::Phone, |w, s| s < 0.0 || w.y > 0.1 && w.z > 1.0),
     ] {
         let mut p = Pose::new(3);
         (p.idle_from, p.idle_to, p.idle_t) = (way, way, 1e9);
@@ -860,4 +861,25 @@ fn a_seated_arm_does_not_reach_through_the_wall() {
     let mut free = wide;
     hold_arms_inside(&mut free, &r, Vec3::X, 5.0);
     assert_eq!(free, wide);
+}
+
+/// A mesh all of whose vertices hang on the bone `slot`.
+pub(crate) fn mesh_on(slot: usize, positions: Vec<Vec3>, indices: Vec<u32>) -> HumanMesh {
+    let one = Influence {
+        n: 1,
+        slot: [slot as u8; 4],
+        weight: [1.0, 0.0, 0.0, 0.0],
+    };
+    HumanMesh {
+        skin: vec![one; positions.len()],
+        data: omsi_geometry::MeshData {
+            positions,
+            indices,
+            ..Default::default()
+        },
+        materials: Vec::new(),
+        bones: Vec::new(),
+        alpha: Vec::new(),
+        morphs: Vec::new(),
+    }
 }

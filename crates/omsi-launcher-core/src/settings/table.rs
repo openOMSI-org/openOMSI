@@ -218,6 +218,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     // whether the game is counted on the website's "playing now"
     switch("presence", true),
     switch("hardware_id", true),
+    // "ask" until the player answered the launcher's question
+    one_of("crash_reports", "ask", &["on", "off"]),
     own(
         "reflections",
         || json!(1.0),
@@ -591,6 +593,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("info_bar", false),
     one_of("info_bar_detail", "detailed", &["simple"]),
     one_of("hud_style", "glass", &["classic"]),
+    switch("hud_delay_box", false),
     own(
         "perf_overlay",
         || json!("off"),

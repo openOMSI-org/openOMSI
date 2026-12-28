@@ -24,7 +24,7 @@ use engine_vars::Ev;
 pub use pax_vars::PaxVars;
 mod reload;
 pub use damage::{
-    BodyMark, BrokenGlass, DamageState, DynamicImpact, VehicleDent, VehicleScratch,
+    BodyMark, BrokenGlass, DamageState, DynamicImpact, VehicleDent, VehicleScratch, VehicleScuff,
     realistic_damage, set_engine_damage, set_lamp_damage, set_realistic_damage,
     set_steering_damage,
 };
@@ -341,6 +341,7 @@ pub struct VehicleInstance {
     battery: Battery,
     /// The brakes' force on all wheels in this step, N.
     brake_force: f32,
+    bonnet: std::sync::OnceLock<Option<f32>>,
     /// A trolleybus's poles and traction (see `trolley`); None for every other vehicle.
     pub trolley: Option<Box<TrolleyGear>>,
     /// A rail vehicle's pantograph against the wire (see `panto`); None without one.

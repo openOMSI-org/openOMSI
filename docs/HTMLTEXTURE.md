@@ -508,6 +508,6 @@ Redrawing on every call wastes time on a slow phone.
 - **Test on the real bus.** Each bus fills its variables differently, and some values will be
   `null`.
 - **Keep buttons big.** The texture is often small on screen. 60 px high is a good minimum.
-- **Text is drawn in Inter.** Characters Inter lacks (Hangul, CJK …) use Malgun Gothic on
-  Windows or AppleGothic on macOS. `OMSI_HTML_FALLBACK_FONT` (and `OMSI_HTML_FALLBACK_FONT_BOLD`)
-  can name another font file.
+- **Text is drawn in Inter.** Characters Inter lacks (Hangul, CJK …) use the system's
+  Korean and Chinese fonts on Windows, macOS, Android and Linux. `OMSI_HTML_FALLBACK_FONT` (and
+  `OMSI_HTML_FALLBACK_FONT_BOLD`) can name another font file.

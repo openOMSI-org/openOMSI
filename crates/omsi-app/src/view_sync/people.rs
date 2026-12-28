@@ -18,7 +18,7 @@ use glam::{DVec3, Mat4, Vec3};
 use hashbrown::HashMap;
 use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene};
 use omsi_sim::VehicleInstance;
-use omsi_sim::human::{HumanType, skin};
+use omsi_sim::human::{BODY_SLOTS, HumanType, skin};
 use omsi_sim::people::cabin::DrawnBus;
 use omsi_sim::people::{BodyOp, BusId, Place};
 use omsi_sim::view_events::{PeopleFrame, PersonFrame};
@@ -145,13 +145,15 @@ fn apply_optional_bus_visual(
             let torso = omsi_sim::human::slot_of(omsi_sim::human::BONE_MAIN).unwrap();
             let waiting_forward = bones[torso].transform_vector3(Vec3::Y);
             st.hail_look.advance(&ty.rig, bones, target, looking, dt);
-            if st.hail_strength > 0.001 {
-                // (the other arm with an umbrella up in the right hand)
-                let umbrella = st.worn.umbrella.held.raised(p);
+            // (the arm with nothing in its hand, the right one first)
+            let umbrella = st.worn.umbrella.held.raised(p);
+            let other = umbrella.or(st.worn.things.held.in_hand());
+            let (busy, _) = omsi_sim::human::carried::hands(p, other);
+            if st.hail_strength > 0.001 && busy != [true; 2] {
                 omsi_sim::human::accessory_hail_arm(
                     &ty.rig,
                     bones,
-                    (umbrella != Some(1)) as usize,
+                    !busy[1] as usize,
                     waiting_forward,
                     st.hail_strength,
                     wave,
@@ -1065,6 +1067,7 @@ impl PeopleView {
         } else {
             HashMap::new()
         };
+        let t_measure = std::time::Instant::now();
         for ((p, st), _) in frame
             .people
             .iter()
@@ -1074,7 +1077,11 @@ impl PeopleView {
         {
             self.kit.measure(p, st.avatar.as_ref().unwrap_or(&p.ty));
         }
-        let (backs, heads) = (&self.kit.backs, &self.kit.heads);
+        let ms = t_measure.elapsed().as_secs_f64() * 1e3;
+        if ms > 20.0 {
+            log::info!("people: figures measured for what they carry in {ms:.1} ms");
+        }
+        let (fits, heads) = (&self.kit.fits, &self.kit.heads);
         let carries = frame.umbrellas.is_some();
         let hour = avatars::hour();
         let frame_no = self.sync_frame;
@@ -1092,7 +1099,7 @@ impl PeopleView {
                 bones
             };
             apply_optional_bus_visual(p, st, &ty, &mut bones, enhanced, camera, dt);
-            belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, backs, dt);
+            belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, fits, dt);
             st.worn.umbrella.pose(p, &ty, &mut bones, dt);
             let held = &mut st.worn.things.held;
             things::pose(p, &ty, &mut bones, held, heads, carries, dt);
@@ -1101,6 +1108,8 @@ impl PeopleView {
                 omsi_sim::human::tumble(&ty.rig, &mut bones, fall);
                 st.worn.fall(p, &stood, &bones);
             }
+            // (last: a fall moves the hands, not the fingers)
+            st.worn.close_hands(p, &ty, &mut bones);
             let (near, face_now, face_was) =
                 update_avatar_face(p, st, &ty, camera, dt, hour, frame_no);
             let PersonView {
@@ -1246,8 +1255,8 @@ impl PeopleView {
                                 st.skin_ready[k] =
                                     renderer.set_mesh_skin(scene, *id, &m.data, &skin);
                             }
-                            ok &=
-                                st.skin_ready[k] && renderer.pose_skinned_mesh(scene, *id, &bones);
+                            ok &= st.skin_ready[k]
+                                && renderer.pose_skinned_mesh(scene, *id, &bones, BODY_SLOTS);
                             if !ok {
                                 break;
                             }
@@ -1313,6 +1322,7 @@ impl PeopleView {
                 renderer,
                 scene,
                 p,
+                st.avatar.as_ref().unwrap_or(&p.ty),
                 &mut st.worn,
                 at,
                 xf,

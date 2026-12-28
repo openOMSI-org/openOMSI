@@ -5,6 +5,8 @@
 use glam::{Mat4, Vec3};
 use omsi_o3d::{Mesh, Triangle};
 
+/// The node of a model that is the whole of it but for its wheels, made of fewer triangles.
+const FAR: &str = "far";
 /// The nodes of a model that turn on their axle, by how their names begin.
 const NODES: [&str; 2] = ["wheel_", "handrim_"];
 /// A wheel smaller than this is left as it stands (m).
@@ -38,9 +40,17 @@ impl Rolled {
     }
 }
 
-/// `model` without its wheels, and what turns on each axle (a wheel with its push rim), about
-/// the axle: where that is in the model's frame.
-pub(super) fn cut(model: Mesh) -> (Mesh, Vec<(Vec3, Mesh)>) {
+/// A model file's parts.
+pub(super) struct Parts {
+    pub body: Mesh,
+    /// What turns on each axle (a wheel with its push rim), about the axle: where that is in
+    /// the model's frame.
+    pub wheels: Vec<(Vec3, Mesh)>,
+    /// The body as drawn from afar (none: the same).
+    pub far: Option<Mesh>,
+}
+
+pub(super) fn cut(model: Mesh) -> Parts {
     let mut axles: Vec<(Vec3, Vec<std::ops::Range<u32>>)> = Vec::new();
     for part in &model.parts {
         // (the wheel stands on the floor: its radius is its axle's height)
@@ -53,11 +63,19 @@ pub(super) fn cut(model: Mesh) -> (Mesh, Vec<(Vec3, Mesh)>) {
             None => axles.push((part.origin, vec![part.vertices.clone()])),
         }
     }
+    let light = model.parts.iter().find(|p| p.name == FAR);
+    let light = light.map(|p| p.vertices.clone());
     let on = |v: u32| axles.iter().any(|a| a.1.iter().any(|r| r.contains(&v)));
-    let body = only(&model, &|v| !on(v), Vec3::ZERO);
-    if axles.is_empty() || body.triangles.is_empty() {
-        return (model, Vec::new());
+    let is_far = |v: u32| light.as_ref().is_some_and(|r| r.contains(&v));
+    let body = only(&model, &|v| !on(v) && !is_far(v), Vec3::ZERO);
+    if (axles.is_empty() && light.is_none()) || body.triangles.is_empty() {
+        return Parts {
+            body: model,
+            wheels: Vec::new(),
+            far: None,
+        };
     }
+    let far = light.is_some().then(|| only(&model, &is_far, Vec3::ZERO));
     let wheels = axles
         .iter()
         .map(|(axle, of)| {
@@ -66,7 +84,7 @@ pub(super) fn cut(model: Mesh) -> (Mesh, Vec<(Vec3, Mesh)>) {
             (Vec3::new(axle.x, axle.z, axle.y), wheel)
         })
         .collect();
-    (body, wheels)
+    Parts { body, wheels, far }
 }
 
 /// The triangles of `model` at the vertices `keep` says, seen from `from`.

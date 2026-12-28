@@ -120,9 +120,23 @@ fn traction_names(p: &Program) -> impl Iterator<Item = String> {
         .filter(|n| (n.contains("batt") || n.contains("akku")) && !n.starts_with("elec_"))
 }
 
+/// Whether a battery variable's own name says that it drives the bus.
+fn drives(name: &str) -> bool {
+    ["electric", "elektr", "traction", "traktion", "hochvolt"]
+        .iter()
+        .any(|w| name.contains(w))
+}
+
 impl Store {
     fn of(p: &Program, def: &Vehicle, tank: Option<VarId>) -> Option<Store> {
-        let own = traction_names(p).find_map(|n| {
+        let names = format!("{} {}", def.manufacturer, def.type_name);
+        let electric = named_electric(&names);
+        // (many a diesel keeps its 24 V battery in a variable with a capacity)
+        let mut candidates = traction_names(p).filter(|n| {
+            let signs = [electric, drives(n), tank.is_none()];
+            n.contains("hybrid") || signs.iter().filter(|s| **s).count() >= 2
+        });
+        let own = candidates.find_map(|n| {
             let full = ["capacity", "kapazitaet", "max"]
                 .iter()
                 .find_map(|end| p.constant(&format!("{n}_{end}")))?;
@@ -143,9 +157,8 @@ impl Store {
             });
         }
         tank?;
-        let names = format!("{} {}", def.manufacturer, def.type_name);
         let hybrid = names.to_lowercase().contains("hyb");
-        if !hybrid && !named_electric(&names) {
+        if !hybrid && !electric {
             return None;
         }
         // (a battery the game cannot read: another one beside it would contradict the bus)
@@ -585,6 +598,27 @@ mod tests {
         minute(&mut hybrid, -3_000.0, 8.0);
         assert!(hybrid.charge().unwrap().level > low.level);
         assert_eq!(hybrid.used().kwh, 0.0);
+    }
+
+    #[test]
+    fn an_auxiliary_battery_stays_with_the_scripts() {
+        let frame = "{frame}\n(L.L.BATT) 0.01 - (S.L.BATT)\n{end}\n";
+        let tank = "{init}\n24 (S.L.BATT)\n200 (S.L.engine_tank_content)\n{end}\n";
+        let no_tank = "{init}\n24 (S.L.BATT)\n{end}\n";
+        for (name, var, init) in [
+            ("NL 202", "aux_battery", tank),
+            ("NL 202", "electric_battery", tank),
+            ("NL 202", "bordnetz_akku", no_tank),
+            ("7900 Hybride 12 m", "aux_battery", tank),
+            ("GX337 Elec 2 portes", "aux_battery", tank),
+        ] {
+            let script = format!("{init}\n{frame}").replace("BATT", var);
+            let mut v = bus(name, &script, &format!("[const]\n{var}_capacity\n28\n"));
+            v.update(1.0 / 60.0);
+            v.update(1.0 / 60.0);
+            let left = v.var(var).unwrap();
+            assert!((left - 23.98).abs() < 1e-3, "{name} {var}: {left}");
+        }
     }
 
     #[test]

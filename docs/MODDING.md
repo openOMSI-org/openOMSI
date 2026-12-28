@@ -1024,7 +1024,7 @@ claims a bay or forces a lift on another player's bus.
 
 What passengers carry - bags, a backpack, a briefcase, a suitcase, a cane, a
 rollator, a pram, a wheelchair - is drawn from models. The game has three of
-each in it (`assets/props` of the source). Your own go into the props folder,
+each in it (`assets/props` of the source), and a fourth shopping bag that one carrier in 300 has. Your own go into the props folder,
 `~/.openomsi/props` (or the folder `OMSI_PROPS_DIR` names): they join the game's,
 and one with the same name takes its place. `<piece>.glb` is a piece's base model
 and `props.json` beside it declares, per piece, the materials that take a colour
@@ -1036,9 +1036,15 @@ To add one, in three steps:
 
 1. Make the model a `.glb` in metres, at its real size, already in the piece's
    frame (the table below): the game does not rescale, turn or re-anchor it.
+   Only a backpack is fitted to its wearer: sized to their back and laid on it. Loose
+   parts of it that reach over 3 cm forward of the origin are its straps: they show when
+   it is held on the lap, and the game draws straps over the shoulders while it is worn.
    In glTF coordinates (y up) the piece faces -z; the game reads that as
    x right, y forward, z up. Keep it light - the game's own are
-   600 to 8500 triangles, textures at most 512 px, embedded or beside the file.
+   600 to 8700 triangles, textures at most 512 px, embedded or beside the file.
+   A node named `far` may hold the whole piece again (but for its wheels) with fewer
+   triangles: it is drawn in place of the rest from about 6 m away. The game's own bags
+   and suitcases have one of 500 to 1700 triangles.
 2. Name it `<piece>__<variant>.glb` - the piece's name, two underscores, then
    any variant name: `wheelchair__esportiva.glb`, `pram__gemeo.glb`,
    `backpack__couro.glb`. The pieces are `handbag`, `shoppingbag`, `briefcase`,
@@ -1330,7 +1336,10 @@ The game finds the battery in one of two ways:
 
 - a variable with `batt` or `akku` in its name and a constant of the same name with `_capacity`,
   `_kapazitaet` or `_max` (`electric_battery` and `electric_battery_capacity`). Names beginning with
-  `elec_` are the 24 V battery and are left alone;
+  `elec_` are the 24 V battery and are left alone. As a diesel may have such a variable too, two of
+  these must hold: the `[friendlyname]` says that the bus is electric, the variable's name does
+  (`electric`, `elektr`, `traction`, `traktion`, `hochvolt`), the scripts keep no
+  `engine_tank_content`;
 - `engine_tank_content` and `engine_tank_capacity`, when the `[friendlyname]` says that the bus is
   electric (`electric`, `Elec`, `E-Bus`, `eCitaro`, `12E`...) and names no other drive.
 
