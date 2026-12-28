@@ -232,13 +232,15 @@ A game without this encryption cannot join, and is told to update.
 
 ### The host's mods
 
-What the host's session uses beyond the OMSI 2 folder itself is offered to joining players: its map, bus, objects, splines, AI vehicles and people from the content folder or archives.
+**A game you host never sends its map.** Every player installs the map before joining; the HUD says which map is missing.
 
-- A joining game downloads what it lacks before it loads the map, and keeps it for next time.
+A player who has the map and lacks a few things it uses (objects, splines, AI vehicles, people from the host's content folder or archives) gets them from the host:
+
+- At most 50 MB, the smallest folders first. What does not fit is left out, and the game asks to install the whole map.
+- A joining game downloads them before it loads the map, and keeps them for next time.
 - Each file is checked against a SHA-256 hash.
-- Maps installed directly into the OMSI 2 folder are not passed on: every player needs them installed.
+- A dedicated server passes its map on only when its owner sets [`share_maps = 1`](SERVER.md#sharing-the-map).
 - A big add-on map takes the host a while to list after it starts. A joining game waits for it.
-- If the map is not installed and not offered, the HUD says which map is missing.
 
 The downloads travel encrypted and are stored sealed in `~/.openomsi/lan-store`. They are meant for playing the session, not for keeping. Copying them out of the game's folders gives unreadable files.
 This is obfuscation, not a lock: the decryption runs on your own computer.
@@ -287,7 +289,7 @@ never hit.
 
 For players and for the authors and publishers of add-ons.
 
-**What is shared.** When you play together, the other players need your bus and the host's map to see them. openOMSI passes those files on for the session: encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder. Freeware works as it always has, with nothing to set up.
+**What is shared.** When you play together, the other players need your bus to see it, and sometimes a few objects of the host's map. openOMSI passes those files on for the session (the map itself only from a dedicated server with `share_maps = 1`): encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder. Freeware works as it always has, with nothing to set up.
 
 **What is never shared.** A vehicle or map is kept back as a whole when:
 

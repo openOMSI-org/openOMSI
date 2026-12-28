@@ -4,8 +4,8 @@ import { t } from '../i18n.js';
 import { call } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Dialog, Notice, Slider, Toggle, Spinner } from '../ui.js';
+import { AXES as AXIS_NAMES, movedMost, wizardResult } from './controller-model.js';
 
-const AXIS_NAMES = ['X axis', 'Y axis', 'Z axis', 'X rotation', 'Y rotation', 'Z rotation', 'Slider 1', 'Slider 2'];
 const PULSE = 0.2;
 const MAX_PULSE = 0.5;
 
@@ -58,36 +58,6 @@ function snapshot(live) {
   const a = Array(8).fill(null);
   for (const [k, v] of live?.axes || []) if (k < 8) a[k] = v;
   return a;
-}
-
-export function movedMost(rest, now, exclude) {
-  let best = null;
-  for (let k = 0; k < 8; k++) {
-    if (exclude.includes(k) || now[k] == null) continue;
-    const d = now[k] - (rest[k] ?? 0);
-    if (Math.abs(d) > 0.33 && (!best || Math.abs(d) > Math.abs(best[1]))) best = [k, d];
-  }
-  return best;
-}
-
-export function wizardResult(rest, at) {
-  const axes = Array(8).fill(null);
-  const steer = at[0] ? movedMost(rest, at[0], []) : null;
-  if (steer) axes[steer[0]] = [0, steer[1] > 0];
-  const taken = steer ? [steer[0]] : [];
-  const pedal = (i, ex) => (at[i] ? movedMost(rest, at[i], ex) : null);
-  const throttle = pedal(1, taken);
-  const brake = pedal(2, taken);
-  if (throttle && brake && throttle[0] === brake[0] && throttle[1] * brake[1] < 0) {
-    axes[throttle[0]] = [4, throttle[1] < 0];
-  } else {
-    if (throttle) axes[throttle[0]] = [1, throttle[1] < 0];
-    if (brake && (!throttle || brake[0] !== throttle[0])) axes[brake[0]] = [2, brake[1] < 0];
-  }
-  const ex = [...taken, ...(throttle ? [throttle[0]] : []), ...(brake ? [brake[0]] : [])];
-  const clutch = pedal(3, ex);
-  if (clutch) axes[clutch[0]] = [3, clutch[1] < 0];
-  return axes;
 }
 
 export function SetupWizard({ device, live, paused, onClose, onDone }) {

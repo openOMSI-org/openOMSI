@@ -136,8 +136,8 @@ window) or put into the `Mods` folder next to the game.
   setting chooses one by hand.
 * **Stuck at a bridge or an invisible wall** on a mod map - Esc → Options → *Collisions with
   objects* off (also under **Settings → Gameplay**).
-* **Multiplayer: you do not meet the others** - every player needs the host's map. A map
-  installed through the Mods page is passed on; one in the OMSI 2 folder is not.
+* **Multiplayer: you do not meet the others** - every player needs the host's map
+  installed: a game you host does not send it.
 * **Keys do not do what you set** - the **Controls** page shows which driving keys are in
   use (Settings → Driving → *Driving keys*); a key changed there takes effect at once.
 * **Anything else** - when the game ends on an error, the launcher shows it with *Copy report*

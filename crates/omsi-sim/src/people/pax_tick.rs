@@ -275,19 +275,21 @@ impl PeopleSim {
                 None => p.discomfort = 0.0,
             }
         }
-        self.runner_step(i, dt, world, buses, bus_ix);
-        self.pax_move(i, dt, dt_ms, world, buses, bus_ix);
-        self.pax_task(
-            i,
-            dt,
-            world,
-            buses,
-            bus_ix,
-            at_stops,
-            player_bus,
-            taken_ticket,
-            remove,
-        );
+        if !self.on_the_floor(i) {
+            self.runner_step(i, dt, world, buses, bus_ix);
+            self.pax_move(i, dt, dt_ms, world, buses, bus_ix);
+            self.pax_task(
+                i,
+                dt,
+                world,
+                buses,
+                bus_ix,
+                at_stops,
+                player_bus,
+                taken_ticket,
+                remove,
+            );
+        }
         // (got off: a pedestrian now)
         let Some(p) = self.pax(i).cloned() else {
             return;
@@ -324,7 +326,7 @@ impl PeopleSim {
                 }
             }
             let yaw = p.yaw;
-            person.vel = if p.st == 1 || p.st == 5 {
+            person.vel = if p.fall.is_none() && (p.st == 1 || p.st == 5) {
                 DVec2::new(yaw.sin(), yaw.cos()) * p.speed as f64
             } else {
                 DVec2::ZERO

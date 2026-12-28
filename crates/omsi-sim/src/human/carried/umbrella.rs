@@ -95,6 +95,12 @@ impl Held {
     pub fn in_hand(&self, p: &PersonFrame) -> Option<usize> {
         self.show.then(|| hand(p.id, p.carry))
     }
+
+    /// See `carried::Pose::fall`.
+    pub fn fall(&mut self, p: &PersonFrame, stood: &[Affine3A; SLOTS], bones: &[Affine3A; SLOTS]) {
+        let by = super::moved(stood, bones, HAND[hand(p.id, p.carry)]);
+        (self.shaft, self.canopy) = (by * self.shaft, by * self.canopy);
+    }
 }
 
 /// What the weather asks of somebody.
