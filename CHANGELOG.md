@@ -737,6 +737,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **No rain inside the bus**: seen from the driver's or a passenger's seat, window posts, door frames,
+  handrails by the wall and the frame of a roof hatch no longer carry raindrops, nor do the glass
+  screens in the rear section of an articulated bus. The windows and the outside mirrors keep theirs.
 - **AI buses use the depot file their AI list names**: a timetable bus of a plain vehicle group
   (`[aigroup_2]`) whose group names a `.hof` now runs with that file. Before, it could get another
   depot file of its folder, often the first one, and show a wrong destination or none.

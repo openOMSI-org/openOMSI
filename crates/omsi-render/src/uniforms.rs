@@ -37,7 +37,7 @@ pub(crate) struct CameraUniform {
     pub(crate) post: [f32; 4],
     /// The player's vehicle as a box the weather does not reach into: origin (render-origin
     /// relative) and sin(heading); cos(heading) and the half extents; the box centre offset
-    /// and whether there is one.
+    /// and whether there is one (and a quarter: `setup::skin_out_of_sight`).
     pub(crate) inside_a: [f32; 4],
     pub(crate) inside_b: [f32; 4],
     pub(crate) inside_c: [f32; 4],
