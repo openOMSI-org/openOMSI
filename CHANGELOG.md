@@ -669,6 +669,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Objects tilted about two axes stand as in OMSI 2**: a post laid on its side, a wall, a sign or a
+  bridge part a map's author had both tipped and rolled was turned another way, up to upside down.
+  Objects turned about one axis stay as they were. Refs #2701
+- **A bus stop keeps its place when a map gives its number to another object too**: people waited, and
+  the timetable looked for the stop, where the other object stands. Refs #5257
+- **Barriers no longer open under a long train** on a crossing whose track is shorter than half a
+  train car. Refs #5462
+- **Rows of tall bushes and hedges stay in sight with *Detailed trees* on**: seen along the road they
+  faded away and came back as the bus drew level. Refs #4940
 - **Timetable buses show their destination again**: most of those put on the road after the map had
   loaded drove with a blank sign since 0.3.65.
 - **Multiplayer: the people at the stop no longer wait for the open doors to move.** Your game asked
