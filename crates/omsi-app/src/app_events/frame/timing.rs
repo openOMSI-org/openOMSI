@@ -6,13 +6,16 @@ use super::*;
 impl App {
     /// The photo mode's pictures, at the size chosen in its panel: not supersampled as well.
     pub(crate) fn photo_render_own_size(&mut self, lighting: &omsi_render::Lighting) {
-        let scale = self.renderer.as_ref().map(|r| r.options.render_scale);
+        let scale = (self.renderer.as_ref()).map(|r| (r.options.render_scale, r.dynamic_scale()));
         if let Some(r) = &mut self.renderer {
             r.options.render_scale = r.options.render_scale.min(1.0);
+            // (a photo stands still: it need not hold a frame rate)
+            r.set_dynamic_scale(1.0);
         }
         self.photo_render(lighting);
-        if let (Some(r), Some(scale)) = (&mut self.renderer, scale) {
+        if let (Some(r), Some((scale, dynamic))) = (&mut self.renderer, scale) {
             r.options.render_scale = scale;
+            r.set_dynamic_scale(dynamic);
         }
     }
 
