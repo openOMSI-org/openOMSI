@@ -212,7 +212,20 @@ content folder, which goes before the release's (put every file wanted in it):
 | `1x-PBRify_Height.onnx` | the height model (optional: without it no height maps) |
 | `onnxruntime.dll` | ONNX Runtime (its DirectML build; a `DirectML.dll` beside it is used before Windows' own; `libonnxruntime.so` / `.dylib` elsewhere, on the processor) |
 
-The author publishes the models for PyTorch; `scripts/pbr-models.py` converts them.
+The author publishes the models for PyTorch, so the release takes them converted, as one archive by
+its SHA-256 (`MODELS_SHA256` in `release.yml`). To make that archive again and compare, with
+Python 3.13:
+
+```sh
+git clone -c core.autocrlf=false https://github.com/Kim2091/PBRify_Remix
+git -C PBRify_Remix checkout 190db5378909749bdbad0f951b5724ba066ea32d
+pip install torch==2.9.1 spandrel==0.4.2 onnx==1.19.1 onnxruntime==1.23.2
+python scripts/pbr-models.py PBRify_Remix out
+```
+
+The script refuses any other input, checks that both forms of each model give the same picture, and
+prints the SHA-256 of every file and of `out/pbrify-onnx.zip`. The licence in it is the author's
+`LICENSE` (CC0 1.0), unchanged.
 
 Without the models the maps are made the simple way: relief from the texture's brightness and a
 roughness by its surface. The same runs from the command line:

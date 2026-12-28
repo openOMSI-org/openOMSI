@@ -4,9 +4,13 @@
     pip install torch==2.9.1 spandrel==0.4.2 onnx==1.19.1 onnxruntime==1.23.2
     python scripts/pbr-models.py <PBRify_Remix checkout> <folder to write to>
 
-Each model is run once in both forms and must give the same picture. See docs/PBR.md.
+The inputs must be the files of the commit below. Each model is run once in both forms and must
+give the same picture. Writes the .onnx files and `pbrify-onnx.zip`, the archive release.yml
+takes, the same bytes on every run, and prints their SHA-256. See docs/PBR.md.
 """
+import hashlib
 import sys
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -14,11 +18,21 @@ import onnxruntime
 import torch
 from spandrel import ModelLoader
 
-MODELS = [
-    "Models/1x-PBRify_NormalV3.pth",
-    "Models/1x-PBRify_RoughnessV2.pth",
-    "Models/1x-PBRify_Height.pth",
-]
+# https://github.com/Kim2091/PBRify_Remix/tree/190db5378909749bdbad0f951b5724ba066ea32d
+# (each file's git blob there: `git ls-tree -r HEAD`)
+MODELS = {
+    "Models/1x-PBRify_NormalV3.pth": "48bc8d5f99ee0cfa57379cbec542921bbb813a5d",
+    "Models/1x-PBRify_RoughnessV2.pth": "036cea6ade9e5945f43da4559840c61251ad6e76",
+    "Models/1x-PBRify_Height.pth": "bf82bb1783feeecf3dbac0c0a8a08a23eeeb52c8",
+}
+LICENSE = "0e259d42c996742e9e3cba14c677129b2c1b6311"
+
+
+def checked(path: Path, blob: str) -> bytes:
+    data = path.read_bytes()
+    if hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() != blob:
+        raise SystemExit(f"{path} is not the file of the pinned commit")
+    return data
 
 
 def convert(source: Path, to: Path) -> None:
@@ -40,8 +54,20 @@ def convert(source: Path, to: Path) -> None:
 def main() -> None:
     source, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
-    for m in MODELS:
-        convert(source / m, out / (Path(m).stem + ".onnx"))
+    files = {"LICENSE-PBRify.txt": checked(source / "LICENSE", LICENSE)}
+    for m, blob in MODELS.items():
+        checked(source / m, blob)
+        onnx = out / (Path(m).stem + ".onnx")
+        convert(source / m, onnx)
+        files[onnx.name] = onnx.read_bytes()
+    archive = out / "pbrify-onnx.zip"
+    with zipfile.ZipFile(archive, "w") as z:  # (stored: the same bytes with any zlib)
+        for name, data in sorted(files.items()):
+            entry = zipfile.ZipInfo(name)
+            entry.create_system = 3
+            z.writestr(entry, data)
+            print(hashlib.sha256(data).hexdigest(), name)
+    print(hashlib.sha256(archive.read_bytes()).hexdigest(), archive.name)
 
 
 if __name__ == "__main__":
