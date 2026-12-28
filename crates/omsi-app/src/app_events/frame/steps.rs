@@ -790,6 +790,7 @@ pub(crate) fn dress_lighting(
     // (taken once: without a `[boundingbox]` it is folded from every mesh's box)
     let boxed = inside.and_then(|v| v.ty.body_box().map(|bb| (v, bb)));
     lighting.inside_glass = inside.and_then(|v| v.glazed_box());
+    lighting.inside_bonnet = inside.and_then(|v| v.bonnet());
     lighting.inside = boxed.map(|(v, bb)| (v.position, v.body_heading(), bb));
     lighting.inside_rotation = boxed.map(|(v, _)| v.body_rotation());
     lighting.pane_tilt = boxed.map_or([0.0, 1.0, 0.0, 1.0], |(v, _)| pane_tilt(v));

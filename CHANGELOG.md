@@ -701,6 +701,22 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Somebody with a free hand signals to your bus**: with hand signals on, people with luggage were chosen
+  to raise the arm that held it, so nobody was seen to signal. They now raise the other arm, and
+  somebody with both hands full leaves it to the next person (#5486).
+- **Level crossings stay shut until the train is through**: on maps where a traffic light program works
+  the barriers, they could open again with the train still on the crossing (#5462).
+- **Rear door boarding works on more buses**: with *Rear door boarding* on, or *Entry doors* set to
+  *Rear door only*, nobody got in at the back of a bus whose rear doors are made as exits only. The
+  *Entry doors* choice is hidden while *Rear door boarding* is on, because it has no effect then (#5480).
+- **HTML displays write Chinese and Korean** with a font of your system, on Android too. Before, boxes
+  or nothing stood in place of the characters on some systems (#5351).
+- **Far street lamps keep a soft glow in Enhanced**: from a distance their halo turned into a hard
+  disc (#5385).
+- **The bonnet of a van is lit as its outside**: seen from outside, the bonnet and the front edge of the
+  roof were shaded as if they were in the cabin (#5468).
+- **Petrol stations light their forecourt in Enhanced with lamp shadows on**: the canopy kept the light
+  of its own lamp off the ground (#5314).
 - **Plugin panels work on phones and tablets**: their buttons, sliders and tabs now take a finger, and
   a panel can be dragged. Before, a tap went through them to the bus. They now lie between the wheel and
   the pedals, not under them, and one too large for the room there is drawn smaller, so its buttons

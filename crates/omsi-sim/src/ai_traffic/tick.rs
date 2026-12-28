@@ -353,6 +353,7 @@ impl TrafficSim {
         // the light programs: requests of whoever is coming, then the cycle clocks
         for c in self.lights.iter_mut() {
             c.request.iter_mut().for_each(|r| *r = false);
+            c.trains.clear();
         }
         // How far ahead a vehicle asks for a light or a crossing: as far as the farthest
         // `[approachdist]` of the map's lights says (OMSI takes them up to 1000 m), at least
