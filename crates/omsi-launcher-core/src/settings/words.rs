@@ -237,6 +237,16 @@ pub(super) fn entry_doors(x: &str) -> &'static str {
     }
 }
 
+/// #3466: what the passengers pay with; `pack`: as the ticket pack says.
+pub(super) fn payment(x: &str) -> &'static str {
+    match x.trim().to_ascii_lowercase().as_str() {
+        "cash" => "cash",
+        "both" => "both",
+        "card" => "card",
+        _ => "pack",
+    }
+}
+
 /// The `units` setting's value: `metric`, `uk` or `us` (the game's `units` module).
 pub(super) fn units(v: &str) -> &'static str {
     match v.trim().to_ascii_lowercase().as_str() {
