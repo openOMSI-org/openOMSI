@@ -1,59 +1,289 @@
-import { html, useRef, useState } from '../vendor/preact-htm.js';
+// Full-screen Drive editor. Only choose() changes the duty. The showroom
+// switches below affect the preview request alone.
+import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
+import { inTauri } from './api.js';
 import { t } from './i18n.js';
-import { describe, pinGroups, dictionaries } from './setvar-pins.js';
+import { choose, selectableVehicles, canPreviewBus } from './data.js';
+import { describe, dictionaries, inCategory } from './setvar-pins.js';
+import { icon } from './studio-icons.js';
 
-const stop = (event) => event.stopPropagation();
+const categories = [['engine','Engine','engine'],['transmission','Transmission','gear'],
+  ['fuel','Fuel','fuel'],['accessories','Accessories','parts']];
+const stop = e => e.stopPropagation();
+const glyph = name => /wheel|radkappe/i.test(name) ? 'wheel' : /door|tuer/i.test(name) ? 'door'
+  : /seat|sitz/i.test(name) ? 'seat' : /display|matrix/i.test(name) ? 'display'
+  : /glass|window/i.test(name) ? 'glass' : /light|lamp/i.test(name) ? 'light' : 'parts';
+const select = (label, value, options, change) => html`<select aria-label=${label} value=${value}
+  onChange=${e => change(e.target.value)}>${options.map(([key,text]) =>
+    html`<option key=${key} value=${key}>${text}</option>`)}</select>`;
 
-export function PreviewSetvars({ bus, variables, values, pins, size, editor: Editor, open, toggle }) {
-  const [name, select] = useState('');
+export function SetvarStudio({ bus, choice, close, preview: Preview }) {
+  const [category, group] = useState('accessories');
+  const [side, area] = useState('exterior');
+  const [all, showAll] = useState(false);
+  const [changed, onlyChanged] = useState(false);
+  const [query, search] = useState('');
+  const [name, selectPart] = useState('');
+  const [selection, clicked] = useState(0);
+  const [nearby, related] = useState([]);
+  const [auto, focus] = useState(true);
+  const [fallback, native] = useState(!inTauri);
+  const [preview, ready] = useState(null);
+  const [revision, rendered] = useState(0);
+  const [images, thumbnails] = useState({});
+  const host = useRef(), pins = useRef(), point = useRef();
+  const [dots, showDots] = useState(true);
+  const [spin, rotate] = useState(false);
+  const [view, angle] = useState('studio-home');
+  const [night, dark] = useState(false);
+  const [doors, openDoors] = useState(false);
+  const [lights, light] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [title, setTitle] = useState('');
+  const [storageError, warn] = useState(false);
   const [{ dictionary, error, temporary }, update] = useState(dictionaries.get);
   const input = useRef();
-  const load = async (e) => {
-    const file = e.target.files[0];
-    e.target.value = '';
-    if (file) update(await dictionaries.load(file));
+  const key = 'studio-presets:' + JSON.stringify([bus.file, choice.paint]);
+  const [presets, save] = useState(() => {
+    try {
+      const list = JSON.parse(localStorage.getItem(key));
+      return Array.isArray(list) ? list.filter(p => typeof p?.name === 'string' && p.values) : [];
+    } catch { return []; }
+  });
+  const values = choice.setvars || {};
+  const variables = useMemo(() => (bus.variables || []).filter(v => !v.onboard_computer), [bus]);
+  const entries = useMemo(() => new Map(variables.map(v => [v.name, describe(dictionary, bus.file, v)])), [dictionary, variables]);
+  const current = entries.get(name);
+  const variable = variables.find(v => v.name === name);
+  const edited = n => Object.hasOwn(values,n);
+  const label = n => edited(n) ? entries.get(n).options[values[n]] || values[n] : t('Automatic');
+  const rows = variables.filter(v => {
+    const e = entries.get(v.name);
+    if (changed && !edited(v.name)) return false;
+    if (!all && !inCategory(e, category, side)) return false;
+    return [v.name,e.label,e.description].join(' ').toLowerCase().includes(query.trim().toLowerCase());
+  });
+  const pick = (names, position) => {
+    point.current = position;
+    clicked(x => x + 1);
+    const next = names[(names.indexOf(name)+1)%names.length];
+    const e = entries.get(next);
+    if (!e) return;
+    rotate(false);
+    group(e.category);
+    if (e.side) area(e.side);
+    selectPart(next);
+    related(names);
   };
+  const back = () => { selectPart(''); related([]); };
+  const switchGroup = id => { group(id); showAll(false); search(''); back(); };
+  const setPart = value => {
+    const next = {...values};
+    if (value === '') delete next[name];
+    else next[name] = value;
+    choose({setvars:next});
+  };
+  const restore = preset => {
+    const next = {...values};
+    for (const v of variables) {
+      const n = v.name;
+      delete next[n];
+      if (preset && Object.hasOwn(preset,n) && typeof preset[n] === 'string' && Number.isFinite(Number(preset[n]))) next[n] = preset[n];
+    }
+    choose({setvars:next});
+    setMenu(false);
+  };
+  const store = list => {
+    try { localStorage.setItem(key,JSON.stringify(list)); warn(false); }
+    catch { warn(true); }
+    save(list);
+  };
+  const savePreset = () => {
+    if (!title.trim()) return;
+    const selection = Object.fromEntries(variables.filter(v => edited(v.name)).map(v => [v.name,values[v.name]]));
+    store([{name:title.trim(),values:selection}, ...presets.filter(p => p.name !== title.trim())]);
+    setTitle('');
+  };
+  const fleet = useMemo(() => selectableVehicles(choice), [choice.lan_server, choice.lan_mode, bus]);
+  const makers = [...new Set(fleet.map(v => v.manufacturer))];
+  const changeBus = file => {
+    if (file && file !== bus.file) choose({bus:file, paint:'', number:'', hof_manual:false});
+  };
+  const paints = [['',bus.default_paint || t('Standard')], ...bus.paints.map(p => [p,p])];
+  const index = Math.max(0,paints.findIndex(([p]) => p === choice.paint));
+  const step = n => choose({paint:paints[(index+n+paints.length)%paints.length][0]});
+  const allowed = canPreviewBus(bus,choice.paint);
+  const settings = JSON.stringify(values);
+  useEffect(() => {
+    if (fallback || !allowed) return;
+    const controller = new AbortController();
+    const {signal} = controller;
+    import('./studio/preview.js').then(module => {
+      if (!signal.aborted) return module.load(host.current, pins.current, bus, () => rotate(false), signal);
+    }).then(session => {
+      if (!signal.aborted) ready(session);
+    }).catch(error => {
+      if (!signal.aborted) { console.warn('Using the native showroom', error); native(true); }
+    });
+    return () => { controller.abort(); ready(null); rendered(0); thumbnails({}); };
+  }, [bus.file, fallback, allowed]);
+  useEffect(() => {
+    if (!preview || fallback || !allowed) return;
+    let valid = true;
+    preview.update(choice.paint, values, lights).then(version => {
+      if (valid && version) rendered(version);
+    }).catch(error => {
+      if (valid) { console.warn('Using the native showroom', error); native(true); }
+    });
+    return () => { valid = false; };
+  }, [preview, choice.paint, settings, lights, fallback, allowed]);
+  useEffect(() => {
+    if (preview && allowed && !fallback) preview.controls(doors, night, spin);
+  }, [preview, doors, night, spin, fallback, allowed]);
+  useEffect(() => {
+    if (!preview || !revision || fallback || !allowed) return;
+    preview.select(name, point.current, auto);
+    point.current = null;
+    preview.pins(entries, dots, values, pick);
+  }, [preview, revision, name, selection, auto, dots, view, entries, fallback, allowed]);
+  useEffect(() => {
+    thumbnails({});
+    if (!preview || !revision || fallback || !allowed) return;
+    if (!variable) return preview.cancelPictures();
+    let valid = true;
+    preview.thumbnails(name, optionsFor(variable).map(x => x.value), (value, src) => {
+      if (valid) thumbnails(prev => ({...prev, [value]:src}));
+    }).catch(error => console.warn('Option preview unavailable', error));
+    return () => { valid = false; };
+  }, [preview, name, selection, revision, night, doors, fallback, allowed]);
+
+  const previewVars = {...values};
+  if (doors) for (let i=0;i<8;i++) previewVars['door_'+i] = '1';
+  if (lights) for (const n of ['lights_stand','lights_abbl','lights_innen','lights_innen_hell']) previewVars[n] = '1';
+  const look = {bus:bus.file, paint:choice.paint, setvars:previewVars, map:choice.map,
+    weather:choice.weather, time:choice.time, date:choice.date};
+  const tools = (turn, now, available) => html`<div class="ss-hud" onPointerDown=${stop} onWheel=${stop}>
+    <div class="ss-caption"><b>${bus.name}</b><span>${paints[index][1]}</span></div>
+    <div class="ss-views">
+      <nav>${[['studio-home','Outside view'],['studio-rear','Rear view'],['studio-roof','Roof view'],
+        ['passenger','Passenger view'],['driver',"Driver's view"]].map(([id,text]) =>
+        html`<button aria-pressed=${id === view} disabled=${!id.startsWith('studio-') && !available.includes(id)}
+          onClick=${() => turn(id)}>${t(text)}</button>`)}</nav>
+      <nav>
+        <button aria-pressed=${doors} onClick=${() => openDoors(!doors)}>${icon('door')}${t('Doors')}</button>
+        <button aria-pressed=${lights} onClick=${() => light(!lights)}>${icon('light')}${t('Headlights')}</button>
+        <button aria-pressed=${night} onClick=${() => dark(!night)}>${icon('moon')}${t('Night')}</button>
+      </nav>
+    </div>
+    <div class="ss-foot">
+      <span>${icon('mouse')}${t('Drag to turn, scroll to zoom')}</span>
+      <nav>
+        ${!fallback && html`<button aria-pressed=${auto} onClick=${() => focus(!auto)}>${icon('focus')}${t('Auto focus')}</button>`}
+        <button aria-pressed=${dots} onClick=${() => showDots(!dots)}>${icon('pin')}${t('Show pins')}</button>
+        <button onClick=${() => turn('studio-home')}>${icon('home')}${t('Reset view')}</button>
+        <button aria-pressed=${spin} disabled=${now !== 'outside'} onClick=${() => rotate(!spin)}>${icon('rotate')}${t('Rotate bus')}</button>
+      </nav>
+    </div>
+  </div>`;
+  const studio = {name, entries, pick, tools, spin, dots, night, stop:() => rotate(false),
+    onView:id => { rotate(false); angle(id); if (!current && category === 'accessories') area(id.startsWith('studio-') ? 'exterior' : 'interior'); }};
   const message = error === 'size' ? t('The file exceeds 2 MiB.')
     : error === 'read' ? t('The file could not be read.')
     : error === 'format' ? t('Expected JSON with a global or vehicles object.')
-    : temporary ? t('Changes apply only to this session.') : '';
-  const variable = variables.find((v) => v.name === name);
-  const entry = (v) => describe(dictionary, bus, v);
-  const current = variable && entry(variable);
-  const groups = open ? pinGroups(pins, ...size) : [];
-  const selected = groups.find((p) => p.names.includes(name));
-  const click = (names) => select(names[(names.indexOf(name) + 1) % names.length]);
-  return html`<div class="sv-layer" onPointerDown=${stop} onPointerUp=${stop} onWheel=${stop}
-    onKeyDown=${(e) => { if (open && e.key === 'Escape') { e.stopPropagation(); toggle(); } }}>
-    ${groups.map(({x,y,names}) => {
-      const labels = names.map((n) => variables.find((v) => v.name === n)).filter(Boolean).map((v) => entry(v).label).join(' · ');
-      const changed = names.some((n) => Object.hasOwn(values || {}, n));
-      return html`<button key=${names[0]} type="button" class=${'sv-pin' + (changed ? ' changed' : '')}
-        style=${{left: x*100+'%', top: y*100+'%'}} aria-label=${labels} title=${labels}
-        aria-pressed=${names.includes(name)} onClick=${() => click(names)}>${names.length > 1 ? names.length : ''}</button>`;
-    })}
-    <div class=${'sv-tools' + (selected?.x > 0.5 ? ' left' : '')}>
-      <button type="button" class="sv-toggle" aria-expanded=${open} onClick=${toggle}>
-        <span aria-hidden="true">◉</span> ${t('Setvars')}
-      </button>
-      ${open && html`<div class="sv-card">
-        <div class="sv-row">
-          <select aria-label=${t('Setvars')} value=${variable?.name || ''} onChange=${(e) => select(e.target.value)}>
-            <option value="">${t('Choose…')}</option>
-            ${variables.map((v) => html`<option key=${v.name} value=${v.name}>${entry(v).label}</option>`)}
-          </select>
-        </div>
-        <div class="sv-row">
-          <input hidden type="file" accept=".json,application/json" ref=${input} onChange=${load} />
-          <button type="button" class="sv-import" title="setvar-dictionary.json" onClick=${() => input.current.click()}>${t('Import')} JSON</button>
-          ${dictionary && html`<button type="button" class="sv-import" onClick=${async () => update(await dictionaries.load(null))}>${t('Reset')} JSON</button>`}
-        </div>
-        ${message && html`<div role="alert">${message}</div>`}
-        ${current && html`<div class="sv-detail">
-          ${current.description && html`<div class="sv-description">${current.description}</div>`}
-          <${Editor} key=${name} variable=${variable} labels=${current.options} />
-        </div>`}
+    : temporary || storageError ? t('Changes apply only to this session.') : '';
+  return html`<div class="ss" onKeyDown=${e => {
+    if (e.key === 'Escape' && (menu || current)) { e.stopPropagation(); if (menu) setMenu(false); else back(); }
+  }}>
+    <header>
+      <strong>${icon('bus')}Setvars</strong>
+      ${select(t('Manufacturer'),bus.manufacturer,makers.map(m => [m,m]),m => changeBus(fleet.find(v => v.manufacturer === m)?.file))}
+      ${select(t('Bus'),bus.file,fleet.filter(v => v.manufacturer === bus.manufacturer).map(v => [v.file,v.name]),changeBus)}
+      <div class="ss-paint">
+        <button aria-label=${t('Preview previous livery')} disabled=${paints.length < 2} onClick=${() => step(-1)}>${icon('left')}</button>
+        ${select(t('Livery'),choice.paint,paints,paint => choose({paint}))}
+        <button aria-label=${t('Preview next livery')} disabled=${paints.length < 2} onClick=${() => step(1)}>${icon('right')}</button>
+      </div>
+      <button aria-expanded=${menu} onClick=${() => setMenu(!menu)}>${icon('preset')}${t('Setvar presets')}</button>
+      <button class="ss-primary" onClick=${close}>${icon('check')}${t('Done')}</button>
+    </header>
+    <aside>
+      <nav class="ss-cats">${categories.map(([id,text,i]) => html`<button aria-pressed=${category === id}
+        onClick=${() => switchGroup(id)}>${icon(i)}${t(text)}</button>`)}</nav>
+      <div class="ss-heading">
+        ${current && html`<button onClick=${back}>${icon('left')}${t('Back')}</button>`}
+        <b>${t(categories.find(([id]) => id === category)[1])}</b>
+        <span>${current ? t('Options') : rows.length}</span>
+        <button class="ss-info" title=${bus.file} onClick=${() => setMenu(!menu)}>${icon('info')}</button>
+      </div>
+      ${current ? html`<${Details} key=${name} images=${images} entry=${current} variable=${variable} value=${values[name] ?? ''}
+        setPart=${setPart} related=${nearby.length > 1 && select(t('Options'),name,nearby.map(n => [n,entries.get(n)?.label || n]),selectPart)} />`
+      : html`<div class="ss-filters">
+        ${category === 'accessories' && html`<nav>${[['exterior','Exterior'],['interior','Interior']].map(([id,text]) =>
+          html`<button aria-pressed=${side === id && !all} onClick=${() => { area(id); showAll(false); }}>${t(text)}</button>`)}</nav>`}
+        <label class="ss-search">${icon('search')}<input type="search" placeholder=${t('Search')} value=${query} onInput=${e => search(e.target.value)} /></label>
+        <div><label><input type="checkbox" checked=${changed} onChange=${() => onlyChanged(!changed)} />${t('Changed')}</label>
+        <label><input type="checkbox" checked=${all} onChange=${() => showAll(!all)} />${t('All')}</label></div>
+      </div>
+      <div class="ss-list">
+        ${!rows.length && html`<p>${t('No matching settings')}</p>`}
+        ${rows.map(v => html`<button key=${v.name} class=${edited(v.name)?'modified':''} title=${v.name} onClick=${() => pick([v.name])}>
+          ${icon(glyph(v.name))}<span><b>${entries.get(v.name).label}</b><small>${label(v.name)}</small></span>${icon('right')}</button>`)}
       </div>`}
+      <footer><button onClick=${() => restore(null)}>${icon('undo')}${t('Reset to defaults')}</button>
+        <button onClick=${() => setMenu(true)}>${icon('save')}${t('Save preset')}</button></footer>
+    </aside>
+    <section class="ss-stage">
+      ${!allowed ? t('Server bus: preview is available after verified download')
+        : fallback ? html`<${Preview} expanded studio=${studio} variables=${variables} look=${look} />`
+        : html`<div class="ss-webgl" ref=${host}></div><div class="ss-pins" ref=${pins}></div>
+          ${!revision && html`<div class="ss-loading">${t('Preparing the preview…')}</div>`}
+          ${tools(id => { studio.onView(id); preview?.turn(id); }, view.startsWith('studio-') ? 'outside' : view, ['driver','passenger'])}`}
+    </section>
+    ${menu && html`<div class="ss-menu">
+      <div><b>${t('Setvar presets')}</b><button aria-label=${t('Close')} onClick=${() => setMenu(false)}>${icon('close')}</button></div>
+      <small>${bus.name} · ${paints[index][1]}</small>
+      <div><input value=${title} maxlength="80" placeholder=${t('Name')} onInput=${e => setTitle(e.target.value)} />
+        <button disabled=${!title.trim()} onClick=${savePreset}>${t(presets.some(p => p.name === title.trim()) ? 'Replace' : 'Save')}</button></div>
+      ${presets.map(p => html`<div><button onClick=${() => restore(p.values)}>${p.name}</button>
+        <button onClick=${() => store(presets.filter(x => x !== p))}>${t('Delete')}</button></div>`)}
+      <hr/>
+      <input ref=${input} hidden type="file" accept=".json,application/json" onChange=${async e => {
+        const file = e.target.files[0]; e.target.value = '';
+        if (file) { update(await dictionaries.load(file)); back(); }
+      }} />
+      <div><button onClick=${() => input.current.click()}>${t('Import')} JSON</button>
+        ${dictionary && html`<button onClick=${async () => {update(await dictionaries.load(null));back();}}>${t('Reset')} JSON</button>`}</div>
+      ${message && html`<p role="alert">${message}</p>`}
+    </div>`}
+  </div>`;
+}
+
+function optionsFor(variable) {
+  const list = [...variable.values];
+  if (!list.some(x => x.value === '0')) list.unshift({value:'0', paints:[]});
+  return list;
+}
+
+function Details({entry,variable,value,setPart,related,images}) {
+  const [custom, edit] = useState('');
+  const list = optionsFor(variable);
+  const number = custom.trim().replace(',', '.');
+  return html`<div class="ss-detail">
+    ${related}
+    <h3>${entry.label}</h3>
+    <small>${variable.name}</small>
+    ${entry.description && html`<p>${entry.description}</p>`}
+    <div class="ss-options">
+      ${list.map(x => html`<button key=${x.value} aria-pressed=${value === x.value} onClick=${() => setPart(x.value)}>
+        ${images[x.value] && html`<img src=${images[x.value]} alt="" />`}
+        <b>${entry.options[x.value] || x.paints.slice(0,2).join(', ') || x.value}</b>
+        <small>${variable.name} · ${x.value}</small>${value === x.value && icon('check')}
+      </button>`)}
+    </div>
+    <div class="ss-custom">
+      <input placeholder=${value || t('Custom')} value=${custom} onInput=${e => edit(e.target.value)} />
+      <button disabled=${!number || !Number.isFinite(Number(number))} onClick=${() => {setPart(String(Number(number))); edit('');}}>${t('OK')}</button>
+      <button aria-pressed=${value === ''} onClick=${() => setPart('')}>${t('Automatic')}</button>
     </div>
   </div>`;
 }

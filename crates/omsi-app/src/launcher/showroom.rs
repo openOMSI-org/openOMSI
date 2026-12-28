@@ -130,7 +130,8 @@ impl Shown {
 
 pub struct Showroom {
     // Project against the picture actually drawn, not the orbit's next target.
-    outside_projection: Option<glam::Mat4>,
+    pub(super) studio_night: bool,
+    pin_projection: Option<glam::Mat4>,
     shown: Option<Shown>,
     loaders: Vec<std::thread::JoinHandle<()>>,
     wanted: Option<Look>,
@@ -301,7 +302,8 @@ impl Showroom {
 
     pub fn new() -> Showroom {
         Showroom {
-            outside_projection: None,
+            studio_night: false,
+            pin_projection: None,
             shown: None,
             loaders: Vec::new(),
             wanted: None,
@@ -594,7 +596,10 @@ impl Showroom {
     fn place(&mut self, renderer: &Renderer, r: Ready) -> Shown {
         let t0 = std::time::Instant::now();
         let mut scene = renderer.new_scene();
-        let args = args_for(&r.look);
+        let mut args = args_for(&r.look);
+        if self.studio_night {
+            args.time = "22:00".into();
+        }
         let weather = studio_weather();
         let sky = crate::weather_setup::SkyState {
             clouds: None,
@@ -732,7 +737,7 @@ impl Showroom {
     }
 
     fn render(&mut self, renderer: &mut Renderer, target: &wgpu::TextureView, w: u32, h: u32) {
-        self.outside_projection = None;
+        self.pin_projection = None;
         let (yaw, pitch, zoom, focus) = (self.yaw, self.pitch, self.zoom, self.focus_now);
         let Some(s) = self.shown.as_mut() else { return };
         if let (Some(v), Some(r)) = (s.vehicle.as_mut(), s.render.as_mut()) {
@@ -746,6 +751,7 @@ impl Showroom {
             );
         }
         if let Some(cam) = s.inside_camera(self.view, self.inside_look, self.inside_zoom) {
+            self.pin_projection = Some(cam.view_proj(w as f32 / h.max(1) as f32, DVec3::ZERO));
             s.scene.overlays.clear();
             renderer.render(&mut s.scene, target, w, h, &cam, &s.lighting);
             return;
@@ -793,7 +799,7 @@ impl Showroom {
         };
         s.scene.overlays.clear();
         let _ = &s.weather;
-        self.outside_projection = Some(cam.view_proj(aspect, DVec3::ZERO));
+        self.pin_projection = Some(cam.view_proj(aspect, DVec3::ZERO));
         renderer.render(&mut s.scene, target, w, h, &cam, &s.lighting);
     }
 
@@ -906,7 +912,10 @@ impl Showroom {
 
     pub fn relight(&mut self) {
         if let Some(s) = self.shown.as_mut() {
-            let args = args_for(&s.look);
+            let mut args = args_for(&s.look);
+            if self.studio_night {
+                args.time = "22:00".into();
+            }
             let sky = crate::weather_setup::SkyState {
                 clouds: None,
                 model: None,

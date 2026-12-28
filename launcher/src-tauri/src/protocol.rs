@@ -13,6 +13,17 @@ pub fn handle<R: Runtime>(_ctx: UriSchemeContext<'_, R>, request: Request<Vec<u8
 
 fn answer(path: &str) -> Response<Vec<u8>> {
     let path = percent_decode(path.trim_start_matches('/'));
+    if let Some(key) = path.strip_prefix("studio/") {
+        if let Some((bytes, kind)) = crate::studio::resource(key) {
+            return Response::builder()
+                .header(header::CONTENT_TYPE, kind)
+                .header(header::CACHE_CONTROL, "no-store")
+                .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+                .body(bytes)
+                .unwrap_or_default();
+        }
+        return Response::builder().status(StatusCode::NOT_FOUND).body(Vec::new()).unwrap_or_default();
+    }
     let found = if let Some(rel) = path.strip_prefix("content/") {
         omsi_launcher_api::content_picture(rel)
     } else {

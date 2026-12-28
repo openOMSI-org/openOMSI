@@ -1,4 +1,4 @@
-// Dictionaries only supply text for variables already offered by the vehicle.
+// Dictionaries supply labels and categories for variables already offered by the vehicle.
 // Importing one cannot change the selected bus, add options or execute a script.
 const normal = (key) => key.replaceAll('\\', '/').toLowerCase();
 const record = (v) => v && typeof v === 'object' && !Array.isArray(v);
@@ -11,12 +11,40 @@ export function readDictionary(text) {
   return { global: entries(raw.global), vehicles: new Map([...entries(raw.vehicles)].map(([k,v]) => [k,entries(v)])) };
 }
 
+// Same aliases as Setvar Studio. Ignore unrecognised overrides.
+const categories = [
+  ['engine', '0', '引擎', '发动机'],
+  ['transmission', '1', 'gearbox', 'gear', '变速箱'],
+  ['fuel', '2', '燃料', '能源'],
+  ['accessories', '3', 'parts', 'part', 'accessory', '配件'],
+];
+const sides = [['exterior', 'ext', 'outside', '外观', '车外'], ['interior', 'int', 'inside', '内饰', '车内']];
+function alias(groups, value) {
+  if (typeof value !== 'string' && typeof value !== 'number') return;
+  const key = String(value).trim().toLowerCase();
+  return groups.find(group => group.includes(key))?.[0];
+}
+
+function fallbackCategory(name) {
+  if (/gear|gbx|voith|allison|transmission|getriebe|ecolife|diwa|(^|_)zf(_|$)/i.test(name)) return 'transmission';
+  if (/fuel|cng|lng|hybrid|battery|diesel|hydrogen/i.test(name)) return 'fuel';
+  if (/engine|motor|torque|turbo|rpm/i.test(name)) return 'engine';
+  return 'accessories';
+}
+
+export function inCategory(entry, category, side) {
+  if (!category) return true;
+  return entry.category === category && (category !== 'accessories' || !side || entry.side === side);
+}
+
 export function describe(dictionary, bus, variable) {
   const file = normal(bus), folder = file.split('/').at(-2), key = normal(variable.name);
   const out = { label: variable.name, description: '', options: Object.create(null) };
   for (const layer of [dictionary?.global, dictionary?.vehicles.get(folder), dictionary?.vehicles.get(file)]) {
     const e = layer?.get(key);
     if (!record(e)) continue;
+    out.category = alias(categories, e.category) ?? out.category;
+    out.side = alias(sides, e.side) ?? out.side;
     for (const field of ['label', 'description']) {
       if (typeof e[field] === 'string' && e[field].trim()) out[field] = e[field].trim().slice(0, field === 'label' ? 80 : 240);
     }
@@ -24,7 +52,28 @@ export function describe(dictionary, bus, variable) {
       if (typeof v === 'string' && v.trim()) out.options[k] = v.trim().slice(0, 80);
     }
   }
+  out.category ??= out.side ? 'accessories' : fallbackCategory(variable.name);
+  if (out.category === 'accessories' && !out.side) {
+    out.side = /seat|sitz|cab_|cockpit|driver|fahrer|interior|innen|steering|lenkrad|ticket|ibis|dash|handrail|haltestange/i.test(key)
+      ? 'interior' : 'exterior';
+  }
   return out;
+}
+
+// The native API caps each axis at 4096. Use one scale before rounding.
+export function frameSize(width, height, ratio) {
+  const scale = Math.min(ratio, 4096 / Math.max(width, height));
+  return { w: Math.round(width * scale), h: Math.round(height * scale) };
+}
+
+// The canvas covers its box from the centre. Also handle a previous frame
+// still on screen while the window is being resized.
+export function displayedPins(pins, width, height, frameWidth, frameHeight) {
+  if (!width || !height || !frameWidth || !frameHeight) return [];
+  const scale = Math.max(width / frameWidth, height / frameHeight);
+  const sx = frameWidth * scale / width, sy = frameHeight * scale / height;
+  return pins.map(([name, [x,y]]) => [name, [0.5 + (x-0.5)*sx, 0.5 + (y-0.5)*sy]])
+    .filter(([, [x,y]]) => x >= 0 && x <= 1 && y >= 0 && y <= 1);
 }
 
 // Keep the hit targets separate at the actual size of the preview. The picker

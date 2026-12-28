@@ -66,18 +66,38 @@ the page is laid out:
 
 ### Part names and Setvars
 
-In the desktop exterior preview, open **Setvars** to show pins for editable parts.
-Click a numbered pin repeatedly to cycle through nearby parts. Use the list for
-settings without a pin. **Automatic** restores the livery's value. If the button
-is missing, enlarge the preview or choose a bus with editable Setvars.
+In any desktop Drive layout, choose a bus and click **Setvars** in the bottom
+bar or below **Depot file** in **Vehicle settings & details**. The full-size editor opens
+with pins for editable parts. **Done** returns to the same layout with your
+choices. Use the header to change vehicle or livery and the preview controls
+to change the view. **Auto focus** moves the camera to the selected part.
+Switch it off to keep your current angle. **Back** restores the previous overview.
+For parts with a known location, the editor renders option thumbnails from the
+same angle using your current livery. You can still edit settings without a picture.
 
-**Import JSON** reads a local UTF-8 file up to 2 MiB. Start with this example:
+The desktop editor loads the local vehicle into a WebGL preview on demand and
+reuses meshes when changing settings. Its script and material support is
+approximate, so some details may differ in the game. If the vehicle cannot be
+read locally or WebGL is unavailable, the native showroom provides the preview
+without automatic focus or thumbnails. Other launcher previews use the native
+renderer throughout.
+
+Click a numbered pin repeatedly to cycle through nearby parts. A pin selects its category automatically.
+Use **Engine**, **Transmission**, **Fuel** or **Accessories** to narrow the list.
+Accessories can be filtered by **Exterior** or **Interior**. Dictionary entries
+override name-based guesses. **All** lists every editable setting,
+even when a name-based category guess is wrong. Use the list for
+settings without a pin. **Automatic** restores the livery's value. If there are no matching settings, choose a bus with editable Setvars.
+
+**Setvar presets** → **Import JSON** reads a local UTF-8 file up to 2 MiB. Start with this example:
 
 ```json
 {
   "global": {
     "vis_grill_invisible": {
       "label": "Grille frame",
+      "category": "accessories",
+      "side": "exterior",
       "description": "Show or hide the trim around the grille.",
       "options": { "0": "Visible", "1": "Hidden" }
     }
@@ -88,6 +108,9 @@ is missing, enlarge the preview or choose a bus with editable Setvars.
 }
 ```
 
+Optional `category` values are `engine`, `transmission`, `fuel` and `accessories`.
+Optional `side` values are `exterior` and `interior`. Studio aliases such as
+`gearbox`, `parts` and the Chinese category names are also accepted.
 Supply at least one of the objects `global` and `vehicles`. The vehicle folder
 overrides global fields, then a full relative path such as `Vehicles/Test/Example.bus`
 overrides the folder. Keys ignore case and accept either path separator. Labels and

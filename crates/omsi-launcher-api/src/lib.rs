@@ -871,8 +871,12 @@ fn preview_frame(
     quality: Option<u8>,
     view: Option<String>,
     pins: Option<Vec<String>>,
+    night: Option<bool>,
 ) -> Result<Vec<u8>, String> {
     let mut req = json!({ "cmd": "frame", "w": w.clamp(64, 4096), "h": h.clamp(64, 4096), "force": force, "dx": dx.unwrap_or(0.0), "dy": dy.unwrap_or(0.0), "zoom": zoom.unwrap_or(1.0), "quality": quality.unwrap_or(90), "view": view });
+    if night == Some(true) {
+        req["night"] = json!(true);
+    }
     if let Some(names) = pins {
         req["pins"] = json!(names);
     }
@@ -1404,6 +1408,7 @@ pub fn call_bytes(cmd: &str, args: &Value, p: &dyn Platform) -> Result<Vec<u8>, 
             arg(args, "quality")?,
             arg(args, "view")?,
             arg(args, "pins")?,
+            arg(args, "night")?,
         ),
         _ => Err(format!("unknown command {cmd}")),
     }

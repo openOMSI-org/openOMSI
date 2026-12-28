@@ -4,12 +4,15 @@
 import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { S, useStore, toast } from '../store.js';
 import { t, hhmm, clockTime, language } from '../i18n.js';
-import { call, contentUrl } from '../api.js';
+import { call, contentUrl, onPhone } from '../api.js';
 import { Button, Dialog } from '../ui.js';
 import { tourId, choose, realTime, realDate, launcherLayout } from '../data.js';
 import { DriveMode } from './drive-mode.js';
 import { OptimiseSuggestion } from './optimise.js';
 import { AutoSetupOffer } from './auto-setup.js';
+import { BusPreview, SetvarDialog } from '../preview.js';
+import { curBus } from '../data.js';
+import { SetvarStudio } from '../preview-setvars.js';
 import { ClassicDrive } from './drive-classic.js';
 import { LayoutDrive } from './drive-layouts.js';
 
@@ -99,9 +102,19 @@ export function chooseTour(x, trip) {
 }
 
 export function DrivePage() {
-  useStore();
+  const { choice: c } = useStore();
+  const [open, show] = useState(false);
   const layout = launcherLayout();
-  return html`<${AutoSetupOffer} /><${OptimiseSuggestion} /><${DriveMode} />${layout === 'classic' ? html`<${ClassicDrive} />` : html`<${LayoutDrive} layout=${layout} />`}`;
+  const bus = c && curBus();
+  const panel = onPhone ? null : { bus, open, show: () => show(true) };
+  const close = () => show(false);
+  return html`<${SetvarDialog.Provider} value=${panel}>
+    <${AutoSetupOffer} /><${OptimiseSuggestion} /><${DriveMode} />
+    ${layout === 'classic' ? html`<${ClassicDrive} />` : html`<${LayoutDrive} layout=${layout} />`}
+    ${open && bus && html`<${Dialog} title="Setvars" rawTitle class="sv-expanded" wide modal onClose=${close}>
+      <${SetvarStudio} key=${bus.file} bus=${bus} choice=${c} close=${close} preview=${BusPreview} />
+    </${Dialog}>`}
+  </${SetvarDialog.Provider}>`;
 }
 
 // the player's notes on maps and buses (#1791): read once, saved as they are typed

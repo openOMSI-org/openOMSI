@@ -16,6 +16,7 @@ mod commands;
 mod discord;
 mod nvidia_dlss;
 mod protocol;
+mod studio;
 mod service;
 mod webkit;
 mod webview2;

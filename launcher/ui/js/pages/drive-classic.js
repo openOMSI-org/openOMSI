@@ -6,7 +6,7 @@ import { Button, Notice, useConfirm } from '../ui.js';
 import { choose, curMap, curBus, curLine, curTour, pickedTrip, start, loadSituations, weatherName, mapName, noServerBus, askJoined, transportRefusal, serverFleetSelection, canPreviewBus } from '../data.js';
 import { call } from '../api.js';
 import { BusPreview } from '../preview.js';
-import { BusList, BusOptions, SetvarField, withoutMaker } from './bus-list.js';
+import { BusList, BusOptions, SetvarButton, SetvarField, withoutMaker } from './bus-list.js';
 import { DayStep } from './drive-day.js';
 import { DutyStep, DutyStage } from './drive-duty.js';
 import { depotRun, tripAt, hms, entryName } from './drive.js';
@@ -143,6 +143,7 @@ export function StartBar({ step, go, actionsOnly }) {
       ${refusal && html`<span class="ellipsis" style="color:var(--warn)" title=${refusal}>${refusal}</span>`}
       ${v?.missing_packs?.length > 0 && html`<span class="ellipsis" style="color:var(--warn)" title=${v.missing_packs.join(', ')}>${t('Parts of this bus come from packs that are not installed: {packs}', { packs: v.missing_packs.join(', ') })}</span>`}
     </div>
+    <${SetvarButton} />
     ${actions}
   </div>${dialog}`;
 }

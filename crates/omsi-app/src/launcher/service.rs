@@ -11,7 +11,7 @@
 //! A phone runs the launcher's page inside the game program itself: there the same service
 //! runs on a thread of its own (`in_process`), asked through a channel instead of a pipe.
 
-use super::showroom::{Look, PreviewView, Quality, Showroom};
+use super::showroom::{Look, Quality, Showroom};
 use omsi_render::Renderer;
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
@@ -70,6 +70,16 @@ pub fn run() -> anyhow::Result<()> {
             }
         }
     });
+    // The Windows main stack can overflow while warming the preview renderer.
+    // Use the same stack budget as the game's pipeline builder.
+    #[cfg(windows)]
+    std::thread::Builder::new()
+        .name("preview service".into())
+        .stack_size(crate::startup::BUILD_STACK)
+        .spawn(move || serve(rx, reply))?
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+    #[cfg(not(windows))]
     serve(rx, reply);
     Ok(())
 }
@@ -264,12 +274,13 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                 if zoom != 1.0 {
                     showroom.zoom_by(zoom);
                 }
-                if let Some(view) = req
-                    .get("view")
-                    .and_then(Value::as_str)
-                    .and_then(PreviewView::from_name)
-                {
-                    showroom.set_view(view);
+                if let Some(view) = req.get("view").and_then(Value::as_str) {
+                    showroom.studio_view(view);
+                }
+                let night = req.get("night").and_then(Value::as_bool).unwrap_or(false);
+                if showroom.studio_night != night {
+                    showroom.studio_night = night;
+                    showroom.relight();
                 }
                 if showroom.follow(&mut quality, false) {
                     renderer = None;

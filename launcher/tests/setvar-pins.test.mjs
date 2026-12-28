@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dictionaryStore, describe, pinGroups, readDictionary } from '../ui/js/setvar-pins.js';
+import { frameSize, displayedPins, inCategory, dictionaryStore, describe, pinGroups, readDictionary } from '../ui/js/setvar-pins.js';
 
 const bus = 'Vehicles/Test/Example.bus';
 const variable = { name:'vis_wheels' };
@@ -74,4 +74,58 @@ test('a slow read cannot undo a reset', async () => {
   await store.load(null);
   finish(sample);
   assert.equal((await pending).dictionary, null);
+});
+
+test('large preview frames keep their aspect and hit targets in CSS pixels', () => {
+  for (const [width,height,dpr,w,h] of [
+    [2800,900,2,4096,1317], [900,2800,2,1317,4096],
+    [5120,2880,1,4096,2304], [3000,2600,2,4096,3550],
+    [1280,720,1.5,1920,1080], [2048,1152,2,4096,2304],
+  ]) {
+    assert.deepEqual(frameSize(width,height,dpr), {w,h});
+    const pins = displayedPins([['grille',[0.8,0.2]]], width,height,w,h);
+    const [target] = pinGroups(pins,width,height);
+    assert.deepEqual(target.names, ['grille']);
+    assert.ok(Math.abs(target.x - 0.8)*width < 1);
+    assert.ok(Math.abs(target.y - 0.2)*height < 1);
+  }
+});
+
+test('cover maps the actual frame and clips pins during resize on either axis', () => {
+  const pins = [['a',[0.2,0.2]], ['b',[0.01,0.01]]];
+  const [[, [,y]]] = displayedPins(pins,2800,900,4096,1800);
+  assert.equal(Math.round(y*900),81);
+  assert.equal(displayedPins(pins,2800,900,4096,1800).length,1);
+  assert.deepEqual(displayedPins(pins,900,2800,1800,4096), [['a',[y,0.2]]]);
+});
+
+test('Studio categories, sides and option labels inherit independently', () => {
+  const d = readDictionary(JSON.stringify({
+    global:{vis_wheels:{label:'Wheels',category:'引擎',options:{1:'Classic'}}},
+    vehicles:{TEST:{vis_wheels:{category:'配件',side:'外观',description:'Trim'}},
+      [bus]:{VIS_WHEELS:{side:'Inside',category:'unknown',options:{0:'Stock'}}}},
+  }));
+  const item = describe(d,bus,variable);
+  assert.ok(inCategory(item,'accessories','interior'));
+  assert.ok(!inCategory(item,'accessories','exterior'));
+  assert.equal(item.label,'Wheels');
+  assert.equal(item.description,'Trim');
+  assert.deepEqual({...item.options},{0:'Stock',1:'Classic'});
+  assert.equal(describe(d,'Vehicles/Test/B.bus',variable).side,'exterior');
+  assert.equal(describe(d,'Vehicles/Else/B.bus',variable).category,'engine');
+});
+
+test('script-only, unclassified and aliased settings are reachable without pins', () => {
+  for (const [key,expected] of [['gearbox','transmission'],[1,'transmission'],['燃料','fuel'],
+    ['发动机','engine'],['parts','accessories'],[null,'accessories']]) {
+    const d = readDictionary(JSON.stringify({global:{unknown:{category:key}}}));
+    const entry = describe(d,bus,{name:'unknown'});
+    assert.ok(inCategory(entry,'',''));
+    assert.ok(inCategory(entry,expected,''));
+  }
+  assert.equal(describe(null,bus,{name:'vis_motor'}).category,'engine');
+  assert.equal(describe(null,bus,{name:'gearbox'}).category,'transmission');
+  assert.equal(describe(null,bus,{name:'cng'}).category,'fuel');
+  assert.equal(describe(null,bus,{name:'vis_steering_wheel'}).side,'interior');
+  assert.equal(describe(null,bus,variable).side,'exterior');
 });

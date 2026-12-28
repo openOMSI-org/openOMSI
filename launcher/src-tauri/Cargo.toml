@@ -18,6 +18,12 @@ path = "src/main.rs"
 tauri-build = { version = "2.6", features = [] }
 
 [dependencies]
+encoding_rs = "0.8"
+regex = "1"
+rayon = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "tga", "dds"] }
+dds = "0.2"
+bytemuck = "1"
 tauri = { version = "2.12", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

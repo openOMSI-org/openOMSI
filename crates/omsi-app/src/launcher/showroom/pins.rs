@@ -13,14 +13,33 @@ fn project(matrix: Mat4, point: Vec3) -> Option<[f32; 3]> {
 }
 
 impl Showroom {
+    /// Explicit toolbar views only. Selecting a Setvar never moves the camera.
+    pub(crate) fn studio_view(&mut self, name: &str) {
+        let (yaw, pitch) = match name {
+            "studio-rear" => (0., 6.),
+            "studio-roof" => (270., 88.),
+            "studio-home" => (215., 8.),
+            _ => {
+                if let Some(view) = PreviewView::from_name(name) {
+                    self.set_view(view);
+                }
+                return;
+            }
+        };
+        self.set_view(PreviewView::Outside);
+        self.yaw_to = self.yaw + (yaw - self.yaw + 180.).rem_euclid(360.) - 180.;
+        self.pitch_to = pitch;
+        self.zoom_to = 1.;
+        self.dirty = true;
+    }
+
     pub(crate) fn setvar_pins<'a>(
         &self,
         names: impl Iterator<Item = &'a str>,
     ) -> Vec<(&'a str, [f32; 2])> {
-        let (Some(matrix), Some(vehicle), PreviewView::Outside) = (
-            self.outside_projection,
+        let (Some(matrix), Some(vehicle)) = (
+            self.pin_projection,
             self.shown.as_ref().and_then(|s| s.vehicle.as_ref()),
-            self.view,
         ) else {
             return vec![];
         };
@@ -32,7 +51,12 @@ impl Showroom {
                         position: Vec3,
                         transform: &dyn Fn(usize) -> Mat4| {
             for (i, (mesh, (lo, hi))) in ty.meshes.iter().zip(&ty.mesh_boxes).enumerate() {
-                if matches!(mesh.viewpoint, 2 | 4) || lo == hi {
+                let bit = if self.view == PreviewView::Outside {
+                    1
+                } else {
+                    2
+                };
+                if (mesh.viewpoint != 0 && mesh.viewpoint & bit == 0) || lo == hi {
                     continue;
                 }
                 let Some(def) = ty.model.meshes.get(mesh.def_index) else {
