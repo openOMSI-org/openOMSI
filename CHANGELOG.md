@@ -111,6 +111,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   rate and the navigator anywhere, and change their size. Backspace puts everything back.
 - **The performance panel costs less**: with every panel shown, its *Detailed* view takes less than
   half the processor time it took. Its figures now change twice a second.
+- **A solid box behind the delay, if you want it**: a new switch, *Solid box behind the delay* (off by default, in
+  *Settings* with the information bar's options), shows the time ahead or behind in white on a solid
+  green, red or amber box, in the thin glass look and in *Classic*. It helps when the coloured figure
+  is hard to read against a bright sky or a white wall.
 - **Daylight comes into the bus through its windows** (Enhanced): seats, floor and ceiling are lit
   by the window beside them instead of evenly everywhere, so the saloon has depth and patches of sun
   stand out. At night the saloon's lamps also light what faces away from them, and seat backs are no
