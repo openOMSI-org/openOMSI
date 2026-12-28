@@ -452,3 +452,58 @@ fn the_stop_list_stays_left_of_the_pedals_and_doors() {
     t.driving = false;
     assert_eq!(t.right_side(), 0.0);
 }
+
+#[test]
+fn the_panels_go_where_no_control_is() {
+    let whole = [0.0, 0.0, 800.0, 400.0];
+    let mut t = driving();
+    (t.enabled, t.stick_r) = (true, 0.0);
+    assert_eq!(t.free_room(whole), whole, "no bar: a menu is open");
+    t.top_gap = Some([200.0, f32::MAX, 50.0]);
+    assert_eq!(
+        t.free_room(whole),
+        [206.0, 56.0, 368.0, 344.0],
+        "between the wheel and the gears"
+    );
+    let upright = [0.0, 0.0, 800.0, 1200.0];
+    t.wheel_c.x = 300.0;
+    t.wheel_r = 200.0;
+    t.wheel_c.y = 1000.0;
+    for b in t.buttons.iter_mut().skip(1) {
+        b.rect.y += 700.0;
+    }
+    t.throttle_r.y += 700.0;
+    assert_eq!(
+        t.free_room(upright),
+        [0.0, 56.0, 800.0, 738.0],
+        "above them"
+    );
+    t.panel = true;
+    assert_eq!(t.free_room(whole), whole);
+}
+
+#[test]
+fn a_panel_is_one_fingers_until_it_lifts_or_the_game_goes_away() {
+    use super::Role;
+    use clap::Parser;
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    let p = glam::Vec2::new(100.0, 100.0);
+    let finger = |id, role| super::Touched {
+        id,
+        start: p,
+        pos: p,
+        role,
+        moved: false,
+        since: std::time::Instant::now(),
+    };
+    app.input.touch.fingers = vec![finger(1, Role::Panel(true)), finger(2, Role::Brake)];
+    app.integrations.plugin_panels.finger = true;
+    assert!(app.panel_finger(p).is_none(), "beside the panels");
+    assert!(
+        app.integrations.plugin_panels.finger,
+        "the first finger still holds it"
+    );
+    app.panels_lost();
+    assert!(!app.integrations.plugin_panels.finger);
+    assert_eq!(app.input.touch.fingers.len(), 1, "the pedal's stays");
+}

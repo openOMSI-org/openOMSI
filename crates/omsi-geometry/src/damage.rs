@@ -9,6 +9,9 @@
 use crate::MeshData;
 use glam::{Mat4, Vec2, Vec3};
 
+mod scuff;
+pub use scuff::{Scuff, scuff_mesh};
+
 /// Material slots of a crack or scratch overlay (`ranges`' third field; only scratches have
 /// the last).
 pub const SLOT_DARK: u32 = 0;

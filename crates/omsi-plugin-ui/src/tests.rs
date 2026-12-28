@@ -118,3 +118,21 @@ fn a_toast_is_a_card_with_its_colour() {
         2
     );
 }
+
+#[test]
+fn a_card_shrinks_to_the_room_it_has() {
+    let room = Vec2::new(300.0, 400.0);
+    assert_eq!(crate::fit(200.0, 300.0, room), 1.0);
+    assert_eq!(crate::fit(400.0, 300.0, room), 0.75, "too wide");
+    assert_eq!(crate::fit(200.0, 500.0, room), 0.8, "too high");
+    assert_eq!(crate::fit(200.0, 4000.0, room), 0.5, "no less than half");
+}
+
+#[test]
+fn a_card_larger_than_its_room_is_dragged_to_its_last_button() {
+    let (room, at) = (Vec2::new(300.0, 400.0), Vec2::ZERO);
+    let y = |by| input::moved(at, (0.0, by), 200.0, 700.0, room).y;
+    assert_eq!((y(50.0), y(-120.0), y(-900.0)), (0.0, -120.0, -300.0));
+    let small = input::moved(at, (900.0, -50.0), 200.0, 300.0, room);
+    assert_eq!(small, Vec2::new(100.0, 0.0), "one that fits stays inside");
+}
