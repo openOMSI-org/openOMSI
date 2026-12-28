@@ -141,7 +141,11 @@ impl PeopleSim {
                     .and_then(|s| bn.cabin.omsi_nearest(s.pos, &all, false, true, None, None));
                 let entry_door = self.pax(i).unwrap().door;
                 let wheelchair = self.wheelchair(i);
+                let by_access_door = self.by_access_door(i, bn);
                 let p = self.pax_mut(i).unwrap();
+                if !by_access_door {
+                    p.access_door_point = None;
+                }
                 p.pax_state = 1.0;
                 p.km_start = km;
                 p.boarded_km = Some(km);
@@ -602,9 +606,14 @@ impl PeopleSim {
                 // still with a door open: nobody walks into a bus still rolling in, nor
                 // anywhere near it that means crossing in front of it; standing still is
                 // enough with the second one (#4331), the doors open as they walk up
+                let door_open = || {
+                    let is_open = |e: usize| bn.exit_open.get(e).copied().unwrap_or(false);
+                    bn.entry_open.iter().any(|o| *o)
+                        || self.exits_let_in(bn).into_iter().any(is_open)
+                };
                 if self.board_when_stopped
                     && (bn.speed.abs() > super::model::BOARD_STOPPED_SPEED
-                        || (!self.board_at_standstill && !bn.entry_open.iter().any(|o| *o)))
+                        || (!self.board_at_standstill && !door_open()))
                 {
                     return;
                 }
@@ -817,15 +826,7 @@ impl PeopleSim {
         // accessible door point, read in whichever list declares it -
         // an exit-only door is open by its exit state, and the other
         // system's door standing open is not this one
-        let in_bay = p
-            .seat
-            .and_then(|k| bn.cabin.seats.get(k))
-            .is_some_and(|s| s.wheelchair);
-        let own_point = if self.wheelchair(i) || (self.people[i].carry == Carry::Pram && in_bay) {
-            self.access_door_point_of(i, bn)
-        } else {
-            None
-        };
+        let own_point = self.boarding_point(i, bn);
         let door_x = match own_point {
             Some(point) => bn
                 .cabin
@@ -934,6 +935,7 @@ impl PeopleSim {
             }
             if p.st != 3 {
                 self.choose_entry(i, buses, bus_ix);
+                let own_point = self.boarding_point(i, bn);
                 let open = if own_point.is_some() || self.wheelchair(i) {
                     self.access_door_open(i, bn)
                 } else {
