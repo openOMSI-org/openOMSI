@@ -1,6 +1,7 @@
-//! Signing in: a QR code the Steam mobile app scans (`Authentication.BeginAuthSessionViaQR`),
-//! then a logon with the refresh token it gives. The player's password and Steam Guard codes
-//! never pass through openOMSI; the token is kept to log on again without a new code.
+//! Signing in: a QR code the Steam mobile app scans (`Authentication.BeginAuthSessionViaQR`)
+//! or, on a phone that has nothing to scan its own screen with, the account's name and password
+//! (`password`), then a logon with the refresh token it gives. The token is kept to log on
+//! again; a password never is.
 
 use crate::cm::{Cm, PROTOCOL_VERSION, emsg};
 use crate::proto::{Msg, Writer};
@@ -11,16 +12,17 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// `EAuthTokenPlatformType::SteamClient`: a token a CM logon accepts.
-const PLATFORM_STEAM_CLIENT: u64 = 1;
+pub(crate) const PLATFORM_STEAM_CLIENT: u64 = 1;
 /// `EOSType::Windows10`: what the logon says it runs on (OMSI's depots are Windows ones).
 const OS_TYPE: i32 = 16;
 
-/// A QR sign-in waiting for the phone.
+/// A sign-in waiting to be approved.
 #[derive(Debug, Clone)]
-pub struct QrLogin {
-    client_id: u64,
-    request_id: Vec<u8>,
-    /// What the QR code encodes (`https://s.team/q/...`); it changes now and then.
+pub struct Login {
+    pub(crate) client_id: u64,
+    pub(crate) request_id: Vec<u8>,
+    /// What the QR code encodes (`https://s.team/q/...`); it changes now and then. Empty for a
+    /// sign-in with a password.
     pub url: String,
     /// How often Steam wants to be asked.
     pub interval: Duration,
@@ -44,13 +46,17 @@ pub enum Poll {
     Done(Account),
 }
 
-/// Starts a QR sign-in; `device` is the name the Steam app shows ("openOMSI on ...").
-pub fn begin_qr(cm: &mut Cm, device: &str) -> Result<QrLogin> {
-    let mut details = Writer::new();
-    details
-        .str(1, device)
+pub(crate) fn device_details(device: &str) -> Writer {
+    let mut w = Writer::new();
+    w.str(1, device)
         .uint(2, PLATFORM_STEAM_CLIENT)
         .int32(3, OS_TYPE);
+    w
+}
+
+/// Starts a QR sign-in; `device` is the name the Steam app shows ("openOMSI on ...").
+pub fn begin_qr(cm: &mut Cm, device: &str) -> Result<Login> {
+    let details = device_details(device);
     let mut req = Writer::new();
     // (CAuthentication_BeginAuthSessionViaQR_Request: 1 device_friendly_name, 2 platform_type,
     // 3 device_details, 4 website_id)
@@ -60,11 +66,11 @@ pub fn begin_qr(cm: &mut Cm, device: &str) -> Result<QrLogin> {
         .str(4, "Client");
     let body = cm.service("Authentication.BeginAuthSessionViaQR#1", &req, false)?;
     let r = Msg::parse(&body)?;
-    let login = QrLogin {
+    let login = Login {
         client_id: r.u64(1),
         url: r.str(2),
         request_id: r.bytes(3).to_vec(),
-        interval: Duration::from_secs_f32(r.f32(4).clamp(1.0, 10.0)),
+        interval: poll_interval(r.f32(4)),
     };
     if login.url.is_empty() || login.request_id.is_empty() {
         bail!("Steam gave no QR code");
@@ -72,21 +78,15 @@ pub fn begin_qr(cm: &mut Cm, device: &str) -> Result<QrLogin> {
     Ok(login)
 }
 
-/// Asks once whether the phone has approved the sign-in.
-pub fn poll(cm: &mut Cm, login: &mut QrLogin) -> Result<Poll> {
+pub(crate) fn poll_interval(secs: f32) -> Duration {
+    Duration::from_secs_f32(secs.clamp(1.0, 10.0))
+}
+
+/// Asks once whether the sign-in has been approved.
+pub fn poll(cm: &mut Cm, login: &mut Login) -> Result<Poll> {
     let mut req = Writer::new();
     req.uint(1, login.client_id).bytes(2, &login.request_id);
-    let body = match cm.service("Authentication.PollAuthSessionStatus#1", &req, false) {
-        Ok(b) => b,
-        Err(e) => {
-            if let Some(s) = e.downcast_ref::<crate::cm::ServiceError>()
-                && s.eresult == 9
-            {
-                bail!("the QR code expired; start again");
-            }
-            return Err(e);
-        }
-    };
+    let body = cm.service("Authentication.PollAuthSessionStatus#1", &req, false)?;
     let r = Msg::parse(&body)?;
     // (1 new_client_id, 2 new_challenge_url, 3 refresh_token, 4 access_token,
     // 5 had_remote_interaction, 6 account_name)
@@ -187,7 +187,7 @@ fn finish_logon(cm: &mut Cm, body: &Writer) -> Result<()> {
     Ok(())
 }
 
-/// A refused logon; `expired()` means the saved token needs a new QR sign-in.
+/// A refused logon; `expired()` means the saved token needs a new sign-in.
 #[derive(Debug)]
 pub struct LogonError(pub i32);
 

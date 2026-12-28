@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Passengers may fall over when you drive roughly**: a bend taken too fast or hard braking now and
+  then throws somebody who is on their feet off balance. They cry out, go down on their hands and
+  knees or onto their back, and get up again; never more than three at once. *Passengers react to bad
+  driving* turns it off.
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
   picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
   A blue check marks the plugins of the openOMSI team.
@@ -669,6 +673,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Phones in light mode: a less blurred picture**: the street seen from the cab and the outside views
+  are lightly sharpened, small screens (720 lines) keep a few more lines, and photos are taken at full size.
+- **Phones in light mode: passengers no longer show through the bus in photos**: with the photo mode
+  opened from the driver's seat, the people on board were drawn over the body of some buses.
+- **Signing in to Steam on a phone works with that phone alone**: the button that opened the Steam app
+  did nothing there, because the Steam app does not take the link of a QR code as a scanned one. You
+  now type your Steam account name and password, then approve in the Steam app or type the Steam Guard
+  code. The password goes to Steam only and is not kept. The QR code stays for whoever has a second
+  phone, and a sign-in is no longer lost while you are in the Steam app.
 - **What a plugin put in the bus stays after joining a room on another map**: its meshes were not made
   again there until the plugin changed them, so a screen or a part could be missing.
 - **AI buses show their destination again**: a timetable bus that came on the road while you drove had
@@ -684,6 +697,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The radio in the cab no longer echoes in tunnels**, on maps with a tunnel echo of their own (#5451).
 - **No freeze when the first train or tram of a line comes near**: vehicles of the timetable's simple
   groups are read while the map loads. Two underground trains held the picture for 3.9 s (#5433).
+- **Walls you could drive through are solid**: of a wall made of two triangles only one stopped the bus,
+  so a building could be entered through half of its front. The whole wall counts now.
+- **The tail lamps of an articulated bus break too**: a blow at the rear section makes its lamps flicker
+  or go out, as it does on a bus in one piece.
 - **The navigator goes by every stop of the trip**: on maps with an old track file left beside a trip,
   such as Saint-Servan's runs between the depot and Thiers, the blue line followed that file and passed
   by a stop. It now takes the way from stop to stop, as the buses of the timetable and the launcher's

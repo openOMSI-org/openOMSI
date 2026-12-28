@@ -360,8 +360,9 @@ Who gets on your bus:
 
 With **Passengers pay the exact fare** off (the default, as in OMSI), they overpay and you hand out
 change. With
-**Passengers react to bad driving** off, nobody complains or gets off early because of rough
-driving.
+**Passengers react to bad driving** off, nobody complains, falls over or gets off early because of
+rough driving. With it on, a bend taken too fast or hard braking now and then throws somebody who is
+on their feet to the floor, three at most: they cry out, and get up again after a moment.
 
 ### Passenger weight
 

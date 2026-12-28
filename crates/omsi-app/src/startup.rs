@@ -805,6 +805,8 @@ pub(crate) struct SessionSettings {
     /// Enhanced graphics, and the Vanilla graphics (see `scene::host::GraphicsKind`).
     pub(crate) enhanced: bool,
     pub(crate) classic: bool,
+    /// Vanilla+ with the sky and the light of Enhanced (`Settings::enhanced_sky`).
+    pub(crate) enhanced_sky: bool,
     /// The `clouds` setting: clouds in the sky (off: a clear sky whatever the weather says).
     pub(crate) clouds: bool,
     /// The scenery's own sounds' volume, the mirrors' picture size and the rain's quality
@@ -821,7 +823,7 @@ pub(crate) struct SessionSettings {
 #[rustfmt::skip]
 impl Default for SessionSettings {
     fn default() -> SessionSettings {
-        SessionSettings { enhanced_plus: false, enhanced: false, classic: false, clouds: true, sound_scenery: 1.0, mirror_size: 256, rain_quality: 2, pax_stop_numbers_exact: false, object_complexity: omsi_scene::complexity::ALL }
+        SessionSettings { enhanced_plus: false, enhanced: false, classic: false, enhanced_sky: false, clouds: true, sound_scenery: 1.0, mirror_size: 256, rain_quality: 2, pax_stop_numbers_exact: false, object_complexity: omsi_scene::complexity::ALL }
     }
 }
 
@@ -836,6 +838,7 @@ impl SessionSettings {
             enhanced_plus: plus,
             enhanced,
             classic: omsi_scene::road_snow::picture_classic(settings.classic() && !enhanced),
+            enhanced_sky: settings.enhanced_sky && !settings.classic() && !enhanced,
             clouds: SessionSettings::clouds_of(settings),
             sound_scenery: settings.vol_scenery,
             mirror_size: settings.mirror_size,
@@ -865,7 +868,7 @@ impl SessionSettings {
     /// whatever they say.
     pub(crate) fn render_options(&self, settings: &crate::settings::Settings) -> omsi_render::RenderOptions {
         let o = settings.render_options();
-        omsi_render::RenderOptions { ray_tracing: o.ray_tracing || self.enhanced_plus, no_enhanced: o.no_enhanced && !self.enhanced, classic_only: self.classic && !self.enhanced && !self.enhanced_plus, ..o }
+        omsi_render::RenderOptions { ray_tracing: o.ray_tracing || self.enhanced_plus, no_enhanced: o.no_enhanced && !self.enhanced && !self.enhanced_sky, enhanced_sky: self.enhanced_sky, classic_only: self.classic && !self.enhanced && !self.enhanced_plus, ..o }
     }
 
     /// The world's settings from these (see `scene::host::SceneSettings`).

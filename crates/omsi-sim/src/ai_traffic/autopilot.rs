@@ -144,13 +144,14 @@ impl Due {
     }
 }
 
-/// Somebody is on the way into the player's bus or out of it.
+/// Somebody is on the way into the player's bus or out of it, or has fallen over in it.
 pub fn at_the_doors(people: &PeopleSim) -> bool {
     people.people.iter().any(|h| match &h.state {
         State::Pax(x) => match x.task {
             // (not `ToBus`: they see it, but it is full or stands where nobody gets on)
             Task::WalkingToBus => x.bus == Some(BusId::Player),
             Task::InBusToExit => x.inside == Some(BusId::Player),
+            _ if x.fall.is_some() => true,
             _ => false,
         },
         _ => false,

@@ -24,6 +24,8 @@ pub(crate) struct SoundState {
     /// Passengers' lines whose clip is still being read, with when they were said (see the
     /// surroundings stage: spoken once read, let go after two seconds).
     pub(crate) voices_waiting: Vec<(omsi_sim::people::VoiceLine, Instant)>,
+    /// Who is crying out in the player's bus, which takes the sound along.
+    pub(crate) cries: Vec<(omsi_audio::VoiceId, u32)>,
 }
 
 impl SoundState {
@@ -39,6 +41,7 @@ impl SoundState {
             voice_mutes: crate::voice_chat::load_mutes(),
             foot_in: None,
             voices_waiting: Vec::new(),
+            cries: Vec::new(),
         }
     }
 }
