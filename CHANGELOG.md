@@ -11,7 +11,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Walls answer, and sounds come round the corner** (*Settings → Sound → Buildings and echoes*): a
   house front beside the bus throws its sound back from its own side, sooner the nearer it is, so you
   hear a gap between two houses go by. A vehicle hidden by a building is heard from the corner it will
-  come round, no longer through the wall. Lying snow makes a street echo less.
+  come round, no longer through the wall. Lying snow makes a street echo less. Streets of added maps
+  echo too: houses without a collision box were not heard before.
 - **Buildings and echoes are on for everybody on a computer**, once after this update also where they
   were off. Turn them off again in *Settings → Sound* and they stay off. Phones keep them off.
 - **3D sound for headphones comes on by itself** when the computer says that headphones are what it
