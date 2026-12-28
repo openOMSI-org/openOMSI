@@ -23,6 +23,7 @@ pub mod playback;
 pub mod row;
 pub mod server;
 pub mod table;
+pub mod trip;
 pub mod wire;
 
 #[cfg(test)]

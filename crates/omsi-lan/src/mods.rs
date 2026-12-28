@@ -47,6 +47,7 @@ pub(crate) use hash_cache::*;
 pub mod hofs;
 mod host_bus;
 pub mod identity;
+pub mod line;
 mod listing;
 mod paced;
 mod pieces;
@@ -768,7 +769,9 @@ fn handle(
         channel::prove(key, hello[2], &keys.public_hex())
     )?;
     let (send, receive) = keys.finish(session, false, hello[2])?;
+    let to = out.peer_addr().ok().map(|a| a.ip().to_canonical());
     let mut out = SecureWriter::new(out, send);
+    out.to = to;
     let mut input = SecureReader::new(input, receive);
     // (the players' buses on this connection: `upload::requests`)
     let mut buses = upload::BusRequests::default();
@@ -784,6 +787,10 @@ fn handle(
             return Ok(());
         }
         let req: Vec<&str> = line.split_whitespace().collect();
+        // (its files, the `GET`s that follow, go as unhurried as the list they are of)
+        if req.first() != Some(&"GET") {
+            out.unhurried = req.first() == Some(&"AICAR");
+        }
         match req.as_slice() {
             ["LIST"] => {
                 let Some(now_listed) = listing.wait_or_say(stopped, &mut out)? else {

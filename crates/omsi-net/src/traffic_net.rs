@@ -78,6 +78,24 @@ impl LanSession {
         n
     }
 
+    /// The players who answer the traffic's datagrams: their address, and how much longer than
+    /// at best (s) the way there and back takes now, if enough came lately to tell (host).
+    pub fn ways(&mut self) -> Vec<(std::net::IpAddr, Option<f64>)> {
+        let now = self.started.elapsed().as_secs_f64();
+        let peers = &self.peers;
+        let known = self
+            .traffic
+            .host
+            .iter_mut()
+            .filter(|(_, sync)| sync.trip.known(now));
+        known
+            .filter_map(|(id, sync)| {
+                let ip = peers.get(id)?.addr?.ip().to_canonical();
+                Some((ip, sync.trip.extra(now)))
+            })
+            .collect()
+    }
+
     /// The host's table as this client has it (client).
     pub fn traffic_client(&self) -> &ClientTable {
         &self.traffic.client
@@ -168,7 +186,9 @@ impl LanSession {
         let Some(ack) = wire::decode_ack(data, PROTOCOL as u8) else {
             return;
         };
+        let now = self.started.elapsed().as_secs_f64();
         if let Some(sync) = self.traffic.host.get_mut(&id) {
+            sync.time_ack(&ack, now);
             sync.on_ack(&ack);
             self.traffic.acks_heard += 1;
         }

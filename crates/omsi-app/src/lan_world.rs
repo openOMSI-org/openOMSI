@@ -840,6 +840,7 @@ impl LanWorld {
                 .map(|(id, p)| (*id, [p.x, p.y, p.z]))
                 .collect();
             let n = lan.traffic_publish(&t.table, &viewers, dt, TRAFFIC_BYTES_PER_SECOND);
+            omsi_lan::mods::line::follow(lan);
             self.traffic_bytes += n as u64;
         }
         self.log_t -= dt;

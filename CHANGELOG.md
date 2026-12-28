@@ -677,11 +677,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   installed was left out for everybody without it, and others stopped for nothing. Now a green box of
   its size drives there at once, and your game fetches the vehicle from the host while you play. What
   its author keeps back is never sent, and a dedicated server can switch it off (`share_ai_cars`,
-  on by default). (A grey box is a player whose bus is on its way.)
+  on by default). Everything a host sends to the players this way now goes only as fast as its line
+  and theirs allow, so the game itself does not stutter while somebody downloads. (A grey box is a
+  player whose bus is on its way.)
 - **Multiplayer: the AI traffic no longer hops back.** On an uneven connection a car that braked was
   drawn past where it stopped and jumped back once the host told. Your game now draws as far behind
   the host as the connection asks for (0.16 to 0.45 seconds), lets a braking car brake on, and makes
-  up for a wrong guess while the car drives.
+  up for a wrong guess while the car drives. A connection that hangs for a second or two no longer
+  sets the whole traffic back.
 - **Multiplayer: a bus you have is no longer downloaded again.** Two players with the same bus were
   told apart by one more repaint in the folder, another font, a number list of their own, or winter
   in one game and summer in the other. Now what makes the bus is compared: its files, scripts, meshes

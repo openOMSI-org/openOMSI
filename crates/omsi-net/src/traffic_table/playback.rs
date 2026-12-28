@@ -18,6 +18,10 @@ const LATENESS: usize = 96;
 const WINDOW: f64 = 10_000.0;
 /// The clocks differ from what was thought by more than this: taken at once (ms).
 const JUMP: f64 = 1_000.0;
+/// But when what comes is only that much late, once it has been so for this long (ms): a line
+/// that stood still for a moment (a tunnel's, a phone's) hands over what it held back, and
+/// then goes on as before.
+const LATE_FOR: f64 = 2_500.0;
 
 /// The host's clock against ours, from everything that comes stamped with it.
 #[derive(Debug, Default)]
@@ -27,6 +31,8 @@ pub struct HostTime {
     since: f64,
     /// How much later than the fastest the last ones came (ms).
     late: VecDeque<f64>,
+    /// Since when everything has come `JUMP` late or more.
+    held_back: Option<f64>,
 }
 
 impl HostTime {
@@ -34,11 +40,18 @@ impl HostTime {
     pub fn heard(&mut self, at: f64, host_ms: f64) {
         let off = host_ms - at;
         let known = self.offset();
+        if known.is_some_and(|o| o - off >= JUMP) {
+            let since = *self.held_back.get_or_insert(at);
+            if at - since < LATE_FOR {
+                return;
+            }
+        }
+        self.held_back = None;
         if known.is_none_or(|o| (off - o).abs() >= JUMP) {
             *self = HostTime {
                 best: Some((off, off)),
                 since: at,
-                late: VecDeque::new(),
+                ..Default::default()
             };
             return;
         }
@@ -200,9 +213,33 @@ mod tests {
         }
         assert_eq!(t.offset(), Some(6_760.0));
         assert_eq!(t.behind(), BEHIND);
-        // another host: at once
-        t.heard(40_000.0, 5_000.0);
-        assert_eq!(t.offset(), Some(-35_000.0));
+        // the host's clock leaps on: at once
+        t.heard(40_000.0, 90_000.0);
+        assert_eq!(t.offset(), Some(50_000.0));
+    }
+
+    /// A line that stands still for two seconds and then hands over what it held back: the
+    /// clock stays, so nothing is drawn back to where it was; a clock that was set back is
+    /// followed all the same.
+    #[test]
+    fn a_line_that_stood_still_does_not_set_the_clock_back() {
+        let mut t = HostTime::default();
+        let ms = |i: i32| f64::from(i) * 100.0;
+        for i in 0..100 {
+            t.heard(ms(i) + 40.0, ms(i) + 7_000.0);
+        }
+        for i in 100..120 {
+            t.heard(12_000.0 + f64::from(i - 100), ms(i) + 7_000.0);
+            assert_eq!(t.offset(), Some(6_960.0));
+        }
+        for i in 121..140 {
+            t.heard(ms(i) + 40.0, ms(i) + 7_000.0);
+        }
+        assert_eq!(t.offset(), Some(6_960.0));
+        for i in 140..170 {
+            t.heard(ms(i) + 40.0, ms(i));
+        }
+        assert_eq!(t.offset(), Some(-40.0));
     }
 
     #[test]

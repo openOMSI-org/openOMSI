@@ -64,6 +64,7 @@ Two datagrams, both bit-packed like the other binary ones.
 What a datagram carried belongs to the client once acknowledged. So:
 
 - A standing vehicle costs nothing once acknowledged, apart from a sign of life every 8 s.
+- With nothing to tell, an empty datagram (25 bytes) goes out five times a second. It tells the player the host's clock, and its answer tells the host how long the way to the player takes. When that way gets longer, the line is filling up, and the host sends its mods more slowly (`omsi-lan`, `mods/line.rs`).
 - What is not acknowledged (lost datagram, or lost answer) is told again with the row's current state. Deltas are always against the last acknowledged row, so a lost datagram never makes a later one unreadable.
 - Spawns, looks, line changes and removals are repeated every 0.35 s until acknowledged.
   A removal carries the snapshot it was made in, and so does a spawn. A late copy of an old spawn after a removal, or of an old removal after a new spawn, is ignored.
