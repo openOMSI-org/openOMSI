@@ -233,9 +233,9 @@ impl Soundscape {
         }
         self.surveyed = (self.surveyed - SURVEY_EVERY).min(SURVEY_EVERY);
         let data = w.data.peek();
-        let boxes = &data.lists.collision;
+        let houses = survey::houses(&data.ground, m.ear);
         for _ in 0..SIDES_A_SURVEY {
-            self.sides[self.next_side] = survey::wall(boxes, m.ear, self.next_side);
+            self.sides[self.next_side] = survey::wall(&houses, m.ear, self.next_side);
             self.next_side = (self.next_side + 1) % omsi_audio::WALLS;
         }
         self.walls = survey::facing(&self.sides);
@@ -243,7 +243,7 @@ impl Soundscape {
         let snow = m.weather.is_some_and(|w| w.snow || w.snow_on_road);
         let street = survey::shut_in(&self.sides) * if snow { 0.4 } else { 1.0 };
         self.echo = [self.place.tunnel as u8 as f32, street];
-        engine.look_around(|ear, at| survey::hidden(boxes, ear, at));
+        engine.look_around(|ear, at| survey::hidden(&houses, ear, at));
     }
 
     /// One frame.

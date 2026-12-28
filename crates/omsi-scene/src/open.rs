@@ -621,6 +621,7 @@ impl World {
                 lod0_min,
                 paint_scheme_count,
                 flats: Default::default(),
+                house: Default::default(),
                 dynamic_textures,
                 holes,
                 deform,

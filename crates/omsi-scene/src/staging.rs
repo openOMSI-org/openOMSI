@@ -49,6 +49,8 @@ pub struct ObjectType {
     pub paint_scheme_count: usize,
     /// Its larger flat surfaces, found the first time a tile with it is prepared.
     pub flats: std::sync::OnceLock<omsi_render::ObjectFlats>,
+    /// Its shape as a house, found the first time a tile with it is prepared.
+    pub house: std::sync::OnceLock<Vec<omsi_geometry::Column>>,
     /// Runtime scenery texture groups (`[CTC]` and `[texchanges]`), each selected by its own
     /// script variable and supplying one or more material texture replacements per choice.
     pub dynamic_textures: Vec<DynamicTextureGroup>,
