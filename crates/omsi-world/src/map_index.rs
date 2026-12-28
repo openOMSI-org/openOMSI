@@ -752,7 +752,7 @@ impl Pose {
         let (_, r, _) = attach.to_scale_rotation_translation();
         let (_, parent, _) = self.rot.to_scale_rotation_translation();
         let rot = Mat4::from_quat(
-            (omsi_geometry::object_rotation_ypr(own)
+            (omsi_geometry::object_rotation(own)
                 .to_scale_rotation_translation()
                 .1
                 * r
@@ -881,11 +881,8 @@ fn row_pose(att: &SplineAttachment, curve: &SplineCurve, along: f64) -> Pose {
     // Tangential objects turn in the spline's inclined frame. Adding the
     // spline's pitch/bank to the object's Euler angles instead tilts a
     // sideways railing across the road.
-    // The row's own matrix uses bank, then pitch, then heading (Omsi.exe
-    // 0x79dd20..0x79de02), unlike a plain map object's pitch-first matrix.
-    // Two quarter turns otherwise laid retaining blocks across the street.
     let rot = omsi_geometry::object_rotation([curve.heading_at(u), pitch, bank])
-        * omsi_geometry::object_rotation_ypr(omsi_geometry::map_rotation(att.rot));
+        * omsi_geometry::object_rotation(omsi_geometry::map_rotation(att.rot));
     Pose {
         pos: curve.offset_point(u, x, h),
         rot,
@@ -1588,11 +1585,12 @@ mod tests {
         let pitch = curve.slope_at(u).atan();
         let bank = (curve.cant_at(u) / 100.0).atan();
         let heading = curve.heading_at(u).to_radians();
-        // An object's normal must not change when it is turned on that surface.
+        // An object's normal must not change when it is turned on that surface. (The cant
+        // tilts it before the slope does, Omsi.exe 0x5ab650..0x5ab6b0.)
         let normal = DVec3::new(
-            bank.sin() * pitch.cos(),
-            -pitch.sin(),
-            bank.cos() * pitch.cos(),
+            bank.sin(),
+            -pitch.sin() * bank.cos(),
+            pitch.cos() * bank.cos(),
         );
         let expected = DVec3::new(
             normal.x * heading.cos() + normal.y * heading.sin(),
@@ -1660,7 +1658,7 @@ mod tests {
             ..row(0.0, 0.0, 20.0, None)
         };
         let upright = row_objects(&att, &s, DVec2::ZERO, None)[0].pose;
-        let expected = omsi_geometry::object_rotation_ypr([155.0, -3.0, 2.0]);
+        let expected = omsi_geometry::object_rotation([155.0, -3.0, 2.0]);
         for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
             assert!(
                 (upright.rot.transform_vector3(axis) - expected.transform_vector3(axis)).length()
