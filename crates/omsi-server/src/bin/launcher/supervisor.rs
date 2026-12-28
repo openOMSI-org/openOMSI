@@ -7,7 +7,7 @@
 use omsi_server::updates::{self, Task};
 use omsi_server::{RESTART_EXIT, cfg_edit};
 use std::collections::VecDeque;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -265,7 +265,7 @@ impl Supervisor {
             })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        match cmd.spawn() {
+        match spawn_when_free(&mut cmd) {
             Ok(mut child) => {
                 push(
                     st,
@@ -521,6 +521,19 @@ impl LogFile {
     }
 }
 
+/// A program written just now stays busy while a process another thread starts still holds it.
+fn spawn_when_free(cmd: &mut Command) -> std::io::Result<Child> {
+    let until = Instant::now() + Duration::from_secs(1);
+    loop {
+        match cmd.spawn() {
+            Err(e) if e.kind() == ErrorKind::ExecutableFileBusy && Instant::now() < until => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            done => return done,
+        }
+    }
+}
+
 /// Seconds since 1970, for the window to show as a local time.
 fn stamp() -> String {
     SystemTime::now()
@@ -624,6 +637,23 @@ mod tests {
             let at = |what: &str| lines.iter().any(|l| l == what);
             at("Stra\u{fffd}e") && at("after") && at(omsi_server::SUPERVISED_BY_PANEL)
         });
+        sup.stop();
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_program_file_that_is_still_busy_is_waited_for() {
+        let (d, sup) = stand_in("busy", "echo up; read l");
+        let mut open = std::fs::OpenOptions::new();
+        let held = open.append(true).open(d.join("server.sh")).unwrap();
+        let closing = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            drop(held);
+        });
+        sup.start();
+        until("the server", || sup.lines().iter().any(|l| l == "up"));
+        closing.join().unwrap();
         sup.stop();
         std::fs::remove_dir_all(d).unwrap();
     }

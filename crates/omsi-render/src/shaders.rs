@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (179995, 9000242726516821444)
+            (180591, 18026038390705608172)
         );
     }
 
@@ -520,6 +520,7 @@ mod tests {
     /// And paint that mirrors as much as the daylight on it lets it.
     /// And the trees' tufts and falling leaves, and the hedges' tufts.
     /// And a van's bonnet lit as its outside (#5468).
+    /// And the saloon fill kept off exterior panels (#5464).
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
@@ -529,7 +530,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (219748, 10666991581684681435));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (179995, 9000242726516821444)
+            (180591, 18026038390705608172)
         );
     }
 

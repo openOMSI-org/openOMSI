@@ -99,6 +99,7 @@ impl TrafficSim {
         let lane = &self.net.lanes[st.lane];
         let comfortable = st.speed * st.speed / (2.0 * LET_IN_DECEL);
         let mut best = lead;
+        let here = lane.at(st.s).0;
         for side in [lane.left, lane.right].into_iter().flatten() {
             for &(j, s, _, foreign) in by_lane.get(&side).map(Vec::as_slice).unwrap_or(&[]) {
                 let o = &self.cars[j];
@@ -106,6 +107,11 @@ impl TrafficSim {
                     to == st.lane && self.time - at < 0.5 && o.state.lane == side
                 });
                 if j == i || foreign || !waits || o.sideways.signalled < LET_IN_AFTER {
+                    continue;
+                }
+                // (too far off to be let in: `beside_s` walks the whole lane)
+                let reach = LET_IN_LOOK + o.state.rear.abs() + st.front.abs() + 10.0;
+                if self.net.lanes[side].at(s).0.distance_squared(here) > (reach * reach) as f64 {
                     continue;
                 }
                 let at = self.net.beside_s(side, st.lane, s);

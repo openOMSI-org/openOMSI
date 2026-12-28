@@ -6,8 +6,11 @@ use super::*;
 use crate::vehicle::BogieGround;
 
 /// Tell the rail vehicle `vehicle`, on the track where `state` and `body` have it, what its
-/// bogies and its coupled cars' stand on.
+/// bogies and its coupled cars' stand on. Nothing for a road vehicle.
 pub(super) fn feel(net: &Network, state: &AiState, body: &AiBody, vehicle: &mut VehicleInstance) {
+    if body.kind != MotionKind::Rail {
+        return;
+    }
     let (front, rear) = (body.front_long, body.rear_long);
     // (an AI vehicle drives the way its lane runs)
     let place = |d: f32| state.rail_at(net, d).map(|(lane, s)| (&net.lanes[lane], s));

@@ -5045,6 +5045,22 @@
       "permission": "traffic_write"
     },
     {
+      "name": "traffic.set_lane_closures",
+      "group": "traffic",
+      "since": "0.2.22",
+      "doc": "Replace this plugin's street lane closures with {tx, ty, id, path} rows. Renew within five simulation seconds. Empty clears them.",
+      "params": [
+        {
+          "name": "lanes",
+          "type": "table",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "traffic_write"
+    },
+    {
       "name": "traffic.spawn",
       "group": "traffic",
       "since": "unreleased",
