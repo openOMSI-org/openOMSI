@@ -575,7 +575,7 @@ pub(super) fn cubic([a, b, c, d]: [f32; 4], t: f32) -> f32 {
     b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)))
 }
 
-/// [`cubic`] as what each of the four counts for, in 16-bit steps.
+/// [`cubic`] as what each of the four counts for.
 fn cubic_weights(t: f32) -> [f32; 4] {
     let (t2, t3) = (t * t, t * t * t);
     [
@@ -584,7 +584,7 @@ fn cubic_weights(t: f32) -> [f32; 4] {
         t + 4.0 * t2 - 3.0 * t3,
         t3 - t2,
     ]
-    .map(|w| w * (0.5 / 32_768.0))
+    .map(|w| w * 0.5)
 }
 
 /// `clip` at `t` of the way from frame `i` to the next, left and right, on a straight line.
@@ -608,7 +608,7 @@ fn clip_near(clip: &Clip, frames: usize, i: usize, t: f32, looping: bool) -> (f3
 /// [`clip_near`] through four frames, see [`cubic`].
 #[inline(always)]
 pub(super) fn clip_at(clip: &Clip, frames: usize, i: usize, t: f32, looping: bool) -> (f32, f32) {
-    let w = cubic_weights(t);
+    let w = cubic_weights(t).map(|w| w / 32_768.0);
     let sum = |s: [i16; 4]| {
         s[0] as f32 * w[0] + s[1] as f32 * w[1] + s[2] as f32 * w[2] + s[3] as f32 * w[3]
     };
@@ -669,7 +669,6 @@ pub(super) fn mix_voice(
     listener: &Listener,
     stereo: f32,
 ) {
-    let dev_rate = rate as f64;
     // spatialisation
     let (mut left, mut right) = (1.0f32, 1.0f32);
     let mut spatial_gain = 1.0f32;
@@ -686,6 +685,34 @@ pub(super) fn mix_voice(
     let target_gain = (v.params.gain * spatial_gain).max(0.0);
     // (with both switches off a sound costs what it did without them)
     let fine = listener.acoustics || listener.headphones;
+    let gains = (target_gain, [left, right], surround);
+    match (v.stream.is_some(), fine) {
+        (true, false) => mix_stream(v, out, ch, frames, rate, gains, |buf, t| {
+            let (a, b) = buf.pair()?;
+            Some([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+        }),
+        (true, true) => mix_stream(v, out, ch, frames, rate, gains, |buf, t| {
+            let (four, w) = (buf.around()?, cubic_weights(t));
+            Some([0, 1].map(|c| (0..4).map(|k| four[k][c] * w[k]).sum()))
+        }),
+        (false, false) => mix_clip(v, out, ch, frames, rate, gains, clip_near),
+        (false, true) => mix_clip(v, out, ch, frames, rate, gains, clip_at),
+    }
+}
+
+type Gains = (f32, [f32; 2], Option<[f32; 6]>);
+
+/// A voice fed while it plays into `out`; `read`: what it gives so far on the way to the next frame.
+fn mix_stream(
+    v: &mut Voice,
+    out: &mut [f32],
+    ch: usize,
+    frames: usize,
+    rate: u32,
+    (target_gain, [left, right], surround): Gains,
+    read: impl Fn(&mut crate::stream::StreamInner, f32) -> Option<[f32; 2]>,
+) {
+    let dev_rate = rate as f64;
     if let Some(sb) = v.stream.clone() {
         let lp_alpha = if v.params.lowpass_hz > 0.0 {
             1.0 - (-2.0 * std::f32::consts::PI * v.params.lowpass_hz / dev_rate as f32).exp()
@@ -708,16 +735,9 @@ pub(super) fn mix_voice(
         for f in 0..frames {
             v.cur_gain += (target_gain - v.cur_gain) * 0.005;
             // silence while the buffer fills (at the start, after a stall)
-            let Some(four) = buf.around() else { break };
-            let t = v.pos as f32;
-            let [mut l, mut r] = [0, 1].map(|c| {
-                let four = four.map(|x| x[c]);
-                if fine {
-                    cubic(four, t)
-                } else {
-                    four[1] + (four[2] - four[1]) * t
-                }
-            });
+            let Some([mut l, mut r]) = read(buf, v.pos as f32) else {
+                break;
+            };
             if v.params.lowpass_hz > 0.0 {
                 if std::mem::take(&mut v.lp_fresh) {
                     v.lp = [l, r];
@@ -752,13 +772,6 @@ pub(super) fn mix_voice(
             }
         }
         buf.publish(&sb);
-        return;
-    }
-    let gains = (target_gain, [left, right], surround);
-    if fine {
-        mix_clip(v, out, ch, frames, rate, gains, clip_at);
-    } else {
-        mix_clip(v, out, ch, frames, rate, gains, clip_near);
     }
 }
 
@@ -769,7 +782,7 @@ fn mix_clip(
     ch: usize,
     frames: usize,
     rate: u32,
-    (target_gain, [left, right], surround): (f32, [f32; 2], Option<[f32; 6]>),
+    (target_gain, [left, right], surround): Gains,
     read: impl Fn(&Clip, usize, usize, f32, bool) -> (f32, f32),
 ) {
     let clip = &v.clip;
