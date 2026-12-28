@@ -61,7 +61,7 @@ pub fn owns(id: u32, carry: Carry) -> bool {
 
 /// The hand it is held in: the one without the bag, else the left more often - the right is
 /// for the phone, the money and the driver.
-fn hand(id: u32, carry: Carry) -> usize {
+pub(super) fn hand(id: u32, carry: Carry) -> usize {
     match pieces(carry, id)[0] {
         Some((p, side)) if p != super::Piece::Backpack => 1 - side,
         _ => (mix(id, 1301) % 10 >= 6) as usize,
