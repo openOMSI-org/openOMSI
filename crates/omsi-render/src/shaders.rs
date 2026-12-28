@@ -511,13 +511,14 @@ mod tests {
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     /// And the daylight through the saloon's windows, and its lamps' light off the lining.
+    /// And no thinning out of a row of bushes or a hedge seen side-on (#4940).
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (204975, 5194580164210192440));
+        assert_eq!((scene.len(), fnv1a(&scene)), (205080, 14463391790123563306));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (178781, 16873932883877216631)
