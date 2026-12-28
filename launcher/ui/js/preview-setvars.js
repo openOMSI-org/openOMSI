@@ -27,6 +27,8 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
   const [query, search] = useState('');
   const [name, selectPart] = useState('');
   const [selection, clicked] = useState(0);
+  const [location, locate] = useState(null);
+  const angle = useRef(0);
   const [nearby, related] = useState([]);
   const [auto, focus] = useState(true);
   const [fallback, native] = useState(!inTauri);
@@ -56,7 +58,7 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
   });
   const values = choice.setvars || {};
   const variables = useMemo(() => (bus.variables || []).filter(v => !v.onboard_computer), [bus]);
-  const entries = useMemo(() => new Map(variables.map(v => [v.name, describe(dictionary, bus.file, v)])), [dictionary, variables]);
+  const entries = useMemo(() => new Map(variables.map(v => [v.name, describe(dictionary, bus.file, v, preview?.inside(v.name))])), [dictionary, variables, preview, revision]);
   const current = entries.get(name);
   const variable = variables.find(v => v.name === name);
   const options = variable && optionValues(variable.values, preview?.options(name));
@@ -151,13 +153,23 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
   }, [preview, doors, night, spin, fallback, allowed]);
   useEffect(() => {
     if (!preview || !revision || fallback || !allowed) return;
-    preview.select(name, point.current, auto);
+    angle.current = 0;
+    locate(preview.select(name, point.current, auto));
     point.current = null;
   }, [preview, !!revision, name, selection, auto, fallback, allowed]);
   useEffect(() => {
     if (!preview || !revision || fallback || !allowed) return;
-    preview.pins(entries, dots, values, pick);
-  }, [preview, revision, name, selection, auto, dots, view, entries, fallback, allowed]);
+    const pins = new Map([...entries].filter(([n,e]) =>
+      (all || e.category === 'accessories') && (!changed || edited(n)) &&
+      [n,e.label,e.description].join(' ').toLowerCase().includes(query.trim().toLowerCase())));
+    preview.pins(pins, dots && !name && category === 'accessories', values, pick, all);
+  }, [preview, revision, name, selection, auto, dots, view, entries, fallback, allowed, category, query, changed, all]);
+  const jump = step => {
+    const {points,index} = location;
+    point.current = points[(index + step + points.length) % points.length];
+    rotate(false);
+    clicked(x => x + 1);
+  };
   const pictures = revision && thumbnailContext(revision, name);
   useEffect(() => {
     thumbnails({});
@@ -226,11 +238,24 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
       <div class="ss-heading">
         ${current && html`<button onClick=${back}>${icon('left')}${t('Back')}</button>`}
         <b>${t(categories.find(([id]) => id === category)[1])}</b>
-        <span>${current ? t('Options') : rows.length}</span>
+        ${current && !fallback && location?.points.length ? html`
+          ${location.points.length > 1 && html`
+            <button onClick=${() => jump(-1)} aria-label=${t('Previous')}>${icon('left')}</button>
+            <span>${location.index+1}/${location.points.length}</span>
+            <button onClick=${() => jump(1)} aria-label=${t('Next')}>${icon('right')}</button>`}
+          <button title=${t('Rotate')} onClick=${() => {
+            rotate(false);
+            const angles = [0,.46,-.46,.87,-.87];
+            angle.current = (angle.current + 1) % angles.length;
+            preview.angle(angles[angle.current]);
+          }}>${icon('rotate')}</button>` : html`<span>${current ? t('Options') : rows.length}</span>`}
         <button class="ss-info" title=${bus.file} onClick=${() => setMenu(!menu)}>${icon('info')}</button>
       </div>
       ${current ? html`<${Details} key=${name} images=${images} entry=${current} variable=${variable} options=${options} value=${values[name] ?? ''}
-        setPart=${setPart} related=${nearby.length > 1 && select(t('Options'),name,nearby.map(n => [n,entries.get(n)?.label || n]),selectPart)} />`
+        setPart=${setPart} related=${nearby.length > 1 && select(t('Options'),name,nearby.map(n => [n,entries.get(n)?.label || n]),n => {
+          point.current = preview?.position();
+          selectPart(n);
+        })} />`
       : html`<div class="ss-filters">
         ${category === 'accessories' && html`<nav>${[['exterior','Exterior'],['interior','Interior']].map(([id,text]) =>
           html`<button aria-pressed=${side === id && !all} onClick=${() => { showAll(false); onView(id === 'interior' ? 'passenger' : 'studio-home'); }}>${t(text)}</button>`)}</nav>`}

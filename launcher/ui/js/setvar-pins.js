@@ -37,7 +37,7 @@ export function inCategory(entry, category, side) {
   return entry.category === category && (category !== 'accessories' || !side || entry.side === side);
 }
 
-export function describe(dictionary, bus, variable) {
+export function describe(dictionary, bus, variable, inside) {
   const file = normal(bus), folder = file.split('/').at(-2), key = normal(variable.name);
   const out = { label: variable.name, description: '', options: Object.create(null) };
   for (const layer of [dictionary?.base?.global, dictionary?.base?.vehicles.get(folder), dictionary?.base?.vehicles.get(file),
@@ -55,7 +55,7 @@ export function describe(dictionary, bus, variable) {
   }
   out.category ??= out.side ? 'accessories' : fallbackCategory(variable.name);
   if (out.category === 'accessories' && !out.side) {
-    out.side = /seat|sitz|cab_|cockpit|driver|fahrer|interior|innen|steering|lenkrad|ticket|ibis|dash|handrail|haltestange/i.test(key)
+    out.side = (inside ?? /seat|sitz|cab_|cockpit|driver|fahrer|interior|innen|steering|lenkrad|ticket|ibis|dash|handrail|haltestange/i.test(key))
       ? 'interior' : 'exterior';
   }
   return out;

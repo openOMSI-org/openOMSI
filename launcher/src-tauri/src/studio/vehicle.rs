@@ -578,9 +578,18 @@ fn classify(c: &mut Catalog, parts: &[Part], meshes: &[Mesh]) {
             && (v.from_paint
                 || !v.targets.is_empty()
                 || parts.iter().any(|p| p.program.matrix.contains(k))))
-            || parts
-                .iter()
-                .any(|p| p.program.matrix.contains(k) && !cti::onboard(k));
+            // A display script can also read unrelated door and dashboard controls.
+            || (!direct.is_empty()
+                && direct.iter().all(|&i| meshes[i].display)
+                && !cti::onboard(k)
+                && parts.iter().any(|p| p.program.matrix.contains(k)));
+        if matches!(k.as_str(), "vis_cg_buttons_front" | "vis_cg_not_in_2_door")
+            && v.from_paint
+            && v.options.len() == 1
+            && parts.iter().any(|p| p.program.reads.contains(k))
+        {
+            v.options.entry("1".into()).or_default();
+        }
         if !direct.is_empty() && !k.contains("doortype_") {
             v.targets = direct;
         }
@@ -589,7 +598,11 @@ fn classify(c: &mut Catalog, parts: &[Part], meshes: &[Mesh]) {
                 .retain(|&i| has(&meshes[i].file.to_lowercase(), "door|tuer|tür"));
         }
         let directional = has(k, "pos_left|pos_right|pos_rear|pos_front");
-        if v.matrix && (!directional || v.targets.is_empty()) {
+        let trailer = directional && k.contains("_trail");
+        if trailer {
+            v.targets.retain(|&i| meshes[i].part > 0);
+        }
+        if v.matrix && (!directional || (v.targets.is_empty() && !trailer)) {
             let mut idx: Vec<_> = meshes
                 .iter()
                 .enumerate()

@@ -55,14 +55,18 @@ export async function load(host, pins, bus, stop, signal) {
       overview = null;
       stage.view(views.indexOf(view));
     },
-    pins(entries, show, values, pick) {
+    inside: name => result?.anchors[resolve(name).name]?.inside,
+    position: () => place?.p,
+    angle: radians => place && stage.focus(place, radians),
+    pins(entries, show, values, pick, all) {
       const list = [];
       const interior = stage.bookmark().inside;
       if (show && result) for (const [name, entry] of entries) {
         const variable = resolve(name);
         const anchor = result.anchors[variable.name];
-        if (!anchor || !!anchor.inside !== interior) continue;
+        if (!anchor || (!all && !anchor.active && !Object.hasOwn(values, name))) continue;
         for (const location of stage.locations(variable, result)) {
+          if (location.inside !== interior) continue;
           list.push({ name, place:location, tip:entry.label, changed:Object.hasOwn(values, name) });
         }
       }
@@ -77,13 +81,17 @@ export async function load(host, pins, bus, stop, signal) {
       }
       const spots = stage.locations(resolve(name), result);
       const nearest = point || (selected === name && place?.p);
-      const next = spots[stage.closest(spots, nearest)];
-      if (auto && next && (name !== selected || point || !place)) {
+      const interior = stage.bookmark().inside;
+      const matching = spots.filter(s => s.inside === interior);
+      const candidates = !nearest && matching.length ? matching : spots;
+      const next = candidates[stage.closest(candidates, nearest)];
+      if (next && (point || (auto && (name !== selected || !overview)))) {
         overview ??= stage.bookmark();
         stage.focus(next);
       }
       selected = name;
       place = next;
+      return { points:spots.map(s => s.p), index:spots.indexOf(next) };
     },
     cancelPictures() { pictures++; },
     async thumbnails(name, options, add) {

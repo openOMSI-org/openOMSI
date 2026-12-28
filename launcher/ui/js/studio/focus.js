@@ -311,7 +311,10 @@ export class Locator {
         const box = new Box3(new V(...s.box[0]), new V(...s.box[1]));
         if (box.isEmpty()) continue;
         const p = new V(...s.p);
-        const inside = !!anchor.inside;
+        // One switch may change both the cabin button and its outside counterpart.
+        const exterior = s.ids?.length && s.ids.every(id =>
+          /(?:^|[\\/])[^\\/]*_ext(?:_|\.)/i.test(this.model.meshes[id]?.file || ''));
+        const inside = !!anchor.inside && !exterior;
         // For long interior cabin strips (seats, curtains, carpets, luggage racks), focus a
         // clean 1.9m front-mid showcase section instead of backing up behind cabin partitions.
         if (inside && seatName.test(name) && size(box).z > 2.6) {
@@ -519,7 +522,7 @@ export class Locator {
           for (const z of [-0.5, 0.5]) {
             // The area-weighted target may be offset from the box centre.
             const c = new V(x, y, z).multiply(extent).add(boxOffset);
-            const width = Math.abs(c.dot(right)) / Math.max(0.5, aspect),
+            const width = Math.abs(c.dot(right)) / Math.max(0.1, aspect),
               height = Math.abs(c.dot(vertical));
             d = Math.max(d, c.dot(dir) + Math.max(width, height) / (tangent * fill));
           }
@@ -534,13 +537,13 @@ export class Locator {
       } else {
         // Strictly keep exterior camera outside the bus body hull so it never clips inside
         if (bodyPad.containsPoint(pos)) {
-          const pushX = Math.abs(dir.x) > 0.2 ? (bodyPad.max.x - Math.abs(p.x)) / Math.abs(dir.x) + 0.55 : 0;
-          const pushY = dir.y > 0.2 ? (bodyPad.max.y - p.y) / dir.y + 0.55 : 0;
-          const pushZ =
-            Math.abs(dir.z) > 0.2
-              ? ((dir.z < 0 ? p.z - bodyPad.min.z : bodyPad.max.z - p.z) / Math.abs(dir.z)) + 0.55
-              : 0;
-          const push = Math.max(d, pushX, pushY, pushZ);
+          // Exit through the first hull plane along the ray, including offset trailers.
+          const exit = (axis) => {
+            const v = dir[axis];
+            if (Math.abs(v) < 1e-6) return Infinity;
+            return ((v > 0 ? bodyPad.max : bodyPad.min)[axis] - p[axis]) / v;
+          };
+          const push = Math.min(exit('x'), dir.y > 0 ? exit('y') : Infinity, exit('z')) + 0.1;
           pos.copy(p).addScaledVector(dir, clamp(push, d, maxD));
         }
         pos.y = Math.max(pos.y, body.min.y + 0.28);
@@ -621,14 +624,29 @@ export class Locator {
         }
       }
 
+      // Cabin clamps and aisle viewpoints change the actual framing. Penalise
+      // candidates that crop the part even if the centre ray is unobstructed.
+      const forward = p.clone().sub(pos).normalize();
+      const horizontal = forward.clone().cross(up).normalize();
+      const vertical = horizontal.clone().cross(forward);
+      const slope = Math.tan(degToRad(fov * 0.5));
+      let crop = 0;
+      for (const x of [box.min.x, box.max.x])
+        for (const y of [box.min.y, box.max.y])
+          for (const z of [box.min.z, box.max.z]) {
+            const delta = new V(x, y, z).sub(pos);
+            const height = Math.max(0.01, delta.dot(forward) * slope);
+            crop = Math.max(crop, Math.abs(delta.dot(horizontal)) / (height * aspect) - 0.9,
+              Math.abs(delta.dot(vertical)) / height - 0.9);
+          }
       const ratioPenalty = Math.max(0, 1 - len / d) * 1.4;
       const clipPenalty = nearClip ? 4.5 : 0;
-      const quality = (clear / targets.length) * 10 - penalty - ratioPenalty - clipPenalty;
+      const quality = (clear / targets.length) * 10 - penalty - ratioPenalty - clipPenalty - Math.min(5, crop * 4);
       if (quality > score) {
         best = { pos, target: p.clone(), fov, clear };
         score = quality;
       }
-      if (!probe || (clear === targets.length && !nearClip && len > d * 0.84)) break;
+      if (!probe || (clear === targets.length && !crop && !nearClip && len > d * 0.84)) break;
     }
 
     if (probe && best && best.clear === 0 && pullFallback) {

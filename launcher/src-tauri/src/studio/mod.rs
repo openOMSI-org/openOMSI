@@ -268,4 +268,39 @@ mod tests {
         run("release", &args).unwrap();
         assert!(run("eval", &args).is_err());
     }
+
+    #[test]
+    #[ignore = "requires a local installation with NEOMAN Overhaul V3"]
+    fn movia_button_and_matrix_locations() {
+        for doors in [2, 3] {
+            let bus = format!("Vehicles/NEOMAN_Overhaul_V3/_Neo_N4516_{doors}D.bus");
+            let meta = run("load", &json!({"bus":bus})).unwrap();
+            let id = meta["id"].as_u64().unwrap();
+            let args = json!({"id":id,"paint":"DOT Movia Yellow-Red","setvars":{}});
+            let state = run("eval", &args).unwrap();
+            run("release", &args).unwrap();
+            let anchors = &state["anchors"];
+            assert!(anchors["vis_matrix_pos_right_trail"].is_null());
+            for name in ["vis_CG_buttons_front", "vis_CG_not_in_2_door"] {
+                let a = &anchors[name];
+                assert_eq!(a["inside"], true);
+                let spots = a["spots"].as_array().unwrap();
+                assert!(!spots.is_empty());
+                for spot in spots {
+                    assert!(spot["ids"].as_array().unwrap().iter().all(|i| {
+                        let file = &meta["meshes"][i.as_u64().unwrap() as usize]["file"];
+                        file.as_str().unwrap().contains("CG_")
+                    }));
+                }
+            }
+            for name in [
+                "vis_matrix_type",
+                "vis_matrix_font_set",
+                "vis_special_matrix",
+            ] {
+                assert_eq!(anchors[name]["inside"], false);
+                assert!(anchors[name]["spots"].as_array().unwrap().len() >= 2);
+            }
+        }
+    }
 }
