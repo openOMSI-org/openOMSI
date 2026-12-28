@@ -512,13 +512,14 @@ mod tests {
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     /// And the daylight through the saloon's windows, and its lamps' light off the lining.
     /// And the trees' tufts and falling leaves.
+    /// And a van's bonnet lit as its outside (#5468).
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (215176, 4411776586672604810));
+        assert_eq!((scene.len(), fnv1a(&scene)), (215397, 5029602585767562082));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (179007, 2642200411552424518)

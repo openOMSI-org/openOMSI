@@ -126,6 +126,9 @@ pub fn start_watch(app: AppHandle) {
                         let _ = app.emit(event, what);
                     }
                 }
+                if was.iter().any(|w| !running.iter().any(|r| r.id == w.id)) {
+                    omsi_platform::crash_reports::send();
+                }
                 if !was.is_empty() && running.is_empty() {
                     let _ = app.emit("games-ended", ());
                 }
