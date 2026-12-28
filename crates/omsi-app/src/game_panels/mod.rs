@@ -457,6 +457,7 @@ impl crate::App {
         self.menus.game_panels.laid_out = Some((hud, dpi * size));
         let frame = crate::plugin_ui::PanelsFrame {
             hud,
+            room: hud,
             scale: dpi * size,
             hidden,
             cursor: self.input.cursor,

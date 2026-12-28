@@ -150,6 +150,7 @@ impl PeopleSim {
             pardon_max: 0,
             shut_doors: Default::default(),
             door_knocks: Default::default(),
+            cries: Vec::new(),
             missed_stop: Default::default(),
             started: false,
             strolling: false,
@@ -227,6 +228,8 @@ impl PeopleSim {
             stroll_timer: 0.0,
             defer_populate: false,
             exact_fare: true,
+            payment: None,
+            card_sale: false,
             cash_till: false,
             late_tolerance: crate::people::model::LATE_TOLERANCE,
             stamp_reject: 0.0,
@@ -1254,6 +1257,7 @@ impl PeopleSim {
             self.desk_busy = None;
             self.request = None;
             self.change_due = None;
+            self.take_card_along();
         }
     }
 }

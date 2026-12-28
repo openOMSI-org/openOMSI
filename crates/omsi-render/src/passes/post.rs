@@ -302,6 +302,9 @@ impl Renderer {
     pub(crate) fn sharp_dashboard(&self, f: &FrameCtx) -> bool {
         !self.pass.dashboard.is_empty()
             && f.lighting.driver_view
+            // (the photo mode keeps the driver's view while its camera flies off)
+            && (f.lighting.inside.as_ref())
+                .is_some_and(|bus| point_in_vehicle_box(f.camera.position, bus))
             && f.with_overlays
             && f.scaled
             && f.scene_target.is_some()

@@ -679,11 +679,20 @@ impl TrafficSim {
     /// A lane change of the driver's own choosing: past a slow car ahead into a free lane on
     /// the overtaking side, else back to the lane on its own side of the road when that is
     /// free and stays open. The wish has to hold for `WISH_HOLD`, a change back is not made
-    /// within `NO_SWING_BACK` of the last, and a lane that closes ahead to the car is not
-    /// moved into. True when a change has begun.
+    /// within `NO_SWING_BACK` of the last (`FAST_SWING_BACK` on a fast road), and a lane that
+    /// closes ahead to the car is not moved into. True when a change has begun.
     fn discretionary_change(&mut self, i: usize, ts: &TickScene) -> bool {
         let want = self.discretionary_wish(i, &ts.by_lane);
         let now = self.time;
+        let wait = if on_fast_road(
+            &self.net,
+            self.cars[i].state.lane,
+            self.laws.default_speed_limit_kmh,
+        ) {
+            FAST_SWING_BACK
+        } else {
+            NO_SWING_BACK
+        };
         let car = &mut self.cars[i];
         let Some((to, dir, overtake)) = want else {
             car.sideways.wish = None;
@@ -692,7 +701,7 @@ impl TrafficSim {
         let swing_back = car
             .sideways
             .last
-            .is_some_and(|(d, t)| d != dir && now - t < NO_SWING_BACK);
+            .is_some_and(|(d, t)| d != dir && now - t < wait);
         if swing_back {
             // not indicating yet, so the hold starts once it may (else the change came
             // `SIGNAL_BEFORE_CHANGE` after the indicator instead of `WISH_HOLD` more)
@@ -742,7 +751,9 @@ impl TrafficSim {
 
     /// The lane change car `i` would like to make of its own choosing now: (lane, side,
     /// whether it is an overtake). On a road of several lanes only, at speed, not shortly
-    /// before the end of the lane, not out of a turn lane before its junction.
+    /// before the end of the lane, not out of a turn lane before its junction. On a fast
+    /// road (`motorway`) it passes earlier and looks further, and moves over for a car that
+    /// joins.
     fn discretionary_wish(&self, i: usize, by_lane: &ByLane) -> Option<(usize, i32, bool)> {
         let car = &self.cars[i];
         let st = &car.state;
@@ -774,18 +785,31 @@ impl TrafficSim {
         } else {
             (lane.left, lane.right, 1, 2)
         };
+        let fast = on_fast_road(&self.net, st.lane, self.laws.default_speed_limit_kmh);
+        let (worth, look) = if fast {
+            (FAST_WORTH_PASSING, (st.speed * 4.0).clamp(45.0, 120.0))
+        } else {
+            (0.7, 45.0)
+        };
         if let Some(side) = pass_side.filter(|&l| self.open_to(i, l)) {
             let plan: Vec<usize> = st.upcoming().collect();
+            let s_side = self.net.beside_s(st.lane, side, st.s);
+            let room = (5.5 * st.speed + 10.0).max(40.0);
+            let free = || {
+                self.lane_clear(i, side, s_side, 20.0, 50.0, by_lane)
+                    && self.open_run(st, side, s_side, room) >= room
+            };
+            if fast && self.somebody_joins(i, by_lane) && free() {
+                return Some((side, pass_dir, false));
+            }
             if let Some((d, v, _)) =
-                self.obstacle_from(i, st.lane, st.s, Some(&plan), 45.0, by_lane)
+                self.obstacle_from(i, st.lane, st.s, Some(&plan), look, by_lane)
             {
-                let s_side = self.net.beside_s(st.lane, side, st.s);
-                let room = (5.5 * st.speed + 10.0).max(40.0);
-                if v < limit * 0.7
+                if v < limit * worth
                     && v < st.speed + 1.0
                     && d > 8.0
-                    && self.lane_clear(i, side, s_side, 20.0, 50.0, by_lane)
-                    && self.open_run(st, side, s_side, room) >= room
+                    && free()
+                    && (!fast || self.faster_beside(i, (side, s_side), (v, look), by_lane))
                 {
                     return Some((side, pass_dir, true));
                 }
@@ -795,21 +819,42 @@ impl TrafficSim {
         // outer lanes of Spandau's six-lane roads carry `[rule] trafficdensity 0` and the
         // parked cars; not into a lane that closes ahead to the car, #125)
         let side = keep_side.filter(|&l| self.open_to(i, l))?;
+        // (nor, on a fast road, into an exit, or behind the next car it would pass)
+        // (nor where somebody comes into that lane, or its own)
+        if fast
+            && (!self.runs_on_beside(st, side)
+                || self.somebody_joins(i, by_lane)
+                || self.somebody_joins_beside(i, side, by_lane))
+        {
+            return None;
+        }
         let s_side = self.net.beside_s(st.lane, side, st.s);
-        (self.lane_clear(i, side, s_side, 30.0, 70.0, by_lane)
-            && self.net.lanes[side].length() - s_side > 40.0
-            && self.open_run(st, side, s_side, CLOSING_LOOK) >= CLOSING_LOOK)
+        // (a fast road is known to run on: `runs_on_beside`)
+        let room = if fast {
+            self.room_to_go_back(i, (side, s_side), (limit * worth, look), by_lane)
+        } else {
+            self.lane_clear(i, side, s_side, 30.0, 70.0, by_lane)
+                && self.net.lanes[side].length() - s_side > 40.0
+        };
+        (room && self.open_run(st, side, s_side, CLOSING_LOOK) >= CLOSING_LOOK)
             .then_some((side, keep_dir, false))
     }
 
     /// How far car state `st` can drive on along its way before the next junction (or the
-    /// end of what it has planned), counted up to `limit` (m from its origin).
+    /// end of what it has planned), counted up to `limit` (m from its origin). On a fast road
+    /// the way is followed further: at 60 km/h a change of lanes needs more than the plan.
     fn open_road_ahead(&self, st: &AiState, limit: f32) -> f32 {
         let mut d = self.net.lanes[st.lane].length() - st.s;
         if !self.net.crossings[st.lane].is_empty() {
             return 0.0;
         }
-        for l in st.upcoming() {
+        let far = on_fast_road(&self.net, st.lane, self.laws.default_speed_limit_kmh);
+        let planned = if far {
+            usize::MAX
+        } else {
+            st.upcoming().count()
+        };
+        for l in self.way_ahead(st).take(planned) {
             if d >= limit || !self.net.crossings[l].is_empty() {
                 break;
             }

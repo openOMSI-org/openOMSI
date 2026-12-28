@@ -141,7 +141,11 @@ impl PeopleSim {
                     .and_then(|s| bn.cabin.omsi_nearest(s.pos, &all, false, true, None, None));
                 let entry_door = self.pax(i).unwrap().door;
                 let wheelchair = self.wheelchair(i);
+                let by_access_door = self.by_access_door(i, bn);
                 let p = self.pax_mut(i).unwrap();
+                if !by_access_door {
+                    p.access_door_point = None;
+                }
                 p.pax_state = 1.0;
                 p.km_start = km;
                 p.boarded_km = Some(km);
@@ -353,16 +357,15 @@ impl PeopleSim {
         })
     }
 
-    /// `Task::ToBus` set up: the bus comes. Omsi.exe has everybody walk to the stop's gather
-    /// point, a metre from its pole, however far from it they wait and the bus will stand:
-    /// they walked away from the bus and came back to get in. Here they stay where they wait,
-    /// up from the bench, until it stands; only somebody running for it, or not at the stop
-    /// yet, goes to the gather point.
+    /// `Task::ToBus` set up: the bus comes. As in Omsi.exe everybody walks to the stop's gather
+    /// point, a metre from its pole, to show that they want to get on. With
+    /// [`Self::board_when_stopped`], and in a wheelchair, they stay where they wait instead.
     fn set_task_bus_comes(&mut self, i: usize) {
         let Some(p) = self.pax(i) else { return };
         let stop = p.stop.and_then(|s| self.stops.get(&s));
         let gather = stop.map(|s| s.gather);
-        let waits_here = p.late.is_none()
+        let waits_here = (self.board_when_stopped || self.wheelchair(i))
+            && p.late.is_none()
             && stop.is_some_and(|s| {
                 (p.pos - s.pos).truncate().length() < (s.length as f64).max(10.0) + 10.0
             });
@@ -603,9 +606,14 @@ impl PeopleSim {
                 // still with a door open: nobody walks into a bus still rolling in, nor
                 // anywhere near it that means crossing in front of it; standing still is
                 // enough with the second one (#4331), the doors open as they walk up
+                let door_open = || {
+                    let is_open = |e: usize| bn.exit_open.get(e).copied().unwrap_or(false);
+                    bn.entry_open.iter().any(|o| *o)
+                        || self.exits_let_in(bn).into_iter().any(is_open)
+                };
                 if self.board_when_stopped
                     && (bn.speed.abs() > super::model::BOARD_STOPPED_SPEED
-                        || (!self.board_at_standstill && !bn.entry_open.iter().any(|o| *o)))
+                        || (!self.board_at_standstill && !door_open()))
                 {
                     return;
                 }
@@ -628,9 +636,8 @@ impl PeopleSim {
             Task::ToBus => {
                 let Some(stop) = p.stop else { return };
                 if let Some(bn) = bn {
-                    // (Omsi.exe sends them to the doors from 3 m/s down: they met the front door
-                    // up the road and followed it back. Who runs for the bus still does)
-                    let slow = bn.speed.abs() < if p.late.is_some() { 3.0 } else { STANDS };
+                    // (3 m/s as in Omsi.exe; a wheelchair user asks for the ramp on setting off)
+                    let slow = bn.speed.abs() < if self.wheelchair(i) { STANDS } else { 3.0 };
                     if slow && self.in_stop_box(stop, bn.id) {
                         // A seat in a disconnected trailer needs an entry on this side
                         // too; otherwise a passenger reserves it and can never board.
@@ -819,15 +826,7 @@ impl PeopleSim {
         // accessible door point, read in whichever list declares it -
         // an exit-only door is open by its exit state, and the other
         // system's door standing open is not this one
-        let in_bay = p
-            .seat
-            .and_then(|k| bn.cabin.seats.get(k))
-            .is_some_and(|s| s.wheelchair);
-        let own_point = if self.wheelchair(i) || (self.people[i].carry == Carry::Pram && in_bay) {
-            self.access_door_point_of(i, bn)
-        } else {
-            None
-        };
+        let own_point = self.boarding_point(i, bn);
         let door_x = match own_point {
             Some(point) => bn
                 .cabin
@@ -936,6 +935,7 @@ impl PeopleSim {
             }
             if p.st != 3 {
                 self.choose_entry(i, buses, bus_ix);
+                let own_point = self.boarding_point(i, bn);
                 let open = if own_point.is_some() || self.wheelchair(i) {
                     self.access_door_open(i, bn)
                 } else {

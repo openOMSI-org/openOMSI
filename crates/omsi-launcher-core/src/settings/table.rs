@@ -218,6 +218,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     // whether the game is counted on the website's "playing now"
     switch("presence", true),
     switch("hardware_id", true),
+    // "ask" until the player answered the launcher's question
+    one_of("crash_reports", "ask", &["on", "off"]),
     own(
         "reflections",
         || json!(1.0),
@@ -616,6 +618,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("detailed_trees", true),
     // Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, on in its stock options.cfg)
     switch("sun_glow", true),
+    // Vanilla+: the sky, the clouds and the sunlight of Enhanced (#1343)
+    switch("enhanced_sky", false),
     // opt-in; off preserves the weather's classic snow on roads
     switch("road_snow", false),
     // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
@@ -711,6 +715,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_no_ticket", false),
     // which doors the passengers get in through (#3124): as the vehicle says
     word("pax_entry_doors", "as_bus", entry_doors),
+    // what the fares are paid with (#3466): as the ticket pack says
+    word("pax_payment", "pack", payment),
     word("autosave", "5", autosave),
     switch("announce_arrival", true),
     switch("announce_departure", true),

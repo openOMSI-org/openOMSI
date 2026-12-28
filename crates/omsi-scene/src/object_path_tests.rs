@@ -35,7 +35,8 @@ fn lanes(text: &str, pos: DVec3, heading: f64) -> Vec<Lane> {
     object_lanes(&sco, pos, [heading, 0.0, 0.0], None, (0, 0), 1, &[])
 }
 
-static PUBLISHER_WORLD_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// Held by tests that read encrypted packs: the count of protected reads is process-wide.
+pub(crate) static PUBLISHER_WORLD_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 struct PublisherMapFixture {
     root: PathBuf,

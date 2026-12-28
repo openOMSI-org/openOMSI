@@ -193,6 +193,30 @@ fn a_blow_from_outside_lands_on_the_section_it_hits() {
     assert_eq!(parts_marked(&mut v), [0]);
 }
 
+/// The tail lamps of an articulated bus are its rear section's.
+#[test]
+fn a_blow_at_the_tail_puts_out_the_rear_sections_lamp() {
+    let mut v = bus(0.0);
+    let lamp = |x: f32| omsi_model::LightEnh2 {
+        pos: [x, -4.4, 0.9],
+        variable: "1".into(),
+        factor: 1.0,
+        ..Default::default()
+    };
+    let rear = Arc::make_mut(&mut v.trailers[0].ty);
+    rear.model.meshes[0].light_enh_2 = vec![lamp(1.0), lamp(-1.0)];
+    v.update(DT);
+    assert_eq!(v.trailers[0].light_fade, [1.0, 1.0]);
+    v.receive_dynamic_impact(Vec3::new(1.0, -14.5, 0.9), Vec3::Y, 8.0, 150_000.0);
+    v.update(DT);
+    assert_eq!(v.trailers[0].light_fade, [0.0, 1.0]);
+    assert!(v.beam_out(1, Vec3::new(1.0, -4.4, 0.9)));
+    assert!(!v.beam_out(1, Vec3::new(-1.0, -4.4, 0.9)));
+    v.repair_damage();
+    v.update(DT);
+    assert_eq!(v.trailers[0].light_fade, [1.0, 1.0]);
+}
+
 /// A pusher's scripts see the engine in its rear section, and mend or break that one.
 #[test]
 fn the_scripts_see_and_set_the_engine_of_the_rear_section() {
@@ -476,4 +500,62 @@ fn a_players_blow_on_the_rear_section_dents_it_and_turns_it_about_the_joint() {
             assert!(apart.abs() < 0.3, "both sections move: {apart}");
         }
     }
+}
+
+/// The rear section's right wheel, rolled 3 m with a kerb `kerb` high that starts at `x`.
+fn wheel_marks(x: f64, kerb: f64) -> Vec<omsi_geometry::damage::Scuff> {
+    const HUB: f32 = 0.45;
+    let mut v = bus(3.0);
+    let rear = Arc::make_mut(&mut v.trailers[0].ty);
+    rear.model.meshes[0].animations = vec![omsi_model::Animation {
+        variable: "Wheel_Rotation_2_R".into(),
+        ..Default::default()
+    }];
+    let ring = |x: f32, k: usize| {
+        let (sin, cos) = (k as f32 / 16.0 * std::f32::consts::TAU).sin_cos();
+        Vec3::new(x, 0.48 * cos, 0.48 * sin)
+    };
+    rear.meshes[0].data.positions = (0..32)
+        .map(|k| ring(if k < 16 { -0.15 } else { 0.15 }, k))
+        .collect();
+    rear.meshes[0].data.indices = vec![0, 1, 2];
+    rear.mesh_boxes = vec![(Vec3::new(-0.15, -0.48, -0.48), Vec3::new(0.15, 0.48, 0.48))];
+    v.contact = Some(Arc::new(move |at: f64, _y: f64, _top: f64| {
+        crate::rigid::GroundProbe {
+            below: Some(if at > x { kerb } else { 0.0 }),
+            above: None,
+        }
+    }));
+    v.trailers[0].position.z = 0.0;
+    for step in 0..60 {
+        let turned = Mat4::from_rotation_x(-0.05 * step as f32 / HUB);
+        v.trailers[0].mesh_transforms[0] =
+            Mat4::from_translation(Vec3::new(1.05, -1.0, HUB)) * turned;
+        v.scuff_wheels(DT);
+    }
+    let marked = v.trailers[0].damage.any();
+    let marks: Vec<_> = std::iter::from_fn(|| v.next_body_mark())
+        .map(|(part, mark)| match mark {
+            BodyMark::Scuff(s) if part == 1 => s.scuff,
+            other => panic!("{part} {other:?}"),
+        })
+        .collect();
+    // (a repair is offered for it)
+    assert_eq!(marked, !marks.is_empty());
+    marks
+}
+
+#[test]
+fn a_kerb_marks_the_wheel_that_rolls_along_it() {
+    // (the tyre's outer side is at 1.2 m)
+    assert!(wheel_marks(1.25, 0.15).is_empty(), "beside the kerb");
+    assert!(wheel_marks(0.5, 0.15).is_empty(), "wholly on it");
+    assert!(wheel_marks(1.15, 0.03).is_empty(), "a lowered kerb");
+    let low = wheel_marks(1.15, 0.08);
+    assert!((3..=14).contains(&low.len()), "{}", low.len());
+    assert!(
+        low.iter().all(|s| !s.rim && s.outward == Vec3::X),
+        "{low:?}"
+    );
+    assert!(wheel_marks(1.15, 0.2).iter().all(|s| s.rim));
 }

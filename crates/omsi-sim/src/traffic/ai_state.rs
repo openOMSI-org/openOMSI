@@ -99,6 +99,9 @@ pub struct AiState {
     /// long they take to move off when the way clears (s). `accel` is how hard they pull
     /// away and `decel` how hard they like to brake.
     pub desire: f32,
+    /// At least this much of the limit is driven whatever `desire` says (0: no such pace):
+    /// in a motorway's overtaking lane (`ai_traffic::motorway`).
+    pub pace: f32,
     pub headway: f32,
     /// How the road holds them back: 1 dry, less on a wet or snowy road (slower, further back).
     pub caution: f32,
@@ -384,6 +387,7 @@ impl AiState {
             signal_time: 0.0,
             lat_accel: 2.8,
             desire: 1.0,
+            pace: 0.0,
             headway: 1.4,
             caution: 1.0,
             sight: f32::INFINITY,
@@ -1008,7 +1012,7 @@ impl AiState {
                 (l.adjusted_speed_limit_kmh(&self.laws) * EMERGENCY_LIMIT_FACTOR)
                     .min(l.adjusted_speed_limit_kmh(&self.laws) + EMERGENCY_LIMIT_PLUS)
             } else {
-                l.adjusted_speed_limit_kmh(&self.laws) * self.desire
+                l.adjusted_speed_limit_kmh(&self.laws) * self.desire.max(self.pace)
             };
             let v = wanted.min(self.max_speed_kmh).max(3.0) / 3.6;
             if l.kind == LaneKind::Air {

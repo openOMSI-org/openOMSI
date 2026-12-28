@@ -312,6 +312,8 @@ pub struct PeopleSim {
     pub missed_stop: super::door_complaints::MissedStop,
     /// Who knocks on its shut door, and when (#4986).
     pub door_knocks: super::door_knock::DoorKnocks,
+    /// Who cried out falling since the app last collected them (see `PeopleSim::take_cries`).
+    pub cries: Vec<super::fall::Cry>,
     /// The first populate put people at the stops; later stops fill on foot when in sight.
     pub started: bool,
     /// The first strollers are out; later ones come in where the player doesn't notice.
@@ -517,6 +519,10 @@ pub struct PeopleSim {
     pub defer_populate: bool,
     /// Passengers pay the exact fare: no change is ever due.
     pub exact_fare: bool,
+    /// What the fares are paid with (#3466); None: as the ticket pack says.
+    pub payment: Option<crate::people::card_payment::Payment>,
+    /// The fare being sold is paid by card: no change to think about.
+    pub(super) card_sale: bool,
     /// The driver's change can run out (#3464, `people::till`).
     pub cash_till: bool,
     /// Percentage of eligible alighters allowed to continue as the same person.

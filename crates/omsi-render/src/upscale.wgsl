@@ -249,5 +249,12 @@ fn fs_bilinear(in: VsOut) -> @location(0) vec4<f32> {
     if (p.src.w > 1.5) {
         return vec4<f32>(select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045)), 1.0);
     }
-    return vec4<f32>(c, 1.0);
+    if (p.src.z <= 0.0) {
+        return vec4<f32>(c, 1.0);
+    }
+    // half a texel out: each tap averages four texels, so the four hold the 3x3 around
+    let o = 0.5 / p.src.xy;
+    let around = tap(in.uv - o) + tap(in.uv + o)
+        + tap(in.uv + vec2<f32>(o.x, -o.y)) + tap(in.uv + vec2<f32>(-o.x, o.y));
+    return vec4<f32>(clamp(c + (c - around * 0.25) * p.src.z * 0.5, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
 }

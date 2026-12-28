@@ -2861,6 +2861,10 @@ _version: 2
   en: "Vehicle loaded"
 "Cloud quality":
   en: "Cloud quality"
+"Enhanced sky":
+  en: "Enhanced sky"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)":
+  en: "Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier":
   en: "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier"
 "DXT/BC textures stay compressed on the GPU":
@@ -3827,6 +3831,18 @@ _version: 2
   en: "Stops"
 "Tickets":
   en: "Tickets"
+"Payment":
+  en: "Payment"
+"As the ticket pack says":
+  en: "As the ticket pack says"
+"Cash only":
+  en: "Cash only"
+"Cash and card":
+  en: "Cash and card"
+"Card only":
+  en: "Card only"
+"What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due":
+  en: "What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due"
 "Crashes":
   en: "Crashes"
 "takings":
@@ -9530,14 +9546,32 @@ _version: 2
   en: "The Steam sign-in has expired: sign in again."
 "A Steam download is running already.":
   en: "A Steam download is running already."
-"Sign in with the Steam app":
-  en: "Sign in with the Steam app"
-"The Steam app opens on this phone: approve the sign-in there, then come back.":
-  en: "The Steam app opens on this phone: approve the sign-in there, then come back."
+"Sign in with your Steam account: the OMSI 2 and the DLC on it are downloaded from Steam into a folder of their own. Your password goes to Steam only and is not kept.":
+  en: "Sign in with your Steam account: the OMSI 2 and the DLC on it are downloaded from Steam into a folder of their own. Your password goes to Steam only and is not kept."
+"Steam account name (not your e-mail address)":
+  en: "Steam account name (not your e-mail address)"
+"Sign in to Steam":
+  en: "Sign in to Steam"
+"Open the Steam app and approve the sign-in, then come back here.":
+  en: "Open the Steam app and approve the sign-in, then come back here."
+"Type the code from the Steam app (Steam Guard) here.":
+  en: "Type the code from the Steam app (Steam Guard) here."
+"Steam sent you a code by e-mail. Type it here.":
+  en: "Steam sent you a code by e-mail. Type it here."
+"Open the link in the e-mail from Steam, then come back here.":
+  en: "Open the link in the e-mail from Steam, then come back here."
+"Steam Guard code":
+  en: "Steam Guard code"
+"This code is not right. Try again.":
+  en: "This code is not right. Try again."
+"Steam does not accept this name and password.":
+  en: "Steam does not accept this name and password."
+"Too many tries. Wait a while, then try again.":
+  en: "Too many tries. Wait a while, then try again."
+"Steam refused this sign-in or it has expired. Start again.":
+  en: "Steam refused this sign-in or it has expired. Start again."
 "Scan a QR code from another phone instead":
   en: "Scan a QR code from another phone instead"
-"Open in the Steam app":
-  en: "Open in the Steam app"
 "The openOMSI launcher ({launcher}) could not open its window ({why}).":
   en: "The openOMSI launcher ({launcher}) could not open its window ({why})."
 "The launcher's log, to attach to a report: {log}":
@@ -10672,3 +10706,29 @@ _version: 2
   en: "ticket"
 "The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode.":
   en: "The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode."
+"Send crash reports":
+  en: "Send crash reports"
+"Help fix crashes?":
+  en: "Help fix crashes?"
+"When a game ends on an error, openOMSI can send the project a short technical report. Reports of the last 30 days are included.":
+  en: "When a game ends on an error, openOMSI can send the project a short technical report. Reports of the last 30 days are included."
+"A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.":
+  en: "A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus."
+"The map and the bus are sent under the name of their folder: a person's name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map.":
+  en: "The map and the bus are sent under the name of their folder: a person's name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map."
+"Never sent: your files, the log, the chat or an identifier. openOMSI never adds your name. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings.":
+  en: "Never sent: your files, the log, the chat or an identifier. openOMSI never adds your name. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings."
+"See exactly what is sent":
+  en: "See exactly what is sent"
+"Send reports":
+  en: "Send reports"
+"No thanks":
+  en: "No thanks"
+"Nothing is waiting. After a crash, a report of this computer would look like this:":
+  en: "Nothing is waiting. After a crash, a report of this computer would look like this:"
+"These reports are waiting to be sent:":
+  en: "These reports are waiting to be sent:"
+"If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.":
+  en: "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings."
+"Anonymous, encrypted, and only if you say yes.":
+  en: "Anonymous, encrypted, and only if you say yes."

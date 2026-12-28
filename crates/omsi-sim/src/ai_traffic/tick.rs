@@ -353,6 +353,7 @@ impl TrafficSim {
         // the light programs: requests of whoever is coming, then the cycle clocks
         for c in self.lights.iter_mut() {
             c.request.iter_mut().for_each(|r| *r = false);
+            c.trains.clear();
         }
         // How far ahead a vehicle asks for a light or a crossing: as far as the farthest
         // `[approachdist]` of the map's lights says (OMSI takes them up to 1000 m), at least
@@ -1276,7 +1277,8 @@ impl TrafficSim {
         let car = &mut self.cars[i];
         if let Some(service) = car.bus.as_mut() {
             let wanted = self.stop_wishes.as_ref().map(|(alighting, waiting)| {
-                alighting.contains(&car.id)
+                service.rung
+                    || alighting.contains(&car.id)
                     || service
                         .stops
                         .front()
