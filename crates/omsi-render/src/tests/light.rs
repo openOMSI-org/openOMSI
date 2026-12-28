@@ -95,6 +95,36 @@ fn the_bounced_light_packs_and_unpacks() {
     );
 }
 
+/// The blur of the bounced light (ssao.wgsl `fs_blur`): its tent runs out to nothing at the
+/// window's edge, or a single hit stands in the picture as a square (#5511), and each of the
+/// sixteen rotations of the 4x4 pattern weighs the same, or the pattern stands as a grid.
+#[test]
+fn the_bounced_lights_blur_leaves_no_square_and_no_grid() {
+    let src = include_str!("../ssao.wgsl");
+    let bounce = &src[src.find("let gtol =").expect("the bounce's blur")..];
+    let number = |before: &str| -> i32 {
+        let at = bounce
+            .find(before)
+            .unwrap_or_else(|| panic!("no `{before}`"))
+            + before.len();
+        let end = bounce[at..].find([';', ' ', ')']).unwrap();
+        bounce[at..at + end].parse().unwrap()
+    };
+    let (lo, hi) = (number("var x = "), number("x <= "));
+    assert_eq!((lo, hi), (number("var y = "), number("y <= ")));
+    let top = number("f32((");
+    assert!(bounce.contains(&format!("f32(({top} - abs(x)) * ({top} - abs(y)))")));
+    let tent = |k: i32| top - k.abs();
+    // one step past the window the weight is nothing: it is never cut off
+    assert_eq!((tent(lo - 1), tent(hi + 1)), (0, 0));
+    let mut share = [0; 4];
+    for k in lo..=hi {
+        assert!(tent(k) > 0);
+        share[k.rem_euclid(4) as usize] += tent(k);
+    }
+    assert_eq!(share, [share[0]; 4]);
+}
+
 #[test]
 fn the_bounce_history_is_dropped_after_a_cut() {
     use glam::{DVec3, Mat4, Vec3};

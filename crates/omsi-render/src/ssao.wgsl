@@ -246,17 +246,8 @@ fn project(v: vec3<f32>) -> vec2<f32> {
     return vec2<f32>((ndc.x + 1.0) * 0.5 * p.params.z, (1.0 - ndc.y) * 0.5 * p.params.w);
 }
 
-// --- blur: 4x4 window over the raw AO, keeps edges by depth
+// --- blur: 4x4 window over the raw AO (7x7 for the bounced light), keeps edges by depth
 @group(0) @binding(2) var t_ao: texture_2d<f32>;
-
-const TENT = array<f32, 36>(
-    0.09901, 0.18498, 0.26915, 0.30498, 0.26915, 0.18498,
-    0.18498, 0.34559, 0.50283, 0.56978, 0.50283, 0.34559,
-    0.26915, 0.50283, 0.73162, 0.82903, 0.73162, 0.50283,
-    0.30498, 0.56978, 0.82903, 0.93941, 0.82903, 0.56978,
-    0.26915, 0.50283, 0.73162, 0.82903, 0.73162, 0.50283,
-    0.18498, 0.34559, 0.50283, 0.56978, 0.50283, 0.34559,
-);
 
 @fragment
 fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
@@ -288,23 +279,25 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     var gi_sum = vec3<f32>(0.0);
     var wsum = 0.0;
     var gsum = 0.0;
-    // With the bounce the same 4x4 window for both: the occlusion's weight falls off
-    // smoothly (a hard cut left the pattern standing wherever a slanting ground's steps from
-    // pixel to pixel came near it); the bounced light, smooth by nature and noisier by its
-    // few hits, takes a looser depth tolerance and a tent over the window, so one hit
-    // leaves a soft spot, not a square.
+    // The occlusion keeps its 4x4 window; its weight falls off smoothly with the depth (a hard
+    // cut left the pattern standing wherever a slanting ground's steps from pixel to pixel came
+    // near it). The bounced light is noisier by its few hits: a looser depth tolerance, and a
+    // tent four pixels to each side. The tent has to run out to nothing inside the window - cut
+    // off at 4x4 it left every hit standing as a square with a hard edge (#5511) - and at that
+    // width each of the pattern's sixteen rotations weighs the same, so none of it shows.
+    // (the depth comes with the tap: `fs_ssao` wrote it in g)
     let tol = 0.3 + 0.04 * abs(z0);
     let gtol = 0.5 + 0.1 * abs(z0);
-    for (var y = -2; y <= 1; y = y + 1) {
-        for (var x = -2; x <= 1; x = x + 1) {
+    for (var y = -3; y <= 3; y = y + 1) {
+        for (var x = -3; x <= 3; x = x + 1) {
             let c = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
-            let z = lin(textureLoad(t_depth, c * ao_div(), 0));
-            let dz = abs(z - z0);
             let tap = textureLoad(t_ao, c, 0);
-            let w = 1.0 - smoothstep(0.5 * tol, tol, dz);
+            let dz = abs(tap.g + z0);
+            let near = x >= -2 && x <= 1 && y >= -2 && y <= 1;
+            let w = select(0.0, 1.0 - smoothstep(0.5 * tol, tol, dz), near);
             sum = sum + tap.r * w;
             wsum = wsum + w;
-            let gw = (1.0 - smoothstep(0.5 * gtol, gtol, dz)) * TENT[(y + 3) * 6 + x + 3];
+            let gw = (1.0 - smoothstep(0.5 * gtol, gtol, dz)) * f32((4 - abs(x)) * (4 - abs(y)));
             gi_sum = gi_sum + bounce_unpack(tap) * gw;
             gsum = gsum + gw;
         }
