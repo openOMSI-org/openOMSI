@@ -8,6 +8,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Passengers may fall over when you drive roughly**: a bend taken too fast or hard braking now and
+  then throws somebody who is on their feet off balance. They cry out, go down on their hands and
+  knees or onto their back, and get up again; never more than three at once. *Passengers react to bad
+  driving* turns it off.
+- **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
+  picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
+  A blue check marks the plugins of the openOMSI team.
+- **Plugins can have cameras of their own**: a plugin shows a live picture on a screen it puts in the
+  bus (`omsi.texture.camera`, meshes that glow), asks how far the next solid thing is
+  (`omsi.scene.clearance`) and what a ray meets of the bus (`omsi.bus.raycast`, `omsi.bus.body`).
+  The *Reversing camera* plugin is made with them.
 - **A bus depot on the test track**: solar roofs over forty bays, a workshop with ten glass doors,
   offices and a gate, full of parked buses in the openOMSI livery: 12 m, articulated and double-decker.
   Two start points put you there, *Bus depot* and *Bus depot, long buses*.
@@ -670,10 +681,49 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Phones in light mode: a less blurred picture**: the street seen from the cab and the outside views
+  are lightly sharpened, small screens (720 lines) keep a few more lines, and photos are taken at full size.
+- **Phones in light mode: passengers no longer show through the bus in photos**: with the photo mode
+  opened from the driver's seat, the people on board were drawn over the body of some buses.
+- **Signing in to Steam on a phone works with that phone alone**: the button that opened the Steam app
+  did nothing there, because the Steam app does not take the link of a QR code as a scanned one. You
+  now type your Steam account name and password, then approve in the Steam app or type the Steam Guard
+  code. The password goes to Steam only and is not kept. The QR code stays for whoever has a second
+  phone, and a sign-in is no longer lost while you are in the Steam app.
+- **What a plugin put in the bus stays after joining a room on another map**: its meshes were not made
+  again there until the plugin changed them, so a screen or a part could be missing.
+- **AI buses show their destination again**: a timetable bus that came on the road while you drove had
+  a blank destination sign, on roller blinds above all, until its text changed (#5465, #5447).
+- **Timetable buses come to a terminus while you watch it** on more maps: where a trip follows the links
+  between its stops, most of them stayed away until you looked elsewhere.
+- **The bus no longer sinks into the ground when the driver gets up**: a driver made with a character
+  tool that writes his weight as `75` instead of `0.075` weighed 75 tonnes (#5268).
+- **Trams: get out and in again with G**: in a tram or train without a driver's place in its cabin
+  file, or without a cabin, the driver's place is now where the cab camera is (#5276).
+- **Outside view: hedges and fences no longer push the camera** when *Camera collisions* is switched
+  off. Only the road and the terrain keep it up (#5452).
+- **The radio in the cab no longer echoes in tunnels**, on maps with a tunnel echo of their own (#5451).
+- **No freeze when the first train or tram of a line comes near**: vehicles of the timetable's simple
+  groups are read while the map loads. Two underground trains held the picture for 3.9 s (#5433).
+- **Walls you could drive through are solid**: of a wall made of two triangles only one stopped the bus,
+  so a building could be entered through half of its front. The whole wall counts now.
+- **The tail lamps of an articulated bus break too**: a blow at the rear section makes its lamps flicker
+  or go out, as it does on a bus in one piece.
+- **The navigator goes by every stop of the trip**: on maps with an old track file left beside a trip,
+  such as Saint-Servan's runs between the depot and Thiers, the blue line followed that file and passed
+  by a stop. It now takes the way from stop to stop, as the buses of the timetable and the launcher's
+  map do. After a missed stop or a wrong turn, the new way no longer cuts out the stops that follow.
+- **No more white passengers after an update**: with *High quality* character models, a new set of
+  characters was put in place while the game was still drawing the old one, and people who are not in
+  the new set, such as pilots, turned white. It now waits for the next start of the game.
 - **Test track: a pole in the bus stop, a level crossing you can feel**: the street sign that stood in
   the lay-by of the first stops, beside the training yard, is now on the grass before it, and the two
   level crossings have raised slabs and rails, so the bus shakes when it drives over them.
   The guard rails on the right of the road now turn their smooth side to it, not their posts.
+- **Jams clear up**: when vehicles in the traffic hold each other up for good, at a junction for
+  example, or one is stuck and holds up those behind it, one of them now leaves the map after a minute
+  and the others move on. It goes once it is out of your picture, or after two minutes if you are looking
+  at it, and never right beside you. Cars that wait at a light or for a gap stay.
 - **Fences, hedges and barriers in rows end where OMSI 2 ends them**: a last piece could stand past the
   end of the row, in front of a stop or out in the road, and a few whole rows that OMSI 2 does not show
   were there, such as the wooden barriers before the stop at Orsay station on Grand Paris-Moulon.
@@ -759,11 +809,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   for them once they stand before it with the ramp or lift out, and only against those farther
   away. Whoever gets off by that door goes first, and those outside step aside for a wheelchair
   user getting off. While the ramp or lift stays in, the others walk round them and get in.
-- **People at a stop no longer walk away from the bus to come back and get in**: as it rolled in,
-  everybody went to a point beside the stop's pole, wherever they waited and wherever the bus was
-  going to stand, and from 11 km/h down they walked to meet its door, which passed them. They stay
-  where they wait now, up from the bench, and walk straight to the door once it stands. Who runs
-  for the bus still runs.
+- **People at a stop come to meet the bus again**: since 0.3.65 they stood still until it had stopped.
+  They get up and walk up as it rolls in, as in OMSI 2 (#5418). To have them wait where they are until
+  the bus stands, turn on *Settings → Gameplay → Passengers wait for open doors*.
 - **"Place a vehicle" no longer stays on the screen after a bus is put down at once**: the menu closed but
   its list did not, and stood over the game in the old look without the bus's picture. The same went for
   a save's name and a route number typed in.

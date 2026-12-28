@@ -6,7 +6,7 @@
 use super::{def, o, p, rec};
 use crate::api::meshes::{MAX_VERTICES, MeshFrame, PluginMesh};
 use crate::api::{ApiError, ApiFn, Value};
-use crate::io::MeshGeometry;
+use crate::io::{BusRay, MeshGeometry};
 
 const NEW: &str = "unreleased";
 
@@ -170,6 +170,7 @@ fn plugin_mesh(v: &Value) -> Result<PluginMesh, ApiError> {
         rotation: rot.map(|x| x as f32),
         two_sided: v.get("two_sided").is_none_or(Value::truthy),
         texture: v.get("texture").and_then(Value::to_text),
+        glow: v.get("glow").is_some_and(Value::truthy),
     })
 }
 
@@ -183,7 +184,7 @@ pub(crate) static FNS: &[ApiFn] = &[
         "scene",
         [p("id", "string"), p("mesh", "table")],
         "true, or false and the reason",
-        "Makes mesh `id` of the plugin in the world, or changes it: any triangles, lit and shaded as the scene round them. `mesh` is `{positions, indices, normals, uvs, color, frame, origin, rotation, two_sided}`: `positions` a flat list `{x1, y1, z1, x2, ...}` (or of `{x, y, z}`) in metres from `origin`, `indices` three a triangle (from 0), `normals` and `uvs` one per vertex or none (the normals are then worked out), `color` `{r, g, b[, a]}` 0 to 1, `frame` `\"world\"` (map coordinates, the default) or `\"bus\"` (the player's bus's frame: x right, y forward, z up, moving with it), `rotation` `{pitch, roll, heading}` in degrees, `texture` the id of one of the plugin's textures (`texture.load`, `texture.create`). At most 262144 vertices a mesh, 1048576 and 4096 meshes a plugin. Set it again to change it.",
+        "Makes mesh `id` of the plugin in the world, or changes it: any triangles, lit and shaded as the scene round them. `mesh` is `{positions, indices, normals, uvs, color, frame, origin, rotation, two_sided, texture, glow}`: `positions` a flat list `{x1, y1, z1, x2, ...}` (or of `{x, y, z}`) in metres from `origin`, `indices` three a triangle (from 0), `normals` and `uvs` one per vertex or none (the normals are then worked out), `color` `{r, g, b[, a]}` 0 to 1, `frame` `\"world\"` (map coordinates, the default) or `\"bus\"` (the player's bus's frame: x right, y forward, z up, moving with it), `rotation` `{pitch, roll, heading}` in degrees, `texture` the id of one of the plugin's textures (`texture.load`, `texture.create`, `texture.camera`), `glow` true for a mesh that shows its own colours whatever the light round it (a screen, a lamp). With `two_sided` false a triangle is seen from the side its corners run clockwise. At most 262144 vertices a mesh, 1048576 and 4096 meshes a plugin. Set it again to change it.",
         NEW,
         Ui,
         true,
@@ -277,8 +278,8 @@ pub(crate) static FNS: &[ApiFn] = &[
         "bus.meshes",
         "vehicle",
         [],
-        "list of `{index, file, vertices, triangles, changed}`",
-        "The meshes of the player's bus in its model's order (`index` from 0, as `bus.mesh_get` takes it); `changed` when a plugin changed its geometry.",
+        "list of `{index, file, vertices, triangles, changed, inside, clickable, mirror}`",
+        "The meshes of the player's bus in its model's order (`index` from 0, as `bus.mesh_get` takes it); `changed` when a plugin changed its geometry, `inside` when it is drawn now for who sits in the bus, `clickable` for a switch or a lever, `mirror` when it shows one of the mirrors.",
         NEW,
         None,
         false,
@@ -294,10 +295,93 @@ pub(crate) static FNS: &[ApiFn] = &[
                             ("vertices", (m.vertices as i64).into()),
                             ("triangles", (m.triangles as i64).into()),
                             ("changed", m.changed.into()),
+                            ("inside", m.inside.into()),
+                            ("clickable", m.clickable.into()),
+                            ("mirror", m.mirror.into()),
                         ])
                     })
                     .collect(),
             )
+        }
+    ),
+    def!(
+        "bus.body",
+        "vehicle",
+        [o("section", "integer")],
+        "table or nil",
+        "The size of the player's bus, or of `section` 1, 2, ... coupled behind it, from its collision box: `{width, length, height, x, y, z, turned, eye}` in metres in the model's frame, `x, y, z` the middle of the box, `turned` when the section is coupled back to front, `eye` `{x, y, z}` the driver's eye at the standard seat (the bus only).",
+        NEW,
+        None,
+        false,
+        |c, a| {
+            let section = a.opt_int(0)?.unwrap_or(0);
+            let b = usize::try_from(section)
+                .ok()
+                .and_then(|s| c.io().bus_body(s));
+            Ok::<_, ApiError>(b.map(|b| {
+                let n = |x: f32| Value::Num(x as f64);
+                let mut out = vec![
+                    ("width", n(b.size[0])),
+                    ("length", n(b.size[1])),
+                    ("height", n(b.size[2])),
+                    ("x", n(b.middle[0])),
+                    ("y", n(b.middle[1])),
+                    ("z", n(b.middle[2])),
+                    ("turned", b.turned.into()),
+                ];
+                if let Some(e) = b.eye {
+                    let eye = [("x", n(e[0])), ("y", n(e[1])), ("z", n(e[2]))];
+                    out.push(("eye", Value::map(eye)));
+                }
+                rec(out)
+            }))
+        }
+    ),
+    def!(
+        "bus.raycast",
+        "vehicle",
+        [
+            p("from", "table"),
+            p("dir", "table"),
+            o("max", "number"),
+            o("options", "table")
+        ],
+        "distance, mesh index, nx, ny, nz or nothing",
+        "What a ray from `from` `{x, y, z}` along `dir` `{x, y, z}` first meets of the player's bus itself, both in its model's frame (x right, y forward, z up), within `max` metres (default 20): how far, which mesh (as `bus.meshes` numbers them) and the way the surface there faces. `options`: `section` (1, 2, ...: a section coupled behind, in its own frame), `inside` true for what is drawn from inside the bus only, `glass` true to stop at the windows too. Meshes hidden at the moment are passed through. The shape is the model's own: dents and `bus.mesh_set` do not change it.",
+        NEW,
+        None,
+        true,
+        |c, a| {
+            const F: &str = "bus.raycast";
+            let point = |v: &Value, what: &str| {
+                let p = three(Some(v), [f64::NAN; 3]);
+                match p.iter().all(|x| x.is_finite()) {
+                    true => Ok(p.map(|x| x as f32)),
+                    false => Err(err(F, format!("{what} is {{x, y, z}}"))),
+                }
+            };
+            let (from, dir) = (point(a.get(0), "from")?, point(a.get(1), "dir")?);
+            let max = a.opt_num(2)?.unwrap_or(20.0).clamp(0.0, 100.0) as f32;
+            let flag = |k: &str| a.get(3).get(k).is_some_and(Value::truthy);
+            let section = a.get(3).get("section").and_then(Value::as_i64);
+            let ray = BusRay {
+                from,
+                dir,
+                max,
+                section: section.and_then(|s| usize::try_from(s).ok()).unwrap_or(0),
+                inside: flag("inside"),
+                glass: flag("glass"),
+            };
+            Ok::<_, ApiError>(super::multi(c.io().bus_raycast(ray).map(|h| {
+                let [x, y, z] = h.normal.map(|x| Value::Num(x as f64));
+                [
+                    Value::Num(h.distance as f64),
+                    Value::Int(h.mesh as i64),
+                    x,
+                    y,
+                    z,
+                ]
+            })))
         }
     ),
     def!(

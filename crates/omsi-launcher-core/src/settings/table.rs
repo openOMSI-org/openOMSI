@@ -183,6 +183,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("nav_surface", true),
     switch("nav_3d", true),
     switch("nav_classic_2d", false),
+    switch("nav_badge", false),
     switch("nav_widget", true),
     number("nav_size", 1.0, 0.6, 2.0),
     switch("get_up", false),
@@ -615,6 +616,8 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("detailed_trees", true),
     // Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, on in its stock options.cfg)
     switch("sun_glow", true),
+    // Vanilla+: the sky, the clouds and the sunlight of Enhanced (#1343)
+    switch("enhanced_sky", false),
     // opt-in; off preserves the weather's classic snow on roads
     switch("road_snow", false),
     // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
@@ -665,6 +668,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("ai_overtake_buses", false),
     // the drivers of timetable buses wave first (#1074)
     switch("ai_greet", false),
+    switch("ai_greet_flash", false),
     // each session its own busy or quiet day, and what rain and snow change
     switch("ai_varied_days", false),
     // the AI drives on through a parked car standing in its lane, as Omsi.exe's does, for maps
@@ -680,6 +684,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_bad_driving", true),
     switch("pax_need_sign", false),
     switch("pax_make_way", false),
+    switch("pax_ask_early", false),
     switch("cash_till", false),
     switch("pax_ride_back", false),
     number("pax_late_tolerance_min", 5.0, 0.0, 120.0),

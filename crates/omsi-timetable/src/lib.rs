@@ -779,11 +779,77 @@ impl TimetableData {
     pub fn trip(&self, name: &str) -> Option<&Trip> {
         self.trips.iter().find(|t| t.is_named(name))
     }
+
+    /// The track `trip` runs on; none: it goes by the station links between its stops.
+    ///
+    /// The track is the one its `[trip]` block names (Novi Sad's trip "1 Klisa-Liman I" runs
+    /// track "1_Klisa-Liman1"), else the one named like the trip. That one is a leftover of
+    /// the editor where the trip lists `[station_typ2]` stops with a link for every leg
+    /// (St-Servan's "HLP_Depot-Thiers.ttr" passes one of its stops by).
+    pub fn track_of(&self, trip: &Trip) -> Option<&Track> {
+        let named = trip.display_name.trim();
+        let name = if named.is_empty() {
+            trip.name.trim()
+        } else {
+            named
+        };
+        // (a file without any entry is no track)
+        let track = self.tracks.iter().find(|t| {
+            !t.entries.is_empty()
+                && t.path
+                    .file_stem()
+                    .is_some_and(|s| s.to_string_lossy().trim().eq_ignore_ascii_case(name))
+        })?;
+        let linked = |w: &[i64]| {
+            let link = (self.stn_links.iter()).find(|l| l.from_id == w[0] && l.to_id == w[1]);
+            link.is_some_and(|l| !l.entries.is_empty())
+        };
+        let leftover =
+            named.is_empty() && trip.stations.len() > 1 && trip.stations.windows(2).all(linked);
+        (!leftover).then_some(track)
+    }
 }
 
 #[cfg(test)]
 mod line_tests {
     use super::*;
+
+    #[test]
+    fn a_leftover_track_does_not_replace_the_station_links() {
+        let link = |from_id, to_id| StnLink {
+            from_id,
+            to_id,
+            entries: vec![StnLinkEntry { values: [0.0; 7] }],
+            ..Default::default()
+        };
+        let mut data = TimetableData {
+            tracks: vec![Track {
+                path: "T.ttr".into(),
+                entries: vec![TrackEntry {
+                    values: vec![0.0; 5],
+                }],
+            }],
+            stn_links: vec![link(1, 2), link(2, 3)],
+            ..Default::default()
+        };
+        let mut trip = Trip {
+            name: "T".into(),
+            stations: vec![1, 2, 3],
+            ..Default::default()
+        };
+        assert!(data.track_of(&trip).is_none());
+        trip.display_name = "t".into();
+        assert!(data.track_of(&trip).is_some(), "the trip names its track");
+        trip.display_name.clear();
+        data.stn_links.pop();
+        assert!(data.track_of(&trip).is_some(), "a leg has no link");
+        trip.name = "T ".into();
+        assert!(data.track_of(&trip).is_some(), "a space ends the file name");
+        data.stn_links.push(link(2, 3));
+        trip.stations_legacy = vec![vec!["1".into()], vec!["2".into()]];
+        trip.stations.clear();
+        assert!(data.track_of(&trip).is_some(), "a type-1 trip");
+    }
 
     #[test]
     fn a_trip_whose_file_name_ends_with_a_space_is_found_by_the_tours_name() {

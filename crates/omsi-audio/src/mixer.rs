@@ -442,6 +442,7 @@ impl AudioEngine {
     /// Open the default output device. Returns a silent engine if none is available.
     pub fn new() -> AudioEngine {
         crate::trace::engine("device");
+        crate::cry::prepare();
         let mut engine = AudioEngine::with_mixer(48_000, 2, muted(), false, false);
         let thread = device::DeviceThread::start(
             engine.shared.clone(),

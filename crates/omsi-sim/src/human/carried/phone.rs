@@ -1,7 +1,7 @@
 //! The phone somebody looks at or talks into, in the right hand of the *Natural* pose
 //! (`Pose::phone`).
 
-use super::super::{Hold, Pose as Body, smoothstep};
+use super::super::{HAND, Hold, Pose as Body, smoothstep};
 use super::mesh::Shape;
 use super::{HumanType, SLOTS, hold, mix};
 use glam::{Affine3A, Mat4, Vec2, Vec3};
@@ -49,6 +49,13 @@ pub struct Out {
     pub calls: bool,
     /// The fingers round it, and how far they are closed (0 … 1).
     pub grip: (Hold, f32),
+}
+
+impl Out {
+    /// See `carried::Pose::fall`.
+    pub fn fall(&mut self, stood: &[Affine3A; SLOTS], bones: &[Affine3A; SLOTS]) {
+        self.at = super::moved(stood, bones, HAND[1]) * self.at;
+    }
 }
 
 /// The phone in the hand of `body`: None while no phone is out.

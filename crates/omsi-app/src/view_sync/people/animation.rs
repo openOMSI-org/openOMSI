@@ -59,6 +59,7 @@ pub(super) fn bones(
         seated_level,
         crouch,
         air,
+        fall: _,
     } = p.facts;
     // (a wheelchair user sits all the time: on the chair, their feet on its footrest)
     let chair = belongings::in_wheelchair(p);

@@ -36,16 +36,8 @@ impl ScheduleSim {
     /// ferries, planes), else from the station links between its stops. The flag says it is
     /// a track.
     ///
-    /// The track is the one the trip's `[trip]` block names on its first line (Novi Sad's
-    /// trip "1 Klisa-Liman I" runs track "1_Klisa-Liman1"; the stock trains name tracks of
-    /// their own name), else the one named like the trip.
-    pub(super) fn steps_of(&self, track_name: &str, stations: &[i64]) -> (Vec<Step>, bool) {
-        let track_name = self
-            .data
-            .trip(track_name)
-            .map(|t| t.display_name.trim())
-            .filter(|n| !n.is_empty())
-            .unwrap_or(track_name);
+    /// Which track: `TimetableData::track_of`.
+    pub(super) fn steps_of(&self, trip_name: &str, stations: &[i64]) -> (Vec<Step>, bool) {
         let key = |id: f64, path: f64, tile_index: f64| {
             self.tile_coords
                 .get(tile_index as usize)
@@ -56,13 +48,8 @@ impl ScheduleSim {
                 })
         };
         let mut steps: Vec<Step> = Vec::new();
-        if let Some(track) = self.data.tracks.iter().find(|t| {
-            !t.entries.is_empty() &&    // a .ttr file without any entry is ignored.
-            t.path
-                .file_stem()
-                .map(|s| s.to_string_lossy().eq_ignore_ascii_case(track_name))
-                .unwrap_or(false)
-        }) {
+        let trip = self.data.trip(trip_name);
+        if let Some(track) = trip.and_then(|t| self.data.track_of(t)) {
             steps.extend(
                 track
                     .entries
@@ -97,7 +84,7 @@ impl ScheduleSim {
                         });
                     }
                 }
-                None => log::debug!("trip {track_name}: no station link {} -> {}", w[0], w[1]),
+                None => log::debug!("trip {trip_name}: no station link {} -> {}", w[0], w[1]),
             }
         }
         (steps, false)
@@ -515,12 +502,13 @@ mod tests {
         );
     }
 
-    /// A track with entries is the trip's route, not its station links.
+    /// The track a trip names is its route, not the station links.
     #[test]
     fn a_track_with_entries_is_the_route() {
-        let s = schedule_with(vec![TrackEntry {
+        let mut s = schedule_with(vec![TrackEntry {
             values: vec![42.0, 1.0, 0.0, 0.0, 55.0],
         }]);
+        s.data.trips[0].display_name = "T".into();
         let (steps, is_track) = s.steps_of("T", &[101, 102]);
         assert!(is_track);
         assert_eq!(steps.len(), 1);

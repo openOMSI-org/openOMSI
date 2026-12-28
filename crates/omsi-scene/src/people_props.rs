@@ -181,6 +181,16 @@ impl Worn {
             }
         }
     }
+
+    /// They have fallen from the pose `stood`: what they have with them goes along.
+    pub fn fall(&mut self, p: &PersonFrame, stood: &[Affine3A; SLOTS], bones: &[Affine3A; SLOTS]) {
+        self.pose.fall(p, stood, bones);
+        self.umbrella.held.fall(p, stood, bones);
+        self.things.held.fall(stood, bones);
+        if let Some(phone) = &mut self.phone.out {
+            phone.fall(stood, bones);
+        }
+    }
 }
 
 /// The pieces' meshes and materials, made when first needed, and the instances of people

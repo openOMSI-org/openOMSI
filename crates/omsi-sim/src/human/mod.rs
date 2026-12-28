@@ -59,6 +59,7 @@ mod rig;
 mod skin;
 #[cfg(test)]
 mod tests;
+mod tumble;
 mod wall;
 
 pub use fingers::{Hold, close_hand, is_hand};
@@ -66,6 +67,7 @@ pub use fingers::{Hold, close_hand, is_hand};
 use rig::split_feet;
 pub use rig::{HumanMesh, HumanType, Influence, Joints, Rig};
 pub use skin::{curl_hands, grip_centres, hand_slot, skin, skin_from, slots_from_omsi};
+pub use tumble::{Tumble, tumble};
 pub use wall::hold_arms_inside;
 
 /// Engine bone ids of `[setbone]`.

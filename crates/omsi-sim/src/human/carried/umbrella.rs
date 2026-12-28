@@ -4,7 +4,7 @@
 //! everybody sees the same. (Omsi.exe has the raised arm, `activity_arm_umbrella`, but only
 //! its debug window ever sets it.)
 
-use super::super::{HEAD, Hold};
+use super::super::{HAND, HEAD, Hold};
 use super::{Activity, HumanType, SLOTS, hold, mix, pieces};
 use crate::people::{Carry, Place};
 use crate::view_events::PersonFrame;
@@ -100,6 +100,12 @@ impl Held {
     /// The hand it is in, if they have one with them (for the arms' ways of resting).
     pub fn in_hand(&self, p: &PersonFrame) -> Option<usize> {
         self.show.then(|| hand(p.id, p.carry))
+    }
+
+    /// See `carried::Pose::fall`.
+    pub fn fall(&mut self, p: &PersonFrame, stood: &[Affine3A; SLOTS], bones: &[Affine3A; SLOTS]) {
+        let by = super::moved(stood, bones, HAND[hand(p.id, p.carry)]);
+        (self.shaft, self.canopy) = (by * self.shaft, by * self.canopy);
     }
 }
 

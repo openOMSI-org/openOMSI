@@ -3,7 +3,7 @@
 //! The body is bent to what it holds (`hold`) whichever animation poses it, and every piece
 //! is placed from the bones of the pose. `mesh` makes a piece when no model of it is found.
 
-use super::{Activity, Hold, HumanType, Pack, Rig, SLOTS, hold};
+use super::{Activity, HAND, Hold, HumanType, MAIN, Pack, Rig, SLOTS, hold};
 use crate::people::belongings::WHEELCHAIR_SEAT;
 use crate::people::{Carry, Place};
 use crate::view_events::PersonFrame;
@@ -131,6 +131,33 @@ pub struct Pose {
     pub grips: [Option<(Hold, f32)>; 2],
     /// The shoulders' frame while a backpack is on them: where its straps go (`pack::Fit`).
     pub straps: Option<Mat4>,
+}
+
+/// How `slot` has moved from the pose `stood` to `bones`.
+fn moved(stood: &[Affine3A; SLOTS], bones: &[Affine3A; SLOTS], slot: usize) -> Mat4 {
+    Mat4::from(bones[slot] * stood[slot].inverse())
+}
+
+impl Pose {
+    /// `p` has fallen from the pose `stood`: the pieces go with the hand or the back that has
+    /// them. A suitcase is let go of and stays standing.
+    pub fn fall(&mut self, p: &PersonFrame, stood: &[Affine3A; SLOTS], bones: &[Affine3A; SLOTS]) {
+        for (local, piece) in self.local.iter_mut().zip(pieces(p.carry, p.id)) {
+            let slot = match piece {
+                None => continue,
+                Some((Piece::Suitcase, side)) => {
+                    self.grips[side] = None;
+                    continue;
+                }
+                Some((Piece::Backpack, _)) => MAIN,
+                Some((_, side)) => HAND[side],
+            };
+            *local = moved(stood, bones, slot) * *local;
+        }
+        if let Some(straps) = &mut self.straps {
+            *straps = moved(stood, bones, MAIN) * *straps;
+        }
+    }
 }
 
 /// Whether drawing person `p` needs the back of their figure.
