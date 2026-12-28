@@ -1247,8 +1247,7 @@ impl PeopleView {
                                 st.skin_ready[k] =
                                     renderer.set_mesh_skin(scene, *id, &m.data, &skin);
                             }
-                            ok &=
-                                st.skin_ready[k]
+                            ok &= st.skin_ready[k]
                                 && renderer.pose_skinned_mesh(scene, *id, &bones, BODY_SLOTS);
                             if !ok {
                                 break;

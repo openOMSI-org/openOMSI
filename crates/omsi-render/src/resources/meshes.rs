@@ -916,7 +916,11 @@ impl Renderer {
             .write_buffer(&skin.bones, 0, bytemuck::cast_slice(&palette));
         // the bound of the pose, from the rest sphere (see `posed_bounds`)
         if skin.rest_radius > 0.0 {
-            let (centre, r) = posed_bounds(skin.rest_center, skin.rest_radius, &bones[..body.min(bones.len())]);
+            let (centre, r) = posed_bounds(
+                skin.rest_center,
+                skin.rest_radius,
+                &bones[..body.min(bones.len())],
+            );
             m.bounds_center = centre;
             m.bounds_radius = r;
             m.bounds_half = Vec3::splat(r);
