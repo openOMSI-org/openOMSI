@@ -232,6 +232,8 @@ Panels take clicks only while they have the mouse. `omsi.ui.focus(true)` gives i
 
 A panel with `grab = true` takes a left click even while the panels do not have the mouse. Its buttons, boxes, sliders and tabs answer, and the cab behind gets nothing. Such a click does not start typing in a text field or drag the panel. It is meant for small cards: a panel that covers more than a quarter of the screen, or whose background is less than half opaque, does not grab clicks.
 
+On a phone or a tablet a finger works on every panel, with or without `grab`: on its buttons and other clickable parts, and on its free parts when it is `draggable`. While the on-screen controls show, the panels lie in the part of the screen they leave free. A panel too large for it is drawn smaller, down to half its size, and one that is larger still can be dragged to see the rest. There are no keys, so whatever a hotkey does also needs a button or a line in the pause menu (`omsi.ui.set_menu_item`).
+
 ### The panel table
 
 ```lua
