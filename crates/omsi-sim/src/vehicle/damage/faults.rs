@@ -62,22 +62,34 @@ fn chance(a: i32, b: i32, c: i32, seed: u32) -> f32 {
     (h >> 8) as f32 / (1u32 << 24) as f32
 }
 
-impl VehicleInstance {
-    /// The places of the vehicle's own `[light_enh_2]` lamps, in order (its frame).
-    fn lamp_places(&self) -> Vec<Vec3> {
-        let mut out = Vec::new();
-        for (d, md) in self.ty.model.meshes.iter().enumerate() {
-            if md.light_enh_2.is_empty() {
-                continue;
-            }
-            let mesh = self.ty.meshes.iter().position(|m| m.def_index == d);
-            let xf = mesh
-                .and_then(|i| self.mesh_transforms.get(i).copied())
-                .unwrap_or(Mat4::IDENTITY);
-            let places = md.light_enh_2.iter().map(|l| Vec3::from(l.pos));
-            out.extend(places.map(|p| xf.transform_point3(p)));
+/// The places of a body's `[light_enh_2]` lamps, in order (its frame).
+fn lamp_places(ty: &VehicleType, mesh_transforms: &[Mat4]) -> Vec<Vec3> {
+    let mut out = Vec::new();
+    for (d, md) in ty.model.meshes.iter().enumerate() {
+        if md.light_enh_2.is_empty() {
+            continue;
         }
-        out
+        let mesh = ty.meshes.iter().position(|m| m.def_index == d);
+        let xf = mesh
+            .and_then(|i| mesh_transforms.get(i).copied())
+            .unwrap_or(Mat4::IDENTITY);
+        let places = md.light_enh_2.iter().map(|l| Vec3::from(l.pos));
+        out.extend(places.map(|p| xf.transform_point3(p)));
+    }
+    out
+}
+
+impl VehicleInstance {
+    /// The type, the mesh transforms and the faults of part `part` (0: the vehicle itself,
+    /// then its coupled parts).
+    fn part_faults(&self, part: usize) -> (&VehicleType, &[Mat4], &Faults) {
+        match part.checked_sub(1) {
+            None => (&self.ty, &self.mesh_transforms, &self.damage.faults),
+            Some(k) => {
+                let t = &self.trailers[k];
+                (&t.ty, &t.mesh_transforms, &t.damage.faults)
+            }
+        }
     }
 
     pub(super) fn break_lamps(&mut self, point: Vec3, energy: f32, seed: u32) {
@@ -88,7 +100,7 @@ impl VehicleInstance {
         // (well inside the driver's place: on some buses its edge is a hand from a headlamp)
         let edge = Vec3::new(0.2, 0.2, 0.0);
         let cockpit = self.cockpit().map(|(lo, hi)| (lo + edge, hi - edge));
-        let places = self.lamp_places();
+        let places = lamp_places(&self.ty, &self.mesh_transforms);
         for (k, p) in places.iter().enumerate() {
             let d = p.distance(point);
             let dashboard = cockpit.is_some_and(|(lo, hi)| p.cmpge(lo).all() && p.cmple(hi).all());
@@ -178,11 +190,12 @@ impl VehicleInstance {
         *worst = to;
     }
 
-    /// What is left of the light of the vehicle's `k`-th `[light_enh_2]` (0..1).
-    pub(in crate::vehicle) fn lamp_level(&self, k: usize) -> f32 {
-        let f = &self.damage.faults;
+    /// What is left of the light of the `k`-th `[light_enh_2]` of part `part` (0..1).
+    pub(in crate::vehicle) fn lamp_level(&self, part: usize, k: usize) -> f32 {
+        let (ty, _, f) = self.part_faults(part);
         let hurt = f.lamps.get(k).copied().unwrap_or(0.0);
-        if hurt < FLICKERS || !self.damage_on() || !LAMPS.load(Ordering::Relaxed) {
+        let on = realistic_damage() && !ty.def.damage.off;
+        if hurt < FLICKERS || !on || !LAMPS.load(Ordering::Relaxed) {
             return 1.0;
         }
         if hurt >= 1.0 {
@@ -199,20 +212,16 @@ impl VehicleInstance {
         }
     }
 
-    /// Whether any of the vehicle's lamps is broken or flickers.
-    pub(super) fn lamps_hurt(&self) -> bool {
-        !self.damage.faults.lamps.is_empty()
-    }
-
-    /// Whether the lamp a beam leaves from at `at` (the vehicle's frame) is dark by damage.
-    pub fn beam_out(&self, at: Vec3) -> bool {
-        self.lamps_hurt()
-            && self
-                .lamp_places()
+    /// Whether the lamp of part `part` a beam leaves from at `at` (the part's frame) is dark
+    /// by damage.
+    pub fn beam_out(&self, part: usize, at: Vec3) -> bool {
+        let (ty, mesh_transforms, faults) = self.part_faults(part);
+        !faults.lamps.is_empty()
+            && lamp_places(ty, mesh_transforms)
                 .into_iter()
                 .map(|p| p.distance(at))
                 .enumerate()
                 .min_by(|a, b| a.1.total_cmp(&b.1))
-                .is_some_and(|(k, d)| d < 0.6 && self.lamp_level(k) < 0.5)
+                .is_some_and(|(k, d)| d < 0.6 && self.lamp_level(part, k) < 0.5)
     }
 }

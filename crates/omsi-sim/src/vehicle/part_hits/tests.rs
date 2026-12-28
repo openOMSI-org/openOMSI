@@ -193,6 +193,30 @@ fn a_blow_from_outside_lands_on_the_section_it_hits() {
     assert_eq!(parts_marked(&mut v), [0]);
 }
 
+/// The tail lamps of an articulated bus are its rear section's.
+#[test]
+fn a_blow_at_the_tail_puts_out_the_rear_sections_lamp() {
+    let mut v = bus(0.0);
+    let lamp = |x: f32| omsi_model::LightEnh2 {
+        pos: [x, -4.4, 0.9],
+        variable: "1".into(),
+        factor: 1.0,
+        ..Default::default()
+    };
+    let rear = Arc::make_mut(&mut v.trailers[0].ty);
+    rear.model.meshes[0].light_enh_2 = vec![lamp(1.0), lamp(-1.0)];
+    v.update(DT);
+    assert_eq!(v.trailers[0].light_fade, [1.0, 1.0]);
+    v.receive_dynamic_impact(Vec3::new(1.0, -14.5, 0.9), Vec3::Y, 8.0, 150_000.0);
+    v.update(DT);
+    assert_eq!(v.trailers[0].light_fade, [0.0, 1.0]);
+    assert!(v.beam_out(1, Vec3::new(1.0, -4.4, 0.9)));
+    assert!(!v.beam_out(1, Vec3::new(-1.0, -4.4, 0.9)));
+    v.repair_damage();
+    v.update(DT);
+    assert_eq!(v.trailers[0].light_fade, [1.0, 1.0]);
+}
+
 /// A pusher's scripts see the engine in its rear section, and mend or break that one.
 #[test]
 fn the_scripts_see_and_set_the_engine_of_the_rear_section() {
