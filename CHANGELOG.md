@@ -8,6 +8,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
+  picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
+  A blue check marks the plugins of the openOMSI team.
+- **Plugins can have cameras of their own**: a plugin shows a live picture on a screen it puts in the
+  bus (`omsi.texture.camera`, meshes that glow), asks how far the next solid thing is
+  (`omsi.scene.clearance`) and what a ray meets of the bus (`omsi.bus.raycast`, `omsi.bus.body`).
+  The *Reversing camera* plugin is made with them.
 - **A bus depot on the test track**: solar roofs over forty bays, a workshop with ten glass doors,
   offices and a gate, full of parked buses in the openOMSI livery: 12 m, articulated and double-decker.
   Two start points put you there, *Bus depot* and *Bus depot, long buses*.
@@ -666,6 +673,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The navigator goes by every stop of the trip**: on maps with an old track file left beside a trip,
+  such as Saint-Servan's runs between the depot and Thiers, the blue line followed that file and passed
+  by a stop. It now takes the way from stop to stop, as the buses of the timetable and the launcher's
+  map do. After a missed stop or a wrong turn, the new way no longer cuts out the stops that follow.
 - **No more white passengers after an update**: with *High quality* character models, a new set of
   characters was put in place while the game was still drawing the old one, and people who are not in
   the new set, such as pilots, turned white. It now waits for the next start of the game.
@@ -673,6 +684,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the lay-by of the first stops, beside the training yard, is now on the grass before it, and the two
   level crossings have raised slabs and rails, so the bus shakes when it drives over them.
   The guard rails on the right of the road now turn their smooth side to it, not their posts.
+- **Jams clear up**: when vehicles in the traffic hold each other up for good, at a junction for
+  example, or one is stuck and holds up those behind it, one of them now leaves the map after a minute
+  and the others move on. It goes once it is out of your picture, or after two minutes if you are looking
+  at it, and never right beside you. Cars that wait at a light or for a gap stay.
 - **Fences, hedges and barriers in rows end where OMSI 2 ends them**: a last piece could stand past the
   end of the row, in front of a stop or out in the road, and a few whole rows that OMSI 2 does not show
   were there, such as the wooden barriers before the stop at Orsay station on Grand Paris-Moulon.

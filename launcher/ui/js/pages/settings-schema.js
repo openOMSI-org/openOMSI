@@ -472,6 +472,7 @@ const gameplay = {
         { type: 'toggle', key: 'cash_till', label: 'The change can run out', help: 'The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still' },
         { type: 'toggle', key: 'pax_stand_near_stop', label: 'Passengers get up near their stop', help: 'On a long leg nobody rings and stands up more than 500 m before their stop. Off, they can do so anywhere along the way' },
         { type: 'toggle', key: 'pax_bad_driving', label: 'Passengers react to bad driving' },
+        { type: 'toggle', key: 'pax_ask_early', label: 'Passengers ask for their stop early', help: 'Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it' },
         { type: 'toggle', key: 'pax_need_sign', label: 'Passengers board by the destination sign only', help: 'They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line\'s passengers while its sign is not set' },
         { type: 'toggle', key: 'pax_make_way', label: 'Riders in the aisle make way', help: 'People standing in the bus step aside for those getting off, where there is room, and go back to their place' },
         { type: 'toggle', key: 'pax_ride_back', label: 'Some passengers ride back from the last stop', help: 'A few of those who get in at the last stops of a trip stay in the bus at the end and ride back on your next trip, if it leaves within 15 minutes. Off, everybody gets off at the last stop' },
@@ -521,6 +522,7 @@ const gameplay = {
         // (#1575: one that stands is passed either way)
         { type: 'toggle', key: 'ai_overtake_buses', label: 'AI cars overtake a slow bus', help: 'On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops' },
         { type: 'toggle', key: 'ai_greet', label: 'AI bus drivers greet you', help: 'Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does' },
+        { type: 'toggle', key: 'ai_greet_flash', label: 'AI bus drivers flash their headlights', help: 'Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does' },
         { type: 'toggle', key: 'ai_varied_days', label: 'Quiet and busy days', help: 'Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2' },
         // (off: the AI stops behind a car left standing in its lane and goes round it when it can)
         { type: 'toggle', key: 'ai_drive_through_parked', label: 'AI drives through cars parked in its lane', help: 'As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it' },
@@ -623,6 +625,7 @@ const general = {
         { type: 'toggle', key: 'nav_ai_all', label: 'Every timetable bus of the map', when: (s) => s.nav_ai !== false },
         { type: 'toggle', key: 'nav_surface', label: 'Map surface under the roads' },
         { type: 'toggle', key: 'nav_classic_2d', label: 'Classic 2D navigator (lightweight)' },
+        { type: 'toggle', key: 'nav_badge', label: 'Bus badge instead of the arrow', help: 'On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names' },
         { type: 'toggle', key: 'nav_3d', label: '3D buildings on the map' },
         { type: 'toggle', key: 'nav_widget', label: 'Navigator as a widget (drag it anywhere, size it at its corner)' },
         { type: 'slider', key: 'nav_size', label: 'Navigator size', min: 0.6, max: 2, step: 0.05, def: 1, format: (v) => `${Math.round(v * 100)} %` },

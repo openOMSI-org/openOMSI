@@ -272,6 +272,7 @@ pub(crate) fn apply_settings(sim: &mut TrafficSim, settings: &crate::settings::S
     sim.queue_styles = settings.ai_queue_styles;
     sim.overtaking.on = settings.ai_overtake_buses;
     sim.drivers_greet = settings.ai_greet;
+    sim.greeting_flash.on = settings.ai_greet_flash;
     sim.varied_days = settings.ai_varied_days;
     sim.drive_through_parked = settings.ai_drive_through_parked;
     sim.reaction_factor = settings.ai_reaction;

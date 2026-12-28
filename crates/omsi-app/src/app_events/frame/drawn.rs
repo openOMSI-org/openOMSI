@@ -70,7 +70,7 @@ impl App {
                         .map(|(k, c)| (k, c.map(scene_cable)))
                         .collect()
                 };
-                self.gfx.plugin_cables.sync(
+                self.gfx.plugin_drawn.cables.sync(
                     changes,
                     self.player.as_ref().map(|p| &p.vehicle),
                     r,
@@ -125,6 +125,7 @@ fn scene_mesh(
         rotation: m.rotation,
         two_sided: m.two_sided,
         texture: m.texture.map(|t| (owner, t)),
+        glow: m.glow,
     }
 }
 
@@ -135,6 +136,9 @@ fn scene_picture(
     use omsi_plugin::api::visuals::TextureSource;
     match t {
         TextureSource::File(p) => omsi_scene::plugin_meshes::Picture::File(p),
+        TextureSource::Camera { width, height, .. } => {
+            omsi_scene::plugin_meshes::Picture::Camera(width, height)
+        }
         TextureSource::Pixels {
             width,
             height,
