@@ -4089,6 +4089,8 @@
 "Classic": "クラシック"
 "Information bar content": "情報バーの内容"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "シンプル：系統、行き先、時刻、遅れ。詳細：乗客、燃料、気温、走行距離を2行目に表示"
+"Solid box behind the delay": "遅れ表示の背景を塗りつぶす"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "情報バーの早着・遅延時間を、緑・赤・こはく色の不透明な枠に白文字で表示します。明るい空や白い壁を背景にしても読めます"
 "{value} passengers": "乗客 {value}"
 "{value} fuel": "燃料 {value}"
 "{value} outside": "車外 {value}"

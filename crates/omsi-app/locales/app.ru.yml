@@ -5218,6 +5218,8 @@
 "Classic": "Классический"
 "Information bar content": "Содержание информационной строки"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Простой: маршрут, конечная, время и опоздание. Подробно: вторая строка с пассажирами, топливом, температурой и пройденным путём"
+"Solid box behind the delay": "Сплошная плашка под отклонением от расписания"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Опережение или опоздание на информационной панели пишется белым на сплошной зелёной, красной или янтарной плашке, чтобы его было видно на фоне яркого неба или белой стены"
 "{value} passengers": "Пассажиры: {value}"
 "{value} fuel": "Топливо: {value}"
 "{value} outside": "{value} снаружи"

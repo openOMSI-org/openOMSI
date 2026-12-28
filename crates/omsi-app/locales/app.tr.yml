@@ -4049,6 +4049,8 @@
 "Classic": "Klasik"
 "Information bar content": "Bilgi çubuğunun içeriği"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Basit: hat, varış yeri, saat ve gecikme. Ayrıntılı: yolcular, yakıt, sıcaklıklar ve mesafe ile ikinci bir satır"
+"Solid box behind the delay": "Gecikmenin arkasında dolu kutu"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Bilgi çubuğundaki erken veya geç kalma süresi, dolu yeşil, kırmızı ya da kehribar bir kutu üzerinde beyaz yazılır; böylece parlak gökyüzü veya beyaz duvar önünde de okunur"
 "{value} passengers": "{value} yolcu"
 "{value} fuel": "{value} yakıt"
 "{value} outside": "{value} dışarıda"

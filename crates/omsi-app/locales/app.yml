@@ -10470,6 +10470,10 @@ _version: 2
   en: "Information bar content"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance":
   en: "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance"
+"Solid box behind the delay":
+  en: "Solid box behind the delay"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall":
+  en: "The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall"
 "{value} passengers":
   en: "{value} passengers"
 "{value} fuel":

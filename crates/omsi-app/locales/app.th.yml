@@ -3746,6 +3746,8 @@
 "Classic": "คลาสสิก"
 "Information bar content": "เนื้อหาของแถบข้อมูล"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "แบบง่าย: สาย ปลายทาง เวลา และความล่าช้า แบบละเอียด: เพิ่มแถวที่สองพร้อมผู้โดยสาร เชื้อเพลิง อุณหภูมิ และระยะทาง"
+"Solid box behind the delay": "กล่องสีทึบหลังเวลาล่าช้า"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "เวลาที่เร็วหรือช้ากว่ากำหนดบนแถบข้อมูลจะแสดงเป็นตัวอักษรสีขาวบนกล่องสีทึบเขียว แดง หรือเหลืองอำพัน เพื่อให้อ่านได้แม้อยู่หน้าท้องฟ้าสว่างหรือผนังสีขาว"
 "{value} passengers": "ผู้โดยสาร {value}"
 "{value} fuel": "เชื้อเพลิง {value}"
 "{value} outside": "ภายนอก {value}"

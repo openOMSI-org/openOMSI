@@ -4630,6 +4630,8 @@
 "Classic": "Klassisk"
 "Information bar content": "Informationsfältets innehåll"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Enkel: linje, destination, tid och försening. Detaljerad: en andra rad med passagerare, bränsle, temperaturer och sträcka"
+"Solid box behind the delay": "Täckande ruta bakom förseningen"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Försprånget eller förseningen i informationsfältet visas i vitt på en täckande grön, röd eller bärnstensfärgad ruta, så att det går att läsa mot en ljus himmel eller en vit vägg"
 "{value} passengers": "{value} passagerare"
 "{value} fuel": "{value} bränsle"
 "{value} outside": "{value} ute"

@@ -4051,6 +4051,8 @@
 "Classic": "Klasický"
 "Information bar content": "Obsah informační lišty"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Jednoduchý: linka, cíl, čas a zpoždění. Podrobný: druhý řádek s cestujícími, palivem, teplotami a vzdáleností"
+"Solid box behind the delay": "Plný štítek za zpožděním"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Náskok nebo zpoždění v informační liště se zobrazí bíle na plném zeleném, červeném nebo oranžovém štítku, aby bylo čitelné proti jasné obloze nebo bílé zdi"
 "{value} passengers": "Cestující: {value}"
 "{value} fuel": "Palivo: {value}"
 "{value} outside": "{value} venku"

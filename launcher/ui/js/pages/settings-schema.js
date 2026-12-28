@@ -606,6 +606,7 @@ const general = {
         { type: 'select', key: 'hud_style', label: 'Style of the on-screen panels', options: [['glass', 'Thin glass'], ['classic', 'Classic']], help: 'Thin glass: small see-through panels that step back while you drive. Classic: the former, larger panels' },
         { type: 'toggle', key: 'info_bar', label: 'Information bar (Shift+Y)' },
         { type: 'select', key: 'info_bar_detail', label: 'Information bar content', options: [['simple', 'Simple'], ['detailed', 'Detailed']], help: 'Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance' },
+        { type: 'toggle', key: 'hud_delay_box', label: 'Solid box behind the delay', help: 'The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall' },
         { type: 'toggle', key: 'notes', label: 'Notes in the top-left corner' },
         { type: 'toggle', key: 'notes_driving', label: 'Notes: why the bus does not move', when: (s) => s.notes !== false },
         { type: 'toggle', key: 'notes_script', label: "Notes: the bus's own messages", when: (s) => s.notes !== false },

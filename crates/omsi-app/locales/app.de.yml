@@ -5189,6 +5189,8 @@
 "Classic": "Klassisch"
 "Information bar content": "Inhalt der Infoleiste"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Einfach: Linie, Ziel, Uhrzeit und Verspätung. Ausführlich: eine zweite Zeile mit Fahrgästen, Kraftstoff, Temperaturen und Strecke"
+"Solid box behind the delay": "Deckendes Feld hinter der Verspätung"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Verfrühung oder Verspätung in der Infoleiste steht weiß auf einem deckenden grünen, roten oder bernsteinfarbenen Feld und bleibt so auch vor hellem Himmel oder einer weißen Wand lesbar"
 "{value} passengers": "{value} Fahrgäste"
 "{value} fuel": "{value} Kraftstoff"
 "{value} outside": "{value} außen"
