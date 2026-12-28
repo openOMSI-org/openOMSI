@@ -2656,6 +2656,8 @@
 "Drive it on that day": "Vozi ga tog dana"
 "Choose from the depot file": "Izaberite iz depo datoteke"
 "Announcement (Q)": "Najava (K)"
+"…also on buses without a standard IBIS": "…и у аутобусима без уобичајеног IBIS-а"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "Ако аутобус нема тастер IBIS, игра сама пушта снимке из депоа по стајалиштима службе. Аутобус који сам најављује задржава свој глас. Искључите ако чујете два гласа истовремено"
 "Drive another vehicle": "Vozite drugo vozilo"
 "Drive another vehicle...": "Vozi drugo vozilo..."
 "Choose which of the vehicles standing in the world to drive": "Izaberite koje od vozila koja stoje na svetu da vozite"

@@ -2648,6 +2648,8 @@
 "Drive it on that day": "改在那天驾驶"
 "Choose from the depot file": "从车场文件选择"
 "Announcement (Q)": "广播（Q）"
+"…also on buses without a standard IBIS": "…也用于没有标准 IBIS 的公交车"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "如果车辆没有 IBIS 按键，游戏会按班次的站点自行播放车厂文件的录音。自带报站的车辆保留自己的声音。如果同时听到两个语音，请关闭"
 "Drive another vehicle": "驾驶另一辆车"
 "Drive another vehicle...": "驾驶另一辆车..."
 "Choose which of the vehicles standing in the world to drive": "选择要驾驶世界中的哪一辆车"

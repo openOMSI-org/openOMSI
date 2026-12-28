@@ -1889,6 +1889,8 @@
 "Drive it on that day": "उसी दिन चलाएँ"
 "Choose from the depot file": "डिपो फ़ाइल से चुनें"
 "Announcement (Q)": "घोषणा (Q)"
+"…also on buses without a standard IBIS": "…बिना मानक IBIS वाली बसों में भी"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "जहाँ बस में IBIS कुंजी नहीं है, खेल ड्यूटी के स्टॉप के अनुसार डिपो फ़ाइल की रिकॉर्डिंग स्वयं बजाता है। जो बस स्वयं घोषणा करती है, उसकी अपनी आवाज़ रहती है। यदि एक साथ दो आवाज़ें सुनाई दें तो इसे बंद करें"
 "Drive another vehicle": "दूसरा वाहन चलाएँ"
 "Drive another vehicle...": "दूसरा वाहन चलाएँ..."
 "Choose which of the vehicles standing in the world to drive": "दुनिया में खड़े वाहनों में से कौन-सा चलाना है, चुनें"

@@ -1598,6 +1598,8 @@
 "Drive it on that day": "ขับในวันนั้น"
 "Choose from the depot file": "เลือกจากไฟล์อู่รถ"
 "Announcement (Q)": "ประกาศ (Q)"
+"…also on buses without a standard IBIS": "…รวมถึงรถที่ไม่มี IBIS มาตรฐาน"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "หากรถไม่มีปุ่ม IBIS เกมจะเล่นเสียงบันทึกของอู่เองตามป้ายของงาน รถที่ประกาศเองจะใช้เสียงของตัวเองต่อไป ปิดหากได้ยินเสียงประกาศสองเสียงพร้อมกัน"
 "Drive another vehicle": "ขับรถคันอื่น"
 "Drive another vehicle...": "ขับรถคันอื่น..."
 "Choose which of the vehicles standing in the world to drive": "เลือกรถที่จอดอยู่ในโลกเพื่อขับ"

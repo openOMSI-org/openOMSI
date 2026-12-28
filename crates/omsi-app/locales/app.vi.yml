@@ -1598,6 +1598,8 @@
 "Drive it on that day": "Lái vào ngày đó"
 "Choose from the depot file": "Chọn từ tệp bãi xe"
 "Announcement (Q)": "Thông báo (Q)"
+"…also on buses without a standard IBIS": "…cả trên xe không có IBIS tiêu chuẩn"
+"Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once": "Nếu xe không có phím IBIS, trò chơi tự phát bản ghi của bãi xe theo các trạm của ca. Xe tự thông báo vẫn giữ giọng riêng. Hãy tắt nếu bạn nghe thấy hai giọng cùng lúc"
 "Drive another vehicle": "Lái xe khác"
 "Drive another vehicle...": "Lái xe khác..."
 "Choose which of the vehicles standing in the world to drive": "Chọn xe nào trong thế giới để lái"
