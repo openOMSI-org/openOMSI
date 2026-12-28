@@ -740,6 +740,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **No rain inside the bus**: seen from the driver's or a passenger's seat, window posts, door frames,
   handrails by the wall and the frame of a roof hatch no longer carry raindrops, nor do the glass
   screens in the rear section of an articulated bus. The windows and the outside mirrors keep theirs.
+- **AI buses use the depot file their AI list names**: a timetable bus of a plain vehicle group
+  (`[aigroup_2]`) whose group names a `.hof` now runs with that file. Before, it could get another
+  depot file of its folder, often the first one, and show a wrong destination or none.
 - **The tail of a bus swings out as far as in OMSI 2**: buses whose `[boundingbox]` or `[cog]` lies off
   the middle turned about the wrong point. A three-axle bus from a player's report swung its tail out
   1.5 m on full lock instead of 1 m. Some buses now turn a little differently, as they do in OMSI 2 (#4103).
