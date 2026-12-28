@@ -194,6 +194,8 @@ pub struct Pax {
     pub kerb_room: Option<super::make_room::Room>,
     /// Stepped aside in the aisle for somebody getting off (#4987).
     pub aside: Option<super::aisle_room::Aside>,
+    /// Thrown to the floor by the driving (see `fall`).
+    pub fall: Option<super::fall::Fall>,
     /// `HeightOfSeat` (+0x648) and `PAX_State` (+0x64c: 0 stand, 1 walk, 2 sit).
     pub seat_h: f32,
     pub pax_state: f32,
@@ -329,6 +331,7 @@ impl Pax {
             scan_fails: 0,
             kerb_room: None,
             aside: None,
+            fall: None,
             seat_h: 0.0,
             pax_state: 0.0,
             timer: 0.0,
@@ -366,6 +369,14 @@ impl Pax {
             access_via: Vec::new(),
             ramp_pressed: f64::NEG_INFINITY,
             access_hold: false,
+        }
+    }
+
+    /// `pax_state` as drawn: 0 stand (or lie, fallen), 1 walk, 2 sit.
+    pub(super) fn posture(&self) -> u8 {
+        match self.fall {
+            Some(_) => 0,
+            None => self.pax_state.round().clamp(0.0, 2.0) as u8,
         }
     }
 

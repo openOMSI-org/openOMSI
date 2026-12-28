@@ -473,14 +473,24 @@ pub fn lift_pivot(world: &World, pivot: DVec3) -> DVec3 {
     }
 }
 
+/// What the camera takes for the ground under it: without `objects` the roads and the
+/// terrain alone.
+fn ground_under(world: &World, objects: bool, x: f64, y: f64, top: f64) -> Option<f64> {
+    if objects {
+        world.camera_ground(x, y, top)
+    } else {
+        world.camera_bare_ground(x, y, top)
+    }
+}
+
 /// `dir` (unit, from `pivot` to the camera) raised just enough that an arm of `want` metres
 /// stays over the ground: the camera then skims the road at its distance instead of being
 /// pulled into the bus. The ground is followed outwards from the pivot, so a bridge or a roof
 /// overhead is not taken for it; a step too high to follow is left to [`free_length`].
-pub fn over_ground(world: &World, pivot: DVec3, dir: DVec3, want: f64) -> DVec3 {
+pub fn over_ground(world: &World, pivot: DVec3, dir: DVec3, want: f64, objects: bool) -> DVec3 {
     let flat = dir.truncate();
     let across = flat.length();
-    let Some(mut ground) = world.camera_ground(pivot.x, pivot.y, pivot.z) else {
+    let Some(mut ground) = ground_under(world, objects, pivot.x, pivot.y, pivot.z) else {
         return dir;
     };
     if across < 1e-3 {
@@ -492,7 +502,7 @@ pub fn over_ground(world: &World, pivot: DVec3, dir: DVec3, want: f64) -> DVec3 
     let mut s = 0.25;
     while s <= want / (1.0 + slope * slope).sqrt() {
         let p = pivot.truncate() + flat * s;
-        let Some(g) = world.camera_ground(p.x, p.y, ground + GROUND_CLEARANCE) else {
+        let Some(g) = ground_under(world, objects, p.x, p.y, ground + GROUND_CLEARANCE) else {
             break;
         };
         ground = g;
@@ -581,8 +591,7 @@ pub fn free_length(
     // above the ray is not taken for the ground.
     let below = |t: f64| -> bool {
         let p = pivot + dir * t;
-        world
-            .camera_ground(p.x, p.y, p.z + GROUND_CLEARANCE)
+        ground_under(world, objects, p.x, p.y, p.z + GROUND_CLEARANCE)
             .map(|g| p.z < g + GROUND_CLEARANCE)
             .unwrap_or(false)
     };
@@ -609,8 +618,7 @@ pub fn free_length(
                         q.x,
                         q.y,
                         q.z,
-                        world
-                            .camera_ground(q.x, q.y, q.z + GROUND_CLEARANCE)
+                        ground_under(world, objects, q.x, q.y, q.z + GROUND_CLEARANCE)
                             .unwrap_or(f64::NAN)
                     ));
                 }

@@ -61,9 +61,13 @@ impl VehicleInstance {
     /// [`VehicleInstance::looks_back`] undoes it. A train's car that runs its own scripts
     /// stays as it is.
     pub fn look_of_vars(&mut self) -> Looks {
-        let hurt: Vec<f32> = (0..self.light_fade.len())
-            .map(|k| self.lamp_level(k))
+        let fades =
+            std::iter::once(&self.light_fade).chain(self.trailers.iter().map(|t| &t.light_fade));
+        let hurt: Vec<Vec<f32>> = fades
+            .enumerate()
+            .map(|(part, f)| (0..f.len()).map(|k| self.lamp_level(part, k)).collect())
             .collect();
+        let level = |part: usize, k: usize| hurt[part].get(k).copied().unwrap_or(1.0);
         let mut kept = vec![body_of_vars(
             &self.ty,
             &self.animators,
@@ -74,17 +78,18 @@ impl VehicleInstance {
                 &mut self.mesh_props,
                 &mut self.light_fade,
             ),
-            &|k| hurt.get(k).copied().unwrap_or(1.0),
+            &|k| level(0, k),
         )];
         self.seat_wheels();
-        for t in self.trailers.iter_mut().filter(|t| t.run.is_none()) {
+        let parts = self.trailers.iter_mut().enumerate();
+        for (i, t) in parts.filter(|(_, t)| t.run.is_none()) {
             kept.push(body_of_vars(
                 &t.ty,
                 &t.animators,
                 &mut t.props_plan,
                 &self.state.vars,
                 (&mut t.mesh_transforms, &mut t.mesh_props, &mut t.light_fade),
-                &|_| 1.0,
+                &|k| level(i + 1, k),
             ));
         }
         Looks(kept)

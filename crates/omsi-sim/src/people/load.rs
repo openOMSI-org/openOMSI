@@ -33,21 +33,18 @@ impl PassengerWeight {
     pub fn of(&self, p: &Person) -> f32 {
         let (base, spread) = match *self {
             PassengerWeight::Off => return 0.0,
-            PassengerWeight::Files { kg, spread } => {
-                let t = p.ty.def.mass;
-                (
-                    if t.is_finite() && t > 0.0 {
-                        t * 1000.0
-                    } else {
-                        kg
-                    },
-                    spread,
-                )
-            }
+            PassengerWeight::Files { kg, spread } => (hum_kg(p.ty.def.mass).unwrap_or(kg), spread),
             PassengerWeight::Fixed { kg, spread } => (kg, spread),
         };
         (base * (1.0 + spread.clamp(0.0, 0.5) * person_noise(p.id))).max(0.0)
     }
+}
+
+/// A `.hum`'s `[mass]` in kg. It is in tonnes, but character tools write a person's kg there:
+/// taken for 75 t, a driver who got up pressed the bus through the road (#5268).
+pub(crate) fn hum_kg(mass: f32) -> Option<f32> {
+    let kg = if mass > 1.0 { mass } else { mass * 1000.0 };
+    (kg > 0.0 && kg <= 1000.0).then_some(kg)
 }
 
 /// A number in -1..1 that is the same for one person every time it is asked for: their weight
@@ -135,6 +132,15 @@ impl PeopleSim {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hum_mass_is_a_persons_weight_in_tonnes_or_in_kg() {
+        assert_eq!(hum_kg(0.075), Some(75.0));
+        assert_eq!(hum_kg(75.0), Some(75.0));
+        for none in [0.0, -1.0, f32::NAN, f32::INFINITY, 75_000.0] {
+            assert_eq!(hum_kg(none), None, "{none}");
+        }
+    }
 
     #[test]
     fn noise_stays_in_range_and_is_steady() {
