@@ -316,6 +316,27 @@ fn tick(s: &mut State, dt: f32) {
     }
 }
 
+/// The depot file of the duty, read from the disk again only when the choice or the content
+/// changed: the launcher asks four times a second.
+fn default_hof(s: &State) -> String {
+    static KEPT: Mutex<(Option<Value>, String)> = Mutex::new((None, String::new()));
+    let c = &s.choice;
+    let key = json!([
+        LISTS_REV.load(Ordering::Relaxed),
+        s.config.root,
+        c.map,
+        c.bus,
+        c.date,
+        c.free,
+        c.line
+    ]);
+    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    if kept.0.as_ref() != Some(&key) {
+        *kept = (Some(key), s.default_hof());
+    }
+    kept.1.clone()
+}
+
 fn snapshot(s: &mut State) -> Value {
     let preview = {
         let p = PREVIEW_STATE.lock().unwrap_or_else(|e| e.into_inner());
@@ -361,7 +382,7 @@ fn snapshot(s: &mut State) -> Value {
         "loading_lines": s.loading_lines,
         "counts": { "maps": s.maps.len(), "vehicles": s.vehicles.len(), "weathers": s.weathers.len(), "lines": s.lines.len() },
         "choice": s.choice,
-        "default_hof": s.default_hof(),
+        "default_hof": default_hof(s),
         "season": s.season(),
         "first_trip": s.first_trip(),
         "picked_trip": s.picked_trip(),

@@ -95,7 +95,7 @@ struct HomePage: View {
         VStack(spacing: 16) {
             if let now = releases.installed {
                 card("star.fill", "What's new", now.version) {
-                    ForEach(now.headlines, id: \.self) { line in
+                    ForEach(releases.headlines, id: \.self) { line in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(verbatim: "•")
                             Text(verbatim: line).fixedSize(horizontal: false, vertical: true)

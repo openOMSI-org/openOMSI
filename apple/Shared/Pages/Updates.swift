@@ -109,12 +109,15 @@ struct Release: Decodable, Identifiable, Sendable {
 final class Releases {
     static let shared = Releases()
     private(set) var list: [Release]?
+    private(set) var headlines: [String] = []
     var installed: Release? { list?.first { $0.current == true } ?? list?.first }
 
     private struct Reply: Decodable, Sendable { var list: [Release] }
 
     func load() async throws {
-        if list == nil { list = try await offMain { try Bridge.api(Reply.self, "versions").list } }
+        guard list == nil else { return }
+        list = try await offMain { try Bridge.api(Reply.self, "versions").list }
+        headlines = installed?.headlines ?? []
     }
 }
 
