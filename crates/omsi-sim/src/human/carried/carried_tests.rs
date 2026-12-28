@@ -123,3 +123,47 @@ fn a_piece_at_a_corner_place_is_kept_in_the_saloon() {
     let d = contain_delta(pram, Vec3::ZERO, 0.0, 0.4);
     assert!(d.length() < 1e-6, "{d:?}");
 }
+
+#[test]
+fn whoever_falls_keeps_the_bag_in_the_hand_and_above_the_floor() {
+    use super::super::{Manner, Pose as Body, Tumble, tumble};
+    let mut p = umbrella::tests::somebody();
+    p.carry = Carry::ShoppingBags;
+    let rig = &p.ty.rig;
+    for (back, left) in [(false, false), (false, true), (true, false), (true, true)] {
+        for i in 0..=300 {
+            let at = i as f32 * 0.01;
+            let mut bones = Body::of(3, Manner::default()).bones(rig).bones;
+            let mut worn = Pose::default();
+            pose(&p, &p.ty, &mut bones, &mut worn, &Backs::default(), 0.0);
+            let stood = bones;
+            let fall = Tumble {
+                at,
+                turn: 0.0,
+                back,
+                left,
+            };
+            tumble(rig, &mut bones, &fall);
+            worn.fall(&p, &stood, &bones);
+            for (side, bag) in worn.local.iter().enumerate() {
+                let (handle, low) = (Vec3::ZERO, -Vec3::Z * 0.3);
+                let [handle, low] = [handle, low].map(|v| bag.transform_point3(v));
+                let away = handle.distance(hold::wrist_at(rig, &bones, side));
+                assert!(
+                    (away - 0.07).abs() < 1e-3,
+                    "{away} from the hand in {fall:?}"
+                );
+                // (it swings through for a moment as the hand comes down or leaves the floor)
+                let deep = if (1.0..=2.0).contains(&at) {
+                    0.03
+                } else {
+                    0.17
+                };
+                assert!(
+                    handle.z >= 0.0 && low.z > -deep,
+                    "{handle} {low} in {fall:?}"
+                );
+            }
+        }
+    }
+}

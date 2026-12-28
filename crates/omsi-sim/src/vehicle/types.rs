@@ -1,6 +1,7 @@
 //! The vehicle type: its definition, compiled scripts, model meshes and paint schemes, loaded once
 //! and shared by every instance.
 
+use super::stop_button::is_stop_button_mesh;
 use super::*;
 
 // A vehicle pack may contain many tiny trim meshes and only a few large body/interior
@@ -675,14 +676,14 @@ impl VehicleType {
                 }
             })
             .collect();
-        let mesh_bounds = if keep_meshes {
-            meshes
-                .iter()
-                .map(|m| omsi_geometry::bounding_sphere(&m.data.positions))
-                .collect()
-        } else {
-            vec![(Vec3::ZERO, 0.0); meshes.len()]
-        };
+        let whole = |m: &VehicleMesh| keep_meshes || is_stop_button_mesh(&model, m);
+        let mesh_bounds = meshes
+            .iter()
+            .map(|m| match whole(m) {
+                true => omsi_geometry::bounding_sphere(&m.data.positions),
+                false => (Vec3::ZERO, 0.0),
+            })
+            .collect();
         // A `[boundingbox]` much longer or wider than the model itself: the W906 Sprinter mod
         // declares 12 m for a 7 m van (copied from a bus), and the walkers ran into an
         // invisible wall metres ahead of its nose and behind its tail, the traffic kept its
@@ -775,8 +776,8 @@ impl VehicleType {
                 }
             }
         }
-        def.body_reach =
-            (def.bounding_box).and_then(|bb| super::crash_box::body_reach(&meshes, bb));
+        def.body_reach = (def.bounding_box)
+            .and_then(|bb| super::crash_box::body_reach(meshes.iter().map(|m| &m.data), bb));
         if !keep_meshes {
             // a `[smoothskin]` mesh (the bellows of an articulated bus, `[setbone]`-bound to
             // the joint's dummies) keeps its vertices and its bones even for an AI copy: it
@@ -785,8 +786,10 @@ impl VehicleType {
             // GN92 or O530G kept its bellows perfectly straight through every bend because
             // there was nothing left to skin it from. There are only ever one or two such
             // meshes in a model, so keeping them costs nothing like the half gigabyte this
-            // was written to save.
-            for m in meshes.iter_mut().filter(|m| m.skin.is_empty()) {
+            // was written to save. The stop buttons stay as well: the player who rides along
+            // presses them.
+            let goes = |m: &&mut VehicleMesh| m.skin.is_empty() && !is_stop_button_mesh(&model, m);
+            for m in meshes.iter_mut().filter(goes) {
                 m.data = MeshData {
                     ranges: std::mem::take(&mut m.data.ranges),
                     ..Default::default()

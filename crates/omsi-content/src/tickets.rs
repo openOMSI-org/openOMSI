@@ -25,6 +25,9 @@ pub struct TicketPack {
     pub whinge_prop: f32,
     pub voice_path: Option<String>,
     pub tickets: Vec<Ticket>,
+    /// `[payment]`: what the driver takes, `cash`, `both` or `card` (#3466; openOMSI's own
+    /// keyword, OMSI 2 passes over it).
+    pub payment: Option<String>,
 }
 
 impl TicketPack {
@@ -44,6 +47,7 @@ impl TicketPack {
                     p.whinge_prop = r.f32();
                 }
                 "voicepath" => p.voice_path = Some(r.str().to_string()),
+                "payment" => p.payment = Some(r.str().trim().to_string()),
                 "ticket" | "ticket_2" => {
                     let mut t = Ticket {
                         name: r.str().to_string(),

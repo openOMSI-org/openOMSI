@@ -723,6 +723,48 @@ fn a_backwards_jump_replays_its_phase_once() {
     assert_eq!(c.state(0), 9, "the clock left the replayed green");
 }
 
+/// TH_Wald's Altenfeld crossing: the clock goes back from 29 s to 24 s, barriers down, for
+/// as long as the train asks (#5462).
+#[test]
+fn a_level_crossing_stays_shut_until_the_train_is_through() {
+    let mut c = TrafficLightController::from_program(
+        vec![
+            (vec![(0, 22.0), (6, 15.0), (0, 8.0)], Some(30.0)),
+            (
+                vec![(6, 3.0), (9, 8.0), (0, 12.0), (1, 12.0), (3, 10.0)],
+                Some(30.0),
+            ),
+        ],
+        Some(45.0),
+        &[],
+        &[[0.0, 3.0, 1.0, 0.0], [0.0, 29.0, 0.0, 24.0]],
+    );
+    let train = Asker {
+        train: true,
+        ..Default::default()
+    };
+    let car = Asker::default();
+    let mut run = |train_there: bool, seconds: usize| {
+        let mut seen = Vec::new();
+        for _ in 0..seconds * 10 {
+            c.request.fill(false);
+            c.trains.clear();
+            c.ask(1, &car);
+            if train_there {
+                c.ask(0, &train);
+            }
+            c.advance(0.1);
+            if seen.last() != Some(&c.state(1)) {
+                seen.push(c.state(1));
+            }
+        }
+        seen
+    };
+    assert_eq!(run(false, 60), [6], "open while no train comes");
+    assert_eq!(run(true, 180), [6, 9, 0, 1], "shut once, and shut it stays");
+    assert_eq!(run(false, 60), [1, 3, 6], "open again behind the train");
+}
+
 #[test]
 fn coincident_skips_wait_for_any_of_their_lights() {
     let p = |s: [i32; 9]| -> Vec<(i32, f32)> {
@@ -2416,4 +2458,58 @@ fn a_cautious_driver_goes_slower_and_further_back() {
     let dry = car.envelope().headway;
     car.caution = 0.75;
     assert!((car.envelope().headway - dry / 0.75).abs() < 1e-5);
+}
+
+/// What a driver (0.8 s, 2.5 m/s²) wants at `kmh` on a free 100 km/h way of `kind`.
+fn accel_in_fog(kind: LaneKind, sight: f32, caution: f32, kmh: f32) -> f32 {
+    let mut net = straight_road(&[(900.0, 100.0)]);
+    net.lanes[0].kind = kind;
+    let mut car = AiState::new(0, 0.0, 7);
+    (car.sight, car.caution) = (sight, caution);
+    (car.reaction, car.decel, car.max_speed_kmh) = (0.8, 2.5, 120.0);
+    car.speed = kmh / 3.6;
+    car.plan_next(&net);
+    car.desired_accel(&net, None, None)
+}
+
+/// In fog a driver goes no faster than they can stop within what they see: 50 km/h in 50 m
+/// for a car's driver, as the German road code has it; a lorry's gentler brakes, slower.
+#[test]
+fn a_driver_in_fog_can_stop_within_sight() {
+    let v = stopping_speed(50.0, 0.8, 2.5);
+    assert!((v * 0.8 + v * v / (2.0 * 2.5) - 50.0).abs() < 1e-3);
+    assert!((v * 3.6 - 50.0).abs() < 1.0, "{} km/h", v * 3.6);
+    assert!(stopping_speed(50.0, 0.8, 1.6) < v);
+    // cruising at 60 km/h: brakes in 50 m of fog, not on a clear day
+    assert!(accel_in_fog(LaneKind::Street, 50.0, 1.0, 60.0) < 0.0);
+    assert!(accel_in_fog(LaneKind::Street, 50_000.0, 1.0, 60.0) > 0.0);
+    // under snow the brakes hold less: 47 km/h is too fast for 50 m there, not on a dry road
+    assert!(accel_in_fog(LaneKind::Street, 50.0, 1.0, 47.0) > 0.0);
+    assert!(accel_in_fog(LaneKind::Street, 50.0, 0.75, 47.0) < 0.0);
+}
+
+/// Aircraft keep their flight speed whatever the fog and the road below.
+#[test]
+fn fog_and_road_leave_aircraft_alone() {
+    assert!(accel_in_fog(LaneKind::Air, 50.0, 0.75, 90.0) > 0.0);
+    assert!(accel_in_fog(LaneKind::Street, 50.0, 0.75, 90.0) < 0.0);
+}
+
+/// No visibility makes a speed of nonsense: none or less crawls, not a number says nothing.
+#[test]
+fn zero_tiny_and_invalid_visibility_are_defined() {
+    for sight in [0.0, -5.0, f32::NEG_INFINITY] {
+        assert_eq!(stopping_speed(sight, 0.8, 2.5), 0.0, "{sight}");
+    }
+    let tiny = stopping_speed(0.01, 0.8, 2.5);
+    assert!(tiny > 0.0 && tiny < 0.1, "{tiny}");
+    for sight in [f32::NAN, f32::INFINITY] {
+        assert_eq!(stopping_speed(sight, 0.8, 2.5), f32::INFINITY);
+        assert!(accel_in_fog(LaneKind::Street, sight, 1.0, 60.0) > 0.0);
+    }
+    // the traffic creeps on (3 km/h) rather than divide by a speed of 0
+    for sight in [0.0, -5.0, 0.01] {
+        assert!(accel_in_fog(LaneKind::Street, sight, 1.0, 0.0) > 0.0);
+        assert!(accel_in_fog(LaneKind::Street, sight, 1.0, 10.0) < 0.0);
+    }
 }

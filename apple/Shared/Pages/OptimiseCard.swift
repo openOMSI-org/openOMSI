@@ -79,17 +79,9 @@ struct OptimiseBlock: View {
         }
     }
 
-    static func label(_ key: String) -> String {
-        Choices.rows[key].map { NSLocalizedString($0.label, comment: "") } ?? key
-    }
+    static func label(_ key: String) -> String { SettingsSchema.shared.name(key, nil).label }
 
-    static func shown(_ key: String, _ v: JSON?) -> String {
-        guard let v else { return "" }
-        if case .bool(let b) = v { return b ? String(localized: "On") : String(localized: "Off") }
-        let s = v.string ?? ""
-        let hit = Choices.rows[key]?.options.first { o in o.0 == s || (Double(o.0) != nil && Double(o.0) == v.double && !s.isEmpty) }
-        return hit.map { NSLocalizedString($0.1, comment: "") } ?? s
-    }
+    static func shown(_ key: String, _ v: JSON?) -> String { v == nil ? "" : SettingsSchema.shared.name(key, v).value }
 
     private func load() {
         do {

@@ -551,16 +551,15 @@ impl World {
             Some(known.unwrap_or_else(|| {
                 let program = ot.sco.traffic_lights.iter().map(|l| (l.phases.iter().map(|p| (p.state, p.duration)).collect(), l.approach_dist)).collect();
                 let mut c = TrafficLightController::from_program(program, ot.sco.traffic_lights_group, &ot.sco.traffic_light_stop, &ot.sco.traffic_light_jump);
+                c.set_askers(ot.sco.traffic_lights.iter().map(|l| l.askers).collect());
                 // The other times of day (`[traffic_light_time]`, openOMSI's own line): the
                 // object runs each of these programs in its window, the file's own otherwise.
                 if !ot.sco.traffic_light_times.is_empty() {
                     let times = ot.sco.traffic_light_times.iter().map(|t| {
                         let program = t.lights.iter().map(|l| (l.phases.iter().map(|p| (p.state, p.duration)).collect(), l.approach_dist)).collect();
-                        omsi_sim::traffic::TimedProgram {
-                            from: f64::from(t.from),
-                            to: f64::from(t.to),
-                            program: omsi_sim::traffic::LightProgram::from_parts(program, t.group, &t.stop, &t.jump),
-                        }
+                        let mut program = omsi_sim::traffic::LightProgram::from_parts(program, t.group, &t.stop, &t.jump);
+                        program.askers = t.lights.iter().map(|l| l.askers).collect();
+                        omsi_sim::traffic::TimedProgram { from: f64::from(t.from), to: f64::from(t.to), program }
                     }).collect();
                     c.set_time_programs(times);
                 }
@@ -666,7 +665,7 @@ impl World {
                     ));
             }
         } else if solid && !ot.sco.no_collision && !is_surface && !ot.meshes.is_empty() {
-            if let Some(bb) = ot.sco.bounding_box {
+            if let Some((bb, declared)) = ot.crash_box().zip(ot.sco.bounding_box) {
                 // Ignore flat decals and oversized helpers - and anything whose top stays
                 // under a bus floor: a manhole cover's half-metre box centred on the road
                 // (ViewApp's Kanaldeckel) stands 25 cm proud of the asphalt, and a
@@ -676,8 +675,8 @@ impl World {
                 // a station hall) says it is no wall there: a mod map's big objects give
                 // their whole extent as the `[boundingbox]`, and the bus met an invisible
                 // wall across the street (Grand Paris Moulon, Saint Servant)
-                let probe = omsi_sim::collision::Obb::from_box(bb, pos, heading);
-                let road_through = !o.parked && (bb[0] > 3.0 || bb[1] > 3.0) && {
+                let probe = omsi_sim::collision::Obb::from_box(declared, pos, heading);
+                let road_through = !o.parked && (declared[0] > 3.0 || declared[1] > 3.0) && {
                     let [r, f] = probe.axes();
                     // a street lane through its footprint, at a height a vehicle on it
                     // would be inside the box (not a road on its roof or far below)
@@ -696,14 +695,7 @@ impl World {
                         o.key
                     );
                 }
-                if bb[2] > 0.4
-                    && top > LOW_OBJECT
-                    && bb[0] < 400.0
-                    && bb[1] < 400.0
-                    && bb[0] > 0.05
-                    && bb[1] > 0.05
-                    && !road_through
-                {
+                if bb[2] > 0.4 && top > LOW_OBJECT && !road_through {
                     let mut obb = omsi_sim::collision::Obb::from_box(bb, pos, heading);
                     obb.pole = ot.sco.crash_mode_pole;
                     obb.id = o.key;
@@ -1293,7 +1285,8 @@ fn object_lights(
         ot.sco
             .map_lights
             .iter()
-            .map(|ml| embedded_pole_light(ot, glam::Vec3::from(ml.pos)))
+            // (a petrol station's lamp is written into its canopy, which kept it off the ground)
+            .map(|ml| ot.sco.is_petrol_station || embedded_pole_light(ot, glam::Vec3::from(ml.pos)))
             .collect()
     });
     for (k, ml) in ot.sco.map_lights.iter().enumerate() {
@@ -1555,8 +1548,34 @@ mod embedded_light_tests {
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
             mesh_spheres: Default::default(),
+            crash_box: Default::default(),
             crossing_meshes: Default::default(),
         }
+    }
+
+    #[test]
+    fn a_fence_of_one_plane_stays_an_obstacle() {
+        let fence = |size: f32| {
+            let mut ot = pole_fixture();
+            ot.sco.bounding_box = Some([4.0, size, 1.5, 0.0, 0.0, 0.75]);
+            ot.model.lods = vec![omsi_model::Lod {
+                min_size: 0.0,
+                first_mesh: 1,
+            }];
+            let corners = [[-2.0, 0.0], [2.0, 0.0], [2.0, 1.5], [-2.0, 1.5]];
+            ot.meshes[0].0 = MeshData {
+                positions: corners.map(|[x, z]| glam::Vec3::new(x, 0.0, z)).to_vec(),
+                indices: vec![0, 1, 2, 0, 2, 3],
+                ..Default::default()
+            };
+            ot.crash_box()
+        };
+        let bb = fence(0.3).expect("still solid");
+        assert!(
+            (bb[0] - 4.0).abs() < 1e-4 && (bb[1] - 0.04).abs() < 1e-4,
+            "{bb:?}"
+        );
+        assert_eq!(fence(0.01), None);
     }
 
     #[test]
@@ -1653,6 +1672,21 @@ mod embedded_light_tests {
             &fixture,
             glam::Vec3::new(0.0, 0.0, 3.0)
         ));
+    }
+
+    #[test]
+    fn a_petrol_stations_canopy_does_not_shade_its_own_lamp() {
+        let mut fixture = pole_fixture();
+        fixture.sco.crash_mode_pole = None;
+        for (station, owner) in [(false, None), (true, Some(456))] {
+            fixture.sco.is_petrol_station = station;
+            fixture.embedded_lights = Default::default();
+            let mut state = TileState::default();
+            let at = (DVec3::ZERO, Mat4::IDENTITY);
+            object_lights(&mut state, &fixture, at.0, at.1, None, 456, &[]);
+            assert!(state.lights.iter().all(|l| l.shadow_owner == owner));
+            assert!(!state.lights.is_empty());
+        }
     }
 
     #[test]
@@ -1845,6 +1879,7 @@ mod hidden_script_tests {
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
             mesh_spheres: Default::default(),
+            crash_box: Default::default(),
             crossing_meshes: Default::default(),
         })
     }
@@ -1960,6 +1995,7 @@ mod script_lamp_tests {
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
             mesh_spheres: Default::default(),
+            crash_box: Default::default(),
             crossing_meshes: Default::default(),
         }
     }

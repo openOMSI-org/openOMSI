@@ -7,7 +7,8 @@ import { t, bytes } from '../i18n.js';
 import { call } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Notice } from '../ui.js';
-import { loadContent } from '../data.js';
+import { loadContent, saveSettings } from '../data.js';
+import { CrashReportsChoice } from '../crash-reports.js';
 import { SteamCard } from '../pages/steam.js';
 
 // OMSI 2 without add-ons is 4.4 GB on the disk
@@ -193,10 +194,12 @@ function Way({ icon, title, means, steps, body, open, toggle }) {
 }
 
 function Ready({ go }) {
+  const [reports, setReports] = useState(S.settings.crash_reports);
   return html`<div class="stack ob-center">
     <span class="ob-done"><${Icon} name="check" size=${40} /></span>
     <h1>${t('All set!')}</h1>
     <p class="ob-lead">${t('OMSI 2 is in place.')}</p>
-    <${Button} kind="primary" big wide icon="right" label="Let's go" onClick=${go} />
+    <${CrashReportsChoice} value=${reports} onChange=${setReports} />
+    <${Button} kind="primary" big wide icon="right" label="Let's go" disabled=${reports === 'ask'} onClick=${async () => (await saveSettings({ crash_reports: reports })) && go()} />
   </div>`;
 }

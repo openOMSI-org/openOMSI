@@ -279,6 +279,10 @@ _version: 2
   en: "Cars around"
 "Passengers":
   en: "Passengers"
+"Passengers ask for their stop early":
+  en: "Passengers ask for their stop early"
+"Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it":
+  en: "Everybody rings in the first half of the way to the stop. Off, some ring only 100 m before it"
 "Timetable buses":
   en: "Timetable buses"
 "Put the bus into service on start (Shift+U)":
@@ -1247,6 +1251,10 @@ _version: 2
   en: "Expected"
 "Number plate":
   en: "Number plate"
+"Bus badge instead of the arrow":
+  en: "Bus badge instead of the arrow"
+"On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names":
+  en: "On the Minimap and the city map your bus is a badge with its plate, or its line when it has none, and so are the other players with their names"
 "LED glow":
   en: "LED glow"
 "LED mip strength":
@@ -2457,6 +2465,8 @@ _version: 2
   en: "Ended tours"
 "Filter lines...":
   en: "Filter lines..."
+"Map lines":
+  en: "Map lines"
 "a trip":
   en: "a trip"
 "Server":
@@ -2851,6 +2861,10 @@ _version: 2
   en: "Vehicle loaded"
 "Cloud quality":
   en: "Cloud quality"
+"Enhanced sky":
+  en: "Enhanced sky"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)":
+  en: "Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier":
   en: "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier"
 "DXT/BC textures stay compressed on the GPU":
@@ -3493,6 +3507,12 @@ _version: 2
   en: "Move here"
 "View editor":
   en: "View editor"
+"Driver view":
+  en: "Driver view"
+"Added view":
+  en: "Added view"
+"Add a view here":
+  en: "Add a view here"
 "The driver's view of this vehicle; the cab behind shows each change.":
   en: "The driver's view of this vehicle; the cab behind shows each change."
 "Eye left / right":
@@ -3811,6 +3831,18 @@ _version: 2
   en: "Stops"
 "Tickets":
   en: "Tickets"
+"Payment":
+  en: "Payment"
+"As the ticket pack says":
+  en: "As the ticket pack says"
+"Cash only":
+  en: "Cash only"
+"Cash and card":
+  en: "Cash and card"
+"Card only":
+  en: "Card only"
+"What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due":
+  en: "What the fares are paid with. By card the passenger puts a card on the cash desk: click it as you do the coins, and no change is due"
 "Crashes":
   en: "Crashes"
 "takings":
@@ -6123,8 +6155,6 @@ _version: 2
   en: "Confirm session"
 "Confirm the session first, then choose your bus on the Drive page. The game has not connected yet.":
   en: "Confirm the session first, then choose your bus on the Drive page. The game has not connected yet."
-"Paste the complete code from your friend.":
-  en: "Paste the complete code from your friend."
 "Checking the session...":
   en: "Checking the session..."
 "Could not read the session details":
@@ -7159,6 +7189,12 @@ _version: 2
   en: "Delete the page"
 "Destination sign":
   en: "Destination sign"
+"Read from the timetable":
+  en: "Read from the timetable"
+"You have no duty: there is no trip to read":
+  en: "You have no duty: there is no trip to read"
+"No depot file of this bus has line {line} to {terminus}":
+  en: "No depot file of this bus has line {line} to {terminus}"
 "Destinations":
   en: "Destinations"
 "the launcher's `{cmd}` stopped on an error (see the log)":
@@ -8553,6 +8589,18 @@ _version: 2
   en: "Sets the graphics mode and most of the options at once, from Low (Vanilla) to Ultra (Enhanced with everything on)"
 "AI Lists":
   en: "AI Lists"
+"Save as profile":
+  en: "Save as profile"
+"Not kept as a profile":
+  en: "Not kept as a profile"
+"The map's own lists":
+  en: "The map's own lists"
+"Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice.":
+  en: "Keeps the cars, depots and line rules shown here under a name, to come back to them with one choice."
+"Replace the unsaved changes?":
+  en: "Replace the unsaved changes?"
+"The profile takes the place of the changes you have not saved.":
+  en: "The profile takes the place of the changes you have not saved."
 "Choose which AI cars and buses a map's traffic is made of, and which buses run on which line. You choose from the vehicles you have installed; nothing new is added, and the map's own lists stay as they are.":
   en: "Choose which AI cars and buses a map's traffic is made of, and which buses run on which line. You choose from the vehicles you have installed; nothing new is added, and the map's own lists stay as they are."
 "Saved. The next game you start uses these lists.":
@@ -8711,6 +8759,8 @@ _version: 2
   en: "The add-on list could not be loaded. Check the internet connection and try again."
 "No longer in the catalog":
   en: "No longer in the catalog"
+"Official openOMSI plugin":
+  en: "Official openOMSI plugin"
 "This plugin was taken out of the catalog. It stays in your game until you remove it.":
   en: "This plugin was taken out of the catalog. It stays in your game until you remove it."
 "by {author}":
@@ -8845,8 +8895,6 @@ _version: 2
   en: "Connection protocol"
 "Select a server to prepare your bus, or save its address for later. No game starts yet.":
   en: "Select a server to prepare your bus, or save its address for later. No game starts yet."
-"Paste the complete session code from your friend.":
-  en: "Paste the complete session code from your friend."
 "Head tracking: centre again":
   en: "Head tracking: centre again"
 "Head position reset":
@@ -9498,14 +9546,32 @@ _version: 2
   en: "The Steam sign-in has expired: sign in again."
 "A Steam download is running already.":
   en: "A Steam download is running already."
-"Sign in with the Steam app":
-  en: "Sign in with the Steam app"
-"The Steam app opens on this phone: approve the sign-in there, then come back.":
-  en: "The Steam app opens on this phone: approve the sign-in there, then come back."
+"Sign in with your Steam account: the OMSI 2 and the DLC on it are downloaded from Steam into a folder of their own. Your password goes to Steam only and is not kept.":
+  en: "Sign in with your Steam account: the OMSI 2 and the DLC on it are downloaded from Steam into a folder of their own. Your password goes to Steam only and is not kept."
+"Steam account name (not your e-mail address)":
+  en: "Steam account name (not your e-mail address)"
+"Sign in to Steam":
+  en: "Sign in to Steam"
+"Open the Steam app and approve the sign-in, then come back here.":
+  en: "Open the Steam app and approve the sign-in, then come back here."
+"Type the code from the Steam app (Steam Guard) here.":
+  en: "Type the code from the Steam app (Steam Guard) here."
+"Steam sent you a code by e-mail. Type it here.":
+  en: "Steam sent you a code by e-mail. Type it here."
+"Open the link in the e-mail from Steam, then come back here.":
+  en: "Open the link in the e-mail from Steam, then come back here."
+"Steam Guard code":
+  en: "Steam Guard code"
+"This code is not right. Try again.":
+  en: "This code is not right. Try again."
+"Steam does not accept this name and password.":
+  en: "Steam does not accept this name and password."
+"Too many tries. Wait a while, then try again.":
+  en: "Too many tries. Wait a while, then try again."
+"Steam refused this sign-in or it has expired. Start again.":
+  en: "Steam refused this sign-in or it has expired. Start again."
 "Scan a QR code from another phone instead":
   en: "Scan a QR code from another phone instead"
-"Open in the Steam app":
-  en: "Open in the Steam app"
 "The openOMSI launcher ({launcher}) could not open its window ({why}).":
   en: "The openOMSI launcher ({launcher}) could not open its window ({why})."
 "The launcher's log, to attach to a report: {log}":
@@ -9950,12 +10016,16 @@ _version: 2
   en: "On a road with one lane each way, a car behind a slow bus goes past it when the other side is free for long enough. Off: it waits until the bus stops"
 "AI bus drivers greet you":
   en: "AI bus drivers greet you"
+"AI bus drivers flash their headlights":
+  en: "AI bus drivers flash their headlights"
+"Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does":
+  en: "Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does":
   en: "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does"
 "Quiet and busy days":
   en: "Quiet and busy days"
-"Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2":
-  en: "Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2"
+"Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2":
+  en: "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2"
 "AI drives through cars parked in its lane":
   en: "AI drives through cars parked in its lane"
 "As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it":
@@ -10412,6 +10482,26 @@ _version: 2
   en: "Drag a panel to move it, pull its corner to resize it"
 "Backspace: everything back in its place. Esc: done":
   en: "Backspace: everything back in its place. Esc: done"
+"Its own buses":
+  en: "Its own buses"
+"The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day.":
+  en: "The tours of this line take these buses in this order, with their fleet number, plate and paint. Further tours get other buses of the same types. Numbers and paints are set under Depot buses. On every day they go to the first tours of that day."
+"The change can run out":
+  en: "The change can run out"
+"The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still":
+  en: "The driver starts with a till of coins and small notes: what passengers pay goes in, the change comes out. Refill it in the game menu under Vehicle, standing still"
+"Refill the till":
+  en: "Refill the till"
+"Refill":
+  en: "Refill"
+"Coins and small notes for the change, as at the start of a shift":
+  en: "Coins and small notes for the change, as at the start of a shift"
+"The till is full again":
+  en: "The till is full again"
+"Stop the bus to refill the till":
+  en: "Stop the bus to refill the till"
+"No {} left in the till: give other pieces, or refill it in the game menu":
+  en: "No {} left in the till: give other pieces, or refill it in the game menu"
 "A driver joins":
   en: "A driver joins"
 "Accident":
@@ -10452,6 +10542,12 @@ _version: 2
   en: "End of the trip"
 "Follow me!":
   en: "Follow me!"
+"Follow it":
+  en: "Follow it"
+"Stop following":
+  en: "Stop following"
+"The camera goes with this vehicle until you change the view":
+  en: "The camera goes with this vehicle until you change the view"
 "Frame colour":
   en: "Frame colour"
 "Framed landscape":
@@ -10616,3 +10712,59 @@ _version: 2
   en: "{name} ({size}) is deleted. The old textures are back at the next start of the game."
 "PBR maps are being made already":
   en: "PBR maps are being made already"
+"Streamer mode":
+  en: "Streamer mode"
+"Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host":
+  en: "Hosting a multiplayer game, your address is told to nobody: others join with a short code that you can show on your stream. Applies from the next game you host"
+"The short code is not ready yet: it comes once your game can be reached from the internet":
+  en: "The short code is not ready yet: it comes once your game can be reached from the internet"
+"No game has this code now. Check it, or wait until the host's game shows a new one.":
+  en: "No game has this code now. Check it, or wait until the host's game shows a new one."
+"Too many wrong codes. Try again in ten minutes.":
+  en: "Too many wrong codes. Try again in ten minutes."
+"The code could not be looked up. Check your internet connection and try again.":
+  en: "The code could not be looked up. Check your internet connection and try again."
+"Type the characters of the short code, or paste the complete code.":
+  en: "Type the characters of the short code, or paste the complete code."
+"Copy code for older versions":
+  en: "Copy code for older versions"
+"Join code":
+  en: "Join code"
+"Join me:":
+  en: "Join me:"
+"accident":
+  en: "accident"
+"driver online":
+  en: "driver online"
+"passenger":
+  en: "passenger"
+"ticket":
+  en: "ticket"
+"The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode.":
+  en: "The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode."
+"Send crash reports":
+  en: "Send crash reports"
+"Help fix crashes?":
+  en: "Help fix crashes?"
+"When a game ends on an error, openOMSI can send the project a short technical report. Reports of the last 30 days are included.":
+  en: "When a game ends on an error, openOMSI can send the project a short technical report. Reports of the last 30 days are included."
+"A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus.":
+  en: "A report holds only: how and where the program failed, how long the game ran, the version of openOMSI, the system, the type of processor, the memory, the graphics card and its driver, the graphics preset, the map and the bus."
+"The map and the bus are sent under the name of their folder: a person's name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map.":
+  en: "The map and the bus are sent under the name of their folder: a person's name in it is sent too. Someone could also guess whose report it is from a rare graphics card with a rare map."
+"Never sent: your files, the log, the chat or an identifier. openOMSI never adds your name. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings.":
+  en: "Never sent: your files, the log, the chat or an identifier. openOMSI never adds your name. Your internet address is not stored, and reports are deleted after 30 days. You can change this at any time in the settings."
+"See exactly what is sent":
+  en: "See exactly what is sent"
+"Send reports":
+  en: "Send reports"
+"No thanks":
+  en: "No thanks"
+"Nothing is waiting. After a crash, a report of this computer would look like this:":
+  en: "Nothing is waiting. After a crash, a report of this computer would look like this:"
+"These reports are waiting to be sent:":
+  en: "These reports are waiting to be sent:"
+"If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.":
+  en: "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings."
+"Anonymous, encrypted, and only if you say yes.":
+  en: "Anonymous, encrypted, and only if you say yes."

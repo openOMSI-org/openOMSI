@@ -13,6 +13,7 @@ use omsi_ui::theme::Palette;
 
 mod bus_tiles;
 mod dest_form;
+mod follow_vehicle;
 pub(crate) mod hand_over;
 mod move_here;
 mod multiplayer;
@@ -360,8 +361,8 @@ impl crate::App {
                 self.menus
                     .game_panels
                     .take
-                    .and_then(|id| take_control::name_of(self, id))
-                    .map(|n| take_control::panel(&n, pal)),
+                    .and_then(|id| Some((take_control::name_of(self, id)?, id)))
+                    .map(|(n, id)| take_control::panel(&n, follow_vehicle::row(self, id), pal)),
             ),
             (
                 "give",
@@ -375,8 +376,8 @@ impl crate::App {
                 self.menus
                     .game_panels
                     .remove
-                    .and_then(|id| remove_car::name_of(self, id))
-                    .map(|n| remove_car::panel(&n, pal)),
+                    .and_then(|id| Some((remove_car::name_of(self, id)?, id)))
+                    .map(|(n, id)| remove_car::panel(&n, follow_vehicle::row(self, id), pal)),
             ),
             (
                 "radio",
@@ -456,6 +457,7 @@ impl crate::App {
         self.menus.game_panels.laid_out = Some((hud, dpi * size));
         let frame = crate::plugin_ui::PanelsFrame {
             hud,
+            room: hud,
             scale: dpi * size,
             hidden,
             cursor: self.input.cursor,
@@ -603,6 +605,10 @@ impl crate::App {
             return true;
         }
         let gp = &mut self.menus.game_panels;
+        // (a list in the destination form goes back to the form)
+        if gp.quick.is_none() && gp.dest.as_mut().is_some_and(|d| d.list.take().is_some()) {
+            return true;
+        }
         if gp.quick.take().is_some()
             || gp.move_to.take().is_some()
             || gp.take.take().is_some()

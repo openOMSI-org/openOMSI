@@ -9,6 +9,7 @@ struct FirstStart: View {
     @State private var missing: [String] = []
     @State private var steam = false
     @State private var level = ""
+    @State private var reports = "ask"
 
     private static let stops: [LocalizedStringKey] = ["OMSI 2", "Graphics", "Controls", "Driving", "Start"]
 
@@ -154,22 +155,24 @@ struct FirstStart: View {
                     Text("Reading the buses…").font(.inter(12.5)).foregroundStyle(Theme.muted)
                 }
             }
+            CrashReportsChoice(value: $reports)
         } buttons: {
             Button("Back") { step = 3 }.buttonStyle(.secondary)
             Spacer()
-            Button("See the launcher first", action: leave).buttonStyle(.ghost)
+            Button("See the launcher first", action: finish).buttonStyle(.ghost).disabled(reports == "ask")
             if let lesson = store.tutorials.first {
-                Button("Start the tutorial") { leave(); store.tutorial(lesson.n) }.buttonStyle(.launcher(.plain, big: true))
+                Button("Start the tutorial") { finish(); store.tutorial(lesson.n) }.buttonStyle(.launcher(.plain, big: true)).disabled(reports == "ask")
             }
             Button("Start driving") {
-                leave()
+                finish()
                 store.act("free", ["on": true])
                 store.start()
             }
-            .buttonStyle(.launcher(.primary, big: true)).disabled(store.bus == nil || store.map == nil)
+            .buttonStyle(.launcher(.primary, big: true)).disabled(store.bus == nil || store.map == nil || reports == "ask")
         }
         .onAppear {
             store.loadTutorials()
+            if reports == "ask" { reports = store.setting("crash_reports")?.string ?? "ask" }
             level = (try? Bridge.api(JSON.self, "auto_setup_status"))?["preset"]?.string ?? ""
         }
     }
@@ -199,6 +202,12 @@ struct FirstStart: View {
                 url.stopAccessingSecurityScopedResource()
             }
         }
+    }
+
+    private func finish() {
+        store.set("crash_reports", reports)
+        store.act("save_settings")
+        leave()
     }
 
     private func leave() {

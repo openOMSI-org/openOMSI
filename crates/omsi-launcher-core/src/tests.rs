@@ -46,6 +46,7 @@ fn the_games_options_survive_a_save() {
         ("remote_cockpit_port", json!(9000)),
         ("stream_overlay", json!(true)),
         ("stream_overlay_port", json!(9100)),
+        ("streamer_mode", json!(true)),
         ("voice_enabled", json!(true)),
         ("share_my_bus", json!(false)),
         ("voice_mode", json!("open")),
@@ -1458,6 +1459,7 @@ fn the_added_switches_keep_their_defaults_and_read_as_switches() {
         ("ssao_cheap", false),
         ("share_my_bus", true),
         ("sun_glow", true),
+        ("enhanced_sky", false),
         ("bench_log", false),
     ];
     for (key, on) in defaults {

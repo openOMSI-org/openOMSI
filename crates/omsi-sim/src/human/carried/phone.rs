@@ -51,6 +51,13 @@ pub struct Out {
     pub calls: bool,
 }
 
+impl Out {
+    /// See `carried::Pose::fall`.
+    pub fn fall(&mut self, stood: &[Affine3A; SLOTS], bones: &[Affine3A; SLOTS]) {
+        self.at = super::moved(stood, bones, HAND[1]) * self.at;
+    }
+}
+
 /// The phone in the hand of `body`: None while no phone is out.
 pub fn place(ty: &HumanType, body: &Body, bones: &[Affine3A; SLOTS]) -> Option<Out> {
     let [looks, calls] = body.phone();

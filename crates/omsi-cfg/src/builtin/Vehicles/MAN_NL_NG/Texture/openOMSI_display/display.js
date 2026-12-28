@@ -75,12 +75,23 @@ const SPECIAL = [
   [/race/i, 'race'],
 ];
 
+// places with a picture of their own
+const PLACES = [
+  [/airport|flughafen|a[eé]roport/i, 'plane'],
+  [/belvedere|summit|gipfel|sommet/i, 'peak'],
+  [/eastgate|bus station|busbahnhof|gare routi/i, 'bus'],
+];
+const find = (list, name) => (list.find(([words]) => words.test(name)) || [])[1];
+
 const ICONS = { idle: 'smile', logo: 'heart', empty: 'smile', training: 'learner', test: 'arrow', hire: 'star', broken: 'wrench', free: 'heart', winter: 'tree', race: 'star' };
 
 const trip = (room, destination) => {
   const big = draw('big', destination);
   const text = big.w <= room ? big : draw('mid', destination);
-  const goal = ['roll', text, 150];
+  const icon = find(PLACES, destination);
+  const pictured = icon && [draw('big', [icon], destination), draw('mid', [icon], destination)].find((d) => d.w < room - 2);
+  const goal = ['roll', pictured || text, 150];
+  if (icon === 'plane') return [['tow', { ...text, by: icon }, 110], goal, ['roll', LOGO, 80]];
   return [goal, ['roll', LOGO, 80], goal, ['roll', LOGO, 80], ['run', draw('mid', 'Free and open source · openomsi.org')]];
 };
 const badge = (icon) => [['roll', draw('mid', ['mini']), 160], ['roll', draw('mid', [icon]), 50]];
@@ -140,9 +151,9 @@ class Strip {
     this.swap();
   }
 
-  // a little bus drives through and leaves the text behind it
-  *tow({ glyphs, w }) {
-    const bus = GLYPHS.bus, to = this.middle(w), gap = 6;
+  // a little bus, or `by`, drives through and leaves the text behind it
+  *tow({ glyphs, w, by = 'bus' }) {
+    const bus = GLYPHS[by], to = this.middle(w), gap = 6;
     this.place([...glyphs, [w + gap, bus]]);
     for (let x = -w - gap - bus[2]; x < to; x += 1) {
       this.next.style.left = x * DOT + 'px';
@@ -188,7 +199,7 @@ omsi.update = ({ vehicle }) => {
   const key = [line, destination, on].join('|');
   if (key === now) return;
   now = key;
-  const special = destination ? (SPECIAL.find(([words]) => words.test(destination)) || [])[1] : 'idle';
+  const special = destination ? find(SPECIAL, destination) : 'idle';
   const number = draw('line', on && !special ? line : '');
   const text = on && ((room) => (special ? scenesFor(room)[special] : trip(room, destination)));
   lineRow.show(number.glyphs);
@@ -196,6 +207,6 @@ omsi.update = ({ vehicle }) => {
   side.start(SIDE_TEXT, WIDTH, text);
   side.wait = 60;
   const still = number.w && [['roll', number, 1e9]];
-  rear.start(0, LINE_END, on && (() => still || badge(ICONS[special] || 'heart')));
+  rear.start(0, LINE_END, on && (() => still || badge(ICONS[special] || find(PLACES, destination) || 'heart')));
 };
 setInterval(() => strips.forEach((s) => s.tick()), TICK);

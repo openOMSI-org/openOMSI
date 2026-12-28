@@ -42,6 +42,42 @@ export function paintRows(entries, rows, paint) {
   for (const r of rows) if (entries[r]) entries[r].paint = paint;
 }
 
+const groupKey = (g) => `${g.depot ? 'd' : 'c'}:${String(g.name).trim().toLowerCase()}`;
+
+/** What a profile keeps of the lists edited (#4257): the groups that differ from the map's own and
+ * the line rules. */
+export function profileOf(a) {
+  const own = new Map(a.data.defaults.map((g) => [groupKey(g), JSON.stringify(g)]));
+  return clone({ groups: a.groups.filter((g) => own.get(groupKey(g)) !== JSON.stringify(g)), rules: a.rules });
+}
+
+/** The lists edited as `profile` has them: the map's own groups with the profile's in their place.
+ * A group the map does not have on this date or in this scenario is left out. */
+export function withProfile(a, profile) {
+  const kept = new Map(profile.groups.map((g) => [groupKey(g), g]));
+  return clone({ groups: a.data.defaults.map((g) => kept.get(groupKey(g)) || g), rules: profile.rules });
+}
+
+/** `v` as text, the same however it was written: the launcher's core sends its numbers as 32 bit ones
+ * (0.8 comes back as 0.800000011920929) and what is left out as null or ''. */
+function plain(v) {
+  return JSON.stringify(v, (_, x) => {
+    if (typeof x === 'number') return Math.fround(x);
+    if (!x || typeof x !== 'object' || Array.isArray(x)) return x;
+    return Object.fromEntries(Object.entries(x).filter(([, y]) => y !== null && y !== undefined && y !== '').sort(([m], [n]) => (m < n ? -1 : 1)));
+  });
+}
+
+/** The name of the profile the lists edited are those of, or null. */
+export function profileShown(a, profiles) {
+  const now = plain([a.groups, a.rules]);
+  const is = (p) => {
+    const { groups, rules } = withProfile(a, p);
+    return plain([groups, rules]) === now;
+  };
+  return Object.keys(profiles).find((n) => is(profiles[n])) ?? null;
+}
+
 /** `io`: `call(cmd, args)`, `get()` the page's state, `up(patch)` to change it, `toast(text, kind)`
  * and `t(text)`. */
 export function listsModel({ call, get, up, toast, t }) {

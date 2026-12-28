@@ -191,7 +191,7 @@ pub(super) fn save_slots(app: &App) -> Rows {
 }
 
 /// The depot files a vehicle in `dir` can take, by their labels in alphabetical order.
-fn labelled_depot_files(dir: &std::path::Path) -> Vec<(String, std::path::PathBuf)> {
+pub(crate) fn labelled_depot_files(dir: &std::path::Path) -> Vec<(String, std::path::PathBuf)> {
     let mut files: Vec<_> = omsi_vehicle::hof::depot_files(dir)
         .into_iter()
         .map(|f| (hof_label(&f), f))

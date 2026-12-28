@@ -3,6 +3,7 @@
 //! WebSocket, the gateway's status page a dedicated server keeps up to date, and which buses
 //! the server we joined offers. Kept for the whole session in process-wide state.
 
+use crate::short_code::ShortCode;
 use omsi_net::LanSession;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -12,7 +13,7 @@ use std::time::{Duration, Instant};
 /// The ways into a session besides UDP (see `omsi_net::ws`): the host's WebSocket gateway
 /// and its Cloudflare tunnel, or a joining game's WebSocket to a server or a tunnel. Kept
 /// for the whole session.
-struct WsPath {
+pub(crate) struct WsPath {
     gateway: Option<omsi_net::ws::WsGateway>,
     tunnel: Option<omsi_net::tunnel::Tunnel>,
     /// Held for its connection's lifetime (dropping it closes the link).
@@ -26,11 +27,15 @@ struct WsPath {
     ended: Arc<AtomicBool>,
     /// The tunnel as its worker last saw it (only the address published is shown).
     tunnel_status: tunnel_watch::TunnelStatus,
+    pub(crate) short: ShortCode,
 }
 
 impl Drop for WsPath {
     fn drop(&mut self) {
         self.ended.store(true, Ordering::Relaxed);
+        if let ShortCode::Held(held) = &self.short {
+            crate::short_code::give_back(held.clone());
+        }
     }
 }
 
@@ -48,6 +53,7 @@ impl WsPath {
             seen: 0,
             ended: Arc::new(AtomicBool::new(false)),
             tunnel_status: Default::default(),
+            short: ShortCode::None,
         }
     }
 }
@@ -68,6 +74,25 @@ fn set_path(next: Option<WsPath>) {
         .ok()
         .and_then(|mut path| std::mem::replace(&mut *path, next));
     drop(previous);
+}
+
+/// Set when the session's path of now ends.
+pub(crate) fn path_ended() -> Option<Arc<AtomicBool>> {
+    Some(WS_PATH.lock().ok()?.as_ref()?.ended.clone())
+}
+
+/// `f` on the session's path, when it is still the one `ended` belongs to.
+pub(crate) fn own_path<R>(ended: &Arc<AtomicBool>, f: impl FnOnce(&mut WsPath) -> R) -> Option<R> {
+    let mut path = WS_PATH.lock().ok()?;
+    path.as_mut()
+        .filter(|path| Arc::ptr_eq(&path.ended, ended))
+        .map(f)
+}
+
+pub(crate) fn short_code() -> ShortCode {
+    let path = WS_PATH.lock().ok();
+    path.and_then(|path| path.as_ref().map(|path| path.short.clone()))
+        .unwrap_or_default()
 }
 
 /// Whether the joining game's WebSocket was made again since this was last asked.
@@ -226,11 +251,8 @@ struct LiveTunnel {
 }
 
 impl LiveTunnel {
-    /// `f` on the session's path, when it is still the one this worker serves.
     fn own<R>(&self, f: impl FnOnce(&mut WsPath) -> R) -> Option<R> {
-        let mut w = WS_PATH.lock().ok()?;
-        let w = w.as_mut().filter(|w| Arc::ptr_eq(&w.ended, &self.ended))?;
-        Some(f(w))
+        own_path(&self.ended, f)
     }
 
     /// `t` is the session's tunnel now; the one before it is stopped.
@@ -465,7 +487,7 @@ fn offers_query_target(target: &str) -> Option<String> {
     if omsi_net::ws::ws_url(t).is_some() {
         return Some(t.to_string());
     }
-    if omsi_net::looks_like_code(t) {
+    if omsi_net::looks_like_code(t) || omsi_net::short_code::is_short_code(t) {
         return None;
     }
     if t.bytes().all(|b| b.is_ascii_digit()) {

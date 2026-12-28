@@ -44,6 +44,19 @@ struct Cell {
     trees: Vec<u32>,
 }
 
+impl Cell {
+    fn shrink(&mut self) {
+        let classes = self.land.iter_mut().chain(&mut self.paved);
+        for list in classes.chain(&mut self.paint).chain([
+            &mut self.buildings,
+            &mut self.instances,
+            &mut self.trees,
+        ]) {
+            list.shrink_to_fit();
+        }
+    }
+}
+
 const CELL: f32 = 200.0;
 
 fn cell_of(p: Vec2) -> (i32, i32) {
@@ -207,6 +220,10 @@ impl MapData {
                 }
             }
         }
+        // (kept for the whole drive)
+        cells.values_mut().for_each(Cell::shrink);
+        oversized.shrink();
+        paved_cells.shrink_to_fit();
         MapData {
             layers,
             cells,

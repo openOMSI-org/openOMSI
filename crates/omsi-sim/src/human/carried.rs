@@ -3,7 +3,7 @@
 //! The body is bent to what it holds (`hold`) whichever animation poses it, and every piece
 //! is placed from the bones of the pose. `mesh` makes a piece when no model of it is found.
 
-use super::{Activity, HumanType, Pack, SLOTS, hold};
+use super::{Activity, HAND, HumanType, MAIN, Pack, SLOTS, hold};
 use crate::people::belongings::WHEELCHAIR_SEAT;
 use crate::people::{Carry, Place};
 use crate::view_events::PersonFrame;
@@ -120,6 +120,26 @@ pub struct Pose {
     /// Of a piece on wheels, as they go over the floor.
     pub rolled: wheels::Rolled,
     pub umbrella: umbrella::Held,
+}
+
+/// How `slot` has moved from the pose `stood` to `bones`.
+fn moved(stood: &[Affine3A; SLOTS], bones: &[Affine3A; SLOTS], slot: usize) -> Mat4 {
+    Mat4::from(bones[slot] * stood[slot].inverse())
+}
+
+impl Pose {
+    /// `p` has fallen from the pose `stood`: the pieces go with the hand or the back that has
+    /// them. A suitcase is let go of and stays standing.
+    pub fn fall(&mut self, p: &PersonFrame, stood: &[Affine3A; SLOTS], bones: &[Affine3A; SLOTS]) {
+        for (local, piece) in self.local.iter_mut().zip(pieces(p.carry, p.id)) {
+            let slot = match piece {
+                None | Some((Piece::Suitcase, _)) => continue,
+                Some((Piece::Backpack, _)) => MAIN,
+                Some((_, side)) => HAND[side],
+            };
+            *local = moved(stood, bones, slot) * *local;
+        }
+    }
 }
 
 /// Where the back of a figure is: its depth behind the spine (m, negative) and the height of
@@ -442,6 +462,16 @@ pub fn hands(p: &PersonFrame, other: Option<usize>) -> ([bool; 2], Pack) {
         busy[side] = true;
     }
     (busy, pack)
+}
+
+/// Whether person `p` has a hand to raise at a bus. `umbrellas`: see `PeopleFrame`.
+pub fn has_free_hand(p: &PersonFrame, umbrellas: Option<bool>) -> bool {
+    let drink = umbrellas.and_then(|_| things::drink(p.id, p.carry));
+    let umbrella = umbrellas == Some(true) && umbrella::owns(p.id, p.carry);
+    let other = drink
+        .map(|_| things::LEFT)
+        .or_else(|| umbrella.then(|| umbrella::hand(p.id, p.carry)));
+    hands(p, other).0 != [true; 2]
 }
 
 pub fn piece_on_floor(p: Piece) -> bool {

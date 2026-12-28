@@ -312,6 +312,8 @@ pub struct PeopleSim {
     pub missed_stop: super::door_complaints::MissedStop,
     /// Who knocks on its shut door, and when (#4986).
     pub door_knocks: super::door_knock::DoorKnocks,
+    /// Who cried out falling since the app last collected them (see `PeopleSim::take_cries`).
+    pub cries: Vec<super::fall::Cry>,
     /// The first populate put people at the stops; later stops fill on foot when in sight.
     pub started: bool,
     /// The first strollers are out; later ones come in where the player doesn't notice.
@@ -414,6 +416,9 @@ pub struct PeopleSim {
     /// The `ai_varied_days` setting: `mood` and `wet` weigh on who waits at the stops.
     pub varied_days: bool,
     pub mood: crate::day_mood::DayMood,
+    /// Today for `varied_days`; the default (a working day) where the map has a curve of its
+    /// own for the day (set by the app).
+    pub today: crate::day_shape::Today,
     /// Rain or snow is falling (set by the app).
     pub wet: bool,
     /// The clock's time of day in seconds (set by the app): day tickets sell by it.
@@ -514,6 +519,12 @@ pub struct PeopleSim {
     pub defer_populate: bool,
     /// Passengers pay the exact fare: no change is ever due.
     pub exact_fare: bool,
+    /// What the fares are paid with (#3466); None: as the ticket pack says.
+    pub payment: Option<crate::people::card_payment::Payment>,
+    /// The fare being sold is paid by card: no change to think about.
+    pub(super) card_sale: bool,
+    /// The driver's change can run out (#3464, `people::till`).
+    pub cash_till: bool,
     /// Percentage of eligible alighters allowed to continue as the same person.
     /// Defaults OFF; multiplayer owner transfer is not enabled yet.
     pub transfer_percent: f32,
@@ -539,6 +550,8 @@ pub struct PeopleSim {
     /// The passengers go by the player's destination sign alone, as OMSI 2's do: the duty
     /// fills no bus whose sign is not set (#5047).
     pub sign_only: bool,
+    /// Whoever wants the next stop asks in the first half of the way there (#3374).
+    pub ask_early: bool,
     /// Some who get in shortly before the last stop stay in there and ride back (`ride_back`).
     pub ride_back: bool,
     /// The riders standing in the aisle step aside for those getting off (#4987), and how
