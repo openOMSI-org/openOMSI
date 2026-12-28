@@ -925,6 +925,36 @@ fn a_hidden_sound_comes_round_the_corner() {
     assert!(energy(&right) > energy(&left) * 2.0, "from the right");
 }
 
+/// Both channels, the ends of a loop and those of a sound played once.
+#[test]
+fn a_clip_is_read_the_same_by_every_way() {
+    let x = |i: usize| ((i * 7919) % 30_011) as i16;
+    let clip = |channels: u16| Clip {
+        sample_rate: 48_000,
+        channels,
+        samples: (0..12 * channels as usize).map(x).collect(),
+    };
+    for (channels, looping) in [(1, true), (2, true), (3, true), (1, false), (2, false)] {
+        let (c, n) = (clip(channels), channels as usize);
+        for i in 0..12usize {
+            let four = |side: usize| {
+                [i as isize - 1, i as isize, i as isize + 1, i as isize + 2].map(|k| {
+                    let k = if looping {
+                        k.rem_euclid(12)
+                    } else {
+                        k.clamp(0, 11)
+                    };
+                    x(k as usize * n + side) as f32 / 32_768.0
+                })
+            };
+            let (l, r) = render::clip_at(&c, 12, i, 0.3, looping);
+            let (wl, wr) = (four(0), four(1.min(n - 1)));
+            assert!((l - render::cubic(wl, 0.3)).abs() < 1e-5, "{channels} {i}");
+            assert!((r - render::cubic(wr, 0.3)).abs() < 1e-5, "{channels} {i}");
+        }
+    }
+}
+
 /// `cargo test --release -p omsi-audio -- --ignored --nocapture what_the_acoustics_cost`
 #[test]
 #[ignore]

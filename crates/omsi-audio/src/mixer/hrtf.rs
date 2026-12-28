@@ -213,6 +213,9 @@ pub(super) fn work_len(rate: u32, frames: usize) -> usize {
 fn between(line: &[f32], at: f32) -> f32 {
     let i = at as usize;
     let t = at - i as f32;
+    if let Some(&[a, b, c, d]) = i.checked_sub(1).and_then(|k| line.get(k..k + 4)) {
+        return super::render::cubic([a, b, c, d], t);
+    }
     let get = |k: usize| line.get(k).copied().unwrap_or(0.0);
     super::render::cubic([get(i.wrapping_sub(1)), get(i), get(i + 1), get(i + 2)], t)
 }

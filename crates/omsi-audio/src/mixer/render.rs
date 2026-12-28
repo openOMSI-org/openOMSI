@@ -552,6 +552,46 @@ pub(super) fn cubic([a, b, c, d]: [f32; 4], t: f32) -> f32 {
     b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)))
 }
 
+/// [`cubic`] as what each of the four counts for, in 16-bit steps.
+fn cubic_weights(t: f32) -> [f32; 4] {
+    let (t2, t3) = (t * t, t * t * t);
+    [
+        2.0 * t2 - t - t3,
+        2.0 - 5.0 * t2 + 3.0 * t3,
+        t + 4.0 * t2 - 3.0 * t3,
+        t3 - t2,
+    ]
+    .map(|w| w * (0.5 / 32_768.0))
+}
+
+/// `clip` at `t` of the way from frame `i` to the next, left and right.
+#[inline(always)]
+pub(super) fn clip_at(clip: &Clip, frames: usize, i: usize, t: f32, looping: bool) -> (f32, f32) {
+    let w = cubic_weights(t);
+    let sum = |s: [i16; 4]| {
+        s[0] as f32 * w[0] + s[1] as f32 * w[1] + s[2] as f32 * w[2] + s[3] as f32 * w[3]
+    };
+    let ch = clip.channels as usize;
+    let first = i.wrapping_sub(1).wrapping_mul(ch);
+    let near = clip.samples.get(first..first.wrapping_add(4 * ch));
+    match near {
+        Some(&[a, b, c, d]) => {
+            let m = sum([a, b, c, d]);
+            (m, m)
+        }
+        Some(&[a, e, b, f, c, g, d, h]) => (sum([a, b, c, d]), sum([e, f, g, h])),
+        _ => {
+            let around = if looping {
+                [i + frames - 1, i, i + 1, i + 2].map(|i| i % frames)
+            } else {
+                [i.saturating_sub(1), i, i + 1, i + 2].map(|i| i.min(frames - 1))
+            };
+            let side = |c: usize| sum(around.map(|i| clip.samples[i * ch + c]));
+            (side(0), side(1.min(ch - 1)))
+        }
+    }
+}
+
 /// A gain nobody hears: under the last bit of a 16-bit sound.
 const SILENT: f32 = 1.0 / 32_768.0;
 
@@ -665,7 +705,6 @@ pub(super) fn mix_voice(
         return;
     }
     let clip = &v.clip;
-    let cch = clip.channels as usize;
     let nframes = clip.frames();
     if nframes == 0 {
         v.finished = true;
@@ -692,26 +731,8 @@ pub(super) fn mix_voice(
             v.pos %= nframes as f64;
             i0 = (v.pos as usize).min(nframes - 1);
         }
-        let around = if i0 >= 1 && i0 + 2 < nframes {
-            [i0 - 1, i0, i0 + 1, i0 + 2]
-        } else if v.params.looping {
-            [i0 + nframes - 1, i0, i0 + 1, i0 + 2].map(|i| i % nframes)
-        } else {
-            [i0.saturating_sub(1), i0, i0 + 1, i0 + 2].map(|i| i.min(nframes - 1))
-        };
         let t = (v.pos - i0 as f64) as f32;
-        let sample = |c: usize| {
-            cubic(
-                around.map(|i| clip.samples[i * cch + c.min(cch - 1)] as f32 / 32768.0),
-                t,
-            )
-        };
-        let (l, r) = if cch >= 2 {
-            (sample(0), sample(1))
-        } else {
-            let m = sample(0);
-            (m, m)
-        };
+        let (l, r) = clip_at(clip, nframes, i0, t, v.params.looping);
         let (l, r) = if v.params.lowpass_hz > 0.0 {
             if std::mem::take(&mut v.lp_fresh) {
                 v.lp = [l, r];
