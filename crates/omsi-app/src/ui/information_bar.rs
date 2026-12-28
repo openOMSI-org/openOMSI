@@ -57,6 +57,8 @@ struct InfoItemLabels {
     progress: Option<f32>,
     style: InfoItemStyle,
     tint: Option<[u8; 4]>,
+    /// A solid plate under the item in place of the wash of its tint.
+    plate: Option<[u8; 4]>,
     width: f32,
     height: f32,
 }
@@ -233,6 +235,8 @@ impl Ui {
                     InfoItemStyle::Normal => 13.0,
                 };
                 let value_px = (value_px * s).round().max(1.0) as u32;
+                let plate = (look.delay_box && item.style == InfoItemStyle::Delay)
+                    .then(|| hud::delay_plate(delay_seconds(&item.value)));
                 let value_weight = if !secondary
                     && matches!(
                         item.style,
@@ -242,8 +246,14 @@ impl Ui {
                 } else {
                     0
                 };
+                // (what stands on the plate is bold)
+                let value_weight = match plate {
+                    Some(_) if !secondary => BOLD,
+                    _ => value_weight,
+                };
                 let tint = match item.style {
                     InfoItemStyle::Status => Some(hud::WARN),
+                    InfoItemStyle::Delay if plate.is_some() => Some([255, 255, 255, 255]),
                     InfoItemStyle::Delay => Some(hud::delay_color(delay_seconds(&item.value))),
                     _ => None,
                 };
@@ -410,6 +420,7 @@ impl Ui {
                     progress: item.progress,
                     style: item.style,
                     tint,
+                    plate,
                     width,
                     height,
                 }
@@ -446,7 +457,7 @@ impl Ui {
                 scene,
                 [item_x, item_y, item_x + item.width, item_y + item.height],
                 hud::RADIUS * s,
-                hud::tint(tint, 41),
+                item.plate.unwrap_or_else(|| hud::tint(tint, 41)),
             );
         }
         if primary && item.style == InfoItemStyle::SpeedLimit {

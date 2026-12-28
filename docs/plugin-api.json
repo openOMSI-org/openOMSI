@@ -491,6 +491,16 @@
       "permission": null
     },
     {
+      "name": "bus.lane",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "The street lane the player's bus drives along, chosen by its heading too (`map.lane` gives the nearest one, a crossing street's as well): `{lane, s, lane_length, speed_limit, junction, turn, stop_sign, traffic_light}` - the lane (an index into the map's lanes), the metres from its start and its length, the limit in km/h, whether it is a path of a junction, the side drivers indicate on it (`\"left\"`, `\"right\"` or `nil`) and whether a stop sign or a traffic light stands at its start. `nil` off the lanes and for a rail vehicle.",
+      "params": [],
+      "returns": "table or nil",
+      "multi": false,
+      "permission": null
+    },
+    {
       "name": "bus.mass",
       "group": "vehicle",
       "since": "0.2.22",
@@ -5268,6 +5278,27 @@
           "name": "id",
           "type": "string",
           "optional": false
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "ui"
+    },
+    {
+      "name": "ui.set_trip_summary",
+      "group": "ui",
+      "since": "unreleased",
+      "doc": "Puts the plugin's own rows on the page the game shows at the end of a trip, under the game's figures: a title and a list of `{ label, value }`, 8 at most, each text at most 40 characters and shown as it is. They stay until the next call; without rows they go. Set them when `trip_done` comes, for the trip that has just ended.",
+      "params": [
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "rows",
+          "type": "table",
+          "optional": true
         }
       ],
       "returns": "true, or false and the reason",

@@ -118,6 +118,7 @@ impl Bus {
         let ahead = (centre - v.position).dot(DVec3::new(h.sin(), h.cos(), 0.0)) as f32;
         let def = &v.ty.def;
         let axle = def.axles.iter().map(|a| a.long).fold(f32::MIN, f32::max);
+        let pivot = (v.rigid.as_ref()).map_or(def.rot_pnt_long, |rb| rb.pivot_long);
         Bus {
             position: v.position,
             heading: v.heading,
@@ -125,8 +126,8 @@ impl Bus {
             front: half_len + ahead,
             rear: half_len - ahead,
             half_width,
-            pivot: def.rot_pnt_long,
-            wheelbase: (axle - def.rot_pnt_long).clamp(1.0, 15.0),
+            pivot,
+            wheelbase: (axle - pivot).clamp(1.0, 15.0),
             lock: def.inv_min_turn_radius,
             doors_open,
             key_doors_open,

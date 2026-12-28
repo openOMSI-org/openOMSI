@@ -21,9 +21,17 @@ use std::sync::OnceLock;
 
 mod built_in;
 
+/// The variant hardly anybody has (see `variant_index`): a shopping bag with the game's logo.
+const RARE: &str = "shoppingbag__openomsi.glb";
+
 pub struct Model {
+    pub rare: bool,
     /// The model but for its wheels.
     pub mesh: MeshData,
+    /// The same with fewer triangles, for a few metres away.
+    pub far: Option<MeshData>,
+    /// A backpack's own shoulder straps (see `pack`), which `mesh` is then without.
+    pub straps: Option<MeshData>,
     /// Its wheels, each about its axle, and where that is (see `wheels`).
     pub wheels: Vec<(glam::Vec3, MeshData)>,
     /// Each material's texture file (none: plain) and colour.
@@ -128,10 +136,10 @@ fn discover_in<'a>(names: impl Iterator<Item = &'a str>) -> ([Vec<String>; PIECE
         }
     }
     for list in &mut files {
-        // the base model (<piece>.glb) first, then the variants by name
+        // the base model (<piece>.glb) first, then the variants by name, the rare one last
         list.sort_by_key(|n| {
             let lower = n.to_ascii_lowercase();
-            (lower.contains("__"), lower)
+            (lower.contains("__"), lower == RARE, lower)
         });
     }
     ignored.sort();
@@ -183,9 +191,21 @@ fn load_from(pack: &Pack, piece: Piece) -> Vec<Model> {
             let stem = name[..name.len() - ".glb".len()].to_ascii_lowercase();
             let jsons: Vec<_> = pack.json.iter().chain([own]).collect();
             let (tint, colours) = palette(&jsons, piece.name(), &stem);
-            let (body, wheels) = super::wheels::cut(model);
+            let super::wheels::Parts { body, wheels, far } = super::wheels::cut(model);
+            let bare = |body| {
+                let mesh = omsi_geometry::mesh_from_o3d(body);
+                let cut = (piece == Piece::Backpack).then(|| super::pack::cut_straps(&mesh));
+                match cut.flatten() {
+                    Some((mesh, straps)) => (mesh, Some(straps)),
+                    None => (mesh, None),
+                }
+            };
+            let (mesh, straps) = bare(&body);
             Some(Model {
-                mesh: omsi_geometry::mesh_from_o3d(&body),
+                rare: name.eq_ignore_ascii_case(RARE),
+                mesh,
+                far: far.as_ref().map(|far| bare(far).0),
+                straps,
                 wheels: wheels
                     .iter()
                     .map(|(axle, m)| (*axle, omsi_geometry::mesh_from_o3d(m)))
@@ -402,7 +422,10 @@ mod tests {
         let pack = scan(None);
         for piece in Piece::ALL {
             let models = load_from(&pack, piece);
-            assert_eq!(models.len(), 3, "{piece:?}");
+            let rare = models.iter().filter(|m| m.rare).count();
+            assert_eq!(rare, (piece == Piece::ShoppingBag) as usize);
+            assert_eq!(models.len(), 3 + rare, "{piece:?}");
+            assert!(rare == 0 || models[3].rare, "the rare one is the last");
             let (low, high) = match piece {
                 Piece::Wheelchair => (0.0, 0.92),
                 Piece::Pram => (0.0, 1.03),
@@ -424,6 +447,32 @@ mod tests {
                 assert!((bottom - low).abs() < 0.02, "{name}: bottom at {bottom}");
                 assert!((top - high).abs() < 0.02, "{name}: top at {top}");
                 assert_eq!(m.tint, [0], "{name}");
+                // (the light copy is as big as the model, so nothing jumps where it takes over)
+                if let Some(far) = &m.far {
+                    let ends = |mesh: &MeshData| {
+                        let p = || mesh.positions.iter().copied();
+                        let low = p().fold(glam::Vec3::MAX, glam::Vec3::min);
+                        (low, p().fold(glam::Vec3::MIN, glam::Vec3::max))
+                    };
+                    let (near, light) = (ends(&m.mesh), ends(far));
+                    assert!(
+                        near.0.abs_diff_eq(light.0, 0.012),
+                        "{name}: {near:?} {light:?}"
+                    );
+                    assert!(
+                        near.1.abs_diff_eq(light.1, 0.012),
+                        "{name}: {near:?} {light:?}"
+                    );
+                    assert!(far.indices.len() * 4 < m.mesh.indices.len(), "{name}");
+                }
+                let redrawn = [
+                    Piece::Handbag,
+                    Piece::ShoppingBag,
+                    Piece::Briefcase,
+                    Piece::Backpack,
+                    Piece::Suitcase,
+                ];
+                assert_eq!(m.far.is_some(), redrawn.contains(&piece), "{name}");
                 // (every wheel stands on the floor and is round about its axle)
                 for (axle, w) in &m.wheels {
                     let r = |p: &glam::Vec3| p.y.hypot(p.z);
@@ -438,7 +487,7 @@ mod tests {
                 };
                 assert_eq!(m.wheels.len(), wheels, "{name}");
                 assert!(
-                    m.colours.len() > 3 && m.mesh.indices.len() < 3 * 9000,
+                    (m.rare || m.colours.len() > 3) && m.mesh.indices.len() < 3 * 9000,
                     "{name}"
                 );
             }

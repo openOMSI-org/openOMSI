@@ -343,6 +343,21 @@ Whether the bus kneels.
 
 *Since 0.2.22.*
 
+### omsi.bus.lane
+
+`omsi.bus.lane()` → table or nil
+
+The street lane the player's bus drives along, chosen by its heading too ([`omsi.map.lane`](#omsimaplane) gives the nearest one, a crossing street's as well): `{lane, s, lane_length, speed_limit, junction, turn, stop_sign, traffic_light}` - the lane (an index into the map's lanes), the metres from its start and its length, the limit in km/h, whether it is a path of a junction, the side drivers indicate on it (`"left"`, `"right"` or `nil`) and whether a stop sign or a traffic light stands at its start. `nil` off the lanes and for a rail vehicle.
+
+The limit is the map's `[rule] speedlimit`, or 50 where the map gives none. On a junction's paths it is often lower than the signs say: it is how fast the AI takes the bend.
+
+*Not in a release yet.*
+
+```lua
+local l = omsi.bus.lane()
+if l and l.junction and l.turn then print("indicate", l.turn) end
+```
+
 ### omsi.bus.mass
 
 `omsi.bus.mass()` → number or nil
@@ -2545,6 +2560,22 @@ Parameters: `id` string.
 
 ```lua
 if omsi.ui.theme() == "" then omsi.ui.set_theme("myplugin") end
+```
+
+### omsi.ui.set_trip_summary
+
+`omsi.ui.set_trip_summary([title], [rows])` → true, or false and the reason
+
+Puts the plugin's own rows on the page the game shows at the end of a trip, under the game's figures: a title and a list of `{ label, value }`, 8 at most, each text at most 40 characters and shown as it is. They stay until the next call; without rows they go. Set them when `trip_done` comes, for the trip that has just ended.
+
+Parameters: `title` string, optional; `rows` table, optional.
+
+*Not in a release yet. Permission: `ui`.*
+
+```lua
+omsi.on("trip_done", function()
+  omsi.ui.set_trip_summary("My company", { { "Coffee breaks", 2 } })
+end)
 ```
 
 ### omsi.ui.show

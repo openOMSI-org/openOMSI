@@ -9,6 +9,8 @@ backpack__trekking, shoppingbag__feira, shoppingbag__reutilizavel,
 handbag__tote, handbag__transversal, briefcase__executiva,
 briefcase__mochila-pasta, suitcase__tecido, suitcase__vintage) -- were
 generated from code for this pack with build_props.py (see source/).
+The bags and suitcases (backpack, shoppingbag, handbag, briefcase, suitcase
+and their variants) are made by scripts/build-bags.py of the source.
 No third-party models, textures, brands or logos are used.
 They may be used, modified and redistributed with openOMSI under the same
 terms as the project; attribution to the openOMSI project is appreciated.

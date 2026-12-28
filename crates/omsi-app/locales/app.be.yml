@@ -4033,6 +4033,8 @@
 "Classic": "Класічны"
 "Information bar content": "Змест інфармацыйнага радка"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Просты: маршрут, канцавая, час і спазненне. Падрабязна: другі радок з пасажырамі, палівам, тэмпературай і адлегласцю"
+"Solid box behind the delay": "Суцэльная плашка пад адхіленнем ад раскладу"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Апярэджанне або спазненне на інфармацыйнай панэлі паказваецца белым на суцэльнай зялёнай, чырвонай ці бурштынавай плашцы, каб яго было відаць на фоне яркага неба ці белай сцяны"
 "{value} passengers": "Пасажыры: {value}"
 "{value} fuel": "Паліва: {value}"
 "{value} outside": "{value} звонку"

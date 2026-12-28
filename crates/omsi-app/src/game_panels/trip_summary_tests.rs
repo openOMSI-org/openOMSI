@@ -29,3 +29,19 @@ fn escape_and_enter_close_the_report() {
         assert!(!app.shell_takes_mouse());
     }
 }
+
+#[test]
+fn a_plugin_that_stops_takes_its_rows_out_of_the_report() {
+    let plugins = omsi_plugin::Plugins::default();
+    for owner in [1, 2] {
+        let rows = vec![("Red light".to_string(), "135 €".to_string())];
+        let mut ui = plugins.ui.borrow_mut();
+        ui.set_trip_rows(owner, &format!("Plugin {owner}"), rows)
+            .unwrap();
+    }
+    assert_eq!(added(Some(&plugins)).len(), 2);
+    plugins.ui.borrow_mut().remove_owner(1);
+    let left = added(Some(&plugins));
+    assert_eq!((left.len(), left[0].title.as_str()), (1, "Plugin 2"));
+    assert!(added(None).is_empty());
+}

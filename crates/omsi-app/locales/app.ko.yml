@@ -3795,6 +3795,8 @@
 "Classic": "클래식"
 "Information bar content": "정보 표시줄 내용"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "간단: 노선, 행선지, 시각, 지연. 자세히: 승객, 연료, 온도, 주행 거리를 둘째 줄에 표시"
+"Solid box behind the delay": "지연 시간 뒤에 불투명 상자"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "정보 표시줄의 조착·지연 시간을 불투명한 초록, 빨강 또는 호박색 상자에 흰색으로 표시하여 밝은 하늘이나 흰 벽 앞에서도 읽을 수 있습니다"
 "{value} passengers": "승객 {value}"
 "{value} fuel": "연료 {value}"
 "{value} outside": "외부 {value}"
