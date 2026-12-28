@@ -737,6 +737,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Rain on the windows costs less**: the drops the wipers sweep are drawn by the graphics card, no longer
+  painted by the processor and sent to it, and they move in every frame at every rain quality.
 - **No rain inside the bus**: seen from the driver's or a passenger's seat, window posts, door frames,
   handrails by the wall and the frame of a roof hatch no longer carry raindrops, nor do the glass
   screens in the rear section of an articulated bus. The windows and the outside mirrors keep theirs.

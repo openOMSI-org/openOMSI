@@ -41,6 +41,9 @@ pub(crate) const ENHANCED: &str = concat!(
 /// The compute pass that skins a human's mesh on the GPU (`render`).
 pub(crate) const SKIN: &str = include_str!("shaders/skin.wgsl");
 
+/// The drops of a rain film splatted into their canvas on the GPU.
+pub(crate) const DROPS_SPLAT: &str = include_str!("drop_splat.wgsl");
+
 const SCENE_PARTS: [&str; 9] = [
     "shaders/scene/01_camera.wgsl",
     "shaders/scene/02_bindings.wgsl",
