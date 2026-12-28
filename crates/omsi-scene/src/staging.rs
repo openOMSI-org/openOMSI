@@ -17,6 +17,7 @@ impl From<PathBuf> for SoundFile {
 }
 
 /// A loaded scenery object type: model meshes + material descriptions.
+#[derive(Default)]
 pub struct ObjectType {
     pub sco: SceneryObject,
     /// The `[sound]` config's file, found the first time it is needed.
