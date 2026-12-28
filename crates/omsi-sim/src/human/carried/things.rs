@@ -2,7 +2,7 @@
 //! then, a book or a newspaper instead of the phone, and headphones. Like an umbrella nothing
 //! of it is the simulation's or goes over the network: who has what follows from the id.
 
-use super::super::{HEAD, Pose as Body, about};
+use super::super::{HAND, HEAD, Pose as Body, about};
 use super::mesh::Shape;
 use super::{Activity, HumanType, Piece, SLOTS, hold, mix, phone, pieces};
 use crate::people::Carry;
@@ -262,6 +262,20 @@ impl Held {
     /// The hand that has a drink in it.
     pub fn in_hand(&self) -> Option<usize> {
         self.drink.map(|_| LEFT)
+    }
+
+    /// See `carried::Pose::fall`.
+    pub fn fall(&mut self, stood: &[Affine3A; SLOTS], bones: &[Affine3A; SLOTS]) {
+        let of = [
+            (&mut self.drink, HAND[LEFT]),
+            (&mut self.read, HAND[1]),
+            (&mut self.worn, HEAD),
+        ];
+        for (thing, slot) in of {
+            if let Some((_, at)) = thing {
+                *at = super::moved(stood, bones, slot) * *at;
+            }
+        }
     }
 
     /// How far the drink is at the mouth (0 … 1) after another `dt` seconds. `may`: nothing

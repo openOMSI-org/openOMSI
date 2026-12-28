@@ -1091,14 +1091,16 @@ impl PeopleView {
                 animation::keep_seated_arms_inside(p, &ty, st.glide, &frame.buses, &mut bones);
                 bones
             };
-            if let Some(fall) = &p.facts.fall {
-                omsi_sim::human::tumble(&ty.rig, &mut bones, fall);
-            }
             apply_optional_bus_visual(p, st, &ty, &mut bones, enhanced, camera, dt);
             belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, backs, dt);
             st.worn.umbrella.pose(p, &ty, &mut bones, dt);
             let held = &mut st.worn.things.held;
             things::pose(p, &ty, &mut bones, held, heads, carries, dt);
+            if let Some(fall) = &p.facts.fall {
+                let stood = bones;
+                omsi_sim::human::tumble(&ty.rig, &mut bones, fall);
+                st.worn.fall(p, &stood, &bones);
+            }
             let (near, face_now, face_was) =
                 update_avatar_face(p, st, &ty, camera, dt, hour, frame_no);
             let PersonView {

@@ -1,6 +1,7 @@
 use super::fall::{CHANCE, Fall, MOST, way_down};
 use super::ticket_hook_tests::{boarding, human_type, player_bus};
 use super::*;
+use crate::ai_traffic::autopilot::at_the_doors;
 
 /// The player's bus with `n` riders on their feet, in a bend to the right.
 fn standing(tag: &str, n: u32) -> PeopleSim {
@@ -138,9 +139,11 @@ fn they_go_the_way_they_are_thrown_and_get_up_again() {
     let (ahead, rear) = (f.tumble(0.1), f.tumble(std::f64::consts::PI));
     assert!(!ahead.back && (ahead.turn + 5.7).abs() < 0.1, "{ahead:?}");
     assert!(rear.back && rear.turn.abs() < 0.1, "{rear:?}");
+    assert!(!at_the_doors(&h));
     h.pax_mut(0).unwrap().fall = Some(f);
     let mut last = 0.0;
     while h.on_the_floor(0) {
+        assert!(at_the_doors(&h), "the autopilot drives on");
         let at = h.pax(0).unwrap().fall.unwrap().tumble(0.0).at;
         assert!(at >= last && at < 3.0);
         last = at;
