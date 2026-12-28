@@ -11,6 +11,8 @@ const DATA: &[u8] = include_bytes!("../../data/hrtf.bin");
 const LOWEST: f32 = -45.0;
 const EL_STEP: f32 = 15.0;
 const HEAD_RADIUS: f32 = 0.0875;
+/// Samples heard through one filter while the direction turns.
+const GLIDE: usize = 16;
 
 type Filter = [f32; TAPS];
 
@@ -162,14 +164,19 @@ impl Ears {
                 for (x, y) in lane.iter_mut().zip(late[first..].iter().step_by(k)) {
                     *x = *y;
                 }
-                for (i, heard) in lane.windows(TAPS).enumerate() {
-                    let n = first + i * k;
-                    let mut y = dot(heard, &to.filter);
-                    if !still {
-                        let old = dot(heard, &from.filter);
-                        y = old + (y - old) * n as f32 * step;
+                for start in (0..count).step_by(GLIDE) {
+                    let t = (first + (start + GLIDE / 2) * k) as f32 * step;
+                    let filter = if still {
+                        to.filter
+                    } else {
+                        std::array::from_fn(|n| {
+                            from.filter[n] + (to.filter[n] - from.filter[n]) * t
+                        })
+                    };
+                    let end = (start + GLIDE).min(count);
+                    for (i, heard) in lane[start..end + TAPS - 1].windows(TAPS).enumerate() {
+                        out[(first + (start + i) * k) * 2 + ear] += dot(heard, &filter);
                     }
-                    out[n * 2 + ear] += y;
                 }
             }
             self.late[ear].copy_from_slice(&late[frames..]);
