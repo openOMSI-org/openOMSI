@@ -4,11 +4,11 @@ import SwiftUI
 
 /// The launcher's pages, under the desktop launcher's headings (`launcher/ui/js/app.js`).
 enum Page: String, CaseIterable, Identifiable {
-    case drive, depot, multiplayer, games, mods, plugins, timetable, addons, settings, controls, setup, tutorials, troubleshoot, profile
+    case home, drive, depot, multiplayer, games, mods, plugins, timetable, addons, settings, controls, setup, tutorials, troubleshoot, profile
     var id: String { rawValue }
 
     static let groups: [(title: LocalizedStringKey, pages: [Page])] = [
-        ("Play", [.drive, .depot, .multiplayer, .games]),
+        ("Play", [.home, .drive, .depot, .multiplayer, .games]),
         ("Content", [.mods, .plugins, .timetable, .addons]),
         ("Options", [.settings, .controls, .setup]),
         ("Help", [.tutorials, .troubleshoot]),
@@ -18,6 +18,7 @@ enum Page: String, CaseIterable, Identifiable {
 
     var title: LocalizedStringKey {
         switch self {
+        case .home: "Home"
         case .drive: "Drive"
         case .depot: "Depot"
         case .multiplayer: "Multiplayer"
@@ -38,6 +39,7 @@ enum Page: String, CaseIterable, Identifiable {
     /// SF Symbols (filled) in place of the Material Symbols the desktop launcher draws.
     var icon: String {
         switch self {
+        case .home: "house.fill"
         case .drive: "bus.fill"
         case .depot: "door.garage.closed"
         case .multiplayer: "person.2.fill"
@@ -81,7 +83,7 @@ final class LauncherStore {
     var storeBuild = false
     /// The App Store page of a newer version, until the player puts it aside.
     var storeUpdate: URL?
-    var page: Page = .drive
+    var page: Page = .home
     /// The phone launcher's tab (drive, multiplayer, profile, mods, settings, more), the page
     /// opened from More, and the full-screen sheet open over Drive.
     var phoneTab = "drive"

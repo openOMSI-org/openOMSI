@@ -325,7 +325,7 @@ struct TrailingSwitchStyle: ToggleStyle {
     }
 }
 
-/// The big amber Start button over the bus.
+/// The big orange Start button over the bus.
 struct PhoneStartButton: View {
     @Environment(LauncherStore.self) private var store
 
@@ -716,7 +716,7 @@ struct PhoneMore: View {
                     DriverChip { store.show(.profile) }
                     ForEach(Page.groups.indices, id: \.self) { i in
                         // (the tab bar has the others)
-                        let pages = Page.groups[i].pages.filter { p in !PhoneLauncher.tabs.contains { $0.id == p.rawValue } }
+                        let pages = Page.groups[i].pages.filter { p in p != .home && !PhoneLauncher.tabs.contains { $0.id == p.rawValue } }
                         VStack(alignment: .leading, spacing: 6) {
                             Text(Page.groups[i].title).font(.inter(12.5, .semibold)).foregroundStyle(Theme.muted).padding(.horizontal, 4)
                                 .accessibilityAddTraits(.isHeader)

@@ -113,6 +113,7 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
     match cmd {
         "init" => {
             prepare_once();
+            crate::launcher::install();
             let mut g = STATE.lock().unwrap_or_else(|e| e.into_inner());
             if g.is_none() {
                 *g = Some(State::new());
@@ -199,8 +200,24 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
             omsi_launcher_api::call(c, a.get("args").unwrap_or(&json!({})), &Apple)
                 .map_err(anyhow::Error::msg)
         }
+        "photo" => photo(),
         _ => with_state(|s| state_call(s, cmd, &a)),
     }
+}
+
+/// The next background photo, as a file: a reply is text.
+fn photo() -> anyhow::Result<Value> {
+    let bytes = omsi_launcher_api::call_bytes("backdrop_photo", &json!({}), &Apple)
+        .map_err(anyhow::Error::msg)?;
+    let end = bytes
+        .iter()
+        .position(|b| *b == b'\n')
+        .ok_or_else(|| anyhow::anyhow!("a photo without its description"))?;
+    let head: Value = serde_json::from_slice(&bytes[..end])?;
+    let path = core::cache_dir().join("launcher-backdrop");
+    std::fs::create_dir_all(core::cache_dir())?;
+    std::fs::write(&path, &bytes[end + 1..])?;
+    Ok(json!({ "path": path, "credit": head["credit"] }))
 }
 
 struct Apple;

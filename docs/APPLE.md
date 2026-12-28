@@ -60,12 +60,16 @@ The launcher has the look and the pages of the desktop launcher ([Launcher and s
 
 | Group | Pages |
 |---|---|
-| Play | Drive, Depot, Multiplayer, Running games |
+| Play | Home, Drive, Depot, Multiplayer, Running games |
 | Content | Mods, Plugins, Timetable, Add-ons |
 | Options | Settings, Controls, Setup |
 | Help | Tutorials, Troubleshooting |
 
-The Drive page has the **Map**, **Bus**, **Duty**, **Time and weather** and **On the road** cards beside the summary (destination sign, **Start the duty**) and **Continue**. The map and bus pickers open as sheets.
+**Home** is the first page: a background photo with the duty as it stands, **Drive**, **Continue** and **Start the duty**, then what is installed, the other pages, what is new (not in App Store builds) and the graphics preset. The photo changes every 20 seconds, on Home and behind the other pages, and stays as it is while a game runs.
+
+In a large window, **Drive** is the desktop launcher's *Big Map*: the map fills the page, and the duty, the day, the roadbook, the bus and **Start the duty** stand on it. When the page is under 1000 points wide or 640 high, Drive has the **Map**, **Bus**, **Duty**, **Time and weather** and **On the road** cards beside the summary (destination sign, **Start the duty**) and **Continue**. The map and bus pickers open as sheets.
+
+The light theme, the other launcher layouts and the launcher size are only in the desktop launcher.
 
 **Phone (narrower than 700 points or lower than 500).** A rail of icons: Drive, Multiplayer, Profile, Mods, Settings and More (every other page, in the same groups). Drive shows the bus with its destination sign and **Start** over it. The duty is a set of grouped rows; each opens a full-screen sheet:
 
@@ -131,9 +135,9 @@ They are brought up to date when the launcher opens and after every drive, and c
   - For a drive, the game's window is put on the same scene in front of it (`apple.rs` ↔ `apple/iOS/GameHost.swift`). When the session ends, that window goes and the launcher is back.
 - **Mac:** the app is the launcher (`apple/macOS/OpenOMSIApp.swift`). The game program `openomsi` lies beside it in `Contents/MacOS` and runs every drive as its own process. The app's own program is `openOMSI-Mac`, because a Mac's disk does not tell `openOMSI` from `openomsi`.
 - **The launcher** (`apple/Shared`) is SwiftUI in the look and structure of the desktop launcher (`launcher/ui`):
-  - neutral graphite surfaces without outlines, one amber accent;
+  - the V2 colours of `theme-v2.css`: deep graphite with hairline edges, the wordmark's orange as the accent;
   - Inter for all text (`apple/Resources/Fonts`, with its licence);
-  - radius 8 for cards and 6 for controls;
+  - radius 12 for cards and 8 for controls;
   - Liquid Glass only where the system draws it (the tab bar).
 - The Swift launcher is only a view. What it knows and does is the game launcher's own `launcher::state::State`, read and changed through `apple_bridge.rs` (`openomsi_bridge(cmd, json)`). Its `api` command answers every command of the desktop launcher's page (`omsi-launcher-api`), as Android's web view gets them.
 - The bus preview is drawn by the game's renderer (the launcher's showroom, off screen). The Drive page's map uses the same data as the game's city map (`mapview::overview`).

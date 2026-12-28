@@ -98,6 +98,8 @@ struct DesktopLauncher: View {
             PageView(page: store.page)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .id(store.page)
+                .background { if ![.home, .drive].contains(store.page) { Backdrop() } }
+                .clipped()
         }
         .overlay(alignment: .bottomTrailing) {
             StatusToast().padding(20)
@@ -116,6 +118,7 @@ struct PageView: View {
     var page: Page
     var body: some View {
         switch page {
+        case .home: HomePage()
         case .drive: DrivePage()
         case .depot: DepotPage()
         case .multiplayer: MultiplayerPage()
@@ -141,17 +144,18 @@ struct Sidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 10) {
-                Image(systemName: "bus.doubledecker.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.accentText)
-                    .frame(width: 28, height: 28)
-                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                if !railOnly {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("openOMSI").font(.inter(17, .bold)).tracking(-0.3)
-                        Text(String(localized: "Launcher") + " \(store.version)").font(.inter(11.5, .medium)).foregroundStyle(Theme.muted)
+            Group {
+                if railOnly {
+                    Image("AppLogo").resizable().scaledToFit().frame(width: 32, height: 32)
+                } else {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Image("Wordmark").resizable().scaledToFit().frame(width: 140)
+                        Text(String(localized: "Launcher") + " \(store.version)").textCase(.uppercase).font(.inter(10, .medium)).tracking(1.2).foregroundStyle(Theme.muted).padding(.leading, 2)
                     }
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "openOMSI \(store.version)"))
             .frame(maxWidth: .infinity, alignment: railOnly ? .center : .leading)
             .padding(.horizontal, railOnly ? 0 : 8)
             .padding(.bottom, 18)
@@ -168,6 +172,7 @@ struct Sidebar: View {
         .frame(width: railOnly ? 72 : Theme.sidebarWidth)
         .frame(maxHeight: .infinity)
         .background(Theme.sidebar.ignoresSafeArea())
+        .overlay(alignment: .trailing) { Theme.line.frame(width: 1).ignoresSafeArea() }
     }
 
     private var pages: some View {
@@ -176,7 +181,7 @@ struct Sidebar: View {
                 if railOnly {
                     if i > 0 { Divider().overlay(Theme.surface3).padding(.vertical, 6).padding(.horizontal, 10) }
                 } else {
-                    Text(Page.groups[i].title).font(.inter(11.5, .semibold)).foregroundStyle(Theme.muted)
+                    Text(Page.groups[i].title).textCase(.uppercase).font(.inter(10, .bold)).tracking(1.2).foregroundStyle(Color(hex: 0x838589))
                         .padding(.horizontal, 10).padding(.top, i > 0 ? 12 : 0).padding(.bottom, 2)
                         .accessibilityAddTraits(.isHeader)
                 }
@@ -197,9 +202,9 @@ struct SidebarItem: View {
         Button { store.page = page } label: {
             HStack(spacing: 12) {
                 Image(systemName: page.icon).font(.system(size: 16, weight: .medium)).frame(width: 20)
-                    .foregroundStyle(on ? Theme.accent : Theme.text2)
+                    .foregroundStyle(on ? Theme.accentLight : Theme.text2)
                 if !railOnly {
-                    Text(page.title).font(.inter(14, .medium)).foregroundStyle(on ? Theme.text : Theme.text2).lineLimit(1)
+                    Text(page.title).font(.inter(13.5, on ? .bold : .medium)).foregroundStyle(on ? Theme.accentLight : Theme.text2).lineLimit(1)
                     Spacer(minLength: 4)
                     if count > 0 {
                         Text("\(count)").font(.inter(11.5, .bold).monospacedDigit()).foregroundStyle(Theme.accentText)
@@ -212,7 +217,7 @@ struct SidebarItem: View {
             }
             .padding(.horizontal, railOnly ? 0 : 10)
             .frame(maxWidth: .infinity, minHeight: 38, alignment: railOnly ? .center : .leading)
-            .background(on ? Theme.surface3 : .clear, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
+            .background(on ? Theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.padPlain)
@@ -252,7 +257,8 @@ struct DriverChip: View {
             }
             .padding(railOnly ? 6 : 10)
             .frame(maxWidth: .infinity)
-            .surface()
+            .background(store.page == .profile ? Theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
+            .overlay(alignment: .top) { Theme.line.frame(height: 1) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.padPlain)

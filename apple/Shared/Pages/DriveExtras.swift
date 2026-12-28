@@ -32,6 +32,9 @@ extension LauncherStore {
         return lists.vehicles.filter { s.contains(busFile($0.file)) }
     }
 
+    var realTime: Bool { snapshot.real_time || flag("use_real_time") }
+    var realDate: Bool { flag("use_real_date") }
+
     var noServerBus: Bool { serverBuses != nil && !lists.vehicles.isEmpty && offeredVehicles.isEmpty }
 
     var busOffered: Bool { serverBuses?.contains(busFile(choice.bus)) ?? true }

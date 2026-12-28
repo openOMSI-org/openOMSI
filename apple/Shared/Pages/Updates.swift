@@ -52,30 +52,18 @@ struct UpdateRow: View {
 }
 
 /// The notes of every release, newest first.
-private struct Changelog: View {
+struct Changelog: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var list: [Release]?
+    @State private var releases = Releases.shared
     @State private var error = ""
     @State private var open: Set<String> = []
-
-    struct Release: Decodable, Identifiable, Sendable {
-        var version: String
-        var date: String?
-        var notes: String?
-        var current: Bool?
-        var latest: Bool?
-        var beta: Bool?
-        var id: String { version }
-    }
-
-    private struct Reply: Decodable, Sendable { var list: [Release] }
 
     var body: some View {
         PickerFrame(title: "What's new") {
             Scroll {
                 LazyVStack(alignment: .leading, spacing: 8) {
-                    if !error.isEmpty { Notice(text: error, kind: .danger) } else if list == nil { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Asking GitHub for the releases…").foregroundStyle(Theme.muted) } }
-                    ForEach(list ?? []) { r in
+                    if !error.isEmpty { Notice(text: error, kind: .danger) } else if releases.list == nil { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Asking GitHub for the releases…").foregroundStyle(Theme.muted) } }
+                    ForEach(releases.list ?? []) { r in
                         ListItem(title: "openOMSI \(r.version)", subtitle: r.date ?? "", selected: open.contains(r.version)) { open.formSymmetricDifference([r.version]) } trailing: {
                             if r.beta == true { Tag(text: String(localized: "Beta")) }
                             if r.current == true { Tag(text: String(localized: "Installed"), kind: .accent) } else if r.latest == true { Tag(text: String(localized: "Latest"), kind: .ok) }
@@ -91,13 +79,42 @@ private struct Changelog: View {
         }
         .task {
             do {
-                let got = try await offMain { try Bridge.api(Reply.self, "versions").list }
-                list = got
-                open = Set((got.first { $0.current == true } ?? got.first).map { [$0.version] } ?? [])
+                try await releases.load()
+                open = Set(releases.installed.map { [$0.version] } ?? [])
             } catch {
                 self.error = error.localizedDescription
             }
         }
+    }
+}
+
+struct Release: Decodable, Identifiable, Sendable {
+    var version: String
+    var date: String?
+    var notes: String?
+    var current: Bool?
+    var latest: Bool?
+    var beta: Bool?
+    var id: String { version }
+
+    /// What the first entries of the notes are called.
+    var headlines: [String] {
+        (notes ?? "").split(whereSeparator: \.isNewline).compactMap { $0.firstMatch(of: #/^[-*] \*\*(.+?)\*\*/#).map { String($0.1) } }.prefix(3).map { $0 }
+    }
+}
+
+/// The releases, asked of GitHub once a session.
+@MainActor
+@Observable
+final class Releases {
+    static let shared = Releases()
+    private(set) var list: [Release]?
+    var installed: Release? { list?.first { $0.current == true } ?? list?.first }
+
+    private struct Reply: Decodable, Sendable { var list: [Release] }
+
+    func load() async throws {
+        if list == nil { list = try await offMain { try Bridge.api(Reply.self, "versions").list } }
     }
 }
 

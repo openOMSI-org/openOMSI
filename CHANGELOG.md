@@ -13,6 +13,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   wheels, pedals, gamepads and button boxes, with force feedback and a profile for each bus. New pages:
   *Plugins*, *Add-ons* and *Troubleshooting*, and on the Mac *AI Lists*, the model test and what is
   new in each version. The pages are in groups. Saves can be renamed, and public servers are listed.
+- **The Mac App Store launcher has the new look**: a *Home* page with the background photos, your duty and
+  *Start the duty*, and in a large window a *Drive* page with the map behind everything. The iPad has
+  them too, and the iPhone has the new colours.
+- **The launcher's map on iPhone, iPad and Mac shows the roads, the route and the stops**: it was
+  black, with the starting points alone.
 - **Depot on Android**: *More → Depot* holds your own buses. On a tablet, *More → Timetable* opens the
   timetable editor.
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its

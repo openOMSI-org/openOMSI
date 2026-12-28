@@ -1,7 +1,7 @@
 import SwiftUI
 
 // The launcher's controls, as the desktop launcher has them (`launcher/ui/js/ui.js`,
-// `styles.css`): cards on the surface colour, controls on a lighter one, no outlines anywhere.
+// `styles.css`): cards on the surface colour, controls on a lighter one.
 
 /// A card: a title (and a hint under it) with its actions on the right, then the body.
 struct Card<Content: View>: View {
@@ -73,7 +73,7 @@ struct PageHeader<Actions: View>: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.inter(26, .bold)).tracking(-0.5).foregroundStyle(Theme.text)
+                Text(title).font(.inter(29, .bold)).tracking(-1).foregroundStyle(Theme.text)
                 if let subtitle {
                     Text(subtitle).font(.inter(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 }
@@ -243,7 +243,7 @@ struct InputField: View {
     }
 }
 
-/// The launcher's switch: a 36 x 20 track, amber when on.
+/// The launcher's switch: a 36 x 20 track, orange when on.
 struct SwitchToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button {
@@ -287,7 +287,7 @@ struct ToggleRow: View {
     }
 }
 
-/// The launcher's slider: a 4 point track, amber up to the value, a light round thumb.
+/// The launcher's slider: a 4 point track, orange up to the value, a light round thumb.
 struct LauncherSlider: View {
     var value: Double
     var range: ClosedRange<Double>
@@ -416,7 +416,7 @@ struct Segmented: View {
     }
 }
 
-/// Tabs underlined in amber (Settings, Multiplayer).
+/// Tabs underlined in orange (Settings, Multiplayer).
 struct UnderlineTabs: View {
     var items: [(String, LocalizedStringKey)]
     @Binding var selection: String
@@ -584,9 +584,9 @@ struct Avatar: View {
     var body: some View {
         Text(String(name.first ?? "?").uppercased())
             .font(.inter(size * 0.4, .bold))
-            .foregroundStyle(Theme.text2)
+            .foregroundStyle(Color(hex: 0xFFAD76))
             .frame(width: size, height: size)
-            .background(Theme.surface3, in: Circle())
+            .background(Color(hex: 0x38312C), in: Circle())
     }
 }
 
@@ -628,7 +628,7 @@ struct StatTile: View {
     }
 }
 
-/// A thin progress bar in amber.
+/// A thin progress bar in orange.
 struct ProgressBar: View {
     var value: Double
     var body: some View {
@@ -670,7 +670,7 @@ struct StatusToast: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
             .frame(maxWidth: 420, alignment: .leading)
-            .background(Theme.surface2, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .surface(Theme.surface3)
             .shadow(color: .black.opacity(0.35), radius: 15, y: 10)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
