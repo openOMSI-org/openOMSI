@@ -312,6 +312,8 @@ pub struct PeopleSim {
     pub missed_stop: super::door_complaints::MissedStop,
     /// Who knocks on its shut door, and when (#4986).
     pub door_knocks: super::door_knock::DoorKnocks,
+    /// Who cried out falling since the app last collected them (see `PeopleSim::take_cries`).
+    pub cries: Vec<super::fall::Cry>,
     /// The first populate put people at the stops; later stops fill on foot when in sight.
     pub started: bool,
     /// The first strollers are out; later ones come in where the player doesn't notice.
