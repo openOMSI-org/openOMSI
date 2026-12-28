@@ -4,7 +4,7 @@
 //! everybody sees the same. (Omsi.exe has the raised arm, `activity_arm_umbrella`, but only
 //! its debug window ever sets it.)
 
-use super::super::{HAND, HEAD};
+use super::super::{HAND, HEAD, Hold};
 use super::{Activity, HumanType, SLOTS, hold, mix, pieces};
 use crate::people::{Carry, Place};
 use crate::view_events::PersonFrame;
@@ -83,12 +83,18 @@ pub struct Held {
     pub shaft: Mat4,
     pub canopy: Mat4,
     pub show: bool,
+    grip: Hold,
 }
 
 impl Held {
     /// The hand that holds it up, if it is held up.
     pub fn raised(&self, p: &PersonFrame) -> Option<usize> {
         (self.show && self.up > 0.05).then(|| hand(p.id, p.carry))
+    }
+
+    /// The fingers of the hand of `side` round it, and how far closed.
+    pub fn grip(&self, p: &PersonFrame, side: usize) -> Option<(Hold, f32)> {
+        (self.in_hand(p) == Some(side)).then_some((self.grip, 1.0))
     }
 
     /// The hand it is in, if they have one with them (for the arms' ways of resting).
@@ -183,7 +189,7 @@ pub fn pose(
     let shoulder = hold::shoulder_at(rig, bones, side);
     let seated = matches!(p.facts.activity, Activity::Sit);
     // held up: the fist in front of the shoulder, the forearm steep
-    let raised = shoulder + (fwd * 0.22 - right * out * 0.035 - Vec3::Z * 0.12) * sc;
+    let raised = shoulder + (fwd * 0.21 - right * out * 0.035 - Vec3::Z * 0.08) * sc;
     let hang = if seated {
         // closed, upright between the knees
         let hips = hold::hips_at(rig, bones);
@@ -198,12 +204,14 @@ pub fn pose(
     if up > 0.0 || (seated && !busy) {
         hold::hold_hand(rig, bones, side, hang.lerp(raised, up) + round, 1.0);
     }
-    let wrist = hold::wrist_at(rig, bones, side);
-    // (the wrist is the joint; the fist is a hand's breadth further)
-    let fist = {
-        let d = bones[HAND[side]].matrix3 * glam::Vec3A::from(rig.wrist[side] - rig.elbow[side]);
-        wrist + Vec3::from(d).normalize_or(-Vec3::Z) * 0.07 * sc
-    };
+    // (held up, the thumb is towards the canopy and the palm inwards)
+    let [fingers, palm, _] = rig.hands[side].axes(bones, side);
+    let fingers = fingers.lerp((fwd - right * out * 0.35).normalize(), up);
+    let palm = palm.lerp(-right * out - fwd * 0.35, up);
+    hold::turn_hand(rig, bones, side, fingers, palm);
+    let [fingers, palm, _] = rig.hands[side].axes(bones, side);
+    held.grip = rig.hands[side].bar(0.013);
+    let fist = hold::wrist_at(rig, bones, side) + held.grip.reach(fingers, palm);
     // the shaft from the fist towards a point over the head, tilted no more than looks right
     let head = bones[HEAD].transform_point3(rig.head_pivot);
     let over = Vec3::new(head.x, head.y, 0.0) - Vec3::new(fist.x, fist.y, 0.0) + fwd * 0.06;

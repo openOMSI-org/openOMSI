@@ -11,13 +11,12 @@ fn main() {
         ty.joints.hand, ty.joints.finger
     );
     for side in 0..2 {
-        let slot = omsi_sim::human::hand_slot(side) as u8;
         let w = rig.wrist[side];
         let u = (rig.wrist[side] - rig.elbow[side]).normalize();
         let mut s: Vec<f32> = Vec::new();
         for m in &ty.meshes {
             for (i, inf) in m.skin.iter().enumerate() {
-                if (0..inf.n as usize).any(|k| inf.slot[k] == slot && inf.weight[k] > 0.5) {
+                if omsi_sim::human::is_hand(inf, side) {
                     s.push((m.data.positions[i] - w).dot(u));
                 }
             }

@@ -4032,6 +4032,8 @@
 "Classic": "Классикалық"
 "Information bar content": "Ақпарат жолағының мазмұны"
 "Simple: line, destination, time and delay. Detailed: a second row with passengers, fuel, temperatures and distance": "Қарапайым: бағыт, баратын жер, уақыт және кешігу. Толық: жолаушылар, жанармай, температура және қашықтық бар екінші жол"
+"Solid box behind the delay": "Кешігу уақытының астындағы тұтас жолақша"
+"The time ahead or behind on the information bar is white on a solid green, red or amber box, so that it reads against a bright sky or a white wall": "Ақпарат жолағындағы озу немесе кешігу уақыты тұтас жасыл, қызыл немесе сарғыш жолақшада ақ түспен көрсетіледі, сонда ол жарық аспан немесе ақ қабырға алдында да оқылады"
 "{value} passengers": "{value} жолаушы"
 "{value} fuel": "{value} жанармай"
 "{value} outside": "{value} сыртта"
