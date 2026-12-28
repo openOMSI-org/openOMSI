@@ -319,7 +319,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           git init -q pbrify
           git -C pbrify remote add origin https://github.com/Kim2091/PBRify_Remix
-          git -C pbrify sparse-checkout set --no-cone /LICENSE /Models/*.pth /Extras/Alternate_Models/4x-PBRify_UpscalerSPAN_Neutral.pth
+          git -C pbrify sparse-checkout set --no-cone /LICENSE /Models/*.pth
           git -C pbrify fetch -q --depth 1 --filter=blob:none origin $env:PBRIFY_COMMIT
           git -C pbrify checkout -q FETCH_HEAD
           if ((git -C pbrify rev-parse HEAD) -ne $env:PBRIFY_COMMIT) { throw "PBRify commit mismatch" }

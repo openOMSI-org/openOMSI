@@ -21,8 +21,6 @@ type Answer = Result<Value, String>;
 const README: &str = "openomsi-pbr.txt";
 /// A model the AI maps need (`omsi_pbr::ai::NORMAL`): the folder has the models when it has this.
 const MODEL: &str = "1x-PBRify_NormalV3.onnx";
-/// The slow, finer upscaler, which no release brings.
-const FINE: &str = "4x-PBRify-UpscalerV4.onnx";
 
 struct Job {
     /// map, vehicle
@@ -47,9 +45,7 @@ pub(super) fn answer(what: &str, args: &Value) -> Answer {
         "make" => make(
             &arg::<String>(args, "kind")?,
             &arg::<String>(args, "target")?,
-            arg::<Option<u32>>(args, "size")?,
             arg::<Option<bool>>(args, "redo")?.unwrap_or(false),
-            arg::<Option<bool>>(args, "fine")?.unwrap_or(false),
         ),
         "cancel" => cancel(),
         "remove" => remove(&arg::<String>(args, "name")?),
@@ -138,7 +134,6 @@ fn status() -> Answer {
     });
     Ok(json!({
         "models": models_dir(),
-        "fine": models_dir().is_some_and(|d| d.join(FINE).is_file()),
         "game": core::game_binary().is_some(),
         "job": job,
         "folders": folders(),
@@ -160,10 +155,8 @@ fn progress_of(line: &str) -> Option<(Option<usize>, Option<usize>)> {
 }
 
 /// Starts a run for a map (`maps/<folder>/global.cfg` or its folder's name) or a vehicle (a
-/// `.bus` of it or its folder). `size`: the largest side of a texture made (none: the
-/// game's own choice, 4096 for a vehicle and for roads, 2048 for a map's objects).
-/// `fine`: the slow, cleaner upscaler (`--pbr-fine`).
-fn make(kind: &str, target: &str, size: Option<u32>, redo: bool, fine: bool) -> Answer {
+/// `.bus` of it or its folder).
+fn make(kind: &str, target: &str, redo: bool) -> Answer {
     let kind: &'static str = match kind {
         "map" => "map",
         "vehicle" => "vehicle",
@@ -183,15 +176,8 @@ fn make(kind: &str, target: &str, size: Option<u32>, redo: bool, fine: bool) -> 
             "--pbr-vehicle"
         })
         .arg(target);
-    if let Some(s) = size {
-        cmd.arg("--pbr-texture-size")
-            .arg(s.clamp(256, 8192).to_string());
-    }
     if redo {
         cmd.arg("--pbr-redo");
-    }
-    if fine {
-        cmd.arg("--pbr-fine");
     }
     #[cfg(windows)]
     {
@@ -320,7 +306,7 @@ mod tests {
         assert_eq!(progress_of("  17 of 1184"), Some((Some(17), Some(1184))));
         assert_eq!(progress_of("Listing the textures of Grundorf..."), None);
         assert_eq!(
-            progress_of("Done in 12 s: 3 textures got maps (2 of them upscaled; 4 MB in all)"),
+            progress_of("Done in 12 s: 3 textures got maps (4 MB in all)"),
             None
         );
     }

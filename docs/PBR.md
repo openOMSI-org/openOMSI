@@ -192,12 +192,7 @@ Content without maps can get them from its own textures. On the launcher's **Mod
 - a surface for each texture: from its `.cfg` and its name (glass, water, metal, paint and
   tiles only by whole words, so `WaterlooStation` stays stone), else matt where it is green
   all over (leaves, grass);
-- for a bus, no relief (its panels stay smooth), only roughness and metalness;
-- a sharper texture, four times the size for roads, paths and buses and twice for a map's other
-  objects, at most the **Largest texture** (automatic:
-  4096 px for roads, paths and buses, 2048 px for other objects). Signs and lettering keep their texels and get no relief.
-  It is written with its whole mip chain, as DXT1 when it is opaque and BC7 when it has
-  transparency (the size of DXT5, with cleaner colour), so the game loads it as it is.
+- for a bus, no relief (its panels stay smooth), only roughness and metalness.
 
 The maps go into a mod folder of their own, `Mods/PBR - <name>` in the content folder, with a
 note `openomsi-pbr.txt` in it. The game uses them from its next start; deleting the folder (the
@@ -205,9 +200,9 @@ card's delete button) takes them out again. The original textures and the OMSI 2
 never changed. A cancelled run keeps what it made, and making the maps again goes on from there.
 The maps are derived from the authors' textures: do not pass them on without their permission.
 
-The AI maps and the sharper textures come from Kim2091's PBRify models (CC0, made for NVIDIA's
+The AI maps come from Kim2091's PBRify models (CC0, made for NVIDIA's
 RTX Remix), run with ONNX Runtime on the graphics card (DirectML on Windows). The Windows x64
-release brings the quick ones and ONNX Runtime beside the game and uses Windows' own DirectML.
+release brings them and ONNX Runtime beside the game and uses Windows' own DirectML.
 Elsewhere, or for other models, they are read from a `pbr-models` folder beside the game or in its
 content folder, which goes before the release's (put every file wanted in it):
 
@@ -215,22 +210,18 @@ content folder, which goes before the release's (put every file wanted in it):
 | --- | --- |
 | `1x-PBRify_NormalV3.onnx`, `1x-PBRify_RoughnessV2.onnx` | the normal and roughness models |
 | `1x-PBRify_Height.onnx` | the height model (optional: without it no height maps) |
-| `4x-PBRify-UpscalerV4.onnx` | the fine upscaler (a DAT2 transformer, exported at a 128 px tile: some twenty times slower, cleaner; only with `--pbr-fine`; in no release) |
-| `4x-PBRify_UpscalerSPAN_Neutral.onnx` | the quick upscaler, the default (without it the textures stay as they are) |
 | `onnxruntime.dll` | ONNX Runtime (its DirectML build; a `DirectML.dll` beside it is used before Windows' own; `libonnxruntime.so` / `.dylib` elsewhere, on the processor) |
 
 The author publishes the models for PyTorch; `scripts/pbr-models.py` converts them.
 
 Without the models the maps are made the simple way: relief from the texture's brightness and a
-roughness by its surface, no sharper textures. The same runs from the command line:
+roughness by its surface. The same runs from the command line:
 
 | Option | What it does |
 | --- | --- |
 | `--pbr-map <map>` / `--pbr-vehicle <folder or .bus>` | what to make maps for |
-| `--pbr-texture-size <px>` | the largest side of a texture made |
-| `--pbr-upscale <n>` | how many times larger a texture is made (default 4 for roads, paths and vehicles, 2 for a map's other objects; 0: not at all) |
+| `--pbr-size <px>` | the largest side of a map made (default 512; half of it for a map's buildings and other objects) |
 | `--pbr-redo` | make every map again (only in a folder an earlier run made) |
-| `--pbr-fine` | the fine upscaler instead of the quick one (the card's **Sharper textures: Best**, shown when the model is there) |
 | `--pbr-classic` | the simple way, without the models |
 | `--pbr-models <folder>` | the models from another folder |
 | `--pbr-to <folder>` | write somewhere else than `Mods/PBR - <name>` |

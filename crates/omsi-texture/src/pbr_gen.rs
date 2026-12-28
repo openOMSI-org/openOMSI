@@ -409,64 +409,6 @@ pub fn refine_height(model: &[f32], w: usize, h: usize, gain: f32) -> Vec<u8> {
         .collect()
 }
 
-/// An upscaled picture made true to its original (`up` a whole `k` times its size; else it is
-/// left as it is): wherever the average of a `k` x `k` block of `up` is off the original's
-/// texel, the difference is spread back over the block's neighbourhood, a few times over.
-/// The upscaler shifted the colour of whole textures (the grey cobbles of a square went
-/// warmer) and moved small strokes about; this keeps its sharpness and the original's colours.
-pub fn back_project(orig: &Image, up: &mut Image, iters: usize) {
-    let (w, h) = (orig.width as usize, orig.height as usize);
-    let (uw, uh) = (up.width as usize, up.height as usize);
-    if w == 0 || h == 0 || uw % w != 0 || uh % h != 0 || uw / w != uh / h {
-        return;
-    }
-    let k = uw / w;
-    let mut x: Vec<f32> = up.rgba.iter().map(|v| *v as f32).collect();
-    for _ in 0..iters {
-        // the difference at the original's size, three channels
-        let mut res = vec![0.0f32; w * h * 3];
-        for ty in 0..h {
-            for tx in 0..w {
-                let mut s = [0.0f32; 3];
-                for yy in 0..k {
-                    let row = (ty * k + yy) * uw;
-                    for xx in 0..k {
-                        let o = (row + tx * k + xx) * 4;
-                        for c in 0..3 {
-                            s[c] += x[o + c];
-                        }
-                    }
-                }
-                for c in 0..3 {
-                    res[(ty * w + tx) * 3 + c] =
-                        orig.rgba[(ty * w + tx) * 4 + c] as f32 - s[c] / (k * k) as f32;
-                }
-            }
-        }
-        // spread back bilinearly (texel centres where they are drawn)
-        for y in 0..uh {
-            let sy = ((y as f32 + 0.5) / k as f32 - 0.5).clamp(0.0, (h - 1) as f32);
-            let (y0, fy) = (sy.floor() as usize, sy.fract());
-            let y1 = (y0 + 1).min(h - 1);
-            for xx in 0..uw {
-                let sx = ((xx as f32 + 0.5) / k as f32 - 0.5).clamp(0.0, (w - 1) as f32);
-                let (x0, fx) = (sx.floor() as usize, sx.fract());
-                let x1 = (x0 + 1).min(w - 1);
-                let o = (y * uw + xx) * 4;
-                for c in 0..3 {
-                    let r = |ty: usize, tx: usize| res[(ty * w + tx) * 3 + c];
-                    let v = (r(y0, x0) * (1.0 - fx) + r(y0, x1) * fx) * (1.0 - fy)
-                        + (r(y1, x0) * (1.0 - fx) + r(y1, x1) * fx) * fy;
-                    x[o + c] = (x[o + c] + v).clamp(0.0, 255.0);
-                }
-            }
-        }
-    }
-    for (d, v) in up.rgba.iter_mut().zip(&x) {
-        *d = (v + 0.5) as u8;
-    }
-}
-
 /// A model's roughness (0..1 a texel) on the level the surface's kind sets: the model tells
 /// rougher from smoother parts well, but rated asphalt and brick as smooth as paint, and the
 /// road shone in the sun. Glass, water and chrome keep their own level throughout.
@@ -807,40 +749,6 @@ mod tests {
         // on a ridge: still leaning
         assert!(red(16) > 160, "{}", red(16));
         assert!(crate::pbr::looks_like_normal_map(&n));
-    }
-
-    #[test]
-    fn back_projection_takes_an_upscalers_colour_shift_out() {
-        let orig = picture(16, 16, |x, y| ((x * 13 + y * 7) % 200) as u8 + 20);
-        // four times the size, nearest, and 25 warmer throughout
-        let mut rgba = Vec::new();
-        for y in 0..64 {
-            for x in 0..64 {
-                let o = ((y / 4) * 16 + x / 4) * 4;
-                let v = orig.rgba[o];
-                rgba.extend_from_slice(&[v.saturating_add(25), v, v, 255]);
-            }
-        }
-        let mut up = Image {
-            width: 64,
-            height: 64,
-            rgba,
-            has_alpha: false,
-        };
-        back_project(&orig, &mut up, 3);
-        let mut worst = 0.0f32;
-        for ty in 0..16 {
-            for tx in 0..16 {
-                let mut s = 0.0;
-                for yy in 0..4 {
-                    for xx in 0..4 {
-                        s += up.rgba[((ty * 4 + yy) * 64 + tx * 4 + xx) * 4] as f32;
-                    }
-                }
-                worst = worst.max((s / 16.0 - orig.rgba[(ty * 16 + tx) * 4] as f32).abs());
-            }
-        }
-        assert!(worst < 4.0, "red still off by {worst}");
     }
 
     #[test]

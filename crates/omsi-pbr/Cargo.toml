@@ -3,7 +3,7 @@ name = "omsi-pbr"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "openOMSI's PBR map generator: normal, roughness, height and upscaled textures for a map or a bus, written as a mod folder"
+description = "openOMSI's PBR map generator: normal, roughness and height maps for a map or a bus, written as a mod folder"
 
 [dependencies]
 omsi-cfg = { path = "../omsi-cfg" }

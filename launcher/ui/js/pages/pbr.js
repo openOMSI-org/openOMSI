@@ -1,13 +1,11 @@
-// PBR maps for a map or a bus (the Mods page): the game makes normal and roughness maps, and
-// sharper textures, into a mod folder of their own (`Mods/PBR - <name>`), used from the
+// PBR maps for a map or a bus (the Mods page): the game makes normal, roughness and
+// height maps into a mod folder of their own (`Mods/PBR - <name>`), used from the
 // game's next start. See crates/omsi-launcher-api/src/pbr.rs.
 import { html, useState, useEffect } from '../../vendor/preact-htm.js';
 import { useStore, toast } from '../store.js';
 import { t, bytes } from '../i18n.js';
 import { call } from '../api.js';
 import { Button, Card, Segmented, Select, Spinner, Notice, useConfirm } from '../ui.js';
-
-const SIZES = [['', 'Automatic'], ['1024', '1024 px'], ['2048', '2048 px'], ['4096', '4096 px']];
 
 const last = (p) => String(p || '').replace(/\\/g, '/').split('/').filter(Boolean).pop() || p;
 
@@ -26,8 +24,6 @@ export function PbrCard() {
   const [st, setSt] = useState(null);
   const [kind, setKind] = useState('map');
   const [target, setTarget] = useState({ map: '', vehicle: '' });
-  const [size, setSize] = useState('');
-  const [quality, setQuality] = useState('fast');
   const [busy, setBusy] = useState(false);
   const [ask, confirm] = useConfirm();
   const running = st?.job?.state === 'running';
@@ -52,7 +48,7 @@ export function PbrCard() {
   };
   const options = kind === 'map' ? (s.maps || []).map((m) => [m.file, m.friendly || m.name || last(m.file.replace(/\/global\.cfg$/i, ''))]).sort((a, b) => a[1].localeCompare(b[1])) : busFolders(s.vehicles);
   const chosen = target[kind];
-  const make = () => act('pbr_make', { kind, target: chosen, size: size ? Number(size) : null, fine: !!st?.fine && quality === 'best' });
+  const make = () => act('pbr_make', { kind, target: chosen });
   const remove = async (f) => {
     const ok = await ask({ title: 'Delete these PBR maps?', text: [t('{name} ({size}) is deleted. The old textures are back at the next start of the game.', { name: f.name, size: bytes(f.bytes) })], yes: 'Delete', danger: true });
     if (ok) act('pbr_remove', { name: f.name });
@@ -62,18 +58,10 @@ export function PbrCard() {
   return html`<${Card} title="PBR maps">
     ${confirm}
     <div class="stack">
-      <p class="muted small" style="margin:0">${t('Makes the textures of a map or a bus sharper and gives them shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.')}</p>
-      ${st && !st.models && html`<${Notice} kind="warn">${t('The AI models are missing (see docs/PBR.md): simpler maps are made, without sharper textures.')}</${Notice}>`}
+      <p class="muted small" style="margin:0">${t('Gives the textures of a map or a bus shine, and roads and paths depth, on this computer. They go into a mod folder of their own, used from the next start of the game.')}</p>
+      ${st && !st.models && html`<${Notice} kind="warn">${t('The AI models are missing (see docs/PBR.md): simpler maps are made.')}</${Notice}>`}
       <${Segmented} full value=${kind} options=${[['map', 'Map'], ['vehicle', 'Bus']]} onChange=${setKind} />
       <${Select} raw value=${chosen} options=${options} placeholder=${kind === 'map' ? 'Choose a map' : 'Choose a bus'} disabled=${running} onChange=${(v) => setTarget({ ...target, [kind]: v })} />
-      <div class="field"><span class="label">${t('Largest texture')}</span>
-        <${Select} value=${size} options=${SIZES} disabled=${running} onChange=${setSize} />
-        <span class="muted small">${t('Automatic: 4096 px for buses, roads and paths, 2048 px for the rest. A large map can take 5 GB and more.')}</span>
-      </div>
-      ${st?.fine && html`<div class="field"><span class="label">${t('Sharper textures')}</span>
-        <${Segmented} full value=${quality} options=${[['fast', 'Fast'], ['best', 'Best']]} onChange=${setQuality} />
-        <span class="muted small">${t('Best: cleaner stone and brick, but many times slower.')}</span>
-      </div>`}
       ${running
         ? html`<div class="grid-2"><${Button} kind="primary" disabled label="Running" /><${Button} icon="x" label="Cancel" disabled=${busy} onClick=${() => act('pbr_cancel')} /></div>`
         : html`<${Button} kind="primary" icon="star" label="Make PBR maps" disabled=${busy || !st || !chosen || st.game === false} onClick=${make} />`}

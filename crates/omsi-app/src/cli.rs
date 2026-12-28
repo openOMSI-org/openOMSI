@@ -344,8 +344,8 @@ pub(crate) struct Args {
     /// --pbr-map: how deep the relief is (1 moderate, 2 strong).
     #[arg(long, requires = "pbr_target", default_value_t = 1.0)]
     pub(crate) pbr_strength: f32,
-    /// --pbr-map: the largest side of a map, in pixels (they are kept uncompressed on the
-    /// graphics card: a whole map's at 1024 would take gigabytes).
+    /// --pbr-map: the largest side of a normal, roughness or height map, in pixels (half of
+    /// it for a map's objects).
     #[arg(long, requires = "pbr_target", default_value_t = 512)]
     pub(crate) pbr_size: u32,
     /// --pbr-map: make the maps again that an earlier run made.
@@ -358,19 +358,6 @@ pub(crate) struct Args {
     /// --pbr-map: make the maps the classic way (from the brightness), without the models.
     #[arg(long, requires = "pbr_target")]
     pub(crate) pbr_classic: bool,
-    /// --pbr-map: with the models, make the textures this many times their size (up to
-    /// --pbr-texture-size; 0: leave them as they are). Default: 4 for a map's roads and
-    /// paths and for a vehicle (whose textures get no normal map), 2 for a map's objects.
-    #[arg(long, requires = "pbr_target")]
-    pub(crate) pbr_upscale: Option<u32>,
-    /// --pbr-map: upscale with the release's own model (DAT2, `4x-PBRify-UpscalerV4.onnx`),
-    /// not the quick SPAN one: cleaner stone and brick, some twenty times slower.
-    #[arg(long, requires = "pbr_target")]
-    pub(crate) pbr_fine: bool,
-    /// --pbr-map: the largest side of an upscaled texture (4096 for 4K, with --pbr-upscale 4).
-    /// Default: 4096 for a map's roads and paths and for a vehicle, 2048 for a map's objects.
-    #[arg(long, requires = "pbr_target")]
-    pub(crate) pbr_texture_size: Option<u32>,
     /// Enhanced graphics, as the settings' `enhanced=1`: the physically based renderer
     /// (high-range lighting with GGX reflections, a computed sky, soft sun shadows,
     /// automatic exposure, a glow around real highlights and the PBR Neutral tone curve).

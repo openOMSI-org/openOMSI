@@ -1,6 +1,5 @@
 //! `--pbr-map <map>`: PBR maps for the textures of a map that have none - its objects, its
-//! splines and its ground - and `--pbr-vehicle <folder>` for a vehicle's, made from each texture with the PBRify models (`pbr_ai`, which
-//! also upscale the textures), else the classic way (`omsi_texture::pbr_gen`), into a
+//! splines and its ground - and `--pbr-vehicle <folder>` for a vehicle's, made from each texture with the PBRify models (`ai`), else the classic way (`omsi_texture::pbr_gen`), into a
 //! mod folder of their own (`<content>/Mods/PBR - <map or vehicle>`). The game mounts that folder as
 //! a mod and finds the maps beside the textures (`omsi_texture::pbr`); deleting it takes
 //! them out again. The OMSI 2 installation is never written to.
@@ -14,6 +13,7 @@ mod ground;
 
 use anyhow::{Result, bail};
 use omsi_texture::pbr_gen::{self, GenOptions, Surface};
+use parking_lot::Mutex;
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -35,12 +35,6 @@ pub struct PbrRun<'a> {
     pub models: Option<&'a Path>,
     /// Make the maps the classic way even when the models are there.
     pub classic: bool,
-    /// Upscale the textures this many times (0: no; none given: `AiRun::size`),
-    pub upscale: Option<u32>,
-    /// The release's own upscaler (slow, fine) where it is there, not the SPAN one.
-    pub fine: bool,
-    /// up to this many texels a side (none given: `AiRun::size`).
-    pub texture_size: Option<u32>,
 }
 
 /// The note in a folder of maps, which marks it as one `--pbr-redo` may empty.
@@ -53,7 +47,6 @@ struct Counts {
     authored: AtomicUsize,
     done: AtomicUsize,
     failed: AtomicUsize,
-    upscaled: AtomicUsize,
     bytes: AtomicU64,
 }
 
@@ -141,69 +134,8 @@ fn save(img: &omsi_texture::Image, to: &Path) -> Result<u64> {
     Ok(dds.len() as u64)
 }
 
-/// What a run does beyond the maps.
-pub(crate) struct AiRun {
-    pub ai: parking_lot::Mutex<ai::Ai>,
-    /// Make the texture this many times its size (0: leave it),
-    pub upscale: Option<u32>,
-    /// up to this many texels a side (2048 is 2 MB as DXT1, 4096 8 MB).
-    pub max_side: Option<u32>,
-}
-
-impl AiRun {
-    /// How many times a texture's size, and how large at most: as asked for, else less for an
-    /// object's than for what is seen from close by, the ground and the player's bus.
-    fn size(&self, kind: Kind) -> (u32, u32) {
-        let (times, side) = if kind == Kind::Object {
-            (2, 2048)
-        } else {
-            (4, 4096)
-        };
-        let side = self.max_side.unwrap_or(side);
-        (self.upscale.unwrap_or(times), side.clamp(256, 8192))
-    }
-}
-
-/// The texture's `.cfg` and `.surf` sidecars, beside `to`: the game reads them beside the
-/// file it found, and without them an upscaled road would lose its `[surface]`, stay dry in
-/// the rain and stop shaking the bus on its cobbles.
-fn copy_sidecars(src: &Path, to: &Path) {
-    let (Some(dir), Some(stem)) = (src.parent(), src.file_stem()) else {
-        return;
-    };
-    let stem = stem.to_string_lossy().to_ascii_lowercase();
-    for (name, is_dir) in omsi_cfg::vfs::list_dir(dir).unwrap_or_default() {
-        let name = name.to_string_lossy().to_string();
-        let l = name.to_ascii_lowercase();
-        let ours = is_sidecar_of(&stem, &l);
-        if !is_dir && ours {
-            if let Ok(data) = omsi_cfg::vfs::read(&dir.join(&name)) {
-                let _ = std::fs::write(to.join(&name), data);
-            }
-        }
-    }
-}
-
-/// Whether `name` (lower case) is a sidecar of the texture `stem`: `<stem>.cfg`, or
-/// `<stem>.<ext>.cfg` / `.surf`.
-fn is_sidecar_of(stem: &str, name: &str) -> bool {
-    let Some(rest) = name.strip_prefix(stem) else {
-        return false;
-    };
-    let ext = rest
-        .strip_suffix(".cfg")
-        .or_else(|| rest.strip_suffix(".surf"));
-    ext.is_some_and(|e| {
-        (e.is_empty() && rest == ".cfg")
-            || (e.starts_with('.') && e.len() > 1 && !e[1..].contains('.'))
-    })
-}
-
-/// The texture at `upscale` times its size, its alpha kept (resized).
-/// Whether a texture is lettering or a sign by its name: the upscaler bends small letters
-/// into others ("Sitzplätze" on the SD200's stickers), and a font sheet's letters are found by
-/// their texel positions - these keep their own texels.
-fn keeps_its_texels(name: &str) -> bool {
+/// Whether a texture is lettering or a sign by its name.
+fn is_sign(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     [
         "schild",
@@ -228,65 +160,7 @@ fn keeps_its_texels(name: &str) -> bool {
     .any(|w| n.contains(w))
 }
 
-fn upscaled(
-    a: &AiRun,
-    img: &omsi_texture::Image,
-    name: &str,
-    kind: Kind,
-) -> Result<Option<omsi_texture::Image>> {
-    if keeps_its_texels(name) {
-        return Ok(None);
-    }
-    let side = img.width.max(img.height);
-    let (times, max_side) = a.size(kind);
-    let target = (side * times).min(max_side);
-    if times < 2 || target <= side {
-        return Ok(None);
-    }
-    let (tw, th) = (img.width * target / side, img.height * target / side);
-    // (the model makes four times what it is given: from half the target and scaled down,
-    // which is sharper than its own size, but from no more than 1024 - the graphics card
-    // holds the model's working pictures of the whole texture at once)
-    // The release's own model is some twenty times the work: it is given a quarter of the
-    // target (its four times is the target; the back-projection below brings the original's
-    // own texels back in where it had more).
-    let best = a.ai.lock().upscales_best();
-    let side_in = if best {
-        target / 4
-    } else {
-        (target / 2).min(1024).max(target / 4)
-    };
-    let input = omsi_texture::pbr_gen::capped(img.clone(), side_in.max(16));
-    let planes = ai::Planes::from_rgba(&input.rgba, input.width as usize, input.height as usize);
-    let up = a.ai.lock().upscale(&planes)?;
-    let mut rgba = up.to_rgba();
-    if (up.w as u32, up.h as u32) != (tw, th) {
-        rgba = omsi_texture::bc::resize(&rgba, up.w as u32, up.h as u32, tw, th);
-    }
-    let mut out = omsi_texture::Image {
-        width: tw,
-        height: th,
-        rgba,
-        has_alpha: img.has_alpha,
-    };
-    // true to the original's colours (and, as far as it goes, its strokes)
-    pbr_gen::back_project(img, &mut out, 3);
-    let mut rgba = out.rgba;
-    if img.has_alpha {
-        let alpha = omsi_texture::bc::resize(&img.rgba, img.width, img.height, tw, th);
-        for (p, a) in rgba.chunks_exact_mut(4).zip(alpha.chunks_exact(4)) {
-            p[3] = a[3];
-        }
-    }
-    Ok(Some(omsi_texture::Image {
-        width: tw,
-        height: th,
-        rgba,
-        has_alpha: img.has_alpha,
-    }))
-}
-
-/// What a texture is on, which sets its relief and its size.
+/// What a texture is on, which sets its relief and its maps' size.
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     /// A road, a path, the grass: the full relief, with a height map.
@@ -296,7 +170,7 @@ enum Kind {
     /// turned London's stone fronts into crumpled, gritty sheets. Objects get a light relief.
     Object,
     /// A vehicle keeps its own shape: its panels and stickers are no relief, it only gets
-    /// sharper (and its roughness).
+    /// its roughness.
     Vehicle,
 }
 
@@ -319,14 +193,14 @@ fn is_made(src: &Path, dir: &Path) -> bool {
         .any(|s| dir.join(format!("{stem}_{s}.dds")).is_file())
 }
 
-/// The maps of one texture (and its upscaled copy) into `dir`.
+/// The maps of one texture into `dir`.
 fn make(
     src: &Path,
     dir: &Path,
     opt: GenOptions,
-    ai: Option<&AiRun>,
+    ai: Option<&Mutex<ai::Ai>>,
     kind: Kind,
-) -> Result<Option<(u64, bool, bool)>> {
+) -> Result<Option<(u64, bool)>> {
     let stem = src
         .file_stem()
         .unwrap_or_default()
@@ -341,14 +215,19 @@ fn make(
             } else {
                 1.0
             },
-        ..opt
+        // (an object is seen from further away than the ground, and there are many more)
+        max_side: if kind == Kind::Object {
+            opt.max_side / 2
+        } else {
+            opt.max_side
+        },
     };
     let Some(mut g) = pbr_gen::generate(&img, surface, opt) else {
         return Ok(None);
     };
     // a sign is a flat painted plate: its border and grime are no dents (the give-way signs
     // came out crumpled), so it gets no relief and the roughness of paint
-    let sign = keeps_its_texels(&stem);
+    let sign = is_sign(&stem);
     if kind == Kind::Vehicle {
         g.normal = None;
         for p in g.orm.rgba.chunks_exact_mut(4) {
@@ -361,7 +240,6 @@ fn make(
             p[1] = (0.45f32 * 255.0) as u8;
         }
     }
-    let mut up = None;
     let mut height = None;
     if let Some(a) = ai.filter(|_| !sign) {
         // the maps at the size the classic ones have (`max_side`)
@@ -369,7 +247,7 @@ fn make(
         let planes =
             ai::Planes::from_rgba(&small.rgba, small.width as usize, small.height as usize);
         let (normal, rough, heights) = {
-            let mut m = a.ai.lock();
+            let mut m = a.lock();
             let heights = if kind == Kind::Ground {
                 m.height(&planes)?
             } else {
@@ -396,20 +274,11 @@ fn make(
                 p[1] = r;
             }
         }
-        up = upscaled(a, &img, &stem, kind)?;
     }
     std::fs::create_dir_all(dir)?;
     let mut bytes = 0;
     if let Some(nm) = &g.normal {
         bytes += save(nm, &dir.join(format!("{stem}_nn.dds")))?;
-    }
-    let upscaled = up.is_some();
-    if let Some(u) = up {
-        // as `.dds`: the game looks for that first, whatever the name the map asks for
-        let dds = omsi_texture::dds::encode_with_mips(&u);
-        bytes += dds.len() as u64;
-        std::fs::write(dir.join(format!("{stem}.dds")), dds)?;
-        copy_sidecars(src, dir);
     }
     // (last and whole: a run stopped before it makes this texture again, see `is_made`)
     let mut suffix = "orm";
@@ -422,7 +291,7 @@ fn make(
     let part = dir.join(format!("{stem}_orm.part"));
     bytes += save(&g.orm, &part)?;
     std::fs::rename(&part, dir.join(format!("{stem}_{suffix}.dds")))?;
-    Ok(Some((bytes, g.normal.is_some(), upscaled)))
+    Ok(Some((bytes, g.normal.is_some())))
 }
 
 /// Whether a map lies in a folder of maps this tool made (another map's: they share their
@@ -439,7 +308,7 @@ fn one(
     out: &Path,
     redo: bool,
     opt: GenOptions,
-    ai: Option<&AiRun>,
+    ai: Option<&Mutex<ai::Ai>>,
     kind: Kind,
     n: &Counts,
 ) {
@@ -461,12 +330,9 @@ fn one(
         return;
     }
     match make(src, dir, opt, ai, kind) {
-        Ok(Some((bytes, relief, upscaled))) => {
+        Ok(Some((bytes, relief))) => {
             n.bytes.fetch_add(bytes, Ordering::Relaxed);
             if relief { &n.made } else { &n.plain }.fetch_add(1, Ordering::Relaxed);
-            if upscaled {
-                n.upscaled.fetch_add(1, Ordering::Relaxed);
-            }
         }
         Ok(None) => {
             n.plain.fetch_add(1, Ordering::Relaxed);
@@ -662,25 +528,10 @@ pub fn run(r: PbrRun) -> Result<()> {
         None
     } else {
         match ai::models_dir(r.models) {
-            Some(dir) => match ai::Ai::load(&dir, r.upscale != Some(0), r.fine) {
+            Some(dir) => match ai::Ai::load(&dir) {
                 Ok(ai) => {
-                    eprintln!(
-                        "PBRify models from {}, run on {}{}",
-                        dir.display(),
-                        ai.device,
-                        if ai.upscales_best() {
-                            "; the textures are upscaled too, with the fine upscaler (slow)"
-                        } else if ai.can_upscale() {
-                            "; the textures are upscaled too"
-                        } else {
-                            ""
-                        }
-                    );
-                    Some(AiRun {
-                        ai: parking_lot::Mutex::new(ai),
-                        upscale: r.upscale,
-                        max_side: r.texture_size,
-                    })
+                    eprintln!("PBRify models from {}, run on {}", dir.display(), ai.device);
+                    Some(Mutex::new(ai))
                 }
                 Err(e) => {
                     eprintln!(
@@ -727,7 +578,7 @@ pub fn run(r: PbrRun) -> Result<()> {
     std::fs::write(out.join(README), readme)?;
     let n = Counts::default();
     let seen = AtomicUsize::new(0);
-    let said = parking_lot::Mutex::new(Instant::now());
+    let said = Mutex::new(Instant::now());
     todo.par_iter().for_each(|(rel, src, kind)| {
         let dir = Path::new(rel).parent().map_or(out.clone(), |p| out.join(p));
         one(src, &dir, &out, r.redo, r.opt, ai.as_ref(), *kind, &n);
@@ -740,11 +591,10 @@ pub fn run(r: PbrRun) -> Result<()> {
     });
     let c = |a: &AtomicUsize| a.load(Ordering::Relaxed);
     eprintln!(
-        "Done in {:.0} s: {} textures got maps ({} of them upscaled; {:.0} MB in all), {} plain ones only a roughness, \
+        "Done in {:.0} s: {} textures got maps ({:.0} MB in all), {} plain ones only a roughness, \
          {} have their author's maps, {} had ours already, {} could not be read.",
         t0.elapsed().as_secs_f64(),
         c(&n.made),
-        c(&n.upscaled),
         n.bytes.load(Ordering::Relaxed) as f64 / 1e6,
         c(&n.plain),
         c(&n.authored),
@@ -814,20 +664,6 @@ mod tests {
         assert_eq!(kept, ["a/wall.dds", "a/wall.1.bmp", "b/wall.tga"]);
     }
 
-    #[test]
-    fn sidecars_go_with_an_upscaled_texture() {
-        assert!(is_sidecar_of("str_kopfgr01", "str_kopfgr01.bmp.cfg"));
-        assert!(is_sidecar_of("str_kopfgr01", "str_kopfgr01.bmp.surf"));
-        assert!(is_sidecar_of("str_kopfgr01", "str_kopfgr01.cfg"));
-        assert!(!is_sidecar_of("str_kopfgr01", "str_kopfgr01.surf"));
-        assert!(!is_sidecar_of("str_kopfgr01", "str_kopfgr01_2.bmp.cfg"));
-        assert!(!is_sidecar_of(
-            "str_kopfgr01",
-            "kopie von str_kopfgr01.bmp.surf"
-        ));
-        assert!(!is_sidecar_of("str", "str.a.b.cfg"));
-    }
-
     fn is_surface_texture_(rel: &str) -> bool {
         is_surface_texture(rel, &["texture/noise_low.bmp".into()])
     }
@@ -864,8 +700,8 @@ mod tests {
         assert!(!is_vehicle_texture(
             "Vehicles/MAN_SD200/Texture/SD77_LOD_env_alpha.bmp"
         ));
-        assert!(keeps_its_texels("StrSchild_1"));
-        assert!(!keeps_its_texels("str_kopfgr01"));
+        assert!(is_sign("StrSchild_1"));
+        assert!(!is_sign("str_kopfgr01"));
     }
 
     #[test]

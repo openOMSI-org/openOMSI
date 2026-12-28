@@ -594,7 +594,7 @@ fn dds_blocks(bytes: &[u8]) -> Option<(PixelFormat, u32, u32, u32, usize)> {
             70..=72 => (PixelFormat::Bc1, 148),
             73..=75 => (PixelFormat::Bc2, 148),
             76..=78 => (PixelFormat::Bc3, 148),
-            // (the PBR maps' textures, `dds::encode_with_mips`)
+            // (the PBR maps, `dds::encode_map`)
             97..=99 => (PixelFormat::Bc7, 148),
             _ => return None,
         },
