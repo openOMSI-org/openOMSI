@@ -302,12 +302,14 @@ impl TrafficSim {
     }
 
     /// Behind a bus or a lorry (the player's bus too), car `i` keeps `HEAVY_HEADWAY` times
-    /// its own time gap. `lead`: what it follows, its length and speed (`lead_body`).
+    /// its own time gap, and on a fast road more to anybody (`motorway_pace`). `lead`: what
+    /// it follows, its length and speed (`lead_body`).
     fn keep_back_from_heavy(&mut self, i: usize, lead: Option<(f32, f32)>) {
         let heavy = lead.is_some_and(|(len, _)| len >= HEAVY_LEN);
+        let road = self.motorway_pace(i);
         let car = &mut self.cars[i];
         let own = *car.headway_own.get_or_insert(car.state.headway);
-        car.state.headway = if heavy { own * HEAVY_HEADWAY } else { own };
+        car.state.headway = own * road * if heavy { HEAVY_HEADWAY } else { 1.0 };
     }
 
     /// Car `i` flashes its hazards coming fast up to standing traffic (`JAM_WARN_SPEED`), the

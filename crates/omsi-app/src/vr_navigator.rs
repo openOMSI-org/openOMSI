@@ -9,7 +9,7 @@ pub(crate) fn profiles_path() -> Option<std::path::PathBuf> {
     crate::settings::Settings::path().map(|p| p.with_file_name("vr-navigator.json"))
 }
 
-fn driver_origin(camera: &omsi_vehicle::Camera) -> Vec3 {
+pub(crate) fn driver_origin(camera: &omsi_vehicle::Camera) -> Vec3 {
     let (sy, cy) = camera.yaw.to_radians().sin_cos();
     let (sp, cp) = camera.pitch.to_radians().sin_cos();
     Vec3::from(camera.pos) - Vec3::new(sy * cp, cy * cp, sp) * camera.dist.max(0.0)

@@ -276,7 +276,7 @@ They come from OMSI 2's `Tutorials` folder.
 
 ## Troubleshooting page
 
-**Help → Troubleshooting** (not on phones) has two tabs:
+**Help → Troubleshooting** has two tabs (phones have the Overview only):
 
 - **Overview**: problems by content (packs waiting for their bus, buses missing parts, map depot
   files, failed installs), with a fresh scan. **Disk cache and multiplayer downloads** shows
@@ -354,6 +354,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Road glare (`road_glare`) | Enhanced: highlights on roads, 0–200 % | 100 % |
 | Traffic headlight brightness (`traffic_headlights`) | other vehicles' headlamps, 0–200 % | 100 % |
 | Clouds (`clouds`) | | on |
+| Enhanced sky (`enhanced_sky`) | Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; from the next start | off |
 | Sun glow (`sun_glow`) | Vanilla and Vanilla+: the glow and star round the sun while it is in sight, as in OMSI 2 | on |
 | Driving motion blur (`driving_motion_blur`) | the view streaks away from the centre with speed; with its strength (`driving_motion_blur_intensity`), 0–100 % | off, 50 % |
 | Cloud quality (`cloud_quality`) | Enhanced: High or Low | High |
@@ -582,10 +583,12 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Standing passengers (`standing_chance`) | Never, 5 % to Always | 5 % |
 | Passenger animations (`passenger_animation`) | Original OMSI, or Natural (procedural, with IK) | Original OMSI |
 | Character models (`character_models`) | Original, High quality (Rocketbox avatars), or Mixed (half of the people each) | Original |
+| Payment (`pax_payment`) | As the ticket pack says, Cash only, Cash and card (half of the buyers each), Card only. A card lies on the cash desk and is clicked like the coins; no change is due | As the ticket pack says |
 | Passengers pay the exact fare (`exact_fare`) | off: they overpay and need change, as in OMSI | off |
 | The change can run out (`cash_till`) | the driver has a till of 20 of each coin and 3 of each small note; payments go in, change comes out | off |
 | Passengers get up near their stop (`pax_stand_near_stop`) | on long legs they ring and get up in the last 500 m | off |
-| Passengers react to bad driving (`pax_bad_driving`) | complaints, getting off early | on |
+| Passengers react to bad driving (`pax_bad_driving`) | complaints, falling over, getting off early | on |
+| Passengers ask for their stop early (`pax_ask_early`) | on: everybody rings in the first half of the way to the stop; off: anywhere along it, the last ones 100 m before | off |
 | Passengers board by the destination sign only (`pax_need_sign`) | the duty alone fills no bus, as in OMSI 2 | off |
 | Riders in the aisle make way (`pax_make_way`) | standing riders step aside for those getting off | off |
 | Some passengers ride back from the last stop (`pax_ride_back`) | one in four of those who get in at the last three stops before the end stays aboard for the next trip, if it leaves within 15 minutes; the player's bus on a duty only | off |
@@ -635,7 +638,8 @@ three models of each in the game; more of them, or others in their place, go int
 | Timetable buses ahead of time wait only at timed stops (`ai_wait_timed_stops_only`) | off: an early bus waits at every stop, as in OMSI | off |
 | AI cars overtake a slow bus (`ai_overtake_buses`) | on: on a road with one lane each way a car goes past a slow bus on the move when the other side is free for long enough; off: it goes past only a bus that stands | off |
 | AI bus drivers greet you (`ai_greet`) | on: drivers of timetable buses coming the other way raise a hand to you as you meet, though not every driver does; off: they wave back only when you wave | off |
-| Quiet and busy days (`ai_varied_days`) | on: each start of the game draws a day with 80 to 100 % of the random traffic you chose and 85 to 115 % of the people at the stops; while rain or snow falls 10 % fewer cars and 10 % more people; off: as in OMSI 2 | off |
+| AI bus drivers flash their headlights (`ai_greet_flash`) | on: they flash their high beam at you, and at each other near you, though not every driver does | off |
+| Quiet and busy days (`ai_varied_days`) | on: each start of the game draws a day with 80 to 100 % of the random traffic you chose and 85 to 115 % of the people at the stops; while rain or snow falls 10 % fewer cars and 10 % more people; Saturdays, Sundays and holidays have fewer cars and people, school holidays a thinner rush hour, and a Friday afternoon runs up to an hour ahead, unless the map has its own curves by day of the week; off: as in OMSI 2 | off |
 | AI drives through cars parked in its lane (`ai_drive_through_parked`) | on: as in OMSI 2, for maps with cars left in the lane where there is no way round; off: the AI stops behind such a car and goes round it | off |
 
 The time-of-day settings multiply the map's own traffic schedule, so leaving them at 100 %
@@ -689,6 +693,7 @@ openOMSI starts the first time.
 | WebSocket host 1–3 (`ws_host_1` to `ws_host_3`) | hosts a plugin may connect to, see [Plugins](PLUGINS.md) | not set |
 | Remote cockpit (`remote_cockpit`) | the cockpit on a phone or tablet of the same network; the address and the code are in the game menu | off |
 | Stream overlay (`stream_overlay`) | a page for OBS, Streamlabs or TikTok LIVE Studio with your line, next stop and score, see [Streaming](DRIVING.md#on-your-stream) | off |
+| Streamer mode (`streamer_mode`) | a game you host tells nobody your address, and others join with a short code, see [Streamer mode](MULTIPLAYER.md#streamer-mode) | off |
 | Game interface size (`ui_scale`) | 50–200 % | 100 % |
 | Interface grows with the window (`ui_scale_window`) | above 1080 lines, up to twice | on |
 | Interface opacity (`ui_opacity`) | backgrounds only, texts stay solid; 20–100 % | 85 % |
@@ -728,6 +733,7 @@ started from the command line.
 | Cars on the map too (`nav_ai_cars`) | | on |
 | Map surface under the roads (`nav_surface`) | water, land, rail from a map package | on |
 | Classic 2D navigator (`nav_classic_2d`) | lighter top-down map | off |
+| Bus badge instead of the arrow (`nav_badge`) | your bus as a tag with its plate on both maps | off |
 | 3D buildings on the map (`nav_3d`) | | on |
 | Navigator as a widget (`nav_widget`) | drag it anywhere, size it at its corner | on |
 | Navigator size (`nav_size`) | 60–200 % | 100 % |
@@ -745,6 +751,7 @@ arrows together without opening the Alt menu, as its **Route arrows** tile does.
 | Install updates without asking (`update_auto`) | | off |
 | Tell me about a new version during a session (`update_notify`) | | on |
 | Count me in the website's "playing now" (`presence`) | anonymous | on |
+| Send crash reports (`crash_reports`) | asked once, see below | not sent until you say yes |
 | Send servers an identifier for bans (`hardware_id`) | different for each server owner | on |
 
 - The version line, **Check now**, and **Choose a version…** (see [Updates](#updates)).
@@ -757,6 +764,18 @@ arrows together without opening the Alt menu, as its **Route arrows** tile does.
 is being played, and says goodbye at the end. It sends a random id made for each session, the
 version and the kind of system, nothing else; no addresses are kept. A dedicated server is never
 counted.
+
+**Crash reports.** The launcher asks once whether to send them (on the last page of the first start, or in a window if you played before), and sends nothing before you say yes.
+After that, a game that ended on an error sends a short report: where the program failed, the
+version, the system, the graphics card and driver, the memory, the graphics preset, the map and the
+bus (their folder names), and how long the game ran. A game that ended well sends nothing. **See
+exactly what is sent** shows the reports that wait, or an example from this computer. Your files,
+log and chat are never in one, nor an identifier, and openOMSI never adds your name. The map and the bus go
+under the name of their folder, so a person's name in it is sent too, and a rare graphics card with a
+rare map can let someone guess whose report it is. A game you
+stop from the launcher sends nothing, and neither does one started while the answer was no, even after a later yes.
+The service stores no internet address and deletes reports within 30 days; its
+[source](../services/reports) is public.
 
 ## AI Lists
 
@@ -773,6 +792,11 @@ and depots are made of, and which buses run on which line.
 
 Every choice comes from the installed vehicles. Changes are saved beside the map in the content
 folder as the files OMSI reads; the map's own files stay. **Reset the map** deletes your changes.
+
+**Save as profile** keeps the lists shown under a name, and *Profile* goes from one kept set to
+another, or to *The map's own lists*. A chosen profile is an unsaved change: **Save** makes the map
+use it, **Discard** takes it back. Profiles belong to the map and are kept in
+`~/.openomsi/ai_list_profiles/`, a file for each map; **Reset the map** leaves them.
 
 On a map with scenarios in its `Chrono` folder, a list beside the map chooses what is edited:
 *Every date (the map)*, or one of the scenarios that run on the date chosen on the Drive page.

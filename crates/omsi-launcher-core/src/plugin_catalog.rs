@@ -17,6 +17,7 @@ const VERSION: u32 = 1;
 const MARK: &str = ".catalog.json";
 const MAX_FILE: u64 = 2 * 1024 * 1024;
 const MAX_PLUGIN: u64 = 10 * 1024 * 1024;
+const MAX_PICTURE: u64 = 300 * 1024;
 const EXTENSIONS: &[&str] = &[
     "lua", "json", "txt", "md", "csv", "png", "jpg", "ogg", "wav", "ttf", "otf",
 ];
@@ -42,9 +43,24 @@ pub struct Entry {
     pub homepage: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_game: Option<String>,
+    /// `std::env::consts::OS` names of the systems it is for (empty: all of them).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub platforms: Vec<String>,
+    /// The file shown on its card, one of `files`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<String>,
+    /// Made by the openOMSI team: `official.json` of the catalog says so, not the plugin.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub official: bool,
     #[serde(default)]
     pub bytes: u64,
     pub files: Vec<FileRef>,
+}
+
+impl Entry {
+    pub fn runs_on(&self, os: &str) -> bool {
+        self.platforms.is_empty() || self.platforms.iter().any(|p| p == os)
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -146,6 +162,36 @@ pub fn parse(text: &str) -> Result<Vec<Entry>> {
     Ok(out)
 }
 
+fn sha256(bytes: &[u8]) -> String {
+    sha2::Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// The type and bytes of an entry's picture, when it is the file the catalog names.
+pub fn picture(
+    e: &Entry,
+    fetch: &dyn Fn(&str, u64) -> Result<Vec<u8>>,
+) -> Option<(&'static str, Vec<u8>)> {
+    let name = e.picture.as_deref()?;
+    let f = e.files.iter().find(|f| f.path == name)?;
+    if f.size > MAX_PICTURE {
+        return None;
+    }
+    let bytes = fetch(&format!("{FILES_URL}{}/{}", e.id, f.path), MAX_PICTURE).ok()?;
+    if bytes.len() as u64 != f.size || sha256(&bytes) != f.sha256 {
+        return None;
+    }
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some(("image/png", bytes))
+    } else if bytes.starts_with(b"\xff\xd8\xff") {
+        Some(("image/jpeg", bytes))
+    } else {
+        None
+    }
+}
+
 /// The version the catalog installed in `plugins/<id>/` (None: not from the catalog).
 pub fn installed(plugins: &Path, id: &str) -> Option<String> {
     let v: serde_json::Value =
@@ -178,11 +224,7 @@ pub fn install(plugins: &Path, e: &Entry, fetch: &dyn Fn(&str) -> Result<Vec<u8>
         for f in &e.files {
             let bytes = fetch(&format!("{FILES_URL}{}/{}", e.id, f.path))
                 .with_context(|| format!("{}: {}", e.id, f.path))?;
-            let got: String = sha2::Sha256::digest(&bytes)
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect();
-            if bytes.len() as u64 != f.size || got != f.sha256 {
+            if bytes.len() as u64 != f.size || sha256(&bytes) != f.sha256 {
                 bail!(
                     "{}: {} is not the file the catalog names (changed meanwhile? try again)",
                     e.id,
@@ -234,6 +276,8 @@ fn replace(
         }
         moved.push((from, to));
     }
+    // (the old version's title and labels, until the game runs the new one)
+    let _ = std::fs::remove_file(target.join("data/settings.schema.json"));
     // (what is left there is the old version's code: a leftover is cleared by `recover`)
     let _ = std::fs::remove_dir_all(old);
     Ok(())
@@ -326,13 +370,6 @@ pub fn plugins_dir() -> Result<PathBuf> {
 mod tests {
     use super::*;
 
-    fn sha(b: &[u8]) -> String {
-        sha2::Sha256::digest(b)
-            .iter()
-            .map(|x| format!("{x:02x}"))
-            .collect()
-    }
-
     fn entry(version: &str, main: &[u8]) -> Entry {
         Entry {
             id: "speed-warning".into(),
@@ -344,11 +381,14 @@ mod tests {
             tags: vec![],
             homepage: None,
             min_game: None,
+            platforms: vec![],
+            picture: None,
+            official: false,
             bytes: main.len() as u64,
             files: vec![FileRef {
                 path: "main.lua".into(),
                 size: main.len() as u64,
-                sha256: sha(main),
+                sha256: sha256(main),
             }],
         }
     }
@@ -360,7 +400,7 @@ mod tests {
         escape["files"][0]["path"] = "../evil.lua".into();
         let mut exe = good.clone();
         exe["id"] = "other".into();
-        exe["files"] = serde_json::json!([{ "path": "main.lua", "size": 1, "sha256": sha(b"x") }, { "path": "run.exe", "size": 1, "sha256": sha(b"x") }]);
+        exe["files"] = serde_json::json!([{ "path": "main.lua", "size": 1, "sha256": sha256(b"x") }, { "path": "run.exe", "size": 1, "sha256": sha256(b"x") }]);
         let text = serde_json::json!({ "version": 1, "plugins": [good, escape, exe, { "id": 5 }] })
             .to_string();
         let list = parse(&text).unwrap();
@@ -372,6 +412,39 @@ mod tests {
         assert!(!path_ok("data/settings.json") && path_ok("data.lua") && !path_ok(".catalog.json"));
         assert!(!path_ok("data.save.lua") && path_ok("lib/data.save.lua"));
         assert!(version("1.2.3") > version("1.2.0") && version("1.2").is_none());
+    }
+
+    #[test]
+    fn a_plugin_is_for_every_system_unless_it_names_some() {
+        let mut e = serde_json::to_value(entry("1.0.0", b"x")).unwrap();
+        let read = |e: &serde_json::Value| {
+            parse(&serde_json::json!({ "version": 1, "plugins": [e] }).to_string())
+                .unwrap()
+                .remove(0)
+        };
+        assert!(read(&e).runs_on("ios") && read(&e).runs_on("windows"));
+        e["platforms"] = serde_json::json!(["windows", "linux"]);
+        assert!(read(&e).runs_on("windows") && !read(&e).runs_on("ios"));
+    }
+
+    #[test]
+    fn a_picture_is_shown_only_when_it_is_the_catalogs_file() {
+        let png = b"\x89PNG\r\n\x1a\nrest".to_vec();
+        let mut e = entry("1.0.0", b"x");
+        assert!(picture(&e, &|_, _| Ok(png.clone())).is_none());
+        e.picture = Some("cover.png".into());
+        assert!(picture(&e, &|_, _| Ok(png.clone())).is_none());
+        e.files.push(FileRef {
+            path: "cover.png".into(),
+            size: png.len() as u64,
+            sha256: sha256(&png),
+        });
+        let got = picture(&e, &|url, _| {
+            assert!(url.ends_with("/plugins/speed-warning/cover.png"));
+            Ok(png.clone())
+        });
+        assert_eq!(got, Some(("image/png", png)));
+        assert!(picture(&e, &|_, _| Ok(b"<svg onload=x>".to_vec())).is_none());
     }
 
     #[test]
@@ -387,6 +460,11 @@ mod tests {
         );
         std::fs::create_dir_all(plugins.join("speed-warning/data")).unwrap();
         std::fs::write(plugins.join("speed-warning/data/settings.json"), "{}").unwrap();
+        std::fs::write(
+            plugins.join("speed-warning/data/settings.schema.json"),
+            "{}",
+        )
+        .unwrap();
 
         // a file that is not the catalog's: nothing changes
         let v2 = entry("1.1.0", b"-- two");
@@ -407,6 +485,11 @@ mod tests {
             b"-- two"
         );
         assert!(plugins.join("speed-warning/data/settings.json").is_file());
+        assert!(
+            !plugins
+                .join("speed-warning/data/settings.schema.json")
+                .exists()
+        );
         assert_eq!(
             installed(&plugins, "speed-warning").as_deref(),
             Some("1.1.0")

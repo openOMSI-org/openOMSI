@@ -81,7 +81,9 @@ impl TrafficSim {
             .iter()
             .find(|(mask, _)| *mask == 0 || mask & bit != 0)
         {
-            Some((_, curve)) => gr.factor * omsi_map::global::curve_at(curve, self.hour()).max(0.0),
+            Some((_, curve)) => {
+                gr.factor * omsi_map::global::curve_at(curve, self.like_hour()).max(0.0)
+            }
             None => 0.0,
         }
     }
@@ -112,9 +114,35 @@ impl TrafficSim {
         (self.day_time.rem_euclid(86400.0) / 3600.0) as f32
     }
 
+    /// Today, for what the calendar does to the map's curves (`day_shape`).
+    fn today(&self) -> crate::day_shape::Today {
+        crate::day_shape::Today {
+            weekday: self.weekday,
+            holiday: self.holidays.0,
+            school_holiday: self.holidays.1,
+        }
+    }
+
+    /// The hour the map's curves are read at: a Friday afternoon runs ahead of the clock, but
+    /// not where the map tells the days apart itself.
+    fn like_hour(&self) -> f32 {
+        if self.varied_days && !self.map_has_days() {
+            self.today().like_hour(self.hour())
+        } else {
+            self.hour()
+        }
+    }
+
+    /// Does the map itself tell the days of the week apart? Then its curves are today's
+    /// already, and the calendar takes nothing off them.
+    fn map_has_days(&self) -> bool {
+        let mut curves = self.groups.iter().flat_map(|g| &g.densities);
+        self.has_extended() || (self.group_curves && curves.any(|(mask, _)| *mask != 0))
+    }
+
     /// The map's own street density curve (global.cfg) now.
     fn map_curve(&self) -> f32 {
-        omsi_map::global::curve_at(&self.density_curve, self.hour()).clamp(0.0, 2.0)
+        omsi_map::global::curve_at(&self.density_curve, self.like_hour()).clamp(0.0, 2.0)
     }
 
     /// The street traffic density now, 1 = the map's normal level, times the options' share
@@ -123,7 +151,12 @@ impl TrafficSim {
         let player_factor =
             omsi_map::global::curve_at(&self.player_density_curve, self.hour()).clamp(0.0, 3.0);
         let day = if self.varied_days {
-            self.mood.traffic(self.wet)
+            let calendar = if self.map_has_days() {
+                1.0
+            } else {
+                self.today().traffic(self.hour())
+            };
+            self.mood.traffic(self.wet) * calendar
         } else {
             1.0
         };
@@ -207,6 +240,7 @@ impl TrafficSim {
             {
                 self.net.lanes[l].density = d;
             }
+            self.thin_overtaking_lane(l);
         }
     }
 
@@ -334,7 +368,12 @@ mod tests {
             sim.wet = true;
             assert_eq!(sim.street_density(), asked, "the switch is off");
             sim.varied_days = true;
+            sim.day_time = 10.0 * 3600.0;
+            sim.weekday = 6;
+            let sunday = sim.street_density();
+            sim.weekday = 0;
             sim.wet = false;
+            assert!(sunday < sim.street_density(), "a Sunday is quieter");
             let dry = sim.street_density();
             sim.wet = true;
             let rain = sim.street_density();

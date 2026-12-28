@@ -7,7 +7,7 @@ use omsi_render::{MaterialId, Renderer, Scene, TextureId};
 use omsi_sim::VehicleInstance;
 #[cfg(test)]
 use omsi_sim::vehicle::wiper_blades::{blade_ends, combined_blade_ends};
-use omsi_weather::window_drops::{Canvas, Drops};
+use omsi_weather::window_drops::{Canvas, Drops, dry_picture};
 use rayon::prelude::*;
 
 mod pane;
@@ -301,7 +301,7 @@ impl WindowWipers {
                         wetness,
                         (mesh * 7919 + slot * 104729 + 1) as u32,
                     );
-                    let drops_texture = renderer.add_data_texture(scene, &drops.canvas.image);
+                    let drops_texture = renderer.add_data_texture(scene, &dry_picture());
                     let material = renderer
                         .add_window_wetness_material(
                             scene,

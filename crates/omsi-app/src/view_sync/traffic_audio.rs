@@ -20,6 +20,13 @@ fn own_horn(cfg: &omsi_vehicle::SoundCfg) -> Option<&str> {
     })
 }
 
+/// Whether `horn` is one of OMSI 2's own AI horns (`Sounds/AI_Cars/hupe*.wav`).
+fn stock_horn(horn: &std::path::Path) -> bool {
+    horn.parent()
+        .and_then(|d| d.file_name())
+        .is_some_and(|d| d.eq_ignore_ascii_case("AI_Cars"))
+}
+
 /// The `SoundPlan` of `def`, made the first time it is asked for (None, remembered too: the
 /// definition names no sound, or its configuration does not load).
 fn sound_plan(
@@ -171,8 +178,8 @@ impl Traffic {
 
     /// The horns of the cars that honked (`TrafficSim::honked`, in the `SoundFrame`): a car
     /// whose own sound set answers `ev_AI_Horn` was heard by it already; every other one
-    /// sounds OMSI's own AI horn (`Sounds/AI_Cars`, the lorry's for the heavy ones) where it
-    /// stands - the stock cars have nothing on that trigger, and the AI's honking was never heard.
+    /// sounds the horn its mod gave it, or one of the game's own recordings (the stock horns of
+    /// `Sounds/AI_Cars` sound like a synthesizer), where it stands.
     fn play_horns(
         &mut self,
         audio: &omsi_audio::AudioEngine,
@@ -181,7 +188,7 @@ impl Traffic {
         muffled: bool,
         volume: f32,
     ) {
-        for (heavy, position, ty) in &frame.honks {
+        for (id, heavy, position, ty) in &frame.honks {
             if (*position - listener).length() > 250.0 {
                 continue;
             }
@@ -195,19 +202,12 @@ impl Traffic {
             }) {
                 continue;
             }
-            let file = if *heavy {
-                "Sounds/AI_Cars/Hupe_Lkw.wav"
-            } else {
-                "Sounds/AI_Cars/hupe.wav"
-            };
-            let path = plan
+            let clip = plan
                 .as_ref()
                 .and_then(|p| own_horn(&p.cfg).map(|f| omsi_cfg::resolve_path(&p.dir, f)))
-                .filter(|p| omsi_cfg::vfs::is_file(p))
-                .unwrap_or_else(|| omsi_cfg::resolve_path(&self.sim.root, file));
-            let Some(clip) = audio.load_clip(&path) else {
-                continue;
-            };
+                .filter(|p| !stock_horn(p) && omsi_cfg::vfs::is_file(p))
+                .and_then(|p| audio.load_clip(&p))
+                .unwrap_or_else(|| omsi_audio::recorded::horn(*heavy, *id));
             let at = *position + DVec3::Z * 0.8;
             audio.play(
                 clip,
@@ -217,7 +217,7 @@ impl Traffic {
                     looping: false,
                     position: Some(at.as_vec3()),
                     doppler: true,
-                    range: 12.0,
+                    range: 15.0,
                     lowpass_hz: if muffled { 1500.0 } else { 0.0 },
                     important: false,
                     indoors: false,
@@ -344,5 +344,13 @@ mod horn_tests {
         let loaded = omsi_vehicle::SoundCfg::load(&cfg).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(super::own_horn(&loaded), Some("SD_hupe_lang.wav"));
+    }
+
+    #[test]
+    fn only_the_horns_of_omsi_2_itself_are_replaced() {
+        let stock = |p: &str| super::stock_horn(std::path::Path::new(p));
+        assert!(stock("omsi/Sounds/AI_Cars/hupe.wav"));
+        assert!(stock("omsi/sounds/ai_cars/Hupe_Lkw.wav"));
+        assert!(!stock("omsi/Vehicles/MAN_SD202/Sound/SD_hupe_lang.wav"));
     }
 }

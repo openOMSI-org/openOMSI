@@ -24,6 +24,10 @@ pub(crate) struct SoundState {
     /// Passengers' lines whose clip is still being read, with when they were said (see the
     /// surroundings stage: spoken once read, let go after two seconds).
     pub(crate) voices_waiting: Vec<(omsi_sim::people::VoiceLine, Instant)>,
+    /// The player's bus scraping along something, while it does.
+    pub(crate) scrape: Option<omsi_audio::VoiceId>,
+    /// Who is crying out in the player's bus, which takes the sound along.
+    pub(crate) cries: Vec<(omsi_audio::VoiceId, u32)>,
 }
 
 impl SoundState {
@@ -39,6 +43,8 @@ impl SoundState {
             voice_mutes: crate::voice_chat::load_mutes(),
             foot_in: None,
             voices_waiting: Vec::new(),
+            scrape: None,
+            cries: Vec::new(),
         }
     }
 }
@@ -351,8 +357,8 @@ pub(crate) struct GfxState {
     pub(crate) window_hidden: bool,
     /// OMSI 2's route arrows over the road (the `nav_dynamic_arrows` setting).
     pub(crate) route_arrows: crate::route_arrows::RouteArrows,
-    /// The plugins' cables in the scene (`omsi.cable`).
-    pub(crate) plugin_cables: omsi_scene::plugin_cables::PluginCables,
+    /// The plugins' cables (`omsi.cable`) and cameras in the scene.
+    pub(crate) plugin_drawn: crate::plugin_io::Drawn,
     /// The plugins' own meshes in the world (`omsi.mesh`).
     pub(crate) plugin_meshes: omsi_scene::plugin_meshes::PluginMeshes,
     /// Frames the window was hidden for (they are not drawn).
@@ -383,6 +389,9 @@ pub(crate) struct ViewState {
     /// The bus as the free camera rides with it (the keys handed to the bus in the free
     /// view, #633): where it is drawn this frame, and where it was last frame.
     pub(crate) free_ride: FreeRide,
+    /// The AI vehicle the free camera follows (#5274), and its ride along with it.
+    pub(crate) follow: Option<u64>,
+    pub(crate) follow_ride: FreeRide,
     /// The player's flashlight is on (Alt+F, `flashlight` in keyboard.cfg's `[game]`): a lamp
     /// held at the eye that shines where the view looks, in every view.
     pub(crate) flashlight: bool,
@@ -421,6 +430,8 @@ pub(crate) struct ViewState {
     /// look), and its field of view there (None: the camera's own or the setting's).
     pub(crate) view_yaw: f32,
     pub(crate) view_fov: Option<f32>,
+    /// The other views of this bus as the player changed them, and those added (#5150).
+    pub(crate) own_views: std::sync::Arc<omsi_vehicle::own_views::OwnViews>,
     /// How far the player set the outside camera (None: the bus's own distance).
     pub(crate) orbit: Option<f32>,
     /// The cinematic camera, while it films the bus from the outside view.
@@ -682,6 +693,8 @@ pub(crate) struct MenuState {
     pub(crate) admin_list: Option<Vec<(String, String)>>,
     /// Which of the game menu's lists `admin_list` holds (see `game_lists`).
     pub(crate) list_kind: Option<crate::game_lists::ListKind>,
+    /// What stands beside a line's tours while they are listed.
+    pub(crate) duty_page: Option<crate::game_lists::duty_page::DutyPage>,
     /// A binding chosen in the pause menu that is waiting for the next physical key:
     /// (true: [game], false: [vehicles], index in that section).
     pub(crate) key_capture: Option<(bool, usize)>,

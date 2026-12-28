@@ -644,6 +644,7 @@ impl crate::Args {
             driver: self.driver.clone(),
             lan_name: self.lan_name.clone(),
             lan_host: self.lan_host,
+            hide_address: false,
             lan_join: self.lan_join.clone(),
             lan_ws_fallback: self.lan_ws_fallback.clone(),
             allow_server_fleet: self.allow_server_fleet,

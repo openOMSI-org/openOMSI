@@ -1035,14 +1035,16 @@ impl Renderer {
             rain: &rain,
             sky: &sky_pipelines,
             msaa,
+            plain_sky: passes::plain_sky(&options),
         };
         let passes = kit.build(format, hdr_format, &options);
         report(2);
         let (sky_sampler, sky_mesh) = sky::dome(&device, &queue);
         let overlays = overlays::Overlays::new(&device, format, msaa);
         let gl = GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed);
+        let no_picture = leave_out_enhanced || passes::only_the_sky(&options);
         let ssao = ssao::ssao(&device, !gl && options.ssao, !leave_out_enhanced);
-        let fog_lamps = ssao::fog_lamps(&device, &scene, hdr_format, gl || leave_out_enhanced);
+        let fog_lamps = ssao::fog_lamps(&device, &scene, hdr_format, gl || no_picture);
         let prepass = scene::prepass(&device, &scene, msaa, !leave_out_enhanced);
         // (the prepass with motion vectors: only when temporal upscaling is asked for)
         let temporal_pipes =
@@ -1146,7 +1148,7 @@ impl Renderer {
                 snow_track_made: std::cell::Cell::new(0),
                 snow_track_uniform: scene.snow_track_uniform,
                 fog_lamps,
-                vol_fog: (!leave_out_enhanced)
+                vol_fog: (!no_picture)
                     .then(|| {
                         crate::vol_fog::VolFog::new(
                             &device,
@@ -1322,7 +1324,7 @@ fn build_shadow_maps(
         device,
         scene,
         shadow_size,
-        !leave_out_enhanced && !options.no_enhanced,
+        !leave_out_enhanced && !pipelines::passes::only_the_sky(&options) && !options.no_enhanced,
         options.light_shadows >= 2,
     );
     if shadows.size < shadow_size {

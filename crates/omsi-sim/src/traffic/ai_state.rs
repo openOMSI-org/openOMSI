@@ -99,9 +99,14 @@ pub struct AiState {
     /// long they take to move off when the way clears (s). `accel` is how hard they pull
     /// away and `decel` how hard they like to brake.
     pub desire: f32,
+    /// At least this much of the limit is driven whatever `desire` says (0: no such pace):
+    /// in a motorway's overtaking lane (`ai_traffic::motorway`).
+    pub pace: f32,
     pub headway: f32,
     /// How the road holds them back: 1 dry, less on a wet or snowy road (slower, further back).
     pub caution: f32,
+    /// How far they can see (m): in fog no faster than they can stop within it.
+    pub sight: f32,
     pub min_gap: f32,
     pub accept_gap: f32,
     pub reaction: f32,
@@ -383,8 +388,10 @@ impl AiState {
             signal_time: 0.0,
             lat_accel: 2.8,
             desire: 1.0,
+            pace: 0.0,
             headway: 1.4,
             caution: 1.0,
+            sight: f32::INFINITY,
             min_gap: 2.0,
             accept_gap: 4.0,
             reaction: 0.7,
@@ -1010,9 +1017,13 @@ impl AiState {
                 (l.speed_limit_kmh * EMERGENCY_LIMIT_FACTOR)
                     .min(l.speed_limit_kmh + EMERGENCY_LIMIT_PLUS)
             } else {
-                l.speed_limit_kmh * self.desire
+                l.speed_limit_kmh * self.desire.max(self.pace)
             };
-            wanted.min(self.max_speed_kmh).max(3.0) / 3.6 * self.caution
+            let v = wanted.min(self.max_speed_kmh).max(3.0) / 3.6;
+            if l.kind == LaneKind::Air {
+                return v; // (an aircraft flies by its instruments, and on no road)
+            }
+            self.weather_speed(v)
         };
         let mut v0 = limit(lane);
         if let Some(cap) = self.speed_cap {

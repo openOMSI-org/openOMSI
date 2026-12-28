@@ -3,7 +3,7 @@ const groups = {
     ['display', 'Display', 'fullscreen fullscreen_resolution resolution vsync max_fps min_fps graphics_api sim_thread auto_lighten software_cursor colour_grade colour_saturation colour_contrast tone_mapping'],
     ['quality', 'Quality', 'graphics @preset msaa upscaler @nvidia_dlss_install upscale_quality fsr_quality fsr_sharpness dlss_sharpness render_scale anisotropy detail_textures ground_bump led_glow led_mips'],
     ['lighting', 'Lighting', 'ray_tracing shadow_size ssao shadows shadow_casters shadow_distance brightness night_brightness nightmap_glow shadow_blobs reflections road_glare traffic_headlights street_light light_shadows light_glow puddles'],
-    ['weather', 'Weather & effects', 'clouds sun_glow cloud_quality cloud_shadows rain_quality tyre_dust driving_motion_blur* vehicle_smoke window_frost windy_trees stars_twinkle detailed_trees road_snow'],
+    ['weather', 'Weather & effects', 'clouds enhanced_sky sun_glow cloud_quality cloud_shadows rain_quality tyre_dust driving_motion_blur* vehicle_smoke window_frost windy_trees stars_twinkle detailed_trees road_snow'],
     ['mirrors', 'Mirrors', 'mirror_*'],
     ['resources', 'World & memory', '#World_&_memory view_distance force_minimum_loading max_obj_dist min_obj_size object_complexity video_memory texture_vram_saver texture_compression gpu_texture_compression @optimise'],
     ['profiles', 'Profiles', '#Profiles @profiles'],
@@ -38,7 +38,7 @@ const groups = {
   general: [
     ['appearance', 'Interface', '@theme @launcher_layout @launcher_size language machine_translation launcher_rest ui_* tooltips'],
     ['hud', 'Information on screen', 'hud_style show_fps perf_overlay bench_log info_bar info_bar_detail notes* chat* name_tags photo_mode'],
-    ['online', 'Online', 'discord_* disable_plugins ws_host_* remote_cockpit stream_overlay presence hardware_id player_collisions share_my_bus lan_player_teleport'],
+    ['online', 'Online', 'discord_* disable_plugins ws_host_* remote_cockpit stream_overlay streamer_mode presence @crash_reports hardware_id player_collisions share_my_bus lan_player_teleport'],
     ['navigator', 'Navigator', '#Navigator navigator nav_* @corner'],
     ['updates', 'Updates', 'update_* @version'],
     ['support', 'Support & reset', '#Reset #Support @reset @support'],
@@ -84,4 +84,14 @@ export function settingsGroups(tab) {
 export function readFavourites(text) {
   try { const value = JSON.parse(text); return new Set(Array.isArray(value) ? value.filter((id) => typeof id === 'string') : []); }
   catch { return new Set(); }
+}
+
+export const fold = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+export function matchesSetting(entry, words, settings, t) {
+  const { row, tab, group } = entry;
+  const help = typeof row.help === 'function' ? row.help(settings) : row.help;
+  const texts = [settingLabel(row), help, tab.label, group.label];
+  const text = fold([...texts, ...texts.filter(Boolean).map((text) => t(text)), typeof row.key === 'string' && row.key].join(' '));
+  return words.every((word) => text.includes(word));
 }

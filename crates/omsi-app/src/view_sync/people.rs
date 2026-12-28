@@ -145,13 +145,15 @@ fn apply_optional_bus_visual(
             let torso = omsi_sim::human::slot_of(omsi_sim::human::BONE_MAIN).unwrap();
             let waiting_forward = bones[torso].transform_vector3(Vec3::Y);
             st.hail_look.advance(&ty.rig, bones, target, looking, dt);
-            if st.hail_strength > 0.001 {
-                // (the other arm with an umbrella up in the right hand)
-                let umbrella = st.worn.umbrella.held.raised(p);
+            // (the arm with nothing in its hand, the right one first)
+            let umbrella = st.worn.umbrella.held.raised(p);
+            let other = umbrella.or(st.worn.things.held.in_hand());
+            let (busy, _) = omsi_sim::human::carried::hands(p, other);
+            if st.hail_strength > 0.001 && busy != [true; 2] {
                 omsi_sim::human::accessory_hail_arm(
                     &ty.rig,
                     bones,
-                    (umbrella != Some(1)) as usize,
+                    !busy[1] as usize,
                     waiting_forward,
                     st.hail_strength,
                     wave,
@@ -1096,6 +1098,11 @@ impl PeopleView {
             st.worn.umbrella.pose(p, &ty, &mut bones, dt);
             let held = &mut st.worn.things.held;
             things::pose(p, &ty, &mut bones, held, heads, carries, dt);
+            if let Some(fall) = &p.facts.fall {
+                let stood = bones;
+                omsi_sim::human::tumble(&ty.rig, &mut bones, fall);
+                st.worn.fall(p, &stood, &bones);
+            }
             let (near, face_now, face_was) =
                 update_avatar_face(p, st, &ty, camera, dt, hour, frame_no);
             let PersonView {

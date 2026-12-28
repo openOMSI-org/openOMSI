@@ -825,7 +825,18 @@ fn mirror_tone(color: vec3<f32>, contrast: f32) -> vec3<f32> {
 
 @fragment
 fn fs_enhanced_mirror(in: VsOut) -> @location(0) vec4<f32> {
-    let hdr = enhanced_sky(in, false).rgb * enh.glass_ext.x;
+    return toned_sky(in, false);
+}
+
+// The window of a Vanilla+ picture with this sky (`Lighting::plain`): as the mirrors have it,
+// with the window's own clouds.
+@fragment
+fn fs_enhanced_plain(in: VsOut) -> @location(0) vec4<f32> {
+    return toned_sky(in, true);
+}
+
+fn toned_sky(in: VsOut, screen: bool) -> vec4<f32> {
+    let hdr = enhanced_sky(in, screen).rgb * enh.glass_ext.x;
     return vec4<f32>(clamp(mirror_tone(hdr, enh.glass_ext.y), vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
 }
 

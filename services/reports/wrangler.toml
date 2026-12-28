@@ -1,0 +1,24 @@
+# The crash reports of openOMSI (see README.md beside this file).
+name = "openomsi-reports"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+routes = [{ pattern = "reports.openomsi.org", custom_domain = true }]
+workers_dev = false
+preview_urls = false
+
+# (Cloudflare's request logs would hold what the service promises not to keep)
+[observability]
+enabled = false
+
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "3700"
+simple = { limit = 20, period = 60 }
+
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Store"]

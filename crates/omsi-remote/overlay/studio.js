@@ -138,7 +138,7 @@ const PANES = {
         const row = h('div', 'item', check(`on.${i}`, tr(label), settings.on[i], twice(k, i) && tr('already in the bar')));
         if (i in LABELS) row.append(field(`text.${i}`, settings.text[i], tr(LABELS[i]), tr(label), 60));
         return row;
-      }));
+      }), ...(k === 'online' ? [h('p', 'hint', tr('The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode.'))] : []));
     });
     const logo = format === 'vertical'
       ? h('p', 'hint', tr('The openOMSI logo always shows in the vertical format. It can be moved like the other blocks.'))

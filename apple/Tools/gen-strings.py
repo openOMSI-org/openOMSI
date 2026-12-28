@@ -80,6 +80,17 @@ def swift_texts():
     return texts
 
 
+def shared_texts():
+    # (the web launcher's files the Swift pages read as they are: SharedScript.swift)
+    texts, pages = set(), os.path.join(ROOT, "launcher", "ui", "js", "pages")
+    lit = re.compile(r"""'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)\"""")
+    for f in sorted(os.listdir(pages)):
+        if f.endswith(".js") and f.startswith(("settings-", "action-names", "controller-model")):
+            for single, double in lit.findall(open(os.path.join(pages, f), encoding="utf-8").read()):
+                texts.add(re.sub(r"\\(['\"\\])", r"\1", single or double))
+    return texts
+
+
 def grade_titles():
     # (a trip's mark reaches the Swift pages at run time, so it is in none of their sources)
     titles = set(re.findall(r'Grade::\w+ => "([^"]+)"', open(GRADES, encoding="utf-8").read()))
@@ -119,7 +130,10 @@ def localized(tr):
 
 def main():
     table = read_yml(YML)
-    used = swift_texts() | grade_titles()
+    for name in ("graphics", "server_fleet", "storage", "teleport"):
+        for text, tr in read_yml(os.path.join(os.path.dirname(YML), name + ".yml")).items():
+            table.setdefault(text, tr)
+    used = swift_texts() | shared_texts() | grade_titles()
     strings = {}
     for text in sorted(used):
         tr = table.get(text)
