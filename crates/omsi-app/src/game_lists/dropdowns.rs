@@ -495,7 +495,7 @@ pub(super) fn select_options(key: &str) -> Vec<(&'static str, &'static str)> {
 mod tests {
     use super::*;
     use clap::Parser;
-use omsi_sim::ai_traffic::laws::TrafficLaws;
+    use omsi_sim::ai_traffic::laws::TrafficLaws;
 
     #[test]
     fn interface_theme_dropdown_uses_the_shared_dark_and_light_values() {
@@ -580,7 +580,12 @@ use omsi_sim::ai_traffic::laws::TrafficLaws;
     fn live_interface_theme_updates_the_navigator_map() {
         let args = crate::cli::Args::parse_from(["openomsi"]);
         let mut app = crate::assemble_app(args, crate::settings::Settings::default());
-        app.menus.navigator = Some(omsi_navigator::Navigator::new(true, 0.85, "bottom-left", &TrafficLaws::default()));
+        app.menus.navigator = Some(omsi_navigator::Navigator::new(
+            true,
+            0.85,
+            "bottom-left",
+            &TrafficLaws::default(),
+        ));
 
         app.settings.ui_theme = "light".into();
         sync_live(&mut app);
