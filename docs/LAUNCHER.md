@@ -354,6 +354,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Road glare (`road_glare`) | Enhanced: highlights on roads, 0–200 % | 100 % |
 | Traffic headlight brightness (`traffic_headlights`) | other vehicles' headlamps, 0–200 % | 100 % |
 | Clouds (`clouds`) | | on |
+| Enhanced sky (`enhanced_sky`) | Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; from the next start | off |
 | Sun glow (`sun_glow`) | Vanilla and Vanilla+: the glow and star round the sun while it is in sight, as in OMSI 2 | on |
 | Driving motion blur (`driving_motion_blur`) | the view streaks away from the centre with speed; with its strength (`driving_motion_blur_intensity`), 0–100 % | off, 50 % |
 | Cloud quality (`cloud_quality`) | Enhanced: High or Low | High |

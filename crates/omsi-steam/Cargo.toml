@@ -3,7 +3,7 @@ name = "omsi-steam"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Signs in to Steam with a QR code and downloads the player's own OMSI 2 and its DLC from Steam's content servers"
+description = "Signs in to Steam and downloads the player's own OMSI 2 and its DLC from Steam's content servers"
 
 [dependencies]
 anyhow.workspace = true
@@ -19,6 +19,8 @@ qrcodegen = "1.8"
 aes = "0.9"
 cbc = { version = "0.2", features = ["alloc"] }
 base64 = "0.23"
+num-bigint = "0.5"
+getrandom = "0.3"
 # (the chunks of older depots are LZMA, Steam's "VZip")
 lzma-rs = "0.3"
 

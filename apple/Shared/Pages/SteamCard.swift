@@ -3,8 +3,8 @@ import CoreImage.CIFilterBuiltins
 import SwiftUI
 
 /// OMSI 2 from the player's own Steam account (the commands `steam_*` of
-/// `crates/omsi-launcher-api/src/steam.rs`): a QR code for the Steam app, the DLC on the
-/// account, then the download into a folder that becomes the OMSI 2 folder.
+/// `crates/omsi-launcher-api/src/steam.rs`): a QR code for the Steam app (on an iPhone,
+/// which cannot scan its own screen, the account's name and password), the DLC on the account, then the download into a folder that becomes the OMSI 2 folder.
 struct SteamCard: View {
     @Environment(LauncherStore.self) private var store
     @State private var st: SteamStatus?
@@ -13,7 +13,9 @@ struct SteamCard: View {
     @State private var lang = SteamCard.defaultLanguage
     @State private var dlc: Set<Int> = []
     @State private var appliedFolder = ""
-    @State private var showQR = false
+    @State private var name = ""
+    @State private var password = ""
+    @State private var code = ""
 
     static let languages: [(value: String, label: String)] = [
         ("english", "English"), ("german", "Deutsch"), ("french", "Français"), ("polish", "Polski"), ("hungarian", "Magyar"),
@@ -69,31 +71,14 @@ struct SteamCard: View {
         let scan = Text("Open the Steam app on your phone, tap the Steam Guard button, then on the QR code button, and point it at this code. The code changes now and then; the one shown is always the right one.")
             .font(.inter(13.5)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
         let cancel = Button("Cancel") { send("steam_login_cancel") }.buttonStyle(.secondary)
-        if Platform.isPhone {
-            // (the Steam app is most likely on this very phone: its link first, the QR code for another one)
+        let layout = Platform.isPhone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 20))
+        if let ways = st.`guard` {
             VStack(alignment: .leading, spacing: 14) {
-                if st.login == "scanned" {
-                    Notice(text: String(localized: "Scanned. Approve the sign-in in the Steam app."), icon: "checkmark.circle.fill")
-                } else {
-                    if let url = st.qr_url {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Button { Platform.openURL(url) } label: { Label("Open in the Steam app", systemImage: "arrow.up.forward.app") }.buttonStyle(.primary)
-                            Text("The Steam app opens on this phone: approve the sign-in there, then come back.")
-                                .font(.inter(12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-                        }
-                    } else {
-                        ProgressView()
-                    }
-                    Button("Scan a QR code from another phone instead") { showQR.toggle() }.buttonStyle(.secondary)
-                    if showQR {
-                        qr
-                        scan
-                    }
-                }
+                guardSteps(ways, wrong: st.wrong_code == true)
                 cancel
             }
         } else {
-            HStack(alignment: .top, spacing: 20) {
+            layout {
                 qr
                 VStack(alignment: .leading, spacing: 10) {
                     if st.login == "scanned" {
@@ -107,14 +92,58 @@ struct SteamCard: View {
         }
     }
 
+    /// What Steam Guard asks once Steam has taken the password.
+    @ViewBuilder private func guardSteps(_ ways: [String], wrong: Bool) -> some View {
+        if ways.isEmpty { ProgressView() }
+        if ways.contains("app") {
+            Notice(text: String(localized: "Open the Steam app and approve the sign-in, then come back here."))
+        }
+        if ways.contains("email_link") {
+            Notice(text: String(localized: "Open the link in the e-mail from Steam, then come back here."))
+        }
+        if ways.contains("app_code") || ways.contains("email_code") {
+            Text(ways.contains("app_code") ? "Type the code from the Steam app (Steam Guard) here." : "Steam sent you a code by e-mail. Type it here.")
+                .font(.inter(13.5)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            if wrong {
+                Notice(text: String(localized: "This code is not right. Try again."), kind: .danger)
+            }
+            InputField(prompt: "Steam Guard code", text: $code, onSubmit: sendCode)
+                .textContentType(.oneTimeCode)
+            Button("Continue", action: sendCode).buttonStyle(.secondary)
+                .disabled(code.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
+
+    private func sendCode() {
+        guard !code.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        send("steam_login_code", ["code": code])
+        code = ""
+    }
+
+    private func signInHere() {
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty, !password.isEmpty else { return }
+        send("steam_login_password", ["name": name, "password": password])
+        password = ""
+    }
+
     @ViewBuilder private func signedOut(_ st: SteamStatus) -> some View {
-        Text("Sign in with the Steam app on your phone: the OMSI 2 and the DLC on your account are downloaded from Steam into a folder of their own. No password is typed into openOMSI.")
+        Text(Platform.isPhone
+            ? "Sign in with your Steam account: the OMSI 2 and the DLC on it are downloaded from Steam into a folder of their own. Your password goes to Steam only and is not kept."
+            : "Sign in with the Steam app on your phone: the OMSI 2 and the DLC on your account are downloaded from Steam into a folder of their own. No password is typed into openOMSI.")
             .font(.inter(13.5)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
         if st.login == "failed", let e = st.login_error {
-            Notice(text: e, kind: .danger)
+            Notice(text: String(localized: String.LocalizationValue(e)), kind: .danger)
         }
         if Platform.isPhone {
-            Button { send("steam_login") } label: { Label("Sign in with the Steam app", systemImage: "arrow.up.forward.app") }.buttonStyle(.primary)
+            Field("Steam account name (not your e-mail address)") {
+                InputField(prompt: "", text: $name).textContentType(.username)
+            }
+            Field("Password") {
+                InputField(prompt: "", text: $password, secure: true, onSubmit: signInHere).textContentType(.password)
+            }
+            Button(action: signInHere) { Label("Sign in to Steam", systemImage: "arrow.down.circle") }.buttonStyle(.primary)
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
+            Button("Scan a QR code from another phone instead") { send("steam_login") }.buttonStyle(.secondary)
         } else {
             Button { send("steam_login") } label: { Label("Sign in with a QR code", systemImage: "qrcode") }.buttonStyle(.primary)
         }
@@ -277,6 +306,8 @@ struct SteamStatus: Decodable, Sendable {
     var account: String?
     var login: String
     var qr_url: String?
+    var `guard`: [String]?
+    var wrong_code: Bool?
     var login_error: String?
     var download: Download?
     var default_folder: String

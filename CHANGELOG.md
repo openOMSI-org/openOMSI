@@ -681,6 +681,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Signing in to Steam on a phone works with that phone alone**: the button that opened the Steam app
+  did nothing there, because the Steam app does not take the link of a QR code as a scanned one. You
+  now type your Steam account name and password, then approve in the Steam app or type the Steam Guard
+  code. The password goes to Steam only and is not kept. The QR code stays for whoever has a second
+  phone, and a sign-in is no longer lost while you are in the Steam app.
 - **What a plugin put in the bus stays after joining a room on another map**: its meshes were not made
   again there until the plugin changed them, so a screen or a part could be missing.
 - **The navigator goes by every stop of the trip**: on maps with an old track file left beside a trip,
@@ -783,11 +788,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   for them once they stand before it with the ramp or lift out, and only against those farther
   away. Whoever gets off by that door goes first, and those outside step aside for a wheelchair
   user getting off. While the ramp or lift stays in, the others walk round them and get in.
-- **People at a stop no longer walk away from the bus to come back and get in**: as it rolled in,
-  everybody went to a point beside the stop's pole, wherever they waited and wherever the bus was
-  going to stand, and from 11 km/h down they walked to meet its door, which passed them. They stay
-  where they wait now, up from the bench, and walk straight to the door once it stands. Who runs
-  for the bus still runs.
+- **People at a stop come to meet the bus again**: since 0.3.65 they stood still until it had stopped.
+  They get up and walk up as it rolls in, as in OMSI 2 (#5418). To have them wait where they are until
+  the bus stands, turn on *Settings → Gameplay → Passengers wait for open doors*.
 - **"Place a vehicle" no longer stays on the screen after a bus is put down at once**: the menu closed but
   its list did not, and stood over the game in the old look without the bus's picture. The same went for
   a save's name and a route number typed in.

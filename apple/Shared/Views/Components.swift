@@ -225,10 +225,14 @@ struct InputField: View {
     var prompt: LocalizedStringKey
     @Binding var text: String
     var mono = false
+    var secure = false
     var onSubmit: () -> Void = {}
 
     var body: some View {
-        TextField("", text: $text, prompt: Text(prompt).foregroundStyle(Theme.muted))
+        let hint = Text(prompt).foregroundStyle(Theme.muted)
+        Group {
+            if secure { SecureField("", text: $text, prompt: hint) } else { TextField("", text: $text, prompt: hint) }
+        }
             .textFieldStyle(.plain)
             .font(mono ? .inter(14).monospacedDigit() : .inter(14))
             .foregroundStyle(Theme.text)
