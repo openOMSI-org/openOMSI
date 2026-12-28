@@ -98,12 +98,13 @@ impl Response {
             .collect();
         let loud = |y: &[f32; 2]| (y[0] * y[0] + y[1] * y[1]) * 0.5;
         let mut faint = y.iter().map(loud).sum::<f32>() * FAINT;
-        while let Some(last) = y.last().map(loud).filter(|last| *last < faint) {
-            faint -= last;
-            y.pop();
-        }
+        let heard = y.iter().rposition(|y| {
+            faint -= loud(y);
+            faint <= 0.0
+        });
         let (rise, fall) = ((0.002 * rate as f32), (0.2 * rate as f32));
-        let n = y.len();
+        let n = n.min(heard.unwrap_or(0) + fall as usize + 1);
+        y.truncate(n);
         for (i, v) in y.iter_mut().enumerate() {
             let edge = (i as f32 / rise).min((n - i) as f32 / fall).min(1.0);
             *v = v.map(|x| x * edge);
