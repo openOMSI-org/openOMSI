@@ -298,14 +298,17 @@ function renderMods() {
     meta.className = "meta";
     meta.textContent = [t("author") + ": " + (m.author || t("noAuthor")), m.link, m.bytes ? Math.max(1, Math.round(m.bytes / 1e6)) + " MB" : "",
       m.from.length ? t("drivenBy") + ": " + m.from.join(", ") : "", m.by].filter(Boolean).join(" · ");
-    li.append(name, meta);
+    const words = document.createElement("div");
+    words.className = "row";
+    li.append(name, meta, words);
     const word = (ok) => {
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = t(ok ? "approve" : "refuse");
+      if (!ok) b.className = "danger";
       const send = () => op({ op: "mod", id: m.id, ok });
       b.addEventListener("click", ok ? send : () => confirmThen(t("confirmRefuse", { name: m.bus }), send));
-      li.append(b);
+      words.append(b);
     };
     if (m.ok !== true) word(true);
     if (m.ok !== false) word(false);

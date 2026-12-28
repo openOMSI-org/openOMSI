@@ -299,7 +299,7 @@ function showMods(mods, on) {
   }, ok ? "go" : "");
   const what = m => el("span", {}, busName(m.bus), " ", el("small", { className: "muted" }, `${m.bus} · ${m.id.slice(3, 15)}`));
   const rows = (list, last, acts) => [table([T("vehicle"), T("author"), T("size"), last, ""], list.map(m => [what(m),
-    [m.author || T("unknown"), m.link].filter(Boolean).join(" · "), m.bytes ? `${Math.max(1, Math.round(m.bytes / 1e6))} MB` : "-",
+    [m.author || T("unknown"), m.link].filter(Boolean).join(" · "), m.bytes ? `${Math.max(1, Math.round(m.bytes / 1e6))}\u00a0MB` : "-",
     m.ok == null ? m.from.join(", ") || "-" : `${T(m.ok ? "approved" : "refused")}, ${T("by", { v: byWhom(m.by) })}`, acts(m)]))];
   const none = text => on ? [el("p", { className: "muted" }, T(text))] : [];
   drawIn($("mods-wait"), [on, wait], () => wait.length ? rows(wait, T("sentBy"), m => [word(m, true), word(m, false)]) : none("noMods"));

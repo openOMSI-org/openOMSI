@@ -312,7 +312,7 @@ With `mod_sharing = 0`, buses stay with their players: the server takes no playe
 2. You answer for what your server passes on, including the buses its players send. Never add the author's file to a mod that is not yours.
 3. Protected mods, paid add-ons from Steam that this computer has, and mods marked by their author never go, whatever is set.
 
-**You approve each bus first.** A bus the server does not have is checked and kept, and goes to nobody until an admin approves it. Until then the others see another bus, and its player is told. Once approved, the players there get it at once, without joining again.
+**You approve each bus first.** A bus the server does not have is checked and kept, and goes to nobody until an admin approves it. Until then the others see another bus, and its player is told. Once approved, the players there get it within about a minute, without joining again.
 
 - See and decide: the server's launcher (**Mods**), the web panel (**Players' mods**), or `mods`, `approve <number>` and `refuse <number>` in the console.
 - You see the bus, its size, who drives it, and the author and link its file names. That file is no proof of who wrote it: look before you approve.
