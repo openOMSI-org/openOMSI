@@ -8,8 +8,8 @@ openOMSI runs three kinds of plugins.
 
 | Kind | File | Made with | Runs on |
 | --- | --- | --- | --- |
-| Lua plugin | `.lua` | any text editor | Windows, macOS, Linux, Android |
-| Compiled plugin | `.oop` | the openOMSI Development Tools (Lua or Rust) | Windows, macOS, Linux, Android |
+| Lua plugin | `.lua` | any text editor | Windows, macOS, Linux, Android, iOS |
+| Compiled plugin | `.oop` | the openOMSI Development Tools (Lua or Rust) | Windows, macOS, Linux, Android, iOS |
 | OMSI 2 plugin | `.opl` + DLL | as for OMSI 2 | Windows; macOS and Linux through Wine |
 | Native plugin | `.native.dll`, `.so`, `.dylib` | Rust or any language with a C interface | the system it was built for |
 
@@ -1236,6 +1236,7 @@ An update is a pull request that changes the files and raises `version`. The lau
   "tags": ["driving"],
   "homepage": "https://github.com/you/my-plugin",
   "min_game": "0.3.55",
+  "platforms": ["windows", "macos", "linux"],
   "picture": "cover.jpg"
 }
 ```
@@ -1251,6 +1252,7 @@ An update is a pull request that changes the files and raises `version`. The lau
 | `tags` | no | a list of words |
 | `homepage` | no | a web address |
 | `min_game` | no | the oldest openOMSI it needs |
+| `platforms` | no | the systems it is for, of `windows`, `macos`, `linux`, `android` and `ios`; left out, it is for all of them. **Browse** shows it on those only (launchers from 0.3.67) |
 | `picture` | no | a `.jpg` or `.png` of the folder, shown on the plugin's card: 16:9, at most 300 KB (960 x 540 is enough) |
 
 ### What the catalog does not take

@@ -41,6 +41,30 @@ impl crate::App {
         true
     }
 
+    /// A finger down at `(x, y)`: a panel's when it is on one, as a click with the mouse the
+    /// panels have. Beside them it gives the mouse back, as there is no Esc to press.
+    pub(crate) fn plugin_touch(&mut self, x: f32, y: f32) -> bool {
+        let Some(p) = self.integrations.plugins.as_ref() else {
+            return false;
+        };
+        let mut ui = p.ui.borrow_mut();
+        if !self.integrations.plugin_panels.finger_at(&ui, x, y) {
+            ui.release_focus();
+            return false;
+        }
+        drop(ui);
+        self.input.cursor = (x, y);
+        self.integrations.plugin_panels.finger = true;
+        self.plugin_click(true);
+        true
+    }
+
+    /// The finger on a panel, a plugin's or the game's own, is lifted.
+    pub(crate) fn panel_let_go(&mut self) {
+        self.game_panel_click(false);
+        self.plugin_click(false);
+    }
+
     /// The left button while the panels have the mouse: a press on a clickable part goes to
     /// its plugin as `ui_click`, a slider or tabs take the place pressed, a draggable panel
     /// follows the cursor from its free parts; the bus gets none of it.
@@ -57,6 +81,7 @@ impl crate::App {
         };
         if !pressed {
             self.integrations.plugin_panels.drag = None;
+            self.integrations.plugin_panels.finger = false;
             return;
         }
         let (x, y) = self.input.cursor;
@@ -143,7 +168,7 @@ impl crate::app::Integrations {
             return false;
         };
         let mut ui = p.ui.borrow_mut();
-        if !ui.focused() {
+        if !ui.focused() && !self.plugin_panels.finger {
             self.plugin_panels.drag = None;
             return false;
         }

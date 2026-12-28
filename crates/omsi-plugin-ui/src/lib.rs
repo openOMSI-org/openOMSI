@@ -793,6 +793,12 @@ pub fn place(p: &Panel, w: f32, h: f32, screen: Vec2) -> Vec2 {
     Vec2::new(along(ax, w, screen.x, p.x), along(ay, h, screen.y, p.y))
 }
 
+/// How much smaller a card `h` high is drawn to fit a screen `room` high (a phone's), its last
+/// buttons included; half at the least, as nobody could read it below that.
+fn fit(h: f32, room: f32) -> f32 {
+    (room / h.max(1.0)).clamp(0.5, 1.0)
+}
+
 /// A card cut off at the height `h` (its own pixels): what lies below is not drawn - the
 /// card's texture ends there - and takes no click. (The hits keep their places in the list:
 /// the shapes they light refer to them by it.)
@@ -985,6 +991,8 @@ pub fn draw_card(
 struct Card {
     revision: u64,
     scale: f32,
+    /// The scale it was laid out for; `scale` is less for a card higher than the screen.
+    base: f32,
     backdrop: f32,
     pal: Palette,
     laid: Laid,
@@ -997,7 +1005,7 @@ struct Card {
     y: Option<f32>,
     seen: u64,
     /// The height it came to before it was cut off to fit the navigator's board, and the
-    /// room there it was cut off to (infinite for a card of its own).
+    /// room there it was cut off to (the screen's height for a card of its own).
     full_h: f32,
     room: f32,
 }
@@ -1065,6 +1073,8 @@ pub struct PluginPanels {
     /// The panel for the navigator (`anchor = "navigator"`) as last laid out: the room the
     /// navigator makes for it, under its map or in its whole frame. None: no such panel.
     pub docked: Option<Docked>,
+    /// A finger is on a panel: it drags without the panels having the mouse.
+    pub finger: bool,
     /// The left button went down on a panel that takes clicks without the mouse (`grab`):
     /// its release is the panel's too, not the cab's.
     pub grabbed: bool,
@@ -1170,6 +1180,7 @@ impl PluginPanels {
             let card = self.cards.entry(key.clone()).or_insert_with(|| Card {
                 revision: u64::MAX,
                 scale: 0.0,
+                base: 0.0,
                 backdrop: 0.0,
                 pal: Palette::OPENOMSI,
                 laid: Laid::default(),
@@ -1182,9 +1193,9 @@ impl PluginPanels {
                 room: 0.0,
             });
             // (the most a panel in the board may be high, in its own pixels)
-            let room = dock.map_or(f32::INFINITY, |d| (d.room / ck).floor().max(1.0));
+            let room = dock.map_or(screen.y, |d| (d.room / ck).floor().max(1.0));
             if card.revision != e.revision
-                || card.scale != ck
+                || card.base != ck
                 || card.backdrop != f.backdrop
                 || card.pal != f.palette
                 || card.laid.w != width
@@ -1209,9 +1220,14 @@ impl PluginPanels {
                 };
                 card.full_h = card.laid.h;
                 card.room = room;
-                cut(&mut card.laid, room);
-                card.revision = e.revision;
                 card.scale = ck;
+                if dock.is_some() {
+                    cut(&mut card.laid, room);
+                } else {
+                    card.scale *= fit(card.laid.h, room);
+                }
+                card.revision = e.revision;
+                card.base = ck;
                 card.backdrop = f.backdrop;
                 card.pal = f.palette;
                 card.drawn = None;
@@ -1246,13 +1262,9 @@ impl PluginPanels {
                     card.origin = Vec2::new(at.x.round(), at.y.round());
                 }
                 None => {
-                    let at = input::moved(
-                        place(&e.panel, card.laid.w, card.laid.h, screen),
-                        e.moved,
-                        card.laid.w,
-                        card.laid.h,
-                        screen,
-                    );
+                    let shrunk = card.scale / ck;
+                    let (w, h) = (card.laid.w * shrunk, card.laid.h * shrunk);
+                    let at = input::moved(place(&e.panel, w, h, screen), e.moved, w, h, screen);
                     card.origin =
                         Vec2::new(f.hud[0] + (at.x * k).round(), f.hud[1] + (at.y * k).round());
                 }
@@ -1284,6 +1296,7 @@ impl PluginPanels {
             let card = self.cards.entry(key.clone()).or_insert_with(|| Card {
                 revision: 0,
                 scale: 0.0,
+                base: 0.0,
                 backdrop: 0.0,
                 pal: Palette::OPENOMSI,
                 laid: Laid::default(),

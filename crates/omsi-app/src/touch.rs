@@ -548,7 +548,7 @@ impl App {
             Role::Clutch
         } else if vehicle && t.on_the_wheel(p) {
             turn
-        } else if self.game_panel_touch(p.x, p.y) {
+        } else if self.game_panel_touch(p.x, p.y) || self.plugin_touch(p.x, p.y) {
             Role::Panel
         } else if self.lesson_tap(p).is_some() {
             Role::Look
@@ -746,7 +746,7 @@ impl App {
             }
             Role::Panel => {
                 self.input.cursor = (p.x, p.y);
-                self.game_panel_drag(p.x);
+                let _ = self.integrations.plugin_drag_move(p.x, p.y) || self.game_panel_drag(p.x);
             }
             Role::MenuSlider => {
                 let q = self.shell.onto_slider(start, p).unwrap_or(p);
@@ -913,9 +913,7 @@ impl App {
                     self.touch_edit_keep("touch_layout");
                 }
             }
-            Role::Panel => {
-                self.game_panel_click(false);
-            }
+            Role::Panel => self.panel_let_go(),
             Role::Navigator => {
                 if f.moved {
                     self.on_cursor(p.x, p.y);
