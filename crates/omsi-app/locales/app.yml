@@ -10720,6 +10720,24 @@ _version: 2
   en: "ticket"
 "The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode.":
   en: "The join code shows only when you host a multiplayer game in streamer mode. In the game: Options → Interface → Streamer mode."
+"Charge":
+  en: "Charge"
+"Charges the battery of the current vehicle":
+  en: "Charges the battery of the current vehicle"
+"Charging... (drive off to stop)":
+  en: "Charging... (drive off to stop)"
+"Charging stopped":
+  en: "Charging stopped"
+"Charging: {now:.0} %":
+  en: "Charging: {now:.0} %"
+"charged: {now:.0} %":
+  en: "charged: {now:.0} %"
+"{value} battery":
+  en: "{value} battery"
+"energy used":
+  en: "energy used"
+"Battery low":
+  en: "Battery low"
 "Send crash reports":
   en: "Send crash reports"
 "Help fix crashes?":

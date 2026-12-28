@@ -603,6 +603,7 @@ fn figures(ui: &mut Ui, rep: &TripReport, r: Rect, phone: bool) -> f32 {
     }
     if let Some(t) = s.tally {
         rows.push((named("passengers"), t.stepped_in.to_string()));
+        rows.extend(t.consumption().into_iter().map(|(n, v)| (named(n), v)));
     }
     let mut tall = list(ui, rep, r, phone, "", &rows);
     for added in &rep.added {

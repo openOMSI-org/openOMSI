@@ -254,6 +254,20 @@ impl VehicleInstance {
         }
     }
 
+    /// Read, the brake forces go back to 0, as Omsi.exe clears them every frame before
+    /// the scripts run (0x7e58d9..0x7e5930): a script sets them each frame it brakes. Kept,
+    /// a mod that brakes only inside an {if} (a retarder, a stop brake, its own physics)
+    /// stayed braked for good, and one that adds to its own value kept on growing.
+    fn clear_brake_forces(&mut self) {
+        self.put(self.v_brakeforce, 0.0);
+        // (an axle's ids are copied out one by one: the whole list was copied every frame)
+        for a in 0..self.v_wheels.len() {
+            for w in self.v_wheels[a] {
+                self.put(w[4], 0.0);
+            }
+        }
+    }
+
     pub(super) fn step_physics(&mut self, dt: f32) {
         self.step_trolley(dt);
         self.step_pantograph(dt);
@@ -278,17 +292,9 @@ impl VehicleInstance {
             .iter()
             .flat_map(|a| a.iter().map(|w| sound(self.get(w[4])).max(0.0) + shared))
             .collect();
-        // Read, the brake forces go back to 0, as Omsi.exe clears them every frame before
-        // the scripts run (0x7e58d9..0x7e5930): a script sets them each frame it brakes. Kept,
-        // a mod that brakes only inside an {if} (a retarder, a stop brake, its own physics)
-        // stayed braked for good, and one that adds to its own value kept on growing.
-        self.put(self.v_brakeforce, 0.0);
-        // (an axle's ids are copied out one by one: the whole list was copied every frame)
-        for a in 0..self.v_wheels.len() {
-            for w in self.v_wheels[a] {
-                self.put(w[4], 0.0);
-            }
-        }
+        // (with the pedal up it is the air drag, which many scripts add to the brakes)
+        self.brake_force = brakes.iter().filter(|_| c.brake > 0.0).sum();
+        self.clear_brake_forces();
         if self.rigid.is_some() {
             self.step_rigid(dt, m_wheel, &brakes, steering);
             return;

@@ -98,6 +98,9 @@ pub(crate) fn run_services(
     } else {
         if args.refuel {
             match v.refuel() {
+                Some(now) if v.electric_charge().is_some() => {
+                    out.push(format!("charged: {now:.0} %"))
+                }
                 Some(l) => out.push(format!("refuelled: {l:.0} l in the tank")),
                 None => out.push("this vehicle has no fuel pump handling (veh_tank)".into()),
             }
