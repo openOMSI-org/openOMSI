@@ -143,6 +143,29 @@ impl DryShading {
         })
     }
 
+    /// Already-compiled dry set without starting a background build.
+    pub(crate) fn ready(&self, look: Look) -> Option<&PassPipelines> {
+        let dry = self.sets[look as usize].made.get()?;
+        if look != Look::Enhanced {
+            return Some(dry);
+        }
+        Some(self.sets[Look::Unlit as usize].made.get().unwrap_or(dry))
+    }
+
+    /// Already-compiled rainy set without starting a background build.
+    pub(crate) fn ready_rainy(&self, look: Look, reflections: bool) -> Option<&PassPipelines> {
+        let rainy = self.rain_sets[rain_set(look, reflections)].made.get()?;
+        if look != Look::Enhanced {
+            return Some(rainy);
+        }
+        Some(
+            self.rain_sets[rain_set(Look::Unlit, false)]
+                .made
+                .get()
+                .unwrap_or(rainy),
+        )
+    }
+
     /// The dry set standing in for `full`, once it is made.
     pub(crate) fn get(
         &self,
@@ -377,8 +400,9 @@ fn make_unlit(
         scene.pipeline_at_for(device, HDR_FORMAT, fs, msaa, i, rt_gbuf(), false)
     })?;
     let unlit = take_scene(&mut own.into_iter(), false, fs);
+    let tag = if scene.night { " night" } else { "" };
     log::info!(
-        "renderer: the unlit shading for {:?} weather made in {:.1} s",
+        "renderer: the unlit{tag} shading for {:?} weather made in {:.1} s",
         lit.weather,
         started.elapsed().as_secs_f32()
     );
@@ -453,8 +477,9 @@ fn make_rainy(
     if look != Look::Enhanced {
         add_clear_panes(&scene, device, &mut set.pipelines, format, fs, msaa)?;
     }
+    let tag = if scene.night { " night" } else { "" };
     log::info!(
-        "renderer: the rain's shading ({look:?}) made in {:.1} s",
+        "renderer: the rain's{tag} shading ({look:?}) made in {:.1} s",
         started.elapsed().as_secs_f32()
     );
     Some(set)
@@ -486,8 +511,9 @@ fn make(
     if look != Look::Enhanced && weather == Weather::Dry {
         add_clear_panes(&scene, device, &mut pipelines, format, fs, msaa)?;
     }
+    let tag = if scene.night { " night" } else { "" };
     log::info!(
-        "renderer: the shading for {weather:?} weather ({look:?}) made in {:.1} s",
+        "renderer: the{tag} shading for {weather:?} weather ({look:?}) made in {:.1} s",
         started.elapsed().as_secs_f32()
     );
     Some(PassPipelines {

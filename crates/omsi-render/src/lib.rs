@@ -712,16 +712,19 @@ impl Renderer {
         } else {
             &self.pass
         };
+        if f.enhanced && self.tone.enh_last.exposure[0] <= 0.0 {
+            return full;
+        }
         let night_no_sun = f.enhanced
             && !self.lights.cookies.has_active()
-            && self.tone.enh_last.exposure[0] > 0.0
             && self.tone.enh_last.sun[0].max(self.tone.enh_last.sun[1]) <= 1e-5
             && self.tone.enh_last.moon_light[3] <= 0.5;
         if let Some((d, look)) = self.dry_shading.as_ref().zip(f.rainy) {
             if night_no_sun && look == pipelines::dry::Look::Enhanced && !f.reflection_frame {
-                if let Some(p) = d.get_night(&self.device, full, true) {
-                    return p;
-                }
+                return d
+                    .get_night(&self.device, full, true)
+                    .or_else(|| d.ready_rainy(look, false))
+                    .unwrap_or(full);
             }
             return d
                 .get_rainy(&self.device, full, look, f.reflection_frame)
@@ -736,9 +739,10 @@ impl Renderer {
         }
         if let Some((d, look)) = self.dry_shading.as_ref().zip(f.dry) {
             if night_no_sun && look == pipelines::dry::Look::Enhanced {
-                if let Some(p) = d.get_night(&self.device, full, false) {
-                    return p;
-                }
+                return d
+                    .get_night(&self.device, full, false)
+                    .or_else(|| d.ready(look))
+                    .unwrap_or(full);
             }
             return d.get(&self.device, full, look).unwrap_or(full);
         }
