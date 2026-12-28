@@ -122,6 +122,7 @@ pub fn lerp(a: &Weather, b: &Weather, k: f32) -> Weather {
         },
         // a storm the reports name dies down or builds up over the blend; where one end
         // says nothing (an `.owt`), the other's word holds from halfway
+        own: b.own,
         storm: match (a.storm, b.storm) {
             (Some(x), Some(y)) => Some(m(x, y)),
             _ if late => b.storm,

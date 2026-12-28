@@ -42,7 +42,7 @@ impl World for FlatWorld {
     fn bus_stops(&self) -> &[(i64, DVec3, f64, String)] {
         &[]
     }
-    fn waiting_places(&self) -> &[(i64, DVec3, f64, f32)] {
+    fn waiting_places(&self) -> &[crate::world_data::WaitingPlace] {
         &[]
     }
     fn object_positions(&self) -> &crate::world_data::ObjectPlaces {
@@ -269,6 +269,7 @@ fn a_duty_with_no_trips_due_still_fills_its_stops() {
             stops: vec![(42, "42".into(), true), (43, "43".into(), true)],
             previous_terminus: None,
             previous_end: None,
+            next_trip: None,
         }),
         0,
         false,
@@ -351,6 +352,7 @@ fn a_due_transition_resumes_timetable_destinations(name: &str, dedicated: bool) 
             stops: vec![(42, "42".into(), true), (43, "43".into(), true)],
             previous_terminus: None,
             previous_end: None,
+            next_trip: None,
         }),
         0,
         false,
@@ -538,6 +540,7 @@ fn the_stops_of_the_players_trip_fill_before_the_others() {
         stops: vec![(42, "Here".into(), true)],
         previous_terminus: None,
         previous_end: None,
+        next_trip: None,
     };
     h.duty = Some((Arc::new(trip), 0, false));
     h.stops_tick(0.1, &FlatWorld::default());

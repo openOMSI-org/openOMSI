@@ -20,7 +20,11 @@ pub fn hud_lines(lan: &LanSession, tr: &dyn Fn(&str) -> String) -> Vec<String> {
     };
     match lan.role {
         Role::Host => {
-            let c = lan.code();
+            let code = if lan.hidden {
+                crate::short_code::public_code(lan)
+            } else {
+                crate::short_code::join_code(lan)
+            };
             // (translated apart from the code, which stays as it is)
             lines.push(format!(
                 "{}   {}",
@@ -29,7 +33,7 @@ pub fn hud_lines(lan: &LanSession, tr: &dyn Fn(&str) -> String) -> Vec<String> {
                     1 => tr("Online: 1 other player"),
                     n => tr("Online: {n} other players").replace("{n}", &n.to_string()),
                 },
-                c.as_ref().map(|c| c.encode()).unwrap_or_default(),
+                code.unwrap_or_default(),
             ));
         }
         Role::Client => {

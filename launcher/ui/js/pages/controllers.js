@@ -7,31 +7,13 @@ import { Icon } from '../icons.js';
 import { Button, Card, Search, Segmented, Select, Toggle, Notice, Empty, Spinner, Tag, Slider, useConfirm } from '../ui.js';
 import { SettingRow, settingRow } from './settings.js';
 import { actionText, actionNamesVersion, padActions, useActionNames, useKeyCatalog, PAD_ACTION_GROUPS } from './actions.js';
-import { SetupWizard, FeedbackTest, useMoving, Meter } from './controller-setup.js';
+import { SetupWizard, FeedbackTest, ffInverted, useMoving, Meter } from './controller-setup.js';
 import { namesMatch, sameTarget, pressFor, findConnected, findDevice } from './device-match.js';
 import { zoneOf, withZone } from './dead-zones.js';
+import { AXES, FUNCS, CURVE, HATS, newDevice, tuneOf, setTune, gameValue, curves, actionsOf, bindButton, assignButton, unbindButton, setContinuous, setLatching, lookAround, wizardDone } from './controller-model.js';
 
-export { namesMatch, findConnected };
+export { namesMatch, findConnected, AXES, FUNCS, newDevice, tuneOf, setTune };
 
-export const AXES = ['X axis', 'Y axis', 'Z axis', 'X rotation', 'Y rotation', 'Z rotation', 'Slider 1', 'Slider 2'];
-export const FUNCS = [
-  [-1, 'Not used'],
-  [0, 'Steering'],
-  [1, 'Throttle'],
-  [2, 'Brake'],
-  [3, 'Clutch'],
-  [4, 'Throttle and brake'],
-  [5, 'Look left / right'],
-  [6, 'Look up / down'],
-];
-const SHAPES = [
-  [0, 'Linear'],
-  [8, 'Progressive'],
-  [4, 'Degressive'],
-  [24, 'Bi-progressive'],
-  [20, 'Bi-degressive'],
-];
-const CURVE = 4 | 8 | 0x10;
 const DEAD_ZONE = { type: 'slider', key: 'ctrl_deadzone', label: 'Dead zone', min: 0, max: 0.3, step: 0.01, def: 0, format: (v) => `${Math.round(v * 100)} %`, store: (v) => Math.round(v * 100) / 100 };
 // each axis's own dead zone (#1344); below nothing it follows the general one
 const zoneRow = (axis, label) => ({
@@ -54,7 +36,6 @@ const AXIS_DEAD_ZONES = [
   zoneRow('clutch', 'Clutch dead zone'),
   zoneRow('throttlebrake', 'Combined pedals dead zone'),
 ];
-const HATS = 128;
 const PAD_WORDS = new Set(['Cross', 'Circle', 'Square', 'Triangle', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Left stick click', 'Right stick click', 'View', 'Share']);
 const DIRS = ['Hat {n} up', 'Hat {n} right', 'Hat {n} down', 'Hat {n} left'];
 
@@ -66,17 +47,6 @@ export function buttonName(n) {
 }
 
 const withGuid = (d, guid) => (guid ? { ...d, guid } : d);
-export const newDevice = (name) => ({ name, second: '0', axes: Array.from({ length: 8 }, () => [-1, false, 0]), buttons: [], ff_scale: null, ff_invert: null, ff_tune: null, latching: [], more: [] });
-// a wheel's force feedback tuning: multipliers of the self-centring, the damping and the parking
-// resistance, the minimum force (a share of full force) and the smoothing (seconds); none saved
-// (null) is these
-const FF_TUNE = { centring: 1, damping: 1, parking: 1, min_force: 0, smoothing: 0 };
-export const tuneOf = (c) => Object.fromEntries(Object.entries(FF_TUNE).map(([k, v]) => [k, Number.isFinite(c?.ff_tune?.[k]) ? c.ff_tune[k] : v]));
-/** Changes some of the tuning; all back at the defaults saves none, so the device stays as it was. */
-export function setTune(c, patch) {
-  const next = { ...(c.ff_tune || {}), ...tuneOf(c), ...patch };
-  c.ff_tune = Object.keys(FF_TUNE).every((k) => Math.abs(next[k] - FF_TUNE[k]) < 1e-6) ? null : next;
-}
 const offList = (s) => (s.ctrl_off || '').split('|').filter(Boolean);
 
 let saveTimer = 0;
@@ -249,36 +219,24 @@ export function Controllers() {
     const d = findDevice(pads.devicesRef.current || [], name, guid);
     if (!d) return;
     const before = d.buttons[n]?.[0] || '';
-    change(d.name, (c) => {
-      while (c.buttons.length <= n) c.buttons.push(['', '0']);
-      let more = c.more || [];
-      let next = action;
-      if (!next) {
-        const i = more.findIndex(([b]) => b === n);
-        if (i >= 0) [next, more] = [more[i][1], more.filter((_, k) => k !== i)];
-      } else more = more.filter(([b, a]) => b !== n || a.toLowerCase() !== action.toLowerCase());
-      c.more = more;
-      c.buttons[n] = [next, c.buttons[n][1] || '0'];
-      if (!next) c.latching = c.latching.filter((b) => b !== n);
-    }, d.guid);
+    change(d.name, (c) => bindButton(c, n, action), d.guid);
     if (action && before && before.toLowerCase() !== action.toLowerCase()) toast(t('{button} now does {action} instead of {old}', { button: buttonName(n), action: actionText(action), old: actionText(before) }), 'info', 6000);
   }
 
   function assign(name, n, action, guid) {
     const d = findDevice(pads.devicesRef.current || [], name, guid);
     if (!d) return;
-    const has = [d.buttons[n]?.[0] || '', ...(d.more || []).filter(([b]) => b === n).map(([, a]) => a)].filter(Boolean);
+    const has = actionsOf(d, n);
     if (!has.length) return bind(name, n, action, guid);
     if (has.some((a) => a.toLowerCase() === action.toLowerCase())) return;
-    change(d.name, (c) => (c.more = [...(c.more || []), [n, action]]), d.guid);
+    change(d.name, (c) => assignButton(c, n, action), d.guid);
     toast(t('{button} now does {action} as well', { button: buttonName(n), action: actionText(action) }), 'info', 6000);
   }
 
   function unbind(name, n, action, guid) {
     const d = findDevice(pads.devicesRef.current || [], name, guid);
     if (!d) return;
-    if ((d.buttons[n]?.[0] || '').toLowerCase() === action.toLowerCase()) return bind(name, n, '', guid);
-    change(d.name, (c) => (c.more = (c.more || []).filter(([b, a]) => b !== n || a.toLowerCase() !== action.toLowerCase())), d.guid);
+    change(d.name, (c) => unbindButton(c, n, action), d.guid);
   }
 
   function startCapture(device, action, guid) {
@@ -361,10 +319,7 @@ export function Controllers() {
         const { name, guid } = wizard;
         if (!(pads.devicesRef.current || []).some((d) => sameTarget(d, name, guid))) pads.setDevices([...(pads.devicesRef.current || []), withGuid(newDevice(name), guid)]);
         pick(name, guid);
-        change(name, (c) => {
-          c.axes = axes.map((a, k) => (a ? [a[0], a[1], c.axes[k][2] & ~1] : [-1, false, c.axes[k][2] & ~1]));
-          if (ffInvert != null) c.ff_invert = ffInvert;
-        }, guid);
+        change(name, (c) => wizardDone(c, axes, ffInvert), guid);
         setWizard(null);
       }}
     />`}
@@ -451,35 +406,6 @@ function DeviceDetail({ e, s, off, gears, actions, lit, capturing, padButtons, c
   `;
 }
 
-function gameValue(v, a) {
-  const [f, rev, flags] = a;
-  let x = rev ? -v : v;
-  if (f === 5 || f === 6) return { centre: true, x };
-  if (f === 0) return { centre: true, x: shape((x + 1) / 2, flags) * 2 - 1 };
-  const p = shape((x + 1) / 2, flags);
-  if (f === 4) return { centre: true, x: p * 2 - 1 };
-  return { centre: false, x: p };
-}
-
-function shape(v, flags) {
-  if (flags & 2) v = v * 1.25 - 0.125;
-  const bi = flags & 0x10;
-  if (flags & 4) v = bi ? Math.sin((v - 0.5) * Math.PI) * 0.5 + 0.5 : Math.sin((v * Math.PI) / 2);
-  else if (flags & 8) {
-    if (bi) {
-      const d = (v - 0.5) * 2;
-      v = 0.5 + Math.sign(d) * d * d * 0.5;
-    } else v = v * v;
-  }
-  return Math.min(1, Math.max(0, v));
-}
-
-function curves(a) {
-  const now = a[2] & CURVE;
-  const fit = a[0] === 0 || a[0] === 4 ? SHAPES.filter(([v]) => v === 0 || v & 0x10) : SHAPES;
-  return fit.some(([v]) => v === now) ? fit : [...fit, ...SHAPES.filter(([v]) => v === now)];
-}
-
 function AxesCard({ d, live, change, gamepad, setUp }) {
   const liveOf = (k) => live?.axes?.find((x) => x[0] === k)?.[1];
   const slots = [...Array(8).keys()].filter((k) => !live || d.axes[k][0] >= 0 || liveOf(k) != null);
@@ -514,8 +440,6 @@ function AxesCard({ d, live, change, gamepad, setUp }) {
     </div>
   </${Card}>`;
 }
-
-const LOOK = ['view_look_up', 'view_look_right', 'view_look_down', 'view_look_left'];
 
 function ButtonsCard({ d, live, actions, lit, capturing, change, bind, assign, unbind, startCapture, stopCapture }) {
   const [view, setView] = useState('actions');
@@ -557,8 +481,6 @@ function ButtonsCard({ d, live, actions, lit, capturing, change, bind, assign, u
       : html`<${ByButton} d=${d} live=${live} actions=${actions} fresh=${fresh} hats=${hats} change=${change} bind=${bind} assign=${assign} unbind=${unbind} />`}
   </${Card}>`;
 }
-
-const actionsOf = (d, n) => [d.buttons[n]?.[0] || '', ...(d.more || []).filter(([b]) => b === n).map(([, a]) => a)].filter(Boolean);
 
 function ByAction({ actions, by, q, setQ, fresh, capturing, latching, startCapture, unbind, live }) {
   const query = q.trim().toLowerCase();
@@ -645,22 +567,9 @@ function ByButton({ d, live, actions, fresh, hats: seen, change, bind, assign, u
     if (fresh != null) ref.current?.querySelector(`[data-n="${fresh}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [fresh]);
   if (!count && !hats.length) return html`<${Empty} icon="gamepad" text="Press a button on the device: it lights up here." />`;
-  const lookAround = (h) => change((c) => {
-    while (c.buttons.length < HATS + h * 4 + 4) c.buttons.push(['', '0']);
-    LOOK.forEach((a, k) => {
-      const n = HATS + h * 4 + k;
-      c.buttons[n] = [a, '0'];
-      c.more = (c.more || []).filter(([b]) => b !== n);
-      c.latching = c.latching.filter((b) => b !== n);
-    });
-  });
   const row = (n) => {
     const a = d.buttons[n]?.[0] || '';
     const more = (d.more || []).filter(([b]) => b === n).map(([, x]) => x);
-    const flag = (c, on) => {
-      while (c.buttons.length <= n) c.buttons.push(['', '0']);
-      c.buttons[n][1] = on ? '1' : '0';
-    };
     return html`<div class=${'button-row' + (n === fresh ? ' lit' : '')} data-n=${n}>
       <span class=${'kbd' + (n === fresh ? ' on' : '')}>${buttonName(n)}</span>
       <div class="button-actions">
@@ -680,8 +589,8 @@ function ByButton({ d, live, actions, fresh, hats: seen, change, bind, assign, u
           <${Button} small kind="ghost" icon="x" title="Cancel" onClick=${() => setAdding(null)} />
         </div>`}
         <div class="button-switches">
-          <${Toggle} checked=${d.latching.includes(n)} disabled=${!a} label="Latching" onChange=${(v) => change((c) => (c.latching = v ? [...c.latching.filter((x) => x !== n), n].sort((x, y) => x - y) : c.latching.filter((x) => x !== n)))} />
-          <${Toggle} checked=${d.buttons[n]?.[1] === '1'} disabled=${!a} label="Continuous" onChange=${(v) => change((c) => flag(c, v))} />
+          <${Toggle} checked=${d.latching.includes(n)} disabled=${!a} label="Latching" onChange=${(v) => change((c) => setLatching(c, n, v))} />
+          <${Toggle} checked=${d.buttons[n]?.[1] === '1'} disabled=${!a} label="Continuous" onChange=${(v) => change((c) => setContinuous(c, n, v))} />
         </div>
       </div>
     </div>`;
@@ -691,7 +600,7 @@ function ByButton({ d, live, actions, fresh, hats: seen, change, bind, assign, u
     ${hats.map(
       (h) => html`<div class="hat-head">
           <b>${t('Hat {n}', { n: h + 1 })}</b>
-          <${Button} small label="Look around with it" onClick=${() => lookAround(h)} />
+          <${Button} small label="Look around with it" onClick=${() => change((c) => lookAround(c, h))} />
         </div>
         ${[0, 1, 2, 3].map((k) => row(HATS + h * 4 + k))}`,
     )}
@@ -717,7 +626,7 @@ function WheelCard({ d, live, ff, change, paused }) {
       axis=${axis}
       live=${live}
       paused=${paused}
-      invert=${d.ff_invert ?? !!S.settings?.ff_invert}
+      invert=${ffInverted(d, live)}
       onClose=${() => setTest(false)}
       onDone=${(v) => {
         change((c) => (c.ff_invert = v));
@@ -776,7 +685,7 @@ function FeedbackCard({ d, live, axis, change, onTest }) {
         <div class="name">${t('Invert force feedback')}</div>
         <div class="row" style="gap:10px;justify-content:flex-end">
           <${Button} small icon="play" label="Test the direction" disabled=${!live || axis < 0} onClick=${onTest} />
-          <${Toggle} checked=${d.ff_invert ?? !!S.settings?.ff_invert} onChange=${(v) => change((c) => (c.ff_invert = v))} />
+          <${Toggle} checked=${ffInverted(d, live)} onChange=${(v) => change((c) => (c.ff_invert = v))} />
         </div>
       </div>
     </div>

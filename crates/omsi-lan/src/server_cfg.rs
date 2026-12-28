@@ -32,6 +32,10 @@ pub struct ServerCfg {
     pub web_port: u16,
     pub max_players: usize,
     pub tunnel: bool,
+    /// The relay the public address is on instead of a Cloudflare quick tunnel, which is still
+    /// taken when the relay has no place or does not answer (`relay`: 1 is openOMSI's own,
+    /// else `host:port`). None: Cloudflare only.
+    pub relay: Option<String>,
     /// The address players may reach the web port at without the tunnel (`host:port`), which
     /// a game joining through the tunnel tries first. Empty: found by itself (`server::direct`);
     /// `off`: none told.
@@ -174,6 +178,12 @@ max_players = 16
 
 # start a free Cloudflare quick tunnel (needs cloudflared) and print its https address
 tunnel = 1
+# 1 = the public address is on openOMSI's own relay instead (docs/RELAY.md): it carries the
+# game's UDP datagrams, so a lost one does not hold up the others as in the quick tunnel. It
+# stands in Spain: far from there the quick tunnel may be the shorter way. Its places and its
+# monthly traffic are limited; when it takes no session the quick tunnel is used. Needs
+# tunnel = 1. 0 = off, or host:port of a relay of your own that you trust
+relay = 0
 # the address players reach this server's web port at without the tunnel: a game joining
 # through the tunnel tries it first, as a quick tunnel breaks its connections now and then.
 # Empty: found by itself - this machine's internet address when it has one, else the one the
@@ -336,7 +346,7 @@ impl ServerCfg {
 
     /// `traffic_max`: the most AI vehicles the game allows (`traffic` is capped there).
     pub fn load(path: &Path, traffic_max: usize) -> Result<ServerCfg> {
-        if !path.is_file() {
+        if std::fs::metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
             std::fs::write(path, DEFAULT_CFG)
                 .with_context(|| format!("writing {}", path.display()))?;
             log::info!(
@@ -392,6 +402,7 @@ impl ServerCfg {
             web_port: num("web_port", 27025).clamp(1, 65535) as u16,
             max_players: num("max_players", 16).clamp(1, 64) as usize,
             tunnel: flag("tunnel", true),
+            relay: relay(kv.get("relay").map(String::as_str).unwrap_or_default()),
             public_address: kv.get("public_address").map(|v| v.trim().trim_start_matches("http://").trim_end_matches('/').to_string()).map(|v| {
                 let ok = v.is_empty() || v.eq_ignore_ascii_case("off") || (v.len() <= 200 && omsi_net::ws::http_base(&format!("http://{v}")).is_some());
                 if ok { if v.eq_ignore_ascii_case("off") { "off".into() } else { v } } else {
@@ -433,6 +444,26 @@ impl ServerCfg {
         };
         cfg.admin_web = web_admin_reach(&cfg);
         Ok(cfg)
+    }
+}
+
+/// `relay`: openOMSI's own for 1, `host:port` as it is; anything else is none.
+fn relay(value: &str) -> Option<String> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "" | "0" | "false" | "no" | "off" => None,
+        "1" | "true" | "yes" | "on" => Some(omsi_net::tunnel::RELAY.into()),
+        v if v.rsplit_once(':').is_some_and(|(host, port)| {
+            !host.is_empty()
+                && !host.contains([':', '/', '@', ' '])
+                && port.parse::<u16>().is_ok_and(|p| p != 0)
+        }) =>
+        {
+            Some(v.into())
+        }
+        v => {
+            log::warn!("server.cfg: relay = {v} is not 0, 1 or host:port; no relay is used");
+            None
+        }
     }
 }
 
@@ -891,6 +922,31 @@ mod passenger_density_tests {
             "found by itself"
         );
         assert_eq!(load("public_address = OFF\n").public_address, "off");
+    }
+
+    /// The relay is the operator's choice: off in an old file and in a new one.
+    #[test]
+    fn the_relay_is_off_until_the_server_asks_for_it() {
+        assert_eq!(load("").relay, None);
+        assert_eq!(load(super::DEFAULT_CFG).relay, None);
+        assert_eq!(
+            load("relay = 1\n").relay.as_deref(),
+            Some(omsi_net::tunnel::RELAY)
+        );
+        assert_eq!(
+            load("relay = Relay.example.org:27000\n").relay.as_deref(),
+            Some("relay.example.org:27000")
+        );
+        for bad in [
+            "off",
+            "2",
+            "example.org",
+            "example.org:0",
+            ":27000",
+            "https://a:1",
+        ] {
+            assert_eq!(load(&format!("relay = {bad}\n")).relay, None, "{bad}");
+        }
     }
 
     /// The file written for a new server says what it means, and is read back as 1.

@@ -39,7 +39,7 @@ impl crate::people::World for WorldData {
     fn bus_stops(&self) -> &[(i64, DVec3, f64, String)] {
         &self.lists.bus_stops
     }
-    fn waiting_places(&self) -> &[(i64, DVec3, f64, f32)] {
+    fn waiting_places(&self) -> &[super::WaitingPlace] {
         &self.lists.waiting_places
     }
     fn object_positions(&self) -> &ObjectPlaces {

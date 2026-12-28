@@ -150,6 +150,7 @@ Other openOMSI map files (`openomsi_weather.cfg`, `openomsi_climate.cfg`, `openo
 | `[repair_time_min]`, `[years]`, `[realyearoffset]` | Repair time, year range, year offset |
 | `[pax_late_tolerance_min] minutes` | How late a bus may be before boarders complain; overrides the player's setting, 0 off |
 | `[openomsi_traffic] country` | openOMSI: the traffic laws the AI keeps on top of OMSI's behaviour: `omsi` (default, also without the keyword or with an unknown code), `br`, `us` (right turn on red after a halt, when nothing comes; at an all-way stop the cars go in the order they halted), `de` and `gb` (cars let a bus indicating out of its stop pull out); see `ai_traffic/laws.rs` |
+| `[openomsi_flat] reach file` | openOMSI: a square of tiles, `reach` of them from tile (0, 0) in every direction (60 at most), all read from the one tile file `file`; a tile `[map]` lists before it keeps its own. The empty map openOMSI brings itself is made this way. OMSI 2 does not know the keyword |
 | `[backgroundimage]` | Editor background picture |
 | `[groundtex]` | A ground texture (below) |
 | `[addseason] kind start end` | Season by day of year (see [Seasons](#seasons)) |
@@ -252,13 +253,17 @@ tile in the `[map]` list, and the index of the row's first object on its spline.
 
 How a row is placed:
 
-- Object j lies at start distance + j × interval **along the chain from its start**, while
-  j × interval ≤ range. The chain is the splines before the master's, following the `prev`
-  links, with direction flips where two splines meet end to end.
+- The row has trunc(range / interval) + 1 objects, 1000 at most. Object j lies at start distance +
+  j × interval **along the chain from its start**; a spline's own place in the chain is the last
+  number of its `[spline]` record.
+- An object stands on a spline only between its start and its end, both included, without any
+  margin. The row ends at the first object that lies on none of its splines, so a row that begins
+  before its own spline is not there at all (`Omsi.exe` 0x79d95b, 0x5b30b8).
 - A record places its row on its own spline and on the following splines of the chain, as long
   as they lie in its tile. Where the chain enters another tile, a repeater there carries on.
-- This reproduces 177 of the 180 checkable repeater indices of Berlin-Spandau and puts buffer
-  stops a few metres before the ends of their tracks.
+- A repeater starts at the object number written in the file, also when that object lies on none of
+  its splines: such a repeater draws nothing in its tile. On Berlin-Spandau 205 of the 213 numbers
+  are the first object on the repeater's own spline. Of the other 8, 7 draw nothing.
 
 ### Chrono (timetable changes)
 
@@ -447,6 +452,47 @@ reproduces the `prev`/`next` spline chains and the `[splinehelper]` connections 
 - `[traffic_light_stop] light time ifAnf` and `[traffic_light_jump] light time ifAnf target`
   are points on the cycle clock. `ifAnf` 1 means "nobody is asking at `light`", 0 "somebody is
   asking".
+- openOMSI only: `[approachdist_for]` after a light says who may ask it: `bus` (players, timetable
+  buses and buses of the random traffic), `scheduled` (whoever drives a timetable trip) or `player`.
+  `[approach_min_delay] seconds` lets only a vehicle on a trip ask that is at least that late. Both
+  can be used together. OMSI 2 skips the two lines, so there every vehicle asks.
+  People on foot can still ask a light they cross at.
+
+  A light that turns green for a timetable bus at least a minute late, asked from 80 m, and that
+  stays red while nobody asks (the clock waits at 0.1 s; the light is index 0 in its crossing):
+
+  ```
+  [traffic_light]
+  bus
+  [phase]
+  0
+  5
+  [phase]
+  3
+  1
+  [phase]
+  6
+  10
+  [phase]
+  8
+  3
+  [phase]
+  0
+  0
+  [approachdist]
+  80
+  [approachdist_for]
+  scheduled
+  [approach_min_delay]
+  60
+
+  [traffic_light_stop]
+  0
+  0.1
+  1
+  ```
+
+  A light only for buses needs a path of its own that is open to buses and closed to cars.
 
 How stops and jumps work:
 
@@ -693,7 +739,8 @@ on AI or remote buses, nor on buses with two joints.
 | `[linkToNextVeh]`, `[linkToPrevVeh]` | Path points that join two coupled cabins |
 | `[stamper]` | Ticket validator |
 | `[ticket_sale]`, `[ticket_sale_money_point]`, `[ticket_sale_change_point]` (and `_2`) | Cash desk |
-| `[passpos] x y z seat-height rot` | A place |
+| `[passpos] x y z seat-height rot` | A place; a `{wheelchair}` line after a standing one (seat height 0) marks it a wheelchair bay, a `{preferential}` line after a seated one a preferential seat (openOMSI) |
+| `[wheelchair_path] n` then n points | The dedicated way from the accessible door to a bay, door first (openOMSI) |
 | `[drivpos]` | The driver's place |
 | `[illumination_interior]` | Interior lamps |
 
@@ -702,6 +749,17 @@ on AI or remote buses, nor on buses with two joints.
   it (see [Modding overview](MODDING.md)).
 - `{noticketsale}`: passengers using that door walk straight to a seat. `{noticketsale}` and
   `{withbutton}` are lines of their own that mark the entry read last, wherever they stand.
+- `{wheelchair}` marks the `[passpos]` read last, and only straight after it (its two script
+  variable lines may stand before the mark); on a seated place it is ignored with a warning.
+  `{preferential}` marks it the same way as a preferential seat; on a standing place it is
+  ignored with a warning.
+  A `[wheelchair_path]` is checked where the cabin is put together - at least two points, all
+  in the section's `paths.cfg`, consecutive points at most 3 m apart, the first an `[entry]` or
+  `[exit]` point of the section, the last within 1.5 m of a bay of the section - and a path
+  that fails is warned about and ignored, its bay served by the ordinary network. The `.bus`
+  side (`[accessible]`, `[accessible_ramp]` 0 step-free / 1 ramp / 2 lift,
+  `[accessible_platform]`, `[accessible_ramp_trigger]`) and the `PAX_Ramp_Req` /
+  `PAX_Ramp_Ready` handshake are in [Modding](MODDING.md#accessible-buses).
 - Coupled sections: the rear section's seats and exits are numbered after the front's. OMSI
   joins two cabins only where both give link points. openOMSI also crosses a bus joint without
   them, between the ends of the aisles, but not a trailer on a lorry's hitch
@@ -863,7 +921,7 @@ door_0
 - `anim_rot` turns about the **x axis** of the origin frame; `anim_trans` slides along it.
   Doors turn that axis up with `origin_rot_y -90`, wheels spin about it directly.
 - `origin_from_mesh` takes the pivot matrix stored in the `.o3d`: its first row is the axis,
-  its fourth row the origin.
+  its fourth row the origin. It replaces the `origin_*` lines before it; those after it apply.
 - Several blocks on one mesh compose **in file order**: the first transforms the mesh first,
   and later ones act on the result. The SD200's door leaves are the test case (−170° about the
   fold, then +80.5° about the post).
@@ -1417,6 +1475,7 @@ model\man01.cfg
 | `[walk_param]` | Walking parameters |
 | `[mass]` | Mass |
 | `[age]` | Age |
+| `[priority_seat]` | No value: a preferential seat is for them (openOMSI, see [Modding overview](MODDING.md#accessible-buses)) |
 
 - `[links]` are for the right side, model frame x right / y forward / z up. The mesh is stored
   in a T-pose. Left is −x in every mesh checked.
@@ -1473,6 +1532,8 @@ Weekday
 
 A "type 1 (old)" trip (trains, and whole mod maps such as Novi Sad) uses `[station]` records
 and runs on the track its `[trip]` names ("1 Klisa-Liman I" → `1_Klisa-Liman1.ttr`).
+A `[station_typ2]` trip that names no track goes by its station links, even where a `.ttr` of
+its own name was left in the folder; that file counts only where a leg has no link.
 
 ### Tracks, lines and car use
 
@@ -1583,7 +1644,9 @@ x0..x1 (x1 exclusive).
 - Ticket pack (`.otp`): `[ticketpack]` (stamper probability, ticket-buying probability,
   chattiness, complaint probability), `[voicepath]`, and `[ticket]`/`[ticket_2]` blocks: name,
   English name, max stations, minimum age, maximum age, price, display string. `[ticket_2]`
-  adds a day-ticket flag and a probability.
+  adds a day-ticket flag and a probability. openOMSI's own `[payment]` (one line: `cash`, `both`
+  or `card`) says what the driver takes; without it cash. OMSI 2 passes over it. For a card no
+  money changes hands, so neither `ev_ticketsale_givemoney` nor `ev_ticketsale_takemoney` runs.
 - Item lists (`.cti`): `[item] name variable texture` and `[setvar] name value`.
 
 ### Situations (.osn)
@@ -1614,7 +1677,7 @@ The personnel file, UTF-16 LE with a BOM.
 
 | Keyword | Contents |
 | --- | --- |
-| `[ident]` | Name, sex, date of birth, date of hire |
+| `[ident]` | Name, sex (`M`/`F`), date of birth, date of hire (both as the number `YYYYMMDD`) |
 | `[busstops]` | Stops served, of those reached too late, and left too early |
 | `[hektom]` | Distance driven in hectometres |
 | `[crashs]` | Crashes, hurt pedestrians, abscondings, and of those the heavy ones |

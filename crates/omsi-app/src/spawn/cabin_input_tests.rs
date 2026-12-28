@@ -1,6 +1,6 @@
 use super::*;
 
-fn player() -> Player {
+pub(crate) fn player() -> Player {
     // A bounded control, like an authored door with physical end stops.
     let mut vehicle = crate::schedule::tests::script_test_vehicle(
         "{trigger:knob_drag}\n(L.L.value) (L.S.mouse_y) 100 / + 0 max 1 min (S.L.value)\n{end}\n\
@@ -49,6 +49,7 @@ fn player() -> Player {
         glass_cracks: vec![],
         damage_originals: vec![],
         scratch_layers: vec![],
+        wheels: vec![],
         hidden: false,
         interior_lamps: Default::default(),
         interior_blocks: Default::default(),
@@ -104,6 +105,27 @@ fn desktop_escape_finishes_pending_drag_and_keeps_endpoint_fallback() {
     assert_eq!(app.input.buttons_held, (false, false));
     app.close_game_menu();
     assert!(!app.input.dragging);
+}
+
+#[test]
+fn a_click_or_a_tiny_turn_leaves_a_heating_knob_where_it_is() {
+    for event in ["cp_heizregler_temp", "cp_klimator_sw", "ac_drv_fan"] {
+        let mut p = player();
+        let script = format!(
+            "{{trigger:{event}_drag}}\n(L.L.value) (L.S.mouse_y) 100 / + 0 max 1 min (S.L.value)\n{{end}}\n"
+        );
+        let knob = crate::schedule::tests::script_test_vehicle(&script, "value\n", "");
+        let ty = Arc::make_mut(&mut p.vehicle.ty);
+        ty.program = knob.ty.program.clone();
+        ty.model.meshes[0].mouse_event = Some(event.into());
+        p.drag(0.0, 2.0);
+        p.release();
+        assert!(p.auto_drag.is_none(), "{event}");
+        assert!(
+            (p.vehicle.var("value").unwrap() - 0.42).abs() < 1e-6,
+            "{event}"
+        );
+    }
 }
 
 fn automatically_moving_control() -> Player {
@@ -238,6 +260,7 @@ fn clicking_control_shared_by_two_meshes_toggles_both_model_only_variables_both_
         glass_cracks: vec![],
         damage_originals: vec![],
         scratch_layers: vec![],
+        wheels: vec![],
         hidden: false,
         interior_lamps: Default::default(),
         interior_blocks: Default::default(),
@@ -519,6 +542,7 @@ fn a_plain_switch_click_does_not_run_an_extra_frame_with_zero_timegap() {
         glass_cracks: vec![],
         damage_originals: vec![],
         scratch_layers: vec![],
+        wheels: vec![],
         hidden: false,
         interior_lamps: Default::default(),
         interior_blocks: Default::default(),

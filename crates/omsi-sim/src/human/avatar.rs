@@ -323,6 +323,7 @@ impl HumanType {
                 0.07 + 0.01 * (!info.female) as u8 as f32
             },
             age: info.child.then_some(10),
+            priority_seat: false,
         };
         let mut meshes = vec![mesh];
         let mut joints = Joints::from_links(&def.links);
@@ -330,6 +331,7 @@ impl HumanType {
         let rig = Rig::measure(&def, &joints, &meshes);
         for m in meshes.iter_mut() {
             split_feet(m, &rig);
+            super::fingers::split_hands(m, &rig);
         }
         let model_dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
         Ok(HumanType {

@@ -1,5 +1,6 @@
 //! Textures, object types and the ground on the GPU; the tile upload pipeline.
 use super::*;
+use crate::tree_shape::{TreeShape, tree_mesh_data};
 
 impl World {
     /// Texture names (with their search folders) a prepared tile will ask for that are not
@@ -284,7 +285,7 @@ impl World {
                 },
             )
         };
-        let tree_mesh = renderer.add_mesh(scene, &tree_quad_mesh());
+        let tree_mesh = renderer.add_mesh(scene, &tree_mesh_data(&TreeShape::whole()));
         gpu.ground = Some(GroundGpu {
             season,
             ground_id,
@@ -331,7 +332,9 @@ impl World {
         };
         let deformed = ot.deformed_meshes();
         for (mi, (original, o3d_mats, overrides)) in ot.meshes.iter().enumerate() {
-            let mesh = deformed.as_ref().map_or(original, |meshes| &meshes[mi]);
+            let plain = deformed.as_ref().map_or(original, |meshes| &meshes[mi]);
+            let tufted = self.hedge_mesh(ot, plain, o3d_mats, overrides, &dirs, images);
+            let mesh = tufted.as_ref().unwrap_or(plain);
             let mut mats: Vec<MaterialId> = Vec::new();
             // (once a mesh: asked again for every slot, the 294 slots of a St-Servan crossing took 30 ms)
             let override_slots: Vec<Option<usize>> = overrides
@@ -357,6 +360,9 @@ impl World {
                 ));
             }
             let id = gpu.add_mesh(renderer, scene, mesh);
+            if tufted.is_some() {
+                crate::hedge::set_near(renderer, scene, id, plain.ranges.len());
+            }
             scene.meshes[id].source = Some(ot.sco.path.display().to_string());
             t.meshes.push((
                 id,
@@ -567,6 +573,7 @@ impl World {
         if alpha != AlphaMode::Opaque {
             if let Some(give) = vegetation_give_of(&ot.sco) {
                 extra.sway = foliage_sway(&ot.meshes, mesh, slot as u32, give);
+                extra.tufted = crate::hedge::has_tufts(mesh, slot as u32);
             }
         }
         if tex.is_some() {
@@ -841,6 +848,7 @@ impl World {
             types,
             tg: TileGpu::default(),
             placing: Placing::default(),
+            far: None,
         }
     }
 
@@ -863,15 +871,19 @@ impl World {
             if let Some(path) = u.textures.pop() {
                 if !gpu.textures.contains_key(&path) {
                     if let Some(img) = u.prepared.images.get(&path) {
-                        let id = gpu.add_data(renderer, scene, img);
+                        let less = u.held_back(&path, img);
+                        let id = gpu.add_data(renderer, scene, less.as_ref().unwrap_or(img));
                         // (the PBR maps beside it: only the textures decoded on the spot had
                         // them, the ones the tile's preparation brought - nearly all of a
                         // map's - were drawn flat)
                         if !path.to_string_lossy().ends_with("#bump") {
                             attach_pbr(renderer, scene, &path, id);
                         }
-                        gpu.textures
-                            .insert(path.clone(), TexEntry::uploaded(id, img, scene));
+                        let mut entry = TexEntry::uploaded(id, img, scene);
+                        if less.is_some() && entry.dropped > 0 {
+                            entry.far = FarHold::Held(t_item);
+                        }
+                        gpu.textures.insert(path.clone(), entry);
                         // the tile holds the texture until its object types take it over
                         if slow && t_item.elapsed().as_millis() > 8 {
                             log::info!(

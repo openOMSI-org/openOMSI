@@ -103,14 +103,20 @@ impl ScheduleSim {
             .chain(section[from..].iter().copied())
             .collect();
         let shift = prefix.len() as isize - from as isize;
-        // the stops from the bus on; one just behind it on its lane is where it stands
+        // the stops from the bus on; one just behind it on its lane is where it stands (a train
+        // turned round at its terminus is led by the car that stood last: the stop lies the
+        // train's length behind it, and passed over the train left at once, minutes early)
+        let v = &traffic.cars[ci].vehicle;
+        let tail = v.trailers.last().filter(|_| rail).map_or(0.0, |t| {
+            (t.position - v.position).truncate().length() as f32
+        });
         let stops: Vec<(usize, f32, f32, f64, i64, f32)> = stops
             .into_iter()
             .filter(|st| st.0 >= from)
             .filter_map(|(ri, ss, lat, t, id, side)| {
                 let nri = (ri as isize + shift) as usize;
                 if nri == 0 && ss <= s0 + 0.3 {
-                    (s0 - ss < 25.0).then_some((0, s0 + 0.3, 0.0, t, id, side))
+                    (s0 - ss < 25.0 + tail).then_some((0, s0 + 0.3, 0.0, t, id, side))
                 } else {
                     Some((nri, ss, lat, t, id, side))
                 }

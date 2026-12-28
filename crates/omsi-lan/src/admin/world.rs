@@ -25,6 +25,9 @@ pub struct ServerWorld<'a> {
     pub traffic_max: usize,
 }
 
+/// A weather saved on this computer is told to the players by its values.
+use omsi_content::own_weather::told;
+
 /// The installed weathers (`Weather/<file>.owt`), sorted.
 fn weathers() -> Vec<String> {
     let mut files: Vec<String> = omsi_cfg::read_dir_merged("Weather")
@@ -73,7 +76,7 @@ pub fn apply(w: &mut ServerWorld, action: &Action) -> Outcome {
             {
                 Some(f) => {
                     log::info!("server: weather now {f}");
-                    w.lan.set_weather(&f);
+                    w.lan.set_weather(&told(&f));
                     Outcome::applied(format!("weather changed ({f})"))
                 }
                 None => Outcome::rejected(format!("weather {want} is not installed on the server")),
@@ -88,11 +91,11 @@ pub fn apply(w: &mut ServerWorld, action: &Action) -> Outcome {
             let cur = w.lan.weather().replace('\\', "/").to_ascii_lowercase();
             let k = files
                 .iter()
-                .position(|f| f.to_ascii_lowercase() == cur)
+                .position(|f| told(f).to_ascii_lowercase() == cur)
                 .map(|k| (k + 1) % files.len())
                 .unwrap_or(0);
             log::info!("server: weather now {}", files[k]);
-            w.lan.set_weather(&files[k]);
+            w.lan.set_weather(&told(&files[k]));
             let f = &files[k];
             Outcome::applied(format!("weather changed ({f})"))
         }

@@ -603,12 +603,6 @@ pub fn management_modal(sh: &mut Panel<'_>, v: &View) {
                     sh.state.management = Some((player.target(), Some(verb.to_owned())));
                 }
             }
-            None if action == "reason" => {
-                sh.actions.push(Action::OnlineAction(0, action));
-            }
-            Some(("vmute", _)) | Some(("vunmute", _)) => {
-                sh.actions.push(Action::OnlineAction(0, action));
-            }
             Some(("run", _)) => {
                 sh.actions.push(Action::OnlineAction(0, action));
                 if !sh
@@ -621,7 +615,7 @@ pub fn management_modal(sh: &mut Panel<'_>, v: &View) {
                 }
             }
             Some(("pick", _)) => sh.state.management = Some((player.target(), None)),
-            _ => {}
+            _ => sh.actions.push(Action::OnlineAction(0, action)),
         }
     }
 }

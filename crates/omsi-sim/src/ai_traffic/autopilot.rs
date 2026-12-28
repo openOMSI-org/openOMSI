@@ -85,6 +85,8 @@ pub struct Bus {
     pub key_doors_open: bool,
     /// The door release with its stop brake is on; none: the doors need none.
     pub released: Option<bool>,
+    /// The ramp or the lift is out, or on its way out or in.
+    pub ramp_out: bool,
 }
 
 /// The stop the duty is due at.
@@ -109,12 +111,14 @@ impl Bus {
         outline: PlayerBox,
         doors_open: bool,
         (key_doors_open, released): (bool, Option<bool>),
+        ramp_out: bool,
     ) -> Bus {
         let (centre, heading, half_len, half_width, _) = outline;
         let h = heading.to_radians();
         let ahead = (centre - v.position).dot(DVec3::new(h.sin(), h.cos(), 0.0)) as f32;
         let def = &v.ty.def;
         let axle = def.axles.iter().map(|a| a.long).fold(f32::MIN, f32::max);
+        let pivot = (v.rigid.as_ref()).map_or(def.rot_pnt_long, |rb| rb.pivot_long);
         Bus {
             position: v.position,
             heading: v.heading,
@@ -122,12 +126,13 @@ impl Bus {
             front: half_len + ahead,
             rear: half_len - ahead,
             half_width,
-            pivot: def.rot_pnt_long,
-            wheelbase: (axle - def.rot_pnt_long).clamp(1.0, 15.0),
+            pivot,
+            wheelbase: (axle - pivot).clamp(1.0, 15.0),
             lock: def.inv_min_turn_radius,
             doors_open,
             key_doors_open,
             released,
+            ramp_out,
         }
     }
 }
@@ -140,13 +145,14 @@ impl Due {
     }
 }
 
-/// Somebody is on the way into the player's bus or out of it.
+/// Somebody is on the way into the player's bus or out of it, or has fallen over in it.
 pub fn at_the_doors(people: &PeopleSim) -> bool {
     people.people.iter().any(|h| match &h.state {
         State::Pax(x) => match x.task {
             // (not `ToBus`: they see it, but it is full or stands where nobody gets on)
             Task::WalkingToBus => x.bus == Some(BusId::Player),
             Task::InBusToExit => x.inside == Some(BusId::Player),
+            _ if x.fall.is_some() => true,
             _ => false,
         },
         _ => false,
@@ -523,16 +529,21 @@ impl Autopilot {
                 if let Some(due) = due {
                     self.served = Some(due.call);
                     let busy = due.busy && secs < PATIENCE;
-                    if due.last && secs > DWELL && !busy {
+                    if due.last && secs > DWELL && !busy && !bus.ramp_out {
                         return Err(Over::Arrived);
                     }
                 }
                 let wait = due.is_some_and(|d| (d.busy && secs < PATIENCE) || d.leaves_in > 0.0);
-                if secs > DWELL && !wait {
+                // (the ramp is the driver's: whoever is on it is not left there, nor is it driven on)
+                if secs > DWELL && !wait && !bus.ramp_out {
                     self.phase = Phase::Shut(0.0);
                     self.no_doors = 0.0;
                     self.door_wait = 0.0;
                 }
+            }
+            Phase::Shut(_) if bus.ramp_out => {
+                self.phase = Phase::Shut(0.0);
+                self.no_doors = 0.0;
             }
             Phase::Shut(secs) => {
                 let released = bus.released == Some(true);

@@ -34,6 +34,12 @@ const HEAD_TRACKING_PORTS: [&str; 8] = [
     "4242", "4243", "4244", "4245", "5000", "5005", "5550", "5555",
 ];
 
+const PERF_OVERLAY_OPTIONS: &[(&str, &str)] = &[
+    ("off", "Off"),
+    ("compact", "Compact"),
+    ("detailed", "Detailed"),
+];
+
 const AUTOSAVE_OPTIONS: [(&str, &str); 6] = [
     ("off", "Off"),
     ("1", "Every minute"),
@@ -51,11 +57,18 @@ const MAINTENANCE_OPTIONS: [(&str, &str); 5] = [
     ("4", "Good"),
 ];
 
+const TRIPLE_LAYOUTS: [(&str, &str); 3] = [
+    ("three", "Three screens"),
+    ("left", "Main screen and left screen"),
+    ("right", "Main screen and right screen"),
+];
+
 pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
     match key {
         "cloud_quality" => vec![("high", "High"), ("low", "Low")],
         "street_light" | "light_mode" => vec![("auto", "Auto"), ("on", "On"), ("off", "Off")],
         "rain_quality" => vec![("high", "High"), ("medium", "Medium"), ("low", "Low")],
+        "triple_layout" => TRIPLE_LAYOUTS.to_vec(),
         "vehicle_smoke" => vec![
             ("all", "All vehicles"),
             ("player", "Player only"),
@@ -165,6 +178,12 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("1500", "1500 m"),
             ("3000", "3000 m"),
         ],
+        "object_complexity" => vec![
+            ("3", "All"),
+            ("2", "Normal"),
+            ("1", "Fewer (faster)"),
+            ("0", "Few (fastest)"),
+        ],
         "min_obj_size" => vec![
             ("0.005", "All"),
             ("0.013", "Normal"),
@@ -264,11 +283,9 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("tickets", "Only the ticket asked for"),
             ("off", "Silent"),
         ],
-        "perf_overlay" => vec![
-            ("off", "Off"),
-            ("compact", "Compact"),
-            ("detailed", "Detailed"),
-        ],
+        "hud_style" => vec![("glass", "Thin glass"), ("classic", "Classic")],
+        "info_bar_detail" => vec![("simple", "Simple"), ("detailed", "Detailed")],
+        "perf_overlay" => PERF_OVERLAY_OPTIONS.to_vec(),
         "autosave" => AUTOSAVE_OPTIONS.to_vec(),
         "maintenance" => MAINTENANCE_OPTIONS.to_vec(),
         "ai_unsched_factor" => vec![

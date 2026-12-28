@@ -68,7 +68,7 @@ pub(crate) struct Viewer {
     /// By fingerprint: when it was first asked for (`hopeless`).
     asked: Mutex<HashMap<String, std::time::Instant>>,
     /// Bytes of other players' buses fetched this session (`MAX_SESSION_DOWNLOAD`).
-    fetched: std::sync::atomic::AtomicU64,
+    pub(super) fetched: std::sync::atomic::AtomicU64,
 }
 
 /// A bus whose files to fetch take more than this is not fetched: another stands in for it
@@ -516,8 +516,10 @@ impl Viewer {
                 withhold(e, &format!("{} (on the host)", w.why));
             }
         }
-        let missing = missing(&m);
-        let total: u64 = missing.iter().map(|k| m.entries[*k].size).sum();
+        // (this machine's own files first: what is here already counts for no limit, and is not
+        // shown as a download)
+        let todo = buses().take_own(&m)?;
+        let total: u64 = todo.iter().map(|k| m.entries[*k].size).sum();
         // (a ceiling for a bus, and for all of a session's: another stands in past them)
         use std::sync::atomic::Ordering;
         if total > MAX_BUS_DOWNLOAD {
@@ -545,24 +547,11 @@ impl Viewer {
         // (given back unless the bus is kept: a fetch that fails does not count)
         let mut reserved = Reserved(&self.fetched, total, false);
         self.set(fp, Wanted::Pending(0, total));
-        let mut done = 0u64;
-        // what this machine has itself, in the same version
-        let mut todo = Vec::new();
-        for k in missing {
-            let e = &m.entries[k];
-            match buses().own_copy(e) {
-                Some(d) => {
-                    put(e, &d)?;
-                    done += e.size;
-                }
-                None => todo.push(k),
-            }
-        }
         let _ = writeln!(out, "BYE").and_then(|_| out.flush());
         let _ = raw.shutdown(std::net::Shutdown::Both);
         // the rest from the host, in pieces over several connections; a host of an older
         // version, file by file
-        let progress = Progress::new(self, fp, done, total);
+        let progress = Progress::new(self, fp, 0, total);
         match fetch_pieces(&m, &todo, host, session, &progress) {
             Err(e) if e.older_host() => fetch_blobs(&m, &todo, host, session, &progress)?,
             r => r?,

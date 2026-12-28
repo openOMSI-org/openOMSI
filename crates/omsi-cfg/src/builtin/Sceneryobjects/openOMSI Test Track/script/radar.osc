@@ -1,0 +1,5 @@
+{init}
+{end}
+{frame}
+	(L.L.rad_a) (L.S.Timegap) 90 * + 360 % (S.L.rad_a)
+{end}

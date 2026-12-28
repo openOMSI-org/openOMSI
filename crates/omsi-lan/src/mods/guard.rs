@@ -198,7 +198,8 @@ pub(crate) fn kept<'a>(
         if out.contains_key(&g) {
             continue;
         }
-        if packs.restricts(f.sha256) {
+        // (by where it is read from too: the catalog of installed packs has a size budget)
+        if packs.restricts(f.sha256) || omsi_cfg::vfs::in_encrypted_pack(f.source) {
             out.insert(g, Kept::Pack(f.rel.to_string()));
             continue;
         }

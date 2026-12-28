@@ -22,6 +22,7 @@ mod body_tests;
 pub mod bus_service;
 #[cfg(test)]
 mod closing_tests;
+pub mod consist;
 pub mod control;
 pub mod deadlock;
 pub mod density;
@@ -33,13 +34,19 @@ mod emergency_tests;
 pub mod fixed_step;
 #[cfg(test)]
 mod follow_tests;
+#[cfg(test)]
+mod followed_tests;
 pub mod foot_grid;
 #[cfg(test)]
 mod give_way_tests;
+pub mod greeting_flash;
 pub mod horn;
 pub mod horn_room;
 #[cfg(test)]
 mod horn_room_tests;
+pub mod jams;
+#[cfg(test)]
+mod jams_tests;
 #[cfg(test)]
 mod junction_tests;
 pub mod junctions;
@@ -56,6 +63,7 @@ pub mod manners;
 mod manners_tests;
 pub mod mirror;
 pub mod model;
+pub mod motorway;
 pub mod obstacles;
 pub mod overtake;
 #[cfg(test)]
@@ -64,6 +72,9 @@ pub mod parked;
 mod pass_yield;
 #[cfg(test)]
 mod pass_yield_tests;
+mod pile_up;
+#[cfg(test)]
+mod pile_up_tests;
 pub mod planning;
 pub mod police;
 #[cfg(test)]
@@ -99,7 +110,8 @@ use crate::ai_motion::{
 };
 use crate::collision::Obb;
 use crate::traffic::{
-    AiState, Aspect, LaneKind, Lead, MAX_BRAKE, Network, TrafficLightController, arrival_time,
+    AiState, Asker, Aspect, LaneKind, Lead, MAX_BRAKE, Network, TrafficLightController,
+    arrival_time,
 };
 use crate::vehicle::AiFrame;
 use crate::{VehicleInstance, VehicleType};
@@ -115,6 +127,7 @@ use junctions::*;
 use lateral::*;
 use lights::*;
 use model::*;
+use motorway::*;
 use obstacles::*;
 use parked::*;
 use tick::*;
@@ -273,6 +286,11 @@ pub struct TrafficSim {
     pub player_density_curve: Vec<(f32, f32)>,
     /// The options' `[AIUnschedFactor]`: the share of the random traffic.
     pub unsched_factor: f32,
+    /// The `ai_varied_days` setting: `mood` and `wet` weigh on the random traffic.
+    pub varied_days: bool,
+    pub mood: crate::day_mood::DayMood,
+    /// Rain or snow is falling (set by the app).
+    pub wet: bool,
     /// The options' `[AIMaxCountScheduled]` (0 = no limit).
     pub max_scheduled: u32,
     /// Where an early timetable bus waits for its departure: the `ai_wait_timed_stops_only`
@@ -298,6 +316,10 @@ pub struct TrafficSim {
     pub no_timetable_buses: bool,
     /// Where the player looks from (set every frame).
     pub viewer: Option<Viewer>,
+    /// The car the player is in, standing or seated (set every frame).
+    pub aboard: Option<u64>,
+    /// A bus the player gave has come to a halt where its road ends: for the message.
+    pub road_ended: Option<u64>,
     /// Buildings that hide what is behind them (the player's collision world).
     pub occluders: Option<Arc<crate::collision::CollisionWorld>>,
     /// Pedestrians on the footpaths: (lane, distance along it), for giving way at crossings
@@ -345,6 +367,9 @@ pub struct TrafficSim {
     /// The player's indicators (0 off, 1 left, 2 right, 3 hazard; `lan::indicator`), set
     /// before each `tick`.
     pub player_blinker: u8,
+    /// The player's vehicle as the lights that not everybody may ask see it, set before each
+    /// `tick`.
+    pub player_asker: Asker,
     /// The player's tram or train on the rails, set before each `tick`: it asks the lights on
     /// the track ahead as an AI one does (they stayed red for the player).
     pub player_rail: Option<PlayerRail>,
@@ -370,6 +395,8 @@ pub struct TrafficSim {
     pub overtaking: overtake::Overtaking,
     /// The drivers of timetable buses wave to the player they meet (`ai_greet`, #1074).
     pub drivers_greet: bool,
+    /// …and flash their high beam (`ai_greet_flash`, #4092).
+    pub greeting_flash: greeting_flash::GreetingFlashes,
     /// The horns of the buses people drive, one stream for whoever answers them (the people
     /// waiting at stops, the double-parked cars; fed by the app each step), the last press
     /// the cars have heard, and the presses this step's cars hear (`fixed_step`).

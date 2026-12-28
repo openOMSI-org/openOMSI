@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 
 /// The fuel in litres, as OMSI's engine scripts keep it.
 pub const FUEL: &str = "engine_tank_content";
+/// An electric bus's charge (0..1) and its battery's size, kept in place of the fuel.
+pub const CHARGE: &str = "openomsi_battery_charge";
+pub const CAPACITY: &str = "openomsi_battery_kwh";
 /// How dirty the body is (0..1), fed to the model by the engine.
 pub const DIRT: &str = "Dirt_Norm";
 
@@ -103,6 +106,8 @@ pub struct DepotBus {
     pub crashes: i32,
     /// Litres burnt, counted between the start and the end of each session.
     pub fuel_used: f64,
+    /// The same for an electric bus, kWh.
+    pub energy_used: f64,
     /// The wear variables as the last session left them (none yet: as the bus comes).
     pub wear: Vec<(String, f32)>,
     /// The last sessions, the newest first.
@@ -125,6 +130,7 @@ pub struct Run {
     pub tickets: i32,
     pub crashes: i32,
     pub fuel: f64,
+    pub energy: f64,
 }
 
 /// How many sessions a bus keeps in its history.
@@ -140,6 +146,10 @@ impl DepotBus {
 
     pub fn fuel(&self) -> Option<f32> {
         self.wear_var(FUEL)
+    }
+
+    pub fn charge(&self) -> Option<f32> {
+        self.wear_var(CHARGE)
     }
 
     pub fn dirt(&self) -> Option<f32> {
@@ -160,7 +170,12 @@ impl DepotBus {
     /// at the next start, as OMSI's workshop does.
     pub fn service(&mut self, kind: &str) -> bool {
         match kind {
-            "refuel" => self.wear.retain(|(n, _)| !n.eq_ignore_ascii_case(FUEL)),
+            "refuel" => {
+                self.wear.retain(|(n, _)| !n.eq_ignore_ascii_case(FUEL));
+                if let Some((_, v)) = self.wear.iter_mut().find(|(n, _)| n == CHARGE) {
+                    *v = 1.0;
+                }
+            }
             "wash" => {
                 self.wear.retain(|(n, _)| !n.eq_ignore_ascii_case(DIRT));
                 self.wear.push((DIRT.into(), 0.0));
@@ -404,16 +419,19 @@ pub fn record_in(p: &Path, id: &str, outing: &Outing, wear: Vec<(String, f32)>) 
         let Some(b) = d.get_mut(id) else {
             return Ok(false);
         };
-        let start = b.fuel();
-        let end = wear
-            .iter()
-            .find(|(n, _)| n.eq_ignore_ascii_case(FUEL))
-            .map(|(_, v)| *v);
-        let fuel = match (start, end) {
+        let ended = |name: &str| {
+            wear.iter()
+                .find(|(n, _)| n.eq_ignore_ascii_case(name))
+                .map(|(_, v)| *v)
+        };
+        let used = |start: Option<f32>, end: Option<f32>| match (start, end) {
             (Some(s), Some(e)) => (s - e).max(0.0) as f64,
             _ => 0.0,
         };
+        let fuel = used(b.fuel(), ended(FUEL));
+        let energy = used(b.charge(), ended(CHARGE)) * ended(CAPACITY).unwrap_or(0.0) as f64;
         b.fuel_used += fuel;
+        b.energy_used += energy;
         b.history.insert(
             0,
             Run {
@@ -427,6 +445,7 @@ pub fn record_in(p: &Path, id: &str, outing: &Outing, wear: Vec<(String, f32)>) 
                 tickets: outing.tickets,
                 crashes: outing.crashes,
                 fuel,
+                energy,
             },
         );
         b.history.truncate(HISTORY);
@@ -571,6 +590,25 @@ mod tests {
             ),
             (1, "1", 11.5)
         );
+    }
+
+    #[test]
+    fn an_electric_bus_counts_kilowatt_hours() {
+        let p = std::env::temp_dir().join(format!("omsi-depot-ev-{}.json", std::process::id()));
+        let left = |charge: f32| vec![(CHARGE.into(), charge), (CAPACITY.into(), 350.0)];
+        let id = update_in(&p, |d| {
+            Ok(d.add(DepotBus {
+                wear: left(1.0),
+                ..Default::default()
+            }))
+        })
+        .unwrap();
+        assert!(record_in(&p, &id, &Outing::default(), left(0.8)).unwrap());
+        let mut b = load_from(&p).unwrap().get(&id).cloned().unwrap();
+        std::fs::remove_file(&p).unwrap();
+        assert!((b.energy_used - 70.0).abs() < 0.01 && b.fuel_used == 0.0);
+        assert!(b.service("refuel"));
+        assert_eq!((b.charge(), b.fuel()), (Some(1.0), None));
     }
 
     #[test]

@@ -337,51 +337,6 @@ pub(super) fn tree_card_turn(heading: f64) -> Mat4 {
 pub(super) const TREE_CARD_PIVOT: f32 = 0.28;
 pub(super) const SHRUB_CARD_PIVOT: f32 = 0.03;
 
-pub(super) fn tree_quad_mesh() -> MeshData {
-    // Each card is a small grid of quads rather than one: a flat grid is the same picture,
-    // and it gives the windy trees (shader.wgsl `tree_sway`) vertices to bend the crown by
-    // while the trunk below the pivot stays where it stands. The rows lie on the pivots
-    // (the bend starts exactly there) and evenly over the crown, enough for its curve; the
-    // bend is the same across the card, so two columns do (the boughs' lobes are a crown
-    // wide). 12 quads a side: every tree of a forest pays for it.
-    const TREE_COLS: u32 = 2;
-    const ROWS: [f32; 7] = [
-        0.0,
-        SHRUB_CARD_PIVOT,
-        TREE_CARD_PIVOT,
-        0.46,
-        0.64,
-        0.82,
-        1.0,
-    ];
-    const TREE_ROWS: u32 = ROWS.len() as u32 - 1;
-    let mut m = MeshData::default();
-    for (dx, dy) in [(0.5f32, 0.0f32), (0.0, 0.5)] {
-        let base = m.positions.len() as u32;
-        for r in 0..=TREE_ROWS {
-            for c in 0..=TREE_COLS {
-                let u = c as f32 / TREE_COLS as f32;
-                let z = ROWS[r as usize];
-                let sx = u * 2.0 - 1.0;
-                m.positions.push(glam::Vec3::new(dx * sx, dy * sx, z));
-                m.normals.push(glam::Vec3::Z);
-                m.uvs.push(glam::Vec2::new(u, 1.0 - z));
-            }
-        }
-        let at = |c: u32, r: u32| base + r * (TREE_COLS + 1) + c;
-        for r in 0..TREE_ROWS {
-            for c in 0..TREE_COLS {
-                let (a, b, cc, d) = (at(c, r), at(c + 1, r), at(c + 1, r + 1), at(c, r + 1));
-                // both sides
-                m.indices
-                    .extend_from_slice(&[a, b, cc, a, cc, d, a, cc, b, a, d, cc]);
-            }
-        }
-    }
-    m.ranges.push((0, m.indices.len() as u32, 0));
-    m
-}
-
 /// Where textures are looked up for a given content directory.
 /// How far a road surface may ride above the ground and still have the ground cut away
 /// under it. Anything higher is a bridge or an embankment, where cutting would open a hole.

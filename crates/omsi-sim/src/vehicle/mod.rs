@@ -14,6 +14,8 @@ use omsi_vehicle::Vehicle;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+mod battery;
+pub use battery::{Battery, Charge, Used};
 mod damage;
 mod engine_vars;
 mod hits;
@@ -22,7 +24,7 @@ use engine_vars::Ev;
 pub use pax_vars::PaxVars;
 mod reload;
 pub use damage::{
-    BodyMark, BrokenGlass, DamageState, DynamicImpact, VehicleDent, VehicleScratch,
+    BodyMark, BrokenGlass, DamageState, DynamicImpact, VehicleDent, VehicleScratch, VehicleScuff,
     realistic_damage, set_engine_damage, set_lamp_damage, set_realistic_damage,
     set_steering_damage,
 };
@@ -34,6 +36,7 @@ mod car_run;
 mod car_state;
 mod contact;
 mod coupling;
+pub mod crash_box;
 mod drive;
 mod emission;
 mod glazed_box;
@@ -57,6 +60,8 @@ mod radio;
 mod rail;
 mod rear_body;
 pub mod start_state;
+mod stock_ramp;
+mod stop_button;
 mod sway;
 mod track_feel;
 mod trailer;
@@ -78,6 +83,7 @@ pub use pose::*;
 pub use program_ids::ScriptedCabinAir;
 pub use props::*;
 pub use rail::RailEnv;
+pub use stop_button::is_stop_button;
 pub use sway::SwayRole;
 pub use track_feel::BogieGround;
 pub use trailer::*;
@@ -111,6 +117,8 @@ pub struct AiFrame {
     pub blinker: i32,
     pub brake: bool,
     pub lights: bool,
+    /// `AI_Light` 2, which the scripts take for the high beam.
+    pub high_beam: bool,
     /// `AI_Scheduled_AtStation` as OMSI hands it to the script: 1 = standing at a stop, open
     /// the doors; -1 = time to go, close them (the script answers with 0 once they are
     /// shut); 0 = not at a stop (a script still closing its doors is told -1 until it
@@ -264,6 +272,8 @@ pub struct VehicleInstance {
     /// off (0 = every frame): its animations are not drawn, so the script's results wait
     /// (`TrafficSim::set_visibility`).
     pub ai_script_period: f32,
+    /// The stock ramp, worked by the driver of a timetable bus.
+    pub stock_ramp: stock_ramp::StockRamp,
     ai_visuals_missed: f32,
     /// The coupled parts were moved on in the traffic's step already (`step_ai_trailers`):
     /// the frame's scripts and animations leave them be.
@@ -327,6 +337,11 @@ pub struct VehicleInstance {
     /// The program's own variables the engine uses every frame (see `program_ids`).
     program_ids: std::sync::OnceLock<program_ids::ProgramIds>,
     glazed_box: std::sync::OnceLock<Option<[f32; 6]>>,
+    supply: std::sync::OnceLock<battery::Supply>,
+    battery: Battery,
+    /// The brakes' force on all wheels in this step, N.
+    brake_force: f32,
+    bonnet: std::sync::OnceLock<Option<f32>>,
     /// A trolleybus's poles and traction (see `trolley`); None for every other vehicle.
     pub trolley: Option<Box<TrolleyGear>>,
     /// A rail vehicle's pantograph against the wire (see `panto`); None without one.

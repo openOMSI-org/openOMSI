@@ -249,6 +249,7 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
                 reground(w, &mut q.vehicle);
             }
             q.vehicle.update(dt);
+            q.vehicle.drop_fired_sounds();
         }
         // (drawn as the frame's last tick leaves it)
         if cx.clock.fixed_tick.view_due() {
@@ -262,18 +263,14 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
                     .map_or(2, |w| w.settings.rain_quality()),
             );
         }
-        let f = crate::lan::footprint_of(&q.vehicle, [2.5, 11.5, 3.0, 0.0, 0.0, 1.5]);
-        placed_boxes.push(omsi_sim::collision::Obb {
-            center: glam::DVec2::new(f.x, f.y),
-            half: glam::DVec2::new(f.width as f64 * 0.5, f.length as f64 * 0.5),
-            heading: (f.heading as f64).to_radians(),
-            z0: f.z,
-            z1: f.z + 3.0,
-            velocity: glam::DVec2::ZERO,
-            mass: 12_000.0,
-            pole: None,
-            id: -1,
-        });
+        placed_boxes.extend(
+            crate::traffic::vehicle_bodies(&q.vehicle)
+                .into_iter()
+                .map(|b| omsi_sim::collision::Obb {
+                    mass: q.vehicle.physics.mass_kg,
+                    ..b
+                }),
+        );
     }
     if !cx.player.placed.is_empty() {
         // (the traffic writes the list afresh every frame; without it, this does)
@@ -459,6 +456,7 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
                     reground(w, &mut q.vehicle);
                 }
                 q.vehicle.update(dt);
+                q.vehicle.drop_fired_sounds();
             }
             q.sync_transforms(
                 r,

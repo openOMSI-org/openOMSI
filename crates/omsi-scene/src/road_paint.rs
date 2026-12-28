@@ -456,6 +456,10 @@ fn clip_to_rect(poly: &[Vec2], rect: [Vec2; 2]) -> Vec<Vec2> {
     cur
 }
 
+/// More runs of painted cells than this on one object are a speckled ground (light paving
+/// stones), not lines and arrows: cutting its outline with thousands of holes took minutes.
+const MAX_PAINT_RUNS: usize = 8000;
+
 /// The paint on an object's flat faces (`faces`: triangle, its texture coordinates and which of
 /// `texs` it is laid with; in the object's frame). The texture's rectangles of paint (a
 /// crossing's bars, stop lines, lane lines) are cut exactly out of each face by its texture
@@ -590,7 +594,8 @@ pub fn face_paint(
     }
     for class in [TEXEL_WHITE, TEXEL_YELLOW] {
         let cells: Vec<bool> = cls.iter().map(|c| *c == class).collect();
-        if !cells.iter().any(|c| *c) {
+        let starts_run = |k: &usize| cells[*k] && (k % w == 0 || !cells[k - 1]);
+        if !(1..=MAX_PAINT_RUNS).contains(&(0..w * h).filter(starts_run).count()) {
             continue;
         }
         let rings: Vec<Vec<Vec2>> = layers::trace_cells(&cells, w, h)
@@ -766,6 +771,34 @@ mod tests {
         assert!(tris.iter().all(|q| q.x > -3.76 && q.x < -3.24));
         let first = tris.iter().map(|q| q.y).fold(f32::MAX, f32::min);
         assert!((first - 1.5).abs() < 1e-3, "{first}");
+    }
+
+    /// The paint a square of `side` metres laid with a net of light lines gets.
+    fn net_paint(side: f32) -> Vec<(usize, [Vec2; 3])> {
+        let dir = std::env::temp_dir().join(format!("openomsi-net-{}-{side}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        image::RgbaImage::from_fn(128, 128, |x, y| {
+            let c = if x % 5 == 0 || y % 5 == 0 { 230 } else { 72 };
+            image::Rgba([c, c, c, 255])
+        })
+        .save(dir.join("net_test.png"))
+        .unwrap();
+        let (b, c, d) = (
+            Vec2::new(side, 0.0),
+            Vec2::splat(side),
+            Vec2::new(0.0, side),
+        );
+        let faces = [[Vec2::ZERO, b, c], [Vec2::ZERO, c, d]].map(|t| (t, t.map(|p| p / 10.24), 0));
+        let cache = PaintCache::default();
+        let paint = face_paint(&faces, &["net_test.png".into()], &[dir.clone()], &cache);
+        let _ = std::fs::remove_dir_all(&dir);
+        paint
+    }
+
+    #[test]
+    fn a_large_speckled_ground_is_no_paint() {
+        assert!(!net_paint(5.0).is_empty());
+        assert!(net_paint(40.0).is_empty());
     }
 
     #[test]

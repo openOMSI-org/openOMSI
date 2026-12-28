@@ -473,6 +473,18 @@ pub fn depot_files(dir: &Path) -> Vec<PathBuf> {
     local
 }
 
+/// The first depot file of `dir` that loads (one unreadable file must not leave the bus
+/// without the displays and the stops of the rest), for a bus on a map that names none it has.
+/// Not openOMSI's own, the test track's in the shared `HOFs/` of every installation: it is
+/// only for a map that names it, and gave a bus without a depot the test track's signs on
+/// every other map.
+pub fn first_depot(dir: &Path) -> Option<Hof> {
+    depot_files(dir)
+        .iter()
+        .filter(|p| !omsi_cfg::builtin::is_ours(p))
+        .find_map(|p| Hof::load(p).ok())
+}
+
 /// The depot file of `dir` called `name`: by its file name (without `.hof`) or its `[name]`.
 pub fn depot_in(dir: &Path, name: &str) -> Option<Hof> {
     let name = name.trim();
@@ -670,6 +682,41 @@ mod tests {
         assert!(global.has_line("11-11s") && global.has_line("14"));
         assert!(!global.has_line("1") && !global.has_line("91.06C") && !global.has_line(""));
         assert!(inter.has_line("91.06C") && inter.has_line("91.06") && !inter.has_line("11-11s"));
+    }
+
+    #[test]
+    fn the_depot_file_that_has_a_trip_is_found() {
+        let depot = |name: &str, ends: &[(i32, &str)], routes: &[(&str, &str)]| Hof {
+            name: name.into(),
+            termini: ends
+                .iter()
+                .map(|&(code, name)| Terminus {
+                    code,
+                    texture_id: name.into(),
+                    ..Default::default()
+                })
+                .collect(),
+            info_trips: routes
+                .iter()
+                .map(|&(code, end)| InfoTrip {
+                    code: code.into(),
+                    route: end.into(),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let other = || depot("Spandau", &[(3, "Hafen")], &[]);
+        let right = || depot("Nord", &[(5, "Rathaus"), (3, "Hafen")], &[("13701", "3")]);
+        let bus = depot("Sued", &[(1, "Rathaus")], &[]);
+        let find = |now: &Hof, others: Vec<Hof>| {
+            trip_in_depots(Some(now), others.into_iter(), "137", "Hafen", &[])
+        };
+        let (file, ti) = find(&bus, vec![other(), right()]).unwrap();
+        assert_eq!((file.unwrap().name.as_str(), ti), ("Nord", 1));
+        // the bus's own is kept when it has the destination, and none is made up
+        assert_eq!(find(&other(), vec![right()]), Some((None, 0)));
+        assert_eq!(find(&bus, vec![other()]), None);
     }
 
     #[test]
@@ -1059,6 +1106,26 @@ pub fn trip_terminus(
         .and_then(|code| rows.iter().copied().find(|&i| hof.termini[i].code == code))
         .unwrap_or(first);
     Some((ti, route))
+}
+
+/// Where a trip ends ([`trip_terminus`]) in the depot file `now`, else in the first of the
+/// `others` with a route of its line there (`Some` with that file). Another file needs the
+/// route: a destination's name alone is found in many.
+pub fn trip_in_depots(
+    now: Option<&Hof>,
+    mut others: impl Iterator<Item = Hof>,
+    line: &str,
+    terminus: &str,
+    stops: &[&str],
+) -> Option<(Option<Hof>, usize)> {
+    let end = |h: &Hof| trip_terminus(h, line, terminus, stops);
+    if let Some((ti, _)) = now.and_then(end) {
+        return Some((None, ti));
+    }
+    others.find_map(|h| match end(&h) {
+        Some((ti, Some(_))) => Some((Some(h), ti)),
+        _ => None,
+    })
 }
 
 /// The line's number when its name does not begin with it but holds it as a word of its

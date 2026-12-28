@@ -71,6 +71,7 @@ fn session_graphics_options(
 ) -> omsi_render::RenderOptions {
     let mut options = session.render_options(settings);
     options.no_enhanced = active.no_enhanced;
+    options.enhanced_sky = active.enhanced_sky;
     options.classic_only = active.classic_only;
     options.gpu_texture_compression = active.gpu_texture_compression;
     options.ssao_cheap = active.ssao_cheap;
@@ -408,6 +409,7 @@ pub(super) fn restore_runtime_graphics(
     target.window_frost = source.window_frost;
     target.detailed_trees = source.detailed_trees;
     target.sun_glow = source.sun_glow;
+    target.enhanced_sky = source.enhanced_sky;
     target.road_snow = source.road_snow.clone();
     target.procedural_dirt = source.procedural_dirt;
     target.ray_tracing_on = source.ray_tracing_on.clone();
@@ -421,6 +423,7 @@ pub(super) fn restore_runtime_graphics(
     target.min_fps = source.min_fps;
     target.max_obj_dist = source.max_obj_dist.clone();
     target.min_obj_size = source.min_obj_size.clone();
+    target.object_complexity = source.object_complexity;
     target.mirror_size = source.mirror_size.clone();
     target.mirror_refresh = source.mirror_refresh.clone();
     target.mirror_quality = source.mirror_quality.clone();

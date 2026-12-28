@@ -16,6 +16,7 @@ use omsi_vehicle::Vehicle;
 use std::f32::consts::FRAC_PI_2;
 
 mod loose;
+mod stand;
 mod steer;
 
 /// What kind of way the vehicle follows.
@@ -229,10 +230,13 @@ pub struct AiBody {
     pub position: DVec3,
     impact_offset: DVec2,
     impact_velocity: DVec2,
-    /// Knocked off its route by the player (OMSI 2's accident); yaw in deg and deg/s.
+    /// Knocked off its route by a crash (OMSI 2's accident); yaw in deg and deg/s.
     loose: bool,
     impact_yaw: f64,
     impact_yaw_rate: f64,
+    /// m over the road, m/s.
+    hop: f64,
+    hop_speed: f64,
     pub pitch_deg: f32,
     pub bank_deg: f32,
     /// Per axle (left, right): how far the wheel hangs below its rest position against
@@ -384,6 +388,8 @@ impl AiBody {
             loose: false,
             impact_yaw: 0.0,
             impact_yaw_rate: 0.0,
+            hop: 0.0,
+            hop_speed: 0.0,
             pitch_deg: 0.0,
             bank_deg: 0.0,
             suspension: vec![[0.0; 2]; axle_count],
@@ -418,6 +424,8 @@ impl AiBody {
         self.impact_velocity = DVec2::ZERO;
         self.impact_yaw = 0.0;
         self.impact_yaw_rate = 0.0;
+        self.hop = 0.0;
+        self.hop_speed = 0.0;
         self.last_speed = speed;
         self.step(0.0, speed, way, ground, contact);
     }
@@ -483,6 +491,7 @@ impl AiBody {
         self.impact_velocity = self
             .impact_velocity
             .clamp_length_max(self.max_impact_speed());
+        self.hop_from(direction, recoil_speed);
         recoil_speed
     }
 

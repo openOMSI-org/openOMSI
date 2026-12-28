@@ -1,5 +1,52 @@
 //! Traffic light programs: the cycle clock, its stops and jumps, and the aspects it shows.
 
+use omsi_scenery::{AskerKind, LightAskers};
+
+/// The vehicle that asks a light, for lights that not everybody may ask (`LightAskers`).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Asker {
+    pub bus: bool,
+    pub player: bool,
+    /// A train, not a tram: a level crossing stays shut for as long as it asks.
+    pub train: bool,
+    /// How late it is on its timetable trip (s, below 0 early); None on no trip.
+    pub late: Option<f32>,
+}
+
+impl Asker {
+    /// A player's vehicle on no trip.
+    pub const PLAYER: Asker = Asker {
+        bus: true,
+        player: true,
+        train: false,
+        late: None,
+    };
+
+    /// Vehicle `v`: a bus by its `[ai_veh_type]` or by what it does (`bus`), a player's or
+    /// not, on the trip its scripts are told of.
+    pub fn of(v: &crate::VehicleInstance, bus: bool, player: bool) -> Asker {
+        Asker {
+            bus: bus || v.ty.def.ai_veh_type == 2,
+            player,
+            train: crate::ai_traffic::model::is_train(&v.ty.def)
+                && !crate::ai_traffic::model::is_tram(&v.ty.def),
+            late: (v.host.schedule_active > 0.5).then_some(v.host.tt_delay),
+        }
+    }
+
+    /// Does a light with the rule `rule` hear it?
+    pub fn heard_by(&self, rule: &LightAskers) -> bool {
+        let who = match rule.who {
+            AskerKind::Any => true,
+            AskerKind::Bus => self.bus,
+            AskerKind::Scheduled => self.late.is_some(),
+            AskerKind::Player => self.player,
+        };
+        let late_enough = |least: f32| self.late.is_some_and(|late| late >= least);
+        who && rule.min_delay.is_none_or(late_enough)
+    }
+}
+
 /// A `[traffic_light_stop]` / `[traffic_light_jump]` of a light program (`TAmpelStop`:
 /// ampel, time, jumptime, ifAnf). When the cycle clock reaches `time` and the condition
 /// holds, the clock waits there (stop) or continues at `jump_to` (jump). With `if_request`
@@ -56,6 +103,8 @@ pub struct LightProgram {
     pub lights: Vec<Vec<(i32, f32)>>,
     pub cycle: f32,
     pub approach: Vec<Option<f32>>,
+    /// Whose requests each light hears (a light past the end hears everybody).
+    pub askers: Vec<LightAskers>,
     pub stops: Vec<LightStop>,
 }
 
@@ -74,6 +123,7 @@ impl LightProgram {
             lights: lights.into_iter().map(|l| l.0).collect(),
             cycle: cycle.unwrap_or(0.0),
             approach,
+            askers: Vec::new(),
             stops: Vec::new(),
         };
         // A point names its light by number. Omsi.exe (0x687ffc, building the crossing's
@@ -141,11 +191,15 @@ pub struct TrafficLightController {
     pub offset: f32,
     /// `[approachdist]` per light.
     pub approach: Vec<Option<f32>>,
+    /// Whose requests each light hears (`LightProgram::askers`).
+    pub askers: Vec<LightAskers>,
     pub stops: Vec<LightStop>,
     /// Position in the cycle (s).
     pub time: f64,
     /// Per light: a vehicle (or a pedestrian) is asking for it this frame.
     pub request: Vec<bool>,
+    /// The lights a train is asking for this frame.
+    pub trains: Vec<usize>,
     /// The clock waits at a stop point.
     pub held: bool,
     /// Per light: game seconds its current red has shown, counted from the frame it came
@@ -175,6 +229,7 @@ impl TrafficLightController {
             lights: lights.clone(),
             cycle,
             approach: vec![None; n],
+            askers: Vec::new(),
             stops: Vec::new(),
         };
         TrafficLightController {
@@ -182,9 +237,11 @@ impl TrafficLightController {
             cycle,
             offset: 0.0,
             approach: vec![None; n],
+            askers: Vec::new(),
             stops: Vec::new(),
             time: 0.0,
             request: vec![false; n],
+            trains: Vec::new(),
             held: false,
             red_age: vec![None; n],
             passed: Vec::new(),
@@ -211,12 +268,30 @@ impl TrafficLightController {
         c
     }
 
+    /// Whose requests the lights of the file's own program hear.
+    pub fn set_askers(&mut self, askers: Vec<LightAskers>) {
+        self.askers = askers.clone();
+        self.base.askers = askers;
+    }
+
+    /// `who` asks light `i`, which takes it unless its rule leaves that vehicle out.
+    pub fn ask(&mut self, i: usize, who: &Asker) {
+        let heard = self.askers.get(i).is_none_or(|rule| who.heard_by(rule));
+        if let Some(r) = self.request.get_mut(i).filter(|_| heard) {
+            *r = true;
+            if who.train && !self.trains.contains(&i) {
+                self.trains.push(i);
+            }
+        }
+    }
+
     /// Take the program `self.base` holds as the one to run now.
     fn take_program(&mut self) {
         let p = self.base.clone();
         self.lights = p.lights;
         self.cycle = p.cycle;
         self.approach = p.approach;
+        self.askers = p.askers;
         self.stops = p.stops;
         self.request = vec![false; self.lights.len()];
         self.passed.clear();
@@ -248,6 +323,7 @@ impl TrafficLightController {
         self.lights = program.lights;
         self.cycle = program.cycle;
         self.approach = program.approach;
+        self.askers = program.askers;
         self.stops = program.stops;
         self.request = vec![false; self.lights.len()];
         self.passed.clear();
@@ -530,6 +606,8 @@ impl TrafficLightController {
                     // rest: the main road stays green round it until a request comes
                     // (Winsenburg's win-4: replayed once, it ran through yellow and red
                     // with nobody waiting and flickered between green and yellow, #1722).
+                    // Nor is one a train asks for: TH_Wald's Altenfeld crossing keeps its
+                    // barriers down that way, and opened them under the train (#5462).
                     // A jump past the cycle's end starts the next cycle at 0, it is not
                     // wrapped round: Städtedreieck's Bergerplatz jumps to 130 s of its
                     // 127 s cycle, and taken as 3 s it ran its night flashing in every
@@ -542,7 +620,8 @@ impl TrafficLightController {
                         0.0
                     };
                     let no_progress = ((target - p.time as f64).rem_euclid(cycle)).abs() < 1e-6;
-                    self.rewound = (!p.if_request && to > 1e-6 && to < p.time - 1e-6).then_some(k);
+                    let extends = !p.if_request && !self.trains.contains(&p.light);
+                    self.rewound = (extends && to > 1e-6 && to < p.time - 1e-6).then_some(k);
                     self.time = target;
                     // The clock lands on the point it jumped to: the points that lie exactly
                     // there are behind it, as the ones it was jumped over are. Taken again at
@@ -595,6 +674,11 @@ impl TrafficLightController {
     /// Current state of light `i` (the `TrafficLightPhase` value of its lamps).
     pub fn state(&self, i: usize) -> i32 {
         self.state_at(i, self.time)
+    }
+
+    /// Whether light `i` lets go and did not yet `secs` seconds ago, by its cycle clock.
+    pub fn turned_green_within(&self, i: usize, secs: f64) -> bool {
+        Self::allows_go(self.state(i)) && !Self::allows_go(self.state_at(i, self.time - secs))
     }
 
     /// Whether light `i` shows red and turned red within the last `secs` seconds (a late
@@ -774,19 +858,21 @@ impl TrafficLightController {
             Some(p) if !p.is_empty() => p,
             _ => return f32::INFINITY,
         };
-        let cycle = self.cycle_len() as f32;
-        let x = self.time.rem_euclid(self.cycle_len()) as f32;
+        // (in f64 as `state_at`: rounded to f32, the last instant of a green had the red's time)
+        let cycle = self.cycle_len();
+        let x = self.time.rem_euclid(cycle);
         // the schedule of one cycle: (state, start, end); a last phase of length 0 (or a
         // cycle longer than the phases) lasts until the cycle ends
-        let mut spans: Vec<(i32, f32, f32)> = Vec::new();
+        let mut spans: Vec<(i32, f64, f64)> = Vec::new();
         let mut start = 0.0;
-        for (k, (state, dur)) in phases.iter().enumerate() {
+        for (k, &(state, dur)) in phases.iter().enumerate() {
+            let dur = f64::from(dur);
             let end = if k + 1 == phases.len() {
                 cycle.max(start + dur)
             } else {
                 start + dur
             };
-            spans.push((*state, start, end));
+            spans.push((state, start, end));
             start = end;
         }
         let Some(k) = spans.iter().position(|s| x < s.2).or(Some(spans.len() - 1)) else {
@@ -803,7 +889,7 @@ impl TrafficLightController {
             left += spans[j].2 - spans[j].1;
             j = (j + 1) % spans.len();
         }
-        left
+        left as f32
     }
 
     /// OMSI light states as the stock lamp scripts read them: 0..2 red, 3..5 red and

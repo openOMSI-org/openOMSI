@@ -58,6 +58,22 @@ pub struct MapFacts {
     pub chrono_dirs: Vec<PathBuf>,
 }
 
+/// A place to wait: an object's `[passpos]`, where the object stands.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WaitingPlace {
+    /// The object's id: every object of a spline attachment row has the row's.
+    pub object: i64,
+    /// Where this very object stands. The stops take the places of the objects near them
+    /// (0x61c6b4: each object's own record), and looked up by the id every object of a row
+    /// stood where its first one does: along a bus station's platforms all but the first few
+    /// places belonged to no stop, and nobody waited there (#4935).
+    pub origin: DVec3,
+    pub pos: DVec3,
+    /// The way somebody waiting faces (degrees).
+    pub face: f64,
+    pub height: f32,
+}
+
 /// What the loaded tiles hold, gathered over all of them (`World::refresh_tile_lists`).
 #[derive(Clone, Default)]
 pub struct TileLists {
@@ -68,7 +84,7 @@ pub struct TileLists {
     pub bus_stops: Vec<(i64, DVec3, f64, String)>,
     /// Where people wait at the stops: (object id, world position, heading in degrees, seat
     /// height - 0 for a standing place).
-    pub waiting_places: Vec<(i64, DVec3, f64, f32)>,
+    pub waiting_places: Vec<WaitingPlace>,
     /// Obstacles for vehicle collisions.
     pub collision: Arc<CollisionWorld>,
     /// The boxes of the parked cars, which people walk round.

@@ -68,6 +68,7 @@ pub(crate) fn setup(name: &str, trailer: Option<f32>) -> (PeopleSim, BusNow) {
         why: "",
         puppet: None,
         remote: false,
+        carry: Default::default(),
     });
     h.stops.insert(
         42,
@@ -105,6 +106,10 @@ pub(crate) fn setup(name: &str, trailer: Option<f32>) -> (PeopleSim, BusNow) {
         }),
         entry_open: vec![false; cabin.entries.len()],
         exit_open: vec![false; cabin.exits.len()],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         cabin,
         pos: DVec3::ZERO,
         rot: Mat4::IDENTITY,
@@ -661,7 +666,7 @@ fn only_one_of_the_waiting_group_raises_a_hand() {
         for p in group.iter_mut() {
             p.hail_signal_enabled = true;
         }
-        crate::view_events::one_hand_per_bus(group, leaders);
+        crate::view_events::one_hand_per_bus(group, leaders, Some(false));
         group
             .iter()
             .filter(|p| p.hail_signal_enabled && p.hail_bus.is_some())
@@ -693,6 +698,9 @@ fn only_one_of_the_waiting_group_raises_a_hand() {
     // Once the one signalling cannot any more, the lowest id left takes over.
     group[1].hail_bus = None;
     assert_eq!(raised(&mut group, &mut leaders), [11, 1]);
+    // Nor can somebody with both hands full: the next one does (#5486).
+    group[5].carry = crate::people::Carry::Pram;
+    assert_eq!(raised(&mut group, &mut leaders), [7, 11]);
     assert!(group.iter().all(|p| p.hail_target.is_some()));
 }
 
@@ -721,6 +729,7 @@ fn people_signal_at_request_stops_only_when_so_set() {
             stops: vec![(42, "Platform".into(), true)],
             previous_terminus: None,
             previous_end: None,
+            next_trip: None,
         }),
         0,
         false,
@@ -858,4 +867,77 @@ fn resting_setup(name: &str) -> (PeopleSim, BusNow) {
     )];
     bus.pos = DVec3::new(-4.0, -5.0, 0.0);
     (h, bus)
+}
+
+/// Braking pushes each rider by the way they face.
+#[test]
+fn the_floor_is_felt_by_the_way_somebody_faces() {
+    let (_, mut bus) = setup("sway-facing", None);
+    bus.accel = DVec2::new(0.0, -2.0);
+    let near =
+        |a: glam::Vec2, x: f32, y: f32| assert!((a - glam::Vec2::new(x, y)).length() < 1e-5, "{a}");
+    near(bus.sway_facing(0.0), 0.0, -2.0);
+    near(bus.sway_facing(180.0), 0.0, 2.0);
+    // facing the bus's right side, its front is on their left
+    near(bus.sway_facing(90.0), 2.0, 0.0);
+}
+
+/// #5114: the terminus of the bus lies within 60 m of the stop somebody got in at (another
+/// platform, the other side of the square). They stay in until the bus has driven on.
+#[test]
+fn nobody_gets_out_again_where_they_got_in() {
+    let (mut h, mut bus) = setup("just-boarded", None);
+    let world = crate::world_data::WorldData::default();
+    let mut end = h.build_pax_stop(
+        &world,
+        None,
+        43,
+        DVec3::new(30.0, 30.0, 0.0),
+        0.0,
+        "Elsewhere",
+    );
+    end.side = 0;
+    h.stops.insert(43, end);
+    bus.served = None;
+    bus.next_stop = None;
+    let bus_ix: HashMap<BusId, usize> = [(bus.id, 0)].into_iter().collect();
+    let boarded = |h: &mut PeopleSim, at: Option<f64>| {
+        let pax = h.pax_mut(0).unwrap();
+        pax.task = Task::SittingInBus;
+        pax.inside = Some(BusId::Ai(3));
+        pax.dest = Some("Far away".into());
+        pax.boarded_km = at;
+    };
+    let step = |h: &mut PeopleSim, bus: &BusNow| {
+        let at_stops = h.register_buses(std::slice::from_ref(bus), 0.1);
+        assert!(at_stops[&bus.id].all_exit || bus.terminus.is_none());
+        h.pax_task(
+            0,
+            0.1,
+            &world,
+            std::slice::from_ref(bus),
+            &bus_ix,
+            &at_stops,
+            None,
+            &mut false,
+            &mut Vec::new(),
+        );
+        h.pax(0).unwrap().task
+    };
+    h.odometer.insert(bus.id, 12.0);
+    boarded(&mut h, Some(12.0));
+    assert_eq!(step(&mut h, &bus), Task::SittingInBus);
+    h.odometer.insert(bus.id, 12.2);
+    assert_eq!(
+        step(&mut h, &bus),
+        Task::InBusToExit,
+        "driven on: as before"
+    );
+    // somebody aboard from before gets off there
+    boarded(&mut h, None);
+    assert_eq!(step(&mut h, &bus), Task::InBusToExit);
+    // and a bus taken out of service at the stop empties at once
+    boarded(&mut h, Some(12.2));
+    bus.terminus = None;
+    assert_eq!(step(&mut h, &bus), Task::InBusToExit);
 }

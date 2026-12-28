@@ -236,6 +236,7 @@ Use `omsi.locale` to pick your texts, with English as fallback.
 | `engine.running`, `.rpm`, `.throttle`, `.brake`, `.clutch`, `.gear`, `.tankContent` | Drive train and pedals |
 | `electrics.on`, `.busbarMain`, `.busbarAvailable`, `.failure` | On-board electrics |
 | `battery.on` | Battery switch, `null` if the bus has none |
+| `battery.charge` (%), `.energyKwh`, `.capacityKwh`, `.powerKw`, `.hybrid` | Traction battery of an electric or hybrid bus (`powerKw` is negative while braking charges it, `hybrid` says that it has a diesel too), `null` for other buses |
 | `doors.count`, `.anyOpen` | Number of door leaves (`door_0`, `door_1` …), whether any is open |
 | `doors.list[i].number`, `.open` (0-1), `.isOpen` | One door; `list[0]` is door 1 |
 | `passengers.onboard` | People aboard |
@@ -507,6 +508,6 @@ Redrawing on every call wastes time on a slow phone.
 - **Test on the real bus.** Each bus fills its variables differently, and some values will be
   `null`.
 - **Keep buttons big.** The texture is often small on screen. 60 px high is a good minimum.
-- **Text is drawn in Inter.** Characters Inter lacks (Hangul, CJK …) use Malgun Gothic on
-  Windows or AppleGothic on macOS. `OMSI_HTML_FALLBACK_FONT` (and `OMSI_HTML_FALLBACK_FONT_BOLD`)
-  can name another font file.
+- **Text is drawn in Inter.** Characters Inter lacks (Hangul, CJK …) use the system's
+  Korean and Chinese fonts on Windows, macOS, Android and Linux. `OMSI_HTML_FALLBACK_FONT` (and
+  `OMSI_HTML_FALLBACK_FONT_BOLD`) can name another font file.

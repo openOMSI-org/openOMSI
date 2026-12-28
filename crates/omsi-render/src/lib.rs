@@ -72,7 +72,7 @@ pub use temporal::{
 pub(crate) use temporal::{
     TEMPORAL_MASK_FORMAT, TEMPORAL_MOTION_FORMAT, TemporalFrame, TemporalPipelines, TemporalState,
 };
-pub use triple::{ScreenView, TripleScreen, panel_width};
+pub use triple::{Layout, ScreenView, TripleScreen};
 pub use uniforms::*;
 pub use view::*;
 
@@ -131,6 +131,8 @@ struct PassPipelines {
     unlit: Vec<wgpu::RenderPipeline>,
     /// The `rain_free_slot`s hold the dry shading (else they share the full one).
     rain_free: bool,
+    /// The inside of the bus (10_dashboard.wgsl), only in the light mode and the window's format.
+    dashboard: Vec<wgpu::RenderPipeline>,
     /// Single-sampled films, drawn after resolving the scene and its reflections.
     rain_pipelines: Vec<wgpu::RenderPipeline>,
     /// Indexed by `pipe_code`: the kinds x without the PBR code x culled x depth-biased.
@@ -190,6 +192,8 @@ pub struct Renderer {
     temporal: Option<TemporalState>,
     temporal_failed: bool,
     temporal_window: bool,
+    /// Belongs to the opened device, even when its pipelines are rebuilt for another upscaler.
+    vulkan_for_fsr4: bool,
     /// Strength of the glow around nightmap-lit surfaces, from `Settings::nightmap_glow`. The
     /// renderer keeps it separately from the lighting so a view that is not the player's own
     /// (a mirror, a photo, an off-screen picture) can leave it out.
@@ -427,6 +431,10 @@ pub struct RenderOptions {
     /// they are built where the texture layout supports them. Native desktop backends
     /// keep them available for switching modes in-game.
     pub no_enhanced: bool,
+    /// Vanilla+ with the sky, the clouds and the sunlight of Enhanced (the settings'
+    /// `enhanced_sky`): the plain pictures' dome is the Enhanced one, tone-mapped. Drawn with
+    /// `Lighting::plain`.
+    pub enhanced_sky: bool,
     /// Fixed Vanilla session: omit PBR maps and specialize the classic shading module.
     /// Changing this requires reloading scene materials as well as pipelines.
     pub classic_only: bool,
@@ -507,6 +515,7 @@ impl Default for RenderOptions {
             shadow_blobs: true,
             reflections: true,
             no_enhanced: false,
+            enhanced_sky: false,
             classic_only: false,
             preview_only: false,
             ray_tracing: false,
@@ -528,6 +537,8 @@ impl Default for RenderOptions {
 
 /// The smallest dynamic render scale in light mode (0.55 otherwise).
 pub const LIGHT_MIN_SCALE: f32 = 0.35;
+/// Light mode's smallest picture has this many lines at least: 35 % of a 720-line screen is 252.
+const LIGHT_MIN_LINES: f32 = 288.0;
 
 /// Automatic render scale: a window of up to this many pixels is drawn at full size (the
 /// default 1600x900 window and a 2560x1080 screen are); a bigger one - a Retina window has
@@ -752,7 +763,7 @@ impl Renderer {
         } else {
             (s * self.scale.dynamic_scale.get()).clamp(
                 if self.options.light {
-                    LIGHT_MIN_SCALE
+                    light_min_scale(width, height)
                 } else {
                     0.5
                 },
@@ -871,14 +882,14 @@ impl Renderer {
     }
 
     /// The upscaler the window's picture goes through now, as the frame rate names it: DLSS or
-    /// FSR 3 while it runs, FSR 1 while it scales the picture up, else None (the standard one).
+    /// the FSR that runs, FSR 1 while it scales the picture up, else None (the standard one).
     pub fn upscaler_in_use(&self, width: u32, height: u32) -> Option<&'static str> {
         match self
             .options
             .temporal
             .filter(|_| self.temporal_pipes.is_some() && !self.temporal_failed)
         {
-            Some(t) => Some(t.upscaler.label()),
+            Some(t) => Some(self.fsr_label().unwrap_or_else(|| t.upscaler.label())),
             None => self.fsr_active(width, height).then_some("FSR 1"),
         }
     }
@@ -951,6 +962,10 @@ fn scene_scale_for(requested: f32, width: u32, height: u32) -> f32 {
     } else {
         (AUTO_SCALE_PIXELS / pixels).sqrt().clamp(0.5, 1.0)
     }
+}
+
+fn light_min_scale(width: u32, height: u32) -> f32 {
+    (LIGHT_MIN_LINES / width.min(height).max(1) as f32).clamp(LIGHT_MIN_SCALE, 1.0)
 }
 
 fn scene_scale_within(s: f32, max_scene: Option<(u32, u32)>, width: u32, height: u32) -> f32 {

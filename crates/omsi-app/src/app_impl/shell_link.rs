@@ -31,6 +31,11 @@ impl App {
             || self.trip_report_shown()
     }
 
+    /// A phone's menu fills the screen: the panels under it showed through its title.
+    pub(crate) fn panels_covered(&self) -> bool {
+        self.input.touch.enabled && self.shell_takes_mouse()
+    }
+
     /// Physical pixels per point of these screens in a window `w` by `h`.
     pub(crate) fn shell_scale(&self, w: f32, h: f32) -> f32 {
         let dpi = self
@@ -87,8 +92,9 @@ impl App {
             }
             return;
         }
-        let (w, h) = (s.config.width as f32, s.config.height as f32);
-        let scale = self.shell_scale(w, h);
+        let window = s.config.width as f32;
+        let area = self.settings.shell_area((s.config.width, s.config.height));
+        let scale = self.shell_scale(area[2], area[3]);
         self.fix_pause_focus();
         if self.menus.chooser.is_some()
             && crate::game_lists::bus_preview::is_vehicle_list(self.menus.list_kind.as_ref())
@@ -118,6 +124,7 @@ impl App {
         } else if self.shell.bus_preview.active {
             self.shell.clear_bus_preview();
         }
+        crate::game_lists::duty_page::update_sketch(self);
         let rail = self.game_menu_items();
         let tabs = match self.menus.list_kind.as_ref() {
             Some(k) if self.menus.chooser.is_some() => {
@@ -170,6 +177,7 @@ impl App {
                 .collect(),
             sel,
             preview: preview.as_ref(),
+            duty: self.menus.duty_page.as_ref(),
             pane_first: self
                 .menus
                 .pane_scroll
@@ -203,7 +211,7 @@ impl App {
             graphics_popup: self.menus.graphics_popup,
         };
         crate::themes::sync(&self.settings.ui_theme_pack, self.settings.is_light_theme());
-        self.shell.begin(w, h, scale, dt);
+        self.shell.begin_on(area, window, scale, dt);
         let search_focused = crate::shell::pause::search::focused(&self.shell);
         crate::shell::pause::draw(&mut self.shell, &view);
         self.shell.finish();
@@ -257,6 +265,7 @@ impl App {
                     .main_lines(std::time::Instant::now(), &|text| text.to_string())
                     .iter()
                     .any(|row| row.1.strip_prefix("send ") == Some(action))
+                    || action == "traffic 0"
             } else {
                 crate::admin::items(self).iter().any(|row| row.1 == action)
             };
@@ -413,6 +422,12 @@ impl App {
                 Action::Date(date) => self.choose_calendar_date(&date),
                 Action::Side(i) => self.settings_side_click(i),
                 Action::Pane(i) => self.tour_pane_click(i),
+                Action::DutyLine(line) => {
+                    if matches!(self.menus.list_kind, Some(ListKind::Tours(..))) {
+                        self.menus.pane_scroll = None;
+                        self.open_list(ListKind::Tours(line, None));
+                    }
+                }
                 Action::Dropdown(i) => self.dropdown_pick(i),
                 Action::CloseDropdown => self.menus.dropdown = None,
                 Action::Photo(r) => self.photo_request(r),
@@ -591,5 +606,82 @@ mod online_action_tests {
         assert!(app.game_menu_action("multiplayer"));
         assert!(app.menus.game_panels.multiplayer.is_some());
         assert!(app.net.lan.is_none());
+    }
+
+    /// Each line of a player's page, picked by a host on foot, comes to that player's game.
+    #[test]
+    fn online_player_page_lines_all_reach_the_player() {
+        use crate::game_lists::ListKind;
+        use clap::Parser;
+        use omsi_net::{LanSession, Pose, Role};
+        let mut app =
+            crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+        let host = LanSession::host(0, "host", Default::default(), false).unwrap();
+        let at = std::net::SocketAddr::from((
+            std::net::Ipv4Addr::LOCALHOST,
+            host.local_addr().unwrap().port(),
+        ));
+        let mut peer = LanSession::join_addr(vec![at], None, "Alex", Default::default()).unwrap();
+        app.net.lan = Some(host);
+        app.session.on_foot = Some(crate::on_foot::tests::walker());
+        app.menus.game_menu = Some(0);
+        app.shell.pause_category = crate::shell::pause::navigation::Category::Online;
+        let heard = |app: &mut crate::App,
+                     peer: &mut LanSession,
+                     done: &dyn Fn(&crate::App, &[String]) -> bool| {
+            let mut all = Vec::new();
+            for _ in 0..500 {
+                app.net.lan.as_mut().unwrap().tick(0.02, &Pose::default());
+                peer.tick(0.02, &Pose::default());
+                all.extend(peer.take_commands().into_iter().map(|c| c.1));
+                if done(app, &all) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            all
+        };
+        heard(&mut app, &mut peer, &|app, _| {
+            crate::player_list::players(app).len() == 2
+        });
+        assert_eq!(app.net.lan.as_ref().unwrap().role, Role::Host);
+        let target = crate::player_list::players(&app)
+            .into_iter()
+            .find(|p| p.name == "Alex")
+            .expect("Alex joined")
+            .target();
+        app.shell.pause_online.management = Some((target, None));
+        let lines = crate::player_list::items(&app, &ListKind::PlayerPage(target));
+        for (line, command) in [
+            ("bring", "teleport "),
+            ("service repair", "service repair"),
+            ("unstick", "unstick"),
+            ("vmute", "voice-muted 1"),
+            ("vunmute", "voice-muted 0"),
+        ] {
+            let action = format!("run {line} {}", target.id);
+            assert!(lines.iter().any(|l| l.1 == action), "{action} is offered");
+            app.apply_online_action(0, &action);
+            let all = heard(&mut app, &mut peer, &|_, all| {
+                all.iter().any(|c| c.starts_with(command))
+            });
+            assert!(
+                all.iter().any(|c| c.starts_with(command)),
+                "{line}: {all:?}"
+            );
+        }
+        // (offered to a rider of the host's bus only)
+        for (what, command) in [
+            ("take", format!("crew {}", target.id)),
+            ("none", "crew none".into()),
+        ] {
+            crate::player_list::run(
+                &mut app,
+                &ListKind::PlayerPage(target),
+                &format!("crew {what} {}", target.tag()),
+            );
+            let all = heard(&mut app, &mut peer, &|_, all| all.contains(&command));
+            assert!(all.contains(&command), "{what}: {all:?}");
+        }
     }
 }

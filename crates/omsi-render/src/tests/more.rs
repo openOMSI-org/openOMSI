@@ -2809,16 +2809,23 @@ fn traced_reflections_restore_the_probe_on_a_reflective_hit() {
         "the screen-space hit path does not use the restored reflection"
     );
     assert!(
-        src.contains("reflect(-v, nf)")
-            && src.contains("textureLoad(t_depth, q, 0)")
+        src.contains("reflect(view, nf)")
             && src.contains("world_pos(")
-            && src.contains("let v = normalize(p.eye.xyz - hit_pos)"),
+            && src.contains("let view = normalize(world_pos("),
         "the restored probe must use the camera's view direction from world_pos, not the reflected ray"
     );
     assert!(
         src.contains("textureLoad(t_gbuf, q, 0)")
-            && src.contains("let share = 1.0 - smoothstep(0.35, 0.75, rough)"),
-        "the restored reflection is not scaled by the hit's traced share"
+            && src.contains("return finite(sky_probe(reflect(view, nf), rough)) * w;"),
+        "the restored reflection must use w (which already carries trace_k from the main pass) without double-scaling"
+    );
+    assert!(
+        src.contains("enh.fog_color.w * enh.exposure.x"),
+        "sky_probe must pre-expose the sky probe to match t_scene and mesh_light"
+    );
+    assert!(
+        src.contains("gi_lamps(pt + nf * 0.05, nf)"),
+        "off-screen reflection hits must include street lamp lighting"
     );
     assert!(
         src.contains("if (sc.x != 1.0)"),

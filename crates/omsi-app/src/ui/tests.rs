@@ -76,6 +76,7 @@ fn the_steering_cross_is_a_white_cross_with_a_dark_edge() {
 }
 
 use super::*;
+use ab_glyph::{Font, FontVec};
 
 #[test]
 fn a_server_notice_is_read_and_fades() {

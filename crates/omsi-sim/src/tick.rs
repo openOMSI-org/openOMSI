@@ -11,6 +11,40 @@
 use crate::ai_traffic::fixed_step::advance_fixed_clock;
 use glam::{DVec3, Mat3, Mat4, Quat};
 
+/// The offscreen loop's fixed steps kept to the clock when other games take part (a LAN
+/// session, the dedicated server): a step of `dt` every `dt` on the wall, the step's own work
+/// included. A whole step slept after each frame's work made a dedicated server's frames
+/// 41 ms long on Gladbeck: its world ran at 80 % of the clock while its world frames were
+/// stamped with the clock, so the players saw its cars and people a fifth too slow, mostly
+/// guessed on past the last frame they had, and standing still for a moment again and again
+/// (#660); its clock and timetable fell behind the day as well.
+#[derive(Default)]
+pub struct RealTime {
+    /// When the last step was to end (its wait ran until then).
+    end: Option<std::time::Instant>,
+}
+
+impl RealTime {
+    /// Further behind than this (a stall: a long load, the machine busy), the steps go on
+    /// from now rather than run back to back until they have caught up - the same quarter of
+    /// a second after which the session's stamps take the wall clock again
+    /// (`LanSession::tick`).
+    const BEHIND_MAX: std::time::Duration = std::time::Duration::from_millis(250);
+
+    /// How long to wait at `now`, at the end of a step of `dt` seconds.
+    pub fn wait(&mut self, now: std::time::Instant, dt: f32) -> std::time::Duration {
+        let dt = std::time::Duration::from_secs_f32(dt);
+        let due = self.end.map(|e| e + dt).unwrap_or(now + dt);
+        let due = if now > due + Self::BEHIND_MAX {
+            now
+        } else {
+            due
+        };
+        self.end = Some(due);
+        due.saturating_duration_since(now)
+    }
+}
+
 /// The simulation's ticks a second, in the window and the offscreen run alike. (At 120 every
 /// frame below 120 a second ran the whole simulation two to four times - its cost per
 /// second the same at any frame rate, 3.5 times what one step a frame had cost at 30 frames
@@ -169,6 +203,16 @@ fn part_between(prev: &Mat4, cur: &Mat4, alpha: f32) -> Mat4 {
     let turn = Mat3::from_mat4(step);
     if !step.is_finite() || (turn.determinant() - 1.0).abs() > 1e-3 {
         return *cur;
+    }
+    // Turned about a stretched pivot (the Scania Citywide's heating knobs): volume kept, but no
+    // rotation, and read as one the part swings metres away. The trace still gives its angle.
+    if !(turn.transpose() * turn).abs_diff_eq(Mat3::IDENTITY, 1e-4) {
+        let trace = turn.x_axis.x + turn.y_axis.y + turn.z_axis.z;
+        return if trace < 1.0 + 2.0 * 1f32.cos() {
+            *cur
+        } else {
+            *prev + (*cur - *prev) * alpha
+        };
     }
     let moved = step.w_axis.truncate();
     let (axis, angle) = Quat::from_mat3(&turn).normalize().to_axis_angle();
@@ -516,6 +560,29 @@ mod tests {
             assert_eq!(part_between(&Mat4::IDENTITY, &cur, 0.5), cur);
             let back = part_between(&cur, &Mat4::IDENTITY, 0.5);
             assert_eq!(back, Mat4::IDENTITY);
+        }
+    }
+
+    #[test]
+    fn a_knob_with_a_stretched_pivot_stays_on_its_panel() {
+        use glam::{Vec3, Vec4};
+        // the Scania Citywide's `Panel_button_kond2.o3d`, in the model frame
+        let centre = Vec3::new(-1.1386, 5.3236, 1.3851);
+        let pivot = Mat4::from_cols(
+            Vec4::new(0.0874, 0.0177, 1.1159, 0.0),
+            Vec4::new(1.1166, 0.0, -0.0874, 0.0),
+            Vec4::new(0.0, 1.0006, 0.0, 0.0),
+            centre.extend(1.0),
+        );
+        let at = |deg: f32| pivot * Mat4::from_rotation_x(deg.to_radians()) * pivot.inverse();
+        for from in [0.0, 30.0, 60.0, 90.0, 120.0] {
+            for step in [1.0, 5.0, 20.0, 50.0, 90.0] {
+                for alpha in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                    let m = part_between(&at(from), &at(from + step), alpha);
+                    let off = (m.transform_point3(centre) - centre).length();
+                    assert!(off < 1e-3, "{from} + {step} at {alpha}: {off} m");
+                }
+            }
         }
     }
 

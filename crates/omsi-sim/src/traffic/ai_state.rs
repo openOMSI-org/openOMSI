@@ -97,9 +97,14 @@ pub struct AiState {
     /// long they take to move off when the way clears (s). `accel` is how hard they pull
     /// away and `decel` how hard they like to brake.
     pub desire: f32,
+    /// At least this much of the limit is driven whatever `desire` says (0: no such pace):
+    /// in a motorway's overtaking lane (`ai_traffic::motorway`).
+    pub pace: f32,
     pub headway: f32,
     /// How the road holds them back: 1 dry, less on a wet or snowy road (slower, further back).
     pub caution: f32,
+    /// How far they can see (m): in fog no faster than they can stop within it.
+    pub sight: f32,
     pub min_gap: f32,
     pub accept_gap: f32,
     pub reaction: f32,
@@ -378,8 +383,10 @@ impl AiState {
             signal_time: 0.0,
             lat_accel: 2.8,
             desire: 1.0,
+            pace: 0.0,
             headway: 1.4,
             caution: 1.0,
+            sight: f32::INFINITY,
             min_gap: 2.0,
             accept_gap: 4.0,
             reaction: 0.7,
@@ -606,6 +613,25 @@ impl AiState {
         self.extend_plan(net, self.lane, rest, &mut plan);
         self.planned_next = plan.first().copied();
         self.ahead = plan.into_iter().skip(1).collect();
+    }
+
+    /// Whether the way it finds for itself ends within `PLAN_AHEAD`: no lane leads on from
+    /// there that it may take.
+    pub fn way_ends(&mut self, net: &Network) -> bool {
+        self.plan_next(net);
+        let planned: f32 = self.upcoming().map(|l| net.lanes[l].length()).sum();
+        let rest = net.lanes[self.lane].length() - self.s;
+        rest + planned < PLAN_AHEAD && self.ahead.len() < PLAN_LANES
+    }
+
+    /// It stands where its road ends, without a route any more.
+    pub fn stand_at_end(&mut self, net: &Network) {
+        self.route.clear();
+        self.route_index = 0;
+        self.planned_next = None;
+        self.ahead.clear();
+        self.s = net.lanes[self.lane].length();
+        (self.speed, self.acc) = (0.0, 0.0);
     }
 
     /// Choose lanes after `from` (which has `rest` metres left) until `plan` covers
@@ -981,9 +1007,13 @@ impl AiState {
                 (l.speed_limit_kmh * EMERGENCY_LIMIT_FACTOR)
                     .min(l.speed_limit_kmh + EMERGENCY_LIMIT_PLUS)
             } else {
-                l.speed_limit_kmh * self.desire
+                l.speed_limit_kmh * self.desire.max(self.pace)
             };
-            wanted.min(self.max_speed_kmh).max(3.0) / 3.6 * self.caution
+            let v = wanted.min(self.max_speed_kmh).max(3.0) / 3.6;
+            if l.kind == LaneKind::Air {
+                return v; // (an aircraft flies by its instruments, and on no road)
+            }
+            self.weather_speed(v)
         };
         let mut v0 = limit(lane);
         if let Some(cap) = self.speed_cap {

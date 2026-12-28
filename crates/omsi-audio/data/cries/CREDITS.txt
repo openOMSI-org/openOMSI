@@ -1,0 +1,9 @@
+Passengers crying out as they fall. Recordings published on Freesound under
+CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), checked 2026-12-28;
+cut, brought to the same loudness and re-encoded for openOMSI.
+
+high-1.mp3: missozzy, https://freesound.org/people/missozzy/sounds/169811/
+high-2.mp3: Reitanna, https://freesound.org/people/Reitanna/sounds/242674/
+high-3.mp3: Reitanna, https://freesound.org/people/Reitanna/sounds/344015/
+low-1.mp3: stuxer, https://freesound.org/people/stuxer/sounds/401210/
+low-2.mp3: bandooga, https://freesound.org/people/bandooga/sounds/543778/

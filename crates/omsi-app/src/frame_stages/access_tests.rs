@@ -43,7 +43,8 @@ fn field_group(field: &str) -> Option<Option<Group>> {
         | "session.career"
         | "session.journey"
         | "session.depot_base"
-        | "session.depot_prev" => Some(Duty),
+        | "session.depot_prev"
+        | "session.depot_given" => Some(Duty),
         "session.world_day"
         | "session.clock_jump"
         | "session.pending_time"

@@ -358,7 +358,7 @@ fn pipelined_people_match_inline_people() {
         let took_inline = inline.tick_inner(dt, &*world, Some(&view), Some(&inline_t));
         p.owe_traffic(dt, None);
         let view = piped.as_ref().unwrap().player_bus_view(&bus);
-        p.owe_people(dt, world.clone(), Some(view));
+        p.owe_people(dt, world.clone(), Some(view), 0);
         assert!(
             p.start(Some(&mut piped_t), None, piped.take()).is_none(),
             "the people went along"
@@ -377,6 +377,31 @@ fn pipelined_people_match_inline_people() {
         (inline.people[0].position - sat_at).length() > 10.0,
         "the riders went along with the bus"
     );
+}
+
+/// The wheel taken of a bus between a frame's ticks and their step on the sim thread: the step
+/// was owed without a player's bus, and its riders were taken away with it.
+#[test]
+fn the_riders_stay_in_a_bus_taken_over_after_the_step_was_owed() {
+    use crate::people::{BusId, placed_bus_id};
+    let (mut bus, mut people) = bus_and_people();
+    let world = std::sync::Arc::new(crate::world_data::WorldData::default());
+    people.seed_riders(4, &bus, &*world);
+    people.remap_bus(BusId::Player, BusId::Ai(placed_bus_id(7)));
+    let aboard = people.people.len();
+    assert!(aboard > 0);
+    let mut p = Pipeline::default();
+    p.owe_people(0.01, world.clone(), None, people.bus_numbers);
+    people.player_bus_swapped(0, 7, &mut bus);
+    p.start(None, None, Some(people));
+    let people = p.join(None, None).1.expect("the people came back");
+    assert_eq!(people.people_in(BusId::Player), aboard);
+    let view = people.player_bus_view(&bus);
+    p.owe_people(0.01, world, Some(view), people.bus_numbers);
+    p.start(None, None, Some(people));
+    let people = p.join(None, None).1.expect("the people came back");
+    assert_eq!(people.people_in(BusId::Player), aboard);
+    assert!(people.time > 0.0, "the next step is made");
 }
 
 /// A frame's ticks of the fixed step (`tick::FixedStep` at 120 Hz) stepped on the sim thread -
@@ -417,7 +442,7 @@ fn pipelined_ticks_match_inline_ticks() {
             took_inline |= inline.tick_inner(dt, &*world, Some(&view), Some(&inline_t));
             p.owe_traffic(dt, None);
             let view = piped.as_ref().unwrap().player_bus_view(&bus);
-            p.owe_people(dt, world.clone(), Some(view));
+            p.owe_people(dt, world.clone(), Some(view), 0);
         }
         let center = glam::DVec3::new(-900.0 + k as f64 * 7.0, (k as f64 * 0.1).sin() * 300.0, 2.0);
         scenery_step(frame_dt, center)(&mut inline_s, &unlinked);

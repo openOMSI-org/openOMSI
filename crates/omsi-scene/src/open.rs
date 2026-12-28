@@ -283,6 +283,7 @@ impl World {
             near_lights: Mutex::new(Default::default()),
             cookie_fades: Mutex::new(Default::default()),
             season_extra: Mutex::new(Default::default()),
+            tree_shapes: Mutex::new(HashMap::new()),
             spline_ends: Mutex::new(Default::default()),
             index: Mutex::new(None),
             tile_state: Mutex::new(HashMap::new()),
@@ -631,6 +632,8 @@ impl World {
                 camera: Default::default(),
                 collision_shape: Default::default(),
                 embedded_lights: Default::default(),
+                mesh_spheres: Default::default(),
+                crash_box: Default::default(),
                 crossing_meshes: Default::default(),
             }))
         })();
@@ -957,6 +960,7 @@ fn navigation_map_scoped(
         roads.extend(r);
         names.extend(n);
     }
+    lanes.shrink_to_fit();
     let positions = places_by_id(positions);
     log::info!(
         "navigation map: {} roads without a path for cars",

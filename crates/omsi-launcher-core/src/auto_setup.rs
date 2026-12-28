@@ -13,7 +13,7 @@ mod model;
 mod style;
 
 pub use model::Computer;
-use model::{RUNGS, Rung};
+use model::{RUNGS, Rung, UPSCALERS};
 
 const PHONE: bool = cfg!(any(target_os = "android", target_os = "ios"));
 const BACKUP: &str = "settings-before-auto-setup.json";
@@ -88,13 +88,29 @@ pub fn plan(computer: &Computer, wishes: &Wishes, current: &Value) -> Plan {
 
 fn plan_on(computer: &Computer, wishes: &Wishes, current: &Value, phone: bool) -> Plan {
     let target = wishes.look.target(computer.refresh(), phone);
-    let rung = RUNGS
-        .iter()
-        .rev()
-        .filter(|r| !r.ray_tracing || wishes.look == Look::Beautiful)
-        .find(|r| computer.fits(r) && computer.fps(r, phone) >= f64::from(target) * r.headroom())
-        .unwrap_or(&RUNGS[0]);
+    let step = |upscaled: bool| {
+        RUNGS.iter().rposition(|r| {
+            (!r.ray_tracing || wishes.look == Look::Beautiful)
+                && computer.fits(r)
+                && computer.fps(r, phone, upscaled) >= f64::from(target) * r.headroom()
+        })
+    };
+    let plain = step(false).unwrap_or(0);
+    let upscaler = upscaler_to_set(current);
+    // (from High up, one more step is not worth a softer picture, ray tracing aside)
+    let worth = |i: usize| {
+        i > plain && (matches!(RUNGS[plain].preset, "Low" | "Medium") || RUNGS[i].ray_tracing)
+    };
+    let better = upscaler.and_then(|_| step(true)).filter(|i| worth(*i));
+    let rung = &RUNGS[better.unwrap_or(plain)];
     let mut to = settings_of(rung);
+    if let Some(name) = upscaler {
+        let chosen = if better.is_some() { name } else { "default" };
+        to.insert("upscaler".into(), json!(chosen));
+        if better.is_some() {
+            to.insert("upscale_quality".into(), json!("quality"));
+        }
+    }
     to.insert("min_fps".into(), json!(wishes.look.floor()));
     to.insert("auto_lighten".into(), json!(true));
     if phone {
@@ -131,10 +147,27 @@ fn plan_on(computer: &Computer, wishes: &Wishes, current: &Value, phone: bool) -
     let most = computer.refresh().unwrap_or(60.0);
     Plan {
         preset: rung.preset,
-        fps: measured.then(|| computer.fps(rung, phone).min(most).round() as u32),
+        fps: measured.then(|| {
+            computer
+                .fps(rung, phone, better.is_some())
+                .min(most)
+                .round() as u32
+        }),
         target,
         changes,
     }
+}
+
+/// The upscaler the setup may turn on or off: one this computer has, unless the player chose
+/// another or plays where none runs (VR, three screens).
+fn upscaler_to_set(current: &Value) -> Option<&'static str> {
+    let on = |key: &str| current[key].as_bool().unwrap_or(false);
+    let now = current["upscaler"].as_str().unwrap_or("default");
+    let have = current["temporal_upscalers"].as_array()?;
+    UPSCALERS
+        .into_iter()
+        .find(|u| have.iter().any(|h| h == u))
+        .filter(|u| (now == "default" || now == *u) && !on("vr") && !on("triple_screen"))
 }
 
 fn settings_of(rung: &Rung) -> Map<String, Value> {

@@ -41,6 +41,7 @@ impl App {
         self.menus.dropdown = None;
         self.shell.bus_preview.invalidate_selection();
         self.menus.admin_list = Some(crate::game_lists::items(self, &kind));
+        self.menus.duty_page = crate::game_lists::duty_page::opened(self, &kind);
         self.menus.list_kind = Some(kind);
         // (on its first line, not on a heading, nor on the search line above it: Enter
         // picks what it picked before the lists could be searched)
@@ -480,6 +481,7 @@ impl App {
                     } else {
                         crate::game_lists::set_route_by_hand(self, &t);
                     }
+                    self.close_list();
                     self.close_game_menu();
                 }
                 return;
@@ -1019,7 +1021,7 @@ impl App {
     }
 
     /// The drop-down's chosen entry is in view.
-    fn dd_reveal(&mut self) {
+    pub(crate) fn dd_reveal(&mut self) {
         let rows = self.ui.as_ref().map(|u| u.dd_rows).unwrap_or(8).max(1);
         if let Some(d) = self.menus.dropdown.as_mut() {
             if d.sel < d.top {

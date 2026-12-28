@@ -1,7 +1,7 @@
 import ImageIO
 import SwiftUI
 
-/// The Drive page, as the desktop launcher lays it out (`launcher/ui/js/pages/drive.js`): the
+/// The Drive page: in a large window the desktop launcher's Big Map (BigMap.swift), else the
 /// duty put together in cards on the left - the map, the bus, the duty (a timetable's line and
 /// tour, or a free drive), the time and the weather, the road - and on the right the summary
 /// with the destination sign and Start, and the situations to continue. (A phone has a Drive
@@ -11,41 +11,45 @@ struct DrivePage: View {
 
     var body: some View {
         GeometryReader { geo in
-            let width = geo.size.width - 64
-            let twoColumns = width >= 760
-            let side: CGFloat = width >= 1080 ? 340 : 300
-            VStack(alignment: .leading, spacing: 16) {
-                PageHeader(title: "Drive", subtitle: "Choose where and what you drive, then start.")
-                    .padding(.horizontal, 32)
-                    .padding(.top, 28)
-                if twoColumns {
-                    HStack(alignment: .top, spacing: 20) {
-                        Scroll {
-                            cards.padding(.bottom, 40)
-                        }
-                        .scrollIndicators(.automatic)
-                        Scroll {
-                            VStack(spacing: 16) {
-                                Summary(showStart: true)
-                                ContinueCard()
-                            }
-                            .padding(.bottom, 40)
-                        }
-                        .scrollIndicators(.never)
-                        .frame(width: side)
+            if geo.size.width >= 1000, geo.size.height >= 640 { BigMap(size: geo.size) } else { cardsPage(geo) }
+        }
+    }
+
+    private func cardsPage(_ geo: GeometryProxy) -> some View {
+        let width = geo.size.width - 64
+        let twoColumns = width >= 760
+        let side: CGFloat = width >= 1080 ? 340 : 300
+        return VStack(alignment: .leading, spacing: 16) {
+            PageHeader(title: "Drive", subtitle: "Choose where and what you drive, then start.")
+                .padding(.horizontal, 32)
+                .padding(.top, 28)
+            if twoColumns {
+                HStack(alignment: .top, spacing: 20) {
+                    Scroll {
+                        cards.padding(.bottom, 40)
                     }
-                    .padding(.horizontal, 32)
-                } else {
+                    .scrollIndicators(.automatic)
                     Scroll {
                         VStack(spacing: 16) {
-                            cards
                             Summary(showStart: true)
                             ContinueCard()
                         }
                         .padding(.bottom, 40)
                     }
-                    .padding(.horizontal, 32)
+                    .scrollIndicators(.never)
+                    .frame(width: side)
                 }
+                .padding(.horizontal, 32)
+            } else {
+                Scroll {
+                    VStack(spacing: 16) {
+                        cards
+                        Summary(showStart: true)
+                        ContinueCard()
+                    }
+                    .padding(.bottom, 40)
+                }
+                .padding(.horizontal, 32)
             }
         }
     }
@@ -260,6 +264,7 @@ struct VehicleFields: View {
 struct PaintSelect: View {
     @Environment(LauncherStore.self) private var store
     var bus: VehicleInfo
+    var arrows = true
 
     var body: some View {
         let standard = bus.default_paint?.isEmpty == false ? "\(String(localized: "Standard")) (\(bus.default_paint!))" : String(localized: "Standard")
@@ -267,7 +272,7 @@ struct PaintSelect: View {
         let i = options.firstIndex { $0.value == store.choice.paint } ?? 0
         HStack(spacing: 6) {
             SelectField(options: options, selection: store.choice.paint, onChange: { store.act("paint", ["paint": $0]) })
-            if options.count > 1 {
+            if arrows, options.count > 1 {
                 Button { store.act("paint", ["paint": options[(i - 1 + options.count) % options.count].value]) } label: { Image(systemName: "chevron.left") }
                     .buttonStyle(.secondary).help("Previous paint")
                 Button { store.act("paint", ["paint": options[(i + 1) % options.count].value]) } label: { Image(systemName: "chevron.right") }
@@ -328,11 +333,7 @@ struct DutyCard: View {
                 Group { if let l = store.line { TourList(line: l) } else { Color.clear } }.frame(maxWidth: .infinity)
             }
         }
-        if let t = store.tour { TourBuses(tour: t) }
-        NextDepartures(lines: lines)
-        if let t = store.tour, !t.runs {
-            Notice(text: t.next_run.map { tr("This tour does not run on the chosen date; it runs next on {date}.", ["date": longDate($0)]) } ?? String(localized: "This tour does not run within a year of the chosen date."), kind: .warn)
-        }
+        DutyExtras(lines: lines)
         if let t = store.tour {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
@@ -351,12 +352,31 @@ struct DutyCard: View {
         IbisBox(trip: store.startTrip)
     }
 
-    private var startAt: some View {
+    private var startAt: some View { StartAt() }
+}
+
+/// The buses of the tour, the next departures, and a tour that does not run that day.
+struct DutyExtras: View {
+    @Environment(LauncherStore.self) private var store
+    var lines: [LineInfo]
+
+    var body: some View {
+        if let t = store.tour { TourBuses(tour: t) }
+        NextDepartures(lines: lines)
+        if let t = store.tour, !t.runs {
+            Notice(text: t.next_run.map { tr("This tour does not run on the chosen date; it runs next on {date}.", ["date": longDate($0)]) } ?? String(localized: "This tour does not run within a year of the chosen date."), kind: .warn)
+        }
+    }
+}
+
+struct StartAt: View {
+    @Environment(LauncherStore.self) private var store
+
+    var body: some View {
         let c = store.choice
-        let m = store.map
         let auto = c.free ? String(localized: "Automatic (the map's first)") : String(localized: "Automatic (nearest to the first stop)")
-        return Field("Start at") {
-            SelectField(options: [(value: "-1", label: auto)] + (m?.entry_points ?? []).map { (value: String($0.index), label: $0.name) },
+        Field("Start at") {
+            SelectField(options: [(value: "-1", label: auto)] + (store.map?.entry_points ?? []).map { (value: String($0.index), label: $0.name) },
                         selection: String(c.entry), onChange: { store.act("entry", ["entry": Int($0) ?? -1]) })
         }
     }
@@ -432,7 +452,7 @@ struct TripsTable: View {
             .overlay(alignment: .leading) { if on { Rectangle().fill(Theme.accent).frame(width: 3) } }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 
@@ -537,34 +557,16 @@ struct RouteMapView: View {
 
 struct TimeCard: View {
     @Environment(LauncherStore.self) private var store
-    @State private var time = ""
-    @State private var date = ""
     @State private var editing: String?
-    @State private var picking = false
 
     var body: some View {
         let c = store.choice
-        let realTime = store.snapshot.real_time || store.flag("use_real_time")
-        let realDate = store.flag("use_real_date")
+        let realTime = store.realTime
+        let realDate = store.realDate
         Card("Time and weather") {
             HStack(alignment: .top, spacing: 12) {
-                Field("Start time", help: realTime ? String(localized: "Follows the clock (Settings)") : nil) {
-                    InputField(prompt: "09:00", text: $time, mono: true) { commitTime() }
-                        .disabled(realTime)
-                        .onAppear { time = c.hhmm }
-                        .onChange(of: c.time) { _, _ in time = store.choice.hhmm }
-                }
-                Field("Date", help: realDate ? String(localized: "Today (Settings)") : nil) {
-                    HStack(spacing: 6) {
-                        InputField(prompt: "1989-05-30", text: $date, mono: true) { commitDate() }
-                            .disabled(realDate)
-                            .onAppear { date = c.date }
-                            .onChange(of: c.date) { _, v in date = v }
-                        Button { picking = true } label: { Image(systemName: "calendar") }
-                            .buttonStyle(.launcher(.ghost)).disabled(realDate).help("Choose a date")
-                            .popover(isPresented: $picking) { DateChooser { picking = false }.launcherSheet(store) }
-                    }
-                }
+                Field("Start time", help: realTime ? String(localized: "Follows the clock (Settings)") : nil) { TimeField() }
+                Field("Date", help: realDate ? String(localized: "Today (Settings)") : nil) { DateField() }
             }
             HStack(spacing: 6) {
                 Button { store.act("now", ["time": true]) } label: { Label("Current time", systemImage: "clock") }
@@ -581,7 +583,7 @@ struct TimeCard: View {
                 Segmented(items: [("early", "Early"), ("mid", "Mid"), ("late", "Late")], selection: c.phase, full: true) { store.act("phase", ["phase": $0]) }
             }
             Field("Weather", help: weatherHelp) {
-                SelectField(options: weatherOptions, selection: weatherValue, onChange: pickWeather)
+                WeatherSelect()
             }
             CabinTemperatureOption()
             if c.weather.hasPrefix("metar:") {
@@ -595,6 +597,87 @@ struct TimeCard: View {
         .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
             WeatherEditor(from: editing ?? "custom:").launcherSheet(store)
         }
+    }
+
+    private var weatherHelp: String {
+        let w = store.choice.weather
+        if w.isEmpty { return String(localized: "Develops by itself through the day and the season") }
+        if WeatherChoice.isCustom(w) { return String(localized: "Set visibility, wind, clouds, rain, temperature and road state") }
+        if w.hasPrefix("metar:") { return WeatherChoice.metarText(WeatherChoice.metar(store.choice)) }
+        if w == "cycle" { return String(localized: "Changes every 25-60 minutes, as the month allows") }
+        if w == "tomorrow" { return String(localized: "Current weather") }
+        if let x = store.weather {
+            return x.description.isEmpty ? "\(Int(x.temp)) °C - \(precipText(x.precip)) - \(x.fog_m >= 10000 ? String(localized: "clear air") : "\(Int(x.fog_m)) m")" : x.description
+        }
+        return ""
+    }
+
+
+}
+
+/// The start time, typed in 24 hours.
+struct TimeField: View {
+    @Environment(LauncherStore.self) private var store
+    @State private var time = ""
+
+    var body: some View {
+        let c = store.choice
+        InputField(prompt: "09:00", text: $time, mono: true) { commitTime() }
+            .onAppear { time = c.hhmm }
+            .onChange(of: c.time) { _, _ in time = store.choice.hhmm }
+            .padTarget(PadActions(adjust: { sign, held in
+                store.act("time", ["minutes": (c.time + Int(sign) * (held ? 30 : 5) + 1440) % 1440])
+            }))
+            .disabled(store.realTime)
+    }
+
+    /// HH:MM typed in 24 hours (the timetables' clock).
+    private func commitTime() {
+        let parts = time.split(whereSeparator: { ":. ".contains($0) }).compactMap { Int($0) }
+        let digits = time.filter(\.isNumber)
+        var h = parts.first ?? -1, m = parts.count > 1 ? parts[1] : 0
+        if parts.count == 1, digits.count == 4, let n = Int(digits) { h = n / 100; m = n % 100 }
+        if (0 ..< 24).contains(h), (0 ..< 60).contains(m) { store.act("time", ["minutes": h * 60 + m]) } else { time = store.choice.hhmm }
+    }
+}
+
+struct DateField: View {
+    @Environment(LauncherStore.self) private var store
+    @State private var date = ""
+    @State private var picking = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            InputField(prompt: "1989-05-30", text: $date, mono: true) { commitDate() }
+                .onAppear { date = store.choice.date }
+                .onChange(of: store.choice.date) { _, v in date = v }
+            Button { picking = true } label: { Image(systemName: "calendar") }
+                .buttonStyle(.launcher(.ghost)).help("Choose a date")
+                .popover(isPresented: $picking) { DateChooser { picking = false }.launcherSheet(store) }
+        }
+        .disabled(store.realDate)
+    }
+
+    /// A date typed as the timetables write it (YYYY-MM-DD).
+    private func commitDate() {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.isLenient = false
+        if let d = f.date(from: date.trimmingCharacters(in: .whitespaces)) { store.act("date", ["date": f.string(from: d)]) } else { date = store.choice.date }
+    }
+}
+
+/// The weather's choice; a custom one opens its editor.
+struct WeatherSelect: View {
+    @Environment(LauncherStore.self) private var store
+    @State private var editing: String?
+
+    var body: some View {
+        SelectField(options: weatherOptions, selection: weatherValue, onChange: pickWeather)
+            .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
+                WeatherEditor(from: editing ?? "custom:").launcherSheet(store)
+            }
     }
 
     private var weatherValue: String {
@@ -624,19 +707,6 @@ struct TimeCard: View {
         return o
     }
 
-    private var weatherHelp: String {
-        let w = store.choice.weather
-        if w.isEmpty { return String(localized: "Develops by itself through the day and the season") }
-        if WeatherChoice.isCustom(w) { return String(localized: "Set visibility, wind, clouds, rain, temperature and road state") }
-        if w.hasPrefix("metar:") { return WeatherChoice.metarText(WeatherChoice.metar(store.choice)) }
-        if w == "cycle" { return String(localized: "Changes every 25-60 minutes, as the month allows") }
-        if w == "tomorrow" { return String(localized: "Current weather") }
-        if let x = store.weather {
-            return x.description.isEmpty ? "\(Int(x.temp)) °C - \(precipText(x.precip)) - \(x.fog_m >= 10000 ? String(localized: "clear air") : "\(Int(x.fog_m)) m")" : x.description
-        }
-        return ""
-    }
-
     /// The presets that fit the season (`State::weather_fits`).
     private func fits(_ w: WeatherInfo) -> Bool {
         let rain = w.precip.hasPrefix("rain")
@@ -646,24 +716,6 @@ struct TimeCard: View {
             if w.snow || w.temp <= 0 { return false }
             return s != "summer" || w.temp >= 8
         }
-    }
-
-    /// HH:MM typed in 24 hours (the timetables' clock).
-    private func commitTime() {
-        let parts = time.split(whereSeparator: { ":. ".contains($0) }).compactMap { Int($0) }
-        let digits = time.filter(\.isNumber)
-        var h = parts.first ?? -1, m = parts.count > 1 ? parts[1] : 0
-        if parts.count == 1, digits.count == 4, let n = Int(digits) { h = n / 100; m = n % 100 }
-        if (0 ..< 24).contains(h), (0 ..< 60).contains(m) { store.act("time", ["minutes": h * 60 + m]) } else { time = store.choice.hhmm }
-    }
-
-    /// A date typed as the timetables write it (YYYY-MM-DD).
-    private func commitDate() {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.isLenient = false
-        if let d = f.date(from: date.trimmingCharacters(in: .whitespaces)) { store.act("date", ["date": f.string(from: d)]) } else { date = store.choice.date }
     }
 }
 
@@ -763,14 +815,14 @@ struct Summary: View {
                 if running > 0 {
                     HStack(spacing: 4) {
                         Text(tr("{n} game(s) running", ["n": "\(running)"]) + " -").foregroundStyle(Theme.muted)
-                        Button("Show") { store.page = .games; store.phoneTab = "more"; store.phoneMore = .games }.buttonStyle(.plain).foregroundStyle(Theme.accent)
+                        Button("Show") { store.page = .games; store.phoneTab = "more"; store.phoneMore = .games }.buttonStyle(.padPlain).foregroundStyle(Theme.accent)
                     }
                     .font(.inter(12.5))
                     .frame(maxWidth: .infinity)
                 }
                 if !store.snapshot.cmdline.isEmpty {
                     Button(showArgs ? "Hide the command line" : "Show the command line") { showArgs.toggle() }
-                        .buttonStyle(.plain).font(.inter(12.5)).foregroundStyle(Theme.muted)
+                        .buttonStyle(.padPlain).font(.inter(12.5)).foregroundStyle(Theme.muted)
                     if showArgs { LogBlock(text: store.snapshot.cmdline) }
                 }
             }
@@ -799,6 +851,8 @@ struct Summary: View {
 struct StartButton: View {
     @Environment(LauncherStore.self) private var store
     var big = true
+    var kind = LauncherButtonStyle.Kind.primary
+    var wide = true
 
     var body: some View {
         let c = store.choice
@@ -807,7 +861,8 @@ struct StartButton: View {
             Label(store.starting ? String(localized: "Starting…") : c.lan_mode == "join" ? String(localized: "Join and drive") : c.free ? String(localized: "Start driving") : String(localized: "Start the duty"),
                   systemImage: "play.fill")
         }
-        .buttonStyle(.launcher(.primary, big: big, wide: true))
+        .buttonStyle(.launcher(kind, big: big, wide: wide))
+        .padTarget(PadActions(start: { store.start() }))
         .disabled(!ready || store.snapshot.in_game || store.starting)
         .keyboardShortcut(.defaultAction)
     }
@@ -831,7 +886,7 @@ struct ContinueCard: View {
                             } trailing: {
                                 Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(Theme.muted)
                             }
-                            if c.lan_mode != "join" { DeleteSaveButton { deleting = s } }
+                            if c.lan_mode != "join" { SaveMenu(save: s) { deleting = s } }
                         }
                     }
                 }
@@ -919,7 +974,7 @@ struct MapPicker: View {
                                 .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.padPlain)
                         }
                     }
                     .padding(.horizontal, 20)

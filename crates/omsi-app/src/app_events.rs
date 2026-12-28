@@ -55,17 +55,26 @@ fn mirror_updates(
     } else {
         *avg_dt + (dt - *avg_dt) * (dt / 0.5).min(1.0)
     };
+    // Under pressure the mirrors give way instead of piling on: below 28 fps one picture a
+    // frame is enough unless `min_rate` asks for more (at a fixed 75 a second, 23 fps drew two
+    // Enhanced mirrors every frame and the acquire of the next frame paid for them).
+    let fps = if *avg_dt > 0.0 { 1.0 / *avg_dt } else { 60.0 };
+    let least = (min_rate.min(rate) * *avg_dt - 0.05).ceil().max(1.0) as usize;
     let per_frame = rate.max(0.0) * *avg_dt;
     if most == 0 || per_frame <= 0.0 {
         *budget = 0.0;
         return 0;
     }
-    if per_frame >= 1.0 {
+    if per_frame >= 1.0 || least > 1 {
         *budget = 0.0;
-        let least = (min_rate.min(rate) * *avg_dt - 0.05).ceil().max(1.0) as usize;
         // (rounded down: rounded up, a slow frame drew a second mirror and got slower still, #5151)
         // (the margin holds a count due exactly, two mirrors on Full at 30 fps)
-        return ((per_frame + 0.1) as usize).max(least).clamp(1, most);
+        let due = if fps < 28.0 {
+            1
+        } else {
+            (per_frame + 0.1) as usize
+        };
+        return due.max(least).clamp(1, most);
     }
     *budget = (*budget + per_frame).min(1.0 + per_frame);
     if *budget >= 1.0 {
@@ -94,9 +103,13 @@ fn render_scale_step(fps: f32, slow_frame_wait_share: f32, aim: Option<f32>) -> 
     // step makes the picture's targets anew - hundreds of MB with MSAA and HDR - and a
     // scale that went up and down by 5 % every two seconds stuttered at each change and
     // filled the card's memory with the old ones until the driver gave up)
-    if fps < 40.0 && slow_frame_wait_share >= 0.4 {
+    // The wait share is acquire over the whole frame: with heavy CPU beside it, a GPU
+    // two frames behind still showed ~35% and the governor sat in its dead band for a
+    // whole session. A quarter of the frame waiting at under 40 fps is pressure enough,
+    // and the scale never rises again while the frame rate is low.
+    if fps < 40.0 && slow_frame_wait_share >= 0.25 {
         -0.15
-    } else if fps > 58.0 || slow_frame_wait_share < 0.2 {
+    } else if fps > 58.0 || (fps >= 50.0 && slow_frame_wait_share < 0.2) {
         0.15
     } else {
         0.0
@@ -164,7 +177,9 @@ impl ApplicationHandler for App {
         self.save_career();
         self.save_session();
         omsi_cfg::writes_done();
-        omsi_platform::diagnostics::save(crate::support_bundle::diagnostics(self));
+        let mut record = crate::support_bundle::diagnostics(self);
+        record["background"] = serde_json::json!(true);
+        omsi_platform::diagnostics::save(record);
         // (a phone's app in the background is often ended without `exiting`)
         omsi_render::pipeline_cache::save();
     }
@@ -428,6 +443,7 @@ impl ApplicationHandler for App {
         // static, which Rust never drops: cloudflared outlived every session, holding the
         // port and a public tunnel open)
         crate::lan::close_public_gateway();
+        omsi_lan::short_code::wait_given_back();
         // and the launcher's LAN status file goes (Cmd+Q never returns to main's guard)
         drop(lan::StatusFileGuard);
         omsi_platform::diagnostics::ended("clean", Some(crate::support_bundle::diagnostics(self)));
@@ -896,6 +912,23 @@ impl App {
     }
 }
 
+/// What the bus's badge on the maps says: its plate, else its line, else its number.
+pub(crate) fn map_badge(p: &Player, line: Option<&str>) -> String {
+    let v = &p.vehicle;
+    let plate = v.ty.program.str_var("ident");
+    let plate = plate.and_then(|i| v.state.str_vars.get(i as usize));
+    let number = v.number();
+    [
+        plate.map_or("", |s| s.trim()),
+        line.unwrap_or("").trim(),
+        number.trim(),
+    ]
+    .into_iter()
+    .find(|s| !s.is_empty())
+    .unwrap_or_default()
+    .to_string()
+}
+
 /// The outside air from the weather and the cabin air the vehicle scripts/engine maintain.
 /// OMSI exposes both to every bus as Weather_Temperature and Cabinair_Temp.
 pub(crate) fn vehicle_temperatures(p: &Player) -> (f32, f32) {
@@ -922,6 +955,15 @@ struct InfoLineData {
     temperatures: Option<(String, String)>,
     passengers: Option<(&'static str, String)>,
     fuel: Option<f32>,
+    battery: Option<f32>,
+}
+
+/// How the information bar is shown: the settings `hud_style` and `info_bar_detail`, and whether
+/// the navigator is on the screen beside it.
+#[derive(Clone, Copy)]
+struct InfoLook {
+    hud: crate::ui::HudLook,
+    navigator_texts: bool,
 }
 
 fn info_bar(data: InfoLineData) -> crate::ui::InfoBar {
@@ -975,15 +1017,57 @@ fn info_bar(data: InfoLineData) -> crate::ui::InfoBar {
         info.secondary
             .push(item(label, value, InfoItemStyle::Detail));
     }
-    if let Some(progress) = data.fuel {
+    for (label, progress) in [("Fuel", data.fuel), ("Battery", data.battery)] {
+        let Some(progress) = progress else { continue };
         let mut fuel = item(
-            "Fuel",
+            label,
             format!("{:.0}%", progress * 100.0),
             InfoItemStyle::Fuel,
         );
         fuel.progress = Some(progress);
         info.secondary.push(fuel);
     }
+    info
+}
+
+/// The bar of the thin glass look: no labels, and nothing the navigator already shows.
+fn thin_info_bar(data: InfoLineData, navigator: bool) -> crate::ui::InfoBar {
+    use crate::ui::InfoItemStyle::*;
+    let words = |text: &str, value: String| omsi_ui::tr(text).replace("{value}", &value);
+    let mut kept = InfoLineData {
+        next_stop: None,
+        distance: None,
+        odometer: None,
+        temperatures: None,
+        passengers: None,
+        fuel: None,
+        battery: None,
+        ..data
+    };
+    if navigator {
+        kept.speed = None;
+        kept.speed_limit = None;
+    }
+    let mut info = info_bar(kept);
+    info.secondary = [
+        data.passengers.map(|(_, n)| words("{value} passengers", n)),
+        data.fuel
+            .map(|fuel| words("{value} fuel", format!("{:.0} %", fuel * 100.0))),
+        data.battery
+            .map(|level| words("{value} battery", format!("{:.0} %", level * 100.0))),
+        data.temperatures.map(|(outside, cabin)| {
+            [
+                words("{value} outside", outside),
+                words("{value} on board", cabin),
+            ]
+            .join(", ")
+        }),
+        data.distance,
+    ]
+    .into_iter()
+    .flatten()
+    .map(|value| crate::ui::InfoItem::new("", value, Detail))
+    .collect();
     info
 }
 
@@ -995,6 +1079,7 @@ fn info_line(
     passengers: Option<usize>,
     metres: f64,
     speed_limit: Option<f32>,
+    look: InfoLook,
 ) -> crate::ui::InfoBar {
     let t = clock.time;
     let mut data = InfoLineData {
@@ -1035,10 +1120,12 @@ fn info_line(
             )
         });
         // the tank as the bus's script says it (OMSI's RL_TankContent: tank_percent)
+        let charge = p.vehicle.charge();
+        data.battery = charge.map(|c| c.level);
         data.fuel = p
             .vehicle
             .var("tank_percent")
-            .filter(|v| v.is_finite())
+            .filter(|v| v.is_finite() && charge.is_none_or(|c| c.hybrid))
             .map(|tank| tank.clamp(0.0, 1.0));
         if let Some(d) = duty {
             if let Some(trip) = d.trips.get(d.trip_index) {
@@ -1055,7 +1142,15 @@ fn info_line(
             }
         }
     }
-    info_bar(data)
+    let mut info = if look.hud.glass {
+        thin_info_bar(data, look.navigator_texts)
+    } else {
+        info_bar(data)
+    };
+    if !look.hud.detailed {
+        info.secondary.clear();
+    }
+    info
 }
 
 /// Where the trip goes: its last stop's name. `terminus` is only what the depot file calls the
@@ -1102,7 +1197,8 @@ mod governor_tests {
 
     #[test]
     fn cpu_stutters_do_not_reduce_picture_quality() {
-        assert!(render_scale_step(35.0, 0.1, None) > 0.0);
+        assert_eq!(render_scale_step(35.0, 0.1, None), 0.0);
+        assert!(render_scale_step(23.0, 0.35, None) < 0.0);
         assert!(render_scale_step(35.0, 0.6, None) < 0.0);
         assert!(render_scale_step(60.0, 0.6, None) > 0.0);
     }
@@ -1177,6 +1273,44 @@ mod info_tests {
     }
 
     #[test]
+    fn the_thin_bar_leaves_the_speed_to_the_navigator() {
+        let data = || super::InfoLineData {
+            time: "09:00".into(),
+            speed: Some("48 km/h".into()),
+            speed_limit: Some("50".into()),
+            stop_requested: true,
+            route: Some(("76".into(), "Central".into())),
+            next_stop: Some("Market".into()),
+            delay: Some("+2:14".into()),
+            distance: Some("12.3 km".into()),
+            temperatures: Some(("15 °C".into(), "20 °C".into())),
+            passengers: Some(("Passengers", "4/65".into())),
+            fuel: Some(0.8),
+            battery: None,
+            ..Default::default()
+        };
+        crate::with_test_language("ENG", || {
+            let labels = |navigator| {
+                let info = super::thin_info_bar(data(), navigator);
+                info.primary.iter().map(|i| i.label).collect::<Vec<_>>()
+            };
+            assert_eq!(labels(true), ["Route", "Time", "Stop requested", "Delay"]);
+            assert!(labels(false).contains(&"Speed limit"));
+            let info = super::thin_info_bar(data(), true);
+            let details: Vec<_> = info.secondary.iter().map(|i| i.value.as_str()).collect();
+            assert_eq!(
+                details,
+                [
+                    "4/65 passengers",
+                    "80 % fuel",
+                    "15 °C outside, 20 °C on board",
+                    "12.3 km",
+                ]
+            );
+        });
+    }
+
+    #[test]
     fn the_information_bar_separates_driving_details_from_vehicle_data() {
         let info = super::info_bar(super::InfoLineData {
             time: "09:00:00".into(),
@@ -1191,6 +1325,7 @@ mod info_tests {
             temperatures: Some(("15 °C".into(), "20 °C".into())),
             passengers: Some(("Passengers", "4/65".into())),
             fuel: Some(0.8),
+            battery: None,
             ..Default::default()
         });
         assert_eq!(
@@ -1268,96 +1403,7 @@ mod info_tests {
 }
 
 #[cfg(test)]
-mod vr_mirror_tests {
-    use super::{mirror_updates, vr_mirror_updates};
-
-    /// The window's mirrors: the same count every frame once the frame time has settled,
-    /// never two after a slow frame below one a frame, and the rate kept.
-    #[test]
-    fn window_mirrors_take_a_steady_count() {
-        for (fps, rate, want) in [
-            (140.0f32, 75.0f32, None),
-            (60.0, 75.0, Some(1)),
-            (30.0, 75.0, Some(2)),
-            (240.0, 75.0, None),
-        ] {
-            let (mut budget, mut avg) = (1.0, 0.0);
-            let mut total = 0;
-            for n in 0..(fps as usize * 4) {
-                // (frame times wobbling by a tenth)
-                let dt = (1.0 + if n % 3 == 0 { 0.1 } else { -0.05 }) / fps;
-                let k = mirror_updates(&mut budget, &mut avg, dt, rate, 40.0, 2);
-                assert!(k <= 1 || want == Some(2), "fps {fps}: {k}");
-                if let Some(w) = want.filter(|_| n > fps as usize) {
-                    assert_eq!(k, w, "fps {fps} frame {n}");
-                }
-                total += k;
-            }
-            let per_s = total as f32 / 4.0;
-            assert!(
-                per_s >= 40.0 && per_s <= rate.max(fps) + 1.0,
-                "fps {fps}: {per_s} a second"
-            );
-            if fps > rate {
-                assert!((per_s - rate).abs() < 2.0, "fps {fps}: {per_s} a second");
-            }
-        }
-        // three mirrors, 15 pictures a second of each asked for and 8 at least (#5151)
-        for (fps, want) in [(40.0, 1), (28.0, 1), (24.0, 1), (18.0, 2), (12.0, 2)] {
-            let k = mirror_updates(&mut 0.0, &mut 0.0, 1.0 / fps, 45.0, 24.0, 2);
-            assert_eq!(k, want, "{fps} fps");
-        }
-        // a slow frame below one a frame: one mirror, not a burst
-        let (mut budget, mut avg) = (0.0, 1.0 / 140.0);
-        assert!(mirror_updates(&mut budget, &mut avg, 0.1, 75.0, 40.0, 2) <= 2);
-        // two mirrors on Full at a 30 fps limit: exactly two are due, whatever the wobble
-        let (mut budget, mut avg) = (0.0, 0.0);
-        for frame in 0..600 {
-            let dt = (1.0 + 0.02 * (frame as f32 * 1.7).sin()) / 30.0;
-            let k = mirror_updates(&mut budget, &mut avg, dt, 60.0, 16.0, 2);
-            assert_eq!(k, 2, "frame {frame}");
-        }
-        assert_eq!(mirror_updates(&mut budget, &mut avg, 0.0, 0.0, 40.0, 2), 0);
-    }
-
-    #[test]
-    fn every_frame_updates_all_mirrors_even_at_low_game_fps() {
-        let mut budget = 0.75;
-        for dt in [1.0 / 90.0, 1.0 / 30.0, 0.5] {
-            assert_eq!(vr_mirror_updates(&mut budget, dt, -1.0, 8), 8);
-            assert_eq!(budget, 0.0);
-        }
-    }
-
-    #[test]
-    fn a_high_budget_is_not_limited_to_two_mirrors_per_frame() {
-        let mut budget = 0.0;
-        assert_eq!(vr_mirror_updates(&mut budget, 1.0 / 60.0, 240.0, 4), 4);
-        assert_eq!(vr_mirror_updates(&mut budget, 0.5, 360.0, 4), 4);
-        assert!(budget <= 0.5);
-    }
-
-    #[test]
-    fn fractional_credit_preserves_the_selected_total_rate() {
-        for fps in [30, 60, 90] {
-            let mut budget = 0.0;
-            let updates: usize = (0..fps * 10)
-                .map(|_| vr_mirror_updates(&mut budget, 1.0 / fps as f32, 16.0, 4))
-                .sum();
-            assert!((159..=160).contains(&updates), "fps={fps}: {updates}");
-        }
-    }
-
-    #[test]
-    fn off_and_no_mirrors_discard_old_credit() {
-        let mut budget = 2.5;
-        assert_eq!(vr_mirror_updates(&mut budget, 0.1, 0.0, 4), 0);
-        assert_eq!(budget, 0.0);
-        assert_eq!(vr_mirror_updates(&mut budget, 0.1, -1.0, 0), 0);
-        assert_eq!(vr_mirror_updates(&mut budget, 0.1, 360.0, 0), 0);
-        assert_eq!(budget, 0.0);
-    }
-}
+mod vr_mirror_tests;
 
 /// How long after a notch of the mouse wheel that zoomed the next one still counts as the same
 /// turn of the wheel (a turn sends its notches some 20-100 ms apart).

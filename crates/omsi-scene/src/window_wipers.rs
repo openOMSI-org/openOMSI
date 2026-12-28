@@ -150,17 +150,6 @@ struct Film {
     under: bool,
 }
 
-/// A pane with a rain film and no wetness mask: its layer's material while it rains and the
-/// snow variant it wears while it snows (`Renderer::add_window_snow_material`).
-struct SnowPane {
-    mesh: usize,
-    slot: usize,
-    rain: MaterialId,
-    snow: MaterialId,
-    /// Another film's glass lies over this one (`under_layers`): it shows no snow.
-    under: bool,
-}
-
 /// A slot of the player's bus whose layer is a rain film its script's wetness drives
 /// (`Rain_Window_*_Wetness`), not taken over by a material variant or a script texture.
 fn rain_film_slot(
@@ -198,27 +187,12 @@ fn rain_film_slot(
         })
 }
 
-impl SnowPane {
-    fn material(&self, liquid: bool) -> MaterialId {
-        if liquid { self.rain } else { self.snow }
-    }
-
-    /// How much of its script's wetness the pane shows as snow: what has gathered since it was
-    /// cleared by hand, and nothing under another layer (`under_layers`).
-    fn snow_share(&self, cover: f32) -> f32 {
-        if self.under { 0.0 } else { cover }
-    }
-}
-
 pub struct WindowWipers {
     blades: Vec<Blade>,
     films: Vec<Film>,
-    snow_panes: Vec<SnowPane>,
     time: f64,
     /// `drain_water`'s working storage.
     mobile: Vec<(usize, f32)>,
-    /// Cover on un-masked snow panes (0 = manually cleared .. 1 = snow-covered).
-    snow_pane_cover: f32,
 }
 
 // (one choice for the material uploader and the wipers; a bus's texture rain drew rings, #5018)
@@ -234,16 +208,14 @@ impl WindowWipers {
         render: &crate::VehicleRender,
         rain_quality: u8,
     ) -> Self {
-        // Only procedural liquid films are optional. Every eligible pane still
-        // needs its snow material and manual snow clearing, even with texture rain.
         let procedural =
             procedural_wipers_enabled(rain_quality, omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set());
         let instances = &render.instances;
         // (the blades are found once per type: `omsi_sim::vehicle::wiper_blades`, which the
         // road dirt's wiper fields use too)
-        // (found with texture rain too: the panes they sweep get no settled snow then)
-        let mut blades: Vec<Blade> = omsi_sim::vehicle::wiper_blades::blades(&vehicle.ty)
+        let blades: Vec<Blade> = omsi_sim::vehicle::wiper_blades::blades(&vehicle.ty)
             .iter()
+            .filter(|_| procedural)
             .map(|b| {
                 let previous = b
                     .ends
@@ -256,8 +228,6 @@ impl WindowWipers {
                 }
             })
             .collect();
-        // Panes the blades sweep, without procedural films: snow on them could not be wiped.
-        let mut swept: Vec<(usize, usize)> = Vec::new();
         let mut films = Vec::new();
         if !blades.is_empty() {
             for (mesh, vm) in vehicle.ty.meshes.iter().enumerate() {
@@ -289,10 +259,6 @@ impl WindowWipers {
                             p.distance_squared(a.lerp(c, t)) < 1.8 * 1.8
                         })
                     }) {
-                        continue;
-                    }
-                    if !procedural {
-                        swept.push((mesh, slot));
                         continue;
                     }
                     // (a mesh left out by OMSI_HIDE_MESH / OMSI_ONLY_MESH keeps an empty
@@ -406,49 +372,6 @@ impl WindowWipers {
                 }
             }
         }
-        // Every other pane with a rain film (the doors, the opening windows, the side windows
-        // away from the wipers) has no mask: it shows the script's wetness as water drops, and
-        // while it snows the same wetness as settled snow, as the masked panes do.
-        let mut snow_panes = Vec::new();
-        for (mesh, vm) in vehicle.ty.meshes.iter().enumerate() {
-            for slot in 0..vm.materials.len() {
-                if !rain_film_slot(vehicle, render, mesh, slot)
-                    || films.iter().any(|f| f.mesh == mesh && f.slot == slot)
-                    || swept.contains(&(mesh, slot))
-                {
-                    continue;
-                }
-                let Some(&inst) = instances.get(mesh) else {
-                    continue;
-                };
-                let Some(&base) = scene.instances[inst].materials.get(slot) else {
-                    continue;
-                };
-                // (a custom transmap stays under its script's control, as on the films)
-                if scene.materials[base].transmap.is_some() {
-                    continue;
-                }
-                if let Some(snow) = renderer.add_window_snow_material(scene, base) {
-                    snow_panes.push(SnowPane {
-                        mesh,
-                        slot,
-                        rain: base,
-                        snow,
-                        under: false,
-                    });
-                }
-            }
-        }
-        // (the snow panes' glass on the same grid as the films', for `under_layers`)
-        let pane_points: Vec<Option<(Vec<Vec3>, [f32; 4])>> = snow_panes
-            .iter()
-            .map(|p| {
-                vehicle
-                    .ty
-                    .mesh_data(p.mesh)
-                    .and_then(|data| film_points_in_cab(&data, p.slot, None))
-            })
-            .collect();
         let faces = |mesh: usize, slot, bounds: [f32; 4]| {
             vehicle.ty.mesh_data(mesh).map_or(0.0, |data| {
                 glass_faces(&data, slot, vehicle.mesh_transforms[mesh], bounds[2] < 0.0)
@@ -460,49 +383,32 @@ impl WindowWipers {
                 let faces = faces(f.mesh, f.slot, f.bounds);
                 (f.mesh, f.points.as_slice(), f.bounds, faces)
             })
-            .chain(snow_panes.iter().zip(&pane_points).filter_map(|(p, pts)| {
-                let (v, b) = pts.as_ref()?;
-                Some((p.mesh, v.as_slice(), *b, faces(p.mesh, p.slot, *b)))
-            }))
             .collect();
         let mut under = under_layers(&layers, &vehicle.mesh_transforms).into_iter();
         for film in &mut films {
             film.under = under.next().unwrap_or(false);
         }
-        for (pane, pts) in snow_panes.iter_mut().zip(&pane_points) {
-            if pts.is_some() {
-                pane.under = under.next().unwrap_or(false);
-            }
-        }
-        // (stagger the panes' mask encodes over the second, as on main)
+        // (stagger the panes' mask encodes over the second)
         let count = films.len();
         for (k, film) in films.iter_mut().enumerate() {
             film.mask_phase = first_paint_phase(k, count);
         }
         log::debug!(
-            "window wipers: {} blades, {} wetness masks, {} panes without one, {} under another",
+            "window wipers: {} blades, {} wetness masks, {} under another",
             blades.len(),
             films.len(),
-            snow_panes.len(),
             films.iter().filter(|f| f.under).count()
-                + snow_panes.iter().filter(|p| p.under).count()
         );
-        if !procedural {
-            blades.clear();
-        }
         Self {
             blades,
             films,
-            snow_panes,
             time: vehicle.host.clock.run_time,
             mobile: Vec::new(),
-            snow_pane_cover: 1.0,
         }
     }
 
-    /// Manually clear settled snow from all windows and side panes (#2283).
+    /// Manually clear settled snow from the windscreen (#2283).
     pub fn clear_snow(&mut self) {
-        self.snow_pane_cover = 0.0;
         for film in &mut self.films {
             film.unwiped = 0.0;
             film.wet.fill(0.0);
@@ -523,7 +429,6 @@ impl WindowWipers {
         self.films
             .iter()
             .flat_map(|f| [f.material, f.snow_material])
-            .chain(self.snow_panes.iter().map(|p| p.snow))
     }
 
     /// (kept for the caller's sake: the films are splat every frame whatever the rain's
@@ -539,8 +444,7 @@ impl WindowWipers {
         let now = vehicle.host.clock.run_time;
         let dt = (now - self.time).max(0.0) as f32;
         self.time = now;
-        let liquid = vehicle.host.precip_type != 2.0 || vehicle.host.temperature > 0.0;
-        self.update_snow_panes(renderer, scene, vehicle, instances, (liquid, dt));
+        let liquid = !vehicle.glass_holds_snow();
         if self.films.is_empty() {
             return;
         }
@@ -632,43 +536,6 @@ impl WindowWipers {
         renderer.splat_drops_batch(scene, &batch);
         for blade in &mut self.blades {
             blade.previous = blade.current;
-        }
-    }
-
-    /// The snow on the panes no procedural film covers.
-    fn update_snow_panes(
-        &mut self,
-        renderer: &Renderer,
-        scene: &mut Scene,
-        vehicle: &VehicleInstance,
-        instances: &[usize],
-        (liquid, dt): (bool, f32),
-    ) {
-        if liquid {
-            self.snow_pane_cover = 1.0;
-        } else if dt > 0.0 {
-            let falling = vehicle.host.falling_precip();
-            if falling > 0.0 {
-                self.snow_pane_cover = (self.snow_pane_cover + falling * 0.04 * dt).clamp(0.0, 1.0);
-            }
-        }
-        for pane in &self.snow_panes {
-            let inst = instances[pane.mesh];
-            let material = pane.material(liquid);
-            if scene.instances[inst].materials.get(pane.slot) != Some(&material) {
-                renderer.set_material(scene, inst, pane.slot, material);
-            }
-            let share = pane.snow_share(self.snow_pane_cover);
-            if !liquid && share < 1.0 {
-                let mut alpha = scene.instances[inst].slot_alpha.clone();
-                let props = &vehicle.mesh_props[pane.mesh];
-                let wanted = props.slot_alpha.get(pane.slot).copied().unwrap_or(1.0) * share;
-                if alpha.get(pane.slot).is_some_and(|a| *a != wanted) {
-                    alpha[pane.slot] = wanted;
-                    let visible = scene.instances[inst].visible;
-                    renderer.set_params(scene, inst, &alpha, visible, &props.slot_uv);
-                }
-            }
         }
     }
 }

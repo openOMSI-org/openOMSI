@@ -16,6 +16,9 @@ fn turn_lesson(t: &mut crate::tutorial::Tutorial, tap: LessonTap) {
     }
 }
 
+const NO_SHORT_CODE_YET: &str =
+    "The short code is not ready yet: it comes once your game can be reached from the internet";
+
 impl App {
     /// What a finger at `p` does to the tutorial's page.
     pub(crate) fn lesson_tap(&self, p: Vec2) -> Option<LessonTap> {
@@ -656,6 +659,10 @@ impl App {
                 self.close_game_menu();
                 self.back_to_bus();
             }
+            "ai" => {
+                self.close_game_menu();
+                crate::game_panels::hand_over::ask(self);
+            }
             // (the rest are the lines of the vehicle and world pages)
             other => return self.page_action(other),
         }
@@ -763,6 +770,7 @@ impl App {
                 self.close_game_menu();
                 self.touch_edit_start();
             }
+            "hud_arrange" => self.hud_arrange_start(),
             "mirror_hud_edit" => {
                 self.close_game_menu();
                 self.view = "driver".into();
@@ -796,6 +804,10 @@ impl App {
                 self.close_game_menu();
                 self.call_police();
             }
+            "till" => {
+                self.close_game_menu();
+                self.refill_till();
+            }
             "refuel" | "wash" | "repair" => {
                 self.close_game_menu();
                 self.run_service(id, self.menu_by());
@@ -807,6 +819,7 @@ impl App {
             "metar_once" => self.load_metar_once(),
             "metar_refresh" => self.refresh_metar_now(),
             "weather_custom" => self.current_weather_as_custom(),
+            "weather_save" => self.save_weather_preset(),
             "switch" => {
                 self.close_game_menu();
                 self.switch_vehicle();
@@ -915,6 +928,12 @@ impl crate::App {
         if self.menus.navigator.is_none() {
             v.retain(|x| x.0 != "map");
         }
+        // (OMSI 2's AI driver, after the tour's lines: it is the tour that is handed over)
+        if let Some(label) = crate::game_panels::hand_over::line(self) {
+            let last = |x: &MenuLine| matches!(x.0, "streets" | "duty" | "skipstop" | "endduty");
+            let after = v.iter().rposition(last).map_or(at, |k| k + 1);
+            v.insert(after, ("ai", label.into(), None));
+        }
         let host = self
             .net
             .lan
@@ -986,12 +1005,13 @@ impl crate::App {
     /// Put the session's server code on the clipboard.
     pub(crate) fn copy_server_code(&mut self) {
         // (the host's code; a player or a server's join code or address as it was entered)
-        let Some(code) = self
-            .net
-            .lan
-            .as_ref()
-            .and_then(|l| l.code())
-            .map(|c| c.encode())
+        let lan = self.net.lan.as_ref();
+        if lan.is_some_and(|l| l.hidden && omsi_lan::short_code::join_code(l).is_none()) {
+            self.service_msg = Some((NO_SHORT_CODE_YET.into(), 4.0));
+            return;
+        }
+        let Some(code) = lan
+            .and_then(omsi_lan::short_code::join_code)
             .or_else(|| self.args.lan_join.clone())
             .filter(|c| !c.trim().is_empty())
         else {

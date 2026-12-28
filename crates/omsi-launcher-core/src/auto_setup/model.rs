@@ -63,7 +63,7 @@ pub(super) const RUNGS: [Rung; 9] = [
             json!({
                 "anisotropy": 8, "msaa": 2, "render_scale": "auto", "detailed_trees": true, "windy_trees": true,
                 "view_distance": "auto", "max_obj_dist": "auto", "min_obj_size": 0.013, "mirror_size": 256,
-                "rain_quality": "medium",
+                "rain_quality": "medium", "object_complexity": 3,
             })
         },
         gpu: 0.44,
@@ -133,9 +133,21 @@ pub(super) const RUNGS: [Rung; 9] = [
     },
 ];
 
+/// The upscalers whose cost was measured, at their *Quality*: two thirds of the picture each way
+/// are drawn, and the upscaler's own work comes for each million pixels of the screen.
+pub(super) const UPSCALERS: [&str; 2] = ["fsr3", "metalfx"];
+const UPSCALED_SHARE: f64 = 4.0 / 9.0;
+/// Integrated Radeon with FSR 3; then RX 7900 XT with FSR 3 and Apple M3 with MetalFX.
+const UPSCALING_INTEGRATED: f64 = 1.5;
+const UPSCALING: f64 = 2.7;
+
 impl Rung {
-    pub(super) fn gpu_work(&self, mpix: f64) -> f64 {
-        self.gpu + self.gpu_per_mpix * mpix
+    /// `upscaling`: the upscaler's work for a million pixels, where one is on.
+    pub(super) fn gpu_work(&self, mpix: f64, upscaling: Option<f64>) -> f64 {
+        let per_mpix = upscaling.map_or(self.gpu_per_mpix, |work| {
+            self.gpu_per_mpix * UPSCALED_SHARE + work
+        });
+        self.gpu + per_mpix * mpix
     }
 
     /// What rain, night and a denser place take: half as much again in Enhanced's rain.
@@ -186,15 +198,31 @@ impl Computer {
         screen.clamp(0.5, most)
     }
 
-    /// Tile-based chips draw the probe's plain layers faster than they draw a street.
-    pub(super) fn street_share(&self, phone: bool) -> f64 {
-        let tiled = phone || self.gpu.as_ref().is_some_and(|n| n.starts_with("Apple"));
-        if tiled { 0.65 } else { 1.0 }
+    fn named(&self, name: &str) -> bool {
+        self.gpu.as_ref().is_some_and(|gpu| gpu.contains(name))
     }
 
-    pub(super) fn fps(&self, rung: &Rung, phone: bool) -> f64 {
+    pub(super) fn upscaling(&self) -> f64 {
+        if self.integrated() && !self.named("Apple") {
+            UPSCALING_INTEGRATED
+        } else {
+            UPSCALING
+        }
+    }
+
+    /// Tile-based chips draw the probe's plain layers faster than they draw a street.
+    pub(super) fn street_share(&self, phone: bool) -> f64 {
+        if phone || self.named("Apple") {
+            0.65
+        } else {
+            1.0
+        }
+    }
+
+    pub(super) fn fps(&self, rung: &Rung, phone: bool, upscaled: bool) -> f64 {
         let speed = self.gpu_speed() * self.street_share(phone);
-        let gpu = rung.gpu_work(self.mpix(phone)) / speed;
+        let upscaling = upscaled.then(|| self.upscaling());
+        let gpu = rung.gpu_work(self.mpix(phone), upscaling) / speed;
         1e3 / gpu.max(self.cpu_ms(rung))
     }
 

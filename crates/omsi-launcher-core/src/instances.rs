@@ -47,6 +47,8 @@ pub struct Instance {
     pub ended: Option<u64>,
     #[serde(default)]
     pub exit_code: Option<i32>,
+    #[serde(default)]
+    pub signal: Option<i32>,
     /// When Stop was pressed (the game is writing its session and leaving until it ends).
     #[serde(default)]
     pub stopping: Option<u64>,
@@ -97,6 +99,10 @@ fn reap() {
                 inst.running = false;
                 inst.ended = Some(now_secs());
                 inst.exit_code = status.code();
+                #[cfg(unix)]
+                {
+                    inst.signal = std::os::unix::process::ExitStatusExt::signal(&status);
+                }
                 write(&inst);
             }
             false
@@ -180,6 +186,10 @@ pub fn process_start(pid: u32) -> Option<u64> {
         fn CloseHandle(h: isize) -> i32;
     }
     const QUERY_LIMITED: u32 = 0x1000;
+    // (an ended process can still be opened while anything holds it)
+    if !pid_alive(pid) {
+        return None;
+    }
     unsafe {
         let h = OpenProcess(QUERY_LIMITED, 0, pid);
         if h == 0 {
@@ -610,7 +620,6 @@ pub fn log_tail(pid: u32, lines: usize) -> Result<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
     use super::*;
 
     #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -640,6 +649,18 @@ mod tests {
         inst.ended = Some(now_secs());
         assert!(!is_that_game(&inst));
         assert!(process_start(u32::MAX / 2).is_none(), "no such process");
+    }
+
+    #[test]
+    fn an_ended_process_that_is_still_held_is_not_running() {
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("--list")
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        child.wait().unwrap();
+        // (`child` keeps its handle: on Windows the process can still be opened)
+        assert!(process_start(child.id()).is_none());
     }
 
     #[cfg(unix)]

@@ -1,0 +1,20 @@
+' A ramp that goes out by itself for a wheelchair user.
+'
+' In the bus's main script, call (M.L.wheelchair_ramp_frame) in {frame} - and in {frame_ai}, so that
+' the timetable buses do it too. Put the names of ramp_varlist.txt in one of the bus's varlists.
+' door_1 is the door the ramp is at: write your own door's variable there (0 shut, 1 open).
+
+{macro:wheelchair_ramp_frame}
+
+' asked for, the door open and the bus standing: out. Otherwise: back in
+(L.L.PAX_Ramp_Req) 0.5 > (L.L.door_1) 0.95 > && (L.L.Velocity) abs 0.5 < &&
+{if}
+	(L.L.wheelchair_ramp) (L.S.Timegap) 0.3 * + 1 min (S.L.wheelchair_ramp)
+{else}
+	(L.L.wheelchair_ramp) (L.S.Timegap) 0.3 * - 0 max (S.L.wheelchair_ramp)
+{endif}
+
+' only a ramp that is all the way out may be crossed
+(L.L.wheelchair_ramp) 0.99 > (S.L.PAX_Ramp_Ready)
+
+{end}

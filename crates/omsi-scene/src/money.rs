@@ -2,13 +2,14 @@
 //! hands out (which coins, and where each lies, is omsi-sim's `people::money`).
 
 use crate::World;
-use glam::{DVec3, Mat4, Vec3};
-use omsi_geometry::mesh_from_o3d;
-use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene};
+use glam::{DVec3, Mat4, Vec2, Vec3};
+use omsi_geometry::{MeshData, mesh_from_o3d};
+use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene, TextureId};
 use omsi_sim::VehicleInstance;
 use std::path::{Path, PathBuf};
 
 pub use omsi_sim::people::Money;
+use omsi_sim::people::card_payment::CARD;
 
 struct DeskTicket {
     instance: usize,
@@ -28,6 +29,11 @@ fn mesh(
 ) -> Option<(MeshId, Vec<MaterialId>)> {
     if let Some(c) = m.meshes.get(&coin) {
         return Some(c.clone());
+    }
+    if coin == CARD {
+        let card = card(renderer, scene);
+        m.meshes.insert(coin, card.clone());
+        return Some(card);
     }
     let c = m.currency.as_ref()?;
     let n = c.coins.len();
@@ -57,6 +63,63 @@ fn mesh(
     let id = renderer.add_mesh(scene, &mesh_from_o3d(&o3d));
     m.meshes.insert(coin, (id, mats.clone()));
     Some((id, mats))
+}
+
+/// A bank card's size (m).
+const CARD_SIZE: Vec3 = Vec3::new(0.0856, 0.054, 0.0008);
+
+/// A box from `lo` to `hi` added to `mesh` as material `slot`, seen from outside.
+fn add_box(mesh: &mut MeshData, lo: Vec3, hi: Vec3, slot: u32) {
+    let first = mesh.indices.len() as u32;
+    for (axis, up) in [(0, 1), (0, -1), (1, 1), (1, -1), (2, 1), (2, -1)] {
+        let base = mesh.positions.len() as u32;
+        let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
+        let mut normal = Vec3::ZERO;
+        normal[axis] = up as f32;
+        for (a, b) in [(0, 0), (1, 0), (1, 1), (0, 1)] {
+            let mut p = Vec3::ZERO;
+            p[axis] = if up > 0 { hi[axis] } else { lo[axis] };
+            p[u] = if a == 0 { lo[u] } else { hi[u] };
+            p[v] = if b == 0 { lo[v] } else { hi[v] };
+            mesh.positions.push(p);
+            mesh.normals.push(normal);
+            mesh.uvs.push(Vec2::ZERO);
+        }
+        let turn: [u32; 6] = if up > 0 {
+            [0, 1, 2, 0, 2, 3]
+        } else {
+            [0, 2, 1, 0, 3, 2]
+        };
+        mesh.indices.extend(turn.map(|i| base + i));
+    }
+    let count = mesh.indices.len() as u32 - first;
+    mesh.ranges.push((first, count, slot));
+}
+
+/// The card a passenger pays with (#3466): dark blue, with its chip and a light stripe.
+fn card_mesh() -> MeshData {
+    let mut mesh = MeshData::default();
+    let half = Vec3::new(CARD_SIZE.x / 2.0, CARD_SIZE.y / 2.0, 0.0);
+    let (top, print) = (CARD_SIZE.z, 0.0002);
+    let flat = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
+    add_box(&mut mesh, -half, half + Vec3::Z * top, 0);
+    let chip = flat(-half.x + 0.010, -0.004, top);
+    add_box(&mut mesh, chip, chip + flat(0.012, 0.009, print), 1);
+    let stripe = flat(-half.x + 0.010, -half.y + 0.008, top);
+    add_box(&mut mesh, stripe, stripe + flat(0.040, 0.004, print), 2);
+    mesh
+}
+
+fn card(renderer: &Renderer, scene: &mut Scene) -> (MeshId, Vec<MaterialId>) {
+    let paint = [
+        [0.05, 0.12, 0.30, 1.0],
+        [0.80, 0.62, 0.25, 1.0],
+        [0.75, 0.78, 0.82, 1.0],
+    ];
+    let mats = paint
+        .map(|c| renderer.add_material(scene, None, AlphaMode::Opaque, c, false))
+        .to_vec();
+    (renderer.add_mesh(scene, &card_mesh()), mats)
 }
 
 /// Put coins on a point of the cabin as Omsi.exe does (sub_7e7e08): each one flat at the
@@ -125,7 +188,7 @@ fn mesh_of(bus: &VehicleInstance, name: &str) -> Mat4 {
 
 /// The coin of the change lying on the tray OR coin/bill on the desk a ray from `origin` along `dir` points at
 /// (its place in `Money::placed`), the nearest: within 2 cm of a coin's middle, as near
-/// as a coin is wide. A click on it picks it up again, as in Omsi.exe (#1354, #2399: the
+/// as a coin is wide (4 cm for a card). A click on it picks it up again, as in Omsi.exe (#1354, #2399: the
 /// coins could not be clicked).
 pub fn money_hit(m: &Money, origin: DVec3, dir: Vec3, bus: &VehicleInstance) -> Option<usize> {
     let rot = bus.body_rotation();
@@ -135,7 +198,8 @@ pub fn money_hit(m: &Money, origin: DVec3, dir: Vec3, bus: &VehicleInstance) -> 
     m.placed
         .iter()
         .enumerate()
-        .filter_map(|(k, (_, local, _, _, parent))| {
+        .filter_map(|(k, (_, local, piece, _, parent))| {
+            let near = if *piece == CARD { 0.04 } else { 0.02 };
             let on = parent
                 .as_deref()
                 .map(|n| mesh_of(bus, n))
@@ -144,7 +208,7 @@ pub fn money_hit(m: &Money, origin: DVec3, dir: Vec3, bus: &VehicleInstance) -> 
             let c = (rot * on * *local).transform_point3(Vec3::ZERO);
             let t = (c - o).dot(dir);
 
-            (t > 0.0 && t < 3.0 && (o + dir * t).distance(c) < 0.02).then_some((k, t))
+            (t > 0.0 && t < 3.0 && (o + dir * t).distance(c) < near).then_some((k, t))
         })
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|h| h.0)
@@ -167,6 +231,10 @@ pub struct TicketBlocks {
     desk_tickets: Vec<DeskTicket>,
     /// Ticket instances waiting to be removed by a mouse click.
     pending_ticket_removals: Vec<usize>,
+    /// Made for these blocks alone: they go with them.
+    meshes: Vec<MeshId>,
+    mats: Vec<MaterialId>,
+    textures: Vec<TextureId>,
 }
 
 impl TicketBlocks {
@@ -188,6 +256,7 @@ impl TicketBlocks {
         let dir = pack.parent().map(Path::to_path_buf).unwrap_or_default();
         let mut blocks = Vec::new();
         let mut single_meshes = Vec::new();
+        let (mut meshes, mut all_mats, mut textures) = (Vec::new(), Vec::new(), Vec::new());
         for (n, a) in bus.ty.def.attachments.iter().enumerate() {
             let file = dir.join(format!("Ticket_{n}_block.o3d"));
             if !omsi_cfg::vfs::is_file(&file) {
@@ -205,11 +274,14 @@ impl TicketBlocks {
                     let tex = omsi_texture::find_texture(&mat.texture, &dirs_ref)
                         .and_then(|p| world.textures.get_gpu_fast(&p))
                         .map(|(img, _)| renderer.add_texture_data(scene, &img));
+                    textures.extend(tex);
                     renderer.add_material(scene, tex, AlphaMode::Test, [1.0; 4], false)
                 })
                 .collect();
             let data = mesh_from_o3d(&m);
             let id = renderer.add_mesh(scene, &data);
+            meshes.push(id);
+            all_mats.extend(&mats);
             let inst = renderer.add_instance(scene, id, DVec3::ZERO, Mat4::IDENTITY, mats);
             let local = omsi_world::map_index::attachment_matrix(&omsi_scenery::sco::Attachment {
                 ops: a.ops.clone(),
@@ -232,13 +304,15 @@ impl TicketBlocks {
                             let tex = omsi_texture::find_texture(&mat.texture, &dirs_ref)
                                 .and_then(|p| world.textures.get_gpu_fast(&p))
                                 .map(|(img, _)| renderer.add_texture_data(scene, &img));
-
+                            textures.extend(tex);
                             renderer.add_material(scene, tex, AlphaMode::Test, [1.0; 4], false)
                         })
                         .collect();
 
                     let data = mesh_from_o3d(&single);
                     let mesh = renderer.add_mesh(scene, &data);
+                    meshes.push(mesh);
+                    all_mats.extend(&mats);
                     single_meshes.push((n, mesh, mats, data));
                     log::info!("Loaded individual ticket model: {}", file.display());
                 }
@@ -263,6 +337,9 @@ impl TicketBlocks {
             pending_tickets: Vec::new(),
             desk_tickets: Vec::new(),
             pending_ticket_removals: Vec::new(),
+            meshes,
+            mats: all_mats,
+            textures,
         }
     }
 
@@ -302,6 +379,15 @@ impl TicketBlocks {
         }
         for ticket in &self.desk_tickets {
             renderer.remove_instance(scene, ticket.instance);
+        }
+        for m in &self.meshes {
+            renderer.free_mesh(scene, *m);
+        }
+        for m in &self.mats {
+            renderer.free_material(scene, *m);
+        }
+        for t in &self.textures {
+            renderer.free_texture(scene, *t);
         }
     }
 
@@ -489,6 +575,21 @@ mod tests {
 
     fn left(desk: &[DeskTicket]) -> Vec<(usize, usize)> {
         desk.iter().map(|t| (t.instance, t.ticket_type)).collect()
+    }
+
+    #[test]
+    fn the_card_is_a_card_with_its_chip_and_stripe_on_top() {
+        let m = card_mesh();
+        assert_eq!(m.ranges.len(), 3);
+        assert_eq!(m.positions.len(), 3 * 24);
+        let hi = m.positions.iter().copied().fold(Vec3::MIN, Vec3::max);
+        let lo = m.positions.iter().copied().fold(Vec3::MAX, Vec3::min);
+        assert!((hi.x - lo.x - CARD_SIZE.x).abs() < 1e-6 && lo.z == 0.0);
+        for t in m.indices.chunks(3) {
+            let [a, b, c] = [0, 1, 2].map(|k| m.positions[t[k] as usize]);
+            let out = (b - a).cross(c - a);
+            assert!(out.dot(m.normals[t[0] as usize]) > 0.0, "wound outwards");
+        }
     }
 
     #[test]

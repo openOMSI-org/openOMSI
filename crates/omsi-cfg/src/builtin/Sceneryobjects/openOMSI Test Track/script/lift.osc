@@ -1,0 +1,26 @@
+'The seconds since red come from the time of day, as those of the lights: who arrives later sees the bridge where it is.
+{init}
+	0 (S.L.lift_t)
+	0 (S.L.lift_leaf)
+	0 (S.L.lift_boat)
+	1 (S.L.lift_way)
+{end}
+{frame}
+	(L.L.lift_t) (L.S.Timegap) + (S.L.lift_t)
+	(L.S.Time) 270 % 182 - s3
+	l3 (L.L.lift_t) - abs 0.4 >
+	{if}
+		l3 (S.L.lift_t)
+	{endif}
+	(L.S.Time) 540 % 270 <
+	{if}
+		1 (S.L.lift_way)
+	{else}
+		-1 (S.L.lift_way)
+	{endif}
+	(L.L.lift_t) 13 - 16 / 0 max 1 min s0
+	(L.L.lift_t) 58 - 16 / 0 max 1 min s1
+	l0 l0 * 3 2 l0 * - * l1 l1 * 3 2 l1 * - * - (S.L.lift_leaf)
+	(L.L.lift_t) 22 - 42 / 0 max 1 min s2
+	l2 l2 * 3 2 l2 * - * 2 * 1 - (L.L.lift_way) * (S.L.lift_boat)
+{end}

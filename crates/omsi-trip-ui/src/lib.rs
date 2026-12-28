@@ -35,6 +35,12 @@ pub enum Ask {
     Save,
 }
 
+/// Rows a plugin adds to the report, shown as they are: its title, then what and how much.
+pub struct Added {
+    pub title: String,
+    pub rows: Vec<(String, String)>,
+}
+
 pub struct TripReport {
     pub summary: TripSummary,
     score: Score,
@@ -42,6 +48,8 @@ pub struct TripReport {
     pub by_itself: bool,
     /// The timetable is shown in the marks' place.
     table: bool,
+    /// The plugins' own rows, each with its title.
+    pub added: Vec<Added>,
     /// What the last button did (copied, saved where).
     pub said: Option<String>,
     t: f32,
@@ -54,6 +62,7 @@ impl TripReport {
             summary,
             by_itself,
             table: false,
+            added: Vec::new(),
             said: None,
             t: 0.0,
         }
@@ -570,45 +579,83 @@ fn hairline(ui: &mut Ui, r: Rect, y: f32) {
 /// The trip in figures; the height they take.
 fn figures(ui: &mut Ui, rep: &TripReport, r: Rect, phone: bool) -> f32 {
     let s = &rep.summary;
-    let mut rows: Vec<(&str, String)> = Vec::new();
+    let mut rows: Vec<(String, String)> = Vec::new();
+    let named = |label: &str| {
+        let mut label = tr(label).into_owned();
+        if let Some(first) = label.chars().next() {
+            label.replace_range(..first.len_utf8(), &first.to_uppercase().to_string());
+        }
+        label
+    };
     if let Some(d) = s.delay {
         let secs = d.round() as i64;
         let sign = if secs < 0 { "-" } else { "+" };
         let a = secs.abs();
         let delay = format!("{sign}{}:{:02}", a / 60, a % 60);
-        rows.push(("average delay", delay));
+        rows.push((named("average delay"), delay));
     }
     if let Some(km) = s.km {
         let km = omsi_ui::units::Units::now().long_distance(km, 1);
-        rows.push(("distance", km));
+        rows.push((named("distance"), km));
     }
     if let Some(d) = s.driven {
-        rows.push(("time driven", hms(d)));
+        rows.push((named("time driven"), hms(d)));
     }
     if let Some(t) = s.tally {
-        rows.push(("passengers", t.stepped_in.to_string()));
+        rows.push((named("passengers"), t.stepped_in.to_string()));
+        rows.extend(t.consumption().into_iter().map(|(n, v)| (named(n), v)));
     }
+    let mut tall = list(ui, rep, r, phone, "", &rows);
+    for added in &rep.added {
+        let gap = if tall > 0.0 { 10.0 } else { 0.0 };
+        let at = Rect::new(r.x, r.y + tall + gap, r.w, 0.0);
+        tall += gap + list(ui, rep, at, phone, &added.title, &added.rows);
+    }
+    tall
+}
+
+/// Where a row's label and value go: a value too long for the row leaves the label the room
+/// it needs, half the row at most.
+fn halves(fonts: &Fonts, label: &str, value: &str, px: f32, row: Rect) -> (Rect, Rect) {
+    const GAP: f32 = 10.0;
+    let name = fonts.width_as_is(label, px, Weight::Regular) + GAP;
+    let much = fonts.width_as_is(value, px, Weight::Medium);
+    let much = much.min((row.w - name).max(row.w * 0.5));
+    (
+        Rect::new(row.x, row.y, row.w - much - GAP, row.h),
+        Rect::new(row.right() - much, row.y, much, row.h),
+    )
+}
+
+/// A panel of rows, what on the left and how much on the right, under its title if it has one.
+fn list(
+    ui: &mut Ui,
+    rep: &TripReport,
+    r: Rect,
+    phone: bool,
+    title: &str,
+    rows: &[(String, String)],
+) -> f32 {
     if rows.is_empty() {
         return 0.0;
     }
-    let (pad, h, px, _) = sizes(phone);
-    let tall = 12.0 + h * rows.len() as f32;
+    let (pad, h, px, small) = sizes(phone);
+    let head = if title.is_empty() { 0.0 } else { h * 0.8 };
+    let tall = 12.0 + head + h * rows.len() as f32;
     roll(ui, rep, Rect::new(r.x, r.y, r.w, tall), PANELS[3]);
-    let inner = Rect::new(r.x + pad, r.y + 6.0, r.w - 2.0 * pad, 0.0);
+    let inner = Rect::new(r.x + pad, r.y + 6.0 + head, r.w - 2.0 * pad, 0.0);
+    let at = Rect::new(inner.x, r.y + 6.0, inner.w, head);
+    let ink = th().ink_muted;
+    plain(ui, title, at, small, Weight::Medium, ink, Align::Left);
     for (k, (label, value)) in rows.iter().enumerate() {
         let at = Rect::new(inner.x, inner.y + h * k as f32, inner.w, h);
-        if k > 0 {
+        if k > 0 || head > 0.0 {
             hairline(ui, inner, at.y);
         }
-        let wide = ui.fonts.width_as_is(value, px, Weight::Medium) + 10.0;
-        let name = Rect::new(at.x, at.y, at.w - wide, h);
-        let mut label = tr(label).into_owned();
-        if let Some(first) = label.chars().next() {
-            label.replace_range(..first.len_utf8(), &first.to_uppercase().to_string());
-        }
+        let (name, much) = halves(&ui.fonts, label, value, px, at);
         let ink = th().ink_2;
-        plain(ui, &label, name, px, Weight::Regular, ink, Align::Left);
-        plain(ui, value, at, px, Weight::Medium, th().ink, Align::Right);
+        plain(ui, label, name, px, Weight::Regular, ink, Align::Left);
+        plain(ui, value, much, px, Weight::Medium, th().ink, Align::Right);
     }
     ui.pop_clip();
     tall

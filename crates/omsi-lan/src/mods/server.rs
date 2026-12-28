@@ -4,6 +4,12 @@ use super::*;
 use std::net::Shutdown;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+/// How long one write may wait for a player who stopped reading (a crashed or frozen game
+/// keeps its connection open, and a blocked write would hold the slot for good). Paced
+/// pieces are small, so a minute without progress is a dead peer, not a slow one. The
+/// handler's reading half is a clone of the same socket, so it shares this timeout.
+pub(super) const WRITE_STALL: Duration = Duration::from_secs(60);
+
 #[derive(Default)]
 struct State {
     stopped: AtomicBool,

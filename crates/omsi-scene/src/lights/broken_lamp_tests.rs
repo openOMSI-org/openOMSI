@@ -44,7 +44,7 @@ fn hit(v: &mut VehicleInstance, x: f32, y: f32) {
     let push = Vec3::new(0.0, -y.signum(), 0.0);
     v.receive_dynamic_impact(Vec3::new(x, y, 0.7), push, 8.0, 150_000.0);
     let lamps = v.ty.model.meshes.iter().flat_map(|m| &m.light_enh_2);
-    let fades = lamps.map(|l| !v.beam_out(Vec3::from(l.pos)) as u8 as f32);
+    let fades = lamps.map(|l| !v.beam_out(0, Vec3::from(l.pos)) as u8 as f32);
     v.light_fade = fades.collect();
     assert!(v.light_fade.contains(&0.0), "the blow broke a lamp");
 }

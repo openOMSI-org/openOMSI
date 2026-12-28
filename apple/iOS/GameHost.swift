@@ -33,6 +33,7 @@ final class GameHost {
         w.makeKeyAndVisible()
         gameWindow = w
         launcherWindow?.isHidden = true
+        PadFocus.shared.listen(false)
         store.starting = false
         UIApplication.shared.isIdleTimerDisabled = true
         if refresh == nil {
@@ -94,6 +95,7 @@ final class GameHost {
         UIApplication.shared.isIdleTimerDisabled = false
         launcherWindow?.isHidden = false
         launcherWindow?.makeKeyAndVisible()
+        PadFocus.shared.listen(true)
         if !store.ready { store.open() }
         store.gameEnded()
         GameCenter.shared.report()

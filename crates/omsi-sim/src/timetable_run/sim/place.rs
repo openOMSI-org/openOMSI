@@ -76,13 +76,14 @@ impl ScheduleSim {
             }
         };
         // (the tour's own bus taking the trip on starts it at its first stop, however late)
+        let begins = onto.is_some() || day_time <= departure + JUST_LEFT;
         let leg = (0..legs)
             .rev()
             .find(|&k| leg_time(k).0 <= day_time)
-            .filter(|_| onto.is_none())
+            .filter(|_| !begins)
             .unwrap_or(0);
         let (t0, t1) = leg_time(leg);
-        let frac = if day_time <= departure || onto.is_some() {
+        let frac = if begins {
             0.0
         } else {
             ((day_time - t0) / (t1 - t0).max(1e-3)).clamp(0.0, 1.0)
@@ -159,7 +160,11 @@ impl ScheduleSim {
 
     /// The part of the route around the bus that the network has, with the trip's stops
     /// placed on it.
-    fn route_section(world: &dyn TimetableWorld, traffic: &mut TrafficSim, r: OnRoute) -> Placing {
+    pub(super) fn route_section(
+        world: &dyn TimetableWorld,
+        traffic: &mut TrafficSim,
+        r: OnRoute,
+    ) -> Placing {
         let OnRoute {
             trip_name,
             stations,
@@ -276,21 +281,25 @@ impl ScheduleSim {
     }
 }
 
+/// A bus that left this short a time ago (s) still starts at its first stop: the departures
+/// are looked for every two seconds, and one under way does not appear in view.
+const JUST_LEFT: f64 = 3.0;
+
 /// Where on its route a departure's bus is now (`ScheduleSim::locate_departure`).
-struct OnRoute {
-    trip_name: String,
-    stations: Vec<i64>,
-    departure: f64,
-    tt: TripTimes,
-    leave: Vec<f64>,
-    steps: Vec<Step>,
-    track: bool,
-    station_steps: Vec<Option<usize>>,
-    slots: Vec<Slot>,
-    leg: usize,
-    frac: f64,
-    at: usize,
-    offset: f64,
+pub(super) struct OnRoute {
+    pub(super) trip_name: String,
+    pub(super) stations: Vec<i64>,
+    pub(super) departure: f64,
+    pub(super) tt: TripTimes,
+    pub(super) leave: Vec<f64>,
+    pub(super) steps: Vec<Step>,
+    pub(super) track: bool,
+    pub(super) station_steps: Vec<Option<usize>>,
+    pub(super) slots: Vec<Slot>,
+    pub(super) leg: usize,
+    pub(super) frac: f64,
+    pub(super) at: usize,
+    pub(super) offset: f64,
 }
 
 /// The part of the route a departure's bus is put on, with its stops (`ScheduleSim::route_section`).

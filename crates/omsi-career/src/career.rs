@@ -15,6 +15,7 @@ use crate::score::Tally;
 use glam::DVec3;
 use omsi_content::Driver;
 use omsi_sim::VehicleInstance;
+use omsi_sim::vehicle::Used;
 use std::path::{Path, PathBuf};
 
 /// Jolts: smoothed acceleration across over 3 m/s² or along over 5 m/s² weighing 0.1, at
@@ -67,6 +68,7 @@ pub struct Career {
     seesaw: std::collections::VecDeque<f64>,
     pedal: i8,
     last_pos: Option<DVec3>,
+    last_used: Used,
     last_v: f32,
     last_heading: f64,
     /// The accelerations along and across, smoothed over a fixed time (not per frame).
@@ -170,6 +172,7 @@ impl Default for Career {
             seesaw: Default::default(),
             pedal: 0,
             last_pos: None,
+            last_used: Used::default(),
             last_v: 0.0,
             last_heading: 0.0,
             smooth: (0.0, 0.0),
@@ -259,6 +262,16 @@ impl Career {
         }
     }
 
+    /// `used` is the bus's own count: a jump in it is another bus, not a consumption.
+    fn count_used(&mut self, used: Used) {
+        let last = std::mem::replace(&mut self.last_used, used);
+        let (litres, kwh) = (used.litres - last.litres, used.kwh - last.kwh);
+        if (0.0..1.0).contains(&litres) && kwh.abs() < 1.0 {
+            self.counted.fuel_litres += litres;
+            self.counted.energy_kwh += kwh;
+        }
+    }
+
     /// One simulation frame of the player's bus.
     pub fn tick(&mut self, dt: f32, bus: &VehicleInstance, riders: usize) {
         self.seconds += dt as f64;
@@ -270,6 +283,7 @@ impl Career {
             let step = (bus.position - p).length();
             if step <= (v.abs() * dt) as f64 * 2.0 + 2.0 {
                 self.metres += step;
+                self.counted.metres += step;
                 step_km = step / 1000.0;
                 if riders > 0 {
                     self.counted.ridden_metres += step;
@@ -278,6 +292,7 @@ impl Career {
             }
         }
         self.last_pos = Some(bus.position);
+        self.count_used(bus.used());
         let raw_along = (v - self.last_v) / dt.max(1e-3);
         self.last_v = v;
         // lateral acceleration from how fast the bus is turning
@@ -423,6 +438,7 @@ impl Career {
     /// as they are (the people's own, of the session) and the trip being rated.
     pub fn go_on_from(&mut self, other: &mut Career) {
         self.last_pos = other.last_pos;
+        self.last_used = other.last_used;
         self.last_v = other.last_v;
         self.last_heading = other.last_heading;
         self.smooth = other.smooth;
@@ -585,6 +601,11 @@ impl Career {
         } else {
             false
         }
+    }
+
+    /// What was counted over the session.
+    pub fn counted(&self) -> &Tally {
+        &self.counted
     }
 
     /// Per cent, as the personnel dialog shows it: 100 (1 − P).
@@ -933,6 +954,23 @@ mod tests {
         let s = crate::score::Score::of(None, c.trip_tally(1).as_ref());
         let tickets = s.parts.iter().find(|p| p.0 == crate::score::Part::Tickets);
         assert_eq!(tickets.unwrap().1, Some(100.0));
+    }
+
+    #[test]
+    fn the_trip_counts_what_its_bus_used_across_a_change_of_bus() {
+        let mut c = Career::default();
+        let used = |litres, kwh| Used { litres, kwh };
+        for u in [used(0.0, 0.0), used(0.4, 0.0), used(0.8, 0.0)] {
+            c.count_used(u);
+        }
+        c.count_used(used(0.0, 40.0));
+        c.count_used(used(0.0, 40.5));
+        c.count_used(used(0.0, 40.2));
+        c.counted.metres = 2000.0;
+        let text = c.counted.consumption();
+        assert_eq!(text[0], ("fuel used", "0.8 l (40 l/100 km)".into()));
+        assert_eq!(text[1], ("energy used", "0.2 kWh (0.10 kWh/km)".into()));
+        assert!(Tally::default().consumption().is_empty());
     }
 
     /// A trip reopened after its end was told goes on from its start, and its end is told

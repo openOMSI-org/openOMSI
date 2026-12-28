@@ -23,8 +23,8 @@
 use crate::App;
 use omsi_net::Role;
 
+pub(crate) use omsi_lan::admin::duty_arg;
 use omsi_lan::admin::{Action, Admin, Done, WeatherAction, act_on_session, answer, beside};
-pub(crate) use omsi_lan::admin::{LOCAL_ADMIN, ServerAdmin, duty_arg};
 use omsi_lan::commands::Command;
 
 /// The clock speeds offered.
@@ -273,7 +273,8 @@ fn host_action(app: &mut App, action: &str) {
     let at = app
         .player
         .as_ref()
-        .map(|p| (p.vehicle.position, p.vehicle.heading));
+        .map(|p| (p.vehicle.position, p.vehicle.heading))
+        .or_else(|| app.session.on_foot.as_ref().map(|f| (f.pos, f.heading)));
     let notice_ok = |text: &str| crate::ui::Notice::parse(text).is_some();
     let admin = Admin {
         id: None,
@@ -549,6 +550,13 @@ pub(crate) fn teleport(app: &mut App, at: glam::DVec3, heading: f64) {
             at.x,
             at.y
         );
+    } else if let Some(f) = app.session.on_foot.as_mut() {
+        f.pos = glam::DVec3::new(at.x, at.y, z);
+        f.heading = heading;
+        f.seat = None;
+        f.inside = None;
+        f.transit = None;
+        f.eye = None;
     }
 }
 
@@ -627,13 +635,15 @@ pub(crate) fn carry_out(app: &mut App, from: u32, command: Command) {
         }
         // (host → us) a service for our bus, or our bus back on its wheels
         Command::Service(kind) => {
-            app.run_service(&kind, "host");
-            let done = match kind.as_str() {
-                "refuel" => "The host refuelled your bus",
-                "wash" => "The host washed your bus",
-                _ => "The host repaired your bus",
-            };
-            app.service_msg = Some((done.into(), 3.0));
+            if app.player.is_some() {
+                app.run_service(&kind, "host");
+                let done = match kind.as_str() {
+                    "refuel" => "The host refuelled your bus",
+                    "wash" => "The host washed your bus",
+                    _ => "The host repaired your bus",
+                };
+                app.service_msg = Some((done.into(), 3.0));
+            }
         }
         Command::Unstick => {
             if let Some(p) = app.player.as_ref() {
@@ -777,20 +787,6 @@ pub(crate) fn carry_out(app: &mut App, from: u32, command: Command) {
     }
 }
 
-/// What of the game a dedicated server's administration goes by (`metar`: its weather
-/// follows a METAR report).
-pub(crate) fn server_rules(metar: bool) -> omsi_lan::admin::ServerRules<'static> {
-    fn notice_ok(text: &str) -> bool {
-        crate::ui::Notice::parse(text).is_some()
-    }
-    omsi_lan::admin::ServerRules {
-        real_time: crate::real_time::server_real(),
-        traffic_max: crate::game_lists::TRAFFIC_MAX,
-        notice_ok: &notice_ok,
-        metar,
-    }
-}
-
 /// The bus fallen through the world (a hole in the ground, a tile that was not there yet,
 /// a mod's road without a surface) fell for ever. Where it last stood on the ground is
 /// kept every second; a bus more than 8 m under the ground there is - or 40 m under where
@@ -842,6 +838,24 @@ pub(crate) fn guard_fall(app: &mut App, dt: f32) {
             app.session.safe_age = 0.0;
             app.session.safe_pose = Some((glam::DVec3::new(at.x, at.y, g), p.vehicle.heading));
         }
+    }
+}
+
+#[cfg(test)]
+mod service_tests {
+    use omsi_lan::commands::Command;
+
+    #[test]
+    fn a_service_is_told_only_to_who_has_a_bus() {
+        let args = <crate::Args as clap::Parser>::parse_from(["openomsi"]);
+        let mut app = crate::assemble_app(args, Default::default());
+        for kind in ["refuel", "wash", "repair"] {
+            super::carry_out(&mut app, 1, Command::Service(kind.into()));
+            assert!(app.service_msg.is_none(), "{kind} without a bus");
+        }
+        app.player = Some(crate::spawn::cabin_input_tests::player());
+        super::carry_out(&mut app, 1, Command::Service("refuel".into()));
+        assert!(app.service_msg.is_some());
     }
 }
 
