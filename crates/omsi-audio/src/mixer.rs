@@ -14,7 +14,9 @@ mod echo;
 mod hrtf;
 mod render;
 mod space;
+mod walls;
 pub use device::set_away;
+pub use walls::{WALL_REACH, WALLS};
 
 use glam::Vec3;
 use hashbrown::HashMap;
@@ -113,6 +115,8 @@ pub struct Listener {
     pub echo: [f32; 2],
     /// How open the listener's cab is to the street (1 outside).
     pub open: f32,
+    /// How far the walls are that throw sounds back, clockwise from north (m; 0: none there).
+    pub walls: [f32; WALLS],
 }
 
 impl Default for Listener {
@@ -129,6 +133,7 @@ impl Default for Listener {
             acoustics: false,
             echo: [0.0; 2],
             open: 1.0,
+            walls: [0.0; WALLS],
         }
     }
 }
@@ -143,8 +148,9 @@ const FIRST_ROOM: usize = 512;
 struct Live {
     params: VoiceParams,
     pending: Option<(u64, VoiceParams)>,
-    /// How hidden it is behind buildings, and the look that found it (see `look_around`).
-    hidden: Option<f32>,
+    /// How hidden it is behind buildings and the corner it comes round, and the look that
+    /// found it (see `look_around`).
+    hidden: Option<(f32, Option<Vec3>)>,
     looked: u64,
 }
 

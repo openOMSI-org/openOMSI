@@ -426,6 +426,7 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
             headphones: cx.common.settings.audio_headphones,
             acoustics: cx.common.settings.audio_acoustics,
             echo: cx.sound.soundscape.as_ref().map_or([0.0; 2], |s| s.echo),
+            walls: cx.sound.soundscape.as_ref().map_or([0.0; omsi_audio::WALLS], |s| s.walls),
             open: if cx.view.cam.heard_inside {
                 cx.player
                     .player

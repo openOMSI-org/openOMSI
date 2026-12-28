@@ -682,7 +682,7 @@ fn spaced(l: Listener, at: Vec3, hidden: f32, echo: bool) -> ([f32; 2], f32) {
             ..Default::default()
         },
     );
-    e.look_around(|_, _| hidden);
+    e.look_around(|_, _| (hidden, None));
     // (the first half second lets the building's filter settle, and the noise end)
     e.render_capture(30_000);
     let out = e.render_capture(18_000);
@@ -822,6 +822,72 @@ fn the_bus_rings_inside_only() {
     assert!(outside < after * 1e-3, "{outside} {after}");
 }
 
+/// Each channel's loudness frame by frame from a click 9 m ahead on, the walls already heard.
+fn click(l: Listener, hidden: Option<Vec3>) -> [Vec<f32>; 2] {
+    let e = AudioEngine::capture(48_000);
+    e.set_listener(l);
+    let mut samples = vec![0i16; 48_000];
+    samples[24_000..24_010].fill(20_000);
+    e.play(
+        Arc::new(Clip {
+            sample_rate: 48_000,
+            channels: 1,
+            samples,
+        }),
+        VoiceParams {
+            position: Some(Vec3::new(0.0, 9.0, 0.0)),
+            range: 10.0,
+            ..Default::default()
+        },
+    );
+    e.look_around(|_, _| (hidden.is_some() as u8 as f32, hidden));
+    for _ in 0..50 {
+        e.render_capture(480);
+    }
+    let out = e.render_capture(12_000);
+    [0, 1].map(|c| out.iter().skip(c).step_by(2).map(|x| x.abs()).collect())
+}
+
+#[test]
+fn a_wall_throws_a_sound_back_from_its_side_as_late_as_it_is_far() {
+    let mut walls = [0.0; WALLS];
+    walls[3] = 17.15;
+    let l = Listener {
+        acoustics: true,
+        headphones: true,
+        walls,
+        ..Default::default()
+    };
+    let [left, right] = click(l, None);
+    let peak = |x: &[f32]| x.iter().fold(0.0f32, |m, x| m.max(*x));
+    // (34.3 m there and back: 0.1 s)
+    let back = |x: &[f32]| peak(&x[4_700..5_100]);
+    let direct = peak(&right[..1_000]);
+    assert!(back(&right) > direct * 0.02 && back(&right) < direct * 0.5);
+    assert!(back(&right) > back(&left) * 2.0, "from the right");
+    assert!(
+        peak(&right[2_000..4_600]) < back(&right) * 0.05,
+        "not before"
+    );
+    walls[3] = 0.0;
+    let [_, none] = click(Listener { walls, ..l }, None);
+    assert!(back(&none) < 1e-5, "{}", back(&none));
+}
+
+#[test]
+fn a_hidden_sound_comes_round_the_corner() {
+    let l = Listener {
+        acoustics: true,
+        headphones: true,
+        ..Default::default()
+    };
+    let energy = |x: &Vec<f32>| x.iter().map(|x| x * x).sum::<f32>();
+    let [left, right] = click(l, Some(Vec3::new(0.0, 5.0, 0.0)));
+    assert!((energy(&left) / energy(&right) - 1.0).abs() < 0.1, "ahead");
+    let [left, right] = click(l, Some(Vec3::new(5.0, 0.0, 0.0)));
+    assert!(energy(&right) > energy(&left) * 2.0, "from the right");
+}
+
 /// `cargo test --release -p omsi-audio -- --ignored --nocapture what_the_acoustics_cost`
 #[test]
 #[ignore]
@@ -858,9 +924,10 @@ fn what_the_acoustics_cost() {
                 headphones,
                 acoustics,
                 echo: [0.6, 0.6],
+                walls: std::array::from_fn(|k| if k % 3 == 0 { 8.0 } else { 0.0 }),
                 ..Default::default()
             });
-            e.look_around(|_, _| 0.3);
+            e.look_around(|_, _| (0.3, Some(Vec3::new(9.0, 9.0, 0.0))));
             let t = std::time::Instant::now();
             e.render_capture(512 * rate as usize / 48_000);
             let t = t.elapsed().as_secs_f64();

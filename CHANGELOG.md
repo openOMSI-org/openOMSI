@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Walls answer, and sounds come round the corner** (*Settings → Sound → Buildings and echoes*): a
+  house front beside the bus throws its sound back from its own side, sooner the nearer it is, so you
+  hear a gap between two houses go by. A vehicle hidden by a building is heard from the corner it will
+  come round, no longer through the wall. Lying snow makes a street echo less.
 - **Cleaner engines, announcements and radio**: a sound played faster or slower than it was recorded,
   as every engine is, keeps its treble and no longer has a faint hiss beside it.
 - **Passengers may fall over when you drive roughly**: a bend taken too fast or hard braking now and

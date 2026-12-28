@@ -95,8 +95,8 @@ pub(super) enum Cmd {
     ),
     /// Room for more voices (see [`Room`]).
     Grow(Room),
-    /// How hidden a voice is behind buildings (0..1).
-    Hidden(VoiceId, f32),
+    /// How hidden a voice is behind buildings (0..1), and the corner it comes round.
+    Hidden(VoiceId, f32, Option<Vec3>),
     Echo(Box<super::echo::Echo<2>>),
 }
 
@@ -111,19 +111,21 @@ pub(super) enum Back {
     Echo(Box<super::echo::Echo<2>>),
 }
 
+const NUMBERS: usize = 18 + super::WALLS;
+
 /// The listener as the game gave it last, for the mixer to read at the start of a block
 /// without a lock: a sequence lock over its numbers (one writer, the game; the reader
 /// reads again in the rare case the numbers changed while it read).
 pub(super) struct ListenerCell {
     seq: AtomicU32,
-    v: [AtomicU32; 18],
+    v: [AtomicU32; NUMBERS],
 }
 
 impl ListenerCell {
     fn new(l: &Listener) -> ListenerCell {
         let c = ListenerCell {
             seq: AtomicU32::new(0),
-            v: Default::default(),
+            v: std::array::from_fn(|_| AtomicU32::new(0)),
         };
         c.store(l);
         c
@@ -155,7 +157,7 @@ impl ListenerCell {
             l.echo[1],
             l.open,
         ];
-        for (a, x) in self.v.iter().zip(n) {
+        for (a, x) in self.v.iter().zip(n.into_iter().chain(l.walls)) {
             a.store(x.to_bits(), Ordering::Relaxed);
         }
         self.seq.store(s.wrapping_add(2), Ordering::Release);
@@ -164,7 +166,7 @@ impl ListenerCell {
     pub(super) fn load(&self) -> Listener {
         loop {
             let s1 = self.seq.load(Ordering::Acquire);
-            let n: [f32; 18] =
+            let n: [f32; NUMBERS] =
                 std::array::from_fn(|i| f32::from_bits(self.v[i].load(Ordering::Relaxed)));
             fence(Ordering::Acquire);
             if s1 & 1 == 0 && self.seq.load(Ordering::Relaxed) == s1 {
@@ -180,6 +182,7 @@ impl ListenerCell {
                     acoustics: n[14] > 0.5,
                     echo: [n[15], n[16]],
                     open: n[17],
+                    walls: std::array::from_fn(|k| n[18 + k]),
                 };
             }
             std::hint::spin_loop();
@@ -397,9 +400,9 @@ impl Mixer {
                     std::mem::swap(&mut self.voices, &mut room.voices);
                     self.give_back(Back::Room(room));
                 }
-                Cmd::Hidden(id, hidden) => {
+                Cmd::Hidden(id, hidden, corner) => {
                     if let Some(k) = find(&self.voices, id) {
-                        self.voices[k].space.hide(hidden);
+                        self.voices[k].space.hide(hidden, corner);
                     }
                 }
                 Cmd::Echo(echo) => {
@@ -439,7 +442,7 @@ impl Mixer {
         // (OMSI's own reverb takes the whole mix: what plays in the cab goes in after it)
         for dry in [false, true] {
             if dry {
-                let echoed = spaced && self.space.echo(out, ch, frames, &listener);
+                let echoed = spaced && self.space.echo(out, ch, frames, &listener, stereo);
                 // (a tunnel without the recording of one)
                 let tunnel = if spaced && listener.acoustics && listener.reverb_mix <= 0.0 {
                     listener.echo[0] * listener.open.clamp(0.0, 1.0) * 0.4
