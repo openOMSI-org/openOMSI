@@ -669,6 +669,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Signing in to Steam on a phone works with that phone alone**: the button that opened the Steam app
+  did nothing there, because the Steam app does not take the link of a QR code as a scanned one. You
+  now type your Steam account name and password, then approve in the Steam app or type the Steam Guard
+  code. The password goes to Steam only and is not kept. The QR code stays for whoever has a second
+  phone, and a sign-in is no longer lost while you are in the Steam app.
 - **What a plugin put in the bus stays after joining a room on another map**: its meshes were not made
   again there until the plugin changed them, so a screen or a part could be missing.
 - **The navigator goes by every stop of the trip**: on maps with an old track file left beside a trip,

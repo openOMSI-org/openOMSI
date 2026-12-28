@@ -398,3 +398,32 @@ impl std::fmt::Display for ServiceError {
 }
 
 impl std::error::Error for ServiceError {}
+
+/// Whether `e` says nothing about the request itself: the connection went away (an app in the
+/// background loses it) or Steam was too busy, so asking again on a new one is right.
+pub fn lost(e: &anyhow::Error) -> bool {
+    // NoConnection, Busy, Timeout, ServiceUnavailable, TryAnotherCM
+    e.downcast_ref::<ServiceError>()
+        .is_none_or(|s| matches!(s.eresult, 3 | 10 | 16 | 20 | 48))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_verdict_of_steam_ends_a_sign_in() {
+        let service = |eresult| {
+            anyhow!(ServiceError {
+                method: String::new(),
+                eresult,
+                detail: String::new()
+            })
+        };
+        assert!(lost(&anyhow!(Disconnected)));
+        assert!(lost(&anyhow!("Steam did not answer in 30 s")));
+        assert!(lost(&service(20)));
+        assert!(!lost(&service(9)));
+        assert!(!lost(&service(27)));
+    }
+}

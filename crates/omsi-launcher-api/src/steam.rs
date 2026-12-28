@@ -2,8 +2,8 @@
 //!
 //! The page asks `steam_status` about twice a second while it is open. A sign-in
 //! (`steam_login`) and a download (`steam_download`) run on threads of their own; the status
-//! says where they are: the QR code to show, "scanned", how far the download is. The sign-in
-//! is kept in `~/.openomsi/steam.json` (readable by the player alone) for the next time.
+//! says where they are: the QR code to show, "scanned", what Steam Guard asks after a password,
+//! how far the download is. The sign-in (never the password) is kept in `~/.openomsi/steam.json` (readable by the player alone) for the next time.
 
 use omsi_launcher_lib as core;
 use omsi_steam::{Depot, LoginEvent, OMSI2_APP, Progress, Session, auth};
@@ -22,6 +22,12 @@ struct State {
     qr: Option<String>,
     /// The code's link (an app can draw the code itself, a phone can open it).
     qr_url: Option<String>,
+    /// A sign-in with a password: how Steam Guard lets the player confirm it (empty until
+    /// Steam has said so).
+    guard: Option<Vec<&'static str>>,
+    /// The Steam Guard code typed, until the sign-in takes it.
+    code: Option<String>,
+    wrong_code: bool,
     login_error: Option<String>,
     login_cancel: Option<Arc<AtomicBool>>,
     /// The depots of the account (asked for once a sign-in is there).
@@ -103,6 +109,8 @@ pub fn status() -> Answer {
             "login": s.login,
             "qr": s.qr,
             "qr_url": s.qr_url,
+            "guard": s.guard,
+            "wrong_code": s.wrong_code,
             "login_error": s.login_error,
             "download": download,
             "default_folder": default_folder(),
@@ -112,6 +120,28 @@ pub fn status() -> Answer {
 
 /// Starts a QR sign-in (a running one is left as it is).
 pub fn login() -> Answer {
+    start_login(None)
+}
+
+/// Starts a sign-in with the account's name and password (a running one is left as it is).
+pub fn login_password(args: &Value) -> Answer {
+    let name: String = crate::arg(args, "name")?;
+    start_login(Some((
+        name.trim().to_string(),
+        crate::arg(args, "password")?,
+    )))
+}
+
+/// The Steam Guard code of a sign-in with a password.
+pub fn login_code(code: String) -> Answer {
+    with(|s| {
+        s.code = Some(code.trim().to_uppercase());
+        s.wrong_code = false;
+    });
+    status()
+}
+
+fn start_login(password: Option<(String, String)>) -> Answer {
     omsi_steam::ensure_content_downloads_enabled().map_err(err)?;
     let cancel = Arc::new(AtomicBool::new(false));
     let started = with(|s| {
@@ -121,6 +151,9 @@ pub fn login() -> Answer {
         s.login = "waiting";
         s.qr = None;
         s.qr_url = None;
+        s.guard = password.is_some().then(Vec::new);
+        s.code = None;
+        s.wrong_code = false;
         s.login_error = None;
         s.login_cancel = Some(cancel.clone());
         true
@@ -130,7 +163,7 @@ pub fn login() -> Answer {
             .name("steam sign-in".into())
             .spawn(move || {
                 let device = format!("openOMSI on {}", std::env::consts::OS);
-                let r = omsi_steam::qr_login(&device, &cancel, |e| match e {
+                let on = |e: LoginEvent| match e {
                     LoginEvent::Code(url) => {
                         let svg = omsi_steam::qr_svg(url).ok();
                         with(|s| {
@@ -139,7 +172,18 @@ pub fn login() -> Answer {
                         });
                     }
                     LoginEvent::Scanned => with(|s| s.login = "scanned"),
-                })
+                    LoginEvent::Guard(ways) => {
+                        with(|s| s.guard = Some(ways.iter().map(|g| g.name()).collect()));
+                    }
+                    LoginEvent::WrongCode => with(|s| s.wrong_code = true),
+                };
+                let r = match &password {
+                    None => omsi_steam::qr_login(&device, &cancel, on),
+                    Some((name, password)) => {
+                        let code = || with(|s| s.code.take());
+                        omsi_steam::password_login(&device, name, password, &cancel, code, on)
+                    }
+                }
                 .and_then(|a| {
                     // the token must log on before it is kept
                     let s = Session::logon(&a)?;
@@ -150,6 +194,8 @@ pub fn login() -> Answer {
                 with(|s| {
                     s.qr = None;
                     s.qr_url = None;
+                    s.guard = None;
+                    s.code = None;
                     s.login_cancel = None;
                     s.library = None;
                     match r {
@@ -405,6 +451,10 @@ mod suspension_tests {
         assert!(status().unwrap()["default_folder"].is_string());
         assert_eq!(
             login().unwrap_err(),
+            omsi_steam::CONTENT_DOWNLOADS_DISABLED_REASON
+        );
+        assert_eq!(
+            login_password(&json!({ "name": "a", "password": "b" })).unwrap_err(),
             omsi_steam::CONTENT_DOWNLOADS_DISABLED_REASON
         );
         assert_eq!(
