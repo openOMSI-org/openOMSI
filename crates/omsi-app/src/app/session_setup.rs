@@ -451,7 +451,7 @@ impl SessionSetup {
             log::info!(
                 "people: switched off for this drive (the launcher's Passengers switch, --passengers)"
             );
-            if app.settings.tells(crate::note_topics::Topic::Other) {
+            if app.settings.tells(omsi_hud::notes::Topic::Other) {
                 crate::ui::push_notice(
                     &mut app.menus.notices,
                     crate::ui::Notice::new(

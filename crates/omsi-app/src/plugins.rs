@@ -859,7 +859,7 @@ impl PluginIo for Io<'_> {
 
     fn message(&mut self, text: &str, seconds: f32) {
         match self.app.as_deref_mut() {
-            Some(app) => app.service_msg = Some((crate::note_topics::from_plugin(text), seconds)),
+            Some(app) => app.service_msg = Some((omsi_hud::notes::from_plugin(text), seconds)),
             None => self.message = Some((text.to_string(), seconds)),
         }
     }

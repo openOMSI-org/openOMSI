@@ -40,8 +40,7 @@ impl App {
             );
             // (#3281) a bus whose announcements the game cannot press on says so once a trip,
             // where the player is looking, rather than only in `game.log`
-            if let Some(text) =
-                note.filter(|_| self.settings.tells(crate::note_topics::Topic::Other))
+            if let Some(text) = note.filter(|_| self.settings.tells(omsi_hud::notes::Topic::Other))
             {
                 crate::ui::push_notice(
                     &mut self.menus.notices,
@@ -336,10 +335,10 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
         }
         if let Some(m) = h.take_message() {
             let said = omsi_ui::i18n::tr_fill(&m, &[]);
-            *cx.ui.service_msg = Some((crate::note_topics::from_passenger(said), 6.0));
+            *cx.ui.service_msg = Some((omsi_hud::notes::from_passenger(said), 6.0));
         }
         if let Some(t) = h.take_dialog().and_then(|n| passenger_dialog(&n)) {
-            *cx.ui.service_msg = Some((crate::note_topics::from_passenger(t), 5.0));
+            *cx.ui.service_msg = Some((omsi_hud::notes::from_passenger(t), 5.0));
         }
         if let Some(p) = cx.player.player.as_mut() {
             if took {

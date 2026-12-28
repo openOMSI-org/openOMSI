@@ -401,7 +401,7 @@ pub(crate) fn stats(app: &App) -> Vec<(&'static str, op::InfoValue)> {
 }
 
 pub(crate) fn notify(app: &mut App, text: &str, kind: u8, secs: f32) -> bool {
-    if !app.settings.note_topics[crate::note_topics::Topic::Plugins as usize] {
+    if !app.settings.note_topics[omsi_hud::notes::Topic::Plugins as usize] {
         return false;
     }
     let kind = match kind {

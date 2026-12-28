@@ -204,7 +204,7 @@ pub(crate) fn sent_to_server(app: &App, action: &str) -> String {
 }
 
 fn shows_server_notices(app: &App) -> bool {
-    app.settings.note_topics[crate::note_topics::Topic::Server as usize]
+    app.settings.note_topics[omsi_hud::notes::Topic::Server as usize]
 }
 
 /// A line of the menu chosen in this game.

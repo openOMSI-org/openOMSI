@@ -200,7 +200,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "hud_safe_area" => s.hud_safe_area,
         "ground_bump" => s.ground_bump,
         "driving_motion_blur" => s.driving_motion_blur,
-        _ => return crate::note_topics::at(id).map(|at| s.note_topics[at]),
+        _ => return omsi_hud::notes::at(id).map(|at| s.note_topics[at]),
     })
 }
 
@@ -359,9 +359,9 @@ pub(super) fn toggle_set_more(
             Some(("driving_motion_blur", bit))
         }
         _ => {
-            let at = crate::note_topics::at(id)?;
+            let at = omsi_hud::notes::at(id)?;
             app.settings.note_topics[at] = on;
-            Some((crate::note_topics::KEYS[at], bit))
+            Some((omsi_hud::notes::KEYS[at], bit))
         }
     }
 }

@@ -1,9 +1,48 @@
-//! What a note on the screen is about: each topic has its own switch.
+//! The notes on the screen: the kind of a card, and what it is about (each topic has its own
+//! switch).
 
-use crate::ui::NoticeKind;
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum NoticeKind {
+    Info,
+    Warn,
+    Alert,
+    /// A new openOMSI version (`update_watch`).
+    Update,
+    /// Something the driver has to do (release the parking brake, start the engine, give
+    /// the change): in the accent.
+    Action,
+    /// Something done (the trip's end, a setting saved).
+    Success,
+}
+
+impl NoticeKind {
+    /// The kind's colour (the launcher's: neutral for information, the accent for what to
+    /// do, red for an alert, green for done, blue for an update) and its Material icon.
+    pub fn look(self) -> ([u8; 3], &'static str) {
+        match self {
+            NoticeKind::Info => ([142, 142, 147], "info"),
+            NoticeKind::Warn => ([235, 170, 60], "warning"),
+            NoticeKind::Alert => ([255, 69, 58], "error"),
+            NoticeKind::Update => ([47, 124, 246], "system_update"),
+            NoticeKind::Action => ([235, 170, 60], "touch_app"),
+            NoticeKind::Success => ([47, 168, 79], "check_circle"),
+        }
+    }
+
+    /// How long a card of this kind stays when the game shows it on its own (seconds): what
+    /// to do and an alert a little longer, to be read while driving.
+    pub fn secs(self) -> f32 {
+        match self {
+            NoticeKind::Action => 7.0,
+            NoticeKind::Alert => 8.0,
+            NoticeKind::Warn => 6.0,
+            _ => 5.0,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Topic {
+pub enum Topic {
     Weather,
     View,
     Controls,
@@ -18,7 +57,7 @@ pub(crate) enum Topic {
 }
 
 /// The settings' keys, in the order of [`Topic`].
-pub(crate) const KEYS: [&str; 11] = [
+pub const KEYS: [&str; 11] = [
     "notes_weather",
     "notes_view",
     "notes_controls",
@@ -32,7 +71,7 @@ pub(crate) const KEYS: [&str; 11] = [
     "notes_server",
 ];
 
-pub(crate) fn at(key: &str) -> Option<usize> {
+pub fn at(key: &str) -> Option<usize> {
     KEYS.iter().position(|k| *k == key)
 }
 
@@ -40,17 +79,54 @@ const PASSENGER: &str = "passenger: ";
 const PLUGIN: &str = "plugin: ";
 
 /// Texts of any wording, told apart by what [`omsi_ui::i18n::english`] gives for them.
-pub(crate) fn from_passenger(text: String) -> String {
+pub fn from_passenger(text: String) -> String {
     let english = format!("{PASSENGER}{}", omsi_ui::i18n::english(&text));
     omsi_ui::i18n::said(text, english)
 }
 
-pub(crate) fn from_plugin(text: &str) -> String {
+pub fn from_plugin(text: &str) -> String {
     omsi_ui::i18n::said(text.to_string(), format!("{PLUGIN}{text}"))
 }
 
+/// The kind of card a message of the game's is (`App::service_msg`): what went wrong is an
+/// alert, a key to press is to do, a slow driver a warning, a change made is done, the
+/// rest information.
+pub fn message_kind(msg: &str) -> NoticeKind {
+    let m = msg.to_ascii_lowercase();
+    if [
+        "could not",
+        "was not",
+        "were not",
+        "not saved",
+        "no duty",
+        "failed",
+        "error",
+        "cannot",
+    ]
+    .iter()
+    .any(|w| m.contains(w))
+    {
+        NoticeKind::Alert
+    } else if ["slow", "only the host", "the host sets", "not installed"]
+        .iter()
+        .any(|w| m.contains(w))
+    {
+        NoticeKind::Warn
+    } else if m.contains(". press ")
+        || ["press ", "on foot", "placing: ", "move the mouse"]
+            .iter()
+            .any(|w| m.starts_with(w))
+    {
+        NoticeKind::Action
+    } else if m.contains("saved") || m.contains("applied") || m.contains("reloaded") {
+        NoticeKind::Success
+    } else {
+        NoticeKind::Info
+    }
+}
+
 /// The topic of a message of the game's (`App::service_msg`), by its English text.
-pub(crate) fn topic(english: &str, kind: NoticeKind) -> Topic {
+pub fn topic(english: &str, kind: NoticeKind) -> Topic {
     if english.starts_with(PASSENGER) {
         return Topic::Passengers;
     }
@@ -122,6 +198,26 @@ pub(crate) fn topic(english: &str, kind: NoticeKind) -> Topic {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_message_is_told_by_what_it_says() {
+        use NoticeKind::*;
+        assert_eq!(message_kind("Key binding was not saved: disk full"), Alert);
+        assert_eq!(message_kind("No duty: no such tour"), Alert);
+        assert_eq!(
+            message_kind("Graphics driver is slow (40 MB/s): the game will stutter."),
+            Warn
+        );
+        assert_eq!(
+            message_kind("Press a key for this action (Delete clears it, Esc cancels)"),
+            Action
+        );
+        assert_eq!(
+            message_kind("Controller configuration saved and applied"),
+            Success
+        );
+        assert_eq!(message_kind("Fleet number 2412"), Info);
+    }
 
     #[test]
     fn every_topic_has_its_key() {
