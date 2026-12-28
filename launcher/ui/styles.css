@@ -1261,6 +1261,7 @@ html.phone, html.phone body { font-size: 15px; -webkit-tap-highlight-color: tran
 .m-check { color: var(--accent); display: inline-flex; }
 .m-time { font-weight: 700; font-variant-numeric: tabular-nums; width: 48px; display: flex; flex-direction: column; }
 .m-search { width: 100%; height: 46px; border-radius: 12px; border: 0; background: var(--surface-2); padding: 0 14px; margin-bottom: 10px; outline: none; font-size: 15px; }
+.segmented + .m-search { margin-top: 10px; }
 .m-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .m-tile { background: var(--surface); border-radius: 12px; overflow: hidden; text-align: left; padding: 0 0 10px; cursor: pointer; display: flex; flex-direction: column; }
 .m-tile.on { box-shadow: inset 0 0 0 2px var(--accent); }
