@@ -11,10 +11,10 @@ pub const WALLS: usize = 12;
 /// No wall farther than this is given (m).
 pub const WALL_REACH: f32 = 30.0;
 /// What a front of brick and glass throws back, and its treble.
-const THROWN: f32 = 0.7;
+const THROWN: f32 = 0.9;
 const THROWN_HZ: f32 = 6_000.0;
-/// The way of a sound to the ear without the wall, about (the own bus's, m).
-const STRAIGHT: f32 = 6.0;
+/// The way of a sound to the ear without the wall, about (the own bus's from outside, m).
+const STRAIGHT: f32 = 12.0;
 /// A wall that moved farther than this between two looks is another one (m).
 const ANOTHER: f32 = 2.5;
 
