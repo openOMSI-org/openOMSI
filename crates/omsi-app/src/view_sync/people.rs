@@ -145,13 +145,15 @@ fn apply_optional_bus_visual(
             let torso = omsi_sim::human::slot_of(omsi_sim::human::BONE_MAIN).unwrap();
             let waiting_forward = bones[torso].transform_vector3(Vec3::Y);
             st.hail_look.advance(&ty.rig, bones, target, looking, dt);
-            if st.hail_strength > 0.001 {
-                // (the other arm with an umbrella up in the right hand)
-                let umbrella = st.worn.umbrella.held.raised(p);
+            // (the arm with nothing in its hand, the right one first)
+            let umbrella = st.worn.umbrella.held.raised(p);
+            let other = umbrella.or(st.worn.things.held.in_hand());
+            let (busy, _) = omsi_sim::human::carried::hands(p, other);
+            if st.hail_strength > 0.001 && busy != [true; 2] {
                 omsi_sim::human::accessory_hail_arm(
                     &ty.rig,
                     bones,
-                    (umbrella != Some(1)) as usize,
+                    !busy[1] as usize,
                     waiting_forward,
                     st.hail_strength,
                     wave,

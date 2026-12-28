@@ -756,6 +756,7 @@ mod tests {
             origin: Vec2::ZERO,
             y: None,
             seen: panels.frame,
+            cropped: false,
             full_h: 0.0,
             room: f32::INFINITY,
         };

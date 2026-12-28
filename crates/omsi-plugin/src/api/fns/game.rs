@@ -82,7 +82,7 @@ pub static FNS: &[ApiFn] = &[
         "game",
         [],
         "string",
-        "The system the game runs on: `\"windows\"`, `\"macos\"`, `\"linux\"`, `\"android\"`.",
+        "The system the game runs on: `\"windows\"`, `\"macos\"`, `\"linux\"`, `\"android\"`, `\"ios\"`.",
         NEW,
         None,
         false,

@@ -4,6 +4,9 @@ use super::VehicleInstance;
 use super::VehicleType;
 use super::is_rain_layer;
 
+/// A roof that starts further back than this behind the front is a bonnet's (m).
+const BONNET: f32 = 0.7;
+
 /// The furthest a pane may stand out of the `[boundingbox]` and still be taken in (m).
 const REACH: f32 = 1.0;
 
@@ -36,9 +39,32 @@ impl VehicleType {
         }
         Some(bb)
     }
+
+    /// How far behind the front of `glazed_box` the roof starts, over a van's bonnet and raked
+    /// front; None for a bus's upright front.
+    fn bonnet(&self) -> Option<f32> {
+        let bb = self.glazed_box()?;
+        let front = bb[4] + bb[1] * 0.5;
+        let level = bb[5] + bb[2] * 0.3;
+        let mut roof = f32::MIN;
+        for (vm, (_, top)) in self.meshes.iter().zip(&self.mesh_boxes) {
+            if top.z > level && top.y > roof {
+                let high = vm.data.positions.iter().filter(|p| p.z > level);
+                roof = high.fold(roof, |a, p| a.max(p.y));
+            }
+        }
+        // (no further than the middle: what is up there is no roof then)
+        let back = front - roof;
+        (back > BONNET && back < bb[1] * 0.5).then_some(back)
+    }
 }
 
 impl VehicleInstance {
+    /// Its type's `bonnet`, worked out once.
+    pub fn bonnet(&self) -> Option<f32> {
+        *self.bonnet.get_or_init(|| self.ty.bonnet())
+    }
+
     /// Its type's box with the panes in (`VehicleType::glazed_box`), worked out once.
     pub fn glazed_box(&self) -> Option<[f32; 6]> {
         *self.glazed_box.get_or_init(|| self.ty.glazed_box())
@@ -92,6 +118,26 @@ mod tests {
                 .map(|(y0, y1, _)| (Vec3::new(-1.2, *y0, 1.5), Vec3::new(1.2, *y1, 2.7)))
                 .collect(),
         }
+    }
+
+    #[test]
+    fn a_bonnet_is_told_from_an_upright_front() {
+        // the box ends at y 5.4 and its roof at z 3.78; a body from the bonnet's edge up
+        let front = |roof: f32| {
+            let mut ty = bus(&[(-6.4, 5.4, Default::default())]);
+            ty.mesh_boxes[0].1.z = 3.78;
+            ty.meshes[0].data.positions = vec![
+                Vec3::new(0.0, 5.4, 1.4),
+                Vec3::new(0.0, 4.4, 1.9),
+                Vec3::new(0.0, roof, 3.7),
+                Vec3::new(0.0, -6.4, 3.7),
+            ];
+            ty.bonnet()
+        };
+        assert!((front(3.0).unwrap() - 2.4).abs() < 1e-4);
+        assert_eq!(front(5.2), None, "a bus");
+        assert_eq!(front(-3.0), None, "a hatch on a box too high for its body");
+        assert_eq!(bus(&[(5.6, 5.83, rain())]).bonnet(), None, "no vertices");
     }
 
     fn rain() -> omsi_model::MaterialDef {
