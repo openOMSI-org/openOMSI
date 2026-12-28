@@ -92,8 +92,9 @@ impl App {
             }
             return;
         }
-        let (w, h) = (s.config.width as f32, s.config.height as f32);
-        let scale = self.shell_scale(w, h);
+        let window = s.config.width as f32;
+        let area = self.settings.shell_area((s.config.width, s.config.height));
+        let scale = self.shell_scale(area[2], area[3]);
         self.fix_pause_focus();
         if self.menus.chooser.is_some()
             && crate::game_lists::bus_preview::is_vehicle_list(self.menus.list_kind.as_ref())
@@ -210,7 +211,7 @@ impl App {
             graphics_popup: self.menus.graphics_popup,
         };
         crate::themes::sync(&self.settings.ui_theme_pack, self.settings.is_light_theme());
-        self.shell.begin(w, h, scale, dt);
+        self.shell.begin_on(area, window, scale, dt);
         let search_focused = crate::shell::pause::search::focused(&self.shell);
         crate::shell::pause::draw(&mut self.shell, &view);
         self.shell.finish();

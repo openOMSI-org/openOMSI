@@ -78,6 +78,16 @@ pub fn graphics_mode(v: &str) -> &'static str {
     }
 }
 
+/// The screens drawn with a projection of their own: the main one with one on either side, or
+/// with the left or the right one only (#2046).
+pub fn triple_layout(x: &str) -> &'static str {
+    match x.trim().to_ascii_lowercase().as_str() {
+        "left" => "left",
+        "right" => "right",
+        _ => "three",
+    }
+}
+
 /// Normalize vehicle smoke visibility for the game, launcher and saved profiles.
 pub fn vehicle_smoke(x: &str) -> &'static str {
     match x.trim().to_ascii_lowercase().as_str() {

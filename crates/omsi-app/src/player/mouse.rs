@@ -611,7 +611,7 @@ impl Player {
                 // and a second click never shut it again)
                 if auto_drag_click(&ev, self.press_info.0, self.press_info.1) {
                     let has_drag = self.vehicle.has_trigger(&format!("{ev}_drag"));
-                    if has_drag && allow_auto_drag {
+                    if has_drag && allow_auto_drag && !is_heating_knob(&ev) {
                         let anim = def
                             .animations
                             .first()
@@ -801,6 +801,14 @@ fn auto_drag_click(event: &str, plain: bool, movement: f32) -> bool {
         && !["rollo", "sunblind", "sonnenblende"]
             .iter()
             .any(|name| event.contains(*name))
+}
+
+/// A knob stays at any position, so a click or a very short drag must not send it to its end.
+fn is_heating_knob(event: &str) -> bool {
+    let event = event.to_ascii_lowercase();
+    ["regler", "klima", "heiz", "hvac", "ac_drv"]
+        .iter()
+        .any(|name| event.contains(name))
 }
 
 #[cfg(test)]

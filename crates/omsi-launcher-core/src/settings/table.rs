@@ -585,6 +585,7 @@ pub(super) static SETTINGS: &[Setting] = &[
         |page| field_of_view(page_number(page, "triple_fov_deg", 0.0)).to_string(),
     ),
     switch("triple_screen", false),
+    word("triple_layout", "three", triple_layout),
     switch("triple_span", true),
     number("triple_width_mm", 600.0, 200.0, 2000.0).whole_default(),
     number("triple_distance_mm", 650.0, 200.0, 3000.0).whole_default(),

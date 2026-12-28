@@ -20,6 +20,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   *Auto*, *On* and *Off*; choose *On* when your headphones are taken for loudspeakers.
 - **Cleaner engines, announcements and radio**: a sound played faster or slower than it was recorded,
   as every engine is, keeps its treble and no longer has a faint hiss beside it.
+- **Trees with depth**: close up, a tree is no longer two flat pictures but a round trunk
+  under a full crown of leaves, made from the map's own tree pictures. Shrubs and hedges get
+  leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in
+  a strong wind. In autumn they come off one by one and fall to the ground, and in winter the last
+  crowns thin out. It is part of *Detailed trees* and *Windy trees*.
 - **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
   leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
   discreet, and a repair takes them off (realistic damage on).
@@ -737,6 +742,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The tail of a bus swings out as far as in OMSI 2**: buses whose `[boundingbox]` or `[cog]` lies off
   the middle turned about the wrong point. A three-axle bus from a player's report swung its tail out
   1.5 m on full lock instead of 1 m. Some buses now turn a little differently, as they do in OMSI 2 (#4103).
+- **Heating knobs stay on their panel**: on some buses, such as the Scania Citywide and the Volvo of the
+  Valiant Citybus Family, they flew off or turned off centre while the mouse moved them. A click or a
+  very small turn no longer sends them to the other end by itself either.
+- **Buttons with two turning points**: where a model gives one by hand and then `origin_from_mesh`, only
+  the second counts, as in OMSI 2.
+- **Pedestrians keep to the lights**: some crossed on red, because they were put out in the middle of a
+  crossing, set off from halfway along a pavement, or took the last second of a green after a long wait.
+  They now start only while the green gives them time to get across. Where a crossing has no light for
+  pedestrians, they wait until the cars have red.
 - **Somebody with a free hand signals to your bus**: with hand signals on, people with luggage were chosen
   to raise the arm that held it, so nobody was seen to signal. They now raise the other arm, and
   somebody with both hands full leaves it to the next person (#5486).
