@@ -46,6 +46,8 @@ pub(crate) enum Failure {
     /// A dedicated server that takes no uploads is the host itself: nobody to fetch a player's
     /// version from, now or later - its own bus of that path stands in at once (`settled`).
     OwnBusesOnly,
+    /// The host of this session takes no uploads and does not have the bus: it never will.
+    NeverFrom(u64),
     /// Our bus is protected payware or its author keeps it back (`guard`): nothing was sent.
     KeptBack(String),
     /// Anything else: a bad answer, a check that failed here.
@@ -88,7 +90,7 @@ impl Failure {
 
     /// Settled for the session: never asked for again, and another bus stands in at once.
     pub(crate) fn settled(&self) -> bool {
-        matches!(self, Failure::OwnBusesOnly)
+        matches!(self, Failure::OwnBusesOnly | Failure::NeverFrom(_))
     }
 
     /// How long to wait before asking again: soon for a bus on its way, a little longer for a
@@ -126,7 +128,7 @@ impl fmt::Display for Failure {
             Failure::HostSays(words) => write!(f, "{HOST_SAYS}{words}"),
             Failure::NotDriven => f.write_str(NOT_DRIVEN),
             Failure::NotHereYet => f.write_str(NOT_HERE_YET),
-            Failure::OwnBusesOnly => f.write_str(OWN_BUSES_ONLY),
+            Failure::OwnBusesOnly | Failure::NeverFrom(_) => f.write_str(OWN_BUSES_ONLY),
             Failure::KeptBack(why) => f.write_str(why),
             Failure::Other(s) => f.write_str(s),
         }

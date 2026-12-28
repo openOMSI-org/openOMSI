@@ -180,7 +180,7 @@ The ping is how long a player's game takes to answer the server. It stands besid
 With `max_ping = 500`, a player who stays above 500 ms for `max_ping_secs` seconds is sent away. Halfway they are warned. They are not banned and can join again. Nobody is sent away while:
 
 - no other player is below the limit: then the server's own line is slow, or there is nobody to disturb;
-- maps or buses are on their way to or from that player, since the download is what fills their line then.
+- maps or buses are on their way to or from that player, since the download is what fills their line then. Through the [relay](#relay) the server cannot tell whose download it is: while one of its players downloads, none of them is sent away.
 
 A change in `server.cfg` applies with `reload`.
 
@@ -327,7 +327,7 @@ Every bus is a list of files in `lan-store/vehicles/<fingerprint>.json`. Two ver
 - When the disk runs short, the buses nobody drives now go first, least recently used first. No bus is refused for its size.
 - To forget a bus by hand, stop the server and delete its `.json`.
 
-`accept_uploads = 0` turns uploads off. A game hosting a session (not a dedicated server) takes its players' buses the same way.
+`accept_uploads = 0` turns uploads off: a player whose bus the server does not have is then seen as the bus the others have at that path, or the one they drive themselves. A game hosting a session (not a dedicated server) takes its players' buses the same way.
 
 **What is never passed on.** A bus is not sent, not kept and not served when one of its models is a protected OMSI 2 mesh (the form payware ships in), when its author put a `noshare` marker file in its folder ([Sharing and paid content](MULTIPLAYER.md#sharing-and-paid-content)), or when it comes from a publisher pack that is protected or says it may not be passed on. The same holds for the map and what it uses, and for the buses of the `vehicles` list. A bus like that kept by an earlier version is removed when the server starts, and `server.log` says which and how much.
 

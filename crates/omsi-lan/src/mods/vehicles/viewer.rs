@@ -119,6 +119,10 @@ pub(super) const CHANGES_WITHIN: std::time::Duration = std::time::Duration::from
 /// Is a bus that could not be had (`why`, `since` how long, `fails` times running) to be
 /// asked for again now?
 pub(super) fn may_retry(why: &Failure, since: std::time::Duration, fails: u32) -> bool {
+    // (what one host never has, the next one may)
+    if let Failure::NeverFrom(session) = why {
+        return crate::mods::upload::host().is_some_and(|(_, now)| now != *session);
+    }
     // (a bus on its way, or a host not reached - never given up: what can come, comes)
     !why.settled() && (why.coming() || fails < GIVE_UP) && since >= why.retry_after(RETRY)
 }
@@ -558,7 +562,12 @@ impl Viewer {
         writeln!(out, "MANIFEST {fp}")
             .and_then(|_| out.flush())
             .map_err(|e| e.to_string())?;
-        let len = failure::reply(&mut input)?.ok_or("no list")?;
+        let len = match failure::reply(&mut input) {
+            Err(e) if e.host_says(failure::says::TAKES_NO_UPLOADS) => {
+                return Err(Failure::NeverFrom(session));
+            }
+            r => r?.ok_or("no list")?,
+        };
         if len > 256 << 20 {
             return Err("the list is too large".into());
         }

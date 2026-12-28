@@ -700,6 +700,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **No more boxes for minutes on a server without uploads** (`accept_uploads = 0`): the bus of a player
+  whose files differ from the server's was asked for again and again, each time for a minute and a half,
+  though it could never come. The server says so at once, and the bus of that path here stands in.
 - **Enhanced: the paint of mod buses is no longer black.** Many bodies say through their texture how much
   they mirror. *Enhanced* took flat side panels of such a body for chrome and mirrored in full at night
   too, when there is only the dark to mirror. The paint now mirrors as much as the daylight lets it, as
