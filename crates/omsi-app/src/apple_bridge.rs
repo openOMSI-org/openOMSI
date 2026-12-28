@@ -208,10 +208,14 @@ struct Apple;
 impl omsi_launcher_api::Platform for Apple {
     fn renderer(
         &self,
-        _req: Value,
-        _wait: std::time::Duration,
+        req: Value,
+        wait: std::time::Duration,
     ) -> Result<(Value, Vec<u8>), String> {
-        Err("the Apple launcher draws its pictures through openomsi_preview_frame".into())
+        static SERVICE: std::sync::OnceLock<crate::launcher::InProcess> =
+            std::sync::OnceLock::new();
+        SERVICE
+            .get_or_init(crate::launcher::InProcess::start)
+            .ask(req, wait)
     }
     fn probe(&self) -> Option<Result<Value, String>> {
         Some(Ok(
@@ -310,7 +314,7 @@ fn snapshot(s: &mut State) -> Value {
     let saved: Vec<Value> = s
         .saved_situations()
         .iter()
-        .map(|x| json!({ "file": x.file.to_string_lossy(), "name": x.name, "saved": x.saved }))
+        .map(|x| json!({ "file": x.file.to_string_lossy(), "name": x.name, "saved": x.saved, "slot": x.slot, "editable": x.editable }))
         .collect();
     let servers: Vec<Value> = s
         .servers

@@ -104,7 +104,7 @@ struct DesktopLauncher: View {
         }
         .animation(.easeOut(duration: 0.16), value: store.status?.text)
         .padTarget(PadActions(tabs: { step in
-            let pages = Page.main + Page.more
+            let pages = Page.all
             let i = pages.firstIndex(of: store.page) ?? 0
             store.page = pages[(i + step + pages.count) % pages.count]
         }))
@@ -127,6 +127,9 @@ struct PageView: View {
         case .games: GamesPage()
         case .tutorials: TutorialsPage()
         case .setup: SetupPage()
+        case .plugins: PluginsPage()
+        case .addons: AddonsPage()
+        case .troubleshoot: TroubleshootPage()
         }
     }
 }
@@ -169,9 +172,16 @@ struct Sidebar: View {
 
     private var pages: some View {
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(Page.main) { p in SidebarItem(page: p, railOnly: railOnly) }
-            Spacer().frame(height: 10)
-            ForEach(Page.more) { p in SidebarItem(page: p, railOnly: railOnly) }
+            ForEach(Page.groups.indices, id: \.self) { i in
+                if railOnly {
+                    if i > 0 { Divider().overlay(Theme.surface3).padding(.vertical, 6).padding(.horizontal, 10) }
+                } else {
+                    Text(Page.groups[i].title).font(.inter(11.5, .semibold)).foregroundStyle(Theme.muted)
+                        .padding(.horizontal, 10).padding(.top, i > 0 ? 12 : 0).padding(.bottom, 2)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                ForEach(Page.groups[i].pages) { SidebarItem(page: $0, railOnly: railOnly) }
+            }
         }
     }
 }
@@ -209,11 +219,12 @@ struct SidebarItem: View {
         .help(Text(page.title))
     }
 
-    /// Running games, installs under way.
+    /// Running games, installs under way, problems found.
     private var badge: Int {
         switch page {
         case .games: store.snapshot.instances.filter { $0.running != false }.count
         case .mods: store.snapshot.jobs.filter { !["done", "failed", "cancelled"].contains($0.state) }.count
+        case .troubleshoot: store.problems.count
         default: 0
         }
     }

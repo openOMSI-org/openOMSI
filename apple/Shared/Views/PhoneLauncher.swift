@@ -282,7 +282,7 @@ struct PhoneDrive: View {
                                 PhoneRow(icon: "clock.arrow.circlepath", label: LocalizedStringKey(s.name), value: Date(timeIntervalSince1970: TimeInterval(s.saved)).formatted(date: .abbreviated, time: .shortened), trailing: "play.fill") {
                                     if !store.starting { store.continueLast(pick: i) }
                                 }
-                                if c.lan_mode != "join" { DeleteSaveButton { deleting = s }.padding(.trailing, 6) }
+                                if c.lan_mode != "join" { SaveMenu(save: s) { deleting = s }.padding(.trailing, 6) }
                             }
                             .overlay(alignment: .top) { if i > 0 { Rectangle().fill(Color.white.opacity(0.04)).frame(height: 1) } }
                         }
@@ -710,21 +710,22 @@ struct PhoneMore: View {
             }
             .padTarget(PadActions(back: { store.phoneMore = nil }))
         } else {
-            let running = store.snapshot.instances.filter { $0.running != false }.count
             Scroll {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("More").font(.inter(22, .bold)).padding(.horizontal, 4).padding(.bottom, 2)
-                    DriverChip { store.phoneTab = "profile" }
-                    PhoneGroup {
-                        PhoneRow(icon: Page.games.icon, label: "Running games", value: running > 0 ? "\(running)" : "") { store.phoneMore = .games }
-                        PhoneRow(icon: Page.tutorials.icon, label: "Tutorials", divider: true) { store.phoneMore = .tutorials }
-                        PhoneRow(icon: Page.setup.icon, label: "Setup", value: store.snapshot.root_ok ? "" : String(localized: "OMSI 2 not found"), divider: true) { store.phoneMore = .setup }
-                    }
-                    PhoneGroup {
-                        PhoneRow(icon: Page.depot.icon, label: "Depot") { store.phoneMore = .depot }
-                        PhoneRow(icon: Page.timetable.icon, label: "Timetable", divider: true) { store.phoneMore = .timetable }
-                        PhoneRow(icon: Page.controls.icon, label: "Controls", divider: true) { store.phoneMore = .controls }
-                        PhoneRow(icon: Page.profile.icon, label: "Profile", value: store.snapshot.config.profile, divider: true) { store.phoneTab = "profile" }
+                    DriverChip { store.show(.profile) }
+                    ForEach(Page.groups.indices, id: \.self) { i in
+                        // (the tab bar has the others)
+                        let pages = Page.groups[i].pages.filter { p in !PhoneLauncher.tabs.contains { $0.id == p.rawValue } }
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(Page.groups[i].title).font(.inter(12.5, .semibold)).foregroundStyle(Theme.muted).padding(.horizontal, 4)
+                                .accessibilityAddTraits(.isHeader)
+                            PhoneGroup {
+                                ForEach(pages) { p in
+                                    PhoneRow(icon: p.icon, label: p.title, value: value(p), divider: p != pages.first) { store.show(p) }
+                                }
+                            }
+                        }
                     }
                     Text("openOMSI \(store.version)").font(.inter(12)).foregroundStyle(Theme.muted).padding(.horizontal, 4).padding(.top, 4)
                 }
@@ -733,5 +734,15 @@ struct PhoneMore: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    private func value(_ p: Page) -> String {
+        let n = switch p {
+        case .games: store.snapshot.instances.filter { $0.running != false }.count
+        case .troubleshoot: store.problems.count
+        default: 0
+        }
+        if p == .setup, !store.snapshot.root_ok { return String(localized: "OMSI 2 not found") }
+        return n > 0 ? "\(n)" : ""
     }
 }

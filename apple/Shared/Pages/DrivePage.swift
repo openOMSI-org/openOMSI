@@ -835,7 +835,7 @@ struct ContinueCard: View {
                             } trailing: {
                                 Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(Theme.muted)
                             }
-                            if c.lan_mode != "join" { DeleteSaveButton { deleting = s } }
+                            if c.lan_mode != "join" { SaveMenu(save: s) { deleting = s } }
                         }
                     }
                 }

@@ -8,6 +8,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The launcher of iPhone, iPad and Mac (App Store) has caught up with Windows and Linux**: every
+  setting is there, with the same tabs, search and favourites. *Controls → Game controllers* sets up
+  wheels, pedals, gamepads and button boxes, with force feedback and a profile for each bus. New pages:
+  *Plugins*, *Add-ons* and *Troubleshooting*, and on the Mac *AI Lists*, the model test and what is
+  new in each version. The pages are in groups. Saves can be renamed, and public servers are listed.
+- **Depot on Android**: *More → Depot* holds your own buses. On a tablet, *More → Timetable* opens the
+  timetable editor.
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
   picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
   A blue check marks the plugins of the openOMSI team.

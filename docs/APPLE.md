@@ -56,11 +56,18 @@ See [Environment variables](DEBUG_FLAGS.md) for the `OMSI_*` switches.
 
 The launcher has the look and the pages of the desktop launcher ([Launcher and settings](LAUNCHER.md)). Its layout depends on the window's size, so Split View, Stage Manager and a folding phone change it as they change.
 
-**Mac, iPad and wide windows.** A sidebar with Drive, Depot, Multiplayer, Profile, Mods, Timetable, Settings and Controls; then Running games, Tutorials and Setup; your driver at the foot. Below 1040 points wide, the sidebar shows icons only.
+**Mac, iPad and wide windows.** A sidebar in four groups; your driver at the foot, which opens Profile. Below 1040 points wide, the sidebar shows icons only.
+
+| Group | Pages |
+|---|---|
+| Play | Drive, Depot, Multiplayer, Running games |
+| Content | Mods, Plugins, Timetable, Add-ons |
+| Options | Settings, Controls, Setup |
+| Help | Tutorials, Troubleshooting |
 
 The Drive page has the **Map**, **Bus**, **Duty**, **Time and weather** and **On the road** cards beside the summary (destination sign, **Start the duty**) and **Continue**. The map and bus pickers open as sheets.
 
-**Phone (narrower than 700 points or lower than 500).** A rail of icons: Drive, Multiplayer, Profile, Mods, Settings and More (where Depot and Timetable are). Drive shows the bus with its destination sign and **Start** over it. The duty is a set of grouped rows; each opens a full-screen sheet:
+**Phone (narrower than 700 points or lower than 500).** A rail of icons: Drive, Multiplayer, Profile, Mods, Settings and More (every other page, in the same groups). Drive shows the bus with its destination sign and **Start** over it. The duty is a set of grouped rows; each opens a full-screen sheet:
 
 - maps, buses and paints
 - lines, tours, trips and start places, beside the route map
@@ -78,6 +85,13 @@ The Drive page has the **Map**, **Bus**, **Duty**, **Time and weather** and **On
 | Menu / Options | start the drive |
 
 Touching the screen puts the ring away; the next press on the gamepad brings it back. Typing a text, moving on the maps, opening a mod's list of files and the system's own windows (Files, for example) still take a finger or a keyboard.
+
+**Settings** has the tabs, the order, the search and the favourites of the desktop launcher: both read the same list. **Controls** has the touch controls (iPhone and iPad), the key bindings, and the game controllers: setting up a wheel step by step, axes, buttons, force feedback and profiles for each bus.
+
+**Only on some systems:**
+
+- **Plugins → Browse** (the catalog) is not in the App Store builds: Apple does not allow an app to download code. Plugins put into the `Plugins` folder work.
+- **Settings → AI Lists**, the **Model test** and the disk cache under **Troubleshooting** are on the Mac only, as on Android.
 
 ## Playing
 
@@ -100,11 +114,11 @@ They are brought up to date when the launcher opens and after every drive, and c
 
 - **iPhone and iPad:** updates come through the store. The app never looks for updates itself.
 - **Mac App Store build:** the same; the store updates it.
-- **Mac, downloaded from the releases:** **Settings → General → Updates** sets the update check and the channel (Stable or Beta).
+- **Mac, downloaded from the releases:** **Settings → General → Updates** sets the update check and the channel (Stable or Beta), looks for a new version and shows what is new in every release.
 
 ## Known gaps
 
-- **Mac, downloaded build:** the launcher has update settings but no update dialog yet.
+- **Mac, downloaded build:** the launcher opens the release's page on GitHub instead of installing the update itself.
 
 ## For developers
 
@@ -126,6 +140,7 @@ They are brought up to date when the launcher opens and after every drive, and c
 - The phone layout follows the phone launcher of the other systems (`launcher/ui/js/mobile`).
 - Its texts are translated through the string catalog `apple/Resources/Localizable.xcstrings`.
 - The key bindings page (`apple/Shared/Pages/KeysPage.swift`) edits the same `keyboard.cfg` as the other launchers.
+- The settings, the names of the actions and the changes to a controller come from the web launcher's own files (`settings-*.js`, `action-names.js`, `controller-model.js` in `launcher/ui/js/pages`), which `SharedScript.swift` runs in JavaScriptCore. A setting added to `settings-schema.js` shows on Apple's systems by itself; its text needs `python3 apple/Tools/gen-strings.py`. These files must stay free of browser code (`launcher/tests/settings-native.test.mjs` checks it).
 
 - **Game Center:** `crates/omsi-launcher-core/src/achievements.rs` works out the achievements and the scores from the session files; `apple/iOS/GameCenter.swift` sends them to Game Center. What is entered in App Store Connect is in `apple/GameCenter/` (`achievements.json`, `leaderboards.json`), and `python3 apple/Tools/achievement-art.py <folder>` draws their pictures. An achievement added in the code has to be entered in App Store Connect too.
 

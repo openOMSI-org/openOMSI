@@ -192,14 +192,37 @@ struct SaveDelete: ViewModifier {
     }
 }
 
-struct DeleteSaveButton: View {
-    var action: () -> Void
+struct SaveMenu: View {
+    @Environment(LauncherStore.self) private var store
+    var save: SavedSituation
+    var delete: () -> Void
+    @State private var naming = false
+    @State private var name = ""
+
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "trash").font(.system(size: 13)).foregroundStyle(Theme.muted)
-                .frame(width: 34, height: 34).contentShape(Rectangle())
+        if save.editable != false {
+            Menu {
+                if save.slot == true { Button("Rename the save", systemImage: "pencil") { name = save.name; naming = true } }
+                Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    .frame(width: 34, height: 34).contentShape(Rectangle())
+            }
+            .menuStyle(.button).buttonStyle(.padPlain).menuIndicator(.hidden)
+            .accessibilityLabel(Text("More"))
+            .alert("Rename the save", isPresented: $naming) {
+                TextField("Name", text: $name)
+                Button("Save") { rename() }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Cancel", role: .cancel) {}
+            }
         }
-        .buttonStyle(.padPlain)
-        .help("Delete")
+    }
+
+    private func rename() {
+        let args = ["map": store.choice.map, "file": save.file, "name": name.trimmingCharacters(in: .whitespaces)]
+        Task {
+            if await store.ask(Bool.self, "rename_situation", args) == false { store.say(String(localized: "Nothing found"), error: true) }
+            store.tick()
+        }
     }
 }

@@ -84,9 +84,23 @@ enum JSON: Codable, Equatable, Hashable {
     }
 
     subscript(key: String) -> JSON? {
-        if case .object(let o) = self { return o[key] }
-        return nil
+        get {
+            if case .object(let o) = self { return o[key] }
+            return nil
+        }
+        set {
+            guard case .object(var o) = self else { return }
+            o[key] = newValue
+            self = .object(o)
+        }
     }
+
+    var list: [JSON] {
+        if case .array(let a) = self { return a }
+        return []
+    }
+
+    var int: Int? { double.map { Int($0) } }
 
     var bool: Bool? {
         switch self {
