@@ -725,12 +725,12 @@ fn play_cries(
     in_cab: bool,
 ) {
     for cry in humans.map(|h| h.take_cries()).unwrap_or_default() {
-        let clip = omsi_audio::cry::out(cry.high);
+        let clip = omsi_audio::cry::out(cry.high, cry.speaker);
         crate::view_sync::people::speak(cry.speaker, &clip);
         let params = omsi_audio::VoiceParams {
             gain,
             // (no two people sound alike)
-            pitch: 0.92 + 0.04 * (cry.speaker % 5) as f32,
+            pitch: 0.96 + 0.02 * (cry.speaker % 5) as f32,
             position: Some(cry.position.as_vec3()),
             range: 3.0,
             ..Default::default()
