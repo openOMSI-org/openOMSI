@@ -6,8 +6,7 @@ import { S, set, useStore, remembered, remember } from '../store.js';
 import { t } from '../i18n.js';
 import { call, onPhone } from '../api.js';
 import { Button } from '../ui.js';
-import { findDevice, namesMatch } from './device-match.js';
-import { untestedWheel } from './controller-model.js';
+import { wheelToTest } from './wheel-to-test.js';
 
 const LATER = 'wheel-direction-later';
 const split = (list) => (list || '').split('|').filter(Boolean);
@@ -18,7 +17,7 @@ export const directionText = (name) => t('{name}: check once which way its force
 let looked = null;
 async function look() {
   for (let tries = 0; tries < 3; tries++) {
-    const { connected } = await call('controllers_state', { off: split(S.settings?.ctrl_off) });
+    const { connected } = await call('controllers_state', { off: split(S.settings?.ctrl_off), idle: true });
     if (connected?.length) return connected;
     await new Promise((r) => setTimeout(r, 400));
   }
@@ -32,27 +31,25 @@ const connectedOnce = () =>
 /** Home: a wheel is connected and its direction was never tested. */
 export function WheelDirectionOffer() {
   const s = useStore();
-  const [name, setName] = useState(null);
+  const [wheel, setWheel] = useState(null);
   useEffect(() => {
     if (onPhone || !s.boot?.root || s.boot.selftest || S.poll?.instances?.length) return;
     let alive = true;
     Promise.all([connectedOnce(), call('controllers_load')])
       .then(([live, { devices, error }]) => {
-        const skip = [...split(remembered(LATER, '')), ...split(S.settings?.ctrl_off)];
-        const wheel = !error && live.find((c) => untestedWheel(findDevice(devices, c.name, c.guid), c, S.settings) && !skip.some((n) => namesMatch(n, c.name)));
-        if (alive && wheel) setName(wheel.name);
+        if (alive && !error) setWheel(wheelToTest(live, devices, S.settings, split(remembered(LATER, ''))));
       })
       .catch(() => {});
     return () => (alive = false);
   }, [s.boot?.root]);
-  if (!name) return null;
+  if (!wheel) return null;
   const later = () => {
-    remember(LATER, [...split(remembered(LATER, '')), name].join('|'));
-    setName(null);
+    remember(LATER, [...split(remembered(LATER, '')), wheel.key].join('|'));
+    setWheel(null);
   };
   return html`<div class="optimise-suggestion">
-    <span class="small">${directionText(name)}</span>
-    <${Button} small kind="primary" icon="gamepad" label="Test the direction" onClick=${() => set({ page: 'controls', controlsTab: 'pads', padShown: name })} />
+    <span class="small">${directionText(wheel.name)}</span>
+    <${Button} small kind="primary" icon="gamepad" label="Test the direction" onClick=${() => set({ page: 'controls', controlsTab: 'pads', padShown: wheel.key })} />
     <${Button} small kind="ghost" label="Not now" onClick=${later} />
   </div>`;
 }

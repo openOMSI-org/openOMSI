@@ -8,7 +8,7 @@ import { Button, Card, Search, Segmented, Select, Toggle, Notice, Empty, Spinner
 import { SettingRow, settingRow } from './settings.js';
 import { actionText, actionNamesVersion, padActions, useActionNames, useKeyCatalog, PAD_ACTION_GROUPS } from './actions.js';
 import { SetupWizard, FeedbackTest, ffInverted, useMoving, Meter } from './controller-setup.js';
-import { namesMatch, sameTarget, pressFor, findConnected, findDevice } from './device-match.js';
+import { namesMatch, deviceKey, sameTarget, pressFor, findConnected, findDevice } from './device-match.js';
 import { zoneOf, withZone } from './dead-zones.js';
 import { AXES, FUNCS, CURVE, HATS, newDevice, tuneOf, setTune, gameValue, curves, actionsOf, bindButton, assignButton, unbindButton, setContinuous, setLatching, lookAround, wizardDone, untestedWheel } from './controller-model.js';
 import { directionText } from './wheel-direction.js';
@@ -40,7 +40,6 @@ const AXIS_DEAD_ZONES = [
 const PAD_WORDS = new Set(['Cross', 'Circle', 'Square', 'Triangle', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Left stick click', 'Right stick click', 'View', 'Share']);
 const DIRS = ['Hat {n} up', 'Hat {n} right', 'Hat {n} down', 'Hat {n} left'];
 
-const deviceKey = (name, guid) => (guid ? `${name}\0${guid.trim().toLowerCase()}` : name);
 
 export function buttonName(n) {
   if (n >= HATS) return t(DIRS[(n - HATS) % 4], { n: Math.floor((n - HATS) / 4) + 1 });
