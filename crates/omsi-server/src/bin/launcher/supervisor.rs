@@ -641,6 +641,23 @@ mod tests {
         std::fs::remove_dir_all(d).unwrap();
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_program_file_that_is_still_busy_is_waited_for() {
+        let (d, sup) = stand_in("busy", "echo up; read l");
+        let mut open = std::fs::OpenOptions::new();
+        let held = open.append(true).open(d.join("server.sh")).unwrap();
+        let closing = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            drop(held);
+        });
+        sup.start();
+        until("the server", || sup.lines().iter().any(|l| l == "up"));
+        closing.join().unwrap();
+        sup.stop();
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
     #[cfg(unix)]
     #[test]
     fn the_server_is_asked_to_stop_and_takes_commands_and_a_new_start() {
