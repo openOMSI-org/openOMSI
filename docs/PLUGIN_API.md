@@ -4341,7 +4341,7 @@ end)
 - **`crash`**`(energy_kj, speed_kmh)`: The player's bus crashed: every crash, also one the same as the last (the screen's "Crash: 136 kJ"); above 50 kJ it is a heavy one. *Since 0.2.21.*
 - **`pedestrian`**`(count)`: The bus knocked people down. *Since 0.2.21.*
 - **`jolt`**`(along, across, speed_kmh, passengers)`: The bus braked, sped up or cornered hard enough to cost driving rating (m/s², signed); at most one a second. *Since 0.2.21.*
-- **`service`**`(kind, by, amount)`: The player's bus was serviced or moved. `kind`: `"refuel"` (amount: litres put in), `"wash"` (amount: the dirt left), `"repair"` (amount: the game minutes it took), `"reset"` or `"teleport"`; `by`: `"player"`, `"plugin"`, `"host"` or `"game"`. *Since 0.2.21.*
+- **`service`**`(kind, by, amount)`: The player's bus was serviced or moved. `kind`: `"refuel"` (amount: litres put in, % for an electric bus), `"wash"` (amount: the dirt left), `"repair"` (amount: the game minutes it took), `"reset"` or `"teleport"`; `by`: `"player"`, `"plugin"`, `"host"` or `"game"`. *Since 0.2.21.*
 - **`ai_collision`**`(id, energy_kj)`: The player's bus hit an AI vehicle (its id, as `traffic.list` gives it) with this energy. *Since 0.2.22.*
 
 ### Duty and stops

@@ -60,6 +60,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   then throws somebody who is on their feet off balance. They cry out, go down on their hands and
   knees or onto their back, and get up again; never more than three at once. *Passengers react to bad
   driving* turns it off.
+- **Electric buses have a real battery**: the game works out the energy itself, in kWh, from the force
+  at the wheels, the weight and the speed. Braking charges the battery again, and heating or air
+  conditioning costs range on cold and hot days. Before, some electric buses ran empty twice as fast
+  as in OMSI 2, and others burnt diesel. *Charge* in the game menu, at a depot or a petrol station,
+  and *Start with a full tank* fill the battery. The information bar shows the charge, and a bus of
+  your depot keeps it and counts the kWh used.
+- **Hybrid buses save fuel**: braking fills a small battery whose motor then takes work off the
+  diesel, and the charge shows beside the fuel. A hybrid with a battery of its own, such as the Volvo
+  7900 H, uses it at the pace of OMSI 2 instead of twice as fast.
+- **The trip report shows the consumption**: litres and l/100 km, or kWh and kWh/km.
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
   picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
   A blue check marks the plugins of the openOMSI team.

@@ -809,7 +809,7 @@ pub(crate) struct Pumping {
     pub(crate) kind: &'static str,
     /// The seconds the tank or the dirt has not changed (it ends after `SERVICE_SETTLE`).
     pub(crate) idle: f32,
-    /// The litres in the tank when the pump started (the `service` event's amount).
+    /// The litres in the tank (the % of a battery) when the pump started (the `service` event's amount).
     pub(crate) from: f32,
     /// Who started it (the `service` event's `by`).
     pub(crate) by: &'static str,

@@ -75,6 +75,7 @@ pub static TEXTS: &[&str] = &[
     "Forget this vehicle's layout",
     "Fuel",
     "Fuel low",
+    "Battery low",
     "Full screen",
     "Game",
     "Game action",
