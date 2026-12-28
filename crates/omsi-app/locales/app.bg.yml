@@ -2350,3 +2350,4 @@
 "These reports are waiting to be sent:": "Тези доклади чакат да бъдат изпратени:"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Ако игра завърши с грешка, openOMSI може да изпрати на проекта кратък технически доклад. Никога файловете ви, чата или идентификатор. openOMSI никога не добавя името ви. Докладите се изтриват след 30 дни, а отговора си можете да промените в настройките."
 "Anonymous, encrypted, and only if you say yes.": "Анонимно, криптирано и само ако кажете „да“."
+"Official openOMSI plugin": "Официална приставка на openOMSI"

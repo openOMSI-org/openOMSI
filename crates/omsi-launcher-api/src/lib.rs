@@ -1197,6 +1197,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
                 .map_err(err)
         }
         "plugin_catalog" => plugin_catalog::list(),
+        "plugin_pictures" => plugin_catalog::pictures(),
         "plugin_install" => plugin_catalog::install(&arg::<String>(args, "id")?),
         "plugin_remove" => plugin_catalog::remove(&arg::<String>(args, "id")?),
         "plugin_settings_save" => core::plugins::save_settings(
