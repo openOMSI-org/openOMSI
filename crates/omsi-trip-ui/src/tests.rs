@@ -197,12 +197,88 @@ fn a_trip_with_nothing_on_record_still_draws() {
     s.rows.truncate(1);
     (s.km, s.driven, s.delay, s.tally) = (None, None, None, None);
     (s.line, s.head) = (String::new(), String::new());
+    let added = || Added {
+        title: "Traffic offences".into(),
+        rows: vec![("Red light × 2".into(), "270 €".into())],
+    };
     for size in SIZES {
         for table in [false, true] {
             let mut rep = TripReport::new(s.clone(), false);
             rep.table = table;
+            rep.added.push(added());
             assert_eq!(frame(&mut Ui::new(), &mut rep, size, 0.1), None);
         }
+    }
+}
+
+#[test]
+fn the_longest_rows_of_two_plugins_stay_in_a_narrow_panel() {
+    let long = "W".repeat(40);
+    let texts = [long.as_str(), "Red light", "135 €"];
+    let fonts = Fonts::new();
+    for w in [150.0, 268.0, 339.0] {
+        let row = Rect::new(20.0, 5.0, w, 32.0);
+        for (label, value) in texts
+            .iter()
+            .flat_map(|a| texts.iter().map(move |b| (*a, *b)))
+        {
+            let (name, much) = halves(&fonts, label, value, 14.0, row);
+            assert!(name.x >= row.x && much.right() <= row.right() + 0.01);
+            assert!(name.w > 0.0 && name.right() < much.x, "{name:?} {much:?}");
+            for (text, weight, at) in [
+                (label, Weight::Regular, name),
+                (value, Weight::Medium, much),
+            ] {
+                let shown = shortened(&fonts, text, 14.0, weight, at.w);
+                let shown = shown.as_deref().unwrap_or(text);
+                assert!(shown.chars().count() > 1, "{text} on {w}");
+                assert!(fonts.width_as_is(shown, 14.0, weight) <= at.w + 0.5);
+            }
+        }
+    }
+    let row = Rect::new(0.0, 0.0, 268.0, 32.0);
+    let (name, much) = halves(&fonts, "Red light", &long, 14.0, row);
+    let need = fonts.width_as_is("Red light", 14.0, Weight::Regular);
+    assert!((name.w - need).abs() < 0.01 && much.w > 134.0);
+
+    // how far to the sides the page reaches must not depend on the plugins' texts
+    let sides = |text: &str, size: (f32, f32, bool), t: f32| {
+        let mut ui = Ui::new();
+        let mut rep = TripReport::new(summary(Grade::Bumpy), false);
+        rep.t = t;
+        for _ in 0..2 {
+            rep.added.push(Added {
+                title: text.into(),
+                rows: vec![(text.into(), text.into()); 8],
+            });
+        }
+        (ui.input.touch, ui.flat) = (size.2, true);
+        ui.begin(Vec2::new(size.0, size.1), 1.0, 0.016);
+        let phone = size.2;
+        let tall = figures(
+            &mut ui,
+            &rep,
+            Rect::new(8.0, 0.0, size.0 - 16.0, 0.0),
+            phone,
+        );
+        let (_, verts, _) = ui.finish();
+        let x = verts.iter().map(|v| v.pos[0]);
+        (
+            x.clone().fold(f32::MAX, f32::min),
+            x.fold(f32::MIN, f32::max),
+            tall,
+        )
+    };
+    for size in SIZES {
+        assert_eq!(sides("a", size, SETTLED), sides(&long, size, SETTLED));
+        let mut rep = TripReport::new(summary(Grade::Bumpy), false);
+        for _ in 0..2 {
+            rep.added.push(Added {
+                title: long.clone(),
+                rows: vec![(long.clone(), long.clone()); 8],
+            });
+        }
+        assert_eq!(frame(&mut Ui::new(), &mut rep, size, 0.1), None);
     }
 }
 
