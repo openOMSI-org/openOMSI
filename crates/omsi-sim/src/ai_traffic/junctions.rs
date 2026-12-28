@@ -19,6 +19,7 @@ pub const COURTESY_SPEED: f32 = 6.0;
 
 mod courtesy;
 mod crossings;
+pub mod joining;
 use courtesy::{is_long_waiter, long_waiter_may_be_let_in, ring_queue_blocks};
 
 #[cfg(test)]
@@ -955,6 +956,7 @@ impl TrafficSim {
             self.cars[i].courtesy = false;
             return None;
         }
+        self.joins_briskly(i, jn);
         // claim the way through, and the room on the exit
         book.claim(i, &lanes);
         let car = &mut self.cars[i];
