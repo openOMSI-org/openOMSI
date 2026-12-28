@@ -6,8 +6,8 @@
 //! as it does another player's bus (`vehicles::ai_car`): sealed, for the session's play.
 //!
 //! Only a vehicle that is in the host's traffic is ever listed, in every paint it has, and never
-//! one that is protected or whose author keeps it back (`guard`), nor on a host that does not
-//! pass its map on (`share_maps = 0`).
+//! one that is protected or whose author keeps it back (`guard`), nor on a server that
+//! keeps its traffic's vehicles to itself (`share_ai_cars = 0`).
 
 use super::*;
 
@@ -57,8 +57,8 @@ pub(super) fn package(
     root: &Path,
     file: &str,
 ) -> Result<server_fleet::Package, String> {
-    if !SHARE_MAPS.load(std::sync::atomic::Ordering::Relaxed) {
-        return Err("the host does not pass its content on".into());
+    if !SHARE_AI_CARS.load(std::sync::atomic::Ordering::Relaxed) {
+        return Err("the host does not pass its traffic's vehicles on".into());
     }
     let file = omsi_net::vehicle_path(file).ok_or("invalid vehicle path")?;
     let path = offered(&file, upload::sharing()).ok_or("no such vehicle in the traffic")?;

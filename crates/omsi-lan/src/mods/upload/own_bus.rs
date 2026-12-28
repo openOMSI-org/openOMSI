@@ -26,7 +26,8 @@ pub(in crate::mods) type OwnIdentity = (
 #[derive(Default)]
 pub(in crate::mods) struct OwnBus {
     own: Mutex<Option<Own>>,
-    /// (key, fingerprint, the bus's own: `core_of`) of `own`, for the frame: it never waits for one being worked out.
+    /// (key, fingerprint, that of `core_of`) of `own`, for the frame: it never waits for one
+    /// being worked out.
     fp: Mutex<(String, String, String)>,
     identifying: AtomicBool,
     /// The bus and paint whose files made no valid list: not worked out again every frame

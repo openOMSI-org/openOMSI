@@ -676,7 +676,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Multiplayer: every player sees the same AI traffic.** A car, bus or truck that only the host has
   installed was left out for everybody without it, and others stopped for nothing. Now a green box of
   its size drives there at once, and your game fetches the vehicle from the host while you play. What
-  its author keeps back is never sent. (A grey box is a player whose bus is on its way.)
+  its author keeps back is never sent, and a dedicated server can switch it off (`share_ai_cars`,
+  on by default). (A grey box is a player whose bus is on its way.)
 - **Multiplayer: the AI traffic no longer hops back.** On an uneven connection a car that braked was
   drawn past where it stopped and jumped back once the host told. Your game now draws as far behind
   the host as the connection asks for (0.16 to 0.45 seconds), lets a braking car brake on, and makes

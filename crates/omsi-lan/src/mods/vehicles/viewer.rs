@@ -336,7 +336,8 @@ impl Viewer {
 
     /// The bus with fingerprint `fp` (and `core`, `Pose::core`) that a player announces as
     /// `bus` in `paint`: where it is to be loaded from, once that is known for sure - this
-    /// machine's own copy when it is the same bus (`own_copy`), else the bus fetched from the host by its content. Until then
+    /// machine's own copy when it is the same bus (`own_copy`), else the bus fetched from the
+    /// host by its content. Until then
     /// (and when it cannot be had) the state says how far it is; the work goes on in the
     /// background.
     ///

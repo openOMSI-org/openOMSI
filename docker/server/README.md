@@ -64,7 +64,8 @@ On the same disk as OMSI the files go in as hard links, taking no space again.
 The server **does not hand out maps** to the players (`share_maps = 0` in `server.cfg`, the
 default): a big map is several GB and would eat the server's bandwidth. Every player installs
 the map themselves; whoever joins without it is told which map is missing. The players'
-buses are still passed on by the server.
+buses are still passed on by the server, and so are the AI traffic's vehicles a player lacks
+(`share_ai_cars = 1`; protected ones never are).
 
 Files the map names that do not exist on your machine are listed in
 `content\openomsi-map-pack-<map>.txt`: neither the server nor the players will have them.

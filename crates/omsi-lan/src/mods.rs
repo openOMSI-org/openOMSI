@@ -684,6 +684,14 @@ pub fn share_maps(on: bool) {
     SHARE_MAPS.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Whether the vehicles of the AI traffic go to players who do not have them (`share_ai_cars`
+/// of a server; a game that hosts a session shares them).
+static SHARE_AI_CARS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub fn share_ai_cars(on: bool) {
+    SHARE_AI_CARS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 mod server;
 pub use server::{Server, serve};
 
