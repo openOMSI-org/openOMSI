@@ -40,6 +40,8 @@ pub struct VehicleRender {
     /// The scratch layers among `glass_cracks`: (instance, its CPU geometry, which each
     /// new scratch on the mesh adds to).
     pub scratch_layers: Vec<(usize, omsi_geometry::MeshData)>,
+    /// The wheels a kerb has marked, as their files have them: (mesh, geometry).
+    pub wheels: Vec<(usize, omsi_geometry::MeshData)>,
     /// An AI vehicle out of sight: its instances are hidden and not updated (see
     /// `Traffic::sync`).
     pub hidden: bool,
