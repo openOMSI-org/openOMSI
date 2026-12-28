@@ -43,6 +43,9 @@ pub struct Entry {
     pub homepage: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_game: Option<String>,
+    /// `std::env::consts::OS` names of the systems it is for (empty: all of them).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub platforms: Vec<String>,
     /// The file shown on its card, one of `files`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picture: Option<String>,
@@ -52,6 +55,12 @@ pub struct Entry {
     #[serde(default)]
     pub bytes: u64,
     pub files: Vec<FileRef>,
+}
+
+impl Entry {
+    pub fn runs_on(&self, os: &str) -> bool {
+        self.platforms.is_empty() || self.platforms.iter().any(|p| p == os)
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -267,6 +276,8 @@ fn replace(
         }
         moved.push((from, to));
     }
+    // (the old version's title and labels, until the game runs the new one)
+    let _ = std::fs::remove_file(target.join("data/settings.schema.json"));
     // (what is left there is the old version's code: a leftover is cleared by `recover`)
     let _ = std::fs::remove_dir_all(old);
     Ok(())
@@ -370,6 +381,7 @@ mod tests {
             tags: vec![],
             homepage: None,
             min_game: None,
+            platforms: vec![],
             picture: None,
             official: false,
             bytes: main.len() as u64,
@@ -400,6 +412,19 @@ mod tests {
         assert!(!path_ok("data/settings.json") && path_ok("data.lua") && !path_ok(".catalog.json"));
         assert!(!path_ok("data.save.lua") && path_ok("lib/data.save.lua"));
         assert!(version("1.2.3") > version("1.2.0") && version("1.2").is_none());
+    }
+
+    #[test]
+    fn a_plugin_is_for_every_system_unless_it_names_some() {
+        let mut e = serde_json::to_value(entry("1.0.0", b"x")).unwrap();
+        let read = |e: &serde_json::Value| {
+            parse(&serde_json::json!({ "version": 1, "plugins": [e] }).to_string())
+                .unwrap()
+                .remove(0)
+        };
+        assert!(read(&e).runs_on("ios") && read(&e).runs_on("windows"));
+        e["platforms"] = serde_json::json!(["windows", "linux"]);
+        assert!(read(&e).runs_on("windows") && !read(&e).runs_on("ios"));
     }
 
     #[test]
@@ -435,6 +460,11 @@ mod tests {
         );
         std::fs::create_dir_all(plugins.join("speed-warning/data")).unwrap();
         std::fs::write(plugins.join("speed-warning/data/settings.json"), "{}").unwrap();
+        std::fs::write(
+            plugins.join("speed-warning/data/settings.schema.json"),
+            "{}",
+        )
+        .unwrap();
 
         // a file that is not the catalog's: nothing changes
         let v2 = entry("1.1.0", b"-- two");
@@ -455,6 +485,11 @@ mod tests {
             b"-- two"
         );
         assert!(plugins.join("speed-warning/data/settings.json").is_file());
+        assert!(
+            !plugins
+                .join("speed-warning/data/settings.schema.json")
+                .exists()
+        );
         assert_eq!(
             installed(&plugins, "speed-warning").as_deref(),
             Some("1.1.0")

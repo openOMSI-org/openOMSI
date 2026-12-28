@@ -69,8 +69,35 @@ fn settings_file(p: &Path) -> Result<Option<String>> {
 pub fn save_settings(v: &Value) -> Result<()> {
     let p = data_dir().join("settings.cfg");
     let old = settings_file(&p)?;
-    omsi_cfg::write_whole(&p, settings_to_text(v, old.as_deref()).as_bytes())?;
+    let text = consent_counted(settings_to_text(v, old.as_deref()), old.as_deref());
+    omsi_cfg::write_whole(&p, text.as_bytes())?;
     Ok(())
+}
+
+const CONSENT_EPOCH: &str = "crash_reports_epoch";
+
+/// A "No" to crash reports that is taken back begins a new epoch, in the same write as the new
+/// answer: the games of the epochs before stay refused, whatever the clock says.
+fn consent_counted(text: String, old: Option<&str>) -> String {
+    let refused = |text| settings_from_text(text)["crash_reports"] == "off";
+    if !refused(old) || refused(Some(&text)) {
+        return text;
+    }
+    let epoch = crash_reports_epoch(&text).saturating_add(1);
+    let kept = text.lines().filter(|l| !l.starts_with(CONSENT_EPOCH));
+    let mut counted: String = kept.flat_map(|l| [l, "\n"]).collect();
+    let _ = writeln!(counted, "{CONSENT_EPOCH}={epoch}");
+    counted
+}
+
+/// How often a "No" to crash reports was taken back; `u64::MAX`, for which nothing is ever sent,
+/// when it cannot be read.
+pub fn crash_reports_epoch(text: &str) -> u64 {
+    let epoch = text.lines().rev().find_map(|l| {
+        let (key, epoch) = l.split_once('=')?;
+        (key.trim() == CONSENT_EPOCH).then_some(epoch)
+    });
+    epoch.map_or(0, |e| e.trim().parse().unwrap_or(u64::MAX))
 }
 
 /// Other spellings the game reads for a key the launcher writes: they are read here too and
@@ -392,7 +419,35 @@ mod colour_tests;
 
 #[cfg(test)]
 mod file_tests {
-    use super::{settings_file, settings_from_text_on, settings_to_text};
+    use super::{
+        consent_counted, crash_reports_epoch, settings_file, settings_from_text_on,
+        settings_to_text,
+    };
+
+    #[test]
+    fn a_no_taken_back_begins_a_new_epoch_with_the_new_answer() {
+        let change = |old: Option<&str>, answer: &str| {
+            let mut page = settings_from_text_on(old, false);
+            page["crash_reports"] = answer.into();
+            consent_counted(settings_to_text(&page, old), old)
+        };
+        let epoch = |text: &str| crash_reports_epoch(text);
+        assert_eq!(epoch(&change(None, "on")), 0, "never refused");
+        let no = change(None, "off");
+        assert_eq!(epoch(&no), 0);
+        assert_eq!(epoch(&change(Some(&no), "off")), 0, "still refused");
+        let yes = change(Some(&no), "on");
+        assert_eq!(epoch(&yes), 1);
+        assert_eq!(epoch(&change(Some(&yes), "on")), 1, "another setting");
+        let again = change(Some(&change(Some(&yes), "off")), "on");
+        assert_eq!(epoch(&again), 2);
+        assert_eq!(again.matches("crash_reports_epoch").count(), 1);
+        // the settings put back to their defaults ask again, and what was refused stays so
+        let reset = change(Some(&no), "ask");
+        assert_eq!(epoch(&change(Some(&reset), "on")), 1);
+        let spoilt = "crash_reports=off\ncrash_reports_epoch=many\n";
+        assert_eq!(epoch(&change(Some(spoilt), "on")), u64::MAX);
+    }
 
     #[test]
     fn an_old_name_does_not_undo_the_players_choice() {

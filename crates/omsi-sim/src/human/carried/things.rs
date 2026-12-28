@@ -227,7 +227,7 @@ pub fn head_of(ty: &HumanType) -> Option<Head> {
 }
 
 /// The hand that has the drink.
-const LEFT: usize = 0;
+pub(super) const LEFT: usize = 0;
 /// Where the middle of a drink is in the hand that holds it: along the fingers from the
 /// wrist and off the palm, before its own radius (m).
 const GRIP: f32 = 0.085;

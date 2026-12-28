@@ -8,8 +8,8 @@ openOMSI runs three kinds of plugins.
 
 | Kind | File | Made with | Runs on |
 | --- | --- | --- | --- |
-| Lua plugin | `.lua` | any text editor | Windows, macOS, Linux, Android |
-| Compiled plugin | `.oop` | the openOMSI Development Tools (Lua or Rust) | Windows, macOS, Linux, Android |
+| Lua plugin | `.lua` | any text editor | Windows, macOS, Linux, Android, iOS |
+| Compiled plugin | `.oop` | the openOMSI Development Tools (Lua or Rust) | Windows, macOS, Linux, Android, iOS |
 | OMSI 2 plugin | `.opl` + DLL | as for OMSI 2 | Windows; macOS and Linux through Wine |
 | Native plugin | `.native.dll`, `.so`, `.dylib` | Rust or any language with a C interface | the system it was built for |
 
@@ -231,6 +231,8 @@ Panel texts are shown as they are. They are not translated into the game's langu
 Panels take clicks only while they have the mouse. `omsi.ui.focus(true)` gives it to them: the cursor shows, and a click goes to the panel under it, not to the bus. `omsi.ui.focus(false)`, **Esc** or a game menu gives it back. The `ui_focus` event reports both.
 
 A panel with `grab = true` takes a left click even while the panels do not have the mouse. Its buttons, boxes, sliders and tabs answer, and the cab behind gets nothing. Such a click does not start typing in a text field or drag the panel. It is meant for small cards: a panel that covers more than a quarter of the screen, or whose background is less than half opaque, does not grab clicks.
+
+On a phone or a tablet a finger works on every panel, with or without `grab`: on its buttons and other clickable parts, and on its free parts when it is `draggable`. While the on-screen controls show, the panels lie in the part of the screen they leave free. A panel too large for it is drawn smaller, down to half its size, and one that is larger still can be dragged to see the rest. There are no keys, so whatever a hotkey does also needs a button or a line in the pause menu (`omsi.ui.set_menu_item`).
 
 ### The panel table
 
@@ -1236,6 +1238,7 @@ An update is a pull request that changes the files and raises `version`. The lau
   "tags": ["driving"],
   "homepage": "https://github.com/you/my-plugin",
   "min_game": "0.3.55",
+  "platforms": ["windows", "macos", "linux"],
   "picture": "cover.jpg"
 }
 ```
@@ -1251,6 +1254,7 @@ An update is a pull request that changes the files and raises `version`. The lau
 | `tags` | no | a list of words |
 | `homepage` | no | a web address |
 | `min_game` | no | the oldest openOMSI it needs |
+| `platforms` | no | the systems it is for, of `windows`, `macos`, `linux`, `android` and `ios`; left out, it is for all of them. **Browse** shows it on those only (launchers from 0.3.67) |
 | `picture` | no | a `.jpg` or `.png` of the folder, shown on the plugin's card: 16:9, at most 300 KB (960 x 540 is enough) |
 
 ### What the catalog does not take

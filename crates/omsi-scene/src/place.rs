@@ -1285,7 +1285,8 @@ fn object_lights(
         ot.sco
             .map_lights
             .iter()
-            .map(|ml| embedded_pole_light(ot, glam::Vec3::from(ml.pos)))
+            // (a petrol station's lamp is written into its canopy, which kept it off the ground)
+            .map(|ml| ot.sco.is_petrol_station || embedded_pole_light(ot, glam::Vec3::from(ml.pos)))
             .collect()
     });
     for (k, ml) in ot.sco.map_lights.iter().enumerate() {
@@ -1671,6 +1672,21 @@ mod embedded_light_tests {
             &fixture,
             glam::Vec3::new(0.0, 0.0, 3.0)
         ));
+    }
+
+    #[test]
+    fn a_petrol_stations_canopy_does_not_shade_its_own_lamp() {
+        let mut fixture = pole_fixture();
+        fixture.sco.crash_mode_pole = None;
+        for (station, owner) in [(false, None), (true, Some(456))] {
+            fixture.sco.is_petrol_station = station;
+            fixture.embedded_lights = Default::default();
+            let mut state = TileState::default();
+            let at = (DVec3::ZERO, Mat4::IDENTITY);
+            object_lights(&mut state, &fixture, at.0, at.1, None, 456, &[]);
+            assert!(state.lights.iter().all(|l| l.shadow_owner == owner));
+            assert!(!state.lights.is_empty());
+        }
     }
 
     #[test]

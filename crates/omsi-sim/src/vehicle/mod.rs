@@ -22,7 +22,7 @@ use engine_vars::Ev;
 pub use pax_vars::PaxVars;
 mod reload;
 pub use damage::{
-    BodyMark, BrokenGlass, DamageState, DynamicImpact, VehicleDent, VehicleScratch,
+    BodyMark, BrokenGlass, DamageState, DynamicImpact, VehicleDent, VehicleScratch, VehicleScuff,
     realistic_damage, set_engine_damage, set_lamp_damage, set_realistic_damage,
     set_steering_damage,
 };
@@ -335,6 +335,7 @@ pub struct VehicleInstance {
     /// The program's own variables the engine uses every frame (see `program_ids`).
     program_ids: std::sync::OnceLock<program_ids::ProgramIds>,
     glazed_box: std::sync::OnceLock<Option<[f32; 6]>>,
+    bonnet: std::sync::OnceLock<Option<f32>>,
     /// A trolleybus's poles and traction (see `trolley`); None for every other vehicle.
     pub trolley: Option<Box<TrolleyGear>>,
     /// A rail vehicle's pantograph against the wire (see `panto`); None without one.
