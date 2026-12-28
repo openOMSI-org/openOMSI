@@ -134,10 +134,8 @@ struct Mirror {
     waiting: (usize, usize, usize),
     /// Descriptions asked for and when.
     wanted: HashMap<Key, Instant>,
-    /// Cars a box stands for, with the host's file (`cars`), and when it was last
-    /// looked whether that one is here now.
-    stood_in: HashMap<u32, String>,
-    looked: Option<Instant>,
+    /// Cars a box stands for (`cars`).
+    stood_in: HashSet<u32>,
     /// Vehicle types by file: loaded, being loaded, or not to be had.
     types: HashMap<PathBuf, Option<Arc<VehicleType>>>,
     loading: HashSet<PathBuf>,

@@ -212,7 +212,6 @@ The address is shown to whoever asks the server's status.
 | `uploads_keep_days` | `30` | Days an uploaded bus nobody drives is kept, 1 to 3650. |
 | `parked_buses` | `0` | How many uploaded buses stand parked in the world for any player to take ([below](#parked-buses)). 0 to 536. Needs `accept_uploads = 1`. |
 | `share_maps` | `0` | A player who joins without the server's map gets it from the server, with everything it uses ([below](#sharing-the-map)). |
-| `share_ai_cars` | `0` (missing: `0`) | `1`: a player who lacks a vehicle of the AI traffic gets it from the server while driving, also with `share_maps = 0`. Until it is there, and always with `0`, a green box drives in its place. Protected vehicles, and those whose author keeps them back, are never sent. Like all mods they go out only as fast as the line allows (below `OMSI_MOD_UPLOAD_KIB_PER_SEC`, 10 MB/s): slower as soon as the way to the players gets longer, faster again once it is free, and at most half of it, so that players' buses come first. Not to be confused with `share_ai` below, which tells where the AI buses are. |
 | `share_positions` | `0` | `GET /players` on the web port tells anyone the players' names, buses, lines and positions ([below](#web-endpoints)). |
 | `share_ai` | `0` | `GET /buses` on the web port tells anyone where the AI timetable buses are, with line, tour, trip and destination ([below](#web-endpoints)). No player data. |
 | `allow_player_teleport` | `0` | `1`: every player may teleport their **own** bus (F4 map, navigator map, start points). `0`: only admins and moderators. It never moves another player. |
@@ -314,7 +313,7 @@ Stock OMSI 2 content and files that came from the server are never sent. Program
 A bus or paint changed in the game is sent the same way.
 
 **How others get it.** Each game names the bus by its fingerprint, a hash over its list of files.
-A game that already has the same bus uses its own copy: the same `.bus`, scripts, meshes and sounds, and the same pictures of that paint. What else lies beside them does not matter - more repaints, other fonts, a list of numbers of the player's own. Otherwise it downloads that exact version from the server, never another version at the same path. At most three buses download at once.
+A game that already has the same bus uses its own copy: the same `.bus`, scripts, meshes and sounds, and the same pictures of that paint. What else lies beside them does not matter - more repaints, other fonts, a list of numbers of the player's own. Otherwise it downloads that exact version from the server, never another version at the same path. At most three buses download at once. Everything the server sends goes only as fast as the lines allow (10 MB/s at most, `OMSI_MOD_UPLOAD_KIB_PER_SEC`): slower while the way to the players gets longer.
 
 **Transfer.** Files go in pieces of 1 MiB, compressed when that helps, over four connections at once.
 An interrupted transfer resumes where it stopped. A file counts only when its SHA-256 matches its list and it passes the content checks. A bus is drawn only when all its files are there.

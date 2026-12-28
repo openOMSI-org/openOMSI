@@ -41,5 +41,3 @@ uploads_keep_days = 30
 
 # the map is not passed on to players who join without it (they install it themselves)
 share_maps = 0
-# a vehicle of the AI traffic a player lacks is (0: a green box in its place)
-share_ai_cars = 1

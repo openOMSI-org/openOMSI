@@ -23,6 +23,13 @@ fn info_carries_what_the_bus_is_and_its_height_and_an_older_info_has_neither() {
     told.set_state(moved);
     assert_eq!((&told.content, &told.core), (&fp, &core));
     // an older game's INFO ends with the pictures, a later one's with the height
+    // field 17 is not `core`'s: a game that says something else there is not misread
+    let mut named: Vec<&str> = text.split('|').take(17).collect();
+    named.push(&core);
+    assert!(Pose::decode_info(&named).unwrap().core.is_empty());
+    named.push(&fp);
+    assert_eq!(Pose::decode_info(&named).unwrap().core, fp);
+    assert_eq!(text.split('|').nth(17), Some(""));
     let older: Vec<&str> = text.split('|').take(17).collect();
     let q = Pose::decode_info(&older).unwrap();
     assert!(q.content == fp && q.core.is_empty());

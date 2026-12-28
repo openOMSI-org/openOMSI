@@ -36,7 +36,6 @@
 //! vehicle, and a run of one is cut short when it would not end (`omsi_script`'s budget).
 //! No plugin is ever loaded from the session folder (`omsi_cfg::mark_sandbox`).
 
-pub mod ai_cars;
 mod budget;
 mod bus_files;
 mod channel;
@@ -788,10 +787,6 @@ fn handle(
         }
         let req: Vec<&str> = line.split_whitespace().collect();
         line::transfer(out.to);
-        // (its files, the `GET`s that follow, go as unhurried as the list they are of)
-        if req.first() != Some(&"GET") {
-            out.unhurried = req.first() == Some(&"AICAR");
-        }
         match req.as_slice() {
             ["LIST"] => {
                 let Some(now_listed) = listing.wait_or_say(stopped, &mut out)? else {
@@ -841,14 +836,19 @@ fn handle(
                     server_fleet::exact(root, &bus, &paint)
                         .and_then(|p| fleet_not_kept_back(&bus, p))
                 });
-                ai_cars::list_vehicle(selected, &mut active, &mut out)?;
-            }
-            // a vehicle of the host's AI traffic a player does not have (`ai_cars`)
-            ["AICAR", file_hex] => {
-                let selected = server_fleet::unhex_text(file_hex)
-                    .ok_or("invalid vehicle".to_string())
-                    .and_then(|file| ai_cars::package(fleet_cache, root, &file));
-                ai_cars::list_vehicle(selected, &mut active, &mut out)?;
+                match selected {
+                    Ok(package) => {
+                        let m = identity::VehicleManifest {
+                            bus: package.0.bus.clone(),
+                            entries: package.0.entries.clone(),
+                        };
+                        active = package;
+                        let body = serde_json::to_vec(&m).unwrap_or_default();
+                        writeln!(out, "OK {}", body.len())?;
+                        out.write_all(&body)?;
+                    }
+                    Err(why) => writeln!(out, "ERR {why}")?,
+                }
             }
             ["GET", idx] => {
                 let sources = &active.1;

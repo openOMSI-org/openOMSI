@@ -23,10 +23,6 @@ impl Traffic {
         if refresh {
             self.table_meta_t = self.sim.time;
         }
-        // (no car told of yet: a new session, or another map)
-        if self.table.is_empty() {
-            omsi_lan::mods::ai_cars::forget();
-        }
         self.table.begin(self.sim.time as f64);
         for c in &self.sim.cars {
             let v = &c.vehicle;
@@ -59,7 +55,7 @@ impl Traffic {
                 at_station,
             );
             let look = || Look {
-                file: omsi_lan::mods::ai_cars::told(&v.ty.def.path, root, c.given),
+                file: omsi_lan::mirror::relative_file(&v.ty.def.path, root),
                 // (the paint scheme it is drawn with: a host's cars are all its own, never a
                 // LAN mirror's, whose `scheme` is unset)
                 scheme: c.scheme.map(|s| s.min(254) as u8),

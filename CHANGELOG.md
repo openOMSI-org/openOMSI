@@ -750,11 +750,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   in OMSI 2, and the lamps light it at night.
 - **Multiplayer: every player sees the same AI traffic.** A car, bus or truck that only the host has
   installed was left out for everybody without it, and others stopped for nothing. Now a green box of
-  its size drives there at once. A dedicated server can also give the vehicle to those players while
-  they play (`share_ai_cars`, off by default); what its author keeps back is never sent. Everything a
-  host sends to the players now goes only as fast as its line and theirs allow, so the game itself does
-  not stutter while somebody downloads. A player's game sends its own bus to the host the same way.
-  (A grey box is a player whose bus is on its way.)
+  its size drives there at once. (A grey box is a player whose bus is on its way.)
+- **Multiplayer: downloads no longer make the game stutter.** Everything a host sends to the players
+  goes only as fast as its line and theirs allow. A player's game sends its own bus to the host the
+  same way.
 - **Multiplayer: the AI traffic no longer hops back.** On an uneven connection a car that braked was
   drawn past where it stopped and jumped back once the host told. Your game now draws as far behind
   the host as the connection asks for (0.16 to 0.45 seconds), lets a braking car brake on, and makes

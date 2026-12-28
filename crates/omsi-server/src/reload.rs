@@ -184,7 +184,6 @@ pub fn restart_required(old: &ServerCfg, next: &ServerCfg) -> Vec<&'static str> 
         uploads_keep_days,
         parked_buses,
         share_maps,
-        share_ai_cars,
         voice,
         public_server,
         public_list_url,

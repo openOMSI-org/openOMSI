@@ -3,10 +3,8 @@
 
 use super::*;
 use crate::mods::failure::{self, Failure};
-mod ai_cars;
 mod fleet;
 mod own_copy;
-pub use ai_cars::ai_car;
 use own_copy::OwnCopy;
 #[cfg(test)]
 pub(super) use own_copy::local_copy;

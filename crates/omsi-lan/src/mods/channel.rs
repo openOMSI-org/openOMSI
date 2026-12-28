@@ -151,9 +151,6 @@ pub(crate) struct SecureWriter<W: Write> {
     buf: Vec<u8>,
     /// Who it goes to, for the speed (`line`).
     pub(crate) to: Option<IpAddr>,
-    /// What goes out can wait. The AI traffic's vehicles are such: everybody who joins may
-    /// lack dozens, and a box stands for each meanwhile.
-    pub(crate) unhurried: bool,
 }
 
 impl<W: Write> SecureWriter<W> {
@@ -164,7 +161,6 @@ impl<W: Write> SecureWriter<W> {
             seq: 0,
             buf: Vec::with_capacity(FRAME + TAG),
             to: None,
-            unhurried: false,
         }
     }
 
@@ -176,7 +172,7 @@ impl<W: Write> SecureWriter<W> {
             .seal_in_place_append_tag(nonce(self.seq), Aad::empty(), &mut self.buf)
             .map_err(|_| io::Error::other("cannot seal a frame"))?;
         self.seq += 1;
-        super::line::pace(self.buf.len() + 4, self.to, self.unhurried);
+        super::line::pace(self.buf.len() + 4, self.to);
         self.inner
             .write_all(&(self.buf.len() as u32).to_be_bytes())?;
         self.inner.write_all(&self.buf)?;

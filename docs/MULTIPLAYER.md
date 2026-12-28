@@ -241,7 +241,7 @@ A player who has the map and lacks a few things it uses (objects, splines, AI ve
 - Each file is checked against a SHA-256 hash.
 - A dedicated server passes its map on only when its owner sets [`share_maps = 1`](SERVER.md#sharing-the-map).
 - A big add-on map takes the host a while to list after it starts. A joining game waits for it.
-- A green box drives in the place of an AI vehicle that you do not have, of its kind's size, so nobody runs into a car they cannot see. (A grey box is a player.) A dedicated server can pass such vehicles on (`share_ai_cars = 1`, off by default), from its OMSI 2 folder too: they are then fetched while you drive, one after the other, and each one's own picture appears once it is here. What may not be passed on ([paid content](#sharing-and-paid-content)) stays a box.
+- A green box drives in the place of an AI vehicle that you do not have, of its kind's size, so nobody runs into a car they cannot see. (A grey box is a player.)
 
 The downloads travel encrypted and are stored sealed in `~/.openomsi/lan-store`. They are meant for playing the session, not for keeping. Copying them out of the game's folders gives unreadable files.
 This is obfuscation, not a lock: the decryption runs on your own computer.
@@ -290,7 +290,7 @@ never hit.
 
 For players and for the authors and publishers of add-ons.
 
-**What is shared.** When you play together, the other players need your bus to see it, and sometimes a few objects of the host's map and the vehicles of its AI traffic. openOMSI passes those files on for the session (the map itself only from a dedicated server with `share_maps = 1`): encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder. Freeware works as it always has, with nothing to set up.
+**What is shared.** When you play together, the other players need your bus to see it, and sometimes a few objects of the host's map. openOMSI passes those files on for the session (the map itself only from a dedicated server with `share_maps = 1`): encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder. Freeware works as it always has, with nothing to set up.
 
 **What is never shared.** A vehicle or map is kept back as a whole when:
 

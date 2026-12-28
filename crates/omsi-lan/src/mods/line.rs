@@ -34,8 +34,6 @@ const CAREFUL: f64 = 1.01;
 const AROUND: std::ops::Range<f64> = 0.8..1.1;
 /// After slowing down the line gets this long (s) to empty before the next step.
 const DRAIN: f64 = 1.0;
-/// What can wait (`SecureWriter::unhurried`) gets this part of what goes out.
-const UNHURRIED: f64 = 0.5;
 
 /// Bytes a second, handed out in turn.
 struct Pacer {
@@ -130,7 +128,6 @@ struct Line {
     limit: f64,
     /// Everything that goes out; the whole limit while nobody plays.
     all: Share,
-    unhurried: Pacer,
     playing: bool,
     each: HashMap<IpAddr, Share>,
 }
@@ -140,7 +137,6 @@ impl Line {
         Line {
             limit,
             all: Share::new(now, limit),
-            unhurried: Pacer::new(now, limit * UNHURRIED),
             playing: false,
             each: HashMap::new(),
         }
@@ -167,15 +163,11 @@ impl Line {
             let here = ways.iter().filter(|w| w.0 == *ip).map(|w| w.1);
             share.follow(now, shared(here), limit);
         }
-        self.unhurried.bytes_per_second = self.all.pacer.bytes_per_second * UNHURRIED;
     }
 
     /// How long to wait before `bytes` go to `to`.
-    fn reserve(&mut self, now: Instant, bytes: usize, to: Option<IpAddr>, waits: bool) -> Duration {
+    fn reserve(&mut self, now: Instant, bytes: usize, to: Option<IpAddr>) -> Duration {
         let mut wait = Duration::ZERO;
-        if waits {
-            wait = self.unhurried.reserve(now, bytes);
-        }
         for share in to
             .and_then(|ip| self.each.get_mut(&ip))
             .into_iter()
@@ -211,13 +203,13 @@ fn line() -> Option<&'static Mutex<Line>> {
     .as_ref()
 }
 
-/// Wait until `bytes` may go out to `to`; `waits`: it can wait for what cannot.
-pub(super) fn pace(bytes: usize, to: Option<IpAddr>, waits: bool) {
+/// Wait until `bytes` may go out to `to`.
+pub(super) fn pace(bytes: usize, to: Option<IpAddr>) {
     transfer(to);
     let Some(line) = line() else { return };
     let wait = {
         let mut line = line.lock().unwrap_or_else(|e| e.into_inner());
-        line.reserve(Instant::now(), bytes, to, waits)
+        line.reserve(Instant::now(), bytes, to)
     };
     // Never hold the global lock while sleeping or writing to a socket.
     if !wait.is_zero() {
@@ -301,7 +293,7 @@ mod tests {
             let now = start + Duration::from_millis(step as u64 * 20);
             for i in 0..n {
                 while busy[i] <= now {
-                    busy[i] = now + line.reserve(now, 65536, Some(ip(i)), false);
+                    busy[i] = now + line.reserve(now, 65536, Some(ip(i)));
                     full += 65536.0;
                     queue[i] += 65536.0;
                     got[i] += 65536.0 / seconds as f64;
@@ -366,7 +358,5 @@ mod tests {
             assert_eq!(line.all.filled_at, None);
         }
         line.follow(now + Duration::from_secs(41), &[]);
-        // what can wait leaves half to what cannot
-        assert_eq!(line.unhurried.bytes_per_second, 4.0 * LEAST);
     }
 }

@@ -105,10 +105,6 @@ pub struct ServerCfg {
     /// `server.cfg` without the key shares it, as servers did before the key came; the new
     /// file (`DEFAULT_CFG`) says 0.
     pub share_maps: bool,
-    /// The AI traffic's vehicles go to players who do not have them, one after the other
-    /// while they drive (`mods::ai_cars`), also when the map does not. Off unless the server
-    /// says so: a player then sees green boxes for the cars they lack.
-    pub share_ai_cars: bool,
     /// Voice chat of the players: on or off, the session-wide radio, how far a player is
     /// heard (`voice`, `voice_radio`, `voice_range`).
     pub voice: omsi_net::VoicePolicy,
@@ -296,10 +292,6 @@ parked_buses = 0
 # map themselves and are told which one is missing; the server's bandwidth goes to the
 # players' buses. 1 = on, 0 = off
 share_maps = 0
-# a player who lacks a car, bus or truck of the AI traffic gets that vehicle from the server
-# while they drive, also with share_maps = 0 (never a protected one, nor one whose author
-# keeps it back). Off: they see a green box in its place. 1 = on, 0 = off
-share_ai_cars = 0
 
 # voice chat: players who switched it on in their settings talk with a key held, nearby (heard
 # within voice_range metres, quieter with the distance) or on the radio (the whole session).
@@ -359,7 +351,6 @@ impl ServerCfg {
             0
         });
         crate::mods::share_maps(self.share_maps);
-        crate::mods::ai_cars::share_ai_cars(self.share_ai_cars);
     }
 
     /// The ping above which a player is sent away, if any is.
@@ -464,7 +455,6 @@ impl ServerCfg {
             uploads_keep_days: num("uploads_keep_days", 30).clamp(1, 3650) as u64,
             parked_buses: num("parked_buses", 0).clamp(0, 536) as usize,
             share_maps: flag("share_maps", true),
-            share_ai_cars: flag("share_ai_cars", false),
             voice: voice_policy(&kv),
             public_server: flag("public_server", false),
             public_list_url: kv.get("public_list_url").cloned().unwrap_or_default(),
@@ -1197,15 +1187,6 @@ mod cfg_tests {
         assert!(!load("share_maps = 0\n").share_maps);
     }
 
-    /// The traffic's vehicles go to the players who lack them only if the server says so, by a
-    /// key of their own: `share_ai` tells where the AI buses are, `share_maps` gives the map.
-    #[test]
-    fn the_traffics_vehicles_are_shared_only_if_switched_on() {
-        assert!(!load("").share_ai_cars && !load(DEFAULT_CFG).share_ai_cars);
-        assert!(!load("share_maps = 1\nshare_ai = 1\n").share_ai_cars);
-        assert!(load("share_maps = 0\nshare_ai_cars = 1\n").share_ai_cars);
-        assert!(!load("share_ai_cars = 1\n").share_ai);
-    }
     /// Voice chat is on in a new file and stays off in an old one that does not name it (an
     /// update opens nothing); the keys of the earlier outside voice server do nothing; a wrong
     /// range is cut to what the relay takes.

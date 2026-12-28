@@ -899,6 +899,7 @@ impl Pose {
             clean_text(&self.tour, MAX_FIELD),
         );
         let figure = human_path(&self.figure).unwrap_or_default();
+        // (field 17, between the height and `core`, stays empty: it is the bus's name in #5481)
         // the vehicle's fingerprint, height and `core` go last (an older game reads the fields it
         // knows and passes these by); their room is kept first, so long texts or pictures
         // never make an INFO too long to be taken in, nor cut what the bus is
@@ -913,7 +914,7 @@ impl Pose {
             ""
         };
         let tail = format!(
-            "|{content}|{:.2}|{core}",
+            "|{content}|{:.2}||{core}",
             finite_or(self.height, 0.0).clamp(0.0, 10.0)
         );
         // the display texts get what room is left in one datagram (long vehicle and figure
@@ -983,7 +984,7 @@ impl Pose {
                 .filter(|h| h.is_finite() && (0.0..=10.0).contains(h))
                 .unwrap_or(0.0),
             core: parts
-                .get(17)
+                .get(18)
                 .map(|c| c.trim())
                 .filter(|c| is_fingerprint(c))
                 .map(str::to_string)
