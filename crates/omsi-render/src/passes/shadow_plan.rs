@@ -307,7 +307,7 @@ impl CasterSearch<'_> {
                             range: ri,
                             material,
                             look,
-                            entry: depth_entry(inst, slot, kind) | ((k as u32) << LAMP_ENTRY_BITS),
+                            entry: (inst.base + slot) | ((k as u32) << LAMP_ENTRY_BITS),
                         });
                         let alpha = inst.slot_alpha.get(slot as usize).copied().unwrap_or(1.0);
                         sig.add(
@@ -351,7 +351,7 @@ impl CasterSearch<'_> {
                         range: ri,
                         material,
                         look,
-                        entry: depth_entry(inst, slot, kind),
+                        entry: inst.base + slot,
                     });
                 }
             }
@@ -383,7 +383,7 @@ impl CasterSearch<'_> {
                         range: ri,
                         material,
                         look,
-                        entry: depth_entry(inst, slot, kind),
+                        entry: inst.base + slot,
                     });
                 }
             }
@@ -769,7 +769,6 @@ impl CasterSearch<'_> {
                 log::info!("shadow cascade {cascade}: {} draws", items.len());
             }
             batch_items(self.scene, items, true, list, &mut batches[cascade]);
-            join_depth_ranges(&mut batches[cascade], list, |kind| kind == PIPE_OPAQUE);
         }
         sigs
     }

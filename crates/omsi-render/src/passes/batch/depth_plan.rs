@@ -113,7 +113,7 @@ pub(super) fn prepass_items(
                     range: ri as u32,
                     material,
                     look,
-                    entry: depth_entry(inst, *slot, pre_kind),
+                    entry: inst.base + *slot,
                 };
                 // Ground must finish composing before its coverage can occlude later layers.
                 if deferred {
@@ -139,7 +139,6 @@ pub(super) fn prepass_items(
     let sort = |items: &mut Vec<DrawItem>| {
         let (mut list, mut batches) = (Vec::new(), Vec::new());
         batch_items(scene, items, true, &mut list, &mut batches);
-        join_depth_ranges(&mut batches, &list, |pipe| pipe / 2 == PIPE_OPAQUE);
         bands.reorder(&list, &mut batches, true);
         (list, batches)
     };
@@ -241,47 +240,6 @@ fn track_safe_prefill(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn depth_runs_keep_index_gaps_and_changes_of_instance_or_pipeline() {
-        let make = |first, start| Batch {
-            pipe: 0,
-            mesh: 2,
-            first,
-            count: 3,
-            material: 0,
-            instances: start..start + 2,
-        };
-        let list = [4, 8, 4, 8, 4, 8, 8, 4];
-        let mut batches = vec![
-            make(0, 0),
-            make(3, 2),
-            make(6, 4),
-            make(9, 6),
-            make(15, 6),
-            make(18, 6),
-            make(21, 6),
-            make(24, 6),
-            make(27, 6),
-        ];
-        batches[5].pipe = 1;
-        batches[6].pipe = 2;
-        batches[7].pipe = 2;
-        batches[8].mesh = 3;
-        join_depth_ranges(&mut batches, &list, |p| p / 2 == PIPE_OPAQUE);
-        assert_eq!(batches.len(), 7);
-        assert_eq!(batches[0].instances, 0..2);
-        assert_eq!(batches[0].count, 9);
-        assert_eq!(batches[1].instances, 6..8);
-        assert_eq!(batches[2].first, 15);
-        assert_eq!(
-            batches
-                .iter()
-                .map(|b| b.count * b.instances.len() as u32)
-                .sum::<u32>(),
-            54
-        );
-    }
 
     #[test]
     fn safe_subset_is_allocated_only_when_coverage_differs() {
