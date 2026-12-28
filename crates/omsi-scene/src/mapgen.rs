@@ -1216,10 +1216,14 @@ fn generate_with_mounts(
         out.trees.extend(p.trees);
         out.lines.extend(p.lines);
     }
+    let t1 = t0.elapsed();
     dedupe_buildings(&mut out.buildings);
     open_roofs_over_roads(&mut out.buildings, &carriageways);
+    let t2 = t0.elapsed();
     out.paved[layers::PAVE_INNER] = inner_streets(&out);
+    let t3 = t0.elapsed();
     keep_paint_on_paving(&mut out);
+    log::debug!("map layers: tiles {t1:.1?}, roofs {t2:.1?}, streets {t3:.1?}");
     log::info!(
         "map layers: {} tiles, {} houses ({} models of {} faces, {} placed), {} trees, {} paved triangles, {} land triangles, {} lines, {} object types, {:.1} s",
         out.tiles.len(),
@@ -1241,6 +1245,8 @@ fn generate_with_mounts(
 /// pavement beside it is drawn dark all over (the rim a pavement's breadth was too much of a
 /// road that has none: it ate the lanes and set the lane lines near its edge).
 const RIM: f32 = 0.5;
+/// Tiles whose distance fields are worked out at once (their memory, see `inner_streets`).
+const TILES_AT_ONCE: usize = 8;
 /// Cell of the streets' distance field (m).
 const RIM_CELL: f32 = 0.25;
 
@@ -1275,10 +1281,14 @@ fn inner_streets(l: &Layers) -> Vec<Vec2> {
         }
     }
     let margin = ((RIM + 1.0) / RIM_CELL).ceil() as usize;
-    // (a tile's grids are a few millions of nodes, some forty megabytes at their biggest: four tiles
+    // (a tile's grids are a few millions of nodes, some forty megabytes at their biggest: a few tiles
     // at a time, not one for each of the machine's threads, which on a laptop of 8 GB is the difference
     // between a map generated and a machine swapping)
-    let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build();
+    // (and at a lower priority: this runs while somebody drives)
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(rayon::current_num_threads().min(TILES_AT_ONCE))
+        .start_handler(|_| crate::threads::lower_thread_priority())
+        .build();
     let work = || -> Vec<Vec2> {
         l.tiles
             .par_iter()
@@ -1857,8 +1867,37 @@ pub fn cached_with_mounts(
 }
 
 impl crate::World {
-    /// The map's layers (`mapgen`): from the cache or read now - call it off the main thread.
+    /// Read the map's layers on every core while the loading screen is up. The first time a city
+    /// takes a minute of all the cores' work, and in the background of a drive it took the
+    /// processor's and the shared memory's time from the picture.
+    pub fn read_layers_ahead(self: &Arc<Self>) {
+        let mut ahead = self.layers_ahead.lock();
+        if ahead.is_none() {
+            let world = self.clone();
+            let work = move || world.read_layers();
+            *ahead = Some(
+                std::thread::Builder::new()
+                    .name("map layers".into())
+                    .spawn(work)
+                    .ok(),
+            );
+        }
+    }
+
+    /// Is that reading still going on?
+    pub fn layers_pending(&self) -> bool {
+        matches!(&*self.layers_ahead.lock(), Some(Some(job)) if !job.is_finished())
+    }
+
+    /// The map's layers (`mapgen`): read ahead, from the cache or now - call it off the main thread.
     pub fn map_layers(&self) -> Layers {
+        let ahead = self.layers_ahead.lock().as_mut().and_then(Option::take);
+        ahead
+            .and_then(|job| job.join().ok())
+            .unwrap_or_else(|| self.read_layers())
+    }
+
+    fn read_layers(&self) -> Layers {
         let tiles: Vec<(i32, i32, PathBuf)> = self
             .map_tiles()
             .into_iter()

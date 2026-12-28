@@ -229,6 +229,7 @@ impl World {
             freetex_reloads: Default::default(),
             vehicle_meshes: Default::default(),
             vehicle_ready: Default::default(),
+            layers_ahead: Default::default(),
             upgrades_pending: Default::default(),
             decoded_in_flight: Default::default(),
             upgrades_done: Default::default(),

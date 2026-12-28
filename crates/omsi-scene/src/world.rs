@@ -13,6 +13,10 @@ pub struct World {
     pub transit: Arc<omsi_transit::TransitData>,
     pub trolley_net: Mutex<Option<Arc<omsi_trolley::WireNet>>>,
     pub map_dir: PathBuf,
+    /// The navigator's layers read while the map loads (`World::read_layers_ahead`): asked for
+    /// at all, and not taken yet.
+    pub(super) layers_ahead:
+        Mutex<Option<Option<std::thread::JoinHandle<omsi_map::layers::Layers>>>>,
     /// Indexed parked car lists of the map, loaded when a parking space uses one.
     pub(super) parklist: Mutex<HashMap<usize, Vec<String>>>,
     /// The game's settings and the session's weather as this world's loading and sounds

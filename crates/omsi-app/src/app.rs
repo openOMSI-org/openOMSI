@@ -851,6 +851,11 @@ impl App {
             return true;
         };
         let centers = start_centers(&self.args, &cam, self.world.as_deref());
+        // The layers' memory is a phone's whole budget: there they wait for the drive.
+        let ahead = self.settings.navigator && !crate::platform::touch_controls();
+        if let Some(world) = self.world.as_ref().filter(|_| ahead) {
+            world.read_layers_ahead();
+        }
         let progress = match self.gfx.streamer.as_mut() {
             Some(streamer) => {
                 streamer.update(
@@ -864,7 +869,8 @@ impl App {
             }
             None => None,
         };
-        let Some((done, total)) = progress else {
+        let layers = self.world.as_ref().is_some_and(|w| w.layers_pending());
+        if progress.is_none() && !layers {
             let w = self.world.clone().expect("world");
             log::info!(
                 "map ready after {:.2} s: {} tiles loaded",
@@ -874,7 +880,7 @@ impl App {
             applog::log_phone_memory("with the map loaded", &renderer, &scene);
             self.begin_session_setup(event_loop, SessionEntry::Streamed(w, cam), renderer, scene);
             return false;
-        };
+        }
         let name = self
             .world
             .as_ref()
@@ -891,10 +897,14 @@ impl App {
         } else {
             name.trim().to_owned()
         };
-        let detail = format!("{} · {done} / {total}", omsi_ui::tr("Loading map tiles"));
-        self.gfx.loading.update(
-            Phase::Map, status, detail, Progress::count(done as usize, total as usize),
-        );
+        let (detail, progress) = match progress {
+            Some((done, total)) => (
+                format!("{} · {done} / {total}", omsi_ui::tr("Loading map tiles")),
+                Progress::count(done as usize, total as usize),
+            ),
+            None => (omsi_ui::tr("Navigator").into_owned(), Progress::Indeterminate),
+        };
+        self.gfx.loading.update(Phase::Map, status, detail, progress);
         if let Some(w) = &self.world {
             self.gfx.loading.set_map_dir(&w.map_dir);
         }
@@ -904,7 +914,7 @@ impl App {
         self.cam.starting = Some(cam);
         if let Some(limit) = self.args.exit_after {
             if self.started.elapsed().as_secs_f32() > limit {
-                log::info!("exit after {limit} s while loading: {done} of {total} tiles");
+                log::info!("exit after {limit} s while loading");
                 crate::platform::exit(event_loop);
             }
         }
