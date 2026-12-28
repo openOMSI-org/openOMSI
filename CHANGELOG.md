@@ -699,8 +699,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 ### Fixes
 
 - **Plugin panels work on phones and tablets**: their buttons, sliders and tabs now take a finger, and
-  a panel can be dragged. Before, a tap went through them to the bus. A panel higher than the screen is
-  drawn smaller, so its last buttons can be reached.
+  a panel can be dragged. Before, a tap went through them to the bus. They now lie between the wheel and
+  the pedals, not under them, and one higher than the room there is drawn smaller, so its last buttons
+  can be reached.
 - **Phones in light mode: a less blurred picture**: the street seen from the cab and the outside views
   are lightly sharpened, small screens (720 lines) keep a few more lines, and photos are taken at full size.
 - **Phones in light mode: passengers no longer show through the bus in photos**: with the photo mode

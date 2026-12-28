@@ -1005,7 +1005,7 @@ struct Card {
     y: Option<f32>,
     seen: u64,
     /// The height it came to before it was cut off to fit the navigator's board, and the
-    /// room there it was cut off to (the screen's height for a card of its own).
+    /// room there it was cut off to (the panels' room for a card of its own).
     full_h: f32,
     room: f32,
 }
@@ -1020,6 +1020,8 @@ enum Key {
 pub struct PanelsFrame {
     /// The interface's part of the window (x, y, w, h; physical pixels).
     pub hud: [f32; 4],
+    /// The part of it the panels go in: all of it, or what the on-screen controls leave.
+    pub room: [f32; 4],
     /// Physical pixels per logical one: the screen's scale times the interface size.
     pub scale: f32,
     /// The game's menus are open (or VR): nothing shows, the mouse is the game's.
@@ -1151,6 +1153,7 @@ impl PluginPanels {
             self.typing = typing.clone();
         }
         let mut cards: Vec<Key> = Vec::new();
+        let place_in = Vec2::new(f.room[2] / k, f.room[3] / k);
         // (the first panel for the navigator's board is the one there; another waits)
         let mut dock_taken = false;
         let mut dock_said = None;
@@ -1193,7 +1196,7 @@ impl PluginPanels {
                 room: 0.0,
             });
             // (the most a panel in the board may be high, in its own pixels)
-            let room = dock.map_or(screen.y, |d| (d.room / ck).floor().max(1.0));
+            let room = dock.map_or(place_in.y, |d| (d.room / ck).floor().max(1.0));
             if card.revision != e.revision
                 || card.base != ck
                 || card.backdrop != f.backdrop
@@ -1264,9 +1267,11 @@ impl PluginPanels {
                 None => {
                     let shrunk = card.scale / ck;
                     let (w, h) = (card.laid.w * shrunk, card.laid.h * shrunk);
-                    let at = input::moved(place(&e.panel, w, h, screen), e.moved, w, h, screen);
-                    card.origin =
-                        Vec2::new(f.hud[0] + (at.x * k).round(), f.hud[1] + (at.y * k).round());
+                    let at = input::moved(place(&e.panel, w, h, place_in), e.moved, w, h, place_in);
+                    card.origin = Vec2::new(
+                        f.room[0] + (at.x * k).round(),
+                        f.room[1] + (at.y * k).round(),
+                    );
                 }
             }
             cards.push(key);
