@@ -7,7 +7,7 @@
 use omsi_server::updates::{self, Task};
 use omsi_server::{RESTART_EXIT, cfg_edit};
 use std::collections::VecDeque;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -265,7 +265,7 @@ impl Supervisor {
             })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        match cmd.spawn() {
+        match spawn_when_free(&mut cmd) {
             Ok(mut child) => {
                 push(
                     st,
@@ -517,6 +517,19 @@ impl LogFile {
         self.size += bytes;
         if let Some(f) = self.file.as_mut() {
             let _ = writeln!(f, "{line}");
+        }
+    }
+}
+
+/// A program written just now stays busy while a process another thread starts still holds it.
+fn spawn_when_free(cmd: &mut Command) -> std::io::Result<Child> {
+    let until = Instant::now() + Duration::from_secs(1);
+    loop {
+        match cmd.spawn() {
+            Err(e) if e.kind() == ErrorKind::ExecutableFileBusy && Instant::now() < until => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            done => return done,
         }
     }
 }
