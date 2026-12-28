@@ -207,10 +207,16 @@ function PreviewSurface({ look, class: cls = '', variables, editor, expanded, st
   const groups = studio?.dots && state === 'ok'
     ? pinGroups(displayedPins(pins, ...size, canvas.current?.width, canvas.current?.height), ...size) : [];
   const pick = (view) => {
-    studio?.onView(view);
     r.current.view = view;
     wake(true);
   };
+  // The native renderer advertises interior cameras with its first frame.
+  useEffect(() => {
+    const id = studio?.camera?.id;
+    if (!id) return;
+    if (id.startsWith('studio-') || available.includes(id)) pick(id);
+    else if (id === 'passenger' && available.includes('driver')) studio.onView('driver');
+  }, [studio?.camera, can]);
   return html`<div class=${'viewer ' + cls} ref=${host}
       onPointerDown=${(e) => {
         studio?.stop();
@@ -252,7 +258,7 @@ function PreviewSurface({ look, class: cls = '', variables, editor, expanded, st
           aria-pressed=${names.includes(studio.name)} onClick=${() => studio.pick(names)}>${names.length > 1 ? names.length : ''}</button>`;
       })}
     </div>`}
-    ${studio && studio.tools(pick, now, available)}
+    ${studio && studio.tools(studio.onView, now, available)}
     ${!studio && state !== 'failed' && available.length > 1 && html`<div class="preview-views" onPointerDown=${(e) => e.stopPropagation()} onWheel=${(e) => e.stopPropagation()}>
       ${VIEWS.map(([id, label, icon]) => html`<button type="button" class=${id === now ? 'on' : ''} aria-pressed=${id === now} disabled=${!available.includes(id)} title=${t(label)} onClick=${() => pick(id)}>
         <${Icon} name=${icon} size=${16} /><span>${t(label)}</span>

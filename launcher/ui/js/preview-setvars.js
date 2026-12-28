@@ -36,7 +36,9 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
   const host = useRef(), pins = useRef(), point = useRef();
   const [dots, showDots] = useState(true);
   const [spin, rotate] = useState(false);
-  const [view, angle] = useState('studio-home');
+  // A new request also resets a manually moved camera on a repeated click.
+  const [camera, requestView] = useState(null);
+  const view = camera?.id || 'studio-home';
   const [night, dark] = useState(false);
   const [doors, openDoors] = useState(false);
   const [lights, light] = useState(false);
@@ -119,6 +121,9 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
   const allowed = canPreviewBus(bus,choice.paint);
   const settings = JSON.stringify(values);
   useEffect(() => {
+    if (preview && camera && !fallback && allowed) preview.turn(camera.id);
+  }, [preview, camera, fallback, allowed]);
+  useEffect(() => {
     if (fallback || !allowed) return;
     const controller = new AbortController();
     const {signal} = controller;
@@ -193,8 +198,12 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
       </nav>
     </div>
   </div>`;
-  const studio = {name, entries, pick, tools, spin, dots, night, stop:() => rotate(false),
-    onView:id => { rotate(false); angle(id); if (!current && category === 'accessories') area(id.startsWith('studio-') ? 'exterior' : 'interior'); }};
+  const onView = id => {
+    rotate(false);
+    requestView({id});
+    if (!current && category === 'accessories') area(id.startsWith('studio-') ? 'exterior' : 'interior');
+  };
+  const studio = {name, entries, pick, tools, spin, dots, night, camera, onView, stop:() => rotate(false)};
   return html`<div class="ss" onKeyDown=${e => {
     if (e.key === 'Escape' && (menu || current)) { e.stopPropagation(); if (menu) setMenu(false); else back(); }
   }}>
@@ -224,7 +233,7 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
         setPart=${setPart} related=${nearby.length > 1 && select(t('Options'),name,nearby.map(n => [n,entries.get(n)?.label || n]),selectPart)} />`
       : html`<div class="ss-filters">
         ${category === 'accessories' && html`<nav>${[['exterior','Exterior'],['interior','Interior']].map(([id,text]) =>
-          html`<button aria-pressed=${side === id && !all} onClick=${() => { area(id); showAll(false); }}>${t(text)}</button>`)}</nav>`}
+          html`<button aria-pressed=${side === id && !all} onClick=${() => { showAll(false); onView(id === 'interior' ? 'passenger' : 'studio-home'); }}>${t(text)}</button>`)}</nav>`}
         <label class="ss-search">${icon('search')}<input type="search" placeholder=${t('Search')} value=${query} onInput=${e => search(e.target.value)} /></label>
         <div><label><input type="checkbox" checked=${changed} onChange=${() => onlyChanged(!changed)} />${t('Changed')}</label>
         <label><input type="checkbox" checked=${all} onChange=${() => showAll(!all)} />${t('All')}</label></div>
@@ -242,7 +251,7 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
         : fallback ? html`<${Preview} expanded studio=${studio} variables=${variables} look=${look} />`
         : html`<div class="ss-webgl" ref=${host}></div><div class="ss-pins" ref=${pins}></div>
           ${!revision && html`<div class="ss-loading">${t('Preparing the preview…')}</div>`}
-          ${tools(id => { studio.onView(id); preview?.turn(id); }, view.startsWith('studio-') ? 'outside' : view, ['driver','passenger'])}`}
+          ${tools(onView, view.startsWith('studio-') ? 'outside' : view, ['driver','passenger'])}`}
     </section>
     ${menu === 'dictionary' && html`<div class="ss-menu ss-library">
       <div><b>${t('Dictionaries')}</b><button aria-label=${t('Close')} onClick=${() => setMenu(false)}>${icon('close')}</button></div>
