@@ -5,7 +5,7 @@ import { useStore, toast } from '../store.js';
 import { t } from '../i18n.js';
 import { call } from '../api.js';
 import { Icon } from '../icons.js';
-import { Button, Card, Dialog, Empty, Notice, PageHead, Search, Select, Slider, Spinner, Tabs, Tag, Toggle, Input, useConfirm } from '../ui.js';
+import { Button, Card, Dialog, Empty, Notice, PageHead, Picture, Search, Select, Slider, Spinner, Tabs, Tag, Toggle, Input, useConfirm } from '../ui.js';
 import { cached } from '../data.js';
 
 const KIND = { lua: 'Lua', oop: '.oop', opl: 'OMSI', native: 'Native' };
@@ -71,12 +71,14 @@ function SettingsDialog({ plugin, onClose, onSaved }) {
 function Browse({ onChanged }) {
   const [list, setList] = useState(null);
   const [error, setError] = useState('');
+  const [pictures, setPictures] = useState({});
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState({});
   const [ask, confirm] = useConfirm();
   const read = () => call('plugin_catalog').then((c) => (setList(c.plugins || []), setError(''))).catch((e) => setError(e.message));
   useEffect(() => {
     read();
+    call('plugin_pictures').then((v) => setPictures(v || {})).catch(() => {});
   }, []);
   const source = (p) => call('open_url', { url: p.source }).catch((e) => toast(t(e.message), 'error'));
   const install = async (p) => {
@@ -116,25 +118,30 @@ function Browse({ onChanged }) {
         ? html`<div class="row muted"><${Spinner} /></div>`
         : list && shown.length === 0
           ? html`<${Empty} icon="puzzle" text="No plugin matches." />`
-          : html`<div class="list" style="margin:0 -8px">${shown.map((p) => html`<div class="list-item" key=${p.id}>
-              <${Icon} name="puzzle" />
-              <div class="grow" style="min-width:0">
-                <div class="title">${p.name} <span class="muted small">${p.version || p.installed}</span></div>
-                ${!p.removed && html`<div class="sub">${[p.author, p.license, ...(p.tags || [])].filter(Boolean).join(' - ')}</div>`}
-                <div class="small dim" style="margin-top:2px">${p.removed ? t('This plugin was taken out of the catalog. It stays in your game until you remove it.') : p.description}</div>
-                ${p.update && html`<div style="margin-top:4px"><${Tag} kind="warn">${t('Update available')}: ${p.installed} → ${p.version}</${Tag}></div>`}
+          : html`<div class="plugin-cards">${shown.map((p) => html`<article class="plugin-card" key=${p.id}>
+              <${Picture} src=${pictures[p.id]} icon="puzzle" class="plugin-cover" />
+              <div class="plugin-card-body">
+                <div><div class="title">${p.name} <span class="muted small">${p.version || p.installed}</span></div>
+                ${!p.removed && html`<div class="muted small">${t('by {author}', { author: p.author })}${p.official && html`<span class="official" role="img" title=${t('Official openOMSI plugin')} aria-label=${t('Official openOMSI plugin')}><${Icon} name="verified" size=${16} /></span>`}</div>`}</div>
+                <p class="small dim">${p.removed ? t('This plugin was taken out of the catalog. It stays in your game until you remove it.') : p.description}</p>
+                <div class="row wrap" style="gap:6px">
+                  ${p.update && html`<${Tag} kind="warn">${t('Update available')}: ${p.installed} → ${p.version}</${Tag}>`}
+                  ${(p.tags || []).map((x) => html`<${Tag}>${x}</${Tag}>`)}
+                  ${p.license && html`<${Tag}>${p.license}</${Tag}>`}
+                </div>
+                <div class="row plugin-actions">
+                  ${p.removed
+                    ? html`<${Tag} kind="warn">${t('No longer in the catalog')}</${Tag}>`
+                    : !p.installed || p.update
+                      ? html`<${Button} small kind="primary" icon="download" label=${p.installed ? 'Update' : 'Install'} disabled=${!!busy[p.id]} onClick=${() => install(p)} />`
+                      : html`<${Tag} kind="ok">${t('Installed')}</${Tag}>`}
+                  ${busy[p.id] && html`<${Spinner} />`}
+                  <div class="grow"></div>
+                  ${p.source && html`<${Button} small kind="ghost" icon="external" title="Read the code" onClick=${() => source(p)} />`}
+                  ${p.installed && html`<${Button} small kind="ghost" icon="trash" title="Remove" disabled=${!!busy[p.id]} onClick=${() => remove(p)} />`}
+                </div>
               </div>
-              ${busy[p.id] && html`<${Spinner} />`}
-              ${p.source && html`<${Button} small kind="ghost" icon="external" title="Read the code" onClick=${() => source(p)} />`}
-              ${p.installed && html`<${Button} small kind="ghost" icon="trash" title="Remove" disabled=${!!busy[p.id]} onClick=${() => remove(p)} />`}
-              ${p.removed
-                ? html`<${Tag} kind="warn">${t('No longer in the catalog')}</${Tag}>`
-                : !p.installed
-                ? html`<${Button} small kind="primary" icon="download" label="Install" disabled=${!!busy[p.id]} onClick=${() => install(p)} />`
-                : p.update
-                  ? html`<${Button} small kind="primary" icon="download" label="Update" disabled=${!!busy[p.id]} onClick=${() => install(p)} />`
-                  : html`<${Tag} kind="ok">${t('Installed')}</${Tag}>`}
-            </div>`)}</div>`}
+            </article>`)}</div>`}
     </${Card}>
     ${confirm}
   `;

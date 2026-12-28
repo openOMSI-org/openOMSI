@@ -3191,6 +3191,7 @@
 "No add-on yet": "Henüz eklenti yok"
 "The add-on list could not be loaded. Check the internet connection and try again.": "Eklenti listesi yüklenemedi. İnternet bağlantısını kontrol edip yeniden deneyin."
 "No longer in the catalog": "Artık katalogda değil"
+"Official openOMSI plugin": "Resmî openOMSI eklentisi"
 "This plugin was taken out of the catalog. It stays in your game until you remove it.": "Bu eklenti katalogdan çıkarıldı. Siz kaldırana kadar oyununuzda kalır."
 "by {author}": "yapan: {author}"
 "Open website": "Web sitesini aç"

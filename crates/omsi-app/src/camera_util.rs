@@ -270,16 +270,8 @@ pub(crate) fn render_mirrors(
     let textures = world.mirror_textures.lock().clone();
     // small images: skip objects that would be tiny anyway (the original's
     // performance_minObjSizeRefl)
-    let mut lighting = lighting.clone();
-    // a mirror's small picture: nothing smaller than a few of its pixels, and nothing much
-    // beyond what a mirror shows (the far distance below)
     let px = world.settings.mirror_size().max(64) as f32;
-    lighting.min_obj_size = lighting.min_obj_size.max((12.0 / px).clamp(0.03, 0.09));
-    // (no shadow pass of their own: the window's shadow maps are looked up, see
-    // `Renderer::plan_shadow_cache`; the mirrors drawn as the Enhanced picture is show them)
-    lighting.shadows = (renderer.options.mirror_shadows
-        || (lighting.enhanced && !lighting.plain && renderer.options.mirror_enhanced))
-        && lighting.shadows;
+    let mut lighting = small_picture(renderer, lighting, px);
     // the mirrors in the picture (all of them without a view); none in it, none redrawn (a
     // static camera's screen is somewhere else than the camera: it always takes its turn)
     // the glass candidates the model analysis noted, of which the one this bus variant
@@ -612,12 +604,29 @@ fn apply_mirror_tiers(
     }
 }
 
+/// The window's lighting for a small picture of `px` pixels: nothing smaller than a few of its
+/// pixels, and nothing much beyond what a mirror shows (the far distance below).
+pub(crate) fn small_picture(
+    renderer: &Renderer,
+    lighting: &omsi_render::Lighting,
+    px: f32,
+) -> omsi_render::Lighting {
+    let mut lighting = lighting.clone();
+    lighting.min_obj_size = lighting.min_obj_size.max((12.0 / px).clamp(0.03, 0.09));
+    // (no shadow pass of their own: the window's shadow maps are looked up, see
+    // `Renderer::plan_shadow_cache`; the mirrors drawn as the Enhanced picture is show them)
+    lighting.shadows = (renderer.options.mirror_shadows
+        || (lighting.enhanced && !lighting.plain && renderer.options.mirror_enhanced))
+        && lighting.shadows;
+    lighting
+}
+
 /// A mirror's camera as it is drawn: the reflection camera's eye and aim (`mirror_view_in`),
 /// the file's field of view, and the clipping of Omsi.exe's reflection pass (0x6f68a8: near
 /// 0.1 m, far 100 km). Ours cut at 0.3 m and 450 m: what is close to an inside mirror's
 /// camera - a handrail, the driver's head - vanished, and the street behind ended at the next
 /// junction. The far end is the objects' own reach here, as in the main view.
-fn mirror_camera(
+pub(crate) fn mirror_camera(
     at: (DVec3, f32, f32, f32),
     c: &omsi_vehicle::Camera,
     renderer: &Renderer,

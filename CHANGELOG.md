@@ -8,6 +8,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
+  picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
+  A blue check marks the plugins of the openOMSI team.
+- **Plugins can have cameras of their own**: a plugin shows a live picture on a screen it puts in the
+  bus (`omsi.texture.camera`, meshes that glow), asks how far the next solid thing is
+  (`omsi.scene.clearance`) and what a ray meets of the bus (`omsi.bus.raycast`, `omsi.bus.body`).
+  The *Reversing camera* plugin is made with them.
 - **A bus depot on the test track**: solar roofs over forty bays, a workshop with ten glass doors,
   offices and a gate, full of parked buses in the openOMSI livery: 12 m, articulated and double-decker.
   Two start points put you there, *Bus depot* and *Bus depot, long buses*.
@@ -662,6 +669,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The navigator goes by every stop of the trip**: on maps with an old track file left beside a trip,
+  such as Saint-Servan's runs between the depot and Thiers, the blue line followed that file and passed
+  by a stop. It now takes the way from stop to stop, as the buses of the timetable and the launcher's
+  map do. After a missed stop or a wrong turn, the new way no longer cuts out the stops that follow.
 - **No more white passengers after an update**: with *High quality* character models, a new set of
   characters was put in place while the game was still drawing the old one, and people who are not in
   the new set, such as pilots, turned white. It now waits for the next start of the game.

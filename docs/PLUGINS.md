@@ -866,9 +866,12 @@ A plugin of the plugins folder can reach into the game as far as its scenery and
 | changing the bus's geometry | `omsi.bus.mesh_set(i, mesh)`, `omsi.bus.mesh_reset(i)` | `vehicle_write` |
 | meshes of your own in the world | `omsi.mesh.set(id, mesh)`, `omsi.mesh.remove(id)`, `omsi.mesh.clear()` | `ui` |
 | pictures for them: files or pixels the plugin draws | `omsi.texture.load(id, file)`, `omsi.texture.create(id, w, h, rgba)`, `omsi.texture.remove(id)` | `ui` |
+| the live picture of a camera of your own | `omsi.texture.camera(id, w, h, camera)` | `ui` |
 | lights in the world or on the bus | `omsi.light.set(id, light)`, `omsi.light.remove(id)` | `ui` |
 | move, turn, hide any scenery object, live | `omsi.object.place(id, {x, y, z, heading})`, `omsi.object.hide(id)`, `omsi.object.reset(id)` | `world_write` |
 | where a ray meets the ground | `omsi.scene.raycast(from, dir)` | none |
+| what a ray meets of the bus, and the bus's size | `omsi.bus.raycast(from, dir)`, `omsi.bus.body()` | none |
+| how far the next solid thing is | `omsi.scene.clearance(from, heading, reach)` | none |
 | AI cars and people where you want them | `omsi.traffic.spawn(at, {model, speed})`, `omsi.people.spawn(at, to)` | `traffic_write` |
 | the bus's motion | `omsi.bus.set_velocity(v, spin)`, `omsi.bus.push(dv)` | `vehicle_write` |
 | driving the bus | `omsi.bus.hold_controls({throttle, brake, clutch, steering}, seconds)`, `omsi.bus.release_controls()` | `vehicle_write` |
@@ -1232,7 +1235,8 @@ An update is a pull request that changes the files and raises `version`. The lau
   "license": "MIT",
   "tags": ["driving"],
   "homepage": "https://github.com/you/my-plugin",
-  "min_game": "0.3.55"
+  "min_game": "0.3.55",
+  "picture": "cover.jpg"
 }
 ```
 
@@ -1247,6 +1251,7 @@ An update is a pull request that changes the files and raises `version`. The lau
 | `tags` | no | a list of words |
 | `homepage` | no | a web address |
 | `min_game` | no | the oldest openOMSI it needs |
+| `picture` | no | a `.jpg` or `.png` of the folder, shown on the plugin's card: 16:9, at most 300 KB (960 x 540 is enough) |
 
 ### What the catalog does not take
 
@@ -1262,6 +1267,8 @@ Plugins that only work with paid add-ons are fine; say so in the description.
 - It refuses to overwrite a `plugins/<id>/` folder that did not come from the catalog.
 - It offers an update when `version` goes up, and keeps `plugins/<id>/data/` on an update.
 - It reads `catalog.json` each time **Browse** opens: a plugin added to the catalog shows up at once, without a new openOMSI version.
+- It shows `picture` only when it is the file `catalog.json` names; a plugin without one gets a plain icon.
+- A blue check beside the author marks a plugin of the openOMSI team. It comes from the catalog's `official.json`, which only the team can change; `plugin.json` cannot ask for it.
 - **Remove** deletes the plugin's files, settings and saved data.
 - A plugin taken out of the catalog stays in the game of those who installed it (with its saved data); **Browse** marks it *No longer in the catalog* and offers **Remove**.
 - An entry that breaks a rule is left out of the list. A catalog newer than the launcher asks you to update openOMSI.
