@@ -793,6 +793,14 @@ pub fn place(p: &Panel, w: f32, h: f32, screen: Vec2) -> Vec2 {
     Vec2::new(along(ax, w, screen.x, p.x), along(ay, h, screen.y, p.y))
 }
 
+/// How much smaller a card of `w` x `h` is drawn to fit `room` (a phone's screen), its last
+/// buttons included; half at the least, as nobody could read it below that.
+fn fit(w: f32, h: f32, room: Vec2) -> f32 {
+    (room.x / w.max(1.0))
+        .min(room.y / h.max(1.0))
+        .clamp(0.5, 1.0)
+}
+
 /// A card cut off at the height `h` (its own pixels): what lies below is not drawn - the
 /// card's texture ends there - and takes no click. (The hits keep their places in the list:
 /// the shapes they light refer to them by it.)
@@ -996,10 +1004,33 @@ struct Card {
     /// A notification's place in the stack (logical), eased.
     y: Option<f32>,
     seen: u64,
+    /// Larger than the room even at the least scale (`fit`).
+    cropped: bool,
     /// The height it came to before it was cut off to fit the navigator's board, and the
     /// room there it was cut off to (infinite for a card of its own).
     full_h: f32,
     room: f32,
+}
+
+impl Card {
+    fn set_scale(&mut self, scale: f32) {
+        if self.scale != scale {
+            self.scale = scale;
+            self.drawn = None;
+        }
+    }
+
+    /// Its place in `room` (x, y, w, h; physical pixels), `k` of them to a logical one, drawn
+    /// smaller when it does not fit.
+    fn put(&mut self, p: &Panel, by: (f32, f32), room: [f32; 4], k: f32) {
+        let size = Vec2::new(room[2] / k, room[3] / k);
+        let shrunk = fit(self.laid.w, self.laid.h, size);
+        self.set_scale(k * shrunk);
+        let (w, h) = (self.laid.w * shrunk, self.laid.h * shrunk);
+        self.cropped = w > size.x + 0.5 || h > size.y + 0.5;
+        let at = input::moved(place(p, w, h, size), by, w, h, size);
+        self.origin = Vec2::new(room[0], room[1]) + (at * k).round();
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -1012,6 +1043,8 @@ enum Key {
 pub struct PanelsFrame {
     /// The interface's part of the window (x, y, w, h; physical pixels).
     pub hud: [f32; 4],
+    /// The part of it the panels go in: all of it, or what the on-screen controls leave.
+    pub room: [f32; 4],
     /// Physical pixels per logical one: the screen's scale times the interface size.
     pub scale: f32,
     /// The game's menus are open (or VR): nothing shows, the mouse is the game's.
@@ -1065,6 +1098,8 @@ pub struct PluginPanels {
     /// The panel for the navigator (`anchor = "navigator"`) as last laid out: the room the
     /// navigator makes for it, under its map or in its whole frame. None: no such panel.
     pub docked: Option<Docked>,
+    /// A finger is on a panel: it drags without the panels having the mouse.
+    pub finger: bool,
     /// The left button went down on a panel that takes clicks without the mouse (`grab`):
     /// its release is the panel's too, not the cab's.
     pub grabbed: bool,
@@ -1178,13 +1213,13 @@ impl PluginPanels {
                 origin: Vec2::ZERO,
                 y: None,
                 seen: 0,
+                cropped: false,
                 full_h: 0.0,
                 room: 0.0,
             });
             // (the most a panel in the board may be high, in its own pixels)
             let room = dock.map_or(f32::INFINITY, |d| (d.room / ck).floor().max(1.0));
             if card.revision != e.revision
-                || card.scale != ck
                 || card.backdrop != f.backdrop
                 || card.pal != f.palette
                 || card.laid.w != width
@@ -1211,13 +1246,13 @@ impl PluginPanels {
                 card.room = room;
                 cut(&mut card.laid, room);
                 card.revision = e.revision;
-                card.scale = ck;
                 card.backdrop = f.backdrop;
                 card.pal = f.palette;
                 card.drawn = None;
             }
             match dock {
                 Some(d) => {
+                    card.set_scale(ck);
                     let map = card.laid.map.map(|(r, cards)| DockedMap {
                         rect: [
                             (r.x * ck).round(),
@@ -1245,17 +1280,7 @@ impl PluginPanels {
                     let Some(at) = d.at else { continue };
                     card.origin = Vec2::new(at.x.round(), at.y.round());
                 }
-                None => {
-                    let at = input::moved(
-                        place(&e.panel, card.laid.w, card.laid.h, screen),
-                        e.moved,
-                        card.laid.w,
-                        card.laid.h,
-                        screen,
-                    );
-                    card.origin =
-                        Vec2::new(f.hud[0] + (at.x * k).round(), f.hud[1] + (at.y * k).round());
-                }
+                None => card.put(&e.panel, e.moved, f.room, k),
             }
             cards.push(key);
         }
@@ -1292,6 +1317,7 @@ impl PluginPanels {
                 origin: Vec2::ZERO,
                 y: None,
                 seen: 0,
+                cropped: false,
                 full_h: 0.0,
                 room: f32::INFINITY,
             });

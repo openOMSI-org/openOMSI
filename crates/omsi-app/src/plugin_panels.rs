@@ -41,6 +41,34 @@ impl crate::App {
         true
     }
 
+    /// A finger down at `(x, y)`: a panel's when it is on one, as a click with the mouse the
+    /// panels have. Beside them it gives the mouse back, as there is no Esc to press.
+    pub(crate) fn plugin_touch(&mut self, x: f32, y: f32) -> bool {
+        let Some(p) = self.integrations.plugins.as_ref() else {
+            return false;
+        };
+        if !self.plugin_under(x, y) {
+            p.ui.borrow_mut().release_focus();
+            return false;
+        }
+        self.input.cursor = (x, y);
+        self.integrations.plugin_panels.finger = true;
+        self.plugin_click(true);
+        true
+    }
+
+    /// Whether a finger at `(x, y)` is on a plugin's panel.
+    pub(crate) fn plugin_under(&self, x: f32, y: f32) -> bool {
+        let i = &self.integrations;
+        (i.plugins.as_ref()).is_some_and(|p| i.plugin_panels.finger_at(&p.ui.borrow(), x, y))
+    }
+
+    /// The finger on a panel, a plugin's or the game's own, is lifted.
+    pub(crate) fn panel_let_go(&mut self) {
+        self.game_panel_click(false);
+        self.plugin_click(false);
+    }
+
     /// The left button while the panels have the mouse: a press on a clickable part goes to
     /// its plugin as `ui_click`, a slider or tabs take the place pressed, a draggable panel
     /// follows the cursor from its free parts; the bus gets none of it.
@@ -52,13 +80,14 @@ impl crate::App {
     /// which clicks its buttons, boxes, sliders and tabs, but neither starts typing into a
     /// field nor drags the panel (the driver did not ask the panels for the mouse).
     fn plugin_press(&mut self, pressed: bool, grab: bool) {
+        if !pressed {
+            self.integrations.plugin_panels.drag = None;
+            self.integrations.plugin_panels.finger = false;
+            return;
+        }
         let Some(p) = self.integrations.plugins.as_ref() else {
             return;
         };
-        if !pressed {
-            self.integrations.plugin_panels.drag = None;
-            return;
-        }
         let (x, y) = self.input.cursor;
         let press = self
             .integrations
@@ -143,7 +172,7 @@ impl crate::app::Integrations {
             return false;
         };
         let mut ui = p.ui.borrow_mut();
-        if !ui.focused() {
+        if !ui.focused() && !self.plugin_panels.finger {
             self.plugin_panels.drag = None;
             return false;
         }

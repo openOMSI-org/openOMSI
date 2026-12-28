@@ -20,6 +20,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   *Auto*, *On* and *Off*; choose *On* when your headphones are taken for loudspeakers.
 - **Cleaner engines, announcements and radio**: a sound played faster or slower than it was recorded,
   as every engine is, keeps its treble and no longer has a faint hiss beside it.
+- **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
+  leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
+  discreet, and a repair takes them off (realistic damage on).
+- **Anonymous crash reports, only if you want them**: the launcher asks once whether a game that ended
+  on an error may send a short technical report, and shows you exactly what is in it. Nothing is sent
+  before you say yes. openOMSI adds no name, account, file, log, chat or identifier; the map and the
+  bus go under the name of their folder. It travels encrypted, your internet address is not stored,
+  and every report is deleted after 30 days.
 - **The launcher of iPhone, iPad and Mac (App Store) has caught up with Windows and Linux**: every
   setting is there, with the same tabs, search and favourites. *Controls → Game controllers* sets up
   wheels, pedals, gamepads and button boxes, with force feedback and a profile for each bus. New pages:
@@ -50,6 +58,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
   picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
   A blue check marks the plugins of the openOMSI team.
+- **A plugin can be for some systems only**: with `platforms` in `plugin.json` its author chooses among
+  Windows, macOS, Linux, Android and iOS, and *Plugins → Browse* shows it on those only.
 - **Plugins can have cameras of their own**: a plugin shows a live picture on a screen it puts in the
   bus (`omsi.texture.camera`, meshes that glow), asks how far the next solid thing is
   (`omsi.scene.clearance`) and what a ray meets of the bus (`omsi.bus.raycast`, `omsi.bus.body`).
@@ -708,6 +718,26 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Somebody with a free hand signals to your bus**: with hand signals on, people with luggage were chosen
+  to raise the arm that held it, so nobody was seen to signal. They now raise the other arm, and
+  somebody with both hands full leaves it to the next person (#5486).
+- **Level crossings stay shut until the train is through**: on maps where a traffic light program works
+  the barriers, they could open again with the train still on the crossing (#5462).
+- **Rear door boarding works on more buses**: with *Rear door boarding* on, or *Entry doors* set to
+  *Rear door only*, nobody got in at the back of a bus whose rear doors are made as exits only. The
+  *Entry doors* choice is hidden while *Rear door boarding* is on, because it has no effect then (#5480).
+- **HTML displays write Chinese and Korean** with a font of your system, on Android too. Before, boxes
+  or nothing stood in place of the characters on some systems (#5351).
+- **Far street lamps keep a soft glow in Enhanced**: from a distance their halo turned into a hard
+  disc (#5385).
+- **The bonnet of a van is lit as its outside**: seen from outside, the bonnet and the front edge of the
+  roof were shaded as if they were in the cabin (#5468).
+- **Petrol stations light their forecourt in Enhanced with lamp shadows on**: the canopy kept the light
+  of its own lamp off the ground (#5314).
+- **Plugin panels work on phones and tablets**: their buttons, sliders and tabs now take a finger, and
+  a panel can be dragged. Before, a tap went through them to the bus. They now lie between the wheel and
+  the pedals, not under them, and one too large for the room there is drawn smaller, so its buttons
+  can be reached.
 - **Phones in light mode: a less blurred picture**: the street seen from the cab and the outside views
   are lightly sharpened, small screens (720 lines) keep a few more lines, and photos are taken at full size.
 - **Phones in light mode: passengers no longer show through the bus in photos**: with the photo mode
