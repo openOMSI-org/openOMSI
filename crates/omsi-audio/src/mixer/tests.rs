@@ -143,6 +143,44 @@ fn a_loop_has_no_gap_where_it_turns() {
     assert!(out.iter().all(|x| (*x - 0.5).abs() < 1e-3), "{out:?}");
 }
 
+/// What a pure tone played off its own rate has beside itself, in dB against the tone.
+#[test]
+fn a_loop_played_slower_stays_clean() {
+    let hz = 5_512.5;
+    let clip = Arc::new(Clip {
+        sample_rate: 44_100,
+        channels: 1,
+        samples: (0..44_100)
+            .map(|i| ((i as f32 / 44_100.0 * hz * std::f32::consts::TAU).sin() * 16_000.0) as i16)
+            .collect(),
+    });
+    let e = AudioEngine::capture(48_000);
+    e.play(
+        clip,
+        VoiceParams {
+            pitch: 0.7,
+            looping: true,
+            ..Default::default()
+        },
+    );
+    e.render_capture(24_000);
+    let out: Vec<f64> = e
+        .render_capture(48_000)
+        .iter()
+        .step_by(2)
+        .map(|x| *x as f64)
+        .collect();
+    let w = std::f64::consts::TAU * hz as f64 * 0.7 / 48_000.0;
+    let part = |f: fn(f64) -> f64| {
+        let sum: f64 = out.iter().zip(0..).map(|(x, i)| x * f(w * i as f64)).sum();
+        2.0 * sum / out.len() as f64
+    };
+    let tone = (part(f64::sin).powi(2) + part(f64::cos).powi(2)) / 2.0;
+    let all = out.iter().map(|x| x * x).sum::<f64>() / out.len() as f64;
+    let beside = 10.0 * ((all - tone) / tone).log10();
+    assert!(beside < -38.0, "{beside} dB");
+}
+
 #[test]
 fn parameters_arrive_with_the_next_block() {
     let clip = Arc::new(Clip {

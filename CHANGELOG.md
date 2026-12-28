@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Cleaner engines, announcements and radio**: a sound played faster or slower than it was recorded,
+  as every engine is, keeps its treble and no longer has a faint hiss beside it.
 - **Passengers may fall over when you drive roughly**: a bend taken too fast or hard braking now and
   then throws somebody who is on their feet off balance. They cry out, go down on their hands and
   knees or onto their back, and get up again; never more than three at once. *Passengers react to bad

@@ -538,6 +538,12 @@ impl Mixer {
     }
 }
 
+/// The sound `t` of the way from `b` to `c` (a cubic through all four: a straight line lost
+/// treble and added a hiss to every loop played off its own rate).
+pub(super) fn cubic([a, b, c, d]: [f32; 4], t: f32) -> f32 {
+    b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)))
+}
+
 /// Voice `v` mixed into `out` (`frames` frames of `ch` channels at `rate`).
 pub(super) fn mix_voice(
     v: &mut Voice,
@@ -585,9 +591,9 @@ pub(super) fn mix_voice(
         for f in 0..frames {
             v.cur_gain += (target_gain - v.cur_gain) * 0.005;
             // silence while the buffer fills (at the start, after a stall)
-            let Some((a, b)) = buf.pair() else { break };
+            let Some(four) = buf.around() else { break };
             let t = v.pos as f32;
-            let (mut l, mut r) = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+            let [mut l, mut r] = [0, 1].map(|c| cubic(four.map(|x| x[c]), t));
             if v.params.lowpass_hz > 0.0 {
                 if std::mem::take(&mut v.lp_fresh) {
                     v.lp = [l, r];
@@ -652,18 +658,19 @@ pub(super) fn mix_voice(
             v.pos %= nframes as f64;
             i0 = (v.pos as usize).min(nframes - 1);
         }
-        let i1 = if i0 + 1 < nframes {
-            i0 + 1
+        let around = if i0 >= 1 && i0 + 2 < nframes {
+            [i0 - 1, i0, i0 + 1, i0 + 2]
         } else if v.params.looping {
-            0
+            [i0 + nframes - 1, i0, i0 + 1, i0 + 2].map(|i| i % nframes)
         } else {
-            i0
+            [i0.saturating_sub(1), i0, i0 + 1, i0 + 2].map(|i| i.min(nframes - 1))
         };
         let t = (v.pos - i0 as f64) as f32;
         let sample = |c: usize| {
-            let a = clip.samples[i0 * cch + c.min(cch - 1)] as f32 / 32768.0;
-            let b = clip.samples[i1 * cch + c.min(cch - 1)] as f32 / 32768.0;
-            a + (b - a) * t
+            cubic(
+                around.map(|i| clip.samples[i * cch + c.min(cch - 1)] as f32 / 32768.0),
+                t,
+            )
         };
         let (l, r) = if cch >= 2 {
             (sample(0), sample(1))

@@ -207,8 +207,7 @@ fn between(line: &[f32], at: f32) -> f32 {
     let i = at as usize;
     let t = at - i as f32;
     let get = |k: usize| line.get(k).copied().unwrap_or(0.0);
-    let (a, b, c, d) = (get(i.wrapping_sub(1)), get(i), get(i + 1), get(i + 2));
-    b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)))
+    super::render::cubic([get(i.wrapping_sub(1)), get(i), get(i + 1), get(i + 2)], t)
 }
 
 /// (in eight lanes: a plain sum of floats is not made into vector code)

@@ -54,6 +54,8 @@ pub struct StreamInner {
     /// Frames taken out, and the flush mark last acted on (see `StreamBuf::flush_to`).
     taken: u64,
     flushed: u64,
+    /// The frame taken out last.
+    before: Option<[f32; 2]>,
 }
 
 impl StreamInner {
@@ -67,6 +69,7 @@ impl StreamInner {
         if flush != self.flushed {
             self.flushed = flush;
             self.playing = false;
+            self.before = None;
             while self.taken < flush && self.frames.pop().is_some() {
                 self.taken += 1;
             }
@@ -80,8 +83,8 @@ impl StreamInner {
         buf.playing.store(self.playing, Ordering::Relaxed);
     }
 
-    /// The frame playing now and the next one, while there are both.
-    pub(crate) fn pair(&mut self) -> Option<([f32; 2], [f32; 2])> {
+    /// The frame before the one playing now, that one and the next two, while there is a next.
+    pub(crate) fn around(&mut self) -> Option<[[f32; 2]; 4]> {
         if !self.playing {
             if (self.frames.len() as f32) < self.rate as f32 * self.prebuffer {
                 return None;
@@ -89,7 +92,10 @@ impl StreamInner {
             self.playing = true;
         }
         match (self.frames.get(0).copied(), self.frames.get(1).copied()) {
-            (Some(a), Some(b)) => Some((a, b)),
+            (Some(b), Some(c)) => {
+                let d = self.frames.get(2).copied().unwrap_or(c);
+                Some([self.before.unwrap_or(b), b, c, d])
+            }
             _ => {
                 self.playing = false;
                 self.prebuffer = (self.prebuffer + self.step).min(self.limit);
@@ -99,7 +105,8 @@ impl StreamInner {
     }
 
     pub(crate) fn advance(&mut self) {
-        if self.frames.pop().is_some() {
+        if let Some(f) = self.frames.pop() {
+            self.before = Some(f);
             self.taken += 1;
         }
     }
@@ -129,6 +136,7 @@ impl StreamBuf {
                 closed: false,
                 taken: 0,
                 flushed: 0,
+                before: None,
             })),
             rate: AtomicU32::new(44100),
             pushed: AtomicU64::new(0),
@@ -252,7 +260,7 @@ mod tests {
         tap.sync(&b);
         tap.prebuffer = 0.0;
         assert_eq!(
-            (tap.rate, tap.pair().map(|p| p.0[0])),
+            (tap.rate, tap.around().map(|f| f[1][0])),
             (48_000, Some(100.0))
         );
         tap.advance();
