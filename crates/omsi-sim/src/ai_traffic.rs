@@ -50,6 +50,7 @@ mod jams_tests;
 #[cfg(test)]
 mod junction_tests;
 pub mod junctions;
+mod lane_closures;
 pub mod lateral;
 #[cfg(test)]
 pub(crate) mod lateral_tests;
@@ -163,6 +164,7 @@ fn spread_schemes(n: usize, h: u64) -> Vec<usize> {
 
 pub struct TrafficSim {
     pub net: Network,
+    lane_closures: lane_closures::LaneClosures,
     /// Sum of the spawn weights of every street lane, updated only as tiles add lanes.
     pub street_weight: f64,
     /// Parked cars standing in or beside a lane: per lane, (distance along it, signed

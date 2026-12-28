@@ -925,7 +925,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     env = mix(surround, env, mix(open, 1.0, select(0.25, 0.5, reflective_env && !((glass || window > 0.5) && probe_only))));
     // the cabin reflects the cabin, not the sky - and so does the bus's own glass seen
     // from the driver's seat
-    let near_own_cab = near_player_vehicle(in.world) * inside_vehicle(camera.cam_pos.xyz);
+    let near_body = near_player_vehicle(in.world);
+    let near_own_cab = near_body * inside_vehicle(camera.cam_pos.xyz);
     let cab_view = max(in_cab, near_own_cab);
     // From inside the player bus the pane is near the cabin, but it must still show the
     // outside sky/street. Using the opaque-surface cabin weight here made every window a
@@ -1176,7 +1177,11 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         if (outside < 0.5 && camera.lamp_atlas.w > 0.5 && (lamp_code > 0.0 || display_lightmap)) {
             cabin_vis = cabin_visibility(in.world, n);
         }
-        cabin_light = interior_lamps_area(in.world, n, lamp_code) * cabin_vis;
+        // Only the player's sections have boxes to tell the skin from the saloon.
+        let skin = lamp_code >= 1.0 && in.params2.w < -500.0 && in_cab < 0.5
+            && (near_body > 0.5 || (camera.inside2_c.w > 0.5
+                && all(abs(rear_box_local(in.world)) < camera.inside2_b.yzw + vec3<f32>(0.25))));
+        cabin_light = interior_lamps_area(in.world, n, lamp_code, skin) * cabin_vis;
     }
     let cabin = sf_lit.albedo * cabin_light * mix(1.0, ao, 0.85);
     var rgb = (lit + lamps) * pre + cabin;

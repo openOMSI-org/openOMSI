@@ -12,6 +12,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   dedicated server's panel and `list`. A server can send away who stays above a limit
   (`max_ping`, off by default; `max_ping_secs`), after a warning. Nobody goes for a line that a
   download is filling, or when everybody is slow.
+- **Plugins can close traffic lanes**: with `omsi.traffic.set_lane_closures`, AI vehicles signal and merge
+  out of a closed lane, and scheduled buses move over earlier. The lane opens again when the plugin
+  stops asking. Many cars waiting to change lanes at once now cost much less, closures or not.
 - **Trees with depth**: close up, a tree is no longer two flat pictures but a round trunk
   under a full crown of leaves, made from the map's own tree pictures. Shrubs and hedges get
   leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in

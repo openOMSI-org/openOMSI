@@ -358,6 +358,9 @@ pub trait PluginIo {
     fn traffic_set_density(&mut self, _cars: Option<usize>, _share: Option<f32>) -> bool {
         false
     }
+    fn traffic_set_lane_closures(&mut self, _owner: u64, _lanes: &[(i32, i32, i64, u16)]) -> bool {
+        false
+    }
     fn traffic_remove(&mut self, _id: u64) -> bool {
         false
     }
