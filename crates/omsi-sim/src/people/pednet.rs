@@ -452,6 +452,12 @@ impl PedNet {
         !self.crossings_on(net, leg).is_empty() || self.tracks[&leg.lane].iter().any(|s| (lo..=hi).contains(s))
     }
 
+    /// Whether the leg starts out on a carriageway already (nobody is held there).
+    pub fn starts_on_road(&mut self, net: &Network, leg: &Leg) -> bool {
+        let at = leg.at(net, 0.0).0.truncate();
+        self.crossings(net, leg.lane).iter().any(|x| x.distance(at) < 2.5)
+    }
+
     pub fn crossings_on(&mut self, net: &Network, leg: &Leg) -> Vec<DVec2> {
         self.crossings(net, leg.lane);
         let (lo, hi) = (leg.a.min(leg.b) - 0.5, leg.a.max(leg.b) + 0.5);
@@ -562,6 +568,36 @@ pub fn pedestrian_window(
     } else {
         window
     }
+}
+
+/// Whether the cars' own lights keep somebody from starting across `leg`, a crossing without
+/// a pedestrian light: traffic going straight over it has green, or gets it within `t_cross`
+/// seconds. Turning traffic gives way to people on foot.
+pub fn cars_have_green(
+    ped: &mut PedNet,
+    net: &Network,
+    traffic: &TrafficSim,
+    leg: &Leg,
+    t_cross: f32,
+) -> bool {
+    /// A light further than this from the crossing (m) is another junction's.
+    const LIGHT_REACH: f64 = 30.0;
+    let points = ped.crossings_on(net, leg);
+    ped.crossed_lanes(net, leg.lane)
+        .iter()
+        .filter(|&&s| {
+            let start = net.lanes[s].start().truncate();
+            points.iter().any(|x| x.distance(start) < LIGHT_REACH)
+        })
+        .flat_map(|&s| std::iter::once(s).chain(net.prev.get(s).into_iter().flatten().copied()))
+        .filter(|&l| net.lanes[l].turn == 0)
+        .filter_map(|l| net.lanes[l].traffic_light)
+        .any(|(c, li)| {
+            let dark = traffic
+                .light_state(c, li)
+                .is_none_or(|(state, _)| TrafficLightController::aspect(state) == Aspect::Dark);
+            !dark && traffic.light_until_go(c, li).is_some_and(|g| g < t_cross)
+        })
 }
 
 pub fn seg_cross(a: DVec2, b: DVec2, c: DVec2, d: DVec2) -> Option<DVec2> {

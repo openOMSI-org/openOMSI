@@ -567,14 +567,14 @@ impl PeopleSim {
 
     /// Keep strollers on the pavements near the player, and people walking up to the stops.
     pub fn populate_on_foot(&mut self, world: &dyn World, net: &Network, dt: f32) {
-        let Some(ped) = self.ped.take() else { return };
-        self.populate_on_foot_with(&ped, world, net, dt);
+        let Some(mut ped) = self.ped.take() else { return };
+        self.populate_on_foot_with(&mut ped, world, net, dt);
         self.ped = Some(ped);
     }
 
     pub fn populate_on_foot_with(
         &mut self,
-        ped: &PedNet,
+        ped: &mut PedNet,
         world: &dyn World,
         net: &Network,
         _dt: f32,
@@ -625,12 +625,17 @@ impl PeopleSim {
                 {
                     continue;
                 }
-                let fwd = self.rand_f() < 0.5;
-                let leg = if fwd {
-                    Leg { lane, a: s, b: len }
-                } else {
-                    Leg { lane, a: s, b: 0.0 }
+                // (never out on a crossing or with one before them on this path: nothing
+                // holds them at the kerb there)
+                let first = if self.rand_f() < 0.5 { len } else { 0.0 };
+                let Some(leg) = [first, len - first]
+                    .map(|b| Leg { lane, a: s, b })
+                    .into_iter()
+                    .find(|leg| !ped.crosses_on(net, leg) && !ped.starts_on_road(net, leg))
+                else {
+                    continue;
                 };
+                let fwd = leg.b > leg.a;
                 let side = 0.3 + self.rand_f() as f32 * 0.4;
                 let heading = if fwd { h as f64 } else { h as f64 + 180.0 };
                 if let Some(i) = self.spawn(

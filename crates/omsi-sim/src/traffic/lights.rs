@@ -676,6 +676,11 @@ impl TrafficLightController {
         self.state_at(i, self.time)
     }
 
+    /// Whether light `i` lets go and did not yet `secs` seconds ago, by its cycle clock.
+    pub fn turned_green_within(&self, i: usize, secs: f64) -> bool {
+        Self::allows_go(self.state(i)) && !Self::allows_go(self.state_at(i, self.time - secs))
+    }
+
     /// Whether light `i` shows red and turned red within the last `secs` seconds (a late
     /// red, as a driver just too late for the yellow meets it): by the game time the red
     /// has shown (`red_age`), held at a stop point or jumped over alike; for a red not yet

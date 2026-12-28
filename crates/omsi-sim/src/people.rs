@@ -43,7 +43,7 @@ use crate::ai_traffic::TrafficSim;
 use crate::crowd::{self, Block, CrowdParams, PathGraph, Walker};
 use crate::human::{Activity, ClothingConditions, HumanType};
 use crate::human_omsi::{AnimInput, OmsiAnim};
-use crate::traffic::{LaneKind, Network};
+use crate::traffic::{Aspect, LaneKind, Network, TrafficLightController};
 use glam::{DVec2, DVec3, Mat4, Vec3};
 use hashbrown::{HashMap, HashSet};
 use omsi_vehicle::PassengerCabin;
@@ -183,6 +183,8 @@ mod no_ticket_tests;
 #[cfg(test)]
 #[rustfmt::skip]
 mod late_tolerance_tests;
+#[cfg(test)]
+mod red_light_tests;
 #[cfg(test)]
 mod stroller_tests;
 #[cfg(test)]
