@@ -669,6 +669,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Multiplayer: the AI traffic no longer hops back.** On an uneven connection a car that braked was
+  drawn past where it stopped and jumped back once the host told. Your game now draws as far behind
+  the host as the connection asks for (0.16 to 0.45 seconds), lets a braking car brake on, and makes
+  up for a wrong guess while the car drives.
+- **Dedicated server: the traffic keeps its time where nobody walks and no light stands.** The players'
+  games read the server's clock only from what tells of people and lights: without either, the cars
+  stood still or ran out of step.
+- **Dedicated server: a player away from their bus sees the traffic around them.** On foot or riding
+  with somebody else, they got the traffic around their own parked bus: an empty map for that player
+  alone.
 - **Objects tilted about two axes stand as in OMSI 2**: a post laid on its side, a wall, a sign or a
   bridge part a map's author had both tipped and rolled was turned another way, up to upside down.
   Objects turned about one axis stay as they were. Refs #2701

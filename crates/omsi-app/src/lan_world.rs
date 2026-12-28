@@ -29,7 +29,7 @@ use crate::view_sync::people::PeopleView;
 use glam::{DVec2, DVec3, Vec3};
 use hashbrown::{HashMap, HashSet};
 use omsi_lan::config::LanConfig;
-use omsi_net::traffic_table::{ClientTable, TrafficId};
+use omsi_net::traffic_table::{ClientTable, Glide, HostTime, TrafficId};
 use omsi_net::world::{
     self as nw, Activity as NetActivity, Desc, EntityRef, LightState, PersonPlace, PersonState,
     WorldFrame,
@@ -148,9 +148,13 @@ struct Mirror {
     drawn_people: HashSet<u32>,
     /// Distance each car has rolled (its wheels).
     odometer: HashMap<u32, f32>,
-    /// The host's clock minus ours (ms), from the frames that came fastest.
-    offset: Option<f64>,
+    /// The host's clock, from everything of its that came stamped, and how far behind to draw.
+    time: HostTime,
     play: PlayClock,
+    /// Each car as it was drawn last (no hop when a guess was wrong).
+    glide: HashMap<u32, Glide>,
+    /// The host's moment they were drawn at (ms).
+    drawn_at: f64,
     epoch: Option<Instant>,
     bytes_at: u64,
     granted: u32,
@@ -163,6 +167,12 @@ impl Mirror {
     fn now_ms(&mut self) -> f64 {
         let e = *self.epoch.get_or_insert_with(Instant::now);
         e.elapsed().as_secs_f64() * 1000.0
+    }
+
+    /// When a datagram that came at `at` came, on the clock of `now_ms`.
+    fn came(&mut self, at: Instant) -> f64 {
+        let e = *self.epoch.get_or_insert(at);
+        at.saturating_duration_since(e).as_secs_f64() * 1000.0
     }
 }
 
@@ -909,11 +919,12 @@ impl LanWorld {
             return;
         }
         let now = m.now_ms();
-        m.take_frames(lan, dt, world, renderer, scene, traffic.as_deref_mut());
+        m.take_frames(lan, world, renderer, scene, traffic.as_deref_mut());
         self.points.came_down(&std::mem::take(&mut m.points));
+        let behind = m.time.behind();
         let render_ms = m
             .play
-            .step(now, now + m.offset.unwrap_or(0.0) - INTERP_DELAY, 500.0);
+            .step(now, now + m.time.offset().unwrap_or(0.0) - behind, 500.0);
         m.ask_descriptions(lan);
         m.take_loaded_types();
         // cars: the host's table (the events are the table's own bookkeeping: the cars gone,
@@ -996,7 +1007,7 @@ impl LanWorld {
                 m.drawn_people.len(),
                 ids_hash,
                 rate,
-                INTERP_DELAY,
+                m.time.behind(),
                 m.granted,
                 m.denied
             );
@@ -1040,6 +1051,8 @@ impl Mirror {
             m.drawn_people.clear();
             m.shown.clear();
             m.odometer.clear();
+            m.glide.clear();
+            m.time = Default::default();
             m.contexts.clear();
             m.context_heard.clear();
             m.context_receiver = Default::default();
@@ -1059,7 +1072,6 @@ impl Mirror {
     fn take_frames(
         &mut self,
         lan: &mut LanSession,
-        dt: f32,
         world: &World,
         renderer: &Renderer,
         scene: &mut Scene,
@@ -1095,20 +1107,15 @@ impl Mirror {
                 }
             }
         }
+        for (at, ms) in lan.take_traffic_heard() {
+            let arrived = m.came(at);
+            m.time.heard(arrived, ms);
+        }
         for (at, f) in lan.take_world() {
             m.points.extend_from_slice(&f.points);
-            // the host's clock against ours: the frame that took the shortest way sets it
-            let arrived = at
-                .checked_duration_since(*m.epoch.get_or_insert(at))
-                .map(|d| d.as_secs_f64() * 1000.0)
-                .unwrap_or(0.0);
-            let off = f.host_ms as f64 - arrived;
-            m.offset = Some(match m.offset {
-                // (and drifts down slowly, so that a clock that runs a little slower is
-                // followed; a jump of more than a second is taken at once)
-                Some(o) if (off - o).abs() < 1000.0 => off.max(o - dt as f64 * 2.0),
-                _ => off,
-            });
+            // the host's clock against ours
+            let arrived = m.came(at);
+            m.time.heard(arrived, f.host_ms as f64);
             let ms = f.host_ms as f64;
             for p in f.people {
                 m.people
@@ -1122,7 +1129,7 @@ impl Mirror {
             if let Some(t) = traffic.as_deref_mut() {
                 for l in &f.lights {
                     // Compensate travel time through the same bounded prediction as a client tick.
-                    let late = ((m.offset.unwrap_or(off) + arrived) - ms).max(0.0) / 1000.0;
+                    let late = ((m.time.offset().unwrap_or(0.0) + arrived) - ms).max(0.0) / 1000.0;
                     t.set_light_state(l.object, l.time, l.held, late);
                 }
             }
@@ -1215,6 +1222,7 @@ impl Mirror {
             m.drawn_cars.remove(&id);
             m.shown.remove(&id);
             m.odometer.remove(&id);
+            m.glide.remove(&id);
         }
         let new: Vec<TrafficId> = table
             .ids()
@@ -1314,13 +1322,21 @@ impl Mirror {
         // where each is now, and what its scripts make of it
         let index: HashMap<u64, usize> =
             t.cars.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
+        let passed = (render_ms - std::mem::replace(&mut m.drawn_at, render_ms)).max(0.0) / 1000.0;
         let mut work: Vec<(usize, u32, omsi_net::traffic_table::Pose)> = Vec::new();
         for tid in table.ids() {
             let Some(&i) = index.get(&(tid.raw() as u64)) else {
                 continue;
             };
-            let Some(pose) = table.sample(tid, render_ms) else {
+            let Some(told) = table.sample(tid, render_ms) else {
                 continue;
+            };
+            let pose = match m.glide.get_mut(&tid.raw()) {
+                Some(glide) => glide.step(told, passed),
+                None => {
+                    m.glide.insert(tid.raw(), Glide::new(told));
+                    told
+                }
             };
             work.push((i, tid.raw(), pose));
         }

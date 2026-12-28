@@ -98,6 +98,8 @@ pub struct ClientTable {
     ack_due: bool,
     troubles: Vec<(TrafficId, Trouble)>,
     last_packet: f64,
+    /// The host's stamp of the datagram that came last (ms).
+    stamp: Option<u32>,
     pub stats: ClientStats,
 }
 
@@ -129,6 +131,11 @@ impl ClientTable {
 
     pub fn look(&self, row: &ClientRow) -> Option<&Look> {
         self.looks.get(&row.look)
+    }
+
+    /// The host's clock as it sent the datagram that came last (ms).
+    pub fn stamp(&self) -> Option<f64> {
+        self.stamp.map(f64::from)
     }
 
     /// The events since the last call.
@@ -224,6 +231,7 @@ impl ClientTable {
             self.epoch = Some(p.epoch);
         }
         self.last_packet = local;
+        self.stamp = Some(p.host_ms);
         self.note_seq(p.seq);
         let ms = p.host_ms as f64;
         for (i, l) in &p.looks {
@@ -393,6 +401,7 @@ impl ClientTable {
             }
         };
         if ms >= last.ms {
+            let mut going = last.row.speed_ms();
             let (pos, heading) = if s.len() >= 2 && last.row.speed_ms().abs() >= 0.1 {
                 let prev = &s[s.len() - 2];
                 let span = ((last.ms - prev.ms) / 1000.0).max(0.02);
@@ -411,7 +420,18 @@ impl ClientTable {
                 let mid = (last.row.heading_deg() + turn * dt / 2.0)
                     .rem_euclid(360.0)
                     .to_radians();
-                let v = last.row.speed_ms() * dt;
+                // (one that brakes comes to a stand: driven on at its speed, it was drawn past
+                // where it stops, and hopped back once told)
+                let speed = going;
+                let slower = (prev.row.speed_ms().abs() - speed.abs()) / span;
+                let v = if jumped || span > 1.0 || slower < 0.2 {
+                    speed * dt
+                } else {
+                    let slower = slower.min(9.0);
+                    let t = dt.min(speed.abs() / slower);
+                    going = speed.signum() * (speed.abs() - slower * t);
+                    speed.signum() * (speed.abs() * t - slower * t * t / 2.0)
+                };
                 let vz = if jumped || span > 1.0 {
                     0.0
                 } else {
@@ -424,14 +444,9 @@ impl ClientTable {
             } else {
                 (last.row.position(), last.row.heading_deg())
             };
-            return Some(pose(
-                &last.row,
-                pos,
-                heading,
-                ms > last.ms,
-                false,
-                &last.row,
-            ));
+            let mut out = pose(&last.row, pos, heading, ms > last.ms, false, &last.row);
+            out.speed = going;
+            return Some(out);
         }
         let first = s.front()?;
         if ms <= first.ms {

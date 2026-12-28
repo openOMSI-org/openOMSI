@@ -214,7 +214,7 @@ The host (or the server) owns the world. Each player owns their own bus.
 
 How it works in play:
 
-- **One world.** A joining game simulates no traffic and no people. It draws the host's world 160 ms in the past, so it moves smoothly between the host's updates.
+- **One world.** A joining game simulates no traffic and no people. It draws the host's world 160 ms in the past (up to 450 ms on an uneven connection), so it moves smoothly between the host's updates.
 - **Passengers.** When your bus rolls into a stop, your game asks the host for the people waiting there. On a dedicated server they are yours from 50 km/h and 55 m before the stop, to get up and signal; whoever does not get in goes back to the server. Nobody is ever on two buses.
   Everybody sees the passengers in everybody's bus.
 - **Timetable tours.** The host's timetable leaves the tour you drive to you. Its AI bus comes back from the next departure when you leave.

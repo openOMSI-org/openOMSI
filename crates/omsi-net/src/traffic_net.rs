@@ -17,6 +17,8 @@ pub(super) struct TrafficNet {
     pub(super) client: ClientTable,
     /// Epochs given to players so far (host).
     epochs: u8,
+    /// When the host's datagrams came, and the host's stamp in each (ms; client).
+    heard: Vec<(Instant, f64)>,
     /// Datagrams answered, and answers heard (for the log).
     pub(super) acks_sent: u64,
     pub(super) acks_heard: u64,
@@ -81,6 +83,13 @@ impl LanSession {
         &self.traffic.client
     }
 
+    /// When the datagrams of the host's table came since the last call, each with the host's
+    /// stamp (ms): they tell its clock wherever there is traffic, with nobody on the pavements
+    /// and no lights near (client).
+    pub fn take_traffic_heard(&mut self) -> Vec<(Instant, f64)> {
+        std::mem::take(&mut self.traffic.heard)
+    }
+
     pub fn traffic_client_mut(&mut self) -> &mut ClientTable {
         &mut self.traffic.client
     }
@@ -128,6 +137,11 @@ impl LanSession {
         let at = self.started.elapsed().as_secs_f64();
         if self.traffic.client.on_packet(data, at) {
             self.world_received += data.len() as u64;
+            if let Some(ms) = self.traffic.client.stamp() {
+                if self.traffic.heard.len() < 256 {
+                    self.traffic.heard.push((Instant::now(), ms));
+                }
+            }
         }
     }
 

@@ -85,8 +85,10 @@ What does not fit the budget waits, the longest-waiting and nearest first.
 
 ### Drawing
 
-- A client draws the cars 160 ms behind the host, blending linearly between two rows (angles the short way round).
-- Past the newest row it extrapolates from the speed and the turn for at most 400 ms, and not at all for a standing vehicle.
+- A client draws the cars 160 ms behind the host, and up to 450 ms on a line whose datagrams come unevenly (so that nineteen of twenty are there in time). It blends linearly between two rows (angles the short way round).
+- The host's clock is read from every stamped datagram, those of the table and the world frames: the fastest one of the last 10 to 20 seconds sets it.
+- Past the newest row it extrapolates from the speed and the turn for at most 400 ms, and not at all for a standing vehicle. A vehicle that was braking is guessed to brake on to a stand.
+- When a guess turns out wrong, the vehicle is not put back: the difference is made up for as it drives, within about a quarter of a second (`Glide`). More than 6 m off, it is put in its place at once.
 - A jump of more than 30 m is a teleport: no gliding.
 - Indicators, brake lights and stop state switch halfway between the two rows.
 
