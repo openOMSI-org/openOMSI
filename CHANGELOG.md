@@ -13,7 +13,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   list, to drive it: its route and stops then show in the same colour. On the *Drive* page, *Show
   every line on the map* does the same for the map you are on.
 - **The launcher's map answers sooner on big maps**: the timetable is read once instead of at every
-  click on a line.
+  click on a line. On a first start, a map no longer waits until the picture of the bus is ready.
 - **Plugins can close traffic lanes**: with `omsi.traffic.set_lane_closures`, AI vehicles signal and merge
   out of a closed lane, and scheduled buses move over earlier. The lane opens again when the plugin
   stops asking. Many cars waiting to change lanes at once now cost much less, closures or not.
