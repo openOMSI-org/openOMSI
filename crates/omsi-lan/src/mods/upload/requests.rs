@@ -147,6 +147,13 @@ impl BusRequests {
         input: &mut impl Read,
         out: &mut impl Write,
     ) -> std::io::Result<()> {
+        let asks_for_one = matches!(
+            request,
+            Request::Manifest(_) | Request::Blob(_) | Request::Piece { .. }
+        );
+        if asks_for_one && !super::players_buses_travel() {
+            return writeln!(out, "ERR {}", says::STAYS);
+        }
         match request {
             Request::Offer { len } => self.incoming.offer(input, out, len),
             Request::OfferPieces { len } => self.incoming.offer_pieces(input, out, len),

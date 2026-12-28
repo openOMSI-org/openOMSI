@@ -501,8 +501,6 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
     units::Units::from_setting(&settings::Settings::load().units).set();
     units::ClockFormat::from_setting(&settings::Settings::load().time_format).set();
     mt::enable(settings::Settings::load().machine_translation);
-    // whether our bus goes to the servers we join (`share_my_bus`), for every way the game runs
-    omsi_lan::mods::upload::set_sharing(settings::Settings::load().share_my_bus);
     // the dedicated server is a program of its own (`openomsi-server`, kept running by
     // `openomsi-server-launcher`); the game hosts a session from its own menu only
     if let Some(config) = args.server.as_deref() {

@@ -220,7 +220,7 @@ How it works in play:
 - **Timetable tours.** The host's timetable leaves the tour you drive to you. Its AI bus comes back from the next departure when you leave.
 - **Other players' buses** are drawn and heard where they stand, and the AI traffic treats them as obstacles.
   Their doors, wipers, needles, displays, script sounds and script variables follow their owner's game.
-- **A bus you do not have.** If the server accepts players' buses, you get the real bus ([see below](#other-players-buses)). Otherwise a stand-in of your own type is drawn.
+- **A bus you do not have.** You see another bus in its place, as a rule the one you drive yourself, and a message says who drives what when you meet that player ([see below](#other-players-buses)).
 
 A player on foot can ride in another player's bus. To ask for a door, stand within 3.2 m of an entry point outside a bus (or an exit point inside the bus you ride) and press `Ctrl+Alt+S`. The request goes to the bus's owner, or to the host for an AI bus. The key is **Passenger: request entry / exit** in **Controls**.
 
@@ -232,16 +232,11 @@ A game without this encryption cannot join, and is told to update.
 
 ### The host's mods
 
-**A game you host never sends its map.** Every player installs the map before joining; the HUD says which map is missing.
+**A game you host sends no files.** Every player installs the map and what it uses (objects, splines, vehicles) before joining; the HUD says which map is missing. What a player lacks is not drawn in their game.
 
-A player who has the map and lacks a few things it uses (objects, splines, AI vehicles, people from the host's content folder or archives) gets them from the host:
+A dedicated server passes its map and what the map uses on only when its owner sets [`share_maps = 1`](SERVER.md#sharing-the-map). A joining game then downloads what it lacks before it loads the map, checks each file against a SHA-256 hash, and keeps it for next time.
 
-- At most 50 MB, the smallest folders first. What does not fit is left out, and the game asks to install the whole map.
-- A joining game downloads them before it loads the map, and keeps them for next time.
-- Each file is checked against a SHA-256 hash.
-- A dedicated server passes its map on only when its owner sets [`share_maps = 1`](SERVER.md#sharing-the-map).
-- A big add-on map takes the host a while to list after it starts. A joining game waits for it.
-- A green box drives in the place of an AI vehicle that you do not have, of its kind's size, so nobody runs into a car they cannot see. (A grey box is a player.)
+A green box drives in the place of an AI vehicle that you do not have, of its kind's size, so nobody runs into a car they cannot see. (A grey box is a player.)
 
 The downloads travel encrypted and are stored sealed in `~/.openomsi/lan-store`. They are meant for playing the session, not for keeping. Copying them out of the game's folders gives unreadable files.
 This is obfuscation, not a lock: the decryption runs on your own computer.
@@ -254,15 +249,11 @@ A server can suggest plugins of the openOMSI plugin catalog. When you select it 
 
 ### Other players' buses
 
-A server with `accept_uploads = 1` (the default) takes the bus of a player who joins with one it lacks, and passes it on to everybody.
-A session a player hosts does the same.
-To keep your bus to yourself, turn off **Share my bus with other players** (launcher: Settings, Online; in the game: the options list). The others then see a stand-in, or their own copy if they have the same bus.
+Buses stay with their players: openOMSI sends no player's bus to anybody.
 
-- Only what your game actually loaded for that bus is sent: the variant and paint you drive, the shared folders it points into, the fonts of its displays.
-- Stock OMSI 2 content is never sent. Programs, libraries and plugins are refused.
-- You send it under the loading screen (*Getting your bus to the server*). After three minutes the rest goes on in the background.
-- Other players fetch it when your bus first comes into view (*Downloading another player's bus: 40%*). Meanwhile they see a grey box of its size.
-- Nothing is written into anybody's `Vehicles` folder.
+- If you have the same bus installed, you see your own copy, whatever its version.
+- If not, you see another bus in its place, as a rule the one you drive yourself. The first time that player comes near, a message names them and their bus, so that you can install it.
+- A dedicated server can still offer the buses of its own list ([Buses from the server](#buses-from-the-server)).
 
 ### Collisions between players
 
@@ -290,19 +281,19 @@ never hit.
 
 For players and for the authors and publishers of add-ons.
 
-**What is shared.** When you play together, the other players need your bus to see it, and sometimes a few objects of the host's map. openOMSI passes those files on for the session (the map itself only from a dedicated server with `share_maps = 1`): encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder. Freeware works as it always has, with nothing to set up.
+**What is shared.** A game you host passes no files on: each player installs the map, what it uses and the buses they want to see. A dedicated server can offer its own buses, and its map with `share_maps = 1`: encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder.
 
-**What is never shared.** A vehicle or map is kept back as a whole when:
+**What is never shared.** Of a map and what it uses, or of a server's own buses, a folder is kept back as a whole when:
 
 - one of its models is a protected OMSI 2 mesh (`.o3d` version 7 with the protection flags), the form payware ships in;
 - its author put a marker file named `openomsi-noshare.txt` (or `noshare`, `noshare.txt`) in its folder;
 - it comes from an openOMSI publisher pack that is protected, or that says it may not be passed on.
 
-Then the other players see a stand-in, or their own copy if they bought the same add-on, and the map's players are told which map to install. A server removes such buses it kept before.
+Then the players see their own copy if they have it, and are told which map to install.
 
 **For authors and publishers.** To keep an add-on out of multiplayer sharing, ship its models protected, or put an empty `openomsi-noshare.txt` in the vehicle's or map's folder.
 
-**What this does not stop.** Payware that is not protected and has no marker looks like freeware to openOMSI and is shared; add the marker to keep it out. The server's operator can read the files players send, because the key is on the server machine. A modified open-source client can always save what it is given to render, and no open-source game can fully prevent that.
+**Its limits.** An add-on without protection or marker cannot be told from freeware: when a host shares a map, the objects it uses are looked at in this way. A modified client can save what it is given to render.
 
 ## Connections and firewall
 
@@ -322,7 +313,7 @@ If nothing answers within 10 seconds, the joining game gives up and says why tha
 | Port | Protocol | Used for |
 |---|---|---|
 | 27015 | UDP | The session. A host on a busy machine takes the next free port up to 27024. |
-| 27015 | TCP | The host's mods and the players' buses. |
+| 27015 | TCP | The files a dedicated server shares. |
 | 27025 | TCP | A dedicated server's web port (status, WebSocket players). |
 
 The host's firewall must let the game receive UDP on its port. On Windows, allow it for public networks too: Windows treats a Hamachi network as public.
@@ -345,10 +336,10 @@ The full list of flags is in [Command line](COMMAND_LINE.md).
 - The host's firewall must allow UDP 27015-27024. On Windows, allow it for public networks too.
 - Some mobile and carrier networks change the port for every connection. Two such networks cannot be connected directly. The host can forward UDP 27015 on the router, both players can use a VPN, or you can play on a dedicated server.
 
-**"Host's mods could not be downloaded" (the other players' buses and the host's AI buses are missing)**
-- A joining game reaches the host's mods on TCP 27015, the same number as the session's UDP port. A router that forwards only UDP lets the game in, but not the mods: the host forwards TCP 27015 as well (or the port the host's game says it uses).
+**"Host's mods could not be downloaded" (a dedicated server that shares its map or buses)**
+- A joining game reaches the server's mods on TCP 27015, the same number as the session's UDP port. A router that forwards only UDP lets the game in, but not the mods: the host forwards TCP 27015 as well (or the port the host's game says it uses).
 - Without that, the mods go through the host's tunnel or a dedicated server's web port. A tunnel whose host side is gone is passed over, and the log says so (`LAN mods: the host's tunnel … does not answer`).
-- Buses and AI vehicles that are not installed on the joining game are left out of its world.
+- AI vehicles that are not installed on the joining game are left out of its world: install them with the map.
 
 **"both players need the same version"**
 The host and the joining game have different network protocol versions. Update both to the same openOMSI version.

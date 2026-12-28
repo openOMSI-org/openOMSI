@@ -69,7 +69,6 @@ pub(super) fn kept_back(copies: &[OwnCopy]) -> Option<PathBuf> {
 }
 
 /// This machine's copy of `bus` in `paint`, if it is the bus `fp` or kept back.
-#[cfg(test)]
 pub(in crate::mods::vehicles) fn local_copy(
     root: &Path,
     fp: &str,

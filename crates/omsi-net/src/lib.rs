@@ -831,6 +831,8 @@ pub struct Pose {
     pub core: String,
     /// Height (m) of the box around the vehicle, for a stand-in of its size; 0: not known.
     pub height: f32,
+    /// The vehicle's name as its file gives it (maker and type); empty from an older game.
+    pub bus_name: String,
     pub x: f64,
     pub y: f64,
     pub z: f64,
@@ -899,7 +901,6 @@ impl Pose {
             clean_text(&self.tour, MAX_FIELD),
         );
         let figure = human_path(&self.figure).unwrap_or_default();
-        // (field 17, between the height and `core`, stays empty: it is the bus's name in #5481)
         // the vehicle's fingerprint, height and `core` go last (an older game reads the fields it
         // knows and passes these by); their room is kept first, so long texts or pictures
         // never make an INFO too long to be taken in, nor cut what the bus is
@@ -914,8 +915,9 @@ impl Pose {
             ""
         };
         let tail = format!(
-            "|{content}|{:.2}||{core}",
-            finite_or(self.height, 0.0).clamp(0.0, 10.0)
+            "|{content}|{:.2}|{}|{core}",
+            finite_or(self.height, 0.0).clamp(0.0, 10.0),
+            clean_text(&self.bus_name, MAX_FIELD)
         );
         // the display texts get what room is left in one datagram (long vehicle and figure
         // paths and a destination in another alphabet made an INFO too long to be taken in:
@@ -983,6 +985,10 @@ impl Pose {
                 .and_then(|h| h.trim().parse::<f32>().ok())
                 .filter(|h| h.is_finite() && (0.0..=10.0).contains(h))
                 .unwrap_or(0.0),
+            bus_name: parts
+                .get(17)
+                .map(|n| clean_text(n, MAX_FIELD))
+                .unwrap_or_default(),
             core: parts
                 .get(18)
                 .map(|c| c.trim())
@@ -1011,6 +1017,7 @@ impl Pose {
         self.content = info.content.clone();
         self.height = info.height;
         self.core = info.core.clone();
+        self.bus_name = info.bus_name.clone();
     }
 
     /// Take the state of `s`, keeping the who-and-what.
@@ -1034,6 +1041,7 @@ impl Pose {
             content: keep.content,
             height: keep.height,
             core: keep.core,
+            bus_name: keep.bus_name,
             ..s
         };
     }

@@ -92,8 +92,7 @@ pub struct ServerCfg {
     pub share_positions: bool,
     /// `GET /buses` on the web port tells where the AI timetable buses are (for a web map).
     pub share_ai: bool,
-    /// A player whose bus the server lacks sends it, and the server passes it on to the
-    /// others (`mods::upload`).
+    /// Players may drive a bus the server lacks (`mods::upload::any_bus`); no bus is sent.
     pub accept_uploads: bool,
     /// Days a bus players sent is kept when nobody uses it (`mods::vehicles::collect`).
     pub uploads_keep_days: u64,
@@ -268,29 +267,12 @@ share_positions = 0
 # tour, trip and destination; no player data is added by this
 share_ai = 0
 
-# a player whose bus this server does not have sends it the files that bus uses (the variant
-# and paint driven, its sounds and fonts, not the whole pack), unless they turned Share my
-# bus off; the server keeps them (in ~/.openomsi/lan-store, also after a restart) and passes
-# them on to every other player, so nobody sees a stand-in. The files travel encrypted and
-# are kept sealed, but the key is on this machine: the operator can read them. A bus with
-# protected (payware) models, or whose author put a noshare file in its folder, is never sent
-# nor kept; one kept before is removed at the start. With it on and vehicles empty, the
-# players may choose any bus. 1 = on, 0 = off
+# 1: players may drive a bus this server does not have (the others see another bus in its
+# place; no bus is sent to the server). 0: the launcher offers only the server's buses
 accept_uploads = 1
-# days a bus players sent is kept when nobody drives it; when the disk runs short, the buses
-# nobody drives now go first, the least lately used first (no bus is refused for its size)
-uploads_keep_days = 30
-# the buses players sent stand in the world when nobody drives them, where their last driver
-# left them (also after a restart), and any player who walks up to one takes it with the key
-# that takes a seat: up to this many of them, one of each bus (0 = none, 536 at most; a
-# game is told the ones near its player, so they cost nothing where nobody is). Needs
-# accept_uploads = 1. Players on a release before this one see them as other players' parked
-# buses (a driver at the wheel, counted among the players) and cannot take them
-parked_buses = 0
 # a player who joins without the server's map gets it from the server (the map and the
 # objects, splines and vehicles it uses - gigabytes for a big map). Off: players install the
-# map themselves and are told which one is missing; the server's bandwidth goes to the
-# players' buses. 1 = on, 0 = off
+# map themselves and are told which one is missing. 1 = on, 0 = off
 share_maps = 0
 
 # voice chat: players who switched it on in their settings talk with a key held, nearby (heard
@@ -332,7 +314,7 @@ require_hardware_id = 0
 # - bans.json and the owner_bans list: the banned players' machine identifiers.
 # - with public_server = 1 the public list gets the name, icon, map, players and motd;
 #   with share_positions = 1 anyone who asks the web port sees names, buses and positions;
-#   voice is passed on, never recorded; the players' buses are kept uploads_keep_days.
+#   voice is passed on, never recorded.
 log_addresses = 0
 log_keep = 5
 log_max_mb = 20
@@ -345,7 +327,7 @@ impl ServerCfg {
     pub fn apply_to_mods(&self) {
         crate::mods::upload::accept(self.accept_uploads);
         crate::mods::vehicles::keep_for_days(self.uploads_keep_days);
-        crate::parked::allow(if self.accept_uploads {
+        crate::parked::allow(if crate::mods::upload::accepting() {
             self.parked_buses
         } else {
             0

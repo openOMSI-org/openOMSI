@@ -45,9 +45,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   computed sound.
 - **Recorded sounds for the trolleybus's gear**: the shoes on the wire, the arcs, the contactors,
   the frogs and the pole's hook are recordings now. No sound of the game is computed any more.
-- **A game you host no longer sends its map**: players install the map themselves, and the game says
-  which one is missing. A player who has the map still gets the few objects they lack, up to 50 MB.
-  A dedicated server sends its map only with `share_maps = 1`, as before.
+- **A game you host sends no files any more**: players install the map and what it uses themselves, and
+  the game says which map is missing. A dedicated server sends its map only with `share_maps = 1`, as before.
 - **Passengers may fall over when you drive roughly**: a bend taken too fast or hard braking now and
   then throws somebody who is on their feet off balance. They cry out, go down on their hands and
   knees or onto their back, and get up again; never more than three at once. *Passengers react to bad
@@ -603,12 +602,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ones and the ones the map's author placed. It switched the dynamic ones only.
 - ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms
   forward, in front of the wheel. The hands were down between the legs. The option stays off by default.
-- **Paid add-ons are no longer passed on in multiplayer**: a bus or map with protected (payware)
-  models, with an author's `openomsi-noshare.txt` in its folder, or from a protected publisher
-  pack is no longer sent to the server, kept by it, or passed on to other players. Servers remove
-  such buses they kept before when they start. A new setting, *Share my bus with other players*
-  (on by default), lets you keep your own bus to yourself. See
-  [Sharing and paid content](docs/MULTIPLAYER.md#sharing-and-paid-content).
+- **Buses stay with their players in multiplayer**: no player's bus is sent to the others any more.
+  If you have the same bus you see your own copy, whatever its version; if not, you see another
+  bus in its place at once, and a message names the player and the bus the first time you meet.
+  The setting *Share my bus with other players* is gone, and so are the server's `parked_buses`.
+  A server still offers the buses of its own `vehicles` list. A map or bus with protected models,
+  or with its author's `openomsi-noshare.txt` in its folder, is not passed on by a host or a
+  server either. See [Sharing and paid content](docs/MULTIPLAYER.md#sharing-and-paid-content).
 - **Vanilla and Vanilla+ draw faster**: the painted ground (roads and pavements painted on the
   tiles) no longer shades the parts its paint leaves empty. The picture is the same; on an
   RX 7900 XT a frame takes 5-20 % less time than in 0.3.62, most on graphics-bound machines.
