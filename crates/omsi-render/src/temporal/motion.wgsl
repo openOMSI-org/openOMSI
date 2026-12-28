@@ -103,10 +103,7 @@ fn vs_motion(in: VsIn) -> MotionOut {
     }
     // (a tree's tuft or falling leaf is not where the mesh has it)
     if (is_tuft(in.normal)) {
-        var was = swayed;
-        if (is_leaf(in.normal)) {
-            was = vec4<f32>(leaf_place(in.pos, in.normal.xy, m, camera.post.y - motion.time.x), 1.0);
-        }
+        let was = scene_place_at(in.pos, in.normal, in.uv, m, camera.post.y - motion.time.x);
         out.cur = motion.vp * swayed;
         out.prev = motion.vp_prev_here * was;
     }

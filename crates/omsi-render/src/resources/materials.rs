@@ -400,6 +400,8 @@ pub struct MaterialExtra {
     /// crown leaves the trunk (nothing below it moves), of the crown's top, and how much the
     /// tree gives to the wind (1 a broadleaf). `None`: not foliage.
     pub sway: Option<[f32; 3]>,
+    /// A shrub or hedge whose mesh has tufts as its near ranges (needs `sway`).
+    pub tufted: bool,
     /// `[matl_glow] <texture> <value>` (an openOMSI extension): the material is its own
     /// light. The named picture - a greyscale mask of how much shines where - is bound in
     /// the light map's slot (the shaders sample it as `t_light`) and the light is the
@@ -1119,7 +1121,7 @@ impl Renderer {
                         0.0
                     },
                 ],
-                |s| [1.0, s[0], s[1], s[2]],
+                |s| [if extra.tufted { 2.0 } else { 1.0 }, s[0], s[1], s[2]],
             ),
             // (no mask bound - its file missing - no glow: the slot would shine all over)
             // (y: an LED panel's share of its glow, see `MaterialExtra::led_glow`)

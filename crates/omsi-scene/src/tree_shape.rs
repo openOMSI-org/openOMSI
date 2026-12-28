@@ -148,7 +148,7 @@ impl TreeShape {
     }
 
     /// How much of the picture round a point is leaves, and how bright they are.
-    fn leaves_round(&self, u: f32, z: f32, r: f32) -> (f32, f32) {
+    pub(super) fn leaves_round(&self, u: f32, z: f32, r: f32) -> (f32, f32) {
         let cell = |v: f32| (v * GRID as f32).clamp(0.0, GRID as f32 - 1.0) as usize;
         let (x0, x1) = (cell(u - r), cell(u + r));
         let (y0, y1) = (cell(1.0 - z - r), cell(1.0 - z + r));
