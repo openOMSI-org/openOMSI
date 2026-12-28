@@ -463,7 +463,6 @@ pub(super) static SETTINGS: &[Setting] = &[
     }),
     switch("voice_talker_list", true),
     switch("voice_all_off", false),
-    // our bus to the servers we join, unless the player turns it off
     switch("player_collisions", false),
     own(
         "pause_quick_actions",
