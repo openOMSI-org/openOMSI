@@ -14,11 +14,16 @@ fn is_map_file(path: &str) -> bool {
 const MAP_EXTRAS: u64 = 50 << 20;
 
 /// Of the missing files `todo`, those of the smallest folders (`guard::group_of`) that fit in
-/// `budget` together, and the folders left out.
-fn few_missing(entries: &[Entry], todo: &[usize], budget: u64) -> (Vec<usize>, Vec<String>) {
+/// `budget` together, and the folders left out. When not all fit, the host's own bus takes no
+/// room: it comes when it is drawn (`vehicles::want`).
+fn few_missing(manifest: &Manifest, todo: &[usize], budget: u64) -> (Vec<usize>, Vec<String>) {
+    let entries = &manifest.entries;
     let mut sizes: HashMap<String, u64> = HashMap::new();
     for k in todo {
         *sizes.entry(guard::group_of(&entries[*k].path)).or_default() += entries[*k].size;
+    }
+    if sizes.values().sum::<u64>() > budget {
+        sizes.remove(&guard::group_of(&manifest.bus));
     }
     let mut groups: Vec<(u64, String)> = sizes.into_iter().map(|(g, n)| (n, g)).collect();
     groups.sort();
@@ -69,10 +74,7 @@ pub(super) fn lacks(map: &str) -> bool {
 
 /// Of the missing files `todo`, those fetched (`MAP_EXTRAS`), and the folders left out.
 pub(super) fn limit(manifest: &Manifest, todo: Vec<usize>) -> (Vec<usize>, Vec<String>) {
-    let (todo, mut left_out) = few_missing(&manifest.entries, &todo, MAP_EXTRAS);
-    // (the host's own bus comes when it is drawn: `vehicles::want`)
-    let bus = guard::group_of(&manifest.bus);
-    left_out.retain(|g| *g != bus);
+    let (todo, left_out) = few_missing(manifest, &todo, MAP_EXTRAS);
     if !left_out.is_empty() {
         log::warn!(
             "LAN mods: too big to fetch, to be installed with the map: {}",
@@ -131,16 +133,25 @@ mod tests {
             size,
             sha256: String::new(),
         };
-        let entries = [
+        let entries = vec![
             entry("Sceneryobjects/Big/a.sco", 1),
             entry("Sceneryobjects/Big/texture/a.dds", 90),
             entry("Sceneryobjects/Bench/b.sco", 10),
             entry("Splines/Road/r.sli", 20),
             entry("Sceneryobjects/Here/h.sco", 5),
         ];
-        let (todo, left_out) = few_missing(&entries, &[0, 1, 2, 3], 50);
+        let mut list = Manifest {
+            entries,
+            ..Default::default()
+        };
+        let (todo, left_out) = few_missing(&list, &[0, 1, 2, 3], 50);
         assert_eq!(todo, [2, 3]);
         assert_eq!(left_out, ["sceneryobjects/big"]);
-        assert_eq!(few_missing(&entries, &[2, 3], 30), (vec![2, 3], vec![]));
+        assert_eq!(few_missing(&list, &[2, 3], 30), (vec![2, 3], vec![]));
+        // the host's bus: fetched when all fits, else it leaves its room to the objects
+        list.bus = "Vehicles/Mod/mod.bus".into();
+        list.entries.push(entry("Vehicles/Mod/mod.bus", 5));
+        assert_eq!(few_missing(&list, &[2, 3, 5], 35).0, [2, 3, 5]);
+        assert_eq!(few_missing(&list, &[2, 3, 5], 30), (vec![2, 3], vec![]));
     }
 }
