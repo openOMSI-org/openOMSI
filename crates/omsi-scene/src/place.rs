@@ -1216,6 +1216,63 @@ fn embedded_pole_light(ot: &ObjectType, source: glam::Vec3) -> bool {
             })
 }
 
+/// The most a street lamp measures across: a bus shelter, whose roof and walls do shadow the
+/// lamp in it, is wider (the slimmest installed one 1.4 m).
+const SLIM_FIXTURE_ACROSS: f32 = 0.9;
+/// The longest arm of a street lamp; a wall or a fence with a light goes on for longer.
+const SLIM_FIXTURE_LENGTH: f32 = 6.0;
+
+/// Whether a slim fixture - a street lamp, a bollard, a light strip - stands between its own
+/// `[maplight]` and the ground beneath it. Many lamps write the source into their opaque head or
+/// just above it without a `[crashmode_pole]` or a matching effect (Thüringer Wald's
+/// Str_Lampe_04, the gas lights and the GDR lamps of Spandau): their own shadow was a black disc
+/// round the foot, or all of the light (#5511). A post that only draws its line on the ground
+/// keeps its shadow.
+fn slim_fixture_shades_its_foot(ot: &ObjectType, source: glam::Vec3) -> bool {
+    let points = || ot.meshes.iter().flat_map(|m| &m.0.positions);
+    let low = points().fold(glam::Vec3::MAX, |a, p| a.min(*p));
+    let high = points().fold(glam::Vec3::MIN, |a, p| a.max(*p));
+    let size = high - low;
+    if size.x.min(size.y) > SLIM_FIXTURE_ACROSS || size.x.max(size.y) > SLIM_FIXTURE_LENGTH {
+        return false;
+    }
+    // Rings on the ground round the foot (a head to hang up has its foot at its own height). A
+    // post's line takes up to 5 of 48 directions in the installed lamps, a head beside the
+    // source from 9.
+    const RAYS: usize = 48;
+    let height = source.z.max(2.0);
+    [1.0, 2.0, 3.0].iter().any(|ring| {
+        let shaded = (0..RAYS)
+            .filter(|&k| {
+                let (y, x) = (k as f32 * std::f32::consts::TAU / RAYS as f32).sin_cos();
+                let ray = glam::Vec3::new(x * ring, y * ring, -height).normalize();
+                ot.meshes
+                    .iter()
+                    .any(|m| !outward_ray_is_clear(&m.0, source, ray))
+            })
+            .count();
+        shaded * 8 >= RAYS
+    })
+}
+
+/// Per `[maplight]`: whether its own fixture is left out of its shadow map (the same for every
+/// placement of the type: its meshes are walked once).
+pub(crate) fn own_lights(ot: &ObjectType) -> &[bool] {
+    ot.embedded_lights.get_or_init(|| {
+        ot.sco
+            .map_lights
+            .iter()
+            .map(|ml| {
+                let source = glam::Vec3::from(ml.pos);
+                // (a petrol station's lamp is written into its canopy, which kept it off the ground)
+                ot.sco.is_petrol_station
+                    || embedded_pole_light(ot, source)
+                    || slim_fixture_shades_its_foot(ot, source)
+            })
+            .collect()
+    })
+}
+
 /// Generalized winding number: an enclosed point subtends a full sphere. This works
 /// with either winding and duplicated seams, unlike a bounding-box containment test.
 fn mesh_encloses_light(mesh: &MeshData, source: glam::Vec3) -> bool {
@@ -1280,15 +1337,7 @@ fn object_lights(
             switch: sw,
         });
     }
-    // (the same for every placement of the type: its meshes are walked once)
-    let embedded = ot.embedded_lights.get_or_init(|| {
-        ot.sco
-            .map_lights
-            .iter()
-            // (a petrol station's lamp is written into its canopy, which kept it off the ground)
-            .map(|ml| ot.sco.is_petrol_station || embedded_pole_light(ot, glam::Vec3::from(ml.pos)))
-            .collect()
-    });
+    let own = own_lights(ot);
     for (k, ml) in ot.sco.map_lights.iter().enumerate() {
         if ot.sco.map_lights[..k]
             .iter()
@@ -1317,7 +1366,7 @@ fn object_lights(
         let window_glow = lamp.is_none() && ml.radius > 6.0;
         let held = ml.radius.max(0.5).min(15.0);
         let glow = if window_glow { 0.2 } else { 1.0 };
-        let owner = embedded.get(k).copied().unwrap_or(false).then_some(key);
+        let owner = own.get(k).copied().unwrap_or(false).then_some(key);
         let light = |core: f32, glow: f32, mode: omsi_render::LightMode| omsi_render::PointLight {
             position: p,
             radius: core * 6.0,
@@ -1672,6 +1721,48 @@ mod embedded_light_tests {
             &fixture,
             glam::Vec3::new(0.0, 0.0, 3.0)
         ));
+    }
+
+    #[test]
+    fn a_slim_lamps_own_head_does_not_shade_its_foot() {
+        // no pole, no effect: only the shape tells it is a street lamp
+        let mut fixture = pole_fixture();
+        fixture.sco.crash_mode_pole = None;
+        fixture.model.meshes[1].light_enh_2.clear();
+        let lamp = |parts: &[(f32, [f32; 3])]| {
+            let mut mesh = MeshData::default();
+            for &(size, at) in parts {
+                add_cube_at(&mut mesh, size, false, at.into());
+            }
+            mesh
+        };
+        let source = glam::Vec3::new(0.0, 0.0, 5.8);
+        // the head hangs beside the source (Str_Lampe_04), or holds it (the gas lights)
+        for head in [[0.3, 0.0, 4.9], [0.0, 0.0, 5.8]] {
+            fixture.meshes[0].0 = lamp(&[(0.25, head)]);
+            assert!(slim_fixture_shades_its_foot(&fixture, source), "{head:?}");
+        }
+        // a thin post beside the source draws its line on the ground, as before
+        let post: Vec<_> = (0..50)
+            .map(|k| (0.05, [0.4, 0.0, 0.1 * k as f32]))
+            .collect();
+        fixture.meshes[0].0 = lamp(&post);
+        assert!(!slim_fixture_shades_its_foot(&fixture, source));
+        // a shelter's roof is wider than a lamp, a wall longer: they shadow their light
+        fixture.meshes[0].0 = lamp(&[(0.7, [0.0, 0.0, 4.9])]);
+        assert!(!slim_fixture_shades_its_foot(&fixture, source));
+        fixture.meshes[0].0 = lamp(&[(0.25, [0.0, 0.0, 4.9]), (0.25, [8.0, 0.0, 4.9])]);
+        assert!(!slim_fixture_shades_its_foot(&fixture, source));
+
+        // and the light and the placed fixture share one answer
+        fixture.meshes[0].0 = lamp(&[(0.25, [0.3, 0.0, 4.9])]);
+        fixture.sco.map_lights[0].pos = source.into();
+        assert_eq!(own_lights(&fixture), [true]);
+        let mut state = TileState::default();
+        let at = (DVec3::ZERO, Mat4::IDENTITY);
+        object_lights(&mut state, &fixture, at.0, at.1, None, 456, &[]);
+        assert!(!state.lights.is_empty());
+        assert!(state.lights.iter().all(|l| l.shadow_owner == Some(456)));
     }
 
     #[test]
