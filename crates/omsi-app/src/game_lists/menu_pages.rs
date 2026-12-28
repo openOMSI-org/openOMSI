@@ -398,24 +398,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "ui_scale_window", "Interface grows with the window", "On a window taller than 1080p the interface grows with it"),
         slider_row(app, "ui_opacity", "Interface opacity", "How much of the interface's backgrounds shows", &pct),
         switch_row(app, "tooltips", "Name of the button under the mouse", "Shows the name of what the cursor points at"),
-        switch_row(app, "notes", "Driving hints", "Why the vehicle does not move, the change due, what a service did: as short notifications"),
-        switch_row(app, "notes_driving", "Notes: why the bus does not move", "The handbrake, the engine, a door: what keeps the bus standing").filter(|_| s.notes),
-        switch_row(app, "notes_script", "Notes: the bus's own messages", "What the bus's scripts write on the screen, the announcements among them").filter(|_| s.notes),
-        switch_row(app, "notes_trip", "Notes: the end of a trip", "The trip's end and the next one").filter(|_| s.notes),
-        switch_row(app, "notes_tickets", "Notes: tickets and change", "What a passenger asks for, what they paid and the change due").filter(|_| s.notes),
-        switch_row(app, "notes_change", "Notes: work out the change", "Show the change due in the notes; off: only the ticket asked for and the money paid").filter(|_| s.notes && s.notes_tickets),
-        switch_row(app, "notes_tickets_right", "Notes: tickets and change on the right", "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)").filter(|_| s.notes && s.notes_tickets),
-        switch_row(app, "notes_weather", "Notes: weather and time", "").filter(|_| s.notes),
-        switch_row(app, "notes_view", "Notes: cameras and mirrors", "").filter(|_| s.notes),
-        switch_row(app, "notes_controls", "Notes: the bus's controls", "Lights, gears, cruise control, radio, autopilot, fuel and washing").filter(|_| s.notes),
-        switch_row(app, "notes_passengers", "Notes: what passengers say", "").filter(|_| s.notes),
-        switch_row(app, "notes_accidents", "Notes: accidents and the police", "").filter(|_| s.notes),
-        switch_row(app, "notes_online", "Notes: online play", "The other players, the voice chat and what the host does").filter(|_| s.notes),
-        switch_row(app, "notes_alerts", "Notes: errors and warnings", "What went wrong or is not allowed").filter(|_| s.notes),
-        switch_row(app, "notes_howto", "Notes: what to do next", "The key to press or the next step, when you place a vehicle or walk for instance").filter(|_| s.notes),
-        switch_row(app, "notes_other", "Notes: all other messages", "Saves, settings, vehicles and the rest").filter(|_| s.notes),
-        switch_row(app, "notes_plugins", "Notifications from plugins", ""),
-        switch_row(app, "notes_server", "Notifications from the server", ""),
+        Some(opens("Messages on the screen", "Choose which messages appear while you drive", "notes_page")),
         switch_row(app, "chat", "Chat in online games", "Shows the chat of a LAN session"),
         slider_row(app, "chat_size", "Chat size", "The chat's texts on top of the interface size (also Ctrl + the mouse wheel over the chat)", &pct),
         switch_row(app, "name_tags", "Other players' names above their buses", "Shows the names of the other players"),
@@ -625,6 +608,34 @@ pub(crate) fn tag_axle_available(app: &App) -> bool {
         })
 }
 
+#[rustfmt::skip]
+pub(super) fn note_rows(app: &App) -> Vec<(String, String)> {
+    let s = &app.settings;
+    [
+        switch_row(app, "notes", "Driving hints", "Why the vehicle does not move, the change due, what a service did: as short notifications"),
+        switch_row(app, "notes_driving", "Notes: why the bus does not move", "The handbrake, the engine, a door: what keeps the bus standing").filter(|_| s.notes),
+        switch_row(app, "notes_script", "Notes: the bus's own messages", "What the bus's scripts write on the screen, the announcements among them").filter(|_| s.notes),
+        switch_row(app, "notes_trip", "Notes: the end of a trip", "The trip's end and the next one").filter(|_| s.notes),
+        switch_row(app, "notes_tickets", "Notes: tickets and change", "What a passenger asks for, what they paid and the change due").filter(|_| s.notes),
+        switch_row(app, "notes_change", "Notes: work out the change", "Show the change due in the notes; off: only the ticket asked for and the money paid").filter(|_| s.notes && s.notes_tickets),
+        switch_row(app, "notes_tickets_right", "Notes: tickets and change on the right", "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)").filter(|_| s.notes && s.notes_tickets),
+        switch_row(app, "notes_weather", "Notes: weather and time", "").filter(|_| s.notes),
+        switch_row(app, "notes_view", "Notes: cameras and mirrors", "").filter(|_| s.notes),
+        switch_row(app, "notes_controls", "Notes: the bus's controls", "Lights, gears, cruise control, radio, autopilot, fuel and washing").filter(|_| s.notes),
+        switch_row(app, "notes_passengers", "Notes: what passengers say", "").filter(|_| s.notes),
+        switch_row(app, "notes_accidents", "Notes: accidents and the police", "").filter(|_| s.notes),
+        switch_row(app, "notes_online", "Notes: online play", "The other players, the voice chat and what the host does").filter(|_| s.notes),
+        switch_row(app, "notes_alerts", "Notes: errors and warnings", "What went wrong or is not allowed").filter(|_| s.notes),
+        switch_row(app, "notes_howto", "Notes: what to do next", "The key to press or the next step, when you place a vehicle or walk for instance").filter(|_| s.notes),
+        switch_row(app, "notes_other", "Notes: all other messages", "Saves, settings, vehicles and the rest").filter(|_| s.notes),
+        switch_row(app, "notes_plugins", "Notifications from plugins", ""),
+        switch_row(app, "notes_server", "Notifications from the server", ""),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
 /// The pages of the settings window `kind` (empty ones left out) and the one shown.
 pub(super) fn pages_of(app: &App, kind: &ListKind) -> Option<(Vec<Page>, usize)> {
     let (pages, tab) = match kind {
@@ -632,6 +643,7 @@ pub(super) fn pages_of(app: &App, kind: &ListKind) -> Option<(Vec<Page>, usize)>
         ListKind::Vehicle(t) => (vehicle_pages(app), *t),
         ListKind::World(t) => (world_pages(app), *t),
         ListKind::Controls => (vec![("Controls", items(app, kind))], 0),
+        ListKind::Notes => (vec![("Messages on the screen", note_rows(app))], 0),
         ListKind::Keyboard(tab) => (keyboard_pages(app), *tab),
         ListKind::ControllerDevices(_)
         | ListKind::Controller(..)

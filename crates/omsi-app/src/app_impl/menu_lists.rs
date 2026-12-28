@@ -632,6 +632,7 @@ impl App {
                         | ListKind::Vehicle(_)
                         | ListKind::World(_)
                         | ListKind::Controls
+                        | ListKind::Notes
                         | ListKind::Keyboard(_)
                         | ListKind::ControllerDevices(_)
                         | ListKind::Controller(..)
@@ -912,6 +913,7 @@ impl App {
                     self.menus.list_kind,
                     Some(
                         crate::game_lists::ListKind::Events
+                            | crate::game_lists::ListKind::Notes
                             | crate::game_lists::ListKind::Keyboard(_)
                     )
                 ) =>
