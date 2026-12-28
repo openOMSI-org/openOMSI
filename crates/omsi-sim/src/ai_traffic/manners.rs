@@ -266,6 +266,10 @@ impl TrafficSim {
             if f.car == i || (f.z - z).abs() > 3.0 {
                 continue;
             }
+            // (nor for one that waits beside the road to join it)
+            if f.speed.abs() < 0.5 && self.waits_to_join(f.car, way) {
+                continue;
+            }
             beside(f.center, f.fwd, f.half_len as f32, f.half_w as f32, f.speed);
         }
         // (the player's bus and the LAN players' alike)
