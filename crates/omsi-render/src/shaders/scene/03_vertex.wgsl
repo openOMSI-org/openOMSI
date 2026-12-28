@@ -376,8 +376,10 @@ fn tree_crown_normal(local: vec3<f32>, m: mat4x4<f32>, up: vec3<f32>) -> vec3<f3
 // on view. Cut at one angle, it ended in a straight line that moved along ahead of the bus.
 fn tree_card_fade(world: vec3<f32>, uv: vec2<f32>) -> f32 {
     // Shrubs and hedges bend from the ground (up to 3 m in foliage_sway).
-    // Keep their long side visible between the short crosswise cards.
-    let crown_mesh = material.sway.x > 0.5 && material.sway.z - material.sway.y > 3.0;
+    // Keep their long side visible between the short crosswise cards, as a taller plant's
+    // whose cards mostly stand one way (sway.x 2).
+    let crown_mesh = material.sway.x > 0.5 && material.sway.x < 1.5
+        && material.sway.z - material.sway.y > 3.0;
     if (!detailed_trees() || (!is_tree_card() && !crown_mesh)) {
         return 1.0;
     }

@@ -25,7 +25,7 @@ pub(crate) struct MaterialUniform {
     /// a texture that is a season's snow picture (no snow laid over it), 2 the map's water,
     /// -1 a slot without a texture
     pub(crate) ambient: [f32; 4],
-    /// `MaterialExtra::sway`: x 1 for foliage the wind moves, y its pivot's and z its top's
+    /// `MaterialExtra::sway`: x 1 for foliage the wind moves (2 `one_way_leaves`), y its pivot's and z its top's
     /// height (mesh units), w how much it gives to the wind
     pub(crate) sway: [f32; 4],
     /// Window mask: mesh X/Z origin and inverse size; zero disables it.
@@ -400,6 +400,9 @@ pub struct MaterialExtra {
     /// crown leaves the trunk (nothing below it moves), of the crown's top, and how much the
     /// tree gives to the wind (1 a broadleaf). `None`: not foliage.
     pub sway: Option<[f32; 3]>,
+    /// Foliage whose pictures mostly stand one way (a row of bushes, a hedge): no other one
+    /// stands in for those seen side-on, so *Detailed trees* does not thin them out (#4940).
+    pub one_way_leaves: bool,
     /// `[matl_glow] <texture> <value>` (an openOMSI extension): the material is its own
     /// light. The named picture - a greyscale mask of how much shines where - is bound in
     /// the light map's slot (the shaders sample it as `t_light`) and the light is the
@@ -1119,7 +1122,7 @@ impl Renderer {
                         0.0
                     },
                 ],
-                |s| [1.0, s[0], s[1], s[2]],
+                |s| [1.0 + f32::from(extra.one_way_leaves), s[0], s[1], s[2]],
             ),
             // (no mask bound - its file missing - no glow: the slot would shine all over)
             // (y: an LED panel's share of its glow, see `MaterialExtra::led_glow`)

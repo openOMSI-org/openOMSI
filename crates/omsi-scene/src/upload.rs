@@ -567,6 +567,7 @@ impl World {
         if alpha != AlphaMode::Opaque {
             if let Some(give) = vegetation_give_of(&ot.sco) {
                 extra.sway = foliage_sway(&ot.meshes, mesh, slot as u32, give);
+                extra.one_way_leaves = leaves_stand_one_way(mesh, slot as u32);
             }
         }
         if tex.is_some() {
