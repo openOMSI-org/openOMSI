@@ -232,13 +232,15 @@ A game without this encryption cannot join, and is told to update.
 
 ### The host's mods
 
-What the host's session uses beyond the OMSI 2 folder itself is offered to joining players: its map, bus, objects, splines, AI vehicles and people from the content folder or archives.
+**A game you host never sends its map or a vehicle.** Every player installs the map before joining; the HUD says which map is missing.
 
-- A joining game downloads what it lacks before it loads the map, and keeps it for next time.
+A player who has the map and lacks a few things it uses (objects, splines, people from the host's content folder or archives) gets them from the host:
+
+- At most 50 MB, the smallest folders first. What does not fit is left out, and the game asks to install the whole map.
+- A joining game downloads them before it loads the map, and keeps them for next time.
 - Each file is checked against a SHA-256 hash.
-- Maps installed directly into the OMSI 2 folder are not passed on: every player needs them installed.
+- A dedicated server passes its map on only when its owner sets [`share_maps = 1`](SERVER.md#sharing-the-map).
 - A big add-on map takes the host a while to list after it starts. A joining game waits for it.
-- If the map is not installed and not offered, the HUD says which map is missing.
 
 The downloads travel encrypted and are stored sealed in `~/.openomsi/lan-store`. They are meant for playing the session, not for keeping. Copying them out of the game's folders gives unreadable files.
 This is obfuscation, not a lock: the decryption runs on your own computer.
@@ -283,7 +285,7 @@ never hit.
 
 For players and for the authors and publishers of add-ons.
 
-**What is shared.** Players' buses are not: each player installs the buses they want to see. The host's map and what it uses are passed on for the session: encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder.
+**What is shared.** Players' buses are not, and neither are the map of a game you host and its vehicles: each player installs them. A few objects of the host's map that a player lacks are passed on for the session: encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder. A dedicated server can offer its own buses, and its map with `share_maps = 1`.
 
 **What is never shared.** Of a map and what it uses, or of a server's own buses, a folder is kept back as a whole when:
 
@@ -315,7 +317,7 @@ If nothing answers within 10 seconds, the joining game gives up and says why tha
 | Port | Protocol | Used for |
 |---|---|---|
 | 27015 | UDP | The session. A host on a busy machine takes the next free port up to 27024. |
-| 27015 | TCP | The host's mods and the players' buses. |
+| 27015 | TCP | The host's mods. |
 | 27025 | TCP | A dedicated server's web port (status, WebSocket players). |
 
 The host's firewall must let the game receive UDP on its port. On Windows, allow it for public networks too: Windows treats a Hamachi network as public.
@@ -338,10 +340,10 @@ The full list of flags is in [Command line](COMMAND_LINE.md).
 - The host's firewall must allow UDP 27015-27024. On Windows, allow it for public networks too.
 - Some mobile and carrier networks change the port for every connection. Two such networks cannot be connected directly. The host can forward UDP 27015 on the router, both players can use a VPN, or you can play on a dedicated server.
 
-**"Host's mods could not be downloaded" (the other players' buses and the host's AI buses are missing)**
+**"Host's mods could not be downloaded" (objects of the map are missing)**
 - A joining game reaches the host's mods on TCP 27015, the same number as the session's UDP port. A router that forwards only UDP lets the game in, but not the mods: the host forwards TCP 27015 as well (or the port the host's game says it uses).
 - Without that, the mods go through the host's tunnel or a dedicated server's web port. A tunnel whose host side is gone is passed over, and the log says so (`LAN mods: the host's tunnel … does not answer`).
-- Buses and AI vehicles that are not installed on the joining game are left out of its world.
+- AI vehicles that are not installed on the joining game are left out of its world: install them with the map.
 
 **"both players need the same version"**
 The host and the joining game have different network protocol versions. Update both to the same openOMSI version.

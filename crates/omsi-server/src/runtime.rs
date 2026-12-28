@@ -1033,6 +1033,7 @@ fn run(
         map: cfg.map.clone(),
         bus: None,
         weather: None,
+        whole_map: true,
     };
     let mods_server = omsi_lan::mods::serve(listener, host_key, &mods_source)
         .context("starting authenticated local-only LAN manifest service")?;
