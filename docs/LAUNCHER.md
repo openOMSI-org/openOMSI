@@ -94,8 +94,8 @@ Open **Setvars → Dictionaries**. **Automatic** follows the launcher language
 pin one language. Each has a separate community copy and personal dictionary.
 
 - **Use bundled dictionary** installs the [included labels](../launcher/setvar-dictionaries/) offline.
-- Select openOMSI or Setvar-Dictionaries on GitHub. **Check now** fetches the
-  file for comparison without installing it. **Install** accepts the proposed
+- **Check now** fetches the selected language from the openOMSI repository on GitHub
+  for comparison without installing it. **Install** accepts the proposed
   version. **Download** replaces the community copy directly. These explicit
   requests send the selected language in a fixed public URL and no vehicle data.
 - **Export JSON** saves a copy of either layer. **Remove** clears the community

@@ -24,7 +24,6 @@ fn download(source: &str, lang: &str) -> Result<String, String> {
     let path = match source {
         "bundled" => return Ok(built_in.to_owned()),
         "openOMSI" => "openOMSI-org/openOMSI/main/launcher/setvar-dictionaries",
-        "community" => "aolie454-png/Setvar-Dictionaries/main/dist",
         _ => return Err("source".into()),
     };
     let url = format!("https://raw.githubusercontent.com/{path}/setvar-dictionary.{lang}.json");
@@ -96,6 +95,7 @@ mod tests {
             );
         }
         assert!(download("openOMSI", "../other").is_err());
+        assert!(download("community", "en").is_err());
         assert!(download("https://example.com", "en").is_err());
     }
 }

@@ -3,12 +3,11 @@ import { call } from './api.js';
 import { t, language } from './i18n.js';
 import { checkPack, library, dictionaryLanguage } from './dictionary-library.js';
 
-const community = 'https://github.com/aolie454-png/Setvar-Dictionaries';
+const directory = 'https://github.com/openOMSI-org/openOMSI/tree/main/launcher/setvar-dictionaries';
 const languages = { en: 'English', zh: '简体中文', de: 'Deutsch' };
 
 export function DictionaryPanel({ state, update }) {
   const { preference, lang, personal, pack, temporary } = state;
-  const [source, change] = useState('openOMSI');
   const [pending, offer] = useState(null);
   const [busy, wait] = useState(false);
   const [message, report] = useState('');
@@ -62,15 +61,10 @@ export function DictionaryPanel({ state, update }) {
       </select>
     </label>
     <div><b>${t('Community dictionary')}</b><small>${installed ? t('Installed') : t('not installed')}</small></div>
-    <label>GitHub
-      <select value=${source} onChange=${e => { change(e.target.value); offer(null); report(''); }}>
-        <option value="openOMSI">openOMSI · GitHub</option>
-        <option value="community">Setvar-Dictionaries · GitHub</option>
-      </select>
-    </label>
+    <small>openOMSI · GitHub</small>
     <div>
-      <button onClick=${() => fetchPack(source, true)}>${t('Check now')}</button>
-      <button class="ss-install" onClick=${() => pending ? run(() => save(pack, new Blob([pending]))) : fetchPack(source, false)}>
+      <button onClick=${() => fetchPack('openOMSI', true)}>${t('Check now')}</button>
+      <button class="ss-install" onClick=${() => pending ? run(() => save(pack, new Blob([pending]))) : fetchPack('openOMSI', false)}>
         ${pending ? t('Install') : t('Download')}</button>
     </div>
     <div><button onClick=${() => fetchPack('bundled', false)}>${t('Use bundled dictionary')}</button>
@@ -91,8 +85,7 @@ export function DictionaryPanel({ state, update }) {
     <div role="status">${busy ? t('Loading') : message}</div>
     ${temporary && html`<p role="alert">${t('Changes apply only to this session.')}</p>`}
     <hr/>
-    <div><button onClick=${() => open(source === 'community' ? community :
-      'https://github.com/openOMSI-org/openOMSI/tree/main/launcher/setvar-dictionaries')}>${t('Open on GitHub')} ↗</button>
-      <button onClick=${() => open(community + '#contributing')}>${t('Contribute a dictionary')} ↗</button></div>
+    <div><button onClick=${() => open(directory)}>${t('Open on GitHub')} ↗</button>
+      <button onClick=${() => open(directory + '#contribute')}>${t('Contribute a dictionary')} ↗</button></div>
   </fieldset>`;
 }

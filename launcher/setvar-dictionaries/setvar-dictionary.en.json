@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Setvar Studio English vehicle dictionary · https://github.com/aolie454-png/Setvar-Dictionaries",
+  "description": "Vehicle dictionary · English",
   "global": {
     "abbiegeassistent": {
       "label": "Blind spot warning",

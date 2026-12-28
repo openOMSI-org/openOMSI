@@ -125,3 +125,10 @@ export function dictionaryStore(storage = () => window.localStorage, key = 'setv
   }
   return { get, load };
 }
+
+// Each option supplies its own value for the selected variable. Changing only
+// that value cannot change any image in the strip, even mid-render.
+export function thumbnailContext({ paint, values, lights }, name) {
+  const others = Object.entries(values).filter(([key]) => key !== name);
+  return JSON.stringify([paint, lights, others]);
+}

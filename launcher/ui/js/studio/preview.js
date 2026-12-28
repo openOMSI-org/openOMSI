@@ -31,7 +31,6 @@ export async function load(host, pins, bus, stop, signal) {
   return {
     async update(paintName, setvars, lights) {
       const rev = ++revision;
-      pictures++;
       const valid = () => rev === revision;
       const paint = meta.paints.find(p => lower(p.name) === lower(paintName || bus.default_paint || meta.bus.paint || ''))
         || meta.paints[0];
@@ -89,12 +88,13 @@ export async function load(host, pins, bus, stop, signal) {
     async thumbnails(name, options, add) {
       const ticket = ++pictures;
       if (!place || !data || !name) return;
+      const snapshot = data;
       const frame = stage.composition(place);
       const valid = () => ticket === pictures && !signal.aborted;
       const variable = resolve(name);
       for (const value of options) {
         if (!valid()) return;
-        const args = {...data, setvars:{...data.setvars, [name]:value}};
+        const args = {...snapshot, setvars:{...snapshot.setvars, [name]:value}};
         const state = await invoke('sample', args);
         if (!valid()) return;
         if (variable.matrix) await invoke('preview', args);

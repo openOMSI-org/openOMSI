@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { frameSize, displayedPins, inCategory, dictionaryStore, describe, pinGroups, readDictionary } from '../ui/js/setvar-pins.js';
+import { thumbnailContext, frameSize, displayedPins, inCategory, dictionaryStore, describe, pinGroups, readDictionary } from '../ui/js/setvar-pins.js';
 
 const bus = 'Vehicles/Test/Example.bus';
 const variable = { name:'vis_wheels' };
@@ -128,4 +128,15 @@ test('script-only, unclassified and aliased settings are reachable without pins'
   assert.equal(describe(null,bus,{name:'cng'}).category,'fuel');
   assert.equal(describe(null,bus,{name:'vis_steering_wheel'}).side,'interior');
   assert.equal(describe(null,bus,variable).side,'exterior');
+});
+
+test('switching the active option keeps its thumbnails across overrides and automatic', () => {
+  const key = (values, paint = 'Red', lights = false) =>
+    thumbnailContext({ paint, lights, values }, 'door');
+  const initial = key({ wheel: '1' });
+  assert.equal(key({ door: '1', wheel: '1' }), initial);
+  assert.equal(key({ wheel: '1', door: '0' }), initial);
+  assert.notEqual(key({ wheel: '0' }), initial);
+  assert.notEqual(key({ wheel: '1' }, 'Blue'), initial);
+  assert.notEqual(key({ wheel: '1' }, 'Red', true), initial);
 });

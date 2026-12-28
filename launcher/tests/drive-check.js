@@ -17,7 +17,7 @@ const OPTIONS = {
   'Custom fleet number': () => one('.page-drive input[placeholder="Custom"]'),
   'Number plate': () => field(/^Number plate$/),
   'Depot file': () => field(/^Depot file$/),
-  Dictionaries: () => one('.sv-expanded .ss-dict input[type=file]'),
+  Dictionaries: () => one('.sv-expanded .ss-dict .ss-install'),
   Setvars: () => field(/^vis_wimpel_invisible$/) || one('.sv-expanded .ss-list button[title="vis_wimpel_invisible"]'),
   'Free drive': () => labelled(/^Free drive$/),
   Line: () => one('.page-drive .line-row'),

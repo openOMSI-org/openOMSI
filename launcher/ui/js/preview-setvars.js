@@ -6,7 +6,7 @@ import { library } from './dictionary-library.js';
 import { DictionaryPanel } from './dictionary-panel.js';
 import { t, language } from './i18n.js';
 import { choose, selectableVehicles, canPreviewBus } from './data.js';
-import { describe, inCategory } from './setvar-pins.js';
+import { describe, inCategory, thumbnailContext } from './setvar-pins.js';
 import { icon } from './studio-icons.js';
 
 const categories = [['engine','Engine','engine'],['transmission','Transmission','gear'],
@@ -80,6 +80,7 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
   const back = () => { selectPart(''); related([]); };
   const switchGroup = id => { group(id); showAll(false); search(''); back(); };
   const setPart = value => {
+    if ((values[name] ?? '') === value) return;
     const next = {...values};
     if (value === '') delete next[name];
     else next[name] = value;
@@ -133,7 +134,7 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
     if (!preview || fallback || !allowed) return;
     let valid = true;
     preview.update(choice.paint, values, lights).then(version => {
-      if (valid && version) rendered(version);
+      if (valid && version) rendered({ paint: choice.paint, values, lights });
     }).catch(error => {
       if (valid) { console.warn('Using the native showroom', error); native(true); }
     });
@@ -146,8 +147,12 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
     if (!preview || !revision || fallback || !allowed) return;
     preview.select(name, point.current, auto);
     point.current = null;
+  }, [preview, !!revision, name, selection, auto, fallback, allowed]);
+  useEffect(() => {
+    if (!preview || !revision || fallback || !allowed) return;
     preview.pins(entries, dots, values, pick);
   }, [preview, revision, name, selection, auto, dots, view, entries, fallback, allowed]);
+  const pictures = revision && thumbnailContext(revision, name);
   useEffect(() => {
     thumbnails({});
     if (!preview || !revision || fallback || !allowed) return;
@@ -157,7 +162,7 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
       if (valid) thumbnails(prev => ({...prev, [value]:src}));
     }).catch(error => console.warn('Option preview unavailable', error));
     return () => { valid = false; };
-  }, [preview, name, selection, revision, night, doors, fallback, allowed]);
+  }, [preview, name, selection, pictures, night, doors, fallback, allowed]);
 
   const previewVars = {...values};
   if (doors) for (let i=0;i<8;i++) previewVars['door_'+i] = '1';

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Deutsches Fahrzeugwörterbuch für Setvar Studio · https://github.com/aolie454-png/Setvar-Dictionaries",
+  "description": "Fahrzeugwörterbuch · Deutsch",
   "global": {
     "abbiegeassistent": {
       "label": "Abbiegeassistent",

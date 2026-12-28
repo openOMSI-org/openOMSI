@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Setvar Studio 简体中文车辆词典 · https://github.com/aolie454-png/Setvar-Dictionaries",
+  "description": "车辆词典 · 简体中文",
   "global": {
     "abbiegeassistent": {
       "label": "右转盲区提示灯",
