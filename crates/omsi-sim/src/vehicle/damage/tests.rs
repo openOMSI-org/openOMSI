@@ -514,10 +514,13 @@ fn sliding_along_a_wall_leaves_a_long_scratch() {
             Vec3::new(0.0, 5.0, 0.0),
         );
         v.update_damage(0.05);
+        let (at, speed) = v.rubbing().expect("heard while it slides");
+        assert!((at - v.position).length() > 5.0 && speed == 5.0);
     }
     for _ in 0..10 {
         v.update_damage(0.05);
     }
+    assert!(v.rubbing().is_none(), "and silent once it is clear");
     let scratches: Vec<VehicleScratch> = v
         .take_body_marks()
         .into_iter()

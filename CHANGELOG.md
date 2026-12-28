@@ -8,6 +8,26 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The launcher of iPhone, iPad and Mac (App Store) has caught up with Windows and Linux**: every
+  setting is there, with the same tabs, search and favourites. *Controls → Game controllers* sets up
+  wheels, pedals, gamepads and button boxes, with force feedback and a profile for each bus. New pages:
+  *Plugins*, *Add-ons* and *Troubleshooting*, and on the Mac *AI Lists*, the model test and what is
+  new in each version. The pages are in groups. Saves can be renamed, and public servers are listed.
+- **The Mac App Store launcher has the new look**: a *Home* page with the background photos, your duty and
+  *Start the duty*, and in a large window a *Drive* page with the map behind everything. The iPad has
+  them too, and the iPhone has the new colours.
+- **The launcher's map on iPhone, iPad and Mac shows the roads, the route and the stops**: it was
+  black, with the starting points alone.
+- **Depot on Android**: *More → Depot* holds your own buses. On a tablet, *More → Timetable* opens the
+  timetable editor.
+- **Real horns for the AI vehicles**: cars, lorries and buses honk with recordings of real horns
+  instead of the synthetic ones of OMSI 2, and each vehicle keeps its own. A mod's own horn stays.
+- **Scraping along something is heard**: when the bus slides along a wall, a post or a car and gets
+  a mark on its paint, you hear the metal scrape for as long as it lasts, louder the faster you go.
+- **Passengers knock on the door for real**: five recordings of knuckles on a glass door replace the
+  computed sound.
+- **Recorded sounds for the trolleybus's gear**: the shoes on the wire, the arcs, the contactors,
+  the frogs and the pole's hook are recordings now. No sound of the game is computed any more.
 - **A game you host no longer sends its map or its vehicles**: players install the map themselves, and
   the game says which one is missing. A player who has the map still gets the few objects they lack, up to 50 MB.
   A dedicated server sends its map only with `share_maps = 1`, as before.

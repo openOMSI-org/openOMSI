@@ -76,14 +76,20 @@ pub fn run() -> anyhow::Result<()> {
 
 /// The service in this process (the phone's launcher page): a thread of its own, asked with
 /// `ask`.
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "android", target_os = "macos", target_os = "ios")),
+    allow(dead_code)
+)]
 pub struct InProcess {
     tx: Mutex<std::sync::mpsc::Sender<Value>>,
     waiting: Arc<Mutex<std::collections::HashMap<u64, std::sync::mpsc::Sender<(Value, Vec<u8>)>>>>,
     next: std::sync::atomic::AtomicU64,
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "android", target_os = "macos", target_os = "ios")),
+    allow(dead_code)
+)]
 impl InProcess {
     pub fn start() -> InProcess {
         let (tx, rx) = std::sync::mpsc::channel::<Value>();

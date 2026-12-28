@@ -5,23 +5,13 @@ import { Icon } from '../icons.js';
 import { Search, useConfirm } from '../ui.js';
 import { SETTINGS_TABS } from './settings-schema.js';
 import { inTauri, onPhone } from '../api.js';
-import { settingsGroups, settingId, settingLabel, isSettingVisible, isSettingControl, readFavourites } from './settings-layout.js';
+import { settingsGroups, settingId, settingLabel, isSettingVisible, isSettingControl, readFavourites, fold, matchesSetting } from './settings-layout.js';
 import { AiListsPage } from './ai-lists.js';
 import { AutoSetupBlock } from './auto-setup.js';
 
 const icons = { graphics: 'sliders', driving: 'gamepad', camera: 'user', sound: 'play', gameplay: 'bus', general: 'sliders', ailists: 'traffic' };
 const allGroups = new Map(SETTINGS_TABS.map((tab) => [tab.id, settingsGroups(tab)]));
 const entries = SETTINGS_TABS.flatMap((tab) => allGroups.get(tab.id).flatMap((group) => group.rows.map((row, i) => ({ tab, group, row, id: settingId(tab, row), key: tab.id + ':' + group.id + ':' + i }))));
-const fold = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
-function matches(entry, words, settings) {
-  const { row, tab, group } = entry;
-  const help = typeof row.help === 'function' ? row.help(settings) : row.help;
-  const texts = [settingLabel(row), help, tab.label, group.label];
-  const text = fold([...texts, ...texts.filter(Boolean).map((text) => t(text)), typeof row.key === 'string' && row.key].join(' '));
-  return words.every((word) => text.includes(word));
-}
-
 function settingHelp(entry, settings) {
   const help = typeof entry.row.help === 'function' ? entry.row.help(settings) : entry.row.help;
   return help || 'No additional description is available for this setting.';
@@ -60,7 +50,7 @@ export function SettingsNavigation({ Row }) {
   const searching = words.length > 0;
   const visibleEntries = entries.filter((entry) => tabs.includes(entry.tab) && visible(entry.row));
   const favouriteCount = visibleEntries.filter((entry) => isSettingControl(entry.row) && favourites.has(entry.id)).length;
-  const shown = visibleEntries.filter((entry) => searching ? isSettingControl(entry.row) && matches(entry, words, s.settings) : favouritesPage ? isSettingControl(entry.row) && favourites.has(entry.id) : entry.tab === current && entry.group === group);
+  const shown = visibleEntries.filter((entry) => searching ? isSettingControl(entry.row) && matchesSetting(entry, words, s.settings, t) : favouritesPage ? isSettingControl(entry.row) && favourites.has(entry.id) : entry.tab === current && entry.group === group);
   const label = searching ? 'Search all settings' : favouritesPage ? 'Favourite settings' : current.label;
   const pick = (id) => { setCategory(id); setQuery(''); setFocused(null); remember('settings-tab', id); };
   const pickGroup = (id) => {
