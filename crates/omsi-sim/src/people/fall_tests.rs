@@ -48,6 +48,9 @@ fn they_go_down_where_the_floor_is_free() {
         .collect();
     let along = way_down(&bus("fall-aisle", &rows), at, right).unwrap();
     assert!(along.x.abs() < 0.2 && along.y.abs() > 0.9, "{along}");
+    // nor where nobody walks or stands: something is there
+    let along = way_down(&bus("fall-wall", &[]), at, right).unwrap();
+    assert!(along.x.abs() < 0.3, "{along}");
     // hemmed in, they stay on their feet
     let round = [(0.0, 0.8), (0.0, -0.8), (0.8, 0.0), (-0.8, 0.0)];
     assert_eq!(way_down(&bus("fall-round", &round), at, right), None);
