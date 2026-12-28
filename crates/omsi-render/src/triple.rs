@@ -1,10 +1,78 @@
-//! Physical, monoscopic three-screen rig. Dimensions are millimetres; angles are
+//! Physical, monoscopic rig of three screens, or of two of them. Dimensions are millimetres; angles are
 //! measured inward from a flat row of monitors. All views share the driver's eye.
 use crate::{Camera, DVec3, Mat4, Vec3, Vec4};
+
+/// Which screens stand in the row: the main one with a screen on either side, or on one side
+/// only (two monitors, #2046).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Layout {
+    #[default]
+    Three,
+    Left,
+    Right,
+}
+
+impl Layout {
+    /// From the settings' `triple_layout`.
+    pub fn from_setting(word: &str) -> Self {
+        match word {
+            "left" => Self::Left,
+            "right" => Self::Right,
+            _ => Self::Three,
+        }
+    }
+
+    pub fn setting(self) -> &'static str {
+        match self {
+            Self::Three => "three",
+            Self::Left => "left",
+            Self::Right => "right",
+        }
+    }
+
+    /// The screens from left to right: -1 the left one, 0 the main one, 1 the right one.
+    fn sides(self) -> &'static [i32] {
+        match self {
+            Self::Three => &[-1, 0, 1],
+            Self::Left => &[-1, 0],
+            Self::Right => &[0, 1],
+        }
+    }
+
+    pub fn count(self) -> u32 {
+        self.sides().len() as u32
+    }
+
+    /// The main screen's place in the row, from the left.
+    pub fn main(self) -> usize {
+        usize::from(self != Self::Right)
+    }
+
+    /// Where the row starts among the monitors (x, y, width, height, sorted by x): equal ones
+    /// that touch, at the same height. Of two screens the main one is the monitor `home`
+    /// where that one has such a neighbour.
+    pub fn row(self, monitors: &[(i32, i32, u32, u32)], home: Option<usize>) -> Option<usize> {
+        let fits = |row: &[(i32, i32, u32, u32)]| {
+            row.windows(2).all(|m| {
+                let ((x, y, w, h), next) = (m[0], m[1]);
+                next == (x + w as i32, y, w, h)
+            })
+        };
+        let mut rows = monitors
+            .windows(self.sides().len())
+            .enumerate()
+            .filter(|(_, row)| fits(row))
+            .map(|(i, _)| i);
+        let first = rows.clone().next();
+        rows.find(|i| self != Self::Three && Some(i + self.main()) == home)
+            .or(first)
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TripleScreen {
     pub enabled: bool,
+    pub layout: Layout,
     pub width_mm: f32,
     pub distance_mm: f32,
     /// Combined hidden width at each join (both adjacent bezels).
@@ -21,6 +89,7 @@ impl Default for TripleScreen {
     fn default() -> Self {
         Self {
             enabled: false,
+            layout: Layout::Three,
             width_mm: 600.0,
             distance_mm: 650.0,
             bezel_mm: 0.0,
@@ -32,12 +101,6 @@ impl Default for TripleScreen {
     }
 }
 
-/// One panel's width in pixels. All three are drawn at this same size, so they share the
-/// renderer's size-keyed targets (depth, AO, rain glass) instead of rebuilding them per panel.
-pub fn panel_width(width: u32) -> u32 {
-    width.div_ceil(3)
-}
-
 pub struct ScreenView {
     pub camera: Camera,
     pub projection: Mat4,
@@ -46,11 +109,26 @@ pub struct ScreenView {
 }
 
 impl TripleScreen {
+    /// One panel's width in pixels. All are drawn at this same size, so they share the
+    /// renderer's size-keyed targets (depth, AO, rain glass) instead of rebuilding them per
+    /// panel.
+    pub fn panel_width(&self, width: u32) -> u32 {
+        width.div_ceil(self.layout.count())
+    }
+
+    /// The main panel's left edge and width in the window.
+    pub fn main_panel(&self, width: u32) -> (u32, u32) {
+        let w = self.panel_width(width);
+        let x = self.layout.main() as u32 * w;
+        (x, w.min(width - x))
+    }
+
     /// Zoom moves the common eye instead of changing one panel's projection.
     pub fn zoomed(&self, width: u32, height: u32, zoom: f32) -> Self {
         let mut rig = *self;
         if zoom.is_finite() && (zoom - 1.0).abs() > 1e-6 {
-            let panel_height = self.width_mm * height as f32 / panel_width(width).max(1) as f32;
+            let panel_height =
+                self.width_mm * height as f32 / self.panel_width(width).max(1) as f32;
             let base = if self.fov_deg > 0.0 {
                 self.fov_deg
             } else {
@@ -61,10 +139,10 @@ impl TripleScreen {
         rig
     }
 
-    /// The three panels, all of the same pixel size (`panel_width`): the right one is
-    /// cropped at the window's edge when the width is not divisible by three.
-    pub fn views(&self, camera: &Camera, width: u32, height: u32) -> [ScreenView; 3] {
-        let pw = panel_width(width);
+    /// The panels from left to right, all of the same pixel size (`panel_width`): the last
+    /// one is cropped at the window's edge when the width is not divisible by their number.
+    pub fn views(&self, camera: &Camera, width: u32, height: u32) -> Vec<ScreenView> {
+        let pw = self.panel_width(width);
         // One common physical height: rounding a viewport by a pixel must not
         // move the horizon at the joins.
         let panel_height = self.width_mm * height as f32 / pw.max(1) as f32;
@@ -74,24 +152,24 @@ impl TripleScreen {
         } else {
             self.distance_mm
         };
-        std::array::from_fn(|i| {
-            let angle = match i {
-                0 => -self.left_angle_deg,
-                2 => self.right_angle_deg,
+        let view = |(i, side): (usize, &i32)| {
+            let angle = match side {
+                -1 => -self.left_angle_deg,
+                1 => self.right_angle_deg,
                 _ => 0.0,
             }
             .to_radians();
             let (s, c) = angle.sin_cos();
-            let hinge = if i == 1 {
+            let hinge = if *side == 0 {
                 0.0
             } else {
                 self.width_mm * 0.5 + self.bezel_mm
             };
             let distance = eye_distance * c + hinge * s.abs();
-            let offset = if i == 1 {
+            let offset = if *side == 0 {
                 0.0
             } else {
-                angle.signum() * (hinge * c - eye_distance * s.abs() + self.width_mm * 0.5)
+                *side as f32 * (hinge * c - eye_distance * s.abs() + self.width_mm * 0.5)
             };
             let half = self.width_mm * 0.5;
             let l = (offset - half) / distance;
@@ -124,10 +202,11 @@ impl TripleScreen {
                 projection,
                 viewport: [i as u32 * pw, 0, pw, height],
             }
-        })
+        };
+        self.layout.sides().iter().enumerate().map(view).collect()
     }
 
-    /// Tangents of the widest horizontal and vertical half-angles the three panels show,
+    /// Tangents of the widest horizontal and vertical half-angles the panels show,
     /// measured from the centre camera's axis (capped at 85°): the frustum the whole rig
     /// covers, for "nothing appears or vanishes in sight".
     pub fn view_extent(&self, camera: &Camera, width: u32, height: u32) -> (f32, f32) {
@@ -162,7 +241,7 @@ impl TripleScreen {
         let view = views
             .iter()
             .find(|v| cursor.0 < (v.viewport[0] + v.viewport[2]) as f32)
-            .unwrap_or(&views[2]);
+            .unwrap_or(&views[views.len() - 1]);
         let [x, _, w, h] = view.viewport;
         let ndc = Vec3::new(
             (cursor.0 - x as f32) / w.max(1) as f32 * 2.0 - 1.0,
@@ -308,6 +387,60 @@ mod tests {
             ..rig
         };
         assert!((flat.view_extent(&cam, 5760, 1080).0 - 900.0 / 650.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn two_screens_are_the_main_one_and_its_neighbour_of_the_three() {
+        let cam = camera();
+        let three = TripleScreen::default();
+        let all = three.views(&cam, 5760, 1080);
+        for (layout, first) in [(Layout::Left, 0), (Layout::Right, 1)] {
+            let rig = TripleScreen { layout, ..three };
+            let views = rig.views(&cam, 3840, 1080);
+            assert_eq!(views.len(), 2);
+            for (i, v) in views.iter().enumerate() {
+                let same = &all[first + i];
+                assert_eq!(v.viewport, [i as u32 * 1920, 0, 1920, 1080]);
+                assert!(
+                    v.projection.abs_diff_eq(same.projection, 1e-6),
+                    "{layout:?}"
+                );
+                assert!((v.camera.yaw - same.camera.yaw).abs() < 1e-4, "{layout:?}");
+            }
+            let main = &views[layout.main()];
+            assert!((main.camera.yaw - cam.yaw).abs() < 1e-3);
+            assert_eq!(rig.main_panel(3840), (main.viewport[0], 1920));
+            assert_eq!(Layout::from_setting(layout.setting()), layout);
+        }
+        // (an odd width: the last panel ends with the window)
+        let left = TripleScreen {
+            layout: Layout::Left,
+            ..three
+        };
+        assert_eq!(left.main_panel(3841), (1921, 1920));
+        assert_eq!(three.main_panel(5760), (1920, 1920));
+    }
+
+    #[test]
+    fn the_window_spans_equal_monitors_that_touch() {
+        let m = |x: i32| (x, 0, 1920, 1080);
+        let three = [m(-1920), m(0), m(1920)];
+        assert_eq!(Layout::Three.row(&three, Some(0)), Some(0));
+        assert_eq!(Layout::Three.row(&three[..2], None), None);
+        // the main screen is the player's main monitor, else the first that fits
+        assert_eq!(Layout::Left.row(&three, Some(1)), Some(0));
+        assert_eq!(Layout::Right.row(&three, Some(1)), Some(1));
+        assert_eq!(Layout::Left.row(&three, Some(0)), Some(0));
+        // other sizes, heights and a gap are no row
+        assert_eq!(
+            Layout::Right.row(&[m(0), (1920, 0, 2560, 1440)], None),
+            None
+        );
+        assert_eq!(
+            Layout::Right.row(&[m(0), (1920, 40, 1920, 1080)], None),
+            None
+        );
+        assert_eq!(Layout::Right.row(&[m(0), m(1930)], None), None);
     }
 
     #[test]

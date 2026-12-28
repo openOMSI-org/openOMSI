@@ -730,6 +730,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   very small turn no longer sends them to the other end by itself either.
 - **Buttons with two turning points**: where a model gives one by hand and then `origin_from_mesh`, only
   the second counts, as in OMSI 2.
+- **Pedestrians keep to the lights**: some crossed on red, because they were put out in the middle of a
+  crossing, set off from halfway along a pavement, or took the last second of a green after a long wait.
+  They now start only while the green gives them time to get across. Where a crossing has no light for
+  pedestrians, they wait until the cars have red.
 - **Somebody with a free hand signals to your bus**: with hand signals on, people with luggage were chosen
   to raise the arm that held it, so nobody was seen to signal. They now raise the other arm, and
   somebody with both hands full leaves it to the next person (#5486).

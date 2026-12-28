@@ -50,6 +50,8 @@ const mobile = (s, p) => p === 'android' || p === 'ios';
 const android = (s, p) => p === 'android';
 const windows = (s, p) => p === 'windows';
 const tripleOn = (s) => !!s.triple_screen;
+const tripleHas = (s, side) => tripleOn(s) && (!['left', 'right'].includes(s.triple_layout) || s.triple_layout === side);
+const tripleAll = (s) => tripleHas(s, 'left') && tripleHas(s, 'right');
 const vrOn = (s, p) => windows(s, p) && !!s.vr;
 // (what `Settings::temporal_upscaling` tells: DLSS, FSR 3 or MetalFX take the place of the anti-aliasing and the render scale)
 // (the upscalers `temporal_upscalers` may name, as `omsi_cfg::upscaler_files::label` calls them)
@@ -362,17 +364,19 @@ const camera = {
         { type: 'toggle', key: 'head_tracking_invert_z', label: 'Invert Z' },
         // (15 %, not the 100 % a new file starts with: as the old page reset them)
         { type: 'button', label: 'Reset head-tracking axes', icon: 'refresh', patch: () => Object.fromEntries([...headTrackingKeys.map((k) => [k, 15]), ...headTrackingInverts.map((k) => [k, false])]) },
-        { type: 'section', title: 'Triple screen' },
-        { type: 'toggle', key: 'triple_screen', label: 'Three screen projections' },
-        { type: 'toggle', key: 'triple_span', label: 'Span three monitors at startup' },
+        { type: 'section', title: 'Two or three screens' },
+        { type: 'toggle', key: 'triple_screen', label: 'Two or three screens', help: 'A projection of its own for each screen; OpenXR takes priority' },
+        { type: 'select', key: 'triple_layout', label: 'Screens in the row', help: 'Which screens stand beside the main one', options: [['three', 'Three screens'], ['left', 'Main screen and left screen'], ['right', 'Main screen and right screen']], when: tripleOn },
+        { type: 'toggle', key: 'triple_span', label: 'Span the monitors at startup' },
         { type: 'toggle', key: 'triple_hud_center', label: 'HUD on centre screen' },
-        { type: 'note', text: 'Three equal screens in a horizontal row. OpenXR takes priority.', when: tripleOn },
+        { type: 'note', text: 'Three equal screens in a horizontal row. OpenXR takes priority.', when: tripleAll },
+        { type: 'note', text: 'Two equal screens side by side. OpenXR takes priority.', when: (s) => tripleOn(s) && !tripleAll(s) },
         { type: 'slider', key: 'triple_width_mm', label: 'Visible width of one panel', min: 200, max: 2000, step: 10, def: 600, format: mm, when: tripleOn },
         // (a new distance gives the field of view back to the geometry)
         { type: 'slider', key: 'triple_distance_mm', label: 'Eye to centre screen', min: 200, max: 3000, step: 10, def: 650, format: mm, also: { triple_fov_deg: 0 }, when: tripleOn },
         { type: 'slider', key: 'triple_bezel_mm', label: 'Both frames at each join', min: 0, max: 100, step: 1, def: 0, format: mm, when: tripleOn },
-        { type: 'slider', key: 'triple_left_angle_deg', label: 'Left screen inward angle', min: 0, max: 90, step: 1, def: 45, format: deg, when: tripleOn },
-        { type: 'slider', key: 'triple_right_angle_deg', label: 'Right screen inward angle', min: 0, max: 90, step: 1, def: 45, format: deg, when: tripleOn },
+        { type: 'slider', key: 'triple_left_angle_deg', label: 'Left screen inward angle', min: 0, max: 90, step: 1, def: 45, format: deg, when: (s) => tripleHas(s, 'left') },
+        { type: 'slider', key: 'triple_right_angle_deg', label: 'Right screen inward angle', min: 0, max: 90, step: 1, def: 45, format: deg, when: (s) => tripleHas(s, 'right') },
         { type: 'slider', key: 'triple_eye_height_mm', label: 'Eye above screen centre', min: -500, max: 500, step: 1, def: 0, format: mm, when: tripleOn },
         // (OpenXR is built into the Windows game only)
         { type: 'section', title: 'Virtual reality', when: windows },
