@@ -1051,6 +1051,8 @@
 "Vehicle loading stopped unexpectedly": "वाहन लोड होना अचानक रुक गया"
 "Vehicle loaded": "वाहन लोड हो गया"
 "Cloud quality": "बादलों की गुणवत्ता"
+"Enhanced sky": "Enhanced का आकाश"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: Vanilla+ की तस्वीर पर Enhanced का आकाश, बादल और धूप; ग्राफ़िक्स कार्ड पर अधिक काम (गेम के अगली बार शुरू होने पर लागू)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier"
 "DXT/BC textures stay compressed on the GPU": "DXT/BC textures stay compressed on the GPU"
 "Look left / right": "बाएँ / दाएँ देखें"

@@ -1051,6 +1051,8 @@
 "Vehicle loading stopped unexpectedly": "Көлікті жүктеу күтпеген жерден тоқтады"
 "Vehicle loaded": "Көлік жүктелді"
 "Cloud quality": "Бұлттардың сапасы"
+"Enhanced sky": "Enhanced аспаны"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: Vanilla+ кескінінің үстінде Enhanced аспаны, бұлттары және күн жарығы; бейнекартаға көбірек жүктеме (ойын келесі рет іске қосылғанда күшіне енеді)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier"
 "DXT/BC textures stay compressed on the GPU": "DXT/BC textures stay compressed on the GPU"
 "Look left / right": "Солға / оңға қарау"

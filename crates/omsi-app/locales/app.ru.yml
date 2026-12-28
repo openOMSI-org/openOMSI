@@ -1415,6 +1415,8 @@
 "Vehicle loading stopped unexpectedly": "Загрузка транспорта неожиданно прервалась"
 "Vehicle loaded": "Транспорт загружен"
 "Cloud quality": "Качество облаков"
+"Enhanced sky": "Небо из Enhanced"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: небо, облака и солнечный свет из Enhanced над картинкой Vanilla+; больше работы для видеокарты (действует со следующего запуска игры)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "Улучшенная графика: объёмные облака рассчитываются за меньшее число шагов - быстрее, чуть зернистее"
 "DXT/BC textures stay compressed on the GPU": "Текстуры DXT/BC остаются сжатыми на видеокарте"
 "CAVOK": "CAVOK (ясно, без ограничений)"

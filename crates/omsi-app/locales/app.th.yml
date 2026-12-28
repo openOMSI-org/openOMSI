@@ -759,6 +759,8 @@
 "Vehicle loading stopped unexpectedly": "การโหลดยานพาหนะหยุดลงกะทันหัน"
 "Vehicle loaded": "โหลดยานพาหนะแล้ว"
 "Cloud quality": "คุณภาพเมฆ"
+"Enhanced sky": "ท้องฟ้าของ Enhanced"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: ท้องฟ้า เมฆ และแสงแดดของ Enhanced บนภาพของ Vanilla+; การ์ดจอทำงานมากขึ้น (มีผลเมื่อเริ่มเกมครั้งถัดไป)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier"
 "DXT/BC textures stay compressed on the GPU": "DXT/BC textures stay compressed on the GPU"
 "Look left / right": "มองซ้าย / ขวา"

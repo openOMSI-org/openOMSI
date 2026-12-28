@@ -1104,6 +1104,9 @@ pub(crate) fn after_sunset(sun_dir: Vec3) -> f32 {
     ((0.052 - sun_dir.normalize_or_zero().z) / 0.157).clamp(0.0, 1.0)
 }
 
+/// The share of a lit street's level that a plain window has everywhere at night.
+const PLAIN_LAMPS: f32 = 0.05;
+
 /// What the plain shading multiplies an encoded texture by (envir.cfg's kind of light) to show
 /// a surface of this irradiance as the window's exposure and tone curve show it; right for a
 /// quarter-white surface.
@@ -1124,9 +1127,12 @@ fn plain_light(e: Vec3, pre: f32, contrast: f32) -> Vec3 {
 
 impl Renderer {
     /// What a mirror's picture was lifted by and its contrast, which its glass takes off again
-    /// (enhanced/03_surface.wgsl `mirror_level`).
+    /// (enhanced/03_surface.wgsl `mirror_level`); a plain window's lift and contrast as well.
     fn mirror_glass(&self, lighting: &Lighting, sun_dir: Vec3, log_exposure: f32) -> [f32; 4] {
-        let metered = self.tone.exposure_log.as_ref().map_or(0.0, |l| l.ev);
+        let metered = match self.sky.sky_state.as_ref().filter(|_| lighting.plain) {
+            Some(st) => super::plain_metering(st, log_exposure),
+            None => self.tone.exposure_log.as_ref().map_or(0.0, |l| l.ev),
+        };
         let lift = (metered + lighting.night_brightness * after_sunset(sun_dir)).exp2()
             * lighting.brightness.clamp(0.0, 2.0);
         let contrast = tone_contrast(log_exposure) * lighting.colour_contrast.clamp(0.5, 1.5);
@@ -1141,8 +1147,11 @@ impl Renderer {
         let [lift, contrast, ..] = self.tone.enh_last.glass_ext;
         let pre = self.tone.exposure?.exp() * lift;
         // (a quarter of a lit street's level: the ground between the lamps, whose light the
-        // plain shading draws too weak for this exposure)
-        let lamps = Vec3::splat(0.25 * atmosphere::ARTIFICIAL * st.input.city_glow.clamp(0.0, 1.0));
+        // plain shading draws too weak for this exposure; in a plain window much less, or trees
+        // and walls far from any lamp stand brighter than the night sky)
+        let share = if lighting.plain { PLAIN_LAMPS } else { 0.25 };
+        let lamps =
+            Vec3::splat(share * atmosphere::ARTIFICIAL * st.input.city_glow.clamp(0.0, 1.0));
         let up = atmosphere::sh_irradiance(&st.sh, Vec3::Z) + lamps;
         let down = atmosphere::sh_irradiance(&st.sh, -Vec3::Z) + lamps;
         let above = plain_light(up, pre, contrast);

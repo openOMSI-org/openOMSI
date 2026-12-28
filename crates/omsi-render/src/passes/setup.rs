@@ -220,17 +220,18 @@ impl Renderer {
         // FXAA on the plain graphics too, where there is no multisampling to smooth the
         // edges (the Enhanced path has it in its post passes): the picture is drawn into a
         // texture of the window's size and smoothed on its way to the window, the HUD after
+        let enhanced_light = lighting.enhanced && self.enhanced_sky_made() && !env.no_enhanced;
+        let enhanced_view = enhanced_light && !lighting.plain && self.hdr_pass.is_some();
         let vanilla_fxaa = with_overlays
             && !temporal_frame
             && (width, height) == (full_w, full_h)
             && self.options.fxaa
             && self.options.msaa <= 1
-            && !(lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced)
+            && !enhanced_view
             && !env.no_fxaa;
         let blur = self.driving_blur_amount(with_overlays && projection.is_none());
         // Rain films are drawn after copying the clean current-frame scene. Classic
         // graphics need a sampleable scene target too, even without puddles or scaling.
-        let enhanced_view = lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced;
         let glass_film = scene.has_film() || lighting.glass_frost > 0.001;
         let glass_on = with_overlays
             && scene.glass_slot.is_some()
@@ -248,13 +249,13 @@ impl Renderer {
         let xr_view = projection.is_some();
         let eye_color = enhanced_view && !with_overlays && xr_view && self.hdr_eye_pass.is_some();
         let lead_view = (with_overlays || xr_view) && !second_eye;
-        let enhanced_frame = lighting.enhanced
-            && self.hdr_pass.is_some()
-            && !env.no_enhanced
+        let enhanced_frame = enhanced_view
             && (with_overlays || xr_view || env.mirror_enhanced || self.options.mirror_enhanced);
         // the mirrors are drawn by the same path as the window (their picture graded with
         // the window's exposure, see the post passes)
         let enhanced = enhanced_frame;
+        let enhanced_sky =
+            enhanced || (enhanced_light && lighting.plain && (with_overlays || xr_view));
         // Rain reflections belong to all graphics modes. Classic shading uses the same
         // scene/mask targets, then presents their linear colour without Enhanced grading.
         let puddles_wanted = with_overlays
@@ -308,7 +309,8 @@ impl Renderer {
                 && projection.is_none()
                 && self.shadows.shadow_pipelines.len() > 6,
         );
-        let sun_glow = self.sun_glow_frame(enhanced, with_overlays && !xr_view, exclude_texture);
+        let sun_glow =
+            self.sun_glow_frame(enhanced_sky, with_overlays && !xr_view, exclude_texture);
         self.prepare_coronas(
             scene,
             lighting.night,
@@ -378,7 +380,7 @@ impl Renderer {
         // `trace_size`)
         let cloud_size =
             crate::cloud_pass::trace_size(temporal_frame, (full_w, full_h), (width, height));
-        if enhanced && lead_view && self.ensure_cloud_targets(cloud_size.0, cloud_size.1) {
+        if enhanced_sky && lead_view && self.ensure_cloud_targets(cloud_size.0, cloud_size.1) {
             scene.camera_bind_group = None;
         }
         // (the ground albedo picture only while that pass can run)
@@ -467,6 +469,7 @@ impl Renderer {
             lead_view,
             enhanced_frame,
             enhanced,
+            enhanced_sky,
             puddles_wanted,
             reflection_frame,
             dry: crate::pipelines::dry::dry_frame(lighting, enhanced),
@@ -592,7 +595,10 @@ impl Renderer {
             (f.enhanced, f.rt_frame, f.ao_on, f.glass_on, sh.shadows);
         let lamp_shadows = &f.lamp_shadows;
         // (the same pictures as take the window's sky, `sky_mirror_pipeline`)
-        let mirror = lighting.enhanced && !enhanced && !f.with_overlays && !f.env.no_enhanced;
+        let mirror = lighting.enhanced
+            && !enhanced
+            && (!f.with_overlays || f.enhanced_sky)
+            && !f.env.no_enhanced;
         let [sun_color, secondary, ambient, fog_color] = mirror
             .then(|| self.mirror_light(lighting))
             .flatten()
@@ -929,7 +935,7 @@ impl Renderer {
         }
         // the night sky's glow from the lamps round the camera (the window's view leads), in
         // steps of a tenth: the sky is recomputed for a new value, not for every metre driven
-        if enhanced && lead_view {
+        if f.enhanced_sky && lead_view {
             let raw = lamp_sky_glow(scene, cam_rel);
             let target = raw.clamp(0.03, 1.5);
             let step = (target.ln() * 10.0).round() / 10.0;
@@ -956,7 +962,7 @@ impl Renderer {
             self.tone.flash = self.tone.lightning.step(storm, f.dt);
         }
         // (the enhanced uniform is written whole for the lead view, and the first frame)
-        let whole = enhanced && (lead_view || self.sky.sky_state.is_none());
+        let whole = f.enhanced_sky && (lead_view || self.sky.sky_state.is_none());
         let probe_redraw = whole && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
         self.vehicle_dirt_for_view(lighting, ro, whole, !enhanced, lead_view);
         (vp_mat, cu, probe_redraw)

@@ -258,6 +258,10 @@ mod tests {
     fn the_enhanced_sky_validates() {
         let source = shader_source(true);
         let module = naga::front::wgsl::parse_str(&source).expect("enhanced sky WGSL");
+        // (the window's, the mirrors' and the one of a Vanilla+ picture)
+        for sky in ["fs_enhanced", "fs_enhanced_mirror", "fs_enhanced_plain"] {
+            assert!(module.entry_points.iter().any(|e| e.name == sky), "{sky}");
+        }
         naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),
             naga::valid::Capabilities::all(),

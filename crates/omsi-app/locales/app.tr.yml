@@ -1053,6 +1053,8 @@
 "Vehicle loading stopped unexpectedly": "Araç yüklemesi beklenmedik şekilde durdu"
 "Vehicle loaded": "Araç yüklendi"
 "Cloud quality": "Bulut kalitesi"
+"Enhanced sky": "Enhanced gökyüzü"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: Vanilla+ görüntüsünün üzerinde Enhanced'in gökyüzü, bulutları ve güneş ışığı; ekran kartına daha çok iş (oyunun bir sonraki açılışında geçerli olur)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "Geliştirilmiş: hacimsel bulutlar daha az adımda hesaplanır - daha hızlı, biraz daha grenli"
 "DXT/BC textures stay compressed on the GPU": "DXT/BC dokuları GPU'da sıkıştırılmış kalır"
 "Look left / right": "Sola / sağa bak"

@@ -1416,6 +1416,8 @@
 "Vehicle loading stopped unexpectedly": "车辆加载意外中止"
 "Vehicle loaded": "车辆已加载"
 "Cloud quality": "云层质量"
+"Enhanced sky": "Enhanced 的天空"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+：在 Vanilla+ 画面上显示 Enhanced 的天空、云和阳光；显卡负担更重（下次启动游戏时生效）"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "增强：体积云以更少的步数计算 - 更快，略有颗粒感"
 "DXT/BC textures stay compressed on the GPU": "DXT/BC 纹理在 GPU 上保持压缩"
 "CAVOK": "晴空"

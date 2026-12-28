@@ -1083,6 +1083,8 @@
 "Vehicle loading stopped unexpectedly": "Завантаження транспорту несподівано перервалося"
 "Vehicle loaded": "Транспорт завантажено"
 "Cloud quality": "Якість хмар"
+"Enhanced sky": "Небо з Enhanced"
+"Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)": "Vanilla+: небо, хмари й сонячне світло з Enhanced над зображенням Vanilla+; більше роботи для відеокарти (діє з наступного запуску гри)"
 "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier": "Покращена графіка: об'ємні хмари обчислюються за меншу кількість кроків - швидше, трохи зернистіше"
 "DXT/BC textures stay compressed on the GPU": "Текстури DXT/BC залишаються стиснутими на відеокарті"
 "Look left / right": "Погляд ліворуч / праворуч"
