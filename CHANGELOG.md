@@ -669,6 +669,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Enhanced: the paint of mod buses is no longer black.** Many bodies say through their texture how much
+  they mirror. *Enhanced* took flat side panels of such a body for chrome and mirrored in full at night
+  too, when there is only the dark to mirror. The paint now mirrors as much as the daylight lets it, as
+  in OMSI 2, and the lamps light it at night.
 - **Multiplayer: every player sees the same AI traffic.** A car, bus or truck that only the host has
   installed was left out for everybody without it, and others stopped for nothing. Now a green box of
   its size drives there at once, and your game fetches the vehicle from the host while you play. What

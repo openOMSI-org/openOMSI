@@ -287,7 +287,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (178781, 16873932883877216631)
+            (179548, 10872669680754869913)
         );
     }
 
@@ -512,6 +512,7 @@ mod tests {
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     /// And the daylight through the saloon's windows, and its lamps' light off the lining.
     /// And no thinning out of a row of bushes or a hedge seen side-on (#4940).
+    /// And paint that mirrors as much as the daylight on it lets it.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
@@ -521,7 +522,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (205080, 14463391790123563306));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (178781, 16873932883877216631)
+            (179548, 10872669680754869913)
         );
     }
 
