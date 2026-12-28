@@ -12,6 +12,8 @@ const ACROSS: usize = CELLS + 2 * MARGIN;
 const TALL: f32 = 4.0;
 /// What hangs higher than this over the model's foot can be passed under (m).
 const PASSED_UNDER: f32 = 2.2;
+/// So many square metres at least stand on the ground: a lamp's post is no wall.
+const FOOT: usize = 20;
 /// Steps of the heights kept (m).
 const STEP: f32 = 0.5;
 
@@ -66,6 +68,9 @@ pub fn house_columns<'a>(
                 }
             }
         }
+    }
+    if columns.values().filter(|c| c.0 < PASSED_UNDER).count() < FOOT {
+        return Vec::new();
     }
     let foot = |low: f32| if low < PASSED_UNDER { f32::MIN } else { low };
     columns
@@ -225,35 +230,28 @@ mod tests {
     }
 
     #[test]
-    fn a_house_is_in_the_way_and_a_roof_on_posts_is_not() {
-        let house = columns(&[slab(
-            Vec3::new(-5.0, -20.0, 0.0),
-            Vec3::new(5.0, 20.0, 12.0),
-            0,
-        )]);
-        let post = slab(Vec3::new(-5.0, -5.0, 0.0), Vec3::new(-4.7, -4.7, 5.0), 0);
-        let over = slab(Vec3::new(-5.0, -5.0, 4.5), Vec3::new(5.0, 5.0, 5.5), 0);
-        let roof = columns(&[post, over]);
-        let tree = columns(&[slab(
-            Vec3::new(-5.0, -5.0, 0.0),
-            Vec3::new(5.0, 5.0, 9.0),
-            1,
-        )]);
-        let kerb = columns(&[slab(
-            Vec3::new(-5.0, -5.0, 0.0),
-            Vec3::new(5.0, 5.0, 0.2),
-            0,
-        )]);
-        assert!(!house.is_empty() && !roof.is_empty() && tree.is_empty() && kerb.is_empty());
+    fn a_house_is_in_the_way_and_its_gateway_is_not() {
+        let block = |lo: [f32; 3], hi: [f32; 3], slot| slab(lo.into(), hi.into(), slot);
+        let house = columns(&[block([-5.0, -20.0, 0.0], [5.0, 20.0, 12.0], 0)]);
+        let gate = columns(&[
+            block([-5.0, -14.0, 0.0], [5.0, -8.0, 12.0], 0),
+            block([-5.0, 8.0, 0.0], [5.0, 14.0, 12.0], 0),
+            block([-5.0, -14.0, 4.5], [5.0, 14.0, 12.0], 0),
+        ]);
+        let lamp = columns(&[
+            block([0.0, 0.0, 0.0], [0.2, 0.2, 10.0], 0),
+            block([-4.0, 0.0, 9.8], [0.0, 0.2, 10.0], 0),
+        ]);
+        let tree = columns(&[block([-5.0, -5.0, 0.0], [5.0, 5.0, 9.0], 1)]);
+        let kerb = columns(&[block([-5.0, -5.0, 0.0], [5.0, 5.0, 0.2], 0)]);
+        assert!(!house.is_empty() && !gate.is_empty());
+        assert!(lamp.is_empty() && tree.is_empty() && kerb.is_empty());
         let put = |x: f32, y: f32| Mat4::from_translation(Vec3::new(x, y, 30.0));
-        let h = Houses::new(
-            300.0,
-            [
-                (&house[..], put(100.0, 100.0)),
-                (&roof[..], put(200.0, 100.0)),
-            ]
-            .into_iter(),
-        );
+        let placed = [
+            (&house[..], put(100.0, 100.0)),
+            (&gate[..], put(200.0, 100.0)),
+        ];
+        let h = Houses::new(300.0, placed.into_iter());
         let corner = DVec2::new(900.0, 600.0);
         let near = HousesAround::new([(corner, &h)].into_iter());
         let p = |x: f64, y: f64, z: f64| corner.extend(30.0) + DVec3::new(x, y, z);
@@ -262,16 +260,10 @@ mod tests {
         assert!((wall - 15.0).abs() <= 2.0, "{wall}");
         assert_eq!(near.meets(ear, p(120.0, 100.0, 40.0)), None, "over it");
         assert_eq!(near.meets(ear, p(80.0, 140.0, 1.0)), None, "beside it");
-        assert_eq!(
-            near.meets(ear, p(100.0, 100.0, 1.0)),
-            None,
-            "the sound is in it"
-        );
-        assert_eq!(
-            near.meets(p(185.0, 100.0, 2.0), p(215.0, 100.0, 1.0)),
-            None,
-            "under the roof"
-        );
+        assert_eq!(near.meets(ear, p(100.0, 100.0, 1.0)), None, "in it");
+        let through = |y: f64| near.meets(p(185.0, y, 2.0), p(215.0, y, 1.0));
+        assert_eq!(through(100.0), None, "through the gateway");
+        assert!(through(111.0).is_some(), "beside the gateway");
         assert!(near.covers(p(100.0, 100.0, 1.0)) && !near.covers(ear));
     }
 
