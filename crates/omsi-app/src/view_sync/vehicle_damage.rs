@@ -226,8 +226,14 @@ pub(crate) fn add_mark(
             );
         }
         BodyMark::Scuff(s) => {
-            if let Some(wheel) = ty.mesh_data(s.mesh) {
-                let fresh = shape::scuff_mesh(&wheel, &s.scuff);
+            // (kept: a rubbing wheel takes a scuff every few frames, and its file is large)
+            if render.wheels.iter().all(|(m, _)| *m != s.mesh)
+                && let Some(data) = ty.mesh_data(s.mesh)
+            {
+                render.wheels.push((s.mesh, data.into_owned()));
+            }
+            if let Some((_, wheel)) = render.wheels.iter().find(|(m, _)| *m == s.mesh) {
+                let fresh = shape::scuff_mesh(wheel, &s.scuff);
                 add_to_layer(
                     renderer,
                     scene,

@@ -25,6 +25,18 @@ impl Scuff {
         dir.dot(outward.cross(x)).atan2(dir.dot(x))
     }
 
+    fn length(&self) -> f32 {
+        self.sweep.abs() * self.radius
+    }
+
+    fn samples(&self) -> usize {
+        ((self.length() / 0.012).ceil() as usize + 1).clamp(3, 120)
+    }
+
+    fn angle_at(&self, sample: usize, samples: usize) -> f32 {
+        self.from + self.sweep * (sample as f32 / (samples - 1) as f32)
+    }
+
     fn spoke(&self, angle: f32) -> Vec3 {
         let x = self.outward.any_orthonormal_vector();
         x * angle.cos() + self.outward.cross(x) * angle.sin()
@@ -33,10 +45,51 @@ impl Scuff {
 
 /// The overlay of a scuff on `wheel`: grey dust on the rubber, or fine scores in the rim.
 pub fn scuff_mesh(wheel: &MeshData, s: &Scuff) -> MeshData {
-    let length = s.sweep.abs() * s.radius;
+    let length = s.length();
     if !(length > 0.01 && length < 10.0) || !s.centre.is_finite() || !s.outward.is_normalized() {
         return MeshData::default();
     }
+    draw(wheel, s, &faces_under(wheel, s))
+}
+
+/// The faces of `wheel` under each sample of the arc, across the lines' whole band: a
+/// detailed wheel has 20,000 faces, of which a line's point meets a few.
+fn faces_under(wheel: &MeshData, s: &Scuff) -> Vec<Vec<[u32; 3]>> {
+    let samples = s.samples();
+    let (x, y) = (s.spoke(0.0), s.spoke(std::f32::consts::FRAC_PI_2));
+    let flat = |p: Vec3| Vec2::new((p - s.centre).dot(x), (p - s.centre).dot(y));
+    let spans: Vec<(Vec2, Vec2)> = (0..samples)
+        .map(|i| {
+            let dir = Vec2::from_angle(s.angle_at(i, samples));
+            let (a, b) = (dir * (s.radius - 0.03), dir * (s.radius + 0.07));
+            (a.min(b) - 0.001, a.max(b) + 0.001)
+        })
+        .collect();
+    let (lo, hi) = spans.iter().fold((Vec2::MAX, Vec2::MIN), |(lo, hi), s| {
+        (lo.min(s.0), hi.max(s.1))
+    });
+    let mut under = vec![Vec::new(); samples];
+    for t in wheel.indices.chunks_exact(3) {
+        let Some([a, b, c]) = tri(wheel, t).map(|t| t.map(flat)) else {
+            continue;
+        };
+        let (from, to) = (a.min(b).min(c), a.max(b).max(c));
+        let meets = |lo: Vec2, hi: Vec2| from.cmple(hi).all() && to.cmpge(lo).all();
+        if !meets(lo, hi) {
+            continue;
+        }
+        for (faces, span) in under.iter_mut().zip(&spans) {
+            if meets(span.0, span.1) {
+                faces.push([t[0], t[1], t[2]]);
+            }
+        }
+    }
+    under
+}
+
+/// The scuff, each sample laid on the faces given for it.
+fn draw(wheel: &MeshData, s: &Scuff, under: &[Vec<[u32; 3]>]) -> MeshData {
+    let (length, samples) = (s.length(), under.len());
     let mut rng = Rng::new(s.seed);
     // (off the radius, width, slot)
     let mut lines: Vec<(f32, f32, u32)> = Vec::new();
@@ -55,21 +108,6 @@ pub fn scuff_mesh(wheel: &MeshData, s: &Scuff) -> MeshData {
             lines.push((0.025 * rng.s(), 0.0006 + 0.0024 * rng.f(), SLOT_FROST));
         }
     }
-    let band = 0.03;
-    let near: Vec<[u32; 3]> = wheel
-        .indices
-        .chunks_exact(3)
-        .filter_map(|t| {
-            let corners = tri(wheel, t)?.map(|p| {
-                let r = p - s.centre;
-                (r - s.outward * r.dot(s.outward)).length()
-            });
-            let most = corners.into_iter().fold(0.0, f32::max);
-            // (a big flat face may cross the band with no corner in it)
-            (most >= s.radius - band).then_some([t[0], t[1], t[2]])
-        })
-        .collect();
-    let samples = ((length / 0.012).ceil() as usize + 1).clamp(3, 120);
     let mut out = Layers::default();
     for (k, (off, width, slot)) in lines.into_iter().enumerate() {
         let (start, end) = (0.25 * rng.f(), 1.0 - 0.25 * rng.f());
@@ -79,12 +117,12 @@ pub fn scuff_mesh(wheel: &MeshData, s: &Scuff) -> MeshData {
         for i in 0..samples {
             let t = i as f32 / (samples - 1) as f32;
             let bare = noise(Vec3::new(t * length * 22.0, k as f32 * 5.0, 0.0), patches) < -0.15;
-            let spoke = s.spoke(s.from + s.sweep * t);
+            let spoke = s.spoke(s.angle_at(i, samples));
             let at = s.centre + spoke * (s.radius + off);
             let hit = (t >= start && t <= end && !bare)
                 .then(|| {
                     let above = at + s.outward * 0.05;
-                    ray_surface(wheel, &near, above, -s.outward, 0.2, s.outward)
+                    ray_surface(wheel, &under[i], above, -s.outward, 0.2, s.outward)
                 })
                 .flatten();
             let Some((p, n)) = hit else {
@@ -143,6 +181,58 @@ mod tests {
                 ..s
             };
             assert!(scuff_mesh(&wheel, &behind).indices.is_empty());
+        }
+    }
+
+    #[test]
+    fn the_faces_left_out_change_nothing() {
+        // a wheel of 12,000 faces: a dished rim, its lip and a bulging sidewall
+        const ROUND: u32 = 120;
+        const OUT: u32 = 50;
+        let mut wheel = MeshData::default();
+        for i in 0..=OUT {
+            let r = 0.5 * i as f32 / OUT as f32;
+            let x = match r {
+                r if r < 0.27 => -0.1 + 0.2 * r,
+                r if r < 0.3 => 0.0,
+                r => 0.03 * ((r - 0.3) / 0.2 * std::f32::consts::PI).sin(),
+            };
+            for k in 0..ROUND {
+                let (sin, cos) = (k as f32 / ROUND as f32 * std::f32::consts::TAU).sin_cos();
+                wheel.positions.push(Vec3::new(x, r * cos, r * sin));
+            }
+        }
+        for i in 0..OUT {
+            for k in 0..ROUND {
+                let (a, b) = (i * ROUND + k, i * ROUND + (k + 1) % ROUND);
+                wheel
+                    .indices
+                    .extend([a, a + ROUND, b, b, a + ROUND, b + ROUND]);
+            }
+        }
+        wheel.normals = vec![Vec3::X; wheel.positions.len()];
+        let all: Vec<[u32; 3]> = wheel
+            .indices
+            .chunks_exact(3)
+            .map(|t| [t[0], t[1], t[2]])
+            .collect();
+        for seed in 0..12 {
+            let rim = seed % 2 == 0;
+            let s = Scuff {
+                centre: Vec3::ZERO,
+                outward: Vec3::X,
+                radius: if rim { 0.29 } else { 0.4 },
+                from: seed as f32 * 0.7 - 3.0,
+                sweep: if seed % 3 == 0 { -1.1 } else { 1.3 },
+                rim,
+                seed,
+            };
+            let whole = draw(&wheel, &s, &vec![all.clone(); s.samples()]);
+            let marks = scuff_mesh(&wheel, &s);
+            assert!(marks.positions.len() > 100);
+            assert_eq!(marks.positions, whole.positions);
+            assert_eq!(marks.indices, whole.indices);
+            assert_eq!(marks.ranges, whole.ranges);
         }
     }
 }
