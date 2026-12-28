@@ -355,9 +355,6 @@ light_shadows
 rain_quality
   default high | [same > same]: low high; [medium > medium]: Medium; [high > high]: else | page [high]: else
 
-triple_layout
-  default three | [three > three]: else | page [three]: else
-
 vehicle_smoke
   default all | [same > same]: off all player; [off > off]: none; [all > all]: else | page [all]: else
 
@@ -402,6 +399,9 @@ pad_steer_smooth
 
 triple_fov_deg
   default 0.0 | [number > same]: 0 46 100; [120.0 > 120]: 250 1000 1e9; [0.0 > 0]: else | page [120]: 5000; [0]: else
+
+triple_layout
+  default three | [three > three]: else | page [three]: else
 
 triple_width_mm
   default 600 | [200.0 > 200]: 0 1 2 -1 0.1 0.3 1.7 3 15.5 46 100 -1e9; [number > same]: 250 1000; [2000.0 > 2000]: 1e9; [600.0 > 600]: else | page [200]: 2 -5 0.3 2.6; [2000]: 5000; [600]: else
