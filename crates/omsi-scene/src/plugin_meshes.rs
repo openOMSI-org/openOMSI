@@ -108,6 +108,8 @@ struct Drawn {
 #[derive(Default)]
 pub struct PluginMeshes {
     scene: u64,
+    /// The scene is new and its meshes are still to be made.
+    make_all: bool,
     drawn: HashMap<MeshKey, Drawn>,
     /// Hidden instances of meshes taken away, for the next ones made.
     idle: Vec<usize>,
@@ -173,16 +175,23 @@ fn judged_with_the_bus(on_bus: bool, instance: usize, r: &Renderer, scene: &mut 
 
 impl PluginMeshes {
     /// Forgets what was made in another scene (its ids mean other things in this one); true
-    /// when there is everything to make again.
+    /// when there is every texture to make again.
     fn starts_over_in(&mut self, serial: u64) -> bool {
         let new = self.scene != serial;
         if new {
             *self = Self {
                 scene: serial,
+                make_all: true,
                 ..Default::default()
             };
         }
         new
+    }
+
+    /// Whether every mesh is to be made, also when the textures met the new scene first.
+    fn makes_all_in(&mut self, serial: u64) -> bool {
+        self.starts_over_in(serial);
+        std::mem::take(&mut self.make_all)
     }
 
     /// Brings the scene up to the plugins' meshes. `changes(all)` gives the meshes changed
@@ -195,7 +204,7 @@ impl PluginMeshes {
         r: &Renderer,
         scene: &mut Scene,
     ) {
-        let all = self.starts_over_in(scene.serial);
+        let all = self.makes_all_in(scene.serial);
         for (key, mesh) in changes(all) {
             match mesh {
                 Some(m) => self.make(key, m, r, scene),
@@ -426,5 +435,14 @@ mod tests {
         p.cameras.insert(3);
         assert!(!p.starts_over_in(1) && p.cameras.contains(&3));
         assert!(p.starts_over_in(2) && p.cameras.is_empty());
+    }
+
+    #[test]
+    fn a_new_scene_gets_every_mesh_after_its_textures() {
+        let mut p = PluginMeshes::default();
+        assert!(p.starts_over_in(1) && p.makes_all_in(1));
+        assert!(!p.starts_over_in(1) && !p.makes_all_in(1));
+        assert!(p.starts_over_in(2) && p.makes_all_in(2));
+        assert!(p.makes_all_in(3));
     }
 }

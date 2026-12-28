@@ -1,0 +1,36 @@
+import Foundation
+import JavaScriptCore
+
+/// Files of the other systems' launcher (`launcher/ui/js/pages`) that hold no page, run as they are.
+@MainActor
+final class SharedScript {
+    // shortcut: read as one script, without modules; an import over several lines or two files with a name in common need a real loader
+    static let settings = ["settings-values", "settings-schema", "settings-layout", "settings-native"]
+    static let controllers = ["device-match", "dead-zones", "action-names", "controller-model"]
+
+    private let context = JSContext()
+
+    init(_ files: [String]) {
+        context?.exceptionHandler = { _, e in NSLog("launcher script: %@", e?.toString() ?? "?") }
+        let translate: @convention(block) (String) -> String = { NSLocalizedString($0, comment: "") }
+        context?.setObject(translate, forKeyedSubscript: "t" as NSString)
+        let source = files.compactMap { name in
+            Bundle.main.url(forResource: name, withExtension: "js").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+        }
+        context?.evaluateScript(source.joined(separator: "\n").replacing(#/(?m)^import .*$/#, with: "").replacing(#/(?m)^export /#, with: ""))
+    }
+
+    func value(_ name: String) -> JSValue? { context?.evaluateScript(name) }
+
+    /// The answer of the function `name`; null when it gave none.
+    func call(_ name: String, _ args: Any...) -> JSON { Self.json(value(name)?.call(withArguments: args)) }
+
+    func read(_ name: String) -> JSON { Self.json(value(name)) }
+
+    private static func json(_ v: JSValue?) -> JSON {
+        guard let v, !v.isUndefined, !v.isNull, let object = v.toObject(),
+              let data = try? JSONSerialization.data(withJSONObject: object, options: .fragmentsAllowed)
+        else { return .null }
+        return (try? JSONDecoder().decode(JSON.self, from: data)) ?? .null
+    }
+}

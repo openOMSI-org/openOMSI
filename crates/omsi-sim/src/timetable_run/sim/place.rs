@@ -76,13 +76,14 @@ impl ScheduleSim {
             }
         };
         // (the tour's own bus taking the trip on starts it at its first stop, however late)
+        let begins = onto.is_some() || day_time <= departure + JUST_LEFT;
         let leg = (0..legs)
             .rev()
             .find(|&k| leg_time(k).0 <= day_time)
-            .filter(|_| onto.is_none())
+            .filter(|_| !begins)
             .unwrap_or(0);
         let (t0, t1) = leg_time(leg);
-        let frac = if day_time <= departure || onto.is_some() {
+        let frac = if begins {
             0.0
         } else {
             ((day_time - t0) / (t1 - t0).max(1e-3)).clamp(0.0, 1.0)
@@ -279,6 +280,10 @@ impl ScheduleSim {
         }
     }
 }
+
+/// A bus that left this short a time ago (s) still starts at its first stop: the departures
+/// are looked for every two seconds, and one under way does not appear in view.
+const JUST_LEFT: f64 = 3.0;
 
 /// Where on its route a departure's bus is now (`ScheduleSim::locate_departure`).
 pub(super) struct OnRoute {

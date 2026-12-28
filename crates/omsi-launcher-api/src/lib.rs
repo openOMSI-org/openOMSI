@@ -1007,6 +1007,8 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "folders_save" => folders::save(args),
         "steam_status" => steam::status(),
         "steam_login" => steam::login(),
+        "steam_login_password" => steam::login_password(args),
+        "steam_login_code" => steam::login_code(arg(args, "code")?),
         "steam_login_cancel" => steam::login_cancel(),
         "steam_logout" => steam::logout(),
         "steam_library" => steam::library(arg::<Option<bool>>(args, "refresh")?.unwrap_or(false)),

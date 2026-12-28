@@ -205,7 +205,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         slider_row(app, "traffic_headlights", "Traffic headlight brightness", "All graphics modes: other vehicles' white headlamp glow and road illumination, not the player bus or street lights", &pct).filter(|_| shown("traffic_headlights")),
         switch_row(app, "clouds", "Clouds", later),
         switch_row(app, "metar_sun_sync", "Sync sunrise and sunset with METAR", "Sync sunrise and sunset with METAR").filter(|_| app.net.lan.is_none()),
-        switch_row(app, "sun_glow", "Sun glow", "Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2").filter(|_| shown("sun_glow")),
+        switch_row(app, "enhanced_sky", "Enhanced sky", "Vanilla+: the sky, the clouds and the sunlight of Enhanced over the Vanilla+ picture; more work for the graphics card (takes effect when the game starts the next time)").filter(|_| shown("enhanced_sky")), switch_row(app, "sun_glow", "Sun glow", "Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2").filter(|_| shown("sun_glow")),
         pick("cloud_quality", "Cloud quality", "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier").filter(|_| shown("cloud_quality") && app.settings.clouds),
         pick("street_light", "Street light", "Enhanced: shade over a whole street and light bounced between surfaces; Auto turns it off on a small or shared graphics chip (about half a millisecond a frame)").filter(|_| shown("street_light")),
         pick("light_shadows", "Light has shadows", "With Enhanced graphics: which lights cast shadows, the street lamps and headlamps or every light. The more lights, the more work for the graphics card").filter(|_| shown("light_shadows")),
@@ -633,6 +633,7 @@ fn shown_in_mode(mode: &str, key: &str) -> bool {
         // (sun shadows are a separate choice in every mode, #2743)
         "ssao" => !matches!(mode, "vanilla" | "enhanced_plus"),
         "detail_textures" | "road_snow" => mode != "vanilla",
+        "enhanced_sky" => mode == "vanilla_plus",
         "reflections" => mode != "enhanced_plus",
         // (the road dirt is laid in every picture, Vanilla's too)
         "night_brightness" | "led_glow" | "led_mips" | "mirror_quality" | "cloud_quality"

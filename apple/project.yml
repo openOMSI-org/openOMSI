@@ -45,6 +45,22 @@ targets:
         buildPhase: resources
       - path: ../launcher/ui/characters.webp
         buildPhase: resources
+      - path: ../launcher/ui/js/pages/settings-values.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/settings-schema.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/settings-layout.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/settings-native.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/device-match.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/dead-zones.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/action-names.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/controller-model.js
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: iOS/Info.plist
@@ -74,6 +90,22 @@ targets:
         type: file
         buildPhase: resources
       - path: ../launcher/ui/characters.webp
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/settings-values.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/settings-schema.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/settings-layout.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/settings-native.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/device-match.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/dead-zones.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/action-names.js
+        buildPhase: resources
+      - path: ../launcher/ui/js/pages/controller-model.js
         buildPhase: resources
     settings:
       base:

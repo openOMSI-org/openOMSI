@@ -308,7 +308,10 @@ impl Renderer {
     /// Whether this frame's picture gets the volumetric fog in place of the analytic one:
     /// the option, the pipelines and the Enhanced picture (`enh.vol_fog.x`).
     pub(crate) fn vol_fog_enabled(&self, lighting: &Lighting) -> bool {
-        self.options.volumetric_fog && lighting.enhanced && self.lights.vol_fog.is_some()
+        self.options.volumetric_fog
+            && lighting.enhanced
+            && !lighting.plain
+            && self.lights.vol_fog.is_some()
     }
 
     /// The volumetric fog over this frame's picture, before the lamps' light in the air is
