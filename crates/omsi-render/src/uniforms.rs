@@ -236,4 +236,5 @@ pub(crate) struct MotionUniform {
     pub(crate) vp_inv: [[f32; 4]; 4],
     pub(crate) params: [f32; 4],
     pub(crate) origin_delta: [f32; 4],
+    pub(crate) time: [f32; 4],
 }

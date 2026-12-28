@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Trees with depth**: close up, a tree is no longer two flat pictures but a round trunk
+  under a full crown of leaves, made from the map's own tree pictures. Shrubs and hedges get
+  leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in
+  a strong wind. In autumn they come off one by one and fall to the ground, and in winter the last
+  crowns thin out. It is part of *Detailed trees* and *Windy trees*.
 - **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
   leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
   discreet, and a repair takes them off (realistic damage on).

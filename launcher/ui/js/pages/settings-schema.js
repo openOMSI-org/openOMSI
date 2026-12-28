@@ -167,7 +167,7 @@ const graphics = {
         { type: 'toggle', key: 'sun_glow', label: 'Sun glow', help: 'Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2', when: (s) => !enhanced(s) },
         { type: 'toggle', key: 'driving_motion_blur', label: 'Driving motion blur', help: 'All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp' },
         { type: 'slider', key: 'driving_motion_blur_intensity', label: 'Driving motion blur strength', min: 0, max: 1, step: 0.05, def: 0.5, format: pct, store: snap(0.05), when: (s) => !!s.driving_motion_blur },
-        { type: 'toggle', key: 'detailed_trees', label: 'Detailed trees', help: 'Close up, the trees\' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time' },
+        { type: 'toggle', key: 'detailed_trees', label: 'Detailed trees', help: 'Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn' },
         // (the snow built up on the roads and the vehicles' roofs; the classic picture shows the season's snow only)
         { type: 'toggle', key: 'procedural_dirt', label: 'Road dirt on the vehicles', help: 'The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus\'s own dirt, as in OMSI 2' },
         { type: 'toggle', key: 'road_snow', label: 'Built-up snow on roads and roofs', help: 'While it snows, snow builds up on the roads and on the vehicles\' roofs, with ruts and tyre tracks, and thaws again; off: the weather\'s own snow on road, as in OMSI 2', when: (s) => !classic(s) },
