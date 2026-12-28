@@ -696,6 +696,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Somebody with a free hand signals to your bus**: with hand signals on, people with luggage were chosen
+  to raise the arm that held it, so nobody was seen to signal. They now raise the other arm, and
+  somebody with both hands full leaves it to the next person (#5486).
 - **Level crossings stay shut until the train is through**: on maps where a traffic light program works
   the barriers, they could open again with the train still on the crossing (#5462).
 - **Rear door boarding works on more buses**: with *Rear door boarding* on, or *Entry doors* set to
