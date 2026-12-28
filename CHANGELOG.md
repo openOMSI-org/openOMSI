@@ -684,6 +684,19 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   phone, and a sign-in is no longer lost while you are in the Steam app.
 - **What a plugin put in the bus stays after joining a room on another map**: its meshes were not made
   again there until the plugin changed them, so a screen or a part could be missing.
+- **AI buses show their destination again**: a timetable bus that came on the road while you drove had
+  a blank destination sign, on roller blinds above all, until its text changed (#5465, #5447).
+- **Timetable buses come to a terminus while you watch it** on more maps: where a trip follows the links
+  between its stops, most of them stayed away until you looked elsewhere.
+- **The bus no longer sinks into the ground when the driver gets up**: a driver made with a character
+  tool that writes his weight as `75` instead of `0.075` weighed 75 tonnes (#5268).
+- **Trams: get out and in again with G**: in a tram or train without a driver's place in its cabin
+  file, or without a cabin, the driver's place is now where the cab camera is (#5276).
+- **Outside view: hedges and fences no longer push the camera** when *Camera collisions* is switched
+  off. Only the road and the terrain keep it up (#5452).
+- **The radio in the cab no longer echoes in tunnels**, on maps with a tunnel echo of their own (#5451).
+- **No freeze when the first train or tram of a line comes near**: vehicles of the timetable's simple
+  groups are read while the map loads. Two underground trains held the picture for 3.9 s (#5433).
 - **Walls you could drive through are solid**: of a wall made of two triangles only one stopped the bus,
   so a building could be entered through half of its front. The whole wall counts now.
 - **The tail lamps of an articulated bus break too**: a blow at the rear section makes its lamps flicker

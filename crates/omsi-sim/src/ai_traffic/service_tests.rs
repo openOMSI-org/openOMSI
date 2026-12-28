@@ -146,7 +146,7 @@ fn add_bus(t: &mut TrafficSim, f: &Fixture, id: u64, s: f32, speed: f32, depart:
     )
 }
 
-pub(super) fn add_car(t: &mut TrafficSim, f: &Fixture, id: u64, s: f32, speed: f32) -> u64 {
+pub(crate) fn add_car(t: &mut TrafficSim, f: &Fixture, id: u64, s: f32, speed: f32) -> u64 {
     let vehicle = VehicleInstance::new(
         f.ty.clone(),
         crate::VehicleHost::new(crate::SimClock::default()),
