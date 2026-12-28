@@ -4,6 +4,7 @@
 use super::*;
 use crate::player::{Reach, pick_in, pick_trailer_in};
 use glam::Vec3;
+use omsi_sim::vehicle::is_stop_button;
 
 /// How far a rider reaches (m).
 const ARM: Reach = Reach(2.0);
@@ -12,15 +13,6 @@ const ARM: Reach = Reach(2.0);
 pub(crate) type HeldButton = (u64, Option<usize>, String);
 /// A button of a bus: its coupled part and event, as in `HeldButton`.
 type Button = (Option<usize>, String);
-
-/// Whether `event` is a passenger's stop button, by the names OMSI's buses give them:
-/// `int_haltewunsch`, `door_haltewunsch_2`, `door_halt_kinderwagen`, `door_rampenwunsch`. The
-/// cab's own switches (`cp_haltewunsch_2`) are the driver's.
-fn is_stop_button(event: &str) -> bool {
-    let e = event.trim().to_ascii_lowercase();
-    let asks = ["wunsch", "door_halt", "stoprequest", "stop_request"];
-    !e.starts_with("cp_") && asks.iter().any(|a| e.contains(a))
-}
 
 fn event_of(ty: &omsi_sim::VehicleType, mesh: usize) -> Option<String> {
     let event = ty.model.meshes[ty.meshes[mesh].def_index]

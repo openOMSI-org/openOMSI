@@ -4,25 +4,6 @@ use super::*;
 use crate::on_foot::tests::walker;
 use clap::Parser;
 
-#[test]
-fn only_the_passengers_buttons_are_theirs() {
-    for theirs in [
-        "int_haltewunsch",
-        "door_haltewunsch_2",
-        "Door_Halt_Kinderwagen",
-        "door_rampenwunsch",
-    ] {
-        assert!(is_stop_button(theirs), "{theirs}");
-    }
-    for the_drivers in [
-        "cp_haltewunsch_2",
-        "cp_haltewunsch_deaktiviert",
-        "drb_halt_next",
-    ] {
-        assert!(!is_stop_button(the_drivers), "{the_drivers}");
-    }
-}
-
 /// The game with the player seated in an AI bus that has a stop button, held down. Its script
 /// keeps the button's state in `pressed`.
 fn riding() -> (App, u64) {
