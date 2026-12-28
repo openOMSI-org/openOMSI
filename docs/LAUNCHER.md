@@ -89,7 +89,20 @@ override name-based guesses. **All** lists every editable setting,
 even when a name-based category guess is wrong. Use the list for
 settings without a pin. **Automatic** restores the livery's value. If there are no matching settings, choose a bus with editable Setvars.
 
-**Setvar presets** → **Import JSON** reads a local UTF-8 file up to 2 MiB. Start with this example:
+Open **Setvars → Dictionaries**. **Automatic** follows the launcher language
+(Chinese, German or English, using English for other languages). You can also
+pin one language. Each has a separate community copy and personal dictionary.
+
+- **Use bundled dictionary** installs the [included labels](../launcher/setvar-dictionaries/) offline.
+- Select openOMSI or Setvar-Dictionaries on GitHub. **Check now** fetches the
+  file for comparison without installing it. **Install** accepts the proposed
+  version. **Download** replaces the community copy directly. These explicit
+  requests send the selected language in a fixed public URL and no vehicle data.
+- **Export JSON** saves a copy of either layer. **Remove** clears the community
+  layer. **Reset JSON** clears only the personal layer. Both keep vehicle settings.
+
+Under **Personal dictionary**, **Import JSON** reads a local UTF-8 file up to
+2 MiB. Start with this example:
 
 ```json
 {
@@ -117,9 +130,10 @@ overrides the folder. Keys ignore case and accept either path separator. Labels 
 option names are limited to 80 characters, descriptions to 240. The dictionary only
 names existing variables and values.
 
-The launcher keeps a local copy across buses and restarts. Import again to replace
-it or select **Reset JSON** to remove it without changing the bus settings. A failed
-read or invalid JSON leaves the previous dictionary in place. If local storage is
+Personal entries override community fields. The launcher keeps both across
+buses and restarts. The previous single import belongs to the first active
+language. Replacing a personal file affects only that language. Invalid JSON or
+a failed download leaves the previous copy intact. If local storage is
 unavailable, changes last only until the launcher closes.
 
 ### Day and weather

@@ -2,9 +2,11 @@
 // switches below affect the preview request alone.
 import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
 import { inTauri } from './api.js';
-import { t } from './i18n.js';
+import { library } from './dictionary-library.js';
+import { DictionaryPanel } from './dictionary-panel.js';
+import { t, language } from './i18n.js';
 import { choose, selectableVehicles, canPreviewBus } from './data.js';
-import { describe, dictionaries, inCategory } from './setvar-pins.js';
+import { describe, inCategory } from './setvar-pins.js';
 import { icon } from './studio-icons.js';
 
 const categories = [['engine','Engine','engine'],['transmission','Transmission','gear'],
@@ -41,8 +43,8 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
   const [menu, setMenu] = useState(false);
   const [title, setTitle] = useState('');
   const [storageError, warn] = useState(false);
-  const [{ dictionary, error, temporary }, update] = useState(dictionaries.get);
-  const input = useRef();
+  const [collection, update] = useState(() => library.open(language()));
+  const { dictionary } = collection;
   const key = 'studio-presets:' + JSON.stringify([bus.file, choice.paint]);
   const [presets, save] = useState(() => {
     try {
@@ -187,10 +189,6 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
   </div>`;
   const studio = {name, entries, pick, tools, spin, dots, night, stop:() => rotate(false),
     onView:id => { rotate(false); angle(id); if (!current && category === 'accessories') area(id.startsWith('studio-') ? 'exterior' : 'interior'); }};
-  const message = error === 'size' ? t('The file exceeds 2 MiB.')
-    : error === 'read' ? t('The file could not be read.')
-    : error === 'format' ? t('Expected JSON with a global or vehicles object.')
-    : temporary || storageError ? t('Changes apply only to this session.') : '';
   return html`<div class="ss" onKeyDown=${e => {
     if (e.key === 'Escape' && (menu || current)) { e.stopPropagation(); if (menu) setMenu(false); else back(); }
   }}>
@@ -203,7 +201,8 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
         ${select(t('Livery'),choice.paint,paints,paint => choose({paint}))}
         <button aria-label=${t('Preview next livery')} disabled=${paints.length < 2} onClick=${() => step(1)}>${icon('right')}</button>
       </div>
-      <button aria-expanded=${menu} onClick=${() => setMenu(!menu)}>${icon('preset')}${t('Setvar presets')}</button>
+      <button class="ss-dictionaries" aria-expanded=${menu === 'dictionary'} onClick=${() => setMenu(menu === 'dictionary' ? false : 'dictionary')}>${t('Dictionaries')}</button>
+      <button aria-expanded=${menu === true} onClick=${() => setMenu(menu === true ? false : true)}>${icon('preset')}${t('Setvar presets')}</button>
       <button class="ss-primary" onClick=${close}>${icon('check')}${t('Done')}</button>
     </header>
     <aside>
@@ -239,7 +238,11 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
           ${!revision && html`<div class="ss-loading">${t('Preparing the preview…')}</div>`}
           ${tools(id => { studio.onView(id); preview?.turn(id); }, view.startsWith('studio-') ? 'outside' : view, ['driver','passenger'])}`}
     </section>
-    ${menu && html`<div class="ss-menu">
+    ${menu === 'dictionary' && html`<div class="ss-menu ss-library">
+      <div><b>${t('Dictionaries')}</b><button aria-label=${t('Close')} onClick=${() => setMenu(false)}>${icon('close')}</button></div>
+      <${DictionaryPanel} key=${collection.preference} state=${collection} update=${update} />
+    </div>`}
+    ${menu === true && html`<div class="ss-menu">
       <div><b>${t('Setvar presets')}</b><button aria-label=${t('Close')} onClick=${() => setMenu(false)}>${icon('close')}</button></div>
       <small>${bus.name} · ${paints[index][1]}</small>
       <div><input value=${title} maxlength="80" placeholder=${t('Name')} onInput=${e => setTitle(e.target.value)} />
@@ -247,13 +250,8 @@ export function SetvarStudio({ bus, choice, close, preview: Preview }) {
       ${presets.map(p => html`<div><button onClick=${() => restore(p.values)}>${p.name}</button>
         <button onClick=${() => store(presets.filter(x => x !== p))}>${t('Delete')}</button></div>`)}
       <hr/>
-      <input ref=${input} hidden type="file" accept=".json,application/json" onChange=${async e => {
-        const file = e.target.files[0]; e.target.value = '';
-        if (file) { update(await dictionaries.load(file)); back(); }
-      }} />
-      <div><button onClick=${() => input.current.click()}>${t('Import')} JSON</button>
-        ${dictionary && html`<button onClick=${async () => {update(await dictionaries.load(null));back();}}>${t('Reset')} JSON</button>`}</div>
-      ${message && html`<p role="alert">${message}</p>`}
+      <div><button onClick=${() => setMenu('dictionary')}>${t('Dictionaries')} · ${t('Import')} JSON</button></div>
+      ${storageError && html`<p role="alert">${t('Changes apply only to this session.')}</p>`}
     </div>`}
   </div>`;
 }

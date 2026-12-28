@@ -1,0 +1,972 @@
+{
+  "version": 1,
+  "description": "Deutsches Fahrzeugwörterbuch für Setvar Studio · https://github.com/aolie454-png/Setvar-Dictionaries",
+  "global": {
+    "abbiegeassistent": {
+      "label": "Abbiegeassistent",
+      "description": "Warnleuchte für den toten Winkel beim Rechtsabbiegen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "atron_afr4_normal_gross": {
+      "label": "Fahrscheindrucker",
+      "description": "Größe des Atron-AFR4-Displays wählen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "aussenspiegel": {
+      "label": "Außenspiegel",
+      "description": "Zwischen normalen und klappbaren Außenspiegeln wählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "enjoliveurs": {
+      "label": "Radkappen",
+      "description": "Radkappen ein- oder ausblenden.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "front_stadt_ue": {
+      "label": "Frontausführung",
+      "description": "Dachkante über der Frontscheibe in Stadt- und Überlandausführung vergleichen.",
+      "category": "parts",
+      "side": "exterior",
+      "options": {
+        "0": "Stadt",
+        "1": "Überland"
+      }
+    },
+    "klima_variante": {
+      "label": "Klimaanlage",
+      "description": "Bauform der Dachklimaanlage wählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "matrix_variante": {
+      "label": "Zielanzeige",
+      "description": "Anzeige von LAWO, Gorba oder Aesys wählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "neue_decke": {
+      "label": "Neue Decke",
+      "description": "Neuere Deckenverkleidung im Fahrgastraum einbauen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "tuer2_ist_sst": {
+      "label": "Mitteltür",
+      "description": "Zwischen Innenschwenktür und Schwenkschiebetür wählen.",
+      "category": "parts",
+      "side": "exterior",
+      "options": {
+        "0": "Innenschwenktür · IST",
+        "1": "Schwenkschiebetür · SST"
+      }
+    },
+    "tuer3_ist_sst": {
+      "label": "Hecktür",
+      "description": "Zwischen Innenschwenktür und Schwenkschiebetür wählen.",
+      "category": "parts",
+      "side": "exterior",
+      "options": {
+        "0": "Innenschwenktür · IST",
+        "1": "Schwenkschiebetür · SST"
+      }
+    },
+    "vis_100kmh": {
+      "label": "100-km/h-Schild",
+      "description": "Geschwindigkeitsschild am Heck anzeigen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_ac_type": {
+      "label": "Dachklimaanlage",
+      "description": "Aggregat auf dem Dach auswählen oder entfernen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_ac_type_driver": {
+      "label": "Fahrerklimaanlage"
+    },
+    "vis_anhaengerkupplung": {
+      "label": "Anhängerkupplung",
+      "description": "Kupplung unter dem hinteren Kennzeichen einbauen.",
+      "category": "parts",
+      "side": "exterior",
+      "options": {
+        "0": "Aus",
+        "1": "Ein"
+      }
+    },
+    "vis_begleitersitz": {
+      "label": "Begleitersitz und Trennwand",
+      "description": "Sitz oder Trennwand am Vordereinstieg wählen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "vis_cab_mirror": {
+      "label": "Innenspiegel",
+      "description": "Spiegel für den Blick in den Fahrgastraum wählen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "vis_cab_type": {
+      "label": "Fahrertür",
+      "description": "Tür zum Fahrerplatz auswählen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "vis_dachluk_1": {
+      "label": "Dachluke 1",
+      "options": {
+        "0": "Ohne",
+        "1": "Manuell",
+        "2": "Elektrisch"
+      }
+    },
+    "vis_dachluk_2": {
+      "label": "Dachluke 2",
+      "options": {
+        "0": "Ohne",
+        "1": "Manuell",
+        "2": "Elektrisch"
+      }
+    },
+    "vis_dachluken": {
+      "label": "Dachluken",
+      "description": "Anzahl und Bauform der Lüftungsluken wählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_door_railing_type_1": {
+      "label": "Haltestange an Tür 1",
+      "options": {
+        "0": "Standard",
+        "1": "Klassische NL-Haltestange"
+      }
+    },
+    "vis_door_railing_type_2": {
+      "label": "Haltestange an Tür 2",
+      "options": {
+        "0": "Standard",
+        "1": "Klassische NL-Haltestange"
+      }
+    },
+    "vis_door_railing_type_3": {
+      "label": "Haltestange an Tür 3",
+      "options": {
+        "0": "Standard",
+        "1": "Klassische NL-Haltestange"
+      }
+    },
+    "vis_door_railing_type_4": {
+      "label": "Haltestange an Tür 4",
+      "options": {
+        "0": "Standard",
+        "1": "Klassische NL-Haltestange"
+      }
+    },
+    "vis_doortype_1": {
+      "label": "Vordertür",
+      "description": "Türflügel und Öffnungsmechanismus der ersten Tür wählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_doortype_2": {
+      "label": "Mitteltür",
+      "description": "Türflügel und Öffnungsmechanismus der zweiten Tür wählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_doortype_3": {
+      "label": "Hintertür",
+      "description": "Türflügel und Öffnungsmechanismus der dritten Tür wählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_doortype_4": {
+      "label": "Vierte Tür",
+      "description": "Türflügel und Öffnungsmechanismus der vierten Tür wählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_engine_hp_output": {
+      "label": "Motorleistung",
+      "description": "Nennleistung des Motors in PS einstellen.",
+      "category": "engine"
+    },
+    "vis_engine_type": {
+      "label": "Motortyp",
+      "description": "Motor und Abgasnorm auswählen.",
+      "category": "engine"
+    },
+    "vis_fahrerkabine": {
+      "label": "Fahrerkabine",
+      "description": "Abtrennung des Fahrerplatzes auswählen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "vis_fahrgastpendel_off": {
+      "label": "Fahrgastpendel",
+      "description": "Pendelsperre am Vordereinstieg ein- oder ausblenden.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "vis_fog_lights": {
+      "label": "Nebelscheinwerfer",
+      "description": "Nebelscheinwerfer im vorderen Stoßfänger ein- oder ausblenden.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_front_window_splitted": {
+      "label": "Frontscheibe",
+      "description": "Geteilte oder einteilige Scheibe mit passenden Wischern wählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_gardinen": {
+      "label": "Gardinen",
+      "description": "Vorhänge für die Seitenfenster auswählen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "vis_gepaeckablagen": {
+      "label": "Gepäckablagen",
+      "description": "Ablagen über den Fahrgastsitzen auswählen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "vis_hide_interior_man": {
+      "label": "Innenlogo ausblenden",
+      "options": {
+        "0": "Aus",
+        "1": "Ein"
+      }
+    },
+    "vis_hide_left_man": {
+      "label": "Linkes Logo ausblenden",
+      "options": {
+        "0": "Aus",
+        "1": "Ein"
+      }
+    },
+    "vis_hide_logo_front": {
+      "label": "Frontlogo ausblenden",
+      "options": {
+        "0": "Aus",
+        "1": "Ein"
+      }
+    },
+    "vis_hide_right_man": {
+      "label": "Rechtes Logo ausblenden",
+      "options": {
+        "0": "Aus",
+        "1": "Ein"
+      }
+    },
+    "vis_klappfenster_all": {
+      "label": "Alle Klappfenster"
+    },
+    "vis_klappfenster_left_1": {
+      "label": "Klappfenster links 1",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_left_10": {
+      "label": "Klappfenster links 10",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_left_11": {
+      "label": "Klappfenster links 11",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_left_12": {
+      "label": "Klappfenster links 12",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_left_2": {
+      "label": "Klappfenster links 2",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_left_3": {
+      "label": "Klappfenster links 3",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_left_4": {
+      "label": "Klappfenster links 4",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_left_5": {
+      "label": "Klappfenster links 5",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_left_6": {
+      "label": "Klappfenster links 6",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_left_7": {
+      "label": "Klappfenster links 7",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_left_8": {
+      "label": "Klappfenster links 8",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_left_9": {
+      "label": "Klappfenster links 9",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_right_1": {
+      "label": "Klappfenster rechts 1",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_right_10": {
+      "label": "Klappfenster rechts 10",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_right_11": {
+      "label": "Klappfenster rechts 11",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_right_12": {
+      "label": "Klappfenster rechts 12",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_right_2": {
+      "label": "Klappfenster rechts 2",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_right_3": {
+      "label": "Klappfenster rechts 3",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_right_4": {
+      "label": "Klappfenster rechts 4",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_right_5": {
+      "label": "Klappfenster rechts 5",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_right_6": {
+      "label": "Klappfenster rechts 6",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_right_7": {
+      "label": "Klappfenster rechts 7",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_right_8": {
+      "label": "Klappfenster rechts 8",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klappfenster_right_9": {
+      "label": "Klappfenster rechts 9",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_klimaanlage": {
+      "label": "Klimaanlage",
+      "description": "Dachaggregat und Luftkanäle im Fahrgastraum auswählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_lights_fog": {
+      "label": "Nebelscheinwerfer",
+      "description": "Nebelscheinwerfer im vorderen Stoßfänger ein- oder ausblenden.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_matrix_font_set": {
+      "label": "Anzeigeschrift"
+    },
+    "vis_matrix_pos_left": {
+      "label": "Linke Anzeige",
+      "options": {
+        "0": "Ohne",
+        "1": "Liniennummer"
+      }
+    },
+    "vis_matrix_pos_rear": {
+      "label": "Heckanzeige",
+      "options": {
+        "0": "Standard",
+        "1": "Breit"
+      }
+    },
+    "vis_matrix_pos_right": {
+      "label": "Rechte Anzeige",
+      "options": {
+        "0": "Kurz",
+        "1": "Geteilt mit schwarzer Linienanzeige",
+        "2": "Geteilt"
+      }
+    },
+    "vis_matrix_type": {
+      "label": "Anzeigetechnik",
+      "description": "Technik der äußeren Linien- und Zielanzeigen wählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_mirror_type": {
+      "label": "Spiegelbauart",
+      "description": "Bauform und Länge der Spiegelarme wählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_new_cab": {
+      "label": "Neuer Fahrerplatz"
+    },
+    "vis_piktogramm_kinderwagen": {
+      "label": "Kinderwagensymbol",
+      "description": "Aufkleber für Kinderwagen an der Mitteltür anzeigen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_positionsleuchten": {
+      "label": "Umrissleuchten",
+      "description": "Seitliche und hintere Begrenzungsleuchten einstellen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_preseries_front": {
+      "label": "Vorserienfront",
+      "options": {
+        "0": "Aus",
+        "1": "Ein"
+      }
+    },
+    "vis_radkappe": {
+      "label": "Felgen und Radkappen",
+      "description": "Felgen und Radabdeckungen wählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_ramp_1": {
+      "label": "Rollstuhlrampe 1"
+    },
+    "vis_ramp_2": {
+      "label": "Rollstuhlrampe 2"
+    },
+    "vis_reg_plate_size": {
+      "label": "Kennzeichen",
+      "description": "Format der vorderen und hinteren Kennzeichen wählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_roof_fans": {
+      "label": "Dachlüfter",
+      "options": {
+        "0": "Ohne",
+        "1": "Nur Abluft",
+        "2": "Zu- und Abluft"
+      }
+    },
+    "vis_roof_style": {
+      "label": "Deckenbeleuchtung",
+      "description": "Ausführung der Decke und Leuchten im Innenraum wählen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "vis_schulbus": {
+      "label": "Schulbusschild",
+      "description": "Klappbares Schulbusschild anbringen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "vis_seat_type": {
+      "label": "Fahrgastsitze",
+      "description": "Sitzmodell und passende Haltestangen auswählen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "vis_sitze": {
+      "label": "Sitzbauart",
+      "description": "Ausführung der Fahrgastsitze wählen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "vis_skikofferhalter": {
+      "label": "Skikofferhalter",
+      "description": "Halterung für Ski- oder Gepäckkoffer am Heck montieren.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_spiegel": {
+      "label": "Spiegelausführung",
+      "description": "Gehäuse und Lackierung beider Außenspiegel auswählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_tacho": {
+      "label": "Kombiinstrument",
+      "description": "Ausführung der Instrumente am Fahrerplatz wählen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "vis_teppich": {
+      "label": "Teppich",
+      "description": "Teppich im Innenraum auswählen.",
+      "category": "parts",
+      "side": "interior"
+    },
+    "vis_tueren": {
+      "label": "Fahrgasttüren",
+      "description": "Außenverkleidung und Türflügel auswählen.",
+      "category": "parts",
+      "side": "exterior"
+    },
+    "vis_venturka_rurka_2": {
+      "label": "Türhaltestange 2"
+    },
+    "vis_voith_or_zf": {
+      "label": "Getriebetyp",
+      "description": "Automatikgetriebe von Voith oder ZF wählen.",
+      "category": "gearbox"
+    },
+    "vis_wheel_caps": {
+      "label": "Radkappen",
+      "description": "Radkappen an beiden Achsen wechseln.",
+      "options": {
+        "0": "Ohne",
+        "1": "Klassisch",
+        "2": "Modern"
+      }
+    },
+    "vis_wheelchair_pillow_type": {
+      "label": "Rollstuhlstütze",
+      "options": {
+        "0": "Ohne",
+        "1": "Kleines Polster",
+        "2": "Deutscher Standard",
+        "3": "Säule",
+        "4": "Deutscher Standard (Oslo)"
+      }
+    },
+    "wagennummer_vis": {
+      "label": "Wagennummer",
+      "description": "Wagennummer außen am Fahrzeug anzeigen.",
+      "category": "parts",
+      "side": "exterior"
+    }
+  },
+  "vehicles": {
+    "CW_IVECOBUS_LOWENTRY_FAMILY": {
+      "engine_sv_req": {
+        "label": "Motorvariante",
+        "description": "Motor für dieses Fahrzeug auswählen.",
+        "category": "engine"
+      },
+      "gearbox_achse_req": {
+        "label": "Achsübersetzung",
+        "description": "Übersetzung der Hinterachse auswählen.",
+        "category": "gearbox"
+      },
+      "gearbox_sv_req": {
+        "label": "Getriebevariante",
+        "description": "Getriebe für dieses Fahrzeug auswählen.",
+        "category": "gearbox"
+      },
+      "sv_ac_service": {
+        "label": "Dachklimaanlage",
+        "description": "Klimagerät auf dem Dach auswählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_ads_driver_req": {
+        "label": "Werberahmen hinter dem Fahrer",
+        "description": "Werberahmen an der Trennwand hinter dem Fahrer anbringen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_ads_frontDoor_req": {
+        "label": "Werberahmen am Einstieg",
+        "description": "Werberahmen an der Trennwand der Vordertür anbringen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_bus_phase": {
+        "label": "Innenraumgeneration",
+        "description": "Luftkanäle und Dachverkleidung passend zur Bauserie wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_carpets": {
+        "label": "Teppich am Fahrerplatz",
+        "description": "Teppich am Fahrerplatz und am vorderen Einstieg verlegen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_curtains_req": {
+        "label": "Fahrgastraumgardinen",
+        "description": "Gardinen an den Seitenfenstern ein- oder ausblenden.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_additional_rollo": {
+        "label": "Seitenrollo",
+        "description": "Sonnenrollo am linken Fahrerfenster anbringen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_alarm": {
+        "label": "Alarmtaster",
+        "description": "Ausführung des Alarmtasters am Armaturenbrett wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_brakevalve_sw": {
+        "label": "Bremsschalter",
+        "description": "Schalter für die Feststell- oder Haltestellenbremse wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_contact_type": {
+        "label": "Zündschloss",
+        "description": "Bauart des Zündschlosses wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_dash_doors_sw_pos": {
+        "label": "Türtaster",
+        "description": "Anordnung der Türtaster auf dem Armaturenbrett auswählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_display_back": {
+        "label": "Heckanzeige",
+        "description": "Linienanzeige am Heck wählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_color": {
+        "label": "Anzeigefarbe",
+        "description": "Leuchtfarbe der Zielanzeige wählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_front": {
+        "label": "Frontanzeige",
+        "description": "Größe der vorderen Zielanzeige wählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_front_extCover": {
+        "label": "Außenblende der Frontanzeige",
+        "description": "Äußere Verkleidung der Frontanzeige wählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_front_intCover": {
+        "label": "Innenblende der Frontanzeige",
+        "description": "Innenverkleidung hinter der Frontanzeige auswählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_display_i_front_req": {
+        "label": "Fahrgastanzeige vorn",
+        "description": "Bildschirm für Fahrgastinformationen im vorderen Bereich wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_display_i_middle_req": {
+        "label": "Fahrgastanzeige in der Mitte",
+        "description": "Bildschirm in der Wagenmitte auswählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_display_side_L": {
+        "label": "Linke Seitenanzeige",
+        "description": "Zielanzeige auf der linken Fahrzeugseite einstellen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_display_side_R": {
+        "label": "Rechte Seitenanzeige",
+        "description": "Zielanzeige auf der rechten Fahrzeugseite einstellen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_door_lights_exterior": {
+        "label": "Türaußenbeleuchtung",
+        "description": "Außenbeleuchtung der Einstiege auswählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_door_plastic_req": {
+        "label": "Türinnenverkleidung",
+        "description": "Kunststoffabdeckungen innen an den Türen anbringen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_doors_cover": {
+        "label": "Türverkleidung unten",
+        "description": "Untere Außenverkleidung der Türen auswählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_doors_toplights_c": {
+        "label": "Einstiegsbeleuchtung",
+        "description": "Leuchten über den Einstiegen im Innenraum wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_front_lights_req": {
+        "label": "Frontbeleuchtung",
+        "description": "Haupt- und Nebelscheinwerfer auswählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_heater_callback": {
+        "label": "Heizkörper",
+        "description": "Heizungsverkleidung im Fußbereich wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_kamera": {
+        "label": "Rückfahrkamera",
+        "description": "Kamera über der Heckscheibe anbringen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_logos_cway_req": {
+        "label": "Crossway-Schriftzug",
+        "description": "Schriftzug an den Fahrzeugseiten und auf dem Dach anzeigen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_logos_ivecorear_req": {
+        "label": "IVECO-Hecklogo",
+        "description": "IVECO-Emblem am Heck anzeigen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_mirrors_cover": {
+        "label": "Spiegelgehäuse",
+        "description": "Abdeckungen der Außenspiegel auswählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_phasesys_dashassets": {
+        "label": "Kontrollleuchten",
+        "description": "Schalter und Leuchten passend zur Bauserie wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_radio": {
+        "label": "Radioeinbauort",
+        "description": "Einbauposition des Radios am Fahrerplatz wählen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_school_sign": {
+        "label": "Schulbusschilder",
+        "description": "Klappschilder an Front- und Heckscheibe anbringen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_side_lights_req": {
+        "label": "Seitenmarkierungsleuchten",
+        "description": "Markierungsleuchten an den Seiten und am Heck wählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_side_speaker": {
+        "label": "Außenlautsprecher",
+        "description": "Lautsprecher für Ansagen auf der rechten Fahrzeugseite montieren.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_usb_req": {
+        "label": "USB-Ladebuchsen",
+        "description": "Ladebuchsen an den Seitenwänden im Fahrgastraum anbringen.",
+        "category": "parts",
+        "side": "interior"
+      },
+      "sv_wheels": {
+        "label": "Radausführung",
+        "description": "Felgen und Radkappen auswählen.",
+        "category": "parts",
+        "side": "exterior"
+      },
+      "sv_windows": {
+        "label": "Seitenfenster",
+        "description": "Öffnungsart der Seitenfenster wählen.",
+        "category": "parts",
+        "side": "exterior"
+      }
+    },
+    "N_MAN_NL_Enhanced_V4": {
+      "vis_doortype_1": {
+        "options": {
+          "0": "Bode alt",
+          "1": "Bode alt (später Mechanismus)",
+          "2": "Webasto-Kiekert elektrisch",
+          "3": "Webasto-Kiekert",
+          "4": "Bode",
+          "5": "Bode AST Euro 2",
+          "6": "Bode AST Euro 3",
+          "7": "SST elektrisch (hoch)",
+          "8": "SST Ventura"
+        }
+      },
+      "vis_doortype_2": {
+        "options": {
+          "0": "Bode alt",
+          "1": "Bode alt (später Mechanismus)",
+          "2": "Webasto-Kiekert elektrisch",
+          "3": "Webasto-Kiekert",
+          "4": "Bode",
+          "5": "Bode AST Euro 2",
+          "6": "Bode AST Euro 3",
+          "7": "SST elektrisch (hoch)",
+          "8": "SST Ventura"
+        }
+      },
+      "vis_doortype_3": {
+        "options": {
+          "0": "Bode alt",
+          "1": "Bode alt (später Mechanismus)",
+          "2": "Webasto-Kiekert elektrisch",
+          "3": "Webasto-Kiekert",
+          "4": "Bode",
+          "5": "Bode AST Euro 2",
+          "6": "Bode AST Euro 3",
+          "7": "SST elektrisch (hoch)",
+          "8": "SST Ventura"
+        }
+      },
+      "vis_doortype_4": {
+        "options": {
+          "0": "Bode alt",
+          "1": "Bode alt (später Mechanismus)",
+          "2": "Webasto-Kiekert elektrisch",
+          "3": "Webasto-Kiekert",
+          "4": "Bode",
+          "5": "Bode AST Euro 2",
+          "6": "Bode AST Euro 3",
+          "7": "SST elektrisch (hoch)",
+          "8": "SST Ventura"
+        }
+      },
+      "vis_mirror_type": {
+        "options": {
+          "0": "Lang",
+          "1": "Kurz"
+        }
+      },
+      "vis_reg_plate_size": {
+        "options": {
+          "0": "Standard",
+          "1": "Italien",
+          "2": "Schweiz",
+          "3": "Finnland"
+        }
+      }
+    },
+    "TH_Ueberlandbus": {
+      "vis_klimaanlage": {
+        "options": {
+          "0": "Ohne Dachaufbau",
+          "1": "Dachheizung",
+          "2": "Dachklimaanlage"
+        }
+      }
+    }
+  }
+}

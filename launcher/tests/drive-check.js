@@ -17,6 +17,7 @@ const OPTIONS = {
   'Custom fleet number': () => one('.page-drive input[placeholder="Custom"]'),
   'Number plate': () => field(/^Number plate$/),
   'Depot file': () => field(/^Depot file$/),
+  Dictionaries: () => one('.sv-expanded .ss-dict input[type=file]'),
   Setvars: () => field(/^vis_wimpel_invisible$/) || one('.sv-expanded .ss-list button[title="vis_wimpel_invisible"]'),
   'Free drive': () => labelled(/^Free drive$/),
   Line: () => one('.page-drive .line-row'),
@@ -300,6 +301,9 @@ async function options(where) {
     const setvars = one('.drive-bar .sv-open:not(:disabled)');
     if (setvars && !found.has('Setvars')) {
       setvars.click();
+      await settle();
+      look();
+      one('.sv-expanded header .ss-dictionaries')?.click();
       await settle();
       look();
       one('.sv-expanded .ss-primary')?.click();

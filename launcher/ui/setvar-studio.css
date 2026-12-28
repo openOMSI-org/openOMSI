@@ -19,7 +19,7 @@
 .ss button:focus-visible, .ss select:focus-visible, .ss input:focus-visible { outline: 2px solid var(--accent); }
 .ss select, .ss input:not([type=checkbox]) { min-width: 0; width: 100%; border-radius: 5px; padding: 7px 9px; border: 1px solid var(--line); background: #15191e; }
 .ss input[type=checkbox] { accent-color: var(--accent); margin: 0; }
-.ss header { grid-column: 1/-1; display: grid; grid-template-columns: auto 1fr 1.25fr minmax(175px,.95fr) auto auto; align-items: center; gap: 7px; padding: 8px 14px; background: #161a1f; border-bottom: 1px solid var(--line); }
+.ss header { grid-column: 1/-1; display: grid; grid-template-columns: auto 1fr 1.25fr minmax(145px,.95fr) auto auto auto; align-items: center; gap: 7px; padding: 8px 14px; background: #161a1f; border-bottom: 1px solid var(--line); }
 .ss strong { font-size: 16px; margin-right: 7px; }
 .ss strong svg { width: 27px; height: 27px; }
 .ss header select, .ss-paint { background: #23282e; height: 35px; }
@@ -82,16 +82,30 @@
 .ss-menu { position: absolute; z-index: 5; top: 53px; right: 12px; background: #20252b; padding: 15px; border-radius: 8px; width: min(390px,90%); max-height: 75%; overflow: auto; box-shadow: 0 10px 36px #0009; border: 1px solid var(--line); }
 .ss-menu > div { justify-content: space-between; margin: 7px 0; overflow-wrap: anywhere; }
 .ss-menu hr { border: 0; border-top: 1px solid var(--line); }
+.ss-library { width: min(460px,96%); max-height: calc(100% - 64px); }
+.ss-dict { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ss-dict div, .ss-dict label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.ss-dict div { justify-content: space-between; }
+.ss-dict select { flex: 1; }
+.ss-dict small { color: var(--dim); }
+.ss-dict .ss-install, .ss-dict [role=status], .ss header button[aria-expanded=true] { color: var(--accent); }
+.ss-dict [role=status]:empty { display: none; }
 @media (max-width: 1060px) {
   .ss-foot span, .ss-caption, .ss header strong { display: none; }
-  .ss header { grid-template-columns: 1fr 1fr 1fr auto auto; }
+  .ss header { grid-template-columns: repeat(3,minmax(0,1fr)) auto auto auto; }
   .ss-views { max-width: 100%; }
   .ss-foot { justify-content: end; }
+}
+@media (max-width: 850px) {
+  .ss { grid-template-rows: auto minmax(0,1fr); }
+  .ss header { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .ss-menu { top: 100px; max-height: calc(100% - 110px); }
 }
 @media (max-width: 720px) {
   .ss { grid-template: auto minmax(210px,1fr) minmax(230px,1fr) / 1fr; overflow-y: auto; }
   .ss-stage { grid-row: 2; }
   .ss header { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .ss-menu { top: 8px; max-height: calc(100% - 16px); }
   .ss-paint { grid-column: 1/-1; grid-row: 2; }
   .ss-cats button { flex-direction: row; padding: 5px; }
 }

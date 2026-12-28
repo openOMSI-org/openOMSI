@@ -30,6 +30,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         call,
         call_bytes,
         studio_preview,
+        crate::dictionary::setvar_dictionary,
+        crate::dictionary::export_dictionary,
         graphics_profile_import,
         graphics_profile_export,
         pick_folder,

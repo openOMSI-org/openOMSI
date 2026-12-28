@@ -40,7 +40,8 @@ export function inCategory(entry, category, side) {
 export function describe(dictionary, bus, variable) {
   const file = normal(bus), folder = file.split('/').at(-2), key = normal(variable.name);
   const out = { label: variable.name, description: '', options: Object.create(null) };
-  for (const layer of [dictionary?.global, dictionary?.vehicles.get(folder), dictionary?.vehicles.get(file)]) {
+  for (const layer of [dictionary?.base?.global, dictionary?.base?.vehicles.get(folder), dictionary?.base?.vehicles.get(file),
+    dictionary?.global, dictionary?.vehicles.get(folder), dictionary?.vehicles.get(file)]) {
     const e = layer?.get(key);
     if (!record(e)) continue;
     out.category = alias(categories, e.category) ?? out.category;
@@ -90,8 +91,7 @@ export function pinGroups(pins, width, height) {
 
 // One dictionary covers the entire fleet. Keep a session copy if storage is
 // unavailable or full. Never replace a working dictionary on a failed import.
-export function dictionaryStore(storage = () => window.localStorage) {
-  const key = 'setvar-dictionary-v1';
+export function dictionaryStore(storage = () => window.localStorage, key = 'setvar-dictionary-v1') {
   const limit = 2 * 1024 * 1024;
   let current;
   let revision = 0;
@@ -100,7 +100,7 @@ export function dictionaryStore(storage = () => window.localStorage) {
       current = { dictionary: null };
       try {
         const text = storage().getItem(key);
-        if (text && text.length <= limit) current.dictionary = readDictionary(text);
+        if (text && text.length <= limit) current = { dictionary: readDictionary(text), text };
       } catch { /* Missing storage or corrupt cached data. */ }
     }
     return current;
@@ -116,7 +116,7 @@ export function dictionaryStore(storage = () => window.localStorage) {
       try { dictionary = readDictionary(text); }
       catch { return { ...get(), error: 'format' }; }
     }
-    current = { dictionary };
+    current = { dictionary, text };
     try {
       if (file) storage().setItem(key, text);
       else storage().removeItem(key);
@@ -125,5 +125,3 @@ export function dictionaryStore(storage = () => window.localStorage) {
   }
   return { get, load };
 }
-
-export const dictionaries = dictionaryStore();

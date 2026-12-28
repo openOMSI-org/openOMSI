@@ -3414,10 +3414,12 @@ dependencies = [
  "omsi-platform",
  "rayon",
  "regex",
+ "rfd",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
+ "ureq",
  "webview2-com",
  "windows",
 ]
