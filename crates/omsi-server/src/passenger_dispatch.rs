@@ -84,10 +84,7 @@ struct Driver {
 
 impl Driver {
     fn from_pose(id: u32, connection: u64, pose: &Pose) -> Option<Self> {
-        if !pose.has_vehicle() {
-            return None;
-        }
-        let position = crate::interest::client_position(pose)?;
+        let position = crate::interest::vehicle_position(pose)?;
         Some(Self {
             id,
             connection,
