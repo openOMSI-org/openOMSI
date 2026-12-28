@@ -206,11 +206,7 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
 struct Apple;
 
 impl omsi_launcher_api::Platform for Apple {
-    fn renderer(
-        &self,
-        req: Value,
-        wait: std::time::Duration,
-    ) -> Result<(Value, Vec<u8>), String> {
+    fn renderer(&self, req: Value, wait: std::time::Duration) -> Result<(Value, Vec<u8>), String> {
         static SERVICE: std::sync::OnceLock<crate::launcher::InProcess> =
             std::sync::OnceLock::new();
         SERVICE
