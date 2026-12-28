@@ -80,14 +80,14 @@ impl crate::App {
     /// which clicks its buttons, boxes, sliders and tabs, but neither starts typing into a
     /// field nor drags the panel (the driver did not ask the panels for the mouse).
     fn plugin_press(&mut self, pressed: bool, grab: bool) {
-        let Some(p) = self.integrations.plugins.as_ref() else {
-            return;
-        };
         if !pressed {
             self.integrations.plugin_panels.drag = None;
             self.integrations.plugin_panels.finger = false;
             return;
         }
+        let Some(p) = self.integrations.plugins.as_ref() else {
+            return;
+        };
         let (x, y) = self.input.cursor;
         let press = self
             .integrations
