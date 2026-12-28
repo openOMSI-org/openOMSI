@@ -310,6 +310,46 @@ mod tests {
         }
     }
 
+    /// The A100's entries on X10 Berlin: the slip road's lane close beside the road's, and the
+    /// map gives neither the right of way. A car joins about 30 m ahead of one at 58 km/h,
+    /// both driven step by step: that one braked at 5 m/s² for the line of the joint.
+    #[test]
+    fn a_car_on_the_road_drives_on_behind_one_that_joins_without_a_right_of_way() {
+        const ROAD: f32 = 16.0;
+        let f = Fixture::new();
+        for joins_at in [13.0, 16.0] {
+            for behind in [30.0, 33.0] {
+                let mut net = slip_road_beside(2.1, 174.0, 192.0);
+                for lane in &mut net.lanes {
+                    lane.speed_limit_kmh = 80.0;
+                }
+                let mut t = traffic(&f, net);
+                let side = add_car(&mut t, &f, 3, 60.0, 0x61, Some(9.0));
+                let main = add_car(&mut t, &f, 0, 130.0 - behind, 0x62, Some(9.0));
+                for c in &mut t.cars {
+                    let v = if c.id == side { joins_at } else { ROAD };
+                    c.state.speed = v;
+                    c.state.max_speed_kmh = v * 3.6;
+                    c.state.desire = 1.0;
+                }
+                let (mut first, mut hardest) = (None, 0.0f32);
+                for _ in 0..300 {
+                    t.tick(0.05, None);
+                    let on_road = t.cars.iter().find(|c| c.state.lane == 2);
+                    first = first.or(on_road.map(|c| c.id));
+                    if let Some(c) = t.cars.iter().find(|c| c.id == main) {
+                        hardest = hardest.min(c.state.acc);
+                    }
+                }
+                assert_eq!(first, Some(side), "{behind} m behind: who went first");
+                assert!(
+                    hardest > -3.0,
+                    "{behind} m behind one at {joins_at} m/s: braked at {hardest:.1} m/s²"
+                );
+            }
+        }
+    }
+
     #[test]
     fn a_car_in_the_joint_already_is_followed_not_stopped_for() {
         let f = Fixture::new();
