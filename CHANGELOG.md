@@ -8,6 +8,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Real horns for the AI vehicles**: cars, lorries and buses honk with recordings of real horns
+  instead of the synthetic ones of OMSI 2, and each vehicle keeps its own. A mod's own horn stays.
+- **Scraping along something is heard**: when the bus slides along a wall, a post or a car and gets
+  a mark on its paint, you hear the metal scrape for as long as it lasts, louder the faster you go.
+- **Passengers knock on the door for real**: five recordings of knuckles on a glass door replace the
+  computed sound.
+- **Recorded sounds for the trolleybus's gear**: the shoes on the wire, the arcs, the contactors,
+  the frogs and the pole's hook are recordings now. No sound of the game is computed any more.
 - **The plugin catalog shows cards with pictures**: *Plugins → Browse* shows each plugin with its
   picture, author, description and tags. An author adds the picture with `picture` in `plugin.json`.
   A blue check marks the plugins of the openOMSI team.

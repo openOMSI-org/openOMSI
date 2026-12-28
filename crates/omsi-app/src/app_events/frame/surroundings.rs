@@ -234,6 +234,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
             .unwrap_or_default()
     };
     update_light_textures_and_snow(&mut cx, dt);
+    play_scrape(&mut cx);
     if let (Some(w), Some(scene), Some(cam)) = (
         cx.world.world.as_ref(),
         cx.gfx.scene.as_mut(),
@@ -705,6 +706,7 @@ fn scene_light(l: &omsi_plugin::api::visuals::PluginLight) -> omsi_scene::plugin
 
 /// The passengers' knocking on the shut door of the player's bus (#4986), where they stand.
 fn play_knocks(humans: Option<&mut crate::humans::Humans>, a: &omsi_audio::AudioEngine, gain: f32) {
+    use omsi_audio::recorded::{self, Sound};
     for at in humans.map(|h| h.take_knocks()).unwrap_or_default() {
         let params = omsi_audio::VoiceParams {
             gain,
@@ -712,6 +714,56 @@ fn play_knocks(humans: Option<&mut crate::humans::Humans>, a: &omsi_audio::Audio
             range: 3.0,
             ..Default::default()
         };
-        a.play(omsi_audio::knock::on_door(), params);
+        if let Some(clip) = recorded::next_of(recorded::all(Sound::Knock)) {
+            a.play(clip, params);
+        }
+    }
+}
+
+/// The player's bus scraping along something, as long as it marks the bodywork: louder and
+/// higher the faster it slides.
+fn play_scrape(cx: &mut LightsCx) {
+    let Some(a) = cx.sound.audio.as_ref() else {
+        return;
+    };
+    let playing = &mut cx.sound.scrape;
+    let rubbing = (cx.player.player.as_ref())
+        .filter(|_| !*cx.clock.paused)
+        .and_then(|p| p.vehicle.rubbing());
+    let Some((at, speed)) = rubbing else {
+        // (faded out over a frame: stopped at once, it clicks)
+        match playing.and_then(|voice| Some((voice, a.voice_state(voice)?.0))) {
+            Some((voice, params)) if params.gain > 0.0 => {
+                a.set_params(
+                    voice,
+                    omsi_audio::VoiceParams {
+                        gain: 0.0,
+                        ..params
+                    },
+                );
+            }
+            Some((voice, _)) => {
+                a.stop(voice);
+                *playing = None;
+            }
+            None => *playing = None,
+        }
+        return;
+    };
+    let fast = (speed / 8.0).min(1.0);
+    let params = omsi_audio::VoiceParams {
+        gain: cx.common.settings.vol_own_bus * (0.4 + 0.6 * fast),
+        pitch: 0.85 + 0.3 * fast,
+        looping: true,
+        position: Some(at.as_vec3()),
+        ..Default::default()
+    }
+    .in_the_cab(cx.view.cam.in_cab);
+    match *playing {
+        Some(voice) if a.is_playing(voice) => a.set_params(voice, params),
+        _ => {
+            use omsi_audio::recorded::{Sound, all};
+            *playing = Some(a.play_from_random_place(all(Sound::Scrape)[0].clone(), params));
+        }
     }
 }
