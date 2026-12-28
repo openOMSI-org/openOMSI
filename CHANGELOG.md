@@ -706,6 +706,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The tail of a bus swings out as far as in OMSI 2**: buses whose `[boundingbox]` or `[cog]` lies off
+  the middle turned about the wrong point. A three-axle bus from a player's report swung its tail out
+  1.5 m on full lock instead of 1 m. Some buses now turn a little differently, as they do in OMSI 2 (#4103).
 - **Somebody with a free hand signals to your bus**: with hand signals on, people with luggage were chosen
   to raise the arm that held it, so nobody was seen to signal. They now raise the other arm, and
   somebody with both hands full leaves it to the next person (#5486).
