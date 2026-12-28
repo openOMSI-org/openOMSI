@@ -19,198 +19,198 @@ Solo
 
   Dep.: 6:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 408.000
 
-  Dep.: 6:59:0
+  Dep.: 6:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-419.000
+413.000
 
   Dep.: 7:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 468.000
 
-  Dep.: 7:59:0
+  Dep.: 7:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-479.000
+473.000
 
   Dep.: 8:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 528.000
 
-  Dep.: 8:59:0
+  Dep.: 8:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-539.000
+533.000
 
   Dep.: 9:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 588.000
 
-  Dep.: 9:59:0
+  Dep.: 9:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-599.000
+593.000
 
   Dep.: 10:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 648.000
 
-  Dep.: 10:59:0
+  Dep.: 10:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-659.000
+653.000
 
   Dep.: 11:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 708.000
 
-  Dep.: 11:59:0
+  Dep.: 11:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-719.000
+713.000
 
   Dep.: 12:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 768.000
 
-  Dep.: 12:59:0
+  Dep.: 12:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-779.000
+773.000
 
   Dep.: 13:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 828.000
 
-  Dep.: 13:59:0
+  Dep.: 13:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-839.000
+833.000
 
   Dep.: 14:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 888.000
 
-  Dep.: 14:59:0
+  Dep.: 14:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-899.000
+893.000
 
   Dep.: 15:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 948.000
 
-  Dep.: 15:59:0
+  Dep.: 15:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-959.000
+953.000
 
   Dep.: 16:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 1008.000
 
-  Dep.: 16:59:0
+  Dep.: 16:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-1019.000
+1013.000
 
   Dep.: 17:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 1068.000
 
-  Dep.: 17:59:0
+  Dep.: 17:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-1079.000
+1073.000
 
   Dep.: 18:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 1128.000
 
-  Dep.: 18:59:0
+  Dep.: 18:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-1139.000
+1133.000
 
   Dep.: 19:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 1188.000
 
-  Dep.: 19:59:0
+  Dep.: 19:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-1199.000
+1193.000
 
   Dep.: 20:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 1248.000
 
-  Dep.: 20:59:0
+  Dep.: 20:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-1259.000
+1253.000
 
   Dep.: 21:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 1308.000
 
-  Dep.: 21:59:0
+  Dep.: 21:53:0
 [addtrip]
-100_Arrivals-Training Centre
+100_Glass Quarter-Training Centre
 0
-1319.000
+1313.000
 
   Dep.: 22:48:0
 [addtrip]
-100_Training Centre-Arrivals
+100_Training Centre-Glass Quarter
 0
 1368.000

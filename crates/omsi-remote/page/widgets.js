@@ -57,6 +57,8 @@ const R = {
   buzz() { if (navigator.vibrate) navigator.vibrate(12); },
 };
 
+const electric = (s) => R.get(s, "vehicle.battery.charge") != null && !R.truthy(R.get(s, "vehicle.battery.hybrid"));
+
 const SHOWS = {
   speed: { cap: "Speed", path: "vehicle.motion.speedKmh", unit: "km/h", dp: 0 },
   time: { cap: "Time", path: "env.time.asString", fmt: (v) => String(v || "").slice(0, 5) || "–" },
@@ -67,6 +69,7 @@ const SHOWS = {
   rpm: { cap: "RPM", path: "vehicle.engine.rpm", dp: 0 },
   gear: { cap: "Gear", path: "vehicle.engine.gear", dp: 0 },
   tank: { cap: "Fuel", path: "vehicle.engine.tankContent", unit: "l", dp: 0 },
+  battery: { cap: "Battery", path: "vehicle.battery.charge", unit: "%", dp: 0 },
   passengers: { cap: "Passengers", path: "vehicle.passengers.onboard", dp: 0 },
   temperature: { cap: "Cabin", path: "vehicle.cabin.temperature", unit: "°C", dp: 1 },
   odometer: { cap: "Odometer", path: "vehicle.motion.odometerKm", unit: "km", dp: 1 },
@@ -121,7 +124,8 @@ const MESSAGES = [
   { picto: "bell", text: "Stop requested", level: 0, on: (s) => (s.doorways || []).some((d) => d.request) },
   { picto: "kneel", text: "Bus lowered", level: 0, on: (s) => R.truthy(R.get(s, "vehicle.brakes.kneeling")) },
   { picto: "battery", text: "Engine off", level: 1, on: (s) => R.truthy(R.get(s, "vehicle.electrics.on")) && !R.truthy(R.get(s, "vehicle.engine.running")) },
-  { picto: "fuel", text: "Fuel low", level: 2, on: (s) => { const t = R.get(s, "vehicle.engine.tankContent"); return t != null && t < 25; } },
+  { picto: "fuel", text: "Fuel low", level: 2, on: (s) => { const t = R.get(s, "vehicle.engine.tankContent"); return t != null && t < 25 && !electric(s); } },
+  { picto: "battery", text: "Battery low", level: 2, on: (s) => { return electric(s) && R.get(s, "vehicle.battery.charge") < 15; } },
   { picto: "hazard", text: "Hazard lights on", level: 1, on: (s) => R.truthy(R.get(s, "vehicle.lights.hazard")) },
 ];
 
@@ -216,7 +220,11 @@ const KINDS = {
       return d;
     },
     update(node, w, s) {
-      const show = (Object.prototype.hasOwnProperty.call(SHOWS, w.show) && SHOWS[w.show]) || SHOWS.custom;
+      let show = (Object.prototype.hasOwnProperty.call(SHOWS, w.show) && SHOWS[w.show]) || SHOWS.custom;
+      if (show === SHOWS.tank) {
+        if (electric(s)) show = SHOWS.battery;
+        if (!w.label) node.firstChild.textContent = R.T(show.cap);
+      }
       const v = R.get(s, w.show === "custom" || !SHOWS[w.show] ? w.path : show.path);
       let text;
       if (show.fmt) text = show.fmt(v);

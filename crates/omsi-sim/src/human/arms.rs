@@ -26,6 +26,7 @@ pub(super) struct Arms {
     rail: f32,
     rail_side: usize,
     rail_at: Vec3,
+    reads: bool,
 }
 
 /// The ways of standing that go on while somebody walks.
@@ -118,6 +119,7 @@ impl Pose {
     /// second; at once when the hands are needed for something else.
     pub(super) fn arm_ways(&mut self, input: &PoseInput, dt: f32) {
         self.hold_on(input, dt);
+        self.arms.reads = input.reads;
         let mut busy = input.busy;
         busy[self.arms.rail_side] |= self.arms.rail > 0.0;
         self.arms.busy = busy;
@@ -275,9 +277,13 @@ impl Pose {
         };
         if side == 1 {
             let [looks, calls] = self.phone();
-            // (palm up to the face; or at the cheek, the fingers up along the head)
-            add(looks, v(-0.35, 0.6, 0.62), v(0.0, -0.75, 0.6));
-            add(calls, v(-0.05, -0.3, 1.0), v(-1.0, 0.1, 0.0));
+            // (the fingers up behind a book, or across behind a phone; or up along the head)
+            let fingers = match self.arms.reads {
+                true => v(-0.35, 0.6, 0.62),
+                false => v(-0.9, 0.26, 0.33),
+            };
+            add(looks, fingers, v(0.0, -0.78, 0.62));
+            add(calls, v(-0.05, 0.22, 0.97), v(-1.0, 0.1, 0.0));
             add(
                 self.in_way(1, Idle::Chin, None),
                 v(-0.25, -0.35, 0.9),

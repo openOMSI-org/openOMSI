@@ -24,8 +24,13 @@ pub struct GpuMesh {
     /// lamp's shadow tile kept from an earlier frame is drawn anew when it changes.
     pub(crate) pose: u32,
     pub ranges: Vec<(u32, u32, u32)>,
+    /// How many ranges are drawn from afar, and how close (in the instance's heights) the
+    /// rest join them (see `Renderer::set_near_ranges`).
+    pub(crate) near: Option<(usize, f32)>,
     pub bounds_center: Vec3,
     pub bounds_radius: f32,
+    /// Half the size of the mesh's box about `bounds_center`.
+    pub(crate) bounds_half: Vec3,
     /// Back faces are culled (a content mesh, see `MeshData::one_sided`).
     pub one_sided: bool,
     /// Source asset for the optional draw-cost audit.
@@ -50,7 +55,7 @@ pub struct SkinVertex {
     pub weights: [f32; 4],
 }
 
-/// Bone matrices a skinned mesh's palette buffer holds (`omsi_sim::human::SLOTS` is 17;
+/// Bone matrices a skinned mesh's palette buffer holds (`omsi_sim::human::SLOTS` is 25;
 /// the room is rounded up to a matrix boundary).
 const SKIN_BONES: usize = 32;
 
@@ -387,7 +392,7 @@ impl MeshPage {
         }
         let flats = crate::scene::overlay::mesh_flats(data);
         let duplicate_surface_slots = crate::scene::overlay::duplicate_support_slots(data, &flats);
-        let (center, radius) = mesh_bounds(data);
+        let (center, half) = mesh_bounds(data);
         GpuMesh {
             vertex_buf: self.vertex.clone(),
             index_buf: self.index.clone(),
@@ -401,8 +406,10 @@ impl MeshPage {
             generation: next_gen(),
             pose: 0,
             ranges: data.ranges.clone(),
+            near: None,
             bounds_center: center,
-            bounds_radius: radius,
+            bounds_radius: half.length(),
+            bounds_half: half,
             one_sided: data.one_sided,
             source: None,
             steep: None,
@@ -415,6 +422,13 @@ impl MeshPage {
 }
 
 impl GpuMesh {
+    /// The ranges seen from everywhere: what shadows, rays and the roof map take.
+    pub(crate) fn far_ranges(&self) -> &[(u32, u32, u32)] {
+        &self.ranges[..self
+            .near
+            .map_or(self.ranges.len(), |n| n.0.min(self.ranges.len()))]
+    }
+
     pub(crate) fn left_out(vertex_buf: wgpu::Buffer, index_buf: wgpu::Buffer) -> GpuMesh {
         GpuMesh {
             vertex_buf,
@@ -429,8 +443,10 @@ impl GpuMesh {
             generation: next_gen(),
             pose: 0,
             ranges: Vec::new(),
+            near: None,
             bounds_center: Vec3::ZERO,
             bounds_radius: 0.0,
+            bounds_half: Vec3::ZERO,
             one_sided: false,
             duplicate_surface_slots: Vec::new(),
             source: None,
@@ -467,7 +483,7 @@ pub(crate) fn mesh_page_bytes(data: &MeshData) -> (u64, u64) {
     )
 }
 
-pub(crate) fn mesh_bounds(data: &MeshData) -> (Vec3, f32) {
+pub(crate) fn mesh_bounds(data: &MeshData) -> (Vec3, Vec3) {
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for p in &data.positions {
         lo = lo.min(*p);
@@ -478,7 +494,7 @@ pub(crate) fn mesh_bounds(data: &MeshData) -> (Vec3, f32) {
         hi = Vec3::ZERO;
     }
     let center = (lo + hi) * 0.5;
-    (center, (hi - center).length())
+    (center, hi - center)
 }
 
 /// The meshes in one page of their own, sized to them (each in a page of its own where the
@@ -621,8 +637,10 @@ impl Renderer {
         }
         if !positions.is_empty() {
             let (was_center, was_radius) = (m.bounds_center, m.bounds_radius);
+            let was_half = m.bounds_half;
             m.bounds_center = (lo + hi) * 0.5;
-            m.bounds_radius = (hi - m.bounds_center).length();
+            m.bounds_half = hi - m.bounds_center;
+            m.bounds_radius = m.bounds_half.length();
             // (a pose the simulation made nonsense of - an infinite bone: the mesh is broken
             // anyway, but the cull must not be handed a `NaN` sphere)
             if !(m.bounds_center.is_finite() && m.bounds_radius.is_finite()) {
@@ -638,6 +656,7 @@ impl Renderer {
                 }
                 m.bounds_center = was_center;
                 m.bounds_radius = was_radius;
+                m.bounds_half = was_half;
             }
             Self::mesh_bounds_changed(scene, id);
         }
@@ -821,7 +840,7 @@ impl Renderer {
         let m = &mut scene.meshes[id];
         // (the pose's bounds are built from this sphere; the mesh's own bounds may already
         // hold a pose - a reused mesh, a CPU fallback - and must not feed them)
-        let (rest_center, rest_radius) = mesh_bounds(rest);
+        let (rest_center, rest_half) = mesh_bounds(rest);
         if m.skin.is_none() {
             m.skin_offset = m.vertex_offset;
         }
@@ -833,7 +852,7 @@ impl Renderer {
             bind_group,
             vertices: verts.len() as u32,
             rest_center,
-            rest_radius,
+            rest_radius: rest_half.length(),
         });
         m.vertex_buf = pose;
         m.base_vertex = 0;
@@ -875,12 +894,14 @@ impl Renderer {
 
     /// Put the mesh in `bones`' pose (the transforms of `omsi_sim::human::skin`, in the
     /// mesh's frame): its vertices are written on the GPU at the next picture. False when
-    /// the mesh is not skinned that way.
+    /// the mesh is not skinned that way. The first `body` bones bound it: a bent finger's
+    /// would swing the whole body's sphere away.
     pub fn pose_skinned_mesh(
         &self,
         scene: &mut Scene,
         id: MeshId,
         bones: &[glam::Affine3A],
+        body: usize,
     ) -> bool {
         let Some(m) = scene.meshes.get_mut(id) else {
             return false;
@@ -907,9 +928,14 @@ impl Renderer {
             .write_buffer(&skin.bones, 0, bytemuck::cast_slice(&palette));
         // the bound of the pose, from the rest sphere (see `posed_bounds`)
         if skin.rest_radius > 0.0 {
-            let (centre, r) = posed_bounds(skin.rest_center, skin.rest_radius, bones);
+            let (centre, r) = posed_bounds(
+                skin.rest_center,
+                skin.rest_radius,
+                &bones[..body.min(bones.len())],
+            );
             m.bounds_center = centre;
             m.bounds_radius = r;
+            m.bounds_half = Vec3::splat(r);
         }
         m.pose = m.pose.wrapping_add(1);
         let had_depth_planes = m.depth_normals.iter().any(|n| *n != Vec3::ZERO);

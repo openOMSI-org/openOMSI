@@ -474,13 +474,16 @@ fn write_status(lan: &LanSession, game: &LanGame, player: Option<&omsi_sim::Vehi
         })
         .collect();
     let code = lan.code();
+    // (the launcher may be on the stream as well)
+    let shown = code.as_ref().filter(|_| !lan.hidden);
     let v = serde_json::json!({
         "pid": std::process::id(),
         "role": if lan.role == Role::Host { "host" } else { "client" },
         "name": lan.my_name,
-        "code": code.as_ref().map(|c| c.encode()),
-        "address": code.as_ref().map(|c| format!("{}:{}", c.ip(), c.port)).or_else(|| lan.host.map(|h| h.to_string())),
-        "addresses": code.as_ref().map(|c| host_addresses(c.port).into_iter().map(|(label, addr, kind)| serde_json::json!({ "label": label, "address": addr, "kind": kind })).collect::<Vec<_>>()).unwrap_or_default(),
+        "code": crate::short_code::join_code(lan),
+        "long_code": crate::short_code::long_code(lan),
+        "address": shown.map(|c| format!("{}:{}", c.ip(), c.port)).or_else(|| lan.host.map(|h| h.to_string())),
+        "addresses": shown.map(|c| host_addresses(c.port).into_iter().map(|(label, addr, kind)| serde_json::json!({ "label": label, "address": addr, "kind": kind })).collect::<Vec<_>>()).unwrap_or_default(),
         "trying": (lan.role == Role::Client && lan.host.is_none()).then(|| lan.candidates.iter().map(|a| a.to_string()).collect::<Vec<_>>()),
         "port": lan.local_addr().map(|a| a.port()),
         "session": omsi_net::session_hex(lan.session),
@@ -1530,6 +1533,7 @@ fn drive_remote(rv: &mut RemoteVehicle, pose: &Pose, dt: f32, exact: bool, every
         blinker: pose.blinker as i32,
         brake: pose.flags & omsi_net::FLAG_BRAKE != 0 || pose.brake > 0.1,
         lights: pose.head >= 2,
+        high_beam: false,
         at_station: if doors_open { 1 } else { -1 },
         // Their stop's side is not on the wire: their doors are pinned to the openings
         // they send (see `doors` above), so which side the player's own script opened is

@@ -397,8 +397,7 @@ fn a_script_without_end_does_not_hold_the_game() {
     assert!(t.elapsed().as_secs() < 5);
 }
 
-/// An element a script made is kept until the page ends: a display that runs all day must use
-/// its own again.
+/// A display that runs all day uses its own elements again.
 #[test]
 fn the_built_in_display_makes_no_new_elements_as_it_runs() {
     let file = |name: &str| {
@@ -469,4 +468,106 @@ fn an_element_a_script_kept_comes_back_as_it_was() {
         out(&r),
         "<b id=\"kept\" title=\"t\">one<i>two</i></b><u>beside</u>|<b id=\"kept\" title=\"t\">one<i>two</i></b>|1"
     );
+}
+
+/// Ticks of a page that makes new elements at each one, with its node count after every tick.
+fn most_nodes(r: &mut EngineRenderer, script: &str) -> usize {
+    (0..60)
+        .map(|_| {
+            r.run_js(script).unwrap();
+            r.poll_frame();
+            r.node_count()
+        })
+        .max()
+        .unwrap()
+}
+
+#[test]
+fn elements_no_script_holds_any_more_are_forgotten() {
+    let mut r = page("const o = document.getElementById('o'); let n = 0;");
+    let most = most_nodes(
+        &mut r,
+        "for (let i = 0; i < 100; i++) {\
+           o.innerHTML = '<b id=line>x</b><i>y</i>'; document.getElementById('line').textContent = ++n;\
+           const e = document.createElement('u'); e.addEventListener('click', () => e.remove());\
+           o.appendChild(e); e.textContent = n; o.removeChild(e);\
+         }",
+    );
+    assert!(most < 2500, "{most} nodes");
+    assert_eq!(out(&r), "6000y");
+}
+
+#[test]
+fn elements_a_script_can_still_reach_keep_their_listeners() {
+    let mut r = page(
+        "const o = document.getElementById('o'); let log = '';\
+        const make = (name) => { const e = document.createElement('b'); e.id = name; e.mine = name;\
+          e.addEventListener('click', () => { log += e.mine; }); return e; };\
+        document.body.appendChild(make('p'));\
+        const box = make('q'); box.appendChild(make('r')); let child = box.appendChild(make('s'));\
+        const later = make('t'); setTimeout(() => later.click(), 5000);\
+        (async (e) => { await new Promise((go) => setTimeout(go, 5000)); e.click(); })(make('u'));",
+    );
+    r.set_now(1.0);
+    // (the pieces are looked at many times, and the numbers of the forgotten used again)
+    let most = most_nodes(
+        &mut r,
+        "for (let i = 0; i < 100; i++) { o.innerHTML = '<i class=n>x</i>'; o.querySelector('.n').mine = 'wrong'; }",
+    );
+    assert!(most < 2500, "{most} nodes");
+    r.run_js("document.getElementById('p').click(); for (const e of child.parentNode.childNodes) e.click(); child.parentNode.click();")
+        .unwrap();
+    r.set_now(9.0);
+    r.run_timers();
+    // put back into the page and let go of, it stays as it is
+    r.run_js("o.innerHTML = ''; o.appendChild(child); child = null;")
+        .unwrap();
+    most_nodes(
+        &mut r,
+        "for (let i = 0; i < 100; i++) document.createElement('i');",
+    );
+    r.run_js("document.getElementById('s').click(); o.textContent = log;")
+        .unwrap();
+    // (a click goes on to the element around it)
+    assert_eq!(out(&r), "prqsqqtus");
+}
+
+/// The game waits for the page's answer: the look at its elements comes after it.
+#[test]
+fn a_new_picture_does_not_wait_for_the_look_at_the_elements() {
+    let mut r = page(
+        "const all = []; for (let i = 0; i < 3000; i++) all.push(document.createElement('i'));",
+    );
+    let before = r.memory().page;
+    r.run_js("all.length = 0;").unwrap();
+    assert!(r.memory().page >= before, "looked at before the picture");
+    r.poll_frame();
+    assert!(r.memory().page > 0);
+    r.run_js("for (let i = 0; i < 2000; i++) document.createElement('i');")
+        .unwrap();
+    assert!(r.node_count() < 3500, "the freed places are used again");
+}
+
+/// The looks leave no trace on an element: a page's own `_piece` stays, and one it froze works.
+#[test]
+fn the_look_at_the_elements_leaves_their_properties_alone() {
+    let mut r = page(
+        "const o = document.getElementById('o'); let log = '';\
+        const make = (name) => { const e = document.createElement('b'); e.id = name; e._piece = name;\
+          e.addEventListener('click', () => { log += e._piece; }); return e; };\
+        const box = make('a'); box.appendChild(make('b'));\
+        const ice = make('c'); Object.freeze(ice); const inner = box.firstChild;",
+    );
+    for _ in 0..3 {
+        let most = most_nodes(
+            &mut r,
+            "for (let i = 0; i < 100; i++) document.createElement('i');",
+        );
+        assert!(most < 2500, "{most} nodes");
+        r.run_js("log += Object.keys(box).filter((k) => k === '_piece').length + box._piece + inner._piece + ice._piece;")
+            .unwrap();
+    }
+    r.run_js("o.appendChild(ice); o.appendChild(box); document.getElementById('b').click(); document.getElementById('c').click(); o.textContent = log;")
+        .unwrap();
+    assert_eq!(out(&r), "1abc1abc1abcbac");
 }

@@ -2,6 +2,7 @@
 //! and the plain `[aigroup_2]` pools.
 
 use super::*;
+use rayon::prelude::*;
 
 impl ScheduleSim {
     /// The bus the player drives from now on (None: on foot, or no bus of the drive). A depot
@@ -225,6 +226,20 @@ impl ScheduleSim {
         self.pools.values().flatten().cloned().collect()
     }
 
+    /// Load the pools of today's departures: loaded when the first trip came near, two of
+    /// them held a frame for 3.9 s (#5433).
+    pub fn load_pools(&mut self, world: &dyn TimetableWorld) {
+        let groups: HashSet<String> = (0..self.departures.len())
+            .filter(|&i| self.runs(i))
+            .map(|i| self.departures[i].ai_group.to_ascii_lowercase())
+            .filter(|g| self.trains.get(g).is_none_or(|t| t.is_empty()))
+            .filter(|g| self.depots.get(g).is_none_or(|v| v.is_empty()))
+            .collect();
+        for group in groups {
+            self.pool(world.root(), world, &group);
+        }
+    }
+
     /// Vehicles of a plain `[aigroup_2]`, loaded on first use and kept.
     fn pool(
         &mut self,
@@ -233,24 +248,21 @@ impl ScheduleSim {
         group: &str,
     ) -> &[Arc<VehicleType>] {
         if !self.pools.contains_key(group) {
-            let mut out = Vec::new();
-            for g in world
+            let files: Vec<&str> = world
                 .ailists()
                 .groups
                 .iter()
                 .filter(|g| !g.is_depot && g.name.to_ascii_lowercase() == group)
-            {
-                for v in &g.vehicles {
-                    if v.file.to_ascii_lowercase().ends_with(".zug") {
-                        continue;
-                    }
-                    let path = omsi_cfg::resolve_path(root, &v.file);
-                    match VehicleType::load_ai(root, &path) {
-                        Ok(t) => out.push(Arc::new(t)),
-                        Err(e) => log::warn!("AI group '{}' vehicle {}: {e}", g.name, v.file),
-                    }
-                }
-            }
+                .flat_map(|g| g.vehicles.iter().map(|v| v.file.as_str()))
+                .filter(|file| !file.to_ascii_lowercase().ends_with(".zug"))
+                .collect();
+            let load = |file: &&str| {
+                VehicleType::load_ai(root, &omsi_cfg::resolve_path(root, file))
+                    .map(Arc::new)
+                    .map_err(|e| log::warn!("AI group '{group}' vehicle {file}: {e}"))
+                    .ok()
+            };
+            let out: Vec<_> = files.par_iter().filter_map(load).collect();
             if !out.is_empty() {
                 log::info!(
                     "AI group '{group}': {} vehicles loaded for its timetable trips",
@@ -288,19 +300,14 @@ impl ScheduleSim {
 /// of the map's own depots where its vehicle folder has it (the group is the map author's
 /// shortcut for a fleet the `[aigroup_depot]` groups name with a depot), else the folder's
 /// first `.hof` - what Omsi.exe uses for such a bus, whose selected-hof index stays 0
-/// ("the hofs are loaded in the order the folder lists them", [`omsi_vehicle::hof::depot_files`]).
+/// ("the hofs are loaded in the order the folder lists them", [`omsi_vehicle::hof::first_depot`]).
 ///
 /// A timetable bus is spawned with this depot file: with none it got no `SetLineTo`, no
 /// `AI_target_index` and no `ai_scheduled_settarget` trigger, and a mod bus that switches
 /// its destination picture on in that trigger (the HK roller blinds, the LED matrices)
 /// drove with a blank display instead of its destination.
 pub fn pool_depot(dir: &Path, map_depots: &[&str]) -> Option<omsi_vehicle::Hof> {
-    omsi_vehicle::hof::depot_like(dir, map_depots).or_else(|| {
-        let files = omsi_vehicle::hof::depot_files(dir);
-        // (the first file that loads: one unreadable depot must not leave the bus without
-        // the displays and the stops of the rest)
-        files.iter().find_map(|p| omsi_vehicle::Hof::load(p).ok())
-    })
+    omsi_vehicle::hof::depot_like(dir, map_depots).or_else(|| omsi_vehicle::hof::first_depot(dir))
 }
 
 /// The depot file an `[aigroup_depot]` names for a vehicle: a file of that name next to the

@@ -6,42 +6,16 @@ import { Button, Select, Input, Toggle, Slider } from '../ui.js';
 import { saveSettings, applyTheme, launcherSkin, fitWindow, launcherSize, LAUNCHER_SIZES, launcherLayout, LAUNCHER_LAYOUTS } from '../data.js';
 import { UpdateRow, checkUpdates } from '../updates.js';
 import { SETTINGS_TABS, GRAPHICS_PROFILE_KEYS } from './settings-schema.js';
+import { num, same, asStored } from './settings-values.js';
 import { VersionsDialog } from './versions.js';
 import { RadioStations } from './radio-stations.js';
 import { SettingsNavigation } from './settings-navigation.js';
 import { DriverCharacterRow } from './driver-character.js';
 import { OptimiseBlock } from './optimise.js';
+import { CrashReportsRow } from '../crash-reports.js';
 
 const REPO_URL = 'https://github.com/openOmsi-project/openOMSI';
 const PRIVACY_URL = 'https://openomsi.org/privacy/';
-
-/** A number, also of the text a select keeps ("0.65"); NaN for anything else. */
-function num(x) {
-  if (typeof x === 'number') return x;
-  if (typeof x === 'string' && x.trim() !== '' && isFinite(Number(x))) return Number(x);
-  return NaN;
-}
-
-/** Whether a stored value is the one a preset or a choice means: 4 and "4" are. */
-function same(cur, v) {
-  if (cur === v) return true;
-  if (typeof cur === 'boolean' || typeof v === 'boolean') return false;
-  if (typeof cur !== 'number' && typeof v !== 'number') return false;
-  const a = num(cur);
-  const b = num(v);
-  return !isNaN(a) && !isNaN(b) && Math.abs(a - b) < 1e-6;
-}
-
-/** A choice kept in the type the setting already has (the game reads `msaa` as a number,
- * `time_speed` as text). */
-function asStored(cur, v) {
-  if (typeof cur === 'boolean') return v === '1';
-  if (typeof cur === 'number') {
-    const f = parseFloat(v);
-    return isFinite(f) ? f : v;
-  }
-  return v;
-}
 
 export function SettingsPage() {
   return html`<${SettingsNavigation} Row=${Row} />`;
@@ -73,7 +47,7 @@ function Row({ row, ask, compact = false }) {
     case 'button':
       return html`<${ButtonRow} row=${row} />`;
     case 'custom':
-      return CUSTOM[row.id]?.({ ask, compact }) || null;
+      return CUSTOM[row.id]?.({ row, ask, compact }) || null;
   }
   return null;
 }
@@ -184,10 +158,11 @@ const CUSTOM = {
   nvidia_dlss_install: () => html`<${NvidiaDlssInstall} />`,
   profiles: ({ ask }) => html`<${ProfilesBlock} ask=${ask} />`,
   theme: () => html`<${ThemeRow} />`,
-  driver_character: () => html`<${DriverCharacterRow} />`,
+  driver_character: ({ row }) => html`<${DriverCharacterRow} help=${row.help} />`,
   launcher_layout: () => !onPhone && html`<${LauncherLayoutRow} />`,
   launcher_size: ({ compact }) => inTauri && html`<${LauncherSizeRow} compact=${compact} />`,
   corner: () => html`<${CornerRow} />`,
+  crash_reports: () => html`<${CrashReportsRow} />`,
   version: () => html`<${VersionRow} />`,
   reset: ({ ask }) => html`<${ResetRow} ask=${ask} />`,
   support: () => html`<${SupportRow} />`,

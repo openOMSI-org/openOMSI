@@ -179,6 +179,8 @@ fn login(path: &std::path::Path, svg: Option<&std::path::Path>) -> Result<()> {
             }
         }
         LoginEvent::Scanned => println!("Scanned, waiting for \"Approve\"..."),
+        // (of a sign-in with a password, which the terminal does not offer)
+        LoginEvent::Guard(_) | LoginEvent::WrongCode => {}
     })
     .context("run `omsi-steam login` again")?;
     if let Some(e) = fail {

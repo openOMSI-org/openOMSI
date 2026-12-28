@@ -166,6 +166,16 @@ impl TripSummary {
             out.push('\n');
             out.push_str(&tr("Time driven: {}").replace("{}", &hms(d)));
         }
+        for (label, value) in self.tally.iter().flat_map(Tally::consumption) {
+            let label = tr(label);
+            let mut letters = label.chars();
+            let first = letters.next().map(|c| c.to_uppercase().to_string());
+            out.push_str(&format!(
+                "\n{}{}: {value}",
+                first.unwrap_or_default(),
+                letters.as_str()
+            ));
+        }
         out.push_str("\n\n");
         let score = self.score();
         for (part, mark) in score.parts {

@@ -322,26 +322,64 @@ impl Dom {
     }
 
     /// The node's children leave the page. A child is forgotten with all below it, unless a
-    /// script had any of them: from one it reaches the others.
-    // shortcut: what a script had is kept until the page ends, let it go with the script's own
-    // objects (a FinalizationRegistry) should pages that look up each new element grow too large
+    /// script had any of them: from one it reaches the others (`PageCore::sweep` sees to those).
     fn drop_kids(&mut self, idx: usize) {
         for k in std::mem::take(&mut self.nodes[idx].kids) {
             self.nodes[k].parent = None;
-            let mut gone = vec![k];
-            let mut at = 0;
-            while let Some(&i) = gone.get(at) {
-                gone.extend(&self.nodes[i].kids);
-                at += 1;
+            let gone = self.piece(k);
+            if !gone.iter().any(|&i| self.nodes[i].taken || i == self.body) {
+                self.forget(gone);
             }
-            if gone.iter().any(|&i| self.nodes[i].taken || i == self.body) {
-                continue;
-            }
-            for &i in &gone {
-                self.nodes[i] = Node::default();
-            }
-            self.free.extend(gone);
         }
+    }
+
+    /// A node and all below it, texts too.
+    fn piece(&self, idx: usize) -> Vec<usize> {
+        let mut all = vec![idx];
+        let mut at = 0;
+        while let Some(&i) = all.get(at) {
+            all.extend(&self.nodes[i].kids);
+            at += 1;
+        }
+        all
+    }
+
+    pub(crate) fn forget(&mut self, gone: Vec<usize>) {
+        for &i in &gone {
+            self.nodes[i] = Node::default();
+        }
+        self.free.extend(gone);
+    }
+
+    /// The pieces off the page that a script has had something of.
+    pub(crate) fn loose(&self) -> Vec<Vec<usize>> {
+        (1..self.nodes.len())
+            .filter(|&i| self.nodes[i].parent.is_none())
+            .map(|i| self.piece(i))
+            .filter(|p| p.iter().any(|&i| self.nodes[i].taken) && !p.contains(&self.body))
+            .collect()
+    }
+
+    pub(crate) fn bytes(&self) -> usize {
+        let texts = |l: &[(String, String)]| -> usize {
+            l.iter().map(|(a, b)| a.len() + b.len() + 48).sum()
+        };
+        self.nodes
+            .iter()
+            .map(|n| {
+                size_of::<Node>()
+                    + n.text.as_ref().map_or(0, String::len)
+                    + n.kids.capacity() * 8
+                    + texts(&n.inline)
+                    + texts(&n.on)
+                    + texts(&n.attrs)
+            })
+            .sum()
+    }
+
+    /// How many nodes there are, on the page and off it.
+    pub(crate) fn len(&self) -> usize {
+        self.nodes.len() - self.free.len()
     }
 
     /// A new element that hangs nowhere yet (`document.createElement`).

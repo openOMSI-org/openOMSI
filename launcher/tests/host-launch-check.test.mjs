@@ -44,6 +44,8 @@ async function setup({ renderDelay = 0, hideCode = false } = {}) {
           source = 'export const useEffect = () => {}, useState = () => {}, html = () => {}, render = () => {};';
         } else if (url.pathname.endsWith('/pages/drive-mode.js')) {
           source = 'export const DriveMode = () => {};';
+        } else if (url.pathname.endsWith('/pages/games.js')) {
+          source = 'export const GamesPage = () => {};';
         } else if (url.pathname.endsWith('/pages/multiplayer.js')) {
           source = 'export const MultiplayerPage = () => {};';
         } else source = await readFile(url, 'utf8');

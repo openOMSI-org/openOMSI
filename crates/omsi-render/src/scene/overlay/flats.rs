@@ -143,6 +143,8 @@ pub(crate) fn mesh_flats(data: &MeshData) -> Vec<Flat> {
         flats.sort_by(flat_area_order);
         out.extend(flats.into_iter().map(|(flat, _)| flat));
     }
+    // (kept as long as the mesh, for every mesh of the map)
+    out.shrink_to_fit();
     out
 }
 

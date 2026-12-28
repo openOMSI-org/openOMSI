@@ -105,7 +105,7 @@ struct JoinByCode: View {
     }
 
     var body: some View {
-        let current = result?.code == code.trimmingCharacters(in: .whitespacesAndNewlines) ? result : nil
+        let current = result?.code == Self.whole(code) ? result : nil
         let host = current?.host
         let full = host.map { $0.max_players > 0 && $0.players >= $0.max_players } ?? false
         let ready = host != nil || (current?.validated == true && current?.busy == false)
@@ -121,9 +121,10 @@ struct JoinByCode: View {
                         Text("Confirm the session first, then choose your bus on the Drive page. The game has not connected yet.").font(.inter(13)).foregroundStyle(Theme.muted)
                         Text("Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.").font(.inter(13)).foregroundStyle(Theme.muted)
                     }
-                    Field("Session code", help: String(localized: "Paste the complete code from your friend.")) {
+                    Field("Session code", help: String(localized: "Type the characters of the short code, or paste the complete code.")) {
                         HStack(spacing: 8) {
-                            InputField(prompt: "OMSI-XXXX-XXXX-...", text: $code, mono: true) { confirm() }
+                            if Self.isShort(code) { Text(verbatim: Self.prefix).font(.system(size: 13, design: .monospaced)).foregroundStyle(Theme.muted) }
+                            InputField(prompt: "K7M4", text: $code, mono: true) { confirm() }
                             Button { confirm() } label: { Label(host != nil ? "Check again" : "Confirm session", systemImage: "magnifyingglass") }
                                 .buttonStyle(.launcher(host != nil || current?.unavailable != nil ? .plain : .primary))
                                 .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || current?.busy == true)
@@ -184,8 +185,26 @@ struct JoinByCode: View {
         .onDisappear { request += 1 }
     }
 
+    private static let prefix = "OPENOMSI-"
+    // (what `omsi_net::short_code::resolve` answers: the code itself is of no use)
+    private static let noCode: Set = [
+        "No game has this code now. Check it, or wait until the host's game shows a new one.",
+        "Too many wrong codes. Try again in ten minutes.",
+        "The code could not be looked up. Check your internet connection and try again.",
+    ]
+
+    // (a short code is typed without its prefix, which stands before the field)
+    private static func isShort(_ text: String) -> Bool {
+        text.range(of: "^\\s*[A-Za-z0-9]{0,6}\\s*$", options: .regularExpression) != nil
+    }
+
+    private static func whole(_ text: String) -> String {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return isShort(t) && !t.isEmpty ? prefix + t.uppercased() : t
+    }
+
     private func confirm() {
-        let asked = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        let asked = Self.whole(code)
         guard !asked.isEmpty, result?.busy != true else { return }
         request += 1
         let id = request
@@ -195,13 +214,15 @@ struct JoinByCode: View {
                 let check = try await offMain { try Bridge.api(JoinCheck.self, "check_join", ["text": asked]) }
                 guard id == request else { return }
                 if !check.ok { result = Result(code: asked, error: check.text); return }
-                if asked.range(of: "^OMSI-", options: [.regularExpression, .caseInsensitive]) == nil { result = Result(code: asked, validated: true); return }
+                if asked.range(of: "^(OPEN)?OMSI-", options: [.regularExpression, .caseInsensitive]) == nil { result = Result(code: asked, validated: true); return }
                 result = Result(code: asked, busy: true, validated: true)
                 do {
                     let host = try await offMain { try Bridge.api(HostStatus.self, "server_query", ["address": asked]) }
                     if id == request { result = Result(code: asked, host: host) }
                 } catch {
-                    if id == request { result = Result(code: asked, unavailable: error.localizedDescription) }
+                    guard id == request else { return }
+                    let why = error.localizedDescription
+                    result = Self.noCode.contains(why) ? Result(code: asked, error: why) : Result(code: asked, unavailable: why)
                 }
             } catch {
                 if id == request { result = Result(code: asked, error: error.localizedDescription) }
@@ -234,17 +255,18 @@ struct HostByCode: View {
         let hosting = store.choice.lan_mode == "host"
         VStack(spacing: 16) {
             Card(padded: false) {
-                FlowSteps(labels: ["Set up a hosted duty", "Start the duty", "Copy code"], current: !code.isEmpty ? 2 : hosting ? 1 : 0)
+                FlowSteps(labels: ["Set up a hosted duty", "Start the duty", "Copy code"], current: !code.isEmpty ? 2 : hosting || session != nil ? 1 : 0)
                     .padding(.horizontal, 20).padding(.top, 18)
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Invite friends").font(.inter(17, .semibold))
-                        Text("Start your hosted duty first. A session code appears only after the game starts.").font(.inter(13)).foregroundStyle(Theme.muted)
+                        if session == nil {
+                            Text("Start your hosted duty first. A session code appears only after the game starts.").font(.inter(13)).foregroundStyle(Theme.muted)
+                        }
                         Text("As the host, your game receives your players' driver names, network addresses, chat and voice. You are responsible for what you keep of it, such as logs and bans.").font(.inter(13)).foregroundStyle(Theme.muted)
                     }
-                    if !code.isEmpty {
-                        SessionCode(code: code)
-                        Notice(text: session?["tunnel"]?.bool == true ? String(localized: "Friends can join from anywhere") : String(localized: "Getting ready for friends on the internet..."), kind: session?["tunnel"]?.bool == true ? .info : .warn)
+                    if let session {
+                        HostedSession(session: session)
                         Button { store.page = .games; store.phoneTab = "more"; store.phoneMore = .games } label: { Label("Running games", systemImage: "gamecontroller.fill") }
                             .buttonStyle(.secondary)
                     } else {
@@ -277,9 +299,31 @@ struct HostByCode: View {
     }
 }
 
+/// The code once there is one, and whether friends can come in over the internet.
+struct HostedSession: View {
+    var session: JSON
+
+    var body: some View {
+        let ready = session["internet_ready"]?.bool == true
+        if let code = session["code"]?.string, !code.isEmpty {
+            SessionCode(code: code, long: session["long_code"]?.string)
+        }
+        Notice(text: ready ? String(localized: "Friends can join from anywhere") : String(localized: "Getting ready for friends on the internet..."), kind: ready ? .info : .warn)
+        if !ready, let problem = session["tunnel_problem"]?.string {
+            DisclosureGroup {
+                Text(verbatim: "\(session["tunnel_state"]?.string ?? ""): \(problem)").font(.inter(12.5)).foregroundStyle(Theme.muted).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            } label: {
+                Text("Technical details").font(.inter(13)).foregroundStyle(Theme.text2)
+            }
+            .tint(Theme.muted)
+        }
+    }
+}
+
 struct SessionCode: View {
     @Environment(LauncherStore.self) private var store
     var code: String
+    var long: String?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -287,13 +331,21 @@ struct SessionCode: View {
                 SectionTitle("Session code")
                 Text(code).font(.system(size: 15, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.text).textSelection(.enabled)
                 Text("Your friends paste it into Multiplayer → Connect by Code.").font(.inter(12.5)).foregroundStyle(Theme.muted)
+                if let long {
+                    Button("Copy code for older versions") { copy(long) }.buttonStyle(.launcher(.ghost, small: true))
+                }
             }
             Spacer(minLength: 8)
-            Button { copyText(code); store.say(String(localized: "Session code copied"), error: false) } label: { Label("Copy code", systemImage: "doc.on.doc") }
+            Button { copy(code) } label: { Label("Copy code", systemImage: "doc.on.doc") }
                 .buttonStyle(.primary)
         }
         .padding(14)
         .background(Theme.surface2, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
+    }
+
+    private func copy(_ text: String) {
+        copyText(text)
+        store.say(String(localized: "Session code copied"), error: false)
     }
 }
 

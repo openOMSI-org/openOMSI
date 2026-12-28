@@ -9,9 +9,12 @@ type Query<T> = Box<dyn FnOnce() -> Result<T, String> + Send>;
 /// Ask every address and the tunnel concurrently: a dead VPN must not hold up a LAN host.
 /// The first valid reply wins; slow workers finish under their own HTTP timeouts.
 pub fn query_session(code: &str) -> Result<ServerInfo, String> {
-    let code = crate::SessionCode::decode(code)?;
-    let mut jobs: Vec<Query<ServerInfo>> = code
-        .addrs()
+    let code = crate::SessionCode::decode(&crate::official::resolve_target(code)?)?;
+    let mut addrs = code.addrs();
+    if addrs.is_empty() {
+        addrs = crate::bridge::lookup_host(code.session);
+    }
+    let mut jobs: Vec<Query<ServerInfo>> = addrs
         .into_iter()
         .map(|a| {
             Box::new(move || {

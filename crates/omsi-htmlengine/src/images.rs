@@ -135,6 +135,10 @@ impl ImageStore {
         }
     }
 
+    pub fn bytes(&self) -> usize {
+        self.files.lock().unwrap().bytes + self.scaled.lock().unwrap().bytes
+    }
+
     /// The picture behind `src`, `None` when there is none.
     pub fn get(&self, src: &str) -> Option<Arc<Img>> {
         if let Some(hit) = self.files.lock().unwrap().get(src) {

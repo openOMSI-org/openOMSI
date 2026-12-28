@@ -1,7 +1,7 @@
 //! The phone somebody looks at or talks into, in the right hand of the *Natural* pose
 //! (`Pose::phone`).
 
-use super::super::{HAND, Pose as Body};
+use super::super::{HAND, Hold, Pose as Body, smoothstep};
 use super::mesh::Shape;
 use super::{HumanType, SLOTS, hold, mix};
 use glam::{Affine3A, Mat4, Vec2, Vec3};
@@ -14,12 +14,10 @@ const HALF: Vec3 = Vec3::new(0.036, 0.075, 0.0045);
 const CORNER: f32 = 0.0105;
 const EDGE: f32 = 0.0016;
 const RIM: f32 = 0.0026;
-/// How it lies in the hand: its middle from the wrist along the fingers and above the palm
-/// (m), and how much its top end rises with the bent fingers. They go under it and not
-/// through its display: they end 45 to 63 mm above the wrist's height, women's highest.
-const ALONG: f32 = 0.105;
-const ABOVE: f32 = 0.0515;
-const RISES: f32 = 0.21;
+/// How far its top leans from the thumb's side to the fingertips (radians), looked at and at
+/// the ear, and how far its middle is up from the hand's (m).
+const LEANS: [f32; 2] = [0.28, 0.96];
+const UP: f32 = 0.02;
 
 /// The cases' colours (linear): mostly black and grey, some with a colour of their own.
 pub const CASES: [[f32; 3]; 10] = [
@@ -49,6 +47,15 @@ pub fn look(id: u32, screens: usize) -> (usize, usize) {
 pub struct Out {
     pub at: Mat4,
     pub calls: bool,
+    /// The fingers round it, and how far they are closed (0 … 1).
+    pub grip: (Hold, f32),
+}
+
+impl Out {
+    /// See `carried::Pose::fall`.
+    pub fn fall(&mut self, stood: &[Affine3A; SLOTS], bones: &[Affine3A; SLOTS]) {
+        self.at = super::moved(stood, bones, HAND[1]) * self.at;
+    }
 }
 
 /// The phone in the hand of `body`: None while no phone is out.
@@ -57,31 +64,30 @@ pub fn place(ty: &HumanType, body: &Body, bones: &[Affine3A; SLOTS]) -> Option<O
     if looks.max(calls) < 0.3 {
         return None;
     }
+    let lean = LEANS[0] + (LEANS[1] - LEANS[0]) * calls / (looks + calls);
+    let grip = ty.rig.hands[1].slab(2.0 * HALF.x / lean.cos(), 2.0 * HALF.z, None);
     Some(Out {
-        at: on_fingers(ty, bones, ALONG, ABOVE)?,
+        at: in_hand(ty, bones, &grip, lean, UP)?,
         calls: calls > looks,
+        grip: (grip, smoothstep(0.1, 0.7, looks.max(calls))),
     })
 }
 
-/// Where something lies on the fingers of the right hand, its middle `along` them from the
-/// wrist and `above` the palm (m): y along it, z away from the hand.
-pub(super) fn on_fingers(
+/// Where something flat lies in the right hand that holds it as `grip`: z away from the hand,
+/// y from the thumb's side, leaning by `lean` (radians) to the fingertips; its middle `up`
+/// along that (m).
+pub(super) fn in_hand(
     ty: &HumanType,
     bones: &[Affine3A; SLOTS],
-    along: f32,
-    above: f32,
+    grip: &Hold,
+    lean: f32,
+    up: f32,
 ) -> Option<Mat4> {
-    let rig = &ty.rig;
-    let turn = bones[HAND[1]];
-    // (the rest hand goes on from the forearm, its palm down)
-    let fingers = turn
-        .transform_vector3(rig.wrist[1] - rig.elbow[1])
-        .try_normalize()?;
-    let palm = turn.transform_vector3(-Vec3::Z);
-    let palm = (palm - fingers * fingers.dot(palm)).try_normalize()?;
-    let at = hold::wrist_at(rig, bones, 1) + (fingers * along + palm * above) * rig.scale;
-    let y = (fingers + palm * RISES).normalize();
-    let z = (palm - y * y.dot(palm)).try_normalize()?;
+    let [fingers, palm, thumb] = ty.rig.hands[1].axes(bones, 1);
+    let across = fingers * grip.along.x + palm * grip.along.y;
+    let z = palm * grip.along.x - fingers * grip.along.y;
+    let y = thumb * lean.cos() + across * lean.sin();
+    let at = hold::wrist_at(&ty.rig, bones, 1) + grip.reach(fingers, palm) + y * up;
     let at = Mat4::from_cols(
         y.cross(z).extend(0.0),
         y.extend(0.0),

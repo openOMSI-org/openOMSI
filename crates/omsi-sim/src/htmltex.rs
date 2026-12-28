@@ -28,6 +28,9 @@ pub enum HtmlRequest {
     SetNextStop(usize),
 }
 
+mod watch;
+pub use watch::{PageMemory, pages_memory};
+
 /// What `window.omsi` offers a page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PageApi {
@@ -78,6 +81,10 @@ pub trait HtmlRenderer: Send {
     /// as keys: trimmed, lower case.
     fn take_departure_wants(&mut self) -> Vec<String> {
         Vec::new()
+    }
+    /// What the page holds now. A backend that does not count leaves this as it is.
+    fn memory(&self) -> PageMemory {
+        PageMemory::default()
     }
 }
 
@@ -340,6 +347,7 @@ pub struct HtmlTexture {
     /// The last picture of such a page, and how many there have been.
     shown: Vec<u8>,
     shown_seq: u64,
+    watch: watch::PageWatch,
 }
 
 /// A vehicle's screen that the Remote cockpit may show and touch.
@@ -407,6 +415,7 @@ impl HtmlTexture {
             remote: remote_name(html),
             shown: Vec::new(),
             shown_seq: 0,
+            watch: watch::PageWatch::new(html, api),
         }
     }
 }
@@ -414,7 +423,8 @@ impl HtmlTexture {
 impl HtmlTexture {
     /// Tell the page where its pictures are (see [`asset_dirs`]).
     pub fn with_asset_dirs(mut self, dirs: Vec<PathBuf>) -> HtmlTexture {
-        self.renderer.set_asset_dirs(dirs);
+        self.renderer.set_asset_dirs(dirs.clone());
+        self.watch.dirs = dirs;
         self
     }
 
@@ -715,6 +725,10 @@ impl VehicleInstance {
         if self.host.remote_script_textures || self.html_textures.is_empty() {
             return;
         }
+        // (before the depot is made ready: a page started again needs it too)
+        self.html_textures
+            .iter_mut()
+            .for_each(HtmlTexture::watch_memory);
         // the depot file, for the pages that start now
         let depot = if self.html_textures.iter().any(|t| !t.started) {
             match self.host.hof.as_ref() {

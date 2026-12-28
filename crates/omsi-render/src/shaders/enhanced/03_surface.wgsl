@@ -421,6 +421,26 @@ fn lowest_bit(m: u32) -> i32 {
     return i32(floor(log2(f32(m & (~m + 1u))) + 0.5));
 }
 
+const SNOW_COLOUR: vec3<f32> = vec3<f32>(0.92, 0.94, 0.97);
+
+// The snow clinging to a vehicle's upright faces at `at` (metres along the body and up it), `h`
+// above its floor: flakes, close together low down and few up on the glass,
+// so that the windows stay clear between them. `amount` of it, seen from `far` metres.
+fn snow_dust(at: vec2<f32>, h: f32, amount: f32, far: f32) -> f32 {
+    // (well above 0, for the noise's wrap)
+    let q = at + 50.0;
+    let q2 = vec2<f32>(at.x * 0.8 - at.y * 0.6, at.x * 0.6 + at.y * 0.8) + 50.0;
+    let drift = grain_noise(q, 1.7) * 0.6 + grain_noise(q2, 6.0) * 0.4;
+    let cover = clamp(amount * mix(0.6, 0.2, smoothstep(0.1, 1.5, h)) * (0.3 + 1.4 * drift), 0.0, 1.0);
+    // (what is smaller than a pixel: the share of the surface it covers)
+    var snow = cover;
+    if (far < 5.0) {
+        let flakes = smoothstep(-0.08, 0.08, grain_noise(q2, 330.0) - 0.78 + 0.5 * cover);
+        snow = mix(min(cover * 20.0, 1.0) * flakes, cover, smoothstep(2.0, 5.0, far));
+    }
+    return max(cover * 0.15, 0.92 * snow);
+}
+
 fn road_dirt(world: vec3<f32>, n: vec3<f32>, pane: bool) -> vec4<f32> {
     return road_dirt_of(world, n, pane, 64);
 }
@@ -447,6 +467,17 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
     let at = cell.y * cells + cell.x;
     let words = enh.dirt_cells[at / 2];
     var mask = select(words.xy, words.zw, (at & 1) == 1);
+    // (the loop only finds the body: with the shading in it too, a Mali-G57 hung on Vulkan)
+    var b = -1;
+    var p = vec3<f32>(0.0);
+    var ln = vec3<f32>(0.0);
+    var side_out = 0.0;
+    var end_out = 0.0;
+    var to_side = 0.0;
+    var to_end = 0.0;
+    var on_side = 0.0;
+    var on_end = 0.0;
+    var on_roof = 0.0;
     loop {
         // (the lowest bit set, by the exponent of its power of two: countTrailingZeros is
         // GLSL's findLSB, which ANGLE's GLSL ES 3.0 lacks - the pipelines failed there)
@@ -463,146 +494,191 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
         if (i >= count) {
             continue;
         }
-        let b = i * 8;
-        let o = enh.dirt[b];
-        let r = enh.dirt[b + 1];
-        let f = enh.dirt[b + 2];
-        let lo = enh.dirt[b + 3].xyz;
-        let hi = enh.dirt[b + 4].xyz;
+        let row = i * 8;
+        let o = enh.dirt[row];
+        let r = enh.dirt[row + 1];
+        let f = enh.dirt[row + 2];
+        let lo = enh.dirt[row + 3].xyz;
+        let hi = enh.dirt[row + 4].xyz;
         let u = normalize(cross(r.xyz, f.xyz));
         let d = world - o.xyz;
-        let p = vec3<f32>(dot(d, r.xyz), dot(d, f.xyz), dot(d, u));
-        if (any(p < lo - vec3<f32>(0.15)) || any(p > hi + vec3<f32>(0.15))) {
+        p = vec3<f32>(dot(d, r.xyz), dot(d, f.xyz), dot(d, u));
+        if (any(p < lo - vec3<f32>(0.3)) || any(p > hi + vec3<f32>(0.3))) {
             continue;
         }
-        let ln = vec3<f32>(dot(n, r.xyz), dot(n, f.xyz), dot(n, u));
+        // (turned to the eye: some models' door leaves have their normals inside out)
+        let away = dot(n, camera.cam_pos.xyz - world) < -0.15 * distance(world, camera.cam_pos.xyz);
+        ln = vec3<f32>(dot(n, r.xyz), dot(n, f.xyz), dot(n, u)) * select(1.0, -1.0, away);
         let mid = 0.5 * (lo + hi);
         // facing out of the side or the end it is near (a pane: either face)
-        var side_out = select(-ln.x, ln.x, p.x > mid.x);
-        var end_out = select(-ln.y, ln.y, p.y > mid.y);
+        side_out = select(-ln.x, ln.x, p.x > mid.x);
+        end_out = select(-ln.y, ln.y, p.y > mid.y);
         if (pane) {
             side_out = abs(ln.x);
             end_out = abs(ln.y);
         }
-        let to_side = min(p.x - lo.x, hi.x - p.x);
-        let to_end = min(p.y - lo.y, hi.y - p.y);
-        let on_side = smoothstep(0.65, 0.2, to_side) * facing_out(side_out, to_side);
-        let on_end = smoothstep(0.7, 0.25, to_end) * facing_out(end_out, to_end);
-        let on_roof = smoothstep(0.35, 0.1, hi.z - p.z) * smoothstep(0.6, 0.9, ln.z);
-        let outside = max(on_side, on_end);
+        to_side = min(p.x - lo.x, hi.x - p.x);
+        to_end = min(p.y - lo.y, hi.y - p.y);
+        on_side = smoothstep(0.65, 0.2, to_side) * facing_out(side_out, to_side);
+        on_end = smoothstep(0.7, 0.25, to_end) * facing_out(end_out, to_end);
+        on_roof = smoothstep(0.35, 0.1, hi.z - p.z) * smoothstep(0.6, 0.9, ln.z);
         // (not this one's outside: the next box may hold the point too - an articulated
         // bus's sections overlap at the joint, two vehicles parked nose to tail)
-        if (outside + on_roof <= 0.0) {
-            continue;
+        if (max(on_side, on_end) + on_roof > 0.0) {
+            b = row;
+            break;
         }
-        let am = enh.dirt[b + 6];
-        let kind = enh.dirt[b + 7];
-        let h = max(p.z - lo.z, 0.0);
-        let radius = r.w;
-        // the spray off the wheels: round the arch and behind it, low down
-        var spray = 0.0;
-        var arch_k = 0.0;
-        let axles = i32(o.w + 0.5);
-        for (var k = 0; k < axles; k = k + 1) {
-            let ay = enh.dirt[b + 5][k];
-            let behind = ay - p.y;
-            // (round the arch the tyre throws it up and back: little ahead of the wheel)
-            let arch = smoothstep(radius * 2.0, radius * 1.05, length(vec2<f32>(behind, h - radius))) * smoothstep(-radius * 0.6, radius * 0.4, behind) * 0.7;
-            let trail = smoothstep(-0.3, 0.5, behind) * exp(-max(behind, 0.0) / 2.2) * exp(-h / (radius * 2.4));
-            spray = max(spray, max(arch, trail));
-            arch_k = max(arch_k, arch);
-        }
-        // the back: what the last wheels throw and the wake lay on it, reaching high
-        let back = on_end * select(0.0, 1.0, p.y < mid.y);
-        let film = exp(-h / 0.9) * outside + back * exp(-h / 1.8) * 0.75;
-        spray = spray * on_side + back * exp(-h / 1.0) * 0.45;
-        arch_k = arch_k * on_side;
-        let dust = outside * (0.4 + 0.6 * exp(-h / 1.3)) + on_roof * 0.7;
-        let w_spray = am.x * spray * 1.2;
-        let w_film = am.y * film;
-        let w_dust = am.z * dust * 0.6;
-        var c = clamp(w_spray + w_film + w_dust, 0.0, 1.0);
-        // (how much of what lies here is dust, 0 all road grime .. 1 all dust)
-        let dusty = w_dust / max(w_spray + w_film + w_dust, 1e-3);
-        let slush = clamp(kind.x, 0.0, 1.0);
-        let mud = clamp(kind.y, 0.0, 1.0);
-        let wet = clamp(am.w, 0.0, 1.0);
-        let dry = 1.0 - wet;
-        // the rain on it now (a vehicle out in it is wet through within the minute)
-        let raining = rain_now * smoothstep(0.15, 0.5, wet);
-        // (the fine patterns fade out with the distance, before they shimmer)
-        let near = smoothstep(30.0, 8.0, distance(world, camera.cam_pos.xyz));
-        // splashes and, where it is wet, streaks running down
-        // (on the sides and the ends along the body and up it; on the roof, which faces up, in plan)
-        let q = select(vec2<f32>(p.y + p.x * 0.7, p.z), vec2<f32>(p.y, p.x + 31.0), ln.z > 0.7);
-        let splash = vnoise_f(q, 6.0, vec2<f32>(3.7, 1.3)) * 0.45 + vnoise_f(q, 19.0, vec2<f32>(9.1, 4.4)) * 0.3 + mix(0.5, vnoise_f(q, 57.0, vec2<f32>(2.2, 7.9)), near) * 0.25;
-        let streak = vnoise_f(vec2<f32>(q.x * 9.0, q.y * 0.6), 1.0, vec2<f32>(5.3, 2.9));
-        let grain = mix(splash, streak, wet * 0.6);
-        // a thin film where any lies, and crisp-edged splashes over it where it is thick:
-        // dust lies as a soft, even veil, mud in thick sharp-edged blobs
-        let t = grain * 0.85;
-        let edge = mix(0.03, 0.09, dusty) * mix(1.0, 0.5, mud);
-        let spots = smoothstep(t - edge, t + edge, c) * (0.5 + 0.35 * c + 0.15 * mud);
-        var cover = max(c * mix(0.5, 0.65, dusty), spots);
-        // the slush the tyres pack into the arches and behind them: thick, lumpy
-        let lumps = smoothstep(0.35, 0.65, vnoise_f(q, 4.5, vec2<f32>(6.1, 0.7)) * 0.6 + vnoise_f(q, 13.0, vec2<f32>(1.4, 8.2)) * 0.4);
-        let clump = slush * arch_k * am.x * lumps;
-        cover = max(cover, clamp(clump * 1.6, 0.0, 0.95));
-        // the rain running down the sides from the windows: channels washed through the
-        // film, wavering as they go
-        let run = vnoise_f(vec2<f32>(q.x * 7.0 + 0.35 * sin(q.y * 3.1), q.y * 0.4), 1.0, vec2<f32>(7.7, 3.1));
-        let channel = smoothstep(0.6, 0.74, run) * raining * max(on_side, back) * smoothstep(0.15, 0.7, h);
-        cover = cover * (1.0 - 0.8 * channel);
-        // a shower on dust: the drops leave round clean marks with the dust pushed into a
-        // rim round each, which stay when it dries
-        let drop_cell = vnoise_f(q, 24.0, vec2<f32>(4.6, 9.9));
-        let drop_k = dusty * clamp(smoothstep(0.03, 0.2, wet) + rain_now, 0.0, 1.0) * (1.0 - mud) * near;
-        let drop_in = smoothstep(0.69, 0.73, drop_cell);
-        let drop_rim = smoothstep(0.62, 0.68, drop_cell) - drop_in;
-        cover = mix(cover, cover * (1.0 - 0.65 * drop_in) + 0.25 * drop_rim * c, drop_k);
-        // the colours: road grime grey-brown, dust a pale earth, a shade paler up high
-        let tone = 0.9 + 0.2 * vnoise_f(q, 2.3, vec2<f32>(0.9, 5.5));
-        let grime = vec3<f32>(0.20, 0.17, 0.13);
-        let dust_c = mix(vec3<f32>(0.29, 0.25, 0.19), vec3<f32>(0.36, 0.32, 0.26), smoothstep(0.3, 1.8, h));
-        var col = mix(grime, dust_c, dusty);
-        // slush and salt pale grey; once dry, the salt leaves white tide marks where each
-        // splash ended and a faint white bloom over the rest
-        col = mix(col, vec3<f32>(0.32, 0.31, 0.29), slush);
-        let salt = slush * smoothstep(0.65, 0.15, wet) * (1.0 - mud);
-        let tide = clamp(smoothstep(t - 3.0 * edge, t - edge, c) - smoothstep(t - edge, t + edge, c), 0.0, 1.0);
-        col = mix(col, vec3<f32>(0.62, 0.62, 0.60), salt * clamp(0.08 + 0.9 * tide * near, 0.0, 1.0));
-        cover = max(cover, salt * tide * 0.45 * near * step(0.05, c));
-        // mud: dark brown wet, drying to a pale crust that cracks
-        let mud_c = mix(vec3<f32>(0.12, 0.085, 0.05), vec3<f32>(0.32, 0.26, 0.19), dry);
-        col = mix(col, mud_c, mud);
-        let crack = 1.0 - smoothstep(0.0, 0.045, abs(vnoise_f(q, 11.0, vec2<f32>(3.3, 6.6)) - 0.5));
-        col = col * (1.0 - 0.5 * crack * mud * near * smoothstep(0.4, 0.05, wet) * smoothstep(0.3, 0.6, cover));
-        col = col * tone;
-        // wet, the water fills its pores: darker (dust most of all - it goes to mud)
-        col = col * mix(1.0, mix(0.6, 0.5, dusty), wet);
-        // in a frost the slush in the arches freezes white-grey, and while it snows the
-        // flakes stick to the wet spray low down, in clumps
-        let frozen = frost * clump;
-        let flakes = smoothstep(0.7, 0.8, vnoise_f(q, 9.0, vec2<f32>(8.8, 2.4)) * 0.7 + vnoise_f(q, 23.0, vec2<f32>(2.1, 6.3)) * 0.3) * snow_now * frost * clamp(spray * 1.5 - 0.2, 0.0, 1.0);
-        let white = clamp(frozen * 0.6 + flakes * 0.8, 0.0, 1.0);
-        col = mix(col, vec3<f32>(0.78, 0.80, 0.84), white);
-        cover = max(cover, flakes * 0.8);
-        // a pane takes it as a haze, thin and even (the wipers and the rain keep the
-        // splashes off the glass, and through it they showed as a mottle over the seats)
-        if (pane) {
-            cover = min(c * 0.55 + clump * 0.4, 0.7) * (1.0 - 0.6 * channel);
-            col = mix(col, vec3<f32>(0.30, 0.28, 0.25), 0.3 * (1.0 - wet));
-        }
-        // the glass the wipers have swept: wiped off there, as much as they cleared
-        if (kind.w > 0.5) {
-            cover = cover * (1.0 - wiped_off(i32(kind.z + 0.5), i32(kind.w + 0.5), p));
-        }
-        // wet dirt glossy, dry dust and salt chalk-matt, frozen slush a little icy
-        dirt_rough = mix(mix(0.85, 0.97, max(dusty, salt)), 0.32, wet) - 0.2 * frozen;
-        dirt_wet = wet;
-        return vec4<f32>(col, clamp(cover, 0.0, 1.0));
     }
-    return vec4<f32>(0.0);
+    if (b < 0) {
+        return vec4<f32>(0.0);
+    }
+    let o = enh.dirt[b];
+    let r = enh.dirt[b + 1];
+    let f = enh.dirt[b + 2];
+    let lo = enh.dirt[b + 3].xyz;
+    let hi = enh.dirt[b + 4].xyz;
+    let u = normalize(cross(r.xyz, f.xyz));
+    let mid = 0.5 * (lo + hi);
+    let outside = max(on_side, on_end);
+    let am = enh.dirt[b + 6];
+    let kind = enh.dirt[b + 7];
+    let h = max(p.z - lo.z, 0.0);
+    let radius = r.w;
+    // the back: what the last wheels throw and the wake lay on it, reaching high
+    let back = on_end * select(0.0, 1.0, p.y < mid.y);
+    // the snow (the windscreen's share: none where its film carries it)
+    var snow = enh.dirt[b + 3].w;
+    if (snow > 0.0 && (pane || camera.sky_color.w < 0.5)) {
+        let ahead = smoothstep(-0.12, 0.12, abs(ln.y) - abs(ln.x)) * step(mid.y, p.y);
+        // (on what is not glass the skin alone, and from aboard only what sticks out of the
+        // box, the mirrors: the dashboard and the pillars stand as near its sides)
+        let e = camera.cam_pos.xyz - o.xyz;
+        let ep = vec3<f32>(dot(e, r.xyz), dot(e, f.xyz), dot(e, u));
+        let deep = select(vec2<f32>(0.35, 0.2), vec2<f32>(0.05, -0.05), all(ep > lo) && all(ep < hi));
+        let skin = max(smoothstep(deep.x, deep.y, to_side) * smoothstep(0.1, 0.4, side_out), smoothstep(deep.x, deep.y, to_end) * smoothstep(0.1, 0.4, end_out));
+        snow = snow * outside * select(skin, 0.7 * mix(1.0, enh.dirt[b + 4].w, ahead), pane);
+        // (along the side or across the end, whichever it faces)
+        let along = select(p.x, p.y, abs(ln.x) > abs(ln.y));
+        if (snow > 0.0) {
+            snow = snow_dust(vec2<f32>(along, p.z), h, min(snow * (1.0 + 0.4 * back), 1.0), distance(world, camera.cam_pos.xyz));
+        }
+        // (no dirt under it: none of its patterns to work out)
+        if (am.x + am.y + am.z < 1e-3) {
+            if (kind.w > 0.5) {
+                snow = snow * (1.0 - wiped_off(i32(kind.z + 0.5), i32(kind.w + 0.5), p));
+            }
+            dirt_rough = 0.95;
+            dirt_wet = clamp(am.w, 0.0, 1.0) * (1.0 - snow);
+            return vec4<f32>(SNOW_COLOUR, snow);
+        }
+    } else {
+        snow = 0.0;
+    }
+    // the spray off the wheels: round the arch and behind it, low down
+    var spray = 0.0;
+    var arch_k = 0.0;
+    let axles = i32(o.w + 0.5);
+    for (var k = 0; k < axles; k = k + 1) {
+        let ay = enh.dirt[b + 5][k];
+        let behind = ay - p.y;
+        // (round the arch the tyre throws it up and back: little ahead of the wheel)
+        let arch = smoothstep(radius * 2.0, radius * 1.05, length(vec2<f32>(behind, h - radius))) * smoothstep(-radius * 0.6, radius * 0.4, behind) * 0.7;
+        let trail = smoothstep(-0.3, 0.5, behind) * exp(-max(behind, 0.0) / 2.2) * exp(-h / (radius * 2.4));
+        spray = max(spray, max(arch, trail));
+        arch_k = max(arch_k, arch);
+    }
+    let film = exp(-h / 0.9) * outside + back * exp(-h / 1.8) * 0.75;
+    spray = spray * on_side + back * exp(-h / 1.0) * 0.45;
+    arch_k = arch_k * on_side;
+    let dust = outside * (0.4 + 0.6 * exp(-h / 1.3)) + on_roof * 0.7;
+    let w_spray = am.x * spray * 1.2;
+    let w_film = am.y * film;
+    let w_dust = am.z * dust * 0.6;
+    var c = clamp(w_spray + w_film + w_dust, 0.0, 1.0);
+    // (how much of what lies here is dust, 0 all road grime .. 1 all dust)
+    let dusty = w_dust / max(w_spray + w_film + w_dust, 1e-3);
+    let slush = clamp(kind.x, 0.0, 1.0);
+    let mud = clamp(kind.y, 0.0, 1.0);
+    let wet = clamp(am.w, 0.0, 1.0);
+    let dry = 1.0 - wet;
+    // the rain on it now (a vehicle out in it is wet through within the minute)
+    let raining = rain_now * smoothstep(0.15, 0.5, wet);
+    // (the fine patterns fade out with the distance, before they shimmer)
+    let near = smoothstep(30.0, 8.0, distance(world, camera.cam_pos.xyz));
+    // splashes and, where it is wet, streaks running down
+    // (on the sides and the ends along the body and up it; on the roof, which faces up, in plan)
+    let q = select(vec2<f32>(p.y + p.x * 0.7, p.z), vec2<f32>(p.y, p.x + 31.0), ln.z > 0.7);
+    let splash = vnoise_f(q, 6.0, vec2<f32>(3.7, 1.3)) * 0.45 + vnoise_f(q, 19.0, vec2<f32>(9.1, 4.4)) * 0.3 + mix(0.5, vnoise_f(q, 57.0, vec2<f32>(2.2, 7.9)), near) * 0.25;
+    let streak = vnoise_f(vec2<f32>(q.x * 9.0, q.y * 0.6), 1.0, vec2<f32>(5.3, 2.9));
+    let grain = mix(splash, streak, wet * 0.6);
+    // a thin film where any lies, and crisp-edged splashes over it where it is thick:
+    // dust lies as a soft, even veil, mud in thick sharp-edged blobs
+    let t = grain * 0.85;
+    let edge = mix(0.03, 0.09, dusty) * mix(1.0, 0.5, mud);
+    let spots = smoothstep(t - edge, t + edge, c) * (0.5 + 0.35 * c + 0.15 * mud);
+    var cover = max(c * mix(0.5, 0.65, dusty), spots);
+    // the slush the tyres pack into the arches and behind them: thick, lumpy
+    let lumps = smoothstep(0.35, 0.65, vnoise_f(q, 4.5, vec2<f32>(6.1, 0.7)) * 0.6 + vnoise_f(q, 13.0, vec2<f32>(1.4, 8.2)) * 0.4);
+    let clump = slush * arch_k * am.x * lumps;
+    cover = max(cover, clamp(clump * 1.6, 0.0, 0.95));
+    // the rain running down the sides from the windows: channels washed through the
+    // film, wavering as they go
+    let run = vnoise_f(vec2<f32>(q.x * 7.0 + 0.35 * sin(q.y * 3.1), q.y * 0.4), 1.0, vec2<f32>(7.7, 3.1));
+    let channel = smoothstep(0.6, 0.74, run) * raining * max(on_side, back) * smoothstep(0.15, 0.7, h);
+    cover = cover * (1.0 - 0.8 * channel);
+    // a shower on dust: the drops leave round clean marks with the dust pushed into a
+    // rim round each, which stay when it dries
+    let drop_cell = vnoise_f(q, 24.0, vec2<f32>(4.6, 9.9));
+    let drop_k = dusty * clamp(smoothstep(0.03, 0.2, wet) + rain_now, 0.0, 1.0) * (1.0 - mud) * near;
+    let drop_in = smoothstep(0.69, 0.73, drop_cell);
+    let drop_rim = smoothstep(0.62, 0.68, drop_cell) - drop_in;
+    cover = mix(cover, cover * (1.0 - 0.65 * drop_in) + 0.25 * drop_rim * c, drop_k);
+    // the colours: road grime grey-brown, dust a pale earth, a shade paler up high
+    let tone = 0.9 + 0.2 * vnoise_f(q, 2.3, vec2<f32>(0.9, 5.5));
+    let grime = vec3<f32>(0.20, 0.17, 0.13);
+    let dust_c = mix(vec3<f32>(0.29, 0.25, 0.19), vec3<f32>(0.36, 0.32, 0.26), smoothstep(0.3, 1.8, h));
+    var col = mix(grime, dust_c, dusty);
+    // slush and salt pale grey; once dry, the salt leaves white tide marks where each
+    // splash ended and a faint white bloom over the rest
+    col = mix(col, vec3<f32>(0.32, 0.31, 0.29), slush);
+    let salt = slush * smoothstep(0.65, 0.15, wet) * (1.0 - mud);
+    let tide = clamp(smoothstep(t - 3.0 * edge, t - edge, c) - smoothstep(t - edge, t + edge, c), 0.0, 1.0);
+    col = mix(col, vec3<f32>(0.62, 0.62, 0.60), salt * clamp(0.08 + 0.9 * tide * near, 0.0, 1.0));
+    cover = max(cover, salt * tide * 0.45 * near * step(0.05, c));
+    // mud: dark brown wet, drying to a pale crust that cracks
+    let mud_c = mix(vec3<f32>(0.12, 0.085, 0.05), vec3<f32>(0.32, 0.26, 0.19), dry);
+    col = mix(col, mud_c, mud);
+    let crack = 1.0 - smoothstep(0.0, 0.045, abs(vnoise_f(q, 11.0, vec2<f32>(3.3, 6.6)) - 0.5));
+    col = col * (1.0 - 0.5 * crack * mud * near * smoothstep(0.4, 0.05, wet) * smoothstep(0.3, 0.6, cover));
+    col = col * tone;
+    // wet, the water fills its pores: darker (dust most of all - it goes to mud)
+    col = col * mix(1.0, mix(0.6, 0.5, dusty), wet);
+    // in a frost the slush in the arches freezes white-grey, and while it snows the
+    // flakes stick to the wet spray low down, in clumps
+    let frozen = frost * clump;
+    let flakes = smoothstep(0.7, 0.8, vnoise_f(q, 9.0, vec2<f32>(8.8, 2.4)) * 0.7 + vnoise_f(q, 23.0, vec2<f32>(2.1, 6.3)) * 0.3) * snow_now * frost * clamp(spray * 1.5 - 0.2, 0.0, 1.0);
+    let white = clamp(frozen * 0.6 + flakes * 0.8, 0.0, 1.0);
+    col = mix(col, vec3<f32>(0.78, 0.80, 0.84), white);
+    cover = max(cover, flakes * 0.8);
+    // a pane takes it as a haze, thin and even (the wipers and the rain keep the
+    // splashes off the glass, and through it they showed as a mottle over the seats)
+    if (pane) {
+        cover = min(c * 0.55 + clump * 0.4, 0.7) * (1.0 - 0.6 * channel);
+        col = mix(col, vec3<f32>(0.30, 0.28, 0.25), 0.3 * (1.0 - wet));
+    }
+    // the snow over all of it
+    let both = snow + cover * (1.0 - snow);
+    col = mix(col, SNOW_COLOUR, snow / max(both, 1e-3));
+    cover = both;
+    // the glass the wipers have swept: wiped off there, as much as they cleared
+    if (kind.w > 0.5) {
+        cover = cover * (1.0 - wiped_off(i32(kind.z + 0.5), i32(kind.w + 0.5), p));
+    }
+    // wet dirt glossy, dry dust and salt chalk-matt, frozen slush a little icy
+    dirt_rough = mix(mix(0.85, 0.97, max(dusty, salt)), 0.32, wet) - 0.2 * frozen;
+    dirt_rough = mix(dirt_rough, 0.95, snow);
+    dirt_wet = wet * (1.0 - snow);
+    return vec4<f32>(col, clamp(cover, 0.0, 1.0));
 }
 
 // How much of the light crossing the player's bus's pane its condensation scatters (0..1,

@@ -92,8 +92,9 @@ impl App {
             }
             return;
         }
-        let (w, h) = (s.config.width as f32, s.config.height as f32);
-        let scale = self.shell_scale(w, h);
+        let window = s.config.width as f32;
+        let area = self.settings.shell_area((s.config.width, s.config.height));
+        let scale = self.shell_scale(area[2], area[3]);
         self.fix_pause_focus();
         if self.menus.chooser.is_some()
             && crate::game_lists::bus_preview::is_vehicle_list(self.menus.list_kind.as_ref())
@@ -123,6 +124,7 @@ impl App {
         } else if self.shell.bus_preview.active {
             self.shell.clear_bus_preview();
         }
+        crate::game_lists::duty_page::update_sketch(self);
         let rail = self.game_menu_items();
         let tabs = match self.menus.list_kind.as_ref() {
             Some(k) if self.menus.chooser.is_some() => {
@@ -175,6 +177,7 @@ impl App {
                 .collect(),
             sel,
             preview: preview.as_ref(),
+            duty: self.menus.duty_page.as_ref(),
             pane_first: self
                 .menus
                 .pane_scroll
@@ -208,7 +211,7 @@ impl App {
             graphics_popup: self.menus.graphics_popup,
         };
         crate::themes::sync(&self.settings.ui_theme_pack, self.settings.is_light_theme());
-        self.shell.begin(w, h, scale, dt);
+        self.shell.begin_on(area, window, scale, dt);
         let search_focused = crate::shell::pause::search::focused(&self.shell);
         crate::shell::pause::draw(&mut self.shell, &view);
         self.shell.finish();
@@ -419,6 +422,12 @@ impl App {
                 Action::Date(date) => self.choose_calendar_date(&date),
                 Action::Side(i) => self.settings_side_click(i),
                 Action::Pane(i) => self.tour_pane_click(i),
+                Action::DutyLine(line) => {
+                    if matches!(self.menus.list_kind, Some(ListKind::Tours(..))) {
+                        self.menus.pane_scroll = None;
+                        self.open_list(ListKind::Tours(line, None));
+                    }
+                }
                 Action::Dropdown(i) => self.dropdown_pick(i),
                 Action::CloseDropdown => self.menus.dropdown = None,
                 Action::Photo(r) => self.photo_request(r),

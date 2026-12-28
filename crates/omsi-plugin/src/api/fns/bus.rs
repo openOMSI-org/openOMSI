@@ -508,6 +508,42 @@ pub static FNS: &[ApiFn] = &[
         }
     ),
     def!(
+        "bus.lane",
+        "vehicle",
+        [],
+        "table or nil",
+        "The street lane the player's bus drives along, chosen by its heading too (`map.lane` gives \
+         the nearest one, a crossing street's as well): `{lane, s, lane_length, speed_limit, \
+         junction, turn, stop_sign, traffic_light}` - the lane (an index into the map's lanes), the metres from its \
+         start and its length, the limit in km/h, whether it is a path of a junction, the side \
+         drivers indicate on it (`\"left\"`, `\"right\"` or `nil`) and whether a stop sign or a \
+         traffic light stands at its start. `nil` off the lanes and for a rail vehicle.",
+        "unreleased",
+        None,
+        false,
+        |c, a| {
+            c.io().bus_lane().map(|l| {
+                rec(vec![
+                    ("lane", Value::Int(l.lane as i64)),
+                    ("s", Value::from(l.s)),
+                    ("lane_length", Value::from(l.lane_length)),
+                    ("speed_limit", Value::from(l.speed_limit_kmh)),
+                    ("junction", l.junction.into()),
+                    (
+                        "turn",
+                        match l.turn {
+                            1 => "left".into(),
+                            2 => "right".into(),
+                            _ => Value::Nil,
+                        },
+                    ),
+                    ("stop_sign", l.stop_sign.into()),
+                    ("traffic_light", l.has_light.into()),
+                ])
+            })
+        }
+    ),
+    def!(
         "bus.steering_angle",
         "vehicle",
         [],

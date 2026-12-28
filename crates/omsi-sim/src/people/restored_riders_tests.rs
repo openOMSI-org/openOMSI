@@ -79,6 +79,7 @@ fn trip() -> Arc<DutyTrip> {
         ],
         previous_terminus: None,
         previous_end: None,
+        next_trip: None,
     })
 }
 

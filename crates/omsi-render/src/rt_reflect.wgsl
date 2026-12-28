@@ -266,9 +266,46 @@ fn on_screen(pt: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(0.0);
 }
 
+// Self-illumination of an off-screen hit (pre-exposed HDR units): lit windows (`[matl_nightmap]`),
+// backlit signs (`[matl_lightmap]`), `[matl_glow]`, `[matl_emissive]` and `[matl_allcolor]`.
+fn hit_emissive(r: Record, prim: u32, bary: vec2<f32>, texel: vec4<f32>) -> vec3<f32> {
+    if (r.uvt.w <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    var em = vec3<f32>(1.0);
+    if ((r.flags & 128u) != 0u && r.trans != 0xffffffffu) {
+        var got = false;
+        if (r.uvs != 0xffffffffu) {
+            let q = tri_uv[(r.uvs + prim) * 2u];
+            let base = vec2<f32>(f32(i32(q.w << 16u) >> 16u), f32(i32(q.w) >> 16u));
+            let uv = base + unpack2x16float(q.x) * (1.0 - bary.x - bary.y) + unpack2x16float(q.y) * bary.x + unpack2x16float(q.z) * bary.y;
+            let mode = (r.flags >> 3u) & 3u;
+            let et = tile_texel(r.trans, uv, mode, false);
+            if (et.a >= 0.0) {
+                em = et.rgb;
+                got = true;
+            }
+        }
+        if (!got) {
+            em = tex_avg[r.trans].c.rgb;
+        }
+    }
+    if ((r.flags & 256u) != 0u) {
+        if (texel.a >= 0.0) {
+            em = em * texel.rgb;
+        } else if (r.tex != 0xffffffffu) {
+            em = em * tex_avg[r.tex].c.rgb;
+        } else {
+            em = em * r.color.rgb;
+        }
+    }
+    let scale = select(max(enh.exposure.z * 2.0, 0.8), enh.exposure.x, (r.flags & 512u) != 0u);
+    return em * r.uvt.w * scale;
+}
+
 // The light a reflected ray brings back from where it meets the scene (`sc` its place on
 // the screen): the picture's own colour there, else the mesh lit as the main pass lights it.
-fn hit_light(o: vec3<f32>, d: vec3<f32>, h: Hit, sc: vec3<f32>, texel: vec4<f32>, nh: vec3<f32>) -> vec3<f32> {
+fn hit_light(o: vec3<f32>, d: vec3<f32>, h: Hit, sc: vec3<f32>, prim: u32, bary: vec2<f32>, texel: vec4<f32>, nh: vec3<f32>) -> vec3<f32> {
     let pt = o + d * h.t;
     // (a cut-out mesh - leaves - seen through a gap shows what lies behind it there: the
     // picture's colour all the same, the same for the rays beside it; deciding leaf or gap
@@ -285,9 +322,9 @@ fn hit_light(o: vec3<f32>, d: vec3<f32>, h: Hit, sc: vec3<f32>, texel: vec4<f32>
         if (k >= 0.999) {
             return seen;
         }
-        return mix(mesh_light(pt, d, h, texel, nh), seen, k);
+        return mix(mesh_light(pt, d, h, prim, bary, texel, nh), seen, k);
     }
-    return mesh_light(pt, d, h, texel, nh);
+    return mesh_light(pt, d, h, prim, bary, texel, nh);
 }
 
 // The sky's light on a surface facing n (as the main pass's `sh_irradiance`) with what the
@@ -307,7 +344,7 @@ fn sky_light(n: vec3<f32>) -> vec3<f32> {
 // lights a matt surface - the sun's beam by its angle to the surface's own normal (`nh`,
 // from the mesh's normals; facing the ray where they are not known yet) where a shadow ray
 // finds the sun, the sky and the scattered sun over the hemisphere - and the air along the way.
-fn mesh_light(pt: vec3<f32>, d: vec3<f32>, h: Hit, texel: vec4<f32>, nh: vec3<f32>) -> vec3<f32> {
+fn mesh_light(pt: vec3<f32>, d: vec3<f32>, h: Hit, prim: u32, bary: vec2<f32>, texel: vec4<f32>, nh: vec3<f32>) -> vec3<f32> {
     let o = pt - d * h.t;
     let r = records[h.record];
     var albedo = r.color.rgb;
@@ -353,7 +390,7 @@ fn mesh_light(pt: vec3<f32>, d: vec3<f32>, h: Hit, texel: vec4<f32>, nh: vec3<f3
     }
     let sky_k = select(1.0, 0.3, in_veh);
     let lamps = gi_lamps(pt + nf * 0.05, nf);
-    var l = albedo / PI * (direct + sky_light(nf) * sky_k + lamps) * enh.exposure.x;
+    var l = albedo / PI * (direct + sky_light(nf) * sky_k + lamps) * enh.exposure.x + hit_emissive(r, prim, bary, texel);
     // the air along the way: from the eye to the surface and on to the hit
     let dist = length(o - p.eye.xyz) + h.t;
     let ext = exp(-(enh.fog.x + enh.fog.w) * dist);
@@ -410,13 +447,11 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
     let packed_r = select(r_off, -(r_off + 1.0), sub.y != 0);
     textureStore(t_meta_out, hp, vec4<f32>(dist, packed_r, oct_encode(n)));
     var d = reflect(view, n);
-    // A rough surface (a satin panel, dry plaster) is no mirror: its rays follow the GGX lobe
-    // of its roughness, a new one every frame, which the denoiser averages over the frames and
-    // the pixels round it. What is smoother - a pane, a polished coat, a wet road, a puddle -
-    // takes the one ray along the mirror direction, blurred by its lobe afterwards
-    // (`GLOSSY_MIRROR`).
-    if (rough > GLOSSY_MIRROR) {
-        let hn = ggx_vndf(n, -view, rough, frame_noise(hp));
+    // Smoothly ramp from mirror direction (rough <= 0.20) to full stochastic GGX lobe
+    // (rough >= 0.32) so drying roads and PBR roughness transitions never show a hard cliff.
+    let glossy_k = smoothstep(0.20, 0.32, rough);
+    if (glossy_k > 0.0) {
+        let hn = ggx_vndf(n, -view, rough * glossy_k, frame_noise(hp));
         let dd = reflect(view, hn);
         if (dot(dd, n) > 0.01) {
             d = dd;
@@ -429,7 +464,7 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     // (a ray that leaves the scene takes the sky probe at a little of the lobe's blur: the
     // rays themselves spread it, the rest keeps the sky's stars and edges from crawling)
-    let sky_rough = select(rough, rough * 0.5, rough > GLOSSY_MIRROR);
+    let sky_rough = mix(rough, rough * 0.5, glossy_k);
     var l: vec3<f32>;
     // how far the ray went (the reprojection's mirror image is that far behind the surface);
     // far for the sky
@@ -494,7 +529,7 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
             }
             if (a > 0.01) {
                 let nh = hit_normal(rec, ch.primitive_index, ch.barycentrics, ch.world_to_object);
-                var lh = hit_light(o, d, h, sc, texel, nh);
+                var lh = hit_light(o, d, h, sc, ch.primitive_index, ch.barycentrics, texel, nh);
                 if (through < 1.0 && sc.x != 1.0) {
                     lh = lh * through;
                 }

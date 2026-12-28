@@ -44,6 +44,9 @@ fn the_games_options_survive_a_save() {
         ("discord_status", json!(false)),
         ("remote_cockpit", json!(true)),
         ("remote_cockpit_port", json!(9000)),
+        ("stream_overlay", json!(true)),
+        ("stream_overlay_port", json!(9100)),
+        ("streamer_mode", json!(true)),
         ("voice_enabled", json!(true)),
         ("share_my_bus", json!(false)),
         ("voice_mode", json!("open")),
@@ -601,11 +604,12 @@ fn vr_settings_round_trip() {
 
 #[test]
 fn triple_screen_settings_survive_launcher_save() {
-    let input = "triple_screen=1\ntriple_span=0\ntriple_width_mm=620\ntriple_distance_mm=700\ntriple_bezel_mm=18\ntriple_left_angle_deg=50\ntriple_right_angle_deg=40\ntriple_eye_height_mm=60\nhud_safe_area=1\n";
+    let input = "triple_screen=1\ntriple_layout=left\ntriple_span=0\ntriple_width_mm=620\ntriple_distance_mm=700\ntriple_bezel_mm=18\ntriple_left_angle_deg=50\ntriple_right_angle_deg=40\ntriple_eye_height_mm=60\nhud_safe_area=1\n";
     let values = settings_from_text(Some(input));
     let loaded = settings_from_text(Some(&settings_to_text(&values, Some(input))));
     for key in [
         "triple_screen",
+        "triple_layout",
         "triple_span",
         "triple_width_mm",
         "triple_distance_mm",
@@ -1456,6 +1460,7 @@ fn the_added_switches_keep_their_defaults_and_read_as_switches() {
         ("ssao_cheap", false),
         ("share_my_bus", true),
         ("sun_glow", true),
+        ("enhanced_sky", false),
         ("bench_log", false),
     ];
     for (key, on) in defaults {

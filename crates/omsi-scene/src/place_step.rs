@@ -601,10 +601,15 @@ impl World {
                     },
                 );
                 let m = gpu.material(renderer, scene, m);
+                let mesh = found
+                    .as_ref()
+                    .and_then(|f| self.tree_shape(&f.1, images))
+                    .map(|s| crate::tree_shape::add_tree_mesh(renderer, scene, &s));
                 gpu.trees.insert(
                     tkey.clone(),
                     TreeGpu {
                         material: m,
+                        mesh,
                         texture: found.map(|f| f.1),
                         users: 0,
                     },
@@ -616,13 +621,14 @@ impl World {
                 tg.trees.push(tkey.clone());
             }
             let mat = tr.material;
+            let mesh = tr.mesh.unwrap_or(tree_mesh);
             let xf = tree_card_turn(*heading)
                 * Mat4::from_scale(glam::Vec3::new(
                     *width as f32,
                     *width as f32,
                     *height as f32,
                 ));
-            let _ = instance!(gpu, renderer, scene, tg; renderer.add_instance(scene, tree_mesh, *pos, xf, vec![mat]));
+            let _ = instance!(gpu, renderer, scene, tg; renderer.add_instance(scene, mesh, *pos, xf, vec![mat]));
             pl.trees += 1;
         }
         pl.next = end;
@@ -781,8 +787,9 @@ impl World {
                 || ot.model.meshes.iter().any(|m| m.no_distance_check);
             let near_only = stand_in_area(&ot, &xf, pos, (p.tx, p.ty));
             for inst in all_instances.iter().chain(&lod_instances) {
-                scene.instances[*inst].shadow_owner =
-                    ot.sco.crash_mode_pole.is_some().then_some(collision_key);
+                scene.instances[*inst].shadow_owner = (ot.sco.crash_mode_pole.is_some()
+                    || ot.sco.is_petrol_station)
+                    .then_some(collision_key);
                 scene.instances[*inst].presurface =
                     ot.sco.render_type == omsi_scenery::sco::RenderType::PreSurface;
                 renderer.set_object_culling(scene, *inst, radius, detail, any_distance);

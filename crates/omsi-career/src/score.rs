@@ -25,6 +25,9 @@ pub struct Tally {
     pub upset: i32,
     pub tickets_asked: i32,
     pub ticket_points: i32,
+    pub metres: f64,
+    pub fuel_litres: f64,
+    pub energy_kwh: f64,
 }
 
 impl Tally {
@@ -44,7 +47,31 @@ impl Tally {
             upset: self.upset - start.upset,
             tickets_asked: self.tickets_asked - start.tickets_asked,
             ticket_points: self.ticket_points - start.ticket_points,
+            metres: self.metres - start.metres,
+            fuel_litres: self.fuel_litres - start.fuel_litres,
+            energy_kwh: self.energy_kwh - start.energy_kwh,
         }
+    }
+
+    /// The fuel and the energy used, each with its average over a distance worth one.
+    pub fn consumption(&self) -> Vec<(&'static str, String)> {
+        let km = self.metres / 1000.0;
+        let mut out = Vec::new();
+        if self.fuel_litres >= 0.05 {
+            let mut text = format!("{:.1} l", self.fuel_litres);
+            if km >= 0.5 {
+                text += &format!(" ({:.0} l/100 km)", self.fuel_litres / km * 100.0);
+            }
+            out.push(("fuel used", text));
+        }
+        if self.energy_kwh >= 0.05 {
+            let mut text = format!("{:.1} kWh", self.energy_kwh);
+            if km >= 0.5 {
+                text += &format!(" ({:.2} kWh/km)", self.energy_kwh / km);
+            }
+            out.push(("energy used", text));
+        }
+        out
     }
 
     pub fn jolts(&self) -> i32 {

@@ -19,6 +19,8 @@ pub struct Money {
     /// change, the `[mesh_ident]` of the mesh it lies on)
     pub placed: Vec<(usize, Mat4, usize, bool, Option<String>)>,
     pub hidden: Vec<usize>,
+    /// How many of each piece the driver has to give (`people::till`); None: no end of them.
+    pub till: Option<Vec<u32>>,
     rng: u64,
 }
 
@@ -42,6 +44,7 @@ impl Money {
             meshes: HashMap::new(),
             placed: Vec::new(),
             hidden: Vec::new(),
+            till: None,
             rng: 0x5151_7777,
         }
     }
@@ -56,7 +59,7 @@ impl Money {
     /// Every coin and banknote of the currency as (index, value): coins first,
     /// then banknotes (index `coins.len() + k`). The available denominations
     /// influence passenger payments even when no plugin changes the payment.
-    fn denominations(&self) -> Vec<(usize, f32)> {
+    pub(super) fn denominations(&self) -> Vec<(usize, f32)> {
         let Some(c) = &self.currency else {
             return Vec::new();
         };
@@ -220,6 +223,7 @@ impl Money {
         if k < self.placed.len() {
             let p = self.placed.remove(k);
             self.hidden.push(p.0);
+            self.into_till(p.2);
         }
     }
 
@@ -235,7 +239,8 @@ impl Money {
         // short of a 5-cent coin were never handed out while the passenger waited for them)
         let tolerance = self.currency.as_ref().map_or(0.005, |c| c.tolerance());
         if left > tolerance {
-            self.exact_coins_for(left)
+            let from_till = self.pieces_in_till(left);
+            from_till.unwrap_or_else(|| self.exact_coins_for(left))
         } else {
             Vec::new()
         }
@@ -255,6 +260,7 @@ mod tests {
             meshes: HashMap::new(),
             placed: Vec::new(),
             hidden: Vec::new(),
+            till: None,
             rng: 7,
         };
         let mut top = f32::MIN;
@@ -277,6 +283,7 @@ mod tests {
             meshes: HashMap::new(),
             placed: Vec::new(),
             hidden: Vec::new(),
+            till: None,
             rng: 7,
         };
         m.placed.push((10, Mat4::IDENTITY, 0, false, None));
@@ -307,6 +314,30 @@ mod tests {
     }
 
     #[test]
+    fn the_till_gives_only_what_it_holds_and_takes_what_is_paid() {
+        let mut m = money_with_currency(&[0.5, 1.0], &[5.0, 10.0, 50.0]);
+        assert_eq!(m.out_of_till(vec![0; 99]).0.len(), 99, "no till, no end");
+        m.till_is(true);
+        assert_eq!(m.till, Some(vec![20, 20, 3, 3, 0]));
+        let (given, missing) = m.out_of_till(vec![1, 4, 4]);
+        assert_eq!((given, missing), (vec![1], Some(4)));
+        // the five fives and tens gone, the change comes in coins
+        m.till = Some(vec![4, 3, 0, 0, 0]);
+        let change = m.change_left_coins(4.5);
+        assert!((m.value_of(&change) - 4.5).abs() < 1e-4, "{change:?}");
+        assert!((m.value_of(&m.pieces_in_till(20.0).unwrap()) - 5.0).abs() < 1e-4);
+        // a note paid and taken off the desk can be given again
+        m.placed.push((1, Mat4::IDENTITY, 2, false, None));
+        m.take_coin(0);
+        assert_eq!(m.till_vars().unwrap().1, &[4, 3, 1, 0, 0]);
+        assert!((m.till_vars().unwrap().0 - 10.0).abs() < 1e-4);
+        m.till_is(true);
+        assert_eq!(m.till_vars().unwrap().1[2], 1, "on already: not refilled");
+        m.till_is(false);
+        assert!(m.till.is_none());
+    }
+
+    #[test]
     fn a_change_key_by_value_finds_that_coin_or_note() {
         let m = money_with_currency(&[0.05, 0.1, 0.2, 0.5, 1.0, 2.0], &[5.0, 10.0]);
         assert_eq!(m.piece_of(0.2), Some(2));
@@ -334,6 +365,7 @@ mod tests {
             meshes: HashMap::new(),
             placed: Vec::new(),
             hidden: Vec::new(),
+            till: None,
             rng: 0x5151_7777,
         }
     }

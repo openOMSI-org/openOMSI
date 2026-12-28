@@ -507,6 +507,9 @@ pub(crate) fn spawn_player_prepared(
     // still sets what a test asks for)
     if !args.is_resuming() && !args.keep_fuel && crate::settings::Settings::load().full_tank {
         match p.vehicle.refuel() {
+            Some(l) if p.vehicle.electric_charge().is_some() => {
+                log::info!("spawn: battery charged ({l:.0} %)")
+            }
             Some(l) => log::info!("spawn: tank filled ({l:.0} l)"),
             None => log::info!(
                 "spawn: this vehicle has no fuel pump handling (veh_tank): its tank stays as its script set it"
@@ -832,6 +835,7 @@ fn new_player(
         head_omega: Vec3::ZERO,
         head_idle: Default::default(),
         steer_look: 0.0,
+        own_views: Default::default(),
         seat: Vec3::ZERO,
         mirror_offsets: crate::settings::mirror_offsets(&vt.def.path),
         mirror_shifts: crate::settings::mirror_shifts(&vt.def.path),
@@ -894,6 +898,7 @@ pub(crate) fn test_player(
         glass_cracks: vec![],
         damage_originals: vec![],
         scratch_layers: vec![],
+        wheels: vec![],
         hidden: false,
         interior_lamps: Default::default(),
         interior_blocks: Default::default(),

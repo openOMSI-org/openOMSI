@@ -5,9 +5,12 @@ import SwiftUI
 /// every road's surface, at the road's own width in metres but never thinner than 2.4 / 1.4
 /// points, main roads brighter, in the city map's colours - the trip's route in the map's red
 /// on the very lanes the game drives, its stops on the route with "HH:MM Name" labels, and the
-/// entry points in amber, the chosen one ringed white. Dragged to move, pinched (or the wheel)
+/// entry points in orange, the chosen one ringed white. Dragged to move, pinched (or the wheel)
 /// to zoom; a tap on an entry point chooses where the bus starts.
 struct MapCanvas: View {
+    /// What panels over the map cover: the trip is shown clear of them.
+    var inset = EdgeInsets()
+    var full = false
     @Environment(LauncherStore.self) private var store
     @State private var center: CGPoint?
     @State private var mpp: Double?
@@ -32,13 +35,16 @@ struct MapCanvas: View {
                     .onTapGesture(coordinateSpace: .local) { p in tap(o, p, geo.size, c, m) }
                     .onAppear { fit(o) }
                     .onChange(of: o.map + o.trip) { _, _ in fit(o) }
-                    Text(tr("{roads} roads | {stops} stops | {entries} entry points", ["roads": "\(o.roads.count)", "stops": "\(o.stops.count)", "entries": "\(o.entries.count)"]))
+                    if !full { Text(tr("{roads} roads | {stops} stops | {entries} entry points", ["roads": "\(o.roads.count)", "stops": "\(o.stops.count)", "entries": "\(o.entries.count)"]))
                         .font(.inter(11.5))
                         .foregroundStyle(Theme.text2)
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Color(hex: 0x0E0E0E).opacity(0.8), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .padding(.leading, 10).padding(.bottom, 8)
                         .allowsHitTesting(false)
+                    } else {
+                        zoomButtons(c, m)
+                    }
                 } else {
                     HStack(spacing: 10) {
                         if store.overviewLoading { ProgressView().controlSize(.small).tint(Theme.accent) }
@@ -48,7 +54,16 @@ struct MapCanvas: View {
                 }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: full ? Theme.radius : Theme.radiusSm, style: .continuous))
+    }
+
+    private func zoomButtons(_ c: CGPoint, _ m: Double) -> some View {
+        VStack(spacing: 6) {
+            Button { center = c; mpp = max(0.15, m / 1.5) } label: { Image(systemName: "plus") }.help("Zoom in").accessibilityLabel(Text("Zoom in"))
+            Button { center = c; mpp = min(200, m * 1.5) } label: { Image(systemName: "minus") }.help("Zoom out").accessibilityLabel(Text("Zoom out"))
+        }
+        .buttonStyle(.launcher(.plain, small: true))
+        .padding(.leading, inset.leading + 12).padding(.bottom, inset.bottom + 12)
     }
 
     // --- where the map looks -------------------------------------------------------------
@@ -70,8 +85,8 @@ struct MapCanvas: View {
             lo = CGPoint(x: o.lo[0], y: o.lo[1]); hi = CGPoint(x: o.hi[0], y: o.hi[1])
         }
         guard lo.x.isFinite else { return (.zero, 1) }
-        let m = max((hi.x - lo.x) / max(1, size.width - 80), (hi.y - lo.y) / max(1, size.height - 60), 0.2)
-        return (CGPoint(x: (lo.x + hi.x) / 2, y: (lo.y + hi.y) / 2), m)
+        let m = max((hi.x - lo.x) / max(1, size.width - inset.leading - inset.trailing - 80), (hi.y - lo.y) / max(1, size.height - inset.top - inset.bottom - 60), 0.2)
+        return (CGPoint(x: (lo.x + hi.x - (inset.leading - inset.trailing) * m) / 2, y: (lo.y + hi.y + (inset.top - inset.bottom) * m) / 2), m)
     }
 
     private func fit(_ o: MapOverview) {
@@ -171,7 +186,7 @@ struct MapCanvas: View {
             ctx.fill(Path(roundedRect: box, cornerRadius: 4), with: .color(Color(hex: 0x0E0E0E).opacity(0.86)))
             ctx.draw(label, at: CGPoint(x: lx + 5, y: q.y), anchor: .leading)
         }
-        // entry points: amber, the chosen one ringed white
+        // entry points: orange, the chosen one ringed white
         let chosen = store.choice.entry
         for e in o.entries {
             let q = screen(e.x, e.y, size, c, m)

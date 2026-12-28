@@ -26,6 +26,13 @@ round the sun, over the whole picture, while the sun is in sight. A building, a 
 or an overcast sky hides it, and a cloud in front of the sun weakens it. It is on by default;
 **Settings → Graphics → Sun glow** (`sun_glow`) turns it off.
 
+**Enhanced sky** (`enhanced_sky`, Vanilla+ only, off by default, from the next start) draws the
+sky, the moving clouds and the sunlight of Enhanced over the Vanilla+ picture. The world keeps its
+Vanilla+ shading: its light, its ambient light and its fog take their colour and strength from that
+sky, as the mirrors of an Enhanced picture do. The sky has a sun of its own, so *Sun glow* is not
+drawn with it. It costs the graphics card the clouds of Enhanced, but none of its shading. OpenGL
+and phones without room for the Enhanced textures keep the ordinary sky.
+
 **Sun shadows** (`shadows`) are a separate switch in every mode: they can be turned on in Vanilla
 or off in Enhanced, including with Real-Time Ray Tracing. The Low preset starts them off; the
 other presets start them on, and changing them afterwards leaves the mode alone.
@@ -499,7 +506,7 @@ frame instead, at the cost of one mirror picture a frame per panel. Panels are n
 
 ## Triple screen and VR
 
-Three monitors as one wide view: [Triple screen](triple-screen.md). OpenXR headsets on
+Two or three monitors as one wide view: [Two or three screens](triple-screen.md). OpenXR headsets on
 Windows: [Virtual reality](VR.md). The settings for both are in
 [Launcher and settings](LAUNCHER.md#outside-views-head-tracking-triple-screen-vr).
 

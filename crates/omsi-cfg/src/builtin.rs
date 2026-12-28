@@ -26,6 +26,11 @@ pub fn content_root() -> Option<PathBuf> {
     .clone()
 }
 
+/// Is `path` a file of openOMSI's own content?
+pub fn is_ours(path: &Path) -> bool {
+    content_root().is_some_and(|root| path.starts_with(root))
+}
+
 /// Write the files into `dir`; one that is there as it should be is left alone. Every byte is
 /// compared at every start, so a damaged file of the right size is put right too. What another
 /// version wrote and this one does not have is removed, by the list that version left.

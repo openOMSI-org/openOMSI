@@ -108,14 +108,14 @@ pub fn pivot_from_mesh(m: &omsi_o3d::Mesh) -> Mat4 {
 pub fn origin_matrix(origins: &[AnimOrigin], pivot: Mat4) -> Mat4 {
     let mut m = Mat4::IDENTITY;
     for o in origins {
-        let op = match o {
-            AnimOrigin::Trans(t) => Mat4::from_translation(Vec3::from_array(*t)),
-            AnimOrigin::RotX(a) => Mat4::from_rotation_x(-a.to_radians()),
-            AnimOrigin::RotY(a) => Mat4::from_rotation_y(-a.to_radians()),
-            AnimOrigin::RotZ(a) => Mat4::from_rotation_z(-a.to_radians()),
+        m = match o {
+            AnimOrigin::Trans(t) => m * Mat4::from_translation(Vec3::from_array(*t)),
+            AnimOrigin::RotX(a) => m * Mat4::from_rotation_x(-a.to_radians()),
+            AnimOrigin::RotY(a) => m * Mat4::from_rotation_y(-a.to_radians()),
+            AnimOrigin::RotZ(a) => m * Mat4::from_rotation_z(-a.to_radians()),
+            // Omsi.exe (0x5ef470) starts again from the pivot, whatever origin came before
             AnimOrigin::FromMesh => pivot,
         };
-        m *= op;
     }
     m
 }
@@ -341,6 +341,18 @@ mod tests {
             anims: Vec::new(),
             parent,
         }
+    }
+
+    #[test]
+    fn origin_from_mesh_drops_the_origins_before_it() {
+        let pivot = Mat4::from_translation(Vec3::new(-1.1, 5.3, 1.4));
+        let before = AnimOrigin::Trans([-1.1, 5.3, 1.4]);
+        let after = AnimOrigin::RotY(-90.0);
+        let m = origin_matrix(&[before, AnimOrigin::FromMesh, after.clone()], pivot);
+        assert!(m.abs_diff_eq(pivot * origin_matrix(&[after], Mat4::IDENTITY), 1e-6));
+        let turned = animation_transform(Some(AnimKind::Rot), m, 180.0);
+        let centre = Vec3::new(-1.1, 5.3, 1.4);
+        assert!(turned.transform_point3(centre).abs_diff_eq(centre, 1e-5));
     }
 
     #[test]

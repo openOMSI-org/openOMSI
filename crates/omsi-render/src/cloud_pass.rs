@@ -553,7 +553,7 @@ impl Renderer {
         vp: Mat4,
         timers: &mut PassTimers,
     ) {
-        if !(f.enhanced && f.lead_view) {
+        if !(f.enhanced_sky && f.lead_view) {
             return;
         }
         let Some(probe) = self.tone.probe.as_mut() else {

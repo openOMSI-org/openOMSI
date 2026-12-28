@@ -117,6 +117,41 @@ fn asked(t: &mut TrafficSim) -> bool {
     t.lights[0].request[0]
 }
 
+/// `[approachdist_for]` and `[approach_min_delay]` (#5180): a car standing at the line does
+/// not ask a light for buses, a bus does, and one for late buses only a late one.
+#[test]
+fn a_light_for_buses_hears_no_cars_and_one_for_late_buses_only_those() {
+    use omsi_scenery::{AskerKind, LightAskers};
+    let f = Fixture::new();
+    let bus = vehicle_type(&f, "bus.bus", "[ai_veh_type]\n2\n");
+    let rule = |who, min_delay| LightAskers { who, min_delay };
+    let asks = |ty: &Arc<VehicleType>, late: Option<f32>, rule: LightAskers| {
+        let mut net = road_to_light(120.0);
+        // (a vehicle of the bus kind only drives where buses are let through)
+        net.lanes.iter_mut().for_each(|l| l.rule_bus = true);
+        let mut t = traffic(&f, net);
+        let mut c = program(Some(50.0));
+        c.set_askers(vec![rule]);
+        t.lights = vec![c];
+        let id = place_front(&mut t, ty, LaneKind::Street, 0, 0.6, 0.0, 0x31);
+        let car = t.cars.iter_mut().find(|c| c.id == id).unwrap();
+        if let Some(late) = late {
+            car.vehicle.host.schedule_active = 1.0;
+            car.vehicle.host.tt_delay = late;
+        }
+        asked(&mut t)
+    };
+    assert!(asks(&f.ty, None, rule(AskerKind::Any, None)));
+    assert!(!asks(&f.ty, None, rule(AskerKind::Bus, None)));
+    assert!(asks(&bus, None, rule(AskerKind::Bus, None)));
+    assert!(!asks(&bus, None, rule(AskerKind::Player, None)));
+    assert!(!asks(&bus, None, rule(AskerKind::Scheduled, None)));
+    assert!(asks(&bus, Some(0.0), rule(AskerKind::Scheduled, None)));
+    assert!(!asks(&bus, None, rule(AskerKind::Bus, Some(60.0))));
+    assert!(!asks(&bus, Some(30.0), rule(AskerKind::Bus, Some(60.0))));
+    assert!(asks(&bus, Some(90.0), rule(AskerKind::Bus, Some(60.0))));
+}
+
 #[test]
 fn a_car_standing_at_the_line_asks_a_light_of_no_distance() {
     let f = Fixture::new();

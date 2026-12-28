@@ -19,198 +19,198 @@ Solo
 
   Dep.: 6:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 368.000
 
-  Dep.: 6:24:0
+  Dep.: 6:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-384.000
+374.000
 
   Dep.: 7:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 428.000
 
-  Dep.: 7:24:0
+  Dep.: 7:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-444.000
+434.000
 
   Dep.: 8:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 488.000
 
-  Dep.: 8:24:0
+  Dep.: 8:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-504.000
+494.000
 
   Dep.: 9:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 548.000
 
-  Dep.: 9:24:0
+  Dep.: 9:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-564.000
+554.000
 
   Dep.: 10:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 608.000
 
-  Dep.: 10:24:0
+  Dep.: 10:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-624.000
+614.000
 
   Dep.: 11:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 668.000
 
-  Dep.: 11:24:0
+  Dep.: 11:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-684.000
+674.000
 
   Dep.: 12:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 728.000
 
-  Dep.: 12:24:0
+  Dep.: 12:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-744.000
+734.000
 
   Dep.: 13:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 788.000
 
-  Dep.: 13:24:0
+  Dep.: 13:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-804.000
+794.000
 
   Dep.: 14:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 848.000
 
-  Dep.: 14:24:0
+  Dep.: 14:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-864.000
+854.000
 
   Dep.: 15:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 908.000
 
-  Dep.: 15:24:0
+  Dep.: 15:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-924.000
+914.000
 
   Dep.: 16:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 968.000
 
-  Dep.: 16:24:0
+  Dep.: 16:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-984.000
+974.000
 
   Dep.: 17:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 1028.000
 
-  Dep.: 17:24:0
+  Dep.: 17:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-1044.000
+1034.000
 
   Dep.: 18:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 1088.000
 
-  Dep.: 18:24:0
+  Dep.: 18:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-1104.000
+1094.000
 
   Dep.: 19:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 1148.000
 
-  Dep.: 19:24:0
+  Dep.: 19:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-1164.000
+1154.000
 
   Dep.: 20:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 1208.000
 
-  Dep.: 20:24:0
+  Dep.: 20:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-1224.000
+1214.000
 
   Dep.: 21:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 1268.000
 
-  Dep.: 21:24:0
+  Dep.: 21:14:0
 [addtrip]
-123_Arrivals-Training Centre
+123_Speed Table-Training Centre
 0
-1284.000
+1274.000
 
   Dep.: 22:8:0
 [addtrip]
-123_Training Centre-Arrivals
+123_Training Centre-Speed Table
 0
 1328.000

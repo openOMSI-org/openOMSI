@@ -117,11 +117,18 @@ pub fn was_resolved(url: &str) -> bool {
     ws(url) == ws(&resolved)
 }
 
+/// Whether `target` is a name `resolve_target` has to look up.
+pub fn is_looked_up(target: &str) -> bool {
+    is_alias(target) || crate::short_code::is_short_code(target)
+}
+
 /// `target` as an address the game connects to: the official server's current one for its
-/// name, else `target` itself.
+/// name, the session code of a short code, else `target` itself.
 pub fn resolve_target(target: &str) -> Result<String, String> {
     if is_alias(target) {
         resolve()
+    } else if crate::short_code::is_short_code(target) {
+        crate::short_code::resolve(target)
     } else {
         Ok(target.to_string())
     }

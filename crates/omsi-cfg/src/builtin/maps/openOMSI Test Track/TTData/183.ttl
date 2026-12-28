@@ -19,198 +19,198 @@ Articulated
 
   Dep.: 6:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 392.000
 
-  Dep.: 6:49:0
+  Dep.: 6:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-409.000
+402.000
 
   Dep.: 7:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 452.000
 
-  Dep.: 7:49:0
+  Dep.: 7:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-469.000
+462.000
 
   Dep.: 8:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 512.000
 
-  Dep.: 8:49:0
+  Dep.: 8:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-529.000
+522.000
 
   Dep.: 9:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 572.000
 
-  Dep.: 9:49:0
+  Dep.: 9:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-589.000
+582.000
 
   Dep.: 10:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 632.000
 
-  Dep.: 10:49:0
+  Dep.: 10:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-649.000
+642.000
 
   Dep.: 11:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 692.000
 
-  Dep.: 11:49:0
+  Dep.: 11:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-709.000
+702.000
 
   Dep.: 12:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 752.000
 
-  Dep.: 12:49:0
+  Dep.: 12:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-769.000
+762.000
 
   Dep.: 13:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 812.000
 
-  Dep.: 13:49:0
+  Dep.: 13:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-829.000
+822.000
 
   Dep.: 14:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 872.000
 
-  Dep.: 14:49:0
+  Dep.: 14:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-889.000
+882.000
 
   Dep.: 15:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 932.000
 
-  Dep.: 15:49:0
+  Dep.: 15:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-949.000
+942.000
 
   Dep.: 16:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 992.000
 
-  Dep.: 16:49:0
+  Dep.: 16:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-1009.000
+1002.000
 
   Dep.: 17:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 1052.000
 
-  Dep.: 17:49:0
+  Dep.: 17:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-1069.000
+1062.000
 
   Dep.: 18:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 1112.000
 
-  Dep.: 18:49:0
+  Dep.: 18:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-1129.000
+1122.000
 
   Dep.: 19:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 1172.000
 
-  Dep.: 19:49:0
+  Dep.: 19:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-1189.000
+1182.000
 
   Dep.: 20:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 1232.000
 
-  Dep.: 20:49:0
+  Dep.: 20:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-1249.000
+1242.000
 
   Dep.: 21:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 1292.000
 
-  Dep.: 21:49:0
+  Dep.: 21:42:0
 [addtrip]
-183_Arrivals-Training Centre
+183_North Bends-Training Centre
 0
-1309.000
+1302.000
 
   Dep.: 22:32:0
 [addtrip]
-183_Training Centre-Arrivals
+183_Training Centre-North Bends
 0
 1352.000

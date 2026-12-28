@@ -37,6 +37,8 @@ pub struct PluginMesh {
     /// One of the plugin's own textures (`omsi.texture`), drawn with the mesh's uvs and
     /// tinted by `color`.
     pub texture: Option<String>,
+    /// Shown in its own colours whatever the light round it: a screen, a lamp.
+    pub glow: bool,
 }
 
 /// At most this many vertices a mesh, and in all of a plugin's meshes (about 48 MB).

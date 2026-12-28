@@ -149,7 +149,11 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         night_sample = sample_nightmap(nuv);
     }
     if (!PANE) {
-        tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv);
+        tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world, in.uv, in.wipe_uv.x);
+        if (detailed_trees() && has_tufts()) {
+            crown_lift = in.wipe_uv.y;
+            tex = vec4<f32>(tex.rgb * in.wipe_uv.z, tex.a);
+        }
     }
     let mode = select(material.params.x, 0.0, OPAQUE_SCENE);
     // Zero final alpha contributes nothing: skip lighting (as Enhanced). Water
@@ -227,7 +231,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     var dirt = vec4<f32>(0.0);
     let dirt_pane = mode > 1.5 && material.emissive.w > 0.5 && material.flags.x < 0.5;
     dirt_wet = 0.0;
-    if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && material.extra.x < 0.5 && (u32(material.params2.w + 0.5) & 160u) == 0u) {
+    if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && material.extra.x < 0.5 && (u32(material.params2.w + 0.5) & 160u) == 0u && (PANE || !is_snow_pane())) {
         dirt = road_dirt_of(in.world, n, dirt_pane, DIRT_CLASSIC);
         albedo = mix(albedo, dirt.rgb, dirt.a);
     }
@@ -667,6 +671,11 @@ fn encoded_blend_alpha(rgb: vec3<f32>, a: f32, light: vec3<f32>) -> f32 {
     return clamp((over - d) / span, 0.0, a);
 }
 
+// The daylight on a surface, as OMSI's numbers have it (encoded).
+fn vanilla_daylight() -> vec3<f32> {
+    return clamp(camera.sun_color.rgb * camera.sun_dir.w / PI + camera.sky_color.rgb * 0.75 + camera.ambient.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 // The rain film on a pane in the classic pictures: the drops, the runners and the blur of the
 // wet glass as the enhanced picture draws them (`glass_water`, enhanced/07_glass.wgsl
 // `glass_film`), lit by the classic picture's own sky (`rain_env_vanilla`). Without the
@@ -687,6 +696,9 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     let dims = vec2<f32>(textureDimensions(t_env));
     let uv0 = in.clip.xy / dims;
     let mist_col = rain_env_vanilla(vec3<f32>(0.0, 0.0, 0.5)) * 0.9;
+    // (ice is white: it takes the whole daylight, not the horizon's colour, #4965)
+    let day = vanilla_daylight();
+    let frost_lit = select(day, srgb_decode(day), camera.sky_color.w > 0.5);
     // the view through the wet glass between the drops, softened by the film of water
     // (ice scatters it more than the water does)
     let veil_lod = log2(max(dims.y * (mix(0.002, 0.006, clamp(g.veil / 0.3, 0.0, 1.0)) + 0.012 * icy), 1.0));
@@ -755,7 +767,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     if (a <= 1e-4) {
         if (frost > 0.001) {
             let f = clamp(frost, 0.0, 1.0);
-            return vec4<f32>(min(glass_frost_color(f, mist_col / 0.9), vec3<f32>(1.5)), f);
+            return vec4<f32>(min(glass_frost_color(f, frost_lit), vec3<f32>(1.5)), f);
         }
         return vec4<f32>(0.0);
     }
@@ -763,7 +775,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     if (frost > 0.001) {
         // Ice lies over the drops: a pale sheet on top, opaque where it closes over the pane.
         let f = clamp(frost, 0.0, 1.0);
-        return min(frost_over(col, a, glass_frost_color(f, mist_col / 0.9), f), vec4<f32>(1.5));
+        return min(frost_over(col, a, glass_frost_color(f, frost_lit), f), vec4<f32>(1.5));
     }
     return vec4<f32>(min(col, vec3<f32>(1.5)), a);
 }
@@ -871,8 +883,7 @@ fn plain_pbr_specular(in: FsIn, n: vec3<f32>, geo_n: vec3<f32>, v: vec3<f32>, f0
         // sampler for a texture in a shader; and scaled by the [matl_envmap] strength, as
         // Enhanced scales a PBR set's reflection by it.)
         // (decoded, as every light here: OMSI's numbers multiply the encoded texture)
-        let day = clamp(camera.sun_color.rgb * camera.sun_dir.w / PI + camera.sky_color.rgb * 0.75 + camera.ambient.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
-        let sphere = textureSampleBias(t_env, s_ao, in.env_uv, rough * 6.0).rgb * srgb_decode(day);
+        let sphere = textureSampleBias(t_env, s_ao, in.env_uv, rough * 6.0).rgb * srgb_decode(vanilla_daylight());
         env = mix(env, sphere, clamp(camera.cam_pos.w, 0.0, 1.0)) * min(material.params2.y, 1.0);
     }
     s = s + env * ms.rgb * ao * horizon_occlusion(r, geo_n);

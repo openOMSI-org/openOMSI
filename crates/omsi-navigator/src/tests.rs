@@ -201,6 +201,78 @@ fn a_way_back_joins_the_route_ahead() {
     assert!(heading_vec(90.0).x > 0.99);
 }
 
+/// The way back of a bus that missed the first of `stops`: the route goes round a loop (lanes
+/// 1 to 3) and on north (4), lane 5 is the short cut past the loop. The bus is on lane 6, which
+/// leads into `on`.
+fn way_after_a_missed_stop(on: &[usize], stops: &[(f64, f64)]) -> Vec<usize> {
+    let mut net = Network {
+        lanes: vec![
+            straight((0.0, 0.0), (0.0, 100.0)),
+            straight((0.0, 100.0), (300.0, 100.0)),
+            straight((300.0, 100.0), (300.0, 400.0)),
+            straight((300.0, 400.0), (0.0, 400.0)),
+            straight((0.0, 400.0), (0.0, 600.0)),
+            straight((0.0, 100.0), (0.0, 400.0)),
+            straight((-100.0, 100.0), (0.0, 100.0)),
+        ],
+        ..Default::default()
+    };
+    for (a, n) in [
+        (0, &[1, 5][..]),
+        (1, &[2]),
+        (2, &[3]),
+        (3, &[4]),
+        (5, &[4]),
+        (6, on),
+    ] {
+        net.lanes[a].next = n.to_vec();
+    }
+    let mut n = Navigator::new(true, 0.85, "bottom-left");
+    n.global = Some(std::sync::Arc::new(net));
+    n.set_route("trip", vec![0, 1, 2, 3, 4], true, 1);
+    n.route.joined = true;
+    n.route.off_for = OFF_ROUTE_AFTER;
+    let mut f = destination_tests::frame(DVec3::new(-50.0, 100.0, 0.0));
+    f.heading = 90.0;
+    f.stops = stops
+        .iter()
+        .map(|&(x, y)| NavStop {
+            object_id: 0,
+            position: DVec3::new(x, y, 0.0),
+            name: String::new(),
+            arrival: 0.0,
+            closed: None,
+        })
+        .collect();
+    n.follow(&f);
+    n.route.lanes
+}
+
+#[test]
+fn a_way_back_keeps_the_stops_after_a_missed_one() {
+    let on_the_loop = (303.0, 250.0);
+    for missed in [(3.0, -300.0), (3.0, 500.0)] {
+        assert_eq!(
+            way_after_a_missed_stop(&[1, 5], &[missed, on_the_loop]),
+            [6, 1, 2, 3, 4],
+            "missed at {missed:?}: behind the bus, or passed again after the loop"
+        );
+    }
+}
+
+#[test]
+fn a_way_back_goes_past_a_stop_that_cannot_be_reached() {
+    // (the first is by the corner of lanes 2 and 3: lane 3 is no way on past it)
+    for cut_off in [&[(303.0, 390.0)][..], &[(303.0, 250.0), (150.0, 403.0)]] {
+        let stops = [&[(3.0, -300.0)], cut_off].concat();
+        assert_eq!(
+            way_after_a_missed_stop(&[5], &stops),
+            [6, 5, 4],
+            "{stops:?}"
+        );
+    }
+}
+
 /// The bus went along a road beside the route. A short cut back leads onto the route
 /// behind (it would drive that part of the route again); going on a little leads onto it
 /// further on. The way back is the quickest to the end of the route, not to its nearest lane.

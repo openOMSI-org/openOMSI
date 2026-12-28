@@ -10,6 +10,7 @@
 #![recursion_limit = "256"]
 
 pub mod achievements;
+pub mod ai_list_profiles;
 pub mod ai_lists;
 pub mod crash;
 pub mod depot;
@@ -366,7 +367,7 @@ pub fn default_hof(
         .or_else(|| like(&[want.as_str()]))
         .or(Some(want.clone()).filter(|w| !w.is_empty()))
         .or_else(|| like(&map_hints))
-        .or_else(|| v.hofs.first().cloned())
+        .or_else(|| v.hofs.iter().find(|h| !is_own_depot(h)).cloned())
         .unwrap_or_default()
 }
 
@@ -1609,6 +1610,17 @@ pub fn list_vehicles() -> Result<Vec<VehicleInfo>> {
     list_vehicles_progress(|_, _, _| {})
 }
 
+/// Is `name` a depot of openOMSI's own content (the test track's)? No bus takes it by itself on
+/// a map that does not name it, as in the game (`omsi_vehicle::hof::first_depot`).
+fn is_own_depot(name: &str) -> bool {
+    omsi_cfg::builtin::content_root().is_some_and(|root| {
+        omsi_cfg::vfs::read_dir_paths(&root.join("HOFs"))
+            .iter()
+            .filter_map(|p| omsi_vehicle::Hof::read_name(p))
+            .any(|n| n.trim().eq_ignore_ascii_case(name.trim()))
+    })
+}
+
 /// The depot files (by `[name]`) beside bus or map file `bus` (relative to `root`) whose IBIS
 /// trips carry line `line`, the fullest first, read once per file and line.
 pub fn depot_names_with_line(root: &Path, bus: &str, line: &str) -> Vec<String> {
@@ -1625,6 +1637,7 @@ pub fn depot_names_with_line(root: &Path, bus: &str, line: &str) -> Vec<String> 
         .map(|dir| {
             let mut hofs: Vec<omsi_vehicle::Hof> = omsi_vehicle::hof::depot_files(dir)
                 .into_iter()
+                .filter(|p| !omsi_cfg::builtin::is_ours(p))
                 .filter_map(|p| omsi_vehicle::Hof::load(&p).ok())
                 .filter(|h| h.has_line(line))
                 .collect();

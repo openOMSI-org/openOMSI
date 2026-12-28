@@ -605,12 +605,6 @@ pub(super) fn select_state(
     (options, at, cur)
 }
 
-/// Whether the driver's character can be chosen: not where the avatars cannot be downloaded
-/// and are not there.
-pub(crate) fn character_offered() -> bool {
-    !cfg!(target_os = "android") || crate::driver::character::known()
-}
-
 /// The options on the page of the driver's character, its list of figures open.
 pub(crate) fn open_character(app: &mut App) {
     const ROW: &str = "sel driver_character";
@@ -628,15 +622,12 @@ pub(crate) fn open_character(app: &mut App) {
 }
 
 /// The player's driver character: their own figure at the wheel and on foot.
-pub(super) fn character_row(app: &App) -> Option<(String, String)> {
-    if !character_offered() {
-        return None;
-    }
+pub(super) fn character_row(app: &App) -> (String, String) {
     let label = crate::character::name(&app.settings.driver_character)
         .unwrap_or_else(|| omsi_ui::tr("The map's driver").into_owned());
     let desc = "Who you are at the wheel and on foot, for the other players too. Always one of the high quality people, whatever the passengers are drawn as; they are downloaded once (about 250 MB)";
     let row = row("Driver's character", 'o', &label, desc, None);
-    Some((row, "sel driver_character".into()))
+    (row, "sel driver_character".into())
 }
 
 pub(super) fn select_row(

@@ -12,6 +12,7 @@ pub fn slots_from_omsi(b: &[Affine3A; crate::human_omsi::BONES]) -> [Affine3A; S
         out[FOOT[side]] = b[SHIN[side]];
         out[TOE[side]] = b[SHIN[side]];
     }
+    fingers::open_hands(&mut out);
     out
 }
 
@@ -66,14 +67,11 @@ pub fn curl_hands(ty: &HumanType, radius: f32) -> Vec<(Vec<Vec3>, Vec<Vec3>)> {
         .map(|m| (m.data.positions.clone(), m.data.normals.clone()))
         .collect();
     for side in 0..2 {
-        let slot = HAND[side] as u8;
         let w = rig.wrist[side];
         let u = (rig.wrist[side] - rig.elbow[side]).normalize_or(Vec3::X * SIDE[side]);
         let p = -Vec3::Z;
         let kd = hand_len * 0.58;
-        let owned = |inf: &Influence| {
-            (0..inf.n as usize).any(|k| inf.slot[k] == slot && inf.weight[k] > 0.5)
-        };
+        let owned = |inf: &Influence| is_hand(inf, side);
         // the fingers' middle plane: their average height
         let (mut zs, mut n) = (0.0f32, 0.0f32);
         for m in &ty.meshes {
@@ -164,13 +162,10 @@ pub fn grip_centres(ty: &HumanType, radius: f32) -> [Option<Vec3>; 2] {
         .length()
         .clamp(0.12, 0.3);
     [0, 1].map(|side| {
-        let slot = HAND[side] as u8;
         let w = rig.wrist[side];
         let u = (rig.wrist[side] - rig.elbow[side]).normalize_or(Vec3::X * SIDE[side]);
         let kd = hand_len * 0.58;
-        let owned = |inf: &Influence| {
-            (0..inf.n as usize).any(|k| inf.slot[k] == slot && inf.weight[k] > 0.5)
-        };
+        let owned = |inf: &Influence| is_hand(inf, side);
         let (mut zs, mut n) = (0.0f32, 0.0f32);
         for m in &ty.meshes {
             for (i, inf) in m.skin.iter().enumerate() {
