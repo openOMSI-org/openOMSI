@@ -19,8 +19,10 @@ struct Making {
     options: RenderOptions,
     opened: Receiver<Gpu>,
     done: Receiver<Result<Renderer, String>>,
-    /// When its driver is taken for hung.
+    /// When its driver is taken for hung, unless `count` moves on from `made` before.
     until: Instant,
+    made: usize,
+    count: fn() -> usize,
 }
 
 const HUNG_AFTER: Duration = Duration::from_secs(120);
@@ -65,7 +67,11 @@ impl Studio {
     }
 
     fn take_made(&mut self, options: RenderOptions, showroom: &mut Showroom) {
-        let Some(m) = &self.making else { return };
+        let Some(m) = &mut self.making else { return };
+        let made = (m.count)();
+        if made != m.made {
+            (m.made, m.until) = (made, Instant::now() + HUNG_AFTER);
+        }
         let wanted = m.options == options;
         if !wanted {
             if self.gpu.take().is_some() {
@@ -159,6 +165,8 @@ fn make(options: RenderOptions) -> Making {
         opened,
         done,
         until: Instant::now() + HUNG_AFTER,
+        made: omsi_render::pipelines_made(),
+        count: omsi_render::pipelines_made,
     }
 }
 

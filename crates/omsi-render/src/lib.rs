@@ -44,6 +44,11 @@ pub fn compile_on_at_most(threads: usize) {
     pipelines::parallel::MOST.store(threads, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Goes up while shaders compile: a slow driver is told from a hung one by it.
+pub fn pipelines_made() -> usize {
+    pipelines::parallel::FINISHED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 mod pipelines;
 mod precip;
 mod precip_field;
