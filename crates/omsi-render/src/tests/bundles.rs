@@ -493,3 +493,74 @@ fn meshes_with_long_and_short_indices_draw_side_by_side() {
     assert_eq!((short, mixed), ([u16_; 3], [u16_, u32_, u16_]));
     assert!(a.chunks(4).any(|p| p != &a[..4]) && a == b);
 }
+
+/// The window's frames end on a thread of their own (`behind`): what changes between two of
+/// them must not reach the frame still being sent.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn frames_ended_beside_the_next_one_show_what_frames_ended_in_turn_show() {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 90.0,
+        near: 0.1,
+        far: 200.0,
+    };
+    let lighting = Lighting {
+        shadows: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    let film = |window: bool| -> Vec<Vec<u8>> {
+        let mut r = renderer(&instance);
+        let mut w = wall(&r);
+        let shots: Vec<_> = CASES
+            .iter()
+            .map(|&change| {
+                apply(&mut r, &mut w, change, &camera, &lighting);
+                let shot = r.device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("frame"),
+                    size: wgpu::Extent3d {
+                        width: SIZE,
+                        height: SIZE,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+                    view_formats: &[],
+                });
+                let view = shot.create_view(&Default::default());
+                if window {
+                    r.render_window(&mut w.scene, &view, SIZE, SIZE, &camera, &lighting);
+                    assert_eq!(r.end_behind, !gl_backend() && crate::behind::available());
+                } else {
+                    r.render_view(&mut w.scene, &view, SIZE, SIZE, &camera, &lighting, true);
+                    assert!(!r.end_behind);
+                }
+                shot
+            })
+            .collect();
+        shots
+            .iter()
+            .map(|t| r.read_texture(t, wgpu::TextureAspect::All).unwrap())
+            .collect()
+    };
+    let (beside, in_turn) = (film(true), film(false));
+    for ((change, a), b) in CASES.iter().zip(&beside).zip(&in_turn) {
+        assert!(
+            a == b,
+            "{change:?}: the frame ended beside the next one differs"
+        );
+    }
+    assert_ne!(
+        in_turn[0],
+        in_turn[CASES.len() - 1],
+        "the changes should show"
+    );
+}

@@ -17,6 +17,8 @@ fn thread() -> Option<&'static mpsc::Sender<Job>> {
             if cores < 3 || omsi_cfg::flags::OMSI_NO_FRAME_THREAD.is_set() {
                 return None;
             }
+            #[cfg(windows)]
+            wgpu::behind::meanwhile(answer_the_window);
             let (send, jobs) = mpsc::channel::<Job>();
             std::thread::Builder::new()
                 .name("end of the frame".into())
@@ -34,6 +36,17 @@ fn thread() -> Option<&'static mpsc::Sender<Job>> {
                 .map(|_| send)
         })
         .as_ref()
+}
+
+/// Lets the messages sent to this thread's window through; the posted ones stay in the queue.
+#[cfg(windows)]
+fn answer_the_window() {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        MSG, PM_NOREMOVE, PM_QS_SENDMESSAGE, PeekMessageW,
+    };
+    let mut message = MSG::default();
+    // SAFETY: the message is only written to.
+    let _ = unsafe { PeekMessageW(&mut message, None, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE) };
 }
 
 pub(crate) fn available() -> bool {
