@@ -142,6 +142,9 @@ pub(super) static SETTINGS: &[Setting] = &[
     whole("parked_buses_drawn", -1, -1, i64::MAX, |x| {
         x.parse().map_or(-1, |x: f64| x.max(-1.0) as i64)
     }),
+    whole("trip_prep_minutes", 2, 0, 30, |v| {
+        v.parse::<i64>().unwrap_or(2).clamp(0, 30)
+    }),
     switch("use_real_time", false),
     switch("use_real_date", false),
     switch("use_real_year", false),

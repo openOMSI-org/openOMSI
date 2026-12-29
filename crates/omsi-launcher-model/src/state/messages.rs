@@ -57,7 +57,7 @@ impl State {
                 self.maps = maps;
                 self.weathers = weathers;
                 self.pick_map();
-                self.load_lines();
+                self.reload_lines();
                 self.set_status(
                     format!("Reading the buses... ({} maps)", self.maps.len()),
                     false,
@@ -130,7 +130,7 @@ impl State {
                 match lines {
                     Ok(l) => {
                         self.lines = l;
-                        let (n, date) = (self.lines.len(), self.choice.date.clone());
+                        let (n, date) = (self.lines.len(), self.timetable_date().to_owned());
                         let mut note = String::new();
                         if let Some(line) = self.choice.line.clone() {
                             match self.lines.iter().find(|x| x.name == line) {
@@ -371,9 +371,9 @@ impl State {
         self.pick_map();
         // (the first reading asked for the lines with the maps already)
         if !std::mem::take(&mut self.content_first)
-            || self.lines_for != (self.choice.map.clone(), self.choice.date.clone())
+            || self.lines_for != (self.choice.map.clone(), self.timetable_date().to_owned())
         {
-            self.load_lines();
+            self.reload_lines();
         }
         self.load_args();
         self.load_ibis();

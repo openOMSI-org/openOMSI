@@ -108,7 +108,14 @@ pub(crate) fn place_on_duty(args: &mut Args) {
     // the trip: the one the bus could start in time from the nearest entry (from the one
     // chosen by hand), trying the trips from the one under way on
     let first_k = duty.start_trip(now);
-    for k in first_k..duty.trips.len().min(first_k + 3) {
+    // A longer preparation may place the bus during the preceding trip.
+    // If no entry fits the chosen trip, leave it to the timetable, not a later trip.
+    let candidates = if args.keep_time && args.trip.is_some() && args.whole_tour {
+        1
+    } else {
+        3
+    };
+    for k in first_k..duty.trips.len().min(first_k + candidates) {
         let trip = duty.trips[k].clone();
         let route = sch.trip_route_in(&net, &trip.name);
         if route.is_empty() {
