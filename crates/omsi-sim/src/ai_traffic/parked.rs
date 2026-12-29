@@ -50,24 +50,48 @@ impl TrafficSim {
         st.veh_type = ty.def.ai_veh_type;
         st.traffic_pool = self.traffic_pool(ty);
         st.plan_next(&self.net);
-        LEAVING_RAMPS.into_iter().find_map(|ramp| {
-            st.lateral_ramp = (lat, target, st.odometer, ramp);
-            let way = st.way(&self.net);
-            let mut body = AiBody::new(&ty.def, MotionKind::Road);
-            body.place(&|d| way.point(d), None, None, 0.0);
-            let clearance = body.sweep_clearance(
-                &|d| way.point(d),
-                0.0,
-                PULL_OUT_WAIT,
-                BRISK_ACCEL,
-                8.0,
-                ramp + front + rear,
-                extent,
-                obstacles,
-                LEAVING_CLEARANCE,
-            );
-            (clearance >= LEAVING_CLEARANCE).then_some(WayOut { target, ramp })
-        })
+        let room = self.open_room(&st);
+        LEAVING_RAMPS
+            .into_iter()
+            .filter(|&r| r < room)
+            .find_map(|ramp| {
+                st.lateral_ramp = (lat, target, st.odometer, ramp);
+                let way = st.way(&self.net);
+                let mut body = AiBody::new(&ty.def, MotionKind::Road);
+                body.place(&|d| way.point(d), None, None, 0.0);
+                let clearance = body.sweep_clearance(
+                    &|d| way.point(d),
+                    0.0,
+                    PULL_OUT_WAIT,
+                    BRISK_ACCEL,
+                    8.0,
+                    ramp + front + rear,
+                    extent,
+                    obstacles,
+                    LEAVING_CLEARANCE,
+                );
+                (clearance >= LEAVING_CLEARANCE).then_some(WayOut { target, ramp })
+            })
+    }
+
+    /// How far the way of `st` goes on before it is closed to its kind of vehicle.
+    fn open_room(&self, st: &AiState) -> f32 {
+        let mut d = self.net.lanes[st.lane].length() - st.s;
+        let mut last = st.lane;
+        for l in st.upcoming() {
+            if !lane_open_to(&self.net.lanes[l], st) {
+                return d;
+            }
+            d += self.net.lanes[l].length();
+            last = l;
+        }
+        let next = &self.net.lanes[last].next;
+        let closed = |&n: &usize| !lane_open_to(&self.net.lanes[n], st);
+        if !next.is_empty() && next.iter().all(closed) {
+            d
+        } else {
+            f32::MAX
+        }
     }
 
     /// Car `id`, just put on the road, stands in its parking space `lat` metres right of its
@@ -225,7 +249,7 @@ mod tests {
                 (s - 5.5, lat),
                 (s + 4.5 + gap, lat),
                 (s + 10.0 + gap, lat),
-                (s + 32.0, 1.0),
+                (s + 31.0, 1.0),
             ]
             .map(|(y, x)| Obb::vehicle(DVec2::new(x as f64, y as f64), 0.0, 2.25, 2.25, 0.9))
             .to_vec()
@@ -251,14 +275,23 @@ mod tests {
         assert_eq!(t.way_out_of_space(&f.ty, 0, s, lat, 1, &[on_top]), None);
 
         let row = row(6.0);
-        for seed in 1..20 {
+        // (every other time a queue holds it up when it is half out)
+        for (seed, queue) in (1..20).map(|k| (k, k % 2 == 0)) {
             t = sim();
             let out = t.way_out_of_space(&f.ty, 0, s, lat, seed, &row).unwrap();
             let id = add_car(&mut t, &f, 0, s, seed, Some(0.0));
             t.leave_space(id, lat, out, 2.0);
-            for _ in 0..500 {
+            if queue {
+                add_car(&mut t, &f, 0, s + 9.5, seed, Some(0.0));
+                t.cars[1].pull_out = 20.0;
+            }
+            let mut held = 0.0f32;
+            for _ in 0..1000 {
                 t.tick(0.05, None);
                 let c = &t.cars[0];
+                if c.state.s > s + 1.0 && c.leaving_space {
+                    held = held.max(c.stopped);
+                }
                 let me = Obb::vehicle(
                     c.vehicle.position.truncate(),
                     c.vehicle.heading,
@@ -272,6 +305,7 @@ mod tests {
                     .fold(f64::MAX, f64::min);
                 assert!(gap > 0.05, "seed {seed}: {gap:.2} m at s {:.1}", c.state.s);
             }
+            assert_eq!(held > 10.0, queue, "seed {seed}: held up {held} s");
             let c = &t.cars[0];
             assert!(c.state.s > s + 30.0 && !c.leaving_space, "s {}", c.state.s);
             assert!(c.state.lateral.abs() < 0.3, "{} m aside", c.state.lateral);

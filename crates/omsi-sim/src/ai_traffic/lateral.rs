@@ -211,7 +211,7 @@ impl TrafficSim {
             "pass"
         } else if car.park.is_some() {
             "park"
-        } else if car.pull_out > 0.0 || car.leaving_space {
+        } else if car.pull_out > 0.0 || (car.leaving_space && car.stopped < LEAVING_PATIENCE) {
             "pull_out"
         } else {
             ""
@@ -292,7 +292,11 @@ impl TrafficSim {
         }
         // (aside for an emergency vehicle, or in its corridor, the place across the lane is
         // that move's)
-        if why != "emergency" && why != "corridor" && why != "horn_room" {
+        let aside = matches!(why, "emergency" | "corridor" | "horn_room");
+        if aside || self.cars[i].passing.is_some() {
+            self.cars[i].leaving_space = false;
+        }
+        if !aside {
             self.set_in_lane(i, sc.kerb_swerve, ts.debug);
         }
         self.cars[i].sideways.why = if why.is_empty() { "lane" } else { why };
@@ -1001,8 +1005,7 @@ impl TrafficSim {
             return;
         }
         // (a new target would start another curve, through the car parked in front)
-        car.leaving_space &= (car.state.lateral - car.state.lateral_ramp.1).abs() > 0.01
-            && (car.pull_out > 0.0 || car.stopped < LEAVING_PATIENCE);
+        car.leaving_space &= (car.state.lateral - car.state.lateral_ramp.1).abs() > 0.01;
         if car.leaving_space {
             return;
         }
@@ -1033,8 +1036,9 @@ impl TrafficSim {
     }
 }
 
-/// Seconds a car held up on its way out of a parking space stands before it may go round.
-const LEAVING_PATIENCE: f32 = 10.0;
+/// Seconds a car held up on its way out of a parking space stands before it may do anything
+/// else than finish its curve (less than a siren waits behind it, `STUCK_RELEASE`).
+const LEAVING_PATIENCE: f32 = 6.0;
 
 /// How far a weave may take a vehicle `half_width` wide from the middle of a lane `width`
 /// wide (m; an unknown width counts as 3 m): its side stays `WEAVE_MARGIN` inside the lane.
