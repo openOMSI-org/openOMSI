@@ -326,14 +326,14 @@ struct DutyCard: View {
     private var timetable: some View {
         if compact {
             LineList(lines: lines)
-            if let l = store.line { TourList(line: l) }
+            if let l = store.pickedLine { TourList(line: l) }
         } else {
             HStack(alignment: .top, spacing: 16) {
                 LineList(lines: lines).frame(maxWidth: .infinity)
-                Group { if let l = store.line { TourList(line: l) } else { Color.clear } }.frame(maxWidth: .infinity)
+                Group { if let l = store.pickedLine { TourList(line: l) } else { Color.clear } }.frame(maxWidth: .infinity)
             }
         }
-        DutyExtras(lines: lines)
+        DutyExtras(lines: store.lineLists.map)
         if let t = store.tour {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {

@@ -14,7 +14,7 @@ struct MapCanvas: View {
     var full = false
     var network: MapNetwork?
     var legend = true
-    var onLine: ((NetworkLine) -> Void)?
+    var onLine: ((LineInfo) -> Void)?
     @Environment(LauncherStore.self) private var store
     @State private var center: CGPoint?
     @State private var mpp: Double?
@@ -44,6 +44,7 @@ struct MapCanvas: View {
                         if place != network.lit { network.lit = place }
                     }
                     .onAppear { fit(o) }
+                    .onChange(of: store.lineTab) { _, tab in network?.list(tab) }
                     .onChange(of: fitKey(o)) { _, _ in fit(o) }
                     if full { zoomButtons(c, m) }
                     if let network {
@@ -113,7 +114,7 @@ struct MapCanvas: View {
         .padding(.leading, inset.leading + (full ? 60 : 10)).padding(.trailing, inset.trailing + 10).padding(.bottom, inset.bottom + 12)
     }
 
-    private func choose(_ l: NetworkLine) {
+    private func choose(_ l: LineInfo) {
         if let onLine { onLine(l) } else { store.chooseLine(l.name) }
     }
 
@@ -146,7 +147,7 @@ struct MapCanvas: View {
     }
 
     private func fitKey(_ o: MapOverview) -> String {
-        "\(o.map)|" + (network.map { "every line \($0.strands.count)" } ?? o.trip)
+        "\(o.map)|" + (network.map { "every line \($0.box != nil)" } ?? o.trip)
     }
 
     private func fit(_ o: MapOverview) {
@@ -266,7 +267,7 @@ struct MapCanvas: View {
         let edge = Color(hex: 0x10161A)
         let style = { (w: Double) in StrokeStyle(lineWidth: w * m, lineCap: .round, lineJoin: .round) }
         g.opacity = net.lit == nil ? 1 : 0.3
-        for s in net.strokes(m) { g.stroke(s.path, with: .color(s.line < 0 ? edge : LineColors.at(s.line).ground), style: style(s.width)) }
+        for s in net.strokes(m, moving: zoomFrom != nil) { g.stroke(s.path, with: .color(s.line < 0 ? edge : LineColors.at(s.line).ground), style: style(s.width)) }
         g.opacity = 1
         if let lit = net.lit {
             let way = net.way(of: lit)

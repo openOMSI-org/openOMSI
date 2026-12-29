@@ -108,6 +108,7 @@ test('the lines of a map and the wheel to test work outside a page', () => {
   const strands = run('strandsOf')({ ways: [['A']], pieces: [{ p: [0, 0, 100, 0], w: [0] }] }, lines);
   assert.equal(run('strandAt')(strands, 50, 12, 1), -1);
   assert.equal(run('strandAt')(strands, 50, 12, 1, 16), 0);
+  assert.deepEqual(plain(run('shownLines')(lines).map((l) => l.name)), ['1']);
   assert.match(run('lineColor')(0).color, /^#[0-9a-f]{6}$/);
   const found = load('controllers')('wheelToTest')([{ name: 'Wheel', guid: 'AB', ff: true, gamepad: false }], [], {}, []);
   assert.deepEqual(plain(found), { name: 'Wheel', key: 'Wheel\0ab' });

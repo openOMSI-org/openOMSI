@@ -191,7 +191,11 @@ struct LineInfo: Decodable, Identifiable, Hashable {
     var user_allowed: Bool
     var termini: [String]
     var tours: [TourInfo]
+    /// What its trips show, for a line of `LineLists.shown`.
+    var shows: String?
     var id: String { name }
+
+    func counts(_ trip: TripInfo) -> Bool { shows == nil || trip.shown == shows }
 }
 
 struct TourInfo: Decodable, Identifiable, Hashable {
@@ -204,6 +208,9 @@ struct TourInfo: Decodable, Identifiable, Hashable {
     var runs: Bool
     var next_run: String?
     var trips: [TripInfo]
+    /// The map's line it belongs to, when it is listed under a line the buses show.
+    var owner: String?
+    var key: String { "\(owner ?? "")|\(id)" }
 }
 
 struct TripInfo: Decodable, Identifiable, Hashable {
@@ -217,6 +224,7 @@ struct TripInfo: Decodable, Identifiable, Hashable {
     var stops: [StopInfo]
     var km: Double
     var id: Int { index }
+    var shown: String { line.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
 struct StopInfo: Decodable, Hashable {

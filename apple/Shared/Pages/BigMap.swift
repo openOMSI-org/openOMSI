@@ -63,8 +63,8 @@ private struct DutyPanel: View {
                 Notice(text: String(localized: "This map has no lines to drive on this date. Choose a free drive, or another date."))
             } else {
                 LineList(lines: lines)
-                if let l = store.line { TourList(line: l) }
-                DutyExtras(lines: lines)
+                if let l = store.pickedLine { TourList(line: l) }
+                DutyExtras(lines: store.lineLists.map)
             }
             StartAt()
         }

@@ -72,7 +72,11 @@ enum DrivePicker: String, Identifiable {
 final class LauncherStore {
     var snapshot = Snapshot()
     var lists = Lists()
-    var lines: [LineInfo] = []
+    var lines: [LineInfo] = [] { didSet { lineLists = LineLists(lines) } }
+    private(set) var lineLists = LineLists()
+    /// How the lines are listed: `map` or `shown` (by the number the buses show).
+    var lineTab = UserDefaults.standard.string(forKey: "line_tab") ?? "map" { didSet { UserDefaults.standard.set(lineTab, forKey: "line_tab") } }
+    private var shownLine: String?
     var overview: MapOverview?
     var overviewLoading = false
     /// The Drive page's map shows every line instead of the duty's route.
@@ -208,9 +212,21 @@ final class LauncherStore {
     var map: MapInfo? { lists.maps.first { $0.file == choice.map } }
     var line: LineInfo? { lines.first { $0.name == choice.line } }
     /// The lines to choose from: a place in this list is the line's colour.
-    var drivable: [LineInfo] { lines.filter { $0.user_allowed && !$0.tours.isEmpty } }
+    var drivable: [LineInfo] { lineLists.lines(lineTab) }
+    /// The duty's line in that list: of those its tour has, the one chosen, else the one its next trip shows.
+    var pickedLine: LineInfo? {
+        guard lineLists.usesShown(lineTab) else { return line }
+        guard let tour else { return nil }
+        let its = lineLists.shown.filter { l in l.tours.contains { $0.id == tour.id && $0.owner == choice.line } }
+        let i = tripAt(tour, Double(choice.time * 60))
+        let now = tour.trips.indices.contains(i) ? tour.trips[i].shown : nil
+        return its.first { $0.name == shownLine } ?? its.first { $0.shows == now } ?? its.first
+    }
     /// The duty's route takes the colour of its line.
-    var dutyColor: Color? { choice.free ? nil : drivable.firstIndex { $0.name == choice.line }.map { LineColors.at($0).ground } }
+    var dutyColor: Color? {
+        guard !choice.free, let name = pickedLine?.name else { return nil }
+        return drivable.firstIndex { $0.name == name }.map { LineColors.at($0).ground }
+    }
     var shownNetwork: MapNetwork? { showNetwork ? network : nil }
     var tour: TourInfo? { line?.tours.first { $0.id == choice.tour } ?? line?.tours.first { $0.number == choice.tour && $0.runs } ?? line?.tours.first { $0.number == choice.tour } }
     var firstTrip: TripInfo? {
@@ -322,11 +338,24 @@ final class LauncherStore {
     /// Takes a line of the map with the tour that leaves next.
     func chooseLine(_ name: String) {
         guard let l = drivable.first(where: { $0.name == name }) else { return }
-        act("line", ["line": name])
         let now = Double(choice.time * 60)
+        if l.shows != nil {
+            guard let next = findTours(l, now: now, q: "", showEnded: true, keep: nil).shown.first else { return }
+            shownLine = name
+            return chooseTour(next.tour, next.trip, of: l)
+        }
+        act("line", ["line": name])
         if let t = findTours(l, now: now, q: "", showEnded: false, keep: nil).shown.first?.tour ?? l.tours.first(where: \.runs) ?? l.tours.first, t.runs {
             act("tour", ["tour": t.id])
         }
+    }
+
+    /// Takes a tour listed under `line`, at `trip` when given.
+    func chooseTour(_ x: TourInfo, _ trip: TripInfo?, of line: LineInfo) {
+        let owner = x.owner ?? line.name
+        if owner != choice.line || choice.free { act("line", ["line": owner]) }
+        act("tour", ["tour": x.id])
+        if let trip { act("pick_trip", ["index": trip.index, "departure": trip.departure]) }
     }
 
     /// Takes a map, with one of its lines or with every line shown on it.
@@ -390,8 +419,8 @@ final class LauncherStore {
     func refreshNetwork() {
         let c = choice
         guard showNetwork, !c.map.isEmpty, !snapshot.loading_content else { return }
-        if let n = network, n.map == c.map, n.date == c.date, n.day == c.prep_day { return }
-        network = MapNetwork(map: c.map, date: c.date, day: c.prep_day)
+        if let n = network, n.map == c.map, n.date == c.date, n.day == c.prep_day { return n.list(lineTab) }
+        network = MapNetwork(map: c.map, date: c.date, day: c.prep_day, tab: lineTab)
     }
 
     /// The whole settings as the launcher's core has just saved them.

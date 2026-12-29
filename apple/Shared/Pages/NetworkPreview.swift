@@ -17,6 +17,7 @@ struct NetworkPreview: View {
                     Text(verbatim: map.title).font(.inter(15, .semibold)).lineLimit(1)
                 }
                 Text("Click a line to drive it.").font(.inter(13)).foregroundStyle(Theme.muted)
+                LineTabs(differ: network?.lists.differ ?? false)
                 if let e = network?.error { Notice(text: e, kind: .danger) }
                 Scroll {
                     LazyVStack(spacing: 2) {
@@ -41,10 +42,10 @@ struct NetworkPreview: View {
             MapCanvas(network: network, onLine: take)
         }
         .padding(.horizontal, 20)
-        .task(id: map.file) { network = MapNetwork(map: map.file) }
+        .task(id: map.file) { network = MapNetwork(map: map.file, tab: store.lineTab) }
     }
 
-    private func take(_ line: NetworkLine?) {
+    private func take(_ line: LineInfo?) {
         store.chooseMap(map.file, line: line?.name)
         chosen()
     }
@@ -59,11 +60,11 @@ struct LineNetworkPanel: View {
     var body: some View {
         let c = store.choice
         MapCanvas(network: network, legend: false) { l in
-            if l.name != c.line { store.chooseLine(l.name) }
+            if l.name != store.pickedLine?.name { store.chooseLine(l.name) }
             chosen()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: "\(c.map)|\(c.date)") { network = MapNetwork(map: c.map, date: c.date, day: c.prep_day) }
+        .task(id: "\(c.map)|\(c.date)") { network = MapNetwork(map: c.map, date: c.date, day: c.prep_day, tab: store.lineTab) }
     }
 }
 
