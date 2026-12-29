@@ -2,16 +2,17 @@
 #[derive(Default)]
 pub struct OnlineRules {
     pub accepted: Option<bool>,
-    /// The chat was opened or a talk key pressed: shown at once, also while driving.
+    /// The chat was opened or a talk key pressed: shown as soon as the mouse is free for it.
     pub asked: bool,
     pub put_off: bool,
     pub shown: bool,
 }
 
 impl OnlineRules {
-    pub fn step(&mut self, wanted: bool, room: bool) {
+    /// `room`: the card may come up by itself; `mouse`: it may take the mouse when asked for.
+    pub fn step(&mut self, wanted: bool, room: bool, mouse: bool) {
         let accepted = self.accepted == Some(true);
-        self.shown = !accepted && (self.asked || (wanted && room && !self.put_off));
+        self.shown = !accepted && ((self.asked && mouse) || (wanted && room && !self.put_off));
     }
 
     pub fn accept(&mut self) {
@@ -40,17 +41,18 @@ mod tests {
             accepted: Some(false),
             ..Default::default()
         };
-        let shown = |r: &mut OnlineRules, wanted, room| {
-            r.step(wanted, room);
+        let shown = |r: &mut OnlineRules, wanted, room, mouse| {
+            r.step(wanted, room, mouse);
             r.shown
         };
-        assert!(!shown(&mut r, true, false) && !shown(&mut r, false, true));
-        assert!(shown(&mut r, true, true));
+        assert!(!shown(&mut r, true, false, true) && !shown(&mut r, false, true, true));
+        assert!(shown(&mut r, true, true, true));
         assert!(r.put_off() && !r.shown);
-        assert!(!shown(&mut r, true, true));
+        assert!(!shown(&mut r, true, true, true));
         r.asked = true;
-        assert!(shown(&mut r, true, false));
+        assert!(!shown(&mut r, true, false, false), "the mouse steers");
+        assert!(shown(&mut r, true, false, true));
         r.accept();
-        assert!(!shown(&mut r, true, true));
+        assert!(!shown(&mut r, true, true, true));
     }
 }

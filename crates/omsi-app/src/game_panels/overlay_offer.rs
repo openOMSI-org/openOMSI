@@ -70,14 +70,16 @@ pub(super) fn scripted() -> bool {
     OMSI_INPUT.is_set() || OMSI_HIDDEN_WINDOW.is_set() || OMSI_BACKGROUND.is_set()
 }
 
+pub(super) fn standing(app: &crate::App) -> bool {
+    app.player
+        .as_ref()
+        .is_some_and(|p| p.vehicle.physics.velocity_kmh().abs() < 1.0)
+}
+
 /// The card takes the mouse unasked: never from a driver who steers with it, nor from the
 /// cab in a headset.
 pub(super) fn room_for_it(app: &crate::App) -> bool {
-    let standing = app
-        .player
-        .as_ref()
-        .is_some_and(|p| p.vehicle.physics.velocity_kmh().abs() < 1.0);
-    standing
+    standing(app)
         && app.mouse_steers_in_view()
         && !app.input.mouse_drive
         && !app.vr_active()

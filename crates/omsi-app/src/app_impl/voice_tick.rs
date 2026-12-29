@@ -11,7 +11,7 @@ impl App {
         if wanted && !online_rules::accepted(&mut self.menus.game_panels.online_rules) {
             wanted = false;
             let talks = self.voice_key_held("voice_nearby") || self.voice_key_held("voice_radio");
-            self.menus.game_panels.online_rules.asked |= talks;
+            self.net.remotes.chat.asked |= talks;
         }
         // a game that hosts relays voice by its own range, whether it talks itself or not
         let range = self.settings.voice_range;
