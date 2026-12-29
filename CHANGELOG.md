@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Companies in the launcher**: a new *Companies* page (under Play) lets you create your own bus
+  company on your computer, with a name, a logo, a colour, a fleet (each bus with its livery and
+  fleet number) and the lines it runs, with their days and hours. A company can be exported to a
+  `.omsicompany` file and imported again. It is the first part of [#1072](https://github.com/openOMSI-org/openOMSI/issues/1072) and
+  does not touch online play.
 - **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
   fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
   change at once, without going back to the launcher.
