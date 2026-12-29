@@ -690,7 +690,9 @@ impl TrafficSim {
         {
             ahead = half_len as f64;
         }
-        let inside = |p: DVec3| {
+        let own_way = std::cell::OnceCell::new();
+        let inside = |d: f32| {
+            let p = way.point(d);
             in_player_box(p, bus, fwd, right, touching, body, body)
                 || in_player_sweep(
                     p,
@@ -702,15 +704,22 @@ impl TrafficSim {
                     ahead + margin,
                     behind + margin,
                     turn,
-                )
+                ) && !(widen == 0.0
+                    && speed > 0.0
+                    && meets_beside(
+                        &self.net,
+                        own_way.get_or_init(|| way_kept(&self.net, player, ahead as f32 + 10.0)),
+                        p,
+                        (way.point(d + 1.0) - p).truncate().normalize_or_zero(),
+                        touching,
+                    ))
         };
         let look = (st.speed * st.speed / (2.0 * st.decel) + st.speed * 2.0 + 15.0)
             .clamp(15.0, look_ahead(st.speed));
         let mut d = 0.0f32;
         let mut step = 1.5f32;
         while d <= st.front + look {
-            let p = way.point(d.max(0.0));
-            if inside(p) {
+            if inside(d.max(0.0)) {
                 // where between the samples the way enters the box: the gap to a standing bus
                 // used to come in steps of a metre and a half (and up to that much too long,
                 // so that cars stopped closer than they meant to)
@@ -718,7 +727,7 @@ impl TrafficSim {
                 if d > 0.0 {
                     for _ in 0..5 {
                         let mid = 0.5 * (lo + hi);
-                        if inside(way.point(mid)) {
+                        if inside(mid) {
                             hi = mid;
                         } else {
                             lo = mid;
@@ -740,6 +749,51 @@ impl TrafficSim {
         }
         None
     }
+}
+
+/// The road a vehicle that keeps to its lane has before it for `reach` metres, up to the
+/// next junction (lanes of splines only), and how far beside that lane it drives. None when
+/// it is leaving the lane, or in a junction.
+pub fn way_kept(net: &Network, b: &PlayerBox, reach: f32) -> Option<(Vec<usize>, f64)> {
+    let (lane, s, off) = net.lane_along(b.0, b.1, LaneKind::Street, 1.5, 10.0)?;
+    let road = |l: usize| net.lanes[l].source == 1 && net.lanes[l].kind == LaneKind::Street;
+    if !road(lane) {
+        return None;
+    }
+    let mut lanes = vec![lane];
+    let mut left = reach - (net.lanes[lane].length() - s);
+    while left > 0.0 {
+        match net.lanes[lanes[lanes.len() - 1]].next[..] {
+            [n] if road(n) && !lanes.contains(&n) => {
+                lanes.push(n);
+                left -= net.lanes[n].length();
+            }
+            _ => break,
+        }
+    }
+    Some((lanes, off))
+}
+
+/// Does a car at `p`, driving towards `dir`, meet a vehicle on the road `kept` (`way_kept`)
+/// with room for both, their middles more than `touching` apart (#5528)?
+pub fn meets_beside(
+    net: &Network,
+    kept: &Option<(Vec<usize>, f64)>,
+    p: DVec3,
+    dir: DVec2,
+    touching: f64,
+) -> bool {
+    let Some((lanes, off)) = kept else {
+        return false;
+    };
+    let near = lanes
+        .iter()
+        .filter_map(|&l| net.lanes[l].nearest_point(p).map(|(s, d)| (l, s, d)))
+        .min_by(|a, b| a.2.total_cmp(&b.2));
+    near.is_some_and(|(l, s, d)| {
+        let h = (net.lanes[l].at(s).1 as f64).to_radians();
+        d - off > touching && dir.dot(DVec2::new(h.sin(), h.cos())) < -0.8
+    })
 }
 
 /// `in_player_box` with the stretch ahead of the bus bent along the arc it is turning on

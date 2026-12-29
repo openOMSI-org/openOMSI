@@ -190,3 +190,25 @@ fn a_car_gives_up_going_round_when_the_players_bus_indicates_out() {
     }
     panic!("it never went round the bus");
 }
+
+/// Coming out of a bend the bus's reach still points across the other half of the road: a car
+/// coming there does not brake for a bus that keeps to its own lane, only for one leaving it
+/// (#5528).
+#[test]
+fn an_oncoming_car_passes_a_bus_that_keeps_to_its_lane() {
+    let f = Fixture::new();
+    let mut net = two_way(3.5, None);
+    net.lanes.iter_mut().for_each(|l| l.source = 1);
+    let mut t = traffic(&f, net);
+    let me = add_car(&mut t, &f, 1, 170.0, 0xa0a, Some(12.0));
+    t.player_turn = -0.03;
+    let mut sees = |x: f64, heading: f64| {
+        let bus: PlayerBox = (DVec3::new(x, 200.0, 0.0), heading, 6.0, 1.25, 14.0);
+        t.player = Some(bus);
+        let c = car(&t, me).expect("on the road");
+        t.player_on_way(&c.state, c.half_width, &bus, 0.0).is_some()
+    };
+    assert!(!sees(0.0, 0.0), "it brakes for a bus in its own lane");
+    assert!(sees(0.0, -20.0), "it does not see the bus turning across");
+    assert!(sees(-1.4, 0.0), "it does not see the bus over the middle");
+}

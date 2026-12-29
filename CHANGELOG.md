@@ -775,6 +775,21 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI cars use the motorway lanes of added maps as they should**: where the map's author laid an extra
+  invisible road over a lane, as on Grande Porto 2022, cars never went back from the fast lane to the
+  normal one, and stayed on the slip road to its very end. They now move back over, and join the
+  motorway as soon as there is room (#5544, #5545).
+- **Oncoming cars no longer brake hard for your bus in a bend** while you keep to your own lane. They
+  still do when the bus leaves its lane or turns across their way (#5528).
+- **The view can come back after the look left and look right keys**, and after the same controller
+  buttons: switch off *The view stays after looking aside*, under *Settings → Driving* in the launcher
+  (#5548).
+- **Stops a trip drives past are no longer in the launcher's stop list** nor on its map, when the
+  timetable marks the station as passed without stopping (#5540).
+- **Signs of a map light up with their own picture at night**: a map object that sets a picture for the
+  night (`[matl_nightmap]` with `[matl_freetex]`) showed it by day, or kept the default one (#5490).
+- **The list of a bus's variables in the preset editor turns page by page**: the next page button jumped
+  to the last page (#5502).
 - **The volumetric fog is really there**: in Enhanced it was left out whichever way the option stood, and
   the shafts of light that showed now and then were another effect, seen towards the sun alone. Fog
   now lies in banks that drift with the wind, and a haze hangs over the ground round sunrise and

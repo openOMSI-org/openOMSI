@@ -216,12 +216,15 @@ struct TripInfo: Decodable, Identifiable, Hashable {
     var stops: [StopInfo]
     var km: Double
     var id: Int { index }
+    var served: [StopInfo] { stops.filter { $0.passed != true } }
 }
 
 struct StopInfo: Decodable, Hashable {
     var name: String
     var arr: Double
     var dep: Double
+    /// The bus drives by without calling.
+    var passed: Bool?
 }
 
 struct Profile: Decodable {

@@ -489,3 +489,68 @@ fn signalized_points_laid_on_one_another_lead_on_to_the_fork() {
         assert_eq!(next(4), [1, 2], "{how}: from the second way to the fork");
     }
 }
+
+/// A motorway whose fast and slip lanes are closed, with open splines laid on them (#5544):
+/// the road's own lanes, side by side, take the traffic back, also where the pieces differ in
+/// length. A closed lane with nothing on it stays closed, and so does one only covered in part.
+#[test]
+fn a_closed_lane_with_an_open_spline_laid_on_it_takes_the_traffic_back() {
+    let lane = |x: f64, (y0, y1): (f64, f64), id: i64, path: u16, density: f32| {
+        let mut l = straight(x, y0, y1, id, (0, 0));
+        l.key.as_mut().unwrap().path = path;
+        l.offset = x as f32;
+        l.density = density;
+        l.speed_limit_kmh = if density > 0.0 { 90.0 } else { 50.0 };
+        l
+    };
+    let mut road = Vec::new();
+    for (id, along) in [(1, (0.0, 40.0)), (2, (40.0, 80.0)), (3, (80.0, 180.0))] {
+        road.push(lane(4.25, along, id, 0, 0.0));
+        road.push(lane(7.75, along, id, 1, 3.0));
+        road.push(lane(11.375, along, id, 2, 0.0));
+        road.push(lane(14.9, along, id, 3, 0.0));
+    }
+    let laid = vec![
+        lane(4.25, (0.0, 80.0), 10, 0, 3.0),
+        lane(4.25, (80.0, 120.0), 11, 0, 3.0),
+        lane(4.25, (120.0, 180.0), 12, 0, 3.0),
+        lane(11.375, (0.0, 80.0), 13, 0, 2.0),
+        lane(11.375, (80.0, 150.0), 14, 0, 2.0),
+    ];
+    for road_first in [true, false] {
+        let (a, b) = if road_first {
+            (road.clone(), laid.clone())
+        } else {
+            (laid.clone(), road.clone())
+        };
+        let mut net = Network {
+            lanes: a,
+            ..Default::default()
+        };
+        net.link(1.5);
+        net.extend(b, 1.5);
+        let density = |id: i64, path: u16| {
+            let is = |l: &&Lane| l.key.is_some_and(|k| (k.id, k.path) == (id, path));
+            let l = net.lanes.iter().find(is).unwrap();
+            assert_eq!(l.speed_limit_kmh > 60.0, l.density > 0.0 || id > 9);
+            l.density
+        };
+        assert_eq!(
+            [1, 2, 3].map(|id| density(id, 0)),
+            [3.0; 3],
+            "the fast lane"
+        );
+        assert_eq!([10, 11, 12].map(|id| density(id, 0)), [0.0; 3]);
+        assert_eq!(
+            [1, 2, 3].map(|id| density(id, 2)),
+            [2.0, 2.0, 0.0],
+            "the slip lane"
+        );
+        assert_eq!([13, 14].map(|id| density(id, 0)), [0.0, 2.0]);
+        assert_eq!(
+            [1, 2, 3].map(|id| density(id, 3)),
+            [0.0; 3],
+            "nothing on it"
+        );
+    }
+}

@@ -979,7 +979,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             pad_voice_radio: false,
             pad_zoom: [false; 3],
             pad_voice_nearby: false,
-            arrow_glance: false,
+            glance: [false; 2],
             headtrack: None,
             head_filter: Default::default(),
             headtrack_failed: None,

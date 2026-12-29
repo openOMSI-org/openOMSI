@@ -2428,3 +2428,5 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: проверете веднъж в коя посока бута обратната връзка. При грешна посока воланът бяга от центъра, вместо да се връща към него."
 "The direction is right": "Посоката е правилна"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Включете, ако воланът бяга от центъра, вместо да се връща към него. Тестът в „Управление → Игрови контролери“ показва коя посока е правилната."
+"The view stays after looking aside": "Погледът остава след гледане встрани"
+"Off: let go of a \"look left\" or \"look right\" key or button, or of the arrows with a wheel, and the view comes back to the road": "Изкл.: пуснете клавиша или бутона за поглед наляво или надясно, или стрелките при волан, и погледът се връща към пътя"

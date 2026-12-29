@@ -685,6 +685,7 @@ impl Network {
                 }
             }
         }
+        self.open_covered_lanes(0);
         log::info!(
             "lanes: {} neighbouring lane pairs (lane changes)",
             neighbours

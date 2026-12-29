@@ -218,10 +218,10 @@ private struct Roadbook: View {
 
     private func stops(_ x: TripInfo) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            ForEach(Array(x.stops.enumerated()), id: \.offset) { i, s in
+            ForEach(Array(x.served.enumerated()), id: \.offset) { i, s in
                 HStack(spacing: 10) {
                     Text(hhmm(i == 0 && s.dep > 0 ? s.dep : s.arr > 0 ? s.arr : s.dep)).monospacedDigit().foregroundStyle(Theme.muted).frame(width: 40, alignment: .leading)
-                    Circle().fill(i == 0 || i == x.stops.count - 1 ? Theme.accent : Theme.surface4).frame(width: 7, height: 7)
+                    Circle().fill(i == 0 || i == x.served.count - 1 ? Theme.accent : Theme.surface4).frame(width: 7, height: 7)
                     Text(verbatim: s.name).lineLimit(1)
                 }
                 .font(.inter(12.5))

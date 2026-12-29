@@ -103,12 +103,14 @@ impl TrafficSim {
         }
     }
 
-    /// The lane after `l` where only one leads on.
+    /// The lane after `l` where only one leads on (of several, only one open to the traffic).
     fn only_next(&self, l: usize) -> Option<usize> {
-        match self.net.lanes[l].next[..] {
-            [next] => Some(next),
-            _ => None,
+        let next = &self.net.lanes[l].next;
+        if let [next] = next[..] {
+            return Some(next);
         }
+        let mut open = next.iter().filter(|&&n| self.net.lanes[n].density > 0.0);
+        open.next().copied().filter(|_| open.next().is_none())
     }
 
     /// The lanes ahead of a car: those it has planned, and on from there as long as only one
@@ -137,6 +139,31 @@ impl TrafficSim {
             d += self.net.lanes[l].length();
         }
         true
+    }
+
+    /// Is `slip` a slip road beside lane `road`, which it runs into further on? Its drivers
+    /// move over as soon as there is room, not at the very end, and nobody moves back onto it
+    /// (#5545).
+    pub(super) fn slip_road(&self, slip: usize, road: usize) -> bool {
+        let on =
+            |l: usize| std::iter::successors(Some(l), |&l| self.only_next(l)).take(FOLLOWED_ON);
+        let road: Vec<usize> = on(road).collect();
+        let mut from = slip;
+        for l in on(slip).skip(1) {
+            if let Some(k) = road.iter().position(|&r| r == l).filter(|&k| k > 0) {
+                let joint = &self.net.lanes[l];
+                let h = (joint.start_heading() as f64).to_radians();
+                // (the one that comes in from the side is the slip road)
+                let bends = |p: usize| {
+                    let p = &self.net.lanes[p];
+                    let d = joint.start() - p.at((p.length() - 30.0).max(0.0)).0;
+                    (d.x * h.cos() - d.y * h.sin()).abs()
+                };
+                return joint.speed_limit_kmh >= FAST_KMH && bends(from) > bends(road[k - 1]) + 0.5;
+            }
+            from = l;
+        }
+        false
     }
 
     /// Is the fast road over within `ROAD_ENDS` along `way`: a slower lane comes, or none at all?
@@ -280,6 +307,7 @@ mod tests {
     use super::super::lateral_tests::{net_of, street};
     use super::super::scenario_tests::{Fixture, add_car, traffic};
     use super::*;
+    use crate::traffic::LaneBuilder;
 
     /// Two lanes north at 100 km/h: 0 left and 1 right, going on as 2 and 3 after `len` m
     /// (3 beside 2 unless it is an `exit`), and a slip road (4) that runs into 3.
@@ -546,6 +574,65 @@ mod tests {
                 "{joins}"
             );
         }
+    }
+
+    /// A lane (0, going on as 1) with a slip road beside it (2, then 3 over into 1).
+    fn with_slip_road() -> Network {
+        let over = LaneBuilder::polyline(
+            vec![DVec3::new(3.6, 560.0, 0.0), DVec3::new(0.0, 600.0, 0.0)],
+            LaneKind::Street,
+            3.0,
+        );
+        let mut lanes = vec![
+            street(0.0, 0.0, 0.0, 600.0),
+            street(0.0, 600.0, 0.0, 600.0),
+            street(3.6, 0.0, 0.0, 560.0),
+            over,
+        ];
+        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
+        net_of(lanes, &[(0, 2)])
+    }
+
+    #[test]
+    fn a_car_stays_on_a_slip_road_behind_a_queue() {
+        let f = Fixture::new();
+        let mut t = traffic(&f, with_slip_road());
+        let queue = add_car(&mut t, &f, 2, 100.0, 0x31, Some(0.0));
+        let me = add_car(&mut t, &f, 2, 65.0, 0x32, Some(8.0));
+        for c in &mut t.cars {
+            c.state.change_cooldown = 0.0;
+            if c.id == queue {
+                c.state.max_speed_kmh = 1.0;
+            }
+        }
+        for _ in 0..200 {
+            t.tick(0.05, None);
+            let c = t.cars.iter().find(|c| c.id == me).unwrap();
+            assert!(
+                c.state.lane == 2 && c.state.change.is_none(),
+                "it moved over"
+            );
+        }
+    }
+
+    #[test]
+    fn a_car_leaves_a_slip_road_before_its_end() {
+        let f = Fixture::new();
+        let mut t = traffic(&f, with_slip_road());
+        let joins = add_car(&mut t, &f, 2, 60.0, 0x31, Some(20.0));
+        let stays = add_car(&mut t, &f, 0, 200.0, 0x32, Some(20.0));
+        let at = |t: &TrafficSim, id: u64| {
+            let c = t.cars.iter().find(|c| c.id == id).unwrap();
+            (c.state.lane, c.state.s)
+        };
+        for _ in 0..300 {
+            t.tick(0.05, None);
+            assert!(at(&t, stays).0 < 2, "it moved onto the slip road");
+            if at(&t, joins).0 == 0 {
+                return;
+            }
+        }
+        panic!("still on the slip road: {:?}", at(&t, joins));
     }
 
     #[test]

@@ -805,11 +805,23 @@ impl TrafficSim {
             let plan: Vec<usize> = st.upcoming().collect();
             let s_side = self.net.beside_s(st.lane, side, st.s);
             let room = (5.5 * st.speed + 10.0).max(40.0);
-            let free = || {
-                self.lane_clear(i, side, s_side, 20.0, 50.0, by_lane)
+            let free = |back: f32, ahead: f32| {
+                self.lane_clear(i, side, s_side, back, ahead, by_lane)
                     && self.open_run(st, side, s_side, room) >= room
             };
-            if fast && self.somebody_joins(i, by_lane) && free() {
+            let slip = fast && self.slip_road(st.lane, side);
+            // (a car that stops behind a queue halfway over blocks both lanes)
+            if slip
+                && self
+                    .obstacle_from(i, st.lane, st.s, Some(&plan), room, by_lane)
+                    .is_some_and(|(d, v, _)| d + v * 5.5 < room)
+            {
+                return None;
+            }
+            // (from a slip road into any gap, `try_change` sees to the speeds)
+            if slip && free(10.0, 12.0)
+                || fast && self.somebody_joins(i, by_lane) && free(20.0, 50.0)
+            {
                 return Some((side, pass_dir, false));
             }
             if let Some((d, v, _)) =
@@ -818,7 +830,7 @@ impl TrafficSim {
                 if v < limit * worth
                     && v < st.speed + 1.0
                     && d > 8.0
-                    && free()
+                    && free(20.0, 50.0)
                     && (!fast || self.faster_beside(i, (side, s_side), (v, look), by_lane))
                 {
                     return Some((side, pass_dir, true));
@@ -829,10 +841,11 @@ impl TrafficSim {
         // outer lanes of Spandau's six-lane roads carry `[rule] trafficdensity 0` and the
         // parked cars; not into a lane that closes ahead to the car, #125)
         let side = keep_side.filter(|&l| self.open_to(i, l))?;
-        // (nor, on a fast road, into an exit, or behind the next car it would pass)
+        // (nor, on a fast road, into an exit or a slip road, or behind the next car it would pass)
         // (nor where somebody comes into that lane, or its own)
         if fast
             && (!self.runs_on_beside(st, side)
+                || self.slip_road(side, st.lane)
                 || self.somebody_joins(i, by_lane)
                 || self.somebody_joins_beside(i, side, by_lane))
         {
