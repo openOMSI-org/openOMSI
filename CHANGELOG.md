@@ -25,13 +25,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   day brings, and win over the regulars of each line. Later you may found a company: buy used buses,
   hire drivers, sign lines and bid for whole networks, or stay at the wheel to the end. It has six
   chapters, three endings and three levels of difficulty, needs no connection and works on every map with
-  a timetable, on computers, phones and tablets. Authors of maps can add their own people and events. Its company is one of the
-  Companies page made by [**@arthurbritol**](https://github.com/arthurbritol).
+  a timetable, on computers, phones and tablets. Authors of maps can add their own people and events.
+  Its company is one of the Companies page made by [**@arthurbritol**](https://github.com/arthurbritol).
 - **Companies in the launcher**: a new *Companies* page (under Play) lets you create your own bus
   company on your computer, with a name, a logo, a colour, a fleet (each bus with its livery and
   fleet number) and the lines it runs, with their days and hours. A company can be exported to a
   `.omsicompany` file and imported again. It is the first part of [#1072](https://github.com/openOMSI-org/openOMSI/issues/1072) and
-  does not touch online play. Made by [**@arthurbritol**](https://github.com/arthurbritol).
+  does not touch online play.
 - **Fit other equipment into your bus** (*Esc → Vehicle → Bus equipment*): ticket printers,
   validators, on-board computers and passenger displays from installed packs. Add one, click the old one
   to take it out, and move the new one into place with the sliders. A bus can have several, and the game
