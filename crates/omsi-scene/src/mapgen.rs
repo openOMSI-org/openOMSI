@@ -1246,7 +1246,7 @@ fn generate_with_mounts(
 /// road that has none: it ate the lanes and set the lane lines near its edge).
 const RIM: f32 = 0.5;
 /// Tiles whose distance fields are worked out at once (their memory, see `inner_streets`).
-const TILES_AT_ONCE: usize = 8;
+const TILES_AT_ONCE: usize = 4;
 /// Cell of the streets' distance field (m).
 const RIM_CELL: f32 = 0.25;
 
@@ -1801,6 +1801,37 @@ pub(crate) fn key_of(map_dir: &Path, tiles: &[(i32, i32, PathBuf)], tile_size: f
     h.finish()
 }
 
+fn layer_cache_path(map_dir: &Path) -> Option<PathBuf> {
+    if omsi_cfg::vfs::is_file(&map_dir.join("dependencies.json"))
+        || omsi_cfg::flags::OMSI_NO_MAP_CACHE.is_set()
+    {
+        return None;
+    }
+    let name = map_dir.file_name().map(|n| n.to_string_lossy());
+    layers::cache_path(name.as_deref().unwrap_or("map"))
+}
+
+fn layer_cache_key(map_dir: &Path, tiles: &[(i32, i32, PathBuf)], chrono_dirs: &[PathBuf]) -> u64 {
+    let key = key_of(map_dir, tiles, tile_size());
+    // (a map of another year has other roads and houses)
+    if chrono_dirs.is_empty() {
+        return key;
+    }
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (key, chrono_dirs).hash(&mut h);
+    h.finish()
+}
+
+fn open_cached_layers(path: &Path, key: u64) -> Option<Layers> {
+    let layers = Layers::open(path, key)?;
+    log::info!(
+        "map layers: {} houses from the cache",
+        layers.buildings.len()
+    );
+    Some(layers)
+}
+
 /// The map's layers from physical installation paths. Use `cached_with_mounts` for publisher maps.
 pub fn cached(
     root: &Path,
@@ -1828,30 +1859,19 @@ pub fn cached_with_mounts(
     chrono_dirs: &[PathBuf],
 ) -> Layers {
     let grid = omsi_map::grid_changes();
-    let mut key = key_of(map_dir, tiles, tile_size());
-    // (a map of another year has other roads and houses)
-    if !chrono_dirs.is_empty() {
-        use std::hash::{Hash, Hasher};
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        (key, chrono_dirs).hash(&mut h);
-        key = h.finish();
-    }
-    let name = map_dir
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "map".into());
-    let has_publisher_metadata = omsi_cfg::vfs::is_file(&map_dir.join("dependencies.json"));
-    let path = layers::cache_path(&name)
-        .filter(|_| !has_publisher_metadata && !omsi_cfg::flags::OMSI_NO_MAP_CACHE.is_set());
-    if let Some(l) = path.as_ref().and_then(|p| Layers::open(p, key)) {
-        log::info!("map layers: {} houses from the cache", l.buildings.len());
+    let cache =
+        layer_cache_path(map_dir).map(|path| (path, layer_cache_key(map_dir, tiles, chrono_dirs)));
+    if let Some(l) = cache
+        .as_ref()
+        .and_then(|(p, key)| open_cached_layers(p, *key))
+    {
         return l;
     }
     let reads = omsi_cfg::vfs::protected_reads();
     let l = generate_with_mounts(root, map_dir, mounts, ground_textures, tiles, chrono_dirs);
     // layers made while encrypted publisher content was read may hold some of it
     // (and another map opened meanwhile has set its own tile size)
-    if let Some(p) = path
+    if let Some((p, key)) = cache
         .filter(|_| omsi_cfg::vfs::protected_reads() == reads && omsi_map::grid_changes() == grid)
     {
         let _ = std::fs::create_dir_all(p.parent().unwrap_or(Path::new(".")));
@@ -1866,26 +1886,35 @@ pub fn cached_with_mounts(
     l
 }
 
+pub(super) type LayerCacheRead = std::thread::JoinHandle<Option<Layers>>;
+
 impl crate::World {
-    /// Read the map's layers on every core while the loading screen is up. The first time a city
-    /// takes a minute of all the cores' work, and in the background of a drive it took the
-    /// processor's and the shared memory's time from the picture.
+    /// Read an existing layer cache during startup. The navigator builds missing layers on its
+    /// background pool once the drive starts.
     pub fn read_layers_ahead(self: &Arc<Self>) {
         let mut ahead = self.layers_ahead.lock();
         if ahead.is_none() {
-            let world = self.clone();
-            let work = move || world.read_layers();
-            *ahead = Some(
-                std::thread::Builder::new()
-                    .name("map layers".into())
-                    .spawn(work)
-                    .ok(),
-            );
+            *ahead = Some(layer_cache_path(&self.map_dir).and_then(|p| self.read_layer_cache(p)));
         }
     }
 
-    /// Is that reading still going on?
-    pub fn layers_pending(&self) -> bool {
+    fn read_layer_cache(self: &Arc<Self>, path: PathBuf) -> Option<LayerCacheRead> {
+        if !path.is_file() {
+            return None;
+        }
+        let world = self.clone();
+        std::thread::Builder::new()
+            .name("map layer cache".into())
+            .spawn(move || {
+                let key =
+                    layer_cache_key(&world.map_dir, &world.layer_tiles(), &world.chrono_dirs());
+                open_cached_layers(&path, key)
+            })
+            .ok()
+    }
+
+    /// Is the startup cache read still going on?
+    pub fn layer_cache_pending(&self) -> bool {
         matches!(&*self.layers_ahead.lock(), Some(Some(job)) if !job.is_finished())
     }
 
@@ -1893,22 +1922,24 @@ impl crate::World {
     pub fn map_layers(&self) -> Layers {
         let ahead = self.layers_ahead.lock().as_mut().and_then(Option::take);
         ahead
-            .and_then(|job| job.join().ok())
+            .and_then(|job| job.join().ok().flatten())
             .unwrap_or_else(|| self.read_layers())
     }
 
-    fn read_layers(&self) -> Layers {
-        let tiles: Vec<(i32, i32, PathBuf)> = self
-            .map_tiles()
+    fn layer_tiles(&self) -> Vec<(i32, i32, PathBuf)> {
+        self.map_tiles()
             .into_iter()
             .map(|(_, x, y, p)| (x, y, p))
-            .collect();
+            .collect()
+    }
+
+    fn read_layers(&self) -> Layers {
         cached_with_mounts(
             &self.root,
             &self.map_dir,
             &self._publisher_mounts,
             &self.global.ground_textures,
-            &tiles,
+            &self.layer_tiles(),
             &self.chrono_dirs(),
         )
     }

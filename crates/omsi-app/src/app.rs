@@ -869,8 +869,8 @@ impl App {
             }
             None => None,
         };
-        let layers = self.world.as_ref().is_some_and(|w| w.layers_pending());
-        if progress.is_none() && !layers {
+        let cache_pending = self.world.as_ref().is_some_and(|w| w.layer_cache_pending());
+        if progress.is_none() && !cache_pending {
             let w = self.world.clone().expect("world");
             log::info!(
                 "map ready after {:.2} s: {} tiles loaded",
