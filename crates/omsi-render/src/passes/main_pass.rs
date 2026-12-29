@@ -346,22 +346,19 @@ impl Renderer {
         let Some(mask) = self.pane_mask.as_ref() else {
             return;
         };
-        if self
-            .pane_depth
-            .as_ref()
-            .is_some_and(|d| d.0 == (width, height))
-        {
+        let (pw, ph) = (width.div_ceil(2), height.div_ceil(2));
+        if self.pane_depth.as_ref().is_some_and(|d| d.0 == (pw, ph)) {
             return;
         }
         let texture = self.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("pane depth"),
             size: wgpu::Extent3d {
-                width,
-                height,
+                width: pw,
+                height: ph,
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
-            sample_count: self.options.msaa,
+            sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: DEPTH_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
@@ -376,7 +373,7 @@ impl Renderer {
                 resource: wgpu::BindingResource::TextureView(&view),
             }],
         });
-        self.pane_depth = Some(((width, height), view, bg));
+        self.pane_depth = Some(((pw, ph), view, bg));
     }
 
     /// The sky dome (see sky.wgsl `vs_main`: it lies on the far plane and is tested against

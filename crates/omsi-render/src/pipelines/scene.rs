@@ -745,7 +745,7 @@ fn pane_mask(device: &wgpu::Device, scene: &SceneBase, msaa: u32) -> PaneMaskPip
             ty: wgpu::BindingType::Texture {
                 sample_type: wgpu::TextureSampleType::Depth,
                 view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: true,
+                multisampled: false,
             },
             count: None,
         }],
@@ -764,7 +764,7 @@ fn pane_mask(device: &wgpu::Device, scene: &SceneBase, msaa: u32) -> PaneMaskPip
             &pane_layout,
             "fs_depth",
             cull,
-            msaa,
+            1,
             false,
             false,
             bias,
