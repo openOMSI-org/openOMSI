@@ -410,7 +410,7 @@ struct PhoneSheetView: View {
         case .map: list { mapTiles }
         case .bus: list { busList }
         case .paint: list { paints }
-        case .line: list { lines }
+        case .line: split { lines } map: { LineNetworkPanel(chosen: close) }
         case .tour: list { tours }
         case .trip: split { trips } map: { RouteMapPanel() }
         case .entry: split { entries } map: { RouteMapPanel() }
@@ -543,7 +543,7 @@ struct PhoneSheetView: View {
 
     @ViewBuilder
     private var lines: some View {
-        let all = store.lines.filter { $0.user_allowed && !$0.tours.isEmpty }
+        let all = store.drivable
         NextDepartures(lines: all, big: true) { close() }
             .padding(.bottom, 6)
         LineList(lines: all, big: true) { close() }

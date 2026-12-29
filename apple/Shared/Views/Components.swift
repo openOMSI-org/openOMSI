@@ -551,13 +551,16 @@ struct EmptyState: View {
     }
 }
 
-/// A line number as the stops' signs show it: dark figures on light.
+/// A line number as the stops' signs show it: dark figures on light, or in the colour of the
+/// line at `place` of its list.
 struct LineBadge: View {
     var line: String
+    var place: Int?
     var body: some View {
-        Text(line).font(.inter(13, .bold).monospacedDigit()).foregroundStyle(Theme.bg).lineLimit(1)
+        let look = place.map(LineColors.at) ?? (Theme.text, Theme.bg)
+        Text(line).font(.inter(13, .bold).monospacedDigit()).foregroundStyle(look.text).lineLimit(1)
             .padding(.horizontal, 7).frame(minWidth: 34, minHeight: 24)
-            .background(Theme.text, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .background(look.ground, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
     }
 }
 

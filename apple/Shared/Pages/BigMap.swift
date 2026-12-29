@@ -10,7 +10,7 @@ struct BigMap: View {
         let left = min(400, max(300, size.width * 0.27)), right = min(330, max(250, size.width * 0.22))
         let tour = store.choice.free ? nil : store.tour
         ZStack {
-            MapCanvas(inset: EdgeInsets(top: 90, leading: left + 80, bottom: 100, trailing: tour == nil ? 12 : right + 120), full: true)
+            MapCanvas(inset: EdgeInsets(top: 90, leading: left + 80, bottom: 100, trailing: tour == nil ? 12 : right + 120), full: true, network: store.shownNetwork)
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(spacing: 12) {
                     Scroll { DutyPanel().padding(16) }
@@ -47,11 +47,12 @@ private struct DutyPanel: View {
 
     var body: some View {
         let c = store.choice
-        let lines = store.lines.filter { $0.user_allowed && !$0.tours.isEmpty }
+        let lines = store.drivable
         VStack(alignment: .leading, spacing: 14) {
             if c.lan_mode == "host" || c.lan_mode == "join" { MultiplayerDutyNotice() }
             mapRow
             if let m = store.map, c.lan_mode != "join" { NotesBox(kind: "map", file: m.file) }
+            NetworkToggle()
             Segmented(items: [("line", "Timetable"), ("free", "Free drive")], selection: c.free ? "free" : "line", full: true) { store.act("free", ["on": $0 == "free"]) }
             if c.free {
                 Text("Free driving: the bus starts where you chose, with the traffic and the timetable's buses around it, but no line of your own.")

@@ -116,7 +116,7 @@ struct LineList: View {
 
     var body: some View {
         let lq = q.trimmingCharacters(in: .whitespaces).lowercased()
-        let found = lines.filter { lq.isEmpty || "\($0.name) \($0.termini.joined(separator: " "))".lowercased().contains(lq) }
+        let found = lines.enumerated().filter { lq.isEmpty || "\($0.element.name) \($0.element.termini.joined(separator: " "))".lowercased().contains(lq) }
         VStack(alignment: .leading, spacing: 8) {
             if !big {
                 HStack {
@@ -128,9 +128,9 @@ struct LineList: View {
             if lines.count > 8 { SearchField(prompt: "Filter lines...", text: $q) }
             if found.isEmpty { Text("No line matches.").font(.inter(13)).foregroundStyle(Theme.muted).padding(8) }
             PickList(big: big, chosen: store.choice.line) {
-                ForEach(found) { l in
+                ForEach(found, id: \.element.name) { place, l in
                     DutyPickRow(on: l.name == store.choice.line, big: big, action: { choose(l) }) {
-                        LineBadge(line: l.name)
+                        LineBadge(line: l.name, place: place)
                         Text(l.termini.joined(separator: " - ")).font(.inter(big ? 14 : 13.5)).foregroundStyle(Theme.text2).lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         HStack(spacing: 3) {
@@ -141,6 +141,7 @@ struct LineList: View {
                         .help("Tours of this line on the chosen day")
                     }
                     .id(l.name)
+                    .onHover { store.shownNetwork?.lit = $0 ? place : nil }
                 }
             }
         }
@@ -148,13 +149,8 @@ struct LineList: View {
     }
 
     private func choose(_ l: LineInfo) {
-        if l.name != store.choice.line {
-            store.act("line", ["line": l.name])
-            let now = Double(store.choice.time * 60)
-            if let t = findTours(l, now: now, q: "", showEnded: false, keep: nil).shown.first?.tour ?? l.tours.first(where: \.runs) ?? l.tours.first, t.runs {
-                store.act("tour", ["tour": t.id])
-            }
-        }
+        if l.name != store.choice.line { store.chooseLine(l.name) }
+        store.showNetwork = false
         onPick()
     }
 }
@@ -224,6 +220,7 @@ struct TourList: View {
             store.act("tour", ["tour": x.id])
             if let trip { store.act("pick_trip", ["index": trip.index, "departure": trip.departure]) }
         }
+        store.showNetwork = false
         onPick()
     }
 }

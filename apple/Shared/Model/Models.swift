@@ -97,6 +97,7 @@ struct Choice: Decodable, Equatable {
     var free = false
     var time = 540
     var date = "1989-05-30"
+    var prep_day: String?
     var season = "auto"
     var phase = "mid"
     var weather = ""
@@ -117,7 +118,7 @@ struct Choice: Decodable, Equatable {
         bus = v("bus", ""); paint = v("paint", ""); plate = v("plate", ""); number = v("number", "")
         hof = v("hof", ""); hof_manual = v("hof_manual", false); map = v("map", ""); entry = v("entry", -1)
         line = v("line", nil as String?); tour = v("tour", nil as String?); free = v("free", false)
-        time = v("time", 540); date = v("date", "1989-05-30"); season = v("season", "auto"); phase = v("phase", "mid")
+        time = v("time", 540); date = v("date", "1989-05-30"); prep_day = v("prep_day", nil as String?); season = v("season", "auto"); phase = v("phase", "mid")
         weather = v("weather", ""); traffic = v("traffic", 30.0); passengers = v("passengers", true)
         comfortable_cabin_on_start = v("comfortable_cabin_on_start", false)
         schedule = v("schedule", true); autostart = v("autostart", false); on_foot = v("on_foot", false)
@@ -413,6 +414,7 @@ struct MapOverview: Decodable {
     var stops: [Point]
     var entries: [Entry]
     var colors: [String]?
+    var date: String?
 
     struct Road: Decodable { var w: Double; var main: Bool; var p: [Double] }
     struct Point: Decodable { var x: Double; var y: Double; var i: Int }
