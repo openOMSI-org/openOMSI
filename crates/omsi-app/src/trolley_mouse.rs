@@ -130,6 +130,7 @@ impl App {
         // (from the driver's seat the poles are behind the head and the wire is out of the cursor's
         // reach: the motor raises the pole to the wire by itself)
         let from_cab = matches!(self.view.as_str(), "driver" | "pax");
+        let covered = self.vr_cab_covered();
         let cursor = self.input.cursor;
         let scale = self
             .window
@@ -145,6 +146,12 @@ impl App {
         };
         g.rope_side = side;
         if g.grab.is_none() {
+            return;
+        }
+        if covered && !from_cab {
+            // (still held: a pole nobody feeds is let go)
+            g.grab_fresh = true;
+            g.grab_cursor = None;
             return;
         }
         if g.grab_manual {

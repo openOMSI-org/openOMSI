@@ -142,13 +142,7 @@ impl App {
                     }
                     Err(e) => {
                         log::error!("OpenXR could not restart: {e:#}");
-                        self.service_msg = Some((
-                            omsi_ui::i18n::tr_fill_words(
-                                "Could not start VR ({e})",
-                                &[("{e}", &e)],
-                            ),
-                            5.0,
-                        ));
+                        self.service_msg = Some((crate::app::could_not_start_vr(&e), 5.0));
                     }
                 }
             }
