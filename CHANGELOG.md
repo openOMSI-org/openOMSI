@@ -42,6 +42,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   drivers in your place. A character of the new kind shows where the other player has those files too.
 - **The driver holds the rim on more buses**: where the wheel's hub or badge was taken for the wheel, as
   on the Irisbus Citelis, the hands were in the air inside it.
+- **Companies in the launcher**: a new *Companies* page (under Play) lets you create your own bus
+  company on your computer, with a name, a logo, a colour, a fleet (each bus with its livery and
+  fleet number) and the lines it runs, with their days and hours. A company can be exported to a
+  `.omsicompany` file and imported again. It is the first part of [#1072](https://github.com/openOMSI-org/openOMSI/issues/1072) and
+  does not touch online play.
 - **Fit other equipment into your bus** (*Esc → Vehicle → Bus equipment*): ticket printers,
   validators, on-board computers and passenger displays from installed packs. Add one, click the old one
   to take it out, and move the new one into place with the sliders. A bus can have several, and the game
