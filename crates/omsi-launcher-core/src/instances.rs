@@ -524,13 +524,8 @@ fn end_process(inst: &Instance, grace: std::time::Duration) -> Result<bool> {
     } else {
         request_quit(inst.pid)
     };
-    if let Err(e) = asked {
-        // (it may have ended just now)
-        if !ended() {
-            return Err(e);
-        }
-        return Ok(true);
-    }
+    // (one that could not be asked may have ended just now, or have no window yet)
+    let _ = asked;
     let t0 = std::time::Instant::now();
     while t0.elapsed() < grace {
         if ended() {
@@ -575,7 +570,7 @@ fn signal(pid: u32, sig: libc::c_int) -> Result<()> {
 }
 
 /// Windows: taskkill without /F closes the game's window (the game ends its session as
-/// when the window is closed); with /F it ends the process.
+/// when the window is closed); with /F it ends the process and those it started.
 #[cfg(not(unix))]
 fn request_quit(pid: u32) -> Result<()> {
     taskkill(pid, false)
@@ -589,9 +584,10 @@ fn force_kill(pid: u32) -> Result<()> {
 #[cfg(not(unix))]
 fn taskkill(pid: u32, force: bool) -> Result<()> {
     let pid = pid.to_string();
-    let mut args = vec!["/PID", pid.as_str(), "/T"];
+    let mut args = vec!["/PID", pid.as_str()];
     if force {
-        args.push("/F");
+        // (never /T alone: the plugin hosts have no window, and the game is then not asked at all)
+        args.extend(["/T", "/F"]);
     }
     let status = std::process::Command::new("taskkill")
         .args(&args)
@@ -781,6 +777,62 @@ mod tests {
             !pid_alive(stuck.pid) || process_start(stuck.pid) != stuck.process_started,
             "the stuck game is gone"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn stop_closes_a_game_with_windowless_children_and_kills_one_without_a_window() {
+        let game = |id: &str, script: &str| {
+            let child = std::process::Command::new("powershell")
+                .args(["-NoProfile", "-Command", script])
+                .spawn()
+                .unwrap();
+            let pid = child.id();
+            CHILDREN.lock().unwrap().push((id.to_string(), child));
+            Instance {
+                id: id.into(),
+                pid,
+                process_started: process_start(pid),
+                ..Default::default()
+            }
+        };
+        let dir = std::env::temp_dir().join(format!("omsi-stop-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (open, done) = (dir.join("open"), dir.join("done"));
+        let windowed = game(
+            "windowed-test",
+            &format!(
+                "Add-Type -AssemblyName System.Windows.Forms; \
+                 $p = Start-Process ping -ArgumentList '-n 60 127.0.0.1' -NoNewWindow -PassThru; \
+                 $f = New-Object System.Windows.Forms.Form; \
+                 $f.Add_Shown({{ Set-Content '{}' 1 }}); \
+                 [void]$f.ShowDialog(); Set-Content '{}' 1; $p.Kill()",
+                open.display(),
+                done.display()
+            ),
+        );
+        let t0 = std::time::Instant::now();
+        while !open.exists() && t0.elapsed() < std::time::Duration::from_secs(60) {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        assert!(open.exists(), "the window is open");
+        assert!(
+            end_process(&windowed, std::time::Duration::from_secs(20)).unwrap(),
+            "ended by itself"
+        );
+        assert!(
+            done.exists(),
+            "it finished its work after the window closed"
+        );
+
+        let windowless = game("windowless-test", "Start-Sleep 60");
+        assert!(
+            !end_process(&windowless, std::time::Duration::from_millis(600)).unwrap(),
+            "killed"
+        );
+        reap();
+        assert!(!is_our_child("windowless-test"), "reaped after the kill");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

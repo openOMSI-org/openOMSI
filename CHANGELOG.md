@@ -792,6 +792,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Windows: "Stop" in the launcher ends the game again** when a 32-bit OMSI plugin is loaded. It said
+  "could not stop process" and the game ran on. The game is now asked to close, saves its session, and
+  is ended by force only when it does not close within a few seconds.
 - **Android (Google Play): install a mod archive from anywhere on the phone**: *Mods → Choose archive* now
   opens Android's own file picker, so an archive in *Downloads* or on a cloud drive can be chosen without
   copying it into openOMSI's folder first. The *Choose a folder* window no longer has a *..* that ends in
