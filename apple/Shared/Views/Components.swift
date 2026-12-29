@@ -557,7 +557,7 @@ struct LineBadge: View {
     var line: String
     var place: Int?
     var body: some View {
-        let look = place.map(LineColors.at) ?? (Theme.text, Theme.bg)
+        let look = place.map { LineColors.at($0) } ?? (ground: Theme.text, text: Theme.bg)
         Text(line).font(.inter(13, .bold).monospacedDigit()).foregroundStyle(look.text).lineLimit(1)
             .padding(.horizontal, 7).frame(minWidth: 34, minHeight: 24)
             .background(look.ground, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
