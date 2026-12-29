@@ -31,16 +31,16 @@ impl App {
             )
         });
         // (the cab sways with the suspension: a view that only turned waits a few frames)
-        let cursor_moved = key.map(|k| (k.0, k.1)) != self.menus.hover_key.map(|k| (k.0, k.1));
+        let last = self.menus.hover_key.map(|(k, _)| k);
+        let cursor_moved = key.map(|k| (k.0, k.1)) != last.map(|k| (k.0, k.1));
         if cursor_moved
-            || (key != self.menus.hover_key && self.perf.total_frames % 6 == 0)
+            || (key != last && self.perf.total_frames % 6 == 0)
             || self
                 .menus
-                .hovered_at
-                .is_none_or(|t| t.elapsed() >= HOVER_EVERY)
+                .hover_key
+                .is_none_or(|(_, at)| at.elapsed() >= HOVER_EVERY)
         {
-            self.menus.hover_key = key;
-            self.menus.hovered_at = Some(Instant::now());
+            self.menus.hover_key = key.map(|k| (k, Instant::now()));
             self.update_hover();
         }
         self.perf.profile.add(

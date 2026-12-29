@@ -621,9 +621,8 @@ pub(crate) struct MenuState {
     /// The route navigator (ETS2-style map in a corner).
     pub(crate) navigator: Option<navigator::Navigator>,
     pub(crate) menu: Option<menu::Menu>,
-    /// Cursor and view the hover was last worked out for (see the redraw).
-    pub(crate) hover_key: Option<(i32, i32, i32, i32)>,
-    pub(crate) hovered_at: Option<Instant>,
+    /// Cursor and view the hover was last worked out for, and when (see the redraw).
+    pub(crate) hover_key: Option<((i32, i32, i32, i32), Instant)>,
     /// The cockpit switch the cursor is over, shown in the HUD.
     pub(crate) hover: Option<String>,
     /// The part under the cursor when it is not a switch, so the HUD can say so.
