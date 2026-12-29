@@ -521,6 +521,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
 
 fn update_light_textures_snow_and_scrape(cx: &mut LightsCx, dt: f32) {
     play_scrape(cx);
+    play_glass(cx);
     if let Some(r) = cx.gfx.renderer.as_mut() {
         lights::upload_corona_textures(r);
     }
@@ -768,6 +769,24 @@ fn play_scrape(cx: &mut LightsCx) {
             use omsi_audio::recorded::{Sound, all};
             *playing = Some(a.play_from_random_place(all(Sound::Scrape)[0].clone(), params));
         }
+    }
+}
+
+/// The glass of the player's bus cracking where it was hit, louder the harder.
+fn play_glass(cx: &mut LightsCx) {
+    use omsi_audio::recorded::{Sound, all, next_of};
+    let crack = (cx.player.player.as_mut()).and_then(|p| p.vehicle.take_glass_crack());
+    let (Some((at, energy)), Some(a)) = (crack, cx.sound.audio.as_ref()) else {
+        return;
+    };
+    if let Some(clip) = next_of(all(Sound::Glass)) {
+        let hard = (energy / 150_000.0).min(1.0);
+        let params = omsi_audio::VoiceParams {
+            gain: cx.common.settings.vol_own_bus * (0.6 + 0.4 * hard),
+            position: Some(at.as_vec3()),
+            ..Default::default()
+        };
+        a.play(clip, params.in_the_cab(cx.view.cam.in_cab));
     }
 }
 

@@ -894,6 +894,8 @@ pub(crate) fn test_player(
         skinned: vec![],
         damaged: vec![],
         glass_cracks: vec![],
+        broken_panes: vec![],
+        breaking: vec![],
         damage_originals: vec![],
         scratch_layers: vec![],
         wheels: vec![],

@@ -338,3 +338,67 @@ fn oversized_colour_texture_keeps_its_silhouette_when_fitted() {
             && p[3] == 64
     }));
 }
+
+/// Broken glass is separate crumbs with gaps between them, not a puff, whichever way it lies.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn broken_glass_is_drawn_as_crumbs_and_nothing_shines_at_night() {
+    let mut renderer = more::smoke_test_renderer();
+    renderer.set_smoke_texture(&omsi_texture::Image {
+        width: 4,
+        height: 4,
+        rgba: vec![255; 64],
+        has_alpha: true,
+    });
+    let mut scene = renderer.new_scene();
+    let day = Lighting {
+        shadows: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    // (the dusk's sun colour stays when the sun has set)
+    let night = Lighting {
+        sun_dir: glam::Vec3::new(0.0, 0.9, -0.4),
+        ambient: glam::Vec3::splat(0.05),
+        ..day.clone()
+    };
+    let camera = Camera {
+        position: DVec3::new(0.0, 0.0, 5.0),
+        yaw: 0.0,
+        pitch: -89.0,
+        roll: 0.0,
+        fov_deg: 30.0,
+        near: 0.1,
+        far: 100.0,
+    };
+    let mut covered = |glass: Option<crate::Glass>, lighting: &Lighting| {
+        scene.smoke = glass
+            .map(|glass| SmokeParticle {
+                size: 1.0,
+                color: [1.0, 0.0, 0.0],
+                alpha: 1.0,
+                glass,
+                ..Default::default()
+            })
+            .into_iter()
+            .collect();
+        let rgba = renderer
+            .render_to_image(&mut scene, 128, 128, &camera, lighting)
+            .unwrap();
+        rgba.chunks_exact(4)
+            .filter(|c| c[0] > 110 && c[1] < c[0] / 2 && c[2] < c[0] / 2)
+            .count()
+    };
+    assert_eq!(covered(None, &day), 0);
+    let puff = covered(Some(crate::Glass::No), &day);
+    for smoke in [crate::Glass::No, crate::Glass::Falling, crate::Glass::Lying] {
+        assert_eq!(covered(Some(smoke), &night), 0, "{smoke:?} at night");
+    }
+    for glass in [crate::Glass::Falling, crate::Glass::Lying] {
+        let crumbs = covered(Some(glass), &day);
+        assert!(
+            crumbs > puff / 200 && crumbs < puff / 5,
+            "{glass:?}: {crumbs} of {puff}"
+        );
+    }
+}

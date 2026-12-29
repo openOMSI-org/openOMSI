@@ -8,6 +8,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Glass breaks more like glass** (realistic damage on): a windscreen gets a dense web of fine cracks,
+  crushed white where it was hit. A side or rear window crazes into irregular crumbs, then they fall from
+  the whole pane, land on the road and lie there for about two minutes, and a ragged rim stays in the
+  frame. Until now the pane vanished at once and left nothing. Every window near the blow breaks, the
+  glass of the doors too, but no longer the partitions inside; before, many buses lost one window and
+  then no other. You hear the glass of your bus crack.
 - **Block or report a player online**: `Esc` → *Player list* → the player. *Block* hides their chat lines and
   their voice, and is kept for the next sessions. *Report* opens an e-mail to openOMSI with what is needed.
 - **Rules of online chat**: the game shows them once. The chat line and voice chat wait until you accept them.
@@ -818,6 +824,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Exhaust smoke at night**: it no longer has a brown glow where there is no light.
 - **Online chat: only real insults are starred out.** Everyday words ("retard" in French, "çok" in Turkish),
   mild swearing and bus names such as *Citaro K, O405, NL202* are left alone, and messages keep their
   accents.
