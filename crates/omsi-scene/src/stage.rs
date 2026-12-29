@@ -281,12 +281,14 @@ impl World {
         // (published together: the stops' facts and where the objects stand. A rebuilt index
         // - new chrono folders - adds the objects it did not know)
         self.data.update(|d| {
-            Arc::make_mut(&mut d.objects).add_index(
+            let places = Arc::make_mut(&mut d.objects);
+            places.add_index(
                 objects
                     .into_iter()
                     .map(|(id, (_, pos, rot))| (id, (pos, rot))),
                 dups,
             );
+            places.keep_stops(&ix.stop_tiles);
             d.index = Some(ix.clone());
         });
         *g = Some(ix.clone());

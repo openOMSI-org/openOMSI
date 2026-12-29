@@ -196,6 +196,7 @@ impl HostWorld {
                 .iter()
                 .map(|(key, (pos, rot))| (*key, (*pos, *rot))),
         );
+        objects.keep_stops(&index.stop_tiles);
         data.index = Some(Arc::clone(&index));
 
         log::info!(

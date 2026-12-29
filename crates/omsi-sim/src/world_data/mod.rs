@@ -110,6 +110,9 @@ pub struct ObjectPlaces {
     base: Arc<HashMap<i64, Place>>,
     layers: Vec<Arc<HashMap<i64, Place>>>,
     dups: Arc<HashMap<((i32, i32), i64), Place>>,
+    /// The ids used on more than one tile that are a bus stop's, and the stop's tile: only
+    /// that tile's object is found by the id alone (#5257).
+    stops: Arc<HashMap<i64, (i32, i32)>>,
 }
 
 /// More placing layers than this are merged into one.
@@ -161,9 +164,28 @@ impl ObjectPlaces {
         }
     }
 
+    /// The bus stops whose id another tile's object has as well, with the stop's tile (the
+    /// index's `stop_tiles`): from now on the id alone finds the stop, whichever tile is
+    /// placed last. Called after [`ObjectPlaces::add_index`], whose duplicates it reads.
+    pub fn keep_stops(&mut self, stops: &HashMap<i64, (i32, i32)>) {
+        // (a tile placed before the index was there may have put its object in the way)
+        let covered: HashMap<i64, Place> = stops
+            .iter()
+            .filter(|(id, _)| self.layers.iter().any(|l| l.contains_key(*id)))
+            .filter_map(|(id, tile)| Some((*id, *self.dup(*tile, *id)?)))
+            .collect();
+        if !covered.is_empty() {
+            self.layers.push(Arc::new(covered));
+        }
+        if !stops.is_empty() {
+            Arc::make_mut(&mut self.stops).extend(stops.iter().map(|(k, v)| (*k, *v)));
+        }
+    }
+
     /// The objects of tile `tile` as placed: each stands where it was put, and so does its
-    /// entry among the duplicates (when it has one).
-    pub fn place(&mut self, tile: (i32, i32), placed: Vec<(i64, Place)>) {
+    /// entry among the duplicates (when it has one). An object with a bus stop's id on
+    /// another tile stays among the duplicates only.
+    pub fn place(&mut self, tile: (i32, i32), mut placed: Vec<(i64, Place)>) {
         if placed.is_empty() {
             return;
         }
@@ -177,6 +199,9 @@ impl ObjectPlaces {
                     *e = *p;
                 }
             }
+        }
+        if !self.stops.is_empty() {
+            placed.retain(|(id, _)| self.stops.get(id).is_none_or(|t| *t == tile));
         }
         self.layers.push(Arc::new(placed.into_iter().collect()));
         if self.layers.len() > PLACE_LAYERS {
@@ -321,6 +346,33 @@ mod tests {
                 (4, 4.0)
             ]
         );
+    }
+
+    /// Berlin 186: a tree on another tile has a stop's id, and its tile is placed last (#5257).
+    #[test]
+    fn a_bus_stop_keeps_its_id_whichever_tile_is_placed_last() {
+        let (stop, tree) = ((0, 0), (5, 5));
+        let index = |o: &mut ObjectPlaces| {
+            o.add_index(
+                [(7, at(1.0))],
+                [((stop, 7), at(1.0)), ((tree, 7), at(90.0))],
+            );
+            o.keep_stops(&HashMap::from_iter([(7, stop)]));
+        };
+        let mut o = ObjectPlaces::default();
+        index(&mut o);
+        o.place(stop, vec![(7, at(1.5))]);
+        o.place(tree, vec![(7, at(91.0)), (8, at(92.0))]);
+        assert_eq!(o.get(&7), Some(&at(1.5)));
+        assert_eq!(o.get(&8), Some(&at(92.0)));
+        assert_eq!(o.dup(tree, 7), Some(&at(91.0)));
+        // the tree's tile was there before the index was
+        let mut o = ObjectPlaces::default();
+        o.place(tree, vec![(7, at(91.0))]);
+        index(&mut o);
+        assert_eq!(o.get(&7), Some(&at(1.0)));
+        o.place(stop, vec![(7, at(1.5))]);
+        assert_eq!(o.get(&7), Some(&at(1.5)));
     }
 
     #[test]

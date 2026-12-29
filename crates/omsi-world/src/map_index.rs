@@ -87,6 +87,21 @@ pub struct MapIndex {
     /// Object id → the stop's length (string 4, 30 m when not given; Omsi.exe's +0x7c,
     /// sub_620058): how far along it the waiting places and a standing bus may be.
     pub stop_length: HashMap<i64, f32>,
+    /// The bus stops whose id an object of another tile has as well, and the tile the stop
+    /// is on: the timetable names a stop by its id alone and means the stop (#5257).
+    pub stop_tiles: HashMap<i64, (i32, i32)>,
+    /// While the index is built: the objects that carry strings, as [`MapIndex::settle_stops`]
+    /// needs them.
+    stop_records: Vec<StopRecord>,
+}
+
+/// An object that carries strings, so perhaps a bus stop.
+#[derive(Debug)]
+struct StopRecord {
+    tile: (i32, i32),
+    id: i64,
+    file: String,
+    strings: Vec<String>,
 }
 
 pub use crate::stop_numbers::StopNumbers;
@@ -226,6 +241,49 @@ impl MapIndex {
             .insert(id, stop_enter_with(strings, numbers));
         self.stop_side.insert(id, stop_side(strings));
         self.stop_length.insert(id, stop_length(strings));
+    }
+
+    /// [`MapIndex::add_stop`] for an object of `tile`, remembered for
+    /// [`MapIndex::settle_stops`].
+    fn note_stop(
+        &mut self,
+        tile: (i32, i32),
+        (id, file): (i64, &str),
+        strings: &[String],
+        numbers: StopNumbers,
+    ) {
+        self.add_stop(id, strings, numbers);
+        self.stop_records.push(StopRecord {
+            tile,
+            id,
+            file: file.to_string(),
+            strings: strings.to_vec(),
+        });
+    }
+
+    /// Where several tiles use one id and one of the objects is a bus stop, the id is the
+    /// stop's: its place and its numbers, whichever tile was read last. A map joined from
+    /// others has such ids (45 of the 201 stops of Berlin 186), and a duty's stop stood where
+    /// a tree or a sign of another town does (#5257). Only the types of those objects are
+    /// read. Of two stops with one id the last read counts, as before.
+    fn settle_stops(&mut self, resolve: &dyn Fn(&str) -> PathBuf, numbers: StopNumbers) {
+        let mut types: HashMap<String, bool> = HashMap::new();
+        for r in std::mem::take(&mut self.stop_records) {
+            let Some(&(pos, rot)) = self.duplicates.get(&(r.tile, r.id)) else {
+                continue;
+            };
+            let key = r.file.replace('/', "\\").to_ascii_lowercase();
+            let stop = *types.entry(key).or_insert_with(|| {
+                omsi_scenery::SceneryObject::load(&resolve(&r.file))
+                    .map(|sco| sco.is_bus_stop)
+                    .unwrap_or(false)
+            });
+            if stop {
+                self.objects.insert(r.id, (r.tile, pos, rot));
+                self.add_stop(r.id, &r.strings, numbers);
+                self.stop_tiles.insert(r.id, r.tile);
+            }
+        }
     }
 
     /// Read every tile file of the map (with the active chrono patches), without meshes.
@@ -389,7 +447,7 @@ impl MapIndex {
                         ),
                     );
                     if o.extra.len() >= 2 {
-                        part.add_stop(o.id, &o.extra, numbers);
+                        part.note_stop((*tx, *ty), (o.id, &o.file), &o.extra, numbers);
                     }
                 }
                 for a in tile
@@ -397,7 +455,7 @@ impl MapIndex {
                     .iter()
                     .filter(|a| a.repeater.is_none() && a.strings.len() >= 2)
                 {
-                    part.add_stop(a.id, &a.strings, numbers);
+                    part.note_stop((*tx, *ty), (a.id, &a.file), &a.strings, numbers);
                 }
                 rows.3 = tile.attach_objects;
                 part.tiles_read = 1;
@@ -442,7 +500,7 @@ impl MapIndex {
                     [parent.2[0] + o.rot[0], 0.0, 0.0],
                 ));
                 if o.extra.len() >= 2 {
-                    part.add_stop(o.id, &o.extra, numbers);
+                    part.note_stop(parent.0, (o.id, &o.file), &o.extra, numbers);
                 }
             }
         });
@@ -484,6 +542,7 @@ impl MapIndex {
                     index.stop_enter.extend(p.stop_enter);
                     index.stop_side.extend(p.stop_side);
                     index.stop_length.extend(p.stop_length);
+                    index.stop_records.extend(p.stop_records);
                     index.traffic_light_parents.extend(p.traffic_light_parents);
                     for (id, valid) in p.row_master_valid {
                         index.note_row_master(id, valid);
@@ -498,6 +557,7 @@ impl MapIndex {
                 None => index.tiles_failed += 1,
             }
         }
+        index.settle_stops(resolve, numbers);
         for (key, spline, d, interval, local) in rows.0 {
             let offset = chain_offset_from(&index, spline, local);
             index.masters.insert(key, (spline, d - offset, interval));
@@ -1113,6 +1173,36 @@ mod tests {
         assert_eq!(index.stop_weights[&200], 11.0);
         assert_eq!(index.stop_length[&200], 22.5);
         assert_eq!(index.stop_side[&200], 1.0);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Berlin 186 is joined from several maps: a tree of another town has a stop's id, and a
+    /// name sign has strings as a stop does (#5257).
+    #[test]
+    fn a_bus_stop_keeps_its_id_whichever_tile_is_read_last() {
+        let dir =
+            std::env::temp_dir().join(format!("omsi-index-stop-with-twin-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("stop.sco"), "[busstop]\n").unwrap();
+        std::fs::write(dir.join("sign.sco"), "").unwrap();
+        let object = |file: &str, x: i32, strings: &str| {
+            format!("[version]\n14\n\n[object]\n0\n{file}\n7\n{x}\n20\n0\n0\n0\n0\n{strings}\n")
+        };
+        let (stop, sign) = (dir.join("tile_0_0.map"), dir.join("tile_4_4.map"));
+        std::fs::write(&stop, object("stop.sco", 10, "5\nMarket\n8\n2\n9\n20")).unwrap();
+        std::fs::write(&sign, object("sign.sco", 60, "2\nElm Road\n1")).unwrap();
+        for tiles in [
+            [(0, 0, 0, stop.clone()), (1, 4, 4, sign.clone())],
+            [(0, 4, 4, sign.clone()), (1, 0, 0, stop.clone())],
+        ] {
+            let index = MapIndex::build(&tiles, &[], &|f: &str| omsi_cfg::resolve_path(&dir, f));
+            assert_eq!(index.objects[&7].0, (0, 0));
+            assert_eq!(index.objects[&7].1.x, 10.0);
+            assert_eq!(index.stop_enter[&7], (8.0, 2.0));
+            assert_eq!(index.stop_length[&7], 20.0);
+            assert_eq!(index.stop_tiles[&7], (0, 0));
+            assert!(index.duplicates.contains_key(&((4, 4), 7)));
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
