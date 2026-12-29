@@ -155,6 +155,10 @@ img { -webkit-user-drag: none; }
 .sidebar.icons .nav-item { justify-content: center; padding: 0; position: relative; }
 .sidebar.icons .driver-chip { justify-content: center; padding: 8px 0; }
 .sidebar.icons .nav-item .count { position: absolute; top: 2px; right: 8px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+@media (max-height: 920px) {
+  .sidebar.icons { padding-top: 12px; padding-bottom: 6px; }
+  .sidebar.icons .brand { padding-bottom: 10px; }
+}
 .nav-fill { flex: 1; }
 
 .driver-chip {

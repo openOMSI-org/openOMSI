@@ -83,7 +83,7 @@ function More() {
       ${item('troubleshoot', 'Troubleshooting', 'alert', problems(s).length ? String(problems(s).length) : null)}
       ${item('tutorials', 'Tutorials', 'book')}
       ${item('setup', 'Setup', 'folder')}
-      ${item('addons', 'Add-ons', 'globe')}
+      ${item('addons', 'Add-ons', 'box')}
       ${wide() && item('timetable', 'Timetable', 'clock')}
       ${item('plugins', 'Plugins', 'power')}
     </div>
