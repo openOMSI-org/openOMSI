@@ -2831,6 +2831,10 @@ _version: 2
   en: "8x MSAA"
 "Windy trees":
   en: "Windy trees"
+"Moving tree shadows":
+  en: "Moving tree shadows"
+"With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus":
+  en: "With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus"
 "Detailed trees":
   en: "Detailed trees"
 "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn":

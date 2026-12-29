@@ -763,6 +763,8 @@
 "Late": "ปลายฤดู"
 "8x MSAA": "8x MSAA"
 "Windy trees": "ต้นไม้ไหวตามลม"
+"Moving tree shadows": "เงาต้นไม้เคลื่อนไหว"
+"With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus": "เมื่อเปิดต้นไม้ไหวตามลม: เงาจะไหวไปพร้อมกับต้นไม้ เมื่อปิด เงาจะอยู่นิ่งและดูเรียบเนียนขึ้นบนพื้นและในรถบัส"
 "Detailed trees": "ต้นไม้แบบละเอียด"
 "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn": "เมื่อมองใกล้ ต้นไม้มีพุ่มใบเต็มแทนภาพแบน และใบไม้ร่วงในฤดูใบไม้ร่วง"
 "Stick steers like a wheel (a wheel seen as a gamepad)": "สติ๊กบังคับเลี้ยวเหมือนพวงมาลัย (พวงมาลัยที่ถูกมองว่าเป็นเกมแพด)"

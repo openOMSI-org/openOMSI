@@ -763,6 +763,8 @@
 "Late": "후반"
 "8x MSAA": "8x MSAA"
 "Windy trees": "바람에 흔들리는 나무"
+"Moving tree shadows": "움직이는 나무 그림자"
+"With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus": "바람에 흔들리는 나무가 켜져 있을 때: 그림자가 나무와 함께 흔들립니다. 끄면 그림자가 멈춰 있어 땅과 버스 안에서 더 부드럽게 보입니다"
 "Detailed trees": "정교한 나무"
 "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn": "가까이서 보면 나무가 평면 이미지 대신 잎이 풍성한 수관을 갖추고, 가을에는 잎이 떨어집니다"
 "Stick steers like a wheel (a wheel seen as a gamepad)": "스틱을 휠처럼 조향 (게임패드로 인식된 휠)"

@@ -1400,6 +1400,8 @@
 "Export diagnostics": "დიაგნოსტიკის ექსპორტი"
 "8x MSAA": "8x MSAA"
 "Windy trees": "ქარში მოქანავე ხეები"
+"Moving tree shadows": "ხეების მოძრავი ჩრდილები"
+"With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus": "როცა „ქარში მოქანავე ხეები“ ჩართულია: ჩრდილები ხეებთან ერთად ირხევა. გამორთვისას უძრავია და უფრო გლუვი მიწაზე და ავტობუსში"
 "Detailed trees": "დეტალური ხეები"
 "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn": "ახლოდან ხეებს ბრტყელი გამოსახულებების ნაცვლად ფოთლებით სავსე ვარჯი აქვს, შემოდგომაზე კი ფოთოლი სცვივა"
 "Automated manual gearbox (shifts a manual gearbox for you by the engine speed)": "ავტომატიზებული მექანიკური კოლოფი (გადაცემებს თქვენ ნაცვლად ცვლის ძრავის ბრუნების მიხედვით)"

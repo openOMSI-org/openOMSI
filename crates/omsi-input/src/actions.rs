@@ -5,6 +5,7 @@ pub fn is_game_action(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     name.starts_with("view_")
         || name.starts_with("radio_")
+        || is_vr_action(&name)
         || matches!(
             name.as_str(),
             "sim_pause"
@@ -200,6 +201,17 @@ mod tests {
     fn the_head_tracking_recentre_is_a_game_action() {
         assert!(is_game_action("head_tracking_recenter"));
         assert!(is_game_action("Head_Tracking_Recenter"));
+    }
+
+    #[test]
+    fn a_wheel_button_works_the_headset() {
+        for a in [
+            "vr_recenter",
+            "VR_Toggle_Navigator",
+            "vr_position_navigator",
+        ] {
+            assert!(is_game_action(a), "{a}");
+        }
     }
 
     #[test]

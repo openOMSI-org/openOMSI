@@ -628,6 +628,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     text("perf_at", ""),
     // the trees' foliage bends and sways in the weather's wind
     switch("windy_trees", true),
+    switch("moving_tree_shadows", false),
     switch("stars_twinkle", true),
     switch("rain_lights", true).unset(),
     switch("window_frost", false).unset(),
