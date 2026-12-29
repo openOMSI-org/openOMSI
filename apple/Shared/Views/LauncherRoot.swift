@@ -99,7 +99,7 @@ struct DesktopLauncher: View {
             PageView(page: store.page)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .id(store.page)
-                .background { if ![.home, .drive].contains(store.page) { Backdrop() } }
+                .background { if ![.home, .drive, .career].contains(store.page) { Backdrop() } }
                 .clipped()
         }
         .overlay(alignment: .bottomTrailing) {
@@ -121,7 +121,9 @@ struct PageView: View {
         switch page {
         case .home: HomePage()
         case .drive: DrivePage()
+        case .career: CareerPage()
         case .depot: DepotPage()
+        case .companies: CompaniesPage()
         case .multiplayer: MultiplayerPage()
         case .friends: FriendsPage()
         case .profile: ProfilePage()

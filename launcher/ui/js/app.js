@@ -8,6 +8,7 @@ import { Spinner } from './ui.js';
 import { boot, installMod, jobRunning, fitWindow, launcherLayout } from './data.js';
 import { DrivePage } from './pages/drive.js';
 import { DepotPage } from './pages/depot.js';
+import { CareerPage } from './pages/career.js';
 import { CompaniesPage } from './pages/companies.js';
 import { MultiplayerPage } from './pages/multiplayer.js';
 import { FriendsPage, watchFriends } from './pages/friends.js';
@@ -39,7 +40,7 @@ const PHONE = onPhone || new URLSearchParams(location.search).has('phone');
 if (PHONE) document.documentElement.classList.add('phone');
 
 const GROUPS = [
-  ['Play', [['home', 'Home', 'home', HomePage], ['drive', 'Drive', 'bus', DrivePage], ['depot', 'Depot', 'garage', DepotPage], ['companies', 'Companies', 'users', CompaniesPage], ['multiplayer', 'Servers', 'globe', MultiplayerPage], ['friends', 'Friends', 'users', FriendsPage], ['games', 'Running games', 'gamepad', GamesPage]]],
+  ['Play', [['home', 'Home', 'home', HomePage], ['drive', 'Drive', 'bus', DrivePage], ['career', 'Career', 'badge', CareerPage], ['depot', 'Depot', 'garage', DepotPage], ['companies', 'Companies', 'users', CompaniesPage], ['multiplayer', 'Servers', 'globe', MultiplayerPage], ['friends', 'Friends', 'users', FriendsPage], ['games', 'Running games', 'gamepad', GamesPage]]],
   ['Content', [['mods', 'Mods', 'puzzle', ModsPage], ['plugins', 'Plugins', 'power', PluginsPage], ['timetable', 'Timetable', 'clock', TimetablePage], ['addons', 'Add-ons', 'globe', AddonsPage]]],
   ['Options', [['settings', 'Settings', 'sliders', SettingsPage], ['controls', 'Controls', 'keyboard', ControlsPage], ['setup', 'Setup', 'folder', SetupPage]]],
   ['Help', [['tutorials', 'Tutorials', 'book', TutorialsPage], ['troubleshoot', 'Troubleshooting', 'alert', TroubleshootPage]]],
@@ -115,7 +116,7 @@ function App() {
   return html`<div class="shell">
     <${Sidebar} />
     <main class="main">
-      <${Backdrop} hidden=${resting || page[0] === 'home' || (page[0] === 'drive' && launcherLayout() === 'v2')} />
+      <${Backdrop} hidden=${resting || page[0] === 'home' || page[0] === 'career' || (page[0] === 'drive' && launcherLayout() === 'v2')} />
       <div class=${'page page-' + page[0]} key=${s.page} hidden=${resting}><${Page} /></div>
       ${resting && html`<div class="splash resting"><${Icon} name="bus" size=${40} /><p>${t('The launcher rests while you drive, so that the game has the graphics card to itself. It is back as soon as the game ends.')}</p></div>`}
     </main>
