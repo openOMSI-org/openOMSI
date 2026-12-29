@@ -5,7 +5,7 @@
 import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { S, useStore, set, toast } from '../store.js';
 import { t, language } from '../i18n.js';
-import { call } from '../api.js';
+import { call, onPhone } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Card, Field, Input, Select, Empty, Notice, PageHead, Picture, useConfirm } from '../ui.js';
 import { busName, mapName, loadCompanies } from '../data.js';
@@ -82,7 +82,7 @@ function Logo({ c }) {
     <${Picture} class="company-logo" src=${logoUrl(c.logo)} icon="users" style=${c.logo ? '' : `color:${c.color}`} />
     <div class="stack" style="gap:8px">
       <input ref=${input} type="file" accept="image/*" hidden onChange=${pick} />
-      <${Button} small icon="file" label="Choose a picture..." onClick=${() => input.current?.click()} />
+      ${/* (the Android app has no file dialogs) */ !onPhone && html`<${Button} small icon="file" label="Choose a picture..." onClick=${() => input.current?.click()} />`}
       ${c.logo && html`<${Button} small icon="trash" label="Remove the picture" onClick=${clear} />`}
     </div>
   </div>`;
@@ -195,7 +195,7 @@ function Detail({ c }) {
           <div class="muted small" style="margin-top:10px">${c.lines.map((l) => `${l.line} (${daysSummary(l.days, names)} ${toTime(l.start)}-${toTime(l.end)})`).join(' · ')}</div>`}
     </${Card}>
     <div class="row wrap">
-      <${Button} icon="download" label="Export the company..." onClick=${exportIt} />
+      ${!onPhone && html`<${Button} icon="download" label="Export the company..." onClick=${exportIt} />`}
       <div class="grow"></div>
       <${Button} kind="danger" icon="trash" label="Delete the company" onClick=${remove} />
     </div>
@@ -235,8 +235,8 @@ export function CompaniesPage() {
     }
   };
   return html`
-    <${PageHead} title="Companies" text="Companies are saved on this computer and have no effect on gameplay yet."
-      actions=${html`<${Button} icon="folder" label="Import..." onClick=${importIt} /><${Button} kind="primary" icon="plus" label="New company" onClick=${() => setNaming(true)} />`} />
+    <${PageHead} title="Companies" text="Companies are saved on this computer. Your career can run one of them."
+      actions=${html`${!onPhone && html`<${Button} icon="folder" label="Import..." onClick=${importIt} />`}<${Button} kind="primary" icon="plus" label="New company" onClick=${() => setNaming(true)} />`} />
     ${s.errors.companies && html`<${Notice} kind="danger">${s.errors.companies}</${Notice}>`}
     ${!all.length
       ? html`<${Card}><${Empty} icon="users" text="Your companies show up here once created." /></${Card}>`

@@ -552,7 +552,7 @@ fn a_kerb_marks_the_wheel_that_rolls_along_it() {
     assert!(wheel_marks(0.5, 0.15).is_empty(), "wholly on it");
     assert!(wheel_marks(1.15, 0.03).is_empty(), "a lowered kerb");
     let low = wheel_marks(1.15, 0.08);
-    assert!((3..=14).contains(&low.len()), "{}", low.len());
+    assert!((3..=4).contains(&low.len()), "{}", low.len());
     assert!(
         low.iter().all(|s| !s.rim && s.outward == Vec3::X),
         "{low:?}"

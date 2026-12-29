@@ -15,6 +15,26 @@ This page is for players. To run a server that is always on, see [Dedicated serv
 
 Windows, macOS and Linux players play together. Every player needs the same version of openOMSI: a game of another network protocol version is turned away with a message saying so.
 
+## Friends list
+
+The launcher's **Friends** page shows which of your friends are online and on which map. It is optional. iPhone, iPad and the App Store version for Mac do not have it yet.
+
+1. Press **Sign in through Steam** and sign in on the Steam page that opens in your browser. OMSI 2 from a box or another shop was activated on Steam too: use that account.
+2. Give your **friend code** to a friend, or type theirs and press **Send a request**.
+3. To let friends join the sessions you host, turn on **Friends can join the sessions I host**. They then see **Join** beside your name.
+
+In a session or on a server, a friend has a green icon beside their name, and is green on the Minimap and the city map; the other players are purple. Both of you need the launcher open and to be signed in.
+
+> **Note:** Your friends recognise you in a session under any name you play with, and can find out on which public server you are. To play unrecognised, sign out on the **Friends** page first.
+
+Friends see your name, your map and whether you can be joined, never your Steam account. Somebody who sends you a request with your code sees only your name and your badge. **New code** replaces your friend code; the old one stops working.
+
+> **Note:** **Friends can join the sessions I host** is off until you turn it on. Like any ordinary session code, it leads all your friends to your internet address. A session in [streamer mode](#streamer-mode) does not.
+
+A player you **block** no longer sees whether you are online, cannot reach you, and is not told. **Delete account** erases your friends list from the service at once; the hosting company's backups keep it for up to 30 days more.
+
+The badge *Owns OMSI 2* means that Steam confirmed it. If yours is missing, start Steam with the same account and press **Check my copy**. On a phone or an ARM computer, sign in to Steam under **Setup** first.
+
 ## Host a session
 
 The host's game runs the world for everybody: the traffic, the timetable buses, the people and the clock.
@@ -156,7 +176,14 @@ If you are the host, leaving or switching closes your room for all other players
 | **V** | Show or hide the chat. |
 
 Both keys can be changed in **Controls** (*Multiplayer: write in the chat*, *Multiplayer: show / hide the chat*).
-Joining and leaving are announced in the chat. Bad words are starred out.
+Joining and leaving are announced in the chat. Insults and slurs are starred out; mild swearing is not.
+
+### Rules of online chat
+
+Be respectful. No insults, hate, threats, sexual content or spam, written or spoken.
+The first time you play online the game shows these rules. Until you accept them you cannot write in the chat, and voice chat stays off. *Not now* closes the card; opening the chat line or pressing a talk key brings it back, while you steer with the mouse only once the bus stands. You can also read and accept them in `Esc` → **Player list...** → **Rules of online chat**.
+
+Anyone can block or report a player who breaks them: see [Player list and moderation](#player-list-and-moderation). Contact: contact@openomsi.org.
 
 Chat commands:
 
@@ -183,6 +210,8 @@ Everything about it is in [Voice chat](VOICE.md).
 Pick a player to open their page:
 
 - **Voice chat: audible. Mute them** / **Voice chat: muted. Hear them again** mutes that player for you only. Everybody can do this.
+- **Block: no chat and no voice from them** / **Blocked. Read and hear them again** hides that player's chat lines and voice, for you only. A block is by name and is kept between sessions in `blocked_players.txt` beside `settings.cfg`. A player who changes their name is no longer blocked. To unblock somebody who is not in the session, delete their name from the file.
+- **Report this player...** opens an e-mail to contact@openomsi.org in your mail program. It holds the player's name, the reason you pick, the session you joined (not in streamer mode), the game's version and that player's last chat lines. You read it, complete it and send it yourself. Somebody who has left the session is no longer in the list: write to the same address with their name.
 
 The host of a session, and an admin or moderator of a server, also get:
 

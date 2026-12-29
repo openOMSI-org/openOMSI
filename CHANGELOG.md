@@ -26,6 +26,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The mods of a session, before you join**: its players' buses, the map, the map's objects and
   splines, and the AI traffic, what you lack of them and what happens with each. You choose there
   whether to download what authors allow.
+- **Glass breaks more like glass** (realistic damage on): a windscreen gets a dense web of fine cracks,
+  crushed white where it was hit. A side or rear window crazes into irregular crumbs, then they fall from
+  the whole pane, land on the road and lie there for about two minutes, and a ragged rim stays in the
+  frame. Until now the pane vanished at once and left nothing. Every window near the blow breaks, the
+  glass of the doors too, but no longer the partitions inside; before, many buses lost one window and
+  then no other. You hear the glass of your bus crack.
+- **Block or report a player online**: `Esc` → *Player list* → the player. *Block* hides their chat lines and
+  their voice, and is kept for the next sessions. *Report* opens an e-mail to openOMSI with what is needed.
+- **Rules of online chat**: the game shows them once. The chat line and voice chat wait until you accept them.
 - **Everybody's ping in the player list** of a multiplayer session, beside the name, and in the
   dedicated server's panel and `list`. A server can send away who stays above a limit
   (`max_ping`, off by default; `max_ping_secs`), after a warning. Nobody goes for a line that a
@@ -42,6 +51,22 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   drivers in your place. A character of the new kind shows where the other player has those files too.
 - **The driver holds the rim on more buses**: where the wheel's hub or badge was taken for the wheel, as
   on the Irisbus Citelis, the hands were in the air inside it.
+- **Career**: a story of your own in the launcher (*Career*, under Play). Begin as a trainee on a map
+  you like, with a weekly roster cut out of its real timetable. Drive your shifts, answer what the
+  day brings, and win over the regulars of each line. Later you may found a company: buy used buses,
+  hire drivers, sign lines and bid for whole networks, or stay at the wheel to the end. It has six
+  chapters, three endings and three levels of difficulty, needs no connection and works on every map with
+  a timetable, on computers, phones and tablets. Authors of maps can add their own people and events.
+  Its company is one of the Companies page made by [**@arthurbritol**](https://github.com/arthurbritol).
+- **A friends list in the launcher**: on the new *Friends* page, sign in through Steam, give your friend
+  code to your friends and see who is online and on which map. Turn on
+  *Friends can join the sessions I host* and they join you with one click, without a code. A badge shows who owns OMSI 2, confirmed by Steam. Your password is typed on
+  Steam's own page, you can block players, and you can delete your account at any time. It is
+  optional: session codes and servers work as before without signing in. It is not yet on iPhone, iPad and
+  the App Store version for Mac.
+- **See your friends in a session**: on a server or in a friend's game, the players from your friends
+  list have a green icon beside their name and are green instead of purple on the Minimap and the
+  city map, whatever name they play under. Both of you need the launcher open and to be signed in.
 - **Companies in the launcher**: a new *Companies* page (under Play) lets you create your own bus
   company on your computer, with a name, a logo, a colour, a fleet (each bus with its livery and
   fleet number) and the lines it runs, with their days and hours. A company can be exported to a
@@ -81,7 +106,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **See a map's whole network before you choose it**: the route button on a map in *Choose a map* shows
   every line over its roads, a colour each, with a legend. Click a line, on the map or in the
   list, to drive it: its route and stops then show in the same colour. On the *Drive* page, *Show
-  every line on the map* does the same for the map you are on.
+  every line on the map* does the same for the map you are on. The iPhone, iPad and Mac App Store
+  launcher has it too, and offers the test of a wheel's direction on a Mac.
 - **The launcher's map answers sooner on big maps**: the timetable is read once instead of at every
   click on a line. On a first start, a map no longer waits until the picture of the bus is ready.
 - **Choose which messages appear on the screen**: every kind of note now has its own switch, such as the
@@ -104,9 +130,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Calm tree shadows**: the shadows of trees no longer tremble on the road and inside the bus. They
   stay still even when a strong wind moves the crowns. If you want them to sway with the trees, turn
   on *Moving tree shadows* (off by default).
-- **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
-  leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
-  discreet, and a repair takes them off (realistic damage on).
+- **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a few faint, dusty scuffs, and a high
+  kerb leaves some fine scores on the rim, rear section included. They turn with the wheel, stay
+  few however long you rub, and a repair takes them off (realistic damage on).
 - **Anonymous crash reports, only if you want them**: the launcher asks once whether a game that ended
   on an error may send a short technical report, and shows you exactly what is in it. Nothing is sent
   before you say yes. openOMSI adds no name, account, file, log, chat or identifier; the map and the
@@ -831,9 +857,20 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   with these.
 - **Your version on Discord**: with *Discord Rich Presence* on, pointing at the openOMSI logo shows the
   version you play.
+- **Discord status is on by default**: friends see the map, the bus and the line you drive. This version
+  switches it on once for everybody, also where it was off. To switch it off again: *Settings → General →
+  Discord Rich Presence*; it then stays off.
+- **Discord status in English for everybody**, whatever the language of the game. Names of maps, buses and
+  stops stay as they are.
 
 ### Fixes
 
+- **No more thin dark lines on the dashboard**: with ambient occlusion on, the edge of the windscreen or
+  of a wall hidden behind a display or another part of the cab drew a fine line across it.
+- **Exhaust smoke at night**: it no longer has a brown glow where there is no light.
+- **Online chat: only real insults are starred out.** Everyday words ("retard" in French, "çok" in Turkish),
+  mild swearing and bus names such as *Citaro K, O405, NL202* are left alone, and messages keep their
+  accents.
 - **No more boxes for minutes on a server without uploads** (`accept_uploads = 0`): the bus of a player
   whose files differ from the server's was asked for again and again, each time for a minute and a half,
   though it could never come. The server says so at once, and the bus of that path here stands in.
@@ -919,6 +956,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   that could take minutes and gigabytes of memory. It now makes only those the picture needs, and
   looks the same. The preview and the map work on half of the processor's cores, four at most, and
   let every other program go first.
+- **ANGLE keeps its shaders between two starts** (*Settings → Graphics API: ANGLE (DirectX 11)*): none was
+  kept, so the game and the launcher's bus preview had to make them all again each time. That could take
+  minutes. The first start can still be long, the next ones take seconds.
 - **The launcher's map of a big map takes less work and memory**: a map you have clicked away from is no
   longer finished in the background, a map nobody looks at gives its memory back, and one that takes
   more than two minutes to read is no longer read a second time.

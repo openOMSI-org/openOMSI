@@ -10884,6 +10884,150 @@ _version: 2
   en: "That part belongs to the bus itself and stays in."
 "Are you streaming? An overlay is ready for you":
   en: "Are you streaming? An overlay is ready for you"
+"Block: no chat and no voice from them":
+  en: "Block: no chat and no voice from them"
+"Blocked. Read and hear them again":
+  en: "Blocked. Read and hear them again"
+"blocked":
+  en: "blocked"
+"Report this player...":
+  en: "Report this player..."
+"Report {who} to openOMSI":
+  en: "Report {who} to openOMSI"
+"Write the report as an e-mail":
+  en: "Write the report as an e-mail"
+"Your mail program opens with the report. Nothing opened? Write to {address}":
+  en: "Your mail program opens with the report. Nothing opened? Write to {address}"
+"Rules of online chat":
+  en: "Rules of online chat"
+"Be respectful. No insults, hate, threats, sexual content or spam, written or spoken.":
+  en: "Be respectful. No insults, hate, threats, sexual content or spam, written or spoken."
+"Anyone can block or report a player who breaks the rules. Contact: {address}":
+  en: "Anyone can block or report a player who breaks the rules. Contact: {address}"
+"I accept":
+  en: "I accept"
+"Accept the rules of online chat first: game menu, Player list":
+  en: "Accept the rules of online chat first: game menu, Player list"
+"Accept":
+  en: "Accept"
+"Add a friend":
+  en: "Add a friend"
+"Block":
+  en: "Block"
+"Block {name}?":
+  en: "Block {name}?"
+"Blocked players":
+  en: "Blocked players"
+"Check my copy":
+  en: "Check my copy"
+"Connecting to the friends service...":
+  en: "Connecting to the friends service..."
+"Decline":
+  en: "Decline"
+"Delete account":
+  en: "Delete account"
+"Delete your account?":
+  en: "Delete your account?"
+"Driving on {map}":
+  en: "Driving on {map}"
+"Friend requests":
+  en: "Friend requests"
+"Friends":
+  en: "Friends"
+"Friends can join the sessions I host":
+  en: "Friends can join the sessions I host"
+"Name your friends see":
+  en: "Name your friends see"
+"No connection to the friends service. It is tried again by itself.":
+  en: "No connection to the friends service. It is tried again by itself."
+"Nobody has this code.":
+  en: "Nobody has this code."
+"Nobody here yet. Give your friend code to a friend, or type theirs.":
+  en: "Nobody here yet. Give your friend code to a friend, or type theirs."
+"Nobody signed in. Try again.":
+  en: "Nobody signed in. Try again."
+"OMSI 2 from a box or another shop was activated on Steam too: sign in with that Steam account.":
+  en: "OMSI 2 from a box or another shop was activated on Steam too: sign in with that Steam account."
+"Offline":
+  en: "Offline"
+"Open the page again":
+  en: "Open the page again"
+"Owns OMSI 2":
+  en: "Owns OMSI 2"
+"Remove {name} from your friends?":
+  en: "Remove {name} from your friends?"
+"Rename":
+  en: "Rename"
+"See who is online and join their session with one click.":
+  en: "See who is online and join their session with one click."
+"Send a request":
+  en: "Send a request"
+"Session codes and servers work without signing in.":
+  en: "Session codes and servers work without signing in."
+"Show your friends that you own OMSI 2: Steam confirms it.":
+  en: "Show your friends that you own OMSI 2: Steam confirms it."
+"Sign in again.":
+  en: "Sign in again."
+"Sign in on the Steam page that opened in your browser.":
+  en: "Sign in on the Steam page that opened in your browser."
+"Sign in through Steam":
+  en: "Sign in through Steam"
+"Start Steam with the same account, then check again.":
+  en: "Start Steam with the same account, then check again."
+"Steam confirmed that this player owns OMSI 2.":
+  en: "Steam confirmed that this player owns OMSI 2."
+"Steam did not confirm that this account owns OMSI 2.":
+  en: "Steam did not confirm that this account owns OMSI 2."
+"The friends service does not answer. Try again later.":
+  en: "The friends service does not answer. Try again later."
+"They no longer see you and cannot send you requests. They are not told.":
+  en: "They no longer see you and cannot send you requests. They are not told."
+"This copy of OMSI 2 belongs to another Steam account.":
+  en: "This copy of OMSI 2 belongs to another Steam account."
+"This is your own code.":
+  en: "This is your own code."
+"This name is not allowed.":
+  en: "This name is not allowed."
+"This player is not in your list.":
+  en: "This player is not in your list."
+"This player's friends list is full.":
+  en: "This player's friends list is full."
+"This request is gone.":
+  en: "This request is gone."
+"Too many of your requests are waiting for an answer.":
+  en: "Too many of your requests are waiting for an answer."
+"Too many requests. Try again later.":
+  en: "Too many requests. Try again later."
+"Unblock":
+  en: "Unblock"
+"Waiting for an answer":
+  en: "Waiting for an answer"
+"You also disappear from their list.":
+  en: "You also disappear from their list."
+"Close this page and go back to openOMSI.":
+  en: "Close this page and go back to openOMSI."
+"Your account":
+  en: "Your account"
+"Your friend code":
+  en: "Your friend code"
+"Your friend's code":
+  en: "Your friend's code"
+"Your friends list is erased from the service at once. This cannot be undone.":
+  en: "Your friends list is erased from the service at once. This cannot be undone."
+"Your friends list is full.":
+  en: "Your friends list is full."
+"Your password is typed on Steam's own page. openOMSI only learns which Steam account is yours, and your friends never see it.":
+  en: "Your password is typed on Steam's own page. openOMSI only learns which Steam account is yours, and your friends never see it."
+"New code":
+  en: "New code"
+"Get a new friend code?":
+  en: "Get a new friend code?"
+"The old code stops working. Your friends stay.":
+  en: "The old code stops working. Your friends stay."
+"They see a Join button, without needing the code. An ordinary session leads them to your internet address, one in streamer mode does not.":
+  en: "They see a Join button, without needing the code. An ordinary session leads them to your internet address, one in streamer mode does not."
+"Sign in to Steam under Setup with the same account, then check again.":
+  en: "Sign in to Steam under Setup with the same account, then check again."
 "Mods of this session":
   en: "Mods of this session"
 "What this session uses, what is missing here and what happens with it. Nothing is downloaded unless you choose it here.":

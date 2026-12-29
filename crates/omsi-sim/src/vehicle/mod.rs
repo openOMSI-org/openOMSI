@@ -206,7 +206,6 @@ pub struct VehicleInstance {
     /// The realistic damage the vehicle carries (see `damage`).
     pub damage: DamageState,
     broken_glass: std::collections::VecDeque<BrokenGlass>,
-    glass_broken: Vec<bool>,
     /// A collision happened this frame: the `{trigger:collision}` block runs after physics.
     collided: bool,
     /// Energy of the last crash (J), for whoever wants to report it; cleared by the reader.

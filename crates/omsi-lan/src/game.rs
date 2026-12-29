@@ -26,6 +26,8 @@ use crate::variable_schema;
 pub mod another_bus;
 mod buses;
 mod car_sync;
+mod chat_filter;
+pub use chat_filter::filter_chat;
 pub mod points;
 mod sound_sync;
 use crate::animation_sync;
@@ -33,7 +35,7 @@ use crate::config::LanConfig;
 use crate::host::LanHost;
 use crate::remote::lan_now;
 use glam::DVec3;
-use omsi_net::{Footprint, LanEvent, LanSession, PartPose, Pose, Role};
+use omsi_net::{Footprint, LanSession, PartPose, Pose, Role};
 use omsi_script::VarId;
 use omsi_sim::traffic::Network;
 use std::path::{Path, PathBuf};
@@ -56,13 +58,6 @@ const CHAT_LINES: usize = 6;
 /// Chat lines kept (the chat window scrolls back through them).
 pub const CHAT_KEEP: usize = 200;
 
-/// A chat line with its bad words starred out (rustrict: profanity, slurs and the usual
-/// ways of writing around a filter, without a word list to keep).
-pub fn filter_chat(text: &str) -> String {
-    use rustrict::CensorStr;
-    text.censor()
-}
-
 /// Another player of the session as the maps show them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavPlayer {
@@ -71,6 +66,7 @@ pub struct NavPlayer {
     /// Compass heading (degrees, 0 = +y, clockwise).
     pub heading: f64,
     pub name: String,
+    pub friend: bool,
 }
 
 /// Stable random seed shared by all processes in one LAN room.
@@ -278,6 +274,10 @@ pub struct Chat {
     pub hidden: bool,
     /// The chat is switched off in the settings: no box, no keys.
     pub disabled: bool,
+    /// The rules of online chat are not accepted yet: the line stays shut.
+    pub locked: bool,
+    /// The line was to be opened while it was `locked`.
+    pub asked: bool,
     /// What was typed when the line lost the focus (a click elsewhere): back when it opens.
     draft: String,
     /// Keys pressed while typing: their release is the chat's too.
@@ -305,7 +305,9 @@ impl Chat {
 
     /// Open the input box (a click on the chat, the '/' key).
     pub fn open(&mut self) {
-        if !self.disabled && self.typing.is_none() {
+        if self.locked {
+            self.asked |= !self.disabled;
+        } else if !self.disabled && self.typing.is_none() {
             self.hidden = false;
             self.typing = Some(std::mem::take(&mut self.draft));
         }
@@ -343,10 +345,14 @@ pub enum WorldUpdate {
 #[derive(Default)]
 pub struct LanGame {
     pub remotes: hashbrown::HashMap<u32, RemoteVehicle>,
+    /// The players who are friends (`omsi_net::friend_seat`), looked up every two seconds.
+    pub friends: hashbrown::HashSet<u32>,
     pending_sounds: Vec<(omsi_net::sounds::Incoming, f32)>,
     /// What the last tick did to them that the view has to follow (taken by it).
     pub drawn: RemoteChanges,
     pub chat: Chat,
+    /// The players this player blocked: their chat lines are dropped.
+    pub blocked: hashbrown::HashSet<u32>,
     /// The chat's lines (name, text) not yet handed to the plugins (`lan_chat`).
     pub plugin_chat: Vec<(String, String)>,
     /// The `/`-lines the player typed, for the plugins (`chat_command`, #2536).
@@ -437,6 +443,7 @@ pub use crate::gateway::{
     update_server_direct, update_server_fleet, update_server_info, update_server_players,
     update_server_world,
 };
+mod friends;
 mod session;
 use session::{adopt_at_runtime, date_of, runtime_weather_changed};
 pub use session::{
@@ -493,6 +500,7 @@ fn write_status(lan: &LanSession, game: &LanGame, player: Option<&omsi_sim::Vehi
         "trying": (lan.role == Role::Client && lan.host.is_none()).then(|| lan.candidates.iter().map(|a| a.to_string()).collect::<Vec<_>>()),
         "port": lan.local_addr().map(|a| a.port()),
         "session": omsi_net::session_hex(lan.session),
+        "seat": lan.connected.then(|| lan.friend_seat(lan.my_id)).flatten(),
         "tunnel": tunnel_url(),
         // (the way in from the internet as it is: starting, verifying, online, unverified,
         // recovering, unavailable; the code and LAN work all along)
@@ -532,6 +540,7 @@ fn write_status(lan: &LanSession, game: &LanGame, player: Option<&omsi_sim::Vehi
                     if std::fs::write(&tmp, bytes).is_ok() {
                         let _ = std::fs::rename(&tmp, &p);
                     }
+                    friends::read();
                 }
             })
             .ok()
@@ -601,14 +610,15 @@ pub fn nav_players(game: &LanGame, lan: &LanSession) -> Vec<NavPlayer> {
                 &r.name,
                 (r.vehicle.position, r.vehicle.heading),
                 my_id,
+                game.friends.contains(&r.last.id),
                 bus_of,
             )
         })
         .collect();
-    out.extend(
-        walkers_without_remote(game, lan)
-            .filter_map(|pose| nav_player(pose, &pose.name, (DVec3::ZERO, 0.0), my_id, bus_of)),
-    );
+    out.extend(walkers_without_remote(game, lan).filter_map(|pose| {
+        let friend = game.friends.contains(&pose.id);
+        nav_player(pose, &pose.name, (DVec3::ZERO, 0.0), my_id, friend, bus_of)
+    }));
     // (always in the same order: the tags of two players close together do not swap)
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out
@@ -622,6 +632,7 @@ fn nav_player(
     name: &str,
     bus: (DVec3, f64),
     my_id: u32,
+    friend: bool,
     bus_of: impl Fn(u32) -> Option<(DVec3, f64)>,
 ) -> Option<NavPlayer> {
     let (position, heading) = match pose.walker {
@@ -641,6 +652,7 @@ fn nav_player(
         position,
         heading,
         name,
+        friend,
     })
 }
 
@@ -2054,20 +2066,12 @@ pub fn tick_receive(
         }
     }
     for e in lan.take_events() {
-        if let LanEvent::Chat { name, text, .. } = &e {
-            // (for the plugins' `lan_chat`, a few kept while nobody takes them)
-            if game.plugin_chat.len() < 32 {
-                game.plugin_chat.push((name.clone(), filter_chat(text)));
-            }
-        }
-        game.chat.push(match e {
-            LanEvent::Chat { name, text, .. } => format!("{name}: {}", filter_chat(&text)),
-            LanEvent::Notice(n) => format!("* {n}"),
-        });
+        chat::hear(game, e);
     }
     game.status_t -= dt;
     if game.status_t <= 0.0 {
         write_status(lan, game, player.as_deref());
+        game.friends = friends::among_players(lan);
         game.status_t = 2.0;
     }
     // (the others' vehicles are kept only while there is a world to draw them in)

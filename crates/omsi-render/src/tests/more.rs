@@ -152,7 +152,7 @@ fn smoke_puffs_are_drawn() {
     }
 }
 
-fn smoke_test_renderer() -> Renderer {
+pub(super) fn smoke_test_renderer() -> Renderer {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     pollster::block_on(Renderer::new_with(
         &instance,

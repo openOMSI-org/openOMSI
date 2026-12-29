@@ -549,13 +549,14 @@ mod tests {
     /// And the trees' shadows still, unless asked to sway.
     /// And no variable named `gl`, which OpenGL reserves once numbered.
     /// And the tufts leaf by leaf at their own place, from farther off.
+    /// And no dark lines from the edges behind a part left out of the depth prepass.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (220994, 3655324021467033045));
+        assert_eq!((scene.len(), fnv1a(&scene)), (221254, 15670458055570559105));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (180611, 15146845730700441116)

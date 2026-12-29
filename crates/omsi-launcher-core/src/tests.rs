@@ -136,13 +136,18 @@ fn the_games_options_survive_a_save() {
         assert_eq!(back[k], v[k], "{k}");
     }
     assert!(
-        !settings_from_text(None)["discord_status"]
+        settings_from_text(None)["discord_status"]
             .as_bool()
             .unwrap()
     );
-    // (a player who switched it on keeps it)
+    // (an older file has it on once; switched off after that, it stays off)
     assert!(
-        settings_from_text(Some("discord_status=1\n"))["discord_status"]
+        settings_from_text(Some("version=9\ndiscord_status=0\n"))["discord_status"]
+            .as_bool()
+            .unwrap()
+    );
+    assert!(
+        !settings_from_text(Some("version=10\ndiscord_status=0\n"))["discord_status"]
             .as_bool()
             .unwrap()
     );
@@ -153,7 +158,7 @@ fn the_games_options_survive_a_save() {
         settings_from_text(Some("voice_chat=1\n"))["voice_enabled"],
         json!(false)
     );
-    let prior = settings_from_text(Some("discord_status=1\ndiscord_status=0\n"));
+    let prior = settings_from_text(Some("version=10\ndiscord_status=1\ndiscord_status=0\n"));
     assert!(!prior["discord_status"].as_bool().unwrap());
     let mut enabled = prior;
     enabled["discord_status"] = json!(true);
@@ -1070,6 +1075,16 @@ fn todays_year_is_kept_when_the_player_asks_for_it() {
     assert_eq!(
         year(serde_json::json!({"use_real_date": true, "use_real_year": true})),
         format!("{y:04}")
+    );
+    // a career's shift is of its own day
+    later.own_clock = true;
+    let on =
+        serde_json::json!({"use_real_date": true, "use_real_year": true, "use_real_time": true});
+    let a = duty_args_with_settings(&later, &dir, &on).unwrap();
+    let after = |k: &str| a[a.iter().position(|x| x == k).unwrap() + 1].clone();
+    assert_eq!(
+        (after("--date").as_str(), after("--time").as_str()),
+        ("2021-01-01", "09:00")
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
