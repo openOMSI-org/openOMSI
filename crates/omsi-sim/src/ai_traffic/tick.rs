@@ -335,7 +335,7 @@ impl TrafficSim {
                     }
                 }
             }
-            let way = self.way_lanes(&c.state, WAY_SEEN);
+            let way = self.way_lanes(&c.state, way_seen(c.state.speed));
             for (l, d) in self.seen_coming(&c.state, &way) {
                 coming.entry(l).or_default().push((i, d));
             }

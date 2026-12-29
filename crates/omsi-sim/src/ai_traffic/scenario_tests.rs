@@ -971,3 +971,46 @@ fn a_car_at_top_speed_stops_for_a_standing_one_and_slows_for_a_bend() {
         }
     }
 }
+
+/// A side road's car does not go in front of one that comes at far over the limit
+/// (1.6 times 70 km/h), however far off that is when it gets to its line.
+#[test]
+fn a_side_road_waits_for_a_car_far_over_the_limit() {
+    let f = Fixture::new();
+    let v = 70.0 * FASTEST_HABIT / 3.6;
+    for off in (60..=580).step_by(20) {
+        for (s, rolling) in [(85.0, 0.0), (40.0, 8.0)] {
+            let mut net = side_road();
+            let next = std::mem::take(&mut net.lanes[0].next);
+            net.lanes[0] = street(DVec3::new(-610.0, 0.0, 0.0), 90.0, 600.0);
+            net.lanes[0].next = next;
+            for l in 0..3 {
+                net.lanes[l].speed_limit_kmh = 70.0;
+            }
+            let mut t = traffic(&f, net);
+            let side = add_car(&mut t, &f, 3, s, 0x71, Some(rolling));
+            let main = add_car(&mut t, &f, 0, 600.0 - off as f32, 0x72, Some(v));
+            let st = &mut t.cars.iter_mut().find(|c| c.id == main).unwrap().state;
+            // (the fixture weighs seven tonnes and is driven as a lorry: a car's driver)
+            (st.accel, st.decel, st.desire) = (1.8, 2.4, FASTEST_HABIT);
+            (st.max_speed_kmh, st.speed) = (MAX_CAR_KMH, v);
+            let (mut hardest, mut through) = (0.0f32, false);
+            for _ in 0..(45.0 / SIM_DT_TEST) as usize {
+                t.advance(SIM_DT_TEST, None);
+                if let Some(c) = t.cars.iter().find(|c| c.id == main) {
+                    if c.state.lane < 2 {
+                        hardest = hardest.min(c.state.acc);
+                    }
+                }
+                let side = t.cars.iter().find(|c| c.id == side);
+                through |= side.is_none_or(|c| c.state.lane == 5);
+            }
+            println!("{off} m off, side road at {rolling} m/s: braked {hardest:.1} m/s²");
+            assert!(
+                hardest > -2.5,
+                "{off} m off, side road at {rolling} m/s: it had to brake at {hardest:.1} m/s²"
+            );
+            assert!(through, "{off} m off: the side road's car never went");
+        }
+    }
+}

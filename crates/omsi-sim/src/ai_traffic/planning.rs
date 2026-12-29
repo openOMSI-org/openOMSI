@@ -6,6 +6,14 @@ use super::*;
 /// The fastest a car goes round a standing obstacle (m/s).
 pub(super) const PASS_SPEED: f32 = 14.0;
 
+/// How far along the oncoming lane a driver looks before going out on it (m).
+pub(super) const ONCOMING_SEEN: f32 = 500.0;
+
+/// The fastest anybody may come along lane `opp` (m/s).
+pub(super) fn oncoming_speed(net: &Network, opp: usize) -> f32 {
+    (net.lanes[opp].speed_limit_kmh * FASTEST_HABIT).clamp(28.8, MAX_CAR_KMH) / 3.6
+}
+
 /// Seconds a car at `st` needs to drive `dist` metres out on the other half of the road:
 /// the first `creep` metres edging out, the rest speeding up to `v_cap` (a driver standing
 /// still first reacts).
@@ -1159,8 +1167,7 @@ impl TrafficSim {
         strict: bool,
         by_lane: &HashMap<usize, Vec<(usize, f32, f32, bool)>>,
     ) -> Option<(u64, f32)> {
-        let fastest = self.net.lanes[opp].speed_limit_kmh / 3.6 * FASTEST_HABIT;
-        let look = (fastest.clamp(8.0, MAX_CAR_KMH / 3.6) * (t_need + 1.0) + 20.0).min(300.0);
+        let look = (oncoming_speed(&self.net, opp) * (t_need + 1.0) + 20.0).min(ONCOMING_SEEN);
         let lanes = self.net.upstream(opp, from, look, 48);
         for &(l, off, into) in &lanes {
             let Some(list) = by_lane.get(&l) else {

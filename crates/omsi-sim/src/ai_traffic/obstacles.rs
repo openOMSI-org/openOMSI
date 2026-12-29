@@ -17,9 +17,11 @@ pub const GHOST_CLEARANCE: f64 = 0.2;
 /// How far ahead a car looks for other vehicles at least (m).
 pub const LOOK_AHEAD: f32 = 70.0;
 /// Metres of its way ahead on which a car counts as coming for those at a junction.
-pub const WAY_SEEN: f32 = LOOK_AHEAD + 30.0;
+pub fn way_seen(speed: f32) -> f32 {
+    LOOK_AHEAD + 30.0 + crate::traffic::fast_reach(speed)
+}
 /// ... and at most, when it is fast.
-pub const LOOK_AHEAD_MAX: f32 = 150.0;
+pub const LOOK_AHEAD_MAX: f32 = 280.0;
 
 /// How far ahead a driver at `speed` watches for something standing in the way: far enough
 /// to slow down gently for it. With a fixed 70 m a car at 50-65 km/h first saw the player's

@@ -11,6 +11,12 @@ pub use laid_way::Way;
 /// How far ahead (m) a car decides which way it goes: far enough to signal a turn in good
 /// time and for the steering to look beyond the junction.
 const PLAN_AHEAD: f32 = 90.0;
+
+/// How much further ahead (m) a car over 50 km/h plans its way and is seen coming at a
+/// junction: a lorry takes 10 s to get across.
+pub fn fast_reach(speed: f32) -> f32 {
+    (speed - 50.0 / 3.6).max(0.0) * 12.0
+}
 /// At most this many lanes are planned ahead (junction pieces can be a few metres long).
 const PLAN_LANES: usize = 10;
 /// Linked lanes may end up to 1.5 m apart; over this many metres on either side of a joint
@@ -611,7 +617,7 @@ impl AiState {
         let planned: f32 = self.upcoming().map(|l| net.lanes[l].length()).sum();
         let rest = net.lanes[self.lane].length() - self.s;
         if self.planned_next.is_some()
-            && (rest + planned >= PLAN_AHEAD || self.ahead.len() >= PLAN_LANES)
+            && (rest + planned >= self.plan_reach() || self.ahead.len() >= PLAN_LANES)
         {
             return;
         }
@@ -627,7 +633,7 @@ impl AiState {
         self.plan_next(net);
         let planned: f32 = self.upcoming().map(|l| net.lanes[l].length()).sum();
         let rest = net.lanes[self.lane].length() - self.s;
-        rest + planned < PLAN_AHEAD && self.ahead.len() < PLAN_LANES
+        rest + planned < self.plan_reach() && self.ahead.len() < PLAN_LANES
     }
 
     /// It stands where its road ends, without a route any more.
@@ -640,11 +646,15 @@ impl AiState {
         (self.speed, self.acc) = (0.0, 0.0);
     }
 
+    fn plan_reach(&self) -> f32 {
+        PLAN_AHEAD + fast_reach(self.speed)
+    }
+
     /// Choose lanes after `from` (which has `rest` metres left) until `plan` covers
-    /// `PLAN_AHEAD` metres.
+    /// `plan_reach` metres.
     fn extend_plan(&mut self, net: &Network, from: usize, rest: f32, plan: &mut Vec<usize>) {
         let mut dist = rest + plan.iter().map(|&l| net.lanes[l].length()).sum::<f32>();
-        while dist < PLAN_AHEAD && plan.len() <= PLAN_LANES {
+        while dist < self.plan_reach() && plan.len() <= PLAN_LANES {
             let last = plan.last().copied().unwrap_or(from);
             match self.choose_after(net, last, plan) {
                 Some(n) => {
@@ -796,7 +806,7 @@ impl AiState {
     }
 
     fn bend_reach(&self) -> f32 {
-        (self.speed * self.speed / (2.0 * BEND_DECEL) + 12.0).min(130.0)
+        (self.speed * self.speed / (2.0 * BEND_DECEL) + 12.0).min(280.0)
     }
 
     fn bend_lat(&self) -> f32 {
