@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
+  fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
+  change at once, without going back to the launcher.
+- **Shift+U says why the destination is not set**: when the bus has no HOF file with the trip's
+  destination, the game now tells you, and where to add one.
 - **Walls answer, and sounds come round the corner** (*Settings → Sound → Buildings and echoes*): a
   house front beside the bus throws its sound back from its own side, sooner the nearer it is, so you
   hear a gap between two houses go by. A vehicle hidden by a building is heard from the corner it will
@@ -770,6 +775,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The volumetric fog is really there**: in Enhanced it was left out whichever way the option stood, and
+  the shafts of light that showed now and then were another effect, seen towards the sun alone. Fog
+  now lies in banks that drift with the wind, and a haze hangs over the ground round sunrise and
+  sunset, wherever you look. Shading and glow cost less to make up for it.
 - **A kerb pushes the steering wheel back**: with a force feedback wheel, a front tyre pressed against a
   kerb now turns the wheel away from it, on either side and even at walking pace. Before, a kerb only
   shook the wheel. *Impact vibration* sets how strong it is (#2977, #3456).

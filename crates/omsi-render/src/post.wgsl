@@ -197,29 +197,23 @@ fn fs_down(in: VsOut) -> @location(0) vec4<f32> {
     return src4(uv, texel, 0.0, 0.0) * 0.125 + outer * 0.03125 + arms * 0.0625 + inner * 0.125;
 }
 
-// 9-tap circular Gaussian upsample: center + 8-tap ring at radius 1.35 texels.
-const BLOOM_RING = array<vec2<f32>, 8>(
-    vec2<f32>(1.35, 0.0),
-    vec2<f32>(0.95459415, 0.95459415),
-    vec2<f32>(0.0, 1.35),
-    vec2<f32>(-0.95459415, 0.95459415),
-    vec2<f32>(-1.35, 0.0),
-    vec2<f32>(-0.95459415, -0.95459415),
-    vec2<f32>(0.0, -1.35),
-    vec2<f32>(0.95459415, -0.95459415),
-);
-
 @fragment
 fn fs_up(in: VsOut) -> @location(0) vec4<f32> {
     let texel = 1.0 / vec2<f32>(textureDimensions(t_src));
     let uv = in.uv;
-    var ring = vec3<f32>(0.0);
-    for (var k = 0; k < 8; k = k + 1) {
-        let o = BLOOM_RING[k];
-        ring = ring + src_clean(uv, texel, o.x, o.y);
-    }
-    let tent = (src_clean(uv, texel, 0.0, 0.0) + ring * 0.402) * (1.0 / (1.0 + 8.0 * 0.402));
+    // (a round kernel: the centre and a ring of eight, as wide as a Gaussian of 0.8 texel. A 3x3
+    // tent, however wide, is a square: a far headlamp, a pixel or two that the coarse levels
+    // hold in one texel, came back as a square halo, the squarer the further the lamp)
+    let ring = src_clean(uv, texel, 1.146, 0.475) + src_clean(uv, texel, 0.475, 1.146)
+        + src_clean(uv, texel, -0.475, 1.146) + src_clean(uv, texel, -1.146, 0.475)
+        + src_clean(uv, texel, -1.146, -0.475) + src_clean(uv, texel, -0.475, -1.146)
+        + src_clean(uv, texel, 0.475, -1.146) + src_clean(uv, texel, 1.146, -0.475);
+    let tent = src_clean(uv, texel, 0.0, 0.0) * 0.144 + ring * 0.107;
     let base = textureSampleLevel(t_base, s_lin, uv, 0.0).rgb;
+    // (each level keeps a quarter of its own and passes three quarters of the wider ones
+    // on: the levels' shares follow the eye's scattering - about 5.7 % of the light lands
+    // 0.3-1 degree from where it should, 2.4 % at 1-3 degrees, 1.7 % at 3-10 and some 3.6 %
+    // further out, CIE 146:2002's glare function integrated over those rings)
     return vec4<f32>(mix(base, tent, 0.75), 1.0);
 }
 

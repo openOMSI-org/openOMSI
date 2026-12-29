@@ -11,6 +11,7 @@ struct SsaoParams {
     // from a view-space point to the last frame's clip space, and in x whether that
     // frame's picture (`t_hist`) can be read at all (not after a cut)
     reproj: mat4x4<f32>,
+    // y how far there is any occlusion to work out (m): past it all is faded out, or in fog
     history: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> p: SsaoParams;
@@ -99,6 +100,9 @@ fn fs_ssao(in: VsOut) -> @location(0) vec4<f32> {
     let d0 = textureLoad(t_depth, px * ao_div(), 0);
     if (d0 <= 0.0) {
         return vec4<f32>(1.0, 60000.0, 0.0, 0.0); // sky
+    }
+    if (-lin(d0) >= p.history.y) {
+        return vec4<f32>(1.0, -lin(d0), 0.0, 0.0);
     }
     let pos = view_pos(px);
     // the normal from the depth neighbourhood (the smaller step of each pair, so an edge
@@ -264,8 +268,9 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     let size = vec2<i32>(i32(p.params.z), i32(p.params.w));
     let center = textureLoad(t_ao, px, 0);
     let dist0 = center.g;
-    if (dist0 >= 50000.0) {
-        return vec4<f32>(1.0, 60000.0, 0.0, 0.0);
+    // (the sky, and past the reach of the occlusion with all its window: nothing to blur)
+    if (dist0 >= 50000.0 || dist0 > (p.history.y + 0.5) / 0.9) {
+        return vec4<f32>(1.0, select(dist0, 60000.0, dist0 >= 50000.0), 0.0, 0.0);
     }
     // Without bounced light (every pipeline but the Enhanced one, and the Enhanced with the
     // bounce off) the blur is the plain 4x4 one: as cheap and as it always was.
