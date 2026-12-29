@@ -10,6 +10,7 @@ pub mod day_mood;
 pub mod day_shape;
 pub mod daylight;
 pub mod door_keys;
+pub mod exercise;
 pub mod ground_gap;
 pub mod handover;
 pub mod horn_events;
