@@ -423,11 +423,8 @@ impl TrafficSim {
         // before, which the target lane alone did not show); on a fast road, whose pieces can
         // be shorter than a car needs to brake, from as far back as that, and those ahead too
         let fast = on_fast_road(&self.net, lane);
-        let (at, back) = if fast {
-            (s, FAST_LOOK_BACK)
-        } else {
-            (0.0, 0.0)
-        };
+        let at = if fast { s } else { 0.0 };
+        let back = if fast { FAST_LOOK_BACK } else { 0.0 };
         let from = if fast { s - back } else { -80.0 };
         let comes = |j: usize, p: usize, to: usize| {
             self.net.lanes[p].next.len() == 1
@@ -1185,6 +1182,7 @@ impl TrafficSim {
                 real + 6.0,
                 extent,
                 &obstacles,
+                f64::MIN,
             );
             best_seen = best_seen.max(c);
             if debug {

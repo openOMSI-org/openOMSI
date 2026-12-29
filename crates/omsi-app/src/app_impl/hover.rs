@@ -35,6 +35,15 @@ impl App {
         hud_size(&self.settings, &self.gfx)
     }
 
+    /// Where the interface lies in the window; an open menu has all of it, in a headset as well.
+    pub(crate) fn hud_viewport(&self, size: (u32, u32)) -> [f32; 4] {
+        if self.vr_active() && self.menus.game_menu.is_none() && self.menus.chooser.is_none() {
+            settings::headset_viewport(size)
+        } else {
+            self.settings.hud_viewport(size)
+        }
+    }
+
     pub(crate) fn hud_cursor(&self) -> (f32, f32) {
         hud_cursor(&self.settings, &self.gfx, &self.input)
     }
@@ -105,6 +114,7 @@ impl App {
         if self.xr.vr_nav_edit.is_some()
             || self.input.cursor_hidden.is_some()
             || self.trip_report_shown()
+            || self.vr_cab_covered()
         {
             self.menus.hover = None;
             self.menus.hover_part = None;
@@ -112,13 +122,7 @@ impl App {
             return;
         }
         #[cfg(windows)]
-        if !self.input.mouse_drive
-            && self.xr.vr.as_ref().is_some_and(|vr| {
-                vr.needs_cursor_surface(
-                    self.menus.game_menu.is_some() || self.menus.chooser.is_some(),
-                )
-            })
-        {
+        if !self.input.mouse_drive && self.xr.vr.is_some() {
             let surface = self
                 .player
                 .as_ref()
@@ -369,7 +373,8 @@ pub(crate) fn hud_size(settings: &settings::Settings, gfx: &GfxState) -> (f32, f
     hud_size_in_viewport(v)
 }
 
-/// The cursor in the HUD's frame (`App::hud_cursor`).
+/// The cursor in the HUD's frame (`App::hud_cursor`): the window's, not `App::hud_viewport` of a
+/// headset, where what asks for it (the arranging, the mirror panels) is off.
 pub(crate) fn hud_cursor(
     settings: &settings::Settings,
     gfx: &GfxState,

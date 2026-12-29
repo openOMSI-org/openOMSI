@@ -127,6 +127,14 @@ pub(crate) fn outline_indicators(
     out
 }
 
+/// The player's obstacles follow the world's, also between two loads of tiles: a parked car
+/// that has driven off leaves no box behind. (None there: the setting is off.)
+pub(crate) fn follow_obstacles(player: Option<&mut Player>, world: &World) {
+    if let Some(c) = player.and_then(|p| p.vehicle.collision.as_mut()) {
+        *c = world.data.peek().lists.collision.clone();
+    }
+}
+
 /// What the traffic needs to know every frame besides the time: where the player looks
 /// from, the day of the week, who walks the footpaths, what hides what.
 pub(crate) fn traffic_inputs(
