@@ -318,8 +318,9 @@ their own and keep materials clean (see [Road dirt](MODDING.md#road-dirt)).
 
 ### Trees
 
-**Windy trees** makes foliage sway in the weather's wind. **Detailed trees** stops leaf pictures
-showing as streaks close up and shades the crowns, for a little graphics time.
+**Windy trees** makes foliage sway in the weather's wind; its shadow keeps still unless **Moving
+tree shadows** is on. **Detailed trees** stops leaf pictures showing as streaks close up and shades
+the crowns, for a little graphics time.
 
 ## Upscaling
 

@@ -44,6 +44,17 @@ fn far_min_radius(distant_shadows: u8) -> f32 {
     crate::SHADOW_FAR_MIN_RADIUS[usize::from(distant_shadows.min(2))]
 }
 
+/// Radians, some 12 s of the day: followed every frame, the sun made leaf shadows shimmer.
+const SUN_STEP: f32 = 0.000_9;
+
+fn stepped_sun(held: Vec3, sun: Vec3) -> Vec3 {
+    if (held - sun).length() < SUN_STEP {
+        held
+    } else {
+        sun
+    }
+}
+
 pub(crate) fn cascade_matrix(sun: Vec3, cam_rel: Vec3, range: f32, texels: u32) -> Mat4 {
     let texel = range * 2.0 / texels.max(1) as f32;
     let up = if sun.z.abs() > 0.95 { Vec3::Y } else { Vec3::Z };
@@ -406,6 +417,8 @@ impl Renderer {
         } else {
             lighting.sun_dir.normalize_or_zero()
         };
+        let sun = stepped_sun(self.shadows.held_sun.get(), sun);
+        self.shadows.held_sun.set(sun);
         let casts = lighting.casts_sun_shadows() || moon_shadows;
         // A mirror's picture (a texture, no overlays) has no shadow pass: it looks the window's
         // cascades up as they were last drawn, with their own matrices. They are the sun's
@@ -634,7 +647,7 @@ impl Renderer {
                 self.options.mirror_shadows || self.options.mirror_enhanced,
             ),
             omsi_shadow_casters: self.options.omsi_shadow_casters,
-            windy: f.lighting.windy_trees,
+            windy: f.lighting.windy_trees && f.lighting.moving_tree_shadows,
             dbg_shadow: f.env.debug_shadow,
             dbg_r: f
                 .env
@@ -807,6 +820,23 @@ mod tests {
         assert!(!traced_away_from_maps(true, false, true));
         assert!(!traced_away_from_maps(true, true, false));
         assert!(!traced_away_from_maps(false, false, false));
+    }
+
+    /// The shadow maps keep the sun they have for some seconds, and never lag further behind.
+    #[test]
+    fn the_sun_moves_in_steps() {
+        let at = |s: f32| {
+            let a = s * std::f32::consts::TAU / 86_400.0;
+            Vec3::new(a.cos() * 0.6, a.sin() * 0.6, 0.8)
+        };
+        let (mut held, mut moves) = (Vec3::ZERO, 0);
+        for s in 0..600 {
+            let sun = stepped_sun(held, at(s as f32));
+            moves += u32::from(sun != held);
+            assert!((sun - at(s as f32)).length() < SUN_STEP);
+            held = sun;
+        }
+        assert!((20..40).contains(&moves), "{moves} moves in ten minutes");
     }
 
     /// A still point keeps its place among the map's texels while the camera moves by
