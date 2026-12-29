@@ -146,9 +146,21 @@ fn language_files_only_translate_texts_of_app_yml() {
 }
 
 #[test]
-fn launcher_settings_from_the_screenshots_are_translated_in_every_language() {
+fn pause_settings_texts_are_translated_in_every_language() {
     let keys = [
-        "Classic 2D navigator (lightweight)",
+        "Classic 2D navigator",
+        "A lightweight top-down route map with streets and vehicles, without detailed surfaces, buildings or shadows",
+        "All graphics modes: enables/disables the sun's shadows, drawn or ray-traced",
+        "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look",
+        "All graphics modes: other vehicles' white headlamp glow and road illumination, not the player bus or street lights",
+        "Enhanced: highlights of the sun, the headlights and the street lamps on roads and ground; 100% keeps the original appearance.",
+        "GPU texture compression (BC/ASTC/ETC2)",
+        "Light mode for slower phones",
+        "Lightweight ambient occlusion (SSAO)",
+        "Smaller smallest picture, cheaper blended surfaces, no sun shadows, objects within 600 m and the simulation on its own thread; Auto turns it on once the phone cannot keep up (from the next start)",
+        "Traffic headlight brightness",
+        "Keep vehicle controls while walking",
+        "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier",
         "Notes: tickets and change on the right",
         "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)",
         "Ray-traced global illumination (experimental)",
