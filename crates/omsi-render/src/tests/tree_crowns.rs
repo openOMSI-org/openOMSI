@@ -444,10 +444,10 @@ fn a_tuft_comes_at_its_own_place() {
     for distance in (12..=80).step_by(4) {
         let (leaves, middle) = leaves_at(distance as f64);
         assert!(
-            leaves == 0 || (middle - 3.0).abs() < 0.8,
-            "{distance} m off the tuft is at {middle}"
+            (leaves == 0 && distance > 50) || (middle - 3.0).abs() < 0.8,
+            "{distance} m off the tuft is at {middle}, {leaves} pixels"
         );
     }
-    assert!(leaves_at(12.0).0 > 100, "it is there close by");
+    assert!(leaves_at(12.0).0 > 50, "it is there close by");
     assert_eq!(leaves_at(82.0).0, 0, "and gone far off");
 }

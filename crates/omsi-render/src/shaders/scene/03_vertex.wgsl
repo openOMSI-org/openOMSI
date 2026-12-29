@@ -357,7 +357,8 @@ fn scene_clip(e: u32, wp: vec4<f32>, nw: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(clip.xy, depth, clip.w);
 }
 
-// How far off a tree shows its tufts, in its own heights (omsi-scene's `tree_shape`).
+// How far off a tree's first tufts come, in its own heights (omsi-scene's `tree_shape` stops
+// drawing them a little nearer, where next to nothing of them shows).
 const TUFT_REACH: f32 = 8.0;
 // And a hedge its own, in metres (omsi-scene's `hedge`).
 const HEDGE_REACH: f32 = 22.0;
@@ -394,7 +395,7 @@ fn tuft_middle(normal: vec3<f32>) -> f32 {
 fn tuft_near(m: mat4x4<f32>) -> f32 {
     let reach = select(TUFT_REACH, HEDGE_REACH, is_hedge()) * length(m[2].xyz);
     let far = length(camera.cam_pos.xyz - m[3].xyz) / reach;
-    return 1.0 - smoothstep(0.4, 1.0, far);
+    return 1.0 - smoothstep(select(0.4, 0.7, is_hedge()), 1.0, far);
 }
 
 // How much of a tuft has come (0..1): each at its own distance, or the whole crown changes at once.
@@ -477,6 +478,11 @@ fn is_leaf(normal: vec3<f32>) -> bool {
     return is_tree_card() && normal.z > 6.5 && normal.z < 8.0;
 }
 
+// A falling leaf is too small to see from as far as the tufts.
+fn leaf_near(m: mat4x4<f32>) -> f32 {
+    return 1.0 - smoothstep(2.8, 4.0, length(camera.cam_pos.xyz - m[3].xyz) / length(m[2].xyz));
+}
+
 // A leaf an autumn tree loses: it comes off at a twig, rocks down to the ground turning over,
 // drifts with the wind, lies there a while, and is gone; then the next one comes off.
 fn leaf_place(leaf: vec3<f32>, corner: vec2<f32>, m: mat4x4<f32>, time: f32) -> vec3<f32> {
@@ -500,7 +506,7 @@ fn leaf_place(leaf: vec3<f32>, corner: vec2<f32>, m: mat4x4<f32>, time: f32) -> 
     let tilt = 1.2 * sin(2.6 * s + 6.28 * own) * air;
     let right = vec3<f32>(cos(turn), sin(turn), 0.0);
     let up = vec3<f32>(-sin(turn) * cos(tilt), cos(turn) * cos(tilt), sin(tilt));
-    let size = smoothstep(0.0, 0.5, since) * smoothstep(0.0, 1.0, cycle - since) * tuft_near(m);
+    let size = smoothstep(0.0, 0.5, since) * smoothstep(0.0, 1.0, cycle - since) * leaf_near(m);
     return middle + (right * corner.x + up * corner.y) * size;
 }
 
