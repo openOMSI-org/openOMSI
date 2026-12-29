@@ -2,10 +2,13 @@
 //! cars parking in a free space and parked cars pulling out).
 
 use super::*;
-use crate::ai_motion::{PULL_OUT_CLEARANCE, PULL_OUT_WAIT};
+use crate::ai_motion::PULL_OUT_WAIT;
 
 /// The briskest a car's driver pulls away (m/s², see `personality`).
 const BRISK_ACCEL: f32 = 2.3;
+/// What a car leaving its space keeps from everything (m): a little under what it drives
+/// past parked cars with (`beside` in `way_out_of_space`).
+const LEAVING_CLEARANCE: f64 = 0.1;
 /// Curves out of a parking space (m), gentlest first.
 const LEAVING_RAMPS: [f32; 7] = [16.0, 13.0, 11.0, 9.0, 7.0, 5.5, 4.0];
 
@@ -44,6 +47,8 @@ impl TrafficSim {
             .map(|&(_, l)| (beside - l.abs()) * -l.signum())
             .fold(0.0f32, |w, n| if n.abs() > w.abs() { n } else { w });
         let mut st = AiState::new(lane, s, seed);
+        st.veh_type = ty.def.ai_veh_type;
+        st.traffic_pool = self.traffic_pool(ty);
         st.plan_next(&self.net);
         LEAVING_RAMPS.into_iter().find_map(|ramp| {
             st.lateral_ramp = (lat, target, st.odometer, ramp);
@@ -59,8 +64,9 @@ impl TrafficSim {
                 ramp + front + rear,
                 extent,
                 obstacles,
+                LEAVING_CLEARANCE,
             );
-            (clearance >= PULL_OUT_CLEARANCE).then_some(WayOut { target, ramp })
+            (clearance >= LEAVING_CLEARANCE).then_some(WayOut { target, ramp })
         })
     }
 
@@ -208,15 +214,21 @@ mod tests {
     }
 
     /// A car leaves its space in a row only when it gets out past the one in front: bumper to
-    /// bumper it stays, with room it drives out and never touches a neighbour.
+    /// bumper it stays, with room it drives out and never touches a neighbour - not either
+    /// when a car further on, standing closer to the lane, comes into its view on the way.
     #[test]
     fn a_parked_car_leaves_its_space_without_touching_its_neighbours() {
         let f = Fixture::new();
         let (s, lat) = (100.0f32, 1.8f32);
         let row = |gap: f32| -> Vec<Obb> {
-            [s - 5.5, s + 4.5 + gap, s + 10.0 + gap]
-                .map(|y| Obb::vehicle(DVec2::new(lat as f64, y as f64), 0.0, 2.25, 2.25, 0.9))
-                .to_vec()
+            [
+                (s - 5.5, lat),
+                (s + 4.5 + gap, lat),
+                (s + 10.0 + gap, lat),
+                (s + 32.0, 1.0),
+            ]
+            .map(|(y, x)| Obb::vehicle(DVec2::new(x as f64, y as f64), 0.0, 2.25, 2.25, 0.9))
+            .to_vec()
         };
         let sim = || {
             let pts = vec![DVec3::ZERO, DVec3::new(0.0, 500.0, 0.0)];

@@ -211,7 +211,7 @@ impl TrafficSim {
             "pass"
         } else if car.park.is_some() {
             "park"
-        } else if car.pull_out > 0.0 {
+        } else if car.pull_out > 0.0 || car.leaving_space {
             "pull_out"
         } else {
             ""
@@ -929,6 +929,9 @@ impl TrafficSim {
         let clear = left > 0.0 || self.traffic_lets_in(i, st.lane, st.s, &ts.by_lane);
         let car = &mut self.cars[i];
         car.pull_out = if clear { left.max(0.0) } else { ts.dt };
+        if car.pull_out <= 0.0 {
+            car.stopped = 0.0;
+        }
         if !clear {
             car.state.signal = 1;
             car.state.signal_time = car.state.signal_time.max(0.5);
@@ -998,7 +1001,8 @@ impl TrafficSim {
             return;
         }
         // (a new target would start another curve, through the car parked in front)
-        car.leaving_space &= (car.state.lateral - car.state.lateral_ramp.1).abs() > 0.01;
+        car.leaving_space &= (car.state.lateral - car.state.lateral_ramp.1).abs() > 0.01
+            && (car.pull_out > 0.0 || car.stopped < LEAVING_PATIENCE);
         if car.leaving_space {
             return;
         }
@@ -1028,6 +1032,9 @@ impl TrafficSim {
         car.state.lateral_target = target;
     }
 }
+
+/// Seconds a car held up on its way out of a parking space stands before it may go round.
+const LEAVING_PATIENCE: f32 = 10.0;
 
 /// How far a weave may take a vehicle `half_width` wide from the middle of a lane `width`
 /// wide (m; an unknown width counts as 3 m): its side stays `WEAVE_MARGIN` inside the lane.

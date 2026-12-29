@@ -217,7 +217,8 @@ impl Traffic {
                 ..Obb::vehicle(p.pos.truncate(), h as f64, 30.0, 8.0, 6.0)
             };
             let mut obstacles = world.data.peek().lists.collision.obstacles_near(&around);
-            obstacles.retain(|o| o.id != key);
+            // (the search goes by the plan only: a footbridge overhead is no obstacle)
+            obstacles.retain(|o| o.id != key && o.z1 > around.z0 && o.z0 < around.z1);
             let Some(out) = self.sim.way_out_of_space(&ty, l, s, lat, seed, &obstacles) else {
                 why.push(format!("car {key} is boxed in"));
                 continue;
