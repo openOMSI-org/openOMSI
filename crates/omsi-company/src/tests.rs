@@ -136,7 +136,6 @@ fn lines_are_checked() {
     c.apply(&json!({"lines": [
         {"map": "maps/Grundorf", "line": "42", "tour": "", "days": 31, "start": 300, "end": 1500},
         {"line": "", "days": 1},
-        {"line": "7", "days": 0},
         {"line": "8", "days": 255, "start": 2000, "end": 30}
     ]}))
     .unwrap();
@@ -144,6 +143,23 @@ fn lines_are_checked() {
     assert_eq!(c.lines[0].end, 1439);
     assert_eq!(c.lines[1].days, 127);
     assert_eq!(c.lines[1].start, 1439);
+}
+
+#[test]
+fn changing_the_only_service_day_preserves_the_line() {
+    let mut c = Company::new("A").unwrap();
+    c.apply(&json!({"lines": [{
+        "map": "maps/Grundorf", "line": "7", "tour": "1",
+        "days": 1, "start": 360, "end": 1320
+    }]}))
+    .unwrap();
+    let mut line = c.lines[0].clone();
+    // The launcher saves each click, including the gap between Monday and Tuesday.
+    for days in [0, 2] {
+        line.days = days;
+        c.apply(&json!({"lines": [line]})).unwrap();
+        assert_eq!(c.lines, [line.clone()]);
+    }
 }
 
 #[test]

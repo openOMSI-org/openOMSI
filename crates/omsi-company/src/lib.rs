@@ -96,7 +96,7 @@ pub struct LineRule {
     pub line: String,
     /// Empty is every tour of the line.
     pub tour: String,
-    /// The days of the week, Monday is bit 0 (1) to Sunday bit 6 (64).
+    /// The days of the week, Monday is bit 0 (1) to Sunday bit 6 (64). Zero means inactive.
     pub days: u8,
     /// Minutes after midnight of the first and the last departure. The end may be before the
     /// start: the shift runs past midnight.
@@ -196,7 +196,7 @@ impl Company {
     }
 
     /// Makes every field one the launcher can show and the files can hold. What cannot be
-    /// made right is dropped (a fleet entry with no bus, a line with no days); too many
+    /// made right is dropped (a fleet entry with no bus, a line with no name); too many
     /// entries is an error rather than a silent cut.
     pub fn sanitize(&mut self) -> Result<()> {
         self.schema = SCHEMA;
@@ -254,9 +254,6 @@ impl Company {
             l.map = game_path(&l.map);
             l.tour = short_text(&l.tour, 96)?;
             l.days &= 0x7f;
-            if l.days == 0 {
-                continue;
-            }
             l.start = l.start.min(1439);
             l.end = l.end.min(1439);
             if l.id.is_empty() || lines.iter().any(|x| x.id == l.id) {

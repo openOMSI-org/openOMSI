@@ -178,7 +178,7 @@ function Detail({ c }) {
           <${Field} label="Name"><${Input} value=${name} maxlength="48" onInput=${setName} onBlur=${() => name.trim() && name.trim() !== c.name ? save(c.id, { name: name.trim() }) : setName(c.name)} /></${Field}>
           <${Field} label="Colour"><input class="input company-colour" type="color" value=${c.color} onChange=${(e) => save(c.id, { color: e.currentTarget.value })} /></${Field}>
         </div>
-        <${Field} label="Description" help="Shown to the people you invite once companies can be shared.">
+        <${Field} label="Description">
           <textarea class="input" rows="3" maxlength="280" value=${description} onInput=${(e) => setDescription(e.currentTarget.value)} onBlur=${() => description.trim() !== c.description && save(c.id, { description: description.trim() })}></textarea>
         </${Field}>
       </div>
@@ -235,7 +235,7 @@ export function CompaniesPage() {
     }
   };
   return html`
-    <${PageHead} title="Companies" text="Your own bus companies: a name, a logo, a fleet and the lines it runs. Saved on this computer."
+    <${PageHead} title="Companies" text="Companies are saved on this computer and have no effect on gameplay yet."
       actions=${html`<${Button} icon="folder" label="Import..." onClick=${importIt} /><${Button} kind="primary" icon="plus" label="New company" onClick=${() => setNaming(true)} />`} />
     ${s.errors.companies && html`<${Notice} kind="danger">${s.errors.companies}</${Notice}>`}
     ${!all.length
