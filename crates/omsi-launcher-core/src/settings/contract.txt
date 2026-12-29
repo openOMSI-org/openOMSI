@@ -505,6 +505,9 @@ time_format
 units
   default metric | [uk > uk]: british; [us > us]: imperial; [metric > metric]: else | page [metric]: else
 
+colour_vision
+  default off | [off > off]: else | page [off]: else
+
 head_tracking_source
   default auto | [same > same]: auto opentrack; [opentrack > opentrack]: udp; [tobii > tobii]: Tobii; [auto > auto]: else | page [auto]: else
 

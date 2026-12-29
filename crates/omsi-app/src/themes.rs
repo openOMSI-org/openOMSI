@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use omsi_ui::icons::{Mark, Stage};
 use omsi_ui::theme::{self, Glass, Palette};
+use omsi_ui::vision::Vision;
 use omsi_ui::Color;
 
 /// openOMSI's own look as the settings file writes it (the setting reads it as "").
@@ -335,10 +336,11 @@ pub(crate) fn setting(v: &str) -> String {
 struct State {
     wanted: String,
     light: bool,
+    vision: Vision,
     theme: Option<Arc<Theme>>,
 }
 
-static STATE: Mutex<State> = Mutex::new(State { wanted: String::new(), light: false, theme: None });
+static STATE: Mutex<State> = Mutex::new(State { wanted: String::new(), light: false, vision: Vision::Off, theme: None });
 
 /// Puts the theme `id` (the setting `ui_theme_pack`) in force over openOMSI's light or dark
 /// look (`ui_theme`), when they are not already: the theme read anew when it is another, the
@@ -346,7 +348,8 @@ static STATE: Mutex<State> = Mutex::new(State { wanted: String::new(), light: fa
 /// the log why. Cheap to call every frame.
 pub(crate) fn sync(id: &str, light: bool) {
     let mut s = STATE.lock().unwrap_or_else(|e| e.into_inner());
-    if s.wanted == id && s.light == light {
+    let vision = Vision::now();
+    if s.wanted == id && s.light == light && s.vision == vision {
         return;
     }
     if s.wanted != id {
@@ -363,14 +366,15 @@ pub(crate) fn sync(id: &str, light: bool) {
         }
     }
     s.light = light;
+    s.vision = vision;
     let palette = s.theme.as_ref().map_or(theme::palette(light), |t| t.palette(light));
-    theme::set(palette);
+    theme::set(palette.seen_with(vision));
 }
 
 /// The palette of the theme in force over openOMSI's light or dark look: what `sync` puts in
 /// force, for what is built from the settings rather than drawn (the game's own panels).
 pub(crate) fn palette(light: bool) -> Palette {
-    current().map_or(theme::palette(light), |t| t.palette(light))
+    current().map_or(theme::palette(light), |t| t.palette(light)).seen_with(Vision::now())
 }
 
 /// The theme in force (none: openOMSI's own look).

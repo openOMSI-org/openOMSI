@@ -390,6 +390,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let interface: Vec<(String, String)> = vec![
         pick("language", "Language", "The language of the game's interface"),
         pick("ui_theme", "Interface theme", "The colours used by the game's interface, map and pause menu"),
+        pick("colour_vision", "Colours for colour-blind players", "Late, early, warnings and traffic in colours told apart, with a sign as well; the world keeps its own"),
         pick("units", "Units", "Speeds, distances and temperatures in the game's own texts"),
         pick("time_format", "Time format", ""),
         pick("ui_theme_pack", "Theme pack", "The look of the menus, the panels and the loading screen: openOMSI's own, or one a mod or plugin brings"),

@@ -500,6 +500,7 @@ pub(crate) fn prepare(mut args: Args, bare: bool) -> Result<Option<Args>> {
     ui_language(&settings::Settings::load().language);
     units::Units::from_setting(&settings::Settings::load().units).set();
     units::ClockFormat::from_setting(&settings::Settings::load().time_format).set();
+    omsi_ui::vision::Vision::from_setting(&settings::Settings::load().colour_vision).set();
     mt::enable(settings::Settings::load().machine_translation);
     // whether our bus goes to the servers we join (`share_my_bus`), for every way the game runs
     omsi_lan::mods::upload::set_sharing(settings::Settings::load().share_my_bus);

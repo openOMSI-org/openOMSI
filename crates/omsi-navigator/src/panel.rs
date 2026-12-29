@@ -837,7 +837,7 @@ impl Navigator {
                     &pts,
                     (l.width * 0.45).max(1.4),
                     2.4,
-                    style::TRAFFIC[(lv - 1).min(3)],
+                    style::traffic(lv - 1),
                     true,
                 );
             }
