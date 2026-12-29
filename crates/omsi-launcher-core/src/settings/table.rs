@@ -94,6 +94,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     level("vol_radio", 1.0, f64::MIN, f64::MAX).unset(),
     level("vol_wet_road", 1.0, 0.0, 1.0).unset(),
     level("vol_passengers", 1.0, f64::MIN, f64::MAX).unset(),
+    number("vol_directions", 0.0, 0.0, 1.0),
     own(
         "mirror_size",
         || json!(256),

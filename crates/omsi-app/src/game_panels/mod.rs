@@ -66,6 +66,8 @@ pub(crate) struct GamePanels {
     pub(crate) take: Option<u64>,
     /// The bus driven is to go to the AI: what it would do with it.
     pub(crate) give: Option<hand_over::Offer>,
+    /// The navigator's spoken directions (#5343).
+    pub(crate) directions: crate::app_impl::directions::SpokenDirections,
     /// The AI vehicle the map camera's click asks to take off the road (#1453).
     pub(crate) remove: Option<u64>,
     /// The phone's keyboard was asked up for a field of the panels or the LAN chat line.

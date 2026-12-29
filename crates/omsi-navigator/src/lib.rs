@@ -455,6 +455,9 @@ pub struct Navigator {
     /// (degrees), how far (m) and the street it turns into.
     /// OMSI 2's route arrows are wanted (see `turn_hint`).
     pub arrows: bool,
+    /// It speaks: the route is followed with nothing of it shown, too.
+    pub spoken: bool,
+    directions: directions::Directions,
     pub remote: bool,
     remote_area: Option<(DVec2, u64)>,
     remote_pic: remote_picture::RemotePicture,
@@ -695,6 +698,8 @@ impl Navigator {
             time: 0.0,
             next_dist: None,
             arrows: false,
+            spoken: false,
+            directions: Default::default(),
             remote: false,
             remote_area: None,
             remote_pic: Default::default(),
@@ -1062,6 +1067,7 @@ impl Navigator {
         if !self.enabled
             && !self.city.open
             && !self.arrows
+            && !self.spoken
             && !self.remote
             && self.shown < 0.01
             && !self.screen_wants_frame()
@@ -1450,6 +1456,7 @@ pub use build::{Built, MapGround};
 mod city_map;
 mod cull;
 mod destination;
+pub mod directions;
 mod remote;
 pub use remote::RemoteNav;
 mod remote_picture;
