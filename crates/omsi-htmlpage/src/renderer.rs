@@ -1,8 +1,8 @@
 //! [`EngineRenderer`]: a page on a thread of its own behind the [`HtmlRenderer`] trait.
 //!
 //! The scripts run in Boa, whose context is not `Send`, so the page (`PageCore`) lives on a
-//! worker thread and every call of the trait is a round trip to it: the caller sends what to do
-//! and waits for the answer. The caller sees what it saw when the page ran on its own thread.
+//! worker thread. Vehicle displays can return the last completed picture and its events while
+//! the worker draws the next one. Pointer input still takes effect in the same call.
 
 use super::*;
 use crate::page::PageCore;
@@ -23,10 +23,33 @@ struct Done {
     frame: Option<Vec<u8>>,
 }
 
-/// The state of a page nobody waits for (see [`HtmlRenderer::set_background`]).
+impl Done {
+    fn take(c: &PageCore, frame: Option<Vec<u8>>) -> Self {
+        let mut st = c.st.borrow_mut();
+        Self {
+            events: std::mem::take(&mut st.events),
+            triggers: std::mem::take(&mut st.triggers),
+            requests: std::mem::take(&mut st.requests),
+            departure_wants: std::mem::take(&mut st.departure_wants),
+            frame,
+        }
+    }
+
+    fn append(&mut self, next: Self) {
+        self.events.extend(next.events);
+        self.triggers.extend(next.triggers);
+        self.requests.extend(next.requests);
+        self.departure_wants.extend(next.departure_wants);
+        if next.frame.is_some() {
+            self.frame = next.frame;
+        }
+    }
+}
+
+/// One update at a time, even when the page takes longer than a frame.
 #[derive(Default)]
 struct Background {
-    pending: Option<mpsc::Receiver<Done>>,
+    pending: Option<(std::time::Instant, mpsc::Receiver<Done>)>,
     done: Done,
 }
 
@@ -53,6 +76,7 @@ impl EngineRenderer {
         api: omsi_sim::htmltex::PageApi,
     ) -> EngineRenderer {
         let (tx, rx) = mpsc::channel::<Job>();
+        let (ready_tx, ready_rx) = mpsc::channel::<()>();
         let html = html.to_string();
         let worker = std::thread::Builder::new()
             .name("html page".into())
@@ -60,6 +84,7 @@ impl EngineRenderer {
             .stack_size(32 << 20)
             .spawn(move || {
                 let mut core = PageCore::new(width, height, &html, api);
+                let _ = ready_tx.send(());
                 while let Ok(job) = rx.recv() {
                     // a script that brings Boa down takes the page with it, not the game
                     let r =
@@ -71,8 +96,9 @@ impl EngineRenderer {
                 }
             })
             .ok();
+        let up = worker.is_some() && ready_rx.recv().is_ok();
         EngineRenderer {
-            tx: worker.is_some().then_some(tx),
+            tx: up.then_some(tx),
             worker,
             stuck: Default::default(),
             background: None,
@@ -190,7 +216,12 @@ impl EngineRenderer {
 impl Drop for EngineRenderer {
     fn drop(&mut self) {
         self.tx = None;
-        if let Some(w) = self.worker.take().filter(|_| !self.stuck.get()) {
+        // A background script may still be running when its bus leaves the scene.
+        if let Some(w) = self
+            .worker
+            .take()
+            .filter(|_| !self.stuck.get() && self.background.is_none())
+        {
             let _ = w.join();
         }
     }
@@ -234,7 +265,8 @@ impl HtmlRenderer for EngineRenderer {
     }
 
     fn pointer(&mut self, x: f32, y: f32, kind: PointerKind) {
-        self.call(move |c| {
+        let background = self.background.is_some();
+        let result = self.call(move |c| {
             c.clock();
             let node = c.st.borrow_mut().hit_node(x, y);
             match kind {
@@ -252,10 +284,28 @@ impl HtmlRenderer for EngineRenderer {
                 }
                 PointerKind::Move => c.dispatch(node, "mousemove", x, y),
             }
+            background.then(|| Done::take(c, None))
         });
+        if let Some(Some(input)) = result {
+            // Commands run in order, so the preceding frame has also replied.
+            self.busy();
+            if let Some(b) = &mut self.background {
+                b.done.append(input);
+            }
+        }
+    }
+
+    fn take_finished_frame(&mut self) -> Option<Vec<u8>> {
+        if self.busy() {
+            return None;
+        }
+        self.background.as_mut()?.done.frame.take()
     }
 
     fn poll_frame(&mut self) -> Option<Vec<u8>> {
+        if self.busy() || self.stuck.get() {
+            return None;
+        }
         if let Some(b) = self.background.as_mut() {
             let frame = b.done.frame.take();
             let (rtx, rrx) = mpsc::channel();
@@ -263,20 +313,11 @@ impl HtmlRenderer for EngineRenderer {
             tx.send(Box::new(move |c| {
                 c.start();
                 let frame = new_frame(c);
-                let mut st = c.st.borrow_mut();
-                let done = Done {
-                    events: std::mem::take(&mut st.events),
-                    triggers: std::mem::take(&mut st.triggers),
-                    requests: std::mem::take(&mut st.requests),
-                    departure_wants: std::mem::take(&mut st.departure_wants),
-                    frame,
-                };
-                drop(st);
-                let _ = rtx.send(done);
+                let _ = rtx.send(Done::take(c, frame));
                 c.sweep();
             }))
             .ok()?;
-            b.pending = Some(rrx);
+            b.pending = Some((std::time::Instant::now(), rrx));
             return frame;
         }
         let frame = self.call(new_frame);
@@ -321,11 +362,17 @@ impl HtmlRenderer for EngineRenderer {
         let Some(b) = self.background.as_mut() else {
             return false;
         };
-        match b.pending.as_ref().map(mpsc::Receiver::try_recv) {
-            Some(Err(mpsc::TryRecvError::Empty)) => return true,
-            Some(Ok(done)) => b.done = done,
-            // (a page that stopped: it has nothing more to say)
-            Some(Err(mpsc::TryRecvError::Disconnected)) | None => {}
+        let Some((start, rx)) = b.pending.as_ref() else {
+            return false;
+        };
+        match rx.try_recv() {
+            Err(mpsc::TryRecvError::Empty) if start.elapsed() < self.wait => return true,
+            Err(mpsc::TryRecvError::Empty) => {
+                log::warn!("htmltexture: a background page did not answer in time");
+                self.stuck.set(true);
+            }
+            Err(mpsc::TryRecvError::Disconnected) => self.stuck.set(true),
+            Ok(done) => b.done.append(done),
         }
         b.pending = None;
         false

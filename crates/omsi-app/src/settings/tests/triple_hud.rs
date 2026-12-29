@@ -1,4 +1,5 @@
 use super::Settings;
+use crate::settings::headset_viewport;
 
 #[test]
 fn triple_hud_defaults_to_the_centre_panel_and_can_span() {
@@ -19,4 +20,10 @@ fn triple_hud_defaults_to_the_centre_panel_and_can_span() {
     // (one wide screen keeps its menu across the window)
     let s = Settings::from_text("hud_safe_area=1\n");
     assert_eq!(s.shell_area((3440, 1440)), [0.0, 0.0, 3440.0, 1440.0]);
+}
+
+#[test]
+fn a_headset_keeps_the_panels_off_a_wide_window_s_sides() {
+    assert_eq!(headset_viewport((1920, 1080)), [285.0, 0.0, 1350.0, 1080.0]);
+    assert_eq!(headset_viewport((800, 1000)), [0.0, 0.0, 800.0, 1000.0]);
 }

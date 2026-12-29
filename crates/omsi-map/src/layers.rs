@@ -189,24 +189,34 @@ impl Layers {
     }
 
     pub fn to_bytes(&self, key: u64) -> Vec<u8> {
-        let mut w = Vec::with_capacity(1 << 20);
-        w.extend_from_slice(MAGIC);
-        w.extend_from_slice(&VERSION.to_le_bytes());
-        w.extend_from_slice(&key.to_le_bytes());
-        w.extend_from_slice(&self.origin.x.to_le_bytes());
-        w.extend_from_slice(&self.origin.y.to_le_bytes());
-        let u32_ = |w: &mut Vec<u8>, v: usize| w.extend_from_slice(&(v as u32).to_le_bytes());
-        let f = |w: &mut Vec<u8>, v: f32| w.extend_from_slice(&v.to_le_bytes());
-        let pts = |w: &mut Vec<u8>, p: &[Vec2]| {
-            w.extend_from_slice(&(p.len() as u32).to_le_bytes());
+        let mut bytes = Vec::new();
+        self.write_to(&mut bytes, key).expect("writing to a Vec");
+        bytes
+    }
+
+    /// Write the cache without holding a second copy of the whole map in memory.
+    /// Buffer file writers since each coordinate is encoded separately.
+    pub fn write_to<W: std::io::Write>(&self, mut w: W, key: u64) -> std::io::Result<()> {
+        w.write_all(MAGIC)?;
+        w.write_all(&VERSION.to_le_bytes())?;
+        w.write_all(&key.to_le_bytes())?;
+        w.write_all(&self.origin.x.to_le_bytes())?;
+        w.write_all(&self.origin.y.to_le_bytes())?;
+        let u32_ = |w: &mut W, v: usize| w.write_all(&(v as u32).to_le_bytes());
+        let f = |w: &mut W, v: f32| w.write_all(&v.to_le_bytes());
+        let pts = |w: &mut W, p: &[Vec2]| -> std::io::Result<()> {
+            u32_(w, p.len())?;
             for q in p {
-                w.extend_from_slice(&q.x.to_le_bytes());
-                w.extend_from_slice(&q.y.to_le_bytes());
+                f(w, q.x)?;
+                f(w, q.y)?;
             }
+            Ok(())
         };
-        u32_(&mut w, self.tiles.len());
+        u32_(&mut w, self.tiles.len())?;
         for t in &self.tiles {
-            t.iter().for_each(|v| f(&mut w, *v));
+            for v in t {
+                f(&mut w, *v)?;
+            }
         }
         for (classes, of) in [
             (
@@ -216,51 +226,55 @@ impl Layers {
             (PAVE_CLASSES, Layers::paved_of),
             (PAINT_CLASSES, Layers::paint_of),
         ] {
-            u32_(&mut w, classes);
+            u32_(&mut w, classes)?;
             for class in 0..classes {
-                pts(&mut w, of(self, class));
+                pts(&mut w, of(self, class))?;
             }
         }
-        u32_(&mut w, self.buildings.len());
+        u32_(&mut w, self.buildings.len())?;
         for b in &self.buildings {
-            pts(&mut w, &b.outline);
-            u32_(&mut w, b.roof.len());
+            pts(&mut w, &b.outline)?;
+            u32_(&mut w, b.roof.len())?;
             for t in &b.roof {
-                t.iter().for_each(|i| w.extend_from_slice(&i.to_le_bytes()));
+                for i in t {
+                    w.write_all(&i.to_le_bytes())?;
+                }
             }
-            f(&mut w, b.height);
-            w.push(b.open as u8 | (b.has_mesh as u8) << 1);
-            u32_(&mut w, b.inst as usize);
+            f(&mut w, b.height)?;
+            w.write_all(&[b.open as u8 | (b.has_mesh as u8) << 1])?;
+            u32_(&mut w, b.inst as usize)?;
         }
-        u32_(&mut w, self.models.len());
+        u32_(&mut w, self.models.len())?;
         for m in &self.models {
-            u32_(&mut w, m.len());
+            u32_(&mut w, m.len())?;
             for t in m {
                 for p in t {
-                    f(&mut w, p.x);
-                    f(&mut w, p.y);
-                    f(&mut w, p.z);
+                    f(&mut w, p.x)?;
+                    f(&mut w, p.y)?;
+                    f(&mut w, p.z)?;
                 }
             }
         }
-        u32_(&mut w, self.instances.len());
+        u32_(&mut w, self.instances.len())?;
         for i in &self.instances {
-            u32_(&mut w, i.model as usize);
-            f(&mut w, i.at.x);
-            f(&mut w, i.at.y);
-            f(&mut w, i.heading);
+            u32_(&mut w, i.model as usize)?;
+            f(&mut w, i.at.x)?;
+            f(&mut w, i.at.y)?;
+            f(&mut w, i.heading)?;
         }
-        u32_(&mut w, self.trees.len());
+        u32_(&mut w, self.trees.len())?;
         for t in &self.trees {
-            t.iter().for_each(|v| f(&mut w, *v));
+            for v in t {
+                f(&mut w, *v)?;
+            }
         }
-        u32_(&mut w, self.lines.len());
+        u32_(&mut w, self.lines.len())?;
         for l in &self.lines {
-            w.push(l.class);
-            f(&mut w, l.width);
-            pts(&mut w, &l.points);
+            w.write_all(&[l.class])?;
+            f(&mut w, l.width)?;
+            pts(&mut w, &l.points)?;
         }
-        w
+        Ok(())
     }
 
     /// The layers in `b` if they were made by this version for `key`; None for anything else
@@ -663,6 +677,12 @@ mod tests {
             points: vec![Vec2::ZERO, Vec2::ONE],
         });
         let b = l.to_bytes(42);
+        let mut short = vec![0; b.len() - 1];
+        assert_eq!(
+            l.write_to(short.as_mut_slice(), 42).unwrap_err().kind(),
+            std::io::ErrorKind::WriteZero
+        );
+        assert_eq!(short, &b[..short.len()]);
         let r = Layers::from_bytes(&b, 42).unwrap();
         assert_eq!(r.buildings, l.buildings);
         assert_eq!(r.models, l.models);

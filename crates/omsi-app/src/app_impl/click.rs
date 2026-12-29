@@ -25,17 +25,21 @@ impl App {
             self.milezero_drag_end();
             return;
         }
-        if pressed && self.settings.milezero && self.milezero_click() {
+        // (a headset's pointer is on the cab, not on the panels in front of it)
+        let covered = self.vr_cab_covered();
+        let on_screen = !self.vr_active() || covered;
+        if pressed && on_screen && self.settings.milezero && self.milezero_click() {
             return;
         }
         // a trolleybus's pole in the mouse's hand: let go, or taken (see `trolley_mouse`)
-        if pressed && self.menus.game_menu.is_none() && self.trolley_mouse_click() {
+        if pressed && !covered && self.menus.game_menu.is_none() && self.trolley_mouse_click() {
             return;
         }
-        if self.hud_grip_button(pressed) || self.navigator_button(pressed) {
+        if (on_screen && self.hud_grip_button(pressed)) || self.navigator_button(pressed) {
             return;
         }
         if pressed
+            && !covered
             && self.ctrl_held()
             && self.view == "free"
             && self.menus.game_menu.is_none()
@@ -52,6 +56,10 @@ impl App {
             }
             // a click anywhere else leaves the line and goes on to the game
             self.net.remotes.chat.blur();
+        }
+        // (a release goes on: a switch held as the panel came is let go)
+        if pressed && covered {
+            return;
         }
         // in another player's bus: a passenger, whose clicks work nothing of it (they
         // went to the driver's game, which worked its switches for them)

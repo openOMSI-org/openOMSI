@@ -88,6 +88,7 @@ impl Renderer {
             premultiplied: Default::default(),
             transposed: Default::default(),
             overlay_res: Vec::new(),
+            xr_ui_res: Vec::new(),
             dirty: true,
             changed: Vec::new(),
             mesh_pages: Vec::new(),
@@ -133,6 +134,10 @@ impl Renderer {
             pbr_maps: HashMap::new(),
             snow_textures: Default::default(),
         }
+    }
+
+    pub fn drop_xr_ui(&self, scene: &mut Scene) {
+        scene.xr_ui_res.clear();
     }
 
     /// A model begins: the meshes added from now on, one after another from one place, are
@@ -248,6 +253,7 @@ impl Renderer {
             any_distance: false,
             near_only: None,
             mirror_only: false,
+            window_only: false,
             omsi_caster: false,
             ordered: false,
             casts_shadow: !surface,
@@ -463,6 +469,18 @@ impl Renderer {
                     .visibility_revision
                     .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 i.mirror_only = on;
+            }
+        }
+    }
+
+    /// Show an instance everywhere but in the mirrors (see [`Instance::window_only`]).
+    pub fn set_window_only(&self, scene: &mut Scene, instance: usize, on: bool) {
+        if let Some(i) = scene.instances.get_mut(instance) {
+            if i.window_only != on {
+                scene
+                    .visibility_revision
+                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                i.window_only = on;
             }
         }
     }

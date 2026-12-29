@@ -113,15 +113,33 @@ pub(crate) struct App {
     pub(crate) pipeline: crate::sim_thread::Pipeline,
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static TEST_HEADSET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(windows)]
+pub(crate) fn could_not_start_vr(e: &anyhow::Error) -> String {
+    omsi_ui::i18n::tr_fill_words("Could not start VR ({e})", &[("{e}", e)])
+}
+
 #[rustfmt::skip]
 impl App {
     #[cfg(windows)]
     pub(crate) fn vr_active(&self) -> bool {
+        #[cfg(test)]
+        if TEST_HEADSET.get() {
+            return true;
+        }
         self.xr.vr.is_some()
     }
 
     #[cfg(not(windows))]
     pub(crate) fn vr_active(&self) -> bool {
+        #[cfg(test)]
+        if TEST_HEADSET.get() {
+            return true;
+        }
         false
     }
 
@@ -558,7 +576,10 @@ impl App {
                 self.settings.vr_desktop_mirror,
             ) {
                 Ok(vr) => self.xr.vr = Some(vr),
-                Err(e) => log::error!("OpenXR could not start: {e:#}"),
+                Err(e) => {
+                    log::error!("OpenXR could not start: {e:#}");
+                    self.service_msg = Some((could_not_start_vr(&e), 15.0));
+                }
             }
         }
         let upload = renderer.upload_speed_mb_s();
@@ -851,11 +872,6 @@ impl App {
             return true;
         };
         let centers = start_centers(&self.args, &cam, self.world.as_deref());
-        // The layers' memory is a phone's whole budget: there they wait for the drive.
-        let ahead = self.settings.navigator && !crate::platform::touch_controls();
-        if let Some(world) = self.world.as_ref().filter(|_| ahead) {
-            world.read_layers_ahead();
-        }
         let progress = match self.gfx.streamer.as_mut() {
             Some(streamer) => {
                 streamer.update(
@@ -869,8 +885,7 @@ impl App {
             }
             None => None,
         };
-        let cache_pending = self.world.as_ref().is_some_and(|w| w.layer_cache_pending());
-        if progress.is_none() && !cache_pending {
+        let Some((done, total)) = progress else {
             let w = self.world.clone().expect("world");
             log::info!(
                 "map ready after {:.2} s: {} tiles loaded",
@@ -880,7 +895,7 @@ impl App {
             applog::log_phone_memory("with the map loaded", &renderer, &scene);
             self.begin_session_setup(event_loop, SessionEntry::Streamed(w, cam), renderer, scene);
             return false;
-        }
+        };
         let name = self
             .world
             .as_ref()
@@ -897,14 +912,10 @@ impl App {
         } else {
             name.trim().to_owned()
         };
-        let (detail, progress) = match progress {
-            Some((done, total)) => (
-                format!("{} · {done} / {total}", omsi_ui::tr("Loading map tiles")),
-                Progress::count(done as usize, total as usize),
-            ),
-            None => (omsi_ui::tr("Navigator").into_owned(), Progress::Indeterminate),
-        };
-        self.gfx.loading.update(Phase::Map, status, detail, progress);
+        let detail = format!("{} · {done} / {total}", omsi_ui::tr("Loading map tiles"));
+        self.gfx.loading.update(
+            Phase::Map, status, detail, Progress::count(done as usize, total as usize),
+        );
         if let Some(w) = &self.world {
             self.gfx.loading.set_map_dir(&w.map_dir);
         }
@@ -914,7 +925,7 @@ impl App {
         self.cam.starting = Some(cam);
         if let Some(limit) = self.args.exit_after {
             if self.started.elapsed().as_secs_f32() > limit {
-                log::info!("exit after {limit} s while loading");
+                log::info!("exit after {limit} s while loading: {done} of {total} tiles");
                 crate::platform::exit(event_loop);
             }
         }

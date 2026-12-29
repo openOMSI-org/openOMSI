@@ -48,6 +48,10 @@ const MAX_REQUESTS: usize = 32;
 pub trait HtmlRenderer: Send {
     fn set_vars(&mut self, num: &[(String, f32)], strs: &[(String, String)]);
     fn poll_frame(&mut self) -> Option<Vec<u8>>;
+    /// Take a finished background picture without starting more work or consuming events.
+    fn take_finished_frame(&mut self) -> Option<Vec<u8>> {
+        None
+    }
     fn take_events(&mut self) -> Vec<(String, f32)>;
     /// Triggers the page pressed (`omsi.trigger(name)`) since the last call.
     fn take_triggers(&mut self) -> Vec<String> {
@@ -428,6 +432,24 @@ impl HtmlTexture {
 }
 
 impl HtmlTexture {
+    /// Between display updates a finished picture can replace the old pixels immediately.
+    /// The normal update still handles events, paired screens and livery uploads.
+    pub(crate) fn collect_picture(&mut self, slots: &mut [crate::scripttex::ScriptTexture]) {
+        let Some(slot) = slots.get_mut(self.script_index) else {
+            return;
+        };
+        if self.remote.is_none()
+            && !slot.livery_page
+            && !slot.locked
+            && !slot.is_drawn_by_game()
+            && (slot.width, slot.height) == (self.width, self.height)
+            && let Some(rgba) = self.renderer.take_finished_frame()
+            && slot.rgba.len() == rgba.len()
+        {
+            slot.show_page(rgba);
+        }
+    }
+
     /// Tell the page where its pictures are (see [`asset_dirs`]).
     pub fn with_asset_dirs(mut self, dirs: Vec<PathBuf>) -> HtmlTexture {
         self.renderer.set_asset_dirs(dirs.clone());
@@ -842,6 +864,46 @@ mod page_vars_tests {
         fn take_events(&mut self) -> Vec<(String, f32)> {
             Vec::new()
         }
+    }
+
+    #[test]
+    fn a_hidden_page_moves_its_pixels_once_and_leaves_the_upload_ready() {
+        struct Ready(Option<Vec<u8>>);
+        impl HtmlRenderer for Ready {
+            fn set_vars(&mut self, _: &[(String, f32)], _: &[(String, String)]) {
+                panic!("unexpected page update")
+            }
+            fn poll_frame(&mut self) -> Option<Vec<u8>> {
+                panic!("unexpected redraw")
+            }
+            fn take_events(&mut self) -> Vec<(String, f32)> {
+                panic!("events belong to the next update")
+            }
+            fn take_finished_frame(&mut self) -> Option<Vec<u8>> {
+                self.0.take()
+            }
+        }
+
+        let mut page = HtmlTexture::new(0, 4, 4, "");
+        let pixels = vec![42; 64];
+        let ptr = pixels.as_ptr();
+        page.renderer = Box::new(Ready(Some(pixels)));
+        let mut slots = [crate::scripttex::ScriptTexture::new(4, 4)];
+        slots[0].dirty = false;
+        slots[0].locked = true;
+        page.collect_picture(&mut slots);
+        assert!(!slots[0].dirty);
+        slots[0].locked = false;
+        slots[0].livery_page = true;
+        page.collect_picture(&mut slots);
+        assert!(!slots[0].has_pending_upload());
+        slots[0].livery_page = false;
+        page.collect_picture(&mut slots);
+        assert_eq!(slots[0].rgba.as_ptr(), ptr);
+        assert!(slots[0].has_pending_upload());
+        assert_eq!(slots[0].take_upload(), Some(vec![42; 64]));
+        page.collect_picture(&mut slots);
+        assert_eq!(slots[0].take_upload(), None);
     }
 
     #[test]

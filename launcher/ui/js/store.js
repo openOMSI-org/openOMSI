@@ -69,9 +69,9 @@ export function useStore() {
 
 let toastId = 0;
 /** A short message in the corner (`kind`: ok, error, info). */
-export function toast(text, kind = 'info', ms = 5000) {
+export function toast(text, kind = 'info', ms = 5000, scope) {
   const id = ++toastId;
-  set({ toasts: [...S.toasts, { id, text, kind }] });
+  set({ toasts: [...S.toasts, { id, text, kind, scope }] });
   setTimeout(() => set({ toasts: S.toasts.filter((x) => x.id !== id) }), kind === 'error' ? Math.max(ms, 8000) : ms);
 }
 

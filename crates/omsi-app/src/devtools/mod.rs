@@ -351,7 +351,7 @@ impl App {
         if self.devtools.is_none() || self.menus.game_menu.is_some() {
             return false;
         }
-        if pressed && self.shell.over_ui || !pressed && self.shell.ui.input.down {
+        if pressed && self.over_devtools() || !pressed && self.shell.ui.input.down {
             self.shell.button(pressed);
             return true;
         }
@@ -362,9 +362,14 @@ impl App {
         false
     }
 
+    /// Not in a headset, which does not show the tools: the mouse there is the cab's.
+    fn over_devtools(&self) -> bool {
+        self.shell.over_ui && !self.vr_active()
+    }
+
     /// The wheel over the panel scrolls it.
     pub(crate) fn devtools_wheel(&mut self, amount: f32) -> bool {
-        if self.devtools.is_some() && self.menus.game_menu.is_none() && self.shell.over_ui {
+        if self.devtools.is_some() && self.menus.game_menu.is_none() && self.over_devtools() {
             self.shell.wheel(amount);
             return true;
         }

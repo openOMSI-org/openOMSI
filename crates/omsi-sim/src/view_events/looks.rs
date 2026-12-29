@@ -155,11 +155,18 @@ impl crate::ai_traffic::TrafficSim {
         for (c, frame) in self.cars.iter_mut().zip(out.cars.iter_mut()) {
             debug_assert_eq!(c.id, frame.id);
             frame.looks = None;
+            let v = &mut c.vehicle;
+            // A hidden car can wait indefinitely for its next display update. Release
+            // the old pixels without drawing again or taking the next upload.
+            if !v.html_textures.is_empty() && !v.host.remote_script_textures {
+                for page in &mut v.html_textures {
+                    page.collect_picture(&mut v.host.script_textures);
+                }
+            }
             if !frame.shown || frame.waits {
                 continue;
             }
             let t = tracker.cars.entry(c.id).or_default();
-            let v = &mut c.vehicle;
             if let Some(cam) = camera {
                 let far = (v.position - cam).length() > limits.displays_far;
                 let due = t.display_tick != tick;
@@ -170,10 +177,12 @@ impl crate::ai_traffic::TrafficSim {
             }
             // the body's pages, its interior lamps, its text textures, its scripts' pictures
             // (the pages of a bus nobody operates: a few times a second, the buses in turns)
-            let page_tick = (self.time as f64 * PAGES_PER_SECOND + c.id as f64 * 0.37) as u64;
-            if !t.displays_far && t.page_tick != Some(page_tick) {
-                t.page_tick = Some(page_tick);
-                v.update_html_textures_in_background();
+            if !t.displays_far && !v.html_textures.is_empty() {
+                let page_tick = (self.time as f64 * PAGES_PER_SECOND + c.id as f64 * 0.37) as u64;
+                if t.page_tick != Some(page_tick) {
+                    t.page_tick = Some(page_tick);
+                    v.update_html_textures_in_background();
+                }
             }
             let mut lamps = vec![lamps_on(&v.ty, |n| v.var(n), &mut out.lamps)];
             let mut text_uploads = Vec::new();
