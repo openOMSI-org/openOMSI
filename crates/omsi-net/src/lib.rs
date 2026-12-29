@@ -976,7 +976,7 @@ impl Pose {
     }
 
     /// Take the who-and-what of `info`, keeping the state.
-    fn set_info(&mut self, info: &Pose) {
+    pub fn set_info(&mut self, info: &Pose) {
         self.name = info.name.clone();
         self.bus = info.bus.clone();
         self.paint = info.paint.clone();

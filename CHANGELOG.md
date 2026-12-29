@@ -16,6 +16,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Drivers greet like people**: the hand goes up in front of the driver with loose fingers, not against
   the face, and the head turns to the other bus. There are three ways: a wave, a raised hand and a hand
   lifted a little. In multiplayer the others now see you wave.
+- **Your own character at the wheel for the other players**: in multiplayer everybody saw one of the map's
+  drivers in your place. A character of the new kind shows where the other player has those files too.
 - **The driver holds the rim on more buses**: where the wheel's hub or badge was taken for the wheel, as
   on the Irisbus Citelis, the hands were in the air inside it.
 - **The whole interface is in the VR headset**: messages, passengers' wishes and the change due, the

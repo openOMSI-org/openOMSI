@@ -2192,13 +2192,7 @@ pub fn tick_receive(
         match rv.interpolated() {
             Some(mut ip) => {
                 // (who they are, what their bus shows: the newest state's)
-                ip.name = pose.name.clone();
-                ip.bus = pose.bus.clone();
-                ip.table = pose.table;
-                ip.line = pose.line.clone();
-                ip.destination = pose.destination.clone();
-                ip.texts = pose.texts.clone();
-                ip.freetex = pose.freetex.clone();
+                ip.set_info(&pose);
                 drive_remote(rv, &ip, dt, true, every);
             }
             None => drive_remote(rv, &pose, dt, false, every),
