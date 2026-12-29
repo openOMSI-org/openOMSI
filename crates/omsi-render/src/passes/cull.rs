@@ -218,7 +218,12 @@ impl Renderer {
                 return None;
             }
             let m = &scene.meshes[inst.mesh];
-            if m.ranges.is_empty() || !inst.visible || (inst.mirror_only && main_view) {
+            let elsewhere = if main_view {
+                inst.mirror_only
+            } else {
+                inst.window_only
+            };
+            if m.ranges.is_empty() || !inst.visible || elsewhere {
                 return None;
             }
             if let Some([x0, y0, x1, y1]) = inst.near_only {

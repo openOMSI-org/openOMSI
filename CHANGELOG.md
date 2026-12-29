@@ -8,6 +8,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **New driver's hands in the cab view** (*Driver's hands in the cab view* in the settings): real hands
+  whose fingers close round the rim, with the skin and the sleeves, or the bare arms, of your driver's
+  character. They let go finger by finger and pass the wheel from hand to hand in a turn, reach for the
+  gear lever, and rest on the wheel when you drive straight. With *Driver's body in the cab view* on as
+  well, you see your lap below them, no longer your chest in front of the dashboard.
+- **Drivers greet like people**: the hand goes up in front of the driver with loose fingers, not against
+  the face, and the head turns to the other bus. There are three ways: a wave, a raised hand and a hand
+  lifted a little. In multiplayer the others now see you wave.
+- **Your own character at the wheel for the other players**: in multiplayer everybody saw one of the map's
+  drivers in your place. A character of the new kind shows where the other player has those files too.
+- **The driver holds the rim on more buses**: where the wheel's hub or badge was taken for the wheel, as
+  on the Irisbus Citelis, the hands were in the air inside it.
 - **Fit other equipment into your bus** (*Esc → Vehicle → Bus equipment*): ticket printers,
   validators, on-board computers and passenger displays from installed packs. Add one, click the old one
   to take it out, and move the new one into place with the sliders. A bus can have several, and the game
