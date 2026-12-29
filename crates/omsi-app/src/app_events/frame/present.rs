@@ -532,6 +532,9 @@ impl App {
             if shell_panel {
                 scene.overlays.pop();
             }
+        } else {
+            let size = (s.config.width, s.config.height);
+            self.shell.headset_panel(r, scene, size, false);
         }
         // The separate glow belongs to the window's own picture only. The mirrors, the headset
         // and any pictures taken this frame were drawn with the frame's `main_view` flag off.

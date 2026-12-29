@@ -373,7 +373,8 @@ pub(crate) fn hud_size(settings: &settings::Settings, gfx: &GfxState) -> (f32, f
     hud_size_in_viewport(v)
 }
 
-/// The cursor in the HUD's frame (`App::hud_cursor`).
+/// The cursor in the HUD's frame (`App::hud_cursor`): the window's, not `App::hud_viewport` of a
+/// headset, where what asks for it (the arranging, the mirror panels) is off.
 pub(crate) fn hud_cursor(
     settings: &settings::Settings,
     gfx: &GfxState,
