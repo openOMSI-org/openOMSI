@@ -89,7 +89,8 @@ struct Pad {
     keys: u16,
     hat: u16,
     down: u16,
-    /// A trigger on a centred axis reads 0, half way, until it first moves.
+    /// The trigger axes that have moved: until then a centred one reads 0, half way, and a
+    /// Switch without analog trigger emulation only sends the triggers' keys.
     woken: [bool; 2],
     /// A device with numbered buttons only, which Android calls a joystick: a wheel can be one.
     numbered: bool,
@@ -130,6 +131,9 @@ impl Pad {
             let full = |a, b| value(a).max(value(b)).clamp(0.0, 1.0) * 2.0 - 1.0;
             self.axes[4] = full(LTRIGGER, BRAKE);
             self.axes[5] = full(RTRIGGER, GAS);
+            for (woken, axis) in self.woken.iter_mut().zip(&self.axes[4..]) {
+                *woken |= *axis > -1.0;
+            }
         } else if let Some((left, right)) = self.layout.centred {
             for (k, axis) in [left, right].into_iter().enumerate() {
                 let v = value(axis);
@@ -161,12 +165,13 @@ impl Pads {
     fn settle(&mut self, at: usize) {
         let pad = &mut self.pads[at];
         let mut now = pad.keys | pad.hat;
-        if !pad.wheel && (pad.layout.triggers || pad.layout.centred.is_some()) {
-            now &= !(1 << L2 | 1 << R2);
-            now |= ((pad.axes[4] > 0.0) as u16) << L2 | ((pad.axes[5] > 0.0) as u16) << R2;
-        } else if !pad.wheel {
-            for (axis, button) in [(4, L2), (5, R2)] {
-                pad.axes[axis] = if now & 1 << button != 0 { 1.0 } else { -1.0 };
+        if !pad.wheel {
+            for (k, button) in [L2, R2].into_iter().enumerate() {
+                let axis = &mut pad.axes[4 + k];
+                if !pad.woken[k] {
+                    *axis = if now & 1 << button != 0 { 1.0 } else { -1.0 };
+                }
+                now = now & !(1 << button) | ((*axis > 0.0) as u16) << button;
             }
         }
         let changed = now ^ pad.down;
@@ -504,6 +509,44 @@ mod tests {
         p.motion(3, |_| 0.0);
         assert_eq!(p.pads[0].axes[4..], [-1.0, 1.0]);
         p.key(3, 105, false);
+        assert_eq!(p.pads[0].axes[5], -1.0);
+    }
+
+    #[test]
+    fn joy_cons_on_a_switch_drive_with_and_without_analog_triggers() {
+        let joy_cons =
+            "5\t1406\t8200\t1\t0,1,17,11,14,18,15,16\tNintendo Switch Combined Joy-Cons";
+        let mut p = pads(joy_cons);
+        p.motion(5, |a| match a {
+            X => -0.5,
+            RTRIGGER => 1.0,
+            _ => 0.0,
+        });
+        assert_eq!(p.pads[0].axes, [-0.5, 0.0, 0.0, 0.0, -1.0, 1.0]);
+        assert_eq!(told(&mut p), [(Button::RightTrigger2, true)]);
+
+        let mut p = pads(joy_cons);
+        p.key(5, 105, true);
+        p.motion(5, |a| if a == X { 0.5 } else { 0.0 });
+        assert_eq!(p.pads[0].axes, [0.5, 0.0, 0.0, 0.0, -1.0, 1.0]);
+        p.key(5, 105, false);
+        assert_eq!(p.pads[0].axes[4..], [-1.0, -1.0]);
+        assert_eq!(
+            told(&mut p),
+            [
+                (Button::RightTrigger2, true),
+                (Button::RightTrigger2, false)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_trigger_with_an_axis_and_a_key_follows_its_axis() {
+        let mut p = pads(XBOX);
+        p.motion(7, |a| if a == GAS { 0.2 } else { 0.0 });
+        p.key(7, 105, true);
+        assert_eq!(p.pads[0].axes[5], 0.2 * 2.0 - 1.0);
+        p.motion(7, |_| 0.0);
         assert_eq!(p.pads[0].axes[5], -1.0);
     }
 
