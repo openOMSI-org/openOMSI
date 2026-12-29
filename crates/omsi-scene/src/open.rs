@@ -52,8 +52,9 @@ impl World {
         let first = driven.is_some() || omsi_map::configure_grid_aside(&global);
         // a map from OMSI 1 lists no entry points: the entry objects of its tiles are its
         // entry points, as Omsi.exe adds them when it opens a map (only then: the launcher's
-        // list shows the same ones, and a map that lists its own opens no slower)
-        if global.entry_points.is_empty() {
+        // list shows the same ones, and a map that lists its own opens no slower; a preview
+        // needs none)
+        if driven.is_some() && global.entry_points.is_empty() {
             let added = global.add_object_entry_points();
             log::info!("entry points: {added} from the tiles' entry objects");
         }

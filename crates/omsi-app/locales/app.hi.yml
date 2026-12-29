@@ -2554,7 +2554,7 @@
 "no folder for the game's data": "गेम के डेटा के लिए कोई फ़ोल्डर नहीं"
 "nothing to save": "सेव करने को कुछ नहीं"
 "The preview loader stopped before the bus was ready": "बस तैयार होने से पहले प्रीव्यू लोडर रुक गया"
-"The 3D preview of this bus stopped the launcher once, so it is left out": "इस बस के 3D प्रीव्यू ने एक बार लॉन्चर बंद कर दिया था, इसलिए इसे छोड़ दिया गया है"
+"The 3D preview of this bus stopped the launcher twice, so it is left out": "इस बस के 3D प्रीव्यू ने दो बार लॉन्चर बंद कर दिया था, इसलिए इसे छोड़ दिया गया है"
 "TILT": "झुकाव"
 "CLUTCH": "क्लच"
 "GAS": "गैस"

@@ -2263,7 +2263,7 @@
 "no folder for the game's data": "ไม่มีโฟลเดอร์สำหรับข้อมูลเกม"
 "nothing to save": "ไม่มีอะไรให้บันทึก"
 "The preview loader stopped before the bus was ready": "ตัวโหลดพรีวิวหยุดก่อนรถบัสจะพร้อม"
-"The 3D preview of this bus stopped the launcher once, so it is left out": "พรีวิว 3 มิติของรถบัสคันนี้เคยทำให้ตัวเปิดเกมหยุดทำงานมาแล้วครั้งหนึ่ง จึงไม่แสดง"
+"The 3D preview of this bus stopped the launcher twice, so it is left out": "พรีวิว 3 มิติของรถบัสคันนี้เคยทำให้ตัวเปิดเกมหยุดทำงานมาแล้วสองครั้ง จึงไม่แสดง"
 "TILT": "เอียง"
 "CLUTCH": "คลัตช์"
 "GAS": "คันเร่ง"

@@ -37,6 +37,13 @@ pub use vehicle_dirt::{
 mod gpu;
 mod lighting;
 pub mod pipeline_cache;
+
+/// Compile shaders on at most `threads` threads from here on: for a program that must leave the
+/// computer to others (the launcher's preview), not for the game's loading screen.
+pub fn compile_on_at_most(threads: usize) {
+    pipelines::parallel::MOST.store(threads, std::sync::atomic::Ordering::Relaxed);
+}
+
 mod pipelines;
 mod precip;
 mod precip_field;
@@ -128,27 +135,27 @@ struct PostPipelines {
 struct PassPipelines {
     weather: pipelines::dry::Weather,
     /// The same without the lamps' code (`PIPE_UNLIT`), once made.
-    unlit: Vec<wgpu::RenderPipeline>,
+    unlit: Vec<pipelines::pipe::Pipe>,
     /// The `rain_free_slot`s hold the dry shading (else they share the full one).
     rain_free: bool,
     /// The inside of the bus (10_dashboard.wgsl), only in the light mode and the window's format.
-    dashboard: Vec<wgpu::RenderPipeline>,
+    dashboard: Vec<pipelines::pipe::Pipe>,
     /// Single-sampled films, drawn after resolving the scene and its reflections.
-    rain_pipelines: Vec<wgpu::RenderPipeline>,
+    rain_pipelines: Vec<pipelines::pipe::Pipe>,
     /// Indexed by `pipe_code`: the kinds x without the PBR code x culled x depth-biased.
-    pipelines: Vec<wgpu::RenderPipeline>,
-    corona_pipeline: wgpu::RenderPipeline,
+    pipelines: Vec<pipelines::pipe::Pipe>,
+    corona_pipeline: pipelines::pipe::Pipe,
     /// Smoke particles (`[smoke]`): the corona sprite alpha-blended with the smoke texture.
-    smoke_pipeline: wgpu::RenderPipeline,
+    smoke_pipeline: pipelines::pipe::Pipe,
     /// The snowfall (snow.wgsl), opaque over the scene (premultiplied); with
     /// `basic_pipelines` on a phone only (`snowfall_pipeline`).
-    snow_pipeline: Option<wgpu::RenderPipeline>,
+    snow_pipeline: Option<pipelines::pipe::Pipe>,
     /// The rainfall (rain.wgsl), as the snowfall; with `basic_pipelines` too (`rainfall_pipeline`).
-    rain_fall_pipeline: Option<wgpu::RenderPipeline>,
-    sky_pipeline: wgpu::RenderPipeline,
+    rain_fall_pipeline: Option<pipelines::pipe::Pipe>,
+    sky_pipeline: pipelines::pipe::Pipe,
     /// The sun's sight for its glow (Vanilla and Vanilla+, lighting/sun_glow.rs): the dome
     /// where no scenery covers it and everywhere, counted by occlusion queries.
-    sun_probe: Option<[wgpu::RenderPipeline; 2]>,
+    sun_probe: Option<[pipelines::pipe::Pipe; 2]>,
 }
 
 pub struct Renderer {
@@ -441,6 +448,12 @@ pub struct RenderOptions {
     /// The launcher's preview (the showroom) in plain graphics: no enhanced pipelines,
     /// reflection probe or cloud noise are made for it, on any device.
     pub preview_only: bool,
+    /// The launcher's bus preview, whichever the graphics: one dry shader for each kind of
+    /// surface a bus has, none for the weather, and nothing compiled behind the picture.
+    pub studio: bool,
+    /// The main pass's pipelines are made with the first draw that takes them, and the sets for
+    /// a weather not at all: for a picture of one bus, not for a drive.
+    pub on_demand: bool,
     /// Enhanced+: the enhanced path with ray-traced sun shadows, ambient occlusion and
     /// reflections, where the device can trace rays (hardware ray queries); elsewhere the
     /// enhanced picture as it is.
@@ -518,6 +531,8 @@ impl Default for RenderOptions {
             enhanced_sky: false,
             classic_only: false,
             preview_only: false,
+            studio: false,
+            on_demand: false,
             ray_tracing: false,
             rt_gi: false,
             street_light: None,

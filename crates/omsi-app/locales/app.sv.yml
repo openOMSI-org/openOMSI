@@ -3157,7 +3157,7 @@
 "no folder for the game's data": "ingen mapp för spelets data"
 "nothing to save": "inget att spara"
 "The preview loader stopped before the bus was ready": "Förhandsvisningen slutade laddas innan bussen var klar"
-"The 3D preview of this bus stopped the launcher once, so it is left out": "3D-förhandsvisningen av den här bussen stoppade startprogrammet en gång, så den hoppas över"
+"The 3D preview of this bus stopped the launcher twice, so it is left out": "3D-förhandsvisningen av den här bussen stoppade startprogrammet två gånger, så den hoppas över"
 "TILT": "LUTNING"
 "CLUTCH": "KOPPLING"
 "GAS": "GAS"

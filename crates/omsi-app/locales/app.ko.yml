@@ -2314,7 +2314,7 @@
 "no folder for the game's data": "게임 데이터 폴더가 없습니다"
 "nothing to save": "저장할 것이 없습니다"
 "The preview loader stopped before the bus was ready": "버스가 준비되기 전에 미리 보기 로더가 멈췄습니다"
-"The 3D preview of this bus stopped the launcher once, so it is left out": "이 버스의 3D 미리 보기 때문에 런처가 한 번 멈춰서 표시하지 않습니다"
+"The 3D preview of this bus stopped the launcher twice, so it is left out": "이 버스의 3D 미리 보기 때문에 런처가 두 번 멈춰서 표시하지 않습니다"
 "TILT": "기울기"
 "CLUTCH": "클러치"
 "GAS": "가속"

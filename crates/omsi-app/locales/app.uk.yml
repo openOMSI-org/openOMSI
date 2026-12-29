@@ -2659,7 +2659,7 @@
 "no folder for the game's data": "немає теки для даних гри"
 "nothing to save": "нічого зберігати"
 "The preview loader stopped before the bus was ready": "Завантажувач попереднього перегляду зупинився до готовності автобуса"
-"The 3D preview of this bus stopped the launcher once, so it is left out": "3D-попередній перегляд цього автобуса одного разу зупинив лаунчер, тому його пропущено"
+"The 3D preview of this bus stopped the launcher twice, so it is left out": "3D-попередній перегляд цього автобуса двічі зупинив лаунчер, тому його пропущено"
 "TILT": "НАХИЛ"
 "CLUTCH": "ЗЧЕПЛ."
 "GAS": "ГАЗ"

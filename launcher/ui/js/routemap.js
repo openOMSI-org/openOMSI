@@ -8,6 +8,7 @@
 // game program that does not build the ground, the page draws the map's layers itself.)
 
 import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
+import { retryGround } from './ground-retry.js';
 import { call } from './api.js';
 import { t, plain } from './i18n.js';
 import { Spinner } from './ui.js';
@@ -848,6 +849,7 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
         G.asking = null;
         if (gl.current) uploadGround(gl.current, got);
         G.built = ask;
+        G.failures = 0;
         G.palette = got.head.palette;
         latest.current();
       },
@@ -856,6 +858,12 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
         G.asking = null;
         G.failed = true;
         latest.current();
+        // (the whole map's surface as text is gigabytes of a big map: only for a page that
+        // cannot draw the game's ground at all)
+        if (gl.current) {
+          retryGround(G, () => ground.current === G && !!cv.current, () => latest.current());
+          return;
+        }
         // (the page draws the map itself now: with the map's surface too)
         surfaceOf(map, date).then((s) => s && setData((cur) => (cur && !cur.error ? withSurface(cur, s) : cur)));
       },

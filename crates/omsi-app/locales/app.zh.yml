@@ -3703,7 +3703,7 @@
 "no folder for the game's data": "没有用于游戏数据的文件夹"
 "nothing to save": "没有可保存的内容"
 "The preview loader stopped before the bus was ready": "巴士准备好之前预览加载器就停止了"
-"The 3D preview of this bus stopped the launcher once, so it is left out": "此巴士的 3D 预览曾导致启动器停止运行，因此不再显示"
+"The 3D preview of this bus stopped the launcher twice, so it is left out": "此巴士的 3D 预览曾两次导致启动器停止运行，因此不再显示"
 "TILT": "倾斜"
 "CLUTCH": "离合"
 "GAS": "油门"
