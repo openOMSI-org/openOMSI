@@ -264,7 +264,8 @@ impl Editor {
     /// The first variable of the visible page, and the number of pages.
     pub fn page(&self) -> (usize, usize) {
         let pages = self.filtered().len().div_ceil(PAGE_SIZE);
-        (self.first.min(pages.saturating_sub(1)) * PAGE_SIZE, pages)
+        let page = (self.first / PAGE_SIZE).min(pages.saturating_sub(1));
+        (page * PAGE_SIZE, pages)
     }
 
     /// Turn a page, keeping the first line within what the filter shows.
@@ -477,6 +478,20 @@ mod tests {
             PRESET_LIMIT
         );
         assert_eq!(clean.presets.iter().filter(|x| x.bus == "bus/b").count(), 1);
+    }
+
+    #[test]
+    fn the_pages_turn_one_at_a_time() {
+        let mut e = Editor {
+            vars: (0..PAGE_SIZE * 3 + 1).map(|i| format!("v{i:02}")).collect(),
+            ..Editor::default()
+        };
+        let mut seen = vec![e.page().0 / PAGE_SIZE];
+        for dir in [1, 1, 1, 1, -1, -1, -1, -1] {
+            e.turn_page(dir);
+            seen.push(e.page().0 / PAGE_SIZE);
+        }
+        assert_eq!(seen, [0, 1, 2, 3, 3, 2, 1, 0, 0]);
     }
 
     #[test]

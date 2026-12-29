@@ -335,11 +335,11 @@ impl TrafficSim {
                     }
                 }
             }
-            for (l, d) in self
-                .way_lanes(&c.state, LOOK_AHEAD + 30.0)
-                .into_iter()
-                .skip(1)
-            {
+            let way = self.way_lanes(&c.state, WAY_SEEN);
+            for (l, d) in self.seen_coming(&c.state, &way) {
+                coming.entry(l).or_default().push((i, d));
+            }
+            for (l, d) in way.into_iter().skip(1) {
                 if !self.net.crossings[l].is_empty() {
                     coming.entry(l).or_default().push((i, d));
                 }
@@ -1464,7 +1464,7 @@ impl TrafficSim {
         let car = &mut self.cars[i];
         car.lead_car = lead_id;
         if car.state.speed.abs() < 0.1 && !car.at_stop() {
-            car.stopped += dt;
+            car.stand(dt);
         } else {
             car.stopped = 0.0;
         }

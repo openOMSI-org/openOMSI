@@ -342,6 +342,7 @@ mod tests {
                     arr: 0.0,
                     dep: 0.0,
                     after: 0.0,
+                    passed: false,
                 })
                 .collect(),
             km: 5.0,

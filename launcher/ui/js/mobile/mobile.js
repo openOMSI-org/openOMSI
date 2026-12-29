@@ -303,7 +303,7 @@ function TripSheet({ close }) {
       ${tour.trips.map((x, i) => pick(i === cur, () => pickTrip(x), html`<span class="m-time">${hms(x.departure)}<small>${hms(x.arrival)}</small><small>${tripTime(x)}</small></span>${depotRun(x) ? html`<span class="muted">${t('Depot run')}</span>` : html`<span class="line-badge">${x.line}</span>`}<span class="m-pick-text"><${TripEnds} trip=${x} stack /></span>`))}
     </div>
     <div class="m-split-map">
-      ${trip && html`<${RouteMap} map=${c.map} date=${c.date} trip=${trip.name} color=${dutyColor()} entry=${c.entry} height=${0} stops=${trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name }))} onEntry=${(entry) => choose({ entry })} />`}
+      ${trip && html`<${RouteMap} map=${c.map} date=${c.date} trip=${trip.name} color=${dutyColor()} entry=${c.entry} height=${0} stops=${trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name, passed: x.passed }))} onEntry=${(entry) => choose({ entry })} />`}
     </div>
   </div>`;
 }

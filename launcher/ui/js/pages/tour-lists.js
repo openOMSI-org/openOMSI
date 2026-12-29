@@ -63,9 +63,9 @@ export function tourTrip(tour, now, q, own = () => true) {
   const has = (s) => (s || '').toLowerCase().includes(q);
   if (!q || has(tour.number)) return { ended, at: first };
   const from = ended ? 0 : Math.max(first, 0);
-  const at = tour.trips.findIndex((x, i) => i >= from && own(x) && (has(x.name) || has(x.line) || has(x.from) || has(x.terminus) || x.stops?.some((st) => has(st.name))));
+  const at = tour.trips.findIndex((x, i) => i >= from && own(x) && (has(x.name) || has(x.line) || has(x.from) || has(x.terminus) || x.stops?.some((st) => !st.passed && has(st.name))));
   const hit = tour.trips[at];
-  const via = hit && !has(hit.line) && !has(hit.from) && !has(hit.terminus) ? hit.stops?.find((st) => has(st.name))?.name : null;
+  const via = hit && !has(hit.line) && !has(hit.from) && !has(hit.terminus) ? hit.stops?.find((st) => !st.passed && has(st.name))?.name : null;
   return { ended, at, via };
 }
 
