@@ -10,6 +10,8 @@ fn studio(options: RenderOptions) -> (Studio, Ends) {
         opened,
         done,
         until: Instant::now() + HUNG_AFTER,
+        made: 0,
+        count: || 0,
     });
     (
         Studio {
@@ -64,6 +66,20 @@ fn a_driver_that_does_not_answer_ends_the_wait() {
     s.advance(options, &mut showroom);
     assert!(s.error().is_some() && s.making.is_some());
     s.close();
+}
+
+#[test]
+fn a_driver_that_still_compiles_is_not_taken_for_hung() {
+    let options = RenderOptions::default();
+    let mut showroom = std::mem::ManuallyDrop::new(Showroom::new());
+    let (mut s, _ends) = studio(options);
+    let m = s.making.as_mut().unwrap();
+    (m.until, m.count) = (Instant::now(), || 1);
+    s.take_made(options, &mut showroom);
+    assert!(s.error().is_none());
+    s.making.as_mut().unwrap().until = Instant::now();
+    s.take_made(options, &mut showroom);
+    assert!(s.error().is_some(), "nothing more was made");
 }
 
 #[test]

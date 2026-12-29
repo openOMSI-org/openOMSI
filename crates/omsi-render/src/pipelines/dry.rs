@@ -7,7 +7,6 @@
 
 use super::parallel::{Job, STACK, compile_later};
 use super::passes::{Made, own_shader, plain_variants, take_scene};
-use super::pipe::Pipe;
 use super::scene::SceneBase;
 use crate::*;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -125,7 +124,6 @@ impl DryShading {
         if !plain_variants()
             || options.preview_only
             || options.studio
-            || options.on_demand
             || omsi_cfg::flags::OMSI_NO_DRY_SHADING.is_set()
         {
             return None;
@@ -302,7 +300,7 @@ fn make_slots(
         }
         let made = crate::gpu::optional_pipeline(device, "the later shading", || make(i));
         failed.fetch_or(made.is_none(), Ordering::Relaxed);
-        made.map(Pipe::Made)
+        made
     };
     let one = &one;
     let jobs = slots.map(|i| Box::new(move || one(i)) as Job<Made>);
@@ -347,7 +345,7 @@ fn make_unlit(
 fn add_clear_panes(
     scene: &SceneBase,
     device: &wgpu::Device,
-    pipelines: &mut [Pipe],
+    pipelines: &mut [wgpu::RenderPipeline],
     format: wgpu::TextureFormat,
     fs: &str,
     msaa: u32,

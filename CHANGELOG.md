@@ -60,7 +60,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   under a full crown of leaves, made from the map's own tree pictures. Shrubs and hedges get
   leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in
   a strong wind. In autumn they come off one by one and fall to the ground, and in winter the last
-  crowns thin out. It is part of *Detailed trees* and *Windy trees*.
+  crowns thin out. It is part of *Detailed trees* and *Windy trees*. The crown fills out leaf by leaf
+  while the tree is still far off, so it keeps its shape as you drive up to it.
 - **Calm tree shadows**: the shadows of trees no longer tremble on the road and inside the bus. They
   stay still even when a strong wind moves the crowns. If you want them to sway with the trees, turn
   on *Moving tree shadows* (off by default).
@@ -794,6 +795,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Windows: "Stop" in the launcher ends the game again** when a 32-bit OMSI plugin is loaded. It said
   "could not stop process" and the game ran on. The game is now asked to close, saves its session, and
   is ended by force only when it does not close within a few seconds.
+- **Android (Google Play): install a mod archive from anywhere on the phone**: *Mods → Choose archive* now
+  opens Android's own file picker, so an archive in *Downloads* or on a cloud drive can be chosen without
+  copying it into openOMSI's folder first. The *Choose a folder* window no longer has a *..* that ends in
+  *Permission denied*.
 - **The launcher no longer takes the whole computer**: the preview of a bus made all of the game's
   shaders, for rain, snow and puddles too, to show one bus in a dry studio. With Enhanced graphics
   that could take minutes and gigabytes of memory. It now makes only those the picture needs, and

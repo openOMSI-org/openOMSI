@@ -45,6 +45,9 @@ pub(crate) fn crashes_compiling(info: &wgpu::AdapterInfo) -> bool {
 /// The most threads that compile at once (`crate::compile_on_at_most`).
 pub(crate) static MOST: AtomicUsize = AtomicUsize::new(16);
 
+/// Jobs finished since the program started (`crate::pipelines_made`).
+pub(crate) static FINISHED: AtomicUsize = AtomicUsize::new(0);
+
 fn threads() -> usize {
     if crate::gl_backend()
         || ONE_AT_A_TIME.load(Ordering::Relaxed)
@@ -83,10 +86,15 @@ fn compile_on<'a, T: Send>(
     device: &wgpu::Device,
     jobs: Vec<Job<'a, T>>,
 ) -> Vec<T> {
+    let run = |job: Job<'a, T>| {
+        let out = job();
+        FINISHED.fetch_add(1, Ordering::Relaxed);
+        out
+    };
     let n = jobs.len();
     let threads = threads.min(n);
     if threads <= 1 {
-        return jobs.into_iter().map(|job| job()).collect();
+        return jobs.into_iter().map(run).collect();
     }
     let scoped = CAUGHT.with(|c| c.borrow().is_some());
     let jobs: Vec<Mutex<Option<Job<'a, T>>>> =
@@ -97,7 +105,7 @@ fn compile_on<'a, T: Send>(
         let k = next.fetch_add(1, Ordering::Relaxed);
         let Some(slot) = jobs.get(k) else { break };
         if let Some(job) = slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            let out = job();
+            let out = run(job);
             *made[k].lock().unwrap_or_else(|e| e.into_inner()) = Some(out);
         }
     };
@@ -211,10 +219,12 @@ mod tests {
                 })
             })
             .collect();
+        let before = FINISHED.load(Ordering::Relaxed);
         assert_eq!(
             compile_all(&device, jobs),
             (0..97).map(|i| i * 3).collect::<Vec<_>>()
         );
+        assert!(FINISHED.load(Ordering::Relaxed) >= before + 97);
     }
 
     #[test]
