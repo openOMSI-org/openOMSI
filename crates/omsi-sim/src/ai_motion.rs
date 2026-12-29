@@ -700,10 +700,8 @@ impl AiBody {
             } else {
                 path_z
             };
-            // What the wheel stands on, as Omsi.exe stands an AI car's wheels: its AI cars
-            // cast a ray from 3 m above each wheel onto [surface] objects (0x7d5124 ->
-            // 0x7e2574, 0x7aec3c -> 0x7a0814, 0x7c40c8). Without the world's faces, fall
-            // back to the plain height sampler.
+            // Omsi.exe AI wheel ray: 3 m above onto [surface] objects (0x7d5124 -> 0x7e2574,
+            // 0x7aec3c -> 0x7a0814, 0x7c40c8), falling back to the plain height sampler.
             let (drawn, deeper) = match contact {
                 Some(c) => {
                     let below = c.probe(p.x, p.y, from + AI_RAY_UP).below;
@@ -724,11 +722,10 @@ impl AiBody {
             all_hung &= drawn.is_none();
             any_low |= deeper.is_some();
         }
-        // A wheel hangs over a drop on its spring while the others carry the car; with no
-        // wheel near its lane's height the car has nothing to hang from and comes down onto
-        // what is drawn under it, as Omsi.exe's wheel physics drops it. (Kept at the lane's
-        // height instead, a car whose junction path sat above the road mesh floated through
-        // the junction in the air, #876.)
+        // A wheel hangs over a drop on its spring while the others carry the car; with no wheel
+        // near its lane's height the car drops onto what is drawn under it as Omsi.exe does.
+        // (Kept at lane height instead, a car whose junction path sat above the road floated
+        // through the junction in the air, #876.)
         if all_hung && any_low {
             for (c, l) in contacts.iter_mut().zip(low.iter()) {
                 if let Some(z) = l {
