@@ -8,14 +8,14 @@ import { call } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Card, Dialog, Empty, Field, Input, Notice, Segmented, Select, Spinner, Tag, Tabs, useConfirm } from '../ui.js';
 import { usePhoto, PhotoLayer, PhotoCredit } from '../backdrop.js';
-import { busFile, busName, choose, curBus, loadDepot, mapName, start, updateHof } from '../data.js';
+import { busFile, busName, choose, curBus, fitDateToMap, loadDepot, mapName, start, updateHof } from '../data.js';
 import { BusPicker } from './bus-picker.js';
 import { Office, FoundCompany } from './career-office.js';
 import { CHAPTERS, STEPS, GOALS, ENDINGS, DIFFICULTIES, ENTRIES, ROLES } from '../career-text.js';
 import { words, speaker, initials, money, gradeOf, dutyOf } from '../career-model.js';
 
 export const cash = (n) => money(n, language());
-const KINDS = { early: ['sun', 'Early shift'], day: ['bus', 'Day shift'], late: ['clock', 'Late shift'], night: ['star', 'Night shift'] };
+const KINDS = { early: 'Early shift', day: 'Day shift', late: 'Late shift', night: 'Night shift' };
 const LENGTHS = [['30', 'About half an hour'], ['60', 'About an hour'], ['120', 'About two hours'], ['240', 'A real working day']];
 
 export async function loadCareer() {
@@ -28,8 +28,14 @@ export async function loadCareer() {
   }
 }
 
-/** Do something in the career; its answer, or undefined when it was refused. */
+const doing = new Set();
+
+/** Do something in the career; its answer, or undefined when it was refused (or is being done
+ * already: a double click). */
 export async function act(op, args = {}) {
+  const key = JSON.stringify([op, args]);
+  if (doing.has(key)) return undefined;
+  doing.add(key);
   try {
     const career = await call('career_do', { op, ...args });
     set({ career, errors: { ...S.errors, career: null } });
@@ -37,8 +43,17 @@ export async function act(op, args = {}) {
   } catch (e) {
     toast(t(e.message), 'error');
     return undefined;
+  } finally {
+    doing.delete(key);
   }
 }
+
+/** Enter and Space press a row that acts as a button. */
+const pressed = (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  e.currentTarget.click();
+};
 
 /** A line's number as its destination sign shows it. */
 export const LineSign = ({ line, big }) => html`<span class=${'line-sign' + (big ? ' big' : '')}>${line}</span>`;
@@ -50,7 +65,7 @@ export function Bar({ value, max = 100, kind = '' }) {
 /** Someone speaking: their initials, who they are, and what they say. */
 export function Says({ note, cast, children }) {
   const name = speaker(note, cast);
-  const role = ROLES[note.who];
+  const role = Object.hasOwn(ROLES, note.who) && ROLES[note.who];
   return html`<div class=${'says ' + (role ? note.who : '')}>
     <span class="avatar">${initials(name || (role ? t(role) : ''))}</span>
     <div class="grow">
@@ -84,12 +99,12 @@ function Begin() {
     </header>
     <div class="career-promises">
       ${[
-        ['calendar', 'A roster from the real timetable', 'Early, late and night shifts cut out of the lines of your map, as long as you have time for.'],
-        ['person', 'People who remember you', 'A tutor, a dispatcher, regulars at their stops, and a rival who would like you to fail.'],
-        ['garage', 'A company, if you want one', 'Buy a used bus, hire drivers, sign lines. Or stay at the wheel to the end: that is an ending too.'],
-      ].map(([icon, title, text]) => html`<section class="home-card"><span class="home-icon"><${Icon} name=${icon} /></span><b>${t(title)}</b><p class="dim">${t(text)}</p></section>`)}
+        ['A roster from the real timetable', 'Early, late and night shifts cut out of the lines of your map, as long as you have time for.'],
+        ['People who remember you', 'A tutor, a dispatcher, regulars at their stops, and a rival who would like you to fail.'],
+        ['A company, if you want one', 'Buy a used bus, hire drivers, sign lines. Or stay at the wheel to the end: that is an ending too.'],
+      ].map(([title, text]) => html`<section><h2>${t(title)}</h2><p>${t(text)}</p></section>`)}
     </div>
-    <div class="career-road">${CHAPTERS.map(([title, text], i) => html`<div class="road-step"><span class="road-dot">${i + 1}</span><b>${t(title)}</b><span class="muted small">${t(text)}</span></div>`)}</div>
+    <ol class="career-road">${CHAPTERS.map(([title, text], i) => html`<li><span class="num">${i + 1}</span><b>${t(title)}</b><p>${t(text)}</p></li>`)}</ol>
     ${open && html`<${NewCareer} onClose=${() => setOpen(false)} />`}`;
 }
 
@@ -104,7 +119,7 @@ function NewCareer({ onClose }) {
   const begin = async () => {
     setBusy(true);
     try {
-      const career = await call('career_new', { map, name: name.trim(), difficulty, minutes: Number(minutes), owner, date: s.choice.date });
+      const career = await call('career_new', { map, name: name.trim(), difficulty, minutes: Number(minutes), owner, date: fitDateToMap(s.choice.date, map) });
       set({ career });
       onClose();
     } catch (e) {
@@ -123,7 +138,7 @@ function NewCareer({ onClose }) {
       <${Field} label="How demanding?">
         <div class="career-choices" role="radiogroup">${DIFFICULTIES.map(([id, title, text]) => html`<button type="button" role="radio" aria-checked=${difficulty === id} class=${'career-choice' + (difficulty === id ? ' on' : '')} onClick=${() => setDifficulty(id)}><b>${t(title)}</b><span>${t(text)}</span></button>`)}</div>
       </${Field}>
-      <${Field} label="Length of a shift" help="You can change it later, and stop after any trip."><${Segmented} value=${minutes} options=${LENGTHS} onChange=${setMinutes} /></${Field}>
+      <${Field} label="Length of a shift" help="You can change it later, and stop after any trip."><${Select} value=${minutes} options=${LENGTHS} onChange=${setMinutes} /></${Field}>
       <${Field} label="Where do you begin?"><${Segmented} value=${owner ? 'owner' : 'trainee'} options=${[['trainee', 'As a trainee'], ['owner', 'With my own company']]} onChange=${(v) => setOwner(v === 'owner')} /></${Field}>
     </div>
   </${Dialog}>`;
@@ -139,21 +154,44 @@ function ShiftBus({ c, bus, setBus }) {
     const fit = c.firm.buses.filter((b) => !b.broken && b.condition >= 25);
     return html`<${Select} raw value=${bus} options=${[['', t('A bus lent by the town')], ...fit.map((b) => [b.id, s.depot?.find((d) => d.id === b.depot_bus)?.name || b.model.name])]} onChange=${setBus} />`;
   }
-  return html`<button type="button" class="home-chip as-button" onClick=${() => setPicking(true)}><${Icon} name="bus" size=${16} /><span class="ellipsis">${curBus() ? busName(curBus().file) : t('Choose a bus')}</span><${Icon} name="edit" size=${14} /></button>
+  return html`<${Button} icon="bus" onClick=${() => setPicking(true)}><span class="ellipsis">${curBus() ? busName(curBus().file) : t('Choose a bus')}</span></${Button}>
     ${picking && html`<${BusPicker} onTake=${(b) => (choose(b), act('favourite', { bus: b.bus }))} onClose=${() => setPicking(false)} />`}`;
 }
 
-async function driveShift(c, shift, busId) {
-  const owned = c.firm?.buses.find((b) => b.id === busId);
+/** Take the bus of a shift: one of the company's, or the chosen model. False: there is none. */
+function takeBus(c, id) {
+  const owned = c.firm?.buses.find((b) => b.id === id);
   const kept = owned && S.depot?.find((d) => d.id === owned.depot_bus);
   const file = kept ? kept.bus : S.choice.bus;
   const v = S.vehicles?.find((x) => busFile(x.file) === busFile(file || ''));
-  if (!v) return toast(t('Choose a bus'), 'error');
-  if ((await act('go', { bus: kept ? busId : '' })) === undefined) return;
-  const { choice, extra } = dutyOf(shift, c.date);
-  choose({ ...choice, bus: v.file, hof_manual: false, ...(kept ? { paint: kept.paint, plate: kept.plate, number: kept.number } : {}) });
+  if (!v || (id && !kept)) {
+    toast(t('Choose a bus'), 'error');
+    return false;
+  }
+  // (a bus lent by the town is none of the depot's)
+  const lent = c.firm ? { paint: '', plate: '', number: '' } : {};
+  choose({ bus: v.file, hof_manual: false, ...(kept ? { paint: kept.paint, plate: kept.plate, number: kept.number } : lent) });
+  return true;
+}
+
+async function drive(shift, day, done) {
+  const { choice, extra } = dutyOf(shift, day, done);
+  choose(choice);
+  // (another map had it fitted to its years; the roster is of the career's own date)
+  if (S.choice.date !== choice.date) choose({ date: choice.date });
   await updateHof();
-  if (!(await start(extra))) await act('stand_down');
+  return start(extra);
+}
+
+async function driveShift(c, shift, bus) {
+  if (!takeBus(c, bus)) return;
+  if ((await act('go', { bus })) === undefined) return;
+  if (!(await drive(shift, c.date, 0))) await act('stand_down');
+}
+
+/** Back into the game after a break: from the first trip of the shift that is still to drive. */
+async function resume(c, shift) {
+  if (takeBus(c, c.active.bus)) await drive(shift, c.date, Math.min(c.active.trips.length, shift.leaves.length - 1));
 }
 
 function Incident({ incident, cast }) {
@@ -164,12 +202,12 @@ function Incident({ incident, cast }) {
     await act('answer', { choice });
     setBusy(false);
   };
-  return html`<section class=${'career-incident' + (open ? ' open' : '')}>
+  return html`<section class="career-incident">
     <${Says} note=${incident.note} cast=${cast}>
       ${open && html`<div class="row wrap">${incident.answers.map((a, i) => html`<${Button} disabled=${busy} onClick=${() => answer(i)}>${a.text || words({ kind: a.id, vars: incident.note.vars }, cast, t)}</${Button}>`)}</div>`}
     </${Says}>
     ${!open && incident.reply && (incident.reply.text || incident.reply.kind) && html`<div class="incident-reply">
-      <span class="tag accent">${incident.answers[incident.chosen].text || words({ kind: incident.answers[incident.chosen].id, vars: incident.note.vars }, cast, t)}</span>
+      <b>${incident.answers[incident.chosen].text || words({ kind: incident.answers[incident.chosen].id, vars: incident.note.vars }, cast, t)}</b>
       <p>${words(incident.reply, cast, t, cash)}</p>
       <${Gain} icon="star" of="Reputation" value=${Number(incident.reply.vars?.reputation || 0)} />
       <${Gain} icon="balance" of="Money" value=${Number(incident.reply.vars?.money || 0)} />
@@ -222,7 +260,6 @@ function Today({ view }) {
     if (report) set({ careerReport: report });
     if (S.career?.needs_week) await act('plan');
   });
-  const [icon, kind] = KINDS[shift?.kind] || KINDS.day;
   const trips = c.active?.trips || [];
   return html`<header class=${'home-hero career-hero' + (photo ? ' has-photo' : '')}>
       <${PhotoLayer} photo=${photo} />
@@ -230,12 +267,8 @@ function Today({ view }) {
         <span class="home-eyebrow">${t('Chapter {n}: {title}', { n: c.chapter, title: t(CHAPTERS[c.chapter - 1][0]) })}</span>
         ${shift
           ? html`<div class="career-line"><${LineSign} line=${shift.line} big /><b class="home-title ellipsis">${shift.to}</b></div>
-              <div class="home-chips">
-                <span class="home-chip"><${Icon} name="calendar" size=${16} />${longDate(c.date)}</span>
-                <span class="home-chip"><${Icon} name=${icon} size=${16} />${t(kind)}, ${clockTime(shift.start / 60, s.settings?.time_format)} - ${clockTime(shift.end / 60, s.settings?.time_format)}</span>
-                <span class="home-chip"><${Icon} name="route" size=${16} />${t(shift.trips === 1 ? '1 trip, {km} km' : '{n} trips, {km} km', { n: shift.trips, km: Math.round(shift.km) })}</span>
-                ${day?.goal && html`<span class="home-chip"><${Icon} name="badge" size=${16} />${t(GOALS[day.goal.id])}</span>`}
-              </div>`
+              <div class="career-pitch">${[longDate(c.date), `${t(KINDS[shift.kind] || KINDS.day)}, ${clockTime(shift.start / 60, s.settings?.time_format)} - ${clockTime(shift.end / 60, s.settings?.time_format)}`, t(shift.trips === 1 ? '1 trip, {km} km' : '{n} trips, {km} km', { n: shift.trips, km: Math.round(shift.km) })].join(' | ')}</div>
+              ${day?.goal && html`<div class="career-goal"><${Icon} name="badge" size=${17} />${t(GOALS[day.goal.id])}</div>`}`
           : html`<b class="home-title">${t('A day of rest')}</b>
               <p class="career-pitch">${t('{date}. The buses run without you today. If you miss them already, take a shift from the roster below.', { date: longDate(c.date) })}</p>`}
         <div class="home-actions">
@@ -258,19 +291,6 @@ function Today({ view }) {
     ${confirm}`;
 }
 
-/** Back into the game after a break: from the first trip of the shift that is still to drive. */
-async function resume(c, shift) {
-  const done = Math.min(c.active.trips.length, shift.trips - 1);
-  const v = S.vehicles?.find((x) => busFile(x.file) === busFile(S.choice.bus || ''));
-  if (!v) return toast(t('Choose a bus'), 'error');
-  const tour = S.lines.list?.find((l) => l.name === shift.line)?.tours.find((x) => x.id === shift.tour);
-  const trip = tour?.trips.find((x) => x.index === shift.first + done);
-  const { choice, extra } = dutyOf({ ...shift, first: shift.first + done, start: trip?.departure ?? shift.start }, c.date);
-  choose(choice);
-  await updateHof();
-  await start(extra);
-}
-
 // --- the week ---------------------------------------------------------------------------
 
 function Week({ c }) {
@@ -283,21 +303,23 @@ function Week({ c }) {
     <div class="career-week">
       ${c.week.map((d) => {
         const date = new Date(d.date + 'T12:00:00');
-        const [icon, kind] = KINDS[d.shift?.kind] || ['home', 'A day of rest'];
-        const locked = d.done || d.date < c.date || !!c.active;
-        return html`<button type="button" key=${d.date} class=${'week-day' + (d.date === c.date ? ' today' : '') + (d.done ? ' done' : '') + (d.shift ? '' : ' rest')} disabled=${locked || !d.others.length} onClick=${() => setOpen(d.date)} title=${locked ? '' : t('Swap this day')}>
-          <span class="week-name">${date.toLocaleDateString(language(), { weekday: 'short', day: 'numeric' })}</span>
-          ${d.shift ? html`<${LineSign} line=${d.shift.line} /><span class="num">${clockTime(d.shift.start / 60, format)}</span>` : html`<${Icon} name="home" /><span>${t('Rest')}</span>`}
-          <span class="week-foot" title=${t(kind)}>${d.mark != null ? html`<b class="num">${Math.round(d.mark)}</b>` : html`<${Icon} name=${d.done ? 'check' : icon} size=${15} />`}${d.overtime && html`<${Tag} kind="accent">${t('Overtime')}</${Tag}>`}</span>
+        const locked = d.done || d.date < c.date || !!c.active || d.date === c.answered || !d.others.length;
+        return html`<button type="button" key=${d.date} class=${'week-day' + (d.date === c.date ? ' today' : '') + (d.done ? ' done' : '')} disabled=${locked} onClick=${() => setOpen(d.date)} title=${locked ? '' : t('Swap this day')}>
+          <span class="week-name">${date.toLocaleDateString(language(), { weekday: 'long', day: 'numeric' })}</span>
+          ${d.shift
+            ? html`<${LineSign} line=${d.shift.line} /><span class="week-to"><span class="ellipsis">${d.shift.to}</span><small>${t(KINDS[d.shift.kind] || KINDS.day)}${d.overtime && ` | ${t('Overtime')}`}</small></span><span class="num">${clockTime(d.shift.start / 60, format)} - ${clockTime(d.shift.end / 60, format)}</span>`
+            : html`<span></span><span class="week-to">${t('Rest')}</span><span></span>`}
+          <b class="num week-mark">${d.mark != null ? Math.round(d.mark) : ''}</b>
+          ${locked ? html`<span></span>` : html`<${Icon} name="edit" size=${15} />`}
         </button>`;
       })}
     </div>
     ${day && html`<${Dialog} title=${day.shift ? 'Swap this day' : 'Work on a day of rest'} onClose=${() => setOpen(null)}>
       <div class="stack" style="gap:8px">
         ${!day.shift && html`<p class="dim">${t('Overtime is paid a quarter more, and the dispatcher will thank you for it.')}</p>`}
-        ${day.others.map((o, i) => html`<div class="list-item" role="button" tabindex="0" onKeyDown=${(e) => e.key === 'Enter' && e.currentTarget.click()} onClick=${async () => (await act('swap', { date: day.date, choice: i })) !== undefined && setOpen(null)}>
+        ${day.others.map((o, i) => html`<div class="list-item" role="button" tabindex="0" onKeyDown=${pressed} onClick=${async () => (await act('swap', { date: day.date, choice: i })) !== undefined && setOpen(null)}>
           <${LineSign} line=${o.line} />
-          <div class="grow" style="min-width:0"><div class="title ellipsis">${o.from} - ${o.to}</div><div class="sub">${t(KINDS[o.kind][1])}, ${clockTime(o.start / 60, format)} - ${clockTime(o.end / 60, format)}</div></div>
+          <div class="grow" style="min-width:0"><div class="title ellipsis">${o.from} - ${o.to}</div><div class="sub">${t(KINDS[o.kind] || KINDS.day)}, ${clockTime(o.start / 60, format)} - ${clockTime(o.end / 60, format)}</div></div>
           <${Icon} name="right" size=${18} />
         </div>`)}
       </div>
@@ -311,7 +333,7 @@ function Chapter({ view, onFound }) {
   const c = view.career;
   const [title, text] = CHAPTERS[c.chapter - 1];
   return html`<section class="home-card career-chapter">
-    <div class="chapter-dots" aria-hidden="true">${CHAPTERS.map((_, i) => html`<i class=${i + 1 < c.chapter ? 'past' : i + 1 === c.chapter ? 'now' : ''}></i>`)}</div>
+    <span class="muted small">${t('Chapter {n}', { n: c.chapter })} / ${CHAPTERS.length}</span>
     <h2>${t(title)}</h2>
     <p class="dim">${t(text)}</p>
     ${view.progress.filter((p) => p.id !== 'found').map((p) => html`<div class="chapter-step"><div class="row"><span class="grow">${t(STEPS[p.id])}</span><b class="num">${p.need > 1 ? `${p.have} / ${p.need}` : p.have >= p.need ? html`<${Icon} name="check" size=${16} />` : '-'}</b></div><${Bar} value=${p.have} max=${p.need} /></div>`)}
@@ -332,7 +354,7 @@ function Lines({ c }) {
   if (!known.length) return null;
   const home = c.lines.filter((l) => l.map === c.map).map((l) => [l.line, l.line]);
   return html`<section class="home-card">
-    <h2><${Icon} name="star" size=${18} />${t('Your name on the lines')}</h2>
+    <h2>${t('Your name on the lines')}</h2>
     ${known.slice(0, 8).map(([line, r, k]) => html`<div class="line-fame" key=${k}><${LineSign} line=${line} /><${Bar} value=${r} /><span class="num">${r}</span></div>`)}
     ${c.chapter >= 3 && html`<${Field} label="Your own line"><${Select} raw value=${c.own_line} options=${home} placeholder="Choose a line" onChange=${(line) => act('line', { line })} /></${Field}>`}
   </section>`;
@@ -342,7 +364,7 @@ function Regulars({ c }) {
   const all = Object.values(c.regulars).flat().filter((r) => r.friend > 0).sort((a, b) => b.friend - a.friend).slice(0, 5);
   if (!all.length) return null;
   return html`<section class="home-card">
-    <h2><${Icon} name="users" size=${18} />${t('Your regulars')}</h2>
+    <h2>${t('Your regulars')}</h2>
     ${all.map((r) => html`<div class="regular"><span class="avatar">${initials(r.name)}</span><div class="grow" style="min-width:0"><b class="ellipsis">${r.name}</b><span class="ellipsis">${r.stop}</span></div><span class="hearts" title=${t('{n} trips together', { n: r.friend })}>${[1, 3, 6, 10].map((n) => html`<i class=${r.friend >= n ? 'on' : ''}></i>`)}</span></div>`)}
   </section>`;
 }
@@ -401,14 +423,14 @@ function Journal({ view }) {
     <div class="home-stats career-stats">${stats.map(([v, label]) => html`<div class="home-stat"><div><b class="num">${v}</b><span>${t(label)}</span></div></div>`)}</div>
     <div class="career-two">
       <${Card} title="Your days">${c.reports.length
-        ? html`<div class="stack" style="gap:2px">${c.reports.slice(0, 40).map((r) => html`<div class="list-item" role="button" tabindex="0" onKeyDown=${(e) => e.key === 'Enter' && e.currentTarget.click()} onClick=${() => set({ careerReport: r })}>${r.shift ? html`<${LineSign} line=${r.shift.line} />` : html`<${Icon} name="home" />`}<div class="grow">${longDate(r.date)}</div><b class="num">${r.mark != null ? Math.round(r.mark) : '-'}</b></div>`)}</div>`
+        ? html`<div class="stack" style="gap:2px">${c.reports.slice(0, 40).map((r) => html`<div class="list-item" role="button" tabindex="0" onKeyDown=${pressed} onClick=${() => set({ careerReport: r })}>${r.shift ? html`<${LineSign} line=${r.shift.line} />` : html`<${Icon} name="home" />`}<div class="grow">${longDate(r.date)}</div><b class="num">${r.mark != null ? Math.round(r.mark) : '-'}</b></div>`)}</div>`
         : html`<${Empty} icon="history" text="Your days are written down here." />`}</${Card}>
       <${Card} title="This career">
         <div class="stack">
           <${Field} label="Length of a shift" help="From the next roster on."><${Select} value=${LENGTHS.some(([v]) => Number(v) === c.minutes) ? String(c.minutes) : '30'} options=${LENGTHS} onChange=${(m) => act('minutes', { minutes: Number(m) })} /></${Field}>
           <${Field} label="Work on another map" help="What you learnt here stays with you."><div class="row"><${Select} raw value=${map} options=${(S.maps || []).filter((m) => m.file !== c.map).map((m) => [m.file, m.friendly || m.name])} placeholder="Choose a map" onChange=${setMap} /><${Button} label="Move there" disabled=${!map || !!c.active} onClick=${async () => (await act('move', { map })) !== undefined && setMap('')} /></div></${Field}>
           <div class="row wrap">
-            <${Button} icon="history" label="Take the last day back" disabled=${!view.can_take_back} onClick=${() => act('take_back')} />
+            <${Button} icon="history" label="Take the last day back" disabled=${!view.can_take_back} onClick=${async () => (await ask({ title: 'Take the last day back', text: longDate(c.reports[0].date), yes: 'Take the last day back' })) && act('take_back')} />
             <${Button} kind="danger" icon="trash" label="End this career" onClick=${async () => (await ask({ title: 'End this career', text: 'The page goes back to its beginning. The career file is kept beside the new one, as career-previous.json, and your buses stay in the depot.', yes: 'End this career', danger: true })) && act('abandon')} />
           </div>
         </div>

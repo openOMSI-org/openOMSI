@@ -104,17 +104,18 @@ function Buses({ view }) {
             const left = 84 - daysTo(b.inspected, c.date);
             const driver = f.staff.filter((x) => x.bus === b.id).map((x) => x.name).join(', ');
             const repair = Math.max(1, Math.ceil(100 - b.condition)) * view.prices.repair_point;
-            return html`<section class=${'career-card' + (b.broken ? ' bad' : '')} key=${b.id}>
-              <div class="row"><b class="ellipsis grow">${kept?.name || b.model.name}</b>${b.broken ? html`<${Tag} kind="danger">${t('Broken down')}</${Tag}>` : b.leased && html`<${Tag}>${t('Leased')}</${Tag}>`}</div>
-              <div class="muted small">${km(b.km)}${kept?.plate ? ` | ${kept.plate}` : ''}${driver ? ` | ${driver}` : ''}</div>
-              <label class="gauge"><span>${t('Condition')}</span><${Bar} value=${b.condition} kind=${b.condition < 40 ? 'low' : ''} /><b class="num">${Math.round(b.condition)}</b></label>
-              <label class="gauge"><span>${t('Clean')}</span><${Bar} value=${b.clean} kind=${b.clean < 35 ? 'low' : ''} /><b class="num">${Math.round(b.clean)}</b></label>
-              <div class=${'small ' + (left < 7 ? 'warn-text' : 'muted')}>${left >= 0 ? t('Inspection due in {n} days', { n: left }) : t('The inspection has run out')}</div>
+            return html`<section class="career-card" key=${b.id}>
+              <div>
+                <b class="ellipsis">${kept?.name || b.model.name}</b>
+                <div class="muted small">${[km(b.km), kept?.plate, driver, b.leased && t('Leased')].filter(Boolean).join(' | ')}</div>
+                <div class=${'small ' + (b.broken ? 'danger-text' : left < 7 ? 'warn-text' : 'muted')}>${b.broken ? t('Broken down') : left >= 0 ? t('Inspection due in {n} days', { n: left }) : t('The inspection has run out')}</div>
+              </div>
+              <div><label class="gauge"><span>${t('Condition')}</span><${Bar} value=${b.condition} kind=${b.condition < 40 ? 'low' : ''} /><b class="num">${Math.round(b.condition)}</b></label>
+              <label class="gauge"><span>${t('Clean')}</span><${Bar} value=${b.clean} kind=${b.clean < 35 ? 'low' : ''} /><b class="num">${Math.round(b.clean)}</b></label></div>
               <div class="row wrap">
-                <${Button} small icon="repair" disabled=${b.condition > 99 && !b.broken} title="Repair" onClick=${() => withDepot('service', { id: b.id, what: 'repair' })}>${cash(repair)}</${Button}>
-                <${Button} small icon="wash" disabled=${b.clean > 99} title="Wash" onClick=${() => withDepot('service', { id: b.id, what: 'wash' })}>${cash(view.prices.wash)}</${Button}>
-                <${Button} small icon="check" disabled=${left > 60} title="Inspection" onClick=${() => withDepot('service', { id: b.id, what: 'inspect' })}>${cash(view.prices.inspection)}</${Button}>
-                <div class="grow"></div>
+                <${Button} small icon="repair" disabled=${b.condition > 99 && !b.broken} title="Repair" aria=${`${t('Repair')}, ${cash(repair)}`} onClick=${() => withDepot('service', { id: b.id, what: 'repair' })}>${cash(repair)}</${Button}>
+                <${Button} small icon="wash" disabled=${b.clean > 99} title="Wash" aria=${`${t('Wash')}, ${cash(view.prices.wash)}`} onClick=${() => withDepot('service', { id: b.id, what: 'wash' })}>${cash(view.prices.wash)}</${Button}>
+                <${Button} small icon="check" disabled=${left > 60} title="Inspection" aria=${`${t('Inspection')}, ${cash(view.prices.inspection)}`} onClick=${() => withDepot('service', { id: b.id, what: 'inspect' })}>${cash(view.prices.inspection)}</${Button}>
                 <${Button} small kind="ghost" label=${b.leased ? 'Give back' : 'Sell'} onClick=${async () => (await ask({ title: b.leased ? 'Give the bus back' : 'Sell the bus', text: t('{name} leaves your depot, with its plate and its history.', { name: kept?.name || b.model.name }), yes: b.leased ? 'Give back' : 'Sell', danger: true })) && withDepot('sell', { id: b.id })} />
               </div>
             </section>`;
@@ -122,8 +123,7 @@ function Buses({ view }) {
     </${Card}>
     <${Card} title="For sale this week" hint="New offers every Monday">
       ${!f.market.length ? html`<${Empty} icon="bus" text="No bus for sale this week." />` : html`<div class="career-cards">${f.market.map((l) => html`<section class="career-card" key=${l.id}>
-        <div class="row"><b class="ellipsis grow">${l.model.name}</b><${Tag} kind=${l.leased || l.km < 100 ? 'accent' : ''}>${t(l.leased ? 'Lease' : l.km < 100 ? 'New' : 'Used')}</${Tag}></div>
-        <div class="muted small">${km(l.km)}</div>
+        <div><b class="ellipsis">${l.model.name}</b><div class="muted small">${t(l.leased ? 'Lease' : l.km < 100 ? 'New' : 'Used')} | ${km(l.km)}</div></div>
         <label class="gauge"><span>${t('Condition')}</span><${Bar} value=${l.condition} /><b class="num">${Math.round(l.condition)}</b></label>
         <div class="row"><b class="num grow price">${l.leased ? t('{money} a week', { money: cash(l.price) }) : cash(l.price)}</b><${Button} small kind="primary" label=${l.leased ? 'Lease' : 'Buy'} disabled=${c.money < l.price || f.buses.length >= places} onClick=${() => setBuying(l)} /></div>
       </section>`)}</div>`}
@@ -150,9 +150,9 @@ function Livery({ lot, onClose }) {
 
 function Person({ d, children }) {
   return html`<section class="career-card" key=${d.id}>
-    <div class="row"><span class="avatar">${initials(d.name)}</span><div class="grow" style="min-width:0"><b class="ellipsis">${d.name}</b><div class="muted small">${t(CHARACTERS[d.character] || '')} | ${t('{money} a day', { money: cash(d.wage) })}</div></div>${d.trainee && html`<${Tag} kind="accent">${t('Your trainee')}</${Tag}>`}</div>
-    <label class="gauge"><span>${t('Skill')}</span><${Bar} value=${d.skill} /><b class="num">${Math.round(d.skill)}</b></label>
-    <label class="gauge"><span>${t('Morale')}</span><${Bar} value=${d.morale} kind=${d.morale < 30 ? 'low' : ''} /><b class="num">${Math.round(d.morale)}</b></label>
+    <div class="row"><span class="avatar">${initials(d.name)}</span><div class="grow" style="min-width:0"><b class="ellipsis">${d.name}</b><div class="muted small">${[t(CHARACTERS[d.character] || ''), t('{money} a day', { money: cash(d.wage) }), d.trainee && t('Your trainee')].filter(Boolean).join(' | ')}</div></div></div>
+    <div><label class="gauge"><span>${t('Skill')}</span><${Bar} value=${d.skill} /><b class="num">${Math.round(d.skill)}</b></label>
+    <label class="gauge"><span>${t('Morale')}</span><${Bar} value=${d.morale} kind=${d.morale < 30 ? 'low' : ''} /><b class="num">${Math.round(d.morale)}</b></label></div>
     ${children}
   </section>`;
 }
@@ -169,15 +169,13 @@ function Staff({ view }) {
       : html`<div class="career-cards">${f.staff.map((d) => {
           const give = (p) => act('assign', { id: d.id, contract: d.contract, bus: d.bus, hours: d.hours, ...p });
           return html`<${Person} d=${d}>
-            <div class="grid-2 tight"><${Select} raw value=${d.contract} options=${lines} onChange=${(contract) => give({ contract })} /><${Select} raw value=${d.bus} options=${buses} onChange=${(bus) => give({ bus })} /></div>
-            <div class="row"><${Segmented} value=${d.hours} options=${[['early', 'Early'], ['late', 'Late']]} onChange=${(hours) => give({ hours })} />${d.hours !== d.wants && html`<span class="small warn-text">${t(d.wants === 'early' ? 'Would rather work early' : 'Would rather work late')}</span>`}</div>
+            <div class="stack tight"><div class="row"><${Select} aria=${`${d.name}, ${t('Line')}`} raw value=${d.contract} options=${lines} onChange=${(contract) => give({ contract })} /><${Select} aria=${`${d.name}, ${t('Bus')}`} raw value=${d.bus} options=${buses} onChange=${(bus) => give({ bus })} /></div>
+            <div class="row"><${Segmented} value=${d.hours} options=${[['early', 'Early'], ['late', 'Late']]} onChange=${(hours) => give({ hours })} />${d.hours !== d.wants && html`<span class="small warn-text">${t(d.wants === 'early' ? 'Would rather work early' : 'Would rather work late')}</span>`}<span class="grow"></span><${Button} small kind="ghost" label="Dismiss" onClick=${async () => (await ask({ title: 'Dismiss', text: t('{name} leaves with a week of pay, and the others will not like it.', { name: d.name }), yes: 'Dismiss', danger: true })) && act('dismiss', { id: d.id })} /></div>
             <div class="row wrap">
-              <${Button} small icon="book" title="Send on a course" disabled=${d.skill >= 95} onClick=${() => act('care', { id: d.id, what: 'train' })}>${cash(view.prices.training)}</${Button}>
+              <${Button} small icon="book" title="Send on a course" aria=${`${t('Send on a course')}, ${cash(view.prices.training)}`} disabled=${d.skill >= 95} onClick=${() => act('care', { id: d.id, what: 'train' })}>${cash(view.prices.training)}</${Button}>
               <${Button} small icon="plus" label="Raise" onClick=${() => act('care', { id: d.id, what: 'raise' })} />
               <${Button} small icon="sun" label="Day off" disabled=${d.morale >= 95} onClick=${() => act('care', { id: d.id, what: 'leave' })} />
-              <div class="grow"></div>
-              <${Button} small kind="ghost" label="Dismiss" onClick=${async () => (await ask({ title: 'Dismiss', text: t('{name} leaves with a week of pay, and the others will not like it.', { name: d.name }), yes: 'Dismiss', danger: true })) && act('dismiss', { id: d.id })} />
-            </div>
+            </div></div>
           </${Person}>`;
         })}</div>`}</${Card}>
     <${Card} title="Looking for work" hint="New faces every Monday">${!f.applicants.length
@@ -188,8 +186,7 @@ function Staff({ view }) {
 }
 
 function ContractFacts({ c, home }) {
-  return html`<div class="row"><${LineSign} line=${c.line} /><div class="grow" style="min-width:0"><b>${t('{money} a trip', { money: cash(c.trip_pay) })}</b><div class="muted small">${c.map !== home ? `${mapName(c.map)} | ` : ''}${t('{n} trips a week', { n: c.trips_week })}</div></div></div>
-    <div class="small">${t('{aim} of at least {n}, for a bonus of {money}', { aim: t(AIMS[c.aim]), n: Math.round(c.target), money: cash(c.bonus) })}</div>`;
+  return html`<div class="row"><${LineSign} line=${c.line} /><div class="grow" style="min-width:0"><b>${t('{money} a trip', { money: cash(c.trip_pay) })}</b><div class="muted small">${c.map !== home ? `${mapName(c.map)} | ` : ''}${t('{n} trips a week', { n: c.trips_week })}</div><div class="muted small">${t('{aim} of at least {n}, for a bonus of {money}', { aim: t(AIMS[c.aim]), n: Math.round(c.target), money: cash(c.bonus) })}</div></div></div>`;
 }
 
 function LinesTab({ view }) {
@@ -203,8 +200,8 @@ function LinesTab({ view }) {
           const mean = x.marked ? x.marks / x.marked : null;
           return html`<section class="career-card" key=${x.id}>
             <${ContractFacts} c=${x} home=${c.map} />
-            <label class="gauge"><span>${t('This week')}</span><${Bar} value=${x.done_week} max=${x.trips_week} /><b class="num">${Math.min(x.done_week, x.trips_week)}</b></label>
-            <label class="gauge"><span>${t(AIMS[x.aim])}</span><${Bar} value=${mean ?? 0} kind=${mean != null && mean < x.target ? 'low' : ''} /><b class="num">${mean == null ? '-' : Math.round(mean)}</b></label>
+            <div><label class="gauge"><span>${t('This week')}</span><${Bar} value=${x.done_week} max=${x.trips_week} /><b class="num">${Math.min(x.done_week, x.trips_week)}</b></label>
+            <label class="gauge"><span>${t(AIMS[x.aim])}</span><${Bar} value=${mean ?? 0} kind=${mean != null && mean < x.target ? 'low' : ''} /><b class="num">${mean == null ? '-' : Math.round(mean)}</b></label></div>
             <div class="row"><span class="muted small grow">${t('Until {date}', { date: day(x.until) })}</span><${Button} small kind="ghost" label="Give it up" onClick=${async () => (await ask({ title: 'Give it up', text: t('Line {line} goes back to the town. It costs a penalty and part of your good name.', { line: x.line }), yes: 'Give it up', danger: true })) && act('give_up', { id: x.id })} /></div>
           </section>`;
         })}</div>`}</${Card}>
@@ -225,7 +222,7 @@ function Depots({ view }) {
   const f = c.firm;
   const [name, setName] = useState('');
   const p = view.prices;
-  return html`<div class="career-cards wide">
+  return html`<div class="depot-cards">
     ${f.depots.map((d) => {
       const used = f.buses.filter((b) => b.site === d.id).length;
       const build = (what) => act('build', { id: d.id, what });
@@ -254,7 +251,7 @@ export function Office({ view }) {
   const company = s.companies?.find((c) => c.id === f.company);
   const Page = { accounts: Accounts, buses: Buses, staff: Staff, lines: LinesTab, depots: Depots }[tab];
   return html`<div class="stack">
-    <header class="office-head" style=${`--firm:${company?.color || 'var(--accent)'}`}>
+    <header class="office-head">
       <${Picture} class="company-logo" src=${logoUrl(company?.logo)} icon="garage" />
       <div class="grow" style="min-width:0"><b class="ellipsis">${company?.name || t('Your company')}</b><span>${t('Since {date}', { date: day(f.founded) })}</span></div>
       <label class="gauge image"><span>${t('Image')}</span><${Bar} value=${f.image} /><b class="num">${Math.round(f.image)}</b></label>

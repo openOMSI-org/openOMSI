@@ -8,13 +8,14 @@ export function words(note, cast, t, money = String) {
   if (note.text) return note.text;
   const vars = { ...cast, ...note.vars };
   if ('money' in vars) vars.money = money(Math.abs(Number(vars.money)));
-  return SENTENCES[note.kind] ? t(SENTENCES[note.kind], vars) : note.kind;
+  return Object.hasOwn(SENTENCES, note.kind) ? t(SENTENCES[note.kind], vars) : note.kind;
 }
 
 /** Who says it: the name of one of the cast, of a regular, or a map's own. */
 export function speaker(note, cast) {
   if (note.who === 'regular') return note.vars.name || '';
-  return cast[note.who] || (note.text ? note.who : '');
+  // (`who` can be a map file's own word, such as "constructor")
+  return (Object.hasOwn(cast, note.who) && cast[note.who]) || (note.text ? note.who : '');
 }
 
 export const initials = (name) => (name || '?').split(/\s+/).map((x) => [...x][0] || '').slice(0, 2).join('').toUpperCase();
@@ -26,12 +27,17 @@ export function money(n, lang) {
 /** The mark in words, as the game says it. */
 export const gradeOf = (mark, good, great) => (mark >= great ? 'First class' : mark >= good ? 'Right on track' : mark >= good - 20 ? 'Bumpy ride' : 'Off course');
 
-/** The duty that starts a shift: a few minutes at the first stop before it leaves. */
-export function dutyOf(shift, date) {
-  const time = Math.max(0, Math.floor(shift.start / 60) - 5);
+/** The duty that starts a shift, `done` trips into it: a few minutes at the stop before it
+ * leaves. A trip at 24:10 is driven on the next day's date. */
+export function dutyOf(shift, day, done = 0) {
+  const minutes = Math.max(0, Math.floor((shift.leaves?.[done] ?? shift.start) / 60) - 5);
+  const time = minutes % 1440;
+  const date = new Date(Date.parse(day) + Math.floor(minutes / 1440) * 86400000).toISOString().slice(0, 10);
+  const first = shift.first + done;
+  const clock = [Math.floor(time / 60), time % 60].map((n) => String(n).padStart(2, '0')).join(':');
   return {
-    choice: { map: shift.map, line: shift.line, tour: shift.tour, start_trip: [shift.line, shift.tour, shift.first], free: false, time, date, prep_day: null, entry: -1, lan_mode: 'off', lan_ws_fallback: null },
-    extra: { line: shift.line, tour: shift.number, trip: String(shift.first), whole_tour: true, lan: 'off' },
+    choice: { map: shift.map, line: shift.line, tour: shift.tour, start_trip: [shift.line, shift.tour, first], free: false, time, date, prep_day: null, entry: -1, lan_mode: 'off', lan_ws_fallback: null },
+    extra: { line: shift.line, tour: shift.number, trip: String(first), whole_tour: true, lan: 'off', date, time: clock, own_clock: true },
   };
 }
 

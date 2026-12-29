@@ -42,6 +42,7 @@ test("a map's own event keeps its own words", () => {
   const t = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
   assert.equal(words({ who: 'Olga', text: 'Hello {line}' }, {}, t), 'Hello {line}');
   assert.equal(speaker({ who: 'Olga', text: 'Hello' }, { tutor: 'Hanna' }), 'Olga');
+  assert.equal(speaker({ who: 'constructor', text: 'Hello' }, {}), 'constructor');
   assert.equal(words({ who: 'town', kind: 'contract.failed', vars: { line: '5', money: '-80' } }, {}, t, (n) => `${n} EUR`).includes('80 EUR'), true);
 });
 
@@ -50,6 +51,13 @@ test('a shift starts with its own trip, a few minutes early and never the day be
   const { choice, extra } = dutyOf(shift, '1989-05-30');
   assert.deepEqual([choice.time, choice.start_trip, extra.tour, extra.trip], [475, ['5', 'id', 4], '3', '4']);
   assert.equal(dutyOf({ ...shift, start: 60 }, '1989-05-30').choice.time, 0);
+  assert.deepEqual([extra.date, extra.time, extra.own_clock], ['1989-05-30', '07:55', true]);
+});
+
+test('a break is gone on from the next trip, after midnight on the next day', () => {
+  const shift = { map: 'm', line: '5', tour: 'id', number: '3', first: 4, start: 85800, leaves: [85800, 87000] };
+  const { choice, extra } = dutyOf(shift, '1989-12-31', 1);
+  assert.deepEqual([choice.date, choice.time, extra.time, extra.trip], ['1990-01-01', 5, '00:05', '5']);
 });
 
 test('the weeks go from the oldest to the newest, a loss below zero', () => {

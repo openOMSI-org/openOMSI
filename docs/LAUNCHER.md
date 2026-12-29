@@ -134,8 +134,8 @@ stay at the wheel to the end.
   `career-previous.json`.
 
 The author of a map can add people and events of their own: see
-[A map's own career events](MODDING.md#a-maps-own-career-events). The Career page is in the desktop
-launcher; the phone and tablet launchers do not have it yet.
+[A map's own career events](MODDING.md#a-maps-own-career-events). The Career page is in the
+launcher for Windows and Linux; the phone, tablet and Mac launchers do not have it yet.
 
 ## Companies
 
