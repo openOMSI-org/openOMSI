@@ -10826,3 +10826,9 @@ _version: 2
   en: "The direction is right"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.":
   en: "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right."
+"Classic 2D navigator (lightweight)":
+  en: "Classic 2D navigator (lightweight)"
+"Ray-traced global illumination (experimental)":
+  en: "Ray-traced global illumination (experimental)"
+"With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion":
+  en: "With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion"

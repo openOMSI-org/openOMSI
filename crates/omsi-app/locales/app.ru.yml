@@ -2408,7 +2408,7 @@
 "Notes: the bus's own messages": "Подсказки: сообщения автобуса"
 "Notes: the end of a trip": "Подсказки: конец рейса"
 "Notes: tickets and change": "Подсказки: билеты и сдача"
-"Notes: tickets and change on the right": "Notes: tickets and change on the right"
+"Notes: tickets and change on the right": "Примечание о билетах и сдаче справа"
 "Messages on the screen": "Сообщения на экране"
 "Choose which messages appear while you drive": "Выберите, какие сообщения появляются во время езды"
 "Notes: weather and time": "Подсказки: погода и время"
@@ -2431,7 +2431,7 @@
 "What the bus's scripts write on the screen, the announcements among them": "Что скрипты автобуса пишут на экране, в том числе объявления"
 "The trip's end and the next one": "Конец рейса и следующий"
 "What a passenger asks for, what they paid and the change due": "Что просит пассажир, сколько он заплатил и сколько сдачи"
-"Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
+"Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Показывать примечание о билетах и сдаче в панели справа, чтобы его было видно при отслеживании головы (TrackIR)"
 "Cars on the map too": "Легковые машины тоже на карте"
 "Every timetable bus of the map": "Все автобусы расписания на карте"
 "On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "На карте города: автобусы и трамваи расписания по всей карте, там, где они по расписанию. Выключено: только те, что на дороге рядом, как на малой карте - гораздо легче на большой карте с множеством автобусов"
@@ -5046,13 +5046,13 @@
 
 "Tone mapping": "Тональное отображение"
 
-"Enhanced: strength of the automatic colour filter; 0% turns it off": "Enhanced: интенсивность автоматической цветокоррекции; 0% отключает её"
+"Enhanced: strength of the automatic colour filter; 0% turns it off": "Улучшенная графика: сила автоматического цветового фильтра; 0% отключает его"
 
-"Enhanced: colour intensity; 100% keeps the original saturation": "Enhanced: интенсивность цветов; 100% сохраняет исходную насыщенность"
+"Enhanced: colour intensity; 100% keeps the original saturation": "Улучшенная графика: интенсивность цвета; 100% сохраняет исходную насыщенность"
 
-"Enhanced: tone curve contrast; 100% keeps the original contrast": "Enhanced: контраст тональной кривой; 100% сохраняет исходный контраст"
+"Enhanced: tone curve contrast; 100% keeps the original contrast": "Улучшенная графика: контраст тоновой кривой; 100% сохраняет исходный контраст"
 
-"Enhanced: choose the curve used to display bright light": "Enhanced: выбор кривой отображения яркого света"
+"Enhanced: choose the curve used to display bright light": "Улучшенная графика: выбор кривой для отображения яркого света"
 
 "AgX": "AgX"
 
@@ -5396,3 +5396,9 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: один раз проверьте, в какую сторону толкает обратная связь. При неверном направлении руль уходит от центра, а не возвращается к нему."
 "The direction is right": "Направление верное"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Включите, если руль уходит от центра, а не возвращается к нему. Проверка в разделе «Управление → Игровые контроллеры» покажет, какое направление верное."
+
+"Street lamps' shadows": "Тени уличных фонарей"
+"Washing...": "Помыть..."
+"Classic 2D navigator (lightweight)": "Классический 2D-навигатор (лёгкий)"
+"Ray-traced global illumination (experimental)": "Трассировка лучей для глобального освещения (экспериментально)"
+"With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion": "При трассировке лучей в реальном времени поверхности отражают свет обратно к точке: солнечный свет на дороге освещает стену, красный автобус окрашивает асфальт, а свет из окон освещает салон. Изображение рассчитывается в половинном разрешении и накапливается за несколько кадров, поэтому в движении возможны задержки и мерцание."

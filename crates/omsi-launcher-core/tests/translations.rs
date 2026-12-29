@@ -146,6 +146,29 @@ fn language_files_only_translate_texts_of_app_yml() {
 }
 
 #[test]
+fn launcher_settings_from_the_screenshots_are_translated_in_every_language() {
+    let keys = [
+        "Classic 2D navigator (lightweight)",
+        "Notes: tickets and change on the right",
+        "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)",
+        "Ray-traced global illumination (experimental)",
+        "With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion",
+        "Enhanced: strength of the automatic colour filter; 0% turns it off",
+        "Enhanced: colour intensity; 100% keeps the original saturation",
+        "Enhanced: tone curve contrast; 100% keeps the original contrast",
+        "Enhanced: choose the curve used to display bright light",
+    ];
+    for (lang, translations) in languages() {
+        for key in keys {
+            let translated = translations
+                .get(key)
+                .unwrap_or_else(|| panic!("{lang}: missing {key}"));
+            assert_ne!(translated, key, "{lang}: {key}");
+        }
+    }
+}
+
+#[test]
 #[ignore = "some languages still lack texts that were missing before the split"]
 fn every_text_is_translated_into_every_language() {
     let english = reference();
