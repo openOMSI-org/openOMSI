@@ -19,6 +19,12 @@ pub fn tail_parts(v: &crate::VehicleInstance, rear: f32) -> Vec<TailPart> {
         .collect()
 }
 
+fn add_lane(out: &mut Vec<usize>, lane: Option<usize>) {
+    if let Some(l) = lane.filter(|l| !out.contains(l)) {
+        out.push(l);
+    }
+}
+
 /// How long after it comes on a red still counts as late for a reckless driver (s).
 const LATE_RED_SECONDS: f64 = 1.0;
 
@@ -26,30 +32,73 @@ impl TrafficSim {
     /// The lights of the lanes a vehicle's sections still stand on (#3248): asked until its
     /// last section has left a light's lane, not only while its front is on it - the
     /// barrier closed on an articulated bus's rear section, a level crossing opened under a
-    /// train's last cars. The lane under each section's middle and rear, of `kind`; on the
-    /// rails either way along the track.
+    /// train's last cars. The lanes under them, of `kind`; on the rails either way along the track.
     pub fn tail_lights(&self, parts: &[TailPart], kind: LaneKind) -> Vec<(usize, usize)> {
         let mut out = Vec::new();
-        for &(pos, heading, rear) in parts {
-            let h = heading.to_radians();
-            let back = DVec3::new(h.sin(), h.cos(), 0.0) * rear.max(0.0) as f64;
-            for p in [pos, pos - back] {
-                let turns: &[f64] = if kind == LaneKind::Rail {
-                    &[0.0, 180.0]
-                } else {
-                    &[0.0]
-                };
-                let lane = turns
-                    .iter()
-                    .find_map(|t| self.net.lane_along(p, heading + t, kind, 2.5, 45.0));
-                if let Some(light) = lane.and_then(|(l, ..)| self.net.lanes[l].traffic_light) {
-                    if !out.contains(&light) {
-                        out.push(light);
-                    }
+        for lane in self.tail_lanes(parts, kind) {
+            if let Some(light) = self.net.lanes[lane].traffic_light {
+                if !out.contains(&light) {
+                    out.push(light);
                 }
             }
         }
         out
+    }
+
+    /// The lanes under the sections from the first one's middle to the last one's rear (see
+    /// [`Self::tail_lights`]). Between two points on different lanes the ones in between
+    /// count too: with only each section's middle and rear asked, a crossing's track shorter
+    /// than half a train car was left for a moment between two of them, and the barriers
+    /// opened under the train (#5462).
+    pub(super) fn tail_lanes(&self, parts: &[TailPart], kind: LaneKind) -> Vec<usize> {
+        let mut out = Vec::new();
+        let mut before: Option<(DVec3, Option<usize>)> = None;
+        for &(pos, heading, rear) in parts {
+            let h = heading.to_radians();
+            let back = DVec3::new(h.sin(), h.cos(), 0.0) * rear.max(0.0) as f64;
+            for p in [pos, pos - back] {
+                let here = (p, self.lane_under(p, heading, kind));
+                // (sections that far apart are not coupled: one not placed yet)
+                if let Some(b) = before.filter(|b| b.0.distance(p) < 60.0) {
+                    self.lanes_between(b, here, heading, kind, &mut out);
+                }
+                add_lane(&mut out, here.1);
+                before = Some(here);
+            }
+        }
+        out
+    }
+
+    /// The lane of `kind` under `p` for a vehicle heading `heading`, on the rails either way.
+    fn lane_under(&self, p: DVec3, heading: f64, kind: LaneKind) -> Option<usize> {
+        let turns: &[f64] = if kind == LaneKind::Rail {
+            &[0.0, 180.0]
+        } else {
+            &[0.0]
+        };
+        turns
+            .iter()
+            .find_map(|t| self.net.lane_along(p, heading + t, kind, 2.5, 45.0))
+            .map(|l| l.0)
+    }
+
+    /// The lanes between two places of a vehicle, looked up only where they differ.
+    fn lanes_between(
+        &self,
+        a: (DVec3, Option<usize>),
+        b: (DVec3, Option<usize>),
+        heading: f64,
+        kind: LaneKind,
+        out: &mut Vec<usize>,
+    ) {
+        if (a.1.is_some() && a.1 == b.1) || a.0.distance(b.0) < 2.0 {
+            return;
+        }
+        let p = (a.0 + b.0) * 0.5;
+        let mid = (p, self.lane_under(p, heading, kind));
+        add_lane(out, mid.1);
+        self.lanes_between(a, mid, heading, kind, out);
+        self.lanes_between(mid, b, heading, kind, out);
     }
 
     /// Ask the lights of [`Self::tail_lights`].
@@ -190,8 +239,8 @@ impl TrafficSim {
 
     /// The railway signals' aspects from where the trains are: a signal shows go (1, or 2
     /// with a `[speedlimit]`) while a train's route is about to enter the track its signal
-    /// route covers and no other train is on it; otherwise it shows stop (and falls back to
-    /// stop behind the train that passed it).
+    /// route covers and no other train is on it, its last cars counted as well; otherwise it
+    /// shows stop (and falls back to stop behind the train that passed it).
     pub fn signal_aspects(
         &mut self,
         routes: &[omsi_map::ailists::SignalRoute],
@@ -205,8 +254,15 @@ impl TrafficSim {
         for (id, a) in self.block_aspects() {
             out.insert(id, a);
         }
-        // per train: the map ids it stands on and those of its next lanes
-        let mut trains: Vec<(i64, Vec<i64>)> = self
+        // per train: the map ids it stands on with all its cars (its first one's first) and
+        // those of its next lanes
+        let ids = |lanes: Vec<usize>| -> Vec<i64> {
+            lanes
+                .into_iter()
+                .filter_map(|l| self.net.lanes.get(l).and_then(|l| l.key).map(|k| k.id))
+                .collect()
+        };
+        let mut trains: Vec<(Vec<i64>, Vec<i64>)> = self
             .cars
             .iter()
             .filter(|c| {
@@ -219,7 +275,7 @@ impl TrafficSim {
                         .unwrap_or(false)
             })
             .map(|c| {
-                let here = self.net.lanes[c.state.lane].key.map(|k| k.id).unwrap_or(-1);
+                let here = ids(self.train_lanes(c));
                 let ahead = c
                     .state
                     .route
@@ -235,7 +291,8 @@ impl TrafficSim {
         // every branch at a fork (which it takes is not known yet) - its signals stayed at
         // stop, only an AI train ever cleared them
         if let Some((lane, along)) = player_rail.filter(|(l, _)| *l < self.net.lanes.len()) {
-            let here = self.net.lanes[lane].key.map(|k| k.id).unwrap_or(-1);
+            let mut here = ids(vec![lane]);
+            here.extend(ids(self.player_rail_lanes()));
             let mut ahead: Vec<i64> = Vec::new();
             let mut frontier = vec![lane];
             for _ in 0..6 {
@@ -265,6 +322,7 @@ impl TrafficSim {
         if omsi_cfg::flags::OMSI_DEBUG_SIGNALS.is_set() {
             // where the player's train stands and which routes it is on or coming to
             if let Some((here, ahead)) = trains.last() {
+                let here = &here.first().copied().unwrap_or(-1);
                 let on: Vec<i64> = routes
                     .iter()
                     .filter(|r| r.entries.iter().any(|e| e[0] == *here))
@@ -290,10 +348,11 @@ impl TrafficSim {
         }
         for r in routes {
             let pieces: hashbrown::HashSet<i64> = r.entries.iter().map(|e| e[0]).collect();
-            let occupied = trains.iter().any(|(here, _)| pieces.contains(here));
-            let wanted = trains.iter().any(|(here, ahead)| {
-                !pieces.contains(here) && ahead.iter().any(|id| pieces.contains(id))
-            });
+            let on = |here: &[i64]| here.iter().any(|id| pieces.contains(id));
+            let occupied = trains.iter().any(|(here, _)| on(here));
+            let wanted = trains
+                .iter()
+                .any(|(here, ahead)| !on(here) && ahead.iter().any(|id| pieces.contains(id)));
             let aspect = if wanted && !occupied {
                 if r.speed_limit.is_some() { 2.0 } else { 1.0 }
             } else {
@@ -526,15 +585,30 @@ impl TrafficSim {
 
     /// Where the host's light program of crossing `object` stands (client).
     pub fn set_light_state(&mut self, object: i64, time: f64, held: bool, late: f64) {
+        let day_time = self.day_time;
         if let Some(ctl) = self
             .controller_of_object
             .get(&object)
             .and_then(|c| self.lights.get_mut(*c))
         {
+            // (in the program of this time of day: taken up later, that would start its clock
+            // anew)
+            ctl.select_time_program(day_time);
             set_mirror_light_clock(ctl, time, held);
             ctl.advance_mirror_clock(late);
+            ctl.told = Some(0.0);
         }
     }
+}
+
+/// How long (s) after the host last told of a light program a client still waits for it. The
+/// host tells of every one near a player once a second; one it no longer tells of (too far
+/// away, or a crossing the host has no program for) runs here by itself.
+const HOST_SILENT_AFTER: f32 = 10.0;
+
+/// Whether the client runs this program itself: the host does not tell of it.
+pub fn runs_by_itself(ctl: &TrafficLightController) -> bool {
+    ctl.told.is_none_or(|age| age > HOST_SILENT_AFTER)
 }
 
 pub fn mirror_light_tick(ctl: &mut TrafficLightController, dt: f32, day_time: f64) {
@@ -559,6 +633,7 @@ pub fn reset_light_runtime(ctl: &mut TrafficLightController, day_time: f64) {
     let mut fresh = TrafficLightController::new(ctl.lights.clone(), ctl.cycle);
     fresh.offset = ctl.offset;
     fresh.approach = ctl.approach.clone();
+    fresh.askers = ctl.askers.clone();
     fresh.stops = ctl.stops.clone();
     // The other programs of the day and the one it was running stay; the clock is seeded
     // from the time of day again, as `start` does.

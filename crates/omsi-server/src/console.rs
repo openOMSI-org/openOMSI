@@ -251,9 +251,12 @@ pub fn run_builtin(
                 .filter(|p| p.has_info)
                 .map(|p| {
                     format!(
-                        "{} (#{}): {}",
+                        "{} (#{}{}): {}",
                         omsi_admin::clean(&p.pose.name, 64),
                         p.pose.id,
+                        lan.ping(p.pose.id)
+                            .map(|ms| format!(", {ms} ms"))
+                            .unwrap_or_default(),
                         omsi_admin::clean(&p.pose.bus, 100)
                     )
                 })

@@ -31,6 +31,10 @@ pub struct ServerCfg {
     pub port: u16,
     pub web_port: u16,
     pub max_players: usize,
+    /// Who takes longer than this to answer (ms; 0: nobody) for `max_ping_secs` seconds on end
+    /// is sent away.
+    pub max_ping: u32,
+    pub max_ping_secs: u32,
     pub tunnel: bool,
     /// The relay the public address is on instead of a Cloudflare quick tunnel, which is still
     /// taken when the relay has no place or does not answer (`relay`: 1 is openOMSI's own,
@@ -175,6 +179,11 @@ speed_limit_kmh = 0
 port = 27015
 web_port = 27025
 max_players = 16
+
+# A player whose ping stays above max_ping (in ms, 100 to 5000; 0 = nobody is sent away) for
+# max_ping_secs seconds (5 to 600) is warned halfway and then sent away; they may come back.
+max_ping = 0
+max_ping_secs = 20
 
 # start a free Cloudflare quick tunnel (needs cloudflared) and print its https address
 tunnel = 1
@@ -344,6 +353,14 @@ impl ServerCfg {
         crate::mods::share_maps(self.share_maps);
     }
 
+    /// The ping above which a player is sent away, if any is.
+    pub fn ping_limit(&self) -> Option<omsi_net::ping::PingLimit> {
+        (self.max_ping > 0).then_some(omsi_net::ping::PingLimit {
+            ms: self.max_ping,
+            after: self.max_ping_secs,
+        })
+    }
+
     /// `traffic_max`: the most AI vehicles the game allows (`traffic` is capped there).
     pub fn load(path: &Path, traffic_max: usize) -> Result<ServerCfg> {
         if std::fs::metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
@@ -401,6 +418,11 @@ impl ServerCfg {
             port: num("port", 27015).clamp(1, 65535) as u16,
             web_port: num("web_port", 27025).clamp(1, 65535) as u16,
             max_players: num("max_players", 16).clamp(1, 64) as usize,
+            max_ping: match num("max_ping", 0) {
+                0 => 0,
+                ms => ms.clamp(100, 5000) as u32,
+            },
+            max_ping_secs: num("max_ping_secs", 20).clamp(5, 600) as u32,
             tunnel: flag("tunnel", true),
             relay: relay(kv.get("relay").map(String::as_str).unwrap_or_default()),
             public_address: kv.get("public_address").map(|v| v.trim().trim_start_matches("http://").trim_end_matches('/').to_string()).map(|v| {
@@ -1164,6 +1186,7 @@ mod cfg_tests {
         assert!(!load(DEFAULT_CFG).share_maps);
         assert!(!load("share_maps = 0\n").share_maps);
     }
+
     /// Voice chat is on in a new file and stays off in an old one that does not name it (an
     /// update opens nothing); the keys of the earlier outside voice server do nothing; a wrong
     /// range is cut to what the relay takes.

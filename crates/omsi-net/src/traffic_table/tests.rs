@@ -280,9 +280,11 @@ fn standing_vehicles_cost_nothing_once_the_client_has_them() {
         stand(&mut table, l.now + 0.02);
         l.step(&table, CENTRE, 0.02);
     }
-    // five seconds of 80 standing cars: nothing but the sign of life no more often than every 8 s
+    // five seconds of 80 standing cars: nothing but the sign of life no more often than every 8 s,
+    // and the empty datagrams that keep the time and measure the line (`BEAT`)
+    let beats = 25 * 26;
     assert!(
-        l.bytes_down - before < 80 * 12,
+        l.bytes_down - before < 80 * 12 + beats,
         "{} bytes",
         l.bytes_down - before
     );

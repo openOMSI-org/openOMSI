@@ -255,7 +255,7 @@ struct PhoneDrive: View {
                 PhoneSegmented(items: [("line", "Timetable"), ("free", "Free drive")], selection: c.free ? "free" : "line") { store.act("free", ["on": $0 == "free"]) }
                 PhoneGroup {
                     if !c.free {
-                        PhoneRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", label: "Line", value: store.line?.name ?? (store.snapshot.loading_lines ? "…" : "-"), action: open(.line))
+                        PhoneRow(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", label: "Line", value: store.pickedLine?.name ?? (store.snapshot.loading_lines ? "…" : "-"), action: open(.line))
                         PhoneRow(icon: "calendar", label: "Tour", value: store.tour.map { "\($0.number) - \($0.days)" } ?? "-", divider: true, action: open(.tour))
                         PhoneRow(icon: "clock.arrow.circlepath", label: "First trip", value: store.startTrip.map { "\(hhmm($0.departure)) \($0.from)" } ?? "-", sub: store.startTrip.flatMap { $0.km > 0 ? String(format: "%.1f km", $0.km) : nil }, divider: true, action: open(.trip))
                     }
@@ -410,7 +410,7 @@ struct PhoneSheetView: View {
         case .map: list { mapTiles }
         case .bus: list { busList }
         case .paint: list { paints }
-        case .line: list { lines }
+        case .line: split { lines } map: { LineNetworkPanel(chosen: close) }
         case .tour: list { tours }
         case .trip: split { trips } map: { RouteMapPanel() }
         case .entry: split { entries } map: { RouteMapPanel() }
@@ -543,15 +543,15 @@ struct PhoneSheetView: View {
 
     @ViewBuilder
     private var lines: some View {
-        let all = store.lines.filter { $0.user_allowed && !$0.tours.isEmpty }
-        NextDepartures(lines: all, big: true) { close() }
+        let all = store.drivable
+        NextDepartures(lines: store.lineLists.map, big: true) { close() }
             .padding(.bottom, 6)
         LineList(lines: all, big: true) { close() }
     }
 
     @ViewBuilder
     private var tours: some View {
-        if let line = store.line {
+        if let line = store.pickedLine {
             if let t = store.tour { TourBuses(tour: t).padding(.bottom, 6) }
             TourList(line: line, big: true) { close() }
         }

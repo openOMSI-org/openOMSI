@@ -7,6 +7,9 @@ use super::*;
 /// How far the hips go over the leg that carries the weight, standing (m).
 pub(super) const SHIFT: f32 = 0.038;
 
+/// The floor's acceleration a rider takes up without swaying (m/s²).
+const TAKEN_UP: f32 = 0.4;
+
 /// How much quicker than the others the first step of a walk is.
 const SET_OFF: f32 = 0.75;
 
@@ -605,9 +608,13 @@ impl Pose {
     /// shifts, fidgeting, glances and the head turning to what it looks at.
     fn idle_motion(&mut self, rig: &Rig, input: &PoseInput, dt: f32) {
         // balance against the bus: a damped spring pulled by the floor's acceleration
+        // (what the road shakes them with a body takes up by itself: with all of it every
+        // rider's trunk nodded without end under a head held level, their necks stretching,
+        // #5399. And back upright without swinging past it)
         let pull = -input.sway.clamp(Vec2::splat(-4.0), Vec2::splat(4.0));
+        let pull = pull * ((pull.length() - TAKEN_UP) / pull.length().max(1e-3)).max(0.0);
         let k = 38.0;
-        let damp = 7.5;
+        let damp = 12.0;
         // (in short steps: a figure far away is posed a few times a second, and the spring
         // swings itself up at so long a one)
         let steps = (dt / 0.04).ceil().max(1.0);

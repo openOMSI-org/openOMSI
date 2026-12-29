@@ -785,7 +785,7 @@ fn toggle_set_gameplay(
         "passenger_full_bus_reaction" => {
             app.settings.passenger_full_bus_reaction = on;
             if let Some(h) = app.session.humans.as_mut() {
-                h.visual_full_bus_reaction = on && app.settings.passenger_animation == "enhanced";
+                h.visual_full_bus_reaction = on;
             }
             Some(("passenger_full_bus_reaction", bit))
         }

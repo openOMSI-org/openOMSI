@@ -98,7 +98,7 @@ pub fn begin(
     root: &Path,
     bus: &str,
     paint: &str,
-    own: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
+    own: impl FnOnce() -> crate::mods::bus_files::Listed + Send + 'static,
 ) {
     sender().begin(root, bus, paint, own);
 }
@@ -128,7 +128,7 @@ pub(crate) fn tick(
     root: &Path,
     bus: &str,
     paint: &str,
-    own: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
+    own: impl FnOnce() -> crate::mods::bus_files::Listed + Send + 'static,
 ) {
     sender().tick(root, bus, paint, own);
 }
@@ -159,7 +159,7 @@ impl Sender {
         root: &Path,
         bus: &str,
         paint: &str,
-        own: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
+        own: impl FnOnce() -> crate::mods::bus_files::Listed + Send + 'static,
     ) {
         let Some((host, session)) = self.host() else {
             return;
@@ -322,7 +322,7 @@ impl Sender {
         root: &Path,
         bus: &str,
         paint: &str,
-        own: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
+        own: impl FnOnce() -> crate::mods::bus_files::Listed + Send + 'static,
     ) {
         if bus.is_empty() || !sharing() {
             return;

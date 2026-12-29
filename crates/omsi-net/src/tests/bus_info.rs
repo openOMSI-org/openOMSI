@@ -8,13 +8,31 @@ fn info_carries_what_the_bus_is_and_its_height_and_an_older_info_has_neither() {
     let mut p = pose(1.5);
     p.content = fp.clone();
     p.height = 3.1;
+    let core = format!("v2-{}", "fedcba9876543210".repeat(4));
+    p.core = core.clone();
     p.freetex = vec!["17.tga".into()];
     let text = p.encode_info();
     let q = Pose::decode_info(&text.split('|').collect::<Vec<_>>()).unwrap();
-    assert_eq!(q.content, fp);
+    assert_eq!((&q.content, &q.core), (&fp, &core));
     assert!((q.height - 3.1).abs() < 0.01);
     assert_eq!(q.freetex, p.freetex);
-    // an older game's INFO ends with the pictures
+    // it stays with the player when a state comes, and with what an INFO before said
+    let (mut told, mut moved) = (pose(9.0), pose(2.0));
+    told.set_info(&q);
+    moved.bus = "Vehicles/another.bus".into();
+    told.set_state(moved);
+    assert_eq!((&told.content, &told.core), (&fp, &core));
+    // an older game's INFO ends with the pictures, a later one's with the height
+    // field 17 is not `core`'s: a game that says something else there is not misread
+    let mut named: Vec<&str> = text.split('|').take(17).collect();
+    named.push(&core);
+    assert!(Pose::decode_info(&named).unwrap().core.is_empty());
+    named.push(&fp);
+    assert_eq!(Pose::decode_info(&named).unwrap().core, fp);
+    assert_eq!(text.split('|').nth(17), Some(""));
+    let older: Vec<&str> = text.split('|').take(17).collect();
+    let q = Pose::decode_info(&older).unwrap();
+    assert!(q.content == fp && q.core.is_empty());
     let older: Vec<&str> = text.split('|').take(15).collect();
     let q = Pose::decode_info(&older).unwrap();
     assert!(q.content.is_empty() && q.height == 0.0);

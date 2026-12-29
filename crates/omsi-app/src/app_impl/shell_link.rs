@@ -667,6 +667,7 @@ mod online_action_tests {
             crate::player_list::players(app).len() == 2
         });
         assert_eq!(app.net.lan.as_ref().unwrap().role, Role::Host);
+        app.sound.blocked = Default::default();
         let target = crate::player_list::players(&app)
             .into_iter()
             .find(|p| p.name == "Alex")
@@ -691,6 +692,16 @@ mod online_action_tests {
                 all.iter().any(|c| c.starts_with(command)),
                 "{line}: {all:?}"
             );
+        }
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.1 == format!("do report {}", target.tag()))
+        );
+        for (verb, blocked) in [("block", true), ("unblock", false)] {
+            app.apply_online_action(0, &format!("{verb} {}", target.tag()));
+            crate::player_list::tick(&mut app);
+            assert_eq!(app.net.remotes.blocked.contains(&target.id), blocked);
         }
         // (offered to a rider of the host's bus only)
         for (what, command) in [

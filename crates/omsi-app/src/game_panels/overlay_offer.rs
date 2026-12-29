@@ -56,7 +56,7 @@ pub(super) fn frame(app: &mut crate::App, dt: f32) {
     if app.settings.stream_overlay {
         return done(app);
     }
-    let free = app.settings.notes && room_for_it(app);
+    let free = app.settings.notes && room_for_it(app) && !app.menus.game_panels.online_rules.shown;
     let offer = &mut app.menus.game_panels.overlay_offer;
     if !offer.found.load(Ordering::Relaxed) {
         offer.look(dt);
@@ -65,19 +65,21 @@ pub(super) fn frame(app: &mut crate::App, dt: f32) {
     }
 }
 
-fn scripted() -> bool {
+pub(super) fn scripted() -> bool {
     use omsi_cfg::flags::{OMSI_BACKGROUND, OMSI_HIDDEN_WINDOW, OMSI_INPUT};
     OMSI_INPUT.is_set() || OMSI_HIDDEN_WINDOW.is_set() || OMSI_BACKGROUND.is_set()
 }
 
+pub(super) fn standing(app: &crate::App) -> bool {
+    app.player
+        .as_ref()
+        .is_some_and(|p| p.vehicle.physics.velocity_kmh().abs() < 1.0)
+}
+
 /// The card takes the mouse unasked: never from a driver who steers with it, nor from the
 /// cab in a headset.
-fn room_for_it(app: &crate::App) -> bool {
-    let standing = app
-        .player
-        .as_ref()
-        .is_some_and(|p| p.vehicle.physics.velocity_kmh().abs() < 1.0);
-    standing
+pub(super) fn room_for_it(app: &crate::App) -> bool {
+    standing(app)
         && app.mouse_steers_in_view()
         && !app.input.mouse_drive
         && !app.vr_active()

@@ -11,6 +11,7 @@
 //! feet on the ground, turning, sitting down on a seat and getting up are the passengers'
 //! own, eased as theirs are; the camera eases into each new view instead of cutting.
 
+mod cab;
 mod door_requests;
 mod ground;
 mod others;
@@ -103,8 +104,8 @@ pub(crate) struct OnFoot {
     pub settle: f32,
     /// The view the player had in the bus (back to it at the wheel).
     pub view_before: String,
-    /// The figure (a human type index, taken modulo their number).
-    pub kind: u64,
+    /// The figure (None: a passenger's).
+    pub figure: Option<Arc<HumanType>>,
     /// Just sat down: the view turns to where the seat faces.
     pub face_seat: bool,
     /// Stepping through a door or out of the cab: walked over a moment, not jumped.
@@ -252,9 +253,8 @@ impl OnFoot {
 
     /// The walker as another figure, from this frame on.
     pub(crate) fn dress(&mut self, humans: &mut Humans, ty: Arc<HumanType>) {
-        let kind = humans.type_index(ty) as u64;
-        if kind != self.kind {
-            self.kind = kind;
+        if self.figure.as_ref().is_none_or(|f| !Arc::ptr_eq(f, &ty)) {
+            self.figure = Some(ty);
             humans.avatar_remove(AVATAR_KEY);
         }
     }
@@ -572,12 +572,7 @@ impl App {
         // facing away from the bus
         let away = (pos.truncate() - v.position.truncate()).dot(right).signum();
         let face = (right * away).x.atan2((right * away).y).to_degrees();
-        let kind = Self::figure_kind(
-            self.world.as_deref(),
-            self.session.humans.as_mut(),
-            &self.args.root,
-            driver_ty,
-        );
+        let figure = Self::own_figure(self.world.as_deref(), driver_ty);
         // up beside the seat inside, facing where the driver looks, as in OMSI 2 - a second
         // press of the get-up key steps out (`step_out`). Only a bus with no standing place by the seat
         // puts the driver out of the side looked at (by a door there, else beside the cab):
@@ -677,7 +672,7 @@ impl App {
             } else {
                 self.view.clone()
             },
-            kind,
+            figure,
             face_seat: false,
             transit,
             arrive: None,
@@ -747,6 +742,7 @@ impl App {
                     };
                     outside_spot(h, self.world.as_deref(), v, &others, first, pos)
                         .or_else(|| outside_spot(h, self.world.as_deref(), v, &others, -first, pos))
+                        .or_else(|| cab::way_out(h, self.world.as_deref(), v, &others, first, pos))
                 }
                 _ => None,
             }
@@ -883,12 +879,7 @@ impl App {
             h.avatar_only = true;
             self.session.humans = Some(h);
         }
-        let kind = Self::figure_kind(
-            self.world.as_deref(),
-            self.session.humans.as_mut(),
-            &self.args.root,
-            None,
-        );
+        let figure = Self::own_figure(self.world.as_deref(), None);
         self.session.on_foot = Some(OnFoot {
             pos,
             heading,
@@ -905,7 +896,7 @@ impl App {
             lag: DVec3::ZERO,
             settle: 0.0,
             view_before: "driver".into(),
-            kind,
+            figure,
             face_seat: false,
             transit: None,
             arrive: None,
@@ -925,10 +916,7 @@ impl App {
         let mut best: Option<(usize, f64)> = None;
         for (k, q) in self.session.placed.iter().enumerate() {
             let v = &q.vehicle;
-            let door = h
-                .vehicle_driver_door(v)
-                .unwrap_or_else(|| h.driver_place(v));
-            let dist = (door - pos).truncate().length();
+            let dist = cab::entrance(h, v, pos);
             if dist < DOOR_REACH + 0.6 && best.map(|b| dist < b.1).unwrap_or(true) {
                 best = Some((k, dist));
             }
@@ -1104,14 +1092,8 @@ impl App {
             let own_near = self
                 .player
                 .as_ref()
-                .and_then(|p| {
-                    self.session
-                        .humans
-                        .as_mut()
-                        .and_then(|h| h.vehicle_driver_door(&p.vehicle))
-                })
-                .map(|d| (d - pos).truncate().length() < DOOR_REACH)
-                .unwrap_or(false);
+                .zip(self.session.humans.as_mut())
+                .is_some_and(|(p, h)| cab::entrance(h, &p.vehicle, pos) < DOOR_REACH);
             if !own_near {
                 let uid = self.session.placed[k].uid;
                 let seat = {
@@ -1159,14 +1141,11 @@ impl App {
         }
         // beside the own bus's cab, on either side (a bus without a door by its driver, or
         // one got out of on the other side): back at the wheel too
-        let cab = self.player.as_ref().and_then(|p| {
-            let h = self.session.humans.as_mut()?;
-            Some(h.driver_place(&p.vehicle))
-        });
-        if cab
-            .map(|c| (c - pos).truncate().length() < 3.8)
-            .unwrap_or(false)
-        {
+        let at_cab = match (self.player.as_ref(), self.session.humans.as_mut()) {
+            (Some(p), Some(h)) => cab::gets_in(h, &p.vehicle, pos),
+            _ => false,
+        };
+        if at_cab {
             self.walk_to_wheel();
             return;
         }
@@ -1412,18 +1391,12 @@ impl App {
 
     /// The player's figure on foot: `driver`, the figure at the wheel, else the player's own
     /// (`player_type`) - the same clothes in and out of the bus, here and in the other
-    /// players' games -, else a passenger fixed by the install.
-    fn figure_kind(
+    /// players' games -, else a passenger's.
+    fn own_figure(
         world: Option<&crate::scene::World>,
-        humans: Option<&mut Humans>,
-        root: &std::path::Path,
         driver: Option<Arc<HumanType>>,
-    ) -> u64 {
-        let ty = driver.or_else(|| world.and_then(|w| crate::driver::player_type(w)));
-        match (ty, humans) {
-            (Some(t), Some(h)) => h.type_index(t) as u64,
-            _ => root.to_string_lossy().len() as u64 * 7 + 3,
-        }
+    ) -> Option<Arc<HumanType>> {
+        driver.or_else(|| world.and_then(crate::driver::player_type))
     }
 }
 
@@ -1889,7 +1862,7 @@ fn show_avatar(cx: &mut OnFootCx, f: &OnFoot) {
             aboard: f.inside,
             crouch: f.kneel,
         };
-        h.avatar(AVATAR_KEY, w, cmd, f.kind);
+        h.avatar(AVATAR_KEY, w, cmd, f.figure.as_ref());
         crate::view_sync::apply_people(h, &mut cx.gfx.gfx.sim_view.people, w, r, scene);
         h.avatar_show(AVATAR_KEY, f.cam == FootCam::Free);
     }

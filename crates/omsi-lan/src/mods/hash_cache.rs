@@ -14,31 +14,33 @@ fn hash_cache_path() -> Option<std::path::PathBuf> {
 /// (buses checked at once saved over each other's new hashes).
 static HASH_CACHE: Mutex<Option<HashCache>> = Mutex::new(None);
 
+#[cfg(test)]
 pub(crate) fn hash_cache() -> HashCache {
     let mut c = HASH_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    c.get_or_insert_with(|| {
-        hash_cache_path()
-            .and_then(|p| std::fs::read(p).ok())
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
-    })
-    .clone()
+    c.get_or_insert_with(read_hash_cache).clone()
+}
+
+fn read_hash_cache() -> HashCache {
+    hash_cache_path()
+        .and_then(|p| std::fs::read(p).ok())
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
 }
 
 /// One file's remembered hash (`hash_cache`), without a copy of them all.
 pub(crate) fn hash_remembered(key: &str) -> Option<(u64, u64, String)> {
-    let c = HASH_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(all) = c.as_ref() {
-        return all.get(key).cloned();
-    }
-    drop(c);
-    hash_cache().get(key).cloned()
+    let mut c = HASH_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    c.get_or_insert_with(read_hash_cache).get(key).cloned()
 }
 
-pub(crate) fn save_hash_cache(c: &HashCache) {
+/// `new` hashes are remembered besides those known.
+pub(crate) fn save_hash_cache(new: &HashCache) {
+    if new.is_empty() {
+        return;
+    }
     let mut all = HASH_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    let all = all.get_or_insert_with(Default::default);
-    all.extend(c.iter().map(|(k, v)| (k.clone(), v.clone())));
+    let all = all.get_or_insert_with(read_hash_cache);
+    all.extend(new.iter().map(|(k, v)| (k.clone(), v.clone())));
     if let Some(p) = hash_cache_path() {
         if let Err(e) = write_hash_cache(&p, all) {
             log::warn!("LAN mods: could not save hash cache: {e}");

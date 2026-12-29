@@ -26,6 +26,8 @@ pub(crate) fn with_hot(active: &ServerCfg, next: &ServerCfg) -> ServerCfg {
     merged.time_speed = next.time_speed;
     merged.passenger_density = next.passenger_density;
     merged.speed_limit_kmh = next.speed_limit_kmh;
+    merged.max_ping = next.max_ping;
+    merged.max_ping_secs = next.max_ping_secs;
     merged.ai_limits.max_scheduled = next.ai_limits.max_scheduled;
     merged.ai_limits.unsched_factor = next.ai_limits.unsched_factor;
     merged
@@ -80,6 +82,20 @@ pub(crate) fn check_hot_values(text: &str) -> Result<()> {
                 ensure!(
                     matches!(speed, 0 | 60 | 75 | 80),
                     "speed_limit_kmh must be 0, 60, 75 or 80"
+                );
+            }
+            "max_ping" => {
+                let ms: u32 = value.parse().context("max_ping must be an integer")?;
+                ensure!(
+                    ms == 0 || (100..=5000).contains(&ms),
+                    "max_ping must be 0 or between 100 and 5000"
+                );
+            }
+            "max_ping_secs" => {
+                let secs: u32 = value.parse().context("max_ping_secs must be an integer")?;
+                ensure!(
+                    (5..=600).contains(&secs),
+                    "max_ping_secs must be between 5 and 600"
                 );
             }
             "ai_max_scheduled" => {
@@ -219,6 +235,12 @@ pub fn read_checked(path: &Path, active: &ServerCfg, simulated: bool) -> Result<
     if active.speed_limit_kmh != next.speed_limit_kmh {
         changed.push("speed_limit_kmh");
     }
+    if active.max_ping != next.max_ping {
+        changed.push("max_ping");
+    }
+    if active.max_ping_secs != next.max_ping_secs {
+        changed.push("max_ping_secs");
+    }
     if active.ai_limits.max_scheduled != next.ai_limits.max_scheduled {
         changed.push("ai_max_scheduled");
     }
@@ -303,6 +325,7 @@ pub fn apply(
         0
     };
     omsi_lan::server_cfg::set_server_speed_limit_kmh(config.speed_limit_kmh);
+    transport.session_mut().set_ping_limit(config.ping_limit());
     if let Some(timetable) = schedule {
         let max = crate::timetable::scheduled_budget(config.ai_limits.max_scheduled);
         timetable.set_limit(max);
