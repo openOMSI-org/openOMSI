@@ -868,7 +868,7 @@ impl SessionSettings {
     /// whatever they say.
     pub(crate) fn render_options(&self, settings: &crate::settings::Settings) -> omsi_render::RenderOptions {
         let o = settings.render_options();
-        omsi_render::RenderOptions { ray_tracing: o.ray_tracing || self.enhanced_plus, no_enhanced: o.no_enhanced && !self.enhanced && !self.enhanced_sky, enhanced_sky: self.enhanced_sky, classic_only: self.classic && !self.enhanced && !self.enhanced_plus, ..o }
+        omsi_render::RenderOptions { temporal: settings.temporal_in(self.enhanced || self.enhanced_plus), ray_tracing: o.ray_tracing || self.enhanced_plus, no_enhanced: o.no_enhanced && !self.enhanced && !self.enhanced_sky, enhanced_sky: self.enhanced_sky, classic_only: self.classic && !self.enhanced && !self.enhanced_plus, ..o }
     }
 
     /// The world's settings from these (see `scene::host::SceneSettings`).

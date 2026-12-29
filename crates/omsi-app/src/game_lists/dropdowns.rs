@@ -589,6 +589,18 @@ mod tests {
         sync_live(&mut app);
         assert!(app.menus.navigator.as_ref().is_some_and(|n| !n.light));
     }
+
+    #[test]
+    fn taa_is_offered_with_enhanced_only() {
+        let state = |graphics: &str| {
+            let file = serde_json::json!({"graphics": graphics, "post_aa": "taa"});
+            let (options, at, _) = select_state(&file, "post_aa");
+            (options.len(), at.map(|i| options[i].0))
+        };
+        assert_eq!(state("enhanced"), (3, Some("taa")));
+        assert_eq!(state("vanilla_plus"), (2, Some("fxaa")));
+        assert_eq!(state("vanilla"), (2, Some("fxaa")));
+    }
 }
 
 pub(super) fn select_state(
@@ -600,7 +612,16 @@ pub(super) fn select_state(
     if key == "frame_generation" && file.get("upscaler").and_then(|u| u.as_str()) != Some("dlss") {
         options.retain(|o| !o.0.starts_with("dlss"));
     }
-    let cur = value_text(file.get(key).unwrap_or(&serde_json::Value::Null));
+    let mut cur = value_text(file.get(key).unwrap_or(&serde_json::Value::Null));
+    // (TAA belongs to Enhanced: the Vanilla modes take FXAA for it, `Settings::temporal_in`)
+    let mode = file.get("graphics").and_then(|g| g.as_str());
+    let mode = crate::settings::graphics_mode(mode.unwrap_or_default());
+    if key == "post_aa" && !matches!(mode, "enhanced" | "enhanced_plus") {
+        options.retain(|o| o.0 != "taa");
+        if cur == "taa" {
+            cur = "fxaa".into();
+        }
+    }
     let at = options.iter().position(|o| same_value(o.0, &cur));
     (options, at, cur)
 }

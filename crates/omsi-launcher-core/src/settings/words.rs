@@ -44,6 +44,15 @@ pub fn upscaler_word(s: &str) -> &'static str {
     }
 }
 
+/// The `post_aa=` setting as the game reads it: unknown words are FXAA.
+pub fn post_aa_word(s: &str) -> &'static str {
+    match s.trim().to_ascii_lowercase().as_str() {
+        "off" | "0" | "none" | "false" => "off",
+        "taa" => "taa",
+        _ => "fxaa",
+    }
+}
+
 /// A window size as the settings keep it: "WxH" in pixels (each 320..16384), else "auto".
 pub fn resolution_text(v: &str) -> String {
     let v = v

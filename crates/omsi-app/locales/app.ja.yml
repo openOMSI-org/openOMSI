@@ -4244,3 +4244,7 @@
 "No": "いいえ"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "ゲームがエラーで終了した場合、openOMSIは短い技術レポートをプロジェクトに送信できます。ファイル、チャット、識別子は決して送信しません。openOMSIがあなたの名前を付け加えることはありません。レポートは30日後に削除され、回答は設定で変更できます。"
 "Anonymous, encrypted, and only if you say yes.": "匿名で、暗号化され、「はい」を選んだ場合にのみ送信されます。"
+"FXAA / TAA": "FXAA / TAA"
+"FXAA": "FXAA"
+"TAA (experimental)": "TAA（試験的）"
+"FXAA is fast and works where MSAA is off. TAA blends the last few frames, so fences and trees flicker less; it replaces the anti-aliasing and the render scale, and does not run with a headset or three screens. Takes effect when the game starts the next time": "FXAA は高速で、MSAA がオフのときに働きます。TAA は直前の数フレームを混ぜ合わせ、柵や木のちらつきを抑えます。アンチエイリアスとレンダースケールに代わるもので、ヘッドセットや 3 画面では動作しません。次回ゲーム起動時に反映されます"

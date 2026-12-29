@@ -97,6 +97,11 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("4", "4x MSAA"),
             ("8", "8x MSAA"),
         ],
+        "post_aa" => vec![
+            ("off", "Off"),
+            ("fxaa", "FXAA"),
+            ("taa", "TAA (experimental)"),
+        ],
         "render_scale" => {
             let phone = cfg!(any(target_os = "android", target_os = "ios"));
             let over = |o: &(&str, &str)| matches!(o.0, "2" | "1.5");

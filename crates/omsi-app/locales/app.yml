@@ -10768,3 +10768,11 @@ _version: 2
   en: "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings."
 "Anonymous, encrypted, and only if you say yes.":
   en: "Anonymous, encrypted, and only if you say yes."
+"FXAA / TAA":
+  en: "FXAA / TAA"
+"FXAA":
+  en: "FXAA"
+"TAA (experimental)":
+  en: "TAA (experimental)"
+"FXAA is fast and works where MSAA is off. TAA blends the last few frames, so fences and trees flicker less; it replaces the anti-aliasing and the render scale, and does not run with a headset or three screens. Takes effect when the game starts the next time":
+  en: "FXAA is fast and works where MSAA is off. TAA blends the last few frames, so fences and trees flicker less; it replaces the anti-aliasing and the render scale, and does not run with a headset or three screens. Takes effect when the game starts the next time"

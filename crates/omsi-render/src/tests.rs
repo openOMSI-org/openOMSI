@@ -2192,6 +2192,7 @@ mod rain_over_screens;
 mod rebuild;
 mod snow_track_field;
 mod sun_glow;
+mod taa;
 mod transparency;
 mod tree_crowns;
 mod vanilla_lighting;

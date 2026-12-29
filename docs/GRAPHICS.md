@@ -54,7 +54,7 @@ Enhanced uses high-range lighting with energy-conserving diffuse light and GGX r
   lamps lighting its own haze and clouds;
 - contact-hardening sun shadows, aerial perspective and height fog;
 - automatic exposure like a camera, a glow only real highlights produce, and a photographic tone
-  curve with FXAA (`post_aa`).
+  curve with FXAA, or [TAA](#taa) (`post_aa`).
 
 The bus's own screens (IBIS, ticket and HTML terminals, LCDs) dim at night as a real dashboard's
 do. Gauges and LED destination matrices are left as they are. A mod can mark a material as its
@@ -340,6 +340,30 @@ anti-aliasing and the render scale. Set them with **Upscaling quality** (`upscal
 *Native* (only smooths edges), *Quality*, *Balanced*, *Performance*, *Ultra performance*. They are
 not used with a headset or a triple screen. Where one cannot start, `game.log` says why and the
 picture is drawn without it.
+
+### TAA
+
+**Settings → Graphics → FXAA / TAA** (`post_aa`) is openOMSI's own edge smoothing. It needs no
+upscaler and no vendor's files:
+
+| Choice | What it does |
+| --- | --- |
+| **Off** (`off`) | nothing |
+| **FXAA** (`fxaa`, the default) | smooths the finished picture, where MSAA is off |
+| **TAA** (`taa`, experimental) | with Enhanced only: blends the last few frames, from the next start |
+
+TAA also calms what MSAA cannot reach, such as the leaves of trees and fences drawn in a texture. It
+takes the place of the anti-aliasing and the render scale: the picture is always drawn at the window's
+size. A wire thinner than a pixel stays whole while the view stands or turns, but can still break into
+dashes while the bus drives, and falling rain (not the drops on the glass) is fainter than with FXAA. It
+takes about 170 MB of video memory at 4K.
+
+Vanilla and Vanilla+ offer Off and FXAA only. With TAA still chosen from Enhanced they use FXAA, and TAA is
+back with Enhanced.
+
+DLSS, FSR 1, 3 and 4 and MetalFX go before it when one is chosen. TAA is not used with a headset, a
+triple screen or on a phone, nor on OpenGL where the card reads the scene's data from textures;
+`game.log` then says so. The *Low* preset turns it off, as its speed comes from the smaller render scale.
 
 ### NVIDIA DLSS
 

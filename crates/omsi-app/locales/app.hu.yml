@@ -4192,3 +4192,7 @@
 "No": "Nem"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Ha egy játék hibával ér véget, az openOMSI rövid műszaki jelentést küldhet a projektnek. Soha nem küldi el a fájljaidat, a csevegést vagy azonosítót. Az openOMSI soha nem teszi hozzá a nevedet. A jelentéseket 30 nap után töröljük, a válaszodat a beállításokban módosíthatod."
 "Anonymous, encrypted, and only if you say yes.": "Névtelen, titkosított, és csak akkor, ha igent mondasz."
+"FXAA / TAA": "FXAA / TAA"
+"FXAA": "FXAA"
+"TAA (experimental)": "TAA (kísérleti)"
+"FXAA is fast and works where MSAA is off. TAA blends the last few frames, so fences and trees flicker less; it replaces the anti-aliasing and the render scale, and does not run with a headset or three screens. Takes effect when the game starts the next time": "Az FXAA gyors, és akkor működik, ha az MSAA ki van kapcsolva. A TAA összemossa az utolsó néhány képkockát, így a kerítések és a fák kevésbé villódznak; az élsimítás és a renderelési skála helyébe lép, és nem működik headsettel vagy három képernyővel. A játék következő indításakor lép érvénybe"

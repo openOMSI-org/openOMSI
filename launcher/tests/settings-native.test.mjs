@@ -52,6 +52,23 @@ test('a phone and a store build leave out what they cannot have', () => {
   assert.deepEqual(rates, ['0', '30', '45', '60', '120']);
 });
 
+test('TAA takes the place of the MSAA and the render scale where it runs', () => {
+  const shown = (settings, env = mac) => page({ upscaler: 'default', graphics: 'enhanced', ...settings }, env, { keys: ['msaa', 'post_aa', 'render_scale'] }).rows.map((row) => row.key);
+  assert.deepEqual(shown({ post_aa: 'fxaa' }), ['msaa', 'post_aa', 'render_scale']);
+  assert.deepEqual(shown({ post_aa: 'taa' }), ['post_aa']);
+  assert.deepEqual(shown({ post_aa: 'taa', triple_screen: true }), ['msaa', 'post_aa', 'render_scale']);
+  assert.deepEqual(shown({ post_aa: 'taa', upscaler: 'fsr1' }), ['msaa', 'render_scale']);
+  assert.deepEqual(shown({ post_aa: 'taa', upscaler: 'metalfx', temporal_upscalers: ['metalfx'] }), []);
+  assert.deepEqual(shown({ post_aa: 'taa' }, ios), ['msaa', 'render_scale']);
+  // (the Vanilla modes take FXAA for it, and do not offer it)
+  for (const graphics of ['vanilla', 'vanilla_plus']) {
+    assert.deepEqual(shown({ post_aa: 'taa', graphics }), ['msaa', 'post_aa', 'render_scale']);
+    const row = page({ upscaler: 'default', post_aa: 'taa', graphics }, mac, { keys: ['post_aa'] }).rows[0];
+    assert.deepEqual([row.label, row.value, row.options.map(([value]) => value)], ['FXAA', 'fxaa', ['off', 'fxaa']]);
+  }
+  assert.deepEqual(plain(native.name('post_aa', 'taa')), { label: 'FXAA / TAA', value: 'TAA (experimental)' });
+});
+
 test('Swift draws every custom row it is given', () => {
   const source = readFileSync(new URL('../../apple/Shared/Pages/SettingsPage.swift', import.meta.url), 'utf8');
   const custom = source.slice(source.indexOf('private var custom: some View')).split('default: EmptyView()')[0];

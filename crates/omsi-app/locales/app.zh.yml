@@ -5360,3 +5360,7 @@
 "These reports are waiting to be sent:": "以下报告正在等待发送："
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "如果游戏因错误结束，openOMSI 可以向项目发送一份简短的技术报告。绝不包含你的文件、聊天或任何标识符。openOMSI 绝不会加入你的姓名。报告会在 30 天后删除，你可以在设置中更改选择。"
 "Anonymous, encrypted, and only if you say yes.": "匿名、加密，且仅在你同意时发送。"
+"FXAA / TAA": "FXAA / TAA"
+"FXAA": "FXAA"
+"TAA (experimental)": "TAA（实验性）"
+"FXAA is fast and works where MSAA is off. TAA blends the last few frames, so fences and trees flicker less; it replaces the anti-aliasing and the render scale, and does not run with a headset or three screens. Takes effect when the game starts the next time": "FXAA 速度快，在 MSAA 关闭时生效。TAA 会混合最近几帧，让围栏和树木更少闪烁；它取代抗锯齿和渲染比例，且不能与头戴设备或三屏一起使用。下次启动游戏时生效"

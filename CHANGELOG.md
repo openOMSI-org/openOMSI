@@ -732,6 +732,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   no longer get each other's sounds and display texts. The other players' buses are shown with a
   delay that follows the connection. Games and servers of the version before still play together
   with these.
+- **TAA, a calmer picture without an upscaler (experimental)**: *Settings → Graphics → FXAA / TAA*, in the
+  game and in the launcher. It blends the last few frames, so leaves and fences flicker less, on any
+  graphics card that can run it, with no extra files. It takes the place of the anti-aliasing and the
+  render scale. Very thin wires can still break up while you drive. Off by default; with *Enhanced*
+  graphics only, and not with a headset, a triple screen or on phones.
 - **Your version on Discord**: with *Discord Rich Presence* on, pointing at the openOMSI logo shows the
   version you play.
 

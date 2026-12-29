@@ -106,10 +106,17 @@ fn distance(s: &Value, key: &str, auto: f64) -> f64 {
     }
 }
 
-/// DLSS, FSR 3 or 4 or MetalFX at work: the MSAA and the render scale are not in use, nothing to gain there.
+/// TAA asked for with Enhanced graphics: the Vanilla modes take FXAA for it, as in the game.
+pub(crate) fn taa_chosen(s: &Value) -> bool {
+    text(s, "post_aa", "fxaa") == "taa" && matches!(effective_mode(s), "enhanced" | "enhanced_plus")
+}
+
+/// DLSS, FSR 3 or 4, MetalFX or TAA at work: the MSAA and the render scale are not in use, nothing to gain there.
 fn upscaler_takes_over(s: &Value) -> bool {
     let word = text(s, "upscaler", "default");
-    matches!(word, "dlss" | "fsr3" | "fsr4" | "metalfx")
+    let taa =
+        taa_chosen(s) && word != "fsr1" && !on(s, "vr", false) && !on(s, "triple_screen", false);
+    taa || matches!(word, "dlss" | "fsr3" | "fsr4" | "metalfx")
         && s.get("temporal_upscalers")
             .and_then(Value::as_array)
             .is_none_or(|list| list.iter().any(|u| u.as_str() == Some(word)))

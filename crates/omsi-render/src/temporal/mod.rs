@@ -24,6 +24,7 @@ mod metalfx;
 pub(crate) mod metalfx_frames;
 #[cfg(windows)]
 mod streamline;
+mod taa;
 #[cfg(test)]
 mod tests;
 #[cfg(windows)]
@@ -210,6 +211,9 @@ pub enum TemporalUpscaler {
     /// FSR 4 where the card runs it, else FSR 3.
     Fsr4,
     MetalFx,
+    /// Our own anti-aliasing at the window's size (`taa`), which scales nothing up and needs no
+    /// vendor's code. Not a word of the `upscaler` setting (`parse`).
+    Taa,
 }
 
 impl TemporalUpscaler {
@@ -229,6 +233,7 @@ impl TemporalUpscaler {
             TemporalUpscaler::Fsr3 => "fsr3",
             TemporalUpscaler::Fsr4 => "fsr4",
             TemporalUpscaler::MetalFx => "metalfx",
+            TemporalUpscaler::Taa => "taa",
         }
     }
 
@@ -243,6 +248,7 @@ impl TemporalUpscaler {
             TemporalUpscaler::Fsr3 => "FSR 3",
             TemporalUpscaler::Fsr4 => "FSR 4",
             TemporalUpscaler::MetalFx => "MetalFX",
+            TemporalUpscaler::Taa => "TAA",
         }
     }
 
@@ -250,7 +256,7 @@ impl TemporalUpscaler {
     /// MetalFX reads its mask as FSR 3 does (1 is "no history at all"), and takes FSR 3's.
     pub(crate) fn glass_mask_entry(self) -> &'static str {
         match self {
-            TemporalUpscaler::Dlss => "fs_glass_mask",
+            TemporalUpscaler::Dlss | TemporalUpscaler::Taa => "fs_glass_mask",
             TemporalUpscaler::Fsr3 | TemporalUpscaler::Fsr4 | TemporalUpscaler::MetalFx => {
                 "fs_glass_mask_fsr"
             }
@@ -259,7 +265,7 @@ impl TemporalUpscaler {
 
     /// Without the history FSR 3's jittered frames doubled the edges of a display's digits.
     pub(crate) fn masks_screens(self) -> bool {
-        matches!(self, TemporalUpscaler::Dlss)
+        matches!(self, TemporalUpscaler::Dlss | TemporalUpscaler::Taa)
     }
 }
 
@@ -332,6 +338,14 @@ pub fn metalfx_render_size(
 pub struct Temporal {
     pub upscaler: TemporalUpscaler,
     pub quality: TemporalQuality,
+}
+
+impl Temporal {
+    /// Our own anti-aliasing: the window's size, whatever the upscalers' quality says.
+    pub const TAA: Temporal = Temporal {
+        upscaler: TemporalUpscaler::Taa,
+        quality: TemporalQuality::Native,
+    };
 }
 
 pub struct Inputs<'a> {

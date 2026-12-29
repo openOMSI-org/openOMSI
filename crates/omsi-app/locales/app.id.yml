@@ -3901,3 +3901,7 @@
 "No": "Tidak"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Jika permainan berakhir karena kesalahan, openOMSI dapat mengirim laporan teknis singkat ke proyek. Tidak pernah berkas, obrolan, atau pengenal Anda. openOMSI tidak pernah menambahkan nama Anda. Laporan dihapus setelah 30 hari, dan Anda bisa mengubah jawaban di pengaturan."
 "Anonymous, encrypted, and only if you say yes.": "Anonim, terenkripsi, dan hanya jika Anda setuju."
+"FXAA / TAA": "FXAA / TAA"
+"FXAA": "FXAA"
+"TAA (experimental)": "TAA (eksperimental)"
+"FXAA is fast and works where MSAA is off. TAA blends the last few frames, so fences and trees flicker less; it replaces the anti-aliasing and the render scale, and does not run with a headset or three screens. Takes effect when the game starts the next time": "FXAA cepat dan bekerja saat MSAA mati. TAA memadukan beberapa frame terakhir sehingga pagar dan pohon lebih sedikit berkedip; TAA menggantikan anti-aliasing dan skala render, dan tidak berjalan dengan headset atau tiga layar. Berlaku saat game dimulai lagi"

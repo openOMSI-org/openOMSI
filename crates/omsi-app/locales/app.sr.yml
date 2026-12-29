@@ -5331,3 +5331,7 @@
 "No": "Ne"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Ako se igra završi greškom, openOMSI može projektu da pošalje kratak tehnički izveštaj. Nikada vaše datoteke, čet ni identifikator. openOMSI nikada ne dodaje vaše ime. Izveštaji se brišu posle 30 dana, a odgovor možete promeniti u podešavanjima."
 "Anonymous, encrypted, and only if you say yes.": "Anonimno, šifrovano i samo ako kažete da."
+"FXAA / TAA": "FXAA / TAA"
+"FXAA": "FXAA"
+"TAA (experimental)": "TAA (eksperimentalno)"
+"FXAA is fast and works where MSAA is off. TAA blends the last few frames, so fences and trees flicker less; it replaces the anti-aliasing and the render scale, and does not run with a headset or three screens. Takes effect when the game starts the next time": "FXAA je brz i radi kada je MSAA isključen. TAA meša nekoliko poslednjih slika, pa ograde i drveće manje trepere; zamenjuje izglađivanje ivica i skalu renderovanja, a ne radi sa VR naočarima ili tri ekrana. Stupa na snagu kada igra počne sledeći put"

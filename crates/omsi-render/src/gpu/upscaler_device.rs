@@ -17,6 +17,8 @@ pub(super) fn usable(asked: Option<Temporal>, info: &wgpu::AdapterInfo) -> Optio
             cfg!(target_os = "macos") && info.backend == wgpu::Backend::Metal,
             "Metal on a Mac is needed",
         ),
+        // (what it needs, the motion prepass needs: `pipelines::temporal::build`)
+        TemporalUpscaler::Taa => (true, ""),
     };
     if can {
         return Some(t);

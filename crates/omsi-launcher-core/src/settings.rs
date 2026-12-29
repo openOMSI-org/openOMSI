@@ -9,8 +9,8 @@ mod words;
 pub use omsi_options::{OmsiOptions, omsi_options, option_presets};
 pub use words::{
     autosave, graphics_mode, head_tracking_source, head_tracking_value, light_mode,
-    perf_overlay_mode, puddles, resolution_text, shadow_distance, triple_layout, upscaler_word,
-    vehicle_smoke,
+    perf_overlay_mode, post_aa_word, puddles, resolution_text, shadow_distance, triple_layout,
+    upscaler_word, vehicle_smoke,
 };
 
 use crate::{data_dir, find_game, load_config_raw, root};
@@ -23,6 +23,9 @@ use table::SETTINGS;
 /// DLSS's sharpening after it as the game has it by default (`omsi_render::DLSS_SHARPEN`,
 /// which this crate does not depend on).
 pub const DLSS_SHARPNESS: f64 = 0.25;
+
+/// The help of the FXAA / TAA row, in the game's menu as on the launcher's page.
+pub const POST_AA_HELP: &str = "FXAA is fast and works where MSAA is off. TAA blends the last few frames, so fences and trees flicker less; it replaces the anti-aliasing and the render scale, and does not run with a headset or three screens. Takes effect when the game starts the next time";
 
 pub fn get_settings() -> Result<Value> {
     let text = settings_file(&data_dir().join("settings.cfg"))?;
@@ -222,6 +225,8 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
             for k in ["ssao", "detail_textures"] {
                 preset.as_object_mut().map(|o| o.remove(k));
             }
+            // (its speed is the smaller render scale, which TAA would take the place of)
+            preset["post_aa"] = json!("fxaa");
         }
         (
             ["Low", "Medium", "High", "Extra", "Max", "Ultra"][i],
