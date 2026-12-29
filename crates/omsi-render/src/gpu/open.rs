@@ -1166,8 +1166,7 @@ impl Renderer {
                 snow_track_made: std::cell::Cell::new(0),
                 snow_track_uniform: scene.snow_track_uniform,
                 fog_lamps,
-                vol_fog: (!no_picture
-                    && (options.volumetric_fog || !options.studio))
+                vol_fog: (!no_picture && (options.volumetric_fog || !options.studio))
                     .then(|| {
                         crate::vol_fog::VolFog::new(
                             &device,
