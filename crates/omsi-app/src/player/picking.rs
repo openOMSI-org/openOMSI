@@ -179,7 +179,7 @@ pub(crate) fn hiding_part(
     nearest
 }
 
-fn drawn_in_view(viewpoint: i32, outside: bool) -> bool {
+pub(super) fn drawn_in_view(viewpoint: i32, outside: bool) -> bool {
     viewpoint == 0 || viewpoint & if outside { 1 } else { 2 } != 0
 }
 
