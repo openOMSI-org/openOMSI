@@ -1400,6 +1400,8 @@
 "Export diagnostics": "Экспортировать диагностику"
 "8x MSAA": "8x MSAA"
 "Windy trees": "Деревья на ветру"
+"Moving tree shadows": "Движущиеся тени деревьев"
+"With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus": "При включённой настройке «Деревья на ветру»: тени качаются вместе с деревьями. Выключено: они неподвижны и выглядят ровнее на земле и в автобусе"
 "Detailed trees": "Детализированные деревья"
 "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn": "Вблизи у деревьев пышные объёмные кроны вместо плоских картинок, а осенью с них опадают листья"
 "Automated manual gearbox (shifts a manual gearbox for you by the engine speed)": "Автоматизированная механическая коробка (переключает передачи за вас по оборотам двигателя)"

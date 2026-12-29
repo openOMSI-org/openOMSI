@@ -1401,6 +1401,8 @@
 "Export diagnostics": "导出诊断信息"
 "8x MSAA": "8x MSAA"
 "Windy trees": "树木随风摇曳"
+"Moving tree shadows": "动态树影"
+"With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus": "开启“树木随风摇曳”时：树影随树木摆动。关闭时树影保持静止，在地面和车内看起来更平滑"
 "Detailed trees": "精细树木"
 "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn": "近看时，树木有茂密立体的树冠，而不是平面贴图，秋天还会落叶"
 "Automated manual gearbox (shifts a manual gearbox for you by the engine speed)": "自动手动挡（按转速替你换挡的手动变速箱）"
