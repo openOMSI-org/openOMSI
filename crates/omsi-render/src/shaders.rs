@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (179844, 623922092128103282)
+            (180611, 15146845730700441116)
         );
     }
 
@@ -541,22 +541,25 @@ mod tests {
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     /// And the daylight through the saloon's windows, and its lamps' light off the lining.
+    /// And no thinning out of a row of bushes or a hedge seen side-on (#4940).
+    /// And paint that mirrors as much as the daylight on it lets it.
     /// And the trees' tufts and falling leaves, and the hedges' tufts.
     /// And a van's bonnet lit as its outside (#5468).
     /// And the saloon fill kept off exterior panels (#5464).
     /// And the trees' shadows still, unless asked to sway.
     /// And no variable named `gl`, which OpenGL reserves once numbered.
     /// And the tufts leaf by leaf at their own place, from farther off.
+    /// And no dark lines from the edges behind a part left out of the depth prepass.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (220864, 15877002955346549414));
+        assert_eq!((scene.len(), fnv1a(&scene)), (221254, 15670458055570559105));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (179844, 623922092128103282)
+            (180611, 15146845730700441116)
         );
     }
 

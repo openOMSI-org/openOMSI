@@ -18,6 +18,8 @@ pub(crate) struct SoundState {
     pub(crate) voice: Option<crate::voice_chat::VoiceChat>,
     /// The players whose voice this player muted (by name, kept between sessions).
     pub(crate) voice_mutes: omsi_voice::mutes::MuteList,
+    /// The players whose chat and voice this player blocked (kept the same way).
+    pub(crate) blocked: omsi_voice::mutes::MuteList,
     /// How far the walker's eyes are inside the player's bus, as the sound follows them
     /// (see `App::foot_sound_amount`); None when nobody walks about it.
     pub(crate) foot_in: Option<f32>,
@@ -40,7 +42,8 @@ impl SoundState {
             ambience: None,
             soundscape: None,
             voice: None,
-            voice_mutes: crate::voice_chat::load_mutes(),
+            voice_mutes: crate::voice_chat::load_mutes("voice_mutes.txt"),
+            blocked: crate::voice_chat::load_mutes("blocked_players.txt"),
             foot_in: None,
             voices_waiting: Vec::new(),
             scrape: None,
@@ -78,7 +81,7 @@ pub(crate) struct HostBusCheck {
 pub(crate) struct NetState {
     pub(crate) room: crate::app_impl::rooms::RoomSwitch,
     /// Other players on foot whose avatars are drawn: their ids and figures (`kind`).
-    pub(crate) remote_walkers: Vec<(u32, u64)>,
+    pub(crate) remote_walkers: Vec<u32>,
     /// Where they are drawn, between two states of theirs.
     pub(crate) walker_glides: hashbrown::HashMap<u32, omsi_lan::walkers::Glide>,
     /// The player on foot is in this other player's bus (see `lan`: drawn from inside).

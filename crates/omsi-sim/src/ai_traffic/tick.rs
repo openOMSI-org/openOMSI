@@ -120,6 +120,7 @@ fn step_body(net: &Network, dt: f32, scripts: bool, profile: bool, w: &mut BodyW
     if !scripts || *owed < vehicle.ai_script_period {
         return;
     }
+    super::rail_feel::feel(net, state, body, vehicle);
     vehicle.update_ai(std::mem::take(owed), frame);
     vehicle.work_stock_ramp();
     *secs = t0.elapsed().as_secs_f32();
@@ -157,7 +158,7 @@ impl TrafficSim {
     pub fn tick(&mut self, dt: f32, player: Option<PlayerBox>) {
         self.lamp_dt += dt;
         if self.mirror {
-            self.mirror_tick(dt);
+            self.mirror_tick(dt, player);
             return;
         }
         let t_start = std::time::Instant::now();
@@ -350,7 +351,7 @@ impl TrafficSim {
 
     /// The light programs' requests: of every car, of the player's bus and the other
     /// players' vehicles.
-    fn request_lights(&mut self, player: Option<PlayerBox>) {
+    pub(super) fn request_lights(&mut self, player: Option<PlayerBox>) {
         // the light programs: requests of whoever is coming, then the cycle clocks
         for c in self.lights.iter_mut() {
             c.request.iter_mut().for_each(|r| *r = false);

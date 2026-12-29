@@ -514,8 +514,28 @@ pub fn find_texture_uncached(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
     find_as_it_is(name, dirs).and_then(paint::finished)
 }
 
+/// As `find_texture`, whatever the season is now: the picture outside the season folders,
+/// and one that is only in a season folder from the first of them that has it. For a list of
+/// a vehicle's files, which is the same the year round.
+pub fn find_texture_all_year(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
+    [
+        None,
+        Some("Spring"),
+        Some("Fall"),
+        Some("WinterSnowfall"),
+        Some("SummerDry"),
+    ]
+    .into_iter()
+    .find_map(|season| find_for(name, dirs, season))
+    .and_then(paint::finished)
+}
+
 fn find_as_it_is(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
-    find_texture_in_season(name, dirs, season_folder().as_deref()).or_else(|| {
+    find_for(name, dirs, season_folder().as_deref())
+}
+
+fn find_for(name: &str, dirs: &[&Path], season: Option<&str>) -> Option<PathBuf> {
+    find_texture_in_season(name, dirs, season).or_else(|| {
         // a picture that came with a glTF / FBX / OBJ model, beside it or packed into it
         let bare = name.trim().replace('\\', "/");
         let bare = bare.rsplit('/').next().unwrap_or(&bare);

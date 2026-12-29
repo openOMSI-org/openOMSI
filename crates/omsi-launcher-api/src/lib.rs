@@ -7,6 +7,7 @@
 
 mod addons;
 mod auto_setup;
+mod companies;
 mod folders;
 mod game_choices;
 pub mod i18n;
@@ -839,21 +840,6 @@ fn preview_frame(
 }
 
 /// The map with the trip's route over it (see `mapview::export` in the launcher crate).
-fn route_map(
-    p: &dyn Platform,
-    map: String,
-    date: String,
-    trip: String,
-    surface: Option<bool>,
-    editor: Option<bool>,
-    route_only: Option<bool>,
-) -> Answer {
-    serde_json::from_slice(&route_map_bytes(
-        p, map, date, trip, surface, editor, route_only, None,
-    )?)
-    .map_err(err)
-}
-
 /// `editor`: the timetable editor's map, which carries every stop of the timetable too;
 /// `route_only`: the trip's route alone; `network`: every route of the timetable. A `trip` of
 /// `@stops:<id>,<id>,...` is the route a list of stops would drive.
@@ -1007,7 +993,9 @@ fn layer(args: &Value) -> Result<String, String> {
 }
 
 pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
-    answer(cmd, args, p).map_err(|e| core::i18n::tr(&e))
+    companies::dispatch(cmd, args)
+        .unwrap_or_else(|| answer(cmd, args, p))
+        .map_err(|e| core::i18n::tr(&e))
 }
 
 fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
@@ -1280,15 +1268,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             arg::<String>(args, "date")?,
         ),
         "preview_warm" => preview_warm(p),
-        "route_map" => route_map(
-            p,
-            arg::<String>(args, "map")?,
-            arg::<String>(args, "date")?,
-            arg::<String>(args, "trip")?,
-            arg(args, "surface")?,
-            arg(args, "editor")?,
-            arg(args, "route_only")?,
-        ),
+        "route_map" => serde_json::from_slice(&call_bytes(cmd, args, p)?).map_err(err),
         "keyboard_actions" => keyboard_actions(
             p,
             json!({ "lang": arg::<Option<String>>(args, "lang")?, "actions": arg::<Option<Vec<String>>>(args, "actions")?, "vehicles": arg::<Option<Vec<String>>>(args, "vehicles")?, "catalog": arg::<Option<bool>>(args, "catalog")?, "scan": arg::<Option<bool>>(args, "scan")?, "have": arg::<Option<String>>(args, "have")? }),

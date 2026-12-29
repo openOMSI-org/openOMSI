@@ -221,17 +221,23 @@ fn ao_upsampled(frag: vec2<f32>, world: vec3<f32>) -> f32 {
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
     let tol = 0.04 + 0.015 * z;
     let at = frag / ao_divisor();
-    // (two reads: four cost Apple's chips more than making the occlusion)
+    // (two reads, a third at some edges: four cost Apple's chips more than making the occlusion)
     let mean = textureSampleLevel(t_ao, s_ao, at / size, 0.0).rg;
     let own = textureLoad(t_ao, vec2<i32>(min(at, size - vec2<f32>(1.0))), 0).rg;
-    // At an edge the filtered read mixes two surfaces: the depths tell this one's share.
-    let apart = mean.g - own.g;
-    let k = (z - own.g) / select(apart, 1.0, abs(apart) < tol * 0.1);
-    let across = abs(apart) >= tol * 0.1 && k > 0.0 && k < 20.0;
-    // (1: a door or a panel that is not in the depth prepass, the AO behind it must not show)
-    var ao = select(1.0, clamp(own.r + (mean.r - own.r) * k, 0.0, 1.0), across);
-    ao = select(ao, own.r, abs(own.g - z) < tol * 1.5);
-    return select(ao, mean.r, abs(mean.g - z) < tol * 0.5);
+    let apart = abs(mean.g - own.g) >= tol * 0.1;
+    let own_fits = abs(own.g - z) < tol * 1.5;
+    let mean_fits = abs(mean.g - z) < tol * 0.5;
+    var ao = select(select(1.0, own.r, own_fits), mean.r, mean_fits);
+    // At an edge, the texel across it. Not at this surface's depth either: a part left out of
+    // the depth prepass (`prepass_items`), and the edges of what is behind it must not show.
+    if (apart && !own_fits && !mean_fits) {
+        let here = vec2<i32>(at);
+        let side = select(vec2<i32>(-1), vec2<i32>(1), fract(at) >= vec2<f32>(0.5));
+        let there = clamp(here + side, vec2<i32>(0), vec2<i32>(size) - vec2<i32>(1));
+        let tap = textureLoad(t_ao, there, 0).rg;
+        ao = select(1.0, tap.r, abs(tap.g - z) < tol * 1.5);
+    }
+    return ao;
 }
 // the tile light maps (`.map.LM.bmp`) of the 5x5 tiles around the camera, north up, and where
 // they lie: x, y the south-west corner (render-origin relative), z the side, w 1 when set

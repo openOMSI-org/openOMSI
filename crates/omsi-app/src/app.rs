@@ -758,6 +758,11 @@ impl App {
             let r = c.rand();
             self.args.weather = crate::weather_cycle::pick(&all, &clear, "", month, r);
             log::info!("weather cycle: starting with {:?}", self.args.weather);
+            // (the others are told which one it is: told "cycle", each picked its own)
+            if let Some(l) = self.net.lan.as_mut().filter(|l| l.role == omsi_net::Role::Host) {
+                let file = self.args.weather.as_deref().unwrap_or_default();
+                l.set_weather_over(&omsi_content::own_weather::told(file), 1.0);
+            }
             self.session.weather_cycle = Some(c);
         }
         let (weather, model) = load_weather_run(&self.args);

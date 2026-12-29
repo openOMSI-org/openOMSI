@@ -772,21 +772,23 @@ fn a_bus_in_a_paint_is_one_fingerprint() {
     let bus = "Vehicles/MAN_SD200/MAN_SD77.bus";
     let paint = |i: usize| ty.paint_schemes[i].name.clone();
     let files = |i: usize| super::super::bus_files::of_type(&root, &ty, Some(i), None);
-    let (m, fp, sent) = own_manifest(&root, bus, &paint(0), || files(0)).unwrap();
+    let (m, fp, sent) = own_manifest(&root, bus, &paint(0), || files(0).into()).unwrap();
     assert!(omsi_net::is_fingerprint(&fp));
-    assert_eq!(own_fingerprint(bus, &paint(0)), fp);
+    assert_eq!(own_fingerprint(bus, &paint(0)).0, fp);
     assert_eq!(m.entries.len(), sent.len());
     // worked out again from scratch: the same
     own_bus().forget();
     assert_eq!(
-        own_manifest(&root, bus, &paint(0), || files(0)).unwrap().1,
+        own_manifest(&root, bus, &paint(0), || files(0).into())
+            .unwrap()
+            .1,
         fp
     );
     // another paint
-    let (_, other, _) = own_manifest(&root, bus, &paint(1), || files(1)).unwrap();
+    let (_, other, _) = own_manifest(&root, bus, &paint(1), || files(1).into()).unwrap();
     assert_ne!(other, fp);
     assert!(
-        own_fingerprint(bus, &paint(0)).is_empty(),
+        own_fingerprint(bus, &paint(0)).0.is_empty(),
         "the fingerprint of the paint no longer worn"
     );
 }
@@ -1096,7 +1098,7 @@ fn a_bus_that_makes_no_list_is_not_worked_out_every_frame() {
                 "listed on the frame's thread"
             );
             listed.fetch_add(1, Ordering::Relaxed);
-            Vec::new()
+            Default::default()
         }
     };
     // (a bus path that leaves the root: no valid list)

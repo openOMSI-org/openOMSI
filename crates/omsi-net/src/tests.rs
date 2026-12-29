@@ -1042,7 +1042,8 @@ fn host_weather_changes_are_sent_immediately_in_clock() {
 
     let custom = "custom:vis=5000;br=0.80;wd=90;ws=4.0;t=22.0;rh=70;p=1013;c=2;cb=120;pt=1;pi=80;wet=0.50;snow=0;snowroad=0";
     host.clock_acc = 0.0;
-    host.set_weather(custom);
+    host.set_weather_over(custom, 1.0);
+    host.hands_over_from = 50.0;
     assert!(
         host.clock_acc >= CLOCK_EVERY,
         "weather change must force the next CLOCK"
@@ -1053,14 +1054,10 @@ fn host_weather_changes_are_sent_immediately_in_clock() {
         20,
         |s| s[1].host_clock.is_some(),
     );
-    assert_eq!(
-        client
-            .take_host_clock()
-            .expect("custom weather clock")
-            .world
-            .weather,
-        custom
-    );
+    let clock = client.take_host_clock().expect("custom weather clock");
+    assert_eq!(clock.world.weather, custom);
+    assert_eq!(clock.weather_secs, 1.0, "the client goes over as fast");
+    assert_eq!(client.hands_over_from, 50.0);
 
     // the same weather again sends nothing new
     host.clock_acc = 0.0;

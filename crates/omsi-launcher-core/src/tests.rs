@@ -138,13 +138,13 @@ fn the_games_options_survive_a_save() {
         assert_eq!(back[k], v[k], "{k}");
     }
     assert!(
-        !settings_from_text(None)["discord_status"]
+        settings_from_text(None)["discord_status"]
             .as_bool()
             .unwrap()
     );
-    // (a player who switched it on keeps it)
+    // (a player who switched it off keeps it)
     assert!(
-        settings_from_text(Some("discord_status=1\n"))["discord_status"]
+        !settings_from_text(Some("discord_status=0\n"))["discord_status"]
             .as_bool()
             .unwrap()
     );
