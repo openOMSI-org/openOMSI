@@ -47,6 +47,8 @@ mod tests {
             user_allowed: true,
             termini: Vec::new(),
             tours: vec![core::TourInfo {
+                prep_previous: true,
+                from_yesterday: false,
                 id: String::new(),
                 number: String::new(),
                 ai_group: String::new(),
