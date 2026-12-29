@@ -506,6 +506,11 @@ impl AiState {
         if !way_on.is_empty() {
             choices = way_on;
         }
+        // At a loaded map edge two ways can both end within DEAD_END.
+        // Prefer one that lets the car leave out of sight.
+        if choices.len() > 1 && choices.iter().any(|&n| !net.leads_to_visible_end(n)) {
+            choices.retain(|&n| !net.leads_to_visible_end(n));
+        }
         // and a way that goes on rather than into the end of the network, where there is
         // the choice (the map's edge is where OMSI takes its cars away; a village like
         // Grundorf had a queue of twenty growing at the end of its one outbound road)
@@ -1097,6 +1102,23 @@ impl AiState {
                 0.01 * idm + 0.99 * (cah + b * ((idm - cah) / b).tanh())
             };
             out = out.min(acc_lead);
+            // Respond to the brake lights before the gap has closed. Within
+            // a comfortable stopping distance, match the leader's braking and
+            // lose the closing speed over a following interval. Ease into it
+            // over the distance travelled during the driver's reaction.
+            let closing = v - vl;
+            if !self.priority_drive && (closing > 0.0 || al < 0.0) {
+                let braking = v * v / (2.0 * b);
+                let reaction = (v * self.reaction).max(0.1);
+                let near = ((braking + reaction + self.min_gap - s) / reaction).clamp(0.0, 1.0);
+                // Blend back to the driver's own time gap as speeds match.
+                let gain =
+                    near * ((closing - al * self.reaction) / self.headway.max(0.5)).clamp(0.0, 1.0);
+                let follow = (al - closing / self.headway.max(0.5)).max(-b);
+                if gain > 0.0 && follow < 0.0 {
+                    out = out.min(acc + (follow - acc) * gain);
+                }
+            }
         }
         if let Some(d) = stop {
             // A stop line: far away the model's braking term (without a time gap, the line

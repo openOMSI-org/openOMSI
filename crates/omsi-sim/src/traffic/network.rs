@@ -763,6 +763,70 @@ impl Network {
         }
     }
 
+    /// Follow visible road ends upstream to the last fork where a driver can
+    /// still choose a different way. Never close that other way or edit the
+    /// road links, which scheduled buses may need when the next tile loads.
+    pub fn mark_visible_ends(&mut self, visible: impl Fn(DVec3) -> bool) {
+        self.visible_end.clear();
+        self.visible_end.resize(self.lanes.len(), false);
+        let mut todo = Vec::new();
+        for (i, lane) in self.lanes.iter().enumerate() {
+            if lane.kind == LaneKind::Street
+                && !lane.no_cars
+                && lane.next.is_empty()
+                && visible(lane.end())
+            {
+                self.visible_end[i] = true;
+                todo.push(i);
+            }
+        }
+        while let Some(i) = todo.pop() {
+            for &prev in self.prev.get(i).into_iter().flatten() {
+                let lane = &self.lanes[prev];
+                if !self.visible_end[prev]
+                    && !lane.no_cars
+                    && lane
+                        .next
+                        .iter()
+                        .all(|&j| self.visible_end[j] || self.lanes[j].no_cars)
+                {
+                    self.visible_end[prev] = true;
+                    todo.push(prev);
+                }
+            }
+        }
+    }
+
+    pub fn leads_to_visible_end(&self, i: usize) -> bool {
+        self.visible_end.get(i).copied().unwrap_or(false)
+    }
+
+    /// Distance still open to cars, measured from s. The cached distance
+    /// starts at the lane entrance and may have hit the cap before s.
+    pub(crate) fn reach_from(&self, i: usize, s: f32) -> Option<f32> {
+        let reach = *self.reach.get(i)?;
+        if reach < REACH_MAX {
+            return Some(reach - s);
+        }
+        let lane = &self.lanes[i];
+        let onward = lane
+            .next
+            .iter()
+            .filter(|&&j| lane.no_cars || !self.lanes[j].no_cars)
+            .filter_map(|&j| self.reach.get(j).copied())
+            .fold(0.0, f32::max);
+        Some((lane.length() - s + onward).min(REACH_MAX))
+    }
+
+    /// A car at the kerb can stay parked until there is a way through.
+    pub fn can_pull_out(&self, i: usize, s: f32) -> bool {
+        let lane = &self.lanes[i];
+        !lane.no_cars
+            && lane.density > 0.0
+            && !self.leads_to_visible_end(i)
+            && self.reach_from(i, s).is_some_and(|run| run >= DEAD_END)
+    }
+
     /// `reach` of every lane: its length plus the best reach of the lanes after it. The lanes
     /// are settled from the dead ends backwards (a lane once all the lanes after it are); a
     /// lane that never settles has a loop ahead of it and can be driven on for ever.
@@ -774,6 +838,7 @@ impl Network {
     /// `compute_reach` without the log line; returns the street lanes that lead into a dead
     /// end.
     pub(super) fn update_reach(&mut self) -> usize {
+        self.visible_end.clear();
         let n = self.lanes.len();
         // a lane closed to cars is no way on for one that is open
         let counts = |i: usize, j: usize| !self.lanes[j].no_cars || self.lanes[i].no_cars;

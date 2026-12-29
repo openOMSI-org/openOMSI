@@ -281,12 +281,61 @@ fn a_stop_sign_is_halted_at_with_nobody_coming() {
     assert!(through);
 }
 
-/// When the side road's car (waiting at its line) gets across a main road whose queue
-/// crawls past at `v` m/s, a new car put on whenever the last has moved `spacing` m on
-/// (None: not within `secs`).
+/// Two arms join one exit over several short junction paths. The side driver
+/// waits at the entry, about 25 m from where the two paths meet.
+fn fork_with_long_approach() -> Network {
+    let mut lanes = vec![
+        street(DVec3::new(-210.0, 0.0, 0.0), 90.0, 190.0),
+        street(DVec3::new(-20.0, 0.0, 0.0), 90.0, 20.0),
+        street(DVec3::new(0.0, 0.0, 0.0), 90.0, 300.0),
+        street(DVec3::new(-24.0, -116.0, 0.0), 0.0, 100.0),
+    ];
+    // Round the first bend within its path. Joining two straight chords
+    // there would turn 45 degrees at the seam, leaving the first path unlinked.
+    let paths: [&[(f64, f64)]; 5] = [
+        &[(-24.0, -16.0), (-23.5, -12.0), (-22.0, -10.0)],
+        &[(-22.0, -10.0), (-16.0, -7.0)],
+        &[(-16.0, -7.0), (-10.0, -4.0)],
+        &[(-10.0, -4.0), (-5.0, -1.0)],
+        &[(-5.0, -1.0), (0.0, 0.0)],
+    ];
+    for path in paths {
+        lanes.push(LaneBuilder::polyline(
+            path.iter().map(|&(x, y)| DVec3::new(x, y, 0.0)).collect(),
+            LaneKind::Street,
+            3.0,
+        ));
+    }
+    for k in [1, 4, 5, 6, 7, 8] {
+        lanes[k].source = 2;
+        lanes[k].key = Some(LaneKey {
+            tile: (0, 0),
+            id: 2,
+            path: k as u16,
+        });
+    }
+    let mut net = Network {
+        lanes,
+        ..Default::default()
+    };
+    net.link(1.5);
+    for pair in [3, 4, 5, 6, 7, 8, 2].windows(2) {
+        assert!(
+            net.lanes[pair[0]].next.contains(&pair[1]),
+            "missing link {pair:?}"
+        );
+    }
+    net
+}
+
+/// Time to cross a main road carrying a car every `spacing` metres at `v` m/s.
 fn side_road_crossing(v: f32, spacing: f32, secs: f32) -> Option<f32> {
+    crossing_in_stream(side_road(), 5, v, spacing, secs)
+}
+
+fn crossing_in_stream(net: Network, exit: usize, v: f32, spacing: f32, secs: f32) -> Option<f32> {
     let f = Fixture::new();
-    let mut t = traffic(&f, side_road());
+    let mut t = traffic(&f, net);
     let me = add_car(&mut t, &f, 3, 80.0, 0x99, Some(0.0));
     let mut seed = 0x1234;
     // the queue along the whole main road already
@@ -313,15 +362,120 @@ fn side_road_crossing(v: f32, spacing: f32, secs: f32) -> Option<f32> {
         }
         t.tick(0.05, None);
         time += 0.05;
-        if t.cars
-            .iter()
-            .find(|c| c.id == me)
-            .is_none_or(|c| c.state.lane == 5 || (c.state.lane == 4 && c.state.s > 15.0))
-        {
+        let feet = t.footprints();
+        for a in feet.iter().filter(|a| t.cars[a.car].id == me) {
+            for b in feet.iter().filter(|b| b.car != a.car) {
+                assert!(
+                    !a.overlaps(b, -0.1),
+                    "overlap with {} at {time:.2} s",
+                    t.cars[b.car].id
+                );
+            }
+        }
+        if t.cars.iter().any(|c| c.id == me && c.state.lane == exit) {
             return Some(time);
         }
     }
     None
+}
+
+#[test]
+fn a_driver_just_released_at_the_line_keeps_the_crossing_while_reacting() {
+    let f = Fixture::new();
+    let approaching = |red: bool, admitted: bool| {
+        let mut t = traffic(&f, side_road());
+        add_car(&mut t, &f, 3, 97., 11, Some(0.25));
+        add_car(&mut t, &f, 0, 187., 12, Some(0.));
+        let main = &mut t.cars[1];
+        main.stopped = 30.;
+        main.crawl = 30.;
+        main.light_hold = red;
+        main.light_at = red.then_some(3.);
+        main.state.yield_time = if admitted { 30. } else { 0. };
+        main.state.held = true;
+        main.state.start_timer = main.state.reaction;
+        main.reserved = vec![1];
+        let mut book = ClaimBook::default();
+        book.add_car(1, main);
+        let way = [(3, -97.), (4, 3.), (5, 23.)];
+        let jn = t.junction_ahead(&way).unwrap();
+        t.junction_stop(
+            0,
+            &jn,
+            &way,
+            None,
+            &HashMap::new(),
+            &HashMap::from([(1, vec![(1, 3.)])]),
+            &mut book,
+            &HashMap::new(),
+        )
+    };
+    assert_eq!(approaching(false, true), Some(3.));
+    assert_eq!(approaching(true, true), None);
+    assert_eq!(approaching(false, false), None);
+}
+
+#[test]
+fn the_stream_slows_only_for_a_waiter_it_can_safely_let_in() {
+    let f = Fixture::new();
+    let offer = |entry: f32, edit: fn(&mut TrafficSim)| {
+        let mut t = traffic(&f, side_road());
+        add_car(&mut t, &f, 0, 190.0 - entry, 101, Some(9.0));
+        add_car(&mut t, &f, 3, 97.0, 102, Some(0.0));
+        t.cars[0].state.decel = 1.7;
+        let side = &mut t.cars[1];
+        side.state.set_route(&t.net, vec![3, 4, 5], 97.0);
+        side.state.yield_time = COURTESY_WAIT + 1.0;
+        side.yielding = true;
+        side.wait_at = Some(3.0);
+        edit(&mut t);
+        let way = [(0, entry - 190.0), (1, entry), (2, entry + 20.0)];
+        let jn = t.junction_ahead(&way).unwrap();
+        let stop = t.junction_stop(
+            0,
+            &jn,
+            &way,
+            None,
+            &HashMap::new(),
+            &HashMap::from([(4, vec![(1, 3.0)])]),
+            &mut ClaimBook::default(),
+            &HashMap::new(),
+        );
+        // The other driver must still see the claim while this car slows.
+        assert!(t.cars[0].reserved.contains(&1));
+        stop
+    };
+    assert_eq!(offer(30.0, |_| {}), Some(30.0));
+    assert_eq!(offer(15.0, |_| {}), None);
+    assert_eq!(
+        offer(30.0, |t| t.cars[1].state.yield_time = COURTESY_WAIT),
+        None
+    );
+    assert_eq!(offer(30.0, |t| t.cars[1].exit_wait = true), None);
+    assert_eq!(offer(30.0, |t| t.cars[1].lead_info = Some((42, 1.0))), None);
+    assert_eq!(offer(30.0, |t| t.cars[1].light_hold = true), None);
+    assert_eq!(
+        offer(30.0, |t| t.net.lanes[0].traffic_light = Some((0, 0))),
+        None
+    );
+    assert_eq!(offer(30.0, |t| t.net.lanes[4].ring = true), None);
+}
+
+#[test]
+fn a_long_fork_merges_into_a_continuous_stream() {
+    let at = crossing_in_stream(fork_with_long_approach(), 2, 11.5, 23.0, 65.0);
+    assert!(at.is_some_and(|t| t < 60.0), "no gap on the fork: {at:?}");
+}
+
+#[test]
+fn an_unbroken_stream_at_city_speed_leaves_a_gap_for_a_long_waiter() {
+    for speed in [9.0, 11.5, 13.0] {
+        let at = side_road_crossing(speed, speed * 2.0, 65.0);
+        assert!(
+            at.is_some_and(|t| t < 60.0),
+            "no gap at {speed} m/s: {at:?}"
+        );
+    }
 }
 
 #[test]
@@ -824,6 +978,64 @@ fn a_car_that_waits_to_move_over_does_not_hold_up_the_lane_it_waits_for() {
     t.cars[a].sideways.signalled = 2.0;
     t.break_lead_pairs();
     assert_eq!(t.cars[b].ignore_lead, None);
+}
+
+#[test]
+fn a_mutual_wait_on_converging_lanes_releases_the_car_ahead() {
+    let f = Fixture::new();
+    let net = Network {
+        lanes: vec![
+            street(DVec3::ZERO, 0., 100.),
+            street(DVec3::new(-5., 0., 0.), 5., 100.),
+        ],
+        ..Default::default()
+    };
+    let mut t = traffic(&f, net);
+    let back = add_car(&mut t, &f, 0, 30., 1, Some(0.));
+    let front = add_car(&mut t, &f, 1, 35., 2, Some(0.));
+    t.cars[0].lead_car = Some(front);
+    t.cars[1].lead_car = Some(back);
+    t.break_lead_pairs();
+    assert_eq!(t.cars[1].ignore_lead.map(|x| x.0), Some(back));
+    assert_eq!(t.cars[0].ignore_lead, None);
+}
+
+#[test]
+fn breaking_a_mutual_wait_does_not_let_a_turner_drive_through_a_body() {
+    let f = Fixture::new();
+    let mut net = Network {
+        lanes: vec![
+            street(DVec3::new(-10., -10., 0.), 45., 60.),
+            street(DVec3::new(30., 0., 0.), 270., 60.),
+        ],
+        ..Default::default()
+    };
+    net.link(1.5);
+    let mut t = traffic(&f, net);
+    let turner = add_car(&mut t, &f, 0, 7., 101, Some(1.));
+    let through = add_car(&mut t, &f, 1, 30., 202, Some(0.));
+    t.cars[0].lead_car = Some(through);
+    t.cars[1].lead_car = Some(turner);
+    t.break_lead_pairs();
+    for _ in 0..(4.0 / SIM_DT_TEST) as usize {
+        t.cars[1].state.speed = 0.;
+        t.cars[1].state.s = 30.;
+        t.tick(SIM_DT_TEST, None);
+        assert!(
+            !car_foot(&t.cars[0], 0.).overlaps(&car_foot(&t.cars[1], 0.), 0.),
+            "drove through the oncoming car at {}",
+            t.time
+        );
+    }
+    for _ in 0..(10.0 / SIM_DT_TEST) as usize {
+        t.tick(SIM_DT_TEST, None);
+    }
+    assert!(
+        t.cars
+            .iter()
+            .find(|c| c.id == turner)
+            .is_none_or(|c| c.state.s > 18.)
+    );
 }
 
 /// A car let go of a deadlock (`break_lead_pairs`) drives on through the other's place at
