@@ -7,6 +7,7 @@ mod actions;
 mod click;
 mod clock;
 mod coupling;
+pub(crate) mod departure_check;
 mod depot;
 mod editor_ops;
 mod hover;

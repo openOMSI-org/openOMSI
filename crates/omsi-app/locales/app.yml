@@ -10270,6 +10270,24 @@ _version: 2
   en: "Hand the bus over and back, with everybody aboard"
 "Drive as an extra bus":
   en: "Drive as an extra bus"
+"Departure check":
+  en: "Departure check"
+"At the start of a duty a short list of what a driver looks at before leaving: lights, indicators, doors, mirrors, dirt and damage. It can be skipped":
+  en: "At the start of a duty a short list of what a driver looks at before leaving: lights, indicators, doors, mirrors, dirt and damage. It can be skipped"
+"Damage":
+  en: "Damage"
+"Wash the bus":
+  en: "Wash the bus"
+"Repair the bus":
+  en: "Repair the bus"
+"Skip the check":
+  en: "Skip the check"
+"Check the bus before you leave: {n} things to look at (see the pause menu)":
+  en: "Check the bus before you leave: {n} things to look at (see the pause menu)"
+"Checked. Wash or repair the bus in the pause menu, or leave as it is":
+  en: "Checked. Wash or repair the bus in the pause menu, or leave as it is"
+"The bus is checked. Have a good trip!":
+  en: "The bus is checked. Have a good trip!"
 "The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place":
   en: "The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place"
 "Set up my game":

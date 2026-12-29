@@ -78,6 +78,8 @@ pub(crate) enum ListKind {
     /// Where to save the situation: a new slot, or one of the map's slots to save over (#2556).
     SaveSlots,
     LoadSaves,
+    /// What is checked on the bus before a duty (#5333).
+    DepartureCheck,
 }
 
 /// The lists with a search line on top: the vehicles to place, the depot files and the
@@ -726,6 +728,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
         ListKind::LoadSaves => out = load_rows(app.quicksave_file(), app.save_slots()),
         ListKind::Hofs => out = list_rows::depot_files(app),
         ListKind::Spots => out = list_rows::spots(app),
+        ListKind::DepartureCheck => out = crate::app_impl::departure_check::rows(app),
         ListKind::PlaceMaker => out = place_list::rows(app),
         ListKind::PlaceLivery(bus) => out = list_rows::paints(app, bus),
         ListKind::PlaceHof(bus, _) => out = list_rows::place_depot_files(app, bus),
@@ -1029,6 +1032,7 @@ pub(crate) fn menu_extras(
         ListKind::Hofs => (MenuKind::List, head("Depot file (HOF)..."), None),
         ListKind::SaveSlots => (MenuKind::List, head("Save to a slot..."), None),
         ListKind::LoadSaves => (MenuKind::List, head("Load a situation..."), None),
+        ListKind::DepartureCheck => (MenuKind::List, head("Departure check"), None),
         ListKind::Spots => (MenuKind::List, head("Teleport to a start point..."), None),
         ListKind::PlaceMaker
         | ListKind::PlaceLivery(_)
@@ -1143,6 +1147,9 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         ListKind::Tours(_, pick) => {
             list_actions::start_tour(app, pick.as_ref(), arg);
             None
+        }
+        ListKind::DepartureCheck => {
+            crate::app_impl::departure_check::run(app, verb).then_some(ListKind::DepartureCheck)
         }
         ListKind::Drivers => {
             switch_driver(app, arg);

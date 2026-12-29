@@ -9,6 +9,7 @@ pub mod crowd;
 pub mod day_mood;
 pub mod day_shape;
 pub mod daylight;
+pub mod departure_check;
 pub mod door_keys;
 pub mod ground_gap;
 pub mod handover;

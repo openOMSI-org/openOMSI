@@ -149,6 +149,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("use_real_date", false),
     switch("use_real_year", false),
     switch("extra_bus", false),
+    switch("departure_check", false),
     switch("collision_vehicles", true),
     switch("collision_objects", true),
     switch("collision_pedestrians", true),
