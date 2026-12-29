@@ -51,7 +51,7 @@ struct CompanyLogo: View {
                 if let logo, let data = Data(base64Encoded: logo), let image = CGImage.of(data) {
                     Image(decorative: image, scale: 1).resizable().scaledToFit()
                 } else {
-                    Image(systemName: "person.3.fill").font(.system(size: size * 0.36)).foregroundStyle(Color(css: color) ?? Theme.muted)
+                    Image(systemName: "building.2.fill").font(.system(size: size * 0.36)).foregroundStyle(Color(css: color) ?? Theme.muted)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
