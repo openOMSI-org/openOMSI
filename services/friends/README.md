@@ -42,9 +42,12 @@ signature, the date, the app and that it is the account of the sign-in. It comes
 * **In memory only, while the launcher is connected**: the map's folder name and the short code of a
   session the player hosts, only if they turned that on. The service gets no address, bus or position, but whoever has an
   ordinary session code gets to the host's address.
-* **In memory only, while the player is in a session**: a hash of the session and of their number in it
-  (`crates/omsi-net/src/friend_seat.rs`). Friends get it, and their game marks the player whose number
-  gives the same hash. It says nothing to somebody who is not in that session.
+* **In memory only, while the player is in a session**: a hash of the host's public key and of
+  their number in the session (`crates/omsi-net/src/friend_seat.rs`). Friends get it, and their game marks
+  the player whose number gives the same hash, whatever name they play under. Only who knows the host's
+  key can read it, and the key cannot be found by trying. A host gives its key to everybody who asks to
+  join, a dedicated server thus to anybody: a friend who asks the public servers can find out on which one
+  the player is, and under which name.
 * An account not used for two years is deleted, and at once when the player asks. What stays is that
   somebody else blocked it, under half of the SteamID's keyed hash: the same Steam account gets the same
   number again, and is still blocked. Cloudflare can restore a Durable Object's database for thirty

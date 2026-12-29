@@ -23,6 +23,6 @@ pub(super) fn among(seats: &[String], lan: &LanSession) -> HashSet<u32> {
     }
     lan.peers()
         .map(|p| p.pose.id)
-        .filter(|id| seats.contains(&friend_seat::seat(lan.session, *id)))
+        .filter(|id| lan.friend_seat(*id).is_some_and(|s| seats.contains(&s)))
         .collect()
 }

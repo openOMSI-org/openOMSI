@@ -25,6 +25,8 @@ The launcher's **Friends** page shows which of your friends are online and on wh
 
 In a session or on a server, a friend has a green icon beside their name, and is green on the Minimap and the city map; the other players are purple. Both of you need the launcher open and to be signed in.
 
+> **Note:** Your friends recognise you in a session under any name you play with, and can find out on which public server you are. To play unrecognised, sign out on the **Friends** page first.
+
 Friends see your name, your map and whether you can be joined, never your Steam account. Somebody who sends you a request with your code sees only your name and your badge. **New code** replaces your friend code; the old one stops working.
 
 > **Note:** **Friends can join the sessions I host** is off until you turn it on. Like any ordinary session code, it leads all your friends to your internet address. A session in [streamer mode](#streamer-mode) does not.

@@ -66,17 +66,24 @@ impl State {
         (self.connected, self.lost) = (false, false);
     }
 
-    /// The seats of the friends who play, for the games to mark them.
-    fn tell_games(&self) {
-        let seats: Vec<&str> = self
-            .list
+    /// The seats of the friends who play, as far as they are known now.
+    fn seats(&self) -> Vec<&str> {
+        self.list
             .iter()
+            .filter(|_| self.connected)
             .filter_map(|l| l["friends"].as_array())
             .flatten()
             .filter_map(|f| f["online"]["seat"].as_str())
-            .collect();
+            .collect()
+    }
+
+    /// For the games to mark the friends.
+    fn tell_games(&self) {
+        let seats = self.seats();
         if let Some(file) = omsi_net::friend_seat::file() {
-            let _ = auth::save_private(&file, &seats);
+            if !seats.is_empty() || file.exists() {
+                let _ = auth::save_private(&file, &seats);
+            }
         }
     }
 }
@@ -163,6 +170,14 @@ pub fn answer(cmd: &str, args: &Value) -> Answer {
             "why": s.refused.1,
         })
     }))
+}
+
+/// The launcher ends: the games mark nobody any more.
+pub fn end() {
+    with(|s| {
+        s.leave();
+        s.tell_games();
+    });
 }
 
 fn forget() -> Result<(), String> {
@@ -437,7 +452,10 @@ fn connect(token: &str) {
                     }
                     End::Lost => {}
                 }
-                mine(turn, |s| (s.connected, s.lost) = (false, true));
+                mine(turn, |s| {
+                    (s.connected, s.lost) = (false, true);
+                    s.tell_games();
+                });
                 if began.elapsed() > Duration::from_secs(60) {
                     wait = Duration::from_secs(5);
                 }
@@ -699,6 +717,13 @@ mod tests {
         let list = s.list.as_ref().unwrap();
         assert_eq!(list["friends"][0]["online"], Value::Null);
         assert_eq!(list["friends"][1]["online"]["playing"], true);
+        hear(
+            &mut s,
+            r#"{"friend":"a","online":{"playing":true,"seat":"ab"}}"#,
+        );
+        assert_eq!(s.seats(), ["ab"]);
+        s.connected = false;
+        assert!(s.seats().is_empty());
         hear(&mut s, r#"{"refused":"x"}"#);
         assert_eq!(s.refused, (1, "x".to_string()));
     }

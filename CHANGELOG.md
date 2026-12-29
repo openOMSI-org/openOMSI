@@ -16,7 +16,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   App Store version for Mac it comes later.
 - **See your friends in a session**: on a server or in a friend's game, the players from your friends
   list have a green icon beside their name and are green instead of purple on the Minimap and the
-  city map. Both of you need the launcher open and to be signed in.
+  city map, whatever name they play under. Both of you need the launcher open and to be signed in.
 - **Fit other equipment into your bus** (*Esc → Vehicle → Bus equipment*): ticket printers,
   validators, on-board computers and passenger displays from installed packs. Add one, click the old one
   to take it out, and move the new one into place with the sliders. A bus can have several, and the game

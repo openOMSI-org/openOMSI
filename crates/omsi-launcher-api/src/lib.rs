@@ -21,6 +21,7 @@ mod updates;
 mod versions;
 mod weather;
 
+pub use friends::end as friends_end;
 pub use versions::installing;
 
 use omsi_launcher_lib as core;

@@ -688,7 +688,6 @@ fn an_app_bundle_update_leaves_the_applications_folder_alone() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-#[cfg(windows)]
 #[test]
 fn a_web_address_keeps_its_parameters() {
     let url = "http://127.0.0.1:8787/steam?port=40000&challenge=a-b_c&body=x%20y%26z";

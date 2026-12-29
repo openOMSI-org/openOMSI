@@ -492,7 +492,7 @@ fn write_status(lan: &LanSession, game: &LanGame, player: Option<&omsi_sim::Vehi
         "trying": (lan.role == Role::Client && lan.host.is_none()).then(|| lan.candidates.iter().map(|a| a.to_string()).collect::<Vec<_>>()),
         "port": lan.local_addr().map(|a| a.port()),
         "session": omsi_net::session_hex(lan.session),
-        "seat": (lan.connected && lan.my_id != 0).then(|| omsi_net::friend_seat::seat(lan.session, lan.my_id)),
+        "seat": lan.connected.then(|| lan.friend_seat(lan.my_id)).flatten(),
         "tunnel": tunnel_url(),
         // (the way in from the internet as it is: starting, verifying, online, unverified,
         // recovering, unavailable; the code and LAN work all along)

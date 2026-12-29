@@ -206,14 +206,11 @@ async fn open_url(url: String) -> Answer {
         if !(url.starts_with("https://") || url.starts_with("http://")) {
             return Err("not a web address".into());
         }
-        // (explorer loses the parameters of an address)
-        #[cfg(windows)]
-        return omsi_platform::updater::browser(&url)
+        // (not open_with_system: explorer loses the parameters of an address)
+        omsi_platform::updater::browser(&url)
             .spawn()
             .map(|_| json!(true))
-            .map_err(err);
-        #[cfg(not(windows))]
-        open_with_system(std::ffi::OsStr::new(&url))
+            .map_err(err)
     })
     .await
 }

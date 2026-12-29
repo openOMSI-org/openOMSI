@@ -1,10 +1,19 @@
 //! Web pages in the system's browser.
 
 /// The command that opens a web page with its whole address.
-#[cfg(windows)]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn browser(url: &str) -> std::process::Command {
-    let mut c = std::process::Command::new("rundll32");
-    c.arg("url.dll,FileProtocolHandler").arg(url);
+    let mut c = std::process::Command::new(if cfg!(windows) {
+        "rundll32"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    });
+    if cfg!(windows) {
+        c.arg("url.dll,FileProtocolHandler");
+    }
+    c.arg(url);
     c
 }
 
@@ -12,9 +21,7 @@ pub fn browser(url: &str) -> std::process::Command {
 pub fn open_url(url: &str) {
     #[cfg(target_os = "android")]
     let _ = crate::android::hooks().map(|h| (h.open_url)(url));
-    #[cfg(target_os = "macos")]
-    let _ = std::process::Command::new("open").arg(url).spawn();
-    #[cfg(target_os = "windows")]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let _ = browser(url).spawn();
     #[cfg(target_os = "ios")]
     {
@@ -28,11 +35,4 @@ pub fn open_url(url: &str) {
             unsafe { openomsi_swift_open_url(u.as_ptr()) }
         }
     }
-    #[cfg(all(
-        unix,
-        not(target_os = "macos"),
-        not(target_os = "android"),
-        not(target_os = "ios")
-    ))]
-    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
 }

@@ -272,8 +272,8 @@ fn busless_walkers_survive_vehicle_changes_and_leave_with_the_peer() {
             assert_eq!(mapped.len(), 1);
             assert_eq!(mapped[0].name, "driver");
             assert!(!mapped[0].friend);
-            let seat = omsi_net::friend_seat::seat(viewer.session, driver.my_id);
-            assert_eq!(viewer.session, driver.session);
+            let seat = driver.friend_seat(driver.my_id).unwrap();
+            assert_eq!(host.friend_seat(driver.my_id).as_ref(), Some(&seat));
             assert!(friends::among(&["0".repeat(32)], &viewer).is_empty());
             game.friends = friends::among(&[seat], &viewer);
             assert_eq!(game.friends.len(), 1);
