@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
+  fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
+  change at once, without going back to the launcher.
+- **Shift+U says why the IBIS stays empty**: when the bus has no HOF file with the trip's destination,
+  the game now tells you, and where to add one.
 - **Plugins can close traffic lanes**: with `omsi.traffic.set_lane_closures`, AI vehicles signal and merge
   out of a closed lane, and scheduled buses move over earlier. The lane opens again when the plugin
   stops asking. Many cars waiting to change lanes at once now cost much less, closures or not.

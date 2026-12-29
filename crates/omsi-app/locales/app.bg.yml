@@ -2395,3 +2395,5 @@
 "Battery low": "Слаба батерия"
 "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn": "Отблизо дърветата имат плътни корони от листа вместо плоски изображения и губят листата си през есента"
 "The trees' leaves bend and sway in the wind and its gusts, and stir a little when it is calm": "Листата на дърветата се огъват и люлеят при вятър и пориви, а при тихо време леко потрепват"
+"The IBIS stays empty: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "IBIS остава празен: този автобус няма HOF файл с крайната спирка на курса. Добавете HOF файла на картата в „Модове“ в стартера."
+"Strength of jolts from potholes and kerbs, independent of road texture": "Сила на ударите от дупки и бордюри, независимо от настилката"

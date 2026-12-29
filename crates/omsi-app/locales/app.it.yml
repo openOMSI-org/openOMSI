@@ -4209,3 +4209,5 @@
 "No": "No"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Se una partita termina con un errore, openOMSI può inviare al progetto una breve segnalazione tecnica. Mai i tuoi file, la chat o un identificativo. openOMSI non aggiunge mai il tuo nome. Le segnalazioni sono eliminate dopo 30 giorni e puoi cambiare risposta nelle impostazioni."
 "Anonymous, encrypted, and only if you say yes.": "Anonimo, cifrato e solo se dici di sì."
+"The IBIS stays empty: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "L'IBIS resta vuoto: questo autobus non ha un file HOF con la destinazione della corsa. Aggiungi il file HOF della mappa in Mod, nel launcher."
+"Strength of jolts from potholes and kerbs, independent of road texture": "Forza dei colpi di buche e cordoli, indipendente dalla superficie stradale"

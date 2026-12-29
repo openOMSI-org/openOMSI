@@ -3900,3 +3900,5 @@
 "No": "Hindi"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Kung natapos ang laro dahil sa error, makapagpapadala ang openOMSI sa proyekto ng maikling teknikal na ulat. Hindi kailanman ang mga file mo, chat o anumang pagkakakilanlan. Hindi kailanman idinaragdag ng openOMSI ang pangalan mo. Binubura ang mga ulat pagkalipas ng 30 araw, at mababago mo ang sagot mo sa mga setting."
 "Anonymous, encrypted, and only if you say yes.": "Anonymous, naka-encrypt, at kung papayag ka lang."
+"The IBIS stays empty: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "Walang laman ang IBIS: walang HOF file ang bus na ito na may destinasyon ng biyahe. Idagdag ang HOF file ng mapa sa Mga mod sa launcher."
+"Strength of jolts from potholes and kerbs, independent of road texture": "Lakas ng mga alog mula sa mga lubak at gilid ng bangketa, hiwalay sa tekstura ng kalsada"

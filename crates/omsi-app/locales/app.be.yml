@@ -4190,3 +4190,5 @@
 "No": "Не"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Калі гульня завяршаецца памылкай, openOMSI можа адправіць праекту кароткую тэхнічную справаздачу. Ніколі не адпраўляюцца вашы файлы, чат або ідэнтыфікатар. openOMSI ніколі не дадае ваша імя. Справаздачы выдаляюцца праз 30 дзён, а адказ можна змяніць у наладах."
 "Anonymous, encrypted, and only if you say yes.": "Ананімна, з шыфраваннем і толькі з вашай згоды."
+"The IBIS stays empty: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "IBIS застаецца пустым: у гэтага аўтобуса няма HOF-файла з пунктам прызначэння рэйса. Дадайце HOF-файл карты ў раздзеле «Моды» лаўнчара."
+"Strength of jolts from potholes and kerbs, independent of road texture": "Сіла штуршкоў ад ям і бардзюраў, незалежна ад тэкстуры дарогі"

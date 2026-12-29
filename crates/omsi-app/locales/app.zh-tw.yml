@@ -5331,3 +5331,5 @@
 "No": "否"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "如果遊戲因錯誤結束，openOMSI 可以向專案傳送一份簡短的技術報告。絕不包含你的檔案、聊天或任何識別碼。openOMSI 絕不會加入你的姓名。報告會在 30 天後刪除，你可以在設定中更改選擇。"
 "Anonymous, encrypted, and only if you say yes.": "匿名、加密，且僅在你同意時傳送。"
+"The IBIS stays empty: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "IBIS 保持空白:這輛巴士沒有包含此班次目的地的 HOF 檔案。請在啟動器的「模組」中加入地圖的 HOF 檔案。"
+"Strength of jolts from potholes and kerbs, independent of road texture": "坑洞和路緣石造成的衝擊強度,與路面紋理無關"

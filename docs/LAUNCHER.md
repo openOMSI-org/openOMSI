@@ -222,7 +222,8 @@ turned round by itself. **Reset tuning** puts the tuning back. Changes are saved
 `~/.openomsi/Inputs/gamectrler.cfg`, the tuning in a section `[openOMSI.FFTuning]` that OMSI 2
 ignores. A running game takes them the next time you drive, or at once with **Reload saved
 controllers** in its controller menu. The same rows are in the game under **Controls → Game
-controllers**.
+controllers**, and the vibration every wheel shares (road, impacts, engine, fade-out) on its
+**Force feedback** tab.
 
 ## Setup
 
