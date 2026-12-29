@@ -100,8 +100,8 @@ pub(super) static SETTINGS: &[Setting] = &[
         |x| json!(x.parse().map_or(256, mirror_size)),
         |page| mirror_size(page_whole(page, "mirror_size", 256)).to_string(),
     ),
-    switch("audio_headphones", false),
-    switch("audio_acoustics", false),
+    word("audio_headphones", "auto", light_mode),
+    switch("audio_acoustics", true),
     switch("doppler", true),
     // #2037: five speakers for the [3d] sounds
     switch("audio_surround", false),
