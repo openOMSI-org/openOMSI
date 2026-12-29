@@ -436,3 +436,60 @@ fn cab_bundle_tracks_material_replacement_and_leaving_the_cab() {
     picture(&mut r, &mut w, &camera, &lighting);
     assert!(!r.history.main_bundles.borrow().as_ref().unwrap().has_cab());
 }
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn meshes_with_long_and_short_indices_draw_side_by_side() {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut r = renderer(&instance);
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 90.0,
+        near: 0.1,
+        far: 200.0,
+    };
+    let lighting = Lighting {
+        shadows: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    // two quads side by side; `skipped` unused vertices ahead of the second
+    let mut shot = |skipped: usize| {
+        let mut scene = r.new_scene();
+        let mut quad = |x: f32, skipped: usize| {
+            let n = skipped as u32;
+            let mut positions = vec![Vec3::Y * 5.0; skipped];
+            positions.extend([
+                Vec3::new(x - 1.0, 5.0, -1.0),
+                Vec3::new(x + 1.0, 5.0, -1.0),
+                Vec3::new(x + 1.0, 5.0, 1.0),
+                Vec3::new(x - 1.0, 5.0, 1.0),
+            ]);
+            let mesh = MeshData {
+                normals: vec![-Vec3::Y; positions.len()],
+                uvs: vec![glam::Vec2::ZERO; positions.len()],
+                positions,
+                ranges: vec![(0, 3, 0), (3, 3, 0)],
+                indices: vec![n, n + 1, n + 2, n, n + 2, n + 3],
+                one_sided: false,
+            };
+            let m = r.add_material(&mut scene, None, AlphaMode::Opaque, [1.0; 4], true);
+            let id = r.add_mesh(&mut scene, &mesh);
+            r.add_instance(&mut scene, id, DVec3::ZERO, Mat4::IDENTITY, vec![m]);
+            scene.meshes[id].index_format
+        };
+        let formats = [quad(-1.5, 0), quad(1.5, skipped), quad(0.0, 3)];
+        let picture = r
+            .render_to_image(&mut scene, SIZE, SIZE, &camera, &lighting)
+            .unwrap();
+        (formats, picture)
+    };
+    let (short, a) = shot(0);
+    let (mixed, b) = shot(70_000);
+    let (u16_, u32_) = (wgpu::IndexFormat::Uint16, wgpu::IndexFormat::Uint32);
+    assert_eq!((short, mixed), ([u16_; 3], [u16_, u32_, u16_]));
+    assert!(a.chunks(4).any(|p| p != &a[..4]) && a == b);
+}

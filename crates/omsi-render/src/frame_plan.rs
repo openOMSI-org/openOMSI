@@ -232,7 +232,7 @@ pub(crate) fn encode_batches_filtered<'a, E: wgpu::util::RenderEncoder<'a>>(
             let m = &scene.meshes[b.mesh as usize];
             if page.is_none_or(|(v, i)| *v != m.vertex_buf || *i != m.index_buf) {
                 pass.set_vertex_buffer(0, m.vertex_buf.slice(..));
-                pass.set_index_buffer(m.index_buf.slice(..), wgpu::IndexFormat::Uint32);
+                pass.set_index_buffer(m.index_buf.slice(..), m.index_format);
                 page = Some((&m.vertex_buf, &m.index_buf));
             }
             (base_vertex, first_index) = (m.base_vertex, m.first_index);
