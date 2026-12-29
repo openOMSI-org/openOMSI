@@ -424,7 +424,7 @@ impl crate::App {
                     .game_panels
                     .overlay_offer
                     .shown
-                    .then(|| overlay_offer::panel(pal)),
+                    .then(|| overlay_offer::panel(overlay_offer::top(self), pal)),
             ),
             (
                 "setvars",

@@ -8,6 +8,7 @@ const LOOK_EVERY: f32 = 60.0;
 const SETTLED: f32 = 3.0;
 const READ: f32 = 8.0;
 const LONGEST: f32 = 30.0;
+const TOP: f32 = 24.0;
 
 /// Tells whoever has a streaming program open that there is an overlay for them, once.
 #[derive(Default)]
@@ -101,12 +102,26 @@ fn done(app: &mut crate::App) {
     crate::game_lists::remember_setting("stream_overlay_offered", "1");
 }
 
-pub(super) fn panel(pal: Palette) -> Panel {
+/// How far down the card starts: under the information bar where that is at the top.
+pub(super) fn top(app: &crate::App) -> f32 {
+    let bar = app.ui.as_ref().and_then(|ui| ui.hud_panels()[0]);
+    match (bar, app.menus.game_panels.laid_out) {
+        (Some(bar), Some((hud, scale))) => under(bar, hud[1], scale),
+        _ => TOP,
+    }
+}
+
+fn under(bar: [f32; 4], screen_top: f32, scale: f32) -> f32 {
+    let [from, to] = [bar[1], bar[3]].map(|y| (y - screen_top) / scale);
+    if from < 200.0 { TOP.max(to + 8.0) } else { TOP }
+}
+
+pub(super) fn panel(top: f32, pal: Palette) -> Panel {
     let place = ["Options", "Interface", "Stream overlay"].map(|t| tr(t).into_owned());
     card(
         Anchor::Top,
         0.0,
-        24.0,
+        top,
         460.0,
         240,
         pal,
@@ -187,12 +202,18 @@ mod tests {
     }
 
     #[test]
+    fn it_leaves_the_information_bar_readable() {
+        assert_eq!(under([500.0, 16.0, 1500.0, 140.0], 0.0, 2.0), 78.0);
+        assert_eq!(under([500.0, 1900.0, 1500.0, 2000.0], 0.0, 2.0), TOP);
+    }
+
+    #[test]
     fn the_photo_mode_gets_the_mouse_back() {
         let mut panels = GamePanels::default();
         panels.overlay_offer.shown = true;
         let _ = panels
             .ui
-            .set(GAME, "overlay_offer", panel(Palette::OPENOMSI));
+            .set(GAME, "overlay_offer", panel(TOP, Palette::OPENOMSI));
         panels.ui.set_focus(GAME, true);
         panels.put_offer_away();
         assert!(!panels.any() && !panels.focused());

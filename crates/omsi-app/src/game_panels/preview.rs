@@ -202,7 +202,10 @@ fn overlay_offer_preview() {
         omsi_ui::i18n::set_language(lang);
         picture(
             &format!("game-panels-overlay-offer-{lang}.png"),
-            &[(overlay_offer::panel(Palette::OPENOMSI), Some("set_up"))],
+            &[(
+                overlay_offer::panel(24.0, Palette::OPENOMSI),
+                Some("set_up"),
+            )],
         );
     }
     omsi_ui::i18n::set_language("en");
