@@ -3,13 +3,16 @@
 
 use super::*;
 
+/// A still cursor over a still view is looked under this often.
+const HOVER_EVERY: std::time::Duration = std::time::Duration::from_millis(200);
+
 impl App {
     /// The cursor's aim into the cab.
     pub(super) fn frame_player_hover(&mut self) {
         let __th = Instant::now();
         self.trolley_mouse_feed();
         // (the cursor's aim into the cab: again when the cursor or the view
-        // turned, else every few frames for switches that moved under it - a ray
+        // turned, else a few times a second for switches that moved under it - a ray
         // through every cockpit mesh every frame was a tenth of the frame)
         #[cfg(windows)]
         let headset_camera = self
@@ -31,9 +34,13 @@ impl App {
         let cursor_moved = key.map(|k| (k.0, k.1)) != self.menus.hover_key.map(|k| (k.0, k.1));
         if cursor_moved
             || (key != self.menus.hover_key && self.perf.total_frames % 6 == 0)
-            || self.perf.total_frames % 12 == 0
+            || self
+                .menus
+                .hovered_at
+                .is_none_or(|t| t.elapsed() >= HOVER_EVERY)
         {
             self.menus.hover_key = key;
+            self.menus.hovered_at = Some(Instant::now());
             self.update_hover();
         }
         self.perf.profile.add(

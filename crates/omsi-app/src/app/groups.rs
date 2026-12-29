@@ -623,6 +623,7 @@ pub(crate) struct MenuState {
     pub(crate) menu: Option<menu::Menu>,
     /// Cursor and view the hover was last worked out for (see the redraw).
     pub(crate) hover_key: Option<(i32, i32, i32, i32)>,
+    pub(crate) hovered_at: Option<Instant>,
     /// The cockpit switch the cursor is over, shown in the HUD.
     pub(crate) hover: Option<String>,
     /// The part under the cursor when it is not a switch, so the HUD can say so.
