@@ -211,6 +211,8 @@ fn a_phone_starts_from_the_games_phone_defaults() {
         ("detail_textures", json!(false)),
         ("sim_thread", json!(false)),
         ("min_fps", json!(0)),
+        ("audio_acoustics", json!(false)),
+        ("audio_headphones", json!("off")),
     ] {
         assert_eq!(phone[k], x, "{k}");
         assert_eq!(saved[k], x, "{k}");
@@ -244,6 +246,8 @@ fn a_phone_starts_from_the_games_phone_defaults() {
             "mirror_refresh",
             "detail_textures",
             "min_fps",
+            "audio_acoustics",
+            "audio_headphones",
         ]
         .contains(&k.as_str())
         {

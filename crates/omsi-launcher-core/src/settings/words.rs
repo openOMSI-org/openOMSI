@@ -155,7 +155,7 @@ pub(super) fn street_light(x: &str) -> &'static str {
     }
 }
 
-/// The phones' light mode: `on` or `off`, else `auto`.
+/// The phones' light mode and the headphones' 3D sound: `on` or `off`, else `auto`.
 pub fn light_mode(x: &str) -> &'static str {
     match x.trim().to_ascii_lowercase().as_str() {
         "on" | "1" | "true" => "on",

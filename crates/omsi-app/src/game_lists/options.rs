@@ -683,7 +683,6 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "vr_desktop_mirror" => s.vr_desktop_mirror,
         "doppler" => s.doppler,
         "audio_surround" => s.audio_surround,
-        "audio_headphones" => s.audio_headphones,
         "audio_acoustics" => s.audio_acoustics,
         "steering_linear" => s.steering_linear,
         "pad_steer_linear" => s.pad_steer_linear,
@@ -1092,7 +1091,7 @@ fn toggle_set_environment_and_graphics(
 
 /// Say that the setting `key` just changed counts from the next start.
 fn from_the_next_start(app: &mut App, key: &'static str) -> &'static str {
-    let msg = omsi_ui::tr("Takes effect when the game starts the next time").into_owned();
+    let msg = omsi_ui::i18n::tr_fill("Takes effect when the game starts the next time", &[]);
     app.service_msg = Some((msg, 5.0));
     key
 }
@@ -1133,7 +1132,7 @@ fn toggle_set_graphics_and_controls(
         "ray_tracing" => {
             app.settings.ray_tracing_on = on;
             app.service_msg = Some((
-                omsi_ui::tr("Takes effect when the game starts the next time").into_owned(),
+                omsi_ui::i18n::tr_fill("Takes effect when the game starts the next time", &[]),
                 5.0,
             ));
             Some(("ray_tracing", bit))

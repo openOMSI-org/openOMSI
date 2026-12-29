@@ -171,6 +171,8 @@ pub enum Detail {
     /// The trip's route and stops alone, measured from the same origin as the map's own, for a
     /// picture that already has the roads (the editor asks for a new route at every click).
     Route,
+    /// Every route of the timetable alone, from the same origin (`network_view`).
+    Network,
 }
 
 /// `export` with a choice of how much is sent: `Editor` adds every stop of the map's timetable
@@ -192,8 +194,19 @@ pub fn export_with(
         trip: trip.to_string(),
         entry: -1,
     };
-    let roads = roads_of(&look);
-    let path = trip_of(&look);
+    // (the roads and the timetable are each slow to read the first time: both at once)
+    if detail == Detail::Network {
+        let routes = || {
+            let map_dir = global.parent().unwrap_or(Path::new(""));
+            omsi_launcher_lib::network_routes(map_dir, date).unwrap_or_else(|e| {
+                log::debug!("network of {}: {e}", global.display());
+                Vec::new()
+            })
+        };
+        let (roads, routes) = both(|| roads_of(&look), routes);
+        return network_view(&roads, routes);
+    }
+    let (roads, path) = both(|| roads_of(&look), || trip_of(&look));
     let o = roads.origin;
     let flat = |pts: &[DVec2]| -> Vec<f32> {
         let v: Vec<Vec3> = pts
@@ -279,6 +292,67 @@ pub fn export_with(
         "package": if surface && detail != Detail::Route { package_view(global, o, roads.lo, roads.hi, tolerance) } else { serde_json::Value::Null },
         "layers": if surface && detail != Detail::Route { layers_view(roads.layers().as_deref(), o) } else { serde_json::Value::Null },
     })
+}
+
+/// Lanes of one spline whose ends are this close are one road: its other lanes and the other
+/// direction.
+const SAME_ROAD: f64 = 16.0;
+
+/// Every route of the day's timetable: `"ways"` holds the names of the trips that share each
+/// route, `"pieces"` every stretch of road driven, once, with the places of its ways in that list.
+fn network_view(
+    roads: &Roads,
+    routes: Vec<(Vec<String>, Vec<omsi_launcher_lib::RoadPiece>)>,
+) -> serde_json::Value {
+    use serde_json::json;
+    let mut pieces: Vec<(usize, std::collections::BTreeSet<usize>)> = Vec::new();
+    let mut by_spline: HashMap<(i32, i32, i64), Vec<usize>> = HashMap::new();
+    let ends = |lane: usize| {
+        let p = &roads.net.lanes.get(lane)?.points;
+        Some((p.first()?.truncate(), p.last()?.truncate()))
+    };
+    for (way, (_, route)) in routes.iter().enumerate() {
+        for piece in route {
+            let Some(&lane) = roads.routes_of(piece).first() else {
+                continue;
+            };
+            let Some((a, b)) = ends(lane) else { continue };
+            let known = by_spline
+                .entry((piece.tile_x, piece.tile_y, piece.spline))
+                .or_default();
+            let same = known.iter().copied().find(|&i| {
+                pieces[i].0 == lane
+                    || ends(pieces[i].0).is_some_and(|(c, d)| {
+                        let near = |p: DVec2, q: DVec2| p.distance(q) < SAME_ROAD;
+                        near(a, c) && near(b, d) || near(a, d) && near(b, c)
+                    })
+            });
+            let i = same.unwrap_or_else(|| {
+                pieces.push((lane, Default::default()));
+                known.push(pieces.len() - 1);
+                pieces.len() - 1
+            });
+            pieces[i].1.insert(way);
+        }
+    }
+    let r1 = |v: f32| (v as f64 * 10.0).round() / 10.0;
+    let pieces: Vec<serde_json::Value> = pieces
+        .iter()
+        .map(|(lane, ways)| {
+            let pts: Vec<Vec3> = roads.net.lanes[*lane]
+                .points
+                .iter()
+                .map(|q| (q.truncate() - roads.origin).as_vec2().extend(0.0))
+                .collect();
+            let p: Vec<f64> = simplify(&pts, 1.0)
+                .iter()
+                .flat_map(|q| [r1(q.x), r1(q.y)])
+                .collect();
+            json!({ "p": p, "w": ways })
+        })
+        .collect();
+    let ways: Vec<&Vec<String>> = routes.iter().map(|(names, _)| names).collect();
+    json!({ "ways": ways, "pieces": pieces })
 }
 
 /// How far past the roads' 1 - 99 % box the package's surface is read: the page can be dragged
@@ -377,6 +451,14 @@ fn trip_of(look: &Look) -> omsi_launcher_lib::TripPath {
             Default::default()
         }
     }
+}
+
+fn both<A, B: Send>(a: impl FnOnce() -> A, b: impl FnOnce() -> B + Send) -> (A, B) {
+    std::thread::scope(|s| {
+        let b = s.spawn(b);
+        let a = a();
+        (a, b.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+    })
 }
 
 /// What a trip's name starts with when it is a list of stops (see `trip_of`).

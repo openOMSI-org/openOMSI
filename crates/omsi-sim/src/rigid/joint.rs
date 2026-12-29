@@ -70,6 +70,7 @@ pub fn step_train(
     let rear_brake: Vec<f32> = rear_inputs.brake.iter().map(|&b| finite(b)).collect();
     let before = (rear.position, rear.orientation, rear.velocity, rear.omega);
     rear.steer_to_curvature(finite(rear_inputs.curvature));
+    rear.kerb_touches.clear();
     if omsi_suspension() && !rear.realistic {
         rear.side_rays(&|segment_start, segment_end| {
             ground.and_then(|ground| ground.side_face(segment_start, segment_end))

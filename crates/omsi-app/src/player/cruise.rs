@@ -62,13 +62,16 @@ pub(crate) fn on_text(kmh: f32, tr: impl Fn(&str) -> String) -> String {
 impl super::Player {
     pub(crate) fn toggle_cruise(&mut self) -> String {
         if self.cruise.take().is_some() {
-            return omsi_ui::tr("Cruise control off").into_owned();
+            return omsi_ui::i18n::tr_fill("Cruise control off", &[]);
         }
         let kmh = self.vehicle.physics.velocity_kmh();
         if kmh >= MIN_KMH {
             self.cruise = Some(Cruise::new(kmh.round()));
         }
-        on_text(kmh, |key| omsi_ui::tr(key).into_owned())
+        omsi_ui::i18n::said(
+            on_text(kmh, |key| omsi_ui::tr(key).into_owned()),
+            on_text(kmh, str::to_string),
+        )
     }
 
     pub(super) fn cruise_pedals(&mut self, dt: f32, throttle: f32, brake: f32) -> (f32, f32) {

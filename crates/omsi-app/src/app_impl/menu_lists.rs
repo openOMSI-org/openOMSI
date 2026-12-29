@@ -240,7 +240,7 @@ impl App {
                     self.settings.ws_host_3.clone(),
                 ]);
                 self.service_msg = Some((
-                    omsi_ui::tr("WebSocket host allow-list updated").into_owned(),
+                    omsi_ui::i18n::tr_fill("WebSocket host allow-list updated", &[]),
                     3.0,
                 ));
             }
@@ -632,6 +632,7 @@ impl App {
                         | ListKind::Vehicle(_)
                         | ListKind::World(_)
                         | ListKind::Controls
+                        | ListKind::Notes
                         | ListKind::Keyboard(_)
                         | ListKind::ControllerDevices(_)
                         | ListKind::Controller(..)
@@ -912,6 +913,7 @@ impl App {
                     self.menus.list_kind,
                     Some(
                         crate::game_lists::ListKind::Events
+                            | crate::game_lists::ListKind::Notes
                             | crate::game_lists::ListKind::Keyboard(_)
                     )
                 ) =>
