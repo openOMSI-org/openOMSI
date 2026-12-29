@@ -8,6 +8,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The whole interface is in the VR headset**: messages, passengers' wishes and the change due, the
+  next stops, the information bar, the chat, plugin panels, the *Alt* menu and its forms, the city
+  map, the trip report and the photo mode's panel now show in front of you. They were only on the
+  monitor, or nowhere, and an open city map or form kept the mouse without showing itself.
+- **VR keys on a wheel or gamepad button**: *VR: Reset view* and the other VR actions chosen for a
+  button now work.
+- **VR says what is wrong**: when the headset cannot start, the reason is on the screen, and the keys
+  to place the navigator show in the headset while you place it.
 - **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
   fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
   change at once, without going back to the launcher.
