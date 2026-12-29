@@ -45,7 +45,7 @@ struct HomePage: View {
         }
         .task { if !store.storeBuild { try? await releases.load() } }
         #if os(macOS)
-        .task(id: store.snapshot.root_ok) { wheel = await Pads.shared.untestedWheel(store, later: later.split(separator: "|").map { $0.replacing("\t", with: "\0") }) }
+        .task(id: store.snapshot.root_ok) { wheel = await Pads.shared.untestedWheel(store, later: later.split(separator: "|").map { $0.replacingOccurrences(of: "\t", with: "\0") }) }
         #endif
         .sheet(isPresented: $news) { Changelog().launcherSheet(store) }
         .sheet(isPresented: $setup) { AutoSetupSheet { setup = false }.launcherSheet(store) }
@@ -58,7 +58,7 @@ struct HomePage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button { store.padShown = w.key; store.controlsTab = "devices"; store.page = .controls } label: { Label("Test the direction", systemImage: "steeringwheel") }
                 .buttonStyle(.launcher(.primary, small: true))
-            Button("Not now") { later += "|" + w.key.replacing("\0", with: "\t"); wheel = nil }.buttonStyle(.launcher(.ghost, small: true))
+            Button("Not now") { later += "|" + w.key.replacingOccurrences(of: "\0", with: "\t"); wheel = nil }.buttonStyle(.launcher(.ghost, small: true))
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .surface()
