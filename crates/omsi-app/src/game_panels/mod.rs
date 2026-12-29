@@ -267,7 +267,7 @@ pub(super) fn card(
 
 impl crate::App {
     /// Work off what was clicked and changed, set the open panels and draw them.
-    pub(crate) fn frame_game_panels(&mut self, dt: f32, hud: [f32; 4], vr_active: bool) {
+    pub(crate) fn frame_game_panels(&mut self, dt: f32, hud: [f32; 4]) {
         let changes = self.menus.game_panels.ui.take_changes(GAME);
         // Enter commits a field and clicks it in the same frame: use the new code first.
         for c in changes.iter().filter(|c| c.panel == "multiplayer") {
@@ -301,7 +301,7 @@ impl crate::App {
                 _ => {}
             }
         }
-        self.trip_report_opens(dt, vr_active);
+        self.trip_report_opens(dt);
         let pal = crate::themes::palette(self.settings.is_light_theme());
         // (the quick menu's tile under the mouse is the one chosen, its name shown)
         let gp = &mut self.menus.game_panels;
@@ -436,8 +436,7 @@ impl crate::App {
                 crate::platform::phone_keyboard(self.window.as_deref(), typing);
             }
         }
-        let hidden = vr_active
-            || self.menu_or_map_open()
+        let hidden = self.menu_or_map_open()
             || self.photo.is_some()
             || self.trip_report_shown()
             || self.clean_screen_shown();
@@ -643,7 +642,6 @@ impl crate::App {
                 if self.menus.game_menu.is_none()
                     && self.menus.chooser.is_none()
                     && self.photo.is_none()
-                    && !self.vr_active()
                 {
                     quick_menu::toggle(self);
                 }
@@ -655,11 +653,7 @@ impl crate::App {
 
     /// `open_menue` (the quick menu) from a key that is not a Shift, Ctrl or Alt key.
     pub(crate) fn quick_menu_key(&mut self) {
-        if self.menus.game_menu.is_none()
-            && self.menus.chooser.is_none()
-            && self.photo.is_none()
-            && !self.vr_active()
-        {
+        if self.menus.game_menu.is_none() && self.menus.chooser.is_none() && self.photo.is_none() {
             quick_menu::toggle(self);
         }
     }

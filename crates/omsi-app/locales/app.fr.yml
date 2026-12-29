@@ -1401,6 +1401,8 @@
 "Export diagnostics": "Exporter les diagnostics"
 "8x MSAA": "8x MSAA"
 "Windy trees": "Arbres dans le vent"
+"Moving tree shadows": "Ombres des arbres animées"
+"With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus": "Avec Arbres dans le vent : les ombres bougent avec les arbres. Désactivé, elles restent immobiles et ne tremblent pas, au sol comme dans le bus"
 "Detailed trees": "Arbres détaillés"
 "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn": "De près, les arbres ont des couronnes de feuilles en volume au lieu d'images plates, et perdent leurs feuilles en automne"
 "Automated manual gearbox (shifts a manual gearbox for you by the engine speed)": "Boîte manuelle automatisée (passe les vitesses d'une boîte manuelle à votre place selon le régime moteur)"

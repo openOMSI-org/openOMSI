@@ -261,6 +261,8 @@ pub struct Lighting {
     /// Windy trees (the `windy_trees` setting): the foliage of trees bends and sways in
     /// `wind` (see shader.wgsl `tree_sway`).
     pub windy_trees: bool,
+    /// The shadows of the windy trees sway with them (the `moving_tree_shadows` setting).
+    pub moving_tree_shadows: bool,
     /// The stars twinkle and a shooting star crosses the clear night sky now and then (the
     /// `stars_twinkle` setting, #3642; sky_enhanced.wgsl `twinkle`, `shooting_star`).
     pub stars_twinkle: bool,
@@ -388,6 +390,7 @@ impl Default for Lighting {
             low_clouds: false,
             glass_wind: Vec3::ZERO,
             windy_trees: false,
+            moving_tree_shadows: false,
             stars_twinkle: false,
             moon_dir: Vec3::new(0.0, -0.5, -0.866),
             moon_illum: 0.0,

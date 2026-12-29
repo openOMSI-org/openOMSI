@@ -656,6 +656,8 @@
 "Late": "Край"
 "Support package": "Пакет за поддръжка"
 "Windy trees": "Дървета на вятъра"
+"Moving tree shadows": "Движещи се сенки на дърветата"
+"With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus": "При включени „Дървета на вятъра“: сенките се люлеят заедно с дърветата. Изключено: стоят неподвижни и са по-плавни на земята и в автобуса"
 "Detailed trees": "Детайлни дървета"
 "Invert yaw": "Обръщане на завъртането"
 "Invert pitch": "Обръщане на наклона"

@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::scene::World;
+use omsi_sim::collision::Obb;
 
 impl Traffic {
     /// Now and then a car near the player parks: a space at the kerb that a parked car has
@@ -124,7 +125,8 @@ impl Traffic {
     /// Now and then a car parked at the kerb near the player drives off: the parked object
     /// goes (its space stays empty) and the AI car of the same folder takes its place, in
     /// the parking position, indicating, and pulls out into its lane once the road behind
-    /// it is clear. Called with every population pass (about every two seconds).
+    /// it is clear. One boxed in by what stands round it stays. Called with every population
+    /// pass (about every two seconds).
     pub fn pull_out_parked(&mut self, world: &World, center: DVec3) {
         let forced = omsi_cfg::flags::OMSI_PARKED_PULL_OUT.parse::<f64>();
         // about one car a minute
@@ -207,6 +209,20 @@ impl Traffic {
                 why.push("road not clear".into());
                 continue;
             }
+            let ahead = lane.at(s + 25.0).0;
+            let seed = self.rand();
+            let around = Obb {
+                z0: p.pos.z.min(ahead.z) + 0.45,
+                z1: p.pos.z.max(ahead.z) + 1.4,
+                ..Obb::vehicle(p.pos.truncate(), h as f64, 30.0, 8.0, 6.0)
+            };
+            let mut obstacles = world.data.peek().lists.collision.obstacles_near(&around);
+            // (the search goes by the plan only: a footbridge overhead is no obstacle)
+            obstacles.retain(|o| o.id != key && o.z1 > around.z0 && o.z0 < around.z1);
+            let Some(out) = self.sim.way_out_of_space(&ty, l, s, lat, seed, &obstacles) else {
+                why.push(format!("car {key} is boxed in"));
+                continue;
+            };
             // (the world's side now; the object hidden by the view: `TrafficEvent::ParkedDeparted`)
             let Some(gone) = world.take_departing_parked(key) else {
                 continue;
@@ -214,16 +230,17 @@ impl Traffic {
             self.events.push(TrafficEvent::ParkedDeparted {
                 instances: gone.instances,
             });
+            // (both kerbs of a one-way street belong to the same lane)
+            let off = |at: (f32, f32)| (at.0 - s).hypot(at.1 - lat);
             if let Some(list) = self.sim.parked.get_mut(&l) {
-                if let Some(j) = (0..list.len())
-                    .min_by(|&a, &b| (list[a].0 - s).abs().total_cmp(&(list[b].0 - s).abs()))
+                if let Some(j) =
+                    (0..list.len()).min_by(|&a, &b| off(list[a]).total_cmp(&off(list[b])))
                 {
-                    if (list[j].0 - s).abs() < 3.0 {
+                    if off(list[j]) < 3.0 {
                         list.swap_remove(j);
                     }
                 }
             }
-            let seed = self.rand();
             let id = self.create_car(
                 world,
                 center,
@@ -237,16 +254,8 @@ impl Traffic {
                 Some(0.0),
                 None,
             );
-            let net = &self.sim.net;
-            if let Some(car) = self.sim.cars.iter_mut().find(|c| c.id == id) {
-                car.state.lateral = lat;
-                car.state.lateral_target = 0.0;
-                car.state.lateral_ramp =
-                    (lat, 0.0, car.state.odometer, (lat * 6.0).clamp(8.0, 16.0));
-                car.body = place_body(net, &car.state, &mut car.vehicle, MotionKind::Road);
-                car.pull_out = 2.0 + (seed % 1000) as f32 / 400.0;
-                car.state.blinker = 1;
-            }
+            let wait = 2.0 + (seed % 1000) as f32 / 400.0;
+            self.sim.leave_space(id, lat, out, wait);
             if debug {
                 log::info!(
                     "parked car {key} ({}) at ({:.1}, {:.1}) pulls out as car {id}, {lat:.1} m right of lane {l}",
