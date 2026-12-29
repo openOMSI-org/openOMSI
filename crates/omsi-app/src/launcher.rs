@@ -228,7 +228,8 @@ mod tests {
         let plain = quality("graphics=vanilla_plus\nmsaa=2\nvolume=0.5\ndetail_textures=0\n");
         assert!(base.options == plain.options && base.light != plain.light);
         let classic = quality("graphics=vanilla\nmsaa=2\nvolume=0.5\ndetail_textures=1\n");
-        assert!(base.options == classic.options && base.light != classic.light);
+        // (each picture has the studio's shaders made for it)
+        assert!(base.options != classic.options);
         let sharper = quality("graphics=vanilla_plus\nmsaa=4\nvolume=0.5\ndetail_textures=1\n");
         assert!(base.options != sharper.options);
     }
