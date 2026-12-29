@@ -60,7 +60,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   under a full crown of leaves, made from the map's own tree pictures. Shrubs and hedges get
   leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in
   a strong wind. In autumn they come off one by one and fall to the ground, and in winter the last
-  crowns thin out. It is part of *Detailed trees* and *Windy trees*.
+  crowns thin out. It is part of *Detailed trees* and *Windy trees*. The crown fills out leaf by leaf
+  while the tree is still far off, so it keeps its shape as you drive up to it.
 - **Calm tree shadows**: the shadows of trees no longer tremble on the road and inside the bus. They
   stay still even when a strong wind moves the crowns. If you want them to sway with the trees, turn
   on *Moving tree shadows* (off by default).
@@ -152,7 +153,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the end of a trip. *Options → Interface → Stream overlay → Set up my overlay* opens a page with a
   preview where every figure, text and colour can be changed and every block dragged into place, in
   landscape, framed or vertical (TikTok) format, and the steps for OBS, Streamlabs and TikTok LIVE
-  Studio.
+  Studio. With one of these programs open, the game says once that the overlay is there; it looks for
+  them on your computer only, and nothing is sent.
 - **Short codes to play with friends**: the code of a game you host is now `OPENOMSI-K7M4P2` instead
   of the long `OMSI-…` one, and your friends type only the last six characters. For
   friends on an older version the launcher still copies the long code.
@@ -806,6 +808,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   night (`[matl_nightmap]` with `[matl_freetex]`) showed it by day, or kept the default one (#5490).
 - **The list of a bus's variables in the preset editor turns page by page**: the next page button jumped
   to the last page (#5502).
+- **Windows: "Stop" in the launcher ends the game again** when a 32-bit OMSI plugin is loaded. It said
+  "could not stop process" and the game ran on. The game is now asked to close, saves its session, and
+  is ended by force only when it does not close within a few seconds.
+- **Android (Google Play): install a mod archive from anywhere on the phone**: *Mods → Choose archive* now
+  opens Android's own file picker, so an archive in *Downloads* or on a cloud drive can be chosen without
+  copying it into openOMSI's folder first. The *Choose a folder* window no longer has a *..* that ends in
+  *Permission denied*.
 - **The launcher no longer takes the whole computer**: the preview of a bus made all of the game's
   shaders, for rain, snow and puddles too, to show one bus in a dry studio. With Enhanced graphics
   that could take minutes and gigabytes of memory. It now makes only those the picture needs, and

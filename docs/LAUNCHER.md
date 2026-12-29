@@ -838,6 +838,7 @@ menus.
 | `pause_quick_actions` | the quick menu's actions | `default` |
 | `remote_cockpit_port` | the remote cockpit's port | 8642 |
 | `stream_overlay_port` | the stream overlay's port | 8643 |
+| `stream_overlay_offered` | the game has said once that there is an overlay, a streaming program being open | off |
 | `version` | the file's version | |
 
 ## Updates

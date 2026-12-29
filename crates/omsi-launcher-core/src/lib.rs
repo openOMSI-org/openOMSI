@@ -661,7 +661,7 @@ pub fn start_install(src: &Path, mode: &str) -> Result<install::Progress> {
     if !src.exists() {
         return Err(anyhow!("{} does not exist", src.display()));
     }
-    let from_inbox = src.starts_with(content.join("Mods"));
+    let from_inbox = install::is_inbox(&content, src);
     let job = install::start(
         content,
         root().ok(),

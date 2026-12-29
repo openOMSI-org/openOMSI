@@ -10884,3 +10884,5 @@ _version: 2
   en: "Parts taken out: {n}"
 "That part belongs to the bus itself and stays in.":
   en: "That part belongs to the bus itself and stays in."
+"Are you streaming? An overlay is ready for you":
+  en: "Are you streaming? An overlay is ready for you"
