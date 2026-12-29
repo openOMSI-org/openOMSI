@@ -4443,7 +4443,7 @@
 "Delete this mod (asks first; switch it off instead to keep it)": "Törölje el ezt a modot (először kérje, inkább kikapcsolja, hogy megmaradjon)"
 "Delete this mod?": "Törölje el ezt a modot?"
 "Deleted \"{name}\".": "Törölték a \"{name}\"."
-"Depot": "Szállítóhely"
+"Depot": "Telephely"
 "Depot file (HOF)": "A tárolófájlok (HOF)"
 "Depot file: {e}": "A tárolófájlok: {e}"
 "Depot file: {}": "A tárolófájlok: {}"

@@ -209,7 +209,7 @@ fn give(app: &mut crate::App) -> Option<()> {
     if app.session.depot_prev.is_some() {
         app.settle_depot_switch(true);
     }
-    app.session.depot_given = app.args.depot.clone().map(|depot| (id, depot));
+    app.session.depot_ids.given = app.args.depot.clone().map(|depot| (id, depot));
     app.release_player();
     app.start_on_foot(at, heading);
     if let Some(f) = app.session.on_foot.as_mut() {

@@ -464,6 +464,7 @@ private struct Depots: View {
                 }
                 .accessibilityHidden(true)
                 Actions {
+                    VisitDepotButton(empty: f.buses.isEmpty).buttonStyle(.primary)
                     build(d.id, "place", "One more place", "plus", p.place).disabled(money < p.place || d.places >= 20)
                     if d.workshop { Tag(text: "Workshop", kind: .ok) } else {
                         build(d.id, "workshop", "Workshop", "wrench.and.screwdriver.fill", p.workshop).disabled(money < p.workshop).help("Repairs at half the price")

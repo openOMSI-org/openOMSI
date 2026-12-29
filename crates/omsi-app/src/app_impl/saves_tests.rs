@@ -362,4 +362,38 @@ fn a_session_that_ends_without_a_bus_is_written_and_nothing_twice() {
     assert_eq!(hektom(), 50.0);
     assert_eq!((mine().metres, mine().sessions), (5000.0, 2));
     assert_eq!(std::fs::read_dir(dir.join("sessions")).unwrap().count(), 1);
+
+    // (two buses of one model, driven one after the other: each keeps its own kilometres)
+    depot::save(&depot::Depot {
+        buses: vec![bus("first"), bus("second")],
+        ..Default::default()
+    })
+    .unwrap();
+    let metres = || {
+        depot::load()
+            .unwrap()
+            .buses
+            .iter()
+            .map(|b| b.metres)
+            .collect::<Vec<_>>()
+    };
+    let [first, second] = [(); 2].map(|_| crate::spawn::cabin_input_tests::player());
+    app.args.depot = Some("first".into());
+    app.session
+        .depot_ids
+        .standing
+        .push((second.uid, "second".into()));
+    app.player = Some(first);
+    app.session.placed = vec![second];
+    app.follow_depot_bus();
+    app.session.depot_base = crate::depot_bus::base_now(&app.session.career);
+    for (driven, kilometres) in [("second", [1000.0, 0.0]), ("first", [1000.0, 2000.0])] {
+        app.session.career.metres += if driven == "second" { 1000.0 } else { 2000.0 };
+        app.session.career.seconds += 60.0;
+        let left = app.player.replace(app.session.placed.remove(0)).unwrap();
+        app.session.placed.push(left);
+        app.follow_depot_bus();
+        assert_eq!(app.args.depot.as_deref(), Some(driven));
+        assert_eq!(metres(), kilometres);
+    }
 }

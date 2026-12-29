@@ -101,6 +101,11 @@ to the next.
 1. Press **Add a bus**, choose the bus, its livery, a name and a number plate.
 2. Group buses into depots with **New depot**, **Rename the depot** and **Delete the depot**.
 3. **Drive this bus** takes it to the Drive page.
+4. **Visit the depot** opens a depot in the game: you stand in the yard on foot and your buses are parked
+   under the roofs, the last driven first. `G` at a driver's door gets in and drives the bus round the yard,
+   and its kilometres count. *Refuel* and *Wash* in the game menu work in the wash hall. As many buses stand
+   there as the graphics memory holds (*Parked buses on a server* in the settings changes it). A career's Office has
+   the same button.
 
 Each bus shows its dirt and its faults, with **Refuel**, **Wash**, **Repair** and **Repair all**,
 and its **Recent runs**. Parts never wear out with **Maintenance** set to *Infinite* (the

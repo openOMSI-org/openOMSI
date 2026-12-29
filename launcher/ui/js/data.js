@@ -681,7 +681,7 @@ export async function start(extra) {
     // UI-only consent: do not serialize this ephemeral flag into the launch duty.
     const { __fleetApproved: _consent, ...dutyExtra } = extra || {};
     const d = await duty(dutyExtra);
-    if (serverBuses() && S.choice?.lan_server?.fleet_version === 1 && !serverFleetSelection()) {
+    if (!d.visit_depot && serverBuses() && S.choice?.lan_server?.fleet_version === 1 && !serverFleetSelection()) {
       // Only the new authoritative catalogue requires a verified LISTBUS offer.
       // Older player-hosted and dedicated sessions still use their original
       // map-only LIST protocol and must remain joinable with local vehicles.
@@ -689,14 +689,14 @@ export async function start(extra) {
       toast(t('The server has not announced a downloadable version of this bus. Choose another bus or contact the server owner.'), 'error');
       return null;
     }
-    if (serverFleetSelection() && !approved) {
+    if (!d.visit_depot && serverFleetSelection() && !approved) {
       toast(t('Confirm the server download before joining.'), 'error');
       return null;
     }
     d.allow_server_fleet = approved && serverFleetSelection();
     const r = await call('launch', { duty: d });
     set({ gameStarted: true });
-    if (d.lan !== 'off' && d.lan !== 'host' && !d.tutorial) set({ page: 'games' });
+    if (d.lan !== 'off' && d.lan !== 'host' && !d.tutorial && !d.visit_depot) set({ page: 'games' });
     toast(r.others ? t('The game is starting ({n} already running)', { n: r.others }) : t('The game is starting…'), 'ok');
     pollNow();
     return r;

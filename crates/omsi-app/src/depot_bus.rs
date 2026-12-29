@@ -67,6 +67,20 @@ pub(crate) fn wear(v: &VehicleInstance) -> Vec<(String, f32)> {
     out
 }
 
+/// Which bus of the world is which of the depot's; the one driven is `Args::depot`.
+#[derive(Default)]
+pub(crate) struct DepotIds {
+    /// The bus the AI was given: its car in the traffic.
+    pub(crate) given: Option<(u64, String)>,
+    /// Those standing in the world, by `Player::uid`.
+    pub(crate) standing: Vec<(u64, String)>,
+    /// The bus `Args::depot` was last looked at for (`App::follow_depot_bus`).
+    pub(crate) driven: Option<u64>,
+    /// Those still to be parked on the depot's own map (`depot_visit`); None: not looked at.
+    pub(crate) to_park: Option<std::collections::VecDeque<depot::DepotBus>>,
+    pub(crate) parking: Option<depot::DepotBus>,
+}
+
 pub(crate) struct DepotSwitch {
     pub(crate) prev: (Option<String>, Option<String>),
     pub(crate) old_uid: u64,

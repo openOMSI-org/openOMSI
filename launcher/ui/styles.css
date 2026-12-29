@@ -1203,6 +1203,7 @@ html.phone, html.phone body { font-size: 15px; -webkit-tap-highlight-color: tran
 .m-dot { position: absolute; top: 6px; right: 18px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .m-main { flex: 1; min-width: 0; overflow: auto; }
 .m-main:not(.m-flush) { padding: 14px 16px 24px; }
+.m-main .page-head, .m-main .page-head .actions { flex-wrap: wrap; flex-shrink: 1; }
 .m-main .page-head h1 { font-size: 22px; }
 .m-main .settings-grid, .m-main .grid-2, .m-main .grid-3 { grid-template-columns: 1fr; }
 .m-main .drive { grid-template-columns: 1fr; }

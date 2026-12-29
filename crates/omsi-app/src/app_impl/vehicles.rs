@@ -92,6 +92,29 @@ impl App {
         }
     }
 
+    /// Another bus is driven than at the last call: the one left standing is written into the
+    /// depot under its own id, and the new one's is taken up. Two buses of one model are told
+    /// apart by nothing else.
+    pub(crate) fn follow_depot_bus(&mut self) {
+        let now = self.player.as_ref().map(|p| p.uid);
+        if now == self.session.depot_ids.driven {
+            return;
+        }
+        let left = std::mem::replace(&mut self.session.depot_ids.driven, now)
+            .and_then(|uid| self.session.placed.iter().find(|q| q.uid == uid));
+        if let Some((q, id)) = left.and_then(|q| Some((q, self.args.depot.take()?))) {
+            let (career, base) = (&self.session.career, &self.session.depot_base);
+            let outing = crate::depot_bus::outing_since(career, &self.args, base);
+            crate::depot_bus::record(&q.vehicle, &id, &outing);
+            self.session.depot_ids.standing.push((q.uid, id));
+        }
+        let standing = &mut self.session.depot_ids.standing;
+        if let Some(k) = standing.iter().position(|s| Some(s.0) == now) {
+            self.args.depot = Some(standing.swap_remove(k).1);
+            self.session.depot_base = crate::depot_bus::base_now(&self.session.career);
+        }
+    }
+
     /// The depot bus driven, written into the depot as it is now; its next outing counts from
     /// here.
     pub(crate) fn record_depot_bus(&mut self) {
@@ -359,6 +382,7 @@ impl App {
                     reload: false,
                     heading,
                     taken: None,
+                    bays: Vec::new(),
                 });
                 self.service_msg = Some(("Loading vehicle...".into(), 4.0));
             }
@@ -626,6 +650,12 @@ pub(crate) fn placement(mut cx: PlacementCx) {
     let (Some(r), Some(scene)) = (cx.gfx.renderer.as_ref(), cx.gfx.scene.as_mut()) else {
         return;
     };
+    if let Some(b) = crate::depot_visit::bay_for(&pending.bays, prepared.length()) {
+        pending.args.spawn = Some(format!(
+            "{},{},{},{}",
+            b.pos[0], b.pos[1], b.heading, b.pos[2]
+        ));
+    }
     let start = Instant::now();
     let result =
         crate::spawn::spawn_player_prepared(&pending.args, &pending.world, r, scene, prepared);
@@ -673,6 +703,9 @@ pub(crate) fn placement(mut cx: PlacementCx) {
                     cx.sound,
                     cx.common.settings,
                 );
+            }
+            if !pending.bays.is_empty() {
+                return;
             }
             // (then put down with the mouse, where the player wants it)
             crate::placing::begin_placing(cx.menus.menus, cx.ui.service_msg, uid, pending.heading);

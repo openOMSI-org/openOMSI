@@ -782,8 +782,7 @@ pub(crate) struct SessionState {
     pub(crate) career: career::Career,
     pub(crate) depot_base: omsi_launcher_lib::depot::Outing,
     pub(crate) depot_prev: Option<crate::depot_bus::DepotSwitch>,
-    /// The depot bus the AI was given: its car in the traffic and its id in the depot.
-    pub(crate) depot_given: Option<(u64, String)>,
+    pub(crate) depot_ids: crate::depot_bus::DepotIds,
     /// The duty's stops with their times as driven, kept in a file (`journey`).
     pub(crate) journey: Option<crate::journey::Journey>,
     /// How wet the roads are (0..1), built up by rain and dried by the sun.

@@ -258,6 +258,7 @@ impl App {
             reload: false,
             heading,
             taken: Some(id),
+            bays: Vec::new(),
         });
         true
     }

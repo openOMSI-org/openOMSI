@@ -72,6 +72,10 @@ pub struct Duty {
     /// A situation file to continue (the map's `laststn.osn`): nothing else of the duty.
     #[serde(default)]
     pub situation: Option<String>,
+    /// A visit to the player's depot on foot: its own map, nothing else of the duty but the day,
+    /// the weather and the season.
+    #[serde(default)]
+    pub visit_depot: bool,
     /// The date and the time are the duty's, whatever the settings ask of the computer's clock
     /// (a shift of a career).
     #[serde(default)]
@@ -81,7 +85,27 @@ pub struct Duty {
     pub depot: Option<String>,
 }
 
+/// openOMSI's own map of a depot, where the player's buses stand (`[openomsi_bays]`).
+pub const DEPOT_MAP: &str = "maps/openOMSI Depot/global.cfg";
+
 impl Duty {
+    pub(crate) fn visit(&self) -> Duty {
+        Duty {
+            map: DEPOT_MAP.into(),
+            time: "10:00".into(),
+            date: self.date.clone(),
+            weather: self.weather.clone(),
+            season: self.season.clone(),
+            profile: self.profile.clone(),
+            traffic: Some(0),
+            passengers: Some(false),
+            schedule: Some(false),
+            on_foot: Some(true),
+            own_clock: true,
+            ..Default::default()
+        }
+    }
+
     /// This duty with `own`'s fields over it (a career's shift over what is chosen).
     pub fn with(&self, own: &Value) -> Result<Duty> {
         let mut d = serde_json::to_value(self)?;
@@ -104,6 +128,9 @@ pub(crate) fn duty_args_for_root(d: &Duty, root: &Path) -> Result<Vec<String>> {
 }
 
 pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Result<Vec<String>> {
+    if d.visit_depot {
+        return duty_args_with_settings(&d.visit(), root, st);
+    }
     let mut start = vec![
         "--root".into(),
         root.to_string_lossy().to_string(),
@@ -140,8 +167,6 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
     a.extend([
         "--map".into(),
         d.map.clone(),
-        "--bus".into(),
-        d.bus.clone(),
         "--time".into(),
         if d.time.trim().is_empty() {
             "09:00".into()
@@ -149,6 +174,9 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
             d.time.trim().to_string()
         },
     ]);
+    if !d.bus.trim().is_empty() || !d.on_foot.unwrap_or(false) {
+        a.extend(["--bus".into(), d.bus.clone()]);
+    }
     if let Some(p) = d.paint.as_deref().filter(|p| !p.trim().is_empty()) {
         a.extend(["--paint".into(), p.trim().to_string()]);
     }
@@ -340,4 +368,26 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
         a.extend(["--driver".into(), format!("Drivers/{}.odr", profile.trim())]);
     }
     Ok(a)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_visit_to_the_depot_leaves_the_duty_out() {
+        let d = Duty {
+            map: "maps/Grundorf".into(),
+            bus: "Vehicles/x/x.bus".into(),
+            line: Some("76".into()),
+            lan: Some("join:somewhere".into()),
+            date: Some("2026-05-04".into()),
+            visit_depot: true,
+            ..Default::default()
+        };
+        let a = duty_args_with_settings(&d, Path::new("root"), &json!({})).unwrap();
+        let has = |x: &str| a.iter().any(|y| y == x);
+        assert!(has(DEPOT_MAP) && has("--on-foot") && has("2026-05-04"));
+        assert!(!has("--bus") && !has("--line") && !has("--lan-join") && !has("--schedule"));
+    }
 }
