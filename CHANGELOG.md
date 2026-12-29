@@ -823,6 +823,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   version you play.
 - **Discord status is on for new installs**: friends see the map, the bus and the line you drive. Settings
   that are already saved stay as they are; the switch is *Settings → General → Discord Rich Presence*.
+- **Discord status in English for everybody**, whatever the language of the game. Names of maps, buses and
+  stops stay as they are.
 
 ### Fixes
 
