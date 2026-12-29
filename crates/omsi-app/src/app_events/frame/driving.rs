@@ -9,7 +9,7 @@ impl App {
         let __th = Instant::now();
         self.trolley_mouse_feed();
         // (the cursor's aim into the cab: again when the cursor or the view
-        // turned, else every few frames for switches that moved under it - a ray
+        // turned, else a few times a second for switches that moved under it - a ray
         // through every cockpit mesh every frame was a tenth of the frame)
         #[cfg(windows)]
         let headset_camera = self
@@ -27,13 +27,11 @@ impl App {
                 (c.pitch * 4.0).round() as i32,
             )
         });
-        // (the cab sways with the suspension: a view that only turned waits a few frames)
-        let cursor_moved = key.map(|k| (k.0, k.1)) != self.menus.hover_key.map(|k| (k.0, k.1));
-        if cursor_moved
-            || (key != self.menus.hover_key && self.perf.total_frames % 6 == 0)
-            || self.perf.total_frames % 12 == 0
+        if self
+            .menus
+            .hover_look
+            .due(key, self.perf.total_frames, Instant::now())
         {
-            self.menus.hover_key = key;
             self.update_hover();
         }
         self.perf.profile.add(

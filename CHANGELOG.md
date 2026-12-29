@@ -468,6 +468,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **More frames on slower processors**: signals, sounds and other scenery whose script would only
   repeat its last answer no longer run it every frame, and AI cars find their way with less work.
   In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
+- **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
+  frame, and a mouse at rest no longer has the cab searched for switches every few frames. In busy
+  Berlin-Spandau that gives about 3 to 5 % more frames than in 0.3.66.
 - **Lighter on your other programs**: while another window has the focus, the game draws at most 30
   frames a second, as it already did when minimised, and goes back to full speed when you return.
   With *Keep driving in the background* on, or in VR, it keeps its full frame rate.
