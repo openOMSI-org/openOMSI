@@ -276,6 +276,9 @@ pub struct VehicleInstance {
     pub ai_script_period: f32,
     /// The stock ramp, worked by the driver of a timetable bus.
     pub stock_ramp: stock_ramp::StockRamp,
+    /// How far the track turns away from the car under its front and its rear bogie
+    /// (degrees, positive to the right); None for a road vehicle.
+    pub bogie_turn: Option<[f32; 2]>,
     ai_visuals_missed: f32,
     /// The coupled parts were moved on in the traffic's step already (`step_ai_trailers`):
     /// the frame's scripts and animations leave them be.

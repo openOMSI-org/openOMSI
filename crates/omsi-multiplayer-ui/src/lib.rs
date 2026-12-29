@@ -458,8 +458,11 @@ fn player_row(ui: &mut Ui, p: &Player, own: bool, r: Rect, picked: &mut Option<S
     let role = omsi_ui::tr(p.admin.map_or("Player", |role| role.name()));
     let vehicle = vehicle_name(&p.vehicle);
     let detail = format!(
-        "#{} · {} · {}",
+        "#{}{} · {} · {}",
         p.id,
+        p.ping_ms
+            .map(|ms| format!(" · {ms} ms"))
+            .unwrap_or_default(),
         if vehicle.is_empty() { "—" } else { &vehicle },
         role
     );

@@ -54,6 +54,17 @@ fn a_client_gets_the_hosts_traffic_over_real_sockets_and_the_host_hears_its_answ
         "the client answers: {:?}",
         host.traffic_stats()
     );
+    // (its clock, with no world frame sent: no people, no lights)
+    let heard = c.take_traffic_heard();
+    assert!(heard.len() > 20, "{} datagrams heard", heard.len());
+    assert!(heard.windows(2).all(|w| w[1].1 >= w[0].1));
+    // both know how long the client takes to answer, and the client how its way is
+    for s in [&host, &c] {
+        assert!(s.ping(me).is_some_and(|ms| ms < 400), "{:?}", s.ping(me));
+        assert_eq!(s.ping(1), None, "the host itself has none");
+    }
+    let way = c.ways();
+    assert!(way.len() == 1 && way[0].0 == addr.ip() && way[0].1.is_some_and(|s| s < 0.3));
     let st = host.traffic_stats();
     assert!(st.delta_rows > 0, "changes of acknowledged rows: {st:?}");
     let id = table.id_of(3).unwrap();

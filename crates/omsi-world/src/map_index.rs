@@ -13,6 +13,7 @@
 //! * The game's tile streamer (omsi-app's `tiles::Streamer`) loads the tiles around the
 //!   camera and the player's bus with what is here.
 
+use crate::shared_ids::ObjectFiles;
 use glam::{DVec2, DVec3, Mat4, Vec3};
 use hashbrown::{HashMap, HashSet};
 use omsi_geometry::SplineCurve;
@@ -62,6 +63,9 @@ pub struct MapIndex {
     /// maps (two towns you cannot drive between) repeats ids, and an entry point named by
     /// its id was looked for in the other town.
     pub duplicates: HashMap<((i32, i32), i64), (DVec3, [f64; 3])>,
+    /// Those of them, by (tile, id), whose id is a bus stop's on another tile: the id's place
+    /// in `objects` is the stop's (#5257).
+    pub beside_stop: HashSet<((i32, i32), i64)>,
     /// Every object and spline file the map names (as written, lower case), with the number
     /// of records naming it and one tile that does.
     pub files: HashMap<String, (usize, (i32, i32))>,
@@ -267,10 +271,10 @@ impl MapIndex {
         let signal_types: parking_lot::Mutex<
             HashMap<String, std::sync::Arc<std::sync::OnceLock<bool>>>,
         > = parking_lot::Mutex::new(HashMap::new());
-        // (per tile: the parents its children name a light of, and its objects' files - the
-        // objects by id, the files once each - to tell afterwards which of those parents
-        // are crossings with a light program)
-        type LightParts = (HashSet<i64>, Vec<(i64, u32)>, Vec<String>);
+        // (per tile: the parents its children name a light of, its objects' files, to tell
+        // afterwards which of those parents are crossings with a light program, and the files
+        // of what hangs on objects and splines)
+        type LightParts = (HashSet<i64>, ObjectFiles, ObjectFiles);
         let parts: Vec<Option<(MapIndex, RowParts, LightParts)>> = tiles
             .par_iter()
             .map(|(gi, tx, ty, path)| {
@@ -291,18 +295,14 @@ impl MapIndex {
                     })
                 });
                 let lights: LightParts = {
-                    let named = light_naming_parents(&tile);
-                    let mut names: Vec<String> = Vec::new();
-                    let mut by_name: HashMap<&str, u32> = HashMap::new();
-                    let mut ids = Vec::with_capacity(tile.objects.len());
-                    for o in &tile.objects {
-                        let k = *by_name.entry(o.file.as_str()).or_insert_with(|| {
-                            names.push(o.file.clone());
-                            names.len() as u32 - 1
-                        });
-                        ids.push((o.id, k));
-                    }
-                    (named, ids, names)
+                    let rows = tile.spline_attachments.iter();
+                    let rows = rows.filter(|a| a.repeater.is_none());
+                    let hung = tile.attach_objects.iter().map(|o| (o.id, o.file.as_str()));
+                    (
+                        light_naming_parents(&tile),
+                        ObjectFiles::new(tile.objects.iter().map(|o| (o.id, o.file.as_str()))),
+                        ObjectFiles::new(hung.chain(rows.map(|a| (a.id, a.file.as_str())))),
+                    )
                 };
                 let mut rows: RowParts = Default::default();
                 for s in tile.splines.iter().filter(|s| !s.deleted) {
@@ -452,12 +452,11 @@ impl MapIndex {
             .flat_map(|p| p.2.0.iter().copied())
             .collect();
         let mut programs: HashMap<String, bool> = HashMap::new();
-        for (_, ids, names) in parts.iter().flatten().map(|p| &p.2) {
-            for &(id, k) in ids {
+        for (_, objects, _) in parts.iter().flatten().map(|p| &p.2) {
+            for (id, file) in objects.iter() {
                 if !named.contains(&id) || index.traffic_light_parents.contains(&id) {
                     continue;
                 }
-                let file = &names[k as usize];
                 let key = file.replace('/', "\\").to_ascii_lowercase();
                 let has = *programs.entry(key).or_insert_with(|| {
                     omsi_scenery::SceneryObject::load(&resolve(file))
@@ -469,16 +468,15 @@ impl MapIndex {
                 }
             }
         }
-        for p in parts {
+        let keys = || tiles.iter().map(|&(_, x, y, _)| (x, y));
+        let read = keys()
+            .zip(&parts)
+            .filter_map(|(k, p)| Some((k, &p.as_ref()?.2)));
+        index.note_beside_stops(read.flat_map(|(k, p)| [(k, &p.1), (k, &p.2)]), resolve);
+        for (key, p) in keys().zip(parts) {
             match p {
-                Some((p, (r, q, _, _), _)) => {
-                    for (id, v) in p.objects {
-                        if let Some(prev) = index.objects.get(&id).filter(|prev| prev.0 != v.0) {
-                            index.duplicates.insert((prev.0, id), (prev.1, prev.2));
-                            index.duplicates.insert((v.0, id), (v.1, v.2));
-                        }
-                        index.objects.insert(id, v);
-                    }
+                Some((mut p, (r, q, _, _), _)) => {
+                    index.take_objects(key, &mut p);
                     index.covers.extend(p.covers);
                     index.stop_weights.extend(p.stop_weights);
                     index.stop_enter.extend(p.stop_enter);
@@ -752,7 +750,7 @@ impl Pose {
         let (_, r, _) = attach.to_scale_rotation_translation();
         let (_, parent, _) = self.rot.to_scale_rotation_translation();
         let rot = Mat4::from_quat(
-            (omsi_geometry::object_rotation_ypr(own)
+            (omsi_geometry::object_rotation(own)
                 .to_scale_rotation_translation()
                 .1
                 * r
@@ -881,11 +879,8 @@ fn row_pose(att: &SplineAttachment, curve: &SplineCurve, along: f64) -> Pose {
     // Tangential objects turn in the spline's inclined frame. Adding the
     // spline's pitch/bank to the object's Euler angles instead tilts a
     // sideways railing across the road.
-    // The row's own matrix uses bank, then pitch, then heading (Omsi.exe
-    // 0x79dd20..0x79de02), unlike a plain map object's pitch-first matrix.
-    // Two quarter turns otherwise laid retaining blocks across the street.
     let rot = omsi_geometry::object_rotation([curve.heading_at(u), pitch, bank])
-        * omsi_geometry::object_rotation_ypr(omsi_geometry::map_rotation(att.rot));
+        * omsi_geometry::object_rotation(omsi_geometry::map_rotation(att.rot));
     Pose {
         pos: curve.offset_point(u, x, h),
         rot,
@@ -1588,11 +1583,12 @@ mod tests {
         let pitch = curve.slope_at(u).atan();
         let bank = (curve.cant_at(u) / 100.0).atan();
         let heading = curve.heading_at(u).to_radians();
-        // An object's normal must not change when it is turned on that surface.
+        // An object's normal must not change when it is turned on that surface. (The cant
+        // tilts it before the slope does, Omsi.exe 0x5ab650..0x5ab6b0.)
         let normal = DVec3::new(
-            bank.sin() * pitch.cos(),
-            -pitch.sin(),
-            bank.cos() * pitch.cos(),
+            bank.sin(),
+            -pitch.sin() * bank.cos(),
+            pitch.cos() * bank.cos(),
         );
         let expected = DVec3::new(
             normal.x * heading.cos() + normal.y * heading.sin(),
@@ -1660,7 +1656,7 @@ mod tests {
             ..row(0.0, 0.0, 20.0, None)
         };
         let upright = row_objects(&att, &s, DVec2::ZERO, None)[0].pose;
-        let expected = omsi_geometry::object_rotation_ypr([155.0, -3.0, 2.0]);
+        let expected = omsi_geometry::object_rotation([155.0, -3.0, 2.0]);
         for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
             assert!(
                 (upright.rot.transform_vector3(axis) - expected.transform_vector3(axis)).length()

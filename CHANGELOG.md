@@ -14,6 +14,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   frame. Until now the pane vanished at once and left nothing. Every window near the blow breaks, the
   glass of the doors too, but no longer the partitions inside; before, many buses lost one window and
   then no other. You hear the glass of your bus crack.
+- **Everybody's ping in the player list** of a multiplayer session, beside the name, and in the
+  dedicated server's panel and `list`. A server can send away who stays above a limit
+  (`max_ping`, off by default; `max_ping_secs`), after a warning. Nobody goes for a line that a
+  download is filling, or when everybody is slow.
 - **New driver's hands in the cab view** (*Driver's hands in the cab view* in the settings): real hands
   whose fingers close round the rim, with the skin and the sleeves, or the bare arms, of your driver's
   character. They let go finger by finger and pass the wheel from hand to hand in a turn, reach for the
@@ -26,6 +30,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   drivers in your place. A character of the new kind shows where the other player has those files too.
 - **The driver holds the rim on more buses**: where the wheel's hub or badge was taken for the wheel, as
   on the Irisbus Citelis, the hands were in the air inside it.
+- **Companies in the launcher**: a new *Companies* page (under Play) lets you create your own bus
+  company on your computer, with a name, a logo, a colour, a fleet (each bus with its livery and
+  fleet number) and the lines it runs, with their days and hours. A company can be exported to a
+  `.omsicompany` file and imported again. It is the first part of [#1072](https://github.com/openOMSI-org/openOMSI/issues/1072) and
+  does not touch online play.
 - **Fit other equipment into your bus** (*Esc → Vehicle → Bus equipment*): ticket printers,
   validators, on-board computers and passenger displays from installed packs. Add one, click the old one
   to take it out, and move the new one into place with the sliders. A bus can have several, and the game
@@ -812,6 +821,79 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 ### Fixes
 
 - **Exhaust smoke at night**: it no longer has a brown glow where there is no light.
+- **No more boxes for minutes on a server without uploads** (`accept_uploads = 0`): the bus of a player
+  whose files differ from the server's was asked for again and again, each time for a minute and a half,
+  though it could never come. The server says so at once, and the bus of that path here stands in.
+- **Enhanced: the paint of mod buses is no longer black.** Many bodies say through their texture how much
+  they mirror. *Enhanced* took flat side panels of such a body for chrome and mirrored in full at night
+  too, when there is only the dark to mirror. The paint now mirrors as much as the daylight lets it, as
+  in OMSI 2, and the lamps light it at night.
+- **Multiplayer: every player sees the same AI traffic.** A car, bus or truck that only the host has
+  installed was left out for everybody without it, and others stopped for nothing. Now a green box of
+  its size drives there at once. (A grey box is a player whose bus is on its way.)
+- **Multiplayer: downloads no longer make the game stutter.** Everything a host sends to the players
+  goes only as fast as its line and theirs allow. A player's game sends its own bus to the host the
+  same way.
+- **Multiplayer: the AI traffic no longer hops back.** On an uneven connection a car that braked was
+  drawn past where it stopped and jumped back once the host told. Your game now draws as far behind
+  the host as the connection asks for (0.16 to 0.45 seconds), lets a braking car brake on, and makes
+  up for a wrong guess while the car drives. A connection that hangs for a second or two no longer
+  sets the whole traffic back.
+- **Multiplayer: a bus you have is no longer downloaded again.** Two players with the same bus were
+  told apart by one more repaint in the folder, another font, a number list of their own, or winter
+  in one game and summer in the other. Now what makes the bus is compared: its files, scripts, meshes
+  and sounds, and the pictures of that paint. This works on servers that take no players' buses too.
+  A bus fetched once also stays as long as you keep meeting it: it went after 30 days, however often
+  it was used.
+- **Dedicated server: the traffic keeps its time where nobody walks and no light stands.** The players'
+  games read the server's clock only from what tells of people and lights: without either, the cars
+  stood still or ran out of step.
+- **Dedicated server: a player away from their bus sees the traffic around them.** On foot or riding
+  with somebody else, they got the traffic around their own parked bus: an empty map for that player
+  alone.
+- **Objects tilted about two axes stand as in OMSI 2**: a post laid on its side, a wall, a sign or a
+  bridge part a map's author had both tipped and rolled was turned another way, up to upside down.
+  Objects turned about one axis stay as they were. Refs #2701
+- **A bus stop keeps its place when a map gives its number to another object too**: people waited, and
+  the timetable looked for the stop, where the other object stands. Refs #5257
+- **Barriers no longer open under a long train** on a crossing whose track is shorter than half a
+  train car. Refs #5462
+- **Rows of tall bushes and hedges stay in sight with *Detailed trees* on**: seen along the road they
+  faded away and came back as the bus drew level. Refs #4940
+- **Multiplayer: the people at the stop no longer wait for the open doors to move.** Your game asked
+  the host for them only once the bus stood with a door open, and only every ten seconds when the
+  host had not heard of the bus yet. They are asked for as the first door opens, and again after a
+  second; on a dedicated server, which takes back who does not get in, from 50 km/h on.
+- **A replacement for missing display fonts can be chosen in multiplayer too** (*Vehicle options →
+  Display and driver → Missing font replacement*). It changes your own game only: the other players'
+  games go on using their own fonts.
+- **People raise a hand to their bus, and react to a full one, with the Original animation too**, not
+  only with the natural one.
+- **Multiplayer: the others see the character you chose**, at the wheel and on foot, with nothing in
+  the hands and never in a wheelchair. Each game picked a figure of its own for you before. The others
+  need this version and the character pack too; without the pack they see the map's driver.
+- **Multiplayer: everybody has the same sky.** A change of the weather by the host now takes as long
+  for every player as it does for the host, a host whose weather changes by itself tells the others
+  which one it picked, and joining on a map already loaded no longer keeps the weather from before.
+- **Multiplayer: no traffic light stands still.** Lights the host or the server does not tell of go on
+  by themselves, and a dedicated server runs the light programs of the time of day.
+- **Passengers with natural movement no longer nod and stretch their necks on a rough road**
+  ([#5399](https://github.com/openOMSI-org/openOMSI/issues/5399)). They lean when the bus brakes or
+  turns, and take up its shaking.
+- **The bus's mileage is back in the information bar** (*Shift+Y*) in the see-through look
+  ([#5428](https://github.com/openOMSI-org/openOMSI/issues/5428)).
+- **Trams and trains are boarded as in OMSI 2**: people wait where they stand until the tram rolls in
+  slowly, then each goes to the nearest door of any car. Before, they gathered at the front of the
+  platform and got in at the first door
+  ([#5204](https://github.com/openOMSI-org/openOMSI/issues/5204)). Trams with bogie frames between
+  their cars take passengers in every car.
+- **A tram put down at the end of a line stands on the track with all its cars**: they were all in one
+  place where the track ends right behind the entry point
+  ([#4421](https://github.com/openOMSI-org/openOMSI/issues/4421)).
+- **AI trams and trains** turn their bogies in bends, tell their scripts of the bend and the third rail,
+  and let a scripted pantograph find the wire.
+- **A signal stays at stop until the last car has left its route.** It could show go again as soon as
+  the first car was past.
 - **Windows: "Stop" in the launcher ends the game again** when a 32-bit OMSI plugin is loaded. It said
   "could not stop process" and the game ran on. The game is now asked to close, saves its session, and
   is ended by force only when it does not close within a few seconds.

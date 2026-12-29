@@ -27,6 +27,7 @@ fn hub() -> Hub {
         aboard: None,
         online_secs: 60,
         voice_muted: false,
+        ping_ms: None,
         admin: None,
     };
     h.publish(Snapshot {
