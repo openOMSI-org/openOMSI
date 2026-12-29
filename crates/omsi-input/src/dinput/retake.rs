@@ -110,6 +110,25 @@ impl TakeAgain for Device {
 }
 
 impl DirectInput {
+    /// With force feedback off the wheels are only read, shared with other programs: held for
+    /// forces, a wheel's driver treats the game as one with force feedback and leaves out the
+    /// spring its owner chose for the others (Logitech G HUB, #1778).
+    pub fn set_feedback(&mut self, on: bool) {
+        if self.ff == on {
+            return;
+        }
+        self.ff = on;
+        log::info!(
+            "game controllers: force feedback {}",
+            if on {
+                "on"
+            } else {
+                "off, the wheels are let go"
+            }
+        );
+        self.reopen_wheels();
+    }
+
     /// A change of window while the devices are kept (background mode: `set_focus` sees no
     /// change, so nothing is let go or taken again). With another window in front, Windows
     /// gives a force feedback wheel its own centring spring back, and the effect playing does

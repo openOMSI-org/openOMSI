@@ -309,3 +309,58 @@ fn a_bounce_acts_at_the_right_hand_side() {
         expected_body.omega
     );
 }
+
+/// A steered wheel pressed on a kerb is noted for the force feedback on either side, also at
+/// an angle the side ray does not bounce off, and forgotten once a frame meets no face.
+#[test]
+fn a_steered_wheel_notes_the_kerb_it_presses_on() {
+    let flat = road(1e9, 0.0);
+    let mut body = RigidBody::from_definition(&bus(), &[]);
+    body.place(DVec3::ZERO, 0.0);
+    run(&mut body, 2.0, 0.0, 0.0, &flat);
+    let wheel = body.wheels.iter().find(|wheel| wheel.steered).unwrap();
+    let face_x = wheel.attach.x.abs() as f64 + 0.25 * wheel.lever.abs() as f64;
+    for side_sign in [1.0f32, -1.0] {
+        let mut body = body.clone();
+        body.velocity.x = 0.3 * side_sign;
+        body.side_rays(&face_at(face_x * side_sign as f64));
+        let [touch] = body.kerb_touches[..] else {
+            panic!(
+                "side {side_sign}: {} touches, want one",
+                body.kerb_touches.len()
+            );
+        };
+        let wheel = &body.wheels[touch.obstacle];
+        assert!(wheel.steered && wheel.attach.x * side_sign > 0.0);
+        assert!((touch.speed - 0.3).abs() < 0.02, "{}", touch.speed);
+        assert!(touch.push.x * side_sign > 0.99, "{:?}", touch.push);
+        body.step(1.0 / 60.0, 0.0, &[0.0; 4], 0.0, &flat);
+        assert!(body.kerb_touches.is_empty(), "kept after the kerb");
+    }
+
+    // 20 degrees off: no bounce, but the kerb is felt
+    let mut skewed = body.clone();
+    skewed.velocity.x = 0.3;
+    let (sin, cos) = 20f32.to_radians().sin_cos();
+    skewed.side_rays(&|start: DVec3, end: DVec3| {
+        (end.x > start.x).then_some((0.5, Vec3::new(-cos, sin, 0.0)))
+    });
+    assert_eq!(skewed.velocity.x, 0.3);
+    assert_eq!(skewed.kerb_touches.len(), 1);
+
+    // the left wheel moving right meets the kerb with its inner side, where the ray starts
+    // inside the kerb; the same picture moving left is a wheel that has just come down from it
+    let inner = |start: DVec3, end: DVec3| (end.x < start.x).then_some((0.25, Vec3::X));
+    for (speed, touches) in [(0.3f32, 1), (-0.3, 0)] {
+        let mut body = body.clone();
+        body.velocity.x = speed;
+        body.side_rays(&inner);
+        assert_eq!(body.kerb_touches.len(), touches, "at {speed} m/s");
+        assert!(body.kerb_touches.iter().all(|touch| touch.push.x > 0.99));
+    }
+
+    // moving away from it: nothing presses
+    body.velocity.x = -0.3;
+    body.side_rays(&|start: DVec3, end: DVec3| (end.x > start.x).then_some((0.5, -Vec3::X)));
+    assert!(body.kerb_touches.is_empty());
+}

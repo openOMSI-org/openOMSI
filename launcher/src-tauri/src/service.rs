@@ -109,6 +109,12 @@ fn start() -> Result<Running, String> {
     })
 }
 
+/// Controllers nobody holds need no service to let them go, and a look at them that is only
+/// for an idle launcher (`idle`) leaves them to the game that has started meanwhile.
+fn pads_can_wait(req: &Value, running: bool, playing: bool) -> bool {
+    req["cmd"] == "pads" && (req["op"] == "release" && !running || req["idle"] == true && playing)
+}
+
 /// Ask the service; its answer and the bytes after it.
 pub fn ask(mut req: Value, wait: Duration) -> Result<(Value, Vec<u8>), String> {
     let look = req.get("cmd").and_then(Value::as_str) == Some("look");
@@ -134,6 +140,9 @@ pub fn ask(mut req: Value, wait: Duration) -> Result<(Value, Vec<u8>), String> {
             .is_some_and(|r| r.child.try_wait().ok().flatten().is_some())
         {
             *s = None;
+        }
+        if pads_can_wait(&req, s.is_some(), PLAYING.load(Ordering::Relaxed)) {
+            return Ok((json!({ "ok": true, "connected": [] }), Vec::new()));
         }
         if s.is_none() {
             let mut r = start()?;
@@ -243,6 +252,19 @@ pub fn release() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_late_look_at_the_controllers_leaves_them_to_the_game() {
+        let look = json!({ "cmd": "pads", "op": "state", "off": [], "idle": true });
+        assert!(pads_can_wait(&look, false, true) && pads_can_wait(&look, true, true));
+        assert!(!pads_can_wait(&look, false, false));
+        // (the Controls page reads them while a game runs too)
+        let page = json!({ "cmd": "pads", "op": "state", "off": [], "idle": false });
+        assert!(!pads_can_wait(&page, false, true));
+        let release = json!({ "cmd": "pads", "op": "release" });
+        assert!(pads_can_wait(&release, false, true));
+        assert!(!pads_can_wait(&release, true, true));
+    }
 
     #[test]
     fn expired_preview_request_does_not_keep_pending_sender() {
