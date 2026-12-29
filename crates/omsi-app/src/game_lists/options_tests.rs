@@ -2,7 +2,7 @@
 
 use clap::Parser;
 
-use super::{Move, option_do, toggle_now, toggle_set};
+use super::{ListKind, Move, option_do, toggle_now, toggle_set};
 
 #[test]
 fn metar_solar_sync_is_visible_in_graphics_settings_and_independent_of_weather_sync() {
@@ -90,6 +90,31 @@ fn the_launchers_traffic_and_touch_settings_are_in_the_game() {
         ("touch_pedal_length", 1.25),
         ("touch_pedal_deadzone", 0.2),
     ] {
+        let (key, text) = super::options::option_set(&mut app, verb, "", value)
+            .unwrap_or_else(|| panic!("{verb} sets nothing"));
+        app.settings = crate::settings::Settings::from_text(&format!("{key}={text}\n"));
+        let now = super::options::option_now(&app, verb, "").unwrap();
+        assert!((now - value).abs() < 1e-4, "{verb}: {now}, not {value}");
+    }
+}
+
+#[test]
+fn the_launchers_vibration_settings_are_in_the_controller_menu() {
+    let mut app = crate::assemble_app(
+        <crate::cli::Args as Parser>::parse_from(["openomsi"]),
+        Default::default(),
+    );
+    let rows = crate::game_controller_menu::items(&app, &ListKind::ControllerDevices(3));
+    for (verb, value) in [
+        ("ff_road_vib", 0.5),
+        ("ff_impact_vib", 2.0),
+        ("ff_engine_vib", 4.0),
+        ("ff_fade", 1.5),
+    ] {
+        assert!(
+            rows.iter().any(|r| r.1 == verb),
+            "{verb} is not in the menu"
+        );
         let (key, text) = super::options::option_set(&mut app, verb, "", value)
             .unwrap_or_else(|| panic!("{verb} sets nothing"));
         app.settings = crate::settings::Settings::from_text(&format!("{key}={text}\n"));

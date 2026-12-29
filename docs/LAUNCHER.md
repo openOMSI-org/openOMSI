@@ -223,7 +223,8 @@ turned round by itself. **Reset tuning** puts the tuning back. Changes are saved
 `~/.openomsi/Inputs/gamectrler.cfg`, the tuning in a section `[openOMSI.FFTuning]` that OMSI 2
 ignores. A running game takes them the next time you drive, or at once with **Reload saved
 controllers** in its controller menu. The same rows are in the game under **Controls → Game
-controllers**.
+controllers**, and the vibration every wheel shares (road, impacts, engine, fade-out) on its
+**Force feedback** tab.
 
 ## Setup
 
@@ -370,6 +371,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
 | Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
 | Windy trees (`windy_trees`) | foliage sways in the wind, a little even in a calm | on |
+| Moving tree shadows (`moving_tree_shadows`) | with *Windy trees*, the trees' shadows sway too | off |
 | Detailed trees (`detailed_trees`) | full crowns of leaves close up, falling leaves in autumn | on |
 | Built-up snow on roads and roofs (`road_snow`) | snow builds up, with ruts and tracks | off |
 | Road dirt on the vehicles (`procedural_dirt`) | Enhanced: road dirt where it lands, washed by rain; off: the bus's own dirt as in OMSI 2 | on |
@@ -836,6 +838,7 @@ menus.
 | `pause_quick_actions` | the quick menu's actions | `default` |
 | `remote_cockpit_port` | the remote cockpit's port | 8642 |
 | `stream_overlay_port` | the stream overlay's port | 8643 |
+| `stream_overlay_offered` | the game has said once that there is an overlay, a streaming program being open | off |
 | `version` | the file's version | |
 
 ## Updates

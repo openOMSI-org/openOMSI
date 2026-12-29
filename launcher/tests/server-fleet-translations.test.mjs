@@ -16,6 +16,7 @@ const sources = [
 ].map((path) => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n');
 const languages = [
   'es', 'zh-tw', 'pt', 'ca', 'fr', 'sr', 'ru', 'de', 'pt-pt', 'ka',
+  'bg',
   'sv', 'uk', 'be', 'kk', 'pl', 'cs', 'hu', 'it', 'nl', 'tr',
   'ja', 'zh', 'hi', 'ko', 'th', 'vi', 'id', 'ms', 'tl',
 ];
@@ -41,7 +42,8 @@ function parse() {
   const entries = new Map();
   let current = null;
   assert.match(yaml, /^_version: 2$/m);
-  for (const [i, line] of yaml.split('\n').entries()) {
+  for (const [i, rawLine] of yaml.split('\n').entries()) {
+    const line = rawLine.replace(/\r$/, '');
     if (!line.trim() || line.startsWith('#') || line === '_version: 2') continue;
     if (line.startsWith('"') && line.endsWith(':')) {
       const key = JSON.parse(line.slice(0, -1));
@@ -66,7 +68,7 @@ test('all fleet messages are referenced by real launcher code', () => {
   }
 });
 
-test('fleet translations cover exactly 29 locales with no missing keys or invalid placeholders', () => {
+test('fleet translations cover exactly 30 locales with no missing keys or invalid placeholders', () => {
   const entries = parse();
   assert.deepEqual([...entries.keys()].sort(), [...required].sort());
   for (const [key, translations] of entries) {

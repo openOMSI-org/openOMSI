@@ -991,7 +991,11 @@ fn list_dir(path: Option<String>, archives: bool) -> Answer {
     files.sort_by_key(|n| n.to_lowercase());
     Ok(json!({
         "path": dir.to_string_lossy(),
-        "parent": dir.parent().map(|p| p.to_string_lossy().to_string()),
+        // (none where the phone lets nobody look, as `Android/data`)
+        "parent": dir
+            .parent()
+            .filter(|p| std::fs::read_dir(p).is_ok())
+            .map(|p| p.to_string_lossy().to_string()),
         "dirs": dirs,
         "files": files,
     }))
@@ -1349,7 +1353,9 @@ pub fn call_bytes(cmd: &str, args: &Value, p: &dyn Platform) -> Result<Vec<u8>, 
         "map_ground" => {
             let mut req = args.clone();
             req["cmd"] = json!("map_ground");
-            let (_, body) = p.renderer(req, Duration::from_secs(120))?;
+            // (a big map's first time is minutes on a slow computer; given up on, it was asked
+            // for again beside itself)
+            let (_, body) = p.renderer(req, Duration::from_secs(900))?;
             Ok(body)
         }
         "preview_frame" => preview_frame(
@@ -1531,6 +1537,26 @@ mod support_package_tests {
                 Path::new("/storage/emulated/0/openOMSI").join(suggested.file_name().unwrap())
             ))
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_nobody_may_list_is_not_offered_as_parent() {
+        use std::os::unix::fs::PermissionsExt;
+        let closed = std::env::temp_dir().join(format!("omsi-closed-{}", std::process::id()));
+        let own = closed.join("own");
+        std::fs::create_dir_all(own.join("files")).unwrap();
+        let mode = |m| std::fs::set_permissions(&closed, PermissionsExt::from_mode(m)).unwrap();
+        let parent =
+            |p: &Path| list_dir(Some(p.to_string_lossy().into()), true).unwrap()["parent"].clone();
+        mode(0o711);
+        // (root lists it all the same)
+        let refused = std::fs::read_dir(&closed).is_err();
+        assert_eq!(parent(&own).is_null(), refused);
+        assert_eq!(parent(&own.join("files")), json!(own.to_string_lossy()));
+        mode(0o755);
+        assert_eq!(parent(&own), json!(closed.to_string_lossy()));
+        std::fs::remove_dir_all(&closed).unwrap();
     }
 
     #[test]

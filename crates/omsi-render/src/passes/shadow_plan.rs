@@ -44,6 +44,30 @@ fn far_min_radius(distant_shadows: u8) -> f32 {
     crate::SHADOW_FAR_MIN_RADIUS[usize::from(distant_shadows.min(2))]
 }
 
+/// The shadow maps hold the sun until it has turned by `SUN_STEP` radians or a shadow's tip has
+/// moved by `TIP_STEP` metres per metre of height: followed every frame, leaf shadows shimmered.
+const SUN_STEP: f32 = 0.000_9;
+const TIP_STEP: f32 = 0.002;
+
+fn stepped_sun(held: Vec3, sun: Vec3) -> Vec3 {
+    let tip = |s: Vec3| s.truncate() / s.z;
+    let near = held.z > 0.0
+        && sun.z > 0.0
+        && (held - sun).length() < SUN_STEP
+        && (tip(held) - tip(sun)).length() < TIP_STEP;
+    if near { held } else { sun }
+}
+
+/// [`stepped_sun`] of the sun held in `held`. A picture without shadows leaves it alone: by
+/// moonlight a plain mirror sees only the sun under the horizon.
+fn follow_sun(held: &std::cell::Cell<Vec3>, sun: Vec3, casts: bool) -> Vec3 {
+    let sun = stepped_sun(held.get(), sun);
+    if casts {
+        held.set(sun);
+    }
+    sun
+}
+
 pub(crate) fn cascade_matrix(sun: Vec3, cam_rel: Vec3, range: f32, texels: u32) -> Mat4 {
     let texel = range * 2.0 / texels.max(1) as f32;
     let up = if sun.z.abs() > 0.95 { Vec3::Y } else { Vec3::Z };
@@ -333,6 +357,8 @@ impl CasterSearch<'_> {
                                 .is_some_and(|m| m.uniform.sway[0] >= 0.5)
                         {
                             sig.volatile |= 1u64 << k;
+                            // (switched off, the tile is drawn once more with the tree upright)
+                            sig.add(k, 1);
                         }
                     }
                 }
@@ -407,6 +433,7 @@ impl Renderer {
             lighting.sun_dir.normalize_or_zero()
         };
         let casts = lighting.casts_sun_shadows() || moon_shadows;
+        let sun = follow_sun(&self.shadows.held_sun, sun, casts);
         // A mirror's picture (a texture, no overlays) has no shadow pass: it looks the window's
         // cascades up as they were last drawn, with their own matrices. They are the sun's
         // for this origin, or the mirror has no shadows (the first frames, a moved origin).
@@ -634,7 +661,7 @@ impl Renderer {
                 self.options.mirror_shadows || self.options.mirror_enhanced,
             ),
             omsi_shadow_casters: self.options.omsi_shadow_casters,
-            windy: f.lighting.windy_trees,
+            windy: f.lighting.windy_trees && f.lighting.moving_tree_shadows,
             dbg_shadow: f.env.debug_shadow,
             dbg_r: f
                 .env
@@ -807,6 +834,64 @@ mod tests {
         assert!(!traced_away_from_maps(true, false, true));
         assert!(!traced_away_from_maps(true, true, false));
         assert!(!traced_away_from_maps(false, false, false));
+    }
+
+    /// The sun a frame's maps are drawn for, `speed` times real time at 30 frames a second, over
+    /// two minutes from an elevation in degrees: the largest jump of a shadow's tip (metres per
+    /// metre of height) and the share of frames in which it moved.
+    fn sun_steps(elevation: f32, speed: f32) -> (f32, f32) {
+        let at = |s: f32| {
+            let (e, a) = (
+                elevation.to_radians() + s * 4.6e-5,
+                1.0 + s * 5.6e-5 / elevation.to_radians().cos(),
+            );
+            Vec3::new(e.cos() * a.cos(), e.cos() * a.sin(), e.sin())
+        };
+        let tip = |v: Vec3| v.truncate() / v.z;
+        let (mut held, mut jump, mut moves) = (at(0.0), 0.0f32, 0);
+        for n in 1..3600 {
+            let sun = at(n as f32 / 30.0 * speed);
+            let next = stepped_sun(held, sun);
+            assert!((next - sun).length() < SUN_STEP);
+            jump = jump.max((tip(next) - tip(held)).length());
+            moves += u32::from(next != held);
+            held = next;
+        }
+        (jump, moves as f32 / 3600.0)
+    }
+
+    /// Whatever the sun's elevation, a shadow never jumps by more than a step and a frame's
+    /// own way, and it still rests most of the time.
+    #[test]
+    fn the_sun_moves_in_steps() {
+        for elevation in [2.0f32, 5.0, 10.0, 20.0, 40.0, 60.0] {
+            let frame = 7.3e-5 / 30.0 / elevation.to_radians().sin().powi(2);
+            let (jump, moved) = sun_steps(elevation, 1.0);
+            assert!(jump <= TIP_STEP + frame * 1.1, "{elevation}: {jump}");
+            assert!(moved < 0.95 && moved > 0.0, "{elevation}: {moved}");
+            let (fast, _) = sun_steps(elevation, 20.0);
+            assert!(fast <= TIP_STEP + frame * 22.0, "{elevation}, fast: {fast}");
+            println!(
+                "{elevation}: jump {jump:.5}, moved in {moved:.3} of the frames, x20 {fast:.5}"
+            );
+        }
+    }
+
+    /// The sun setting opposite a rising moon casts the same tips the other way: never held.
+    #[test]
+    fn the_moon_takes_over_at_once() {
+        let sun = Vec3::new(0.6, 0.3, -0.1).normalize();
+        assert_eq!(stepped_sun(sun, -sun), -sun);
+        assert_eq!(stepped_sun(Vec3::ZERO, -sun), -sun);
+    }
+
+    #[test]
+    fn a_mirror_without_shadows_keeps_the_moon() {
+        let moon = Vec3::new(0.6, 0.3, 0.5).normalize();
+        let held = std::cell::Cell::new(moon);
+        assert_eq!(follow_sun(&held, -moon, false), -moon);
+        let later = (moon + Vec3::new(0.0, 0.0, 0.000_1)).normalize();
+        assert_eq!(follow_sun(&held, later, true), moon);
     }
 
     /// A still point keeps its place among the map's texels while the camera moves by

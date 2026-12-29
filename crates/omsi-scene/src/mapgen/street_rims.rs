@@ -4,45 +4,74 @@ use super::RIM_CELL;
 use glam::Vec2;
 
 /// The set nodes of an `n` x `n` grid with gaps of up to `2 r` nodes closed (a box dilation,
-/// then a box erosion, each in two passes).
+/// then a box erosion, each in two passes). `r` is under 64.
 pub(super) fn seal_hairlines(m: &[bool], n: usize, r: usize) -> Vec<bool> {
-    // one pass of a box filter along rows or columns, from `src` into `dst`: a node is set when
-    // any node within r is (dilation, `want`), or when all are (erosion); whole rows are combined
-    // at once, the window clipped at the grid's edge
-    let pass = |src: &[bool], dst: &mut [bool], want: bool, horizontal: bool| {
-        let join = |d: &mut [bool], s: &[bool]| {
-            for (d, s) in d.iter_mut().zip(s) {
-                *d = if want { *d | *s } else { *d & *s };
-            }
-        };
-        dst.copy_from_slice(src);
-        for y in 0..n {
-            let row = y * n..(y + 1) * n;
-            for k in 1..=r.min(n.saturating_sub(1)) {
-                if horizontal {
-                    let (s, d) = (&src[row.clone()], &mut dst[row.clone()]);
-                    join(&mut d[..n - k], &s[k..]);
-                    join(&mut d[k..], &s[..n - k]);
-                } else {
-                    if y + k < n {
-                        join(&mut dst[row.clone()], &src[(y + k) * n..(y + k + 1) * n]);
-                    }
-                    if y >= k {
-                        join(&mut dst[row.clone()], &src[(y - k) * n..(y - k + 1) * n]);
-                    }
-                }
+    // (a bit a node: a tile's grid is over a million of them, and this was most of the work of
+    // a map's layers a byte at a time)
+    let wide = n.div_ceil(64);
+    let mut a = vec![0u64; wide * n];
+    for (words, row) in a.chunks_exact_mut(wide).zip(m.chunks_exact(n)) {
+        for (w, nodes) in words.iter_mut().zip(row.chunks(64)) {
+            *w = nodes
+                .iter()
+                .rev()
+                .fold(0, |bits, on| bits << 1 | *on as u64);
+        }
+    }
+    let mut b = vec![0u64; wide * n];
+    dilate_rows(&mut a, wide, n, r);
+    dilate_columns(&a, &mut b, wide, n, r);
+    // (what is on after an erosion is what no node off reaches; outside the grid nothing is off)
+    invert(&mut b, wide, n);
+    dilate_columns(&b, &mut a, wide, n, r);
+    dilate_rows(&mut a, wide, n, r);
+    invert(&mut a, wide, n);
+    a.chunks_exact(wide)
+        .flat_map(|row| (0..n).map(|x| row[x / 64] >> (x % 64) & 1 == 1))
+        .collect()
+}
+
+/// The bits of a row's last word that lie in the grid.
+fn last_bits(n: usize) -> u64 {
+    u64::MAX >> ((64 - n % 64) % 64)
+}
+
+fn invert(m: &mut [u64], wide: usize, n: usize) {
+    for row in m.chunks_exact_mut(wide) {
+        row.iter_mut().for_each(|w| *w = !*w);
+        row[wide - 1] &= last_bits(n);
+    }
+}
+
+/// Every node within `r` along its row of one that is set.
+fn dilate_rows(m: &mut [u64], wide: usize, n: usize, r: usize) {
+    let mut src = vec![0u64; wide];
+    for row in m.chunks_exact_mut(wide) {
+        if row.iter().all(|w| *w == 0) {
+            continue;
+        }
+        src.copy_from_slice(row);
+        for (x, w) in row.iter_mut().enumerate() {
+            let before = if x > 0 { src[x - 1] } else { 0 };
+            let after = src.get(x + 1).copied().unwrap_or(0);
+            for k in 1..=r {
+                *w |= src[x] << k | before >> (64 - k) | src[x] >> k | after << (64 - k);
             }
         }
-    };
-    // (two buffers passed back and forth: a grid of a tile is millions of nodes, and one is made
-    // for every tile that is being worked on at once)
-    let mut a = m.to_vec();
-    let mut b = vec![false; n * n];
-    for (want, horizontal) in [(true, true), (true, false), (false, true), (false, false)] {
-        pass(&a, &mut b, want, horizontal);
-        std::mem::swap(&mut a, &mut b);
+        row[wide - 1] &= last_bits(n);
     }
-    a
+}
+
+/// Every node within `r` along its column of one that is set in `src`, into `dst`.
+fn dilate_columns(src: &[u64], dst: &mut [u64], wide: usize, n: usize, r: usize) {
+    dst.copy_from_slice(src);
+    for (y, row) in dst.chunks_exact_mut(wide).enumerate() {
+        for near in y.saturating_sub(r)..=(y + r).min(n - 1) {
+            for (d, s) in row.iter_mut().zip(&src[near * wide..]) {
+                *d |= *s;
+            }
+        }
+    }
 }
 
 /// Every node's distance (m, `RIM_CELL` a node) to the nearest node off the streets (exact,
@@ -252,7 +281,7 @@ mod tests {
             seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
             seed >> 16
         };
-        for n in [1usize, 2, 3, 6, 17] {
+        for n in [1usize, 2, 3, 6, 17, 64, 65] {
             let m: Vec<bool> = (0..n * n)
                 .map(|k| k / n != n / 2 && k % n != 1 && next() % 3 != 0)
                 .collect();

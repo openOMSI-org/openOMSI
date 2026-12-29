@@ -142,6 +142,9 @@ pub(super) static SETTINGS: &[Setting] = &[
     whole("parked_buses_drawn", -1, -1, i64::MAX, |x| {
         x.parse().map_or(-1, |x: f64| x.max(-1.0) as i64)
     }),
+    whole("trip_prep_minutes", 2, 0, 30, |v| {
+        v.parse::<i64>().unwrap_or(2).clamp(0, 30)
+    }),
     switch("use_real_time", false),
     switch("use_real_date", false),
     switch("use_real_year", false),
@@ -407,6 +410,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     whole("stream_overlay_port", 8643, 1, 65535, |x| {
         x.parse().unwrap_or(8643)
     }),
+    switch("stream_overlay_offered", false),
     switch("streamer_mode", false),
     // the launcher gives the graphics card up while a game runs (off: it stays drawn)
     switch("launcher_rest", true),
@@ -625,6 +629,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     text("perf_at", ""),
     // the trees' foliage bends and sways in the weather's wind
     switch("windy_trees", true),
+    switch("moving_tree_shadows", false),
     switch("stars_twinkle", true),
     switch("rain_lights", true).unset(),
     switch("window_frost", false).unset(),

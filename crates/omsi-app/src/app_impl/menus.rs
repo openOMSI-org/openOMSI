@@ -598,6 +598,10 @@ impl App {
             }
             "vehicle" => self.open_list(crate::game_lists::ListKind::Vehicle(0)),
             "world" => self.open_list(crate::game_lists::ListKind::World(0)),
+            // (a headset's menu is a card: it has lists, not the pause menu's Online page)
+            "multiplayer" | "players" if self.vr_active() && self.net.lan.is_some() => {
+                self.open_list(crate::game_lists::ListKind::PlayerList)
+            }
             "multiplayer"
                 if self.net.lan.is_some()
                     && self.shell.pause_category
@@ -765,6 +769,7 @@ impl App {
             // (the game's own panels, by name for the plugins and the input script)
             "view_editor" => crate::game_panels::view_editor::open(self),
             "setvars" => crate::game_panels::setvar_editor::open(self),
+            "bus_equipment" => crate::game_panels::device_editor::open(self),
             "refresh_now" => crate::admin::refresh_for_the_time(self),
             "touch_edit" => {
                 self.close_game_menu();

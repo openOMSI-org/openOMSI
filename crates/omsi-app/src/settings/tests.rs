@@ -911,7 +911,10 @@ fn remote_cockpit_round_trips_and_is_off_by_default() {
 fn stream_overlay_round_trips_and_is_off_by_default() {
     let off = Settings::default();
     assert!(!off.stream_overlay && !off.streamer_mode);
-    let s = Settings::from_text("stream_overlay=1\nstream_overlay_port=9100\nstreamer_mode=1\n");
+    let s = Settings::from_text(
+        "stream_overlay=1\nstream_overlay_port=9100\nstream_overlay_offered=1\nstreamer_mode=1\n",
+    );
+    assert!(s.stream_overlay_offered && !off.stream_overlay_offered);
     assert!(s.stream_overlay && s.streamer_mode && s.stream_overlay_port == 9100);
     assert_eq!(Settings::from_text(&s.to_text()), s);
 }

@@ -46,6 +46,7 @@ fn the_games_options_survive_a_save() {
         ("remote_cockpit_port", json!(9000)),
         ("stream_overlay", json!(true)),
         ("stream_overlay_port", json!(9100)),
+        ("stream_overlay_offered", json!(true)),
         ("streamer_mode", json!(true)),
         ("voice_enabled", json!(true)),
         ("share_my_bus", json!(false)),
@@ -318,6 +319,7 @@ fn a_picked_trip_starts_the_rest_of_the_tour() {
         ..Default::default()
     };
     let a = duty_args_for_root(&d, Path::new("test-omsi")).unwrap();
+    assert!(a.iter().any(|x| x == "--keep-time"));
     let k = a.iter().position(|x| x == "--trip").unwrap();
     assert_eq!(
         (a[k + 1].as_str(), a[k + 2].as_str()),

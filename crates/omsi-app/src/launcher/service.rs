@@ -12,6 +12,7 @@
 //! runs on a thread of its own (`in_process`), asked through a channel instead of a pipe.
 
 use super::showroom::{Look, PreviewView, Quality, Showroom};
+use super::studio::Studio;
 use omsi_render::Renderer;
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
@@ -53,6 +54,7 @@ fn write(out: &Out, id: &Value, mut head: Value, body: &[u8]) {
 
 /// `openomsi --launcher-service`: requests on stdin, answers on stdout.
 pub fn run() -> anyhow::Result<()> {
+    be_light();
     super::install();
     let out: Out = Arc::new(Mutex::new(answers()));
     let reply: Reply = Arc::new(move |id, head, body| write(&out, id, head, body));
@@ -72,6 +74,27 @@ pub fn run() -> anyhow::Result<()> {
     });
     serve(rx, reply);
     Ok(())
+}
+
+/// A launcher standing open is no game: its preview reads a bus and compiles shaders on half
+/// the cores, four at most, and every other program goes first. (On all of them, it took the
+/// whole computer for as long as a big bus or map took, with no game running.)
+fn be_light() {
+    omsi_cfg::par::lower_process_priority();
+    let threads = threads_of(std::thread::available_parallelism().map_or(1, |n| n.get()));
+    omsi_render::compile_on_at_most(threads);
+    if let Err(e) = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .thread_name(|i| format!("preview {i}"))
+        .start_handler(|_| omsi_cfg::par::lower_thread_priority())
+        .build_global()
+    {
+        log::warn!("launcher service: {e}");
+    }
+}
+
+fn threads_of(cores: usize) -> usize {
+    (cores / 2).clamp(1, 4)
 }
 
 /// The service in this process (the phone's launcher page): a thread of its own, asked with
@@ -237,7 +260,7 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
         }
     });
     let send = |id: &Value, head: Value, body: &[u8]| reply(id, head, body);
-    let mut renderer: Option<Renderer> = None;
+    let mut studio = Studio::default();
     let mut quality = Quality::now();
     let mut showroom = Showroom::new();
     // A phone's game runs in this process: for the drive the preview gives up its renderer
@@ -268,9 +291,8 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
         let f = |k: &str, d: f64| req.get(k).and_then(Value::as_f64).unwrap_or(d);
         match req.get("cmd").and_then(Value::as_str).unwrap_or("") {
             "look" => {
-                if showroom.follow(&mut quality, true) {
-                    renderer = None;
-                }
+                showroom.follow(&mut quality, true);
+                studio.retry();
                 let _ = omsi_launcher_lib::content_dir();
                 let root = omsi_launcher_lib::root_dir().unwrap_or_default();
                 showroom.want(Look {
@@ -304,7 +326,16 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
             "rest" => {
                 resting = true;
                 showroom.rest();
-                renderer = None;
+                studio.close();
+                send(&id, json!({ "ok": true }), &[]);
+            }
+            // (nobody has looked at the map for a while: a big one's data is hundreds of
+            // megabytes, and it is read again when it is asked for. The bus stays: it costs
+            // seconds of work to read and little to keep)
+            "forget_map" => {
+                *GROUND.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                omsi_launcher_model::mapview::forget();
+                crate::memory::give_back_all_freed_memory();
                 send(&id, json!({ "ok": true }), &[]);
             }
             "wake" => {
@@ -314,10 +345,11 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
             }
             // (the launcher starts: the renderer's pipelines are built now, not on the first picture)
             "warm" => {
-                if renderer.is_none() && !resting {
-                    renderer = open_renderer(quality.options).ok();
+                if !resting {
+                    studio.retry();
+                    studio.advance(quality.options, &mut showroom);
                 }
-                send(&id, json!({ "ok": renderer.is_some() }), &[]);
+                send(&id, json!({ "ok": true }), &[]);
             }
             "frame" => {
                 // (`picture: true` with nothing moving is what stops the page polling until the game ends)
@@ -348,19 +380,24 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                 {
                     showroom.set_view(view);
                 }
-                if showroom.follow(&mut quality, false) {
-                    renderer = None;
+                showroom.follow(&mut quality, false);
+                studio.advance(quality.options, &mut showroom);
+                if let Some(e) = studio.error() {
+                    send(
+                        &id,
+                        json!({ "ok": true, "busy": false, "failed": true, "error": e, "moving": false, "picture": false, "view": showroom.view.name(), "views": showroom.views() }),
+                        &[],
+                    );
+                    continue;
                 }
-                if renderer.is_none() {
-                    match open_renderer(quality.options) {
-                        Ok(r) => renderer = Some(r),
-                        Err(e) => {
-                            send(&id, json!({ "ok": false, "error": format!("{e:#}") }), &[]);
-                            continue;
-                        }
-                    }
-                }
-                let r = renderer.as_mut().unwrap();
+                let Some(r) = studio.renderer() else {
+                    send(
+                        &id,
+                        json!({ "ok": true, "busy": true, "failed": false, "moving": false, "picture": false, "view": showroom.view.name(), "views": showroom.views() }),
+                        &[],
+                    );
+                    continue;
+                };
                 let dt = last.elapsed().as_secs_f32().min(0.1);
                 last = Instant::now();
                 showroom.update(r, dt);
@@ -452,7 +489,7 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
             ),
         }
     }
-    super::showroom::clear_placing_mark();
+    super::placing::clear_placing_mark();
 }
 
 /// The ground of the launcher's map around `at` (metres from the page's origin, as `map`
@@ -493,6 +530,15 @@ fn same_layers<T>(a: &Option<std::sync::Arc<T>>, b: &Option<std::sync::Arc<T>>) 
     a.as_ref().map(std::sync::Arc::as_ptr) == b.as_ref().map(std::sync::Arc::as_ptr)
 }
 
+type Ground = (
+    Arc<omsi_sim::traffic::Network>,
+    Option<Arc<omsi_map::layers::Layers>>,
+    Arc<omsi_navigator::MapGround>,
+);
+
+/// The ground last built from, for the next piece of the same map.
+static GROUND: Mutex<Option<Ground>> = Mutex::new(None);
+
 fn map_ground(
     map: &str,
     global: &std::path::Path,
@@ -503,15 +549,9 @@ fn map_ground(
     light: bool,
 ) -> Vec<u8> {
     use std::sync::Arc;
-    type Read = (
-        Arc<omsi_sim::traffic::Network>,
-        Option<Arc<omsi_map::layers::Layers>>,
-        Arc<omsi_navigator::MapGround>,
-    );
-    static LAST: Mutex<Option<Read>> = Mutex::new(None);
     let (origin, net, layers) = omsi_launcher_model::mapview::map_network(map, global, date);
     let ground = {
-        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        let mut last = GROUND.lock().unwrap_or_else(|e| e.into_inner());
         match last
             .as_ref()
             .filter(|r| Arc::ptr_eq(&r.0, &net) && same_layers(&r.1, &layers))
@@ -602,19 +642,6 @@ impl Showroom {
     }
 }
 
-/// The preview's renderer: no window, the launcher window's own options.
-fn open_renderer(options: omsi_render::RenderOptions) -> anyhow::Result<Renderer> {
-    let instance = crate::graphics_instance();
-    let r = pollster::block_on(Renderer::new_with(
-        &instance,
-        None,
-        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
-        options,
-    ))?;
-    log::info!("launcher service: renderer on {}", r.adapter_name);
-    Ok(r)
-}
-
 /// A picture read back from the graphics card, ready to be made a JPEG.
 struct Picture {
     w: u32,
@@ -700,8 +727,13 @@ fn encode_jpeg(pic: &Picture, quality: u8) -> anyhow::Result<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use super::same_layers;
+    use super::{same_layers, threads_of};
     use std::sync::Arc;
+
+    #[test]
+    fn the_preview_leaves_half_the_computer_alone() {
+        assert_eq!([1, 2, 4, 6, 8, 32].map(threads_of), [1, 1, 2, 3, 4, 4]);
+    }
 
     #[test]
     fn a_ground_built_without_layers_is_not_kept_once_they_are_there() {
