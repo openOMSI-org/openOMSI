@@ -8,6 +8,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Choose which messages appear on the screen**: every kind of note now has its own switch, such as the
+  weather, the cameras, the bus's controls, what passengers say, accidents, online play, errors and
+  what to do next. Keep the passengers' remarks and switch off the camera numbers, for example. Notifications
+  from plugins and from the server have a switch too. Find them in the settings: *General → Messages on
+  the screen* in the launcher, *Interface → Messages on the screen* in the game. Everything stays on until
+  you change it.
+- **Settings lined up in the launcher**: a setting's switch or list, its *Setting help* button and its star
+  now sit at the same height.
 - **Plugins can close traffic lanes**: with `omsi.traffic.set_lane_closures`, AI vehicles signal and merge
   out of a closed lane, and scheduled buses move over earlier. The lane opens again when the plugin
   stops asking. Many cars waiting to change lanes at once now cost much less, closures or not.

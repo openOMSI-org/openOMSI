@@ -37,7 +37,8 @@ const groups = {
   ],
   general: [
     ['appearance', 'Interface', '@theme @launcher_layout @launcher_size language machine_translation launcher_rest ui_* tooltips'],
-    ['hud', 'Information on screen', 'hud_style show_fps perf_overlay bench_log info_bar info_bar_detail hud_delay_box notes* chat* name_tags photo_mode'],
+    ['hud', 'Information on screen', 'hud_style show_fps perf_overlay bench_log info_bar info_bar_detail hud_delay_box chat* name_tags photo_mode'],
+    ['notes', 'Messages on the screen', 'notes*'],
     ['online', 'Online', 'discord_* disable_plugins ws_host_* remote_cockpit stream_overlay streamer_mode presence @crash_reports hardware_id player_collisions share_my_bus lan_player_teleport'],
     ['navigator', 'Navigator', '#Navigator navigator nav_* @corner'],
     ['updates', 'Updates', 'update_* @version'],

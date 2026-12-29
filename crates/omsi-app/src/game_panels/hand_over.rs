@@ -126,7 +126,7 @@ pub(crate) fn road_ended(app: &mut crate::App) {
     let traffic = app.session.traffic.as_mut();
     let bus = traffic.and_then(|t| t.sim.road_ended.take());
     if bus.is_some() && bus == ridden(app) {
-        app.service_msg = Some((omsi_ui::tr(NO_WAY_ON).into_owned(), 8.0));
+        app.service_msg = Some((omsi_ui::i18n::tr_fill(NO_WAY_ON, &[]), 8.0));
     }
 }
 
@@ -216,8 +216,10 @@ fn give(app: &mut crate::App) -> Option<()> {
         f.inside = inside.map(|l| (BusId::Ai(id), l));
     }
     app.service_msg = Some((
-        omsi_ui::tr("The AI drives now. To take the wheel back, use the AI driver button again")
-            .into_owned(),
+        omsi_ui::i18n::tr_fill(
+            "The AI drives now. To take the wheel back, use the AI driver button again",
+            &[],
+        ),
         6.0,
     ));
     Some(())
