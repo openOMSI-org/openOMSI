@@ -270,6 +270,7 @@ impl App {
             let (dx, dy) = (x - previous.0, y - previous.1);
             self.input.cursor.0 += dx;
             self.input.cursor.1 += dy;
+            self.shell.pointer(self.input.cursor.0, self.input.cursor.1);
             self.accumulate_cockpit_drag(dx, dy);
         }
         self.xr.vr_cursor_physical = Some((x, y));
@@ -307,8 +308,7 @@ impl App {
             return;
         }
         let cockpit = self.xr.vr.is_some()
-            && self.menus.game_menu.is_none()
-            && self.menus.chooser.is_none()
+            && !self.vr_panels_mouse()
             && !self.input.mouse_drive
             && matches!(self.view.as_str(), "driver" | "pax");
         if !cockpit {
