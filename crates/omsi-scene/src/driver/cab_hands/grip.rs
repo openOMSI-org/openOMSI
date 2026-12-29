@@ -59,6 +59,33 @@ impl Held {
         }
     }
 
+    /// The same hold, but for a movement no finger would show.
+    pub(super) fn same(&self, other: &Held) -> bool {
+        const NEAR: f32 = 1e-4;
+        match (*self, *other) {
+            (
+                Held::Rim {
+                    centre,
+                    axis,
+                    radius,
+                    tube,
+                },
+                Held::Rim {
+                    centre: c,
+                    axis: a,
+                    radius: r,
+                    tube: t,
+                },
+            ) => {
+                centre.abs_diff_eq(c, NEAR) && axis.abs_diff_eq(a, NEAR) && radius == r && tube == t
+            }
+            (Held::Knob { at, radius }, Held::Knob { at: a, radius: r }) => {
+                at.abs_diff_eq(a, NEAR) && radius == r
+            }
+            _ => false,
+        }
+    }
+
     fn thick(&self) -> f32 {
         match *self {
             Held::Rim { tube, .. } => tube,
@@ -288,6 +315,17 @@ mod tests {
                 assert!(off.abs() < 0.006, "tube {tube} tilt {tilt} thumb: {off}");
             }
         }
+    }
+
+    #[test]
+    fn a_hold_is_the_same_until_the_hand_moves_on_it() {
+        let (held, knob) = (rim(0.015, 0.0), |x| Held::Knob {
+            at: Vec3::X * x,
+            radius: 0.02,
+        });
+        assert!(held.same(&rim(0.015, 0.00005)) && !held.same(&rim(0.015, 0.01)));
+        assert!(!held.same(&rim(0.016, 0.0)) && !held.same(&knob(0.0)));
+        assert!(knob(0.0).same(&knob(0.00005)) && !knob(0.0).same(&knob(0.001)));
     }
 
     #[test]

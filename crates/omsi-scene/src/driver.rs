@@ -314,6 +314,7 @@ pub struct DriverFigure {
     settled: bool,
     /// Time since the figure was last posed (s), while only the mirrors show it.
     owed: f32,
+    hands_owed: f32,
     /// How far the seat is slid forward so that the hands reach the rim (m): a figure of
     /// the stock size on the LiAZ's `[drivpos]` sat 0.7 m behind its wheel with its arms
     /// stretched out in the air.
@@ -590,6 +591,7 @@ impl DriverFigure {
             shown: false,
             settled: false,
             owed: 0.0,
+            hands_owed: 0.0,
             slide: 0.0,
             hands: [Hand::default(); 2],
             hands_placed: false,
@@ -937,22 +939,25 @@ impl DriverFigure {
             return self.update(renderer, scene, v, render, dt, show, mirror_only);
         }
         self.owed += dt;
+        self.hands_owed += dt;
         // (the figure in the mirrors alone is posed 30 times a second, the hands in the window
-        // at every frame)
+        // 240 times)
         let far = !in_window && !self.skins.is_empty();
         let wait = far && self.owed < 1.0 / 30.0;
-        if wait && !own_hands {
+        let hands_wait = far && self.hands_owed < 1.0 / 240.0;
+        if (own_hands && hands_wait) || (!own_hands && wait) {
             self.place(renderer, scene, v, render);
             return;
         }
+        let hands_dt = std::mem::take(&mut self.hands_owed);
         let owed = if wait {
             0.0
         } else {
             std::mem::take(&mut self.owed)
         };
-        let targets = self.hand_targets(v, if own_hands { dt } else { owed });
+        let targets = self.hand_targets(v, if own_hands { hands_dt } else { owed });
         if let (Some(t), true) = (&targets, own_hands) {
-            self.pose_own_hands(renderer, scene, v, t, dt);
+            self.pose_own_hands(renderer, scene, v, t, hands_dt);
         }
         if wait {
             self.place(renderer, scene, v, render);

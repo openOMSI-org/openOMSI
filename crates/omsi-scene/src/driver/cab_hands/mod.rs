@@ -319,6 +319,8 @@ pub(super) struct CabHands {
     bare: bool,
     own: (Vec<TextureId>, Vec<MaterialId>),
     bends: [Option<Bend>; 2],
+    /// What each hand was last closed on, and how its fingers lie there.
+    closed: [Option<(Held, Bend)>; 2],
     /// Time since the wheel last moved (s).
     rest: f32,
     shown: bool,
@@ -363,6 +365,7 @@ impl CabHands {
             bare: paint.bare,
             own,
             bends: [None; 2],
+            closed: [None; 2],
             rest: 0.0,
             shown: false,
             drawn: [None; 2],
@@ -424,7 +427,10 @@ impl CabHands {
                     radius: KNOB,
                 },
             };
-            let to = m.skeleton.close(&held);
+            let to = match self.closed[side] {
+                Some((was, bend)) if was.same(&held) => bend,
+                _ => self.closed[side].insert((held, m.skeleton.close(&held))).1,
+            };
             let bend = match (&mut self.bends[side], dt > 0.0) {
                 (Some(b), true) => {
                     b.towards(&to, 1.0 - (-dt / FINGER_EASE).exp());

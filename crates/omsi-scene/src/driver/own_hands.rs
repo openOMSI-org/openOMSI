@@ -113,6 +113,8 @@ impl DriverFigure {
         }
         if self.at_own_hands != on {
             self.at_own_hands = on;
+            // (posed at once, not where they were when last seen)
+            self.hands_owed = 1.0;
             // (its fists would shade the hands seen at the same place)
             for (_, inst) in &self.meshes {
                 renderer.set_casts_shadow(scene, *inst, !on);
