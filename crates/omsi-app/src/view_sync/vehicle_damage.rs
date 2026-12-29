@@ -464,12 +464,17 @@ fn add_to_layer(
         }
         None => {
             // gouged paint, bare metal, the scuffed band round them, the dark rub mark
-            let colors = [
+            let mut colors = [
                 [0.11, 0.1, 0.09, 0.85],
                 [0.74, 0.74, 0.72, 0.92],
                 [0.5, 0.49, 0.47, 0.3],
                 [0.045, 0.042, 0.038, 0.13],
             ];
+            // (linear light: the paint's pale band is near white on black rubber)
+            if render.wheels.iter().any(|(m, _)| *m == mesh) {
+                colors[1] = [0.32, 0.32, 0.31, 0.7];
+                colors[2] = [0.18, 0.175, 0.16, 0.36];
+            }
             let mats = overlay_materials(renderer, scene, render, colors);
             // (an instance keeps the slots of its first mesh: a later scratch may need them all)
             for slot in 0..colors.len() as u32 {

@@ -96,9 +96,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Calm tree shadows**: the shadows of trees no longer tremble on the road and inside the bus. They
   stay still even when a strong wind moves the crowns. If you want them to sway with the trees, turn
   on *Moving tree shadows* (off by default).
-- **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
-  leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
-  discreet, and a repair takes them off (realistic damage on).
+- **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a few faint, dusty scuffs, and a high
+  kerb leaves some fine scores on the rim, rear section included. They turn with the wheel, stay
+  few however long you rub, and a repair takes them off (realistic damage on).
 - **Anonymous crash reports, only if you want them**: the launcher asks once whether a game that ended
   on an error may send a short technical report, and shows you exactly what is in it. Nothing is sent
   before you say yes. openOMSI adds no name, account, file, log, chat or identifier; the map and the
@@ -824,6 +824,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **No more thin dark lines on the dashboard**: with ambient occlusion on, the edge of the windscreen or
+  of a wall hidden behind a display or another part of the cab drew a fine line across it.
 - **Exhaust smoke at night**: it no longer has a brown glow where there is no light.
 - **Online chat: only real insults are starred out.** Everyday words ("retard" in French, "çok" in Turkish),
   mild swearing and bus names such as *Citaro K, O405, NL202* are left alone, and messages keep their
