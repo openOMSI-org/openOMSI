@@ -132,7 +132,7 @@ fn look(root: &Path, bus: &str, paint: &str) -> Result<Vec<OwnCopy>, String> {
             bus: rel.clone(),
             entries: crate::mods::upload::hashed(&files),
         };
-        let kept = crate::mods::guard::bus_kept(&files, &m.entries).map(|k| k.to_string());
+        let kept = crate::mods::guard::bus_kept(&files, &m).map(|k| k.to_string());
         let Ok(m) = m.validated() else {
             continue;
         };

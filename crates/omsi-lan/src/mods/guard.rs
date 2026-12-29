@@ -359,9 +359,10 @@ pub(crate) fn kept<'a>(
 /// is kept back keeps the whole bus.
 pub(crate) fn bus_kept(
     files: &[(String, PathBuf)],
-    entries: &[crate::mods::Entry],
+    m: &crate::mods::identity::VehicleManifest,
 ) -> Option<Kept> {
-    let sha: HashMap<String, &str> = entries
+    let sha: HashMap<String, &str> = m
+        .entries
         .iter()
         .map(|e| (e.path.to_lowercase(), e.sha256.as_str()))
         .collect();
@@ -375,9 +376,8 @@ pub(crate) fn bus_kept(
         &packs,
     );
     // (the bus's own folder first, as the reason the player is told)
-    files
-        .iter()
-        .map(|(rel, _)| group_of(rel))
+    std::iter::once(group_of(&m.bus))
+        .chain(files.iter().map(|(rel, _)| group_of(rel)))
         .find_map(|g| kept.get(&g).cloned())
 }
 

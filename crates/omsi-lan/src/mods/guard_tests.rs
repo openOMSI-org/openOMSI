@@ -351,6 +351,7 @@ fn only_what_its_author_allows_goes() {
 /// folder; a mod that has a base game file in its list by its own word, or a pack's, still goes.
 #[test]
 fn what_came_with_omsi_2_never_goes() {
+    let _one = crate::mods::vehicles::TEST_LOCK.lock();
     let dir = temp("base");
     let files = write(
         &dir,
@@ -383,6 +384,18 @@ fn what_came_with_omsi_2_never_goes() {
     // (a server refuses it too, with no Steam there)
     assert!(came(&files[..2], &packs).is_some());
     assert_eq!(came(&files[2..], &packs), None);
+    // (the player is told of the bus itself, not of the font that comes first in the list)
+    let mut list: Vec<_> = files.iter().map(|f| (f.0.clone(), f.1.clone())).collect();
+    list.retain(|f| !f.0.contains("Mod/"));
+    list.sort();
+    let m = crate::mods::identity::VehicleManifest {
+        bus: files[0].0.clone(),
+        entries: Vec::new(),
+    };
+    let word = needs_word_for_test();
+    let why = bus_kept(&list, &m);
+    drop(word);
+    assert_eq!(why, Some(Kept::Base(files[0].0.clone())));
     // a publisher's pack for a base bus (a repaint) that may be passed on
     let mut packs = Packs::default();
     for f in &files[..2] {

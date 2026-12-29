@@ -279,6 +279,7 @@ A server can suggest plugins of the openOMSI plugin catalog. When you select it 
 ### Other players' buses
 
 - If you have the same bus installed, you see your own copy, whatever its version.
+  Its doors, lights, displays and script variables follow its driver's game, with or without mod sharing: sharing only decides whether a bus you lack may be downloaded.
 - If not, you see another bus in its place, as a rule the one you drive yourself. The first time that player comes near, a message names them and their bus, so that you can install it.
 - On a dedicated server that passes mods on, you get the bus itself for the session, when you, its player and its author allow it and an admin approved it ([Sharing and paid content](#sharing-and-paid-content)). Otherwise buses stay with their players.
 - A dedicated server can still offer the buses of its own list ([Buses from the server](#buses-from-the-server)).

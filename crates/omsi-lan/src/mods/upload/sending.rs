@@ -134,7 +134,7 @@ pub(super) fn send_ours(
     session: u64,
     quiet: bool,
 ) -> Result<usize, Failure> {
-    if let Some(why) = crate::mods::guard::bus_kept(&files, &m.entries) {
+    if let Some(why) = crate::mods::guard::bus_kept(&files, m) {
         return Err(Failure::KeptBack(why.to_string()));
     }
     send_files(bus, files, host, session, quiet)
