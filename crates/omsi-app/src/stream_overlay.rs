@@ -134,7 +134,7 @@ impl App {
             return Panels::default();
         };
         let size = (surface.config.width, surface.config.height);
-        let [x, y, w, h] = self.settings.hud_viewport(size);
+        let [x, y, w, h] = self.hud_viewport(size);
         let share = |r: [f32; 4]| {
             [
                 (r[0] - x) / w,

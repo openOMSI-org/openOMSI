@@ -1056,6 +1056,8 @@
 "Late": "Vége"
 "8x MSAA": "8x MSAA"
 "Windy trees": "Szélben mozgó fák"
+"Moving tree shadows": "Mozgó faárnyékok"
+"With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus": "Bekapcsolt Szélben mozgó fák mellett: az árnyékok a fákkal együtt ringanak. Kikapcsolva mozdulatlanok, simábbak a talajon és a buszban"
 "Detailed trees": "Részletes fák"
 "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn": "Közelről a fáknak lapos képek helyett dús lombkoronájuk van, és ősszel lehullatják a leveleiket"
 "Stick steers like a wheel (a wheel seen as a gamepad)": "A kar kormányként kormányoz (gamepadként felismert kormány)"

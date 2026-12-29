@@ -12,8 +12,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   crushed white where it was hit. A side or rear window crazes into irregular crumbs, then they fall from
   the whole pane, land on the road and lie there for about two minutes, and a ragged rim stays in the
   frame. Until now the pane vanished at once and left nothing. Every window near the blow breaks, the
-  glass of the doors too, but no longer the partitions inside; before, many buses lost one window and then no other. You hear the glass of
-  your bus crack.
+  glass of the doors too, but no longer the partitions inside; before, many buses lost one window and
+  then no other. You hear the glass of your bus crack.
+- **The whole interface is in the VR headset**: messages, passengers' wishes and the change due, the
+  next stops, the information bar, the chat, plugin panels, the *Alt* menu and its forms, the city
+  map, the trip report and the photo mode's panel now show in front of you. They were only on the
+  monitor, or nowhere, and an open city map or form kept the mouse without showing itself.
+- **VR keys on a wheel or gamepad button**: *VR: Reset view* and the other VR actions chosen for a
+  button now work.
+- **VR says what is wrong**: when the headset cannot start, the reason is on the screen, and the keys
+  to place the navigator show in the headset while you place it.
 - **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
   fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
   change at once, without going back to the launcher.
@@ -54,6 +62,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in
   a strong wind. In autumn they come off one by one and fall to the ground, and in winter the last
   crowns thin out. It is part of *Detailed trees* and *Windy trees*.
+- **Calm tree shadows**: the shadows of trees no longer tremble on the road and inside the bus. They
+  stay still even when a strong wind moves the crowns. If you want them to sway with the trees, turn
+  on *Moving tree shadows* (off by default).
 - **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
   leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
   discreet, and a repair takes them off (realistic damage on).
@@ -781,6 +792,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Parked cars no longer drive off through the cars around them**: a car leaves its space only when
+  it has room to get out, along a curve that clears its neighbours. Otherwise it stays parked.
+- **An empty parking space is really empty**: when a parked car had driven off, your bus could still hit
+  it and the traffic stopped for it, until the next part of the map was loaded.
 - **The volumetric fog is really there**: in Enhanced it was left out whichever way the option stood, and
   the shafts of light that showed now and then were another effect, seen towards the sun alone. Fog
   now lies in banks that drift with the wind, and a haze hangs over the ground round sunrise and
