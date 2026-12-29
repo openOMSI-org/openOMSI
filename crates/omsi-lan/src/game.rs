@@ -413,6 +413,8 @@ pub struct LanInput<'a> {
     pub radio_keyed: bool,
     /// Our bus may collide with the other players' (`player_collisions`, not while paused).
     pub collisions: bool,
+    /// Our driver waves to another.
+    pub waving: bool,
     /// Our driver figure's human file (sent as the figure the others draw at our wheel).
     pub figure: Option<PathBuf>,
     /// There is a world to draw the others' vehicles in (a map loaded, with a view): they
@@ -937,6 +939,7 @@ pub fn my_pose(
         sent_ms: 0,
         radio_keyed: false,
         collisions: false,
+        waving: false,
     }
 }
 
@@ -1904,6 +1907,7 @@ pub fn tick_send(
     }
     // (only while driving: on foot or as a passenger the radio key does nothing)
     mine.radio_keyed = frame.radio_keyed && frame.walker.is_none() && mine.has_vehicle();
+    mine.waving = frame.waving && frame.walker.is_none();
     mine.collisions = game
         .collisions
         .guard(frame.collisions, player.as_deref(), lan.welcomes, dt)
@@ -2199,13 +2203,7 @@ pub fn tick_receive(
         match rv.interpolated() {
             Some(mut ip) => {
                 // (who they are, what their bus shows: the newest state's)
-                ip.name = pose.name.clone();
-                ip.bus = pose.bus.clone();
-                ip.table = pose.table;
-                ip.line = pose.line.clone();
-                ip.destination = pose.destination.clone();
-                ip.texts = pose.texts.clone();
-                ip.freetex = pose.freetex.clone();
+                ip.set_info(&pose);
                 drive_remote(rv, &ip, dt, true, every);
             }
             None => drive_remote(rv, &pose, dt, false, every),

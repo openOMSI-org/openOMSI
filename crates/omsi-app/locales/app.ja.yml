@@ -5419,6 +5419,7 @@
 "Take out a part": "部品を外す"
 "Parts taken out: {n}": "外した部品: {n}"
 "That part belongs to the bus itself and stays in.": "その部品はバス本体のものなので外せません。"
+"Are you streaming? An overlay is ready for you": "配信中ですか？オーバーレイをご用意しています"
 "Accept": "承認"
 "Add a friend": "友達を追加"
 "Block": "ブロック"

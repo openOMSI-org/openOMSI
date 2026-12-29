@@ -46,6 +46,7 @@ fn the_games_options_survive_a_save() {
         ("remote_cockpit_port", json!(9000)),
         ("stream_overlay", json!(true)),
         ("stream_overlay_port", json!(9100)),
+        ("stream_overlay_offered", json!(true)),
         ("streamer_mode", json!(true)),
         ("voice_enabled", json!(true)),
         ("share_my_bus", json!(false)),
