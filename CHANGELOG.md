@@ -783,6 +783,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Android (Google Play): install a mod archive from anywhere on the phone**: *Mods → Choose archive* now
+  opens Android's own file picker, so an archive in *Downloads* or on a cloud drive can be chosen without
+  copying it into openOMSI's folder first. The *Choose a folder* window no longer has a *..* that ends in
+  *Permission denied*.
 - **Parked cars no longer drive off through the cars around them**: a car leaves its space only when
   it has room to get out, along a curve that clears its neighbours. Otherwise it stays parked.
 - **An empty parking space is really empty**: when a parked car had driven off, your bus could still hit

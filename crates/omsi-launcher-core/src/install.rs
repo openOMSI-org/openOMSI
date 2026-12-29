@@ -56,6 +56,14 @@ pub const WAITING: &str = "waiting";
 /// Archives used in place, inside the content folder (the game mounts every `.zip` there).
 pub const ARCHIVES: &str = "Archives";
 
+/// The phone's copies of archives chosen in its file picker, inside `Mods`: each in a folder
+/// `<pid>-<number>` of its own (`PickedArchive.java`), deleted once its install has ended.
+pub const PICKED: &str = ".picked";
+
+pub fn is_picked(content: &Path, src: &Path) -> bool {
+    src.starts_with(content.join("Mods").join(PICKED))
+}
+
 /// How an archive is installed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -263,6 +271,9 @@ fn start_inner(
         let staging = staging_dir(&content, j.id);
         let _ = std::fs::remove_dir_all(&staging);
         let _ = std::fs::remove_dir(content.join(STAGING));
+        if is_picked(&content, &j.source) {
+            let _ = j.source.parent().map(std::fs::remove_dir_all);
+        }
         // (whatever was written, the game's lookups start afresh)
         omsi_cfg::content_changed();
         match result {
@@ -449,6 +460,23 @@ pub fn cleanup_stale(data_dir: &Path, content: Option<&Path>) -> Vec<String> {
         }
     }
     out.extend(crate::mods::replaced::clean_up_deletes(content, pid_alive));
+    for e in std::fs::read_dir(content.join("Mods").join(PICKED))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        let name = e.file_name().to_string_lossy().to_string();
+        let pid = name.split('-').next().and_then(|p| p.parse().ok());
+        // (this launcher's own may still be copied)
+        if pid.is_none_or(|p| p != std::process::id() && !pid_alive(p))
+            && std::fs::remove_dir_all(e.path()).is_ok()
+        {
+            out.push(format!(
+                "removed an archive an interrupted install left ({})",
+                e.path().display()
+            ));
+        }
+    }
     let dir = content.join(STAGING);
     let Ok(rd) = std::fs::read_dir(&dir) else {
         return out;
@@ -1129,7 +1157,7 @@ fn place_archive(job: &Job, content: &Path, src: &Path, plan: &Plan) -> Result<(
     let how;
     if dest.exists() && same(src, &dest) {
         how = tr("already in place");
-    } else if job.from_inbox && std::fs::rename(src, &dest).is_ok() {
+    } else if (job.from_inbox || is_picked(content, src)) && std::fs::rename(src, &dest).is_ok() {
         how = tr("moved from the Mods folder");
     } else {
         // through the staging folder, so that the game never mounts half an archive

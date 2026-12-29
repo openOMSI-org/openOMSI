@@ -589,6 +589,44 @@ fn an_inbox_folder_is_installed_and_leaves_the_inbox() {
 }
 
 #[test]
+fn a_picked_archive_is_installed_and_its_copy_deleted() {
+    let dir = tmp("picked");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    let picked = content.join("Mods").join(PICKED);
+    let copy = |n: u32, files: &[(&str, usize)]| {
+        let own = picked.join(format!("{}-{n}", std::process::id()));
+        std::fs::create_dir_all(&own).unwrap();
+        write_zip(&own.join("Foo.zip"), files);
+        own
+    };
+    let bus = [("Vehicles/Foo/foo.bus", 100)];
+    for (n, files, mode, state) in [
+        (1, &bus[..], InstallMode::Extract, "done"),
+        (2, &[("notes.txt", 5)][..], InstallMode::Extract, "failed"),
+        (3, &bus[..], InstallMode::InPlace, "done"),
+    ] {
+        let own = copy(n, files);
+        let zip = own.join("Foo.zip");
+        assert!(is_picked(&content, &zip));
+        let p = run_blocking(content.clone(), None, zip, mode, None, false);
+        assert_eq!(p.state, state, "{p:?}");
+        assert!(!own.exists(), "{state}: the copy is gone");
+    }
+    assert!(content.join("Vehicles/Foo/foo.bus").exists());
+    assert!(content.join(ARCHIVES).join("Foo.zip").exists());
+    assert!(!content.join("Mods/installed/Foo.zip").exists());
+
+    // a copy a killed launcher left goes, one this launcher still makes stays
+    let ours = copy(4, &bus);
+    let dead = picked.join("999999-1");
+    std::fs::create_dir_all(&dead).unwrap();
+    cleanup_stale(&dir.join("data"), Some(&content));
+    assert!(ours.exists() && !dead.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn safe_names() {
     assert_eq!(
         safe_rel("Vehicles/Foo/foo.bus").as_deref(),
