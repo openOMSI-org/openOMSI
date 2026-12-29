@@ -31,6 +31,7 @@ pub fn host_time_now(lan: &LanSession) -> Option<String> {
         world: w.world.clone(),
         at: w.at,
         speed: 1.0,
+        weather_secs: omsi_net::WEATHER_CHANGE_SECS,
     })?;
     let t = c.time.rem_euclid(86400.0) as u32;
     Some(format!("{:02}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60))
@@ -90,6 +91,7 @@ mod tests {
             },
             at: Instant::now() - Duration::from_secs(2),
             speed: 1.0,
+            weather_secs: 1.0,
         };
         let c = host_clock_now(&h).unwrap();
         assert_eq!((c.year, c.day_of_year), (1990, 1));

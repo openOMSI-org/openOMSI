@@ -93,11 +93,9 @@ fn a_detailed_trees_crown_has_no_black_underside() {
     );
 }
 
-/// The leaf pictures along a road were cut off at one angle to the view: a straight edge
-/// through them, a few metres ahead of the bus and moving with it.
-#[test]
-#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
-fn leaves_seen_side_on_thin_out_without_an_edge() {
+/// How much of a leaf wall along a road covers each column from the picture's middle, where
+/// it is seen side-on, to its right edge.
+fn leaf_wall_covers(extra: MaterialExtra) -> Vec<f32> {
     let mut r = renderer();
     let mut scene = r.new_scene();
     let mesh = r.add_mesh(
@@ -118,10 +116,6 @@ fn leaves_seen_side_on_thin_out_without_an_edge() {
             one_sided: false,
         },
     );
-    let extra = MaterialExtra {
-        tree: true,
-        ..Default::default()
-    };
     let leaves = r.add_material_extra(
         &mut scene,
         None,
@@ -149,7 +143,7 @@ fn leaves_seen_side_on_thin_out_without_an_edge() {
         .render_to_image(&mut scene, SIZE, SIZE, &camera, &Lighting::default())
         .unwrap();
     // (the leaves are plain red; from the middle of the picture to its right edge)
-    let covered: Vec<f32> = (SIZE / 2..SIZE)
+    (SIZE / 2..SIZE)
         .map(|x| {
             let red = (4..SIZE / 2 - 4).filter(|y| {
                 let p = ((y * SIZE + x) * 4) as usize;
@@ -157,11 +151,36 @@ fn leaves_seen_side_on_thin_out_without_an_edge() {
             });
             red.count() as f32 / (SIZE / 2 - 8) as f32
         })
-        .collect();
+        .collect()
+}
+
+/// The leaf pictures along a road were cut off at one angle to the view: a straight edge
+/// through them, a few metres ahead of the bus and moving with it.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn leaves_seen_side_on_thin_out_without_an_edge() {
+    let covered = leaf_wall_covers(MaterialExtra {
+        tree: true,
+        ..Default::default()
+    });
     let edge = covered.windows(2).map(|w| w[1] - w[0]).fold(0.0, f32::max);
     assert!(covered[2] < 0.05, "leaves edge-on: {covered:?}");
     assert!(covered[SIZE as usize / 2 - 1] > 0.95, "{covered:?}");
     assert!(edge < 0.6, "an edge through the leaves: {covered:?}");
+}
+
+/// A row of tall bushes or a hedge has no other picture to stand in for its long side: with
+/// *Detailed trees* on it was gone ahead of the bus and came as the bus drew level (#4940).
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn leaves_that_stand_one_way_stay_when_seen_side_on() {
+    let covered = leaf_wall_covers(MaterialExtra {
+        sway: Some([1.0, 5.0, 1.0]),
+        one_way_leaves: true,
+        ..Default::default()
+    });
+    // (nearer the middle the wall's top is in the picture, further off)
+    assert!(covered[14..].iter().all(|c| *c > 0.95), "{covered:?}");
 }
 
 /// One card of a tree does not cut a black wedge out of the other, and the crown's side away

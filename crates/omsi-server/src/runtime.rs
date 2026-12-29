@@ -815,6 +815,7 @@ fn process_console_changes(
             net.session_mut().clock_speed = speed;
             sim.traffic.time_scale = speed;
             omsi_lan::server_cfg::set_server_speed_limit_kmh(next.speed_limit_kmh);
+            net.session_mut().set_ping_limit(next.ping_limit());
             *live_cfg = next;
             log::info!(
                 "server console: /restart completed; CPU world and timetable rebuilt, LAN session, code, mods listener and gateway retained"

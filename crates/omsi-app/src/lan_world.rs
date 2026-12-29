@@ -29,7 +29,7 @@ use crate::view_sync::people::PeopleView;
 use glam::{DVec2, DVec3, Vec3};
 use hashbrown::{HashMap, HashSet};
 use omsi_lan::config::LanConfig;
-use omsi_net::traffic_table::{ClientTable, TrafficId};
+use omsi_net::traffic_table::{ClientTable, Glide, HostTime, TrafficId};
 use omsi_net::world::{
     self as nw, Activity as NetActivity, Desc, EntityRef, LightState, PersonPlace, PersonState,
     WorldFrame,
@@ -134,6 +134,8 @@ struct Mirror {
     waiting: (usize, usize, usize),
     /// Descriptions asked for and when.
     wanted: HashMap<Key, Instant>,
+    /// Cars a box stands for (`cars`).
+    stood_in: HashSet<u32>,
     /// Vehicle types by file: loaded, being loaded, or not to be had.
     types: HashMap<PathBuf, Option<Arc<VehicleType>>>,
     loading: HashSet<PathBuf>,
@@ -148,9 +150,13 @@ struct Mirror {
     drawn_people: HashSet<u32>,
     /// Distance each car has rolled (its wheels).
     odometer: HashMap<u32, f32>,
-    /// The host's clock minus ours (ms), from the frames that came fastest.
-    offset: Option<f64>,
+    /// The host's clock, from everything of its that came stamped, and how far behind to draw.
+    time: HostTime,
     play: PlayClock,
+    /// Each car as it was drawn last (no hop when a guess was wrong).
+    glide: HashMap<u32, Glide>,
+    /// The host's moment they were drawn at (ms).
+    drawn_at: f64,
     epoch: Option<Instant>,
     bytes_at: u64,
     granted: u32,
@@ -163,6 +169,12 @@ impl Mirror {
     fn now_ms(&mut self) -> f64 {
         let e = *self.epoch.get_or_insert_with(Instant::now);
         e.elapsed().as_secs_f64() * 1000.0
+    }
+
+    /// When a datagram that came at `at` came, on the clock of `now_ms`.
+    fn came(&mut self, at: Instant) -> f64 {
+        let e = *self.epoch.get_or_insert(at);
+        at.saturating_duration_since(e).as_secs_f64() * 1000.0
     }
 }
 
@@ -826,6 +838,7 @@ impl LanWorld {
                 .map(|(id, p)| (*id, [p.x, p.y, p.z]))
                 .collect();
             let n = lan.traffic_publish(&t.table, &viewers, dt, TRAFFIC_BYTES_PER_SECOND);
+            omsi_lan::mods::line::follow(lan);
             self.traffic_bytes += n as u64;
         }
         self.log_t -= dt;
@@ -909,11 +922,12 @@ impl LanWorld {
             return;
         }
         let now = m.now_ms();
-        m.take_frames(lan, dt, world, renderer, scene, traffic.as_deref_mut());
+        m.take_frames(lan, world, renderer, scene, traffic.as_deref_mut());
         self.points.came_down(&std::mem::take(&mut m.points));
+        let behind = m.time.behind();
         let render_ms = m
             .play
-            .step(now, now + m.offset.unwrap_or(0.0) - INTERP_DELAY, 500.0);
+            .step(now, now + m.time.offset().unwrap_or(0.0) - behind, 500.0);
         m.ask_descriptions(lan);
         m.take_loaded_types();
         // cars: the host's table (the events are the table's own bookkeeping: the cars gone,
@@ -986,17 +1000,18 @@ impl LanWorld {
             let rate = (lan.world_received - m.bytes_at) as f32 / 4.0 / 1024.0;
             m.bytes_at = lan.world_received;
             log::info!(
-                "LAN world from the host: {} cars ({} drawn; {} waiting for a context, {} for a type, {} left out), {} people ({} drawn), ids {:016X}; {:.1} KB/s; drawn {:.0} ms behind the host; {} passengers handed to us, {} not",
+                "LAN world from the host: {} cars ({} drawn; {} waiting for a context, {} for a type, {} left out, {} as a box), {} people ({} drawn), ids {:016X}; {:.1} KB/s; drawn {:.0} ms behind the host; {} passengers handed to us, {} not",
                 table.len(),
                 m.drawn_cars.len(),
                 m.waiting.0,
                 m.waiting.1,
                 m.waiting.2,
+                m.stood_in.len(),
                 m.people.len(),
                 m.drawn_people.len(),
                 ids_hash,
                 rate,
-                INTERP_DELAY,
+                m.time.behind(),
                 m.granted,
                 m.denied
             );
@@ -1040,6 +1055,9 @@ impl Mirror {
             m.drawn_people.clear();
             m.shown.clear();
             m.odometer.clear();
+            m.glide.clear();
+            m.stood_in.clear();
+            m.time = Default::default();
             m.contexts.clear();
             m.context_heard.clear();
             m.context_receiver = Default::default();
@@ -1059,7 +1077,6 @@ impl Mirror {
     fn take_frames(
         &mut self,
         lan: &mut LanSession,
-        dt: f32,
         world: &World,
         renderer: &Renderer,
         scene: &mut Scene,
@@ -1095,20 +1112,15 @@ impl Mirror {
                 }
             }
         }
+        for (at, ms) in lan.take_traffic_heard() {
+            let arrived = m.came(at);
+            m.time.heard(arrived, ms);
+        }
         for (at, f) in lan.take_world() {
             m.points.extend_from_slice(&f.points);
-            // the host's clock against ours: the frame that took the shortest way sets it
-            let arrived = at
-                .checked_duration_since(*m.epoch.get_or_insert(at))
-                .map(|d| d.as_secs_f64() * 1000.0)
-                .unwrap_or(0.0);
-            let off = f.host_ms as f64 - arrived;
-            m.offset = Some(match m.offset {
-                // (and drifts down slowly, so that a clock that runs a little slower is
-                // followed; a jump of more than a second is taken at once)
-                Some(o) if (off - o).abs() < 1000.0 => off.max(o - dt as f64 * 2.0),
-                _ => off,
-            });
+            // the host's clock against ours
+            let arrived = m.came(at);
+            m.time.heard(arrived, f.host_ms as f64);
             let ms = f.host_ms as f64;
             for p in f.people {
                 m.people
@@ -1122,7 +1134,7 @@ impl Mirror {
             if let Some(t) = traffic.as_deref_mut() {
                 for l in &f.lights {
                     // Compensate travel time through the same bounded prediction as a client tick.
-                    let late = ((m.offset.unwrap_or(off) + arrived) - ms).max(0.0) / 1000.0;
+                    let late = ((m.time.offset().unwrap_or(0.0) + arrived) - ms).max(0.0) / 1000.0;
                     t.set_light_state(l.object, l.time, l.held, late);
                 }
             }
@@ -1167,140 +1179,6 @@ impl Mirror {
         }
     }
 
-    /// Vehicle types loaded in the background.
-    fn take_loaded_types(&mut self) {
-        let m = self;
-        if m.loaded_tx.is_none() {
-            let (tx, rx) = mpsc::channel();
-            m.loaded_tx = Some(tx);
-            m.loaded_rx = Some(rx);
-        }
-        if let Some(rx) = m.loaded_rx.as_ref() {
-            while let Ok((path, ty)) = rx.try_recv() {
-                m.loading.remove(&path);
-                if ty.is_none() {
-                    log::warn!(
-                        "LAN: the host's vehicle {} cannot be loaded here",
-                        path.display()
-                    );
-                }
-                m.types.insert(path, ty);
-            }
-        }
-    }
-
-    /// The host's cars that are gone taken away, the new ones made (their types loaded in
-    /// the background first).
-    #[allow(clippy::too_many_arguments)]
-    fn add_and_remove_cars(
-        &mut self,
-        table: &ClientTable,
-        t: &mut Traffic,
-        view: &mut SimView,
-        args: &LanConfig,
-        world: &World,
-        renderer: &Renderer,
-        scene: &mut Scene,
-    ) {
-        let m = self;
-        let gone: Vec<u32> = m
-            .drawn_cars
-            .iter()
-            .copied()
-            .filter(|raw| !TrafficId::from_raw(*raw).is_some_and(|id| table.get(id).is_some()))
-            .collect();
-        for id in gone {
-            t.remove_car(id as u64);
-            crate::view_sync::apply_traffic(t, &mut view.traffic, world, renderer, scene);
-            m.drawn_cars.remove(&id);
-            m.shown.remove(&id);
-            m.odometer.remove(&id);
-        }
-        let new: Vec<TrafficId> = table
-            .ids()
-            .filter(|id| !m.drawn_cars.contains(&id.raw()))
-            .collect();
-        m.waiting = (0, 0, 0);
-        for tid in new {
-            let id = tid.raw();
-            let Some(row) = table.get(tid) else { continue };
-            let Some(look) = table.look(row) else {
-                m.waiting.2 += 1;
-                continue;
-            };
-            let (file, alone) = omsi_lan::coupled::file_of(look);
-            let (file, scheme, paint) = (file.to_string(), look.scheme, look.paint.clone());
-            let hof_name = row.meta.hof.clone();
-            // Never run init with an incomplete host timetable. (A train's further car has none:
-            // the first one's stands for the train.)
-            let context = m.contexts.get(&id).cloned();
-            let Some(context) = context.or_else(|| alone.then(Default::default)) else {
-                m.waiting.0 += 1;
-                continue;
-            };
-            let Some(path) = local_file(&args.root, &file) else {
-                if m.types.insert(PathBuf::from(&file), None).is_none() {
-                    log::warn!(
-                        "LAN: the host's vehicle {file} is not installed here; it is left out"
-                    );
-                }
-                m.waiting.2 += 1;
-                continue;
-            };
-            let ty = match m.types.get(&path) {
-                Some(Some(ty)) => ty.clone(),
-                Some(None) => {
-                    m.waiting.2 += 1;
-                    continue;
-                }
-                None => match t.loaded_type(&path) {
-                    Some(ty) => {
-                        m.types.insert(path.clone(), Some(ty.clone()));
-                        ty
-                    }
-                    None => {
-                        if m.loading.insert(path.clone()) {
-                            let tx = m.loaded_tx.clone().unwrap();
-                            let root = args.root.clone();
-                            std::thread::spawn(move || {
-                                let ty = VehicleType::load_ai(&root, &path).ok().map(Arc::new);
-                                let _ = tx.send((path, ty));
-                            });
-                        }
-                        m.waiting.1 += 1;
-                        continue;
-                    }
-                },
-            };
-            let Some(first) = table.newest(tid) else {
-                m.waiting.2 += 1;
-                continue;
-            };
-            // the repaint by its name: the index counts the host's repaints, and this game
-            // may have others installed (#2018); one it does not have is not guessed at
-            let scheme = if paint.is_empty() {
-                scheme.map(|s| s as usize)
-            } else {
-                ty.paint_schemes
-                    .iter()
-                    .position(|p| p.name.trim().eq_ignore_ascii_case(&paint))
-            };
-            t.add_mirror_car(
-                world,
-                id as u64,
-                ty.clone(),
-                scheme,
-                &context,
-                mirror_hof(&mut m.hofs, world, &ty, &hof_name),
-                DVec3::new(first.pos[0], first.pos[1], first.pos[2]),
-                first.heading,
-                alone,
-            );
-            crate::view_sync::apply_traffic(t, &mut view.traffic, world, renderer, scene);
-            m.drawn_cars.insert(id);
-        }
-    }
-
     /// Where each car is now (between the host's poses at `render_ms`), and what its
     /// scripts make of it. The cars placed, with their ids.
     fn place_cars(
@@ -1314,13 +1192,21 @@ impl Mirror {
         // where each is now, and what its scripts make of it
         let index: HashMap<u64, usize> =
             t.cars.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
+        let passed = (render_ms - std::mem::replace(&mut m.drawn_at, render_ms)).max(0.0) / 1000.0;
         let mut work: Vec<(usize, u32, omsi_net::traffic_table::Pose)> = Vec::new();
         for tid in table.ids() {
             let Some(&i) = index.get(&(tid.raw() as u64)) else {
                 continue;
             };
-            let Some(pose) = table.sample(tid, render_ms) else {
+            let Some(told) = table.sample(tid, render_ms) else {
                 continue;
+            };
+            let pose = match m.glide.get_mut(&tid.raw()) {
+                Some(glide) => glide.step(told, passed),
+                None => {
+                    m.glide.insert(tid.raw(), Glide::new(told));
+                    told
+                }
             };
             work.push((i, tid.raw(), pose));
         }
@@ -1447,6 +1333,7 @@ impl Mirror {
         render_ms: f64,
     ) {
         let m = self;
+        h.handed_from = f64::from(lan.hands_over_from) / 3.6;
         m.take_answers(lan, h);
         m.settle_claims(lan, h, view, world, renderer, scene);
         let gone: Vec<u32> = m
@@ -1733,6 +1620,7 @@ fn mirror_hof(
 }
 pub(crate) use display::{car_meta, names_a_destination, show_car_destination};
 
+mod cars;
 mod claims;
 mod context;
 mod lifecycle;

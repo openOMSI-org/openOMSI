@@ -23,14 +23,14 @@ fn cached_hash_checks_header_and_changed_files_are_rehashed() {
     let dir = Folder::new("cache");
     let p = dir.0.join("model.cfg");
     std::fs::write(&p, b"[mesh] original").unwrap();
-    let (first, fresh) = hashed_one("model.cfg", &p, &HashMap::new()).unwrap();
+    let (first, fresh) = hashed_one("model.cfg", &p, |_| None).unwrap();
     let (key, value) = fresh.unwrap();
     let cache = HashMap::from([(key.clone(), value)]);
-    let (hit, fresh) = hashed_one("model.cfg", &p, &cache).unwrap();
+    let (hit, fresh) = hashed_one("model.cfg", &p, |k| cache.get(k).cloned()).unwrap();
     assert!(fresh.is_none());
     assert_eq!(hit.sha256, first.sha256);
     std::fs::write(&p, b"[mesh] changed and longer").unwrap();
-    let (changed, fresh) = hashed_one("model.cfg", &p, &cache).unwrap();
+    let (changed, fresh) = hashed_one("model.cfg", &p, |k| cache.get(k).cloned()).unwrap();
     assert!(fresh.is_some());
     assert_eq!(
         changed.sha256,
@@ -40,7 +40,7 @@ fn cached_hash_checks_header_and_changed_files_are_rehashed() {
     std::fs::write(&p, b"MZnot a model").unwrap();
     let md = std::fs::metadata(&p).unwrap();
     let fake = HashMap::from([(key, (md.len(), modified_secs(&md), first.sha256))]);
-    assert!(hashed_one("model.cfg", &p, &fake).is_none());
+    assert!(hashed_one("model.cfg", &p, |k| fake.get(k).cloned()).is_none());
 }
 
 #[test]
@@ -74,7 +74,7 @@ fn virtual_memory_takes_precedence_over_disk_and_cache() {
         p.to_string_lossy().into_owned(),
         (md.len(), modified_secs(&md), "stale".into()),
     )]);
-    let (entry, fresh) = hashed_one("texture.cfg", &p, &cache).unwrap();
+    let (entry, fresh) = hashed_one("texture.cfg", &p, |k| cache.get(k).cloned()).unwrap();
     assert!(fresh.is_none());
     assert_eq!(entry.sha256, crate::mods::sha256_of(b"virtual"));
 }
@@ -93,7 +93,7 @@ fn mounted_zip_entries_use_the_vfs_fingerprint() {
     zip.finish().unwrap();
     let mount = omsi_cfg::vfs::mount_zip(&zip_path).unwrap();
     let p = mount.join("maps/Test/global.cfg");
-    let (entry, fresh) = hashed_one("maps/Test/global.cfg", &p, &HashMap::new()).unwrap();
+    let (entry, fresh) = hashed_one("maps/Test/global.cfg", &p, |_| None).unwrap();
     assert!(fresh.is_none());
     assert_eq!(
         entry.sha256,

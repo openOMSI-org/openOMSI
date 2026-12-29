@@ -34,6 +34,9 @@ pub const DEFAULT_BYTES_PER_SECOND: f64 = 40_000.0;
 const SPAWNS_PER_SNAP: usize = 24;
 const INFLIGHT_KEEP: f64 = 3.0;
 const INFLIGHT_MAX: usize = 256;
+/// With nothing to tell, a client gets a datagram this often (s) all the same: its answers
+/// tell how the line is (`Trip`), and its stamp what time it is here.
+const BEAT: f64 = 0.15;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum State {
@@ -103,6 +106,8 @@ pub struct ClientSync {
     pub radius_out: f64,
     pub bytes_per_second: f64,
     pub stats: SyncStats,
+    /// How long the way to the client takes.
+    pub trip: super::trip::Trip,
 }
 
 impl Default for ClientSync {
@@ -176,6 +181,7 @@ impl ClientSync {
             radius_out: DEFAULT_RADIUS_OUT,
             bytes_per_second: DEFAULT_BYTES_PER_SECOND,
             stats: SyncStats::default(),
+            trip: Default::default(),
         }
     }
 
@@ -187,6 +193,7 @@ impl ClientSync {
     pub fn reset(&mut self) {
         *self = ClientSync {
             stats: self.stats,
+            trip: std::mem::take(&mut self.trip),
             radius_in: self.radius_in,
             radius_out: self.radius_out,
             bytes_per_second: self.bytes_per_second,
@@ -213,6 +220,14 @@ impl ClientSync {
         self.entries
             .get(&id)
             .is_some_and(|e| e.state == State::Live && e.removing.is_none())
+    }
+
+    /// `ack` came at `now` (before `on_ack` takes it): how long the way took.
+    pub fn time_ack(&mut self, ack: &Ack, now: f64) {
+        let newest = self.inflight.iter().find(|s| s.seq == ack.seq);
+        if let Some(s) = newest.filter(|_| ack.epoch == self.epoch) {
+            self.trip.answered(s.at, now);
+        }
     }
 
     /// The client's news of what it heard.
@@ -317,6 +332,9 @@ impl ClientSync {
         self.pack_events(table, now, anchor, &mut b);
         self.pack_rows(table, viewer, now, anchor, &mut b);
         b.flush();
+        if b.done.is_empty() && self.inflight.back().is_none_or(|s| now - s.at >= BEAT) {
+            b.done.push(Default::default());
+        }
         let mut out = Vec::with_capacity(b.done.len());
         for (mut p, mut s) in b.done {
             self.seq = self.seq.wrapping_add(1);
