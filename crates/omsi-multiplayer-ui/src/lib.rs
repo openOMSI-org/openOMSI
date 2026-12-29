@@ -198,7 +198,20 @@ fn room_action(sh: &mut Panel<'_>, v: &PageView<'_>, id: &str, text: &str, r: Re
     }
 }
 
+/// Room for the player list's search and two of its rows.
+const LEAST_PAGE: f32 = 480.0;
+
 pub fn page(sh: &mut Panel<'_>, v: &PageView<'_>, area: Rect) {
+    // (a phone held sideways: the list had no height left, so the whole page scrolls)
+    if area.h < LEAST_PAGE {
+        let Panel { ui, state, actions } = sh;
+        ui.scroll_area("pause-online-page", area, &mut |ui, view| {
+            let whole = Rect::new(view.x, view.y, view.w, LEAST_PAGE);
+            page(&mut Panel { ui, state, actions }, v, whole);
+            LEAST_PAGE
+        });
+        return;
+    }
     let compact = area.w < 720.0;
     let room = Rect::new(area.x, area.y, area.w, 68.0);
     sh.ui

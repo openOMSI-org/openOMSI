@@ -232,3 +232,47 @@ fn every_line_of_a_player_page_reaches_the_game() {
         assert_eq!(sh.state.management, Some((player.target(), None)));
     }
 }
+
+#[test]
+fn a_player_can_be_reached_on_a_phone_held_sideways() {
+    let mut sh = Harness::new();
+    let mut online = session();
+    online.players = vec![Player {
+        id: 2,
+        conn: 102,
+        name: "Alex".into(),
+        state: PlayerState::Driving,
+        vehicle: String::new(),
+        line: String::new(),
+        tour: String::new(),
+        aboard: None,
+        online_secs: 60,
+        voice_muted: false,
+        ping_ms: None,
+        admin: None,
+    }];
+    let v = PageView {
+        room_actions: &[],
+        online: &online,
+    };
+    let area = Rect::new(215.0, 50.0, 450.0, 265.0);
+    let id = id_of(&format!(
+        "pause-online-manage-{}",
+        online.players[0].target().tag()
+    ));
+    for frame in 0..60 {
+        sh.begin(720.0, 322.0, 1.0, 0.05);
+        sh.ui.input.mouse = area.center();
+        sh.ui.input.wheel.y = if frame < 10 { -3.0 } else { 0.0 };
+        page(&mut sh.panel(), &v, area);
+        sh.finish();
+    }
+    let r = *sh.ui.drawn.get(&id).expect("the player's button");
+    assert!(r.y >= area.y && r.bottom() <= area.bottom(), "{r:?}");
+    sh.begin(720.0, 322.0, 1.0, 0.016);
+    sh.ui.input.mouse = r.center();
+    sh.ui.input.pressed = true;
+    sh.ui.input.released = true;
+    page(&mut sh.panel(), &v, area);
+    assert!(sh.state.management.is_some());
+}
