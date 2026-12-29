@@ -42,6 +42,9 @@ pub(crate) fn crashes_compiling(info: &wgpu::AdapterInfo) -> bool {
     info.backend == wgpu::Backend::Vulkan && info.vendor == 0x1002 && major.is_some_and(|m| m < 24)
 }
 
+/// The most threads that compile at once (`crate::compile_on_at_most`).
+pub(crate) static MOST: AtomicUsize = AtomicUsize::new(16);
+
 fn threads() -> usize {
     if crate::gl_backend()
         || ONE_AT_A_TIME.load(Ordering::Relaxed)
@@ -52,7 +55,7 @@ fn threads() -> usize {
     let most = if cfg!(any(target_os = "android", target_os = "ios")) {
         4
     } else {
-        16
+        MOST.load(Ordering::Relaxed).max(1)
     };
     std::thread::available_parallelism()
         .map_or(1, |n| n.get())
