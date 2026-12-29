@@ -7,6 +7,7 @@
 
 mod addons;
 mod auto_setup;
+mod companies;
 mod folders;
 mod friends;
 mod game_choices;
@@ -1009,7 +1010,9 @@ fn layer(args: &Value) -> Result<String, String> {
 }
 
 pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
-    answer(cmd, args, p).map_err(|e| core::i18n::tr(&e))
+    companies::dispatch(cmd, args)
+        .unwrap_or_else(|| answer(cmd, args, p))
+        .map_err(|e| core::i18n::tr(&e))
 }
 
 fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {

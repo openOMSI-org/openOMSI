@@ -12,6 +12,7 @@
 pub mod achievements;
 pub mod ai_list_profiles;
 pub mod ai_lists;
+pub mod company;
 pub mod crash;
 pub mod depot;
 mod file_dialog;

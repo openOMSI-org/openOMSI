@@ -29,6 +29,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **See your friends in a session**: on a server or in a friend's game, the players from your friends
   list have a green icon beside their name and are green instead of purple on the Minimap and the
   city map, whatever name they play under. Both of you need the launcher open and to be signed in.
+- **Companies in the launcher**: a new *Companies* page (under Play) lets you create your own bus
+  company on your computer, with a name, a logo, a colour, a fleet (each bus with its livery and
+  fleet number) and the lines it runs, with their days and hours. A company can be exported to a
+  `.omsicompany` file and imported again. It is the first part of [#1072](https://github.com/openOMSI-org/openOMSI/issues/1072) and
+  does not touch online play.
 - **Fit other equipment into your bus** (*Esc → Vehicle → Bus equipment*): ticket printers,
   validators, on-board computers and passenger displays from installed packs. Add one, click the old one
   to take it out, and move the new one into place with the sliders. A bus can have several, and the game
