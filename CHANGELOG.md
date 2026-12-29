@@ -792,6 +792,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Android (Google Play): install a mod archive from anywhere on the phone**: *Mods → Choose archive* now
+  opens Android's own file picker, so an archive in *Downloads* or on a cloud drive can be chosen without
+  copying it into openOMSI's folder first. The *Choose a folder* window no longer has a *..* that ends in
+  *Permission denied*.
 - **The launcher no longer takes the whole computer**: the preview of a bus made all of the game's
   shaders, for rain, snow and puddles too, to show one bus in a dry studio. With Enhanced graphics
   that could take minutes and gigabytes of memory. It now makes only those the picture needs, and
