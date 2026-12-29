@@ -1349,7 +1349,9 @@ pub fn call_bytes(cmd: &str, args: &Value, p: &dyn Platform) -> Result<Vec<u8>, 
         "map_ground" => {
             let mut req = args.clone();
             req["cmd"] = json!("map_ground");
-            let (_, body) = p.renderer(req, Duration::from_secs(120))?;
+            // (a big map's first time is minutes on a slow computer; given up on, it was asked
+            // for again beside itself)
+            let (_, body) = p.renderer(req, Duration::from_secs(900))?;
             Ok(body)
         }
         "preview_frame" => preview_frame(

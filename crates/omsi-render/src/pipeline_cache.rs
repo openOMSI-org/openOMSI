@@ -158,6 +158,15 @@ pub fn save() {
     }
 }
 
+/// [`save`] on a thread, when a draw has made a pipeline since (`RenderOptions::on_demand`): the
+/// launcher ends its preview without a word, and the next one would compile it again.
+pub fn save_drawn() {
+    use std::sync::atomic::Ordering;
+    if crate::pipelines::pipe::MADE_LATER.swap(false, Ordering::Relaxed) {
+        std::thread::spawn(save);
+    }
+}
+
 fn write(s: &mut Slot, other: usize) {
     s.written = Instant::now();
     let Some(data) = s.cache.get_data() else {

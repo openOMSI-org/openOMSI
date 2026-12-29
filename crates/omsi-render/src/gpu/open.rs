@@ -1055,6 +1055,7 @@ impl Renderer {
             msaa,
             plain_sky: passes::plain_sky(&options),
             studio: options.studio,
+            on_demand: options.on_demand,
         };
         let passes = kit.build(format, hdr_format, &options);
         report(2);
@@ -1167,7 +1168,7 @@ impl Renderer {
                 snow_track_made: std::cell::Cell::new(0),
                 snow_track_uniform: scene.snow_track_uniform,
                 fog_lamps,
-                vol_fog: (!no_picture)
+                vol_fog: (!no_picture && (options.volumetric_fog || !options.on_demand))
                     .then(|| {
                         crate::vol_fog::VolFog::new(
                             &device,
@@ -1276,7 +1277,7 @@ impl Renderer {
             camera_layout: scene.camera_layout,
             material_layout: scene.material_layout,
             pass: PassPipelines {
-                dashboard,
+                dashboard: dashboard.into_iter().map(Into::into).collect(),
                 ..passes.pass
             },
             hdr_pass: passes.hdr_pass,

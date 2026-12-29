@@ -387,7 +387,7 @@ impl Renderer {
 pub(crate) struct SkyRes {
     /// The enhanced sky tone-mapped into the plain pass's target: the sky of the mirrors
     /// of an Enhanced picture (sky_enhanced.wgsl `fs_enhanced_mirror`).
-    pub(crate) sky_mirror_pipeline: Option<wgpu::RenderPipeline>,
+    pub(crate) sky_mirror_pipeline: Option<crate::pipelines::pipe::Pipe>,
     pub(crate) sky_layout: wgpu::BindGroupLayout,
     pub(crate) sky_sampler: wgpu::Sampler,
     /// The classic sky's weather (`VanillaSkyUniform`, sky bind group binding 10).

@@ -69,6 +69,8 @@ pub(crate) fn showroom_options(settings: &crate::settings::Settings) -> omsi_ren
         no_enhanced: !enhanced,
         studio: true,
         classic_only: settings.classic() && !enhanced,
+        // (the studio is dry and clear)
+        puddle_reflections: false,
         volumetric_fog: false,
         ray_tracing: false,
         fsr1: false,
@@ -133,6 +135,7 @@ impl Host for AppHost {
         map_dir: &Path,
         tiles: &[(i32, i32, PathBuf)],
         chrono: &[PathBuf],
+        stop: &(dyn Fn() -> bool + Sync),
     ) -> Option<omsi_map::layers::Layers> {
         let publisher_mounts = omsi_cfg::publisher::validate_map(map_dir)
             .map_err(|error| log::warn!("map layers publisher dependencies: {error}"))
@@ -145,15 +148,16 @@ impl Host for AppHost {
         }
         // (as the navigator reads them: on every core, a big map's first reading held the computer up)
         let layers = crate::scene::threads::background_pool().install(|| {
-            crate::scene::mapgen::cached_with_mounts(
+            crate::scene::mapgen::cached_until(
                 root,
                 map_dir,
                 &publisher_mounts,
                 &global.ground_textures,
                 tiles,
                 chrono,
+                stop,
             )
-        });
+        })?;
         (omsi_map::grid_changes() == grid).then_some(layers)
     }
     fn city_map_colors(&self) -> [[f32; 4]; 4] {
@@ -184,6 +188,7 @@ mod tests {
             assert_eq!(options.preview_only, !super::showroom_enhanced(&settings));
             assert_eq!(options.no_enhanced, !super::showroom_enhanced(&settings));
             assert!(options.studio && !options.ssao && !options.ray_tracing);
+            assert!(!options.puddle_reflections && !options.volumetric_fog);
         }
     }
 

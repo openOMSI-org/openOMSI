@@ -54,6 +54,7 @@ fn write(out: &Out, id: &Value, mut head: Value, body: &[u8]) {
 
 /// `openomsi --launcher-service`: requests on stdin, answers on stdout.
 pub fn run() -> anyhow::Result<()> {
+    be_light();
     super::install();
     let out: Out = Arc::new(Mutex::new(answers()));
     let reply: Reply = Arc::new(move |id, head, body| write(&out, id, head, body));
@@ -73,6 +74,27 @@ pub fn run() -> anyhow::Result<()> {
     });
     serve(rx, reply);
     Ok(())
+}
+
+/// A launcher standing open is no game: its preview reads a bus and compiles shaders on half
+/// the cores, four at most, and every other program goes first. (On all of them, it took the
+/// whole computer for as long as a big bus or map took, with no game running.)
+fn be_light() {
+    omsi_cfg::par::lower_process_priority();
+    let threads = threads_of(std::thread::available_parallelism().map_or(1, |n| n.get()));
+    omsi_render::compile_on_at_most(threads);
+    if let Err(e) = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .thread_name(|i| format!("preview {i}"))
+        .start_handler(|_| omsi_cfg::par::lower_thread_priority())
+        .build_global()
+    {
+        log::warn!("launcher service: {e}");
+    }
+}
+
+fn threads_of(cores: usize) -> usize {
+    (cores / 2).clamp(1, 4)
 }
 
 /// The service in this process (the phone's launcher page): a thread of its own, asked with
@@ -307,6 +329,15 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                 studio.close();
                 send(&id, json!({ "ok": true }), &[]);
             }
+            // (nobody has looked at the map for a while: a big one's data is hundreds of
+            // megabytes, and it is read again when it is asked for. The bus stays: it costs
+            // seconds of work to read and little to keep)
+            "forget_map" => {
+                *GROUND.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                omsi_launcher_model::mapview::forget();
+                crate::memory::give_back_all_freed_memory();
+                send(&id, json!({ "ok": true }), &[]);
+            }
             "wake" => {
                 resting = false;
                 showroom.wake();
@@ -375,6 +406,9 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                 let t_draw = Instant::now();
                 let _ = showroom.preview(r, w, h);
                 let drew = t_draw.elapsed();
+                if !showroom.busy && !showroom.moving() {
+                    omsi_render::pipeline_cache::save_drawn();
+                }
                 let head = json!({ "ok": true, "busy": showroom.busy, "failed": showroom.failed(), "error": showroom.error.as_deref().map(omsi_ui::tr), "moving": showroom.moving(), "picture": showroom.has_picture(), "view": showroom.view.name(), "views": showroom.views() });
                 let new = showroom.drawn != before
                     || req.get("force").and_then(Value::as_bool).unwrap_or(false);
@@ -499,6 +533,15 @@ fn same_layers<T>(a: &Option<std::sync::Arc<T>>, b: &Option<std::sync::Arc<T>>) 
     a.as_ref().map(std::sync::Arc::as_ptr) == b.as_ref().map(std::sync::Arc::as_ptr)
 }
 
+type Ground = (
+    Arc<omsi_sim::traffic::Network>,
+    Option<Arc<omsi_map::layers::Layers>>,
+    Arc<omsi_navigator::MapGround>,
+);
+
+/// The ground last built from, for the next piece of the same map.
+static GROUND: Mutex<Option<Ground>> = Mutex::new(None);
+
 fn map_ground(
     map: &str,
     global: &std::path::Path,
@@ -509,15 +552,9 @@ fn map_ground(
     light: bool,
 ) -> Vec<u8> {
     use std::sync::Arc;
-    type Read = (
-        Arc<omsi_sim::traffic::Network>,
-        Option<Arc<omsi_map::layers::Layers>>,
-        Arc<omsi_navigator::MapGround>,
-    );
-    static LAST: Mutex<Option<Read>> = Mutex::new(None);
     let (origin, net, layers) = omsi_launcher_model::mapview::map_network(map, global, date);
     let ground = {
-        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        let mut last = GROUND.lock().unwrap_or_else(|e| e.into_inner());
         match last
             .as_ref()
             .filter(|r| Arc::ptr_eq(&r.0, &net) && same_layers(&r.1, &layers))
@@ -693,8 +730,13 @@ fn encode_jpeg(pic: &Picture, quality: u8) -> anyhow::Result<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use super::same_layers;
+    use super::{same_layers, threads_of};
     use std::sync::Arc;
+
+    #[test]
+    fn the_preview_leaves_half_the_computer_alone() {
+        assert_eq!([1, 2, 4, 6, 8, 32].map(threads_of), [1, 1, 2, 3, 4, 4]);
+    }
 
     #[test]
     fn a_ground_built_without_layers_is_not_kept_once_they_are_there() {

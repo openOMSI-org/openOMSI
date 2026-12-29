@@ -26,8 +26,11 @@ use parking_lot::Mutex;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
+mod cell_set;
 mod street_rims;
 mod unnamed_ground;
+
+use cell_set::CellSet;
 use street_rims::{distance_to_outside, fill_nodes, seal_hairlines};
 use unnamed_ground::{Face, class_unnamed_ground, on_the_ground};
 
@@ -989,24 +992,31 @@ pub fn generate(
     tiles: &[(i32, i32, PathBuf)],
     chrono_dirs: &[PathBuf],
 ) -> Layers {
-    generate_with_mounts(
+    generate_until(
         root,
         map_dir,
         &omsi_cfg::publisher::DependencyMounts::default(),
         ground_textures,
         tiles,
         chrono_dirs,
+        &|| false,
     )
+    .unwrap_or_default()
 }
 
-fn generate_with_mounts(
+/// Asked between two tiles: true when nobody wants the map any more (the launcher's player
+/// has chosen another one), and making it ends there.
+pub type Stop<'a> = &'a (dyn Fn() -> bool + Sync);
+
+fn generate_until(
     root: &Path,
     map_dir: &Path,
     mounts: &omsi_cfg::publisher::DependencyMounts,
     ground_textures: &[omsi_map::global::GroundTex],
     tiles: &[(i32, i32, PathBuf)],
     chrono_dirs: &[PathBuf],
-) -> Layers {
+    stop: Stop,
+) -> Option<Layers> {
     use rayon::prelude::*;
     let t0 = std::time::Instant::now();
     let ts = tile_size();
@@ -1066,6 +1076,9 @@ fn generate_with_mounts(
             let o2 = DVec2::new(*tx as f64 * ts, *ty as f64 * ts);
             let lo = (o2 - origin).as_vec2();
             part.tile = [lo.x, lo.y, lo.x + ts as f32, lo.y + ts as f32];
+            if stop() {
+                return part;
+            }
             let Some(tile) = omsi_world::map_index::read_tile(path, chrono_dirs) else {
                 return part;
             };
@@ -1158,6 +1171,9 @@ fn generate_with_mounts(
             part
         })
         .collect();
+    if stop() {
+        return None;
+    }
     let mut out = Layers::empty(origin);
     let mut carriageways: Vec<Vec2> = Vec::new();
     // the models of the buildings, once each, and where they stand - once each too: an object
@@ -1218,7 +1234,10 @@ fn generate_with_mounts(
     }
     dedupe_buildings(&mut out.buildings);
     open_roofs_over_roads(&mut out.buildings, &carriageways);
-    out.paved[layers::PAVE_INNER] = inner_streets(&out);
+    out.paved[layers::PAVE_INNER] = inner_streets(&out, stop);
+    if stop() {
+        return None;
+    }
     keep_paint_on_paving(&mut out);
     log::info!(
         "map layers: {} tiles, {} houses ({} models of {} faces, {} placed), {} trees, {} paved triangles, {} land triangles, {} lines, {} object types, {:.1} s",
@@ -1234,7 +1253,7 @@ fn generate_with_mounts(
         types.lock().len(),
         t0.elapsed().as_secs_f64()
     );
-    out
+    Some(out)
 }
 
 /// How wide the dark rim inside a carriageway's outer edge is (m): a kerb's breadth. A
@@ -1249,7 +1268,7 @@ const RIM_CELL: f32 = 0.25;
 /// street shows a dark rim and its pavements stay dark. The distance is to the edge of all the paving at once - a spline's end against a
 /// junction's model is no edge, and where their outlines differ the rim runs on unbroken; the
 /// streets' own faces are left as they are.
-fn inner_streets(l: &Layers) -> Vec<Vec2> {
+fn inner_streets(l: &Layers, stop: Stop) -> Vec<Vec2> {
     use rayon::prelude::*;
     const B: f32 = 20.0;
     let key = |p: Vec2| ((p.x / B).floor() as i32, (p.y / B).floor() as i32);
@@ -1277,12 +1296,24 @@ fn inner_streets(l: &Layers) -> Vec<Vec2> {
     let margin = ((RIM + 1.0) / RIM_CELL).ceil() as usize;
     // (a tile's grids are a few millions of nodes, some forty megabytes at their biggest: four tiles
     // at a time, not one for each of the machine's threads, which on a laptop of 8 GB is the difference
-    // between a map generated and a machine swapping)
-    let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build();
+    // between a map generated and a machine swapping; a caller's pool of fewer threads is there
+    // to leave the computer alone, and stays the limit here too)
+    let pool = (rayon::current_num_threads() > 4)
+        .then(|| {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(4)
+                .start_handler(|_| crate::threads::lower_thread_priority())
+                .build()
+                .ok()
+        })
+        .flatten();
     let work = || -> Vec<Vec2> {
         l.tiles
             .par_iter()
             .flat_map_iter(|t| {
+                if stop() {
+                    return Vec::new().into_iter();
+                }
                 let (tlo, thi) = (Vec2::new(t[0], t[1]), Vec2::new(t[2], t[3]));
                 let core = ((thi.x - tlo.x) / RIM_CELL).round() as usize;
                 let n = core + 1 + 2 * margin;
@@ -1338,8 +1369,8 @@ fn inner_streets(l: &Layers) -> Vec<Vec2> {
             .collect()
     };
     match pool {
-        Ok(pool) => pool.install(work),
-        Err(_) => work(),
+        Some(pool) => pool.install(work),
+        None => work(),
     }
 }
 
@@ -1366,66 +1397,6 @@ fn keep_paint_on_paving(l: &mut Layers) {
             .copied()
             .collect();
         *paint = kept;
-    }
-}
-
-/// A set of the cells of a square grid, `cell` metres across, kept as blocks of 64 x 64 bits (512
-/// bytes a block): the paving of a whole map is a few megabytes of it where a hash set of its
-/// cells would be hundreds.
-struct CellSet {
-    cell: f32,
-    blocks: HashMap<(i32, i32), Box<[u64; 64]>>,
-}
-
-impl CellSet {
-    fn new(cell: f32) -> CellSet {
-        CellSet {
-            cell,
-            blocks: HashMap::new(),
-        }
-    }
-
-    fn cell_of(&self, p: Vec2) -> (i32, i32) {
-        (
-            (p.x / self.cell).floor() as i32,
-            (p.y / self.cell).floor() as i32,
-        )
-    }
-
-    fn insert(&mut self, x: i32, y: i32) {
-        let block = self
-            .blocks
-            .entry((x.div_euclid(64), y.div_euclid(64)))
-            .or_insert_with(|| Box::new([0; 64]));
-        block[y.rem_euclid(64) as usize] |= 1u64 << x.rem_euclid(64);
-    }
-
-    fn contains(&self, x: i32, y: i32) -> bool {
-        self.blocks
-            .get(&(x.div_euclid(64), y.div_euclid(64)))
-            .is_some_and(|b| b[y.rem_euclid(64) as usize] >> x.rem_euclid(64) & 1 == 1)
-    }
-
-    /// Every cell whose middle lies in the triangle `t` (not a hair-thin one, nor one over 400 m).
-    fn fill_triangle(&mut self, t: &[Vec2]) {
-        let (lo, hi) = (t[0].min(t[1]).min(t[2]), t[0].max(t[1]).max(t[2]));
-        let a = (t[1] - t[0]).perp_dot(t[2] - t[0]);
-        if !(a.abs() > 1e-5) || !(hi.x - lo.x <= 400.0) || !(hi.y - lo.y <= 400.0) {
-            return;
-        }
-        let s = a.signum();
-        let (c0, c1) = (self.cell_of(lo), self.cell_of(hi));
-        for y in c0.1..=c1.1 {
-            for x in c0.0..=c1.0 {
-                let q = Vec2::new((x as f32 + 0.5) * self.cell, (y as f32 + 0.5) * self.cell);
-                if (t[1] - t[0]).perp_dot(q - t[0]) * s >= 0.0
-                    && (t[2] - t[1]).perp_dot(q - t[1]) * s >= 0.0
-                    && (t[0] - t[2]).perp_dot(q - t[2]) * s >= 0.0
-                {
-                    self.insert(x, y);
-                }
-            }
-        }
     }
 }
 
@@ -1817,6 +1788,28 @@ pub fn cached_with_mounts(
     tiles: &[(i32, i32, PathBuf)],
     chrono_dirs: &[PathBuf],
 ) -> Layers {
+    cached_until(
+        root,
+        map_dir,
+        mounts,
+        ground_textures,
+        tiles,
+        chrono_dirs,
+        &|| false,
+    )
+    .unwrap_or_default()
+}
+
+/// [`cached_with_mounts`] that ends with nothing, and keeps nothing, once `stop` says so.
+pub fn cached_until(
+    root: &Path,
+    map_dir: &Path,
+    mounts: &omsi_cfg::publisher::DependencyMounts,
+    ground_textures: &[omsi_map::global::GroundTex],
+    tiles: &[(i32, i32, PathBuf)],
+    chrono_dirs: &[PathBuf],
+    stop: Stop,
+) -> Option<Layers> {
     let grid = omsi_map::grid_changes();
     let mut key = key_of(map_dir, tiles, tile_size());
     // (a map of another year has other roads and houses)
@@ -1835,10 +1828,18 @@ pub fn cached_with_mounts(
         .filter(|_| !has_publisher_metadata && !omsi_cfg::flags::OMSI_NO_MAP_CACHE.is_set());
     if let Some(l) = path.as_ref().and_then(|p| Layers::open(p, key)) {
         log::info!("map layers: {} houses from the cache", l.buildings.len());
-        return l;
+        return Some(l);
     }
     let reads = omsi_cfg::vfs::protected_reads();
-    let l = generate_with_mounts(root, map_dir, mounts, ground_textures, tiles, chrono_dirs);
+    let l = generate_until(
+        root,
+        map_dir,
+        mounts,
+        ground_textures,
+        tiles,
+        chrono_dirs,
+        stop,
+    )?;
     // layers made while encrypted publisher content was read may hold some of it
     // (and another map opened meanwhile has set its own tile size)
     if let Some(p) = path
@@ -1848,12 +1849,12 @@ pub fn cached_with_mounts(
         let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
         if std::fs::write(&tmp, l.to_bytes(key)).is_ok() && std::fs::rename(&tmp, &p).is_ok() {
             if let Some(mapped) = Layers::open(&p, key) {
-                return mapped;
+                return Some(mapped);
             }
         }
         let _ = std::fs::remove_file(&tmp);
     }
-    l
+    Some(l)
 }
 
 impl crate::World {
@@ -1902,6 +1903,27 @@ mod tests {
         assert_eq!(paving_by_lanes(&[], -3.5, 3.5), None);
     }
     use super::*;
+
+    #[test]
+    fn a_map_nobody_wants_any_more_is_not_finished() {
+        let asked = std::sync::atomic::AtomicUsize::new(0);
+        let tiles: Vec<_> = (0..500)
+            .map(|x| (x, 0, PathBuf::from("no such tile")))
+            .collect();
+        let made = |stop: Stop| {
+            generate_until(
+                Path::new("no such root"),
+                Path::new("no such map"),
+                &omsi_cfg::publisher::DependencyMounts::default(),
+                &[],
+                &tiles,
+                &[],
+                stop,
+            )
+        };
+        assert!(made(&|| asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed) >= 3).is_none());
+        assert_eq!(made(&|| false).map(|l| l.tiles.len()), Some(500));
+    }
 
     #[test]
     fn layers_laid_out_with_another_tile_size_are_not_taken_from_the_cache() {

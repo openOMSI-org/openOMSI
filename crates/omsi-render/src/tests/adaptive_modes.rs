@@ -122,6 +122,7 @@ fn the_studio_makes_few_pipelines_and_none_behind_the_picture() {
         assert!(set.snow_pipeline.is_none() && set.rain_fall_pipeline.is_none());
         let mut own: Vec<&wgpu::RenderPipeline> = Vec::new();
         for p in &set.pipelines {
+            let p: &wgpu::RenderPipeline = p;
             if !own.contains(&p) {
                 own.push(p);
             }
