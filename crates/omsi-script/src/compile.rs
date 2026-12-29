@@ -40,7 +40,8 @@ pub struct Program {
     pub names: Vec<String>,
     pub curves: Vec<Curve>,
     pub blocks: Vec<Block>,
-    /// The entry blocks: at most one of each kind, the set's first (see `register`).
+    /// The entry blocks: at most one of each kind and script set, the set's first (see
+    /// `register` and [`CompileInput::added`]).
     pub init: Vec<BlockId>,
     pub frame: Vec<BlockId>,
     pub frame_ai: Vec<BlockId>,
@@ -464,8 +465,15 @@ pub struct CompileInput {
     pub stringvarlists: Vec<PathBuf>,
     pub constfiles: Vec<PathBuf>,
     pub scripts: Vec<PathBuf>,
+    /// Scripts of the devices fitted into the vehicle, compiled after `scripts`, each device's
+    /// with entry blocks and macros of its own: the vehicle's keep running beside them.
+    pub added: Vec<Vec<PathBuf>>,
     pub declare_unknown: bool,
 }
+
+/// Ends the names of the macros and of the `ST*` callbacks of [`CompileInput::added`], with
+/// the device's number after it.
+pub const ADDED: &str = "@device";
 
 fn read_list(path: &Path, errors: &mut Vec<ScriptError>) -> Vec<String> {
     match CfgFile::read(path) {
@@ -542,7 +550,11 @@ pub fn compile(input: &CompileInput) -> Program {
 
     // Pass 1: collect macro and trigger names so forward references across files resolve.
     let mut files = Vec::new();
-    for path in &input.scripts {
+    let mut set_of = Vec::new();
+    let own = input.scripts.iter().map(|path| (0, path));
+    let sets = (1..).zip(&input.added);
+    let added = sets.flat_map(|(set, paths)| paths.iter().map(move |path| (set, path)));
+    for (set, path) in own.chain(added) {
         match CfgFile::read(path) {
             Ok(mut f) => {
                 for fix in crate::compat::patch(&mut f.lines) {
@@ -556,6 +568,7 @@ pub fn compile(input: &CompileInput) -> Program {
                 message: e.to_string(),
             }),
         }
+        set_of.resize(files.len(), set);
     }
     let mut pending: Vec<(usize, usize, String)> = Vec::new(); // (block, op index, macro name)
     let mut c = Compiler {
@@ -566,23 +579,27 @@ pub fn compile(input: &CompileInput) -> Program {
         missing_curve: None,
         declare_unknown: input.declare_unknown,
         reached: 0,
+        entries: 0,
+        set: 0,
     };
-    for f in &files {
+    for (f, set) in files.iter().zip(set_of) {
+        if set != c.set {
+            c.end_chain();
+            (c.entries, c.set) = (0, set);
+        }
         c.compile_file(f);
     }
-    // (the last block of the last file has no block to run on into)
-    if c.reached != 0
-        && let Some(op) = p.blocks.last_mut().and_then(|b| b.ops.last_mut())
-    {
-        *op = Op::Jump(u32::MAX);
-    }
+    c.end_chain();
     p.consts = consts;
     // Resolve macro calls independently of definition order for mod compatibility.
     for (block, op, name) in pending {
-        match p.macros.get(&name).copied() {
+        let of_vehicle = name.split_once(ADDED).map(|(name, _)| name);
+        let found = (p.macros.get(&name)).or_else(|| p.macros.get(of_vehicle?));
+        match found.copied() {
             Some(id) => p.blocks[block].ops[op] = Op::Macro(id),
             None => {
                 let (file, line) = (p.blocks[block].file.clone(), p.blocks[block].line);
+                let name = of_vehicle.unwrap_or(&name);
                 p.errors.push(ScriptError {
                     file,
                     line,
@@ -608,6 +625,10 @@ struct Compiler<'a> {
     /// Not 0 when the last block runs on into the next (0x80), with the entry kinds (1 init,
     /// 2 frame, 4 frame_ai) whose code runs on into it.
     reached: u8,
+    /// The entry kinds (bits as in `reached`) the current script set has a block of.
+    entries: u8,
+    /// The script set compiled now: 0 the vehicle's, then those of [`CompileInput::added`].
+    set: usize,
 }
 
 #[derive(PartialEq)]
@@ -620,6 +641,22 @@ enum BlockKind {
 }
 
 impl<'a> Compiler<'a> {
+    /// The last block of a script set has no block to run on into.
+    fn end_chain(&mut self) {
+        if std::mem::take(&mut self.reached) != 0
+            && let Some(op) = self.p.blocks.last_mut().and_then(|b| b.ops.last_mut())
+        {
+            *op = Op::Jump(u32::MAX);
+        }
+    }
+
+    fn scoped(&self, name: String) -> String {
+        match self.set {
+            0 => name,
+            n => format!("{name}{ADDED}{}", n - 1),
+        }
+    }
+
     fn err(&mut self, file: &Path, line: usize, msg: String) {
         self.p.errors.push(ScriptError {
             file: file.to_path_buf(),
@@ -929,6 +966,7 @@ impl<'a> Compiler<'a> {
     fn pending_push(&mut self, op_idx: usize, name: String) {
         // block index is the one that will be assigned when the current block finishes
         let block_idx = self.p.blocks.len();
+        let name = self.scoped(name);
         self.pending.push((block_idx, op_idx, name));
     }
 
@@ -958,13 +996,15 @@ impl<'a> Compiler<'a> {
             own |= bit;
             // a `{frame}` the `{frame}` above runs on into runs there, not twice a frame
             if bit & self.reached == 0 {
-                self.register(kind, id);
+                self.register(kind, bit, id);
             }
         }
         self.reached = if falls { 0x80 | self.reached | own } else { 0 };
     }
 
-    fn register(&mut self, kind: BlockKind, id: BlockId) {
+    fn register(&mut self, kind: BlockKind, bit: u8, id: BlockId) {
+        let first = self.entries & bit == 0;
+        self.entries |= bit;
         match kind {
             // Omsi.exe keeps one entry block of each kind: sub_5d1db8 walks the word chain of
             // all the set's files (in `[script]` order) from the last word back to the first
@@ -972,15 +1012,19 @@ impl<'a> Compiler<'a> {
             // 0x5d2844 / 0x5d2863 / 0x5d2883) at each such header it meets, so the first header
             // of a kind wins. A later one is only reached by a block running on into it: the
             // SKM6126's hidden extra `{frame}` blocks ran its timers twice a frame (#1101).
-            BlockKind::Init if self.p.init.is_empty() => self.p.init.push(id),
-            BlockKind::Frame if self.p.frame.is_empty() => self.p.frame.push(id),
-            BlockKind::FrameAi if self.p.frame_ai.is_empty() => self.p.frame_ai.push(id),
+            BlockKind::Init if first => self.p.init.push(id),
+            BlockKind::Frame if first => self.p.frame.push(id),
+            // (without one the vehicle's `{frame}` runs in the traffic: a device's own alone
+            // would take its place)
+            BlockKind::FrameAi if self.set > 0 && self.p.frame_ai.is_empty() => {}
+            BlockKind::FrameAi if first => self.p.frame_ai.push(id),
             BlockKind::Init | BlockKind::Frame | BlockKind::FrameAi => {
                 log::debug!(
                     "a later {{init}}/{{frame}}/{{frame_ai}} header is ignored, as in OMSI"
                 );
             }
             BlockKind::Macro(n) => {
+                let n = self.scoped(n);
                 self.p.macros.insert(n, id);
             }
             BlockKind::Trigger(n) => {
@@ -1151,6 +1195,10 @@ impl<'a> Compiler<'a> {
                     Some(Op::Curve(id))
                 }
             },
+            (b'M', b'V') if self.set > 0 && lname.starts_with("st") => {
+                let name = self.scoped(name.to_string());
+                Some(Op::Callback(self.p.intern(&name)))
+            }
             (b'M', b'V') => Some(Op::Callback(self.p.intern(name))),
             (b'M', _) => Some(Op::Macro(u32::MAX)),
             (b'T', b'F') => Some(Op::SoundTriggerFile(self.p.intern(name))),

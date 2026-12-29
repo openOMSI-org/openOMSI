@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Fit other equipment into your bus** (*Esc → Vehicle → Bus equipment*): ticket printers,
+  validators, on-board computers and passenger displays from installed packs. Add one, click the old one
+  to take it out, and move the new one into place with the sliders. A bus can have several, and the game
+  keeps them for that bus. Offline only. Modders: a pack offers its equipment in `.device` files, see
+  [docs/MODDING.md](docs/MODDING.md).
 - **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
   fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
   change at once, without going back to the launcher.

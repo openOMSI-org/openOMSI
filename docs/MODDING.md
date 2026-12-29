@@ -1159,6 +1159,79 @@ When a ticket is stamped at validator *N*:
 OMSI 2 still uses the last block and fires only `ev_Stamper`. A bus that gives each validator its
 own sound can mute the `ev_Stamper` sound with a variable that the `PAX_Stamper_Used` trigger sets.
 
+### Equipment for any bus: ticket printers, validators, on-board computers, displays
+
+A pack can hold equipment that players fit into the bus they drive: *Esc → Vehicle → Bus equipment*.
+The player adds a device, clicks the bus's old one to take it out, and moves the new one into place. A
+bus can have several, also the same one twice (a validator at each door). openOMSI keeps the choice for
+that bus. Equipment is fitted offline only: in a multiplayer session every bus is as its files have it.
+
+Put a text file with the ending `.device` into the pack's folder under `Vehicles`, beside its `Model`,
+`Script`, `Sound` and `Texture` folders. It has the keywords of a `.bus`, and `[device_kind]`:
+
+```
+[friendlyname]
+ACME
+Printer 200
+
+[device_kind]
+printer
+
+[model]
+Model\model.cfg
+
+[sound]
+Sound\sound.cfg
+
+[varnamelist]
+1
+Script\printer_varlist.txt
+
+[stringvarnamelist]
+1
+Script\printer_stringvarlist.txt
+
+[constfile]
+1
+Script\printer_const.txt
+
+[script]
+1
+Script\printer.osc
+```
+
+- **Kind**: `printer`, `validator`, `computer` (an on-board computer, IBIS) or `display` (for the
+  passengers). Without `[device_kind]` the device is listed as other equipment.
+- **Model**: only the first `[LOD]` is used. Meshes, `[texttexture]`, `[scripttexture]`,
+  `[mouseevent]` and animations work as in a bus, and the numbers of the textures count from 0. The
+  model may stand anywhere: openOMSI places it by its middle. `[htmltexture]`, `[navigatortexture]`,
+  `[smoke]`, `[spotlight]` and `[interiorlight]` are not read.
+- **Scripts**: the device's `{init}` and `{frame}` run after the bus's. If your script only has
+  macros that a bus's main script calls, add a small `.osc` that calls them:
+
+  ```
+  {init}
+      (M.L.printer_init)
+  {end}
+
+  {frame}
+      (M.L.printer_frame)
+  {end}
+  ```
+
+- **Names**: a macro belongs to the device it is in. Variables are shared with the bus, so a
+  printer can read `Velocity` or `GivenTicket`. Put every variable your script uses into your own
+  lists: another bus may not have it. A trigger of the device replaces the bus's trigger of
+  the same name, and the bus's constants and textures come first when names are the same: start your own
+  names with the device's.
+- **Validators**: passengers stamp at the bus's own `[stamper]` points. The game then fires
+  `PAX_Stamper_Used` and `PAX_StamperN_Used` (or `..._Rejected`), which your script can have as
+  triggers, and the `ev_Stamper` sounds.
+- **On-board computers and displays**: the bus's own scripts keep running, also those of a part taken
+  out. Read what they work out (`IBIS_Route`, the next stop) and send keys to them, instead of setting
+  the same variables twice.
+- **The same device twice** runs once: both show and do the same.
+
 ## Scripts and plugins
 
 - Script variables and string variables have no count limit.
