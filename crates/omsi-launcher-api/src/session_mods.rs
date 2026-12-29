@@ -53,10 +53,12 @@ fn mod_permission(path: String) -> Answer {
     }
     let rel = folder.join("/");
     let dir = omsi_cfg::find_in_roots(&rel).map(|(_, dir)| dir);
-    let paid = dir
-        .as_deref()
-        .is_some_and(|d| omsi_cfg::steam_dlc::Paid::installed().in_folder(&rel, d));
-    let word = dir.and_then(|dir| share_permission::in_folder(&dir));
+    let known = omsi_cfg::steam_dlc::Paid::installed();
+    let paid = dir.as_deref().is_some_and(|d| known.in_folder(&rel, d));
+    // (nobody but its publisher can speak for OMSI 2's own content)
+    let word = dir
+        .filter(|_| !known.is_base(&rel))
+        .and_then(|dir| share_permission::in_folder(&dir));
     let said = word.is_some();
     let w = word.unwrap_or_default();
     Ok(
@@ -75,6 +77,8 @@ mod tests {
         for (bus, word) in [
             ("PermYes", Some("share = yes\nauthor = Ann")),
             ("PermNone", None),
+            // (OMSI 2's own: nobody here can allow it)
+            ("MAN_SD200", Some("share = yes")),
         ] {
             let dir = content.join("Vehicles").join(bus);
             std::fs::create_dir_all(&dir).unwrap();
@@ -90,11 +94,13 @@ mod tests {
             (&yes["share"], &yes["author"]),
             (&json!(true), &json!("Ann"))
         );
-        let none = ask("Vehicles/PermNone/a.bus").unwrap();
-        assert_eq!(
-            (&none["share"], &none["said"]),
-            (&json!(false), &json!(false))
-        );
+        for bus in ["PermNone", "MAN_SD200"] {
+            let none = ask(&format!("Vehicles/{bus}/a.bus")).unwrap();
+            assert_eq!(
+                (&none["share"], &none["said"]),
+                (&json!(false), &json!(false))
+            );
+        }
         assert!(ask("Vehicles").is_err() && ask("../Vehicles/x").is_err());
         let shown = told(&SessionMod {
             path: "Vehicles/PermYes/a.bus".into(),

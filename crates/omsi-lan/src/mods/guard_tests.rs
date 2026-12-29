@@ -347,6 +347,52 @@ fn only_what_its_author_allows_goes() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// OMSI 2's own vehicles and maps are nobody's to allow, whoever puts an author's file in their
+/// folder; a mod that has a base game file in its list by its own word, or a pack's, still goes.
+#[test]
+fn what_came_with_omsi_2_never_goes() {
+    let dir = temp("base");
+    let files = write(
+        &dir,
+        &[
+            ("Vehicles/MAN_SD200/MAN_SD77.bus", b"[friendlyname]\nsd\n"),
+            ("Vehicles/MAN_SD200/OpenOMSI-Share.txt", b"share = yes\n"),
+            ("Vehicles/Mod/m.bus", b"[friendlyname]\nmod\n"),
+            (
+                "Vehicles/Mod/OpenOMSI-Share.txt",
+                b"share = yes\nalso = Fonts/Base.oft\n",
+            ),
+            ("Fonts/Base.oft", b"font"),
+        ],
+    );
+    let packs = Packs::default();
+    let kept = judge(&files, &packs);
+    assert_eq!(kept.keys().collect::<Vec<_>>(), ["vehicles/man_sd200"]);
+    let came = |files: &[(String, PathBuf, String)], packs: &Packs| {
+        let entries = files.iter().map(|(p, at, sha)| Entry {
+            path: p.clone(),
+            size: std::fs::metadata(at).unwrap().len(),
+            sha256: sha.clone(),
+        });
+        let list = crate::mods::identity::VehicleManifest {
+            bus: files[0].0.clone(),
+            entries: entries.collect(),
+        };
+        came_kept(&list, packs, |e| std::fs::read(dir.join(&e.path)).ok())
+    };
+    // (a server refuses it too, with no Steam there)
+    assert!(came(&files[..2], &packs).is_some());
+    assert_eq!(came(&files[2..], &packs), None);
+    // a publisher's pack for a base bus (a repaint) that may be passed on
+    let mut packs = Packs::default();
+    for f in &files[..2] {
+        packs.restricted.insert(f.2.to_ascii_lowercase(), false);
+    }
+    assert!(judge(&files, &packs).is_empty());
+    assert_eq!(came(&files[..2], &packs), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The author's file goes with the bus, and who is sent the bus reads the same word in it.
 #[test]
 fn the_word_travels_with_the_bus() {

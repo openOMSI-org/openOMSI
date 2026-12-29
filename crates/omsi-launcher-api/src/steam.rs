@@ -408,16 +408,17 @@ fn run_download(
     // of them is there
     omsi_steam::download::check_target(folder).map_err(err)?;
     omsi_steam::download::mark(folder).map_err(err)?;
-    let paid = chosen
-        .iter()
-        .zip(&jobs)
-        .filter(|(d, _)| d.dlc_app.is_some());
-    let files = paid.flat_map(|(_, j)| &j.manifest.files);
+    let of = |dlc: bool| {
+        let depots = chosen.iter().zip(&jobs);
+        depots
+            .filter(move |(d, _)| d.dlc_app.is_some() == dlc)
+            .flat_map(|(_, j)| &j.manifest.files)
+            .filter(|f| f.flags & omsi_steam::content::FLAG_DIRECTORY == 0)
+    };
     omsi_cfg::steam_dlc::note(
         folder,
-        files
-            .filter(|f| f.flags & omsi_steam::content::FLAG_DIRECTORY == 0)
-            .map(|f| (f.name.as_str(), f.size, f.sha.as_slice())),
+        of(true).map(|f| (f.name.as_str(), f.size, f.sha.as_slice())),
+        of(false).map(|f| f.name.as_str()),
     )
     .map_err(|e| e.to_string())?;
     let threads = std::thread::available_parallelism()

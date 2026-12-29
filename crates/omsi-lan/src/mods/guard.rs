@@ -8,6 +8,7 @@
 //!   the protection flags, the form payware ships in) - one such file marks the whole folder;
 //! - it holds a file of a paid add-on from Steam (`omsi_cfg::steam_dlc`), by its path or as a
 //!   copied model, whatever the author's file says;
+//! - it is a vehicle, map, object or spline pack of OMSI 2 itself: no author's file speaks for it;
 //! - its author put a marker file in its folder (`NOSHARE`);
 //! - one of its files belongs to a publisher pack (`omsi_cfg::publisher`) that is protected
 //!   (has a content key) or says it may not be passed on.
@@ -37,6 +38,8 @@ pub(crate) enum Kept {
     Protected(String),
     /// A file of a paid add-on from Steam.
     Paid(String),
+    /// A file of OMSI 2 itself.
+    Base(String),
     /// Its author's marker in this folder.
     NoShare(String),
     /// A file of a protected or not-to-be-passed-on publisher pack.
@@ -50,6 +53,7 @@ impl std::fmt::Display for Kept {
         match self {
             Kept::Protected(p) => write!(f, "{p} is a protected (payware) model"),
             Kept::Paid(p) => write!(f, "{p} belongs to a paid add-on from Steam"),
+            Kept::Base(p) => write!(f, "{p} came with OMSI 2 itself"),
             Kept::NoShare(d) => write!(f, "its author marked {d} as not to be shared"),
             Kept::Pack(p) => write!(
                 f,
@@ -236,12 +240,13 @@ fn without_word<'a>(
     }
     for (rel, sha) in files {
         let g = group_of(rel);
-        let said = words.get(&g).is_some_and(|w| w.share)
+        let base = packs.dlc.is_base(rel);
+        let said = (!base && words.get(&g).is_some_and(|w| w.share))
             || packs.allows(sha)
             || words.values().any(|w| w.share && w.also_covers(rel));
         if !said {
-            out.entry(g)
-                .or_insert_with(|| Kept::NotAllowed(rel.to_string()));
+            let why = if base { Kept::Base } else { Kept::NotAllowed };
+            out.entry(g).or_insert_with(|| why(rel.to_string()));
         }
     }
     out

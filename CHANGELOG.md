@@ -11,8 +11,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **You decide about mods between players**: no mod goes to or comes from other players until you
   have read and accepted the terms in the settings (*Share mods with other players*, off for
   everybody). Even then, only mods go whose author allows it with a file in the mod's folder
-  (`openomsi-share.txt`). A dedicated server has `mod_sharing`, off as well. Paid add-ons (DLC)
-  from Steam never go, whatever that file says, a renamed copy of one of their models included.
+  (`openomsi-share.txt`). A dedicated server has `mod_sharing`, off as well. OMSI 2's own vehicles
+  and maps and paid add-ons (DLC) from Steam never go, whatever that file says, a renamed copy of one of their models included.
   From an OMSI 2 without Steam nothing goes, as its add-ons cannot be told apart. From a
   server of an earlier version, which does not ask the authors, no bus is downloaded.
 - **An admin approves each mod on a dedicated server**: a bus the server lacks goes to nobody

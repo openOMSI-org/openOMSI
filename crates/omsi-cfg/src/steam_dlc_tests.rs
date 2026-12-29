@@ -58,6 +58,9 @@ fn the_files_of_a_dlc_are_paid_and_the_others_are_not() {
     let paid = Paid::look(std::slice::from_ref(&dir), &[]);
     assert!(paid.names("vehicles/PAID/p.bus") && !paid.names("Vehicles/Base/b.o3d"));
     assert!(paid.in_folder("Vehicles/Paid", &omsi) && !paid.in_folder("Vehicles/Pai", &omsi));
+    // the vehicles of OMSI 2 itself, by their folder: no author speaks for them
+    assert!(paid.is_base("Vehicles/Base/b.bus") && paid.is_base("vehicles\\BASE"));
+    assert!(!paid.is_base("Vehicles/Bas") && !paid.is_base("Vehicles/Paid/p.bus"));
     // a copy under another name
     let copy = dir.join("mine.o3d");
     std::fs::write(&copy, b"paid model").unwrap();
@@ -101,10 +104,24 @@ fn our_own_download_notes_its_dlc() {
     std::fs::write(dir.join(DOWNLOADED), "").unwrap();
     assert!(look().has("Vehicles/A/a.bus", &free));
     let digest = ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, b"paid model");
-    note(&dir, [("maps/Paid Map/a b.o3d", 10, digest.as_ref())]).unwrap();
+    note(
+        &dir,
+        [("maps/Paid Map/a b.o3d", 10, digest.as_ref())],
+        ["Vehicles/Own/o.bus"],
+    )
+    .unwrap();
     // (a second download adds to it)
-    note(&dir, [("Vehicles/B/b.bus", 3, &[1u8; 20][..])]).unwrap();
+    note(
+        &dir,
+        [("Vehicles/B/b.bus", 3, &[1u8; 20][..])],
+        ["Fonts/f.oft"],
+    )
+    .unwrap();
     let paid = look();
+    // (what every OMSI 2 has is known without a note; a shared folder is nobody's own)
+    assert!(paid.is_base("Vehicles/Own/x.bus") && paid.is_base("Vehicles/man_sd200/a.bus"));
+    assert!(!paid.is_base("Vehicles/A/a.bus") && !paid.is_base("Fonts/f.oft"));
+    assert!(!paid.names("Vehicles/Own/o.bus"));
     assert!(paid.names("Maps\\Paid map\\a b.o3d") && paid.is(b"paid model"));
     assert!(paid.names("vehicles/b/b.bus") && !paid.has("Vehicles/A/a.bus", &free));
     let _ = std::fs::remove_dir_all(&dir);

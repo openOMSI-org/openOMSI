@@ -10,6 +10,9 @@
 //! Where a DLC is installed but its files are not known, all of that OMSI 2 folder counts as
 //! paid. So does an OMSI 2 with no such notes at all (a copy, the box edition, a machine
 //! without Steam): nothing tells its DLC from the rest. Mods in a folder of their own go.
+//!
+//! The vehicles, maps, objects and splines of OMSI 2 itself are known the same way, by their
+//! folder (`is_base`): no author's file can speak for them.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -17,8 +20,9 @@ use std::sync::{Arc, Mutex};
 
 const APP: &str = "252530";
 /// The files of the DLC that openOMSI's own download put into this OMSI 2 folder, a line each:
-/// SHA-1, size and path.
+/// SHA-1, size and path. A line that starts with `BASE` names a folder of OMSI 2 itself.
 pub const NOTE: &str = ".openomsi-dlc";
+const BASE: &str = "base ";
 /// What that download leaves in every folder it fills (`omsi_steam::download`).
 const DOWNLOADED: &str = ".openomsi-download";
 
@@ -30,6 +34,20 @@ pub struct Paid {
     models: HashMap<u64, HashSet<String>>,
     /// OMSI 2 folders of which nobody can tell what is paid.
     unknown: Vec<PathBuf>,
+    /// The folders of OMSI 2 itself (`base_folder`).
+    base: HashSet<String>,
+}
+
+/// The folder of a vehicle, map, object or spline pack that the file or folder `rel` is in.
+fn base_folder(rel: &str) -> Option<String> {
+    let rel = key(rel);
+    let mut parts = rel.split('/');
+    let (top, name) = (parts.next()?, parts.next()?);
+    matches!(
+        top,
+        "vehicles" | "trains" | "maps" | "sceneryobjects" | "splines"
+    )
+    .then(|| format!("{top}/{name}"))
 }
 
 fn key(rel: &str) -> String {
@@ -91,15 +109,17 @@ impl Paid {
             let Ok(text) = std::fs::read_to_string(&acf) else {
                 continue;
             };
-            let (folder, depots) = dlc_depots(&text);
+            let (folder, depots) = depots(&text);
             told.insert(real(&apps.join("common").join(&folder)));
-            for (depot, manifest) in depots {
+            for (depot, manifest, dlc) in depots {
                 let name = format!("depotcache/{depot}_{manifest}.manifest");
                 let files = libraries
                     .iter()
                     .filter_map(|l| std::fs::read(l.join(&name)).ok())
                     .find_map(|d| files_of(&d));
                 match files {
+                    Some(f) if !dlc => f.iter().for_each(|f| paid.add_base(&f.0)),
+                    None if !dlc => log::info!("OMSI 2: the files of depot {depot} are not known"),
                     Some(f) => f.into_iter().for_each(|f| paid.add(f)),
                     None => {
                         log::info!("Steam DLC: the files of depot {depot} are not known");
@@ -110,7 +130,10 @@ impl Paid {
         }
         for root in roots {
             match std::fs::read_to_string(root.join(NOTE)) {
-                Ok(text) => text.lines().filter_map(noted).for_each(|f| paid.add(f)),
+                Ok(text) => text.lines().for_each(|l| match l.strip_prefix(BASE) {
+                    Some(folder) => paid.add_base(folder),
+                    None => noted(l).into_iter().for_each(|f| paid.add(f)),
+                }),
                 // (downloaded before there was a note)
                 Err(_) if root.join(DOWNLOADED).is_file() => paid.unknown.push(root.clone()),
                 // (a copy: no note says what of it is a DLC)
@@ -138,6 +161,22 @@ impl Paid {
             self.models.entry(size).or_default().insert(sha);
         }
         self.paths.insert(key(&name));
+    }
+
+    /// One more file (or folder) of OMSI 2 itself.
+    fn add_base(&mut self, rel: &str) {
+        self.base.extend(base_folder(rel));
+    }
+
+    /// Is `rel` in the folder of a vehicle, map, object or spline pack of OMSI 2 itself? The
+    /// folders every OMSI 2 has are known without Steam's notes.
+    pub fn is_base(&self, rel: &str) -> bool {
+        base_folder(rel).is_some_and(|f| {
+            self.base.contains(&f)
+                || crate::ORIGINAL_ESSENTIALS
+                    .iter()
+                    .any(|e| base_folder(e).as_ref() == Some(&f))
+        })
     }
 
     /// Does the file `rel`, read from `source`, belong to a paid add-on?
@@ -182,11 +221,13 @@ fn noted(line: &str) -> Option<(String, u64, String)> {
     Some((name.to_string(), size.parse().ok()?, sha.to_string()))
 }
 
-/// Adds the DLC files (path, size, SHA-1) of a download into `root` to its `NOTE`, which is
-/// there from then on, also where the download had none.
+/// Adds the DLC files (path, size, SHA-1) of a download into `root`, and the folders of its
+/// files of OMSI 2 itself (`base`), to its `NOTE`, which is there from then on, also where the
+/// download had none.
 pub fn note<'a>(
     root: &Path,
     files: impl IntoIterator<Item = (&'a str, u64, &'a [u8])>,
+    base: impl IntoIterator<Item = &'a str>,
 ) -> std::io::Result<()> {
     let at = root.join(NOTE);
     let before = std::fs::read_to_string(&at).unwrap_or_default();
@@ -196,12 +237,14 @@ pub fn note<'a>(
             .into_iter()
             .map(|(name, size, sha)| format!("{} {size} {name}", hex(sha))),
     );
+    let base = base.into_iter().filter_map(base_folder);
+    lines.extend(base.map(|f| BASE.to_string() + &f));
     std::fs::write(at, lines.into_iter().map(|l| l + "\n").collect::<String>())
 }
 
-/// The installation's folder name and the depots of its DLC with their manifests, from Steam's
-/// `appmanifest` (`"InstalledDepots" { "<depot>" { "manifest" "…" "dlcappid" "…" } }`).
-fn dlc_depots(acf: &str) -> (String, Vec<(String, String)>) {
+/// The installation's folder name and its depots, each with its manifest and whether it is a
+/// DLC's, from Steam's `appmanifest` (`"InstalledDepots" { "<depot>" { "manifest" "…" "dlcappid" "…" } }`).
+fn depots(acf: &str) -> (String, Vec<(String, String, bool)>) {
     let mut folder = "OMSI 2".to_string();
     let mut out = Vec::new();
     let mut path: Vec<String> = Vec::new();
@@ -212,8 +255,8 @@ fn dlc_depots(acf: &str) -> (String, Vec<(String, String)>) {
             ("{", _) => {}
             ("}", _) => {
                 let depot = path.pop().unwrap_or_default();
-                if path.last().is_some_and(|p| p == "installeddepots") && dlc {
-                    out.push((depot, std::mem::take(&mut manifest)));
+                if path.last().is_some_and(|p| p == "installeddepots") {
+                    out.push((depot, std::mem::take(&mut manifest), dlc));
                 }
                 dlc = false;
             }

@@ -300,6 +300,7 @@ What goes is encrypted on the way, sealed on the disk, and never written into an
 
 - one of its models is a protected OMSI 2 mesh (`.o3d` version 7 with the protection flags), the form payware ships in;
 - it holds a file of a paid add-on (DLC) from Steam. The game knows them from Steam's own notes on that computer, or from its own download from Steam, by the file's path, and a model also by its content, so a renamed copy is found too. When a DLC is installed but its files are not known, nothing of that OMSI 2 folder is shared. The same holds for an OMSI 2 without Steam (a copy, the box edition, most servers): nothing there tells a DLC from the rest. Mods in a content folder of their own are not affected;
+- it is a vehicle, map, object or spline pack of OMSI 2 itself. The game knows them from the same notes, by their folder; the two original maps and the MAN buses are known everywhere, also on a server without Steam. A mod that has such a folder's files in it, copied under another name, is not found out;
 - its author put a marker file named `openomsi-noshare.txt` (or `noshare`, `noshare.txt`) in its folder;
 - it comes from an openOMSI publisher pack that is protected, or that says it may not be passed on.
 
@@ -323,7 +324,7 @@ also   = Sounds/MyBus/
 
 **For players and hosts.** You answer for what leaves your computer or server. Never add the file to a mod that is not yours.
 
-**Its limits.** The file is its author's statement, not a lock: the game cannot tell who wrote it. Only protected models, Steam's paid add-ons and signed packs are a technical barrier, and Steam's add-ons only on a computer that has them: a server without them cannot recognise them. A modified client can save what it is given to render.
+**Its limits.** The file is its author's statement, not a lock: the game cannot tell who wrote it. Only protected models, OMSI 2's own content, Steam's paid add-ons and signed packs are a technical barrier, and Steam's add-ons only on a computer that has them: a server without them cannot recognise them. A modified client can save what it is given to render.
 
 ## Connections and firewall
 
