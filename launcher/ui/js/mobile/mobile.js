@@ -10,10 +10,11 @@ import { t, clockTime, longDate } from '../i18n.js';
 import { Icon } from '../icons.js';
 import { Spinner, Toggle, Slider, useConfirm } from '../ui.js';
 import { BusPreview } from '../preview.js';
-import { RouteMap } from '../routemap.js';
+import { LineBadge, RouteMap } from '../routemap.js';
 import { tourId, choose, curMap, curBus, curLine, curTour, pickedTrip, realTime, realDate, start, weatherName, weatherOfItsOwn, askJoined, noServerBus, mapName, serverBuses, busFile, transportRefusal, serverFleetSelection } from '../data.js';
 import { hms, mapPicture, tripAt, depotRun, pickTrip, lineMatches, findTours, chooseLine, chooseTour, setSeason, localNow, SEASONS, PHASES, TripEnds, tripTime, weatherFacts, entryName } from '../pages/drive.js';
 import { LineTabs } from '../pages/drive-duty.js';
+import { dutyColor } from '../pages/network-view.js';
 import { lineChoice, isChosen } from '../pages/tour-lists.js';
 import { Setvars } from '../pages/bus-list.js';
 import { MultiplayerPage } from '../pages/multiplayer.js';
@@ -247,13 +248,17 @@ function PaintSheet({ close }) {
 function LineSheet({ close }) {
   const s = useStore();
   const [q, setQ] = useState('');
+  const [hover, setHover] = useState(-1);
   const choice = lineChoice();
   const lines = choice.lines.filter((l) => lineMatches(l, q.trim().toLowerCase()));
-  return html`<div>
+  const take = (l) => (l !== choice.line && chooseLine(l), close());
+  return html`<div class="m-split"><div class="m-split-list">
     ${choice.tabs && html`<${LineTabs} tab=${choice.tab} />`}
     <input class="m-search" value=${q} placeholder=${t('Filter lines...')} onInput=${(e) => setQ(e.currentTarget.value)} />
     ${lines.length === 0 && html`<p class="muted small" style="padding:8px">${t('No line matches.')}</p>`}
-    ${lines.map((l) => pick(l === choice.line, () => (l !== choice.line && chooseLine(l), close()), html`<span class="line-badge">${l.name}</span><span class="m-pick-text"><b>${l.termini.join(' - ')}</b><small>${t('{n} tours', { n: l.tours.length })}</small></span>`))}
+    ${lines.map((l) => pick(l === choice.line, () => take(l), html`<${LineBadge} line=${l} place=${choice.lines.indexOf(l)} /><span class="m-pick-text"><b>${l.termini.join(' - ')}</b><small>${t('{n} tours', { n: l.tours.length })}</small></span>`))}
+    </div>
+    <div class="m-split-map"><${RouteMap} map=${s.choice.map} date=${s.choice.date} trip="" height=${0} network=${{ lines: s.lines.list && choice.lines, hover, onHover: setHover, onLine: take }} /></div>
   </div>`;
 }
 
@@ -292,7 +297,7 @@ function TripSheet({ close }) {
       ${tour.trips.map((x, i) => pick(i === cur, () => pickTrip(x), html`<span class="m-time">${hms(x.departure)}<small>${hms(x.arrival)}</small><small>${tripTime(x)}</small></span>${depotRun(x) ? html`<span class="muted">${t('Depot run')}</span>` : html`<span class="line-badge">${x.line}</span>`}<span class="m-pick-text"><${TripEnds} trip=${x} stack /></span>`))}
     </div>
     <div class="m-split-map">
-      ${trip && html`<${RouteMap} map=${c.map} date=${c.date} trip=${trip.name} entry=${c.entry} height=${0} stops=${trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name }))} onEntry=${(entry) => choose({ entry })} />`}
+      ${trip && html`<${RouteMap} map=${c.map} date=${c.date} trip=${trip.name} color=${dutyColor()} entry=${c.entry} height=${0} stops=${trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name }))} onEntry=${(entry) => choose({ entry })} />`}
     </div>
   </div>`;
 }

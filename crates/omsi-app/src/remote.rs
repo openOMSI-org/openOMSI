@@ -173,7 +173,10 @@ impl App {
         };
         server.set_pairing(self.menus.game_panels.remote.is_some());
         if server.take_paired() && self.menus.game_panels.remote.take().is_some() {
-            self.service_msg = Some((omsi_ui::tr("Phone or tablet connected").into_owned(), 4.0));
+            self.service_msg = Some((
+                omsi_ui::i18n::tr_fill("Phone or tablet connected", &[]),
+                4.0,
+            ));
         }
         let lang = omsi_sim::vehicle_api::locale();
         if r.lang != lang {

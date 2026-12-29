@@ -982,7 +982,7 @@ impl App {
                             Some(false) => "Lowering the pantograph ...",
                             None => "This vehicle has no pantograph switch",
                         };
-                        self.service_msg = Some((omsi_ui::i18n::tr(msg).into_owned(), 4.0));
+                        self.service_msg = Some((omsi_ui::i18n::tr_fill(msg, &[]), 4.0));
                     }
                 }
                 _ if bound!("radio_next") && free!() => {

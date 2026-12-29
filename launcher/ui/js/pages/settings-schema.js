@@ -259,10 +259,10 @@ const driving = {
         { type: 'section', title: 'Wheel and pedals' },
         // the wheel's own rotation, and how much of it is the bus's full lock (a real bus:
         // about two and a half turns)
-        { type: 'slider', key: 'wheel_range', label: 'Wheel rotation', min: 180, max: 1800, step: 30, def: 900, format: deg, store: round },
-        { type: 'slider', key: 'wheel_lock', label: 'Full lock at', min: 0, max: 1800, step: 30, def: 0, format: (v) => (v < 1 ? t('OMSI') : v < 45 ? '1:1' : deg(v)), store: (v) => (v < 1 ? 0 : v < 45 ? 1 : Math.round(v)) },
+        { type: 'slider', key: 'wheel_range', label: 'Wheel rotation', min: 180, max: 2700, step: 30, def: 900, format: deg, store: round, help: 'How far your own wheel turns from lock to lock, as set in its own software. It counts when "Full lock at" is 1:1 or an angle.' },
+        { type: 'slider', key: 'wheel_lock', label: 'Full lock at', min: 0, max: 2700, step: 30, def: 0, format: (v) => (v < 1 ? t('OMSI') : v < 45 ? '1:1' : deg(v)), store: (v) => (v < 1 ? 0 : v < 45 ? 1 : Math.round(v)), help: 'How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus\'s cab, so both turn alike. Or choose an angle.' },
         // how far the cab's own steering wheel model turns (0: as the bus's animation)
-        { type: 'slider', key: 'cab_wheel_rotation', label: 'Cab wheel rotation', min: 0, max: 1800, step: 30, def: 0, format: (v) => (v < 90 ? t('Automatic') : deg(v)), store: (v) => (v < 90 ? 0 : Math.round(v)), help: "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation." },
+        { type: 'slider', key: 'cab_wheel_rotation', label: 'Cab wheel rotation', min: 0, max: 2700, step: 30, def: 0, format: (v) => (v < 90 ? t('Automatic') : deg(v)), store: (v) => (v < 90 ? 0 : Math.round(v)), help: "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation." },
         { type: 'slider', key: 'pedal_throttle', label: 'Throttle pedal strength', min: 0.5, max: 2, step: 0.05, def: 1, format: pedal, store: r2 },
         { type: 'slider', key: 'pedal_brake', label: 'Brake pedal strength', min: 0.5, max: 2, step: 0.05, def: 1, format: pedal, store: r2 },
         { type: 'toggle', key: 'momentary_gears', label: 'H-pattern shifter: return to neutral when the gear is released' },
@@ -278,7 +278,7 @@ const driving = {
         { type: 'toggle', key: 'pad_steer_linear', label: 'Stick steers like a wheel (a wheel seen as a gamepad)' },
         { type: 'section', title: 'Force feedback' },
         { type: 'toggle', key: 'ff_enabled', label: 'Force feedback and vibration', help: "Off: the game sends the wheel no forces; any resistance left comes from the wheel's own driver software (for example the centre spring in Logitech G HUB)" },
-        { type: 'toggle', key: 'ff_invert', label: 'Invert force feedback by default' },
+        { type: 'toggle', key: 'ff_invert', label: 'Invert force feedback by default', help: 'Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.' },
         { type: 'note', text: 'Wheels with a saved direction use their own setting under Controls → Game controllers.' },
         // what the wheel feels all the time: the road's grain, the engine's buzz, and how
         // long a jolt eases away
@@ -411,7 +411,7 @@ const sound = {
         vol('vol_ai', 'Traffic', 1),
         vol('vol_scenery', 'Surroundings', 1),
         vol('vol_traction', 'Traction', 1),
-        { type: 'toggle', key: 'audio_headphones', label: '3D sound for headphones', help: 'On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output' },
+        { type: 'select', key: 'audio_headphones', label: '3D sound for headphones', options: [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']], help: 'On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output' },
         { type: 'toggle', key: 'audio_acoustics', label: 'Buildings and echoes', help: 'Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo' },
         { type: 'toggle', key: 'audio_surround', label: "5.1 sound (five speakers)", help: "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off" },
         { type: 'toggle', key: 'doppler', label: 'Doppler effect' },
@@ -618,6 +618,17 @@ const general = {
         { type: 'toggle', key: 'notes_tickets', label: 'Notes: tickets and change', when: (s) => s.notes !== false },
         { type: 'toggle', key: 'notes_change', label: 'Notes: work out the change', help: 'Show the change due in the notes; off: only the ticket asked for and the money paid', when: (s) => s.notes !== false && s.notes_tickets !== false },
         { type: 'toggle', key: 'notes_tickets_right', label: 'Notes: tickets and change on the right', help: 'Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)', when: (s) => s.notes !== false && s.notes_tickets !== false },
+        { type: 'toggle', key: 'notes_weather', label: 'Notes: weather and time', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_view', label: 'Notes: cameras and mirrors', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_controls', label: "Notes: the bus's controls", help: 'Lights, gears, cruise control, radio, autopilot, fuel and washing', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_passengers', label: 'Notes: what passengers say', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_accidents', label: 'Notes: accidents and the police', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_online', label: 'Notes: online play', help: 'The other players, the voice chat and what the host does', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_alerts', label: 'Notes: errors and warnings', help: 'What went wrong or is not allowed', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_howto', label: 'Notes: what to do next', help: 'The key to press or the next step, when you place a vehicle or walk for instance', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_other', label: 'Notes: all other messages', help: 'Saves, settings, vehicles and the rest', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_plugins', label: 'Notifications from plugins' },
+        { type: 'toggle', key: 'notes_server', label: 'Notifications from the server' },
         { type: 'toggle', key: 'chat', label: 'Chat in online games' },
         // (on top of the interface's size; Ctrl + the wheel over it in the game)
         { type: 'slider', key: 'chat_size', label: 'Chat size', min: 0.5, max: 3, step: 0.1, def: 1, format: pct, store: r1 },

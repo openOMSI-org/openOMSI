@@ -57,6 +57,8 @@ const MAINTENANCE_OPTIONS: [(&str, &str); 5] = [
     ("4", "Good"),
 ];
 
+const AUTO_ON_OFF: [(&str, &str); 3] = [("auto", "Auto"), ("on", "On"), ("off", "Off")];
+
 const TRIPLE_LAYOUTS: [(&str, &str); 3] = [
     ("three", "Three screens"),
     ("left", "Main screen and left screen"),
@@ -66,7 +68,7 @@ const TRIPLE_LAYOUTS: [(&str, &str); 3] = [
 pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
     match key {
         "cloud_quality" => vec![("high", "High"), ("low", "Low")],
-        "street_light" | "light_mode" => vec![("auto", "Auto"), ("on", "On"), ("off", "Off")],
+        "street_light" | "light_mode" | "audio_headphones" => AUTO_ON_OFF.to_vec(),
         "rain_quality" => vec![("high", "High"), ("medium", "Medium"), ("low", "Low")],
         "triple_layout" => TRIPLE_LAYOUTS.to_vec(),
         "vehicle_smoke" => vec![

@@ -371,8 +371,8 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "red_steer_spd", "Dynamic steering (slower keys at speed, OMSI's redSteerSpd)", "The steering keys act slower at speed"),
         switch_row(app, "ff", "Force feedback and vibration", "Enable force feedback for the steering wheel and vibration for controllers"),
         switch_row(app, "ff_invert", "Invert force feedback by default", "For wheels without a saved direction"),
-        slider_row(app, "wheel_range", "Wheel rotation", "The steering wheel's own rotation, lock to lock", &|v| format!("{v:.0}°")),
-        slider_row(app, "wheel_lock", "Full lock at", "How far the wheel turns for the vehicle's full lock", &crate::game_lists::wheel_lock_label),
+        slider_row(app, "wheel_range", "Wheel rotation", "How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle.", &|v| format!("{v:.0}°")),
+        slider_row(app, "wheel_lock", "Full lock at", "How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle.", &crate::game_lists::wheel_lock_label),
         slider_row(app, "cab_wheel_rotation", "Cab wheel rotation", "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.", &|v| if v < 90.0 { omsi_ui::tr("Automatic").into_owned() } else { format!("{v:.0}°") }),
         slider_row(app, "cab_wheel_shake", "Cab wheel shake", "How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor", &|v| if v <= 0.0 { omsi_ui::tr("Off").into_owned() } else { format!("{:.0}%", v * 100.0) }),
         slider_row(app, "pedal_t", "Throttle pedal strength", "Adjust how strongly pedal input affects the throttle", &|v| format!("x{v}")),
@@ -398,13 +398,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "ui_scale_window", "Interface grows with the window", "On a window taller than 1080p the interface grows with it"),
         slider_row(app, "ui_opacity", "Interface opacity", "How much of the interface's backgrounds shows", &pct),
         switch_row(app, "tooltips", "Name of the button under the mouse", "Shows the name of what the cursor points at"),
-        switch_row(app, "notes", "Driving hints", "Why the vehicle does not move, the change due, what a service did: as short notifications"),
-        switch_row(app, "notes_driving", "Notes: why the bus does not move", "The handbrake, the engine, a door: what keeps the bus standing").filter(|_| s.notes),
-        switch_row(app, "notes_script", "Notes: the bus's own messages", "What the bus's scripts write on the screen, the announcements among them").filter(|_| s.notes),
-        switch_row(app, "notes_trip", "Notes: the end of a trip", "The trip's end and the next one").filter(|_| s.notes),
-        switch_row(app, "notes_tickets", "Notes: tickets and change", "What a passenger asks for, what they paid and the change due").filter(|_| s.notes),
-        switch_row(app, "notes_change", "Notes: work out the change", "Show the change due in the notes; off: only the ticket asked for and the money paid").filter(|_| s.notes && s.notes_tickets),
-        switch_row(app, "notes_tickets_right", "Notes: tickets and change on the right", "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)").filter(|_| s.notes && s.notes_tickets),
+        Some(opens("Messages on the screen", "Choose which messages appear while you drive", "notes_page")),
         switch_row(app, "chat", "Chat in online games", "Shows the chat of a LAN session"),
         slider_row(app, "chat_size", "Chat size", "The chat's texts on top of the interface size (also Ctrl + the mouse wheel over the chat)", &pct),
         switch_row(app, "name_tags", "Other players' names above their buses", "Shows the names of the other players"),
@@ -570,7 +564,7 @@ fn sound_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
         slider_row(app, "vol_traction", "Traction", "How loud the motor of the bus you drive is (trams and trolleybuses too)", &pct),
         slider_row(app, "vol_announce", "Announcements", "How loud the stop announcements of the bus you drive are", &pct),
         switch_row(app, "doppler", "Doppler effect", "Approaching sounds higher, receding ones lower"),
-        switch_row(app, "audio_headphones", "3D sound for headphones", "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output"),
+        select_row(file, "audio_headphones", "3D sound for headphones", "On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output"),
         switch_row(app, "audio_acoustics", "Buildings and echoes", "Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo"),
         switch_row(app, "audio_surround", "5.1 sound (five speakers)", "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off"),
         select_row(file, "pax_voices", "Passenger voices", "What passengers say"),
@@ -614,6 +608,34 @@ pub(crate) fn tag_axle_available(app: &App) -> bool {
         })
 }
 
+#[rustfmt::skip]
+pub(super) fn note_rows(app: &App) -> Vec<(String, String)> {
+    let s = &app.settings;
+    [
+        switch_row(app, "notes", "Driving hints", "Why the vehicle does not move, the change due, what a service did: as short notifications"),
+        switch_row(app, "notes_driving", "Notes: why the bus does not move", "The handbrake, the engine, a door: what keeps the bus standing").filter(|_| s.notes),
+        switch_row(app, "notes_script", "Notes: the bus's own messages", "What the bus's scripts write on the screen, the announcements among them").filter(|_| s.notes),
+        switch_row(app, "notes_trip", "Notes: the end of a trip", "The trip's end and the next one").filter(|_| s.notes),
+        switch_row(app, "notes_tickets", "Notes: tickets and change", "What a passenger asks for, what they paid and the change due").filter(|_| s.notes),
+        switch_row(app, "notes_change", "Notes: work out the change", "Show the change due in the notes; off: only the ticket asked for and the money paid").filter(|_| s.notes && s.notes_tickets),
+        switch_row(app, "notes_tickets_right", "Notes: tickets and change on the right", "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)").filter(|_| s.notes && s.notes_tickets),
+        switch_row(app, "notes_weather", "Notes: weather and time", "").filter(|_| s.notes),
+        switch_row(app, "notes_view", "Notes: cameras and mirrors", "").filter(|_| s.notes),
+        switch_row(app, "notes_controls", "Notes: the bus's controls", "Lights, gears, cruise control, radio, autopilot, fuel and washing").filter(|_| s.notes),
+        switch_row(app, "notes_passengers", "Notes: what passengers say", "").filter(|_| s.notes),
+        switch_row(app, "notes_accidents", "Notes: accidents and the police", "").filter(|_| s.notes),
+        switch_row(app, "notes_online", "Notes: online play", "The other players, the voice chat and what the host does").filter(|_| s.notes),
+        switch_row(app, "notes_alerts", "Notes: errors and warnings", "What went wrong or is not allowed").filter(|_| s.notes),
+        switch_row(app, "notes_howto", "Notes: what to do next", "The key to press or the next step, when you place a vehicle or walk for instance").filter(|_| s.notes),
+        switch_row(app, "notes_other", "Notes: all other messages", "Saves, settings, vehicles and the rest").filter(|_| s.notes),
+        switch_row(app, "notes_plugins", "Notifications from plugins", ""),
+        switch_row(app, "notes_server", "Notifications from the server", ""),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
 /// The pages of the settings window `kind` (empty ones left out) and the one shown.
 pub(super) fn pages_of(app: &App, kind: &ListKind) -> Option<(Vec<Page>, usize)> {
     let (pages, tab) = match kind {
@@ -621,6 +643,7 @@ pub(super) fn pages_of(app: &App, kind: &ListKind) -> Option<(Vec<Page>, usize)>
         ListKind::Vehicle(t) => (vehicle_pages(app), *t),
         ListKind::World(t) => (world_pages(app), *t),
         ListKind::Controls => (vec![("Controls", items(app, kind))], 0),
+        ListKind::Notes => (vec![("Messages on the screen", note_rows(app))], 0),
         ListKind::Keyboard(tab) => (keyboard_pages(app), *tab),
         ListKind::ControllerDevices(_)
         | ListKind::Controller(..)

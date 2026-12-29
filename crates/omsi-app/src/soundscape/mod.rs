@@ -46,6 +46,9 @@ pub struct Moment<'a> {
 
 /// Seconds between two looks at what stands around (or when the listener jumped).
 const LOOK_EVERY: f32 = 0.5;
+/// Buildings are looked for this often (s), some ways at a time.
+const SURVEY_EVERY: f32 = 1.0 / 30.0;
+const SIDES_A_SURVEY: usize = 3;
 /// One-shots heard at once at most.
 const MAX_EVENTS_AT_ONCE: usize = 6;
 
@@ -81,6 +84,12 @@ pub struct Soundscape {
     pub last: String,
     /// How much of a tunnel's and a built-up street's echo there is here (0..1).
     pub echo: [f32; 2],
+    /// How far the walls are that throw sounds back (see `omsi_audio::Listener::walls`).
+    pub walls: [f32; omsi_audio::WALLS],
+    /// The nearest wall every way, a few ways looked at a frame.
+    sides: [f32; omsi_audio::WALLS],
+    surveyed: f32,
+    next_side: usize,
     acoustics_on: bool,
     echo_given: bool,
     /// The low-pass the cab is now (0: none).
@@ -119,6 +128,10 @@ impl Soundscape {
             rng: 0x9E37_79B9_7F4A_7C15,
             last: String::new(),
             echo: [0.0; 2],
+            walls: [0.0; omsi_audio::WALLS],
+            sides: [0.0; omsi_audio::WALLS],
+            surveyed: SURVEY_EVERY,
+            next_side: 0,
             echo_given: false,
             acoustics_on: false,
             cab: 0.0,
@@ -169,11 +182,11 @@ impl Soundscape {
     }
 
     /// What stands around: twice a second, or at once after a jump.
-    fn look(&mut self, m: &Moment) -> bool {
+    fn look(&mut self, m: &Moment) {
         if let Some((at, t)) = self.looked.as_mut() {
             if *t < LOOK_EVERY && (*at - m.ear).length() <= 30.0 {
                 *t += m.dt;
-                return false;
+                return;
             }
         }
         if let Some(w) = m.world {
@@ -192,7 +205,6 @@ impl Soundscape {
             }
         }
         self.looked = Some((m.ear, 0.0));
-        true
     }
 
     fn acoustics(&mut self, engine: &AudioEngine, m: &Moment) {
@@ -214,12 +226,24 @@ impl Soundscape {
                 }
             }
         }
-        let data = w.data.peek();
-        let boxes = &data.lists.collision;
-        if self.look(m) {
-            self.echo = [self.place.tunnel as u8 as f32, survey::walls(boxes, m.ear)];
+        self.look(m);
+        self.surveyed += m.dt;
+        if self.surveyed < SURVEY_EVERY {
+            return;
         }
-        engine.look_around(|ear, at| survey::hidden(boxes, ear, at));
+        self.surveyed = (self.surveyed - SURVEY_EVERY).min(SURVEY_EVERY);
+        let data = w.data.peek();
+        let houses = survey::houses(&data.ground, m.ear);
+        for _ in 0..SIDES_A_SURVEY {
+            self.sides[self.next_side] = survey::wall(&houses, m.ear, self.next_side);
+            self.next_side = (self.next_side + 1) % omsi_audio::WALLS;
+        }
+        self.walls = survey::facing(&self.sides);
+        // (lying snow swallows what goes to and fro between the houses)
+        let snow = m.weather.is_some_and(|w| w.snow || w.snow_on_road);
+        let street = survey::shut_in(&self.sides) * if snow { 0.4 } else { 1.0 };
+        self.echo = [self.place.tunnel as u8 as f32, street];
+        engine.look_around(|ear, at| survey::hidden(&houses, ear, at));
     }
 
     /// One frame.

@@ -15,6 +15,8 @@ export const S = {
   weather: null,
   lines: { key: '', list: null, loading: false, error: null },
   choice: null,
+  network: false,
+  networkHover: -1,
   favourites: [],
   depot: null,
   depotSel: null,
