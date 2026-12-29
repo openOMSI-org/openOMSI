@@ -1,6 +1,7 @@
 //! Parked cars: beside which lanes they stand (see omsi-app's `traffic::parked` for the
 //! cars parking in a free space and parked cars pulling out).
 
+use super::planning::lane_open_to;
 use super::*;
 use crate::ai_motion::PULL_OUT_WAIT;
 
