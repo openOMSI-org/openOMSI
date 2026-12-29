@@ -125,7 +125,7 @@ fn interior_lamps_area(p: vec3<f32>, n: vec3<f32>, code: f32, skin: bool) -> vec
     return min(sum / (vec3<f32>(1.0) + 0.25 * sum), vec3<f32>(1.25));
 }
 
-// One tap of a saloon lamp's shadow tile at `p` (see `lamp_shadow_at`, which takes four).
+// One tap of a saloon lamp's shadow tile at `p`.
 fn cabin_lamp_shadow(l: PointLight, p: vec3<f32>, n: vec3<f32>, dist: f32) -> f32 {
     let marks = light_marks(l);
     if (marks.z < 0.5) {

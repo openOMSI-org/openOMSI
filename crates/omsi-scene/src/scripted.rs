@@ -68,6 +68,9 @@ pub struct ScriptedView {
     /// the mouse).
     pub mesh_xf: Vec<Mat4>,
     pub mesh_visible: Vec<bool>,
+    /// False until the first tick pushes `v.xf * *xf` to the renderer (placement only
+    /// uploads `v.xf`, while `mesh_xf` starts at `{init}` for mouse picking).
+    pub xf_synced: bool,
     pub script_lamps: Vec<crate::staging::ScriptLamp>,
     /// Per instance, its driven emissive slots' levels (`LampSlots::emit`) and the light
     /// values last handed to the renderer; and when they were stepped.
@@ -201,6 +204,7 @@ impl ScriptedSet {
             alpha_last,
             mesh_xf,
             mesh_visible,
+            xf_synced: false,
             script_lamps,
             emit_levels: Vec::new(),
             emit_last: Vec::new(),
@@ -1042,7 +1046,7 @@ impl World {
             );
             for (k, ((inst, xf), &visible)) in v.instances.iter().zip(xfs).zip(shown).enumerate() {
                 let visible = visible && (arrows || !v.ty.sco.is_help_arrow);
-                if v.mesh_xf.get(k) != Some(xf) {
+                if !v.xf_synced || v.mesh_xf.get(k) != Some(xf) {
                     renderer.set_transform(scene, *inst, v.pos, v.xf * *xf);
                 }
                 // (the slots its `[alphascale]` variables fade, see `ScriptedObject::alpha_slots`)
@@ -1119,6 +1123,7 @@ impl World {
             // (for the mouse's rays)
             v.mesh_xf.clear();
             v.mesh_xf.extend_from_slice(xfs);
+            v.xf_synced = true;
             v.mesh_visible.clear();
             let hidden = !arrows && v.ty.sco.is_help_arrow;
             v.mesh_visible.extend(shown.iter().map(|&s| s && !hidden));

@@ -432,6 +432,20 @@ mod tests {
 
     #[test]
     fn frustum_planes_match_direct_view_test_across_grid() {
+        // Direct Gribb-Hartmann reference test (independent of FrustumPlanes::contains_sphere).
+        let reference_in_view = |vp: &Mat4, c: Vec3, r: f32| -> bool {
+            let rx = vp.row(0);
+            let ry = vp.row(1);
+            let rz = vp.row(2);
+            let rw = vp.row(3);
+            for plane in [rw + rx, rw - rx, rw + ry, rw - ry, rz, rw - rz] {
+                let len = plane.truncate().length();
+                if len > 1e-8 && (plane.truncate().dot(c) + plane.w) < -r * len {
+                    return false;
+                }
+            }
+            true
+        };
         let look = Mat4::look_to_rh(Vec3::new(3.0, -4.0, 2.0), Vec3::Y, Vec3::Z);
         for vp in [
             Mat4::perspective_rh(1.2, 1.5, 0.1, 120.0) * look,
@@ -443,7 +457,7 @@ mod tests {
                     for iz in -2..=2 {
                         let c = Vec3::new(ix as f32 * 8.0, iy as f32 * 18.0, iz as f32 * 6.0);
                         for r in [0.5f32, 3.5, 12.0] {
-                            assert_eq!(planes.contains_sphere(c, r), sphere_in_view(&vp, c, r));
+                            assert_eq!(planes.contains_sphere(c, r), reference_in_view(&vp, c, r));
                         }
                     }
                 }

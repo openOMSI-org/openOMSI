@@ -918,9 +918,9 @@ impl CasterSearch<'_> {
                     if let Some(l) = self.lamp_shadows.iter().find(|l| l.slot == k) {
                         let key = super::shadow::lamp_tile_key(&sigs, k, l.key_matrix());
                         let period = if CABIN_SLOTS.contains(&k) || k == VEHICLE_SLOTS.start {
-                            3
+                            super::shadow::FOLIAGE_TILE_PERIOD
                         } else {
-                            3 * u32::from(5 - budget)
+                            super::shadow::FOLIAGE_TILE_PERIOD * u32::from(5 - budget)
                         };
                         let foliage_turn = sigs.volatile & (1u64 << k) != 0
                             && (tiles.frames.wrapping_add(k as u32)) % period == 0;

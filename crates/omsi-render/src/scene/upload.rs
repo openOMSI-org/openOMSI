@@ -286,6 +286,7 @@ impl Renderer {
                             params[k * 2 + 1] = l;
                         });
                         let (start, end) = (b as u32, (b + n) as u32);
+                        debug_assert!(ranges.last().is_none_or(|r| start >= r.0));
                         match ranges.last_mut() {
                             Some(r) if start <= r.1 + MERGE_GAP => r.1 = r.1.max(end),
                             _ => ranges.push((start, end)),

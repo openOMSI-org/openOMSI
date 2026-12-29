@@ -474,7 +474,8 @@ impl Renderer {
         // Keep mesh/material order here: an excavation's floor is drawn before its
         // invisible cover writes depth. Sorting its blended cover after the terrain
         // leaves the terrain's colour in place even though the cover writes depth.
-        // A worker or the caller takes the prepass, whichever reaches it first.
+        // A worker or the caller takes the prepass, whichever reaches it first, so a
+        // slow-starting OS worker thread never stalls the whole frame waiting for prepass.
         let prepass_found = std::sync::Mutex::new(None);
         let prepass_taken = std::sync::atomic::AtomicBool::new(!prepass_on);
         let take_prepass = || {
@@ -494,8 +495,12 @@ impl Renderer {
             let mut items = Vec::new();
             let mut presurface = 0;
             let mut terrain = 0..0;
-            // Share the late phases' far-to-near sort. Sorting a shelter separately
-            // after the depth-writing bus glass leaves sky behind its panes (#2852).
+            // OMSI draws each authored world phase (`[rendertype]` 3/4, `[matl_noZwrite]`)
+            // as its own opaque/cutout pass followed by its blended pass, so surface
+            // markings compose over spline blends without changing the depth test.
+            // Share the late phases' far-to-near sort: sorting a shelter separately after
+            // depth-writing bus glass left windows showing the sky's white colour in its
+            // shape (Aachen, Grundorf: #2852).
             let late_blend =
                 |p: RenderPhase| matches!(p, RenderPhase::Normal | RenderPhase::AfterNormal);
             let mut late_blended: Vec<usize> = Vec::new();
@@ -505,6 +510,8 @@ impl Renderer {
                     presurface = main_batches.len();
                 }
                 if phase == RenderPhase::BeforeNormal {
+                    // Commit surface depth before `BeforeNormal`, otherwise cutout bushes
+                    // below a bridge repaint its asphalt.
                     let surface = &by_phase[..RenderPhase::BeforeNormal as usize];
                     items.clear();
                     for v in surface {

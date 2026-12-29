@@ -401,13 +401,18 @@ fn soft_picture(uv: vec2<f32>) -> vec4<f32> {
     return soft_picture_grad(uv, dpdx(uv), dpdy(uv));
 }
 
-fn corona_beam_shape(in: CoronaOut, enhanced: bool) -> vec3<f32> {
+fn corona_fan_uv(in: CoronaOut) -> vec2<f32> {
     let r = length(in.uv);
     let phi = abs(atan2(in.uv.y, in.uv.x));
     let span = max(in.cone.y - in.cone.x, 0.0001);
     let a = 0.05 + 0.9 * 1.5708 * clamp((phi - in.cone.x) / span, 0.0, 1.0);
-    let fan_uv = clamp(vec2<f32>(0.0, 1.0) + min(r, 1.0) * vec2<f32>(sin(a), -cos(a)), vec2<f32>(0.0), vec2<f32>(1.0));
-    let tb = soft_picture(fan_uv).r;
+    return clamp(vec2<f32>(0.0, 1.0) + min(r, 1.0) * vec2<f32>(sin(a), -cos(a)), vec2<f32>(0.0), vec2<f32>(1.0));
+}
+
+fn corona_beam_shape_grad(in: CoronaOut, fan_uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, enhanced: bool) -> vec3<f32> {
+    let r = length(in.uv);
+    let phi = abs(atan2(in.uv.y, in.uv.x));
+    let tb = soft_picture_grad(fan_uv, dx, dy).r;
     let inside = select(0.0, 1.0, r <= 1.0 && phi <= in.cone.y);
     let radial = 1.0 - smoothstep(0.7, 1.0, r);
     let angular = 1.0 - smoothstep(in.cone.y * 0.82, max(in.cone.y, 1e-4), phi);
@@ -417,10 +422,17 @@ fn corona_beam_shape(in: CoronaOut, enhanced: bool) -> vec3<f32> {
 
 // The sprite's light: the round texture (in its own colours), and for a star light four thin rays across it.
 fn corona_shape(in: CoronaOut, enhanced: bool) -> vec3<f32> {
+    // Compute both derivative pairs in uniform control flow before branching on `in.beam`.
+    let fan_uv = corona_fan_uv(in);
+    let dfan_x = dpdx(fan_uv);
+    let dfan_y = dpdy(fan_uv);
+    let round_uv = vec2<f32>(in.uv.x, 1.0 - in.uv.y);
+    let dround_x = dpdx(round_uv);
+    let dround_y = dpdy(round_uv);
     if (in.beam > 0.5) {
-        return corona_beam_shape(in, enhanced);
+        return corona_beam_shape_grad(in, fan_uv, dfan_x, dfan_y, enhanced);
     }
-    return soft_picture(vec2<f32>(in.uv.x, 1.0 - in.uv.y)).rgb;
+    return soft_picture_grad(round_uv, dround_x, dround_y).rgb;
 }
 
 @fragment
@@ -443,13 +455,6 @@ fn fs_main(in: CoronaOut) -> @location(0) vec4<f32> {
 // glow filter picks it up; precipitation streaks keep the vanilla level.
 @fragment
 fn fs_enhanced(in: CoronaOut) -> @location(0) vec4<f32> {
-    if (in.wpos.w > 0.5) {
-        let to_eye = normalize(camera.cam_pos.xyz - in.wpos.xyz);
-        let l = precip_light(in.wpos.xyz, to_eye, in.wpos.w > 1.5);
-        return vec4<f32>(in.color.rgb * corona_shape(in, false) * in.color.a * l * enh.exposure.x, 1.0);
-    }
-    // (a fog cone is lit fog, not glare: it keeps the scene's level too)
-    let scale = select(enh.exposure.w, enh.exposure.y, in.kind > 0.5);
     // (a lamp's quad is `GLARE_K` times its sprite: the sprite's own coordinates are these
     // stretched out from the middle, and the rest of the quad holds the glare)
     let lamp = in.kind < 0.5 && in.beam < 0.5;
@@ -459,7 +464,13 @@ fn fs_enhanced(in: CoronaOut) -> @location(0) vec4<f32> {
     if (lamp) {
         qin.uv = (in.uv - vec2<f32>(0.5)) * glare + vec2<f32>(0.5);
     }
-    // (taken here, in uniform control flow: how much of the sprite one pixel spans)
+    // Compute all derivatives in uniform control flow before branching on vertex outputs.
+    let fan_uv = corona_fan_uv(in);
+    let dfan_x = dpdx(fan_uv);
+    let dfan_y = dpdy(fan_uv);
+    let round_uv = vec2<f32>(in.uv.x, 1.0 - in.uv.y);
+    let dround_x = dpdx(round_uv);
+    let dround_y = dpdy(round_uv);
     let r = length(qin.uv - vec2<f32>(0.5)) * 2.0;
     let px = fwidth(r);
     let dquv_x = dpdx(qin.uv);
@@ -467,14 +478,25 @@ fn fs_enhanced(in: CoronaOut) -> @location(0) vec4<f32> {
     // (the same, alike in every direction: `fwidth` of a radius is up to 1.4 times wider
     // along the diagonals, and a far lamp's spot came out a diamond)
     let px_round = 2.0 * max(length(dquv_x), length(dquv_y));
+    if (in.wpos.w > 0.5) {
+        let to_eye = normalize(camera.cam_pos.xyz - in.wpos.xyz);
+        let l = precip_light(in.wpos.xyz, to_eye, in.wpos.w > 1.5);
+        var pshape = soft_picture_grad(round_uv, dround_x, dround_y).rgb;
+        if (in.beam > 0.5) {
+            pshape = corona_beam_shape_grad(in, fan_uv, dfan_x, dfan_y, false);
+        }
+        return vec4<f32>(in.color.rgb * pshape * in.color.a * l * enh.exposure.x, 1.0);
+    }
+    // (a fog cone is lit fog, not glare: it keeps the scene's level too)
+    let scale = select(enh.exposure.w, enh.exposure.y, in.kind > 0.5);
     if (in.beam > 0.5) {
-        let bshape = corona_beam_shape(in, true);
+        let bshape = corona_beam_shape_grad(in, fan_uv, dfan_x, dfan_y, true);
         return vec4<f32>(in.color.rgb * bshape * in.color.a * scale, 1.0);
     }
     if (in.kind > 0.5) {
         // This is the pulled-forward fog halo. Compress just its additive light
         // so the corona core and the volume can still show through it.
-        let shape = soft_picture_grad(vec2<f32>(in.uv.x, 1.0 - in.uv.y), vec2<f32>(dquv_x.x, -dquv_x.y), vec2<f32>(dquv_y.x, -dquv_y.y)).rgb;
+        let shape = soft_picture_grad(round_uv, dround_x, dround_y).rgb;
         let radius = 2.0 * length(in.uv - vec2<f32>(0.5));
         let edge = 1.0 - smoothstep(0.6, 1.0, radius);
         let light = in.color.rgb * shape * in.color.a * scale * edge;
@@ -493,21 +515,12 @@ fn fs_enhanced(in: CoronaOut) -> @location(0) vec4<f32> {
         }
         // On the outer 63/64ths of an 8x8 glare quad (`r >= 1.0`) or sub-3px distant spots (`small >= 1.0`),
         // the bitmap sprite contributes zero; skip `soft_picture` and core exponentials completely.
-        // The centre sample is a brightness, not a picture to paste over the sprite: taking
-        // `max(lit, shape)` filled the Gaussian core with the centre's colour even where the
-        // bitmap drew nothing, so a shaped corona collapsed to a dot. Multiplying the bitmap
-        // keeps its outline and hue (#3802).
         var shape = vec3<f32>(0.0);
         if (r < 1.0 && small < 1.0) {
             shape = soft_picture_grad(vec2<f32>(qin.uv.x, 1.0 - qin.uv.y), vec2<f32>(dquv_x.x, -dquv_x.y), vec2<f32>(dquv_y.x, -dquv_y.y)).rgb;
-            // (the core never narrower than a pixel and a half: a far lamp stays a point of
-            // light, as the sprite's distance floor keeps it on the screen)
             let w = max(0.1, px * 1.5);
             let core = exp(-r * r / (w * w)) * 3.0 + exp(-r * 9.0) * 0.35;
             shape = mix(shape * (core + 0.22), shape, wet);
-            // (round, inside the circle the sprite holds: a far lamp's sprite is a few pixels,
-            // the core spans it, and brighter than white even in its corners it showed the
-            // whole quad - a square blot of light for every distant headlamp)
             shape = shape * (1.0 - smoothstep(1.0 - px, 1.0, r));
         }
         let halo = vec3<f32>(tail) * max(lit, vec3<f32>(0.25)) * in.color.a * scale;

@@ -280,10 +280,13 @@ pub(crate) fn render_mirrors(
     // actually draws (see `pick_mirror_glass`): a model may carry the same mirror picture
     // on meshes under mutually exclusive [visible] variants, and the largest of those is
     // not necessarily the one on the bus - its quad sat off its screen, and only a slack
-    // sphere around its centre had kept the picture updating
-    let mut glass_shown: Vec<Vec<crate::scene::MirrorGlass>> = {
+    // sphere around its centre had kept the picture updating.
+    // Collect every shown glass surface for each mirror: a double mirror (two separate
+    // glasses sharing one reflection texture) needs all of them tested, because keeping
+    // only the largest missed the lower glass.
+    let (mut glass_shown, has_cands): (Vec<Vec<crate::scene::MirrorGlass>>, Vec<bool>) = {
         let glass_cands = world.mirror_glass.lock();
-        glass_cands
+        let shown = glass_cands
             .iter()
             .map(|cands| {
                 crate::scene::shown_mirror_glasses(cands, |name| {
@@ -292,7 +295,9 @@ pub(crate) fn render_mirrors(
                         .and_then(|id| v.state.vars.get(id as usize).copied())
                 })
             })
-            .collect()
+            .collect();
+        let has = glass_cands.iter().map(|c| !c.is_empty()).collect();
+        (shown, has)
     };
     if glass_shown.len() < cams.len() {
         glass_shown.resize_with(cams.len(), Vec::new);
@@ -339,15 +344,11 @@ pub(crate) fn render_mirrors(
     // a mirror whose every glass candidate sits on a mesh variant this bus does not draw
     // (see `pick_mirror_glass`): its picture belongs to another variant, so it is never
     // in view - not by its (absent) glass, and not by the sphere fallback either
-    let variant_hidden: Vec<bool> = {
-        let glass_cands = world.mirror_glass.lock();
-        (0..cams.len())
-            .map(|i| {
-                glass.get(i).copied().flatten().is_none()
-                    && glass_cands.get(i).is_some_and(|c| !c.is_empty())
-            })
-            .collect()
-    };
+    let variant_hidden: Vec<bool> = (0..cams.len())
+        .map(|i| {
+            glass.get(i).copied().flatten().is_none() && has_cands.get(i).copied().unwrap_or(false)
+        })
+        .collect();
     let in_view = |i: usize, view: &(Camera, f32)| {
         if variant_hidden[i] {
             return false;
@@ -358,8 +359,9 @@ pub(crate) fn render_mirrors(
                 .iter()
                 .any(|g| mirror_glass_in_view(g, v_pos, v_rot, &view.0, view.1))
         } else {
-            // no glass geometry noted (a rear section's mirror): the mirror's camera sits
-            // in its glass, a small ball there
+            // no glass geometry noted (for example a rear section's mirror, whose mesh
+            // has no recorded mirror_glass): the mirror's camera sits in its glass, so
+            // fall back to a small sphere around views[i].position
             mirror_in_view(views[i].position, MIRROR_MIN_RADIUS, view)
         }
     };

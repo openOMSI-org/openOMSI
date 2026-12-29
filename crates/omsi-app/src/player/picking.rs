@@ -80,6 +80,10 @@ pub(crate) fn pick_in(
     if candidates.is_empty() {
         return None;
     }
+    // Collect every hit in the ring and prefer the mesh whose centre lies closest to the
+    // ray (`lateral`): on tilted/overlapping controls (such as Aachen's ibox D10/D11/D12
+    // keypad, where backspace sits right beside digit 0), pure hit distance let a neighbour
+    // steal the click.
     let mut hits: Vec<(f32, f32, usize)> = Vec::new();
     for ring in 0..ring_count {
         let dirs = &ray_buf[RING_RANGES[ring].clone()];
@@ -378,6 +382,10 @@ pub(crate) fn pick_trailer_in(
     if candidates.is_empty() {
         return None;
     }
+    // Collect every hit in the ring and prefer the mesh whose centre lies closest to the
+    // ray (`lateral`): on tilted/overlapping controls (such as Aachen's ibox D10/D11/D12
+    // keypad, where backspace sits right beside digit 0), pure hit distance let a neighbour
+    // steal the click.
     let mut hits: Vec<(f32, f32, usize)> = Vec::new();
     let mut id_of: Vec<(usize, usize)> = Vec::new();
     for ring in 0..ring_count {

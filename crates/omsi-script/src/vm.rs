@@ -546,6 +546,9 @@ fn exec_hot<H: Host + ?Sized>(
         Op::Add => bin!(|b: f32, a: f32| b + a),
         Op::Sub => bin!(|b: f32, a: f32| b - a),
         Op::Mul => bin!(|b: f32, a: f32| b * a),
+        // Clearing the whole stack instead killed the LiAZ 5292: its battery charges by
+        // `Timegap V_generator /` before the generator spins up, so division by zero must
+        // push 0.0 and leave the rest of the stack intact.
         Op::Div => bin!(|b: f32, a: f32| if a == 0.0 { 0.0 } else { b / a }),
         Op::Mod => bin!(|b: f32, a: f32| if a == 0.0 { 0.0 } else { b % a }),
         Op::Eq => bin!(|b, a| b2f(b == a)),
@@ -846,8 +849,7 @@ fn fmt_i64_stack(v: i64, buf: &mut [u8; 24]) -> &str {
         i -= 1;
         buf[i] = b'-';
     }
-    // SAFETY: only ASCII digits and '-' were written.
-    unsafe { std::str::from_utf8_unchecked(&buf[i..]) }
+    std::str::from_utf8(&buf[i..]).unwrap_or("")
 }
 
 /// `$IntToStrEnh` as OMSI does it (op 0x1f at 0x5d59d5): the format's first character

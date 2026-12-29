@@ -369,10 +369,6 @@ fn custom_state_names<'a>(v: &'a VehicleInstance, kind: &str) -> Vec<&'a str> {
                             && (n.contains("_on") || n.contains("main") || n.contains("trenner")))
                 }
                 "starter" => n.contains("starter") || n.contains("anlasser"),
-                "engine" => {
-                    (n.contains("engine") || n.contains("motor"))
-                        && (n.ends_with("_on") || n.contains("running"))
-                }
                 _ => false,
             }
         })

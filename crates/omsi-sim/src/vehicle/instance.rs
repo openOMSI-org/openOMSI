@@ -573,13 +573,13 @@ impl VehicleInstance {
                     .iter()
                     .find(|(n, _)| n.eq_ignore_ascii_case(&var))
                     .map_or(v, |(_, o)| *o);
+                self.set_var(&var, v);
                 if let Some(&id) = self.var_index.get(&var.to_ascii_lowercase()) {
-                    self.state.vars[id as usize] = v;
                     resolved.push((id, v));
                 }
             }
         }
-        self.scheme_vars_cache = Some((Some(i), var_count, resolved));
+        self.scheme_vars_cache = Some((Some(i), self.var_index.len(), resolved));
     }
 
     pub fn repaint(&mut self, scheme: Option<usize>) {

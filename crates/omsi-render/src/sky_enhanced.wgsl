@@ -367,6 +367,10 @@ fn cloud_march(d: vec3<f32>, below: vec3<f32>, steps: i32, jitter: f32, pix: f32
                     a = a * 0.62;
                     b = b * 0.4;
                 }
+                // the powder term: seen away from the light, a cloud's thin outer edge facing
+                // it has scattered less light back out than its depths
+                let powder = 1.0 - exp(-sigma * CLOUD_POWDER);
+                direct = direct * mix(powder, 1.0, 0.35 + 0.65 * clamp(0.5 + 0.5 * cos_l, 0.0, 1.0));
             }
             // The sky's light from above (and the ground's from below, low in the layer)
             // gets down through the cloud over this point by scattering: the two-stream

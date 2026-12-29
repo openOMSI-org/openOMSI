@@ -1382,7 +1382,7 @@ fn shade_pane_enhanced(in: FsIn, eye: vec3<f32>) -> vec4<f32> {
     var rough = 0.04;
     let share = clamp(alpha * min(material.params2.y, 1.0), 0.0, 1.0);
     var f0 = vec3<f32>(clamp((share - 1.0 / 21.0) * 21.0 / 20.0, 0.04, select(0.9, 0.12, probe_only)));
-    if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && (u32(material.params2.w + 0.5) & 32u) == 0u) {
+    if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && (u32(material.params2.w + 0.5) & (32u | 128u)) == 0u) {
         dirt_wet = 0.0;
         let dirt = road_dirt(in.world, n, true);
         if (dirt.a > 0.0) {

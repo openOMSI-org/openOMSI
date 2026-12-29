@@ -602,12 +602,24 @@ impl Traffic {
                 .zip(std::iter::once(&r.body).chain(&r.trailers))
                 .enumerate()
             {
+                let meshes = snap.meshes(part);
                 if part.position == position && part.rotation == rot {
-                    continue;
+                    let already_at_pose = match (render.instances.first(), meshes.first()) {
+                        (Some(&inst), Some(m)) => {
+                            let s = &scene.instances[inst];
+                            s.origin == position && s.transform == m.local
+                        }
+                        _ => render.far.first().is_none_or(|&inst| {
+                            let s = &scene.instances[inst];
+                            s.origin == position && s.transform == rot
+                        }),
+                    };
+                    if already_at_pose {
+                        continue;
+                    }
                 }
                 moved = true;
                 let turn = rot * part.rotation.inverse();
-                let meshes = snap.meshes(part);
                 for (inst, m) in render.instances.iter().zip(meshes) {
                     renderer.set_transform(scene, *inst, position, turn * m.local);
                 }

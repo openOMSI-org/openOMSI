@@ -98,7 +98,6 @@ pub(super) struct Ears {
     /// Each ear's last samples, delayed, for its filter.
     late: [Vec<f32>; 2],
     now: Option<[Hearing; 2]>,
-    last_dir: Option<Vec3>,
 }
 
 impl Ears {
@@ -108,7 +107,6 @@ impl Ears {
             past: vec![0.0; past_len(rate)],
             late: [late.clone(), late],
             now: None,
-            last_dir: None,
         }
     }
 
@@ -117,7 +115,6 @@ impl Ears {
         self.past.fill(0.0);
         self.late.iter_mut().for_each(|l| l.fill(0.0));
         self.now = None;
-        self.last_dir = None;
     }
 
     /// `mono` heard from direction `d` (right, ahead, up; of length 1) added to `out` (stereo,
@@ -132,44 +129,20 @@ impl Ears {
         work: &mut [f32],
     ) {
         let frames = mono.len();
-        let (last, next, same_dir) = if self.last_dir == Some(d) {
-            if let Some(prev) = self.now {
-                (prev, prev, true)
-            } else {
-                let side = d.x.clamp(-1.0, 1.0).asin();
-                let way = HEAD_RADIUS / 343.0 * table.rate as f32 * 0.5 * (side + side.sin());
-                let middle = HEAD_RADIUS / 343.0 * table.rate as f32 * 0.5 * 2.6 + 2.0;
-                let next = [
-                    Hearing {
-                        filter: table.left(d),
-                        delay: middle + way,
-                    },
-                    Hearing {
-                        filter: table.left(Vec3::new(-d.x, d.y, d.z)),
-                        delay: middle - way,
-                    },
-                ];
-                self.now = Some(next);
-                (next, next, true)
-            }
-        } else {
-            let side = d.x.clamp(-1.0, 1.0).asin();
-            let way = HEAD_RADIUS / 343.0 * table.rate as f32 * 0.5 * (side + side.sin());
-            let middle = HEAD_RADIUS / 343.0 * table.rate as f32 * 0.5 * 2.6 + 2.0;
-            let next = [
-                Hearing {
-                    filter: table.left(d),
-                    delay: middle + way,
-                },
-                Hearing {
-                    filter: table.left(Vec3::new(-d.x, d.y, d.z)),
-                    delay: middle - way,
-                },
-            ];
-            self.last_dir = Some(d);
-            let last = self.now.replace(next).unwrap_or(next);
-            (last, next, false)
-        };
+        let side = d.x.clamp(-1.0, 1.0).asin();
+        let way = HEAD_RADIUS / 343.0 * table.rate as f32 * 0.5 * (side + side.sin());
+        let middle = HEAD_RADIUS / 343.0 * table.rate as f32 * 0.5 * 2.6 + 2.0;
+        let next = [
+            Hearing {
+                filter: table.left(d),
+                delay: middle + way,
+            },
+            Hearing {
+                filter: table.left(Vec3::new(-d.x, d.y, d.z)),
+                delay: middle - way,
+            },
+        ];
+        let last = self.now.replace(next).unwrap_or(next);
         let (past, k) = (self.past.len(), table.step);
         let held = (TAPS - 1) * k;
         let (line, work) = work.split_at_mut(past + frames);
@@ -180,60 +153,29 @@ impl Ears {
         for ear in 0..2 {
             let (from, to) = (&last[ear], &next[ear]);
             late[..held].copy_from_slice(&self.late[ear]);
-            if from.delay == to.delay {
-                let d0 = from.delay;
-                for n in 0..frames {
-                    late[held + n] = between(line, (past + n) as f32 - d0);
-                }
-            } else {
-                let dd = (to.delay - from.delay) * step;
-                for n in 0..frames {
-                    let delay = from.delay + dd * n as f32;
-                    late[held + n] = between(line, (past + n) as f32 - delay);
-                }
+            for n in 0..frames {
+                let delay = from.delay + (to.delay - from.delay) * n as f32 * step;
+                late[held + n] = between(line, (past + n) as f32 - delay);
             }
-            let still = same_dir || from.filter == to.filter;
-            if k == 1 {
-                let slice = &late[..TAPS - 1 + frames];
-                if still {
-                    for (n, heard) in slice.windows(TAPS).enumerate() {
-                        out[n * 2 + ear] += dot(heard, &to.filter);
-                    }
-                } else {
-                    for start in (0..frames).step_by(GLIDE) {
-                        let end = (start + GLIDE).min(frames);
-                        let t = (((start + end) / 2) as f32 * step).min(1.0);
-                        let filter = std::array::from_fn(|n| {
-                            from.filter[n] + (to.filter[n] - from.filter[n]) * t
-                        });
-                        for (i, heard) in slice[start..end + TAPS - 1].windows(TAPS).enumerate() {
-                            out[(start + i) * 2 + ear] += dot(heard, &filter);
-                        }
-                    }
+            let still = from.filter == to.filter;
+            for first in 0..k.min(frames) {
+                let count = (frames - first).div_ceil(k);
+                let lane = &mut lane[..TAPS - 1 + count];
+                for (x, y) in lane.iter_mut().zip(late[first..].iter().step_by(k)) {
+                    *x = *y;
                 }
-            } else {
-                for first in 0..k.min(frames) {
-                    let count = (frames - first).div_ceil(k);
-                    let lane = &mut lane[..TAPS - 1 + count];
-                    for (x, y) in lane.iter_mut().zip(late[first..].iter().step_by(k)) {
-                        *x = *y;
-                    }
-                    if still {
-                        for (i, heard) in lane.windows(TAPS).enumerate() {
-                            out[(first + i * k) * 2 + ear] += dot(heard, &to.filter);
-                        }
+                for start in (0..count).step_by(GLIDE) {
+                    let end = (start + GLIDE).min(count);
+                    let t = ((first + (start + end) / 2 * k) as f32 * step).min(1.0);
+                    let filter = if still {
+                        to.filter
                     } else {
-                        for start in (0..count).step_by(GLIDE) {
-                            let end = (start + GLIDE).min(count);
-                            let t = ((first + (start + end) / 2 * k) as f32 * step).min(1.0);
-                            let filter = std::array::from_fn(|n| {
-                                from.filter[n] + (to.filter[n] - from.filter[n]) * t
-                            });
-                            for (i, heard) in lane[start..end + TAPS - 1].windows(TAPS).enumerate()
-                            {
-                                out[(first + (start + i) * k) * 2 + ear] += dot(heard, &filter);
-                            }
-                        }
+                        std::array::from_fn(|n| {
+                            from.filter[n] + (to.filter[n] - from.filter[n]) * t
+                        })
+                    };
+                    for (i, heard) in lane[start..end + TAPS - 1].windows(TAPS).enumerate() {
+                        out[(first + (start + i) * k) * 2 + ear] += dot(heard, &filter);
                     }
                 }
             }
@@ -268,7 +210,6 @@ pub(super) fn work_len(rate: u32, frames: usize) -> usize {
 }
 
 /// The line at a place between its samples (a cubic through four of them).
-#[inline]
 fn between(line: &[f32], at: f32) -> f32 {
     let i = at as usize;
     let t = at - i as f32;
