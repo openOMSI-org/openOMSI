@@ -359,6 +359,30 @@ fn the_glass_of_a_door_breaks_and_that_over_a_gauge_does_not() {
 }
 
 #[test]
+fn the_partitions_inside_do_not_break_unless_the_file_says_so() {
+    let mut ty = bare_type();
+    let t = Arc::get_mut(&mut ty).unwrap();
+    let windows = (Vec3::new(1.2, -6.0, 1.2), Vec3::new(1.2, 6.0, 2.5));
+    add_mesh(t, "fenster.o3d", windows.0, windows.1);
+    let across = (Vec3::new(0.4, 0.5, 0.8), Vec3::new(1.13, 0.5, 2.2));
+    add_mesh(t, "trennscheibe.o3d", across.0, across.1);
+    let along = (Vec3::new(0.6, 0.0, 0.8), Vec3::new(0.6, 1.0, 2.2));
+    add_mesh(t, "glas_innenraum.o3d", along.0, along.1);
+    let broken = |ty: &Arc<VehicleType>| {
+        let mut v = VehicleInstance::new(ty.clone(), VehicleHost::new(Default::default()));
+        v.break_glass_for_impact(Vec3::new(1.25, 0.5, 1.0), 12.0, 300_000.0);
+        v.take_broken_glass()
+            .iter()
+            .map(|g| g.mesh)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(broken(&ty), [0]);
+    (Arc::get_mut(&mut ty).unwrap().def.damage.glass)
+        .push(("trennscheibe.o3d".into(), GlassKind::Tempered));
+    assert_eq!(broken(&ty), [0, 1]);
+}
+
+#[test]
 fn both_faces_of_a_shattered_pane_fall_together_or_stay() {
     let mut ty = bare_type();
     let t = Arc::get_mut(&mut ty).unwrap();

@@ -154,18 +154,32 @@ impl VehicleInstance {
         })
     }
 
-    /// Whether a pane is a window in the body's outside, not the glass over a gauge.
-    fn is_outer_window(&self, (lo, hi): Bounds) -> bool {
+    /// Where the vehicle's windows end behind and in front (a car's are not where its body
+    /// ends).
+    fn windows_span(&self) -> (f32, f32) {
+        let bb = self.damage_box();
+        (0..self.ty.meshes.len())
+            .filter(|&i| self.is_glass(i))
+            .filter_map(|i| posed_box(self, i))
+            .filter(|(lo, hi)| hi.z - lo.z >= 0.35)
+            .map(|(lo, hi)| (lo.y, hi.y))
+            .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+            .unwrap_or((bb[4] - bb[1] * 0.5, bb[4] + bb[1] * 0.5))
+    }
+
+    /// Whether a pane is a window in the vehicle's outside, not a partition inside it.
+    fn is_outside(&self, (lo, hi): Bounds, (rear, front): (f32, f32)) -> bool {
         let bb = self.damage_box();
         let (size, mid) = (hi - lo, (lo + hi) * 0.5);
-        let large = size.to_array().iter().filter(|s| **s >= 0.35).count() >= 2;
-        large
-            && ((mid.x - bb[3]).abs() > bb[0] * 0.5 - 0.35
-                || (mid.y - bb[4]).abs() > bb[1] * 0.5 - 0.6)
+        let half = Vec3::new(bb[0], bb[1], bb[2]) * 0.5;
+        let beside = size.x < 0.35 && (mid.x - bb[3]).abs() > half.x - 0.35;
+        let door_swung_out = hi.x > bb[3] + half.x + 0.1 || lo.x < bb[3] - half.x - 0.1;
+        let above = size.z < 0.35 && mid.z > bb[5] + half.z - 0.35;
+        beside || door_swung_out || above || hi.y > front - 0.6 || lo.y < rear + 0.6
     }
 
     /// The panes of mesh `i` a blow at `point` reaches.
-    fn panes_struck(&self, i: usize, point: Vec3, radius: f32) -> Vec<Struck> {
+    fn panes_struck(&self, i: usize, point: Vec3, radius: f32, span: (f32, f32)) -> Vec<Struck> {
         let struck = |pane, bounds, glass| Struck {
             mesh: i,
             pane,
@@ -194,6 +208,8 @@ impl VehicleInstance {
                 .map(|glass| struck(pane, around, glass))
                 .collect();
         }
+        let names = mesh_names(&self.ty, i);
+        let asked = self.ty.def.damage.glass_kind(&names_of(&names)) != GlassKind::Auto;
         let slots = self.ty.glass_slots(i);
         if named.is_none() && slots.is_none() {
             return Vec::new();
@@ -204,7 +220,10 @@ impl VehicleInstance {
         (panes_near(&data, slots.as_deref(), local, radius).into_iter())
             .filter_map(|pane| {
                 let bounds = moved(transform, pane.bounds);
-                if named.is_none() && !self.is_outer_window(bounds) {
+                // (of a mesh that is not named glass, no small pane: it may cover a gauge)
+                let size = (bounds.1 - bounds.0).to_array();
+                let small = size.iter().filter(|s| **s >= 0.35).count() < 2;
+                if (named.is_none() && small) || !(asked || self.is_outside(bounds, span)) {
                     return None;
                 }
                 Some(struck(pane, bounds, self.glass_of(i, Some(bounds))?))
@@ -223,8 +242,9 @@ impl VehicleInstance {
         }
         self.damage.glass_blow = Some((point, energy));
         let radius = (0.45 + (energy / 100_000.0).sqrt() * 0.45).clamp(0.6, 1.5);
+        let span = self.windows_span();
         let struck: Vec<Struck> = (0..self.ty.meshes.len())
-            .flat_map(|i| self.panes_struck(i, point, radius))
+            .flat_map(|i| self.panes_struck(i, point, radius, span))
             .collect();
         // (a pane's inner and outer faces are often two meshes: they break alike, and fall
         // together or stay)

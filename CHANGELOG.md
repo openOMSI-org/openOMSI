@@ -12,7 +12,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   crushed white where it was hit. A side or rear window crazes into irregular crumbs, then they fall from
   the whole pane, land on the road and lie there for about two minutes, and a ragged rim stays in the
   frame. Until now the pane vanished at once and left nothing. Every window near the blow breaks, the
-  glass of the doors too; before, many buses lost one window and then no other. You hear the glass of
+  glass of the doors too, but no longer the partitions inside; before, many buses lost one window and then no other. You hear the glass of
   your bus crack.
 - **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
   fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
