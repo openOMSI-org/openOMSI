@@ -703,6 +703,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("pax_bad_driving", true),
     switch("pax_need_sign", false),
     switch("pax_make_way", false),
+    switch("pax_questions", false),
     switch("pax_ask_early", false),
     switch("cash_till", false),
     switch("pax_ride_back", false),

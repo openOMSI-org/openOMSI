@@ -25,6 +25,7 @@ pub(crate) use move_here::ask as ask_move;
 pub(crate) mod overlay_panel;
 #[cfg(test)]
 mod preview;
+pub(crate) mod question;
 pub(crate) mod quick_menu;
 pub(crate) mod remote_panel;
 pub(crate) mod remove_car;
@@ -66,6 +67,8 @@ pub(crate) struct GamePanels {
     pub(crate) take: Option<u64>,
     /// The bus driven is to go to the AI: what it would do with it.
     pub(crate) give: Option<hand_over::Offer>,
+    /// A passenger's question is on the screen.
+    pub(crate) question: bool,
     /// The AI vehicle the map camera's click asks to take off the road (#1453).
     pub(crate) remove: Option<u64>,
     /// The phone's keyboard was asked up for a field of the panels or the LAN chat line.
@@ -84,6 +87,7 @@ impl GamePanels {
             || self.move_to.is_some()
             || self.take.is_some()
             || self.give.is_some()
+            || self.question
             || self.remove.is_some()
             || self.remote.is_some()
             || self.overlay
@@ -289,6 +293,7 @@ impl crate::App {
                 "move" => move_here::click(self, el),
                 "take" => take_control::click(self, el),
                 "give" => hand_over::click(self, el),
+                "question" => question::click(self, el),
                 "remove" => remove_car::click(self, el),
                 "radio" => radio_panel::click(self, el),
                 "remote" => remote_panel::click(self, el),
@@ -332,7 +337,10 @@ impl crate::App {
         if self.player.is_none() {
             self.menus.game_panels.give = None;
         }
+        let question = question::open(self);
+        self.menus.game_panels.question = question.is_some();
         let panels: Vec<(&str, Option<Panel>)> = vec![
+            ("question", question.map(|q| question::panel(&q, pal))),
             (
                 "view",
                 self.menus

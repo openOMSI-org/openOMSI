@@ -995,11 +995,11 @@ impl PeopleSim {
             if self.ticket_pending(i) {
                 return;
             }
-            // in the doorway: the driver is greeted (the player's bus)
-            if bn.id == BusId::Player {
-                self.greet_or_complain(i, bn);
-            }
-            self.set_task(i, Task::InBusToPlace, buses, bus_ix, world);
+            // in the doorway: the player is greeted, or asked something first
+            let Some(next) = self.talk_at_the_door(i, bn) else {
+                return;
+            };
+            self.set_task(i, next, buses, bus_ix, world);
             return;
         }
         // the bus pulls away again: the place is given back
