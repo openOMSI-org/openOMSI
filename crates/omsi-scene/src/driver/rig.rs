@@ -259,6 +259,23 @@ fn outer_radius(positions: &[Vec3], centre: Vec3, axis: Vec3) -> f32 {
         .unwrap_or(0.0)
 }
 
+/// Which of the meshes `files` that turn with a wheel is its rim: `find` says so the first time
+/// they are asked for together (every bus of the traffic would read them all from the disk).
+fn pick_once(files: Vec<PathBuf>, find: impl FnOnce() -> usize) -> usize {
+    static PICKS: Mutex<BTreeMap<Vec<PathBuf>, usize>> = Mutex::new(BTreeMap::new());
+    if files.len() < 2 {
+        return 0;
+    }
+    let known = PICKS.lock().ok().and_then(|p| p.get(&files).copied());
+    known.unwrap_or_else(|| {
+        let pick = find().min(files.len() - 1);
+        if let Ok(mut p) = PICKS.lock() {
+            p.insert(files, pick);
+        }
+        pick
+    })
+}
+
 /// The steering wheel: the mesh turned by `Axle_Steering_*` with the largest factor (a
 /// road wheel turns by the steering angle itself, a steering wheel by 15-20 times it) that
 /// lies within arm's reach of the seat.
@@ -295,31 +312,25 @@ pub(super) fn find_wheel(v: &impl DriverCar, hip: Vec3) -> Option<Wheel> {
     };
     // (the hub, its badge and a timetable clipped to it turn with the rim: the rim is the
     // widest of them that a pair of arms could hold)
-    // (found once per bus: the traffic's copies would read every one of them from the disk)
-    static PICKS: Mutex<BTreeMap<PathBuf, usize>> = Mutex::new(BTreeMap::new());
-    let key = v.ty().meshes[found.first()?.0].file.clone();
-    let known = PICKS.lock().ok().and_then(|p| p.get(&key).copied());
-    let pick = if let Some(k) = known.filter(|k| *k < found.len()) {
-        k
-    } else if found.len() > 1 {
-        let wide = |f: &(usize, usize, Mat4, String, f32)| {
-            let (c, axis) = (
-                f.2.transform_point3(Vec3::ZERO),
-                f.2.transform_vector3(Vec3::X).normalize_or_zero(),
-            );
-            let r = outer_radius(&mesh_points(f.0), c, axis);
-            if r < 0.4 { (r * 100.0) as i32 } else { 0 }
-        };
-        let widths: Vec<i32> = found.iter().map(wide).collect();
+    if found.is_empty() {
+        return None;
+    }
+    let files = found.iter().map(|f| v.ty().meshes[f.0].file.clone());
+    let pick = pick_once(files.collect(), || {
+        let widths: Vec<i32> = found
+            .iter()
+            .map(|f| {
+                let (c, axis) = (
+                    f.2.transform_point3(Vec3::ZERO),
+                    f.2.transform_vector3(Vec3::X).normalize_or_zero(),
+                );
+                let r = outer_radius(&mesh_points(f.0), c, axis);
+                if r < 0.4 { (r * 100.0) as i32 } else { 0 }
+            })
+            .collect();
         let most = widths.iter().copied().max().unwrap_or(0);
-        let pick = widths.iter().position(|w| *w == most).unwrap_or(0);
-        if let Ok(mut p) = PICKS.lock() {
-            p.insert(key, pick);
-        }
-        pick
-    } else {
-        0
-    };
+        widths.iter().position(|w| *w == most).unwrap_or(0)
+    });
     let (mesh, anim, origin, var, factor) = found.swap_remove(pick);
     let origin_point = origin.transform_point3(Vec3::ZERO);
     let centre = origin_point;
@@ -433,5 +444,24 @@ mod grade_tests {
             None
         ));
         assert!(lever_file(Path::new("model/x_hebel.o3d"), Some("x_hebel")));
+    }
+}
+
+#[cfg(test)]
+mod wheel_tests {
+    use super::pick_once;
+
+    #[test]
+    fn buses_that_share_a_hub_each_get_their_own_rim() {
+        let files = |names: &[&str]| {
+            names
+                .iter()
+                .map(|n| format!("wheel_tests/{n}").into())
+                .collect()
+        };
+        assert_eq!(pick_once(files(&["hub", "rim"]), || 1), 1);
+        assert_eq!(pick_once(files(&["hub", "badge", "rim"]), || 2), 2);
+        assert_eq!(pick_once(files(&["hub", "rim"]), || unreachable!()), 1);
+        assert_eq!(pick_once(files(&["rim"]), || unreachable!()), 0);
     }
 }

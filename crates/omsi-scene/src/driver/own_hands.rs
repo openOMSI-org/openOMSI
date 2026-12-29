@@ -1,6 +1,7 @@
 //! The hands of the driver's own view put where the figure's would be.
 
-use super::cab_hands::{Hold, Place};
+use super::cab_hands::{CabHands, Hold, Place};
+use super::lap::Lap;
 use super::*;
 
 /// When a hand that moves along the rim takes hold of it again (of its way), and how long one
@@ -45,14 +46,57 @@ fn arm(side: usize, shoulder: Vec3, wrist: Vec3) -> (Vec3, Vec3) {
 }
 
 impl DriverFigure {
-    pub(super) fn show_own_hands(&mut self, renderer: &Renderer, scene: &mut Scene, on: bool) {
+    /// Show the hands of the driver's own view, and the lap with the body shown, or not. They
+    /// are made when first shown and given back when switched off in the settings.
+    pub(super) fn show_own_hands(
+        &mut self,
+        renderer: &Renderer,
+        scene: &mut Scene,
+        v: &impl DriverCar,
+        on: bool,
+    ) {
+        let lap = on && self.show_body_in_cab;
+        if on && self.own_hands.is_none() {
+            let hands = CabHands::new(&self.root, renderer, scene, v.position(), &self.ty);
+            self.own_hands = Some(hands);
+        }
+        if !self.show_hands_in_cab
+            && let Some(h) = self.own_hands.take()
+        {
+            h.release(renderer, scene);
+        }
+        // (made again for another seat's height)
+        let height = self.hip.z - self.floor.z;
+        let other_seat = self.lap.as_ref().is_some_and(|l| l.height != height);
+        if (!self.show_hands_in_cab || !self.show_body_in_cab || other_seat)
+            && let Some(l) = self.lap.take()
+        {
+            l.release(renderer, scene);
+        }
+        if lap && self.lap.is_none() {
+            self.lap = Some(Lap::new(self, renderer, scene, v.position()));
+        }
         if self.at_own_hands != on {
             self.at_own_hands = on;
-            self.settled &= !self.original_pose;
-            self.grip_fix = [Vec3::ZERO; 2];
+            // (its fists would shade the hands seen at the same place)
+            for (_, inst) in &self.meshes {
+                renderer.set_casts_shadow(scene, *inst, !on);
+            }
         }
         if let Some(h) = &mut self.own_hands {
             h.show(renderer, scene, on);
+        }
+        if let Some(l) = &mut self.lap {
+            l.show(renderer, scene, lap);
+        }
+    }
+
+    pub(super) fn hide_own_hands(&mut self, renderer: &Renderer, scene: &mut Scene) {
+        if let Some(h) = &mut self.own_hands {
+            h.show(renderer, scene, false);
+        }
+        if let Some(l) = &mut self.lap {
+            l.show(renderer, scene, false);
         }
     }
 

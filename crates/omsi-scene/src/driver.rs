@@ -53,6 +53,7 @@ mod cab_fold;
 mod cab_hands;
 mod car;
 pub mod character;
+mod lap;
 mod own_hands;
 mod person_frame;
 mod read_ahead;
@@ -345,6 +346,8 @@ pub struct DriverFigure {
     /// they are now, and the installation their figure's pictures are read from.
     own_hands: Option<cab_hands::CabHands>,
     at_own_hands: bool,
+    /// The lap under them, with the driver's body shown as well.
+    lap: Option<lap::Lap>,
     root: std::path::PathBuf,
     /// Where the player's eyes are at the wheel (model frame), for the arms of those hands.
     pub eye: Option<Vec3>,
@@ -599,6 +602,7 @@ impl DriverFigure {
             wave: Default::default(),
             own_hands: None,
             at_own_hands: false,
+            lap: None,
             root: world.root.clone(),
             eye: None,
             cab: None,
@@ -689,7 +693,7 @@ impl DriverFigure {
         for (_, inst) in &self.meshes {
             renderer.set_params(scene, *inst, &[], false, &[]);
         }
-        self.show_own_hands(renderer, scene, false);
+        self.hide_own_hands(renderer, scene);
         self.shown = false;
     }
 
@@ -697,6 +701,9 @@ impl DriverFigure {
     pub fn release(self, renderer: &Renderer, scene: &mut Scene) {
         if let Some(hands) = self.own_hands {
             hands.release(renderer, scene);
+        }
+        if let Some(lap) = self.lap {
+            lap.release(renderer, scene);
         }
         for (mesh, inst) in self.meshes {
             renderer.set_params(scene, inst, &[], false, &[]);
@@ -725,15 +732,23 @@ impl DriverFigure {
         for inst in self.own_hands.iter().flat_map(|h| h.instances()) {
             renderer.set_transform(scene, inst, at, xf);
         }
+        let at = position + body.transform_point3(self.seat_foot()).as_dvec3();
+        for inst in self.lap.iter().flat_map(|l| l.instances()) {
+            renderer.set_transform(scene, inst, at, xf);
+        }
     }
 
     /// Where the figure's own origin stands in the vehicle: `[seatheight]` under the seat when it
     /// sits as in OMSI, else the floor at its feet.
     fn anchor(&self) -> Vec3 {
         if self.original_pose {
-            return self.hip - Vec3::Z * self.ty.def.seat_height;
+            return self.seat_foot();
         }
         self.feet()
+    }
+
+    fn seat_foot(&self) -> Vec3 {
+        self.hip - Vec3::Z * self.ty.def.seat_height
     }
 
     /// The origin of the person's frame, that of the driver's own hands.
@@ -742,7 +757,8 @@ impl DriverFigure {
         self.floor + Vec3::new(h.sin(), h.cos(), 0.0) * self.slide
     }
 
-    fn sit_as_omsi(&mut self, renderer: &Renderer, scene: &mut Scene, fold: bool) {
+    /// The bones of the figure sitting back as OMSI's driver.
+    fn omsi_seat_bones(&self) -> [glam::Affine3A; omsi_sim::human::SLOTS] {
         let mut anim = OmsiAnim::default();
         anim.advance(
             &self.ty.omsi,
@@ -753,7 +769,11 @@ impl DriverFigure {
                 ..Default::default()
             },
         );
-        let bones = slots_from_omsi(&anim.bones(&self.ty.omsi));
+        slots_from_omsi(&anim.bones(&self.ty.omsi))
+    }
+
+    fn sit_as_omsi(&mut self, renderer: &Renderer, scene: &mut Scene, fold: bool) {
+        let bones = self.omsi_seat_bones();
         self.skins
             .resize_with(self.ty.meshes.len(), Default::default);
         for (k, m) in self.ty.meshes.iter().enumerate() {
@@ -761,10 +781,6 @@ impl DriverFigure {
             skin(m, &bones, pos, nrm);
             if fold {
                 fold_head(m, pos);
-                if self.at_own_hands {
-                    let hip = Vec3::Z * self.ty.def.seat_height;
-                    cab_fold::fold_above_waist(m, pos, hip);
-                }
             }
             renderer.update_mesh(scene, self.meshes[k].0, pos, nrm, &m.data.uvs);
         }
@@ -793,14 +809,10 @@ impl DriverFigure {
         }
 
         let own_hands = show && mirror_only && self.show_hands_in_cab && self.wheel.is_some();
-        if own_hands && self.own_hands.is_none() {
-            let at = v.position();
-            let hands = cab_hands::CabHands::new(&self.root, renderer, scene, at, &self.ty);
-            self.own_hands = Some(hands);
-        }
-        self.show_own_hands(renderer, scene, own_hands);
+        self.show_own_hands(renderer, scene, v, own_hands);
+        let in_window = !mirror_only || (self.show_body_in_cab && !own_hands);
         for (_, inst) in &self.meshes {
-            renderer.set_mirror_only(scene, *inst, mirror_only && !self.show_body_in_cab);
+            renderer.set_mirror_only(scene, *inst, !in_window);
         }
 
         if !show {
@@ -810,22 +822,6 @@ impl DriverFigure {
             let want = (mirror_only, self.show_body_in_cab);
             if let Some(fold) = omsi_seat_fold(self.settled, self.omsi_folded, want) {
                 self.sit_as_omsi(renderer, scene, fold);
-            }
-            if own_hands {
-                self.update_shift(v, dt);
-                self.wave.advance(dt);
-                if let Some(theta) = self.wheel_angle(v) {
-                    self.steer_hands(theta, dt);
-                }
-                // (the hands lie as the forearms come to them, and the other way round)
-                for _ in 0..if self.elbows.is_none() { 8 } else { 0 } {
-                    if let Some(t) = self.hand_targets(v, 0.0) {
-                        self.pose_own_hands(renderer, scene, v, &t, 0.0);
-                    }
-                }
-                if let Some(t) = self.hand_targets(v, dt) {
-                    self.pose_own_hands(renderer, scene, v, &t, dt);
-                }
             }
             self.place(renderer, scene, v, render);
             return;
@@ -884,7 +880,7 @@ impl DriverFigure {
                     0.0
                 };
                 let off = match (&targets, posed.ok) {
-                    (Some(t), true) if !self.at_own_hands => {
+                    (Some(t), true) => {
                         let tubes = t.tubes.map(|q| self.to_person(q));
                         self.correct_grips(&posed.bones, tubes, 1.0, [true; 2])
                     }
@@ -934,7 +930,7 @@ impl DriverFigure {
         self.owed += dt;
         // (the figure in the mirrors alone is posed 30 times a second, the hands in the window
         // at every frame)
-        let far = mirror_only && !self.show_body_in_cab && !self.skins.is_empty();
+        let far = !in_window && !self.skins.is_empty();
         let wait = far && self.owed < 1.0 / 30.0;
         if wait && !own_hands {
             self.place(renderer, scene, v, render);
@@ -980,7 +976,7 @@ impl DriverFigure {
                 self.lean
             );
         }
-        if let (Some(t), true) = (&targets, posed.ok && !own_hands) {
+        if let (Some(t), true) = (&targets, posed.ok) {
             // (drawn this frame as posed; the next frame holds the rim) - a hand on its way
             // to a new hold keeps the correction it had
             let tubes = t.tubes.map(|q| self.to_person(q));
@@ -1059,7 +1055,7 @@ impl DriverFigure {
                 skin_from(m, &self.curled[k], &posed.bones, pos, nrm);
             }
 
-            if mirror_only && self.show_body_in_cab {
+            if mirror_only && in_window {
                 fold_head(m, pos);
             }
 
@@ -1091,9 +1087,13 @@ impl DriverFigure {
             .unwrap_or((0, 0));
         // (the driver's own hands stay on the wheel, which is not on the seat's springs)
         let on_wheel = v.position() + body.transform_point3(self.feet()).as_dvec3();
+        let on_seat = self.seat_foot() + Vec3::Z * v.seat_travel();
+        let on_seat = v.position() + body.transform_point3(on_seat).as_dvec3();
         let figure = self.meshes.iter().map(|m| (m.1, at));
         let own = self.own_hands.iter().flat_map(|h| h.instances());
-        for (inst, at) in figure.chain(own.map(|i| (i, on_wheel))) {
+        let lap = self.lap.iter().flat_map(|l| l.instances());
+        let own = own.map(|i| (i, on_wheel));
+        for (inst, at) in figure.chain(own).chain(lap.map(|i| (i, on_seat))) {
             renderer.set_transform(scene, inst, at, xf);
             renderer.set_interior(scene, inst, 0.0);
             renderer.set_interior_lamps(scene, inst, first, count);
@@ -1398,11 +1398,7 @@ impl DriverFigure {
             };
             self.frames[k] = Some((dir, palm));
             let knuckle = tube - palm * self.grip_radius;
-            t.grips[k] = if self.at_own_hands {
-                cab_hands::wrist_of(k, tube, dir, palm, w.tube)
-            } else {
-                knuckle - dir * self.knuckles
-            };
+            t.grips[k] = knuckle - dir * self.knuckles;
             t.frames[k] = (dir, palm);
             t.tubes[k] = tube;
         }
@@ -1738,7 +1734,8 @@ impl DriverFigure {
     /// Allow photo shutter samples to move the driver with the bus.
     pub fn instances(&self) -> impl Iterator<Item = usize> + '_ {
         let own = self.own_hands.iter().flat_map(|h| h.instances());
-        self.meshes.iter().map(|m| m.1).chain(own)
+        let lap = self.lap.iter().flat_map(|l| l.instances());
+        self.meshes.iter().map(|m| m.1).chain(own).chain(lap)
     }
 
     /// The figure at the wheel (the player's own when getting up).
