@@ -81,10 +81,22 @@ struct Roads {
 
 impl Roads {
     fn layers(&self) -> Option<Arc<omsi_map::layers::Layers>> {
+        self.layers_until(&|| false)
+    }
+
+    /// [`Roads::layers`], given up once `stop` says so.
+    fn layers_until(
+        &self,
+        stop: &(dyn Fn() -> bool + Sync),
+    ) -> Option<Arc<omsi_map::layers::Layers>> {
+        // (one map's layers at a time: a big map's take gigabytes and a minute, and four maps
+        // looked at one after the other were all made at once, each ready only with the last)
+        static MAKING: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let mut layers = self.layers.lock().unwrap_or_else(|e| e.into_inner());
         if layers.is_none() {
+            let _one = turn_of(&MAKING, stop)?;
             *layers = crate::host::host()
-                .map_layers(&self.root, &self.map_dir, &self.tiles, &self.chrono)
+                .map_layers(&self.root, &self.map_dir, &self.tiles, &self.chrono, stop)
                 .map(Arc::new);
         }
         layers.clone()
@@ -171,6 +183,8 @@ pub enum Detail {
     /// The trip's route and stops alone, measured from the same origin as the map's own, for a
     /// picture that already has the roads (the editor asks for a new route at every click).
     Route,
+    /// Every route of the timetable alone, from the same origin (`network_view`).
+    Network,
 }
 
 /// `export` with a choice of how much is sent: `Editor` adds every stop of the map's timetable
@@ -192,8 +206,19 @@ pub fn export_with(
         trip: trip.to_string(),
         entry: -1,
     };
-    let roads = roads_of(&look);
-    let path = trip_of(&look);
+    // (the roads and the timetable are each slow to read the first time: both at once)
+    if detail == Detail::Network {
+        let routes = || {
+            let map_dir = global.parent().unwrap_or(Path::new(""));
+            omsi_launcher_lib::network_routes(map_dir, date).unwrap_or_else(|e| {
+                log::debug!("network of {}: {e}", global.display());
+                Vec::new()
+            })
+        };
+        let (roads, routes) = both(|| roads_of(&look), routes);
+        return network_view(&roads, routes);
+    }
+    let (roads, path) = both(|| roads_of(&look), || trip_of(&look));
     let o = roads.origin;
     let flat = |pts: &[DVec2]| -> Vec<f32> {
         let v: Vec<Vec3> = pts
@@ -279,6 +304,67 @@ pub fn export_with(
         "package": if surface && detail != Detail::Route { package_view(global, o, roads.lo, roads.hi, tolerance) } else { serde_json::Value::Null },
         "layers": if surface && detail != Detail::Route { layers_view(roads.layers().as_deref(), o) } else { serde_json::Value::Null },
     })
+}
+
+/// Lanes of one spline whose ends are this close are one road: its other lanes and the other
+/// direction.
+const SAME_ROAD: f64 = 16.0;
+
+/// Every route of the day's timetable: `"ways"` holds the names of the trips that share each
+/// route, `"pieces"` every stretch of road driven, once, with the places of its ways in that list.
+fn network_view(
+    roads: &Roads,
+    routes: Vec<(Vec<String>, Vec<omsi_launcher_lib::RoadPiece>)>,
+) -> serde_json::Value {
+    use serde_json::json;
+    let mut pieces: Vec<(usize, std::collections::BTreeSet<usize>)> = Vec::new();
+    let mut by_spline: HashMap<(i32, i32, i64), Vec<usize>> = HashMap::new();
+    let ends = |lane: usize| {
+        let p = &roads.net.lanes.get(lane)?.points;
+        Some((p.first()?.truncate(), p.last()?.truncate()))
+    };
+    for (way, (_, route)) in routes.iter().enumerate() {
+        for piece in route {
+            let Some(&lane) = roads.routes_of(piece).first() else {
+                continue;
+            };
+            let Some((a, b)) = ends(lane) else { continue };
+            let known = by_spline
+                .entry((piece.tile_x, piece.tile_y, piece.spline))
+                .or_default();
+            let same = known.iter().copied().find(|&i| {
+                pieces[i].0 == lane
+                    || ends(pieces[i].0).is_some_and(|(c, d)| {
+                        let near = |p: DVec2, q: DVec2| p.distance(q) < SAME_ROAD;
+                        near(a, c) && near(b, d) || near(a, d) && near(b, c)
+                    })
+            });
+            let i = same.unwrap_or_else(|| {
+                pieces.push((lane, Default::default()));
+                known.push(pieces.len() - 1);
+                pieces.len() - 1
+            });
+            pieces[i].1.insert(way);
+        }
+    }
+    let r1 = |v: f32| (v as f64 * 10.0).round() / 10.0;
+    let pieces: Vec<serde_json::Value> = pieces
+        .iter()
+        .map(|(lane, ways)| {
+            let pts: Vec<Vec3> = roads.net.lanes[*lane]
+                .points
+                .iter()
+                .map(|q| (q.truncate() - roads.origin).as_vec2().extend(0.0))
+                .collect();
+            let p: Vec<f64> = simplify(&pts, 1.0)
+                .iter()
+                .flat_map(|q| [r1(q.x), r1(q.y)])
+                .collect();
+            json!({ "p": p, "w": ways })
+        })
+        .collect();
+    let ways: Vec<&Vec<String>> = routes.iter().map(|(names, _)| names).collect();
+    json!({ "ways": ways, "pieces": pieces })
 }
 
 /// How far past the roads' 1 - 99 % box the package's surface is read: the page can be dragged
@@ -379,6 +465,14 @@ fn trip_of(look: &Look) -> omsi_launcher_lib::TripPath {
     }
 }
 
+fn both<A, B: Send>(a: impl FnOnce() -> A, b: impl FnOnce() -> B + Send) -> (A, B) {
+    std::thread::scope(|s| {
+        let b = s.spawn(b);
+        let a = a();
+        (a, b.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+    })
+}
+
 /// What a trip's name starts with when it is a list of stops (see `trip_of`).
 pub const STOPS_PREFIX: &str = "@stops:";
 
@@ -439,7 +533,8 @@ pub fn overview(look: Look) -> serde_json::Value {
 }
 
 /// The map's network and layers for the launcher's map (`omsi_navigator::MapGround`), and the
-/// world point the page measures from (`export`'s `origin`).
+/// world point the page measures from (`export`'s `origin`). The layers of a map are left when
+/// another map is asked for meanwhile: the page shows one, and the player has moved on.
 pub fn map_network(
     map: &str,
     global: &Path,
@@ -452,8 +547,71 @@ pub fn map_network(
         trip: String::new(),
         entry: -1,
     };
+    let turn = WANTED.lock().unwrap_or_else(|e| e.into_inner()).ask();
     let roads = roads_of(&look);
-    (roads.origin, roads.net.clone(), roads.layers())
+    let map = (roads.map_dir.clone(), roads.chrono.clone());
+    let wanted = || WANTED.lock().unwrap_or_else(|e| e.into_inner());
+    wanted().is_for(turn, &map);
+    let layers = roads.layers_until(&|| !wanted().still(&map));
+    (roads.origin, roads.net.clone(), layers)
+}
+
+/// `lock` once it is free, or nothing as soon as `stop` says so: a map left while another one's
+/// layers are made does not wait for them with its roads in memory.
+fn turn_of<'a>(
+    lock: &'a std::sync::Mutex<()>,
+    stop: &(dyn Fn() -> bool + Sync),
+) -> Option<std::sync::MutexGuard<'a, ()>> {
+    use std::sync::TryLockError;
+    loop {
+        if stop() {
+            return None;
+        }
+        match lock.try_lock() {
+            Ok(turn) => return Some(turn),
+            Err(TryLockError::Poisoned(turn)) => return Some(turn.into_inner()),
+            Err(TryLockError::WouldBlock) => {
+                std::thread::sleep(std::time::Duration::from_millis(50))
+            }
+        }
+    }
+}
+
+/// The map the page asked for last (its folder and its day's chrono folders).
+static WANTED: std::sync::Mutex<Wanted> = std::sync::Mutex::new(Wanted {
+    asked: 0,
+    last: (0, None),
+});
+
+type WantedMap = (PathBuf, Vec<PathBuf>);
+
+struct Wanted {
+    asked: u64,
+    last: (u64, Option<WantedMap>),
+}
+
+impl Wanted {
+    fn ask(&mut self) -> u64 {
+        self.asked += 1;
+        self.asked
+    }
+
+    /// (a request known to be for `map` only once its roads are read, which may be after a
+    /// later one's)
+    fn is_for(&mut self, turn: u64, map: &WantedMap) {
+        if turn > self.last.0 {
+            self.last = (turn, Some(map.clone()));
+        }
+    }
+
+    fn still(&self, map: &WantedMap) -> bool {
+        self.last.1.as_ref() == Some(map)
+    }
+}
+
+/// Let go of the map kept for the next request: the launcher has been left alone.
+pub fn forget() {
+    *READ.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 type RoadsKey = (PathBuf, Vec<PathBuf>, u64);
@@ -468,15 +626,16 @@ fn roads_key(look: &Look) -> RoadsKey {
     (look.global.clone(), chrono, stamp)
 }
 
+type Read = Arc<std::sync::OnceLock<Arc<Roads>>>;
+static READ: std::sync::Mutex<Option<(RoadsKey, Read)>> = std::sync::Mutex::new(None);
+
 /// The map's data (`read_map`) for `look`'s map and date, read once and kept for the next
 /// call: the route map and the ground the game builds for the launcher's map (`map_network`)
 /// share it, and so do two dates with the same chrono folders.
 fn roads_of(look: &Look) -> Arc<Roads> {
-    type Read = Arc<std::sync::OnceLock<Arc<Roads>>>;
-    static CACHE: std::sync::Mutex<Option<(RoadsKey, Read)>> = std::sync::Mutex::new(None);
     let key = roads_key(look);
     let read = {
-        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut cache = READ.lock().unwrap_or_else(|e| e.into_inner());
         match cache.as_ref().filter(|(k, _)| *k == key) {
             Some((_, read)) => read.clone(),
             None => cache.insert((key, Read::default())).1.clone(),
@@ -485,7 +644,7 @@ fn roads_of(look: &Look) -> Arc<Roads> {
     // (outside the lock: another map's reading does not wait for this one)
     let roads = read.get_or_init(|| Arc::new(read_map(look))).clone();
     if !roads.sound {
-        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut cache = READ.lock().unwrap_or_else(|e| e.into_inner());
         if cache.as_ref().is_some_and(|(_, r)| Arc::ptr_eq(r, &read)) {
             *cache = None;
         }
@@ -728,6 +887,35 @@ mod package_tests {
             v.to_string().len()
         );
         assert!(triangles > 0);
+    }
+
+    #[test]
+    fn a_map_left_while_it_waits_does_not_wait_on() {
+        let lock = std::sync::Mutex::new(());
+        assert!(turn_of(&lock, &|| false).is_some());
+        let _making = lock.lock().unwrap();
+        let asked = std::sync::atomic::AtomicUsize::new(0);
+        let left = || asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed) >= 2;
+        assert!(turn_of(&lock, &left).is_none());
+    }
+
+    #[test]
+    fn only_the_map_asked_for_last_is_wanted() {
+        let map = |name: &str| (PathBuf::from(name), Vec::new());
+        let mut w = Wanted {
+            asked: 0,
+            last: (0, None),
+        };
+        let (first, second) = (w.ask(), w.ask());
+        w.is_for(second, &map("b"));
+        // (its roads took longer to read than those of the map chosen after it)
+        w.is_for(first, &map("a"));
+        assert!(w.still(&map("b")) && !w.still(&map("a")));
+        // another place of the same map does not end the making of its layers
+        let third = w.ask();
+        assert!(w.still(&map("b")));
+        w.is_for(third, &map("b"));
+        assert!(w.still(&map("b")));
     }
 
     #[test]

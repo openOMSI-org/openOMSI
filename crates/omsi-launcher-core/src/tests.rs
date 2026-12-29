@@ -46,6 +46,7 @@ fn the_games_options_survive_a_save() {
         ("remote_cockpit_port", json!(9000)),
         ("stream_overlay", json!(true)),
         ("stream_overlay_port", json!(9100)),
+        ("stream_overlay_offered", json!(true)),
         ("streamer_mode", json!(true)),
         ("voice_enabled", json!(true)),
         ("voice_mode", json!("open")),
@@ -314,6 +315,7 @@ fn a_picked_trip_starts_the_rest_of_the_tour() {
         ..Default::default()
     };
     let a = duty_args_for_root(&d, Path::new("test-omsi")).unwrap();
+    assert!(a.iter().any(|x| x == "--keep-time"));
     let k = a.iter().position(|x| x == "--trip").unwrap();
     assert_eq!(
         (a[k + 1].as_str(), a[k + 2].as_str()),
@@ -838,7 +840,7 @@ fn the_cab_wheel_rotation_round_trips() {
         ("40", 0),
         ("120", 180),
         ("900.4", 900),
-        ("5000", 1800),
+        ("5000", 2700),
         ("-90", 0),
         ("x", 0),
     ] {
@@ -858,7 +860,7 @@ fn the_cab_wheel_rotation_round_trips() {
     assert!(
         settings_to_text(&settings, None)
             .lines()
-            .any(|l| l == "cab_wheel_rotation=1800")
+            .any(|l| l == "cab_wheel_rotation=2700")
     );
 }
 

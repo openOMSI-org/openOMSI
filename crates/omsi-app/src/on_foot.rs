@@ -684,9 +684,19 @@ impl App {
             bus_turn: None,
         });
         self.view = "foot".into();
-        let help = match crate::situation::key_name(&self.args.root, &self.input.game_keys, "get_up") {
-            Some(k) => omsi_ui::i18n::tr_fill("On foot: W A S D walk, Shift runs, C kneels, F4 free camera / F1 back, G sits down (by the driver's place: back at the wheel), {key} steps out of the bus", &[("{key}", &k)]),
-            None => omsi_ui::tr("On foot: W A S D walk, Shift runs, C kneels, F4 free camera / F1 back, G sits down (by the driver's place: back at the wheel)").into_owned(),
+        let help = match crate::situation::key_name(
+            &self.args.root,
+            &self.input.game_keys,
+            "get_up",
+        ) {
+            Some(k) => omsi_ui::i18n::tr_fill(
+                "On foot: W A S D walk, Shift runs, C kneels, F4 free camera / F1 back, G sits down (by the driver's place: back at the wheel), {key} steps out of the bus",
+                &[("{key}", &k)],
+            ),
+            None => omsi_ui::i18n::tr_fill(
+                "On foot: W A S D walk, Shift runs, C kneels, F4 free camera / F1 back, G sits down (by the driver's place: back at the wheel)",
+                &[],
+            ),
         };
         self.service_msg = Some((help, 7.0));
     }
@@ -1535,7 +1545,7 @@ fn at_the_wheel_now(cx: &mut OnFootCx) -> bool {
             }
             sit_at_the_wheel(cx.people, cx.view, cx.ui, cx.player);
             *cx.ui.service_msg = Some((
-                omsi_ui::tr("At the wheel in the other cab").into_owned(),
+                omsi_ui::i18n::tr_fill("At the wheel in the other cab", &[]),
                 2.5,
             ));
             return true;

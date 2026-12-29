@@ -753,6 +753,14 @@ _version: 2
   en: "At most 100"
 "At most 250":
   en: "At most 250"
+"Preparation time before departure":
+  en: "Preparation time before departure"
+"Start the simulation this many minutes before the selected trip departs, giving you time to prepare the vehicle and drive to the first stop.":
+  en: "Start the simulation this many minutes before the selected trip departs, giving you time to prepare the vehicle and drive to the first stop."
+"Preparation shortened to {n} min to keep the real date.":
+  en: "Preparation shortened to {n} min to keep the real date."
+"Preparation shortened to {n} min because the previous day has a different timetable.":
+  en: "Preparation shortened to {n} min because the previous day has a different timetable."
 "Start at the real time":
   en: "Start at the real time"
 "Start on today's date":
@@ -2297,10 +2305,6 @@ _version: 2
   en: "Enable force feedback for the steering wheel and vibration for controllers"
 "For wheels without a saved direction":
   en: "For wheels without a saved direction"
-"The steering wheel's own rotation, lock to lock":
-  en: "The steering wheel's own rotation, lock to lock"
-"How far the wheel turns for the vehicle's full lock":
-  en: "How far the wheel turns for the vehicle's full lock"
 "Adjust how strongly pedal input affects the throttle":
   en: "Adjust how strongly pedal input affects the throttle"
 "Adjust how strongly pedal input affects the brake":
@@ -2827,6 +2831,10 @@ _version: 2
   en: "8x MSAA"
 "Windy trees":
   en: "Windy trees"
+"Moving tree shadows":
+  en: "Moving tree shadows"
+"With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus":
+  en: "With Windy trees on: the trees' shadows sway with them. Off, they keep still, smoother on the ground and in the bus"
 "Detailed trees":
   en: "Detailed trees"
 "Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn":
@@ -2941,10 +2949,6 @@ _version: 2
   en: "Stick steering smoothing"
 "Evens out a gamepad stick's small shakes (off: the stick as it reads)":
   en: "Evens out a gamepad stick's small shakes (off: the stick as it reads)"
-"Your wheel's rotation from lock to lock":
-  en: "Your wheel's rotation from lock to lock"
-"Rotation for the bus's full lock":
-  en: "Rotation for the bus's full lock"
 "Pedal response":
   en: "Pedal response"
 "Enable steering forces and gamepad rumble":
@@ -4863,6 +4867,42 @@ _version: 2
   en: "Notes: tickets and change"
 "Notes: tickets and change on the right":
   en: "Notes: tickets and change on the right"
+"Messages on the screen":
+  en: "Messages on the screen"
+"Choose which messages appear while you drive":
+  en: "Choose which messages appear while you drive"
+"Notes: weather and time":
+  en: "Notes: weather and time"
+"Notes: cameras and mirrors":
+  en: "Notes: cameras and mirrors"
+"Notes: the bus's controls":
+  en: "Notes: the bus's controls"
+"Notes: what passengers say":
+  en: "Notes: what passengers say"
+"Notes: accidents and the police":
+  en: "Notes: accidents and the police"
+"Notes: online play":
+  en: "Notes: online play"
+"Notes: errors and warnings":
+  en: "Notes: errors and warnings"
+"Notes: what to do next":
+  en: "Notes: what to do next"
+"Notes: all other messages":
+  en: "Notes: all other messages"
+"Notifications from plugins":
+  en: "Notifications from plugins"
+"Notifications from the server":
+  en: "Notifications from the server"
+"Lights, gears, cruise control, radio, autopilot, fuel and washing":
+  en: "Lights, gears, cruise control, radio, autopilot, fuel and washing"
+"The other players, the voice chat and what the host does":
+  en: "The other players, the voice chat and what the host does"
+"What went wrong or is not allowed":
+  en: "What went wrong or is not allowed"
+"The key to press or the next step, when you place a vehicle or walk for instance":
+  en: "The key to press or the next step, when you place a vehicle or walk for instance"
+"Saves, settings, vehicles and the rest":
+  en: "Saves, settings, vehicles and the rest"
 "The handbrake, the engine, a door: what keeps the bus standing":
   en: "The handbrake, the engine, a door: what keeps the bus standing"
 "What the bus's scripts write on the screen, the announcements among them":
@@ -7447,8 +7487,8 @@ _version: 2
   en: "nothing to save"
 "The preview loader stopped before the bus was ready":
   en: "The preview loader stopped before the bus was ready"
-"The 3D preview of this bus stopped the launcher once, so it is left out":
-  en: "The 3D preview of this bus stopped the launcher once, so it is left out"
+"The 3D preview of this bus stopped the launcher twice, so it is left out":
+  en: "The 3D preview of this bus stopped the launcher twice, so it is left out"
 "TILT":
   en: "TILT"
 "CLUTCH":
@@ -10766,6 +10806,84 @@ _version: 2
   en: "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings."
 "Anonymous, encrypted, and only if you say yes.":
   en: "Anonymous, encrypted, and only if you say yes."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.":
+  en: "The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher."
+"Strength of jolts from potholes and kerbs, independent of road texture":
+  en: "Strength of jolts from potholes and kerbs, independent of road texture"
+"Show every line on the map":
+  en: "Show every line on the map"
+"Click a line to drive it.":
+  en: "Click a line to drive it."
+"Choose this map":
+  en: "Choose this map"
+"This map has no line to draw.":
+  en: "This map has no line to draw."
+"How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle.":
+  en: "How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle."
+"How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle.":
+  en: "How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle."
+"{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.":
+  en: "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it."
+"The direction is right":
+  en: "The direction is right"
+"Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.":
+  en: "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right."
+"A lightweight top-down route map with streets and vehicles, without detailed surfaces, buildings or shadows":
+  en: "A lightweight top-down route map with streets and vehicles, without detailed surfaces, buildings or shadows"
+"All graphics modes: enables/disables the sun's shadows, drawn or ray-traced":
+  en: "All graphics modes: enables/disables the sun's shadows, drawn or ray-traced"
+"All graphics modes: other vehicles' white headlamp glow and road illumination, not the player bus or street lights":
+  en: "All graphics modes: other vehicles' white headlamp glow and road illumination, not the player bus or street lights"
+"Classic 2D navigator":
+  en: "Classic 2D navigator"
+"Enhanced: highlights of the sun, the headlights and the street lamps on roads and ground; 100% keeps the original appearance.":
+  en: "Enhanced: highlights of the sun, the headlights and the street lamps on roads and ground; 100% keeps the original appearance."
+"GPU texture compression (BC/ASTC/ETC2)":
+  en: "GPU texture compression (BC/ASTC/ETC2)"
+"Light mode for slower phones":
+  en: "Light mode for slower phones"
+"Lightweight ambient occlusion (SSAO)":
+  en: "Lightweight ambient occlusion (SSAO)"
+"Smaller smallest picture, cheaper blended surfaces, no sun shadows, objects within 600 m and the simulation on its own thread; Auto turns it on once the phone cannot keep up (from the next start)":
+  en: "Smaller smallest picture, cheaper blended surfaces, no sun shadows, objects within 600 m and the simulation on its own thread; Auto turns it on once the phone cannot keep up (from the next start)"
+"Traffic headlight brightness":
+  en: "Traffic headlight brightness"
+"Classic 2D navigator (lightweight)":
+  en: "Classic 2D navigator (lightweight)"
+"Ray-traced global illumination (experimental)":
+  en: "Ray-traced global illumination (experimental)"
+"With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion":
+  en: "With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion"
+"Ticket printer":
+  en: "Ticket printer"
+"Bus equipment":
+  en: "Bus equipment"
+"Validator":
+  en: "Validator"
+"On-board computer":
+  en: "On-board computer"
+"Passenger display":
+  en: "Passenger display"
+"Other equipment":
+  en: "Other equipment"
+"Fit other ticket printers, validators, on-board computers and displays into this bus":
+  en: "Fit other ticket printers, validators, on-board computers and displays into this bus"
+"Not installed: {names}. A pack has its equipment in .device files.":
+  en: "Not installed: {names}. A pack has its equipment in .device files."
+"Click the parts to take out: the new one stands in their place.":
+  en: "Click the parts to take out: the new one stands in their place."
+"Position left / right":
+  en: "Position left / right"
+"Fit and reload the bus":
+  en: "Fit and reload the bus"
+"Take out a part":
+  en: "Take out a part"
+"Parts taken out: {n}":
+  en: "Parts taken out: {n}"
+"That part belongs to the bus itself and stays in.":
+  en: "That part belongs to the bus itself and stays in."
+"Are you streaming? An overlay is ready for you":
+  en: "Are you streaming? An overlay is ready for you"
 "Mods of this session":
   en: "Mods of this session"
 "What this session uses, what is missing here and what happens with it. Nothing is downloaded unless you choose it here.":

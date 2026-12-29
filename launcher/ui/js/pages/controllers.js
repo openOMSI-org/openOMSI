@@ -8,9 +8,10 @@ import { Button, Card, Search, Segmented, Select, Toggle, Notice, Empty, Spinner
 import { SettingRow, settingRow } from './settings.js';
 import { actionText, actionNamesVersion, padActions, useActionNames, useKeyCatalog, PAD_ACTION_GROUPS } from './actions.js';
 import { SetupWizard, FeedbackTest, ffInverted, useMoving, Meter } from './controller-setup.js';
-import { namesMatch, sameTarget, pressFor, findConnected, findDevice } from './device-match.js';
+import { namesMatch, deviceKey, sameTarget, pressFor, findConnected, findDevice } from './device-match.js';
 import { zoneOf, withZone } from './dead-zones.js';
-import { AXES, FUNCS, CURVE, HATS, newDevice, tuneOf, setTune, gameValue, curves, actionsOf, bindButton, assignButton, unbindButton, setContinuous, setLatching, lookAround, wizardDone } from './controller-model.js';
+import { AXES, FUNCS, CURVE, HATS, newDevice, tuneOf, setTune, gameValue, curves, actionsOf, bindButton, assignButton, unbindButton, setContinuous, setLatching, lookAround, wizardDone, untestedWheel } from './controller-model.js';
+import { directionText } from './wheel-direction.js';
 
 export { namesMatch, findConnected, AXES, FUNCS, newDevice, tuneOf, setTune };
 
@@ -39,7 +40,6 @@ const AXIS_DEAD_ZONES = [
 const PAD_WORDS = new Set(['Cross', 'Circle', 'Square', 'Triangle', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Left stick click', 'Right stick click', 'View', 'Share']);
 const DIRS = ['Hat {n} up', 'Hat {n} right', 'Hat {n} down', 'Hat {n} left'];
 
-const deviceKey = (name, guid) => (guid ? `${name}\0${guid.trim().toLowerCase()}` : name);
 
 export function buttonName(n) {
   if (n >= HATS) return t(DIRS[(n - HATS) % 4], { n: Math.floor((n - HATS) / 4) + 1 });
@@ -133,7 +133,7 @@ function useControllers() {
 export function Controllers() {
   const s = useStore();
   const pads = useControllers();
-  const [sel, setSel] = useState(null);
+  const [sel, setSel] = useState(s.padShown ?? null);
   const [wizard, setWizard] = useState(null);
   const [lit, setLit] = useState(null);
   const capture = useRef(null);
@@ -381,6 +381,7 @@ function DeviceDetail({ e, s, off, gears, actions, lit, capturing, padButtons, c
   const kind = kindOf(e);
   const ff = e.live?.ff || d.ff_invert != null || d.ff_tune != null || (d.ff_scale || [1, 1]).some((v) => v !== 1);
   const steers = d.axes.some((a) => a[0] === 0);
+  const [test, setTest] = useState(false);
   return html`
     <${Card}>
       <div class="device-head">
@@ -398,10 +399,11 @@ function DeviceDetail({ e, s, off, gears, actions, lit, capturing, padButtons, c
       </div>
       ${!e.live && html`<div style="margin-top:14px"><${Notice}>${t('Not connected: plug it in to see it answer. What it does is kept.')}</${Notice}></div>`}
       ${gears && !s.momentary_gears && html`<div style="margin-top:14px"><${Notice} kind="warn"><div class="stack" style="gap:6px"><span>${t('H-pattern gears are assigned. If your shifter has no neutral button, turn on return to neutral:')}</span><${SettingRow} row=${settingRow('momentary_gears')} /></div></${Notice}></div>`}
+      ${kind === 'wheel' && !off && untestedWheel(d, e.live, s) && html`<div style="margin-top:14px"><${Notice} kind="warn"><div class="stack" style="gap:10px"><span>${directionText(d.name)}</span><div class="row wrap" style="gap:8px"><${Button} small kind="primary" label="Test the direction" onClick=${() => setTest(true)} /><${Button} small icon="check" label="The direction is right" onClick=${() => change((c) => (c.ff_invert = ffInverted(c, e.live)))} /></div></div></${Notice}></div>`}
     </${Card}>
     ${kind === 'pad' && html`<${GamepadCard} e=${e} padButtons=${padButtons} change=${change} />`}
     ${kind !== 'buttons' && html`<${AxesCard} d=${d} live=${e.live} change=${change} gamepad=${kind === 'pad'} setUp=${setUp} />`}
-    ${(steers || ff) && kind === 'wheel' && html`<${WheelCard} d=${d} live=${e.live} ff=${ff} change=${change} paused=${paused} />`}
+    ${(steers || ff) && kind === 'wheel' && html`<${WheelCard} d=${d} live=${e.live} ff=${ff} change=${change} paused=${paused} test=${test} setTest=${setTest} />`}
     <${ButtonsCard} d=${d} live=${e.live} actions=${actions} lit=${lit} capturing=${capturing} change=${change} bind=${bind} assign=${assign} unbind=${unbind} startCapture=${startCapture} stopCapture=${stopCapture} />
   `;
 }
@@ -607,8 +609,7 @@ function ByButton({ d, live, actions, fresh, hats: seen, change, bind, assign, u
   </div>`;
 }
 
-function WheelCard({ d, live, ff, change, paused }) {
-  const [test, setTest] = useState(false);
+function WheelCard({ d, live, ff, change, paused, test, setTest }) {
   const axis = d.axes.findIndex((a) => a[0] === 0);
   return html`<${Card} title="Steering wheel">
       <div class="stack" style="gap:6px">

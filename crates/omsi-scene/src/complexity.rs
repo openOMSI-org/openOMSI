@@ -85,6 +85,7 @@ pub(super) mod tests {
             crash_box: Default::default(),
             crossing_meshes: Default::default(),
             flats: Default::default(),
+            house: Default::default(),
         }
     }
 

@@ -136,6 +136,7 @@ pub fn pull_out_room(
                 gap + 6.0,
                 extent,
                 &[obstacle],
+                f64::MIN,
             ) >= PULL_OUT_CLEARANCE
             {
                 return gap + 0.5;
@@ -254,12 +255,10 @@ impl AiBody {
         let rear_long = def.axles.iter().map(|a| a.long).fold(f32::MAX, f32::min);
         // (a rail vehicle stands on its bogies' middles, as the player's and the coupled cars)
         let bogies = def.boogies.map(f32::abs).filter(|b| *b > 0.5);
-        let (front_long, rear_long) = if let Some(b) = bogies {
-            (b, -b)
-        } else if def.axles.len() >= 2 {
-            (front_long, rear_long)
-        } else {
-            (rot_long + wheelbase, rot_long)
+        let (front_long, rear_long) = match bogies {
+            Some(b) => (b, -b),
+            None if def.axles.len() >= 2 => (front_long, rear_long),
+            None => (rot_long + wheelbase, rot_long),
         };
         // `[mass]` is in tonnes (see `Vehicle::mass_kg`), `[momentofintertia]` in tonnes
         // times m²: 1 t and 1.49 for a Golf, 10.9 t and 300 for an SD200
@@ -895,7 +894,7 @@ impl AiBody {
     /// before moving off) and speeds up at `accel` to at most `v_max`. The steering is the real one -
     /// its rate limit, its lock and the pure pursuit that cuts in on a steep S-bend - which
     /// is what decides whether a car standing a few metres behind a bus can get its front
-    /// corner past the bus's.
+    /// corner past the bus's. Under `enough` it is given up (`f64::MIN`: driven to the end).
     #[allow(clippy::too_many_arguments)]
     pub fn sweep_clearance(
         &self,
@@ -907,6 +906,7 @@ impl AiBody {
         distance: f32,
         extent: (f32, f32, f32),
         obstacles: &[crate::collision::Obb],
+        enough: f64,
     ) -> f64 {
         let mut body = self.clone();
         let (front, rear, half_width) = extent;
@@ -934,7 +934,7 @@ impl AiBody {
         }
         // (at most a minute of simulated time: a car that cannot move is not getting past)
         for _ in 0..1200 {
-            if x >= distance {
+            if x >= distance || best < enough {
                 break;
             }
             v = (v + accel.max(0.3) * dt).min(v_max.max(0.5));
@@ -1319,6 +1319,7 @@ mod tests {
                         gap + 6.0,
                         extent,
                         &[bus_ahead(extent.0, gap, 1.25)],
+                        f64::MIN,
                     )
                 })
                 .fold(f64::MIN, f64::max)
@@ -1375,6 +1376,7 @@ mod tests {
                     gap + 6.0,
                     (2.1, 2.2, 0.85),
                     &[bus_ahead(2.1, gap, 1.25)],
+                    f64::MIN,
                 ) >= PULL_OUT_CLEARANCE
             })
         };

@@ -55,7 +55,11 @@ impl Renderer {
                         } else {
                             0.0
                         },
-                        0.0,
+                        occlusion_reach(if f.enhanced_frame {
+                            enhanced_weather_fog(f.lighting)
+                        } else {
+                            0.0
+                        }),
                         0.0,
                         0.0,
                     ],
@@ -332,4 +336,10 @@ impl Renderer {
             }
         }
     }
+}
+
+/// How far (m) the ambient occlusion is worked out: ssao.wgsl fades it out by 450 m, and a fog of
+/// extinction `fog` hides all but a 150th of what is `5 / fog` away.
+pub(crate) fn occlusion_reach(fog: f32) -> f32 {
+    (5.0 / fog.max(1e-6)).min(450.0)
 }

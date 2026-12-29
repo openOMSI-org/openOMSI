@@ -877,6 +877,8 @@ pub struct Pose {
     /// Their bus may collide with other players' now (they want it and are past the grace
     /// after a spawn); an older game never says so.
     pub collisions: bool,
+    /// The driver waves to another; an older game never says so.
+    pub waving: bool,
 }
 
 impl Pose {
@@ -1000,7 +1002,7 @@ impl Pose {
     }
 
     /// Take the who-and-what of `info`, keeping the state.
-    fn set_info(&mut self, info: &Pose) {
+    pub fn set_info(&mut self, info: &Pose) {
         self.name = info.name.clone();
         self.bus = info.bus.clone();
         self.paint = info.paint.clone();

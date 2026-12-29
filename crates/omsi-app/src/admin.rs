@@ -203,6 +203,10 @@ pub(crate) fn sent_to_server(app: &App, action: &str) -> String {
     )
 }
 
+fn shows_server_notices(app: &App) -> bool {
+    app.settings.note_topics[omsi_hud::notes::Topic::Server as usize]
+}
+
 /// A line of the menu chosen in this game.
 pub(crate) fn run(app: &mut App, action: &str) {
     if action == "back" {
@@ -294,7 +298,9 @@ fn host_action(app: &mut App, action: &str) {
         (Action::Notify { notice, .. }, Done::AlsoHere) => {
             if let Some((nid, n)) = crate::ui::Notice::parse(&notice) {
                 log::info!("LAN: the server's notice {nid}: {}", n.text);
-                crate::ui::push_notice(&mut app.menus.notices, n);
+                if shows_server_notices(app) {
+                    crate::ui::push_notice(&mut app.menus.notices, n);
+                }
             }
         }
         // (everybody's bus: the host's own too)
@@ -364,7 +370,7 @@ fn host_action(app: &mut App, action: &str) {
         // (a dedicated server's: a game's own is its Options' passengers setting)
         (Action::PassengerDensity(_), _) => {
             app.service_msg = Some((
-                omsi_ui::tr("The passenger density is set in Options here").into_owned(),
+                omsi_ui::i18n::tr_fill("The passenger density is set in Options here", &[]),
                 3.0,
             ))
         }
@@ -472,7 +478,7 @@ fn teleport_beside(app: &mut App, pos: glam::DVec3, heading: f64) {
 pub(crate) fn request_teleport(app: &mut App, at: glam::DVec3, heading: f64) -> bool {
     if !at.is_finite() || !heading.is_finite() {
         app.service_msg = Some((
-            omsi_ui::tr("Invalid teleport destination").into_owned(),
+            omsi_ui::i18n::tr_fill("Invalid teleport destination", &[]),
             3.0,
         ));
         return false;
@@ -482,8 +488,10 @@ pub(crate) fn request_teleport(app: &mut App, at: glam::DVec3, heading: f64) -> 
             // A player-hosted LAN game (or an older host) never advertises this
             // dedicated-server feature; keep the original local explanation.
             app.service_msg = Some((
-                omsi_ui::tr("In a LAN session only the host moves vehicles on the map")
-                    .into_owned(),
+                omsi_ui::i18n::tr_fill(
+                    "In a LAN session only the host moves vehicles on the map",
+                    &[],
+                ),
                 3.0,
             ));
             return false;
@@ -498,7 +506,7 @@ pub(crate) fn request_teleport(app: &mut App, at: glam::DVec3, heading: f64) -> 
                 ),
             );
         }
-        app.service_msg = Some((omsi_ui::tr("Request sent").into_owned(), 3.0));
+        app.service_msg = Some((omsi_ui::i18n::tr_fill("Request sent", &[]), 3.0));
         return false;
     }
     teleport(app, at, heading);
@@ -715,6 +723,9 @@ pub(crate) fn carry_out(app: &mut App, from: u32, command: Command) {
         Command::Notify(text) => {
             if let Some((id, n)) = crate::ui::Notice::parse(&text) {
                 log::info!("LAN: the server's notice {id}: {}", n.text);
+                if !shows_server_notices(app) {
+                    return;
+                }
                 crate::ui::push_notice(&mut app.menus.notices, n);
                 if let Some(l) = app.net.lan.as_mut() {
                     l.command(1, &format!("notify-seen {id}"));

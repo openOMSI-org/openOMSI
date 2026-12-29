@@ -144,6 +144,10 @@ pub struct VehicleHost {
     pub remote_script_textures: bool,
     /// Folder for `STLoadTex` paths (the vehicle directory).
     pub content_dir: std::path::PathBuf,
+    /// The folder of each device fitted into the vehicle and its first script texture: its
+    /// scripts' `ST*` callbacks count from there.
+    pub devices: Vec<(std::path::PathBuf, usize)>,
+    first_texture: usize,
     /// Depot file (termini, bus stop strings, IBIS trips) behind the `Get*` callbacks.
     pub hof: Option<Arc<Hof>>,
     /// The map's ticket pack for `GetTicketName/Value`.
@@ -711,6 +715,17 @@ impl Host for VehicleHost {
     }
 
     fn callback(&mut self, name: &str, id: NameId, stacks: &mut Stacks, state: &mut State) {
+        if !self.devices.is_empty()
+            && let Some((name, n)) = name.split_once(omsi_script::compile::ADDED)
+            && let Some(n) = n.parse::<usize>().ok().filter(|n| *n < self.devices.len())
+        {
+            std::mem::swap(&mut self.content_dir, &mut self.devices[n].0);
+            self.first_texture = self.devices[n].1;
+            self.callback(name, id, stacks, state);
+            self.first_texture = 0;
+            std::mem::swap(&mut self.content_dir, &mut self.devices[n].0);
+            return;
+        }
         let cb = self.callback_kind(name, id);
         if debug_text() && omsi_script::compile::with_lower(name, |l| l.starts_with("st")) {
             log::info!(

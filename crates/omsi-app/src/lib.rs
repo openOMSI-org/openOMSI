@@ -871,7 +871,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             hud: None,
             navigator: None,
             menu: None,
-            hover_key: None,
+            hover_look: Default::default(),
             hover: None,
             hover_part: None,
             hover_hand: false,

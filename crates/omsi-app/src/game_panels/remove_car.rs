@@ -98,7 +98,7 @@ pub(crate) fn click(app: &mut crate::App, el: &str) {
         if t.remove_car(id) {
             crate::view_sync::apply_traffic(t, &mut app.gfx.sim_view.traffic, w, r, scene);
             app.service_msg = Some((
-                omsi_ui::tr("The vehicle was taken off the road").into_owned(),
+                omsi_ui::i18n::tr_fill("The vehicle was taken off the road", &[]),
                 3.0,
             ));
         }

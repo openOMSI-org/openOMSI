@@ -30,6 +30,63 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   dedicated server's panel and `list`. A server can send away who stays above a limit
   (`max_ping`, off by default; `max_ping_secs`), after a warning. Nobody goes for a line that a
   download is filling, or when everybody is slow.
+- **New driver's hands in the cab view** (*Driver's hands in the cab view* in the settings): real hands
+  whose fingers close round the rim, with the skin and the sleeves, or the bare arms, of your driver's
+  character. They let go finger by finger and pass the wheel from hand to hand in a turn, reach for the
+  gear lever, and rest on the wheel when you drive straight. With *Driver's body in the cab view* on as
+  well, you see your lap below them, no longer your chest in front of the dashboard.
+- **Drivers greet like people**: the hand goes up in front of the driver with loose fingers, not against
+  the face, and the head turns to the other bus. There are three ways: a wave, a raised hand and a hand
+  lifted a little. In multiplayer the others now see you wave.
+- **Your own character at the wheel for the other players**: in multiplayer everybody saw one of the map's
+  drivers in your place. A character of the new kind shows where the other player has those files too.
+- **The driver holds the rim on more buses**: where the wheel's hub or badge was taken for the wheel, as
+  on the Irisbus Citelis, the hands were in the air inside it.
+- **Fit other equipment into your bus** (*Esc → Vehicle → Bus equipment*): ticket printers,
+  validators, on-board computers and passenger displays from installed packs. Add one, click the old one
+  to take it out, and move the new one into place with the sliders. A bus can have several, and the game
+  keeps them for that bus. Offline only. Modders: a pack offers its equipment in `.device` files, see
+  [docs/MODDING.md](docs/MODDING.md).
+- **The whole interface is in the VR headset**: messages, passengers' wishes and the change due, the
+  next stops, the information bar, the chat, plugin panels, the *Alt* menu and its forms, the city
+  map, the trip report and the photo mode's panel now show in front of you. They were only on the
+  monitor, or nowhere, and an open city map or form kept the mouse without showing itself.
+- **VR keys on a wheel or gamepad button**: *VR: Reset view* and the other VR actions chosen for a
+  button now work.
+- **VR says what is wrong**: when the headset cannot start, the reason is on the screen, and the keys
+  to place the navigator show in the headset while you place it.
+- **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
+  fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
+  change at once, without going back to the launcher.
+- **Shift+U says why the destination is not set**: when the bus has no HOF file with the trip's
+  destination, the game now tells you, and where to add one.
+- **Walls answer, and sounds come round the corner** (*Settings → Sound → Buildings and echoes*): a
+  house front beside the bus throws its sound back from its own side, sooner the nearer it is, so you
+  hear a gap between two houses go by. A vehicle hidden by a building is heard from the corner it will
+  come round, no longer through the wall. Lying snow makes a street echo less. Streets of added maps
+  echo too: houses without a collision box were not heard before.
+- **Buildings and echoes are on for everybody on a computer**, once after this update also where they
+  were off. Turn them off again in *Settings → Sound* and they stay off. Phones keep them off.
+- **3D sound for headphones comes on by itself** when the computer says that headphones are what it
+  plays on, and goes off again on loudspeakers. *Settings → Sound → 3D sound for headphones* has
+  *Auto*, *On* and *Off*; choose *On* when your headphones are taken for loudspeakers.
+- **Cleaner engines, announcements and radio** with *Buildings and echoes* or *3D sound for
+  headphones* on: a sound played faster or slower than it was recorded, as every engine is, keeps its
+  treble and no longer has a faint hiss beside it.
+- **See a map's whole network before you choose it**: the route button on a map in *Choose a map* shows
+  every line over its roads, a colour each, with a legend. Click a line, on the map or in the
+  list, to drive it: its route and stops then show in the same colour. On the *Drive* page, *Show
+  every line on the map* does the same for the map you are on.
+- **The launcher's map answers sooner on big maps**: the timetable is read once instead of at every
+  click on a line. On a first start, a map no longer waits until the picture of the bus is ready.
+- **Choose which messages appear on the screen**: every kind of note now has its own switch, such as the
+  weather, the cameras, the bus's controls, what passengers say, accidents, online play, errors and
+  what to do next. Keep the passengers' remarks and switch off the camera numbers, for example. Notifications
+  from plugins and from the server have a switch too. Find them in the settings: *General → Messages on
+  the screen* in the launcher, *Interface → Messages on the screen* in the game. Everything stays on until
+  you change it.
+- **Settings lined up in the launcher**: a setting's switch or list, its *Setting help* button and its star
+  now sit at the same height.
 - **Plugins can close traffic lanes**: with `omsi.traffic.set_lane_closures`, AI vehicles signal and merge
   out of a closed lane, and scheduled buses move over earlier. The lane opens again when the plugin
   stops asking. Many cars waiting to change lanes at once now cost much less, closures or not.
@@ -37,7 +94,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   under a full crown of leaves, made from the map's own tree pictures. Shrubs and hedges get
   leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in
   a strong wind. In autumn they come off one by one and fall to the ground, and in winter the last
-  crowns thin out. It is part of *Detailed trees* and *Windy trees*.
+  crowns thin out. It is part of *Detailed trees* and *Windy trees*. The crown fills out leaf by leaf
+  while the tree is still far off, so it keeps its shape as you drive up to it.
+- **Calm tree shadows**: the shadows of trees no longer tremble on the road and inside the bus. They
+  stay still even when a strong wind moves the crowns. If you want them to sway with the trees, turn
+  on *Moving tree shadows* (off by default).
 - **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
   leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
   discreet, and a repair takes them off (realistic damage on).
@@ -125,7 +186,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the end of a trip. *Options → Interface → Stream overlay → Set up my overlay* opens a page with a
   preview where every figure, text and colour can be changed and every block dragged into place, in
   landscape, framed or vertical (TikTok) format, and the steps for OBS, Streamlabs and TikTok LIVE
-  Studio.
+  Studio. With one of these programs open, the game says once that the overlay is there; it looks for
+  them on your computer only, and nothing is sent.
 - **Short codes to play with friends**: the code of a game you host is now `OPENOMSI-K7M4P2` instead
   of the long `OMSI-…` one, and your friends type only the last six characters. For
   friends on an older version the launcher still copies the long code.
@@ -460,6 +522,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **More frames on slower processors**: signals, sounds and other scenery whose script would only
   repeat its last answer no longer run it every frame, and AI cars find their way with less work.
   In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
+- **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
+  frame, and a mouse at rest no longer has the cab searched for switches every few frames. In busy
+  Berlin-Spandau that gives about 3 to 5 % more frames than in 0.3.66.
 - **Lighter on your other programs**: while another window has the focus, the game draws at most 30
   frames a second, as it already did when minimised, and goes back to full speed when you return.
   With *Keep driving in the background* on, or in VR, it keeps its full frame rate.
@@ -837,6 +902,41 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   and let a scripted pantograph find the wire.
 - **A signal stays at stop until the last car has left its route.** It could show go again as soon as
   the first car was past.
+- **Windows: "Stop" in the launcher ends the game again** when a 32-bit OMSI plugin is loaded. It said
+  "could not stop process" and the game ran on. The game is now asked to close, saves its session, and
+  is ended by force only when it does not close within a few seconds.
+- **Android (Google Play): install a mod archive from anywhere on the phone**: *Mods → Choose archive* now
+  opens Android's own file picker, so an archive in *Downloads* or on a cloud drive can be chosen without
+  copying it into openOMSI's folder first. The *Choose a folder* window no longer has a *..* that ends in
+  *Permission denied*.
+- **The launcher no longer takes the whole computer**: the preview of a bus made all of the game's
+  shaders, for rain, snow and puddles too, to show one bus in a dry studio. With Enhanced graphics
+  that could take minutes and gigabytes of memory. It now makes only those the picture needs, and
+  looks the same. The preview and the map work on half of the processor's cores, four at most, and
+  let every other program go first.
+- **The launcher's map of a big map takes less work and memory**: a map you have clicked away from is no
+  longer finished in the background, a map nobody looks at gives its memory back, and one that takes
+  more than two minutes to read is no longer read a second time.
+- **Parked cars no longer drive off through the cars around them**: a car leaves its space only when
+  it has room to get out, along a curve that clears its neighbours. Otherwise it stays parked.
+- **An empty parking space is really empty**: when a parked car had driven off, your bus could still hit
+  it and the traffic stopped for it, until the next part of the map was loaded.
+- **The volumetric fog is really there**: in Enhanced it was left out whichever way the option stood, and
+  the shafts of light that showed now and then were another effect, seen towards the sun alone. Fog
+  now lies in banks that drift with the wind, and a haze hangs over the ground round sunrise and
+  sunset, wherever you look. Shading and glow cost less to make up for it.
+- **A kerb pushes the steering wheel back**: with a force feedback wheel, a front tyre pressed against a
+  kerb now turns the wheel away from it, on either side and even at walking pace. Before, a kerb only
+  shook the wheel. *Impact vibration* sets how strong it is (#2977, #3456).
+- **The launcher offers to test your wheel's direction**: a force feedback wheel that was never tested gets
+  a line on *Home* and on its page under *Controls → Game controllers*. A wheel that pushes the wrong
+  way pulls away from the centre; the test finds out in a few seconds, and never starts by itself (#5111).
+- **Force feedback off lets go of the wheel**: the game no longer holds it for itself, so its own software
+  decides how it feels, for example the centring spring of Logitech G HUB (#1778). On Windows.
+- ***Wheel rotation* and *Full lock at* say what they do**, in the launcher and in the game. *1:1* turns
+  your wheel and the one in the cab alike.
+- **Steering wheels up to 2700°**: *Wheel rotation*, *Full lock at* and *Cab wheel rotation* stopped at
+  1800°, and some buses turn their steering wheel further than that.
 - **Side indicators of the New Flyer show from every angle**: a lamp whose model gives it equal inner
   and outer cones went dark as soon as you left its axis. It now shows at half strength all round, as in
   OMSI 2. Some lamps of the Citaro and of other buses declare such cones too (#3223).

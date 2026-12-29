@@ -23,7 +23,9 @@ export async function boot() {
   // (a server joined in an earlier session is not joined again by itself)
   if (choice.lan_mode === 'join') Object.assign(choice, { lan_mode: 'off', lan_ws_fallback: null });
   if (choice.version < 2) Object.assign(choice, { entry: -1, version: 2 });
-  Object.assign(choice, clockPatch(choice, b.settings));
+  const clock = clockPatch(choice, b.settings);
+  if (clock.date) choice.prep_day = null;
+  Object.assign(choice, clock);
   set({ boot: b, settings: b.settings, config: b.config, choice, favourites: b.favourites || [], ready: true, page: b.root ? 'home' : 'setup', onboarding: onPhone ? !b.root && !remembered('onboarded') : !!newcomer?.new_player && !newcomer.done });
   if (b.crash) set({ crash: b.crash });
   reconcileTheme(b.settings);
@@ -377,6 +379,8 @@ function randomFleetNumber(vehicle) {
 export function choose(patch) {
   const before = S.choice;
   const c = { ...before, ...patch };
+  // Only picking a trip can move the spawn date without changing the timetable.
+  if (!patch.prep_day && (c.map !== before.map || 'date' in patch || c.free)) c.prep_day = null;
   // (a map's [years] only move the date when another map is chosen: a date the player
   // picked or typed stays as it is, even outside them)
   if (c.map !== before.map) c.date = fitDateToMap(c.date, c.map);
@@ -387,10 +391,16 @@ export function choose(patch) {
   if (c.bus !== before.bus && !('plate' in patch) && depotBusOf(before)) c.plate = '';
   // (nor with the variables picked for it: its onboard computer is its own)
   if (c.bus !== before.bus && !('setvars' in patch)) c.setvars = {};
+  // A preparation notice only describes the start just selected.
+  if (S.toasts.some(x => x.scope === 'trip') &&
+      ['map', 'line', 'tour', 'free', 'start_trip', 'date', 'time'].some(key => key in patch)) {
+    set({ toasts: S.toasts.filter(x => x.scope !== 'trip') });
+  }
   set({ choice: c });
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => call('choice_save', { choice: S.choice }).catch(() => {}), 400);
-  if (c.map !== before.map || c.date !== before.date) {
+  if (patch.prep_day) return;
+  if (c.map !== before.map || (c.prep_day || c.date) !== (before.prep_day || before.date)) {
     loadLines();
   }
   if (c.map !== before.map) loadSituations();
@@ -415,11 +425,12 @@ export function unpackLines(packed) {
 export async function loadLines() {
   const c = S.choice;
   if (!c?.map) return;
-  const key = `${c.map}|${c.date}`;
+  const date = c.prep_day || c.date;
+  const key = `${c.map}|${date}`;
   if (S.lines.key === key && (S.lines.list || S.lines.loading)) return;
   set({ lines: { key, list: S.lines.key.split('|')[0] === c.map ? S.lines.list : null, loading: true, error: null } });
   try {
-    const list = unpackLines(await call('lines', { map: c.map, date: c.date }));
+    const list = unpackLines(await call('lines', { map: c.map, date }));
     if (S.lines.key !== key) return;
     set({ lines: { key, list, loading: false, error: null } });
     // a line or tour that is not there on this date gives way to the first one
@@ -433,7 +444,7 @@ export async function loadLines() {
 
 export async function updateHof() {
   const c = S.choice;
-  const hof = await call('default_hof', { map: curMap() || null, bus: curBus() || null, date: c.date, line: c.free ? null : c.line }).catch(() => '');
+  const hof = await call('default_hof', { map: curMap() || null, bus: curBus() || null, date: c.prep_day || c.date, line: c.free ? null : c.line }).catch(() => '');
   set({ hof });
   loadIbis();
 }

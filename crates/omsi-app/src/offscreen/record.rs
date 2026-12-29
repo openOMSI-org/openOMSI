@@ -244,9 +244,10 @@ impl Offscreen<'_> {
             reverb_time,
             reverb_mix,
             surround: self.settings.audio_surround,
-            headphones: self.settings.audio_headphones,
+            headphones: self.settings.headphones(false),
             acoustics: self.settings.audio_acoustics,
             echo: rec.soundscape.echo,
+            walls: rec.soundscape.walls,
             open: if inside {
                 self.player
                     .as_ref()

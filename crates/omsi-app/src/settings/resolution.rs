@@ -14,6 +14,13 @@ pub(super) fn resolution_value(v: &str) -> Option<(u32, u32)> {
     Some((w?, h?))
 }
 
+/// The interface's part of the window in a headset: an eye does not see a wide window's sides.
+pub(crate) fn headset_viewport(size: (u32, u32)) -> [f32; 4] {
+    let (w, h) = (size.0 as f32, size.1 as f32);
+    let used = (h * 1.25).floor().min(w);
+    [((w - used) * 0.5).floor(), 0.0, used, h]
+}
+
 impl super::Settings {
     /// Where the pause menu and the other full pages lie: the main one of several monitors
     /// with the interface on it, otherwise the whole window (also with `hud_safe_area`).

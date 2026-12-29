@@ -55,7 +55,7 @@ impl App {
         }
         if cabin {
             p.vehicle.set_cabin_temperature(20.0);
-            let msg = omsi_ui::tr("Passenger compartment set to 20 °C").into_owned();
+            let msg = omsi_ui::i18n::tr_fill("Passenger compartment set to 20 °C", &[]);
             self.service_msg = Some((msg, 3.0));
         }
     }
@@ -69,7 +69,7 @@ impl App {
         let Some(d) = p.driver.as_mut().filter(|_| self.session.on_foot.is_none()) else {
             return;
         };
-        d.wave(0.0);
+        d.wave(0.0, 0, 0.0);
         let ahead = p.vehicle.body_rotation().y_axis.truncate().as_dvec3();
         self.gfx.sim_view.traffic.waved = Some((p.vehicle.position, ahead.truncate()));
     }
@@ -85,7 +85,7 @@ impl App {
             }
             _ => "Stop the bus to refill the till",
         };
-        self.service_msg = Some((omsi_ui::tr(told).into_owned(), 4.0));
+        self.service_msg = Some((omsi_ui::i18n::tr_fill(told, &[]), 4.0));
     }
 
     /// One of the depot services of the game menu: "refuel", "wash" or "repair", asked for
