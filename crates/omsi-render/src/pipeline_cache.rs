@@ -66,10 +66,14 @@ pub(crate) fn wanted(adapter: &wgpu::Adapter) -> wgpu::Features {
     adapter.features() & wgpu::Features::PIPELINE_CACHE
 }
 
-fn path(info: &wgpu::AdapterInfo) -> Option<PathBuf> {
+fn path(info: &wgpu::AdapterInfo, studio: bool) -> Option<PathBuf> {
     let dir = omsi_cfg::folders::cache_dir()?;
-    dir.is_absolute()
-        .then(|| dir.join(file_name(info.backend, info.vendor, info.device)))
+    let mut name = file_name(info.backend, info.vendor, info.device);
+    if studio {
+        // (the game's file grows past 100 MB: too much to read for the preview's few shaders)
+        name.insert_str(0, "preview-");
+    }
+    dir.is_absolute().then(|| dir.join(name))
 }
 
 // (one file per GPU: a laptop's two GPUs would throw each other's data away)
@@ -81,14 +85,16 @@ fn file_name(backend: wgpu::Backend, vendor: u32, device: u32) -> String {
 }
 
 /// Open the cache of a device made with [`wanted`]'s feature, from last run's file.
-pub(crate) fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo, window: bool) {
+pub(crate) fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo, window: bool, studio: bool) {
     let mut slots = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
     let slot = &mut slots.0[usize::from(!window)];
     *slot = None;
     if !device.features().contains(wgpu::Features::PIPELINE_CACHE) {
         return;
     }
-    let Some(path) = path(info) else { return };
+    let Some(path) = path(info, studio) else {
+        return;
+    };
     // (a cache is a few MB; anything far bigger is not ours)
     let data = std::fs::metadata(&path)
         .ok()

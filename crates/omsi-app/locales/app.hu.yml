@@ -2555,7 +2555,7 @@
 "no folder for the game's data": "nincs mappa a játék adataihoz"
 "nothing to save": "nincs mit menteni"
 "The preview loader stopped before the bus was ready": "Az előnézet betöltője leállt, mielőtt a busz elkészült volna"
-"The 3D preview of this bus stopped the launcher once, so it is left out": "Ennek a busznak a 3D előnézete egyszer leállította az indítót, ezért kimarad"
+"The 3D preview of this bus stopped the launcher twice, so it is left out": "Ennek a busznak a 3D előnézete kétszer leállította az indítót, ezért kimarad"
 "TILT": "DÖNTÉS"
 "CLUTCH": "KUPLUNG"
 "GAS": "GÁZ"

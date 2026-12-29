@@ -2263,7 +2263,7 @@
 "no folder for the game's data": "không có thư mục cho dữ liệu trò chơi"
 "nothing to save": "không có gì để lưu"
 "The preview loader stopped before the bus was ready": "Trình tải xem trước đã dừng trước khi xe buýt sẵn sàng"
-"The 3D preview of this bus stopped the launcher once, so it is left out": "Bản xem trước 3D của xe buýt này từng làm trình khởi chạy dừng một lần, nên được bỏ qua"
+"The 3D preview of this bus stopped the launcher twice, so it is left out": "Bản xem trước 3D của xe buýt này từng làm trình khởi chạy dừng hai lần, nên được bỏ qua"
 "TILT": "NGHIÊNG"
 "CLUTCH": "CÔN"
 "GAS": "GA"

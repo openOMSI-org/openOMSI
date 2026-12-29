@@ -2553,7 +2553,7 @@
 "no folder for the game's data": "ойын деректеріне арналған қалта жоқ"
 "nothing to save": "сақтайтын ештеңе жоқ"
 "The preview loader stopped before the bus was ready": "Алдын ала қарау жүктегіші автобус дайын болғанға дейін тоқтады"
-"The 3D preview of this bus stopped the launcher once, so it is left out": "Бұл автобустың 3D алдын ала қарауы лаунчерді бір рет тоқтатты, сондықтан ол өткізіліп тасталды"
+"The 3D preview of this bus stopped the launcher twice, so it is left out": "Бұл автобустың 3D алдын ала қарауы лаунчерді екі рет тоқтатты, сондықтан ол өткізіліп тасталды"
 "TILT": "ЕҢКЕЙТУ"
 "CLUTCH": "ІЛІНІС"
 "GAS": "ГАЗ"

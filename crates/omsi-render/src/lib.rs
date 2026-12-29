@@ -448,6 +448,9 @@ pub struct RenderOptions {
     /// The launcher's preview (the showroom) in plain graphics: no enhanced pipelines,
     /// reflection probe or cloud noise are made for it, on any device.
     pub preview_only: bool,
+    /// The launcher's bus preview, whichever the graphics: one dry shader for each kind of
+    /// surface a bus has, none for the weather, and nothing compiled behind the picture.
+    pub studio: bool,
     /// The main pass's pipelines are made with the first draw that takes them, and the sets for
     /// a weather not at all: for a picture of one bus, not for a drive.
     pub on_demand: bool,
@@ -528,6 +531,7 @@ impl Default for RenderOptions {
             enhanced_sky: false,
             classic_only: false,
             preview_only: false,
+            studio: false,
             on_demand: false,
             ray_tracing: false,
             rt_gi: false,

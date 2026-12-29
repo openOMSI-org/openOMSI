@@ -9,8 +9,10 @@
 
 mod key_actions;
 mod pads;
+pub(crate) mod placing;
 mod service;
 pub(crate) mod showroom;
+pub(crate) mod studio;
 #[cfg_attr(
     not(any(target_os = "android", target_os = "macos", target_os = "ios")),
     allow(unused_imports)
@@ -65,7 +67,8 @@ pub(crate) fn showroom_options(settings: &crate::settings::Settings) -> omsi_ren
         render_scale,
         preview_only: !enhanced,
         no_enhanced: !enhanced,
-        on_demand: true,
+        studio: true,
+        classic_only: settings.classic() && !enhanced,
         // (the studio is dry and clear)
         puddle_reflections: false,
         volumetric_fog: false,
@@ -184,8 +187,8 @@ mod tests {
             assert_eq!(options.shadow_size, 1024);
             assert_eq!(options.preview_only, !super::showroom_enhanced(&settings));
             assert_eq!(options.no_enhanced, !super::showroom_enhanced(&settings));
-            assert!(!options.ssao && !options.ray_tracing);
-            assert!(options.on_demand && !options.puddle_reflections && !options.volumetric_fog);
+            assert!(options.studio && !options.ssao && !options.ray_tracing);
+            assert!(!options.puddle_reflections && !options.volumetric_fog);
         }
     }
 
@@ -230,7 +233,8 @@ mod tests {
         let plain = quality("graphics=vanilla_plus\nmsaa=2\nvolume=0.5\ndetail_textures=0\n");
         assert!(base.options == plain.options && base.light != plain.light);
         let classic = quality("graphics=vanilla\nmsaa=2\nvolume=0.5\ndetail_textures=1\n");
-        assert!(base.options == classic.options && base.light != classic.light);
+        // (each picture has the studio's shaders made for it)
+        assert!(base.options != classic.options);
         let sharper = quality("graphics=vanilla_plus\nmsaa=4\nvolume=0.5\ndetail_textures=1\n");
         assert!(base.options != sharper.options);
     }

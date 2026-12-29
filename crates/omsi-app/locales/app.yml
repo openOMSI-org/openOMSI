@@ -7487,8 +7487,8 @@ _version: 2
   en: "nothing to save"
 "The preview loader stopped before the bus was ready":
   en: "The preview loader stopped before the bus was ready"
-"The 3D preview of this bus stopped the launcher once, so it is left out":
-  en: "The 3D preview of this bus stopped the launcher once, so it is left out"
+"The 3D preview of this bus stopped the launcher twice, so it is left out":
+  en: "The 3D preview of this bus stopped the launcher twice, so it is left out"
 "TILT":
   en: "TILT"
 "CLUTCH":
