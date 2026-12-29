@@ -1,6 +1,7 @@
 //! Overtaking a bus on the move (#1575, the `ai_overtake_buses` setting, off by default): a
 //! car held up by a slow bus on a road with one lane each way goes past it on the oncoming
-//! half. Going round something that stands is `planning::plan_pass`'s.
+//! half. One of openOMSI's cyclists is gone past in the same way, whatever the setting says.
+//! Going round something that stands is `planning::plan_pass`'s.
 //!
 //! The place where the car is back in is reckoned before it starts, with the bus as fast as
 //! it may get: the oncoming traffic stops short of it (see `Passing`). An AI bus being
@@ -233,13 +234,13 @@ impl TrafficSim {
             j => {
                 let c = self.cars.get(j)?;
                 let st = &c.state;
-                let steady = c.is_bus()
+                let steady = (c.is_bus() || st.cyclist)
                     && !c.at_stop()
                     && !c.yielding
                     && !c.light_hold
                     && st.change.is_none()
                     && c.passing.is_none()
-                    && st.lateral.abs() < 0.4
+                    && (st.cyclist || st.lateral.abs() < 0.4)
                     && (st.blinker == 0 || (st.blinker == 1) == self.net.left_hand);
                 if !steady {
                     return None;
@@ -257,12 +258,17 @@ impl TrafficSim {
     /// Pull out to overtake the bus ahead where the road, the oncoming traffic and the room
     /// ahead of the bus allow it all the way.
     pub(super) fn plan_overtake(&mut self, i: usize, sc: &SideScene, ts: &TickScene) {
-        if !self.overtaking.on {
+        let behind_cyclist = sc
+            .lead
+            .and_then(|l| self.cars.get(l.1?))
+            .is_some_and(|c| c.state.cyclist);
+        if !self.overtaking.on && !behind_cyclist {
             return;
         }
         let car = &self.cars[i];
         let st = &car.state;
         if car.is_bus()
+            || st.is_bicycle
             || car.is_rail()
             || car.passing.is_some()
             || car.yielding

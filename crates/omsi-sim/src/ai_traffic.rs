@@ -24,6 +24,7 @@ pub mod bus_service;
 mod closing_tests;
 pub mod consist;
 pub mod control;
+pub mod cyclists;
 pub mod deadlock;
 pub mod density;
 pub mod dormant;
@@ -396,6 +397,8 @@ pub struct TrafficSim {
     pub double_parking: f32,
     /// How often random AI drivers take a reckless action (0 preserves ordinary driving).
     pub recklessness: f32,
+    /// openOMSI's own cyclists on the quiet streets of a map without any.
+    pub cyclists: cyclists::Cyclists,
     /// Cars overtaking a bus on the move (`ai_overtake_buses`, off by default; #1575).
     pub overtaking: overtake::Overtaking,
     /// The drivers of timetable buses wave to the player they meet (`ai_greet`, #1074).

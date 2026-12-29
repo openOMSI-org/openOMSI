@@ -3877,6 +3877,8 @@
 "AI bus drivers greet you": "AIバスの運転士があいさつする"
 "AI bus drivers flash their headlights": "AI バスの運転士がパッシングする"
 "Drivers of timetable buses flash their high beam at you and at each other as you meet; not every driver does": "時刻表のバスの運転士が、すれ違うときにあなたや互いにハイビームで合図します。全員がするわけではありません"
+"Cyclists in the traffic": "交通に自転車を加える"
+"On quiet streets some of the random traffic rides a bicycle, on maps that bring no bicycles of their own": "独自の自転車がないマップでは、静かな通りのランダム交通の一部が自転車になります"
 "Drivers of timetable buses coming the other way raise a hand to you as you meet; not every driver does": "対向してくる時刻表バスの運転士が、すれ違うときに手を上げてあいさつします。しない運転士もいます"
 "Quiet and busy days": "静かな日と混雑する日"
 "Weekends and holidays are quieter, and on Fridays the afternoon rush comes earlier. Each start of the game draws a quieter or a busier day, and rain or snow brings fewer cars and more people at the stops. Traffic never goes above the density you chose. Off: as in OMSI 2": "週末と祝日は交通量が少なく、金曜日は午後のラッシュが早く始まります。ゲームを起動するたびに、静かな日か混雑する日かが決まり、雨や雪のときは車が減って停留所の人が増えます。交通量が選んだ密度を超えることはありません。オフ：OMSI 2 と同じ"

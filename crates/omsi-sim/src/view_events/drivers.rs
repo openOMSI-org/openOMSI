@@ -16,6 +16,9 @@ pub struct DriverFrame {
     pub position: DVec3,
     /// The body's rotation (heading, pitch and roll).
     pub rotation: Mat4,
+    /// One of openOMSI's cyclists rather than a bus, and how fast it goes (m/s).
+    pub cyclist: bool,
+    pub speed: f32,
     /// Variable names to slots of its variables.
     pub var_index: Arc<HashMap<String, omsi_script::VarId>>,
     vars: Span,
@@ -61,6 +64,9 @@ impl FrameSnapshot {
     }
 }
 
+/// How far off a cyclist is seen on the bicycle (m).
+pub const RIDER_REACH: f64 = 250.0;
+
 /// Whether somebody is seen at the wheel: of a timetable bus, and of one on a service trip
 /// (a depot file and seats for people, but no stops).
 fn driven(c: &crate::ai_traffic::model::AiCar) -> bool {
@@ -79,7 +85,12 @@ impl crate::ai_traffic::TrafficSim {
         d.dt = self.last_dt;
         let Some(eye) = d.eye else { return };
         for c in &self.cars {
-            if !driven(c) || c.gone || (c.vehicle.position - eye).length() > within {
+            let cyclist = c.state.cyclist;
+            let within = if cyclist { RIDER_REACH } else { within };
+            if !(driven(c) || cyclist) || (c.gone && !cyclist) {
+                continue;
+            }
+            if (c.vehicle.position - eye).length() > within {
                 continue;
             }
             let v = &c.vehicle;
@@ -88,6 +99,8 @@ impl crate::ai_traffic::TrafficSim {
                 ty: v.ty.clone(),
                 position: v.position,
                 rotation: v.body_rotation(),
+                cyclist,
+                speed: c.state.speed,
                 var_index: v.var_index().clone(),
                 vars: Span::push(&mut d.vars, &v.state.vars),
                 transforms: Span::push(&mut d.transforms, &v.mesh_transforms),

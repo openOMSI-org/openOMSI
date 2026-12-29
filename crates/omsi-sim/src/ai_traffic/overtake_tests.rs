@@ -132,6 +132,25 @@ fn a_car_overtakes_a_slow_bus_only_when_asked_to() {
 }
 
 #[test]
+fn a_cyclist_is_gone_past_whatever_the_setting_says() {
+    let f = Fixture::new();
+    let mut t = traffic(&f, road());
+    let rider = add_car(&mut t, &f, 0, 60.0, 0xb1, Some(5.0));
+    let st = &mut car_mut(&mut t, rider).state;
+    (st.is_bicycle, st.cyclist, st.max_speed_kmh) = (true, true, 18.0);
+    let me = add_car(&mut t, &f, 0, 25.0, 0xa1, Some(8.0));
+    let st = &mut car_mut(&mut t, me).state;
+    (st.accel, st.decel, st.lat_accel, st.desire) = (1.8, 2.4, 2.5, 1.0);
+    for _ in 0..(40.0 / DT) as usize {
+        t.tick(DT, None);
+    }
+    let at = |id| car(&t, id).expect("on the road").vehicle.position;
+    assert!(at(me).y > at(rider).y + 20.0, "it stays behind the cyclist");
+    assert!(at(rider).x > 0.5, "the cyclist is not at the kerb");
+    assert!(car(&t, me).unwrap().state.lateral.abs() < 0.05);
+}
+
+#[test]
 fn a_bus_as_fast_as_the_cars_is_not_overtaken() {
     let f = Fixture::new();
     let mut t = traffic(&f, road());

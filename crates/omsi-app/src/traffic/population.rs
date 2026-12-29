@@ -726,7 +726,10 @@ impl Traffic {
                     return Verdict::Deny(Denial::NoGround);
                 }
                 // (a lane may carry none of the groups that drive now)
-                let Some(ty) = self.pick_type(kind, Some(r.lane)) else {
+                let cyclist = (kind == LaneKind::Street)
+                    .then(|| self.sim.pick_cyclist(r.lane))
+                    .flatten();
+                let Some(ty) = cyclist.or_else(|| self.pick_type(kind, Some(r.lane))) else {
                     return Verdict::Deny(Denial::NoPath);
                 };
                 // (nor onto the rear section of an articulated bus, nor the player's bus)
