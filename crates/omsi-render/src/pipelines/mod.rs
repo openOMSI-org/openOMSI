@@ -11,7 +11,6 @@ pub(crate) mod mip;
 pub(crate) mod overlays;
 pub(crate) mod parallel;
 pub(crate) mod passes;
-pub(crate) mod pipe;
 pub(crate) mod post;
 pub(crate) mod scene;
 pub(crate) mod shadows;
