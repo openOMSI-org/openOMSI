@@ -207,6 +207,14 @@ impl TrafficSim {
         (first, my_clear)
     }
 
+    /// Do lanes `l` and `m`, side by side here, run into one a few pieces on? A slip road made
+    /// of several pieces runs along the road before the last of them joins it: weighed as a
+    /// way to cross, it waited there for a gap of 7 to 9 seconds.
+    pub(super) fn becomes_one(&self, l: usize, m: usize) -> bool {
+        let on = |l: usize| std::iter::successors(Some(l), |&l| self.only_next(l)).take(5);
+        self.alongside(l, m) && on(l).skip(1).any(|x| on(m).skip(1).any(|y| x == y))
+    }
+
     /// Does one of the lanes `a` and `b`, which run into one, give way to the other?
     fn joins(&self, a: usize, b: usize) -> bool {
         self.net.must_yield(a, b) != self.net.must_yield(b, a)
