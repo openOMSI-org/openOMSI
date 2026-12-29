@@ -71,6 +71,11 @@ impl MuteList {
         self.names.len()
     }
 
+    /// The names, in lower case.
+    pub fn names(&self) -> impl Iterator<Item = &String> {
+        self.names.iter()
+    }
+
     pub fn is_empty(&self) -> bool {
         self.names.is_empty()
     }

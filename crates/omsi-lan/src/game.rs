@@ -351,8 +351,8 @@ pub struct LanGame {
     /// What the last tick did to them that the view has to follow (taken by it).
     pub drawn: RemoteChanges,
     pub chat: Chat,
-    /// The players this player blocked: their chat lines are dropped.
-    pub blocked: hashbrown::HashSet<u32>,
+    /// The players this player blocked, in lower case: their chat lines are dropped.
+    pub blocked: hashbrown::HashSet<String>,
     /// The chat's lines (name, text) not yet handed to the plugins (`lan_chat`).
     pub plugin_chat: Vec<(String, String)>,
     /// The `/`-lines the player typed, for the plugins (`chat_command`, #2536).
