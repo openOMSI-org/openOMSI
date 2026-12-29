@@ -34,6 +34,7 @@ pub const MAX_DIMENSION: usize = 16384;
 
 pub mod pbr;
 pub mod season_mix;
+mod solid;
 pub use gpu::{GpuOptions, PixelFormat, TextureData, gpu_options, set_gpu_options};
 pub use season_mix::{SeasonMix, find_texture_in_look, mixed_look, season_mix, set_season_mix};
 

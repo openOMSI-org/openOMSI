@@ -149,7 +149,7 @@ impl TextureData {
             let solid: Option<Vec<_>> = self
                 .levels
                 .iter()
-                .map(|l| bc::solid_to_bc1(l, explicit))
+                .map(|l| crate::solid::solid_to_bc1(l, explicit))
                 .collect();
             if let Some(levels) = solid {
                 self.levels = levels;
