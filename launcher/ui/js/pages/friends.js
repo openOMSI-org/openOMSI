@@ -154,7 +154,7 @@ function List({ st }) {
         : html`<form class="row" onSubmit=${rename}><div class="grow"><${Input} value=${name} maxlength="32" aria-label=${t('Name your friends see')} onInput=${setName} /></div>
             <${Button} type="submit" kind="primary" label="Save" disabled=${!name.trim()} /><${Button} label="Cancel" onClick=${() => setName(null)} /></form>`}
       ${!me.owns && html`<div class="row"><div class="grow muted small">${st.unproven || t('Show your friends that you own OMSI 2: Steam confirms it.')}</div>
-        ${st.checking ? html`<${Spinner} />` : html`<${Button} small label="Check my copy" onClick=${() => act('verify')} />`}</div>`}
+        ${st.checking ? html`<div class="row muted small"><${Spinner} />${t('Checking…')}</div>` : html`<${Button} small label="Check my copy" onClick=${() => act('verify')} />`}</div>`}
       <${Toggle} checked=${st.join} label="Friends can join the sessions I host" help="They see a Join button, without needing the code. An ordinary session leads them to your internet address, one in streamer mode does not." onChange=${(on) => act('join', { on })} />
       ${blocked.length > 0 && html`<${Field} label="Blocked players">${people(blocked, (p) => html`<${Person} p=${p}><${Button} small label="Unblock" onClick=${() => say({ do: 'remove', id: p.id })} /></${Person}>`)}</${Field}>`}
       <div class="row"><${Button} small label="Sign out" onClick=${() => act('sign_out')} /><${Button} small kind="danger" label="Delete account" onClick=${erase} /></div>

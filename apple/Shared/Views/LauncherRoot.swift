@@ -123,6 +123,7 @@ struct PageView: View {
         case .drive: DrivePage()
         case .depot: DepotPage()
         case .multiplayer: MultiplayerPage()
+        case .friends: FriendsPage()
         case .profile: ProfilePage()
         case .mods: ModsPage()
         case .timetable: TimetablePage()
@@ -230,6 +231,7 @@ struct SidebarItem: View {
         switch page {
         case .games: store.snapshot.instances.filter { $0.running != false }.count
         case .mods: store.snapshot.jobs.filter { !["done", "failed", "cancelled"].contains($0.state) }.count
+        case .friends: store.friends?.list?.asks.count ?? 0
         case .troubleshoot: store.problems.count
         default: 0
         }

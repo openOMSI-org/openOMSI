@@ -242,7 +242,10 @@ fn sign_in(name: String) -> Result<(), String> {
         s.error = None;
         s.cancel.clone()
     });
-    omsi_platform::updater::open_url(&url);
+    // (on iOS the app shows the page itself: behind a browser it would sleep and miss the code)
+    if !cfg!(target_os = "ios") {
+        omsi_platform::updater::open_url(&url);
+    }
     std::thread::Builder::new()
         .name("friends sign-in".into())
         .spawn(move || {
@@ -542,7 +545,9 @@ fn talk(token: &str, said: &mpsc::Receiver<String>, turn: u32) -> End {
         }
         if looked.is_none_or(|l| l.elapsed() >= LOOK_EVERY) {
             looked = Some(Instant::now());
-            let now = status(&core::instances::list(), saved().is_some_and(|s| s.join));
+            let mut games = core::instances::list();
+            games.extend(core::instances::here());
+            let now = status(&games, saved().is_some_and(|s| s.join));
             if now != told {
                 out.push(now.to_string());
                 told = now;

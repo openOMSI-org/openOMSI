@@ -24,8 +24,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   code to your friends and see who is online and on which map. Turn on
   *Friends can join the sessions I host* and they join you with one click, without a code. A badge shows who owns OMSI 2, confirmed by Steam. Your password is typed on
   Steam's own page, you can block players, and you can delete your account at any time. It is
-  optional: session codes and servers work as before without signing in. On iPhone, iPad and the
-  App Store version for Mac it comes later.
+  optional: session codes and servers work as before without signing in.
 - **See your friends in a session**: on a server or in a friend's game, the players from your friends
   list have a green icon beside their name and are green instead of purple on the Minimap and the
   city map, whatever name they play under. Both of you need the launcher open and to be signed in.

@@ -22,9 +22,33 @@ impl Steam {
 /// `openomsi --steam-ticket`: Steam's signed statement that the player owns OMSI 2, for the
 /// launcher (`omsi_launcher_api::friends`), in hex on a line of its own.
 pub fn print_ticket() -> anyhow::Result<()> {
-    use steamworks::sys;
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
     // (kept: dropping it shuts Steam's library down)
-    let _client = steamworks::Client::init_app(252530)?;
+    let client = steamworks::Client::init_app(252530)?;
+    let end = Instant::now() + Duration::from_secs(20);
+    // (Steam first gives the one it kept, which may be out of date, and fetches a new one meanwhile)
+    let owned = loop {
+        let owned = ownership_ticket();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+        if owned.as_deref().and_then(expires).is_some_and(|t| t > now) || Instant::now() > end {
+            break owned;
+        }
+        client.run_callbacks();
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    .ok_or_else(|| anyhow::anyhow!("Steam gave no ticket"))?;
+    let hex: String = owned.iter().map(|b| format!("{b:02x}")).collect();
+    println!("{hex}");
+    Ok(())
+}
+
+/// Until when the ownership part of a ticket counts, in seconds since 1970.
+fn expires(owned: &[u8]) -> Option<u64> {
+    Some(u32::from_le_bytes(owned.get(36..40)?.try_into().ok()?).into())
+}
+
+fn ownership_ticket() -> Option<Vec<u8>> {
+    use steamworks::sys;
     // (not the crate's own call: its 1024 bytes are too few for an account with many add-ons)
     let mut ticket = vec![0u8; 8192];
     let mut len = 0;
@@ -40,11 +64,7 @@ pub fn print_ticket() -> anyhow::Result<()> {
         );
         sys::SteamAPI_ISteamUser_CancelAuthTicket(user, handle);
     }
-    let owned = ownership_part(&ticket[..(len as usize).min(ticket.len())])
-        .ok_or_else(|| anyhow::anyhow!("Steam gave no ticket"))?;
-    let hex: String = owned.iter().map(|b| format!("{b:02x}")).collect();
-    println!("{hex}");
-    Ok(())
+    ownership_part(&ticket[..(len as usize).min(ticket.len())]).map(<[u8]>::to_vec)
 }
 
 /// The part of a session ticket that says who owns what. The rest would let whoever holds it
@@ -76,5 +96,9 @@ mod tests {
         ticket.push(0);
         assert_eq!(ownership_part(&ticket), None);
         assert_eq!(ownership_part(&[]), None);
+        let mut owned = [0; 60];
+        owned[36..40].copy_from_slice(&1_798_569_388u32.to_le_bytes());
+        assert_eq!(expires(&owned), Some(1_798_569_388));
+        assert_eq!(expires(&owned[..39]), None);
     }
 }

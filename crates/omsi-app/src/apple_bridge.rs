@@ -59,6 +59,7 @@ pub(crate) fn game_starting() {
 /// The game in this process ended (or never started): the launcher is back.
 #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
 pub(crate) fn game_ended() {
+    core::instances::ended_here();
     GAME_RUNNING.store(false, Ordering::Relaxed);
     if let Some(s) = STATE.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
         s.launch_hold = None;
@@ -200,6 +201,10 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
             let c = a.get("cmd").and_then(|v| v.as_str()).unwrap_or("");
             omsi_launcher_api::call(c, a.get("args").unwrap_or(&json!({})), &Apple)
                 .map_err(anyhow::Error::msg)
+        }
+        "friends_end" => {
+            omsi_launcher_api::friends_end();
+            Ok(Value::Null)
         }
         "photo" => photo(),
         _ => with_state(|s| state_call(s, cmd, &a)),

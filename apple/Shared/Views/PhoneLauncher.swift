@@ -739,6 +739,7 @@ struct PhoneMore: View {
     private func value(_ p: Page) -> String {
         let n = switch p {
         case .games: store.snapshot.instances.filter { $0.running != false }.count
+        case .friends: store.friends?.list?.asks.count ?? 0
         case .troubleshoot: store.problems.count
         default: 0
         }

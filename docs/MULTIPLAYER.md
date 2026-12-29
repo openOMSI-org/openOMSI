@@ -19,7 +19,7 @@ Windows, macOS and Linux players play together. Every player needs the same vers
 
 The launcher's **Friends** page shows which of your friends are online and on which map. It is optional.
 
-1. Press **Sign in through Steam** and sign in on the Steam page that opens in your browser. OMSI 2 from a box or another shop was activated on Steam too: use that account.
+1. Press **Sign in through Steam** and sign in on the Steam page that opens in your browser (on iPhone and iPad, inside the app). OMSI 2 from a box or another shop was activated on Steam too: use that account.
 2. Give your **friend code** to a friend, or type theirs and press **Send a request**.
 3. To let friends join the sessions you host, turn on **Friends can join the sessions I host**. They then see **Join** beside your name.
 
