@@ -1021,3 +1021,23 @@ fn the_launcher_suggests_after_two_slow_sessions() {
         "a short drive is no evidence either way"
     );
 }
+
+#[test]
+fn taa_goes_before_the_render_scale_can() {
+    let mut s = pc_1440p();
+    s["graphics"] = json!("enhanced");
+    s["upscaler"] = json!("default");
+    s["post_aa"] = json!("taa");
+    let keys = |s: &Value| -> Vec<&'static str> {
+        lighter_steps(s, Limit::Gpu, &Machine::default())
+            .iter()
+            .map(|x| x.key)
+            .collect()
+    };
+    assert!(keys(&s).contains(&"post_aa") && !keys(&s).contains(&"render_scale"));
+    s["post_aa"] = json!("fxaa");
+    assert!(!keys(&s).contains(&"post_aa") && keys(&s).contains(&"render_scale"));
+    s["post_aa"] = json!("taa");
+    s["upscaler"] = json!("dlss");
+    assert!(!keys(&s).contains(&"post_aa"), "DLSS is at work, not TAA");
+}

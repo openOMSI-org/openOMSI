@@ -12,7 +12,7 @@ export function settingShown(key, v) {
   // (the anti-aliasing is one row for two settings: what it shows with this value)
   if (key === 'msaa' || key === 'post_aa') {
     const aa = settingRow('msaa');
-    const s = { graphics: 'enhanced', post_aa: S.settings?.post_aa === 'off' ? 'off' : 'fxaa', [key]: v };
+    const s = { graphics: 'enhanced', msaa: S.settings?.msaa, post_aa: S.settings?.post_aa === 'off' ? 'off' : 'fxaa', [key]: v };
     return t(aa.options(s).find(([o]) => o === aa.get(s))?.[1] ?? String(v));
   }
   const row = settingRow(key);

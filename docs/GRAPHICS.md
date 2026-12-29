@@ -135,8 +135,8 @@ is shown; anything else reads *Custom*.
 | --- | --- | --- |
 | **Low** | Vanilla | no MSAA, 75 % render scale, 512 shadows, sun shadows off, 128 mirrors (economical), 300 m view, few small objects, low rain, no puddles |
 | **Medium** | Vanilla+ | the defaults: 2x MSAA, 8x anisotropic, 2048 shadows, 256 mirrors |
-| **High** | Enhanced | 2x MSAA, street lamps and vehicles cast shadows, low puddles |
-| **Extra** | Enhanced | 4x MSAA, 512 mirrors, cloud shadows, glow of lights, street light Auto, full puddles |
+| **High** | Enhanced | TAA, street lamps and vehicles cast shadows, low puddles |
+| **Extra** | Enhanced | 512 mirrors, cloud shadows, glow of lights, street light Auto, full puddles |
 | **Max** | Enhanced | 16x anisotropic, 4096 shadows, every light casts shadows, mirrors as the picture, 2000 m view and 1500 m objects, street light On |
 | **Ultra** | Enhanced | Max plus Real-Time Ray Tracing |
 
@@ -364,8 +364,12 @@ before it, or FXAA, and TAA is back with Enhanced. While DLSS, FSR 3 or 4 or Met
 only says that the upscaler does it.
 
 DLSS, FSR 1, 3 and 4 and MetalFX go before it when one is chosen. TAA is not used with a headset, a
-triple screen or on a phone, nor on OpenGL where the card reads the scene's data from textures;
-`game.log` then says so. The *Low* preset turns it off, as its speed comes from the smaller render scale.
+triple screen or on a phone, nor on OpenGL and DirectX 11 (ANGLE), which cannot run its motion shaders;
+`game.log` then says so, and the MSAA you had before it, or FXAA, is used. The *Low* preset turns it off, as its speed comes from the smaller render scale.
+
+A new setup starts on TAA as soon as its graphics are Enhanced, and the presets from *High* up choose it.
+A settings file from before TAA keeps the anti-aliasing it had. **Optimise for my PC** turns TAA off on a
+graphics card that needs a smaller render scale.
 
 ### NVIDIA DLSS
 

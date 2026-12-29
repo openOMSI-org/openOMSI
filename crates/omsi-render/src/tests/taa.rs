@@ -416,4 +416,12 @@ fn taa_outlives_a_rebuild_and_can_be_turned_off() {
     assert!(w.r.rebuild_with(&mut w.scene, off));
     assert!(w.r.temporal.is_none() && w.r.temporal_kept.is_none());
     assert_eq!(w.r.options.msaa, 4);
+    // (and back on, as the optimiser takes back a step that did not help)
+    let on = RenderOptions {
+        temporal: Some(Temporal::TAA),
+        ..w.r.options
+    };
+    assert!(w.r.rebuild_with(&mut w.scene, on));
+    w.frame(0.0);
+    assert_eq!(w.r.upscaler_in_use(SIZE.0, SIZE.1), Some("TAA"));
 }

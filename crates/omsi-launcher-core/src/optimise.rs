@@ -113,10 +113,21 @@ pub(crate) fn taa_chosen(s: &Value) -> bool {
 
 /// DLSS, FSR 3 or 4, MetalFX or TAA at work: the MSAA and the render scale are not in use, nothing to gain there.
 fn upscaler_takes_over(s: &Value) -> bool {
+    taa_runs(s) || vendor_upscaler(s)
+}
+
+/// TAA at work: chosen, and no upscaler, headset or triple screen in its way.
+fn taa_runs(s: &Value) -> bool {
+    taa_chosen(s)
+        && !vendor_upscaler(s)
+        && text(s, "upscaler", "default") != "fsr1"
+        && !on(s, "vr", false)
+        && !on(s, "triple_screen", false)
+}
+
+fn vendor_upscaler(s: &Value) -> bool {
     let word = text(s, "upscaler", "default");
-    let taa =
-        taa_chosen(s) && word != "fsr1" && !on(s, "vr", false) && !on(s, "triple_screen", false);
-    taa || matches!(word, "dlss" | "fsr3" | "fsr4" | "metalfx")
+    matches!(word, "dlss" | "fsr3" | "fsr4" | "metalfx")
         && s.get("temporal_upscalers")
             .and_then(Value::as_array)
             .is_none_or(|list| list.iter().any(|u| u.as_str() == Some(word)))
@@ -233,6 +244,8 @@ pub fn lighter_steps(s: &Value, limit: Limit, m: &Machine) -> Vec<Step> {
                 text(s, "rain_quality", "high") == "high",
                 step("rain_quality", json!("medium"), Apply::Now),
             );
+            // (TAA draws at the full size: without it the MSAA and the render scale can go down)
+            add(taa_runs(s), step("post_aa", json!("fxaa"), Apply::Rebuild));
             add(msaa > 1, step("msaa", json!(1), Apply::Rebuild));
             add(
                 render > 0.86,

@@ -778,12 +778,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   no longer get each other's sounds and display texts. The other players' buses are shown with a
   delay that follows the connection. Games and servers of the version before still play together
   with these.
-- **TAA, a calmer picture without an upscaler**: *Settings → Graphics → Anti-aliasing*,
-  in the game and in the launcher. It blends the last few frames, so leaves and fences flicker less, on
-  any graphics card that can run it, with no extra files. It takes the place of the render scale too.
-  Very thin wires can still break up while you drive. Off by default; with *Enhanced* graphics only, and
-  not with a headset, a triple screen or on phones. The same row now offers FXAA and turning all edge
-  smoothing off, and with DLSS, FSR 3 / 4 or MetalFX it says that the upscaler does it.
+- **TAA, a calmer picture without an upscaler**: *Settings → Graphics → Anti-aliasing*, in the game and
+  in the launcher. It blends the last few frames, so leaves and fences flicker less, on any graphics
+  card that can run it, with no extra files. It takes the place of the render scale too. Very thin wires
+  can still break up while you drive. New setups with *Enhanced* graphics start with it, and the presets
+  from *High* up choose it; your own settings stay as they are. It runs with *Enhanced* only, and not
+  with a headset, a triple screen, OpenGL, DirectX 11 or on phones. The same row now offers FXAA and
+  turning all edge smoothing off, and with DLSS, FSR 3 / 4 or MetalFX it says that the upscaler does it.
 - **Your version on Discord**: with *Discord Rich Presence* on, pointing at the openOMSI logo shows the
   version you play.
 

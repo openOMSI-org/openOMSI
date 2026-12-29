@@ -17,8 +17,12 @@ pub(super) fn usable(asked: Option<Temporal>, info: &wgpu::AdapterInfo) -> Optio
             cfg!(target_os = "macos") && info.backend == wgpu::Backend::Metal,
             "Metal on a Mac is needed",
         ),
-        // (what it needs, the motion prepass needs: `pipelines::temporal::build`)
-        TemporalUpscaler::Taa => (true, ""),
+        // (the motion prepass samples one picture through two samplers, which GLSL cannot say: the
+        // device would not open. ANGLE is OpenGL here too)
+        TemporalUpscaler::Taa => (
+            info.backend != wgpu::Backend::Gl,
+            "DirectX 12, Vulkan or Metal is needed",
+        ),
     };
     if can {
         return Some(t);

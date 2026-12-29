@@ -64,6 +64,24 @@ mod tests {
     }
 
     #[test]
+    fn new_setups_start_on_taa_and_older_files_keep_theirs() {
+        let mut new = crate::settings_from_text(None);
+        assert_eq!(chosen(&new), "2", "Vanilla+ has no TAA");
+        new["graphics"] = json!("enhanced");
+        assert_eq!(chosen(&new), "taa");
+        let old = crate::settings_from_text(Some("version=9\ngraphics=enhanced\nmsaa=4\n"));
+        assert_eq!(chosen(&old), "4");
+        for (name, preset) in crate::graphics_presets() {
+            let mut s = old.clone();
+            for (key, value) in preset.as_object().unwrap() {
+                s[key.as_str()] = value.clone();
+            }
+            let enhanced = preset["graphics"] == "enhanced";
+            assert_eq!(chosen(&s) == "taa", enhanced, "{name}");
+        }
+    }
+
+    #[test]
     fn taa_gives_way_to_the_msaa_kept_beside_it() {
         let mut s = crate::settings_from_text(Some("graphics=enhanced\nmsaa=4\n"));
         choose(&mut s, "taa");

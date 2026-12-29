@@ -841,7 +841,8 @@ impl Settings {
 
     pub fn load() -> Settings {
         let Some(p) = Self::path() else { return Settings::default() };
-        let mut text = std::fs::read_to_string(&p).unwrap_or_default();
+        // (no file yet: TAA from the start, as the launcher's; an older file keeps what it had)
+        let mut text = std::fs::read_to_string(&p).unwrap_or_else(|_| "post_aa=taa\n".into());
         // OMSI_GRAPHICS=vanilla|vanilla_plus|enhanced: another renderer for one run
         if let Some(g) = omsi_cfg::flags::OMSI_GRAPHICS.var() {
             text.push_str(&format!("\ngraphics={g}\n"));

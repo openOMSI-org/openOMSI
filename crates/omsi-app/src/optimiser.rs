@@ -203,9 +203,17 @@ impl crate::App {
         r.options.ssao = o.ssao && omsi_render::ceiling().is_none_or(|c| c.ssao);
         r.options.street_light = o.street_light;
         if let (true, Some(scene)) = (rebuild, self.scene.as_mut()) {
+            // (our own TAA goes and comes back with a rebuild; a vendor's upscaler stays)
+            let taa = Some(omsi_render::Temporal::TAA);
+            let temporal = match (r.options.temporal, o.temporal) {
+                (now, None) if now == taa => None,
+                (None, wanted) if wanted == taa => taa,
+                (now, _) => now,
+            };
             r.rebuild_with(
                 scene,
                 omsi_render::RenderOptions {
+                    temporal,
                     msaa: o.msaa,
                     shadow_size: o.shadow_size,
                     ..r.options
