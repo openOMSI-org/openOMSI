@@ -196,6 +196,7 @@ pub(super) fn material_extra(
         no_map_lights: false,
         tree: false,
         sway: None,
+        one_way_leaves: false,
         tufted: false,
         moisture: 0.0,
         wet_opt_in: false,

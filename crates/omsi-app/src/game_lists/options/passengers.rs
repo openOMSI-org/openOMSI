@@ -12,7 +12,7 @@ pub(super) fn toggle_set_passengers(
         "passenger_hailing" => {
             app.settings.passenger_hailing = on;
             if let Some(h) = app.session.humans.as_mut() {
-                h.visual_hailing = on && app.settings.passenger_animation == "enhanced";
+                h.visual_hailing = on;
             }
             Some(("passenger_hailing", bit))
         }

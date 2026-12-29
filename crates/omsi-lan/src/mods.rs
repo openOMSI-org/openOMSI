@@ -46,6 +46,7 @@ pub(crate) use hash_cache::*;
 pub mod hofs;
 mod host_bus;
 pub mod identity;
+pub mod line;
 mod listing;
 mod map_extras;
 mod paced;
@@ -767,7 +768,9 @@ fn handle(
         channel::prove(key, hello[2], &keys.public_hex())
     )?;
     let (send, receive) = keys.finish(session, false, hello[2])?;
+    let to = out.peer_addr().ok().map(omsi_net::ws::source_of);
     let mut out = SecureWriter::new(out, send);
+    out.to = to;
     let mut input = SecureReader::new(input, receive);
     // (the players' buses on this connection: `upload::requests`)
     let mut buses = upload::BusRequests::default();
@@ -783,6 +786,7 @@ fn handle(
             return Ok(());
         }
         let req: Vec<&str> = line.split_whitespace().collect();
+        line::transfer(out.to);
         match req.as_slice() {
             ["LIST"] => {
                 let Some(now_listed) = listing.wait_or_say(stopped, &mut out)? else {
@@ -1361,7 +1365,6 @@ fn fetch_with(
     // which of them this machine has already: the sizes first, the hashes remembered by
     // size and time (hashing every local file again took two minutes on each join, long
     // enough for the session to give the player up), the rest in parallel
-    let cache = hash_cache();
     let checks: Vec<(usize, bool, Option<(String, (u64, u64, String))>)> = {
         use rayon::prelude::*;
         todo.par_iter()
@@ -1383,9 +1386,9 @@ fn fetch_with(
                         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                         .map(|d| d.as_secs())
                         .unwrap_or(0);
-                    if let Some((sz, mt, h)) = cache.get(&key) {
-                        if *sz == md.len() && *mt == mtime {
-                            return (k, *h == e.sha256, None);
+                    if let Some((sz, mt, h)) = hash_remembered(&key) {
+                        if sz == md.len() && mt == mtime {
+                            return (k, h == e.sha256, None);
                         }
                     }
                     let Ok(d) = std::fs::read(&p) else {
@@ -1402,7 +1405,7 @@ fn fetch_with(
             })
             .collect()
     };
-    let mut cache = cache;
+    let mut hashed_now = HashCache::new();
     let base = sandbox_base().ok_or("no home folder")?;
     // (the mount point: no folder on the disk)
     let dir = base.join(std::process::id().to_string());
@@ -1412,7 +1415,7 @@ fn fetch_with(
     todo.clear();
     for (k, same, fresh) in checks {
         if let Some((key, v)) = fresh {
-            cache.insert(key, v);
+            hashed_now.insert(key, v);
         }
         let e = &manifest.entries[k];
         if same {
@@ -1450,7 +1453,7 @@ fn fetch_with(
         todo.push(k);
         total += e.size;
     }
-    save_hash_cache(&cache);
+    save_hash_cache(&hashed_now);
     if extras_only {
         (todo, report.left_out) = map_extras::limit(&manifest, todo);
         total = todo.iter().map(|k| manifest.entries[*k].size).sum();
