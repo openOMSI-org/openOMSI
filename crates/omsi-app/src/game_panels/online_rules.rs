@@ -25,7 +25,7 @@ pub(crate) fn lines() -> [String; 2] {
             .into_owned(),
         tr_fill(
             "Anyone can block or report a player who breaks the rules. Contact: {address}",
-            &[("address", &CONTACT)],
+            &[("{address}", &CONTACT)],
         ),
     ]
 }
@@ -104,6 +104,11 @@ pub(super) fn close(app: &mut crate::App) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_address_is_filled_in() {
+        assert!(lines()[1].ends_with(&format!(" {CONTACT}")));
+    }
 
     #[test]
     fn the_chat_stays_shut_until_they_are_accepted() {

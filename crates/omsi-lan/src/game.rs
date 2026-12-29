@@ -34,7 +34,7 @@ use crate::config::LanConfig;
 use crate::host::LanHost;
 use crate::remote::lan_now;
 use glam::DVec3;
-use omsi_net::{Footprint, LanEvent, LanSession, PartPose, Pose, Role};
+use omsi_net::{Footprint, LanSession, PartPose, Pose, Role};
 use omsi_script::VarId;
 use omsi_sim::traffic::Network;
 use std::path::{Path, PathBuf};

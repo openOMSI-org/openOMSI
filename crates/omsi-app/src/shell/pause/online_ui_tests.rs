@@ -432,7 +432,7 @@ fn online_write_preview() {
             "Block: no chat and no voice from them",
             "Report this player...",
         ],
-        &["Write the report as an e-mail", "Cancel"],
+        &["Reason", "Write the report as an e-mail", "Cancel"],
     ];
     for (name, lang, stage, lines) in [
         ("manage-en", "en", None, page[0]),

@@ -545,7 +545,7 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKi
                 app.service_msg = Some((
                     omsi_ui::i18n::tr_fill(
                         "Your mail program opens with the report. Nothing opened? Write to {address}",
-                        &[("address", &online_rules::CONTACT)],
+                        &[("{address}", &online_rules::CONTACT)],
                     ),
                     10.0,
                 ));
