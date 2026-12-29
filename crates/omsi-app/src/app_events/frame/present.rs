@@ -436,6 +436,8 @@ impl App {
         // left out and the panel had no photo in it - the window flashed black)
         let photo = self.photo.is_some() && self.shell.opaque;
         let clean = self.clean_screen_shown();
+        #[cfg(windows)]
+        let panels_mouse = self.vr_panels_mouse();
         if let Some(dt) = mirror_dt.filter(|_| !photo) {
             self.frame_mirrors(dt, lighting);
         }
@@ -453,13 +455,29 @@ impl App {
         let mut mirrored = false;
         #[cfg(not(windows))]
         let mirrored = false;
+        // (the trip's report, a question, the photo mode's panel: in the headset, not on the window)
+        #[cfg(windows)]
+        let mut shell_panel = false;
+        #[cfg(not(windows))]
+        let shell_panel = false;
         #[cfg(windows)]
         if let Some(vr) = self.xr.vr.as_mut() {
-            let menu_range = self
-                .ui
-                .as_ref()
-                .map(|u| u.menu_overlay_range.clone())
-                .unwrap_or(0..0);
+            let size = (s.config.width, s.config.height);
+            let navigator = self.menus.navigator.as_ref().and_then(|n| n.panel_overlay);
+            if let Some(panel) = self.shell.headset_panel(r, scene, size) {
+                shell_panel = true;
+                scene
+                    .overlays
+                    .push((panel, [0.0, 0.0, size.0 as f32, size.1 as f32]));
+            }
+            let (menu, own) = self.ui.as_ref().map_or((0..0, [None; 3]), |u| {
+                (
+                    u.menu_overlay_range.clone(),
+                    [u.vr_cursor_overlay, u.vr_tooltip_overlay, navigator],
+                )
+            });
+            let menu_open = !menu.is_empty();
+            let panels = crate::ui::headset_panels(scene.overlays.len(), menu, own);
             let cursor_overlay = self
                 .ui
                 .as_ref()
@@ -476,8 +494,10 @@ impl App {
                 cam,
                 &lighting,
                 &view,
-                (s.config.width, s.config.height),
-                menu_range,
+                size,
+                &panels,
+                menu_open,
+                panels_mouse,
                 cursor_overlay,
                 tooltip_overlay,
                 self.input.cursor,
@@ -486,13 +506,7 @@ impl App {
                     .map(|p| (p.vehicle.position, p.vehicle.body_rotation())),
                 vr_nav_display
                     .filter(|d| d.placement.enabled)
-                    .and_then(|d| {
-                        self.menus
-                            .navigator
-                            .as_ref()
-                            .and_then(|n| n.panel_overlay)
-                            .map(|index| (index, d))
-                    }),
+                    .and_then(|d| navigator.map(|index| (index, d))),
                 self.player.as_ref().map(|p| p.uid),
                 self.settings.vr_head_smoothing_ms,
                 !self.input.mouse_drive,
@@ -502,7 +516,11 @@ impl App {
                 Err(e) => {
                     log::error!("OpenXR rendering stopped: {e:#}");
                     self.xr.vr = None;
+                    self.service_msg = Some((format!("OpenXR: {e:#}"), 15.0));
                 }
+            }
+            if shell_panel {
+                scene.overlays.pop();
             }
         }
         // The separate glow belongs to the window's own picture only. The mirrors, the headset
@@ -545,7 +563,9 @@ impl App {
             None => self.shell.glass_closed(),
         }
         // the pause menu and the photo mode's panel
-        self.shell.render(r, &view, s.config.width, s.config.height);
+        if !(mirrored && shell_panel) {
+            self.shell.render(r, &view, s.config.width, s.config.height);
+        }
         // the on-screen controls over the picture (a phone)
         if !clean {
             self.input

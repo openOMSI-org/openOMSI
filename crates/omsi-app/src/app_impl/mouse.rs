@@ -307,8 +307,7 @@ impl App {
             return;
         }
         let cockpit = self.xr.vr.is_some()
-            && self.menus.game_menu.is_none()
-            && self.menus.chooser.is_none()
+            && !self.vr_panels_mouse()
             && !self.input.mouse_drive
             && matches!(self.view.as_str(), "driver" | "pax");
         if !cockpit {

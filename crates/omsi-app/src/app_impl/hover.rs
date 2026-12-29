@@ -113,11 +113,11 @@ impl App {
         }
         #[cfg(windows)]
         if !self.input.mouse_drive
-            && self.xr.vr.as_ref().is_some_and(|vr| {
-                vr.needs_cursor_surface(
-                    self.menus.game_menu.is_some() || self.menus.chooser.is_some(),
-                )
-            })
+            && self
+                .xr
+                .vr
+                .as_ref()
+                .is_some_and(|vr| vr.needs_cursor_surface(self.vr_panels_mouse()))
         {
             let surface = self
                 .player

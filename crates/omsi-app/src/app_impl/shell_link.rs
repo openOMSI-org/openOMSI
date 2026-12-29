@@ -31,6 +31,14 @@ impl App {
             || self.trip_report_shown()
     }
 
+    /// In a headset the mouse works a panel before the eyes, not the cab.
+    pub(crate) fn vr_panels_mouse(&self) -> bool {
+        self.menu_or_map_open()
+            || self.game_panels_mouse()
+            || self.integrations.plugin_focus()
+            || self.shell_takes_mouse()
+    }
+
     /// A phone's menu fills the screen: the panels under it showed through its title.
     pub(crate) fn panels_covered(&self) -> bool {
         self.input.touch.enabled && self.shell_takes_mouse()

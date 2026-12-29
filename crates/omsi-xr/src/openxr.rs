@@ -39,7 +39,7 @@ pub struct Vr {
     cursor_anchor: Option<UiAnchor>,
     cursor_surface_local: Option<Vec3>,
     head_pointer: HeadPointer,
-    cursor_menu_open: bool,
+    cursor_on_panels: bool,
     zoom_from: f32,
     zoom_to: f32,
     zoom_changed: Instant,
@@ -363,7 +363,7 @@ impl Vr {
             cursor_anchor: None,
             cursor_surface_local: None,
             head_pointer: HeadPointer::default(),
-            cursor_menu_open: false,
+            cursor_on_panels: false,
             zoom_from: 0.0,
             zoom_to: 0.0,
             zoom_changed: Instant::now(),
@@ -493,7 +493,7 @@ impl Vr {
         let (camera, projection) = self.mirror_camera?;
         let h = size.1.max(1) as f32;
         let crop = self.desktop_crop(size);
-        let position = if !self.cursor_menu_open {
+        let position = if !self.cursor_on_panels {
             self.head_pointer.position((x, y), size)
         } else {
             (x, y)
@@ -515,7 +515,9 @@ impl Vr {
         lighting: &Lighting,
         desktop: &wgpu::TextureView,
         desktop_size: (u32, u32),
-        menu_range: std::ops::Range<usize>,
+        panels: &[usize],
+        menu_open: bool,
+        panels_mouse: bool,
         cursor_overlay: Option<usize>,
         tooltip_overlay: Option<usize>,
         cursor_position: (f32, f32),
@@ -690,9 +692,10 @@ impl Vr {
             self.stats_eyes[eye] += eye_start.elapsed();
         }
         renderer.set_env_heading(None);
-        let menu_open = !menu_range.is_empty();
+        let panels_mouse = panels_mouse && !panels.is_empty();
         self.place_cursor(
-            menu_open,
+            !panels.is_empty(),
+            panels_mouse,
             cursor_position,
             desktop_size,
             bus_pose,
@@ -708,12 +711,12 @@ impl Vr {
         });
         let cursor_visible = self
             .head_pointer
-            .visible(menu_open || cockpit_pointer_enabled, Instant::now());
+            .visible(panels_mouse || cockpit_pointer_enabled, Instant::now());
         let cursor_transforms = [0, 1].map(|eye| {
             self.cursor_anchor
                 .filter(|_| cursor_visible)
                 .and_then(|anchor| {
-                    if menu_open {
+                    if panels_mouse {
                         anchor.cursor_transform(&ui_cameras[eye], ui_projections[eye])
                     } else {
                         anchor.cursor_transform(&eye_cameras[eye], eye_projections[eye])
@@ -746,7 +749,8 @@ impl Vr {
             &targets,
             desktop_size,
             (self.width, self.height),
-            menu_range,
+            panels,
+            menu_open,
             menu_transforms,
             cursor_overlay,
             tooltip_overlay,
@@ -787,13 +791,14 @@ impl Vr {
         Ok(true)
     }
 
-    /// Menus retain their existing placement. The cockpit pointer is reconstructed
+    /// Menus and panels stand before the head. The cockpit pointer is reconstructed
     /// from the current head pose and mouse offset every frame, so neither driving
     /// nor looking elsewhere leaves the cursor attached to the old world position.
     #[allow(clippy::too_many_arguments)]
     fn place_cursor(
         &mut self,
-        menu_open: bool,
+        panels_shown: bool,
+        panels_mouse: bool,
         cursor_position: (f32, f32),
         desktop_size: (u32, u32),
         bus_pose: Option<(DVec3, Mat4)>,
@@ -802,7 +807,7 @@ impl Vr {
         ui_cameras: &[Camera; 2],
         fov: xr::Fovf,
     ) {
-        if menu_open {
+        if panels_shown {
             let center = (ui_cameras[0].position + ui_cameras[1].position) * 0.5
                 + (ui_cameras[0].forward() * 2.0).as_dvec3();
             self.menu_anchor = Some(UiAnchor::menu(
@@ -815,7 +820,7 @@ impl Vr {
         } else {
             self.menu_anchor = None;
         }
-        if let Some(menu) = self.menu_anchor {
+        if let Some(menu) = self.menu_anchor.filter(|_| panels_mouse) {
             let (w, h) = (desktop_size.0.max(1) as f32, desktop_size.1.max(1) as f32);
             self.cursor_anchor = Some(UiAnchor {
                 origin: menu.point(
@@ -847,8 +852,8 @@ impl Vr {
             self.cursor_anchor = Some(UiAnchor::at(point, camera, fov, distance));
         }
         self.head_pointer
-            .update(cursor_position, desktop_size, menu_open);
-        self.cursor_menu_open = menu_open;
+            .update(cursor_position, desktop_size, panels_mouse);
+        self.cursor_on_panels = panels_mouse;
     }
 
     /// The desktop window while the headset shows the game: the left eye's picture when the

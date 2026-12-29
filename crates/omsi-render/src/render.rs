@@ -740,17 +740,20 @@ impl Renderer {
         eyes: &[wgpu::TextureView; 2],
         desktop_size: (u32, u32),
         eye_size: (u32, u32),
-        menu_range: std::ops::Range<usize>,
-        menu_transforms: [Mat4; 2],
+        panels: &[usize],
+        dimmed: bool,
+        panel_transforms: [Mat4; 2],
         cursor_overlay: Option<usize>,
         tooltip_overlay: Option<usize>,
         cursor_transforms: [Option<Mat4>; 2],
         navigator: Option<(TextureId, [Mat4; 2])>,
     ) {
-        let Some(menu) = scene.overlays.get(menu_range) else {
-            return;
-        };
-        if menu.is_empty() && cursor_transforms.iter().all(Option::is_none) && navigator.is_none() {
+        let panels: Vec<_> = panels
+            .iter()
+            .filter_map(|i| scene.overlays.get(*i))
+            .collect();
+        if panels.is_empty() && cursor_transforms.iter().all(Option::is_none) && navigator.is_none()
+        {
             return;
         }
         let (w, h) = (desktop_size.0.max(1) as f32, desktop_size.1.max(1) as f32);
@@ -803,10 +806,11 @@ impl Renderer {
                     prepared[eye].push(item);
                 }
             }
-            for (index, (id, rect)) in menu.iter().enumerate() {
-                // The first rectangle dims the view. Every other rectangle is
-                // projected from the same menu plane in world space.
-                let transform = if index == 0
+            for (index, (id, rect)) in panels.iter().enumerate() {
+                // An open menu's first rectangle dims the view. Every other rectangle
+                // is projected from the same plane in world space.
+                let transform = if dimmed
+                    && index == 0
                     && rect[0] <= 0.0
                     && rect[1] <= 0.0
                     && rect[2] >= w
@@ -814,7 +818,7 @@ impl Renderer {
                 {
                     Mat4::IDENTITY
                 } else {
-                    menu_transforms[eye]
+                    panel_transforms[eye]
                 };
                 let x0 = rect[0] / w * 2.0 - 1.0;
                 let y0 = 1.0 - rect[1] / h * 2.0;

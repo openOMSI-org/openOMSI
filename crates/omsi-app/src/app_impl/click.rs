@@ -25,14 +25,16 @@ impl App {
             self.milezero_drag_end();
             return;
         }
-        if pressed && self.settings.milezero && self.milezero_click() {
+        // (a headset's pointer is on the cab, not on the panels in front of it)
+        let on_screen = !self.vr_active() || self.vr_panels_mouse();
+        if pressed && on_screen && self.settings.milezero && self.milezero_click() {
             return;
         }
         // a trolleybus's pole in the mouse's hand: let go, or taken (see `trolley_mouse`)
         if pressed && self.menus.game_menu.is_none() && self.trolley_mouse_click() {
             return;
         }
-        if self.hud_grip_button(pressed) || self.navigator_button(pressed) {
+        if (on_screen && self.hud_grip_button(pressed)) || self.navigator_button(pressed) {
             return;
         }
         if pressed

@@ -113,6 +113,11 @@ pub(crate) struct App {
     pub(crate) pipeline: crate::sim_thread::Pipeline,
 }
 
+#[cfg(windows)]
+pub(crate) fn could_not_start_vr(e: &anyhow::Error) -> String {
+    omsi_ui::i18n::tr_fill_words("Could not start VR ({e})", &[("{e}", e)])
+}
+
 #[rustfmt::skip]
 impl App {
     #[cfg(windows)]
@@ -558,7 +563,10 @@ impl App {
                 self.settings.vr_desktop_mirror,
             ) {
                 Ok(vr) => self.xr.vr = Some(vr),
-                Err(e) => log::error!("OpenXR could not start: {e:#}"),
+                Err(e) => {
+                    log::error!("OpenXR could not start: {e:#}");
+                    self.service_msg = Some((could_not_start_vr(&e), 15.0));
+                }
             }
         }
         let upload = renderer.upload_speed_mb_s();

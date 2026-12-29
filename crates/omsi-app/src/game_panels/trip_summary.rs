@@ -23,14 +23,11 @@ impl App {
     /// Whether the report has the screen: the bus's touch controls are off it then, and the
     /// mouse, the wheel and the fingers are the report's.
     pub(crate) fn trip_report_shown(&self) -> bool {
-        self.menus.game_panels.trip.is_some()
-            && !self.vr_active()
-            && self.photo.is_none()
-            && !self.menu_or_map_open()
+        self.menus.game_panels.trip.is_some() && self.photo.is_none() && !self.menu_or_map_open()
     }
 
     /// The report of a trip that has ended opens once the bus stands, and goes when it drives on.
-    pub(super) fn trip_report_opens(&mut self, dt: f32, vr_active: bool) {
+    pub(super) fn trip_report_opens(&mut self, dt: f32) {
         let speed = self
             .player
             .as_ref()
@@ -42,7 +39,7 @@ impl App {
         let Some(j) = self.session.journey.as_mut() else {
             return;
         };
-        if self.settings.trip_summary && !vr_active {
+        if self.settings.trip_summary {
             let still = if self.paused { 0.0 } else { dt };
             if let Some(s) = j.take_summary_when_stopped(speed, still) {
                 *trip = Some(TripReport::new(s, true));
