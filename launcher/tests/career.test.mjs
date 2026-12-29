@@ -69,7 +69,8 @@ test('the weeks go from the oldest to the newest, a loss below zero', () => {
 test('the office reads the same facts on every launcher', () => {
   const bus = { condition: 60.5, inspected: '1989-05-30', broken: false };
   assert.deepEqual([inspectionLeft(bus, '1989-06-09'), repairPrice(bus, 22), repairPrice({ condition: 100 }, 22)], [74, 880, 22]);
-  assert.deepEqual(fitBuses({ buses: [{ ...bus, broken: true }, { ...bus, condition: 24 }, bus] }), [bus]);
+  const buses = [{ ...bus, broken: true }, { ...bus, condition: 24 }, bus];
+  assert.deepEqual(['1989-08-22', '1989-08-23'].map((day) => fitBuses({ buses }, day)), [[bus], []]);
   const c = {
     lines: [{ map: 'maps\\M/global.cfg', line: 'X1' }],
     reputation: { taught: 39, 'maps/m/global.cfg|x1': 12, 'maps/m/global.cfg|7': 40 },

@@ -151,7 +151,7 @@ function ShiftBus({ c, bus, setBus }) {
   const s = useStore();
   const [picking, setPicking] = useState(false);
   if (c.firm?.buses.length) {
-    return html`<${Select} raw value=${bus} options=${[['', t('A bus lent by the town')], ...fitBuses(c.firm).map((b) => [b.id, s.depot?.find((d) => d.id === b.depot_bus)?.name || b.model.name])]} onChange=${setBus} />`;
+    return html`<${Select} raw value=${bus} options=${[['', t('A bus lent by the town')], ...fitBuses(c.firm, c.date).map((b) => [b.id, s.depot?.find((d) => d.id === b.depot_bus)?.name || b.model.name])]} onChange=${setBus} />`;
   }
   return html`<${Button} icon="bus" onClick=${() => setPicking(true)}><span class="ellipsis">${curBus() ? busName(curBus().file) : t('Choose a bus')}</span></${Button}>
     ${picking && html`<${BusPicker} onTake=${(b) => (choose(b), act('favourite', { bus: b.bus }))} onClose=${() => setPicking(false)} />`}`;
@@ -235,7 +235,7 @@ function Today({ view }) {
   const shift = c.active?.shift || day?.shift;
   const incident = c.active?.evening || day?.incident;
   const waiting = incident && incident.chosen == null;
-  const first = (c.firm && fitBuses(c.firm)[0]?.id) || '';
+  const first = (c.firm && fitBuses(c.firm, c.date)[0]?.id) || '';
   const [bus, setBus] = useState(first);
   const [busy, setBusy] = useState(false);
   const [ask, confirm] = useConfirm();

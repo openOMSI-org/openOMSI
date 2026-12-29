@@ -399,8 +399,8 @@ final class CareerModel {
 
     // --- the shift -----------------------------------------------------------------------
 
-    func fitBuses(_ f: Firm) -> [FirmBus] {
-        let ids = Set(model("fitBuses", f.plain).list.compactMap { $0["id"]?.string })
+    func fitBuses(_ f: Firm, _ today: String) -> [FirmBus] {
+        let ids = Set(model("fitBuses", f.plain, today).list.compactMap { $0["id"]?.string })
         return f.buses.filter { ids.contains($0.id) }
     }
 

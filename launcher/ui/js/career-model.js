@@ -50,7 +50,7 @@ export function weekBars(weeks, n = 12) {
 }
 
 /** The company's buses a shift can be driven with. */
-export const fitBuses = (firm) => firm.buses.filter((b) => !b.broken && b.condition >= 25);
+export const fitBuses = (firm, today) => firm.buses.filter((b) => !b.broken && b.condition >= 25 && inspectionLeft(b, today) >= 0);
 
 export const inspectionLeft = (bus, today) => 84 - Math.round((Date.parse(today) - Date.parse(bus.inspected)) / 86400000);
 

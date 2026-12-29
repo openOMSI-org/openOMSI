@@ -533,7 +533,7 @@ private struct Today: View {
                 if trips == 0 { Button("Put the shift back") { once { await m.act(store, "stand_down") } }.buttonStyle(.secondary).disabled(busy) }
             }
         } else if shift != nil {
-            let fit = c.firm.map { m.fitBuses($0) } ?? []
+            let fit = c.firm.map { m.fitBuses($0, c.date) } ?? []
             let chosen = bus.flatMap { b in b.isEmpty || fit.contains { $0.id == b } ? b : nil } ?? fit.first?.id ?? ""
             Button { once { await m.startShift(store, bus: chosen) } } label: { Label("Start the shift", systemImage: "play.fill") }
                 .buttonStyle(.launcher(.primary, big: true)).disabled(busy || waiting || running || store.lists.vehicles.isEmpty)
