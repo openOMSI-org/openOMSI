@@ -34,6 +34,10 @@ version=8;audio_headphones=1
   audio_headphones=on > audio_headphones=on
 version=9;audio_headphones=off
   audio_headphones=off > audio_headphones=off
+version=9;discord_status=0
+  nothing > nothing
+version=10;discord_status=0
+  discord_status=false > discord_status=0
 version=7;enhanced=1
   enhanced=true graphics=enhanced > enhanced=1 graphics=enhanced
 version=7;enhanced=1;graphics=vanilla

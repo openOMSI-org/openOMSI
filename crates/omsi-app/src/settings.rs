@@ -9,7 +9,7 @@ mod graphics_values;
 /// Version of the settings file (`version=`); files without it are version 1.
 #[cfg(test)]
 #[rustfmt::skip]
-pub const SETTINGS_VERSION: u32 = 9;
+pub const SETTINGS_VERSION: u32 = 10;
 
 #[derive(Debug, Clone, PartialEq)]
 #[rustfmt::skip]
