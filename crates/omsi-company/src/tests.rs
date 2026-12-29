@@ -329,7 +329,7 @@ fn a_hand_edited_company_that_cannot_be_made_right_is_rejected() {
 
 #[test]
 fn concurrent_process_updates_do_not_lose_changes() {
-    const WORKER: &str = "OMSI_COMPANY_UPDATE_WORKER";
+    const WORKER: &str = "COMPANY_UPDATE_WORKER";
     if let Ok(path) = std::env::var(WORKER) {
         let path = std::path::PathBuf::from(path);
         for i in 0..12 {
