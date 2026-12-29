@@ -40,7 +40,7 @@ const PHONE = onPhone || new URLSearchParams(location.search).has('phone');
 if (PHONE) document.documentElement.classList.add('phone');
 
 const GROUPS = [
-  ['Play', [['home', 'Home', 'home', HomePage], ['drive', 'Drive', 'bus', DrivePage], ['career', 'Career', 'badge', CareerPage], ['depot', 'Depot', 'garage', DepotPage], ['companies', 'Companies', 'users', CompaniesPage], ['multiplayer', 'Servers', 'globe', MultiplayerPage], ['friends', 'Friends', 'users', FriendsPage], ['games', 'Running games', 'gamepad', GamesPage]]],
+  ['Play', [['home', 'Home', 'home', HomePage], ['drive', 'Drive', 'bus', DrivePage], ['career', 'Career', 'badge', CareerPage], ['depot', 'Depot', 'garage', DepotPage], ['companies', 'Companies', 'building', CompaniesPage], ['multiplayer', 'Servers', 'globe', MultiplayerPage], ['friends', 'Friends', 'users', FriendsPage], ['games', 'Running games', 'gamepad', GamesPage]]],
   ['Content', [['mods', 'Mods', 'puzzle', ModsPage], ['plugins', 'Plugins', 'power', PluginsPage], ['timetable', 'Timetable', 'clock', TimetablePage], ['addons', 'Add-ons', 'globe', AddonsPage]]],
   ['Options', [['settings', 'Settings', 'sliders', SettingsPage], ['controls', 'Controls', 'keyboard', ControlsPage], ['setup', 'Setup', 'folder', SetupPage]]],
   ['Help', [['tutorials', 'Tutorials', 'book', TutorialsPage], ['troubleshoot', 'Troubleshooting', 'alert', TroubleshootPage]]],

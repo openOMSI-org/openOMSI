@@ -46,7 +46,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .drive: "bus.fill"
         case .career: "person.text.rectangle.fill"
         case .depot: "door.garage.closed"
-        case .companies: "person.3.fill"
+        case .companies: "building.2.fill"
         case .multiplayer: "person.2.fill"
         case .friends: "person.crop.circle.fill.badge.checkmark"
         case .profile: "person.fill"
