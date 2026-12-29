@@ -314,8 +314,40 @@ struct Faces {
     tris: Vec<Option<Face>>,
 }
 
-/// Which triangles of one material meet at each corner.
-type Joints = std::collections::HashMap<(glam::IVec3, u32), Vec<usize>>;
+/// Which triangles of one material meet at each corner: a list for each place, in one array.
+struct Joints {
+    /// Each triangle's three places (`NONE` for one left out).
+    places: Vec<[u32; 3]>,
+    /// Each place's last corner (three to a triangle), and the one before each corner.
+    last: Vec<u32>,
+    before: Vec<u32>,
+}
+
+const NONE: u32 = u32::MAX;
+
+/// Standard hashing took 20 ms of the frame of a blow on a phone.
+#[derive(Default)]
+struct PlaceHasher(u64);
+
+impl std::hash::Hasher for PlaceHasher {
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.write_u32(b.into());
+        }
+    }
+
+    fn write_u32(&mut self, v: u32) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(v)).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    fn write_i32(&mut self, v: i32) {
+        self.write_u32(v as u32);
+    }
+
+    fn finish(&self) -> u64 {
+        self.0.rotate_left(26)
+    }
+}
 
 impl Faces {
     // (corners joined by where they are, to the millimetre: a pane's triangles may each
@@ -345,12 +377,28 @@ impl Faces {
 
     /// The joints of the triangles that pass `keep`: those of a whole body take too long.
     fn joints(&self, keep: impl Fn(&Face) -> bool) -> Joints {
-        let mut joints = Joints::new();
+        let mut known = std::collections::HashMap::<
+            _,
+            u32,
+            std::hash::BuildHasherDefault<PlaceHasher>,
+        >::default();
+        let mut joints = Joints {
+            places: vec![[NONE; 3]; self.tris.len()],
+            last: Vec::new(),
+            before: vec![NONE; self.tris.len() * 3],
+        };
         for (i, t) in self.tris.iter().enumerate() {
             for t in t.iter().filter(|t| keep(t)) {
-                for p in t.corners {
-                    let key = (Self::corner(p), t.slot);
-                    joints.entry(key).or_default().push(i);
+                for (k, p) in t.corners.into_iter().enumerate() {
+                    let new = joints.last.len() as u32;
+                    let place = *known.entry((Self::corner(p), t.slot)).or_insert(new);
+                    if place == new {
+                        joints.last.push(NONE);
+                    }
+                    let corner = i * 3 + k;
+                    joints.places[i][k] = place;
+                    joints.before[corner] =
+                        std::mem::replace(&mut joints.last[place as usize], corner as u32);
                 }
             }
         }
@@ -379,16 +427,21 @@ impl Faces {
         let Some(Face { normal: facing, .. }) = self.tris[seed] else {
             return Vec::new();
         };
-        let mut seen = std::collections::HashSet::from([seed]);
+        let mut seen = vec![false; self.tris.len()];
+        seen[seed] = true;
         let mut island = vec![seed];
         let mut k = 0;
         while k < island.len() {
-            let t = self.tris[island[k]].expect("a triangle of the island");
+            let places = joints.places[island[k]];
             k += 1;
-            for p in t.corners {
-                for &j in joints.get(&(Self::corner(p), t.slot)).into_iter().flatten() {
+            for place in places.into_iter().filter(|&p| p != NONE) {
+                let mut corner = joints.last[place as usize];
+                while corner != NONE {
+                    let j = corner as usize / 3;
+                    corner = joints.before[corner as usize];
                     let alike = |t: Face| t.normal.dot(facing).abs() >= 0.7;
-                    if self.tris[j].is_some_and(alike) && seen.insert(j) {
+                    if !seen[j] && self.tris[j].is_some_and(alike) {
+                        seen[j] = true;
                         island.push(j);
                     }
                 }
@@ -415,15 +468,16 @@ impl Faces {
             let [a, b, c] = t.corners;
             a.min(b).min(c).cmple(hi + 0.03).all() && a.max(b).max(c).cmpge(lo - 0.03).all()
         });
-        let mut seen: std::collections::HashSet<usize> = own.iter().copied().collect();
+        let mut seen = vec![false; self.tris.len()];
+        own.iter().for_each(|&i| seen[i] = true);
         let mut sheets = vec![own];
         for (i, t) in self.tris.iter().enumerate() {
             let inside = |p: Vec3| p.cmpge(lo - 0.03).all() && p.cmple(hi + 0.03).all();
-            if seen.contains(&i) || !t.is_some_and(|t| t.corners.into_iter().all(inside)) {
+            if seen[i] || !t.is_some_and(|t| t.corners.into_iter().all(inside)) {
                 continue;
             }
             let island = self.island(&joints, i);
-            seen.extend(&island);
+            island.iter().for_each(|&i| seen[i] = true);
             let (a, b) = self.bounds(&island);
             if a.distance(lo) < 0.03 && b.distance(hi) < 0.03 {
                 sheets.push(island);

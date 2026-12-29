@@ -78,12 +78,12 @@ function More() {
       ${item('career', 'Career', 'badge')}
       ${item('friends', 'Friends', 'users', s.friends?.list?.asks.length ? String(s.friends.list.asks.length) : null)}
       ${item('depot', 'Depot', 'garage')}
-      ${item('companies', 'Companies', 'users')}
+      ${item('companies', 'Companies', 'building')}
       ${item('games', 'Running games', 'gamepad', running ? String(running) : null)}
       ${item('troubleshoot', 'Troubleshooting', 'alert', problems(s).length ? String(problems(s).length) : null)}
       ${item('tutorials', 'Tutorials', 'book')}
       ${item('setup', 'Setup', 'folder')}
-      ${item('addons', 'Add-ons', 'globe')}
+      ${item('addons', 'Add-ons', 'box')}
       ${wide() && item('timetable', 'Timetable', 'clock')}
       ${item('plugins', 'Plugins', 'power')}
     </div>
