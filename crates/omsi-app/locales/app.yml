@@ -10900,8 +10900,6 @@ _version: 2
   en: "The friends service does not answer. Try again later."
 "They no longer see you and cannot send you requests. They are not told.":
   en: "They no longer see you and cannot send you requests. They are not told."
-"They see a Join button, without needing the code.":
-  en: "They see a Join button, without needing the code."
 "This copy of OMSI 2 belongs to another Steam account.":
   en: "This copy of OMSI 2 belongs to another Steam account."
 "This is your own code.":
@@ -10938,3 +10936,13 @@ _version: 2
   en: "Your friends list is full."
 "Your password is typed on Steam's own page. openOMSI only learns which Steam account is yours, and your friends never see it.":
   en: "Your password is typed on Steam's own page. openOMSI only learns which Steam account is yours, and your friends never see it."
+"New code":
+  en: "New code"
+"Get a new friend code?":
+  en: "Get a new friend code?"
+"The old code stops working. Your friends stay.":
+  en: "The old code stops working. Your friends stay."
+"They see a Join button, without needing the code. An ordinary session leads them to your internet address, one in streamer mode does not.":
+  en: "They see a Join button, without needing the code. An ordinary session leads them to your internet address, one in streamer mode does not."
+"Sign in to Steam under Setup with the same account, then check again.":
+  en: "Sign in to Steam under Setup with the same account, then check again."

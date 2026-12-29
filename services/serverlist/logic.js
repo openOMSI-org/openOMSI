@@ -109,7 +109,7 @@ export function checkIcon(b64) {
 // A text as a listing keeps it: spaces folded, cut to size (what `cleanText` does before it
 // looks for anything else).
 export function foldText(v, max) {
-  return typeof v === "string" ? v.split(/\s+/).filter(Boolean).join(" ").slice(0, max) : "";
+  return typeof v === "string" ? v.split(/\s+/).filter(Boolean).join(" ").slice(0, max).toWellFormed() : "";
 }
 
 // What the status page of a server must say for it to be listed: the challenge, and the name

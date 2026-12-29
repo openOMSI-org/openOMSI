@@ -5,6 +5,7 @@ export const MAX_FRIENDS = 200;
 export const MAX_ASKS = 50;
 export const SIGN_IN_MS = 2 * 60 * 1000;
 export const KEEP_MS = 2 * 365 * 86_400_000;
+export const TOKEN_MS = 180 * 86_400_000;
 const HOUR = 60 * 60 * 1000;
 const ACCOUNTS_PER_HOUR = 5;
 const ASKS_PER_HOUR = 60;
@@ -12,6 +13,8 @@ const NAMES_PER_HOUR = 10;
 const DAY = 24 * HOUR;
 const CODE = /^[CDFHJKMNPQRTVWXY2-9]{8}$/;
 const ALPHABET = "CDFHJKMNPQRTVWXY23456789";
+// (what shows nothing or turns the text around: a name must not pass for another, or for none)
+const UNSEEN = /[\p{Cf}\u115f\u1160\u2800\u3164\uffa0]/u;
 const JOIN = /^OPENOMSI-([A-Z0-9]{4}|[A-Z0-9]{6})$/;
 
 const random = (n) => crypto.getRandomValues(new Uint8Array(n));
@@ -29,8 +32,10 @@ function drawCode() {
   return c;
 }
 
+const clean = (v, max) => (UNSEEN.test(v) ? null : cleanText(v, max));
+
 export function nameOf(v) {
-  const name = cleanText(v, 32);
+  const name = clean(v, 32);
   if (!name) throw new Refused(400, "This name is not allowed.");
   return name;
 }
@@ -40,8 +45,8 @@ export function statusOf(s) {
   const playing = s?.playing === true;
   return {
     playing,
-    map: (playing && cleanText(s.map, 80)) || "",
-    join: playing && JOIN.test(s.join) ? s.join : null,
+    map: (playing && clean(s.map, 80)) || "",
+    join: playing && typeof s.join === "string" && JOIN.test(s.join) ? s.join : null,
   };
 }
 
@@ -53,8 +58,9 @@ export class Friends {
     this.naming = new Limiter(NAMES_PER_HOUR, HOUR);
     sql.exec("CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, steam TEXT NOT NULL UNIQUE, owns INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL)");
     sql.exec("CREATE INDEX IF NOT EXISTS accounts_seen ON accounts (seen)");
-    sql.exec("CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, account TEXT NOT NULL)");
+    sql.exec("CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, account TEXT NOT NULL, seen INTEGER NOT NULL)");
     sql.exec("CREATE INDEX IF NOT EXISTS tokens_of ON tokens (account)");
+    sql.exec("CREATE INDEX IF NOT EXISTS tokens_seen ON tokens (seen)");
     // kind: friend (a row each way), ask (from one to the other), block
     sql.exec("CREATE TABLE IF NOT EXISTS links (a TEXT NOT NULL, b TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (a, b))");
     sql.exec("CREATE INDEX IF NOT EXISTS links_to ON links (b)");
@@ -99,13 +105,18 @@ export class Friends {
   }
 
   create(source, name, steam, now) {
-    const clean = cleanText(name, 32) || "Driver"; // (it can be changed later, a sign-in on Steam would be lost)
+    const shown = clean(name, 32) || "Driver"; // (it can be changed later, a sign-in on Steam would be lost)
     if (!this.fresh.allow(source, now)) throw new Refused(429, "Too many requests. Try again later.");
-    const id = hex(random(16));
+    // (the same after a deleted account: who blocked it stays rid of it)
+    const id = steam.slice(0, 32);
+    this.sql.exec("INSERT INTO accounts (id, code, name, steam, seen) VALUES (?, ?, ?, ?, ?)", id, this.freeCode(), shown, steam, now);
+    return id;
+  }
+
+  freeCode() {
     let code;
     do code = drawCode(); while (this.one("SELECT 1 FROM accounts WHERE code = ?", code));
-    this.sql.exec("INSERT INTO accounts (id, code, name, steam, seen) VALUES (?, ?, ?, ?, ?)", id, code, clean, steam, now);
-    return id;
+    return code;
   }
 
   /** `steamId` owns OMSI 2, says a ticket of Steam's: counts for that Steam account only. */
@@ -117,15 +128,20 @@ export class Friends {
   async token(id, now) {
     const token = hex(random(32));
     const hash = await sha256(token);
-    this.sql.exec("INSERT INTO tokens (hash, account) VALUES (?, ?)", hash, id);
+    this.sql.exec("INSERT INTO tokens (hash, account, seen) VALUES (?, ?, ?)", hash, id, now);
     this.sql.exec("UPDATE accounts SET seen = ? WHERE id = ?", now, id);
     return { token };
   }
 
   async whose(token, now) {
-    const id = this.one("SELECT account FROM tokens WHERE hash = ?", await sha256(String(token)))?.account ?? null;
-    if (id) this.sql.exec("UPDATE accounts SET seen = ? WHERE id = ? AND seen < ?", now, id, now - DAY);
-    return id;
+    const hash = await sha256(String(token));
+    const known = this.one("SELECT account, seen FROM tokens WHERE hash = ?", hash);
+    if (!known || known.seen <= now - TOKEN_MS) return null;
+    if (known.seen < now - DAY) {
+      this.sql.exec("UPDATE tokens SET seen = ? WHERE hash = ?", now, hash);
+      this.sql.exec("UPDATE accounts SET seen = ? WHERE id = ?", now, known.account);
+    }
+    return known.account;
   }
 
   async signOut(token) { this.sql.exec("DELETE FROM tokens WHERE hash = ?", await sha256(String(token))); }
@@ -153,6 +169,11 @@ export class Friends {
       if (!this.naming.allow(me, now)) throw new Refused(429, "Too many requests. Try again later.");
       this.sql.exec("UPDATE accounts SET name = ? WHERE id = ?", name, me);
       return [me, ...this.friends(me)];
+    }
+    if (m.do === "code") {
+      if (!this.naming.allow(me, now)) throw new Refused(429, "Too many requests. Try again later.");
+      this.sql.exec("UPDATE accounts SET code = ? WHERE id = ?", this.freeCode(), me);
+      return [me];
     }
     if (m.do === "ask") {
       if (!this.asking.allow(me, now)) throw new Refused(429, "Too many requests. Try again later.");
@@ -207,9 +228,9 @@ export class Friends {
     };
   }
 
-  /** The account and all that names it. */
+  /** The account and all that names it, but for the blocks of others: it could come back. */
   forget(id) {
-    this.sql.exec("DELETE FROM links WHERE a = ? OR b = ?", id, id);
+    this.sql.exec("DELETE FROM links WHERE a = ? OR (b = ? AND kind != 'block')", id, id);
     this.sql.exec("DELETE FROM tokens WHERE account = ?", id);
     this.sql.exec("DELETE FROM accounts WHERE id = ?", id);
   }
@@ -220,6 +241,7 @@ export class Friends {
     this.naming.sweep(now);
     this.sql.exec("DELETE FROM sign_ins WHERE until <= ?", now);
     this.sql.exec("DELETE FROM nonces WHERE until <= ?", now);
+    this.sql.exec("DELETE FROM tokens WHERE seen <= ?", now - TOKEN_MS);
     for (const { id } of this.rows("SELECT id FROM accounts WHERE seen <= ?", now - KEEP_MS)) this.forget(id);
   }
 }

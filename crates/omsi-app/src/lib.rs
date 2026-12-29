@@ -369,9 +369,11 @@ pub fn run() -> Result<()> {
     if std::env::args().nth(1).as_deref() == Some("--probe") {
         return omsi_probe::run(&crate::startup::graphics_instance());
     }
-    #[cfg(steam)]
     if std::env::args().nth(1).as_deref() == Some("--steam-ticket") {
+        #[cfg(steam)]
         return steam::print_ticket();
+        #[cfg(not(steam))]
+        anyhow::bail!("this version of openOMSI has no Steam library");
     }
     // (the players' internet addresses cut to their network, see `logmask`)
     logmask::init();

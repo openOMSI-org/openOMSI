@@ -6,7 +6,7 @@
 //   POST /v1/owner {ticket}, /v1/sign-out, /v1/delete   Authorization: Bearer -> 204
 //   GET  /v1/live  (WebSocket)              Authorization: Bearer
 //        in:  {do: "status", playing, map, join}, {do: "name", name}, {do: "ask", code},
-//             {do: "accept" | "remove" | "block", id}, and "ping"
+//             {do: "accept" | "remove" | "block", id}, {do: "code"}, and "ping"
 //        out: {list: {me, friends, asks, asked, blocked}}, {friend, online}, {refused}
 
 import { DurableObject } from "cloudflare:workers";
@@ -168,11 +168,11 @@ async function steam(url, env, book) {
   if (!Number.isInteger(port) || port < 1024 || port > 65535 || !/^[\w-]{43}$/.test(challenge)) return page("Start the sign-in from the openOMSI launcher.", 400);
   const back = `${url.origin}/steam/back?port=${port}&challenge=${challenge}`;
   if (url.pathname === "/steam") return Response.redirect(signInAddress(back), 302);
-  const id = await steamIdOf(url.searchParams, back);
+  const id = await steamIdOf(url.searchParams, back, Date.now());
   if (!id) return page("Steam did not confirm the sign-in. Try again from the openOMSI launcher.", 403);
   const r = await book.signedIn(id, url.searchParams.get("openid.response_nonce"), challenge);
   if (!r.body.code) return page("This sign-in was used already. Try again from the openOMSI launcher.", r.status);
-  return new Response(null, { status: 302, headers: { Location: `http://127.0.0.1:${port}/?code=${r.body.code}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+  return new Response(null, { status: 302, headers: { Location: `http://127.0.0.1:${port}/?code=${r.body.code}&challenge=${challenge}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }
 
 export default {

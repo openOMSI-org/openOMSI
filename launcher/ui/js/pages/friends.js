@@ -1,6 +1,6 @@
 // The friends list (`omsi-launcher-api`'s friends.rs, `services/friends`).
 
-import { html, useState } from '../../vendor/preact-htm.js';
+import { html, useEffect, useState } from '../../vendor/preact-htm.js';
 import { S, set, toast, useStore } from '../store.js';
 import { t } from '../i18n.js';
 import { call } from '../api.js';
@@ -48,10 +48,11 @@ async function join(friend) {
 
 export function FriendsPage() {
   const { friends: st } = useStore();
+  useEffect(() => { if (S.friends?.signed_in && !S.friends.connected) act('retry'); }, []);
   return html`<div class="stack">
     <${PageHead} title="Friends" text="See who is online and join their session with one click." />
     ${!st ? html`<div class="row muted"><${Spinner} /></div>` : !st.signed_in ? html`<${SignIn} st=${st} />` : !st.list ? html`<${Card}><div class="stack">
-        <div class="row muted"><${Spinner} />${t('Connecting to the friends service...')}</div>
+        ${st.lost ? html`<${Offline} />` : html`<div class="row muted"><${Spinner} />${t('Connecting to the friends service...')}</div>`}
         <div><${Button} small kind="ghost" label="Sign out" onClick=${() => act('sign_out')} /></div>
       </div></${Card}>` : html`<${List} st=${st} />`}
   </div>`;
@@ -79,12 +80,14 @@ function SignIn({ st }) {
     ${st.error && html`<${Notice} kind="danger">${st.error}</${Notice}>`}
     <${Field} label="Name your friends see"><${Input} value=${name} maxlength="32" onInput=${setName} /></${Field}>
     <div class="row">
-      <${Button} type="submit" kind="primary" icon="user" label="Sign in through Steam" disabled=${!name.trim()} />
+      <${Button} type="submit" kind="primary" icon="steam" label="Sign in through Steam" disabled=${!name.trim()} />
       <${Button} kind="ghost" label="Privacy" onClick=${() => call('open_url', { url: PRIVACY_URL }).catch(failed)} />
     </div>
     <div class="muted small">${t('Session codes and servers work without signing in.')}</div>
   </form></${Card}>`;
 }
+
+const Offline = () => html`<${Notice} kind="warn">${t('No connection to the friends service. It is tried again by itself.')}</${Notice}>`;
 
 const Badge = () => html`<${Tag} kind="ok" title=${t('Steam confirmed that this player owns OMSI 2.')}>${t('Owns OMSI 2')}</${Tag}>`;
 
@@ -117,11 +120,12 @@ function List({ st }) {
   const sure = async (title, text, yes, then) => (await ask({ title, text, yes, danger: true })) && then();
   const remove = (p) => sure(t('Remove {name} from your friends?', { name: p.name }), 'You also disappear from their list.', 'Remove', () => say({ do: 'remove', id: p.id }));
   const block = (p) => sure(t('Block {name}?', { name: p.name }), 'They no longer see you and cannot send you requests. They are not told.', 'Block', () => say({ do: 'block', id: p.id }));
+  const renew = () => sure('Get a new friend code?', 'The old code stops working. Your friends stay.', 'New code', () => say({ do: 'code' }));
   const erase = () => sure('Delete your account?', 'Your friends list is erased from the service at once. This cannot be undone.', 'Delete account', () => act('delete'));
   const doing = (o) => (!o ? t('Offline') : !o.playing ? t('Online') : o.map ? t('Driving on {map}', { map: mapName(`maps/${o.map}/global.cfg`) }) : t('Driving'));
   const people = (list, row) => html`<div class="list" style="margin:0 -8px">${list.map(row)}</div>`;
   return html`<div class="stack">
-    ${!st.connected && html`<${Notice} kind="warn">${t('No connection to the friends service. It is tried again by itself.')}</${Notice}>`}
+    ${!st.connected && html`<${Offline} />`}
     ${asks.length > 0 && html`<${Card} title="Friend requests">${people(asks, (p) => html`<${Person} p=${p}>
       <${Button} small kind="primary" icon="check" label="Accept" onClick=${() => say({ do: 'accept', id: p.id })} />
       <${Button} small label="Decline" onClick=${() => say({ do: 'remove', id: p.id })} />
@@ -136,7 +140,8 @@ function List({ st }) {
     </${Card}>
     <${Card} title="Add a friend"><div class="stack">
       <div class="row wrap"><span class="muted">${t('Your friend code')}</span><b class="selectable" style="font-size:18px">${dashed(me.code)}</b>
-        <${Button} small icon="copy" label="Copy code" onClick=${() => navigator.clipboard.writeText(dashed(me.code)).then(() => toast(t('Copied'), 'ok'), failed)} /></div>
+        <${Button} small icon="copy" label="Copy code" onClick=${() => navigator.clipboard.writeText(dashed(me.code)).then(() => toast(t('Copied'), 'ok'), failed)} />
+        <${Button} small kind="ghost" label="New code" onClick=${renew} /></div>
       <form class="row" onSubmit=${add}>
         <div class="grow"><${Input} value=${code} placeholder="Your friend's code" maxlength="12" autocapitalize="characters" aria-label=${t("Your friend's code")} onInput=${setCode} /></div>
         <${Button} type="submit" kind="primary" icon="plus" label="Send a request" disabled=${!code.trim() || !st.connected} />
@@ -150,7 +155,7 @@ function List({ st }) {
             <${Button} type="submit" kind="primary" label="Save" disabled=${!name.trim()} /><${Button} label="Cancel" onClick=${() => setName(null)} /></form>`}
       ${!me.owns && html`<div class="row"><div class="grow muted small">${st.unproven || t('Show your friends that you own OMSI 2: Steam confirms it.')}</div>
         ${st.checking ? html`<${Spinner} />` : html`<${Button} small label="Check my copy" onClick=${() => act('verify')} />`}</div>`}
-      <${Toggle} checked=${st.join} label="Friends can join the sessions I host" help="They see a Join button, without needing the code." onChange=${(on) => act('join', { on })} />
+      <${Toggle} checked=${st.join} label="Friends can join the sessions I host" help="They see a Join button, without needing the code. An ordinary session leads them to your internet address, one in streamer mode does not." onChange=${(on) => act('join', { on })} />
       ${blocked.length > 0 && html`<${Field} label="Blocked players">${people(blocked, (p) => html`<${Person} p=${p}><${Button} small label="Unblock" onClick=${() => say({ do: 'remove', id: p.id })} /></${Person}>`)}</${Field}>`}
       <div class="row"><${Button} small label="Sign out" onClick=${() => act('sign_out')} /><${Button} small kind="danger" label="Delete account" onClick=${erase} /></div>
     </div></${Card}>

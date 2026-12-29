@@ -6,6 +6,7 @@ import { hex } from "../serverlist/logic.js";
 export const STEAM = "https://steamcommunity.com/openid/login";
 const NS = "http://specs.openid.net/auth/2.0";
 const ANY = NS + "/identifier_select";
+const FRESH_MS = 30 * 60 * 1000;
 const SIGNED = ["op_endpoint", "claimed_id", "identity", "return_to", "response_nonce", "assoc_handle"];
 
 export function signInAddress(returnTo) {
@@ -21,7 +22,7 @@ export function signInAddress(returnTo) {
 }
 
 /** The SteamID in Steam's answer `query`, once Steam itself has confirmed it; else null. */
-export async function steamIdOf(query, returnTo, ask = fetch) {
+export async function steamIdOf(query, returnTo, now, ask = fetch) {
   const one = (k) => {
     const all = query.getAll("openid." + k);
     return all.length === 1 ? all[0] : null;
@@ -30,6 +31,8 @@ export async function steamIdOf(query, returnTo, ask = fetch) {
   const signed = (one("signed") ?? "").split(",");
   if (!id || one("ns") !== NS || one("mode") !== "id_res" || one("op_endpoint") !== STEAM) return null;
   if (one("identity") !== one("claimed_id") || one("return_to") !== returnTo) return null;
+  // (it starts with its date; the book remembers it for longer than it is taken here)
+  if (!(Math.abs(now - Date.parse((one("response_nonce") ?? "").slice(0, 20))) < FRESH_MS)) return null;
   if (!SIGNED.every((k) => signed.includes(k))) return null;
   const body = new URLSearchParams([...query].filter(([k]) => k.startsWith("openid.")));
   body.set("openid.mode", "check_authentication");

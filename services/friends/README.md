@@ -32,18 +32,21 @@ signature, the date, the app and that it is the account of the sign-in. It comes
 
 ## What it holds
 
-* **An account**: a random number, the friend code, the chosen name, a keyed hash of the SteamID, the
-  badge, and the time it was last used. The SteamID itself is not kept; the key is in the same
+* **An account**: a keyed hash of the SteamID, a number made from it, the friend code (the player can
+  change it), the chosen name, the badge, and the time it was last used. The SteamID itself is not kept; the key is in the same
   database, so the hash protects against a leaked copy of a table, not against who runs the service.
 * **Links**: friends, open requests, blocked players. Whoever has a player's friend code sees their name
   and badge once they send a request; who is online, only friends see.
-* **Hashes of the sign-in tokens.** The token itself is only on the player's computer.
+* **Hashes of the sign-in tokens.** The token itself is only on the player's computer. One not used for
+  180 days ends, so a sign-out without a connection ends then at the latest.
 * **In memory only, while the launcher is connected**: the map's folder name and the short code of a
-  session the player hosts, unless they turned that off. No address, bus or position.
-* An account not used for two years is deleted, and at once when the player asks. Cloudflare can restore
-  a Durable Object's database for thirty days more.
+  session the player hosts, only if they turned that on. No address, bus or position.
+* An account not used for two years is deleted, and at once when the player asks. What stays is that
+  somebody else blocked it, under half of the SteamID's keyed hash: the same Steam account gets the same
+  number again, and is still blocked. Cloudflare can restore a Durable Object's database for thirty
+  days more.
 * Cloudflare's rate limiter counts requests per address for a minute; the Worker keeps an address in
-  memory for an hour to limit new accounts, and request logs are off (`wrangler.toml`).
+  memory for an hour at most to limit new accounts, and request logs are off (`wrangler.toml`).
 
 ## Load
 

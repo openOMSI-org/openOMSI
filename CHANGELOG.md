@@ -9,8 +9,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 ### New and improved
 
 - **A friends list in the launcher**: on the new *Friends* page, sign in through Steam, give your friend
-  code to your friends and see who is online and on which map. When a friend hosts a session, one click
-  joins it, without a code. A badge shows who owns OMSI 2, confirmed by Steam. Your password is typed on
+  code to your friends and see who is online and on which map. Turn on
+  *Friends can join the sessions I host* and they join you with one click, without a code. A badge shows who owns OMSI 2, confirmed by Steam. Your password is typed on
   Steam's own page, you can block players, and you can delete your account at any time. It is
   optional: session codes and servers work as before without signing in. On iPhone, iPad and the
   App Store version for Mac it comes later.

@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
@@ -23,14 +24,18 @@ const PING_EVERY: Duration = Duration::from_secs(120);
 const LOOK_EVERY: Duration = Duration::from_secs(3);
 /// A connection that did not even answer the last ping is dead.
 const SILENT: Duration = Duration::from_secs(150);
-const LONGEST_WAIT: Duration = Duration::from_secs(600);
+const LONGEST_WAIT: Duration = Duration::from_secs(400);
+const TICKET_TIME: Duration = Duration::from_secs(30);
+const START_STEAM: &str = "Start Steam with the same account, then check again.";
+const SIGN_IN_STEAM: &str = "Sign in to Steam under Setup with the same account, then check again.";
 const NO_SERVICE: &str = "The friends service does not answer. Try again later.";
 
 #[derive(Clone, Serialize, Deserialize)]
 struct Saved {
     /// Empty when nobody is signed in: the choice below stays.
     token: String,
-    /// Friends may join the sessions this player hosts.
+    /// Friends may join the sessions this player hosts: off until the player says so, since an
+    /// ordinary code leads to their address.
     join: bool,
 }
 
@@ -44,6 +49,8 @@ struct State {
     /// Why the badge was not given.
     unproven: Option<String>,
     connected: bool,
+    /// The last try to connect failed.
+    lost: bool,
     list: Option<Value>,
     /// How many requests the service refused, and why it did the last one.
     refused: (u32, String),
@@ -55,7 +62,8 @@ struct State {
 impl State {
     fn leave(&mut self) {
         self.turn += 1;
-        (self.live, self.list, self.connected) = (None, None, false);
+        (self.live, self.list) = (None, None);
+        (self.connected, self.lost) = (false, false);
     }
 }
 
@@ -104,6 +112,12 @@ pub fn answer(cmd: &str, args: &Value) -> Answer {
             save(&s)?;
         }
         "verify" => verify(),
+        "retry" => with(|s| {
+            // (an empty message only ends the wait)
+            if let Some(live) = s.live.as_ref().filter(|_| !s.connected) {
+                let _ = live.send(String::new());
+            }
+        }),
         "sign_out" => {
             // (without the service the token is forgotten here all the same)
             let _ = saved().map(|s| post("sign-out", &json!({}), Some(&s.token)));
@@ -129,6 +143,7 @@ pub fn answer(cmd: &str, args: &Value) -> Answer {
             "checking": s.checking,
             "unproven": s.unproven,
             "connected": s.connected,
+            "lost": s.lost,
             "list": s.list,
             "refused": s.refused.0,
             "why": s.refused.1,
@@ -201,13 +216,13 @@ fn sign_in(name: String) -> Result<(), String> {
     std::thread::Builder::new()
         .name("friends sign-in".into())
         .spawn(move || {
-            let done = wait_code(&listener, &cancel).and_then(|code| {
+            let done = wait_code(&listener, &challenge, &cancel).and_then(|code| {
                 let body = json!({ "code": code, "verifier": verifier, "name": name });
                 let answer = post("sign-in", &body, None)?;
                 let token = answer["token"].as_str().ok_or(NO_SERVICE)?;
                 save(&Saved {
                     token: token.to_string(),
-                    join: stored().is_none_or(|s| s.join),
+                    join: stored().is_some_and(|s| s.join),
                 })?;
                 with(State::leave);
                 Ok(())
@@ -232,12 +247,16 @@ fn sign_in(name: String) -> Result<(), String> {
     Ok(())
 }
 
-fn wait_code(listener: &TcpListener, cancel: &AtomicBool) -> Result<String, String> {
+fn wait_code(
+    listener: &TcpListener,
+    challenge: &str,
+    cancel: &AtomicBool,
+) -> Result<String, String> {
     let end = Instant::now() + SIGN_IN_TIME;
     while Instant::now() < end && !cancel.load(Ordering::Relaxed) {
         match listener.accept() {
             Ok((stream, _)) => {
-                if let Some(code) = take_code(stream) {
+                if let Some(code) = take_code(stream, challenge) {
                     return Ok(code);
                 }
             }
@@ -247,7 +266,7 @@ fn wait_code(listener: &TcpListener, cancel: &AtomicBool) -> Result<String, Stri
     Err(core::i18n::tr("Nobody signed in. Try again."))
 }
 
-fn take_code(mut stream: TcpStream) -> Option<String> {
+fn take_code(mut stream: TcpStream, challenge: &str) -> Option<String> {
     stream.set_nonblocking(false).ok()?;
     stream.set_read_timeout(Some(Duration::from_secs(2))).ok()?;
     let mut head = Vec::new();
@@ -258,7 +277,7 @@ fn take_code(mut stream: TcpStream) -> Option<String> {
             _ => break,
         }
     }
-    let code = code_in(&String::from_utf8_lossy(&head));
+    let code = code_in(&String::from_utf8_lossy(&head), challenge);
     let (status, text) = match code {
         Some(_) => (
             "200 OK",
@@ -274,9 +293,12 @@ fn take_code(mut stream: TcpStream) -> Option<String> {
     code
 }
 
-fn code_in(request: &str) -> Option<String> {
-    let code = request.strip_prefix("GET /?code=")?.split(' ').next()?;
-    (code.len() == 64 && code.bytes().all(|b| b.is_ascii_hexdigit())).then(|| code.to_string())
+/// (another page of the browser may knock too, but does not know the challenge)
+fn code_in(request: &str, challenge: &str) -> Option<String> {
+    let asked = request.strip_prefix("GET /?code=")?.split(' ').next()?;
+    let (code, of) = asked.split_once("&challenge=")?;
+    (of == challenge && code.len() == 64 && code.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then(|| code.to_string())
 }
 
 // --- owning OMSI 2 -------------------------------------------------------------------------
@@ -304,7 +326,13 @@ fn verify() {
                     Err(e) => core::log_to_file(&format!("friends: no ownership ticket: {e}")),
                 }
                 why.get_or_insert_with(|| {
-                    core::i18n::tr("Start Steam with the same account, then check again.")
+                    // (elsewhere the game has no Steam library)
+                    let steam = cfg!(target_os = "macos")
+                        || cfg!(all(
+                            any(windows, target_os = "linux"),
+                            target_arch = "x86_64"
+                        ));
+                    core::i18n::tr(if steam { START_STEAM } else { SIGN_IN_STEAM })
                 });
             }
             with(|s| (s.checking, s.unproven) = (false, why));
@@ -315,9 +343,11 @@ fn verify() {
 }
 
 fn ticket_of_account() -> Result<String, String> {
-    let account = auth::load_account(&core::data_dir().join("steam.json"))
+    let mut account = auth::load_account(&core::data_dir().join("steam.json"))
         .map_err(crate::err)?
         .ok_or("not signed in for downloads")?;
+    // (with the same id it would throw off a download that runs)
+    account.login_id = account.login_id.wrapping_add(2);
     let mut cm = Cm::connect().map_err(crate::err)?;
     let ticket =
         auth::logon(&mut cm, &account).and_then(|_| apps::ownership_ticket(&mut cm, OMSI2_APP));
@@ -330,15 +360,28 @@ fn ticket_of_account() -> Result<String, String> {
 }
 
 fn ticket_of_steam() -> Result<String, String> {
-    let out = crate::game_command("--steam-ticket")?
-        .output()
+    let mut game = crate::game_command("--steam-ticket")?
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
         .map_err(crate::err)?;
-    String::from_utf8_lossy(&out.stdout)
+    let mut stdout = game.stdout.take().ok_or("no output")?;
+    let (say, said) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut out = Vec::new();
+        let _ = stdout.read_to_end(&mut out);
+        let _ = say.send(out);
+    });
+    let out = said.recv_timeout(TICKET_TIME);
+    let _ = game.kill();
+    let _ = game.wait();
+    String::from_utf8_lossy(&out.map_err(|_| "the game did not answer")?)
         .lines()
         .map(str::trim)
         .rfind(|l| l.len() > 300 && l.bytes().all(|b| b.is_ascii_hexdigit()))
         .map(str::to_string)
-        .ok_or_else(|| String::from_utf8_lossy(&out.stderr).trim().to_string())
+        .ok_or_else(|| "the game gave none".to_string())
 }
 
 // --- the connection ------------------------------------------------------------------------
@@ -379,7 +422,7 @@ fn connect(token: &str) {
                     }
                     End::Lost => {}
                 }
-                mine(turn, |s| s.connected = false);
+                mine(turn, |s| (s.connected, s.lost) = (false, true));
                 if began.elapsed() > Duration::from_secs(60) {
                     wait = Duration::from_secs(5);
                 }
@@ -404,11 +447,12 @@ fn mine(turn: u32, f: impl FnOnce(&mut State)) {
     });
 }
 
-/// Waits; false when the player signed out meanwhile. What was asked without a connection is dropped.
+/// Waits, less long when the player looks; false when they signed out meanwhile. What was asked without a connection is dropped.
 fn rest(said: &mpsc::Receiver<String>, time: Duration) -> bool {
     let end = Instant::now() + time;
     loop {
         match said.recv_timeout(end.saturating_duration_since(Instant::now())) {
+            Ok(text) if text.is_empty() => return true,
             Ok(_) => {}
             Err(mpsc::RecvTimeoutError::Timeout) => return true,
             Err(mpsc::RecvTimeoutError::Disconnected) => return false,
@@ -449,6 +493,7 @@ fn talk(token: &str, said: &mpsc::Receiver<String>, turn: u32) -> End {
         let mut out = Vec::new();
         loop {
             match said.try_recv() {
+                Ok(text) if text.is_empty() => {}
                 Ok(text) => out.push(text),
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => {
@@ -515,12 +560,13 @@ fn open(token: &str) -> Result<(Ws, TcpStream), End> {
 }
 
 fn hear(s: &mut State, text: &str) {
-    let Ok(news) = serde_json::from_str::<Value>(text) else {
-        return;
+    let news = match serde_json::from_str::<Value>(text) {
+        Ok(news) => news,
+        Err(e) => return core::log_to_file(&format!("friends: a message cannot be read: {e}")),
     };
     if let Some(list) = news.get("list") {
         s.list = Some(list.clone());
-        s.connected = true;
+        (s.connected, s.lost) = (true, false);
     } else if let Some(why) = news["refused"].as_str() {
         s.refused = (s.refused.0 + 1, core::i18n::tr(why));
     } else if let Some(friends) = s.list.as_mut().and_then(|l| l["friends"].as_array_mut()) {
@@ -561,16 +607,21 @@ mod tests {
     fn only_a_sign_in_code_is_taken_from_the_browser() {
         let code = "0123456789abcdef".repeat(4);
         assert_eq!(
-            code_in(&format!("GET /?code={code} HTTP/1.1\r\n")),
+            code_in(
+                &format!("GET /?code={code}&challenge=abc HTTP/1.1\r\n"),
+                "abc"
+            ),
             Some(code.clone())
         );
         for bad in [
             "GET /favicon.ico HTTP/1.1".to_string(),
-            "GET /?code=abc HTTP/1.1".to_string(),
-            format!("POST /?code={code} HTTP/1.1"),
+            "GET /?code=abc&challenge=abc HTTP/1.1".to_string(),
+            format!("GET /?code={code} HTTP/1.1"),
+            format!("GET /?code={code}&challenge=other HTTP/1.1"),
+            format!("POST /?code={code}&challenge=abc HTTP/1.1"),
             String::new(),
         ] {
-            assert_eq!(code_in(&bad), None, "{bad}");
+            assert_eq!(code_in(&bad, "abc"), None, "{bad}");
         }
     }
 
