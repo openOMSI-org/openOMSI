@@ -58,6 +58,16 @@ fn stepped_sun(held: Vec3, sun: Vec3) -> Vec3 {
     if near { held } else { sun }
 }
 
+/// [`stepped_sun`] of the sun held in `held`. A picture without shadows leaves it alone: by
+/// moonlight a plain mirror sees only the sun under the horizon.
+fn follow_sun(held: &std::cell::Cell<Vec3>, sun: Vec3, casts: bool) -> Vec3 {
+    let sun = stepped_sun(held.get(), sun);
+    if casts {
+        held.set(sun);
+    }
+    sun
+}
+
 pub(crate) fn cascade_matrix(sun: Vec3, cam_rel: Vec3, range: f32, texels: u32) -> Mat4 {
     let texel = range * 2.0 / texels.max(1) as f32;
     let up = if sun.z.abs() > 0.95 { Vec3::Y } else { Vec3::Z };
@@ -347,6 +357,8 @@ impl CasterSearch<'_> {
                                 .is_some_and(|m| m.uniform.sway[0] >= 0.5)
                         {
                             sig.volatile |= 1u64 << k;
+                            // (switched off, the tile is drawn once more with the tree upright)
+                            sig.add(k, 1);
                         }
                     }
                 }
@@ -420,9 +432,8 @@ impl Renderer {
         } else {
             lighting.sun_dir.normalize_or_zero()
         };
-        let sun = stepped_sun(self.shadows.held_sun.get(), sun);
-        self.shadows.held_sun.set(sun);
         let casts = lighting.casts_sun_shadows() || moon_shadows;
+        let sun = follow_sun(&self.shadows.held_sun, sun, casts);
         // A mirror's picture (a texture, no overlays) has no shadow pass: it looks the window's
         // cascades up as they were last drawn, with their own matrices. They are the sun's
         // for this origin, or the mirror has no shadows (the first frames, a moved origin).
@@ -872,6 +883,15 @@ mod tests {
         let sun = Vec3::new(0.6, 0.3, -0.1).normalize();
         assert_eq!(stepped_sun(sun, -sun), -sun);
         assert_eq!(stepped_sun(Vec3::ZERO, -sun), -sun);
+    }
+
+    #[test]
+    fn a_mirror_without_shadows_keeps_the_moon() {
+        let moon = Vec3::new(0.6, 0.3, 0.5).normalize();
+        let held = std::cell::Cell::new(moon);
+        assert_eq!(follow_sun(&held, -moon, false), -moon);
+        let later = (moon + Vec3::new(0.0, 0.0, 0.000_1)).normalize();
+        assert_eq!(follow_sun(&held, later, true), moon);
     }
 
     /// A still point keeps its place among the map's texels while the camera moves by
