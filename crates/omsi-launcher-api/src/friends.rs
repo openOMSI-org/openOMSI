@@ -477,6 +477,7 @@ fn talk(token: &str, said: &mpsc::Receiver<String>, turn: u32) -> End {
             heard = Instant::now();
         }
         match read {
+            Ok(Message::Text(text)) if text.as_str() == "pong" => {}
             Ok(Message::Text(text)) => mine(turn, |s| hear(s, &text)),
             Ok(Message::Close(frame)) => {
                 let out = frame.is_some_and(|f| u16::from(f.code) == 4001);
