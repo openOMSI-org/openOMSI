@@ -8,6 +8,27 @@ const NEW: &str = crate::api::VERSION;
 /// The passengers' tickets (`people.get`, `people.set_ticket`, the `passenger_ticket` event).
 const TICKETS: &str = "0.3";
 
+fn closure_rows(value: &Value) -> Result<Vec<(i32, i32, i64, u16)>, ApiError> {
+    let rows = match value {
+        Value::List(rows) if rows.len() <= 512 => rows,
+        Value::Map(m) if m.is_empty() => return Ok(Vec::new()),
+        _ => return Err("expected up to 512 lane keys".into()),
+    };
+    rows.iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let invalid = || ApiError(format!("invalid lane key at row {}", i + 1));
+            let field = |key| row.get(key).and_then(Value::as_i64).ok_or_else(invalid);
+            Ok((
+                i32::try_from(field("tx")?).map_err(|_| invalid())?,
+                i32::try_from(field("ty")?).map_err(|_| invalid())?,
+                field("id")?,
+                u16::try_from(field("path")?).map_err(|_| invalid())?,
+            ))
+        })
+        .collect()
+}
+
 fn car(c: &AiCar, from: Option<[f64; 4]>) -> Value {
     let mut r = vec![
         ("id", Value::Int(c.id as i64)),
@@ -317,6 +338,21 @@ pub static FNS: &[ApiFn] = &[
         }
     ),
     def!(
+        "traffic.set_lane_closures",
+        "traffic",
+        [p("lanes", "table")],
+        "boolean",
+        "Replace this plugin's street lane closures with {tx, ty, id, path} rows. Renew within five simulation seconds. Empty clears them.",
+        NEW,
+        TrafficWrite,
+        false,
+        |c, a| {
+            let owner = c.state().owner;
+            let rows = closure_rows(a.table(0)?)?;
+            Ok::<_, ApiError>(c.io().traffic_set_lane_closures(owner, &rows))
+        }
+    ),
+    def!(
         "traffic.remove",
         "traffic",
         [p("id", "integer")],
@@ -535,3 +571,29 @@ pub static FNS: &[ApiFn] = &[
         }
     ),
 ];
+
+#[cfg(test)]
+mod lane_closure_tests {
+    use super::*;
+
+    #[test]
+    fn reject_invalid_keys_before_updating_traffic() {
+        let row = |path| {
+            rec(vec![
+                ("tx", Value::Int(-3)),
+                ("ty", Value::Int(5)),
+                ("id", Value::Int(100)),
+                ("path", Value::Int(path)),
+            ])
+        };
+        assert_eq!(
+            closure_rows(&Value::List(vec![row(2)])).unwrap(),
+            [(-3, 5, 100, 2)]
+        );
+        assert!(closure_rows(&Value::Map(vec![])).unwrap().is_empty());
+        assert!(closure_rows(&Value::List(vec![row(1), row(-1)])).is_err());
+        assert!(closure_rows(&Value::List(vec![row(65536)])).is_err());
+        assert!(closure_rows(&Value::List(vec![row(1); 513])).is_err());
+        assert!(closure_rows(&row(2)).is_err());
+    }
+}

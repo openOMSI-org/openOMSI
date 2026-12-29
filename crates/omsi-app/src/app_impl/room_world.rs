@@ -215,6 +215,7 @@ impl App {
         self.gfx.sim_view = Default::default();
         self.gfx.frozen_mirrors = None;
         self.gfx.route_arrows = Default::default();
+        self.shell.headset = None;
         self.menus.editor = None;
         self.menus.navigator = None;
         self.menus.pending_placement = None;

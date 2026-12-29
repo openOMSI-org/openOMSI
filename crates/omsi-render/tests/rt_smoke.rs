@@ -1109,6 +1109,234 @@ fn rt_gi_directional_sh_brightens_normal_facing_bounce_and_preserves_flat() {
     );
 }
 
+/// Transparent cut-out cards (`AlphaMode::Test`, such as overhanging tree crowns or fences)
+/// sitting between the camera and a reflective vehicle must never sample `t_scene` at the
+/// screen-space gap (`sc.x == 2.0`) — doing so copied the vehicle's own yellow body behind
+/// the card into its own reflection. Stacking more than 4 transparent cards also verifies
+/// that reflection rays pass cleanly through dense foliage to the solid backdrop behind them.
+#[test]
+#[ignore = "needs a GPU adapter (rt_check.yml)"]
+fn cutout_cards_between_camera_and_mirror_do_not_cause_self_reflection() {
+    let _ = env_logger::builder()
+        .is_test(false)
+        .filter_level(log::LevelFilter::Warn)
+        .try_init();
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let mut renderer = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa: 1,
+            ssao: false,
+            shadow_size: 512,
+            fxaa: false,
+            render_scale: 1.0,
+            ray_tracing: true,
+            no_enhanced: false,
+            ..Default::default()
+        },
+    ))
+    .expect("renderer");
+    if !renderer
+        .device
+        .features()
+        .contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY)
+        || omsi_cfg::flags::OMSI_NO_RT.live_os().is_some()
+    {
+        println!("skipping: adapter lacks EXPERIMENTAL_RAY_QUERY");
+        return;
+    }
+
+    let mut scene = renderer.new_scene();
+    let white = renderer.add_texture(
+        &mut scene,
+        &omsi_texture::Image {
+            width: 1,
+            height: 1,
+            rgba: vec![255; 4],
+            has_alpha: false,
+        },
+        false,
+    );
+    // Cut-out texture with an opaque border and a fully transparent interior (like a tree card).
+    let mut cutout_rgba = vec![0u8; 16 * 16 * 4];
+    for y in 0..16 {
+        for x in 0..16 {
+            let i = (y * 16 + x) * 4;
+            let border = x == 0 || x == 15 || y == 0 || y == 15;
+            cutout_rgba[i..i + 4].copy_from_slice(if border {
+                &[40, 120, 40, 255]
+            } else {
+                &[255, 0, 255, 0]
+            });
+        }
+    }
+    let cutout_tex = renderer.add_texture(
+        &mut scene,
+        &omsi_texture::Image {
+            width: 16,
+            height: 16,
+            rgba: cutout_rgba,
+            has_alpha: true,
+        },
+        true,
+    );
+    let cutout_mat = renderer.add_material(
+        &mut scene,
+        Some(cutout_tex),
+        AlphaMode::Test,
+        [1.0; 4],
+        false,
+    );
+    // Bright unlit yellow body behind the cut-out cards (stands in for the yellow bus body).
+    let yellow_body = renderer.add_material(
+        &mut scene,
+        Some(white),
+        AlphaMode::Opaque,
+        [1.0, 0.9, 0.05, 1.0],
+        true,
+    );
+    // Bright unlit blue backdrop behind the camera: what the mirror must actually reflect.
+    let blue_backdrop = renderer.add_material(
+        &mut scene,
+        Some(white),
+        AlphaMode::Opaque,
+        [0.05, 0.25, 1.0, 1.0],
+        true,
+    );
+    let mirror_mat = renderer.add_material_extra(
+        &mut scene,
+        Some(white),
+        AlphaMode::Opaque,
+        [1.0; 4],
+        false,
+        None,
+        None,
+        None,
+        Some((white, 1.0)),
+        [0.0; 3],
+        MaterialExtra {
+            metal_ok: true,
+            ..Default::default()
+        },
+    );
+
+    let quad = |half_x: f32, half_z: f32| MeshData {
+        positions: vec![
+            Vec3::new(-half_x, 0.0, -half_z),
+            Vec3::new(half_x, 0.0, -half_z),
+            Vec3::new(half_x, 0.0, half_z),
+            Vec3::new(-half_x, 0.0, half_z),
+        ],
+        normals: vec![-Vec3::Y; 4],
+        uvs: vec![
+            Vec2::new(0.0, 1.0),
+            Vec2::new(1.0, 1.0),
+            Vec2::new(1.0, 0.0),
+            Vec2::new(0.0, 0.0),
+        ],
+        ranges: vec![(0, 6, 0)],
+        indices: vec![0, 1, 2, 0, 2, 3],
+        one_sided: false,
+    };
+
+    // Yellow body behind the mirror and to its sides so camera rays through the cut-out cards
+    // see bright yellow in `t_scene` at depth 10.0 (`sc.x == 2.0`).
+    let body_mesh = renderer.add_mesh(
+        &mut scene,
+        &box_mesh(Vec3::new(0.0, 10.5, 2.0), Vec3::new(8.0, 0.5, 6.0)),
+    );
+    renderer.add_instance(
+        &mut scene,
+        body_mesh,
+        DVec3::ZERO,
+        Mat4::IDENTITY,
+        vec![yellow_body],
+    );
+
+    // Solid blue backdrop behind the camera at y = -12.
+    let backdrop_mesh = renderer.add_mesh(
+        &mut scene,
+        &box_mesh(Vec3::new(0.0, -12.0, 2.0), Vec3::new(30.0, 0.5, 16.0)),
+    );
+    renderer.add_instance(
+        &mut scene,
+        backdrop_mesh,
+        DVec3::ZERO,
+        Mat4::IDENTITY,
+        vec![blue_backdrop],
+    );
+
+    // Small mirror tilted around Z so its centre ray reflects towards (+X, -Y), hitting the
+    // transparent interior of all 6 cut-out cards at screen coordinates over the yellow body,
+    // and then reaching the blue backdrop behind the camera.
+    let mirror_mesh = renderer.add_mesh(&mut scene, &quad(0.7, 0.7));
+    renderer.add_instance(
+        &mut scene,
+        mirror_mesh,
+        DVec3::new(0.0, 9.5, 2.0),
+        Mat4::from_rotation_z(0.25),
+        vec![mirror_mat],
+    );
+
+    // 6 stacked transparent cut-out cards between the camera and the mirror.
+    let card_mesh = renderer.add_mesh(&mut scene, &quad(8.0, 6.0));
+    for k in 0..6 {
+        renderer.add_instance(
+            &mut scene,
+            card_mesh,
+            DVec3::new(0.0, 6.0 - k as f64 * 0.4, 2.0),
+            Mat4::IDENTITY,
+            vec![cutout_mat],
+        );
+    }
+
+    let camera = Camera {
+        position: DVec3::new(0.0, 0.0, 2.0),
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 60.0,
+        near: 0.1,
+        far: 1000.0,
+    };
+    let lighting = Lighting {
+        enhanced: true,
+        shadows: false,
+        sun_dir: Vec3::new(0.4, -0.6, 0.7).normalize(),
+        fog_density: 0.0,
+        ..Default::default()
+    };
+
+    let mut last = Vec::new();
+    for _ in 0..8 {
+        last = renderer
+            .render_to_image(&mut scene, 160, 160, &camera, &lighting)
+            .expect("frame");
+    }
+    save_picture("rt_cutout_no_self_reflect", 160, 160, &last);
+
+    let mut sum = [0.0f32; 3];
+    let mut count = 0.0f32;
+    for y in 74..86 {
+        for x in 74..86 {
+            let k = (y * 160 + x) * 4;
+            sum[0] += last[k] as f32;
+            sum[1] += last[k + 1] as f32;
+            sum[2] += last[k + 2] as f32;
+            count += 1.0;
+        }
+    }
+    let [r, g, b] = [sum[0] / count, sum[1] / count, sum[2] / count];
+    println!("cutout mirror centre rgb: ({r:.1}, {g:.1}, {b:.1})");
+    assert!(
+        b > r + 40.0 && b > g + 20.0 && b > 80.0,
+        "mirror reflected yellow body (self-reflection) or sky instead of blue backdrop through transparent cut-out cards: rgb=({r:.1}, {g:.1}, {b:.1})"
+    );
+}
+
 /// RENDER_SMOKE_PNG=<folder>: the last frame written there as PNG (CI keeps it, to compare
 /// the backends and the two renderers by eye)
 fn save_picture(name: &str, w: u32, h: u32, rgba: &[u8]) {

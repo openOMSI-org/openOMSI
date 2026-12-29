@@ -8,6 +8,49 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **The whole interface is in the VR headset**: messages, passengers' wishes and the change due, the
+  next stops, the information bar, the chat, plugin panels, the *Alt* menu and its forms, the city
+  map, the trip report and the photo mode's panel now show in front of you. They were only on the
+  monitor, or nowhere, and an open city map or form kept the mouse without showing itself.
+- **VR keys on a wheel or gamepad button**: *VR: Reset view* and the other VR actions chosen for a
+  button now work.
+- **VR says what is wrong**: when the headset cannot start, the reason is on the screen, and the keys
+  to place the navigator show in the headset while you place it.
+- **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
+  fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
+  change at once, without going back to the launcher.
+- **Shift+U says why the destination is not set**: when the bus has no HOF file with the trip's
+  destination, the game now tells you, and where to add one.
+- **Walls answer, and sounds come round the corner** (*Settings → Sound → Buildings and echoes*): a
+  house front beside the bus throws its sound back from its own side, sooner the nearer it is, so you
+  hear a gap between two houses go by. A vehicle hidden by a building is heard from the corner it will
+  come round, no longer through the wall. Lying snow makes a street echo less. Streets of added maps
+  echo too: houses without a collision box were not heard before.
+- **Buildings and echoes are on for everybody on a computer**, once after this update also where they
+  were off. Turn them off again in *Settings → Sound* and they stay off. Phones keep them off.
+- **3D sound for headphones comes on by itself** when the computer says that headphones are what it
+  plays on, and goes off again on loudspeakers. *Settings → Sound → 3D sound for headphones* has
+  *Auto*, *On* and *Off*; choose *On* when your headphones are taken for loudspeakers.
+- **Cleaner engines, announcements and radio** with *Buildings and echoes* or *3D sound for
+  headphones* on: a sound played faster or slower than it was recorded, as every engine is, keeps its
+  treble and no longer has a faint hiss beside it.
+- **See a map's whole network before you choose it**: the route button on a map in *Choose a map* shows
+  every line over its roads, a colour each, with a legend. Click a line, on the map or in the
+  list, to drive it: its route and stops then show in the same colour. On the *Drive* page, *Show
+  every line on the map* does the same for the map you are on.
+- **The launcher's map answers sooner on big maps**: the timetable is read once instead of at every
+  click on a line. On a first start, a map no longer waits until the picture of the bus is ready.
+- **Choose which messages appear on the screen**: every kind of note now has its own switch, such as the
+  weather, the cameras, the bus's controls, what passengers say, accidents, online play, errors and
+  what to do next. Keep the passengers' remarks and switch off the camera numbers, for example. Notifications
+  from plugins and from the server have a switch too. Find them in the settings: *General → Messages on
+  the screen* in the launcher, *Interface → Messages on the screen* in the game. Everything stays on until
+  you change it.
+- **Settings lined up in the launcher**: a setting's switch or list, its *Setting help* button and its star
+  now sit at the same height.
+- **Plugins can close traffic lanes**: with `omsi.traffic.set_lane_closures`, AI vehicles signal and merge
+  out of a closed lane, and scheduled buses move over earlier. The lane opens again when the plugin
+  stops asking. Many cars waiting to change lanes at once now cost much less, closures or not.
 - **Trees with depth**: close up, a tree is no longer two flat pictures but a round trunk
   under a full crown of leaves, made from the map's own tree pictures. Shrubs and hedges get
   leaves that stand out on both sides. The leaves barely stir on an ordinary day and move more in
@@ -436,6 +479,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **More frames on slower processors**: signals, sounds and other scenery whose script would only
   repeat its last answer no longer run it every frame, and AI cars find their way with less work.
   In busy Berlin-Spandau in Vanilla that gives 3 to 7 % more frames.
+- **More frames in Vanilla**: the game no longer counts the memory of every loaded object at each
+  frame, and a mouse at rest no longer has the cab searched for switches every few frames. In busy
+  Berlin-Spandau that gives about 3 to 5 % more frames than in 0.3.66.
 - **Lighter on your other programs**: while another window has the focus, the game draws at most 30
   frames a second, as it already did when minimised, and goes back to full speed when you return.
   With *Keep driving in the background* on, or in VR, it keeps its full frame rate.
@@ -742,6 +788,26 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Parked cars no longer drive off through the cars around them**: a car leaves its space only when
+  it has room to get out, along a curve that clears its neighbours. Otherwise it stays parked.
+- **An empty parking space is really empty**: when a parked car had driven off, your bus could still hit
+  it and the traffic stopped for it, until the next part of the map was loaded.
+- **The volumetric fog is really there**: in Enhanced it was left out whichever way the option stood, and
+  the shafts of light that showed now and then were another effect, seen towards the sun alone. Fog
+  now lies in banks that drift with the wind, and a haze hangs over the ground round sunrise and
+  sunset, wherever you look. Shading and glow cost less to make up for it.
+- **A kerb pushes the steering wheel back**: with a force feedback wheel, a front tyre pressed against a
+  kerb now turns the wheel away from it, on either side and even at walking pace. Before, a kerb only
+  shook the wheel. *Impact vibration* sets how strong it is (#2977, #3456).
+- **The launcher offers to test your wheel's direction**: a force feedback wheel that was never tested gets
+  a line on *Home* and on its page under *Controls → Game controllers*. A wheel that pushes the wrong
+  way pulls away from the centre; the test finds out in a few seconds, and never starts by itself (#5111).
+- **Force feedback off lets go of the wheel**: the game no longer holds it for itself, so its own software
+  decides how it feels, for example the centring spring of Logitech G HUB (#1778). On Windows.
+- ***Wheel rotation* and *Full lock at* say what they do**, in the launcher and in the game. *1:1* turns
+  your wheel and the one in the cab alike.
+- **Steering wheels up to 2700°**: *Wheel rotation*, *Full lock at* and *Cab wheel rotation* stopped at
+  1800°, and some buses turn their steering wheel further than that.
 - **Side indicators of the New Flyer show from every angle**: a lamp whose model gives it equal inner
   and outer cones went dark as soon as you left its axis. It now shows at half strength all round, as in
   OMSI 2. Some lamps of the Citaro and of other buses declare such cones too (#3223).

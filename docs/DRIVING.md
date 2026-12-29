@@ -142,7 +142,9 @@ coins you have most of. A piece that has run out cannot be given. The game menu'
 | `Ctrl+Num *` / `Ctrl+Num /` / `Ctrl+Num -` | IBIS mode: line and tour / route / destination |
 | `Q` | IBIS next stop with its announcement (only when `Q` is free in your keyboard file) |
 
-`Shift+U` types the duty's line, route and destination into the IBIS for you.
+`Shift+U` types the duty's line, route and destination into the IBIS for you. When the bus has no
+depot file (`.hof`) with the trip's destination, the destination cannot be set and the game says
+so: see [Depot files](MODS.md#depot-files-hof).
 
 ### Cameras and looking around
 
@@ -602,6 +604,8 @@ On a force-feedback wheel you feel the bus all the time, not only when it hits s
 - **Jolts**: kerbs, bumps and the scripts' shakes ease away over the fade time.
 - **Steering force**: parking resistance that eases as the bus rolls, centring, and the bus's
   sideways acceleration.
+- **A kerb at a front wheel**: it pushes the steering away from it, as strongly as *Impact
+  vibration* says.
 
 Each is set in **Settings → Driving → Force feedback**, and per wheel on **Controls → Game
 controllers** (see [Launcher and settings](LAUNCHER.md#game-controllers)).

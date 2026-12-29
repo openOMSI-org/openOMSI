@@ -54,6 +54,8 @@ pub struct StreamInner {
     /// Frames taken out, and the flush mark last acted on (see `StreamBuf::flush_to`).
     taken: u64,
     flushed: u64,
+    /// The frame taken out last.
+    before: Option<[f32; 2]>,
 }
 
 impl StreamInner {
@@ -67,6 +69,7 @@ impl StreamInner {
         if flush != self.flushed {
             self.flushed = flush;
             self.playing = false;
+            self.before = None;
             while self.taken < flush && self.frames.pop().is_some() {
                 self.taken += 1;
             }
@@ -98,8 +101,16 @@ impl StreamInner {
         }
     }
 
+    /// [`Self::pair`] with the frame before it and the one after.
+    pub(crate) fn around(&mut self) -> Option<[[f32; 2]; 4]> {
+        let (b, c) = self.pair()?;
+        let d = self.frames.get(2).copied().unwrap_or(c);
+        Some([self.before.unwrap_or(b), b, c, d])
+    }
+
     pub(crate) fn advance(&mut self) {
-        if self.frames.pop().is_some() {
+        if let Some(f) = self.frames.pop() {
+            self.before = Some(f);
             self.taken += 1;
         }
     }
@@ -129,6 +140,7 @@ impl StreamBuf {
                 closed: false,
                 taken: 0,
                 flushed: 0,
+                before: None,
             })),
             rate: AtomicU32::new(44100),
             pushed: AtomicU64::new(0),
@@ -252,7 +264,7 @@ mod tests {
         tap.sync(&b);
         tap.prebuffer = 0.0;
         assert_eq!(
-            (tap.rate, tap.pair().map(|p| p.0[0])),
+            (tap.rate, tap.around().map(|f| f[1][0])),
             (48_000, Some(100.0))
         );
         tap.advance();

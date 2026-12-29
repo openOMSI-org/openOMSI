@@ -168,6 +168,7 @@ impl RigidBody {
             last_frame_velocity: None,
             friction: 0.85,
             wheel_impacts: Vec::new(),
+            kerb_touches: Vec::new(),
             coupled: Vec::new(),
             rear_stand: None,
             front_stands: None,
