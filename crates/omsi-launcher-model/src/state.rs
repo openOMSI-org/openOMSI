@@ -975,6 +975,7 @@ impl State {
             }),
             tutorial: None,
             situation: None,
+            own_clock: false,
             depot: None,
         }
     }
