@@ -6,5 +6,6 @@ license.workspace = true
 description = "Reusable grouping and filtering for settings interfaces"
 
 [dependencies]
+glam.workspace = true
 omsi-ui = { path = "../omsi-ui" }
 winit.workspace = true

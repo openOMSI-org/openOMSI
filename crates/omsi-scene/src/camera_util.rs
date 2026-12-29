@@ -57,12 +57,22 @@ pub fn ray_may_hit(
     dir: Vec3,
     widen: f32,
 ) -> bool {
-    let Some(&(c, r)) = ty.mesh_bounds.get(i) else {
-        return true;
+    ray_reaches(ty, i, xf, o, dir, widen).is_some()
+}
+
+/// As [`ray_may_hit`]: how far along the ray (in `dir`s) mesh `i` can be hit at the
+/// soonest.
+pub fn ray_reaches(
+    ty: &omsi_sim::VehicleType,
+    i: usize,
+    xf: &glam::Mat4,
+    o: Vec3,
+    dir: Vec3,
+    widen: f32,
+) -> Option<f32> {
+    let Some(&(c, r)) = ty.mesh_bounds.get(i).filter(|b| b.1 > 0.0) else {
+        return Some(0.0);
     };
-    if r <= 0.0 {
-        return true;
-    }
     let scale = xf
         .x_axis
         .truncate()
@@ -71,7 +81,10 @@ pub fn ray_may_hit(
         .max(xf.z_axis.truncate().length());
     let c = xf.transform_point3(c);
     let r = r * scale + (c - o).length() * widen + 0.01;
-    omsi_geometry::ray_near_sphere(o, dir.normalize_or_zero(), c, r)
+    let length = dir.length();
+    let unit = dir.normalize_or_zero();
+    omsi_geometry::ray_near_sphere(o, unit, c, r)
+        .then(|| ((c - o).dot(unit) - r).max(0.0) / length.max(1e-9))
 }
 
 /// How far the outside camera sits from the bus: at the start, and the nearest and
@@ -82,6 +95,13 @@ pub const ORBIT_DEFAULT: f32 = 10.0;
 pub const ORBIT_MIN: f32 = 3.5;
 
 pub const ORBIT_MAX: f32 = 40.0;
+
+/// Where the outside camera starts for a bus that reaches `reach` metres behind the orbit's
+/// centre. The camera rises as it backs away, so 1.4 m per metre of bus keep the foot of the
+/// tail at the picture's lower edge, where [`ORBIT_DEFAULT`] has a 12 m bus's.
+pub fn orbit_default(reach: f32) -> f32 {
+    (ORBIT_DEFAULT + 1.4 * (reach - 6.0).max(0.0)).min(ORBIT_MAX)
+}
 
 /// The angle one pixel subtends vertically, so that a pick tolerance can be stated in
 /// pixels and mean the same at any window size or field of view.
@@ -1053,5 +1073,29 @@ mod mirror_footprint_tests {
         assert_eq!(mirror_tier_due(256, 256, 2048, Some(t0), t0), (true, None));
         // a ceiling lowered under the current size: shrink at once, no hold
         assert_eq!(mirror_tier_due(256, 2048, 256, Some(t0), t0), (true, None));
+    }
+}
+
+#[cfg(test)]
+mod orbit_default_tests {
+    use super::{ORBIT_DEFAULT, ORBIT_MAX, orbit_default};
+
+    #[test]
+    fn the_whole_tail_of_a_longer_bus_is_in_the_picture() {
+        assert_eq!(orbit_default(0.0), ORBIT_DEFAULT);
+        // the foot of the tail below the view's axis (15 degrees down), in degrees
+        let foot = |reach: f32| {
+            let (up, back) = 15f32.to_radians().sin_cos();
+            let d = orbit_default(reach);
+            ((1.2 + d * up) / (d * back - reach)).atan().to_degrees() - 15.0
+        };
+        for reach in [7.5, 12.0, 15.0, 18.0] {
+            assert!(
+                (foot(reach) - foot(6.0)).abs() < 1.5,
+                "{reach}: {}",
+                foot(reach)
+            );
+        }
+        assert_eq!(orbit_default(100.0), ORBIT_MAX);
     }
 }

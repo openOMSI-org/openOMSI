@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn walker() -> OnFoot {
+pub(crate) fn walker() -> OnFoot {
     OnFoot {
         pos: DVec3::ZERO,
         heading: 0.0,
@@ -395,6 +395,12 @@ fn walker_pose_follows_moving_bus() {
     let local = glam::Vec3::new(0.5, 2.0, 1.0);
 
     let cabin = Arc::new(Cabin {
+        accessible: false,
+        ramp_mode: Default::default(),
+        platform_mesh: None,
+        ramp_trigger: String::new(),
+        ramp_trigger_declared: false,
+        wheelchair_paths: Vec::new(),
         data: Default::default(),
         graph: omsi_sim::crowd::PathGraph::new(vec![local], &[]),
         links: Vec::new(),
@@ -413,6 +419,9 @@ fn walker_pose_follows_moving_bus() {
             switch_var: None,
             taken_var: None,
             group: 0,
+            wheelchair: false,
+            preferential: false,
+            part: 0,
         }],
         parts: Vec::new(),
         groups: 1,
@@ -424,6 +433,9 @@ fn walker_pose_follows_moving_bus() {
         money_point: None,
         money_var: None,
         change_point: None,
+        access_signals: Default::default(),
+        access_entry: None,
+        access_exit: None,
     });
 
     let mut people = PeopleSim::new(std::path::Path::new("/nonexistent"), 0);
@@ -448,6 +460,10 @@ fn walker_pose_follows_moving_bus() {
         takes: Takes::Nobody,
         next_stop: None,
         places_off: Vec::new(),
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         served: None,
         route: None,
     });
@@ -492,6 +508,12 @@ fn walker_pose_follows_moving_bus() {
     assert_eq!(aboard.owner, owner);
     assert_eq!(aboard.seat, None);
 
+    // Standing in a traffic bus: the others leave the figure out.
+    app.session.on_foot.as_mut().unwrap().inside = Some((BusId::Ai(42), local));
+    let pose = app.walker_pose().unwrap();
+    assert!(pose.seated && pose.aboard.is_none());
+    app.session.on_foot.as_mut().unwrap().inside = Some((bus, local));
+
     // Without the bus snapshot, keep the original walker position.
     let humans = app.session.humans.as_mut().unwrap();
     Arc::make_mut(&mut humans.sim.last_buses).clear();
@@ -511,4 +533,119 @@ fn walker_pose_follows_moving_bus() {
     assert_eq!(pose.y, 2.0);
     assert_eq!(pose.z, 1.25);
     assert!(pose.aboard.is_none());
+}
+
+fn tick_app(app: &mut crate::App, dt: f32) {
+    super::tick(&mut OnFootCx::of(&mut app.parts()), dt);
+}
+
+fn walking_app(f: OnFoot) -> crate::App {
+    use clap::Parser;
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    app.view = "foot".into();
+    app.paused = false;
+    app.session.on_foot = Some(f);
+    app
+}
+
+#[test]
+fn the_keys_walk_and_turn_the_walker() {
+    let mut app = walking_app(walker());
+    app.input
+        .keys
+        .extend([KeyCode::KeyW, KeyCode::ArrowRight, KeyCode::ArrowUp]);
+    for _ in 0..10 {
+        tick_app(&mut app, 0.1);
+    }
+    let f = app.session.on_foot.as_ref().unwrap();
+    assert!((f.yaw - 90.0).abs() < 0.01, "{}", f.yaw);
+    assert!((f.pitch - 60.0).abs() < 0.01, "{}", f.pitch);
+    assert!((f.heading - 90.0).abs() < 25.0, "{}", f.heading);
+    assert!(
+        f.pos.x > 0.3 && f.pos.y > 0.3 && f.pos.z == 0.0,
+        "{}",
+        f.pos
+    );
+    let at = f.pos;
+
+    app.paused = true;
+    tick_app(&mut app, 0.1);
+    assert_eq!(app.session.on_foot.as_ref().unwrap().pos, at, "paused");
+    app.paused = false;
+    app.session.on_foot.as_mut().unwrap().cam = FootCam::Free;
+    tick_app(&mut app, 0.1);
+    assert_eq!(
+        app.session.on_foot.as_ref().unwrap().pos,
+        at,
+        "the camera flies"
+    );
+}
+
+#[test]
+fn a_jump_comes_down_again() {
+    let mut app = walking_app(OnFoot {
+        vz: 3.0,
+        ..walker()
+    });
+    tick_app(&mut app, 0.1);
+    assert!(app.session.on_foot.as_ref().unwrap().lift > 0.1);
+    for _ in 0..10 {
+        tick_app(&mut app, 0.1);
+    }
+    let f = app.session.on_foot.as_ref().unwrap();
+    assert_eq!((f.lift, f.vz), (0.0, 0.0));
+}
+
+/// A step taken by itself ends where it leads, and at a driver's place at the wheel the
+/// frame after.
+#[test]
+fn a_step_to_the_wheel_ends_at_the_wheel() {
+    let mut app = walking_app(OnFoot {
+        transit: Some(Transit {
+            then: Then::Wheel,
+            ..Transit::walk(DVec3::ZERO, DVec3::new(0.0, 1.0, 0.5), None)
+        }),
+        ..walker()
+    });
+    app.input.keys.insert(KeyCode::KeyS);
+    app.player = Some(crate::spawn::test_player(
+        crate::schedule::tests::script_test_vehicle("", "", ""),
+        vec![],
+    ));
+    tick_app(&mut app, 0.1);
+    let f = app.session.on_foot.as_ref().unwrap();
+    assert!(f.pos.y > 0.0 && f.pos.y < 1.0 && f.transit.is_some());
+    app.input.keys.clear();
+    tick_app(&mut app, 60.0);
+    let f = app.session.on_foot.as_ref().unwrap();
+    assert_eq!(f.pos, DVec3::new(0.0, 1.0, 0.5));
+    assert!(f.transit.is_none() && f.arrive == Some(Then::Wheel));
+    tick_app(&mut app, 0.1);
+    assert!(app.session.on_foot.is_none());
+    assert_eq!(app.view, "driver");
+}
+
+/// A tram without a passenger cabin (#5276): out beside its cab, and G there is back at the
+/// wheel.
+#[test]
+fn the_driver_gets_out_of_a_tram_without_a_cabin_and_in_again() {
+    use clap::Parser;
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    app.settings.get_up = true;
+    let mut tram = crate::schedule::tests::script_test_vehicle("", "", "");
+    let def = &mut Arc::make_mut(&mut tram.ty).def;
+    def.bounding_box = Some([2.4, 30.0, 3.4, 0.0, 0.0, 1.7]);
+    def.cameras_driver = vec![omsi_vehicle::Camera {
+        pos: [0.0, 9.0, 2.6],
+        ..Default::default()
+    }];
+    app.player = Some(crate::spawn::test_player(tram, vec![]));
+    app.get_up();
+    let at = app.session.on_foot.as_ref().expect("on foot").pos;
+    assert!(
+        (at.x.abs() - 1.8).abs() < 0.01 && (at.y - 9.0).abs() < 0.01,
+        "{at}"
+    );
+    assert!(app.foot_key(KeyCode::KeyG, true, false, false, false));
+    assert!(app.session.on_foot.is_none(), "{:?}", app.service_msg);
 }

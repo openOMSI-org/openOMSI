@@ -8,6 +8,15 @@ use omsi_script::{Program, VarId};
 use std::sync::Arc;
 
 impl CarRun {
+    /// A script-sharing section uses the leading vehicle's door state.
+    pub(crate) fn independent_doors_shut(&self) -> bool {
+        self.script_share
+            || self
+                .door_slots
+                .iter()
+                .all(|&id| self.state.vars[id as usize].abs() <= 0.01)
+    }
+
     /// The car's own program, whose variables [`CarRun::vars`] and [`CarRun::str_vars`] hold.
     pub fn program(&self) -> &Arc<Program> {
         &self.prog
@@ -142,4 +151,22 @@ pub(super) fn take_saved(part_saved: &mut Option<SituationCar>, run: &mut CarRun
             run.restore(&c);
         }
     }
+}
+
+#[test]
+fn an_independent_rear_door_can_hold_the_bus_but_shared_slots_follow_the_lead() {
+    let mut lead = crate::timetable_run::tests::script_test_vehicle("", "", "");
+    let part = crate::timetable_run::tests::script_test_vehicle(
+        "{init}\n1 (S.L.door7)\n{end}\n",
+        "door7\ndoorTarget_67\n",
+        "",
+    );
+    let mut run = CarRun::start(&part.ty, &mut lead, [1.0, 0.0, 0.0], &mut Vec::new());
+    assert!(!run.independent_doors_shut());
+    run.set_slot(run.program().var("door7").unwrap(), 0.0);
+    assert!(run.independent_doors_shut());
+    run.set_slot(run.program().var("doorTarget_67").unwrap(), 1.0);
+    assert!(!run.independent_doors_shut());
+    run.script_share = true;
+    assert!(run.independent_doors_shut());
 }

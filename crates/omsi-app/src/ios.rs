@@ -254,6 +254,8 @@ impl Shell {
         }
         let Some(line) = omsi_launcher_lib::take_in_process_launch() else { return };
         log::info!("starting the game: {}", line.join(" "));
+        // (here as well: `OMSI_AUTOSTART` does not come through the launcher)
+        crate::apple_bridge::game_starting();
         let mut argv: Vec<String> = std::iter::once("openomsi".to_string()).chain(line).collect();
         // (`OMSI_APPLE_EXIT_AFTER=secs`: the session ends by itself, for checking the way back
         // to the launcher without a person at it)
@@ -269,7 +271,7 @@ impl Shell {
             }
         };
         let game = prepare(args, false).and_then(|p| match p {
-            Some((args, server)) => make_app(args, server),
+            Some(args) => make_app(args),
             None => Ok(None),
         });
         let mut app = match game {
@@ -286,6 +288,7 @@ impl Shell {
             }
         };
         let Some(window) = new_window(event_loop) else {
+            omsi_platform::diagnostics::ended("clean", None);
             crate::apple_bridge::game_ended();
             return;
         };
@@ -342,8 +345,7 @@ impl ApplicationHandler for Shell {
     }
 
     fn memory_warning(&mut self, _event_loop: &ActiveEventLoop) {
-        log::warn!("the system is short of memory");
-        crate::memory::release_free_memory();
+        crate::memory::system_short_of_memory(self.game.as_deref());
     }
 
     fn exiting(&mut self, event_loop: &ActiveEventLoop) {

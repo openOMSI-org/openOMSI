@@ -43,6 +43,9 @@ impl Terminus {
     }
 }
 
+/// Most display strings taken for one destination or stop, whatever count the file gives.
+const MAX_STRINGS: i64 = 256;
+
 fn is_destination_image_path(s: &str) -> bool {
     let s = s.trim().to_ascii_lowercase();
     s.ends_with(".bmp") || s.ends_with(".tga") || s.ends_with(".png")
@@ -250,13 +253,13 @@ impl Hof {
                 h.string_count_terminus = f
                     .lines
                     .get(i + 1)
-                    .map(|s| omsi_cfg::parse_i64(s).max(0) as usize)
+                    .map(|s| omsi_cfg::parse_i64(s).clamp(0, MAX_STRINGS) as usize)
                     .unwrap_or(0);
             } else if w.eq_ignore_ascii_case("stringcount_busstop") {
                 h.string_count_busstop = f
                     .lines
                     .get(i + 1)
-                    .map(|s| omsi_cfg::parse_i64(s).max(0) as usize)
+                    .map(|s| omsi_cfg::parse_i64(s).clamp(0, MAX_STRINGS) as usize)
                     .unwrap_or(0);
             }
         }
@@ -470,6 +473,18 @@ pub fn depot_files(dir: &Path) -> Vec<PathBuf> {
     local
 }
 
+/// The first depot file of `dir` that loads (one unreadable file must not leave the bus
+/// without the displays and the stops of the rest), for a bus on a map that names none it has.
+/// Not openOMSI's own, the test track's in the shared `HOFs/` of every installation: it is
+/// only for a map that names it, and gave a bus without a depot the test track's signs on
+/// every other map.
+pub fn first_depot(dir: &Path) -> Option<Hof> {
+    depot_files(dir)
+        .iter()
+        .filter(|p| !omsi_cfg::builtin::is_ours(p))
+        .find_map(|p| Hof::load(p).ok())
+}
+
 /// The depot file of `dir` called `name`: by its file name (without `.hof`) or its `[name]`.
 pub fn depot_in(dir: &Path, name: &str) -> Option<Hof> {
     let name = name.trim();
@@ -670,6 +685,41 @@ mod tests {
     }
 
     #[test]
+    fn the_depot_file_that_has_a_trip_is_found() {
+        let depot = |name: &str, ends: &[(i32, &str)], routes: &[(&str, &str)]| Hof {
+            name: name.into(),
+            termini: ends
+                .iter()
+                .map(|&(code, name)| Terminus {
+                    code,
+                    texture_id: name.into(),
+                    ..Default::default()
+                })
+                .collect(),
+            info_trips: routes
+                .iter()
+                .map(|&(code, end)| InfoTrip {
+                    code: code.into(),
+                    route: end.into(),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let other = || depot("Spandau", &[(3, "Hafen")], &[]);
+        let right = || depot("Nord", &[(5, "Rathaus"), (3, "Hafen")], &[("13701", "3")]);
+        let bus = depot("Sued", &[(1, "Rathaus")], &[]);
+        let find = |now: &Hof, others: Vec<Hof>| {
+            trip_in_depots(Some(now), others.into_iter(), "137", "Hafen", &[])
+        };
+        let (file, ti) = find(&bus, vec![other(), right()]).unwrap();
+        assert_eq!((file.unwrap().name.as_str(), ti), ("Nord", 1));
+        // the bus's own is kept when it has the destination, and none is made up
+        assert_eq!(find(&other(), vec![right()]), Some((None, 0)));
+        assert_eq!(find(&bus, vec![other()]), None);
+    }
+
+    #[test]
     fn encoded_prefixed_lines_find_their_routes() {
         let trip = |code: &str, name: &str, route: &str, line: &str| InfoTrip {
             code: code.into(),
@@ -812,6 +862,14 @@ mod tests {
         };
         assert_eq!(memory_only.depot_name(), "Fallback");
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_count_of_strings_beyond_reason_is_held() {
+        let text = "stringcount_terminus\n99999999999\n\n[addterminus]\n1\nZoo\nZOO\n";
+        let h = Hof::parse(&CfgFile::from_str("test.hof", text));
+        assert_eq!(h.termini[0].strings.len(), MAX_STRINGS as usize);
+        assert_eq!(h.termini[0].strings[0], "ZOO");
     }
 
     #[test]
@@ -1048,6 +1106,26 @@ pub fn trip_terminus(
         .and_then(|code| rows.iter().copied().find(|&i| hof.termini[i].code == code))
         .unwrap_or(first);
     Some((ti, route))
+}
+
+/// Where a trip ends ([`trip_terminus`]) in the depot file `now`, else in the first of the
+/// `others` with a route of its line there (`Some` with that file). Another file needs the
+/// route: a destination's name alone is found in many.
+pub fn trip_in_depots(
+    now: Option<&Hof>,
+    mut others: impl Iterator<Item = Hof>,
+    line: &str,
+    terminus: &str,
+    stops: &[&str],
+) -> Option<(Option<Hof>, usize)> {
+    let end = |h: &Hof| trip_terminus(h, line, terminus, stops);
+    if let Some((ti, _)) = now.and_then(end) {
+        return Some((None, ti));
+    }
+    others.find_map(|h| match end(&h) {
+        Some((ti, Some(_))) => Some((Some(h), ti)),
+        _ => None,
+    })
 }
 
 /// The line's number when its name does not begin with it but holds it as a word of its

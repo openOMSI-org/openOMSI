@@ -24,6 +24,29 @@ pub(crate) struct SoundState {
     /// Passengers' lines whose clip is still being read, with when they were said (see the
     /// surroundings stage: spoken once read, let go after two seconds).
     pub(crate) voices_waiting: Vec<(omsi_sim::people::VoiceLine, Instant)>,
+    /// The player's bus scraping along something, while it does.
+    pub(crate) scrape: Option<omsi_audio::VoiceId>,
+    /// Who is crying out in the player's bus, which takes the sound along.
+    pub(crate) cries: Vec<(omsi_audio::VoiceId, u32)>,
+}
+
+impl SoundState {
+    pub(crate) fn new(radio: radio::Radio) -> SoundState {
+        SoundState {
+            radio,
+            milezero: Default::default(),
+            switch_sound: Default::default(),
+            audio: None,
+            ambience: None,
+            soundscape: None,
+            voice: None,
+            voice_mutes: crate::voice_chat::load_mutes(),
+            foot_in: None,
+            voices_waiting: Vec::new(),
+            scrape: None,
+            cries: Vec::new(),
+        }
+    }
 }
 
 /// The VR headset: its session (Windows), the navigator shown in it, the cockpit pointer
@@ -56,6 +79,8 @@ pub(crate) struct NetState {
     pub(crate) room: crate::app_impl::rooms::RoomSwitch,
     /// Other players on foot whose avatars are drawn: their ids and figures (`kind`).
     pub(crate) remote_walkers: Vec<(u32, u64)>,
+    /// Where they are drawn, between two states of theirs.
+    pub(crate) walker_glides: hashbrown::HashMap<u32, omsi_lan::walkers::Glide>,
     /// The player on foot is in this other player's bus (see `lan`: drawn from inside).
     pub(crate) inside_remote: Option<u32>,
     /// A dedicated server said we administer it (`admin`).
@@ -70,6 +95,8 @@ pub(crate) struct NetState {
     /// Set only by the dedicated server's teleport capability response.
     /// None means an older server or a player-hosted LAN session.
     pub(crate) dedicated_teleport: Option<bool>,
+    /// Where we last asked the host to move our bus.
+    pub(crate) asked_move: Option<glam::DVec3>,
     /// The buses the session we host drives, from `--session-buses` (#1464), parsed once:
     /// empty, every bus.
     pub(crate) session_buses: Option<Vec<String>>,
@@ -135,6 +162,7 @@ pub(crate) struct Integrations {
     /// The scenery objects whose Lua scripts run (see `plugin_io::object`).
     pub(crate) object_scripts: crate::plugin_io::object::ObjectScripts,
     pub(crate) remote: crate::remote::RemoteCockpit,
+    pub(crate) overlay: omsi_remote::overlay::Overlay,
 }
 
 /// How the frames go and what is measured or scripted about them: the frame rate, the
@@ -162,6 +190,11 @@ pub(crate) struct PerfState {
     pub(crate) shot: Option<(PathBuf, bool)>,
     pub(crate) frames: u32,
     pub(crate) fps_t: Instant,
+    /// The limiter's last frame boundary and the time chosen to present that frame.
+    pub(crate) frame_deadline: Option<(Instant, std::time::Duration)>,
+    pub(crate) present_at: Option<Instant>,
+    /// One bit for each of the last eight capped frames with little time left after present.
+    tight_frames: u8,
     /// What the log has said (see applog.rs).
     pub(crate) log_state: crate::applog::LogState,
     /// Frames longer than 50 ms (stutters) and the worst frame, for the exit summary.
@@ -178,6 +211,8 @@ pub(crate) struct PerfState {
     pub(crate) under_limit: u8,
     /// Cumulative presentation wait at the previous frame, independent of OMSI_PROFILE.
     pub(crate) governor_wait_prev: f64,
+    /// The simulation's steps where V-sync paces the frames.
+    pub(crate) steady: crate::app_events::SteadySteps,
     /// OMSI_PROFILE: the first frame of play (the map loaded), which the warm-up counts from.
     pub(crate) play_started: Option<Instant>,
     /// OMSI_PROFILE: process CPU seconds, time and frame count once the start-up is over,
@@ -205,7 +240,43 @@ pub(crate) struct PerfState {
     pub(crate) min_fps: crate::min_fps::MinFps,
 }
 
+#[test]
+fn presentation_slack_recovers_and_resets() {
+    let mut perf = PerfState::new(Vec::new(), Instant::now());
+    let tight = Some(std::time::Duration::from_micros(499));
+    let spare = Some(std::time::Duration::from_micros(500));
+    for i in 1..=8 {
+        perf.record_slack(tight);
+        assert_eq!(perf.short_on_time(), i >= 4);
+    }
+    for i in 1..=5 {
+        perf.record_slack(spare);
+        assert_eq!(perf.short_on_time(), i <= 4);
+    }
+    for _ in 0..4 {
+        perf.record_slack(tight);
+    }
+    assert!(perf.short_on_time());
+    perf.record_slack(None);
+    assert!(!perf.short_on_time());
+}
+
 impl PerfState {
+    /// With less than half of the 1 ms present reserve left on at least
+    /// four of eight frames, keep the CPU and GPU running in parallel.
+    pub(crate) fn short_on_time(&self) -> bool {
+        self.tight_frames.count_ones() >= 4
+    }
+
+    /// Sample the time left *after* present, even when skipping the GPU
+    /// wait. Once spare time returns, resume spacing finished pictures.
+    pub(crate) fn record_slack(&mut self, remaining: Option<std::time::Duration>) {
+        self.tight_frames = match remaining {
+            Some(left) => (self.tight_frames << 1) | u8::from(left.as_micros() < 500),
+            None => 0,
+        };
+    }
+
     /// Nothing measured yet: the `OMSI_INPUT` script to play and when the frame count began.
     pub(crate) fn new(input_script: Vec<(f32, String)>, fps_t: Instant) -> PerfState {
         PerfState {
@@ -220,6 +291,9 @@ impl PerfState {
             shot: None,
             frames: 0,
             fps_t,
+            frame_deadline: None,
+            present_at: None,
+            tight_frames: 0,
             log_state: Default::default(),
             spikes: 0,
             stutter_logged: None,
@@ -228,6 +302,7 @@ impl PerfState {
             governor_low: 0,
             under_limit: 0,
             governor_wait_prev: 0.0,
+            steady: Default::default(),
             play_started: None,
             cpu_mark: None,
             thread_cpu_mark: None,
@@ -282,8 +357,8 @@ pub(crate) struct GfxState {
     pub(crate) window_hidden: bool,
     /// OMSI 2's route arrows over the road (the `nav_dynamic_arrows` setting).
     pub(crate) route_arrows: crate::route_arrows::RouteArrows,
-    /// The plugins' cables in the scene (`omsi.cable`).
-    pub(crate) plugin_cables: omsi_scene::plugin_cables::PluginCables,
+    /// The plugins' cables (`omsi.cable`) and cameras in the scene.
+    pub(crate) plugin_drawn: crate::plugin_io::Drawn,
     /// The plugins' own meshes in the world (`omsi.mesh`).
     pub(crate) plugin_meshes: omsi_scene::plugin_meshes::PluginMeshes,
     /// Frames the window was hidden for (they are not drawn).
@@ -307,12 +382,16 @@ pub(crate) struct ViewState {
     /// The idle head sway waiting where it is while the cursor is on a control
     /// (see `head_idle::Hold`).
     pub(crate) head_idle_hold: crate::head_idle::Hold,
+    pub(crate) eyes: crate::app_events::EyeBlend,
     /// OMSI's pedestrian ("ego") view: the free camera walking at eye height on whatever
     /// people stand on (`view_set_ego`, F11).
     pub(crate) ego: bool,
     /// The bus as the free camera rides with it (the keys handed to the bus in the free
     /// view, #633): where it is drawn this frame, and where it was last frame.
     pub(crate) free_ride: FreeRide,
+    /// The AI vehicle the free camera follows (#5274), and its ride along with it.
+    pub(crate) follow: Option<u64>,
+    pub(crate) follow_ride: FreeRide,
     /// The player's flashlight is on (Alt+F, `flashlight` in keyboard.cfg's `[game]`): a lamp
     /// held at the eye that shines where the view looks, in every view.
     pub(crate) flashlight: bool,
@@ -351,7 +430,22 @@ pub(crate) struct ViewState {
     /// look), and its field of view there (None: the camera's own or the setting's).
     pub(crate) view_yaw: f32,
     pub(crate) view_fov: Option<f32>,
-    pub(crate) orbit: f32,
+    /// The other views of this bus as the player changed them, and those added (#5150).
+    pub(crate) own_views: std::sync::Arc<omsi_vehicle::own_views::OwnViews>,
+    /// How far the player set the outside camera (None: the bus's own distance).
+    pub(crate) orbit: Option<f32>,
+    /// The cinematic camera, while it films the bus from the outside view.
+    pub(crate) cinema: Option<crate::cinematic::Director>,
+    /// The recording of the drive, and the replay while it is shown (#902).
+    pub(crate) replay: crate::app_impl::replay::Replay,
+}
+
+impl ViewState {
+    /// How far the outside camera is asked to stand from the bus.
+    pub(crate) fn orbit_dist(&self, player: Option<&Player>) -> f32 {
+        self.orbit
+            .unwrap_or_else(|| player.map_or(ORBIT_DEFAULT, |p| p.orbit_default()))
+    }
 }
 
 /// What the player's hands and head do: the keys and buttons held, the cursor, mouse and
@@ -386,11 +480,17 @@ pub(crate) struct InputState {
     /// A controller button held for looking left, right, up, down (`view_look_*`).
     pub(crate) pad_look: [bool; 4],
     pub(crate) pad_repeat: Vec<String>,
+    /// The gamepad in the menus, and what it asked of them this frame.
+    pub(crate) menu_pad: omsi_input::pad_now::MenuPad,
+    pub(crate) menu_presses: Vec<omsi_input::pad_now::MenuPress>,
+    /// Seconds until the gear the bus took is told (`App::gear_answer`).
+    pub(crate) gear_asked: Option<f32>,
     /// A controller button held for the multiplayer bus radio (`voice_radio`).
     pub(crate) pad_voice_radio: bool,
-    pub(crate) pad_zoom_hold: bool,
     /// The same for the nearby talk key (`voice_nearby`).
     pub(crate) pad_voice_nearby: bool,
+    /// A controller button held for `view_zoom_in`, `view_zoom_out`, `view_zoom_hold`.
+    pub(crate) pad_zoom: [bool; 3],
     /// The arrow keys turned the head (a glance that comes back when they are let go).
     pub(crate) arrow_glance: bool,
     /// Head tracking (Settings → head tracking), started with the first frame that wants it.
@@ -430,6 +530,8 @@ pub(crate) struct InputState {
     /// `OMSI_INPUT`'s `cruise <km/h>`: the player's bus held at this speed (m/s) along its
     /// heading until its next crash (the count of crashes when it began), for collision tests.
     pub(crate) cruise: Option<(f32, u32)>,
+    /// The autopilot, while it drives the player's bus (#1027).
+    pub(crate) autopilot: Option<crate::app_impl::autopilot::AutoDrive>,
     /// Looking round with a mouse button: the cursor locked and hidden where it stands and
     /// the view turned by the mouse's own movement (`App::sync_look_hold`); `true`: the look
     /// locked it itself, `false`: it was the mouse steering's locked cursor already.
@@ -511,14 +613,15 @@ pub(crate) struct MenuState {
     pub(crate) online_weather: std::cell::OnceCell<Vec<(String, String)>>,
     /// (manufacturer, type) of each vehicle of `vehicle_list`, by its path.
     pub(crate) vehicle_meta: std::collections::HashMap<String, (String, String)>,
+    /// What is open in the list of the vehicles to place, and the line last chosen in it.
+    pub(crate) place_list: crate::game_lists::place_list::State,
     /// (description, standard paint's name) of each vehicle of `vehicle_list`, by its path.
     pub(crate) vehicle_about: std::collections::HashMap<String, (String, String)>,
     pub(crate) hud: Option<hud::Hud>,
     /// The route navigator (ETS2-style map in a corner).
     pub(crate) navigator: Option<navigator::Navigator>,
     pub(crate) menu: Option<menu::Menu>,
-    /// Cursor and view the hover was last worked out for (see the redraw).
-    pub(crate) hover_key: Option<(i32, i32, i32, i32)>,
+    pub(crate) hover_look: crate::app_impl::HoverLook,
     /// The cockpit switch the cursor is over, shown in the HUD.
     pub(crate) hover: Option<String>,
     /// The part under the cursor when it is not a switch, so the HUD can say so.
@@ -589,9 +692,12 @@ pub(crate) struct MenuState {
     pub(crate) admin_list: Option<Vec<(String, String)>>,
     /// Which of the game menu's lists `admin_list` holds (see `game_lists`).
     pub(crate) list_kind: Option<crate::game_lists::ListKind>,
+    /// What stands beside a line's tours while they are listed.
+    pub(crate) duty_page: Option<crate::game_lists::duty_page::DutyPage>,
     /// A binding chosen in the pause menu that is waiting for the next physical key:
     /// (true: [game], false: [vehicles], index in that section).
     pub(crate) key_capture: Option<(bool, usize)>,
+    pub(crate) key_ask: Option<crate::game_lists::key_page::KeyAsk>,
     pub(crate) ctrl_add_action: bool,
     /// Whether the game stood paused before the menu opened (closing it goes back to that).
     pub(crate) menu_prev_pause: bool,
@@ -603,6 +709,10 @@ pub(crate) struct MenuState {
     /// OMSI's timetable window (`view_set_schedule`, Insert).
     pub(crate) timetable: bool,
     pub(crate) hud_resize: Option<(usize, f32, [f32; 2], f32)>,
+    /// The mouse arranges the panels (`hud_arrange`), and the one it holds: which, where it
+    /// was taken and its size.
+    pub(crate) hud_arrange: bool,
+    pub(crate) hud_drag: Option<(usize, [f32; 2], [f32; 2])>,
     /// The notifications on the screen (the server's `notify`, the plugins', the update
     /// check's and the game's own), oldest first.
     pub(crate) notices: Vec<crate::ui::Notice>,
@@ -661,14 +771,15 @@ pub(crate) struct SessionState {
     pub(crate) safe_age: f32,
     /// A time of day the bus's script wrote (`(S.S.Time)`), for the clock at the next frame.
     pub(crate) pending_time: Option<f64>,
-    /// The play time (`clock.run_time`) the last situation was saved at.
-    pub(crate) autosave_t: f64,
+    pub(crate) autosave: crate::app_impl::saves::Autosave,
     /// The fuel pump or the bus wash running (`run_service`).
     pub(crate) pumping: Option<Pumping>,
     /// The driver's personnel file and this session's statistics.
     pub(crate) career: career::Career,
     pub(crate) depot_base: omsi_launcher_lib::depot::Outing,
     pub(crate) depot_prev: Option<crate::depot_bus::DepotSwitch>,
+    /// The depot bus the AI was given: its car in the traffic and its id in the depot.
+    pub(crate) depot_given: Option<(u64, String)>,
     /// The duty's stops with their times as driven, kept in a file (`journey`).
     pub(crate) journey: Option<crate::journey::Journey>,
     /// How wet the roads are (0..1), built up by rain and dried by the sun.
@@ -697,7 +808,7 @@ pub(crate) struct Pumping {
     pub(crate) kind: &'static str,
     /// The seconds the tank or the dirt has not changed (it ends after `SERVICE_SETTLE`).
     pub(crate) idle: f32,
-    /// The litres in the tank when the pump started (the `service` event's amount).
+    /// The litres in the tank (the % of a battery) when the pump started (the `service` event's amount).
     pub(crate) from: f32,
     /// Who started it (the `service` event's `by`).
     pub(crate) by: &'static str,

@@ -13,8 +13,11 @@
 
 mod door_requests;
 mod ground;
+mod others;
 mod parked;
+pub(crate) mod ride_buttons;
 mod wheel;
+pub(crate) use others::remote_walkers;
 pub(crate) use parked::{ParkedTransfer, parked_drawn};
 pub(crate) use wheel::{change_driving_end, seat_in_cab, sit_at_the_wheel, take_placed};
 
@@ -227,6 +230,14 @@ impl OnFoot {
         }
     }
 
+    /// The traffic's bus the player is in, standing or seated.
+    pub(crate) fn bus_aboard(&self) -> Option<u64> {
+        match self.inside.map(|i| i.0).or(self.seat.map(|s| s.0))? {
+            BusId::Ai(id) => Some(id),
+            _ => None,
+        }
+    }
+
     pub(crate) fn eye_aboard(&self) -> Option<DVec3> {
         let aboard = self.settle <= 0.0
             && self.cam == FootCam::First
@@ -237,6 +248,15 @@ impl OnFoot {
     /// Whether the feet are on the ground.
     fn grounded(&self) -> bool {
         self.lift <= 1e-4 && self.vz <= 0.0
+    }
+
+    /// The walker as another figure, from this frame on.
+    pub(crate) fn dress(&mut self, humans: &mut Humans, ty: Arc<HumanType>) {
+        let kind = humans.type_index(ty) as u64;
+        if kind != self.kind {
+            self.kind = kind;
+            humans.avatar_remove(AVATAR_KEY);
+        }
     }
 
     /// Down on the knees, or up again; not on a seat. True when it did.
@@ -533,10 +553,12 @@ impl App {
         let half =
             v.ty.def
                 .bounding_box
-                .map(|b| (b[0] as f64 * 0.5, b[1] as f64 * 0.5 + b[4] as f64))
-                .unwrap_or((1.25, 5.5));
+                .map(|b| b[0] as f64 * 0.5)
+                .unwrap_or(1.25);
         let pos = doors.first().copied().unwrap_or_else(|| {
-            let xy = v.position.truncate() + fwd * (half.1 - 1.8) + right * (half.0 + 0.6);
+            let cab = self.session.humans.as_mut().map(|h| h.driver_place(v));
+            let along = cab.map_or(0.0, |c| (c - v.position).truncate().dot(fwd));
+            let xy = v.position.truncate() + fwd * along + right * (half + 0.6);
             DVec3::new(xy.x, xy.y, v.position.z)
         });
         let pos = match self
@@ -667,9 +689,19 @@ impl App {
             bus_turn: None,
         });
         self.view = "foot".into();
-        let help = match crate::situation::key_name(&self.args.root, &self.input.game_keys, "get_up") {
-            Some(k) => omsi_ui::i18n::tr_fill("On foot: W A S D walk, Shift runs, C kneels, F4 free camera / F1 back, G sits down (by the driver's place: back at the wheel), {key} steps out of the bus", &[("{key}", &k)]),
-            None => omsi_ui::tr("On foot: W A S D walk, Shift runs, C kneels, F4 free camera / F1 back, G sits down (by the driver's place: back at the wheel)").into_owned(),
+        let help = match crate::situation::key_name(
+            &self.args.root,
+            &self.input.game_keys,
+            "get_up",
+        ) {
+            Some(k) => omsi_ui::i18n::tr_fill(
+                "On foot: W A S D walk, Shift runs, C kneels, F4 free camera / F1 back, G sits down (by the driver's place: back at the wheel), {key} steps out of the bus",
+                &[("{key}", &k)],
+            ),
+            None => omsi_ui::i18n::tr_fill(
+                "On foot: W A S D walk, Shift runs, C kneels, F4 free camera / F1 back, G sits down (by the driver's place: back at the wheel)",
+                &[],
+            ),
         };
         self.service_msg = Some((help, 7.0));
     }
@@ -753,69 +785,16 @@ impl App {
             self.service_msg = Some(("There is no vehicle to remove: you are on foot".into(), 3.0));
             return;
         }
-        // where to stand: by the driver's door, else beside the cab
-        let stand = {
-            let p = self.player.as_ref().unwrap();
-            let v = &p.vehicle;
-            if self.session.humans.is_none() {
-                let mut h =
-                    crate::humans::Humans::new(&self.args.root, &mut self.gfx.sim_view.people);
-                h.avatar_only = true;
-                self.session.humans = Some(h);
-            }
-            let door = self
-                .session
-                .humans
-                .as_mut()
-                .and_then(|h| h.vehicle_driver_door(v));
-            let h = v.heading.to_radians();
-            let (fwd, right) = (DVec2::new(h.sin(), h.cos()), DVec2::new(h.cos(), -h.sin()));
-            let half =
-                v.ty.def
-                    .bounding_box
-                    .map(|b| (b[0] as f64 * 0.5, b[1] as f64 * 0.5 + b[4] as f64))
-                    .unwrap_or((1.25, 5.5));
-            let p = door.unwrap_or_else(|| {
-                let xy = v.position.truncate() + fwd * (half.1 - 1.8) - right * (half.0 + 0.8);
-                DVec3::new(xy.x, xy.y, v.position.z)
-            });
-            let z = self
-                .world
-                .as_ref()
-                .and_then(|w| w.walk_height_near(p.x, p.y, p.z))
-                .unwrap_or(p.z);
-            (DVec3::new(p.x, p.y, z), v.heading)
+        let Some(stand) = self.beside_driver_door() else {
+            return;
         };
-        if let Some(f) = self.session.on_foot.take() {
-            if let Some(h) = self.session.humans.as_mut() {
-                h.avatar_remove(AVATAR_KEY);
-            }
-            let _ = f;
+        if let (Some(w), Some(h)) = (self.world.clone(), self.session.humans.as_mut()) {
+            h.evict(BusId::Player, &w);
         }
-        let mut p = self.player.take().unwrap();
-        if let (Some(a), Some(mut ss)) = (self.sound.audio.as_ref(), p.sounds.take()) {
-            ss.stop_all(a);
-        }
-        if let (Some(w), Some(r), Some(scene)) = (
-            self.world.clone(),
-            self.renderer.as_ref(),
-            self.scene.as_mut(),
-        ) {
-            if let Some(mut d) = p.driver.take() {
-                d.hide(r, scene);
-            }
-            if let Some(h) = self.session.humans.as_mut() {
-                h.evict(BusId::Player, &w);
-            }
-            w.release_vehicle(r, scene, p.render);
-            for t in p.trailer_renders {
-                w.release_vehicle(r, scene, t);
-            }
-        }
-        let name = format!(
-            "{} {}",
-            p.vehicle.ty.def.manufacturer, p.vehicle.ty.def.type_name
-        );
+        let Some(p) = self.release_player() else {
+            return;
+        };
+        let name = format!("{} {}", p.ty.def.manufacturer, p.ty.def.type_name);
         self.start_on_foot(stand.0, stand.1);
         self.service_msg = Some((
             omsi_ui::i18n::tr_fill(
@@ -824,6 +803,76 @@ impl App {
             ),
             6.0,
         ));
+    }
+
+    /// On the ground by the driver's door of the own bus, else beside its cab; and the bus's
+    /// heading.
+    pub(crate) fn beside_driver_door(&mut self) -> Option<(DVec3, f64)> {
+        let p = self.player.as_ref()?;
+        let v = &p.vehicle;
+        if self.session.humans.is_none() {
+            let mut h = crate::humans::Humans::new(&self.args.root, &mut self.gfx.sim_view.people);
+            h.avatar_only = true;
+            self.session.humans = Some(h);
+        }
+        let door = self
+            .session
+            .humans
+            .as_mut()
+            .and_then(|h| h.vehicle_driver_door(v));
+        let h = v.heading.to_radians();
+        let (fwd, right) = (DVec2::new(h.sin(), h.cos()), DVec2::new(h.cos(), -h.sin()));
+        let half =
+            v.ty.def
+                .bounding_box
+                .map(|b| (b[0] as f64 * 0.5, b[1] as f64 * 0.5 + b[4] as f64))
+                .unwrap_or((1.25, 5.5));
+        let p = door.unwrap_or_else(|| {
+            let xy = v.position.truncate() + fwd * (half.1 - 1.8) - right * (half.0 + 0.8);
+            DVec3::new(xy.x, xy.y, v.position.z)
+        });
+        let z = self
+            .world
+            .as_ref()
+            .and_then(|w| w.walk_height_near(p.x, p.y, p.z))
+            .unwrap_or(p.z);
+        Some((DVec3::new(p.x, p.y, z), v.heading))
+    }
+
+    /// The player's bus is the player's no more: its sounds, driver and pictures go (who is
+    /// aboard is the caller's matter), and it is given back.
+    pub(crate) fn release_player(&mut self) -> Option<omsi_sim::VehicleInstance> {
+        if self.session.depot_prev.is_some() {
+            self.settle_depot_switch(true);
+        }
+        self.record_depot_bus();
+        let mut p = self.player.take()?;
+        self.args.depot = None;
+        if self.session.on_foot.take().is_some() {
+            if let Some(h) = self.session.humans.as_mut() {
+                h.avatar_remove(AVATAR_KEY);
+            }
+        }
+        if let (Some(a), Some(mut ss)) = (self.sound.audio.as_ref(), p.sounds.take()) {
+            ss.stop_all(a);
+        }
+        if let (Some(w), Some(r), Some(scene)) = (
+            self.world.clone(),
+            self.renderer.as_ref(),
+            self.scene.as_mut(),
+        ) {
+            if let Some(d) = p.driver.take() {
+                d.release(r, scene);
+            }
+            if let Some(mut tv) = p.trolley_view.take() {
+                tv.release(r, scene);
+            }
+            w.release_vehicle(r, scene, p.render);
+            for t in p.trailer_renders {
+                w.release_vehicle(r, scene, t);
+            }
+        }
+        Some(p.vehicle)
     }
 
     /// On foot at `pos` without a bus of one's own (the vehicle removed, or the session
@@ -878,12 +927,10 @@ impl App {
             let v = &q.vehicle;
             let door = h
                 .vehicle_driver_door(v)
-                .or_else(|| h.driver_stand(v).and_then(|l| h.vehicle_cabin_world(v, l)));
-            if let Some(d) = door {
-                let dist = (d - pos).truncate().length();
-                if dist < DOOR_REACH + 0.6 && best.map(|b| dist < b.1).unwrap_or(true) {
-                    best = Some((k, dist));
-                }
+                .unwrap_or_else(|| h.driver_place(v));
+            let dist = (door - pos).truncate().length();
+            if dist < DOOR_REACH + 0.6 && best.map(|b| dist < b.1).unwrap_or(true) {
+                best = Some((k, dist));
             }
         }
         best.map(|b| b.0)
@@ -911,10 +958,11 @@ impl App {
         let Some((k, seat)) = p.vehicle.cab_near(pos, 3.8) else {
             return false;
         };
-        let front = self.session.humans.as_mut().and_then(|h| {
-            h.driver_stand(&p.vehicle)
-                .and_then(|l| h.vehicle_cabin_world(&p.vehicle, l))
-        });
+        let front = self
+            .session
+            .humans
+            .as_mut()
+            .map(|h| h.driver_place(&p.vehicle));
         if front.is_some_and(|s| (s - pos).truncate().length() < (seat - pos).truncate().length()) {
             return false;
         }
@@ -1112,9 +1160,8 @@ impl App {
         // beside the own bus's cab, on either side (a bus without a door by its driver, or
         // one got out of on the other side): back at the wheel too
         let cab = self.player.as_ref().and_then(|p| {
-            let v = &p.vehicle;
             let h = self.session.humans.as_mut()?;
-            h.driver_stand(v).and_then(|l| h.vehicle_cabin_world(v, l))
+            Some(h.driver_place(&p.vehicle))
         });
         if cab
             .map(|c| (c - pos).truncate().length() < 3.8)
@@ -1346,6 +1393,9 @@ impl App {
             })
             .filter(|at| at.is_finite())
             .unwrap_or(f.pos);
+        // (the others know no place in a traffic bus: they leave a seated figure out)
+        let in_traffic =
+            matches!(self.foot_bus(), Some(BusId::Ai(x)) if x < crate::humans::remote_bus_id(0));
         Some(omsi_net::Walker {
             x: pos.x,
             y: pos.y,
@@ -1353,21 +1403,23 @@ impl App {
             heading: f.heading as f32,
             speed: f.vel.length() as f32,
             course,
-            seated: f.seat.is_some(),
+            seated: f.seat.is_some() || in_traffic,
             aboard,
+            crouch: f.kneel && f.seat.is_none(),
+            lift: f.lift as f32,
         })
     }
 
-    /// The player's figure on foot: `driver`, the figure at the wheel, else the one the map
-    /// gives the player's driver (`driver_type` pick 0) - the same clothes in and out of the
-    /// bus, here and in the other players' games -, else a passenger fixed by the install.
+    /// The player's figure on foot: `driver`, the figure at the wheel, else the player's own
+    /// (`player_type`) - the same clothes in and out of the bus, here and in the other
+    /// players' games -, else a passenger fixed by the install.
     fn figure_kind(
         world: Option<&crate::scene::World>,
         humans: Option<&mut Humans>,
         root: &std::path::Path,
         driver: Option<Arc<HumanType>>,
     ) -> u64 {
-        let ty = driver.or_else(|| world.and_then(|w| crate::driver::driver_type(w, 0)));
+        let ty = driver.or_else(|| world.and_then(|w| crate::driver::player_type(w)));
         match (ty, humans) {
             (Some(t), Some(h)) => h.type_index(t) as u64,
             _ => root.to_string_lossy().len() as u64 * 7 + 3,
@@ -1463,7 +1515,48 @@ fn vehicle_boxes(
 
 /// One frame on foot: the walk, the avatar, the camera.
 pub(crate) fn tick(cx: &mut OnFootCx, dt: f32) {
-    // walked in to a driver's place: at the wheel now
+    if at_the_wheel_now(cx) {
+        return;
+    }
+    let Some(mut f) = cx.people.on_foot.take() else {
+        return;
+    };
+    let dt64 = dt as f64;
+    f.ease_crouch(dt);
+    look_with_keys(&mut f, cx.input, dt);
+    let own_bus = cx.player.player.is_some();
+    leave_gone_bus(&mut f, cx.people.humans.as_ref(), own_bus);
+    let free = f.cam == FootCam::Free;
+    // a step taken by itself (through a door, out of the cab): walked there
+    if let Some(tr) = f.transit.filter(|_| !*cx.clock.paused) {
+        step_on(&mut f, tr, dt);
+    }
+    if f.seat.is_none() && !*cx.clock.paused && !free && f.transit.is_none() {
+        walk(cx, &mut f, dt64);
+    }
+    show_avatar(cx, &f);
+    let body = cx
+        .people
+        .humans
+        .as_ref()
+        .and_then(|h| h.avatar_body(AVATAR_KEY));
+    // seated, the walker is where the seat is
+    if let (Some((feet, heading, _)), Some(_)) = (body, f.seat) {
+        sit_with_seat(&mut f, feet, heading, dt);
+    }
+    look_with_bus(&mut f, cx.people.humans.as_ref());
+    // the camera, out of the eyes (the free camera moves by itself)
+    if let (Some(cam), false) = (cx.view.camera.as_mut(), free) {
+        look_out_of_eyes(cam, &mut f, body.map(|b| b.2), dt);
+    }
+    if omsi_cfg::flags::OMSI_DEBUG_FOOT.is_set() && (cx.perf.total_frames % 30 == 0) {
+        log_walker(cx, &f);
+    }
+    *cx.people.on_foot = Some(f);
+}
+
+/// Walked in to a driver's place: at the wheel now.
+fn at_the_wheel_now(cx: &mut OnFootCx) -> bool {
     match cx.people.on_foot.as_mut().and_then(|f| f.arrive.take()) {
         Some(Then::Wheel) if cx.player.player.is_some() => {
             if let Some(p) = cx.player.player.as_mut() {
@@ -1471,7 +1564,7 @@ pub(crate) fn tick(cx: &mut OnFootCx, dt: f32) {
             }
             sit_at_the_wheel(cx.people, cx.view, cx.ui, cx.player);
             *cx.ui.service_msg = Some(("Back at the wheel".into(), 2.0));
-            return;
+            return true;
         }
         Some(Then::RearCab(k)) if cx.player.player.is_some() => {
             if let Some(p) = cx.player.player.as_mut() {
@@ -1479,10 +1572,10 @@ pub(crate) fn tick(cx: &mut OnFootCx, dt: f32) {
             }
             sit_at_the_wheel(cx.people, cx.view, cx.ui, cx.player);
             *cx.ui.service_msg = Some((
-                omsi_ui::tr("At the wheel in the other cab").into_owned(),
+                omsi_ui::i18n::tr_fill("At the wheel in the other cab", &[]),
                 2.5,
             ));
-            return;
+            return true;
         }
         Some(Then::Placed(uid)) => {
             if let Some(k) = cx.player.placed.iter().position(|q| q.uid == uid) {
@@ -1495,268 +1588,290 @@ pub(crate) fn tick(cx: &mut OnFootCx, dt: f32) {
                     cx.sound,
                     cx.common.settings,
                 );
-                return;
+                return true;
             }
         }
         _ => {}
     }
-    let Some(mut f) = cx.people.on_foot.take() else {
-        return;
-    };
-    let dt64 = dt as f64;
-    f.ease_crouch(dt);
-    let shift =
-        cx.input.keys.contains(&KeyCode::ShiftLeft) || cx.input.keys.contains(&KeyCode::ShiftRight);
-    let ctrl = cx.input.keys.contains(&KeyCode::ControlLeft)
-        || cx.input.keys.contains(&KeyCode::ControlRight);
-    let alt =
-        cx.input.keys.contains(&KeyCode::AltLeft) || cx.input.keys.contains(&KeyCode::AltRight);
-    let modifier = omsi_content::input::chord(shift, ctrl, alt);
-    let key = |k: KeyCode| {
-        cx.input.keys.contains(&k)
-            && !omsi_input::keys::dik_code(k).is_some_and(|scan| {
-                cx.input.game_keys.iter().any(|b| {
-                    b.action == "pax_door_request"
-                        && crate::input_script::binding_is_key(
-                            b,
-                            k,
-                            scan,
-                            modifier & !omsi_input::keys::own_modifier_bit(k),
-                        )
-                })
-            })
-    };
-    if key(KeyCode::ArrowLeft) {
+    false
+}
+
+/// Whether the walker's key `k` is held, and not as the player's door request.
+fn key(input: &crate::app::InputState, k: KeyCode) -> bool {
+    let held = |k: KeyCode| input.keys.contains(&k);
+    if !held(k) {
+        return false;
+    }
+    let modifier = omsi_content::input::chord(
+        held(KeyCode::ShiftLeft) || held(KeyCode::ShiftRight),
+        held(KeyCode::ControlLeft) || held(KeyCode::ControlRight),
+        held(KeyCode::AltLeft) || held(KeyCode::AltRight),
+    );
+    !omsi_input::keys::dik_code(k).is_some_and(|scan| {
+        input.game_keys.iter().any(|b| {
+            b.action == "pax_door_request"
+                && crate::input_script::binding_is_key(
+                    b,
+                    k,
+                    scan,
+                    modifier & !omsi_input::keys::own_modifier_bit(k),
+                )
+        })
+    })
+}
+
+fn look_with_keys(f: &mut OnFoot, input: &crate::app::InputState, dt: f32) {
+    if key(input, KeyCode::ArrowLeft) {
         f.yaw -= 90.0 * dt;
     }
-    if key(KeyCode::ArrowRight) {
+    if key(input, KeyCode::ArrowRight) {
         f.yaw += 90.0 * dt;
     }
-    if key(KeyCode::ArrowUp) {
+    if key(input, KeyCode::ArrowUp) {
         f.pitch = (f.pitch + 60.0 * dt).min(80.0);
     }
-    if key(KeyCode::ArrowDown) {
+    if key(input, KeyCode::ArrowDown) {
         f.pitch = (f.pitch - 60.0 * dt).max(-80.0);
     }
+}
+
+fn leave_gone_bus(f: &mut OnFoot, humans: Option<&Humans>, own_bus: bool) {
     // the seat's bus went away (out of range): up where the seat was
-    if let (Some((bus, _)), Some(h)) = (f.seat, cx.people.humans.as_ref()) {
+    if let (Some((bus, _)), Some(h)) = (f.seat, humans) {
         if !h.bus_here(bus) {
             f.seat = None;
         }
     }
-    if let (Some((bus, _)), Some(h)) = (f.inside, cx.people.humans.as_ref()) {
+    if let (Some((bus, _)), Some(h)) = (f.inside, humans) {
         // (the own bus is there while there is one: the people's list of buses is
         // filled at their next tick, not yet in the frame the player got up)
-        if !h.bus_here(bus) && !(bus == BusId::Player && cx.player.player.is_some()) {
+        if !h.bus_here(bus) && !(bus == BusId::Player && own_bus) {
             f.inside = None;
         }
     }
-    let free = f.cam == FootCam::Free;
-    // a step taken by itself (through a door, out of the cab): walked there
-    if let Some(mut tr) = f.transit.filter(|_| !*cx.clock.paused) {
-        tr.t += dt;
-        let k = (tr.t / tr.dur).clamp(0.0, 1.0) as f64;
-        f.inside = None;
-        f.seat = None;
+}
+
+/// The step `tr` a frame further.
+fn step_on(f: &mut OnFoot, mut tr: Transit, dt: f32) {
+    let dt64 = dt as f64;
+    tr.t += dt;
+    let k = (tr.t / tr.dur).clamp(0.0, 1.0) as f64;
+    f.inside = None;
+    f.seat = None;
+    f.lift = 0.0;
+    f.vz = 0.0;
+    f.footing = None;
+    f.pos = tr.from.lerp(tr.to, k);
+    f.vel = (tr.to - tr.from).truncate() / tr.dur as f64;
+    if f.vel.length() > 0.1 {
+        let course = f.vel.x.atan2(f.vel.y).to_degrees();
+        let d = wrap(course - f.heading);
+        f.heading = wrap(f.heading + d.clamp(-220.0 * dt64, 220.0 * dt64));
+    }
+    if k >= 1.0 {
+        f.transit = None;
+        f.inside = tr.after;
+        f.vel = DVec2::ZERO;
+        if tr.then != Then::Nothing {
+            f.arrive = Some(tr.then);
+        }
+    } else {
+        f.transit = Some(tr);
+    }
+}
+
+/// The walk by the keys: inside a bus along its cabin, else over the ground.
+fn walk(cx: &OnFootCx, f: &mut OnFoot, dt64: f64) {
+    set_pace(cx, f, dt64);
+    let through_bus = cx.people.humans.as_ref().is_some_and(|h| match f.inside {
+        Some((bus, local)) => {
+            walk_cabin(cx, f, h, bus, local, dt64);
+            true
+        }
+        None => enter_open_door(f, h),
+    });
+    // (in a bus the cabin said where)
+    if !through_bus {
+        walk_ground(cx, f, dt64);
+    }
+    // the jump (not inside a bus)
+    if f.inside.is_some() {
+        f.vz = 0.0;
+        f.lift = 0.0;
+        f.footing = None;
+    }
+    if f.vz > 0.0 || f.lift > 0.0 {
+        f.vz -= 9.81 * dt64;
+        f.lift += f.vz * dt64;
+        if f.lift <= 0.0 {
+            f.lift = 0.0;
+            f.vz = 0.0;
+        }
+    }
+}
+
+fn set_pace(cx: &OnFootCx, f: &mut OnFoot, dt64: f64) {
+    // where the keys go, as the camera looks
+    let y = (f.yaw as f64).to_radians();
+    let (fwd, right) = (DVec2::new(y.sin(), y.cos()), DVec2::new(y.cos(), -y.sin()));
+    let mut dir = DVec2::ZERO;
+    if key(cx.input, KeyCode::KeyW) {
+        dir += fwd;
+    }
+    if key(cx.input, KeyCode::KeyS) {
+        dir -= fwd;
+    }
+    if key(cx.input, KeyCode::KeyD) {
+        dir += right;
+    }
+    if key(cx.input, KeyCode::KeyA) {
+        dir -= right;
+    }
+    let run = key(cx.input, KeyCode::ShiftLeft) || key(cx.input, KeyCode::ShiftRight);
+    let want = dir.normalize_or_zero() * f.pace(run);
+    f.vel = approach_velocity(f.vel, want, dt64, f.grounded());
+    if f.vel.length() < 0.02 && want == DVec2::ZERO {
+        f.vel = DVec2::ZERO;
+    }
+    // the body turns to where it goes (out of its eyes: to where they look)
+    let d = wrap(f.yaw as f64 - f.heading);
+    // (a person turns at most ~220°/s: the body spun round its planted feet)
+    let step = if f.vel.length() < 0.3 { 110.0 } else { 220.0 } * dt64;
+    f.heading = wrap(f.heading + d.clamp(-step, step));
+}
+
+/// Inside a bus: along its cabin, with it as it drives, out through an open door.
+fn walk_cabin(cx: &OnFootCx, f: &mut OnFoot, h: &Humans, bus: BusId, local: glam::Vec3, dt64: f64) {
+    let hd = h
+        .cabin_world(bus, local)
+        .map(|x| x.1)
+        .unwrap_or(0.0)
+        .to_radians();
+    let (bf, br) = (
+        DVec2::new(hd.sin(), hd.cos()),
+        DVec2::new(hd.cos(), -hd.sin()),
+    );
+    let step = glam::Vec2::new((f.vel.dot(br) * dt64) as f32, (f.vel.dot(bf) * dt64) as f32);
+    if let Some((l, w)) = h.cabin_walk(bus, local, step) {
+        f.pos = w;
+        f.inside = Some((bus, l));
         f.lift = 0.0;
         f.vz = 0.0;
-        f.footing = None;
-        f.pos = tr.from.lerp(tr.to, k);
-        f.vel = (tr.to - tr.from).truncate() / tr.dur as f64;
-        if f.vel.length() > 0.1 {
-            let course = f.vel.x.atan2(f.vel.y).to_degrees();
-            let d = wrap(course - f.heading);
-            f.heading = wrap(f.heading + d.clamp(-220.0 * dt64, 220.0 * dt64));
-        }
-        if k >= 1.0 {
-            f.transit = None;
-            f.inside = tr.after;
-            f.vel = DVec2::ZERO;
-            if tr.then != Then::Nothing {
-                f.arrive = Some(tr.then);
-            }
-        } else {
-            f.transit = Some(tr);
+        // at an open door, heading out of it: down onto the pavement
+        let out = h
+            .cabin_doors(bus)
+            .into_iter()
+            .find(|(inside, _, side, open)| {
+                *open
+                    && (inside.truncate() - l.truncate()).length() < 1.0
+                    && step.x * side > 0.0005
+                    && omsi_sim::people::doorway::walks_through(
+                        DVec2::new(*side as f64, 0.0),
+                        step.as_dvec2(),
+                    )
+            });
+        if let Some((_, outside, _, _)) = out {
+            let z = cx
+                .world
+                .world
+                .as_ref()
+                .and_then(|w| w.walk_height_near(outside.x, outside.y, outside.z))
+                .unwrap_or(outside.z);
+            // down the step onto the pavement, walked (it was a jump of a metre)
+            f.transit = Some(Transit::walk(w, DVec3::new(outside.x, outside.y, z), None));
         }
     }
-    if f.seat.is_none() && !*cx.clock.paused && !free && f.transit.is_none() {
-        // where the keys go, as the camera looks
-        let y = (f.yaw as f64).to_radians();
-        let (fwd, right) = (DVec2::new(y.sin(), y.cos()), DVec2::new(y.cos(), -y.sin()));
-        let mut dir = DVec2::ZERO;
-        if key(KeyCode::KeyW) {
-            dir += fwd;
-        }
-        if key(KeyCode::KeyS) {
-            dir -= fwd;
-        }
-        if key(KeyCode::KeyD) {
-            dir += right;
-        }
-        if key(KeyCode::KeyA) {
-            dir -= right;
-        }
-        let run = key(KeyCode::ShiftLeft) || key(KeyCode::ShiftRight);
-        let want = dir.normalize_or_zero() * f.pace(run);
-        f.vel = approach_velocity(f.vel, want, dt64, f.grounded());
-        if f.vel.length() < 0.02 && want == DVec2::ZERO {
-            f.vel = DVec2::ZERO;
-        }
-        // the body turns to where it goes (out of its eyes: to where they look)
-        let face = Some(f.yaw as f64);
-        if let Some(face) = face {
-            let d = wrap(face - f.heading);
-            // (a person turns at most ~220°/s: the body spun round its planted feet)
-            let step = if f.vel.length() < 0.3 { 110.0 } else { 220.0 } * dt64;
-            f.heading = wrap(f.heading + d.clamp(-step, step));
-        }
-        // inside a bus: along its cabin, with it as it drives, out through an open door
-        let mut stepped_in = false;
-        if let (Some((bus, local)), Some(h)) = (f.inside, cx.people.humans.as_ref()) {
-            let hd = h
-                .cabin_world(bus, local)
-                .map(|x| x.1)
-                .unwrap_or(0.0)
-                .to_radians();
-            let (bf, br) = (
-                DVec2::new(hd.sin(), hd.cos()),
-                DVec2::new(hd.cos(), -hd.sin()),
-            );
-            let step =
-                glam::Vec2::new((f.vel.dot(br) * dt64) as f32, (f.vel.dot(bf) * dt64) as f32);
-            if let Some((l, w)) = h.cabin_walk(bus, local, step) {
-                f.pos = w;
-                f.inside = Some((bus, l));
-                f.lift = 0.0;
-                f.vz = 0.0;
-                // at an open door, heading out of it: down onto the pavement
-                let out = h
-                    .cabin_doors(bus)
-                    .into_iter()
-                    .find(|(inside, _, side, open)| {
-                        *open
-                            && (inside.truncate() - l.truncate()).length() < 1.0
-                            && step.x * side > 0.0005
-                    });
-                if let Some((_, outside, _, _)) = out {
-                    let z = cx
-                        .world
-                        .world
-                        .as_ref()
-                        .and_then(|w| w.walk_height_near(outside.x, outside.y, outside.z))
-                        .unwrap_or(outside.z);
-                    // down the step onto the pavement, walked (it was a jump of a metre)
-                    f.transit = Some(Transit::walk(w, DVec3::new(outside.x, outside.y, z), None));
-                }
+}
+
+/// On the pavement at an open door of a bus, walking towards it: in.
+fn enter_open_door(f: &mut OnFoot, h: &Humans) -> bool {
+    if f.vel.length() <= 0.3 {
+        return false;
+    }
+    for bus in h.bus_ids_near(f.pos, 25.0) {
+        for (inside, outside, _, open) in h.cabin_doors(bus) {
+            // (only through a door that is open, whoever's bus it is)
+            if !open || (outside.truncate() - f.pos.truncate()).length() > 0.9 {
+                continue;
             }
-            stepped_in = true;
-        } else if let Some(h) = cx.people.humans.as_ref() {
-            // on the pavement at an open door of the own bus, walking towards it: in
-            let moving = f.vel.length() > 0.3;
-            if moving {
-                'buses: for bus in h.bus_ids_near(f.pos, 25.0) {
-                    for (inside, outside, _, open) in h.cabin_doors(bus) {
-                        // (only through a door that is open, whoever's bus it is)
-                        if !open || (outside.truncate() - f.pos.truncate()).length() > 0.9 {
-                            continue;
-                        }
-                        let Some((wi, _)) = h.cabin_world(bus, inside) else {
-                            continue;
-                        };
-                        if (wi.truncate() - outside.truncate()).dot(f.vel) > 0.0 {
-                            // up the step into the bus, walked
-                            f.transit = Some(Transit::walk(f.pos, wi, Some((bus, inside))));
-                            f.lift = 0.0;
-                            f.vz = 0.0;
-                            stepped_in = true;
-                            break 'buses;
-                        }
-                    }
-                }
-            }
-        }
-        // on: the ground where the feet come, a step up to 45 cm, never through walls
-        // or vehicles
-        let mut next = if stepped_in {
-            f.pos.truncate()
-        } else {
-            f.pos.truncate() + f.vel * dt64
-        };
-        if stepped_in {
-            // (inside: the cabin said where)
-        } else if let Some(w) = cx.world.world.as_ref() {
-            let z = f.pos.z;
-            let probe = Obb {
-                center: next,
-                half: DVec2::splat(3.0),
-                heading: 0.0,
-                z0: z - 1.0,
-                z1: z + 2.5,
-                velocity: DVec2::ZERO,
-                mass: 0.0,
-                pole: None,
-                id: -1,
+            let Some((wi, _)) = h.cabin_world(bus, inside) else {
+                continue;
             };
-            let walls = w.data.peek().lists.collision.obstacles_near(&probe);
-            // The ways the map gives the passengers are the walker's too (a gate in a fence, a
-            // doorway, a staircase, a ramp): a wall a people's path goes through is no wall
-            // there, and the path's height is the floor where the ground says otherwise.
-            let net = cx.traffic.traffic.as_ref().map(|t| &t.net);
-            // (only at the crossing next to the step: a long fence with a gate at its far end
-            // stays a wall along the rest of its length)
-            let mut boxes: Vec<Obb> = walls
-                .into_iter()
-                .filter(|o| o.z0 < z + 1.6 + f.lift && o.z1 > z + 0.45 + f.lift)
-                .filter(|o| {
-                    let (s, c) = o.heading.sin_cos();
-                    !net.is_some_and(|n| {
-                        n.path_through_box(
-                            o.center,
-                            o.half + DVec2::splat(RADIUS),
-                            DVec2::new(c, -s),
-                            DVec2::new(s, c),
-                            z + f.lift,
-                            PATH_REACH,
-                            next,
-                            GATE_REACH,
-                        )
-                    })
-                })
-                .collect();
-            boxes.extend(vehicle_boxes(
-                next,
-                20.0,
-                cx.player.player.as_ref(),
-                cx.player.placed,
-                cx.traffic.traffic.as_ref(),
-                cx.net,
-            ));
-            for _ in 0..2 {
-                for o in &boxes {
-                    next = push_out(next, o, RADIUS);
-                }
-            }
-            ground::settle_on_ground(&mut f, w, net, z, &mut next);
-        }
-        f.pos.x = next.x;
-        f.pos.y = next.y;
-        // the jump (not inside a bus)
-        if f.inside.is_some() {
-            f.vz = 0.0;
-            f.lift = 0.0;
-            f.footing = None;
-        }
-        if f.vz > 0.0 || f.lift > 0.0 {
-            f.vz -= 9.81 * dt64;
-            f.lift += f.vz * dt64;
-            if f.lift <= 0.0 {
+            let through = wi.truncate() - outside.truncate();
+            if omsi_sim::people::doorway::walks_through(through, f.vel) {
+                // up the step into the bus, walked
+                f.transit = Some(Transit::walk(f.pos, wi, Some((bus, inside))));
                 f.lift = 0.0;
                 f.vz = 0.0;
+                return true;
             }
         }
     }
-    // the avatar
-    let show = free;
+    false
+}
+
+/// On: the ground where the feet come, a step up to 45 cm, never through walls or vehicles.
+fn walk_ground(cx: &OnFootCx, f: &mut OnFoot, dt64: f64) {
+    let mut next = f.pos.truncate() + f.vel * dt64;
+    if let Some(w) = cx.world.world.as_ref() {
+        let z = f.pos.z;
+        let probe = Obb {
+            center: next,
+            half: DVec2::splat(3.0),
+            heading: 0.0,
+            z0: z - 1.0,
+            z1: z + 2.5,
+            velocity: DVec2::ZERO,
+            mass: 0.0,
+            pole: None,
+            id: -1,
+        };
+        let walls = w.data.peek().lists.collision.obstacles_near(&probe);
+        // The ways the map gives the passengers are the walker's too (a gate in a fence, a
+        // doorway, a staircase, a ramp): a wall a people's path goes through is no wall
+        // there, and the path's height is the floor where the ground says otherwise.
+        let net = cx.traffic.traffic.as_ref().map(|t| &t.net);
+        // (only at the crossing next to the step: a long fence with a gate at its far end
+        // stays a wall along the rest of its length)
+        let mut boxes: Vec<Obb> = walls
+            .into_iter()
+            .filter(|o| o.z0 < z + 1.6 + f.lift && o.z1 > z + 0.45 + f.lift)
+            .filter(|o| {
+                let (s, c) = o.heading.sin_cos();
+                !net.is_some_and(|n| {
+                    n.path_through_box(
+                        o.center,
+                        o.half + DVec2::splat(RADIUS),
+                        DVec2::new(c, -s),
+                        DVec2::new(s, c),
+                        z + f.lift,
+                        PATH_REACH,
+                        next,
+                        GATE_REACH,
+                    )
+                })
+            })
+            .collect();
+        boxes.extend(vehicle_boxes(
+            next,
+            20.0,
+            cx.player.player.as_ref(),
+            cx.player.placed,
+            cx.traffic.traffic.as_ref(),
+            cx.net,
+        ));
+        for _ in 0..2 {
+            for o in &boxes {
+                next = push_out(next, o, RADIUS);
+            }
+        }
+        ground::settle_on_ground(f, w, net, z, &mut next);
+    }
+    f.pos.x = next.x;
+    f.pos.y = next.y;
+}
+
+fn show_avatar(cx: &mut OnFootCx, f: &OnFoot) {
     if let (Some(h), Some(w), Some(r), Some(scene)) = (
         cx.people.humans.as_mut(),
         cx.world.world.as_ref(),
@@ -1772,272 +1887,115 @@ pub(crate) fn tick(cx: &mut OnFootCx, dt: f32) {
             seat: f.seat,
             floor: f.inside.map(|_| f.pos.z).or(f.transit.map(|_| f.pos.z)),
             aboard: f.inside,
+            crouch: f.kneel,
         };
         h.avatar(AVATAR_KEY, w, cmd, f.kind);
         crate::view_sync::apply_people(h, &mut cx.gfx.gfx.sim_view.people, w, r, scene);
-        h.avatar_show(AVATAR_KEY, show);
+        h.avatar_show(AVATAR_KEY, f.cam == FootCam::Free);
     }
-    // seated, the walker is where the seat is
+}
+
+fn sit_with_seat(f: &mut OnFoot, feet: DVec3, heading: f64, dt: f32) {
+    let dt64 = dt as f64;
+    f.pos = feet;
+    f.heading = heading;
+    if f.face_seat {
+        let d = wrap(heading - f.yaw as f64);
+        f.yaw = (f.yaw as f64 + d * (1.0 - (-dt64 * 4.0).exp())) as f32;
+        f.pitch += (-5.0 - f.pitch) * (1.0 - (-dt * 4.0).exp());
+        if d.abs() < 2.0 {
+            f.face_seat = false;
+        }
+    }
+}
+
+/// Riding, the view is fixed to the bus, not to the world: it turns with the bus (the
+/// walker's own look stays an offset from the bus's heading).
+fn look_with_bus(f: &mut OnFoot, humans: Option<&Humans>) {
+    let riding = f.inside.or_else(|| {
+        f.seat
+            .and_then(|(b, k)| humans?.seat_floor(b, k).map(|l| (b, l)))
+    });
+    let bus_heading = riding.and_then(|(b, l)| humans?.cabin_world(b, l).map(|(_, h)| (b, h)));
+    turn_with_bus(f, bus_heading);
+}
+
+fn look_out_of_eyes(cam: &mut omsi_render::Camera, f: &mut OnFoot, head: Option<DVec3>, dt: f32) {
+    let dt64 = dt as f64;
+    let eye = head.unwrap_or(f.pos + DVec3::new(0.0, 0.0, 1.62 + f.lift)) + f.eye_drop();
+    let y = (f.yaw as f64).to_radians();
+    let (want, want_yaw, want_pitch) = (
+        eye + DVec3::new(y.sin(), y.cos(), 0.0) * 0.08,
+        f.yaw,
+        f.pitch,
+    );
+    // just got up: 4 per second at first (a glide out of the cab's camera), then up to
+    // the walk's 18 over the second
+    let settling = f.settle > 0.0;
+    f.settle = (f.settle - dt).max(0.0);
+    let u = (1.0 - f.settle as f64).clamp(0.0, 1.0);
+    let ease = u * u * (3.0 - 2.0 * u);
+    let rate = 4.0 + 14.0 * ease;
+    let k = 1.0 - (-dt64 * rate).exp();
+    // across the ground the eyes follow the head closely; up and down a kerb, a step
+    // or a bus's stair they glide (a third of a second), as eyes do on a person's
+    // stride, so that the picture does not jump with each step the legs take
+    let k_up = 1.0 - (-dt64 * (4.0 + 6.0 * ease)).exp();
+    let at = match f.eye {
+        Some(e) if (e - want).length() < 60.0 => {
+            let d = want - e;
+            DVec3::new(
+                e.x + d.x * k,
+                e.y + d.y * k,
+                e.z + d.z
+                    * if f.inside.is_some() || f.seat.is_some() {
+                        k
+                    } else {
+                        k_up
+                    },
+            )
+        }
+        _ => want,
+    };
+    f.eye = Some(at);
+    // (what the glide is still behind by is kept while it lasts and let go of after:
+    // `foot_after_humans` puts the eyes on the head from then on, and without this
+    // the last bit of the way was one jump)
+    keep_lag(f, settling, at - want, dt64);
+    let dy = ((want_yaw - f.eye_yaw + 540.0).rem_euclid(360.0)) - 180.0;
+    f.eye_yaw = (f.eye_yaw + dy * k as f32).rem_euclid(360.0);
+    cam.position = at;
+    cam.yaw = f.eye_yaw;
+    cam.pitch += (want_pitch - cam.pitch) * k as f32;
+    // (the cab's camera leans with the bus: the lean goes out of the picture with the
+    // rest of the glide)
+    cam.roll += (0.0 - cam.roll) * k as f32;
+}
+
+fn log_walker(cx: &OnFootCx, f: &OnFoot) {
     let body = cx
         .people
         .humans
         .as_ref()
         .and_then(|h| h.avatar_body(AVATAR_KEY));
-    if let (Some((feet, heading, _)), Some(_)) = (body, f.seat) {
-        f.pos = feet;
-        f.heading = heading;
-        if f.face_seat {
-            let d = wrap(heading - f.yaw as f64);
-            f.yaw = (f.yaw as f64 + d * (1.0 - (-dt64 * 4.0).exp())) as f32;
-            f.pitch += (-5.0 - f.pitch) * (1.0 - (-dt * 4.0).exp());
-            if d.abs() < 2.0 {
-                f.face_seat = false;
-            }
-        }
-    }
-    // riding, the view is fixed to the bus, not to the world: it turns with the bus (the
-    // walker's own look stays an offset from the bus's heading)
-    let riding = f.inside.or_else(|| {
-        f.seat
-            .and_then(|(b, k)| cx.people.humans.as_ref()?.seat_floor(b, k).map(|l| (b, l)))
-    });
-    let bus_heading = riding.and_then(|(b, l)| {
-        cx.people
-            .humans
-            .as_ref()?
-            .cabin_world(b, l)
-            .map(|(_, h)| (b, h))
-    });
-    turn_with_bus(&mut f, bus_heading);
-    // the camera, out of the eyes (the free camera moves by itself)
-    if let (Some(cam), false) = (cx.view.camera.as_mut(), free) {
-        let eye = body
-            .map(|b| b.2)
-            .unwrap_or(f.pos + DVec3::new(0.0, 0.0, 1.62 + f.lift))
-            + f.eye_drop();
-        let y = (f.yaw as f64).to_radians();
-        let (want, want_yaw, want_pitch) = (
-            eye + DVec3::new(y.sin(), y.cos(), 0.0) * 0.08,
-            f.yaw,
-            f.pitch,
-        );
-        // just got up: 4 per second at first (a glide out of the cab's camera), then up to
-        // the walk's 18 over the second
-        let settling = f.settle > 0.0;
-        f.settle = (f.settle - dt).max(0.0);
-        let u = (1.0 - f.settle as f64).clamp(0.0, 1.0);
-        let ease = u * u * (3.0 - 2.0 * u);
-        let rate = 4.0 + 14.0 * ease;
-        let k = 1.0 - (-dt64 * rate).exp();
-        // across the ground the eyes follow the head closely; up and down a kerb, a step
-        // or a bus's stair they glide (a third of a second), as eyes do on a person's
-        // stride, so that the picture does not jump with each step the legs take
-        let k_up = 1.0 - (-dt64 * (4.0 + 6.0 * ease)).exp();
-        let at = match f.eye {
-            Some(e) if (e - want).length() < 60.0 => {
-                let d = want - e;
-                DVec3::new(
-                    e.x + d.x * k,
-                    e.y + d.y * k,
-                    e.z + d.z
-                        * if f.inside.is_some() || f.seat.is_some() {
-                            k
-                        } else {
-                            k_up
-                        },
-                )
-            }
-            _ => want,
-        };
-        f.eye = Some(at);
-        // (what the glide is still behind by is kept while it lasts and let go of after:
-        // `foot_after_humans` puts the eyes on the head from then on, and without this
-        // the last bit of the way was one jump)
-        keep_lag(&mut f, settling, at - want, dt64);
-        let dy = ((want_yaw - f.eye_yaw + 540.0).rem_euclid(360.0)) - 180.0;
-        f.eye_yaw = (f.eye_yaw + dy * k as f32).rem_euclid(360.0);
-        cam.position = at;
-        cam.yaw = f.eye_yaw;
-        cam.pitch += (want_pitch - cam.pitch) * k as f32;
-        // (the cab's camera leans with the bus: the lean goes out of the picture with the
-        // rest of the glide)
-        cam.roll += (0.0 - cam.roll) * k as f32;
-    }
-    if omsi_cfg::flags::OMSI_DEBUG_FOOT.is_set() && (cx.perf.total_frames % 30 == 0) {
-        let body = cx
-            .people
-            .humans
-            .as_ref()
-            .and_then(|h| h.avatar_body(AVATAR_KEY));
-        log::info!(
-            "foot: inside {:?} eye {:?} pos ({:.2}, {:.2}, {:.2}) heading {:.0} yaw {:.0} vel ({:.2}, {:.2}) lift {:.2} seat {:?} cam {:?} cam_pos {:?} cam_yaw {:.0} body {:?}",
-            f.inside,
-            body.map(|b| b.2),
-            f.pos.x,
-            f.pos.y,
-            f.pos.z,
-            f.heading,
-            f.yaw,
-            f.vel.x,
-            f.vel.y,
-            f.lift,
-            f.seat,
-            f.cam,
-            cx.view.camera.as_ref().map(|c| c.position),
-            cx.view.camera.as_ref().map(|c| c.yaw).unwrap_or(0.0),
-            body
-        );
-    }
-    *cx.people.on_foot = Some(f);
-}
-
-/// Other players on foot: their avatars.
-pub(crate) fn remote_walkers(cx: &mut OnFootCx) {
-    let mut walkers: Vec<(
-        u32,
-        Option<omsi_net::Walker>,
-        String,
-        Option<Arc<HumanType>>,
-    )> = cx
-        .net
-        .remotes
-        .remotes
-        .iter()
-        .map(|(id, r)| {
-            (
-                *id,
-                r.last.walker,
-                r.last.figure.clone(),
-                cx.gfx.gfx.sim_view.lan.figure_type(*id),
-            )
-        })
-        .collect();
-    // A player who deletes their vehicle still has a walker in the session.
-    if let Some(lan) = cx.net.lan.as_ref() {
-        walkers.extend(
-            omsi_lan::game::walkers_without_remote(&cx.net.remotes, lan).map(|pose| {
-                (
-                    pose.id,
-                    pose.walker,
-                    pose.figure.clone(),
-                    cx.gfx.gfx.sim_view.lan.figure_type(pose.id),
-                )
-            }),
-        );
-    }
-    if walkers.iter().all(|w| w.1.is_none()) && cx.net.remote_walkers.is_empty() {
-        return;
-    }
-    if walkers.iter().any(|w| w.1.is_some()) && cx.people.humans.is_none() {
-        let mut h = Humans::new(&cx.common.args.root, &mut cx.gfx.gfx.sim_view.people);
-        h.avatar_only = true;
-        *cx.people.humans = Some(h);
-    }
-    let (Some(h), Some(w), Some(r), Some(scene)) = (
-        cx.people.humans.as_mut(),
-        cx.world.world.as_ref(),
-        cx.gfx.renderer.as_ref(),
-        cx.gfx.scene.as_mut(),
-    ) else {
-        return;
-    };
-    let my_id = cx.net.lan.as_ref().map(|l| l.my_id).unwrap_or(0);
-    let mut now = Vec::new();
-    for (id, wk, figure, at_wheel) in walkers {
-        let Some(wk) = wk else { continue };
-        // (the way it goes: an older game sends none, then its facing)
-        let hh = (if wk.course.is_finite() {
-            wk.course
-        } else {
-            wk.heading
-        } as f64)
-            .to_radians();
-        // the figure they are drawn as at their wheel: their own, as their game draws
-        // them, or the one of the map's drivers that stands in for it here - not a
-        // passenger picked by their id, who got off the bus in someone else's clothes
-        let kind = at_wheel
-            .or_else(|| {
-                omsi_net::human_path(&figure)
-                    .map(|rel| omsi_cfg::resolve_path(&cx.common.args.root, &rel))
-                    .filter(|p| omsi_cfg::vfs::exists(p))
-                    .and_then(|p| crate::driver::cached_type(&p))
-            })
-            // (on foot with no bus: the map's driver their bus would get here)
-            .or_else(|| crate::driver::driver_type(w, 1000 + id as u64))
-            .map(|t| h.type_index(t) as u64)
-            .unwrap_or(id as u64 * 13 + 5);
-        // (the figure is chosen when the avatar is made: one that changed - their INFO
-        // naming theirs after the first steps - makes it again)
-        if cx
-            .net
-            .remote_walkers
-            .iter()
-            .any(|&(i, k)| i == id && k != kind)
-        {
-            h.avatar_remove(REMOTE_KEY + id);
-        }
-        // aboard a player's bus (ours, or a third player's): in that bus's frame as it
-        // is drawn here, on its seat or its floor
-        let aboard = wk.aboard.and_then(|a| {
-            let bus = if a.owner == my_id {
-                BusId::Player
-            } else {
-                BusId::Ai(crate::humans::remote_bus_id(a.owner))
-            };
-            let (at, bh) = h.cabin_world(bus, glam::Vec3::from(a.local))?;
-            Some((bus, a.seat, at, bh))
-        });
-        let cmd = match aboard {
-            Some((bus, Some(k), at, _)) => AvatarCmd {
-                pos: at,
-                heading: wk.heading as f64,
-                vel: DVec2::ZERO,
-                lift: 0.0,
-                seat: Some((bus, k as usize)),
-                floor: Some(at.z),
-                aboard: None,
-            },
-            Some((bus, None, at, _)) => AvatarCmd {
-                pos: at,
-                heading: wk.heading as f64,
-                vel: DVec2::new(hh.sin(), hh.cos()) * wk.speed as f64,
-                lift: 0.0,
-                seat: None,
-                floor: Some(at.z),
-                aboard: wk.aboard.map(|a| (bus, glam::Vec3::from(a.local))),
-            },
-            // (sitting in a bus that is not a player's: not drawn - its seat is not known)
-            None if wk.seated => continue,
-            None => AvatarCmd {
-                pos: DVec3::new(wk.x, wk.y, wk.z),
-                heading: wk.heading as f64,
-                vel: DVec2::new(hh.sin(), hh.cos()) * wk.speed as f64,
-                lift: 0.0,
-                seat: None,
-                floor: w
-                    .walk_height(wk.x, wk.y)
-                    .filter(|g| wk.z > g + 0.25)
-                    .map(|_| wk.z),
-                aboard: None,
-            },
-        };
-        h.avatar(REMOTE_KEY + id, w, cmd, kind);
-        crate::view_sync::apply_people(h, &mut cx.gfx.gfx.sim_view.people, w, r, scene);
-        if !cx.net.remote_walkers.iter().any(|&(i, _)| i == id) {
-            log::info!(
-                "LAN: player {id} got up and walks at ({:.1}, {:.1})",
-                wk.x,
-                wk.y
-            );
-        }
-        now.push((id, kind));
-    }
-    for (id, _) in std::mem::take(&mut cx.net.remote_walkers) {
-        if !now.iter().any(|&(i, _)| i == id) {
-            h.avatar_remove(REMOTE_KEY + id);
-        }
-    }
-    cx.net.remote_walkers = now;
+    log::info!(
+        "foot: inside {:?} eye {:?} pos ({:.2}, {:.2}, {:.2}) heading {:.0} yaw {:.0} vel ({:.2}, {:.2}) lift {:.2} seat {:?} cam {:?} cam_pos {:?} cam_yaw {:.0} body {:?}",
+        f.inside,
+        body.map(|b| b.2),
+        f.pos.x,
+        f.pos.y,
+        f.pos.z,
+        f.heading,
+        f.yaw,
+        f.vel.x,
+        f.vel.y,
+        f.lift,
+        f.seat,
+        f.cam,
+        cx.view.camera.as_ref().map(|c| c.position),
+        cx.view.camera.as_ref().map(|c| c.yaw).unwrap_or(0.0),
+        body
+    );
 }
 
 /// How far in from the bus's walls (m) the eyes have to be to hear the cab alone: about the
@@ -2107,4 +2065,4 @@ fn get_up_chord(game: &[omsi_content::KeyBinding], ctrl: bool, shift: bool) -> b
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

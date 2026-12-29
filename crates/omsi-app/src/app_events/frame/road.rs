@@ -79,6 +79,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             cx.player.player.as_ref(),
             &r.options,
         );
+        t.sim.aboard = cx.people.on_foot.as_ref().and_then(|f| f.bus_aboard());
         steps::traffic_day(t, w, &*cx.clock.clock);
         let daylight = omsi_sim::Daylight::compute_with_location(
             &*cx.clock.clock,
@@ -109,6 +110,10 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             let view = cx.view.camera.as_ref().map(|c| c.forward().as_dvec3());
             t.populate_seen(w, center, view);
             view_sync::apply_traffic(t, &mut cx.gfx.gfx.sim_view.traffic, w, r, scene);
+            // (a timetable's own look, `Schedule::fleet`, does it otherwise)
+            if cx.traffic.schedule.is_none() {
+                crate::schedule::trim_fleet(w, t, r, scene, Default::default());
+            }
             cx.perf.profile.add(
                 crate::profile_keys::ProfKey::TrafficPopulate,
                 __t5.elapsed().as_secs_f64(),
@@ -154,6 +159,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
                     .chain(t.sim.lan_centers.iter().copied())
                     .collect();
                 let __t6 = Instant::now();
+                cx.gfx.gfx.sim_view.traffic.spread = !first && !t.loading_phase();
                 steps::schedule_tick(s, w, t, &mut cx.gfx.gfx.sim_view.traffic, r, scene, first);
                 cx.perf.profile.add(
                     crate::profile_keys::ProfKey::TrafficSchedule,
@@ -167,11 +173,6 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         }
         // the AI's lights (and a bus's saloon lamps, which its scripts switch with
         // them): by Omsi.exe's daylight under the weather, below 0.75 (0x7d9128)
-        let daylight = omsi_sim::Daylight::compute_with_location(
-            &*cx.clock.clock,
-            cx.weather.envir.as_ref(),
-            cx.weather.sky.metar_sun.coordinates(),
-        );
         steps::set_ai_daylight(t, daylight);
         let __t2 = Instant::now();
         let rail = cx
@@ -275,6 +276,11 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
                 t.ridden,
                 cx.common.settings.vol_ai,
             );
+        } else if view_due {
+            // (no sound device: nobody takes them)
+            for c in &mut t.cars {
+                c.vehicle.drop_fired_sounds();
+            }
         }
         cx.perf.profile.add(
             crate::profile_keys::ProfKey::TrafficAudio,

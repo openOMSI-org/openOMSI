@@ -27,6 +27,8 @@ pub struct StreamBuf {
     /// The mixer plays it (it does not wait for the buffer to fill).
     playing: AtomicBool,
     closed: AtomicBool,
+    /// Nothing more comes: what is there plays without waiting for the buffer to fill.
+    complete: AtomicBool,
     /// What the reader says about the stream: the song playing, or why it is silent.
     status: Mutex<String>,
     /// What the station says of itself: its name (`icy-name`) and the title playing now
@@ -52,16 +54,22 @@ pub struct StreamInner {
     /// Frames taken out, and the flush mark last acted on (see `StreamBuf::flush_to`).
     taken: u64,
     flushed: u64,
+    /// The frame taken out last.
+    before: Option<[f32; 2]>,
 }
 
 impl StreamInner {
     /// The reader's news: closed, a new rate (the frames before it dropped).
     pub(crate) fn sync(&mut self, buf: &StreamBuf) {
         self.closed = buf.closed.load(Ordering::Acquire);
+        if buf.complete.load(Ordering::Acquire) {
+            self.prebuffer = 0.0;
+        }
         let flush = buf.flush_to.load(Ordering::Acquire);
         if flush != self.flushed {
             self.flushed = flush;
             self.playing = false;
+            self.before = None;
             while self.taken < flush && self.frames.pop().is_some() {
                 self.taken += 1;
             }
@@ -93,8 +101,16 @@ impl StreamInner {
         }
     }
 
+    /// [`Self::pair`] with the frame before it and the one after.
+    pub(crate) fn around(&mut self) -> Option<[[f32; 2]; 4]> {
+        let (b, c) = self.pair()?;
+        let d = self.frames.get(2).copied().unwrap_or(c);
+        Some([self.before.unwrap_or(b), b, c, d])
+    }
+
     pub(crate) fn advance(&mut self) {
-        if self.frames.pop().is_some() {
+        if let Some(f) = self.frames.pop() {
+            self.before = Some(f);
             self.taken += 1;
         }
     }
@@ -124,6 +140,7 @@ impl StreamBuf {
                 closed: false,
                 taken: 0,
                 flushed: 0,
+                before: None,
             })),
             rate: AtomicU32::new(44100),
             pushed: AtomicU64::new(0),
@@ -131,6 +148,7 @@ impl StreamBuf {
             flush_to: AtomicU64::new(0),
             playing: AtomicBool::new(false),
             closed: AtomicBool::new(false),
+            complete: AtomicBool::new(false),
             status: Mutex::new(String::new()),
             meta: Mutex::new((String::new(), String::new())),
         }
@@ -168,17 +186,30 @@ impl StreamBuf {
         if self.is_closed() {
             return 0.0;
         }
+        self.waiting() as f32 / self.rate.load(Ordering::Relaxed).max(1) as f32
+    }
+
+    /// Frames waiting to be played.
+    pub(crate) fn waiting(&self) -> usize {
         let from = self
             .taken
             .load(Ordering::Acquire)
             .max(self.flush_to.load(Ordering::Acquire));
-        self.pushed.load(Ordering::Acquire).saturating_sub(from) as f32
-            / self.rate.load(Ordering::Relaxed).max(1) as f32
+        self.pushed.load(Ordering::Acquire).saturating_sub(from) as usize
     }
 
     /// Whether the mixer is playing it (not waiting for the buffer to fill).
     pub fn is_playing(&self) -> bool {
         self.playing.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn complete(&self) {
+        self.complete.store(true, Ordering::Release);
+    }
+
+    /// Closed, or complete and played (the mixer keeps the last frame: it plays between two).
+    pub(crate) fn is_over(&self) -> bool {
+        self.is_closed() || (self.complete.load(Ordering::Acquire) && self.waiting() <= 1)
     }
 
     pub fn close(&self) {
@@ -233,7 +264,7 @@ mod tests {
         tap.sync(&b);
         tap.prebuffer = 0.0;
         assert_eq!(
-            (tap.rate, tap.pair().map(|p| p.0[0])),
+            (tap.rate, tap.around().map(|f| f[1][0])),
             (48_000, Some(100.0))
         );
         tap.advance();

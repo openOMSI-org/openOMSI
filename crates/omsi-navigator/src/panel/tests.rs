@@ -42,6 +42,7 @@ fn destination_card_keeps_speed_limit_indicator_data() {
         ui_scale: 1.0,
         follow_window: false,
         dt: 1.0 / 60.0,
+        paused: false,
         info_rect: None,
         touch_gap: None,
     };
@@ -67,4 +68,24 @@ fn destination_card_keeps_speed_limit_indicator_data() {
     );
 
     assert_eq!(nav.speed_limit, Some(50.0));
+
+    nav.speed_limit = None;
+    let map = Rect::new(0.0, 0.0, 360.0, 240.0);
+    let mut ui = Painter::new();
+    nav.draw_thin_texts(&mut ui, &f, &words, Some(&net), map, 14.0, 1.0);
+    assert!(!ui.verts.is_empty());
+    assert_eq!(nav.speed_limit, Some(50.0), "the information bar reads it");
+}
+
+#[test]
+fn car_dots_keep_their_edges_at_the_panel_boundary() {
+    let mut layer = Layer::flat([0.0, 0.0, 100.0, 100.0], 0.0, 1.0);
+    layer.view_proj = Mat4::from_scale(Vec3::splat(0.1));
+    layer.px_scale = 0.1;
+    assert!(car_dot_visible(&layer, Vec3::ZERO));
+    assert!(car_dot_visible(&layer, Vec3::X * 11.8));
+    assert!(!car_dot_visible(&layer, Vec3::NEG_Y * 13.0));
+    layer.px_scale = 1.0;
+    assert!(car_dot_visible(&layer, Vec3::NEG_Y * 13.0));
+    assert!(!car_dot_visible(&layer, Vec3::X * 15.0));
 }

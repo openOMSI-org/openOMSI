@@ -116,7 +116,7 @@ fn sh_irradiance(n: vec3<f32>) -> vec3<f32> {
 // The sky probe towards d at the blur of roughness `rough` (pre-exposed).
 fn sky_probe(d: vec3<f32>, rough: f32) -> vec3<f32> {
     let lod = rough * (enh.lights.x - 1.0);
-    return textureSampleLevel(t_probe, s_lin, d.xzy, lod).rgb * enh.fog_color.w;
+    return textureSampleLevel(t_probe, s_lin, d.xzy, lod).rgb * enh.fog_color.w * enh.exposure.x;
 }
 
 fn finite(c: vec3<f32>) -> vec3<f32> {
@@ -152,15 +152,12 @@ fn missing_reflection(sc: vec3<f32>, d: vec3<f32>, nh: vec3<f32>) -> vec3<f32> {
     }
     let aux = textureLoad(t_aux, q, 0);
     let rough = clamp(aux.g / g.w, 0.0, 1.0);
-    // (the same fade as the main pass's `trace_k`: a smooth surface is wholly traced)
-    let share = 1.0 - smoothstep(0.35, 0.75, rough);
-    // The main pass removed the probe using the camera-to-hit view direction, not the
-    // reflected ray that arrived here. Reconstruct that world-space hit position from the
-    // sampled depth at `q` so both passes subtract and restore the same environment sample.
-    let dq = textureLoad(t_depth, q, 0);
-    let hit_pos = world_pos((vec2<f32>(q) + vec2<f32>(0.5)) * p.size.zw, dq);
-    let v = normalize(p.eye.xyz - hit_pos);
-    return finite(sky_probe(reflect(-v, nf), rough)) * w * share;
+    // `w = length(g.xyz)` already carries `trace_k` from the main pass (`04_shade.wgsl`), so
+    // restore the exact removed probe contribution along the camera view ray at `q` without
+    // multiplying by a second roughness fade (and without depending on prepass depth, which
+    // blended panes do not write).
+    let view = normalize(world_pos((vec2<f32>(q) + vec2<f32>(0.5)) * p.size.zw, 0.001) - p.eye.xyz);
+    return finite(sky_probe(reflect(view, nf), rough)) * w;
 }
 
 // Heitz's visible-normal sampling of the GGX lobe (in Dupuy and Benyoub's spherical-cap
@@ -181,10 +178,28 @@ fn ggx_vndf(n: vec3<f32>, wo: vec3<f32>, rough: f32, u: vec2<f32>) -> vec3<f32> 
     return normalize(b * hl);
 }
 
-// This frame's two numbers for a pixel: a hash per pixel moved along the R2 sequence every
-// frame, so that the rays of a pixel cover its lobe evenly over the frames the history keeps.
+// This frame's two numbers for a pixel: an 8 x 8 toroidal void-and-cluster blue-noise rank
+// moved along the R2 sequence every frame so glossy lobe rays spread evenly across both
+// neighbouring pixels and the frames the history keeps.
+const REFL_BN_TABLE: array<u32, 64> = array<u32, 64>(
+    0u, 51u, 11u, 60u, 2u, 49u, 8u, 62u,
+    24u, 36u, 20u, 40u, 27u, 38u, 22u, 42u,
+    15u, 58u, 4u, 52u, 13u, 57u, 6u, 54u,
+    16u, 44u, 30u, 34u, 18u, 46u, 29u, 32u,
+    3u, 48u, 9u, 63u, 1u, 50u, 10u, 61u,
+    26u, 39u, 23u, 43u, 25u, 37u, 21u, 41u,
+    12u, 56u, 7u, 55u, 14u, 59u, 5u, 53u,
+    19u, 47u, 28u, 33u, 17u, 45u, 31u, 35u,
+);
+
+fn refl_bn_rank(cell: vec2<i32>) -> f32 {
+    let x = u32(cell.x) & 7u;
+    let y = u32(cell.y) & 7u;
+    return (f32(REFL_BN_TABLE[y * 8u + x]) + 0.5) / 64.0;
+}
+
 fn frame_noise(px: vec2<i32>) -> vec2<f32> {
-    let h = vec2<f32>(hash3(vec3<u32>(vec2<u32>(px), 11u)), hash3(vec3<u32>(vec2<u32>(px), 23u)));
+    let h = vec2<f32>(refl_bn_rank(px), refl_bn_rank(px + vec2<i32>(3, 5)));
     let f = f32(u32(p.eye.w) % 1024u);
     return fract(h + f * vec2<f32>(0.7548777, 0.5698403));
 }
@@ -251,15 +266,52 @@ fn on_screen(pt: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(0.0);
 }
 
+// Self-illumination of an off-screen hit (pre-exposed HDR units): lit windows (`[matl_nightmap]`),
+// backlit signs (`[matl_lightmap]`), `[matl_glow]`, `[matl_emissive]` and `[matl_allcolor]`.
+fn hit_emissive(r: Record, prim: u32, bary: vec2<f32>, texel: vec4<f32>) -> vec3<f32> {
+    if (r.uvt.w <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    var em = vec3<f32>(1.0);
+    if ((r.flags & 128u) != 0u && r.trans != 0xffffffffu) {
+        var got = false;
+        if (r.uvs != 0xffffffffu) {
+            let q = tri_uv[(r.uvs + prim) * 2u];
+            let base = vec2<f32>(f32(i32(q.w << 16u) >> 16u), f32(i32(q.w) >> 16u));
+            let uv = base + unpack2x16float(q.x) * (1.0 - bary.x - bary.y) + unpack2x16float(q.y) * bary.x + unpack2x16float(q.z) * bary.y;
+            let mode = (r.flags >> 3u) & 3u;
+            let et = tile_texel(r.trans, uv, mode, false);
+            if (et.a >= 0.0) {
+                em = et.rgb;
+                got = true;
+            }
+        }
+        if (!got) {
+            em = tex_avg[r.trans].c.rgb;
+        }
+    }
+    if ((r.flags & 256u) != 0u) {
+        if (texel.a >= 0.0) {
+            em = em * texel.rgb;
+        } else if (r.tex != 0xffffffffu) {
+            em = em * tex_avg[r.tex].c.rgb;
+        } else {
+            em = em * r.color.rgb;
+        }
+    }
+    let scale = select(max(enh.exposure.z * 2.0, 0.8), enh.exposure.x, (r.flags & 512u) != 0u);
+    return em * r.uvt.w * scale;
+}
+
 // The light a reflected ray brings back from where it meets the scene (`sc` its place on
 // the screen): the picture's own colour there, else the mesh lit as the main pass lights it.
-fn hit_light(o: vec3<f32>, d: vec3<f32>, h: Hit, sc: vec3<f32>, texel: vec4<f32>, nh: vec3<f32>) -> vec3<f32> {
+fn hit_light(o: vec3<f32>, d: vec3<f32>, h: Hit, sc: vec3<f32>, prim: u32, bary: vec2<f32>, texel: vec4<f32>, nh: vec3<f32>) -> vec3<f32> {
     let pt = o + d * h.t;
-    // (a cut-out mesh - leaves - seen through a gap shows what lies behind it there: the
-    // picture's colour all the same, the same for the rays beside it; deciding leaf or gap
-    // one ray at a time sprinkled the glass with light and dark specks, #1907)
-    let cut = (records[h.record].flags & 1u) != 0u;
-    if (sc.x == 1.0 || (cut && sc.x == 2.0)) {
+    // Only sample the picture when the depth buffer at `sc.yz` belongs to this hit
+    // (`sc.x == 1.0`). At a cut-out gap (`sc.x == 2.0`), `t_scene` holds whatever lies
+    // behind the card along the camera ray - for an overhanging tree or fence between the
+    // camera and a vehicle, that is the vehicle's own body, making it reflect itself.
+    if (sc.x == 1.0) {
         let seen = finite(textureSampleLevel(t_scene, s_lin, sc.yz, 0.0).rgb)
             + missing_reflection(sc, d, nh);
         // (towards the screen's edge the picture's colour hands over to the mesh's own,
@@ -270,9 +322,9 @@ fn hit_light(o: vec3<f32>, d: vec3<f32>, h: Hit, sc: vec3<f32>, texel: vec4<f32>
         if (k >= 0.999) {
             return seen;
         }
-        return mix(mesh_light(pt, d, h, texel, nh), seen, k);
+        return mix(mesh_light(pt, d, h, prim, bary, texel, nh), seen, k);
     }
-    return mesh_light(pt, d, h, texel, nh);
+    return mesh_light(pt, d, h, prim, bary, texel, nh);
 }
 
 // The sky's light on a surface facing n (as the main pass's `sh_irradiance`) with what the
@@ -292,7 +344,7 @@ fn sky_light(n: vec3<f32>) -> vec3<f32> {
 // lights a matt surface - the sun's beam by its angle to the surface's own normal (`nh`,
 // from the mesh's normals; facing the ray where they are not known yet) where a shadow ray
 // finds the sun, the sky and the scattered sun over the hemisphere - and the air along the way.
-fn mesh_light(pt: vec3<f32>, d: vec3<f32>, h: Hit, texel: vec4<f32>, nh: vec3<f32>) -> vec3<f32> {
+fn mesh_light(pt: vec3<f32>, d: vec3<f32>, h: Hit, prim: u32, bary: vec2<f32>, texel: vec4<f32>, nh: vec3<f32>) -> vec3<f32> {
     let o = pt - d * h.t;
     let r = records[h.record];
     var albedo = r.color.rgb;
@@ -309,15 +361,36 @@ fn mesh_light(pt: vec3<f32>, d: vec3<f32>, h: Hit, texel: vec4<f32>, nh: vec3<f3
     if (dot(nh, nh) > 0.5) {
         nf = select(nh, -nh, dot(nh, d) > 0.0);
     }
-    var sun = vec3<f32>(0.0);
+    let in_veh = in_vehicle_box(pt);
+    if (!in_veh) {
+        let up = smoothstep(0.78, 0.95, nf.z);
+        if (enh.weather.y > 0.01 && up > 0.0) {
+            albedo = mix(albedo, vec3<f32>(0.82, 0.84, 0.88), clamp(enh.weather.y * up * 0.75, 0.0, 0.9));
+        } else if (enh.weather.x > 0.01 && nf.z > 0.7) {
+            let soak = enh.weather.x * (1.0 - clamp(enh.weather.y, 0.0, 1.0)) * smoothstep(0.7, 0.95, nf.z);
+            albedo = albedo * mix(1.0, 0.65, soak);
+        }
+    }
+    var direct = vec3<f32>(0.0);
     let nl = dot(nf, p.sun.xyz);
     if (p.sun.w > 0.0 && nl > 0.0) {
         if (ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_SHADOW, 0.0, 1500.0, pt + nf * 0.03 - d * 0.02, p.sun.xyz).kind == RAY_QUERY_INTERSECTION_NONE) {
             let beam = select(1.0, clamp(enh.pbr_ext.x, 0.0, 1.0), enh.pbr_ext.y > 0.5);
-            sun = enh.sun.rgb * beam * nl;
+            direct = enh.sun.rgb * beam * nl;
+        }
+    } else if (p.sun.w <= 0.0 && max(enh.moon_light.r, enh.moon_light.g) > 1e-9) {
+        let mnl = dot(nf, enh.moon.xyz);
+        if (mnl > 0.0) {
+            var mvis = 1.0;
+            if (enh.moon_light.w > 0.5) {
+                mvis = select(0.0, 1.0, ray_hit(RT_FORCE_OPAQUE | RT_FIRST_HIT, MASK_SHADOW, 0.0, 1500.0, pt + nf * 0.03 - d * 0.02, enh.moon.xyz).kind == RAY_QUERY_INTERSECTION_NONE);
+            }
+            direct = enh.moon_light.rgb * mnl * mvis;
         }
     }
-    var l = albedo / PI * (sun + sky_light(nf)) * enh.exposure.x;
+    let sky_k = select(1.0, 0.3, in_veh);
+    let lamps = gi_lamps(pt + nf * 0.05, nf);
+    var l = albedo / PI * (direct + sky_light(nf) * sky_k + lamps) * enh.exposure.x + hit_emissive(r, prim, bary, texel);
     // the air along the way: from the eye to the surface and on to the hit
     let dist = length(o - p.eye.xyz) + h.t;
     let ext = exp(-(enh.fog.x + enh.fog.w) * dist);
@@ -367,15 +440,18 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
     let uv = (vec2<f32>(px) + vec2<f32>(0.5)) * p.size.zw;
     let view = normalize(world_pos(uv, 0.001) - p.eye.xyz);
     let pt = p.eye.xyz + view * dist;
-    textureStore(t_meta_out, hp, vec4<f32>(dist, rough, oct_encode(n)));
+    // Pack the picked sub-pixel offset (0/1, 0/1) into rough's unused range so `cs_temporal`
+    // reprojects the exact traced pixel without re-reading the full-resolution G-buffer.
+    let sub = px - hp * REFL_DIV;
+    let r_off = rough + f32(sub.x) * 2.0;
+    let packed_r = select(r_off, -(r_off + 1.0), sub.y != 0);
+    textureStore(t_meta_out, hp, vec4<f32>(dist, packed_r, oct_encode(n)));
     var d = reflect(view, n);
-    // A rough surface (a satin panel, dry plaster) is no mirror: its rays follow the GGX lobe
-    // of its roughness, a new one every frame, which the denoiser averages over the frames and
-    // the pixels round it. What is smoother - a pane, a polished coat, a wet road, a puddle -
-    // takes the one ray along the mirror direction, blurred by its lobe afterwards
-    // (`GLOSSY_MIRROR`).
-    if (rough > GLOSSY_MIRROR) {
-        let hn = ggx_vndf(n, -view, rough, frame_noise(hp));
+    // Smoothly ramp from mirror direction (rough <= 0.20) to full stochastic GGX lobe
+    // (rough >= 0.32) so drying roads and PBR roughness transitions never show a hard cliff.
+    let glossy_k = smoothstep(0.20, 0.32, rough);
+    if (glossy_k > 0.0) {
+        let hn = ggx_vndf(n, -view, rough * glossy_k, frame_noise(hp));
         let dd = reflect(view, hn);
         if (dot(dd, n) > 0.01) {
             d = dd;
@@ -388,20 +464,18 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     // (a ray that leaves the scene takes the sky probe at a little of the lobe's blur: the
     // rays themselves spread it, the rest keeps the sky's stars and edges from crawling)
-    let sky_rough = select(rough, rough * 0.5, rough > GLOSSY_MIRROR);
+    let sky_rough = mix(rough, rough * 0.5, glossy_k);
     var l: vec3<f32>;
     // how far the ray went (the reprojection's mirror image is that far behind the surface);
     // far for the sky
     var reach = 1.0e4;
     // (OMSI_DEBUG_RT=11: what each ray found - blue the sky, green the picture, yellow a
-    // gap in a cut-out on the screen, red a mesh off the screen or hidden)
+    // hit nearer than the depth buffer, red a mesh off the screen or behind another surface)
     var dbg = vec3<f32>(0.0, 0.0, 1.0);
     if (dist > p.proj.z) {
         l = sky_probe(d, sky_rough);
     } else {
         let o = pt + n * (0.02 + dist * 0.0015);
-        // (a cut-out mesh - leaves, a fence - is taken as solid, and the picture says where
-        // its texels are: where it shows a gap there, the ray goes on)
         var start = 0.0;
         l = sky_probe(d, sky_rough);
         // A pane first: what it mirrors itself (glass at the slant a reflection meets it
@@ -412,20 +486,31 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
         var pane = vec3<f32>(0.0);
         let gh = ray_hit(RT_FORCE_OPAQUE, MASK_SEEN | MASK_GLASS_SEEN, 0.0, 400.0, o, d);
         if (gh.kind != RAY_QUERY_INTERSECTION_NONE && (records[gh.instance_custom_data + gh.geometry_index].flags & 64u) != 0u) {
-            pane = sky_probe(d, sky_rough) * 0.1;
+            let gr = records[gh.instance_custom_data + gh.geometry_index];
+            let gnh = hit_normal(gr, gh.primitive_index, gh.barycentrics, gh.world_to_object);
+            var gnf = -d;
+            if (dot(gnh, gnh) > 0.5) {
+                gnf = select(gnh, -gnh, dot(gnh, d) > 0.0);
+            }
+            let gd = reflect(d, gnf);
+            let gnv = clamp(dot(gnf, -d), 0.0, 1.0);
+            let gfr = 0.04 + 0.96 * pow(1.0 - gnv, 5.0);
+            pane = sky_probe(gd, sky_rough) * clamp(gfr * 1.5, 0.04, 0.45);
             through = 0.45;
             start = gh.t + 0.01;
             reach = gh.t;
         }
         // What the ray meets, front to back: a solid mesh ends it; a cut-out one (leaves, a
-        // fence) where it is not on the screen stops as much of it as its texels' filtered
+        // fence) whose depth is not on the screen stops as much of it as its texels' filtered
         // coverage there, and the rest goes on. (Taken all or nothing at the alpha test, one
         // ray a pixel, every crown's edge in a window was a sprinkle of specks that changed
-        // with each frame's ray.)
+        // with each frame's ray.) On the last step, trace solid geometry only so dense rows of
+        // bare tree cards cannot exhaust the budget and punch sky holes through buildings.
         var acc = vec3<f32>(0.0);
         var left = 1.0;
-        for (var k = 0; k < 4; k++) {
-            let ch = ray_hit(RT_FORCE_OPAQUE, MASK_SEEN, start, 400.0, o, d);
+        for (var k = 0; k < 8; k++) {
+            let mask = select(MASK_SEEN, MASK_SOLID_SEEN, k == 7);
+            let ch = ray_hit(RT_FORCE_OPAQUE, mask, start, 400.0, o, d);
             if (ch.kind == RAY_QUERY_INTERSECTION_NONE) {
                 break;
             }
@@ -436,15 +521,16 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
             let cut = (rec.flags & 1u) != 0u;
             let sc = on_screen(o + d * h.t, d);
             let texel = hit_texel(rec, ch.primitive_index, ch.barycentrics);
-            let hidden = sc.x != 1.0 && sc.x != 2.0;
+            let hidden = sc.x != 1.0;
             var a = 1.0;
             if (cut && hidden) {
-                // (its texels not known yet: as much as they cover on average)
-                a = select(mix(coverage(rec), 1.0, 0.5), smoothstep(ALPHA_REF - 0.3, ALPHA_REF + 0.2, texel.a), texel.a >= 0.0);
+                // (its texels not known yet: transparent at a screen gap, else mean coverage)
+                let fallback_a = select(mix(coverage(rec), 1.0, 0.5), 0.0, sc.x == 2.0);
+                a = select(fallback_a, smoothstep(ALPHA_REF - 0.3, ALPHA_REF + 0.2, texel.a), texel.a >= 0.0);
             }
             if (a > 0.01) {
                 let nh = hit_normal(rec, ch.primitive_index, ch.barycentrics, ch.world_to_object);
-                var lh = hit_light(o, d, h, sc, texel, nh);
+                var lh = hit_light(o, d, h, sc, ch.primitive_index, ch.barycentrics, texel, nh);
                 if (through < 1.0 && sc.x != 1.0) {
                     lh = lh * through;
                 }
@@ -510,13 +596,20 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
     let tol = (0.02 + rough * 0.06) * dist + 0.05;
     var sum = vec3<f32>(0.0);
     var wsum = 0.0;
-    // (the four rays round the pixel, bilinear, those on its own surface only)
+    // (the four rays round the pixel, bilinear, those on its own surface and normal only;
+    // branchless unnormalized dot check keeps all four texture loads issued in parallel)
+    let n_px = g.xyz / weight;
     for (var j = 0; j <= 1; j++) {
         for (var i = 0; i <= 1; i++) {
             let q = clamp(base + vec2<i32>(i, j), vec2<i32>(0), hsize - vec2<i32>(1));
             let m = textureLoad(t_meta, q, 0);
+            let nu_z = 1.0 - abs(m.z) - abs(m.w);
+            let t = max(-nu_z, 0.0);
+            let nu = vec3<f32>(m.zw + select(vec2<f32>(t), vec2<f32>(-t), m.zw >= vec2<f32>(0.0)), nu_z);
+            let nd = dot(nu, n_px);
+            let same_n = nd > 0.0 && nd * nd > 0.25 * dot(nu, nu);
             let k = select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1) + 1e-3;
-            let w = k * select(0.0, 1.0, m.x > 0.0 && abs(m.x - dist) < tol);
+            let w = k * select(0.0, 1.0, m.x > 0.0 && abs(m.x - dist) < tol && same_n);
             sum += textureLoad(t_hist, q, 0).rgb * w;
             wsum += w;
         }

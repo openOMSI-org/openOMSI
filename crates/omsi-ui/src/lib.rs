@@ -15,6 +15,7 @@
 pub mod atlas;
 pub mod cursor;
 pub mod edit;
+pub mod fling;
 pub mod gpu;
 pub mod i18n;
 pub mod icons;
@@ -22,6 +23,7 @@ pub mod kit;
 pub mod paint;
 pub mod text;
 pub mod theme;
+pub mod touch_classic;
 
 pub use atlas::{Atlas, Sprite};
 pub use gpu::{Attachments, Draw, Gpu, Layer, Vertices};

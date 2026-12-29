@@ -2,6 +2,20 @@
 use super::*;
 use crate::spline_layers::SplineLayer;
 
+/// Consecutive profiles often describe different faces of the same rail or kerb.
+/// Once the road and paint are separate, join only contiguous runs of the same
+/// slot. Even blended profiles then keep their original triangle order.
+pub(super) fn join_spline_ranges(mesh: &mut MeshData) {
+    mesh.ranges.dedup_by(|next, prev| {
+        if next.2 == prev.2 && prev.0 + prev.1 == next.0 {
+            prev.1 += next.1;
+            true
+        } else {
+            false
+        }
+    });
+}
+
 /// Short static spline segments with matching materials share a mesh within a 48 m cell.
 /// Their coordinates, material order, terrain mapping and shadow flag stay intact; long segments retain
 /// their own culling bounds. The original meshes remain in the staging/collision data.
@@ -179,8 +193,14 @@ pub struct GpuCache {
     /// Pictures read on the thread that draws are read the quick way (a window's frames;
     /// an offscreen load compresses them at once).
     pub(super) fast_loads: bool,
-    /// No texture loses resolution to save video memory (see `World::set_texture_memory_saver`).
+    /// No near texture loses resolution to save video memory (see
+    /// `World::set_texture_memory_saver`).
     pub(super) keep_whole: bool,
+    /// Where the camera looks (unit x/y), for ranking textures behind it first to
+    /// shrink and last to restore; None: no direction known.
+    pub(super) camera_forward: Option<(f64, f64)>,
+    /// How much nearer its field of view brings what is far, see `far_textures::zoom_of`.
+    pub(super) camera_zoom: f64,
     /// Textures that lost mip levels to the budget and are near again: read again whole.
     pub(super) wants_restore: Vec<PathBuf>,
     /// Scenery sign texts (`[texttexture]`) by what they show: (texture, material, users).
@@ -207,6 +227,7 @@ impl GpuCache {
                 bytes,
                 retry_after: std::time::Instant::now(),
                 tries: Default::default(),
+                near: false,
             });
         if e.id != id {
             *e = VehicleRestore {
@@ -215,6 +236,7 @@ impl GpuCache {
                 bytes,
                 retry_after: std::time::Instant::now(),
                 tries: Default::default(),
+                near: false,
             };
         }
         e.retry_after = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -726,6 +748,9 @@ impl GpuCache {
             if gone {
                 let t = self.trees.remove(&key).unwrap();
                 self.free_material(renderer, scene, t.material);
+                if let Some(mesh) = t.mesh {
+                    renderer.free_mesh(scene, mesh);
+                }
                 if let Some(p) = t.texture {
                     self.release_texture(renderer, scene, &p);
                 }

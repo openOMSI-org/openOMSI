@@ -119,8 +119,11 @@ impl<'a> NoVertexPipeline<'a> {
 
     /// Quads as triangle strips of four vertices, not lists of six (the vertex shader makes
     /// them up, and runs its work once for each).
-    pub(crate) fn strip(self, strip: bool) -> Self {
-        NoVertexPipeline { strip, ..self }
+    pub(crate) fn strip(self) -> Self {
+        NoVertexPipeline {
+            strip: true,
+            ..self
+        }
     }
 
     pub(crate) fn samples(self, samples: u32) -> Self {

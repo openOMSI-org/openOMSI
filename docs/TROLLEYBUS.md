@@ -226,6 +226,7 @@ A full example:
 voltage 600
 spacing 0.6
 roughness 0.0012
+one_way 0
 frog_arc_chance 1
 frog_arc_scale 1
 frog_arc_min_amps 3
@@ -271,6 +272,7 @@ switch sounds\switch.wav
 | `voltage` | Nominal line voltage (V, 100 to 3000) | 600 |
 | `spacing` | Distance between the two wires (m, 0.2 to 2) | 0.6 |
 | `roughness` | Unevenness of the contact wire (m). Worn or icy wire: 0.003 and more | 0.0012 |
+| `one_way` | 1: a span feeds only a vehicle that runs along it from its first `p` point to its last. With a pole on a wire of the opposite direction there is no current until the poles are put on the right one | 0 |
 | `frog_arc_chance` | Chance (0 to 1) that a frog crossed under current arcs. 0: never | 1 |
 | `frog_arc_scale` | Multiplier of a frog arc's energy: its flash and crack (0 to 10) | 1 |
 | `frog_arc_min_amps` | Least current (A) a frog crossing arcs with | 3 |
@@ -719,8 +721,7 @@ sound itself, with its own trigger.
 
 ## Sounds
 
-The gear makes its own sounds from noise and decaying tones, with no files. A vehicle or a map
-can replace them.
+The gear plays recordings that come with the game. A vehicle or a map can replace them.
 
 | Sound | When | Replaced by |
 | --- | --- | --- |
@@ -833,8 +834,8 @@ in `trolley.txt`, with a warning.
 * It plays once, at the frog, whenever the selected leg really changes: by radio, a contact plate
   or a manual setting.
 * Repeated selections, rejected requests and the initial state make no sound.
-* It defaults to `off`, so existing maps stay silent. `switch on` uses a generated metallic
-  clack.
+* It defaults to `off`, so existing maps stay silent. `switch on` plays the game's own
+  metallic clack.
 * Several vehicles share the network's events, so one movement plays once, not once per bus.
 
 ### How the built-in sounds are heard
@@ -875,7 +876,12 @@ OMSI_TROLLEY_FILE=trolley.txt OMSI_TROLLEY_UP=1 OMSI_DEBUG_TROLLEY=1 OMSI_AUTOPI
 
 ## Limits
 
-* Only the player's bus has its gear simulated. AI vehicles do not run on the wire.
+* Only the player's bus takes its drive from the wire. The poles of an AI vehicle with
+  `[trolley_pole]` blocks follow the wire, but it drives as any other AI vehicle.
+  With `one_way 1`, an AI trolleybus whose poles are on the wire of the opposite direction stops.
+  Its poles come down and go up on the wire of its own direction. With none in reach, or after
+  20 s, it goes on with the poles down. That differs from the player's bus, which has no power, on
+  purpose: nobody could free an AI vehicle, and it would block the road for good.
 * Crossings of two wires are found from the geometry so a script can react. Nothing else of them
   is modelled, and a shoe never jumps from one wire to the other.
 * The game draws poles as plain booms with a rope, not as any bus's model. A model with its own

@@ -21,7 +21,7 @@ pub fn save_found() {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return log::warn!("light mode not saved, {} unreadable: {e}", path.display()),
     };
-    if let Err(e) = std::fs::write(&path, with_light_found(&text)) {
+    if let Err(e) = omsi_cfg::write_whole(&path, with_light_found(&text).as_bytes()) {
         log::warn!("light mode not saved to {}: {e}", path.display());
     }
 }

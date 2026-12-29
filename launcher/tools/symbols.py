@@ -25,8 +25,9 @@ NAMES = {
     "globe": "public", "link": "link", "power": "power_settings_new", "file": "description",
     "person": "directions_walk", "sun": "wb_sunny", "traffic": "traffic",
     "ticket": "confirmation_number", "save": "save", "history": "history", "badge": "badge", "help": "help",
-    "garage": "garage", "fuel": "local_gas_station", "wash": "local_car_wash", "repair": "build", "edit": "edit",
+    "garage": "garage", "fuel": "local_gas_station", "bolt": "bolt", "wash": "local_car_wash", "repair": "build", "edit": "edit",
     "snow": "weather_snowy", "rain": "rainy", "fog": "foggy", "partly": "partly_cloudy_day",
+    "mouse": "mouse", "wheel": "search_hands_free", "balance": "balance", "lock": "lock",
 }
 
 paths = {}

@@ -92,6 +92,29 @@ async function login(page, pw) {
   assert.strictEqual(await page.textContent("h1"), "Administração do servidor");
   await page.click("#lang");
 
+  // the dispatcher: a duty given and shown in the list, nobody sent away
+  const dctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: "en-US" });
+  const d = await dctx.newPage();
+  d.on("pageerror", (e) => errors.push(String(e)));
+  await login(d, "desk secret");
+  await d.waitForSelector("#app:not([hidden])");
+  await d.click("#players li:has-text('pichau_fan')");
+  assert.strictEqual(await d.isDisabled("#kick"), true);
+  assert.strictEqual(await d.isVisible("#bans-card"), false);
+  await d.fill("#duty-line", "12");
+  await d.fill("#duty-tour", "ZOB 1");
+  await d.click("#duty-go");
+  await d.waitForFunction(() => /Duty 12\/ZOB 1/.test(document.querySelector("#sel-facts").textContent), null, { timeout: 15000 });
+  await d.fill("#tell-text", "Wait for the connection at the station");
+  await d.click("#tell");
+  await d.waitForFunction(() => /pending.*tell player/.test(document.querySelector("#events").textContent), null, { timeout: 15000 });
+  const sent = await d.evaluate(async () => (await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionStorage.getItem("token") }, body: JSON.stringify({ op: "say", text: "Line 12 is diverted" }) })).status);
+  assert.strictEqual(sent, 202);
+  await d.screenshot({ path: shots + "/panel-dispatcher.png", fullPage: true });
+  await d.click("#duty-off");
+  await d.waitForFunction(() => !/Duty/.test(document.querySelector("#sel-facts").textContent), null, { timeout: 15000 });
+  log("dispatcher: duty given, shown and taken back; kick disabled");
+
   // the moderator: world controls disabled, and the server refuses them anyway
   const mctx = await browser.newContext({ viewport: { width: 375, height: 740 }, locale: "pt-BR", isMobile: true, hasTouch: true });
   const m = await mctx.newPage();

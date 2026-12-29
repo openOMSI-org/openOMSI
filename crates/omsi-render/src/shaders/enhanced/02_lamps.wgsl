@@ -57,44 +57,32 @@ fn lamp_shadow_at(l: PointLight, p: vec3<f32>, n: vec3<f32>, to_light: vec3<f32>
     let tuv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     // (the far map's texture: its width, its height with the tiles under it; the tile's
     // texels in the atlas's terms, kept a texel off its edges)
-    let dims = vec2<f32>(1.0 / camera.shadow.y, camera.lamp_atlas.z);
+    let shadow_w = 1.0 / camera.shadow.y;
+    let inv_dims = vec2<f32>(camera.shadow.y, 1.0 / camera.lamp_atlas.z);
     let tile = camera.lamp_atlas.x;
-    let cols = camera.lamp_atlas.y;
-    // Keep the entire PCF footprint in this tile (1.25 texel offset plus
-    // the comparison sampler's half-texel reach).
-    let tx = clamp(tuv * tile, vec2<f32>(1.75), vec2<f32>(tile - 1.75));
-    let base = vec2<f32>(f32(k % u32(cols)) * tile, dims.x + f32(k / u32(cols)) * tile) + tx;
-    // (nine taps; a saloon's lamp - tiles 28 on - four: its tile's texels are three centimetres
-    // and every pixel of a saloon takes a handful of lamps)
-    // (two loops of fixed bounds: one bounded by the tile's kind was not unrolled)
+    let cols = u32(camera.lamp_atlas.y);
     let saloon = k >= 28u && k < 44u;
+    let reach = select(0.75, 0.625, saloon);
+    // Keep the entire PCF footprint in this tile (0.75 texel offset plus
+    // the comparison sampler's bilinear reach).
+    let tx = clamp(tuv * tile, vec2<f32>(1.75), vec2<f32>(tile - 1.75));
+    let base = (vec2<f32>(f32(k % cols) * tile, shadow_w + f32(k / cols) * tile) + tx) * inv_dims;
+    let step = vec2<f32>(reach) * inv_dims;
     let zr = ndc.z - 0.00002;
-    var sum = 0.0;
-    var taps = 9.0;
-    if (saloon) {
-        for (var y = 0; y <= 1; y = y + 1) {
-            for (var x = 0; x <= 1; x = x + 1) {
-                let a = (base + (vec2<f32>(f32(x), f32(y)) - vec2<f32>(0.5)) * 1.25) / dims;
-                sum = sum + textureSampleCompareLevel(t_shadow_far, s_shadow, a, zr);
-            }
-        }
-        taps = 4.0;
-    } else {
-        for (var y = -1; y <= 1; y = y + 1) {
-            for (var x = -1; x <= 1; x = x + 1) {
-                let a = (base + vec2<f32>(f32(x), f32(y)) * 1.25) / dims;
-                sum = sum + textureSampleCompareLevel(t_shadow_far, s_shadow, a, zr);
-            }
-        }
-    }
-    let lit = sum / taps;
+    let sum = textureSampleCompareLevel(t_shadow_far, s_shadow, base + vec2<f32>(-step.x, -step.y), zr)
+        + textureSampleCompareLevel(t_shadow_far, s_shadow, base + vec2<f32>(step.x, -step.y), zr)
+        + textureSampleCompareLevel(t_shadow_far, s_shadow, base + vec2<f32>(-step.x, step.y), zr)
+        + textureSampleCompareLevel(t_shadow_far, s_shadow, base + vec2<f32>(step.x, step.y), zr);
+    let lit = sum * 0.25;
     if (own) {
         own_shadow = lit;
     }
     return lit;
 }
 
-const CABIN_FILL: f32 = 0.2;
+const CABIN_FILL: f32 = 0.45;
+// The share of a saloon lamp's light that comes by way of the lining and so from all round.
+const CABIN_ROUND: f32 = 0.3;
 // Past this distance (m) a saloon lamp's light is weak against the nearer ones' and its
 // shadow is not looked up: it counts as unshadowed.
 const CABIN_SHADOW_REACH: f32 = 3.5;
@@ -111,7 +99,7 @@ fn cabin_wrap(c: f32) -> f32 {
 // lit ceiling over a dark saloon. A line source falls off as 1/d near it and as 1/d² only
 // far away; its light also reaches round onto what faces a little away from it (the tube's
 // length). The classic picture keeps Omsi.exe's point lights (`interior_lamps`).
-fn interior_lamps_area(p: vec3<f32>, n: vec3<f32>, code: f32) -> vec3<f32> {
+fn interior_lamps_area(p: vec3<f32>, n: vec3<f32>, code: f32, skin: bool) -> vec3<f32> {
     if (code < 1.0) {
         return vec3<f32>(1.0, 0.96, 0.84) * clamp(code, 0.0, 1.0);
     }
@@ -135,7 +123,10 @@ fn interior_lamps_area(p: vec3<f32>, n: vec3<f32>, code: f32) -> vec3<f32> {
         // (flat within the tube's own length, an inverse square beyond it - half as much
         // again as a point of the same core far off, the tube's length)
         let att = 1.5 * core * core / (dist2 + 0.5 * core * core);
-        let ndl = cabin_wrap(dot(n, d / dist));
+        let cosine = dot(n, d / dist);
+        // A mesh can name the saloon lamps for both sides of a door (#5464).
+        // The lining's bounce and the tube's wrap do not pass through the panel.
+        let ndl = select(mix(cabin_wrap(cosine), 1.0, CABIN_ROUND), max(cosine, 0.0), skin);
         sum = sum + l.color.rgb * l.color.w * att * ndl;
     }
     // (a soft knee towards white instead of a hard stop: what lies right under a lamp keeps
@@ -207,8 +198,8 @@ fn cabin_visibility(p: vec3<f32>, n: vec3<f32>) -> f32 {
         seen_light = seen_light + share * vis;
     }
     // (the light a closed room's lining sends back where the lamps do not reach: a saloon's
-    // walls, ceiling and seats, a third reflecting, lit by the lamps again and again - about
-    // a fifth of what the lit parts have)
+    // pale walls and ceiling, lit by the lamps again and again - nearly half of what the lit
+    // parts have)
     let direct = clamp(seen_light / max(open_light, 1e-6), 0.0, 1.0);
     return select(1.0, mix(CABIN_FILL, 1.0, direct), open_light > 1e-4);
 }

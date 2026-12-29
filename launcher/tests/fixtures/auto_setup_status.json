@@ -1,0 +1,23 @@
+{
+ "computer": {
+  "cores": 16,
+  "cpu_speed": 52000.0,
+  "ram_mb": 32600,
+  "gpu": "NVIDIA GeForce RTX 3060",
+  "gpu_kind": "discrete",
+  "backend": "vulkan",
+  "vram_mb": 12288,
+  "ray_tracing": true,
+  "gpu_speed": 4.1,
+  "screen": {
+   "width": 2560,
+   "height": 1440,
+   "refresh": 144.0
+  }
+ },
+ "done": false,
+ "wishes": null,
+ "preset": null,
+ "target": null,
+ "new_player": false
+}

@@ -23,6 +23,15 @@ impl Removal {
     pub const COUNT: usize = 5;
 }
 
+impl AiCar {
+    /// Release momentary AI controls before the player copies the script state.
+    pub fn prepare_for_player(&mut self) {
+        if let Some(bus) = &mut self.bus {
+            bus.starter.release(&mut self.vehicle);
+        }
+    }
+}
+
 impl TrafficSim {
     /// Take car `i` off the road (`cause`): it leaves the list (the last car takes its
     /// place) and gives up its berths and its place in their queues.
@@ -238,6 +247,7 @@ impl TrafficSim {
     /// Let timetable bus `ci` go at the end of its trip: it drives on as other traffic and
     /// is taken off as soon as nobody sees it.
     pub fn release(&mut self, ci: usize) {
+        let kept = self.kept(ci);
         let net = &self.net;
         let car = &mut self.cars[ci];
         let st = &mut car.state;
@@ -249,7 +259,7 @@ impl TrafficSim {
         if let Some(b) = car.bus.as_mut() {
             b.restart(Vec::new(), false);
         }
-        car.gone = true;
+        car.gone = !kept;
         let id = car.id;
         self.berths.release_car(id);
         let car = &mut self.cars[ci];
@@ -281,12 +291,7 @@ impl TrafficSim {
             .iter()
             .filter(|c| (c.vehicle.position - near).length() < radius)
             .flat_map(|c| {
-                let bb = c
-                    .vehicle
-                    .ty
-                    .def
-                    .bounding_box
-                    .unwrap_or([2.0, 4.5, 1.6, 0.0, 0.0, 0.8]);
+                let bb = c.vehicle.ty.def.crash_box().unwrap_or(CAR_BOX);
                 // Moving, and with a mass of its own: a car that runs into the bus is no
                 // bulldozer. Use the model heading so reversed vehicles and buses agree
                 // with their visible body and impact zones.
@@ -298,7 +303,7 @@ impl TrafficSim {
                 let (mass, id) = (c.vehicle.physics.mass_kg, c.id);
                 let rear = c.vehicle.trailers.iter().filter_map(move |t| {
                     t.ty.def
-                        .bounding_box
+                        .crash_box()
                         .map(|bb| impact_zones(bb, t.position, t.body_heading(), v, mass, id))
                 });
                 std::iter::once(impact_zones(
@@ -346,7 +351,9 @@ impl TrafficSim {
             };
             // (a push with no energy - the bus leaning on the car - moves it and is no accident)
             let crash = impact.energy > 0.0;
-            if crash && car.body.is_loose() {
+            let known = car.body.is_loose()
+                && (self.accident.by_car.contains_key(&car.id) || self.police.attends(car.id));
+            if crash && known {
                 self.accident.hit_again(car.id, player, seq);
             } else if crash
                 && !self.mirror
@@ -354,7 +361,8 @@ impl TrafficSim {
                 && car.body.kind == crate::ai_motion::MotionKind::Road
                 && self.accident.may_knock(player, seq)
             {
-                car.body.set_loose(true);
+                car.body.knock_loose(car.state.signed_speed());
+                car.state.speed = 0.0;
                 self.accident.knock(car.id, player, seq);
             }
             let dv = car.body.collision_impulse(
@@ -404,6 +412,20 @@ impl TrafficSim {
         }
     }
 
+    /// Tell the scheduled buses' scripts who wants in or out (`PAX_Entry<i>_Req`,
+    /// `PAX_Exit<i>_Req`) and who stands in its doorways (`_Busy`): the stock AI door
+    /// scripts open the rear doors only for a stop request, which comes from the exit
+    /// requests.
+    pub fn set_pax_requests(&mut self, wants: Vec<(u64, crate::people::DoorWants)>) {
+        let wants: hashbrown::HashMap<_, _> = wants.into_iter().collect();
+        for c in &mut self.cars {
+            if let Some(doors) = wants.get(&c.id) {
+                crate::people::PeopleSim::write_door_requests(&mut c.vehicle, doors);
+                c.vehicle.stock_ramp.wanted = doors.ramp_req;
+            }
+        }
+    }
+
     /// A passenger of the timetable bus `id` asked for its next stop: its script gets the same
     /// vehicle trigger as the player's bus (`int_haltewunsch`), which the stock AI door scripts
     /// open the doors for.
@@ -412,7 +434,36 @@ impl TrafficSim {
             c.vehicle.trigger("int_haltewunsch");
         }
     }
+
+    /// The player riding in the timetable bus `id` pressed a stop button: the bus serves its next
+    /// stop. The bell alone (`request_stop`) does not make it: an AI passenger who rings is
+    /// counted among the `stop_wishes` as well, the player is not.
+    pub fn ring_for_stop(&mut self, id: u64) {
+        self.request_stop(id);
+        let car = self.cars.iter_mut().find(|c| c.id == id);
+        if let Some(b) = car.and_then(|c| c.bus.as_mut()) {
+            b.rung = true;
+        }
+    }
+
+    /// A rider of the timetable bus `id` with a pram or a wheelchair pressed the pram button.
+    pub fn request_pram(&mut self, id: u64) {
+        if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {
+            c.vehicle.trigger(crate::people::belongings::PRAM_BUTTON);
+        }
+    }
+
+    /// A wheelchair user of the timetable bus `id` asked for its ramp or lift: the
+    /// trigger the bus declares (`[accessible_ramp_trigger]`, `ramplift_wunsch`).
+    pub fn request_ramp(&mut self, id: u64, trigger: &str) {
+        if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {
+            crate::people::access_signals::fire_access_trigger(&mut c.vehicle, trigger);
+        }
+    }
 }
+
+/// The `[boundingbox]` of a car that gives none.
+pub(super) const CAR_BOX: [f32; 6] = [2.0, 4.5, 1.6, 0.0, 0.0, 0.8];
 
 pub(super) fn impact_zones(
     bb: [f32; 6],

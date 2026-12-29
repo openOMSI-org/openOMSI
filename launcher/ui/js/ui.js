@@ -5,6 +5,7 @@ import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { Icon } from './icons.js';
 import { t } from './i18n.js';
 import { onPhone } from './api.js';
+import { matching } from './pick-list.js';
 
 export { html };
 
@@ -26,8 +27,9 @@ export function Field({ label, help, children }) {
   return html`<div class="field">${label && html`<label>${t(label)}</label>`}${children}${help && html`<div class="help">${t(help)}</div>`}</div>`;
 }
 
-/** A select of `options`: [value, label] pairs (labels translated unless `raw`). */
-export function Select({ value, options, onChange, disabled, raw, placeholder, always }) {
+/** A select of `options`: [value, label] pairs (labels translated unless `raw`);
+ * `found`: more pairs, listed only by what is typed. */
+export function Select({ value, options, found, onChange, disabled, raw, placeholder, always }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(-1);
   const [place, setPlace] = useState(null);
@@ -41,8 +43,7 @@ export function Select({ value, options, onChange, disabled, raw, placeholder, a
     ...options.map(([v, l]) => [String(v), raw ? l : t(l)]),
   ];
   const searchable = items.length > 12;
-  const fold = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const shown = searchable && q ? items.filter(([, l]) => fold(l).includes(fold(q))) : items;
+  const shown = searchable && q ? matching(items, found, q) : items;
   const lead = searchable ? 1 : 0;
   const at = shown.findIndex(([v]) => v === now);
   useEffect(() => {
@@ -216,7 +217,8 @@ export function Dialog({ title, onClose, children, footer, wide, modal = false, 
       if (node.parentElement === document.body) break;
     }
     const controls = () => [...layer.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], summary')].filter((el) => el.getClientRects().length);
-    (layer.querySelector('input') || controls()[0])?.focus();
+    // (on a phone the keyboard would cover the list a search is there for)
+    (layer.querySelector(onPhone ? 'input:not(.search input)' : 'input') || controls()[0])?.focus();
     const trap = (e) => {
       if (e.key !== 'Tab' || [...document.querySelectorAll('.overlay')].pop() !== layer) return;
       const items = controls(), first = items[0], last = items[items.length - 1];

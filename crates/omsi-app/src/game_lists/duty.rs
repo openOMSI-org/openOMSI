@@ -279,12 +279,22 @@ pub(super) fn driver_names(app: &App) -> Vec<String> {
     names
 }
 
-/// Go on with another driver: this run so far into the old personnel file, the rest into
-/// the new one.
+/// Go on with another driver: this run so far into the old personnel file and a session of
+/// its own, the rest into the new one's.
 pub(super) fn switch_driver(app: &mut App, name: &str) {
     if app.session.career.path.is_some() {
         if let Err(e) = app.session.career.save() {
             log::warn!("writing the personnel file: {e}");
+        }
+    }
+    if app.session.career.seconds > 0.0 {
+        if let Err(e) = app.session.career.write_session(
+            &app.args.map,
+            app.args.bus.as_deref().unwrap_or_default(),
+            app.args.line.as_deref(),
+            app.args.tour.as_deref(),
+        ) {
+            log::warn!("writing the session summary: {e}");
         }
     }
     let rel = format!("Drivers/{name}.odr");

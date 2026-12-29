@@ -10,9 +10,12 @@
 //! passengers are aboard), pedal see-saw or crash moves P a part of the way to 1 and the
 //! kilometres driven wear it down.
 
+use crate::journey::TripSummary;
+use crate::score::Tally;
 use glam::DVec3;
 use omsi_content::Driver;
 use omsi_sim::VehicleInstance;
+use omsi_sim::vehicle::Used;
 use std::path::{Path, PathBuf};
 
 /// Jolts: smoothed acceleration across over 3 m/s² or along over 5 m/s² weighing 0.1, at
@@ -22,6 +25,9 @@ const HARSH_ALONG: f32 = 5.0;
 const JOLT_WEIGHT: f64 = 0.1;
 /// More than four changes between throttle and brake (either over 0.2) within four seconds.
 const SEESAW_WEIGHT: f64 = 0.05;
+/// Blows closer together than this (s) are one collision in a trip's report: a bus scraping
+/// along a wall reports one every frame.
+const SAME_COLLISION: f64 = 2.0;
 /// Kilometres that wear the penalty down by one (P −= km / 30).
 const PENALTY_KM: f64 = 30.0;
 /// A stop's arrival later than this (s) is late, its departure earlier than minus that early.
@@ -52,6 +58,9 @@ pub struct Career {
     pub content: i32,
     pub ticket_requests: i32,
     pub ticket_points: i32,
+    /// What a trip's report counts beyond the above (`tally`).
+    counted: Tally,
+    last_blow: Option<f64>,
     /// The driving penalty P (0..1), carried on from the personnel file.
     pub penalty: f64,
     /// When the pedals changed between throttle and brake lately (seconds of the session),
@@ -59,6 +68,7 @@ pub struct Career {
     seesaw: std::collections::VecDeque<f64>,
     pedal: i8,
     last_pos: Option<DVec3>,
+    last_used: Used,
     last_v: f32,
     last_heading: f64,
     /// The accelerations along and across, smoothed over a fixed time (not per frame).
@@ -78,6 +88,11 @@ pub struct Career {
     /// Metres driven in each bus (manufacturer and type, as the personnel file's
     /// `[perbusinfo]` names it) that `save` has not put into the file yet.
     bus_metres: Vec<(String, f64)>,
+    /// The trips finished, each with its run, as `write_session` writes them.
+    trips: Vec<(u64, serde_json::Value)>,
+    /// The session's file, chosen at its first write: a later one replaces it.
+    session_file: Option<PathBuf>,
+    taken_over: TakenOver,
 }
 
 /// A jolt as it happened (Lua plugins' `jolt` event): the smoothed accelerations along and
@@ -104,14 +119,11 @@ struct TripRun {
 }
 
 /// Where ratings count from: a driving penalty of their own (from 0, moved as the
-/// session's is) and the people's counters then.
+/// session's is) and the counters then.
 #[derive(Clone, Copy)]
 struct RatingStart {
     penalty: f64,
-    stepped_in: i32,
-    content: i32,
-    ticket_requests: i32,
-    ticket_points: i32,
+    tally: Tally,
 }
 
 /// The counters of this session already written into the personnel file: a second save
@@ -124,6 +136,17 @@ struct Written {
     crashes: [i32; 4],
     tickets: (i32, f64),
     counters: [i32; 4],
+}
+
+/// What the run's counters stood at when this driver took over: the driver before has it in
+/// a session of their own (`write_session`).
+#[derive(Default, Clone, Copy)]
+struct TakenOver {
+    seconds: f64,
+    tickets: (i32, f64),
+    boarded: i32,
+    served: i32,
+    tally: Tally,
 }
 
 impl Default for Career {
@@ -143,10 +166,13 @@ impl Default for Career {
             content: 0,
             ticket_requests: 0,
             ticket_points: 0,
+            counted: Tally::default(),
+            last_blow: None,
             penalty: 0.0,
             seesaw: Default::default(),
             pedal: 0,
             last_pos: None,
+            last_used: Used::default(),
             last_v: 0.0,
             last_heading: 0.0,
             smooth: (0.0, 0.0),
@@ -157,6 +183,9 @@ impl Default for Career {
             jolts: Vec::new(),
             trip: None,
             bus_metres: Vec::new(),
+            trips: Vec::new(),
+            session_file: None,
+            taken_over: TakenOver::default(),
         }
     }
 }
@@ -233,6 +262,16 @@ impl Career {
         }
     }
 
+    /// `used` is the bus's own count: a jump in it is another bus, not a consumption.
+    fn count_used(&mut self, used: Used) {
+        let last = std::mem::replace(&mut self.last_used, used);
+        let (litres, kwh) = (used.litres - last.litres, used.kwh - last.kwh);
+        if (0.0..1.0).contains(&litres) && kwh.abs() < 1.0 {
+            self.counted.fuel_litres += litres;
+            self.counted.energy_kwh += kwh;
+        }
+    }
+
     /// One simulation frame of the player's bus.
     pub fn tick(&mut self, dt: f32, bus: &VehicleInstance, riders: usize) {
         self.seconds += dt as f64;
@@ -244,11 +283,16 @@ impl Career {
             let step = (bus.position - p).length();
             if step <= (v.abs() * dt) as f64 * 2.0 + 2.0 {
                 self.metres += step;
+                self.counted.metres += step;
                 step_km = step / 1000.0;
+                if riders > 0 {
+                    self.counted.ridden_metres += step;
+                }
                 self.bus_step(&bus.ty.def.manufacturer, &bus.ty.def.type_name, step);
             }
         }
         self.last_pos = Some(bus.position);
+        self.count_used(bus.used());
         let raw_along = (v - self.last_v) / dt.max(1e-3);
         self.last_v = v;
         // lateral acceleration from how fast the bus is turning
@@ -272,7 +316,9 @@ impl Career {
             self.worst_accel = self.worst_accel.max(along.abs()).max(across.abs());
         }
         self.harsh_cool = (self.harsh_cool - dt).max(0.0);
-        self.record_jolt(along, across, v, riders);
+        if !bus.blameless() {
+            self.record_jolt(along, across, v, riders);
+        }
         // see-sawing between throttle and brake
         let c = bus.physics.controls;
         let pedal = if c.throttle > 0.2 {
@@ -306,6 +352,7 @@ impl Career {
             })
         {
             self.door_seconds += dt;
+            self.counted.door_seconds += dt as f64;
         }
     }
 
@@ -330,11 +377,23 @@ impl Career {
     fn rating_start(&self) -> RatingStart {
         RatingStart {
             penalty: 0.0,
+            tally: self.tally(),
+        }
+    }
+
+    fn tally(&self) -> Tally {
+        Tally {
             stepped_in: self.stepped_in,
             content: self.content,
-            ticket_requests: self.ticket_requests,
+            tickets_asked: self.ticket_requests,
             ticket_points: self.ticket_points,
+            ..self.counted
         }
+    }
+
+    /// The riders the driving has upset this session.
+    pub fn set_upset(&mut self, riders: i32) {
+        self.counted.upset = riders;
     }
 
     /// The jolts since the last call.
@@ -379,6 +438,7 @@ impl Career {
     /// as they are (the people's own, of the session) and the trip being rated.
     pub fn go_on_from(&mut self, other: &mut Career) {
         self.last_pos = other.last_pos;
+        self.last_used = other.last_used;
         self.last_v = other.last_v;
         self.last_heading = other.last_heading;
         self.smooth = other.smooth;
@@ -392,6 +452,7 @@ impl Career {
         self.content = other.content;
         self.ticket_requests = other.ticket_requests;
         self.ticket_points = other.ticket_points;
+        self.counted = other.counted;
         // (in the other driver's file already: not again in this one's)
         self.written.tickets = other.tickets;
         self.written.counters = [
@@ -401,6 +462,13 @@ impl Career {
             other.stepped_in,
         ];
         self.trip = other.trip.take();
+        self.taken_over = TakenOver {
+            seconds: other.seconds,
+            tickets: other.tickets,
+            boarded: other.boarded,
+            served: other.served,
+            tally: other.tally(),
+        };
     }
 
     /// The trip run `run` ended: its driving, comfort and ticket selling (per cent, as the
@@ -415,23 +483,49 @@ impl Career {
             .filter(|t| t.run == run && t.next.is_none())?;
         t.next = Some(now);
         let f = t.from;
+        let d = now.tally.since(&f.tally);
         Some([
             100.0 * (1.0 - f.penalty.clamp(0.0, 1.0)),
-            comfort_percent(now.content - f.content, now.stepped_in - f.stepped_in),
-            ticket_percent(
-                now.ticket_points - f.ticket_points,
-                now.ticket_requests - f.ticket_requests,
-            ),
+            comfort_percent(d.content, d.stepped_in),
+            ticket_percent(d.ticket_points, d.tickets_asked),
         ])
     }
 
-    pub fn trip_people(&self, run: u64) -> Option<(i32, i32)> {
+    /// What was counted on the trip run `run`, once its end was told.
+    pub fn trip_tally(&self, run: u64) -> Option<Tally> {
         let t = self.trip.as_ref().filter(|t| t.run == run)?;
-        let n = t.next?;
-        Some((
-            n.stepped_in - t.from.stepped_in,
-            n.ticket_requests - t.from.ticket_requests,
-        ))
+        Some(t.next?.tally.since(&t.from.tally))
+    }
+
+    /// Keep the marks of the trip run `run` for the session's file, once: a trip reopened and
+    /// ended again replaces its first end. None is kept of a trip the bus was not driven on.
+    pub fn log_trip(&mut self, run: u64, line: &str, tour: &str, bus: &str, trip: &TripSummary) {
+        if trip.tally.is_none() {
+            return;
+        }
+        let score = trip.score();
+        let [punctuality, smoothness, safety, passengers, tickets] = score.parts.map(|p| p.1);
+        let v = serde_json::json!({
+            "time": unix_now(),
+            "line": line,
+            "tour": tour,
+            "terminus": trip.terminus,
+            "bus": bus,
+            "metres": trip.km.unwrap_or(0.0) * 1000.0,
+            "served": trip.served.0,
+            "stops": trip.served.1,
+            "total": score.total,
+            "grade": score.grade.title(),
+            "parts": {
+                "punctuality": punctuality,
+                "smoothness": smoothness,
+                "safety": safety,
+                "passengers": passengers,
+                "tickets": tickets,
+            },
+        });
+        self.trips.retain(|(r, _)| *r != run);
+        self.trips.push((run, v));
     }
 
     /// A timetable stop the bus arrived at `arrival` seconds after its time and left
@@ -453,7 +547,22 @@ impl Career {
         if energy > 50_000.0 {
             self.crashes[3] += 1;
         }
-        self.penalise((speed.abs() / 5.0).min(1.0) as f64);
+        let weight = (speed.abs() / 5.0).min(1.0) as f64;
+        self.penalise(weight);
+        if self
+            .last_blow
+            .is_none_or(|t| self.seconds - t > SAME_COLLISION)
+        {
+            self.counted.collisions += 1;
+            self.counted.collision_weight += weight;
+        }
+        self.last_blow = Some(self.seconds);
+    }
+
+    /// Pedestrians the bus knocked down.
+    pub fn knocked_down(&mut self, people: i32) {
+        self.crashes[1] += people;
+        self.counted.hurt += people;
     }
 
     /// Check whether an acceleration qualifies as a jolt and apply the penalty (#3898).
@@ -465,6 +574,16 @@ impl Career {
             self.harsh_cool = 1.0;
             self.harsh += 1;
             self.penalise(JOLT_WEIGHT);
+            let (a, c) = (along.abs() / HARSH_ALONG, across.abs() / HARSH_ACROSS);
+            self.counted.roughness += a.max(c).min(2.0) as f64;
+            let kind = if c > a {
+                &mut self.counted.hard_cornering
+            } else if along < 0.0 {
+                &mut self.counted.hard_braking
+            } else {
+                &mut self.counted.hard_acceleration
+            };
+            *kind += 1;
             self.jolts.push(Jolt {
                 along,
                 across,
@@ -482,6 +601,11 @@ impl Career {
         } else {
             false
         }
+    }
+
+    /// What was counted over the session.
+    pub fn counted(&self) -> &Tally {
+        &self.counted
     }
 
     /// Per cent, as the personnel dialog shows it: 100 (1 − P).
@@ -545,12 +669,9 @@ impl Career {
         let hm = ((self.metres - w.metres) / 100.0).max(0.0).floor();
         d.hektom = d.hektom.round() + hm;
         // and each bus's (Omsi.exe 0x745ce0: under "manufacturer type"), the rest carried
-        for (bus, m) in &mut self.bus_metres {
-            let hm = (*m / 100.0).max(0.0).floor();
-            if hm > 0.0 {
-                d.add_bus_hektom(bus, hm as i64);
-                *m -= hm * 100.0;
-            }
+        let whole = |m: f64| (m / 100.0).max(0.0).floor();
+        for (bus, m) in self.bus_metres.iter().filter(|(_, m)| whole(*m) > 0.0) {
+            d.add_bus_hektom(bus, whole(*m) as i64);
         }
         for i in 0..4 {
             d.crashes[i] += self.crashes[i] - w.crashes[i];
@@ -568,6 +689,9 @@ impl Career {
             d.rating[slot] += (now[k] - w.counters[k]) as f64;
         }
         d.save(&path)?;
+        for (_, m) in &mut self.bus_metres {
+            *m -= whole(*m) * 100.0;
+        }
         self.written = Written {
             metres: w.metres + hm * 100.0,
             stops: self.stops,
@@ -583,6 +707,13 @@ impl Career {
         self.driver = Some(d);
         Ok(())
     }
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 /// The driving penalty `p` after an event of weight `w`: that part of the way to 1.
@@ -617,7 +748,7 @@ impl Career {
     /// launcher adds it up into the driver's hours, experience and level (the process id
     /// keeps two games that end in the same second apart).
     pub fn write_session(
-        &self,
+        &mut self,
         map: &str,
         bus: &str,
         line: Option<&str>,
@@ -626,11 +757,19 @@ impl Career {
         let dir = omsi_cfg::folders::user_dir()
             .unwrap_or_default()
             .join("sessions");
-        std::fs::create_dir_all(&dir)?;
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
+        self.write_session_in(&dir, map, bus, line, tour)
+    }
+
+    fn write_session_in(
+        &mut self,
+        dir: &Path,
+        map: &str,
+        bus: &str,
+        line: Option<&str>,
+        tour: Option<&str>,
+    ) -> std::io::Result<()> {
+        std::fs::create_dir_all(dir)?;
+        let now = unix_now();
         let driver = self
             .driver
             .as_ref()
@@ -641,6 +780,17 @@ impl Career {
                     .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().to_string()))
             })
             .unwrap_or_else(|| "Driver".into());
+        let before = self.taken_over;
+        let since = self.tally().since(&before.tally);
+        let trips: Vec<serde_json::Value> = self
+            .trips
+            .iter()
+            .map(|(_, t)| {
+                let mut t = t.clone();
+                t["map"] = map.into();
+                t
+            })
+            .collect();
         let v = serde_json::json!({
             "time": now,
             "driver": driver,
@@ -649,24 +799,31 @@ impl Career {
             "bus": bus,
             "line": line,
             "tour": tour,
-            "seconds": self.seconds,
+            "seconds": self.seconds - before.seconds,
             "metres": self.metres,
             "stops": self.stops[0],
             "early": self.stops[1],
             "late": self.stops[2],
-            "tickets": self.tickets.0,
-            "cash": self.tickets.1,
+            "tickets": self.tickets.0 - before.tickets.0,
+            "cash": self.tickets.1 - before.tickets.1,
             "crashes": self.crashes[0],
             "hurt": self.crashes[1],
             "jolts": self.harsh,
-            "boarded": self.boarded,
-            "served": self.served,
+            "boarded": self.boarded - before.boarded,
+            "served": self.served - before.served,
             "driving": self.driving_rating(),
-            "comfort": self.comfort_rating(),
-            "ticketing": self.ticket_rating(),
+            "comfort": comfort_percent(since.content, since.stepped_in),
+            "ticketing": ticket_percent(since.ticket_points, since.tickets_asked),
+            "trips": trips,
         });
-        let path = dir.join(format!("{now}-{}.json", std::process::id()));
-        std::fs::write(&path, serde_json::to_vec_pretty(&v)?)?;
+        let path = self.session_file.get_or_insert_with(|| {
+            // (a second driver's session can begin within the second of the first one's)
+            (now..)
+                .map(|t| dir.join(format!("{t}-{}.json", std::process::id())))
+                .find(|p| !p.exists())
+                .unwrap_or_default()
+        });
+        omsi_cfg::write_whole(path, &serde_json::to_vec_pretty(&v)?)?;
         log::info!("session written to {}", path.display());
         Ok(())
     }
@@ -715,6 +872,26 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_save_that_fails_keeps_the_kilometres_for_the_next() {
+        let path =
+            std::env::temp_dir().join(format!("omsi_career_failed_{}.odr", std::process::id()));
+        std::fs::write(&path, "").unwrap();
+        let mut c = Career {
+            path: Some(path.join("no-folder.odr")),
+            metres: 500.0,
+            ..Default::default()
+        };
+        c.bus_step("MAN", "NG 272", 500.0);
+        assert!(c.save().is_err());
+        std::fs::remove_file(&path).unwrap();
+        c.path = Some(path.clone());
+        c.save().unwrap();
+        let d = Driver::load(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!((d.hektom, d.per_bus), (5.0, vec![("MAN NG 272".into(), 5)]));
+    }
+
     /// A trip is rated on its own: driving from 100 at its start, comfort and ticket selling
     /// from the people's counters then; the session's driving goes on from the file's. Its
     /// end is told once, and only for the run being rated.
@@ -740,10 +917,11 @@ mod tests {
         // the same run goes on
         c.trip_driven(1);
         assert_eq!(c.trip_ended(2), None, "another run's end");
-        assert_eq!(c.trip_people(1), None);
+        assert_eq!(c.trip_tally(1), None);
         assert_eq!(c.trip_ended(1), Some([50.0, 75.0, 50.0]));
-        assert_eq!(c.trip_people(1), Some((4, 2)));
-        assert_eq!(c.trip_people(2), None);
+        let t = c.trip_tally(1).expect("counted");
+        assert_eq!((t.stepped_in, t.tickets_asked, t.collisions), (4, 2, 1));
+        assert_eq!(c.trip_tally(2), None);
         assert_eq!(c.trip_ended(1), None, "told once");
         c.trip_driven(3);
         c.no_trip();
@@ -765,6 +943,34 @@ mod tests {
         // (the crash's weight comes from an f32 speed)
         assert!((r[0] - 90.0).abs() < 1e-6, "{r:?}");
         assert_eq!([r[1], r[2]], [75.0, 75.0]);
+    }
+
+    #[test]
+    fn five_faultless_sales_give_a_full_tickets_mark() {
+        let mut c = Career::default();
+        c.trip_driven(1);
+        (c.ticket_requests, c.ticket_points) = (5, 10);
+        assert_eq!(c.trip_ended(1).map(|r| r[2]), Some(100.0));
+        let s = crate::score::Score::of(None, c.trip_tally(1).as_ref());
+        let tickets = s.parts.iter().find(|p| p.0 == crate::score::Part::Tickets);
+        assert_eq!(tickets.unwrap().1, Some(100.0));
+    }
+
+    #[test]
+    fn the_trip_counts_what_its_bus_used_across_a_change_of_bus() {
+        let mut c = Career::default();
+        let used = |litres, kwh| Used { litres, kwh };
+        for u in [used(0.0, 0.0), used(0.4, 0.0), used(0.8, 0.0)] {
+            c.count_used(u);
+        }
+        c.count_used(used(0.0, 40.0));
+        c.count_used(used(0.0, 40.5));
+        c.count_used(used(0.0, 40.2));
+        c.counted.metres = 2000.0;
+        let text = c.counted.consumption();
+        assert_eq!(text[0], ("fuel used", "0.8 l (40 l/100 km)".into()));
+        assert_eq!(text[1], ("energy used", "0.2 kWh (0.10 kWh/km)".into()));
+        assert!(Tally::default().consumption().is_empty());
     }
 
     /// A trip reopened after its end was told goes on from its start, and its end is told
@@ -797,6 +1003,158 @@ mod tests {
         assert_eq!(next.last_v, 10.0);
         assert_eq!(next.trip_ended(5).map(|r| r[0]), Some(50.0));
         assert_eq!(next.written.tickets, (10, 21.0));
+    }
+
+    #[test]
+    fn a_scrape_is_one_collision_and_a_jolt_is_told_by_its_kind() {
+        let mut c = Career::default();
+        c.trip_driven(1);
+        for _ in 0..30 {
+            c.crashed(1000.0, 2.5);
+            c.seconds += 0.1;
+        }
+        c.seconds += 5.0;
+        c.crashed(1000.0, 10.0);
+        for (along, across) in [(-6.0, 0.0), (5.5, 0.0), (-5.5, 4.5), (0.0, -3.5)] {
+            c.harsh_cool = 0.0;
+            assert!(c.record_jolt(along, across, 10.0, 3));
+        }
+        c.knocked_down(1);
+        c.trip_ended(1);
+        let t = c.trip_tally(1).unwrap();
+        assert_eq!((t.collisions, t.collision_weight, t.hurt), (2, 1.5, 1));
+        assert_eq!(
+            (t.hard_braking, t.hard_acceleration, t.hard_cornering),
+            (1, 1, 2)
+        );
+        assert!(t.roughness > 4.0 && t.roughness < 8.0);
+        assert_eq!(
+            c.crashes[..2],
+            [31, 1],
+            "the personnel file's are as before"
+        );
+    }
+
+    #[test]
+    fn the_session_file_keeps_each_finished_trip_once() {
+        let dir = std::env::temp_dir().join(format!("omsi_logbook_{}", std::process::id()));
+        let trip = |tally, punctuality| TripSummary {
+            terminus: "Muzealna".into(),
+            km: Some(8.0),
+            served: (10, 10),
+            punctuality,
+            tally,
+            ..Default::default()
+        };
+        let driven = Some(Tally {
+            ridden_metres: 8000.0,
+            ..Default::default()
+        });
+        let mut c = Career::default();
+        c.log_trip(1, "5", "1", "Vehicles/A/A.bus", &trip(driven, 20.0));
+        c.write_session_in(&dir, "maps/M/global.cfg", "", None, None)
+            .unwrap();
+        c.log_trip(1, "5", "1", "Vehicles/A/A.bus", &trip(driven, 100.0));
+        c.log_trip(2, "5", "1", "Vehicles/A/A.bus", &trip(None, 100.0));
+        c.log_trip(3, "7", "2", "Vehicles/B/B.bus", &trip(driven, 0.0));
+        c.write_session_in(&dir, "maps/M/global.cfg", "", None, None)
+            .unwrap();
+        let files: Vec<serde_json::Value> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|f| serde_json::from_slice(&std::fs::read(f.path()).unwrap()).unwrap())
+            .collect();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(files.len(), 1, "written twice, one file");
+        let trips = files[0]["trips"].as_array().unwrap();
+        assert_eq!(trips.len(), 2);
+        let mut first = trips[0].clone();
+        assert!(first["time"].take().as_u64().unwrap() > 0);
+        assert_eq!(
+            first,
+            serde_json::json!({
+                "time": null, "line": "5", "tour": "1", "terminus": "Muzealna",
+                "map": "maps/M/global.cfg", "bus": "Vehicles/A/A.bus",
+                "metres": 8000.0, "served": 10, "stops": 10,
+                "total": 100.0, "grade": "First class",
+                "parts": {
+                    "punctuality": 100.0, "smoothness": 100.0, "safety": 100.0,
+                    "passengers": null, "tickets": null,
+                },
+            })
+        );
+        assert_eq!(trips[1]["bus"], "Vehicles/B/B.bus");
+        assert_eq!(trips[1]["grade"], "Bumpy ride");
+    }
+
+    #[test]
+    fn a_change_of_driver_leaves_each_their_own_session() {
+        let dir = std::env::temp_dir().join(format!("omsi_two_drivers_{}", std::process::id()));
+        let trip = TripSummary {
+            tally: Some(Tally::default()),
+            ..Default::default()
+        };
+        let mut anna = Career {
+            path: Some("Drivers/Anna.odr".into()),
+            seconds: 600.0,
+            metres: 5000.0,
+            tickets: (4, 10.0),
+            boarded: 6,
+            served: 5,
+            ..Default::default()
+        };
+        anna.log_trip(1, "5", "1", "", &trip);
+        anna.write_session_in(&dir, "", "", None, None).unwrap();
+        let mut ben = Career {
+            path: Some("Drivers/Ben.odr".into()),
+            seconds: anna.seconds,
+            ..Default::default()
+        };
+        ben.go_on_from(&mut anna);
+        (ben.seconds, ben.metres, ben.tickets) = (900.0, 2000.0, (7, 16.0));
+        (ben.boarded, ben.served) = (8, 7);
+        ben.log_trip(2, "5", "2", "", &trip);
+        ben.write_session_in(&dir, "", "", None, None).unwrap();
+        let read = |c: &Career| -> serde_json::Value {
+            serde_json::from_slice(&std::fs::read(c.session_file.as_ref().unwrap()).unwrap())
+                .unwrap()
+        };
+        let (a, b) = (read(&anna), read(&ben));
+        std::fs::remove_dir_all(&dir).unwrap();
+        for (v, driver, tour, figures) in [
+            (&a, "Anna", "1", [600.0, 5000.0, 4.0, 10.0, 6.0, 5.0]),
+            (&b, "Ben", "2", [300.0, 2000.0, 3.0, 6.0, 2.0, 2.0]),
+        ] {
+            assert_eq!(v["driver"], driver);
+            assert_eq!(v["trips"].as_array().unwrap().len(), 1);
+            assert_eq!(v["trips"][0]["tour"], tour);
+            let keys = ["seconds", "metres", "tickets", "cash", "boarded", "served"];
+            assert_eq!(keys.map(|k| v[k].as_f64().unwrap()), figures, "{driver}");
+        }
+    }
+
+    #[test]
+    fn a_second_drivers_session_is_rated_from_the_change() {
+        let dir = std::env::temp_dir().join(format!("omsi_second_driver_{}", std::process::id()));
+        let mut first = Career {
+            stepped_in: 10,
+            content: 0,
+            ticket_requests: 4,
+            ticket_points: 0,
+            ..Default::default()
+        };
+        let mut second = Career::default();
+        second.go_on_from(&mut first);
+        (second.stepped_in, second.content) = (14, 3);
+        (second.ticket_requests, second.ticket_points) = (6, 2);
+        second.write_session_in(&dir, "", "", None, None).unwrap();
+        let file = std::fs::read(second.session_file.as_ref().unwrap()).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&file).unwrap();
+        assert_eq!(
+            (&v["comfort"], &v["ticketing"]),
+            (&75.0.into(), &50.0.into())
+        );
     }
 
     /// Harsh accelerations are only registered and penalised when passengers are aboard (#3898).

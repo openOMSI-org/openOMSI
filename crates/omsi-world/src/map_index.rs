@@ -53,7 +53,9 @@ pub struct MapIndex {
     /// objects). The index's own check of the chain model against the object counts the editor
     /// writes into the repeaters reads it.
     pub masters: HashMap<(usize, i64), (i64, f64, f64)>,
-    pub repeater_first: HashMap<(i64, i64), usize>,
+    /// Master row id -> whether any master with that id is valid or cannot be ruled out.
+    /// Duplicate ids in merged maps must not suppress a valid row.
+    pub row_master_valid: HashMap<i64, bool>,
     /// Object id → (tile, world position with the ground under it, rotation).
     pub objects: HashMap<i64, ((i32, i32), DVec3, [f64; 3])>,
     /// The objects whose id another tile uses as well, by (tile, id): a map joined from two
@@ -211,6 +213,11 @@ fn light_naming_parents(tile: &Tile) -> HashSet<i64> {
 }
 
 impl MapIndex {
+    /// A master row `id` was read (`row_master_valid`): one valid master keeps the id.
+    fn note_row_master(&mut self, id: i64, valid: bool) {
+        *self.row_master_valid.entry(id).or_insert(false) |= valid;
+    }
+
     /// Record a stop object's numbers, read the way `numbers` says (#3154).
     fn add_stop(&mut self, id: i64, strings: &[String], numbers: StopNumbers) {
         self.stop_weights
@@ -302,6 +309,10 @@ impl MapIndex {
                     part.splines.insert(s.id, IndexedSpline::from_map(s));
                 }
                 for a in &tile.spline_attachments {
+                    if a.repeater.is_none() {
+                        let valid = !row_starts_before_its_spline(a, &tile.splines);
+                        part.note_row_master(a.id, valid);
+                    }
                     let Some(s) = tile.splines.get(a.spline_index.max(0) as usize) else {
                         continue;
                     };
@@ -405,11 +416,9 @@ impl MapIndex {
         parts.par_iter_mut().flatten().for_each(|(part, rows, _)| {
             for (tile, spline, attachment) in std::mem::take(&mut rows.2) {
                 let origin = DVec2::new(tile.0 as f64 * tile_size(), tile.1 as f64 * tile_size());
-                let Some(first) = row_start(&attachment, &spline, Some(&index)).and_then(|start| {
-                    place_on(&attachment, &spline, origin, Some(&index), start)
-                        .into_iter()
-                        .next()
-                }) else {
+                let own = std::slice::from_ref(&spline);
+                let row = tile_row_objects(&attachment, own, origin, Some(&index));
+                let Some((_, first)) = row.first() else {
                     continue;
                 };
                 part.objects.entry(attachment.id).or_insert((
@@ -476,6 +485,9 @@ impl MapIndex {
                     index.stop_side.extend(p.stop_side);
                     index.stop_length.extend(p.stop_length);
                     index.traffic_light_parents.extend(p.traffic_light_parents);
+                    for (id, valid) in p.row_master_valid {
+                        index.note_row_master(id, valid);
+                    }
                     for (f, (n, t)) in p.files {
                         index.files.entry(f).or_insert((0, t)).0 += n;
                     }
@@ -492,10 +504,9 @@ impl MapIndex {
         }
         // how well the chain model matches the editor: a repeater names the first object of
         // the row that lies on its spline, and every record lays the row out from its own copy
-        // of it (see [`row_start`])
+        // of it (see [`tile_row_objects`])
         let (mut checked, mut agree) = (0usize, 0usize);
         for (id, spline, first, d, interval) in &rows.1 {
-            index.repeater_first.insert((*id, *spline), *first);
             if *interval <= 0.0 {
                 continue;
             }
@@ -503,10 +514,7 @@ impl MapIndex {
                 continue;
             };
             let d0 = d - chain_offset_from(&index, *spline, *local);
-            let ours = first_after(d0, 0.0, *interval).map(|(_, j)| j).unwrap_or(0);
-            index
-                .repeater_first
-                .insert((*id, *spline), ours.min(*first));
+            let ours = (-d0 / interval - 1e-4).ceil().max(0.0) as usize;
             checked += 1;
             agree += (ours == *first) as usize;
             if ours != *first && omsi_cfg::flags::OMSI_DEBUG_REPEATERS.is_set() {
@@ -816,79 +824,8 @@ fn chain_offset_from(index: &MapIndex, id: i64, mut spline: IndexedSpline) -> f6
     acc
 }
 
-/// How far past the end of a chain an object still stands at its end: the editor's sums of
-/// spline lengths drift by a little (Spandau has buffer stops 0.1 and 0.5 m past theirs).
-const CHAIN_END_TOLERANCE: f64 = 1.0;
-const JOINT_TOLERANCE: f64 = 0.01;
-const ROW_END_DRIFT: f64 = 0.25;
-
-/// Where a row record's objects begin on its own spline.
-#[derive(Debug, Clone, Copy)]
-struct RowStart {
-    /// Distance of the first object from the start of the spline (the objects before the
-    /// start are skipped).
-    s: f64,
-    /// Index of that object in the row.
-    j: usize,
-    /// The spline runs against the row.
-    backwards: bool,
-    /// The row's start and this spline's start, as distances along the chain from the start
-    /// of the master's spline.
-    d0: f64,
-    acc: f64,
-}
-
-/// The first object of a row starting at `d0` that lies after `acc` along the chain (one
-/// standing right on a joint belongs to the spline before): (its distance past `acc`, its
-/// index).
-fn first_after(d0: f64, acc: f64, interval: f64) -> Option<(f64, usize)> {
-    if interval > 0.0 {
-        let j = ((acc + JOINT_TOLERANCE - d0) / interval).ceil().max(0.0) as usize;
-        Some((d0 + j as f64 * interval - acc, j))
-    } else if d0 > acc + JOINT_TOLERANCE {
-        Some((d0 - acc, 0))
-    } else {
-        None
-    }
-}
-
-/// Where the objects of row record `att` begin on `spline`, its own spline.
-///
-/// Every record of a row - the `[splineAttachement]` of the spline the row was attached to and
-/// every `[splineAttachement_repeater]` that carries it on where the chain enters another tile
-/// - lays the row out itself: object `j` lies `d + j * interval` along the chain from the
-/// chain's start while `j * interval <= range`, the record's own copy of those numbers being
-/// the distance the editor last wrote (docs/FORMATS.md). A repeater's copy is what the map's
-/// own object counts agree with - it is the same row, so a tile can be drawn without the tile
-/// that holds the record the row was attached on, and where a mod map's copies have drifted
-/// apart (Grundorf Island 4's bridges carry interval 60 and a start that has moved, where the
-/// record on the bridge's first spline says 55) the row goes where its own record says, as
-/// `Omsi.exe` places it. The master's tile index the repeater stores is not consulted: it
-/// names a tile of `global.cfg`'s `[map]` list that no longer holds the master when a tile was
-/// added or removed after the repeater was written (32 of Berlin-Spandau's 213 repeaters).
-fn row_start(
-    att: &SplineAttachment,
-    spline: &MapSpline,
-    index: Option<&MapIndex>,
-) -> Option<RowStart> {
-    // The start distance counts from the start of the chain:
-    // Separate towns in a merged map can reuse spline ids. The record's authored
-    // offset or legacy links belong to this record; a global id may name another.
-    let offset = spline
-        .map_chain_offset
-        .or_else(|| {
-            index.map(|ix| chain_offset_from(ix, spline.id, IndexedSpline::from_map(spline)))
-        })
-        .unwrap_or(0.0);
-    let d0 = att.offset[2] - offset;
-    Some(RowStart {
-        s: d0,
-        j: 0,
-        backwards: false,
-        d0,
-        acc: 0.0,
-    })
-}
+/// Omsi.exe lays out no more objects per row (0x79da38).
+const MAX_ROW_OBJECTS: usize = 1000;
 
 /// The distance of a spline from the start of its own tile's chain: the `prev` links of the
 /// same tile's splines, a tile's chains being cut where the spline before lies in another
@@ -926,224 +863,111 @@ pub fn row_starts_before_its_spline(att: &SplineAttachment, splines: &[MapSpline
     att.offset[2] - tile_chain_offset(splines, si) < -1e-6
 }
 
-/// The objects of row record `att` on `spline` from `start` on, while `j * interval <= range`.
-fn place_on(
-    att: &SplineAttachment,
-    spline: &MapSpline,
-    origin: DVec2,
-    index: Option<&MapIndex>,
-    start: RowStart,
-) -> Vec<RowObject> {
-    place_upto(att, spline, origin, index, start, 0)
-}
-
-fn place_upto(
-    att: &SplineAttachment,
-    spline: &MapSpline,
-    origin: DVec2,
-    index: Option<&MapIndex>,
-    start: RowStart,
-    upto: usize,
-) -> Vec<RowObject> {
-    let curve = SplineCurve {
-        half_cant_width: omsi_geometry::half_cant_width_of(&spline.file),
-        ..SplineCurve::from_map(spline, origin)
-    };
-    let len = spline.length.max(0.0);
-    // the record's own copy of the row's spacing and reach (see [`row_start`])
-    let interval = att.interval.max(0.0);
-    let range = att.range.max(0.0);
+/// Where the object of row `att` that lies `along` metres up `spline` stands.
+fn row_pose(att: &SplineAttachment, curve: &SplineCurve, along: f64) -> Pose {
+    let u = along.clamp(0.0, curve.length.max(0.0));
     let (x, h) = (att.offset[0], att.offset[1]);
-    let RowStart {
-        mut s,
-        mut j,
-        backwards,
-        ..
-    } = start;
-    // where the chain ends with this spline (in the row's direction), an object a little
-    // past the end stands at the end
-    let far = if backwards {
-        spline.prev_id
+    let pitch = if att.tilt {
+        curve.slope_at(u).atan().to_degrees()
     } else {
-        spline.next_id
+        0.0
     };
-    let chain_ends = index
-        .map(|ix| !ix.splines.contains_key(&far))
-        .unwrap_or(far == 0);
-    // (only an object on its own - a buffer stop - stands at the end from a little past it:
-    // a row's next post due 0.75 m past a dead end was put at the end, in the carriageway
-    // of Thüringer Wald's road to Haselbach, #1693)
-    let single = interval <= 0.0 || range < interval;
-    let last_j = if interval > 0.0 {
-        ((range + JOINT_TOLERANCE) / interval).floor() as usize
+    // The cant lifts only within the spline type's half cant width.
+    let bank = if att.tilt && x.abs() < curve.half_cant_width {
+        (curve.cant_at(u) / 100.0).atan().to_degrees()
     } else {
-        0
+        0.0
     };
-    let end_of = |j: usize| {
-        len + if chain_ends && single {
-            CHAIN_END_TOLERANCE
-        } else if chain_ends && j == last_j {
-            ROW_END_DRIFT
-        } else {
-            JOINT_TOLERANCE
-        }
-    };
-    let from = if att.repeater.is_some() {
-        JOINT_TOLERANCE
-    } else {
-        -1e-6
-    };
-    let mut out = Vec::new();
-    loop {
-        if interval > 0.0 && j as f64 * interval > range + JOINT_TOLERANCE {
-            break;
-        }
-        if s > end_of(j) && j >= upto {
-            break;
-        }
-        if s >= from {
-            let along = s.clamp(0.0, len);
-            // a spline run against the row: the row's distance counts from its far end and
-            // the row's right is the spline's left
-            let (u, side, turn) = if backwards {
-                (len - along, -x, 180.0)
-            } else {
-                (along, x, 0.0)
-            };
-            let pos = curve.offset_point(u, side, h);
-            let pitch = if att.tilt {
-                curve.slope_at(u).atan().to_degrees()
-            } else {
-                0.0
-            };
-            // The cant lifts only within the spline type's half cant width.
-            let bank = if att.tilt && side.abs() < curve.half_cant_width {
-                (curve.cant_at(u) / 100.0).atan().to_degrees()
-            } else {
-                0.0
-            };
-            let mut own = omsi_geometry::map_rotation(att.rot);
-            own[0] += turn;
-            // Tangential objects turn in the spline's inclined frame. Adding the
-            // spline's pitch/bank to the object's Euler angles instead tilts a
-            // sideways railing across the road, and a reversed object downhill.
-            // The half turn of a backwards chain belongs to that same local frame.
-            // The row's own matrix uses bank, then pitch, then heading (Omsi.exe
-            // 0x79dd20..0x79de02), unlike a plain map object's pitch-first matrix.
-            // Two quarter turns otherwise laid retaining blocks across the street.
-            let rot = omsi_geometry::object_rotation([curve.heading_at(u), pitch, bank])
-                * omsi_geometry::object_rotation_ypr(own);
-            out.push(RowObject {
-                index: j,
-                pose: Pose { pos, rot },
-            });
-        }
-        if interval <= 0.0 {
-            break;
-        }
-        s += interval;
-        j += 1;
-        if out.len() > 4096 {
-            log::warn!(
-                "spline attachment {} ({}): more than 4096 objects on one spline, row cut short",
-                att.id,
-                att.file
-            );
-            break;
-        }
+    // Tangential objects turn in the spline's inclined frame. Adding the
+    // spline's pitch/bank to the object's Euler angles instead tilts a
+    // sideways railing across the road.
+    // The row's own matrix uses bank, then pitch, then heading (Omsi.exe
+    // 0x79dd20..0x79de02), unlike a plain map object's pitch-first matrix.
+    // Two quarter turns otherwise laid retaining blocks across the street.
+    let rot = omsi_geometry::object_rotation([curve.heading_at(u), pitch, bank])
+        * omsi_geometry::object_rotation_ypr(omsi_geometry::map_rotation(att.rot));
+    Pose {
+        pos: curve.offset_point(u, x, h),
+        rot,
     }
-    out
 }
 
 /// The objects of row record `att` of a tile whose splines are `splines`, whose curves start
-/// at `origin` (the tile origin). Object `j` of a row lies `d + j * interval` along the chain
-/// from the chain's start (see [`chain_offset`]) while `j * interval <= range`: on the
-/// record's own spline and on the splines after it in the chain as long as they are in the
-/// same tile - where the
-/// chain enters another tile, a repeater there carries the row on (every one of the 169
-/// repeaters of Berlin-Spandau with objects lies on the first spline of a new tile, and 413
-/// later splines in the record's own tile have none). (index into `splines`, object).
+/// at `origin` (the tile origin), as (index into `splines`, object). As Omsi.exe lays them out
+/// (0x79d95b..0x79df30, 0x5b30b8): `trunc(range / interval) + 1` objects, object `j` at
+/// `d + j * interval` along the chain, a repeater's from its own first index on. Each stands on
+/// the first spline, from the record's own along the `next` links within the tile, whose stored
+/// stretch of the chain holds it; the row ends at the first object that lies on none. No
+/// margins: with a few centimetres of them fences and hedges ran on into the road (#5405).
 pub fn tile_row_objects(
     att: &SplineAttachment,
     splines: &[MapSpline],
     origin: DVec2,
     index: Option<&MapIndex>,
 ) -> Vec<(usize, RowObject)> {
-    let si = att.spline_index.max(0) as usize;
-    let Some(own) = splines.get(si).filter(|s| !s.deleted) else {
+    // The scene already rejects malformed master rows. Their repeaters can otherwise
+    // bring the same unwanted objects back on another tile (#4308). Only suppress a
+    // repeater when the complete map index knows every master with this id is rejected.
+    // A stale master tile number, an unknown master or an ambiguous valid duplicate
+    // must not remove a legitimate continuation.
+    if att.repeater.is_some()
+        && index.is_some_and(|ix| {
+            ix.tiles_failed == 0 && ix.row_master_valid.get(&att.id) == Some(&false)
+        })
+    {
+        return Vec::new();
+    }
+    let mut cur = att.spline_index.max(0) as usize;
+    let Some(own) = splines.get(cur).filter(|s| !s.deleted) else {
         return Vec::new();
     };
-    let Some(start) = row_start(att, own, index) else {
-        return Vec::new();
+    // Separate towns in a merged map can reuse spline ids. The record's authored
+    // offset or legacy links belong to this record; a global id may name another.
+    let mut start = own
+        .map_chain_offset
+        .or_else(|| index.map(|ix| chain_offset_from(ix, own.id, IndexedSpline::from_map(own))))
+        .unwrap_or(0.0);
+    let curve_of = |s: &MapSpline| SplineCurve {
+        half_cant_width: omsi_geometry::half_cant_width_of(&s.file),
+        ..SplineCurve::from_map(s, origin)
     };
-    let interval = att.interval.max(0.0);
-    let last = start.d0
-        + if interval > 0.0 {
-            ((att.range.max(0.0) + JOINT_TOLERANCE) / interval).floor() * interval
-        } else {
-            0.0
-        };
-    let mut out: Vec<(usize, RowObject)> = place_on(att, own, origin, index, start)
-        .into_iter()
-        .map(|o| (si, o))
-        .collect();
-    let (mut cur, mut acc, mut backwards) = (si, start.acc, start.backwards);
-    let mut cur_start = start;
-    let mut seen = vec![si];
-    loop {
-        acc += splines[cur].length.max(0.0);
-        if last <= acc + 1e-6 {
-            break;
-        }
-        let c = &splines[cur];
-        let next_id = if backwards { c.prev_id } else { c.next_id };
-        let Some(ni) = splines.iter().position(|s| s.id == next_id && !s.deleted) else {
-            let drawn = out.iter().map(|(_, o)| o.index + 1).max().unwrap_or(0);
-            let last_j =
-                ((att.range.max(0.0) + JOINT_TOLERANCE) / interval.max(1e-9)).floor() as usize;
-            let past_end =
-                cur_start.s + (drawn as f64 - cur_start.j as f64) * interval - c.length.max(0.0);
-            let room = match index.map(|ix| ix.repeater_first.get(&(att.id, next_id))) {
-                Some(Some(&k)) if k > drawn => CHAIN_END_TOLERANCE,
-                Some(None) if drawn == last_j => ROW_END_DRIFT,
-                _ => f64::NEG_INFINITY,
+    let mut curve = curve_of(own);
+    // (rounded to f32 as Omsi.exe keeps them: the editor's 120 m are written 119.99999468)
+    let f32_of = |v: f64| v as f32 as f64;
+    let (d, interval) = (f32_of(att.offset[2]), f32_of(att.interval.max(0.0)));
+    let count = if interval > 0.0 {
+        ((f32_of(att.range.max(0.0)) / interval) as usize)
+            .saturating_add(1)
+            .min(MAX_ROW_OBJECTS)
+    } else {
+        1
+    };
+    let mut out = Vec::new();
+    let mut seen = vec![cur];
+    for j in att.repeater.map_or(0, |(_, first)| first)..count {
+        let at = f32_of(d + j as f64 * interval);
+        while !(f32_of(start) <= at && at <= f32_of(f32_of(start) + f32_of(curve.length))) {
+            let next = splines
+                .iter()
+                .position(|s| s.id == splines[cur].next_id && !s.deleted)
+                .filter(|n| !seen.contains(n));
+            let Some(next) = next else {
+                return out;
             };
-            if interval > 0.0 && past_end <= room {
-                let gap = place_upto(att, c, origin, index, cur_start, drawn + 1);
-                out.extend(
-                    gap.into_iter()
-                        .filter(|o| o.index == drawn)
-                        .map(|o| (cur, o)),
-                );
-            }
-            break;
-        };
-        if seen.contains(&ni) || seen.len() > 500 {
-            break;
+            start = splines[next]
+                .map_chain_offset
+                .unwrap_or(start + curve.length.max(0.0));
+            curve = curve_of(&splines[next]);
+            cur = next;
+            seen.push(cur);
         }
-        seen.push(ni);
-        let next = &splines[ni];
-        if next.prev_id == c.id {
-            backwards = false;
-        } else if next.next_id == c.id {
-            backwards = true;
-        }
-        let Some((s, j)) = first_after(start.d0, acc, interval) else {
-            break;
-        };
-        cur_start = RowStart {
-            s,
-            j,
-            backwards,
-            d0: start.d0,
-            acc,
-        };
-        out.extend(
-            place_on(att, next, origin, index, cur_start)
-                .into_iter()
-                .map(|o| (ni, o)),
-        );
-        cur = ni;
+        out.push((
+            cur,
+            RowObject {
+                index: j,
+                pose: row_pose(att, &curve, att.offset[2] + j as f64 * att.interval - start),
+            },
+        ));
     }
     out
 }
@@ -1584,9 +1408,10 @@ mod tests {
         origin: DVec2,
         index: Option<&MapIndex>,
     ) -> Vec<RowObject> {
-        row_start(att, spline, index)
-            .map(|start| place_on(att, spline, origin, index, start))
-            .unwrap_or_default()
+        tile_row_objects(att, std::slice::from_ref(spline), origin, index)
+            .into_iter()
+            .map(|(_, o)| o)
+            .collect()
     }
 
     fn spline(id: i64, prev: i64, next: i64, length: f64) -> MapSpline {
@@ -1621,6 +1446,48 @@ mod tests {
     }
 
     #[test]
+    fn rejected_master_does_not_reappear_through_a_repeater() {
+        let master = SplineAttachment {
+            id: 3275328,
+            offset: [0.0, 0.0, -32.0],
+            ..row(32.0, 128.0, -32.0, None)
+        };
+        let s = spline(1, 0, 0, 100.0);
+        assert!(row_starts_before_its_spline(
+            &master,
+            std::slice::from_ref(&s)
+        ));
+        let repeater = SplineAttachment {
+            repeater: Some((3, 1)),
+            ..master.clone()
+        };
+        let mut ix = MapIndex::default();
+        let placed = |ix: &MapIndex| {
+            tile_row_objects(&repeater, std::slice::from_ref(&s), DVec2::ZERO, Some(ix))
+        };
+        assert!(!placed(&ix).is_empty(), "unknown master stays drawable");
+        ix.row_master_valid.insert(master.id, false);
+        assert!(placed(&ix).is_empty(), "rejected master cannot reappear");
+        ix.tiles_failed = 1;
+        assert!(
+            !placed(&ix).is_empty(),
+            "incomplete map index is conservative"
+        );
+        ix.tiles_failed = 0;
+        ix.row_master_valid.insert(master.id, true);
+        assert!(!placed(&ix).is_empty(), "valid duplicate preserves the row");
+    }
+
+    #[test]
+    fn a_damaged_or_dense_row_is_no_endless_count() {
+        let s = spline(1, 0, 2, 100.0);
+        let count = |att| row_objects(&att, &s, DVec2::ZERO, None).len();
+        assert_eq!(count(row(1e-6, 1e10, -1e9, None)), 0);
+        assert_eq!(count(row(1e-6, 1e10, 0.0, None)), MAX_ROW_OBJECTS);
+        assert_eq!(count(row(1.0, 9.0, f64::NAN, None)), 0);
+    }
+
+    #[test]
     fn master_row() {
         let s = spline(1, 0, 2, 100.0);
         let objs = row_objects(&row(30.0, 1000.0, 10.0, None), &s, DVec2::ZERO, None);
@@ -1642,40 +1509,37 @@ mod tests {
         );
         // a single object beyond the end belongs to the next spline of the chain
         assert!(row_objects(&row(0.0, 0.0, 130.0, None), &s, DVec2::ZERO, None).is_empty());
-        // ... unless the chain ends here: a little past the end is at the end
+        // ... and beyond the end of the chain it is not there at all
         let dead_end = spline(1, 0, 0, 100.0);
-        let one = row_objects(&row(0.0, 0.0, 100.6, None), &dead_end, DVec2::ZERO, None);
-        assert_eq!(one.len(), 1);
-        assert!((one[0].pose.pos.y - 100.0).abs() < 1e-6);
-        assert!(row_objects(&row(0.0, 0.0, 102.0, None), &dead_end, DVec2::ZERO, None).is_empty());
+        assert!(row_objects(&row(0.0, 0.0, 100.05, None), &dead_end, DVec2::ZERO, None).is_empty());
     }
 
+    /// The editor writes into the repeater which object is the first on its side of the joint.
     #[test]
-    fn the_object_on_a_tile_joint_is_drawn_once_whichever_side_the_rounding_puts_it() {
+    fn an_object_a_hair_past_a_tile_joint_is_the_repeaters() {
         let first = spline(1, 0, 2, 100.0);
-        let master = row(30.0, 1000.0, 10.0002, None);
-        assert_eq!(
-            row_objects(&master, &first, DVec2::ZERO, None).len(),
-            4,
-            "10, 40, 70 and the joint, 0.2 mm past the end"
-        );
         let next = MapSpline {
-            map_chain_offset: Some(100.0004),
+            map_chain_offset: Some(100.0),
             ..spline(2, 1, 0, 100.0)
         };
-        let repeater = SplineAttachment {
-            repeater: Some((3, 3)),
-            ..master.clone()
+        let indices = |att: &SplineAttachment, s: &MapSpline| -> Vec<usize> {
+            row_objects(att, s, DVec2::ZERO, None)
+                .iter()
+                .map(|o| o.index)
+                .collect()
         };
-        let at: Vec<usize> = row_objects(&repeater, &next, DVec2::ZERO, None)
-            .iter()
-            .map(|o| o.index)
-            .collect();
-        assert_eq!(
-            at,
-            vec![4, 5, 6],
-            "the joint's object, 0.2 mm before this spline, is the first spline's"
-        );
+        for (d, here, there) in [
+            (10.0, vec![0, 1, 2, 3], vec![4, 5, 6]),
+            (10.005, vec![0, 1, 2], vec![3, 4, 5, 6]),
+        ] {
+            let master = row(30.0, 1000.0, d, None);
+            let repeater = SplineAttachment {
+                repeater: Some((3, there[0])),
+                ..master.clone()
+            };
+            assert_eq!(indices(&master, &first), here);
+            assert_eq!(indices(&repeater, &next), there);
+        }
     }
 
     #[test]
@@ -1700,35 +1564,12 @@ mod tests {
         );
     }
 
+    /// 120 m and 30 m as the editor writes them: four objects, not five (#5405).
     #[test]
-    fn a_row_s_last_object_just_past_its_range_is_drawn_on_every_spline_alike() {
+    fn a_row_has_no_object_past_its_written_range() {
         let long = spline(1, 0, 0, 1000.0);
-        assert_eq!(
-            row_objects(&row(130.0, 389.9995, 10.0, None), &long, DVec2::ZERO, None).len(),
-            4,
-            "390 m against a range written as 389.9995"
-        );
-        let ix = buffer_stop_chain();
-        let a = spline(10, 0, 11, 300.0);
-        let b = MapSpline {
-            pos: [0.0, 600.0, 10.0],
-            heading: 180.0,
-            ..spline(11, 12, 10, 200.0)
-        };
-        let objs = tile_row_objects(
-            &SplineAttachment {
-                id: 9,
-                ..row(130.0, 389.9995, 10.0, None)
-            },
-            &[a, b],
-            DVec2::ZERO,
-            Some(&ix),
-        );
-        assert_eq!(
-            objs.iter().map(|(_, o)| o.index).collect::<Vec<_>>(),
-            vec![0, 1, 2, 3],
-            "the fourth, on the next spline, too"
-        );
+        let hedge = row(29.9999995292025, 119.999994680836, 10.0, None);
+        assert_eq!(row_objects(&hedge, &long, DVec2::ZERO, None).len(), 4);
     }
 
     #[test]
@@ -1802,52 +1643,6 @@ mod tests {
             "a horizontal retaining post must extend into the bank, not the carriageway: {tip:?}"
         );
         assert!(tip.z.abs() < 1e-5);
-    }
-
-    #[test]
-    fn tangential_row_keeps_its_frame_when_the_spline_runs_backwards() {
-        let s = MapSpline {
-            heading: 31.0,
-            grad_start: 12.0,
-            grad_end: 12.0,
-            cant_start: 5.0,
-            cant_end: 5.0,
-            ..spline(1, 0, 0, 80.0)
-        };
-        let curve = SplineCurve::from_map(&s, DVec2::ZERO);
-        let reverse = MapSpline {
-            pos: curve.end_point().to_array(),
-            heading: s.heading + 180.0,
-            grad_start: -12.0,
-            grad_end: -12.0,
-            cant_start: -5.0,
-            cant_end: -5.0,
-            ..s.clone()
-        };
-        // Include the object's own pitch/bank: the spline frame must compose with
-        // these too, and children inherit the resulting complete rotation.
-        let att = SplineAttachment {
-            tilt: true,
-            rot: [90.0, 3.0, -2.0],
-            ..row(0.0, 0.0, 20.0, None)
-        };
-        let forward = row_objects(&att, &s, DVec2::ZERO, None)[0].pose;
-        let start = RowStart {
-            s: 20.0,
-            j: 0,
-            backwards: true,
-            d0: 20.0,
-            acc: 0.0,
-        };
-        let backward = place_on(&att, &reverse, DVec2::ZERO, None, start)[0].pose;
-        assert!((forward.pos - backward.pos).length() < 1e-8);
-        for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
-            assert!(
-                (forward.rot.transform_vector3(axis) - backward.rot.transform_vector3(axis))
-                    .length()
-                    < 1e-6
-            );
-        }
     }
 
     #[test]
@@ -2020,175 +1815,65 @@ mod tests {
         assert_eq!(chain_offset(&ring, 1), 50.0);
     }
 
-    /// A row's post due 0.75 m past a dead end is not put at the end (Thüringer Wald's
-    /// fence post in the carriageway, #1693); a single object a little past it still is.
+    /// Neither a row's next panel nor a single object stands past a dead end, however near
+    /// (Thüringer Wald's fence post in the carriageway, #1693; fences and hedges, #5405).
     #[test]
-    fn a_row_stops_at_a_dead_end_a_single_object_stands_there() {
-        let mut ix = MapIndex::default();
-        ix.splines.insert(
-            5,
-            IndexedSpline {
-                length: 12.0,
-                map_chain_offset: Some(91.01),
-                prev: 0,
-                next: 0,
-            },
-        );
+    fn nothing_stands_past_a_dead_end() {
         let end = MapSpline {
             map_chain_offset: Some(91.01),
             ..spline(5, 0, 0, 12.0)
         };
-        // posts every 3 m from 100.76 m of the chain over 7 m: 100.76 (9.75 m along) fits,
-        // 103.76 is 0.75 m past the chain's end at 103.01
-        let posts = row_objects(&row(3.0, 7.0, 100.7586, None), &end, DVec2::ZERO, Some(&ix));
-        assert_eq!(
-            posts.len(),
-            1,
-            "{:?}",
-            posts.iter().map(|o| o.pose.pos.y).collect::<Vec<_>>()
-        );
-        assert_eq!(
-            row_objects(&row(3.0, 3.0, 100.7586, None), &end, DVec2::ZERO, Some(&ix)).len(),
-            1
-        );
-        let to_the_spline = row_objects(&row(3.0, 12.0, 91.21, None), &end, DVec2::ZERO, Some(&ix));
-        assert_eq!(
-            to_the_spline.len(),
-            5,
-            "{:?}",
-            to_the_spline
-                .iter()
-                .map(|o| o.pose.pos.y)
-                .collect::<Vec<_>>()
-        );
-        assert!((to_the_spline[4].pose.pos.y - 12.0).abs() < 1e-6);
-        let stop = row_objects(&row(10.0, 0.0, 103.5, None), &end, DVec2::ZERO, Some(&ix));
-        assert_eq!(stop.len(), 1);
-        assert!(
-            (stop[0].pose.pos.y - 12.0).abs() < 1e-6,
-            "{:?}",
-            stop[0].pose.pos
-        );
+        let count = |att| row_objects(&att, &end, DVec2::ZERO, None).len();
+        assert_eq!(count(row(3.0, 7.0, 100.7586, None)), 1);
+        assert_eq!(count(row(3.0, 12.0, 91.01, None)), 5, "the last at the end");
+        assert_eq!(count(row(3.0, 12.0, 91.21, None)), 4, "0.2 m past it");
+        assert_eq!(count(row(10.0, 0.0, 103.5, None)), 0);
+    }
+
+    /// Grand Paris-Moulon's wooden barriers at Orsay station, tile 49/-5 (#5405).
+    #[test]
+    fn a_row_that_begins_before_its_spline_is_not_there() {
+        let s = MapSpline {
+            map_chain_offset: Some(30.8419161984336),
+            ..spline(3820572, 0, 0, 15.3677228385763)
+        };
+        let barriers = |d| row(3.74999985525096, 149.999997646012, d, None);
+        assert!(row_objects(&barriers(27.7035956211548), &s, DVec2::ZERO, None).is_empty());
+        assert_eq!(row_objects(&barriers(30.9), &s, DVec2::ZERO, None).len(), 5);
     }
 
     #[test]
     fn row_runs_on_through_its_tile() {
-        let ix = buffer_stop_chain();
-        // spline 11 runs against the chain: its end meets 10 at y = 400, its start meets 12
-        let s10 = spline(10, 0, 11, 400.0);
-        let s11 = MapSpline {
-            pos: [0.0, 600.0, 10.0],
-            heading: 180.0,
-            ..spline(11, 12, 10, 200.0)
+        let at = |id, prev, next, start: f64, length| MapSpline {
+            pos: [0.0, start, 10.0],
+            map_chain_offset: Some(start),
+            ..spline(id, prev, next, length)
         };
-        let s12 = MapSpline {
-            pos: [0.0, 600.0, 10.0],
-            ..spline(12, 11, 0, 250.0)
+        let tile = [
+            at(10, 0, 11, 0.0, 400.0),
+            at(11, 10, 12, 400.0, 200.0),
+            at(12, 11, 0, 600.0, 250.0),
+        ];
+        let placed = |att: &SplineAttachment, splines: &[MapSpline]| -> Vec<(usize, usize, i64)> {
+            tile_row_objects(att, splines, DVec2::ZERO, None)
+                .iter()
+                .map(|(si, o)| (*si, o.index, o.pose.pos.y.round() as i64))
+                .collect()
         };
-        // a row on spline 10 with objects at 20, 220, 420 and 620 m along the chain
-        let master = SplineAttachment {
-            id: 7,
-            ..row(200.0, 600.0, 20.0, None)
-        };
-        let tile = [s10.clone(), s11.clone(), s12.clone()];
-        let objs = tile_row_objects(&master, &tile, DVec2::ZERO, Some(&ix));
-        let at: Vec<(usize, usize, f64)> = objs
-            .iter()
-            .map(|(si, o)| (*si, o.index, o.pose.pos.y))
-            .collect();
-        assert_eq!(at.len(), 4, "{at:?}");
-        for (k, (si, j, y)) in [(0, 0, 20.0), (0, 1, 220.0), (1, 2, 420.0), (2, 3, 620.0)]
-            .into_iter()
-            .enumerate()
-        {
-            assert!(
-                at[k].0 == si && at[k].1 == j && (at[k].2 - y).abs() < 1e-6,
-                "{at:?}"
-            );
-        }
-        // the row's right is the spline's left on the reversed spline: still east of the chain
-        assert!(objs[2].1.pose.pos.x > 2.9, "{:?}", objs[2].1.pose.pos);
-        // where the chain leaves the tile, the row stops (a repeater there carries it on)
-        let objs = tile_row_objects(&master, &tile[..2], DVec2::ZERO, Some(&ix));
+        let master = row(200.0, 600.0, 20.0, None);
         assert_eq!(
-            objs.iter().map(|(_, o)| o.index).collect::<Vec<_>>(),
-            vec![0, 1, 2]
+            placed(&master, &tile),
+            [(0, 0, 20), (0, 1, 220), (1, 2, 420), (2, 3, 620)]
         );
-        // ... like this one on spline 12, which then goes on through its own tile: its own
-        // copy of the row starts 20 m along the chain and reaches 600 m, so its objects lie at
-        // 20, 220, 420 and 620 m of the chain and only the last stands on this spline
+        // where the chain leaves the tile the row stops, and a repeater there carries it on
+        assert_eq!(placed(&master, &tile[..2]).len(), 3);
         let repeater = SplineAttachment {
-            id: 7,
-            spline_index: 0,
             repeater: Some((3, 3)),
-            ..row(200.0, 600.0, 20.0, None)
+            ..master.clone()
         };
-        let objs = tile_row_objects(&repeater, &[s12], DVec2::ZERO, Some(&ix));
-        assert_eq!(objs.len(), 1);
-        assert!(
-            objs[0].1.index == 3 && (objs[0].1.pose.pos.y - 620.0).abs() < 1e-6,
-            "{:?}",
-            objs[0].1.pose.pos
-        );
-        let mut gap = buffer_stop_chain();
-        gap.repeater_first.insert((7, 12), 4);
-        assert_eq!(
-            tile_row_objects(&master, &tile[..2], DVec2::ZERO, Some(&gap)).len(),
-            3
-        );
-        let drifted = SplineAttachment {
-            id: 9,
-            ..row(200.0, 600.0, 0.5, None)
-        };
-        gap.repeater_first.insert((9, 12), 4);
-        let objs = tile_row_objects(&drifted, &tile[..2], DVec2::ZERO, Some(&gap));
-        assert_eq!(
-            objs.iter()
-                .map(|(si, o)| (*si, o.index))
-                .collect::<Vec<_>>(),
-            vec![(0, 0), (0, 1), (1, 2), (1, 3)]
-        );
-        assert!(
-            (objs[3].1.pose.pos.y - 600.0).abs() < 1e-6,
-            "{:?}",
-            objs[3].1.pose.pos
-        );
-        gap.repeater_first.insert((9, 12), 3);
-        assert_eq!(
-            tile_row_objects(&drifted, &tile[..2], DVec2::ZERO, Some(&gap)).len(),
-            3
-        );
-        gap.repeater_first.clear();
-        assert_eq!(
-            tile_row_objects(&drifted, &tile[..2], DVec2::ZERO, Some(&gap)).len(),
-            3
-        );
-        let to_the_border = SplineAttachment {
-            id: 9,
-            ..row(200.0, 600.0, 0.2, None)
-        };
-        let objs = tile_row_objects(&to_the_border, &tile[..2], DVec2::ZERO, Some(&gap));
-        assert_eq!(
-            objs.iter().map(|(_, o)| o.index).collect::<Vec<_>>(),
-            vec![0, 1, 2, 3]
-        );
-        assert!(
-            (objs[3].1.pose.pos.y - 600.0).abs() < 1e-6,
-            "{:?}",
-            objs[3].1.pose.pos
-        );
+        assert_eq!(placed(&repeater, &tile[2..]), [(0, 3, 620)]);
         // a single object past the end of its spline goes onto the next one in the tile
-        let single = SplineAttachment {
-            id: 8,
-            ..row(0.0, 0.0, 450.0, None)
-        };
-        let objs = tile_row_objects(&single, &tile, DVec2::ZERO, Some(&ix));
-        assert_eq!(objs.len(), 1);
-        assert!(
-            objs[0].0 == 1 && (objs[0].1.pose.pos.y - 450.0).abs() < 1e-6,
-            "{:?}",
-            objs[0].1.pose.pos
-        );
+        assert_eq!(placed(&row(0.0, 0.0, 450.0, None), &tile), [(1, 0, 450)]);
     }
 
     #[test]
@@ -2283,16 +1968,6 @@ mod tests {
                 next: 3,
             },
         );
-        // spline 3 is joined end to end: it runs against the chain
-        ix.splines.insert(
-            3,
-            IndexedSpline {
-                length: 80.0,
-                map_chain_offset: None,
-                prev: 0,
-                next: 2,
-            },
-        );
         // the master row: 20, 50, 80 m on spline 1
         let s1 = spline(1, 0, 2, 100.0);
         assert_eq!(
@@ -2313,33 +1988,6 @@ mod tests {
         assert_eq!(objs.iter().map(|o| o.index).collect::<Vec<_>>(), vec![3, 4]);
         assert!(
             (objs[0].pose.pos.y - 110.0).abs() < 1e-6 && (objs[1].pose.pos.y - 140.0).abs() < 1e-6
-        );
-        // on a spline that runs against the chain the record's own copy still starts where it
-        // says: 20 m along this spline, then every 30 m
-        let s3 = MapSpline {
-            pos: [0.0, 230.0, 10.0],
-            heading: 180.0,
-            ..spline(3, 0, 2, 80.0)
-        };
-        let objs = row_objects(
-            &row(30.0, 1000.0, 20.0, Some((0, 5))),
-            &s3,
-            DVec2::ZERO,
-            Some(&ix),
-        );
-        assert_eq!(
-            objs.iter().map(|o| o.index).collect::<Vec<_>>(),
-            vec![0, 1, 2]
-        );
-        assert!(
-            (objs[0].pose.pos.y - 210.0).abs() < 1e-6,
-            "{:?}",
-            objs[0].pose.pos
-        );
-        assert!(
-            (objs[2].pose.pos.y - 150.0).abs() < 1e-6,
-            "{:?}",
-            objs[2].pose.pos
         );
     }
 

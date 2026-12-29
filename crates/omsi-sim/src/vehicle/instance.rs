@@ -1,6 +1,10 @@
 //! Making a vehicle instance from its type, restoring its script state, and its text textures.
 
 use super::*;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+// (the address of a local was the seed: the same for every vehicle made from one place)
+static SEEDS: AtomicU64 = AtomicU64::new(0x9e37_79b9_7f4a_7c15);
 
 impl VehicleInstance {
     /// The fleet number the scripts know as `number` (empty for a vehicle without one).
@@ -231,14 +235,12 @@ impl VehicleInstance {
                 .collect();
             offs.iter().sum::<f32>() / offs.len().max(1) as f32
         };
-        let trolley = TrolleyGear::for_type(&ty.def.trolley, std::ptr::addr_of!(host) as u64);
+        let seed = SEEDS.fetch_add(0x9e37_79b9_7f4a_7c15, Ordering::Relaxed);
+        let trolley = TrolleyGear::for_type(&ty.def.trolley, seed);
         let mut instance = VehicleInstance {
             pending_destination: None,
             a_trans: OmsiFrames::default(),
-            particles: ParticleSet::new(
-                ty.model.particle_systems(),
-                std::ptr::addr_of!(host) as u64 ^ 0x9e37_79b9,
-            ),
+            particles: ParticleSet::new(ty.model.particle_systems(), seed ^ 0x9e37_79b9),
             light_fade: Vec::new(),
             v_springfactor,
             v_surface,
@@ -294,13 +296,15 @@ impl VehicleInstance {
             collision: None,
             dynamic_boxes: Vec::new(),
             dynamic_impacts: Vec::new(),
-            marks: Vec::new(),
+            peers: Default::default(),
+            marks: Default::default(),
             damage: DamageState::default(),
-            broken_glass: Vec::new(),
+            broken_glass: Default::default(),
             glass_broken: vec![false; n],
             collided: false,
             last_crash: 0.0,
             wheel_walls: true,
+            rear_section_body: true,
             radio_text: None,
             radio_frequency: None,
             crashes: 0,
@@ -318,6 +322,7 @@ impl VehicleInstance {
             cabin_air: None,
             ai_visuals: true,
             ai_script_period: 0.0,
+            stock_ramp: Default::default(),
             ai_visuals_missed: 0.0,
             trailers_stepped: false,
             var_index: std::sync::Arc::new(var_index),
@@ -334,6 +339,11 @@ impl VehicleInstance {
             sway_cars: Vec::new(),
             active_cab: None,
             program_ids: std::sync::OnceLock::new(),
+            glazed_box: std::sync::OnceLock::new(),
+            supply: std::sync::OnceLock::new(),
+            battery: Default::default(),
+            brake_force: 0.0,
+            bonnet: std::sync::OnceLock::new(),
             trolley,
             rail_env: None,
             rail_scripted: false,
@@ -346,7 +356,28 @@ impl VehicleInstance {
         };
         instance.declare_trolley_vars();
         instance.init_pantograph();
+        instance.set_livery_pages(instance.host.paint_scheme.flatten());
         instance
+    }
+
+    /// The numbers and strings of the vehicle's scripts by name, as `restore_script_state`
+    /// takes them.
+    #[allow(clippy::type_complexity)]
+    pub fn script_state(&self) -> (Vec<(String, f32)>, Vec<(String, String)>) {
+        let p = &self.ty.program;
+        let var = |i: usize| self.state.vars.get(i).copied().unwrap_or(0.0) as f32;
+        let text = |i: usize| self.state.str_vars.get(i).cloned().unwrap_or_default();
+        let named = |names: &[String]| names.iter().cloned().enumerate().collect::<Vec<_>>();
+        (
+            named(&p.var_names)
+                .into_iter()
+                .map(|(i, n)| (n, var(i)))
+                .collect(),
+            named(&p.str_var_names)
+                .into_iter()
+                .map(|(i, n)| (n, text(i)))
+                .collect(),
+        )
     }
 
     /// Restore a situation without running scripts against an incomplete host. Nothing is
@@ -569,6 +600,7 @@ impl VehicleInstance {
         }
         self.host.paint_scheme = Some(scheme);
         self.apply_paint_vars(scheme);
+        self.set_livery_pages(scheme);
     }
 
     /// Set `name` to `v` and keep it over the paint scheme's own value (`--setvar`). A scheme

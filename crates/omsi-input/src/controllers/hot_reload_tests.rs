@@ -21,7 +21,7 @@ fn wheel() -> DeviceCfg {
     d
 }
 
-fn no_hardware() -> Devices {
+pub(super) fn no_hardware() -> Devices {
     Devices {
         gilrs: None,
         #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
@@ -41,7 +41,7 @@ fn no_hardware() -> Devices {
         #[cfg(windows)]
         xinput: Default::default(),
         #[cfg(target_os = "macos")]
-        gc: crate::mac_game_controller::GcPads::new(),
+        system: crate::mac_game_controller::GcPads::new(),
         #[cfg(target_os = "macos")]
         hid: None,
         #[cfg(target_os = "macos")]

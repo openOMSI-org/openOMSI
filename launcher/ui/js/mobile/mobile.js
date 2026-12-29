@@ -10,9 +10,13 @@ import { t, clockTime, longDate } from '../i18n.js';
 import { Icon } from '../icons.js';
 import { Spinner, Toggle, Slider, useConfirm } from '../ui.js';
 import { BusPreview } from '../preview.js';
-import { RouteMap } from '../routemap.js';
+import { LineBadge, RouteMap } from '../routemap.js';
 import { tourId, choose, curMap, curBus, curLine, curTour, pickedTrip, realTime, realDate, start, weatherName, weatherOfItsOwn, askJoined, noServerBus, mapName, serverBuses, busFile, transportRefusal, serverFleetSelection } from '../data.js';
 import { hms, mapPicture, tripAt, depotRun, pickTrip, lineMatches, findTours, chooseLine, chooseTour, setSeason, localNow, SEASONS, PHASES, TripEnds, tripTime, weatherFacts, entryName } from '../pages/drive.js';
+import { LineTabs } from '../pages/drive-duty.js';
+import { dutyColor } from '../pages/network-view.js';
+import { lineChoice, isChosen } from '../pages/tour-lists.js';
+import { Setvars } from '../pages/bus-list.js';
 import { MultiplayerPage } from '../pages/multiplayer.js';
 import { DriveMode } from '../pages/drive-mode.js';
 import { ProfilePage } from '../pages/profile.js';
@@ -24,8 +28,11 @@ import { continueIsPrimary } from '../pages/drive-classic.js';
 import { GamesPage } from '../pages/games.js';
 import { TutorialsPage } from '../pages/tutorials.js';
 import { SetupPage } from '../pages/setup.js';
+import { AutoSetupOffer } from '../pages/auto-setup.js';
 import { AddonsPage } from '../pages/addons.js';
 import { PluginsPage } from '../pages/plugins.js';
+import { DepotPage } from '../pages/depot.js';
+import { TimetablePage } from '../pages/timetable.js';
 
 const TABS = [
   ['drive', 'Drive', 'bus'],
@@ -36,19 +43,23 @@ const TABS = [
   ['more', 'More', 'help'],
 ];
 
+const MORE = ['games', 'tutorials', 'setup', 'addons', 'plugins', 'troubleshoot', 'depot', 'timetable'];
+// the timetable editor's three columns fit a tablet, not a phone
+const wide = () => innerWidth >= 1000;
+
 export function MobileApp() {
   const s = useStore();
   // (the keys and the game controllers open from Settings, #2308: they fell back to Drive)
-  const page = TABS.some((x) => x[0] === s.page) || ['games', 'tutorials', 'setup', 'controls', 'addons', 'plugins', 'troubleshoot'].includes(s.page) ? s.page : 'drive';
-  const Body = { drive: MobileDrive, multiplayer: MultiplayerPage, profile: ProfilePage, mods: ModsPage, troubleshoot: TroubleshootPage, settings: SettingsPage, more: More, games: GamesPage, tutorials: TutorialsPage, setup: SetupPage, controls: ControlsPage, addons: AddonsPage, plugins: PluginsPage }[page];
+  const page = TABS.some((x) => x[0] === s.page) || s.page === 'controls' || MORE.includes(s.page) ? s.page : 'drive';
+  const Body = { drive: MobileDrive, multiplayer: MultiplayerPage, profile: ProfilePage, mods: ModsPage, troubleshoot: TroubleshootPage, settings: SettingsPage, more: More, games: GamesPage, tutorials: TutorialsPage, setup: SetupPage, controls: ControlsPage, addons: AddonsPage, plugins: PluginsPage, depot: DepotPage, timetable: TimetablePage }[page];
   const running = s.poll.instances?.length || 0;
   return html`<div class="m-shell">
     <nav class="m-rail">
-      ${TABS.map(([id, label, icon]) => html`<button class=${'m-tab' + (page === id || (id === 'more' && ['games', 'tutorials', 'setup', 'addons', 'plugins', 'troubleshoot'].includes(page)) || (id === 'settings' && page === 'controls') ? ' on' : '')} onClick=${() => set({ page: id })}>
+      ${TABS.map(([id, label, icon]) => html`<button class=${'m-tab' + (page === id || (id === 'more' && MORE.includes(page)) || (id === 'settings' && page === 'controls') ? ' on' : '')} onClick=${() => set({ page: id })}>
         <${Icon} name=${icon} size=${22} /><span>${t(label)}</span>${id === 'more' && running > 0 && html`<i class="m-dot"></i>`}
       </button>`)}
     </nav>
-    <main class=${'m-main' + (page === 'drive' ? ' m-flush' : '')}>${html`<${Body} />`}</main>
+    <main class=${'m-main' + (page === 'drive' || page === 'timetable' ? ' m-flush' : '')}>${html`<${Body} />`}</main>
   </div>`;
 }
 
@@ -61,11 +72,13 @@ function More() {
   return html`<div class="m-page">
     <h1 class="m-title">${t('More')}</h1>
     <div class="m-group">
+      ${item('depot', 'Depot', 'garage')}
       ${item('games', 'Running games', 'gamepad', running ? String(running) : null)}
       ${item('troubleshoot', 'Troubleshooting', 'alert', problems(s).length ? String(problems(s).length) : null)}
       ${item('tutorials', 'Tutorials', 'book')}
       ${item('setup', 'Setup', 'folder')}
       ${item('addons', 'Add-ons', 'globe')}
+      ${wide() && item('timetable', 'Timetable', 'clock')}
       ${item('plugins', 'Plugins', 'power')}
     </div>
     <p class="m-foot">openOMSI ${s.boot?.version || ''}</p>
@@ -121,7 +134,7 @@ function MobileDrive() {
   return html`<div class="m-drive">
     ${consent}
     <section class="m-stage">
-      ${v ? html`<${BusPreview} class="m-preview" look=${{ bus: v.file, paint: c.paint, map: c.map, weather: c.weather, time: c.time, date: c.date }} />` : html`<div class="viewer m-preview"><div class="state"><${Spinner} /></div></div>`}
+      ${v ? html`<${BusPreview} class="m-preview" look=${{ bus: v.file, paint: c.paint, setvars: c.setvars, map: c.map, weather: c.weather, time: c.time, date: c.date }} />` : html`<div class="viewer m-preview"><div class="state"><${Spinner} /></div></div>`}
       <div class="m-chips">
         <button class="m-chip" disabled=${joined} onClick=${() => setSheet('map')}><${Icon} name="map" size=${16} />${mapLabel}</button>
         <button class="m-chip" disabled=${joined} onClick=${() => setSheet('time')}><${Icon} name="clock" size=${16} />${joined ? srv.time || '-' : clockTime(c.time, S.settings?.time_format)}</button>
@@ -137,6 +150,7 @@ function MobileDrive() {
       </div>
     </section>
     <section class="m-list">
+      <${AutoSetupOffer} />
       <${DriveMode} />
       ${joined && noServerBus() && html`<p class="muted small">${t('The server offers none of the vehicles installed here')}</p>`}
       <div class="m-group">
@@ -145,6 +159,7 @@ function MobileDrive() {
         ${v && row('number', 'ticket', 'Fleet number', c.number || t('Automatic'))}
         ${v && row('paint', 'sun', 'Paint', c.paint || v.default_paint || t('Standard'))}
         ${v && row('plate', 'badge', 'Number plate', c.plate || t('Automatic'))}
+        ${v?.variables?.length > 0 && row('setvars', 'sliders', 'Setvars', Object.entries(c.setvars || {}).map((x) => x.join('=')).join(', ') || t('Automatic'))}
       </div>
       <div class="m-seg">
         <button class=${!c.free ? 'on' : ''} onClick=${() => choose({ free: false })}>${t('Timetable')}</button>
@@ -184,8 +199,8 @@ const rt = (c) => (realTime() || realDate() ? t('Follows the computer\'s clock (
 
 /** A full-screen sheet: a title bar with Back, and what to choose from. */
 function Sheet({ which, close }) {
-  const titles = { map: 'Choose a map', bus: 'Choose a bus', paint: 'Paint', number: 'Fleet number', line: 'Line', tour: 'Tour', trip: 'Trips of the tour', entry: 'Start at', time: 'Time and date', weather: 'Weather', plate: 'Number plate' };
-  const Body = { map: MapSheet, bus: BusSheet, paint: PaintSheet, number: NumberSheet, line: LineSheet, tour: TourSheet, trip: TripSheet, entry: EntrySheet, time: TimeSheet, weather: WeatherSheet, plate: PlateSheet }[which];
+  const titles = { map: 'Choose a map', bus: 'Choose a bus', paint: 'Paint', number: 'Fleet number', line: 'Line', tour: 'Tour', trip: 'Trips of the tour', entry: 'Start at', time: 'Time and date', weather: 'Weather', plate: 'Number plate', setvars: 'Setvars' };
+  const Body = { map: MapSheet, bus: BusSheet, paint: PaintSheet, number: NumberSheet, line: LineSheet, tour: TourSheet, trip: TripSheet, entry: EntrySheet, time: TimeSheet, weather: WeatherSheet, plate: PlateSheet, setvars: SetvarsSheet }[which];
   useEffect(() => {
     // the phone's Back closes the sheet
     const k = (e) => (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack') && close();
@@ -233,11 +248,17 @@ function PaintSheet({ close }) {
 function LineSheet({ close }) {
   const s = useStore();
   const [q, setQ] = useState('');
-  const lines = (s.lines.list || []).filter((l) => l.user_allowed && l.tours.length && lineMatches(l, q.trim().toLowerCase()));
-  return html`<div>
+  const [hover, setHover] = useState(-1);
+  const choice = lineChoice();
+  const lines = choice.lines.filter((l) => lineMatches(l, q.trim().toLowerCase()));
+  const take = (l) => (l !== choice.line && chooseLine(l), close());
+  return html`<div class="m-split"><div class="m-split-list">
+    ${choice.tabs && html`<${LineTabs} tab=${choice.tab} />`}
     <input class="m-search" value=${q} placeholder=${t('Filter lines...')} onInput=${(e) => setQ(e.currentTarget.value)} />
     ${lines.length === 0 && html`<p class="muted small" style="padding:8px">${t('No line matches.')}</p>`}
-    ${lines.map((l) => pick(l.name === s.choice.line, () => (chooseLine(l), close()), html`<span class="line-badge">${l.name}</span><span class="m-pick-text"><b>${l.termini.join(' - ')}</b><small>${t('{n} tours', { n: l.tours.length })}</small></span>`))}
+    ${lines.map((l) => pick(l === choice.line, () => take(l), html`<${LineBadge} line=${l} place=${choice.lines.indexOf(l)} /><span class="m-pick-text"><b>${l.termini.join(' - ')}</b><small>${t('{n} tours', { n: l.tours.length })}</small></span>`))}
+    </div>
+    <div class="m-split-map"><${RouteMap} map=${s.choice.map} date=${s.choice.date} trip="" height=${0} network=${{ lines: s.lines.list && choice.lines, hover, onHover: setHover, onLine: take }} /></div>
   </div>`;
 }
 
@@ -245,7 +266,7 @@ function TourSheet({ close }) {
   const s = useStore();
   const [q, setQ] = useState('');
   const [showEnded, setShowEnded] = useState(false);
-  const line = curLine();
+  const { line } = lineChoice();
   if (!line) return null;
   const tq = q.trim().toLowerCase();
   const { shown, endedCount } = findTours(line, s.choice.time * 60, tq, showEnded, s.choice.tour);
@@ -256,8 +277,9 @@ function TourSheet({ close }) {
     ${shown.map(({ tour: x, ended, at, via }) => {
       const trip = x.trips[at];
       const found = tq && trip && !x.number.toLowerCase().includes(tq);
-      const what = found ? html`${hms(trip.departure)} <${TripEnds} trip=${trip} />${via ? ` (${t('via {stop}', { stop: via })})` : ''}` : `${x.days} - ${t('{n} trips', { n: x.trips.length })}${x.trips.length ? ` - ${hms(x.first)}-${hms(x.last)}` : ''}`;
-      return pick(tourId(x) === s.choice.tour, () => (chooseTour(x, found ? trip : null), close()), html`<span class="m-pick-text"><b>${t('Tour')} ${x.number}</b><small>${what}${!x.runs ? ` - ${t('not on this day')}` : ended ? ` - ${t('ended')}` : ''}</small></span>`, x.runs && !ended ? '' : ' dim');
+      const start = found || (trip && line.shows && at !== tripAt(x, s.choice.time * 60));
+      const what = trip && (found || line.shows) ? html`${hms(trip.departure)} <${TripEnds} trip=${trip} />${via ? ` (${t('via {stop}', { stop: via })})` : ''}` : `${x.days} - ${t('{n} trips', { n: x.trips.length })}${x.trips.length ? ` - ${hms(x.first)}-${hms(x.last)}` : ''}`;
+      return pick(isChosen(x, line), () => (chooseTour(x, start ? trip : null, line), close()), html`<span class="m-pick-text"><b>${t('Tour')} ${x.number}</b><small>${what}${!x.runs ? ` - ${t('not on this day')}` : ended ? ` - ${t('ended')}` : ''}</small></span>`, x.runs && !ended ? '' : ' dim');
     })}
   </div>`;
 }
@@ -275,7 +297,7 @@ function TripSheet({ close }) {
       ${tour.trips.map((x, i) => pick(i === cur, () => pickTrip(x), html`<span class="m-time">${hms(x.departure)}<small>${hms(x.arrival)}</small><small>${tripTime(x)}</small></span>${depotRun(x) ? html`<span class="muted">${t('Depot run')}</span>` : html`<span class="line-badge">${x.line}</span>`}<span class="m-pick-text"><${TripEnds} trip=${x} stack /></span>`))}
     </div>
     <div class="m-split-map">
-      ${trip && html`<${RouteMap} map=${c.map} date=${c.date} trip=${trip.name} entry=${c.entry} height=${0} stops=${trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name }))} onEntry=${(entry) => choose({ entry })} />`}
+      ${trip && html`<${RouteMap} map=${c.map} date=${c.date} trip=${trip.name} color=${dutyColor()} entry=${c.entry} height=${0} stops=${trip.stops.map((x) => ({ time: hms(x.dep || x.arr), name: x.name }))} onEntry=${(entry) => choose({ entry })} />`}
     </div>
   </div>`;
 }
@@ -324,6 +346,10 @@ function TimeSheet() {
 function PlateSheet() {
   const c = useStore().choice;
   return html`<input class="m-search" value=${c.plate || ''} placeholder=${t('Automatic')} onInput=${(e) => choose({ plate: e.currentTarget.value })} />`;
+}
+
+function SetvarsSheet() {
+  return html`<${Setvars} variables=${curBus()?.variables || []} />`;
 }
 
 /** The bus's fleet number (its prefix): typed, or one of the numbers the bus itself lists. Set

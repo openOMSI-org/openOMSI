@@ -7,8 +7,28 @@ use super::*;
 const STEP_AWAY_S: f32 = 3.0;
 /// ...and is gone this long after getting off, looked at or not (Omsi.exe: at once).
 const GONE_AFTER_S: f32 = 10.0;
+/// Ground further than a step (m) under the path somebody walks is not what the path lies on: a
+/// tile's paths come before the floors of its bridges, and people fell through them (#5403).
+pub(super) const PATH_DROP: f64 = 0.5;
 /// How long a pedestrian may walk in place before deletion (#3790).
 pub(crate) const STUCK_GONE_S: f32 = 120.0;
+
+/// A green shorter than the walk across is taken this soon after it came (s), or not at all.
+const FRESH_GREEN_S: f64 = 3.0;
+
+/// Why a light keeps somebody at the kerb.
+pub(super) const RED: &str = "red light";
+pub(super) const GREEN_TOO_SHORT: &str = "the green ends before they would be across";
+pub(super) const CARS_HAVE_GREEN: &str = "the cars have green";
+
+/// The height of the path under somebody at `at`, when they are on it and not beside or below it.
+fn path_height(net: &Network, walk: &PedWalk, at: DVec3) -> Option<f64> {
+    let leg = walk.legs.get(walk.leg)?;
+    let (q, _) = leg.at(net, walk.s);
+    let reach = net.lanes[leg.lane].width as f64 * 0.5 + 1.0;
+    let on = (q - at).truncate().length() < reach && (q.z - at.z).abs() < PATH_DROP * 1.5;
+    on.then_some(q.z)
+}
 
 /// Continue from a stop in the middle or at either end of a pavement lane.
 /// A zero-length first leg at the start of a lane must not turn into another
@@ -80,7 +100,7 @@ impl PeopleSim {
                     world
                         .waiting_places()
                         .iter()
-                        .map(|w| w.1.truncate())
+                        .map(|w| w.pos.truncate())
                         .collect()
                 });
                 let c = DVec2::new((key.0 as f64 + 0.5) * CELL, (key.1 as f64 + 0.5) * CELL);
@@ -299,7 +319,7 @@ impl PeopleSim {
             // (a stroller goes only once well out of everybody's range and out of sight -
             // not somebody put out to run for a bus, `runners`, which may be that far off)
             let far = !self.put_out(self.people[i].id)
-                && self.far_from_players(self.people[i].position, STROLL_RADIUS * 2.0);
+                && self.far_from_players(self.people[i].position, STROLL_RADIUS * 1.35);
             let Some(net) = net else {
                 remove.push(i);
                 return Want::stand(None, Activity::Stand);
@@ -491,9 +511,10 @@ impl PeopleSim {
                 Err(why) => {
                     walk.held += dt;
                     self.people[i].why = why;
-                    // a light that stays red (nobody crosses on red any more): a stroller
-                    // gives up after three minutes and walks back the way they came
-                    if walk.roam && why == "red light" && walk.held > 180.0 {
+                    // a light that never lets them over (nobody crosses on red any more): a
+                    // stroller gives up after three minutes and walks back the way they came
+                    let at_light = matches!(why, RED | GREEN_TOO_SHORT | CARS_HAVE_GREEN);
+                    if walk.roam && at_light && walk.held > 180.0 {
                         if debug_pax() {
                             log::info!(
                                 "t={:.1} pax {} gives up waiting at the red light and turns back",
@@ -589,7 +610,7 @@ impl PeopleSim {
     /// May a pedestrian at the kerb start along `next`? A pedestrian light must show green,
     /// and the time left to get across - the green and then the clearance until a light of
     /// the carriageway turns green - must do; without a light no car may be about to pass
-    /// the crossing. Somebody who has waited very long takes any green (never a red).
+    /// the crossing, and where the cars have lights those must hold them.
     #[allow(clippy::too_many_arguments)]
     pub fn may_cross(
         &self,
@@ -601,7 +622,12 @@ impl PeopleSim {
         pace: f64,
         held: f32,
     ) -> Result<(), &'static str> {
-        if !next.from_end(net) && !ped.as_deref().is_some_and(|p| p.is_tap(next.lane, next.a)) {
+        if !next.from_end(net)
+            && !ped.as_deref_mut().is_some_and(|p| {
+                p.is_tap(next.lane, next.a)
+                    || (p.crosses_on(net, next) && !p.starts_on_road(net, next))
+            })
+        {
             return Ok(());
         }
         if let Some(p) = ped
@@ -615,12 +641,12 @@ impl PeopleSim {
         let lane = &net.lanes[next.lane];
         let t_cross = next.len() as f64 / pace.max(0.5) + 1.0;
         if let (Some((c, li)), Some(t)) = (lane.traffic_light, traffic) {
-            if let Some((state, left)) = t.light_state(c, li) {
-                if !crate::traffic::TrafficLightController::allows_go(state) {
-                    return Err("red light");
-                }
-                if held > 150.0 {
-                    return Ok(());
+            let light = t
+                .light_state(c, li)
+                .filter(|(state, _)| TrafficLightController::aspect(*state) != Aspect::Dark);
+            if let Some((state, left)) = light {
+                if !TrafficLightController::allows_go(state) {
+                    return Err(RED);
                 }
                 // A pedestrian green is short (8 s at Grundorf for an 11.6 m crossing that
                 // takes 10.7 s): who starts on green crosses in the clearance time after
@@ -628,13 +654,19 @@ impl PeopleSim {
                 // nobody ever started on green and everybody went across on red after
                 // 150 s, in front of moving cars.
                 let window = pedestrian_window(ped.as_deref_mut(), net, t, next.lane, left);
-                if (window as f64) < t_cross {
-                    return Err("the green ends before they would be across");
+                // (and only as it turns green, unless the green itself lasts: those who came
+                // late in it were still on the road well into the red)
+                let fresh = t.lights[c].turned_green_within(li, FRESH_GREEN_S);
+                if (window as f64) < t_cross || (!fresh && (left as f64) < t_cross) {
+                    return Err(GREEN_TOO_SHORT);
                 }
                 return Ok(());
             }
         }
         let Some(ped) = ped else { return Ok(()) };
+        if traffic.is_some_and(|t| cars_have_green(ped, net, t, next, t_cross as f32)) {
+            return Err(CARS_HAVE_GREEN);
+        }
         // somebody who has waited long accepts a shorter gap (down to the time the crossing
         // takes, never less): a steady stream does not hold them for ever, but nobody walks
         // out in front of a car that is about to be there (after 45 s they used to ignore
@@ -725,13 +757,19 @@ impl PeopleSim {
             Place::Ground => {
                 p.position.x = w.pos.x;
                 p.position.y = w.pos.y;
-                if let Some(z) = world.walk_height_near(p.position.x, p.position.y, p.position.z) {
+                let path = match (&p.state, net) {
+                    (State::Strolling(w), Some(net)) => path_height(net, w, p.position),
+                    _ => None,
+                };
+                let ground = world.walk_height_near(p.position.x, p.position.y, p.position.z);
+                let deck = path.filter(|h| ground.is_some_and(|z| h - z > PATH_DROP));
+                if let Some(z) = deck.or(ground) {
                     // up a kerb quickly, down it smoothly (the feet find the kerb themselves);
                     // more than a kerb below the surface is no step but a wrong height (the
                     // pavement's tile came after them): straight onto it
                     // (and whoever stands still simply stands on it: waiting people sank
                     // into a pavement that came after them and rose only when they walked)
-                    p.position.z = if z - p.position.z > 0.35 || speed < 0.05 {
+                    p.position.z = if deck.is_none() && (z - p.position.z > 0.35 || speed < 0.05) {
                         z
                     } else if z > p.position.z {
                         z.min(p.position.z + 1.5 * dt64)

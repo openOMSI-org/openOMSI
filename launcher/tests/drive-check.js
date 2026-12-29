@@ -4,6 +4,8 @@ import { Tours } from '../ui/js/pages/drive-duty.js';
 import { BusPicker, favKey } from '../ui/js/pages/bus-picker.js';
 import { MapPicker } from '../ui/js/pages/map-picker.js';
 import { continueIsPrimary } from '../ui/js/pages/drive-classic.js';
+import { openAutoSetup } from '../ui/js/pages/auto-setup.js';
+import { dropRoot } from '../ui/js/pages/first-start.js';
 import { S, set, remember } from '../ui/js/store.js';
 import { applyTheme, choose, curTour, duty, resolveTour, transportRefusal, CHOICE_DEFAULTS, LAUNCHER_LAYOUTS } from '../ui/js/data.js';
 
@@ -16,6 +18,7 @@ const OPTIONS = {
   'Custom fleet number': () => one('.page-drive input[placeholder="Custom"]'),
   'Number plate': () => field(/^Number plate$/),
   'Depot file': () => field(/^Depot file$/),
+  Setvars: () => field(/^vis_wimpel_invisible$/),
   'Free drive': () => labelled(/^Free drive$/),
   Line: () => one('.page-drive .line-row'),
   Tour: () => one('.page-drive .tour-row'),
@@ -24,6 +27,7 @@ const OPTIONS = {
   'Buses of the tour': () => text(/^Buses the timetable gives this tour:$/),
   'Start at': () => field(/^Start at$/),
   'Route map': () => one('.page-drive .routemap canvas'),
+  'Every line on the map': () => text(/^Show every line on the map$/),
   IBIS: () => one('.page-drive .ibis-box'),
   'Start time': () => field(/^Start time$/),
   'Current time': () => labelled(/^Current time$/),
@@ -587,6 +591,75 @@ async function mobileContinuePrimary() {
   return issues;
 }
 
+async function autoSetup() {
+  const out = [];
+  const before = S.settings;
+  const press = async (name) => {
+    const button = [...document.querySelectorAll('.dialog button')].find((b) => label(b) === name);
+    if (!button || button.disabled) return out.push(`no "${name}" to press`);
+    button.click();
+    await settle(200);
+  };
+  openAutoSetup();
+  await settle(500);
+  if (document.querySelectorAll('.auto-level').length !== 3) out.push('a look without its level');
+  if (/\d fps/.test(document.querySelector('.dialog').textContent)) out.push('a look promises a frame rate');
+  document.querySelectorAll('.auto-choice')[2]?.click();
+  for (const step of ['Next', 'Next', 'Next']) await press(step);
+  if (document.querySelector('.auto-result b')?.textContent !== 'High') out.push('the summary is not of the look picked');
+  if (/\d fps/.test(document.querySelector('.dialog').textContent)) out.push('the summary promises a frame rate');
+  await press('Use these settings');
+  if (S.settings.min_fps !== 45 || document.querySelector('.dialog')) out.push('the settings were not taken');
+  set({ settings: before, autoSetup: false });
+  return out;
+}
+
+/** The first start on a computer: without OMSI 2 nothing goes on, with it every step to the first drive. */
+async function firstStart() {
+  const out = [];
+  const saved = { boot: S.boot, settings: S.settings, page: S.page };
+  const button = (name) => [...document.querySelectorAll('.fs button')].find((b) => label(b) === name);
+  const fits = (what) => {
+    const foot = document.querySelector('.fs-foot')?.getBoundingClientRect();
+    const body = document.querySelector('.fs-body');
+    if (!foot || foot.bottom > innerHeight + 1 || foot.right > innerWidth + 1) out.push(`${what}: the buttons are off the screen`);
+    if (body && body.scrollWidth > body.clientWidth + 1) out.push(`${what}: scrolls sideways`);
+  };
+  try {
+    set({ onboarding: true, boot: { ...S.boot, root: null }, settings: { ...S.settings, crash_reports: 'ask' } });
+    await settle(400);
+    if (!button('Next')?.disabled) out.push('goes on without OMSI 2');
+    if (document.querySelectorAll('.fs-way').length !== 3) out.push('not three ways to OMSI 2');
+    fits('no OMSI 2');
+    set({ boot: saved.boot });
+    await settle(400);
+    for (const step of ['OMSI 2', 'graphics', 'controls', 'driving']) {
+      fits(step);
+      const taken = dropRoot('/dropped');
+      if (!!taken !== (step === 'OMSI 2')) out.push(`${step}: a dropped folder is ${taken ? '' : 'not '}taken`);
+      await taken;
+      const next = button('Next');
+      if (!next || next.disabled) return [...out, `${step}: no way on`];
+      next.click();
+      await settle(200);
+    }
+    fits('start');
+    if (!button('Start driving')?.disabled) out.push('goes on without an answer about crash reports');
+    button('No')?.click();
+    await settle(200);
+    if (button('Start driving')?.disabled !== false) out.push('the first drive cannot start');
+    button('See the launcher first')?.click();
+    for (let i = 0; i < 50 && S.onboarding; i++) await settle(100);
+    await settle(100);
+    if (S.onboarding || document.querySelector('.fs') || S.page !== 'home') out.push('does not end on the Home page');
+    if (S.settings.min_fps !== 45) out.push('the settings were not taken');
+  } finally {
+    set({ ...saved, onboarding: false, rootLook: null, toasts: [] });
+    await settle(200);
+  }
+  return out;
+}
+
 export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOUTS.map(([id]) => id), check = ['options', 'use'] } = {}) {
   const report = {};
   const clock = S.settings?.time_format;
@@ -619,6 +692,8 @@ export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOU
     set({ settings: { ...S.settings, time_format: clock } });
   }
   report['duplicate tour numbers'] = await duplicateTourNumbers();
+  report['set up my game'] = await autoSetup();
+  report['first start'] = await firstStart();
   report['duty date'] = await dateOutsideTheMapsYears();
   report['transport modes'] = transportModes();
   const primaryCases = [
@@ -631,7 +706,8 @@ export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOU
     .filter(([list, want]) => continueIsPrimary(list) !== want)
     .map(([list]) => `unexpected primary state for ${list.map((x) => x.name).join(', ') || 'no saves'}`);
   report['mobile continue and start'] = await mobileContinuePrimary();
-  report['server-only bus picker'] = await serverOnlyBusPicker();
+  // (the launcher's window is at least 960 wide, and phones have a picker of their own)
+  if (innerWidth >= 960) report['server-only bus picker'] = await serverOnlyBusPicker();
   report['map picker favourites'] = await mapPickerFavourites();
   try { await hostLaunchStaysOnDrive(); report['host launch stays on Drive'] = []; }
   catch (e) { report['host launch stays on Drive'] = [e.message]; }

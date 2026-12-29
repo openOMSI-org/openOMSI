@@ -75,18 +75,20 @@ impl App {
                     .args
                     .view_distance
                     .or_else(settings::view_distance)
-                    .unwrap_or(1200.0)
-                    .max(omsi_map::tile_size());
+                    .unwrap_or(tiles::DEFAULT_VIEW_DISTANCE)
+                    .clamp(omsi_map::tile_size(), tiles::MAX_VIEW_DISTANCE);
                 let video = video_memory_limit(&self.settings);
                 world.set_fast_texture_loads(true);
                 world.set_texture_budget(texture_budget(video));
                 world.set_video_memory_limit(video);
-                world.set_texture_memory_saver(self.settings.texture_vram_saver);
+                world.set_texture_memory_saver(effective_texture_memory_saver(
+                    self.settings.texture_vram_saver,
+                ));
                 self.gfx.streamer = Some(tiles::Streamer::new(
                     world.clone(),
                     &start_centers(&self.args, &camera, Some(&world)),
                     distance,
-                    700.0,
+                    self.settings.force_minimum_loading,
                     crate::release_free_memory,
                 ));
                 self.world = Some(world);
@@ -202,6 +204,7 @@ impl App {
         self.sound.ambience = None;
         self.sound.soundscape = None;
         self.sound.voices_waiting.clear();
+        self.sound.cries.clear();
         if let Some(audio) = self.sound.audio.as_ref() {
             self.sound.radio.stop(audio);
             self.sound.milezero.update(audio, false, 0.0);

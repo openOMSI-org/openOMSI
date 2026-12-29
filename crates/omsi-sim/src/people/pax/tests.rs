@@ -62,6 +62,10 @@ fn arriving_ai_uses_the_timetable_stop_not_a_neighbour() {
         speed: 0.0,
         entry_open: vec![true],
         exit_open: vec![true],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         interior: 0.0,
         air: CabinAir::default(),
@@ -684,20 +688,33 @@ fn passengers_request_between_departure_and_the_approach() {
     late.dest = early.dest.clone();
 
     // A rider can ask just after pulling away, while another waits until the approach.
-    assert!(!early.wants_stop_at(&stop, DVec3::Y * 1000.0, false));
+    assert!(!early.wants_stop_at(&stop, DVec3::Y * 1000.0, false, false));
     assert_eq!(early.stop_request_at, None);
-    assert!(early.wants_stop_at(&stop, DVec3::Y * 1000.0, true));
-    assert!(!middle.wants_stop_at(&stop, DVec3::Y * 1000.0, true));
-    assert!(!late.wants_stop_at(&stop, DVec3::Y * 1000.0, true));
+    assert!(early.wants_stop_at(&stop, DVec3::Y * 1000.0, true, false));
+    assert!(!middle.wants_stop_at(&stop, DVec3::Y * 1000.0, true, false));
+    assert!(!late.wants_stop_at(&stop, DVec3::Y * 1000.0, true, false));
     // Repeated frames do not draw a new point or shorten the leg used to choose it.
     for _ in 0..120 {
-        assert!(!middle.wants_stop_at(&stop, DVec3::Y * 600.0, true));
+        assert!(!middle.wants_stop_at(&stop, DVec3::Y * 600.0, true, false));
         assert_eq!(middle.stop_request_at, Some((42, 550.0)));
     }
-    assert!(middle.wants_stop_at(&stop, DVec3::Y * 550.0, true));
-    assert!(!late.wants_stop_at(&stop, DVec3::Y * 100.01, true));
-    assert!(late.wants_stop_at(&stop, DVec3::Y * 100.0, true));
-    assert!(late.wants_stop_at(&stop, stop.pos, false));
+    assert!(middle.wants_stop_at(&stop, DVec3::Y * 550.0, true, false));
+    assert!(!late.wants_stop_at(&stop, DVec3::Y * 100.01, true, false));
+    assert!(late.wants_stop_at(&stop, DVec3::Y * 100.0, true, false));
+    assert!(late.wants_stop_at(&stop, stop.pos, false, false));
+}
+
+/// `pax_ask_early` (#3374): also whoever draws the latest point asks by half way.
+#[test]
+fn early_requests_come_in_the_first_half_of_the_way() {
+    let stop = request_stop();
+    for (draw, asks_at) in [(0.0, 500.0), (0.5, 750.0), (1.0, 1000.0)] {
+        let mut rider = Pax::new(1.1, draw);
+        rider.dest = Some(stop.name.clone());
+        rider.wants_stop_at(&stop, DVec3::Y * 1000.0, true, true);
+        assert_eq!(rider.stop_request_at, Some((stop.id, asks_at)));
+        assert!(rider.wants_stop_at(&stop, DVec3::Y * asks_at, true, true));
+    }
 }
 
 #[test]
@@ -708,19 +725,19 @@ fn short_legs_keep_random_requests_after_departure() {
         let mut late = Pax::new(1.1, 0.2);
         early.dest = Some(stop.name.clone());
         late.dest = early.dest.clone();
-        assert!(!early.wants_stop_at(&stop, DVec3::Y * length, false));
-        assert!(!early.wants_stop_at(&stop, DVec3::Y * length, true));
-        assert!(!late.wants_stop_at(&stop, DVec3::Y * length, true));
+        assert!(!early.wants_stop_at(&stop, DVec3::Y * length, false, false));
+        assert!(!early.wants_stop_at(&stop, DVec3::Y * length, true, false));
+        assert!(!late.wants_stop_at(&stop, DVec3::Y * length, true, false));
         let early_point = early.stop_request_at.unwrap().1;
         let late_point = late.stop_request_at.unwrap().1;
         assert!(0.0 < late_point && late_point < early_point && early_point < length);
         let between = (early_point + late_point) / 2.0;
         for _ in 0..120 {
-            assert!(early.wants_stop_at(&stop, DVec3::Y * between, true));
-            assert!(!late.wants_stop_at(&stop, DVec3::Y * between, true));
+            assert!(early.wants_stop_at(&stop, DVec3::Y * between, true, false));
+            assert!(!late.wants_stop_at(&stop, DVec3::Y * between, true, false));
             assert_eq!(late.stop_request_at, Some((stop.id, late_point)));
         }
-        assert!(late.wants_stop_at(&stop, DVec3::Y * late_point, true));
+        assert!(late.wants_stop_at(&stop, DVec3::Y * late_point, true, false));
     }
 }
 
@@ -728,14 +745,14 @@ fn short_legs_keep_random_requests_after_departure() {
 fn stop_requests_match_the_destination_and_its_timetable_alias() {
     let stop = request_stop();
     let mut passenger = Pax::new(1.1, 0.5);
-    assert!(!passenger.wants_stop_at(&stop, stop.pos, true));
+    assert!(!passenger.wants_stop_at(&stop, stop.pos, true, false));
     passenger.dest = Some("Königsrath, Bf. Pause".into());
-    assert!(!passenger.wants_stop_at(&stop, stop.pos, true));
+    assert!(!passenger.wants_stop_at(&stop, stop.pos, true, false));
     assert_eq!(passenger.stop_request_at, None);
     passenger.dest = Some(stop.alias.clone());
-    assert!(passenger.wants_stop_at(&stop, stop.pos, true));
+    assert!(passenger.wants_stop_at(&stop, stop.pos, true, false));
     passenger.dest = Some(stop.name.clone());
-    assert!(passenger.wants_stop_at(&stop, stop.pos, true));
+    assert!(passenger.wants_stop_at(&stop, stop.pos, true, false));
 }
 
 #[test]
@@ -751,8 +768,8 @@ fn stop_request_distances_vary_and_repeat_with_the_passenger_seed() {
         let mut repeated = Pax::new(1.1, second.rand_f());
         passenger.dest = Some(stop.name.clone());
         repeated.dest = passenger.dest.clone();
-        passenger.wants_stop_at(&stop, DVec3::Y * 1000.0, true);
-        repeated.wants_stop_at(&stop, DVec3::Y * 1000.0, true);
+        passenger.wants_stop_at(&stop, DVec3::Y * 1000.0, true, false);
+        repeated.wants_stop_at(&stop, DVec3::Y * 1000.0, true, false);
         assert_eq!(passenger.stop_request_at, repeated.stop_request_at);
         let distance = passenger.stop_request_at.unwrap().1;
         assert!((100.0..=1000.0).contains(&distance));
@@ -771,9 +788,25 @@ fn a_timetable_stop_can_be_requested_before_its_tile_loads() {
     let target = humans.player_next_stop.as_ref().unwrap();
     let mut passenger = Pax::new(1.1, 1.0);
     passenger.dest = Some(planned.1);
-    assert!(passenger.wants_stop_at(target, DVec3::ZERO, true));
+    assert!(passenger.wants_stop_at(target, DVec3::ZERO, true, false));
     humans.set_player_next_stop(None);
     assert!(humans.player_next_stop.is_none());
+}
+
+#[test]
+fn a_stop_missing_from_busstops_cfg_is_requested_before_its_tile_loads() {
+    let mut humans = PeopleSim::new(Path::new("/nonexistent"), 200);
+    humans.stop_names = Some(HashMap::from([(7, "Listed".to_string())]));
+    humans.set_player_next_stop(Some((42, "Next stop", Some(DVec3::Y * 17000.0))));
+    let target = humans.player_next_stop.as_ref().unwrap();
+    let mut passenger = Pax::new(1.1, 1.0);
+    passenger.dest = Some("42".into());
+    assert!(passenger.wants_stop_at(target, DVec3::ZERO, true, false));
+    passenger.dest = Some("43".into());
+    assert!(!passenger.wants_stop_at(target, DVec3::ZERO, true, false));
+    // an AI bus brings no name of its own
+    let listed = humans.request_stop(7, None, Some(DVec3::ZERO)).unwrap();
+    assert!(listed.is_named("Listed"));
 }
 
 #[test]
@@ -839,7 +872,7 @@ fn the_other_platform_of_the_stop_keeps_the_request_point() {
     let stop = request_stop();
     let mut rider = Pax::new(1.1, 0.5);
     rider.dest = Some(stop.name.clone());
-    assert!(!rider.wants_stop_at(&stop, DVec3::Y * 1000.0, true));
+    assert!(!rider.wants_stop_at(&stop, DVec3::Y * 1000.0, true, false));
     let point = rider.stop_request_at.unwrap().1;
     // nearer now, the bus takes the stop's other object (same name) for the next stop
     let other = RequestStop {
@@ -847,9 +880,9 @@ fn the_other_platform_of_the_stop_keeps_the_request_point() {
         pos: stop.pos + DVec3::X * 20.0,
         ..stop.clone()
     };
-    assert!(!rider.wants_stop_at(&other, DVec3::Y * (point + 10.0), true));
+    assert!(!rider.wants_stop_at(&other, DVec3::Y * (point + 10.0), true, false));
     assert_eq!(rider.stop_request_at, Some((43, point)));
-    assert!(rider.wants_stop_at(&other, DVec3::Y * (point - 10.0), true));
+    assert!(rider.wants_stop_at(&other, DVec3::Y * (point - 10.0), true, false));
 }
 
 /// A depot file of one line, 7, with three routes: out to the hospital (its sign
@@ -1021,6 +1054,7 @@ fn the_people_waiting_keep_the_floor_of_their_place() {
             why: "",
             puppet: None,
             remote: false,
+            carry: Default::default(),
         }
     };
     let floor = |h: &mut PeopleSim, task, spot| {
@@ -1094,6 +1128,7 @@ fn a_player_standing_at_a_stop_has_the_buses_stop() {
             mode: PuppetMode::Avatar,
         }),
         remote: false,
+        carry: Default::default(),
     };
     let cases = [
         (DVec3::new(2.0, 12.0, 0.0), 0.0, Place::Ground, true),
@@ -1133,6 +1168,7 @@ fn at_the_terminus_nobody_boards_before_the_display_is_changed() {
         ],
         previous_terminus: Some("Scunthorpe Bus Station".into()),
         previous_end: None,
+        next_trip: None,
     });
     let takes = Takes::Duty {
         trip,
@@ -1169,6 +1205,7 @@ fn past_the_terminus_an_unchanged_sign_no_longer_keeps_people_off() {
         ],
         previous_terminus: Some("Scunthorpe Bus Station".into()),
         previous_end: None,
+        next_trip: None,
     });
     let waiting: HashSet<String> = ["Gainsborough".to_string()].into_iter().collect();
     // left the terminus: the duty is due at Ashby now
@@ -1223,6 +1260,7 @@ fn trip_after(previous: &str, terminus: &str) -> Arc<DutyTrip> {
         ],
         previous_terminus: Some(previous.into()),
         previous_end: Some((9, "Scunthorpe Arrivals".into())),
+        next_trip: None,
     })
 }
 

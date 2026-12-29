@@ -41,7 +41,7 @@ impl World for FlatWorld {
     fn bus_stops(&self) -> &[(i64, DVec3, f64, String)] {
         &[]
     }
-    fn waiting_places(&self) -> &[(i64, DVec3, f64, f32)] {
+    fn waiting_places(&self) -> &[crate::world_data::WaitingPlace] {
         &[]
     }
     fn object_positions(&self) -> &crate::world_data::ObjectPlaces {
@@ -264,4 +264,52 @@ fn a_stop_in_range_fills_up_a_person_a_frame_once_its_clock_runs_out() {
     h.stops.get_mut(&42).unwrap().clock_ms = 15_001.0;
     h.stops_tick(0.1, &world);
     assert_eq!(waiting(&h), 6);
+}
+
+/// A bus driven about among the waiting places: whoever comes next to the stop comes 10 to
+/// 15 s after the last one it knocked down, not a person every frame (#4952).
+#[test]
+fn a_bus_among_the_waiting_places_makes_no_stream_of_people() {
+    let (mut h, _) = super::super::pax_stops::brt_tests::setup("stop-run-over", None);
+    h.types = vec![h.people[0].ty.clone()];
+    h.pool_types = 1;
+    h.map_humans_done = true;
+    let stop = h.stops.get_mut(&42).unwrap();
+    h.center = stop.pos;
+    stop.spots = (0..3)
+        .map(|k| WaitSpot {
+            pos: stop.pos + DVec3::X * k as f64 * 0.5,
+            face: 0.0,
+            height: 0.0,
+        })
+        .collect();
+    stop.taken = vec![false; 3];
+    stop.enter_max = 3.0;
+    stop.enter_min = 3.0;
+    stop.near = true;
+    stop.clock_ms = 15_001.0;
+    let at = stop.pos;
+    let dir = std::env::temp_dir().join(format!("omsi-run-over-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.bus"), "[model]\nmodel.cfg\n[mass]\n7\n").unwrap();
+    std::fs::write(dir.join("model.cfg"), "").unwrap();
+    let mut ty = crate::VehicleType::load_ai(&dir, &dir.join("a.bus")).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    ty.def.bounding_box = Some([2.5, 9.0, 3.0, 0.0, 0.0, 1.5]);
+    let host = crate::VehicleHost::new(Default::default());
+    let mut bus = VehicleInstance::new(Arc::new(ty), host);
+    bus.position = at;
+    bus.physics.speed = 5.0;
+    let world = FlatWorld::default();
+    let mut hurt = 0;
+    for _ in 0..600 {
+        h.stops_tick(0.1, &world);
+        for p in h.people.iter_mut() {
+            if let State::Pax(x) = &mut p.state {
+                x.task = Task::WaitingForBus;
+            }
+        }
+        hurt += h.run_over(&bus);
+    }
+    assert!((2..=7).contains(&hurt), "{hurt} people in a minute");
 }

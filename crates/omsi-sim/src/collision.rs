@@ -7,6 +7,8 @@
 use glam::{DVec2, DVec3};
 use hashbrown::HashMap;
 
+pub mod strip;
+
 #[derive(Debug, Clone, Copy)]
 pub struct Obb {
     pub center: DVec2,
@@ -142,6 +144,11 @@ impl Obb {
     /// sideways by its own width and the bus would slip past it.
     pub fn contact(&self, o: &Obb) -> Option<Contact> {
         if self.z1 <= o.z0 || o.z1 <= self.z0 {
+            return None;
+        }
+        // (too far apart to touch however they are turned, with room for rounding)
+        let reach = self.radius() + o.radius() + 0.01;
+        if (self.center - o.center).length_squared() > reach * reach {
             return None;
         }
         let mut best: Option<(f64, DVec2)> = None;
@@ -359,6 +366,8 @@ pub struct MeshShape {
     pub parts: Vec<Obb>,
     /// The triangle each part stands for (the part's band of it, `z0..z1`, is the face).
     part_tri: Vec<u32>,
+    /// The other triangles of a part that stands for several (a wall's second half).
+    twins: HashMap<u32, Vec<u32>>,
     tris: Vec<[glam::Vec3; 3]>,
     grid: HashMap<(i32, i32), Vec<u32>>,
     /// Extents in the object's frame.
@@ -375,7 +384,7 @@ impl MeshShape {
             hi: DVec3::splat(f64::MIN),
             ..Default::default()
         };
-        let mut seen: hashbrown::HashSet<[i64; 6]> = hashbrown::HashSet::new();
+        let mut seen: HashMap<[i64; 6], u32> = HashMap::new();
         for t in tris {
             let mut out = Vec::new();
             triangle_parts(t, &mut out);
@@ -387,19 +396,22 @@ impl MeshShape {
                 }
                 // the two halves of a flat wall make the same slab
                 let q = |v: f64| (v * 100.0).round() as i64;
-                if !seen.insert([
+                let slab = [
                     q(part.center.x),
                     q(part.center.y),
                     q(part.half.x),
                     q(part.half.y),
                     q(part.z0),
                     q(part.z1),
-                ]) {
+                ];
+                used = true;
+                if let Some(&same) = seen.get(&slab) {
+                    shape.twins.entry(same).or_default().push(ti);
                     continue;
                 }
+                seen.insert(slab, shape.parts.len() as u32);
                 shape.add(part);
                 shape.part_tri.push(ti);
-                used = true;
             }
             if used {
                 shape.tris.push(t.map(|p| p.as_vec3()));
@@ -408,12 +420,17 @@ impl MeshShape {
         shape
     }
 
-    /// Part `i`'s piece of its triangle, in the object's frame.
-    fn face(&self, i: usize) -> Vec<DVec3> {
-        let p = &self.parts[i];
-        let t = self.tris[self.part_tri[i] as usize].map(|v| v.as_dvec3());
-        // a hair beyond the band, or the two bands either side of a vertex both lose it
-        clip_z(&clip_z(&t, p.z0 - 1e-4, true), p.z1 + 1e-4, false)
+    /// Part `i`'s piece of each of its triangles, in the object's frame.
+    fn faces(&self, i: u32) -> impl Iterator<Item = Vec<DVec3>> + '_ {
+        let p = &self.parts[i as usize];
+        let twins = self.twins.get(&i).into_iter().flatten();
+        std::iter::once(&self.part_tri[i as usize])
+            .chain(twins)
+            .map(|&t| {
+                let t = self.tris[t as usize].map(|v| v.as_dvec3());
+                // a hair beyond the band, or the two bands either side of a vertex both lose it
+                clip_z(&clip_z(&t, p.z0 - 1e-4, true), p.z1 + 1e-4, false)
+            })
     }
 
     fn add(&mut self, b: Obb) {
@@ -642,19 +659,16 @@ impl MeshObstacle {
             .filter(move |&i| {
                 let Some(solid) = solid else { return true };
                 let (s, c) = self.heading.sin_cos();
-                let face: Vec<DVec3> = self
-                    .shape
-                    .face(i as usize)
-                    .into_iter()
-                    .map(|l| {
-                        DVec3::new(
+                self.shape.faces(i).any(|mut face| {
+                    for l in &mut face {
+                        *l = DVec3::new(
                             self.pos.x + l.x * c + l.y * s,
                             self.pos.y - l.x * s + l.y * c,
                             self.pos.z + l.z,
-                        )
-                    })
-                    .collect();
-                face.len() >= 3 && solid.meets(&face)
+                        );
+                    }
+                    face.len() >= 3 && solid.meets(&face)
+                })
             })
             .map(|i| self.to_world(&self.shape.parts[i as usize]))
     }
@@ -767,14 +781,14 @@ impl CollisionWorld {
             let q = a + d * (k as f64 / steps as f64);
             let cell = ((q.x / CELL).floor() as i32, (q.y / CELL).floor() as i32);
             for &i in self.grid.get(&cell).map(|v| v.as_slice()).unwrap_or(&[]) {
-                if seen.contains(&i) {
-                    continue;
-                }
-                seen.push(i);
                 let o = &self.boxes[i];
                 if o.half.x < min_half || o.half.y < min_half || o.z1 - o.z0 < min_height {
                     continue;
                 }
+                if seen.contains(&i) {
+                    continue;
+                }
+                seen.push(i);
                 let [r, f] = o.axes();
                 let local = |p: DVec3| {
                     let rel = p.truncate() - o.center;
@@ -1029,6 +1043,26 @@ mod ray_tests {
         assert!((s - square(3.0, 0.0, 45.0).separation(&square(0.0, 0.0, 0.0))).abs() < 1e-12);
     }
 
+    /// Boxes passed over as too far apart are ones the separating axes find apart.
+    #[test]
+    fn contact_is_found_wherever_the_boxes_overlap() {
+        let mut touching = 0;
+        for k in 0..5000 {
+            let at = |n: i32| (k * n % 97) as f64 / 97.0;
+            let bus = Obb::vehicle(DVec2::ZERO, at(13) * 360.0, 7.0, 5.0, 1.25);
+            let other = Obb {
+                center: DVec2::new(at(29) * 24.0 - 12.0, at(41) * 24.0 - 12.0),
+                half: DVec2::new(0.05 + at(7) * 3.0, 0.05 + at(3) * 6.0),
+                heading: at(59) * std::f64::consts::TAU,
+                ..bus
+            };
+            let apart = bus.separation(&other);
+            assert_eq!(bus.contact(&other).is_some(), apart < 0.0, "{apart}");
+            touching += (apart < 0.0) as i32;
+        }
+        assert!(touching > 500, "{touching}");
+    }
+
     #[test]
     fn vehicle_box_from_its_origin() {
         // a car facing east whose origin is 1 m behind its middle
@@ -1250,6 +1284,38 @@ mod mesh_tests {
 #[cfg(test)]
 mod ramp_tests {
     use super::*;
+
+    /// A house wall, 11 m long and 7 m high, is two triangles in one slab: whichever comes
+    /// first, a 3 m bus meets it all along.
+    #[test]
+    fn a_mesh_wall_is_solid_from_end_to_end() {
+        let p = |x: f64, z: f64| DVec3::new(x, 0.0, z);
+        let (a, b, c, d) = (p(-5.5, 0.0), p(5.5, 0.0), p(5.5, 7.0), p(-5.5, 7.0));
+        for halves in [
+            [[a, b, c], [a, c, d]],
+            [[a, c, d], [a, b, c]],
+            [[a, b, d], [b, c, d]],
+            [[b, c, d], [a, b, d]],
+        ] {
+            let mut w = CollisionWorld::default();
+            w.add_mesh(MeshObstacle::new(
+                std::sync::Arc::new(MeshShape::from_triangles(halves.into_iter(), 0.3)),
+                DVec3::ZERO,
+                0.0,
+                1,
+            ));
+            for x in [-5.0, -2.5, 0.0, 2.5, 5.0] {
+                let bus = Obb::from_box(
+                    [2.5, 12.0, 2.7, 0.0, 0.0, 1.65],
+                    DVec3::new(x, -5.9, 0.0),
+                    0.0,
+                );
+                let solid = Box3::from_obb(&bus).unwrap();
+                let met = w.obstacles_near_solid(&bus, Some(&solid));
+                assert_eq!(met.len(), 1, "at {x}, {halves:?}");
+            }
+        }
+    }
 
     #[test]
     fn a_bus_drives_up_a_mesh_ramp() {

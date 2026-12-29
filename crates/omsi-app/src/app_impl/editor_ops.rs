@@ -77,7 +77,7 @@ impl App {
             }
             crate::editor::Action::Save => {
                 let content = crate::startup::content_dir();
-                let ed = self.menus.editor.as_ref().unwrap();
+                let ed = self.menus.editor.as_mut().unwrap();
                 match content.map(|c| ed.save(&world, &self.args.map, &c, &self.args.root)) {
                     Some(Ok(files)) if files.is_empty() => "Nothing to save".to_string(),
                     Some(Ok(files)) => format!(

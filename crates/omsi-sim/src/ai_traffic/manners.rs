@@ -59,8 +59,10 @@ pub(super) type Body = Option<(f32, f32)>;
 impl TrafficSim {
     /// What car `i` keeps behind out of courtesy, if nearer than `lead`: an AI bus pulling
     /// out of its bay where the map's laws say so (`let_ai_bus_out`), a car waiting to move
-    /// over into its lane (`let_merger_in`).
+    /// over into its lane (`let_merger_in`) - or, no courtesy, one joining its road ahead of
+    /// it (`joining_lead`).
     pub(super) fn courtesy_lead(&mut self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
+        let lead = self.joining_lead(i, lead, by_lane);
         let lead = self.let_ai_bus_out(i, lead, by_lane);
         self.let_merger_in(i, lead, by_lane)
     }
@@ -97,6 +99,7 @@ impl TrafficSim {
         let lane = &self.net.lanes[st.lane];
         let comfortable = st.speed * st.speed / (2.0 * LET_IN_DECEL);
         let mut best = lead;
+        let here = lane.at(st.s).0;
         for side in [lane.left, lane.right].into_iter().flatten() {
             for &(j, s, _, foreign) in by_lane.get(&side).map(Vec::as_slice).unwrap_or(&[]) {
                 let o = &self.cars[j];
@@ -104,6 +107,11 @@ impl TrafficSim {
                     to == st.lane && self.time - at < 0.5 && o.state.lane == side
                 });
                 if j == i || foreign || !waits || o.sideways.signalled < LET_IN_AFTER {
+                    continue;
+                }
+                // (too far off to be let in: `beside_s` walks the whole lane)
+                let reach = LET_IN_LOOK + o.state.rear.abs() + st.front.abs() + 10.0;
+                if self.net.lanes[side].at(s).0.distance_squared(here) > (reach * reach) as f64 {
                     continue;
                 }
                 let at = self.net.beside_s(side, st.lane, s);
@@ -184,6 +192,10 @@ impl TrafficSim {
             let st = &mut self.cars[i].state;
             st.speed_cap = Some(st.speed_cap.map_or(squeeze, |c| c.min(squeeze)));
         }
+        if let Some(cap) = self.overtaking_cap(i, ts) {
+            let st = &mut self.cars[i].state;
+            st.speed_cap = Some(st.speed_cap.map_or(cap, |c| c.min(cap)));
+        }
         let body = self.lead_body(lead, max_body);
         self.keep_back_from_heavy(i, body);
         self.warn_of_jam(i, ts.dt, body);
@@ -260,6 +272,10 @@ impl TrafficSim {
             if f.car == i || (f.z - z).abs() > 3.0 {
                 continue;
             }
+            // (nor for one that waits beside the road to join it)
+            if f.speed.abs() < 0.5 && self.waits_to_join(f.car, way) {
+                continue;
+            }
             beside(f.center, f.fwd, f.half_len as f32, f.half_w as f32, f.speed);
         }
         // (the player's bus and the LAN players' alike)
@@ -296,12 +312,14 @@ impl TrafficSim {
     }
 
     /// Behind a bus or a lorry (the player's bus too), car `i` keeps `HEAVY_HEADWAY` times
-    /// its own time gap. `lead`: what it follows, its length and speed (`lead_body`).
+    /// its own time gap, and on a fast road more to anybody (`motorway_pace`). `lead`: what
+    /// it follows, its length and speed (`lead_body`).
     fn keep_back_from_heavy(&mut self, i: usize, lead: Option<(f32, f32)>) {
         let heavy = lead.is_some_and(|(len, _)| len >= HEAVY_LEN);
+        let road = self.motorway_pace(i);
         let car = &mut self.cars[i];
         let own = *car.headway_own.get_or_insert(car.state.headway);
-        car.state.headway = if heavy { own * HEAVY_HEADWAY } else { own };
+        car.state.headway = own * road * if heavy { HEAVY_HEADWAY } else { 1.0 };
     }
 
     /// Car `i` flashes its hazards coming fast up to standing traffic (`JAM_WARN_SPEED`), the

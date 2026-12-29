@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="token" content="__TOKEN__">
+<title>openOMSI Server</title>
+<link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+<a class="skip" href="#main" data-t="skip">Skip to the content</a>
+<header class="top">
+  <span class="brand">open<b>OMSI</b></span><span class="sub" data-t="dedicated">Dedicated server</span>
+  <select id="lang" aria-label="Language / Idioma"><option value="en">English</option><option value="pt">Português</option></select>
+</header>
+<main id="main">
+  <div class="head">
+    <div>
+      <h1 id="title">openOMSI server</h1>
+      <div class="meta" id="meta"></div>
+    </div>
+    <div class="right">
+      <span class="pill" role="status"><span id="dot" class="dot" aria-hidden="true"></span><span id="state">-</span></span>
+      <button id="start" class="go" data-t="start">Start</button>
+      <button id="restart" data-t="restart">Restart</button>
+      <button id="stop" data-t="stop">Stop</button>
+    </div>
+  </div>
+  <div class="card call note" id="note" role="alert"></div>
+  <section class="card call" id="waiting" hidden>
+    <p id="waiting-text"></p>
+    <div class="row"><button id="apply-world" data-t="applyWorld">Rebuild the world (the players stay)</button>
+      <button id="apply-restart" class="go" data-t="applyRestart">Restart the server (the players rejoin)</button></div>
+  </section>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tab-home" aria-controls="home" data-t="tabHome">Server</button>
+    <button role="tab" id="tab-people" aria-controls="people"><span data-t="players">Players</span> <span id="n-players"></span></button>
+    <button role="tab" id="tab-chat" aria-controls="chat"><span data-t="tabChat">Chat</span> <span id="n-chat"></span></button>
+    <button role="tab" id="tab-settings" aria-controls="settings" data-t="tabSettings">Settings</button>
+    <button role="tab" id="tab-log" aria-controls="log-panel" data-t="tabLog">Console</button>
+  </div>
+
+  <div id="home" role="tabpanel" aria-labelledby="tab-home">
+    <section class="card call" id="ready" hidden>
+      <h2 data-t="ready">Before the first start</h2>
+      <ol class="steps" id="steps"></ol>
+    </section>
+    <section class="card" id="join" hidden>
+      <h2 data-t="join">How players get in</h2>
+      <p class="muted" data-t="joinHelp">Send them one of these. In the game: Multiplayer, Join.</p>
+      <div id="join-list"></div>
+    </section>
+    <section class="card">
+      <dl class="stats">
+        <div><dt data-t="map">Map</dt><dd id="s-map">-</dd></div>
+        <div><dt data-t="players">Players</dt><dd id="s-players">-</dd></div>
+        <div><dt data-t="time">Session time</dt><dd id="s-time">-</dd></div>
+        <div><dt data-t="weather">Weather</dt><dd id="s-weather">-</dd></div>
+        <div><dt data-t="health">Keeps up</dt><dd id="s-health">-</dd></div>
+      </dl>
+    </section>
+    <section class="card">
+      <h2 data-t="controls">Change it now</h2>
+      <p class="muted" id="ctl-note" role="status"></p>
+      <div class="pair">
+        <div class="ctl"><label for="w-sel" data-t="weather">Weather</label>
+          <div class="row"><select id="w-sel"></select><button id="w-apply" data-t="apply">Apply</button></div></div>
+        <div class="ctl"><label for="t-in" data-t="time">Session time</label>
+          <div class="row"><input id="t-in" type="time"><button id="t-set" data-t="apply">Apply</button></div></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="people" role="tabpanel" aria-labelledby="tab-people" hidden>
+    <section class="card">
+      <div class="between"><h2 data-t="connected">Connected players</h2>
+        <input id="who" type="search" autocomplete="off" aria-label="Find a player" placeholder="Find a player"></div>
+      <p class="muted" id="people-note" role="status"></p>
+      <div id="players" class="scroll"></div>
+    </section>
+    <section class="card">
+      <h2 data-t="bans">Banned</h2>
+      <p class="muted" id="ban-none" data-t="noBans">Nobody is banned.</p>
+      <div id="bans" class="scroll"></div>
+    </section>
+    <section class="card">
+      <h2 data-t="history">What the admins did</h2>
+      <div id="history" class="scroll"></div>
+    </section>
+  </div>
+
+  <div id="chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
+    <section class="card">
+      <h2 data-t="chatTitle">Session chat</h2>
+      <p class="muted" id="chat-note" role="status"></p>
+      <ul id="chat-lines" class="lines" tabindex="0" aria-label="Chat" role="log"></ul>
+      <form id="say-form" class="ctl"><label for="say-in" data-t="sayAll">Message to every player</label>
+        <div class="row"><input id="say-in" maxlength="160" autocomplete="off"><button id="say" class="go" data-t="send">Send</button></div></form>
+    </section>
+  </div>
+
+  <div id="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+    <section class="card">
+      <div class="filter">
+        <div><label for="find" data-t="find">Find a setting</label><input id="find" type="search" autocomplete="off"></div>
+        <label class="check"><input id="advanced" type="checkbox"><span data-t="advanced">Show the advanced ones</span></label>
+      </div>
+      <p class="muted" id="found" role="status"></p>
+    </section>
+    <form id="form" autocomplete="off"></form>
+  </div>
+
+  <div id="log-panel" role="tabpanel" aria-labelledby="tab-log" hidden>
+    <section class="card">
+      <h2 data-t="commandTitle">Give the server a command</h2>
+      <form id="cmd-form"><label for="cmd" data-t="command">Command (help lists them all)</label>
+        <div class="row"><input id="cmd" list="cmds" autocomplete="off" spellcheck="false" maxlength="500"><button class="go" data-t="send">Send</button></div>
+        <datalist id="cmds"></datalist></form>
+      <p class="bad" id="cmd-note" role="alert"></p>
+      <div class="between"><h2 data-t="log">What the server says</h2>
+        <label class="check"><input id="follow" type="checkbox" checked><span data-t="follow">Follow the newest lines</span></label></div>
+      <pre id="log" tabindex="0" aria-label="Log"></pre>
+    </section>
+  </div>
+</main>
+<div class="savebar" id="savebar" role="region" aria-label="Save" hidden>
+  <div class="row"><span id="unsaved" role="status"></span>
+    <button id="discard" data-t="discard">Discard</button><button id="save" class="go" data-t="save">Save</button></div>
+</div>
+<dialog id="player" aria-labelledby="pl-name">
+  <div class="between"><h2 id="pl-name"></h2><button id="pl-close" data-t="close">Close</button></div>
+  <p class="muted" id="pl-facts"></p>
+  <p class="bad" id="pl-gone" data-t="gone" hidden>This player has left.</p>
+  <p id="pl-note" role="status"></p>
+  <form id="pl-tell" class="ctl"><label for="pl-text" data-t="tell">Message only this player reads</label>
+    <div class="row"><input id="pl-text" maxlength="160" autocomplete="off"><button data-t="send">Send</button></div></form>
+  <h3 data-t="help">Actions</h3>
+  <div class="row" id="pl-help"></div>
+  <h3 data-t="away">Send them away</h3>
+  <div class="ctl"><label for="pl-reason" data-t="reason">Reason (optional), which the player sees</label>
+    <input id="pl-reason" maxlength="120" autocomplete="off"></div>
+  <div class="ctl"><label for="pl-long" data-t="banLong">How long a ban lasts</label><select id="pl-long"></select></div>
+  <label class="check ctl"><input id="pl-all" type="checkbox"><span data-t="banAll">On every server of mine</span></label>
+  <div class="row"><button id="pl-kick" data-t="kick">Kick</button><button id="pl-ban" class="danger" data-t="ban">Ban</button></div>
+</dialog>
+<dialog id="ask" aria-labelledby="ask-text">
+  <form method="dialog">
+    <h2 id="ask-text"></h2>
+    <div class="row"><button value="" data-t="cancel">Cancel</button><button value="yes" id="ask-yes" class="go"></button></div>
+  </form>
+</dialog>
+<script src="/ui.js"></script>
+</body>
+</html>

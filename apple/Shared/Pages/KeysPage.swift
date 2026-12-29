@@ -91,37 +91,20 @@ enum Keys {
         return KeyLists(game: Array(stock[..<split]), vehicles: Array(stock[split...]))
     }
 
-    static let known: [String: String] = [
-        "throttle": "Throttle", "brake": "Brake", "throttle_amplify": "Throttle (full, kickdown)", "clutch": "Clutch",
-        "steering_left": "Steer left", "steering_right": "Steer right", "steering_neutral": "Steering to centre", "parking_brake_toggle": "Parking brake",
-        "blinker_left_set": "Indicator left", "blinker_right_set": "Indicator right", "blinker_left_toggle": "Indicator left (toggle)", "blinker_right_toggle": "Indicator right (toggle)",
-        "blinker_off": "Indicators off", "blinker_warn_toggle": "Hazard lights", "gear_up": "Gear up (manual gearbox)", "gear_down": "Gear down (manual gearbox)", "horn": "Horn",
-        "kw_scheinwerfer_toggle": "Headlights", "kw_standlicht_toggle": "Sidelights", "kw_fernlicht_toggle": "High beam", "kw_m_enginestart": "Starter",
-        "kw_wipermode_up": "Wipers (next mode)", "cp_batterietrennschalter_toggle": "Battery / ignition", "automatic_D": "Gear D",
-        "automatic_N": "Gear N (automatic gearbox)", "automatic_R": "Gear R (automatic gearbox)", "kw_s_N": "Gear N (manual gearbox)", "kw_s_R": "Gear R (manual gearbox)",
-        "bus_doorfront0": "Front door (leaf 1)", "bus_doorfront1": "Front door (leaf 2)", "bus_dooraft": "Release rear doors",
-        "door_1": "Door 1 (front), any bus", "door_2": "Door 2, any bus", "door_3": "Door 3, any bus", "door_4": "Door 4, any bus", "doors_all": "All doors, any bus",
-        "doors_release": "Door release (passengers open), any bus", "ticket_give": "Sell the requested ticket", "view_set_driver": "Driver's view", "view_set_passenger": "Passenger view",
-        "view_set_outside": "Outside view", "view_toggle_viewpoint": "Next view", "view_toggle_interior": "Cabin and outside, one key", "view_interiorcam_plus": "Next interior camera",
-        "view_interiorcam_minus": "Previous interior camera", "view_reset_direction": "Reset the view direction", "view_reset_all_directions": "Reset all view directions", "head_tracking_recenter": "Head tracking: centre again",
-        "view_look_left": "Look left (hold)", "view_look_right": "Look right (hold)", "view_look_up": "Look up (hold)", "view_look_down": "Look down (hold)",
-        "vr_recenter": "VR: Reset view", "vr_toggle_desktop_mirror": "VR: Monitor preview", "vr_toggle_mode": "VR: Switch VR / desktop", "vr_toggle_navigator": "VR: Toggle navigator",
-        "vr_position_navigator": "VR: Position navigator", "exit": "Quit", "pax_door_request": "Passenger: request entry / exit", "chat_open": "Multiplayer: write in the chat",
-        "chat_toggle": "Multiplayer: show / hide the chat", "voice_radio": "Multiplayer voice: radio, whole session (hold)", "voice_nearby": "Multiplayer voice: nearby players (hold)", "sim_pause": "Pause", "open_menu": "Open / close the main menu",
-        "open_menue": "Open / close the quick menu (OMSI: Alt)", "view_zoom_in": "Zoom in", "view_zoom_out": "Zoom out", "view_zoom_hold": "Zoom while held",
-        "view_camera_keys_toggle": "Free camera keys on/off (off: they work the bus)", "radio_power": "Radio: on / off", "radio_next": "Radio: next station",
-        "radio_previous": "Radio: previous station", "radio_volume_up": "Radio: louder", "radio_volume_down": "Radio: quieter", "screenshot": "Screenshot", "photo_mode": "Photo mode",
-        "quicksave": "Quicksave", "clean_screen": "Hide / show the whole interface", "get_up": "Get up from the seat (on foot)", "toggel_mouse_ctrl": "Toggle mouse steering", "toggel_ctrler": "Toggle game controllers",
-    ]
+    @MainActor static let known = names("KNOWN").compactMapValues(\.string)
+    @MainActor static let hGears = GameActions.script.read("H_GEARS").list.compactMap(\.string)
 
-    static let hGears = ["R", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"].map { "kw_s_\($0)_fest" }
+    @MainActor private static func names(_ table: String) -> [String: JSON] {
+        if case .object(let o) = GameActions.script.read(table) { return o }
+        return [:]
+    }
 
-    static func label(_ a: String) -> String {
+    @MainActor static func label(_ a: String) -> String {
         if a.hasPrefix("kw_s_"), a.hasSuffix("_fest"), a.count > 10 {
             return tr("Gear {gear} (H-pattern)", ["gear": String(a.dropFirst(5).dropLast(5))])
         }
         if let k = known[a] { return NSLocalizedString(k, comment: "") }
-        return humanize(a)
+        return GameActions.shared.labels[a.lowercased()] ?? humanize(a)
     }
 
     static func humanize(_ name: String) -> String {
@@ -199,7 +182,7 @@ struct KeyEditor: View {
                 assign(c, scan, chord)
             }
             .environment(store)
-            .font(.inter(14)).foregroundStyle(Theme.text).tint(Theme.accent).preferredColorScheme(.dark)
+            .font(.inter(14)).foregroundStyle(Theme.text).tint(Theme.accent).preferredColorScheme(.dark).padSheet()
         }
         .sheet(isPresented: $picker) {
             ActionPicker(bindings: kb ?? Keys.stockLists) { action in
@@ -207,9 +190,10 @@ struct KeyEditor: View {
                 filters["vehicles"] = action
                 capture = KeyCapture(sec: "vehicles", insert: kb?.vehicles.count ?? 0, action: action)
             }
-            .font(.inter(14)).foregroundStyle(Theme.text).tint(Theme.accent).preferredColorScheme(.dark)
+            .environment(store)
+            .font(.inter(14)).foregroundStyle(Theme.text).tint(Theme.accent).preferredColorScheme(.dark).padSheet()
         }
-        .confirmationDialog("Reset to defaults", isPresented: $confirmReset) {
+        .confirm("Reset to defaults", isPresented: $confirmReset) {
             Button("Reset", role: .destructive) { persist(Keys.stockLists, keepLayout: true) }
         } message: {
             Text("Every key goes back to OMSI 2's own keyboard.cfg. Keys you added for a bus's own triggers are removed.")
@@ -462,9 +446,14 @@ private struct CaptureSheet: View {
     }
 }
 
-private struct ActionPicker: View {
+/// The actions a key or a controller's button can be given, the installed buses' own triggers with them.
+struct ActionPicker: View {
+    @Environment(LauncherStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    var title: LocalizedStringKey = "Add a key binding"
     var bindings: KeyLists
+    /// A controller's button: these actions, the game's own among them.
+    var buttons: [String]?
     var pick: (String) -> Void
     @State private var search = ""
     @State private var rows = 150
@@ -472,9 +461,9 @@ private struct ActionPicker: View {
     var body: some View {
         let options = all.filter { search.isEmpty || $0.find.contains(search.trimmingCharacters(in: .whitespaces).lowercased()) }
         let keys = Dictionary(bindings.vehicles.filter { $0.scan_code != 0 }.map { ($0.action.lowercased(), $0) }) { a, _ in a }
-        PickerFrame(title: "Add a key binding") {
+        PickerFrame(title: title) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Driving & the bus").font(.inter(12.5)).foregroundStyle(Theme.muted)
+                if buttons == nil { Text("Driving & the bus").font(.inter(12.5)).foregroundStyle(Theme.muted) }
                 SearchField(prompt: "Search actions...", text: $search)
                 Text(tr("{n} results", ["n": "\(options.count)"])).font(.inter(12.5)).foregroundStyle(Theme.muted)
                 Scroll {
@@ -495,14 +484,13 @@ private struct ActionPicker: View {
                         }
                     }
                 }
-                Text("The installed buses' own script triggers are not listed here: type the trigger's name in the list's filter to add it.")
-                    .font(.inter(12.5)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 20)
         } foot: {
             Spacer()
             Button("Cancel") { dismiss() }.buttonStyle(.secondary)
         }
+        .task { await GameActions.shared.load(bindings, scan: store.snapshot.instances.isEmpty) }
     }
 
     private var all: [(action: String, label: String, find: String)] {
@@ -510,9 +498,10 @@ private struct ActionPicker: View {
         let game = Set((Keys.stock[..<split] + bindings.game).map { $0.action.lowercased() })
         var seen = Set<String>()
         var out: [(action: String, label: String, find: String)] = []
-        for a in Keys.stock[split...].map(\.action) + bindings.vehicles.map(\.action) + Keys.known.keys.sorted() + Keys.hGears {
+        let own = Keys.stock[split...].map(\.action) + bindings.vehicles.map(\.action) + Keys.known.keys.sorted() + Keys.hGears
+        for a in (buttons ?? own) + GameActions.shared.found {
             let k = a.lowercased()
-            guard !a.isEmpty, !Keys.gameOnly(a), !game.contains(k), !seen.contains(k) else { continue }
+            guard !a.isEmpty, !seen.contains(k), buttons?.contains(a) == true || (!Keys.gameOnly(a) && !game.contains(k)) else { continue }
             seen.insert(k)
             let l = Keys.label(a)
             out.append((a, l, "\(l)\n\(a)".lowercased()))

@@ -5,16 +5,19 @@
 //! road with it (their vehicles uploaded, spawned, turned round) and hands it the map
 //! through [`TimetableWorld`].
 
+mod begin;
 mod boards;
 mod choice;
 mod dispatch;
 mod due;
+mod hand_over;
 mod load;
 mod place;
 mod route;
 mod take_on;
 mod tours;
 pub mod transit;
+mod transit_job;
 
 pub use tours::{TourPlan, TourPlanTrip};
 
@@ -25,11 +28,14 @@ use omsi_timetable::TimetableData;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub use begin::{Begins, begins, stops_ahead};
 pub use boards::AiBusRow;
 pub use choice::{depot_file, pool_depot};
 pub use dispatch::{TOUR_ENTRY_LANES, tour_entry};
+pub use hand_over::GivenTrip;
 pub use place::Placing;
-pub use take_on::{TourWay, tour_way};
+pub use take_on::{TourWay, drive_up_at, tour_way};
+pub use transit_job::TransitJob;
 
 /// What the timetable needs of the loaded map: its folders, the AI lists, the tiles, the
 /// date and the places of the stops. The world snapshot (`crate::world_data::WorldData`)
@@ -262,9 +268,10 @@ pub struct ScheduleSim {
     /// Plain `[aigroup_2]` vehicle pools, loaded the first time a trip asks for one
     /// (the Tegel approaches are flown by the group's own aircraft, not by depot buses).
     pools: HashMap<String, Vec<Arc<VehicleType>>>,
-    /// Per vehicle folder: the depot file a plain `[aigroup_2]` vehicle or `.zug` runs with
-    /// (see [`pool_depot`]), looked up the first time such a vehicle is chosen.
-    pool_hofs: HashMap<PathBuf, Option<Arc<omsi_vehicle::Hof>>>,
+    /// Per vehicle folder and depot name of the group (lower case, empty for none): the depot
+    /// file a plain `[aigroup_2]` vehicle or `.zug` runs with (see [`ScheduleSim::pool_hof`]),
+    /// looked up the first time such a vehicle is chosen.
+    pool_hofs: HashMap<(PathBuf, String), Option<Arc<omsi_vehicle::Hof>>>,
     /// Departures that are due but not on the road yet. Putting twenty minutes of a Berlin
     /// timetable on the map at once costs several seconds in one frame, so they are spawned
     /// a few at a time.
@@ -280,6 +287,8 @@ pub struct ScheduleSim {
     /// last looked at, and the time of day of the last retry.
     seen_generation: u64,
     last_retry: f64,
+    /// The time of the last look for due departures (`queue_due`).
+    last_queued: f64,
     /// The departure each timetable bus on the road runs (by car id): a bus the traffic took
     /// off with its unloaded tile goes back to `waiting` and returns with the tiles, at the
     /// place its timetable puts it then.
@@ -302,6 +311,12 @@ pub struct ScheduleSim {
     /// the tour stays the AI's.
     player_departure: Option<f64>,
     player_twins: HashSet<usize>,
+    /// OMSI 2's "Driving as Amplifyer": the player's bus is an extra one, and the timetable's
+    /// own bus of the tour runs too ([`ScheduleSim::set_extra_bus`]).
+    extra_bus: bool,
+    /// The departures players drive though their tour does not run today, with no twin: they
+    /// bring people to the stops as the day's own do.
+    off_day_driven: HashSet<usize>,
     /// A player tour was just taken over: its buses already on the road go at the next tick.
     purge_player_tour: bool,
     /// LAN play (host): how far the other players' buses have got on their tours

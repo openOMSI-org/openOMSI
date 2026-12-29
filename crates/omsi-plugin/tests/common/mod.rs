@@ -32,6 +32,7 @@ pub struct Game {
     pub clock: Clock,
     pub weather: Weather,
     pub light: Option<Light>,
+    pub entered: Option<EnteredLight>,
     pub cars: Vec<AiCar>,
     pub paused: bool,
     pub view: String,
@@ -340,6 +341,18 @@ impl PluginIo for Game {
             travelled: 1234.5,
         })
     }
+    fn bus_lane(&self) -> Option<omsi_plugin::io::BusLane> {
+        Some(omsi_plugin::io::BusLane {
+            lane: 9,
+            s: 3.5,
+            lane_length: 24.0,
+            speed_limit_kmh: 30.0,
+            junction: true,
+            turn: 2,
+            stop_sign: true,
+            has_light: false,
+        })
+    }
     fn bus_action(&mut self, name: &str, down: bool) -> bool {
         self.did(format!("action {name} {down}"));
         if name == "horn" {
@@ -448,6 +461,9 @@ impl PluginIo for Game {
     }
     fn traffic_light_ahead(&self, _: f64) -> Option<Light> {
         self.light.clone()
+    }
+    fn traffic_light_entered(&self) -> Option<EnteredLight> {
+        self.entered
     }
     fn people_counts(&self) -> Option<[usize; 3]> {
         Some([20, 5, 3])

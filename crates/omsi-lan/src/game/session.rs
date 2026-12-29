@@ -47,7 +47,9 @@ pub fn world_info(args: &LanConfig) -> omsi_net::WorldInfo {
         map: args.map.replace('\\', "/"),
         date: date_of(&clock),
         time: clock.time,
-        weather: args.weather.clone().unwrap_or_default().replace('\\', "/"),
+        // (a weather the player saved is on this computer only: its values are told)
+        weather: omsi_content::own_weather::told(args.weather.as_deref().unwrap_or_default())
+            .replace('\\', "/"),
         season: args.season.clone().unwrap_or_default(),
     }
 }
@@ -76,7 +78,12 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
             } else {
                 (*port, false)
             };
-            match LanSession::host(p, &player_name(args), world, try_next) {
+            let host = if args.hide_address {
+                LanSession::host_hidden
+            } else {
+                LanSession::host
+            };
+            match host(p, &player_name(args), world, try_next) {
                 Ok(mut s) => {
                     if args.server {
                         s.tell_strangers_the_session();
@@ -132,7 +139,7 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
                     &player_name(args),
                     world,
                     &planned,
-                    HOST_ANSWER_WAIT,
+                    crate::join::answer_wait(target, HOST_ANSWER_WAIT),
                 ) {
                     Ok(s) => Some(s),
                     Err(e) => {
@@ -146,7 +153,9 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
         _ => None,
     };
     let mut session = session?;
-    if let Some(c) = session.code() {
+    if session.hidden {
+        log::info!("LAN: streamer mode: others join with a short code, through the tunnel only");
+    } else if let Some(c) = session.code() {
         log::info!(
             "LAN: other players join with the code {}  (or by an address: {})",
             c.encode(),
@@ -278,6 +287,7 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
             ..Default::default()
         };
         open_public_gateway(&session, info, 0, true);
+        crate::short_code::keep(&session);
         host.publish_vehicles(Vec::new());
     }
     write_status(&session, &Default::default(), None);
@@ -287,12 +297,14 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
 /// A joining game the server sent or turned away: the reason, once (the game then ends and the
 /// launcher shows "Disconnected from the server" with it). None for a host, or while it may play.
 pub fn turned_away(lan: &LanSession) -> Option<String> {
-    static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     let why = lan
         .turned_away
         .clone()
         .filter(|_| lan.role == Role::Client)?;
-    if SAID.swap(true, std::sync::atomic::Ordering::SeqCst) {
+    if lan
+        .turned_away_told
+        .swap(true, std::sync::atomic::Ordering::SeqCst)
+    {
         return None;
     }
     log::warn!("{LEFT_SERVER}{why}");
@@ -309,6 +321,7 @@ fn mod_source(args: &LanConfig) -> crate::mods::ModSource {
         map: args.map.clone(),
         bus: args.bus.clone(),
         weather: args.weather.clone(),
+        whole_map: args.server,
     }
 }
 
@@ -441,15 +454,27 @@ pub fn share_mods(args: &mut LanConfig, lan: &mut LanSession) -> Option<crate::m
             args.map = map;
             match result {
                 Ok(r) => {
-                    let text = if r.fetched > 0 {
+                    let mut text = if r.fetched > 0 {
                         format!(
                             "Host's mods: {} files ({:.0} MB) fetched (kept for the next join)",
                             r.fetched,
                             r.bytes as f64 / 1e6
                         )
-                    } else {
+                    } else if let Some(map) = &r.lacks_map {
+                        format!(
+                            "Host's mods: {map} is not installed here, install that map to meet the others"
+                        )
+                    } else if r.left_out.is_empty() {
                         "Host's mods: everything the host uses is installed here".to_string()
+                    } else {
+                        "Host's mods: nothing fetched".to_string()
                     };
+                    if !r.left_out.is_empty() {
+                        text.push_str(&format!(
+                            "; {} folders this map uses are missing here and too big to send: install the whole map",
+                            r.left_out.len()
+                        ));
+                    }
                     note(lan, text);
                     let mine = world_info(args);
                     lan.set_world(mine);

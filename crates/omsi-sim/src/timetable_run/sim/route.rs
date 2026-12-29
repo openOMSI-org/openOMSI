@@ -3,21 +3,41 @@
 
 use super::*;
 
+/// Pick the direction joining the previous and next route steps, on the loaded or full map.
+fn connecting_lane(
+    net: &crate::traffic::Network,
+    candidates: &[usize],
+    last: Option<usize>,
+    next: Option<&[usize]>,
+) -> usize {
+    let score = |lane: usize| -> f64 {
+        let mut distance = 0.0;
+        if let Some(prev) = last {
+            distance += (net.lanes[lane].start() - net.lanes[prev].end()).length();
+        }
+        if let Some(next) = next {
+            let end = net.lanes[lane].end();
+            distance += next
+                .iter()
+                .map(|&n| (net.lanes[n].start() - end).length())
+                .fold(f64::MAX, f64::min);
+        }
+        distance
+    };
+    candidates
+        .iter()
+        .copied()
+        .min_by(|a, b| score(*a).total_cmp(&score(*b)))
+        .expect("route candidates are nonempty")
+}
+
 impl ScheduleSim {
     /// The steps of a trip's route: from the trip's own track when it has one (trains,
     /// ferries, planes), else from the station links between its stops. The flag says it is
     /// a track.
     ///
-    /// The track is the one the trip's `[trip]` block names on its first line (Novi Sad's
-    /// trip "1 Klisa-Liman I" runs track "1_Klisa-Liman1"; the stock trains name tracks of
-    /// their own name), else the one named like the trip.
-    pub(super) fn steps_of(&self, track_name: &str, stations: &[i64]) -> (Vec<Step>, bool) {
-        let track_name = self
-            .data
-            .trip(track_name)
-            .map(|t| t.display_name.trim())
-            .filter(|n| !n.is_empty())
-            .unwrap_or(track_name);
+    /// Which track: `TimetableData::track_of`.
+    pub(super) fn steps_of(&self, trip_name: &str, stations: &[i64]) -> (Vec<Step>, bool) {
         let key = |id: f64, path: f64, tile_index: f64| {
             self.tile_coords
                 .get(tile_index as usize)
@@ -28,13 +48,8 @@ impl ScheduleSim {
                 })
         };
         let mut steps: Vec<Step> = Vec::new();
-        if let Some(track) = self.data.tracks.iter().find(|t| {
-            !t.entries.is_empty() &&    // a .ttr file without any entry is ignored.
-            t.path
-                .file_stem()
-                .map(|s| s.to_string_lossy().eq_ignore_ascii_case(track_name))
-                .unwrap_or(false)
-        }) {
+        let trip = self.data.trip(trip_name);
+        if let Some(track) = trip.and_then(|t| self.data.track_of(t)) {
             steps.extend(
                 track
                     .entries
@@ -69,7 +84,7 @@ impl ScheduleSim {
                         });
                     }
                 }
-                None => log::debug!("trip {track_name}: no station link {} -> {}", w[0], w[1]),
+                None => log::debug!("trip {trip_name}: no station link {} -> {}", w[0], w[1]),
             }
         }
         (steps, false)
@@ -123,25 +138,7 @@ impl ScheduleSim {
                 Err(_) => None,
             });
             let next = next.flatten();
-            let score = |l: usize| -> f64 {
-                let mut s = 0.0;
-                if let Some(prev) = last {
-                    s += (net.lanes[l].start() - net.lanes[prev].end()).length();
-                }
-                if let Some(next) = next {
-                    let end = net.lanes[l].end();
-                    s += next
-                        .iter()
-                        .map(|&n| (net.lanes[n].start() - end).length())
-                        .fold(f64::MAX, f64::min);
-                }
-                s
-            };
-            let best = c
-                .iter()
-                .copied()
-                .min_by(|a, b| score(*a).total_cmp(&score(*b)))
-                .unwrap();
+            let best = connecting_lane(net, c, last, next.map(Vec::as_slice));
             out.push(Slot::Lane(best));
             last = Some(best);
         }
@@ -219,6 +216,38 @@ impl ScheduleSim {
         )
     }
 
+    /// The lanes a trip is driven on, as far as the tiles have brought them: `trip_route` with
+    /// its gaps bridged, as the traffic's buses have theirs.
+    pub fn trip_way(
+        &self,
+        world: &dyn TimetableWorld,
+        traffic: &mut TrafficSim,
+        trip_name: &str,
+    ) -> Vec<usize> {
+        let Some(trip) = self.data.trips.iter().find(|x| x.is_named(trip_name)) else {
+            return Vec::new();
+        };
+        let (steps, _) = self.steps_of(trip_name, &trip_stations(trip));
+        add_twins(traffic, &steps);
+        let slots = self.slots(world, traffic, &steps, None);
+        let mut out = Vec::new();
+        for run in slots.split(|s| *s == Slot::Waiting) {
+            let lanes: Vec<usize> = run
+                .iter()
+                .filter_map(|s| {
+                    if let Slot::Lane(l) = s {
+                        Some(*l)
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            add_connectors(traffic, &lanes);
+            out.extend(bridge_gaps(&traffic.net, &lanes).0);
+        }
+        out
+    }
+
     /// The lanes a trip runs on in `net` - the navigator's network of the whole map, which
     /// has every tile's lanes whether loaded or not - chosen as `slots` chooses them (of a
     /// two-way path the direction that joins the lanes before and after).
@@ -243,25 +272,7 @@ impl ScheduleSim {
                 continue;
             };
             let next = cands[i + 1..].iter().find_map(|x| *x);
-            let score = |l: usize| -> f64 {
-                let mut s = 0.0;
-                if let Some(prev) = last {
-                    s += (net.lanes[l].start() - net.lanes[prev].end()).length();
-                }
-                if let Some(next) = next {
-                    let end = net.lanes[l].end();
-                    s += next
-                        .iter()
-                        .map(|&n| (net.lanes[n].start() - end).length())
-                        .fold(f64::MAX, f64::min);
-                }
-                s
-            };
-            let best = c
-                .iter()
-                .copied()
-                .min_by(|a, b| score(*a).total_cmp(&score(*b)))
-                .unwrap();
+            let best = connecting_lane(net, c, last, next.map(Vec::as_slice));
             out.push(Slot::Lane(best));
             last = Some(best);
         }
@@ -491,12 +502,13 @@ mod tests {
         );
     }
 
-    /// A track with entries is the trip's route, not its station links.
+    /// The track a trip names is its route, not the station links.
     #[test]
     fn a_track_with_entries_is_the_route() {
-        let s = schedule_with(vec![TrackEntry {
+        let mut s = schedule_with(vec![TrackEntry {
             values: vec![42.0, 1.0, 0.0, 0.0, 55.0],
         }]);
+        s.data.trips[0].display_name = "T".into();
         let (steps, is_track) = s.steps_of("T", &[101, 102]);
         assert!(is_track);
         assert_eq!(steps.len(), 1);

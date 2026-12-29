@@ -31,6 +31,16 @@ impl<T: Clone> OnceByKey<T> {
 
 impl World {
     pub fn open(root: &Path, global_cfg: &Path, date: i32) -> Result<World> {
+        World::open_as(root, global_cfg, date, true)
+    }
+
+    /// [`World::open`] for a preview: a map being driven keeps its grid, its side of the
+    /// road and its sun.
+    pub fn open_aside(root: &Path, global_cfg: &Path, date: i32) -> Result<World> {
+        World::open_as(root, global_cfg, date, false)
+    }
+
+    fn open_as(root: &Path, global_cfg: &Path, date: i32, driven: bool) -> Result<World> {
         let publisher_mounts =
             omsi_cfg::publisher::validate_map(global_cfg.parent().unwrap_or(root))
                 .context("resolving publisher dependencies")?;
@@ -38,7 +48,8 @@ impl World {
         let mut global = GlobalCfg::load(global_cfg)
             .with_context(|| format!("loading {}", global_cfg.display()))?;
         let map_dir = global.dir().to_path_buf();
-        omsi_map::configure_grid(&global);
+        let driven = driven.then(|| omsi_map::DrivenMap::open(&global));
+        let first = driven.is_some() || omsi_map::configure_grid_aside(&global);
         // a map from OMSI 1 lists no entry points: the entry objects of its tiles are its
         // entry points, as Omsi.exe adds them when it opens a map (only then: the launcher's
         // list shows the same ones, and a map that lists its own opens no slower)
@@ -46,10 +57,12 @@ impl World {
             let added = global.add_object_entry_points();
             log::info!("entry points: {added} from the tiles' entry objects");
         }
-        omsi_sim::people::LEFT_HAND.store(
-            global.left_hand_traffic,
-            std::sync::atomic::Ordering::Relaxed,
-        );
+        if first {
+            omsi_sim::people::LEFT_HAND.store(
+                global.left_hand_traffic,
+                std::sync::atomic::Ordering::Relaxed,
+            );
+        }
         log::info!(
             "tile size {:.1} m ({})",
             omsi_map::tile_size(),
@@ -77,7 +90,9 @@ impl World {
                 place.dst.len()
             );
         }
-        omsi_sim::daylight::set_place(place);
+        if first {
+            omsi_sim::daylight::set_place(place);
+        }
         let mut signal_routes =
             omsi_cfg::CfgFile::read(&omsi_cfg::resolve_path(&map_dir, "signalroutes.cfg"))
                 .map(|f| omsi_map::ailists::parse_signalroutes(&f))
@@ -185,6 +200,7 @@ impl World {
             }
         }
         Ok(World {
+            _driven: driven,
             root: root.to_path_buf(),
             _publisher_mounts: publisher_mounts,
             publisher_texture_dirs,
@@ -228,6 +244,7 @@ impl World {
             fallen_poles: Mutex::new(HashMap::new()),
             parked_objects: Mutex::new(HashMap::new()),
             help_arrows: Mutex::new(HashMap::new()),
+            help_stops: Mutex::new(HashMap::new()),
             help_arrows_shown: std::sync::atomic::AtomicBool::new(false),
             over_road: std::sync::atomic::AtomicUsize::new(0),
             over_road_at: std::sync::Mutex::new(Vec::new()),
@@ -239,8 +256,6 @@ impl World {
             waiting_cabins: Mutex::new(HashMap::new()),
             tiles_generation: std::sync::atomic::AtomicU64::new(0),
             light_maps: Mutex::new(HashMap::new()),
-            light_maps_generation: std::sync::atomic::AtomicU64::new(0),
-            light_map_atlas: Mutex::new(None),
             parked_live: std::sync::atomic::AtomicUsize::new(0),
             parked_held: Mutex::new(Default::default()),
             parked_max: super::host::open_settings().max_parked,
@@ -253,6 +268,7 @@ impl World {
                 .collect(),
             signal_routes,
             particle_objects: Mutex::new(HashMap::new()),
+            particle_eye: Mutex::new(None),
             fonts: {
                 // (the fonts' sheets and the vehicles' bitmaps are read through it; a world
                 // opened by a test or a tool has not been through `run`)
@@ -267,9 +283,11 @@ impl World {
             near_lights: Mutex::new(Default::default()),
             cookie_fades: Mutex::new(Default::default()),
             season_extra: Mutex::new(Default::default()),
+            tree_shapes: Mutex::new(HashMap::new()),
             spline_ends: Mutex::new(Default::default()),
             index: Mutex::new(None),
             tile_state: Mutex::new(HashMap::new()),
+            incoming_tile: Mutex::new(None),
             seeded: Mutex::new(Default::default()),
             gpu: Mutex::new(GpuCache::default()),
             missing: Mutex::new(Default::default()),
@@ -603,6 +621,8 @@ impl World {
                 lower_lods,
                 lod0_min,
                 paint_scheme_count,
+                flats: Default::default(),
+                house: Default::default(),
                 dynamic_textures,
                 holes,
                 deform,
@@ -613,6 +633,8 @@ impl World {
                 camera: Default::default(),
                 collision_shape: Default::default(),
                 embedded_lights: Default::default(),
+                mesh_spheres: Default::default(),
+                crash_box: Default::default(),
                 crossing_meshes: Default::default(),
             }))
         })();
@@ -787,7 +809,7 @@ fn navigation_map_scoped(
     #[allow(clippy::type_complexity)]
     let parts: Vec<(
         Vec<Lane>,
-        Vec<(i64, DVec3)>,
+        Vec<(i64, DVec3, bool)>,
         Vec<(DVec3, f64, String)>,
         Vec<(Vec<DVec3>, f32)>,
         Vec<(DVec3, String)>,
@@ -870,7 +892,8 @@ fn navigation_map_scoped(
                     }
                 }
                 let Some(sco) = sco_of(&o.file) else {
-                    positions.push((o.id, DVec3::new(x, y, o.pos[2] + ground())));
+                    let at = DVec3::new(x, y, o.pos[2] + ground());
+                    positions.push((o.id, at, false));
                     continue;
                 };
                 // a name plate of another kind than the stock street sign (an add-on's own
@@ -910,7 +933,7 @@ fn navigation_map_scoped(
                         o.pos[2] + ground()
                     },
                 );
-                positions.push((o.id, pos));
+                positions.push((o.id, pos, sco.is_bus_stop));
                 if !sco.paths.is_empty() {
                     lanes.extend(object_lanes(
                         &sco,
@@ -927,7 +950,7 @@ fn navigation_map_scoped(
         })
         .collect();
     let mut lanes = Vec::new();
-    let mut positions = HashMap::new();
+    let mut positions = Vec::new();
     let mut signs = Vec::new();
     let mut roads = Vec::new();
     let mut names = Vec::new();
@@ -938,6 +961,8 @@ fn navigation_map_scoped(
         roads.extend(r);
         names.extend(n);
     }
+    lanes.shrink_to_fit();
+    let positions = places_by_id(positions);
     log::info!(
         "navigation map: {} roads without a path for cars",
         roads.len()
@@ -961,13 +986,25 @@ fn navigation_map_scoped(
     }
 }
 
+/// The objects' places (id, place, whether it is a bus stop) by id. A map put together from
+/// others can have one id twice, a tree with a bus stop's: the timetable means the stop.
+pub(crate) fn places_by_id(objects: Vec<(i64, DVec3, bool)>) -> HashMap<i64, DVec3> {
+    let (stops, others): (Vec<_>, Vec<_>) = objects.into_iter().partition(|o| o.2);
+    others
+        .into_iter()
+        .chain(stops)
+        .map(|(id, at, _)| (id, at))
+        .collect()
+}
+
 /// The whole map for the navigator (see [`World::navigation_map`]).
 pub struct NavigationMap {
     pub lanes: Vec<Lane>,
     /// Asphalt footprints used to corroborate editor-only driving paths. They are evidence
     /// for roads, not streets to draw: a paved yard or median has no road centre line.
     pub road_surfaces: Vec<(Vec<DVec3>, f32)>,
-    /// Every placed object's position by id (bus stops beyond the loaded tiles).
+    /// Every placed object's position by id (bus stops beyond the loaded tiles); of several
+    /// objects with one id the bus stop's.
     pub places: HashMap<i64, DVec3>,
     /// Street name signs: where, the object's heading and the name on it.
     pub signs: Vec<(DVec3, f64, String)>,

@@ -32,28 +32,43 @@ mod support;
 #[cfg(test)]
 mod contact_tests;
 
+mod arms;
 pub mod avatar;
 mod bones;
+pub mod carried;
 pub mod clips;
 pub mod clothing;
+mod crouch;
+pub mod fingers;
 mod gesture;
 mod hail_look;
 mod hail_motion;
+pub mod hold;
+pub use arms::{Pack, rail_for};
 pub use clothing::ClothingConditions;
 pub use gesture::accessory_hail_arm;
 pub use hail_look::{FullBusHail, HailLook, hail_look_target, visual_hail_action};
 pub use hail_motion::HailWrist;
 pub mod face;
+#[cfg(test)]
+mod life_tests;
+mod manner;
 mod motion;
+pub use manner::Manner;
 mod rig;
 mod skin;
 #[cfg(test)]
 mod tests;
+mod tumble;
+mod wall;
 
+pub use fingers::{Hold, close_hand, is_hand};
 #[cfg(test)]
 use rig::split_feet;
 pub use rig::{HumanMesh, HumanType, Influence, Joints, Rig};
 pub use skin::{curl_hands, grip_centres, hand_slot, skin, skin_from, slots_from_omsi};
+pub use tumble::{Tumble, tumble};
+pub use wall::hold_arms_inside;
 
 /// Engine bone ids of `[setbone]`.
 pub const BONE_OS_L: i32 = -2;
@@ -71,8 +86,11 @@ pub const BONE_HAND_L: i32 = -13;
 pub const BONE_HAND_R: i32 = -14;
 
 /// Bone transform slots: the thirteen engine bones (id -2 … -14 → slot 0 … 12), the two
-/// feet split off the shins and the toes split off the feet.
-pub const SLOTS: usize = 17;
+/// feet split off the shins, the toes split off the feet, and the fingers' three joints and
+/// the thumbs split off the hands.
+pub const SLOTS: usize = 25;
+/// The slots before the fingers and thumbs, which never reach out of the body's bounds.
+pub const BODY_SLOTS: usize = 17;
 const THIGH: [usize; 2] = [0, 1];
 const SHIN: [usize; 2] = [2, 3];
 const UPPER: [usize; 2] = [4, 5];
@@ -83,6 +101,8 @@ const HEAD: usize = 10;
 const HAND: [usize; 2] = [11, 12];
 const FOOT: [usize; 2] = [13, 14];
 const TOE: [usize; 2] = [15, 16];
+const FINGERS: [[usize; 3]; 2] = [[17, 18, 19], [20, 21, 22]];
+const THUMB: [usize; 2] = [23, 24];
 /// Index 0 is the left side, 1 the right; this is the sign of x on that side.
 const SIDE: [f32; 2] = [-1.0, 1.0];
 
@@ -145,6 +165,9 @@ pub struct PoseInput<'a> {
     /// which sits on every kind of seat (a bench at a stop has no person standing in front
     /// of its hip point, as `seat` takes for granted).
     pub seat_pelvis: Option<Vec3>,
+    /// While sitting in a wheelchair: its footrest, how far in front of the hips and how
+    /// high (m).
+    pub footrest: Option<Vec2>,
     /// Something to look at.
     pub look: Option<Vec3>,
     /// Where the right hand reaches (the cash desk).
@@ -161,8 +184,23 @@ pub struct PoseInput<'a> {
     pub grip_lean: f32,
     /// Steadied against the bus's sway, standing in it (0 … 1).
     pub hold: f32,
+    /// Something to hold on to while standing in a bus: the hand for it (0 left, 1 right)
+    /// and where its wrist goes (see `rail_for`).
+    pub rail: Option<(usize, Vec3)>,
+    /// The hands that have something in them (left, right): only what fits is done with
+    /// the arms.
+    pub busy: [bool; 2],
+    pub pack: Pack,
+    /// May look at a phone or talk into it walking (not a player's figure).
+    pub phone_walking: bool,
+    /// It is a book or a newspaper they look at, not a phone.
+    pub reads: bool,
     /// Acceleration of the floor under the person (a moving bus), model frame, m/s².
     pub sway: Vec2,
+    /// On one knee, or walking bent low (a player's figure).
+    pub crouch: bool,
+    /// How high the feet are off the ground, jumping (m).
+    pub air: f32,
     /// Floor height at a point of the floor frame, when the floor is not flat.
     pub floor: Option<&'a dyn Fn(DVec2) -> Option<f64>>,
 }
@@ -177,13 +215,21 @@ impl Default for PoseInput<'_> {
             velocity: DVec2::ZERO,
             seat: None,
             seat_pelvis: None,
+            footrest: None,
             look: None,
             reach: None,
             grips: None,
             grip_frames: None,
             grip_lean: 0.0,
             hold: 0.0,
+            rail: None,
+            busy: [false; 2],
+            pack: Pack::None,
+            phone_walking: false,
+            reads: false,
             sway: Vec2::ZERO,
+            crouch: false,
+            air: 0.0,
             floor: None,
         }
     }
@@ -267,13 +313,16 @@ pub struct Pose {
     turn: f32,
     vel: DVec2,
     feet: [Foot; 2],
-    /// Standing offsets of the feet (a little different each time somebody settles).
-    fidget: [Vec2; 2],
+    /// Standing offsets of the feet (to the right, forward, m; toes further out, degrees),
+    /// a little different each time somebody settles, and the foot to be put there now.
+    fidget: [Vec3; 2],
+    settle: Option<usize>,
     fidget_t: f32,
     /// 0 standing … 1 seated, and the seat.
     sit: f32,
     seat: Vec3,
     seat_pelvis: Option<Vec3>,
+    footrest: Option<Vec2>,
     reach: f32,
     reach_at: Vec3,
     /// Both hands on a steering wheel: how far (0 … 1) and where.
@@ -288,8 +337,10 @@ pub struct Pose {
     head: Vec2,
     glance: Vec2,
     glance_t: f32,
+    head_v: Vec2,
     /// Weight shift: where the pelvis leans (m) and until when.
     shift: f32,
+    shift_v: f32,
     shift_to: f32,
     shift_t: f32,
     breath: f32,
@@ -310,11 +361,32 @@ pub struct Pose {
     idle_from: Idle,
     idle_to: Idle,
     idle_mix: f32,
+    /// How far the arms are in the way of standing (0 hanging … 1), and how long (s) they
+    /// hang yet: whoever stops, gets up or turns up lets them hang a moment first.
+    arms_rest: f32,
+    arms_wait: f32,
+    arms: arms::Arms,
+    /// The first step of a walk under way (1), fading over the next: it is a quicker one.
+    set_off: f32,
     idle_t: f32,
+    /// How they sit (see `Seated`), the same way, and where their legs go.
+    seated_from: Seated,
+    seated_to: Seated,
+    seated_mix: f32,
+    seated_t: f32,
+    legs_from: manner::Legs,
+    legs_to: manner::Legs,
+    legs_mix: f32,
+    /// A man, a woman or a child (see `Manner`).
+    manner: Manner,
+    /// Seconds of the body's slow drift (see `drift`), begun somewhere else for each.
+    life: f32,
     /// Steps taken to catch up with a foot left behind, and frames a foot had to be pulled
     /// in (for the tests).
     catch_ups: u32,
     shuffles: u32,
+    /// Kneeling, bent low or in the air (see `crouch`).
+    low: crouch::Low,
     /// A foot was put down in the last [`Pose::advance`] - one footstep sound.
     landed: bool,
 }
@@ -331,24 +403,41 @@ pub enum Idle {
     Behind,
     /// The arms crossed over the chest.
     Crossed,
+    /// The hands in the pockets.
+    Pockets,
     /// One hand on the hip.
     HandOnHip,
     /// Looking at a phone held in the right hand.
     Phone,
+    /// A look at the watch on the left wrist: for a moment only.
+    Watch,
+    /// Talking on the phone, held to the right ear.
+    Call,
+    /// The right hand at the chin, its elbow on the other arm.
+    Chin,
+    /// The right hand through the hair: for a moment only.
+    Hair,
+    /// The hands on a backpack's straps.
+    Straps,
 }
 
-impl Idle {
-    /// A way of standing for the random number `r` (0 … 1), as often as people stand so.
-    fn pick(r: f32) -> Idle {
-        match r {
-            r if r < 0.34 => Idle::Hang,
-            r if r < 0.52 => Idle::Clasped,
-            r if r < 0.64 => Idle::Behind,
-            r if r < 0.74 => Idle::Crossed,
-            r if r < 0.88 => Idle::HandOnHip,
-            _ => Idle::Phone,
-        }
-    }
+/// Ways of sitting, changed like the ways of standing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Seated {
+    /// A hand on each thigh.
+    Thighs,
+    /// Bent forward, the forearms on the thighs.
+    Elbows,
+    /// The hands together in the lap.
+    Clasped,
+    /// The arms crossed over the chest.
+    Crossed,
+    /// Looking at a phone held in the right hand, the other on the thigh.
+    Phone,
+    /// Talking on it.
+    Call,
+    /// The hands on the backpack that stands on the lap.
+    Pack,
 }
 
 /// Bone transforms and the joint positions they put the limbs at (model frame).
@@ -385,6 +474,23 @@ fn approach(x: f32, to: f32, step: f32) -> f32 {
     } else {
         x + step * (to - x).signum()
     }
+}
+
+/// Move `x` (its speed `v`) to `to` as a spring that does not overshoot: it sets off and
+/// arrives softly, however long the step `dt`. `omega`: how quick (1/s).
+fn glide(x: &mut f32, v: &mut f32, to: f32, omega: f32, dt: f32) {
+    let off = *x - to;
+    let j = (*v + omega * off) * dt;
+    let k = (-omega * dt).exp();
+    *x = to + (off + j) * k;
+    *v = (*v - omega * j) * k;
+}
+
+/// The slow drift of a body that nobody holds still, -1 … 1: `t` in seconds, `k` which of
+/// several that do not go together.
+fn drift(t: f32, k: f32) -> f32 {
+    let w = 0.83 + 0.19 * k;
+    ((t * w + k * 1.7).sin() + 0.6 * (t * w * 0.437 + k * 4.1).sin()) / 1.6
 }
 
 /// Exponential smoothing factor for time constant `tau`.
@@ -482,9 +588,12 @@ pub fn run_factor(speed: f32) -> f32 {
 /// Foot pitch while planted during the walk (degrees, toes up positive): the heel strikes
 /// with the toes up and rolls down, the foot lies flat, then the heel rises until the toes
 /// push off.
-fn stance_pitch(u: f32, beta: f32, walk: f32) -> f32 {
+/// `away`: how far the foot is from under the body (m): the heel rises as the leg is left
+/// behind. By the phase alone, somebody who stopped or was pushed stood on the toes with the
+/// knee bent.
+fn stance_pitch(u: f32, beta: f32, walk: f32, away: f32) -> f32 {
     let heel = heel_pitch(walk) * (1.0 - smoothstep(0.0, 0.11, u));
-    heel + toe_pitch(u, beta, walk)
+    heel + toe_pitch(u, beta, walk) * smoothstep(0.1, 0.3, away)
 }
 
 /// Foot pitch at heel strike (degrees, toes up).
@@ -493,9 +602,9 @@ fn heel_pitch(walk: f32) -> f32 {
 }
 
 fn toe_pitch(u: f32, beta: f32, walk: f32) -> f32 {
-    let from = beta - 0.28;
+    let from = beta - 0.32;
     let t = ((u - from) / (beta - from)).clamp(0.0, 1.0);
-    -48.0 * walk.clamp(0.25, 1.0) * t * t
+    -56.0 * walk.clamp(0.25, 1.0) * t.powf(1.6)
 }
 
 /// Limit a rotation to `max` radians.

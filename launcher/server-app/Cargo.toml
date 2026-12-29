@@ -1,0 +1,19 @@
+[package]
+name = "openomsi-server-app"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+description = "openOMSI Server: a Tauri 2 window over the dedicated server's launcher (openomsi-server-launcher --app)"
+publish = false
+# (built with the desktop launcher's workspace: the same Tauri, Cargo.lock and patches)
+workspace = "../src-tauri"
+
+[[bin]]
+name = "openomsi-server-app"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.6", features = [] }
+
+[dependencies]
+tauri = { version = "2.12", features = [] }

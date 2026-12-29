@@ -8,8 +8,12 @@ struct Onboarding: View {
     @State private var method: String?
     @State private var missing: [String] = []
     @State private var pickMissing: [String]?
-    @State private var freeSpace: String?
+    @State private var freeSpace: Int64?
     @State private var looking = false
+    @State private var reports = "ask"
+
+    /// OMSI 2 without add-ons is 4.4 GB on the disk.
+    private static let copySize: Int64 = 4_500_000_000
 
     private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
@@ -36,7 +40,7 @@ struct Onboarding: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
             .onChange(of: geo.size.width > geo.size.height) { _, landscape in
-                if landscape && step == 2 && phone { finish() }
+                if landscape && step == 2 && phone && reports != "ask" { done() }
             }
         }
         .font(.inter(14))
@@ -54,7 +58,10 @@ struct Onboarding: View {
                 withAnimation(.easeOut(duration: 0.25)) { step = 2 }
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in Task { await look() } }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            freeSpace = Self.freeSpace()
+            Task { await look() }
+        }
         .task(id: step) {
             guard step == 1 else { return }
             freeSpace = Self.freeSpace()
@@ -106,6 +113,8 @@ struct Onboarding: View {
                 Text("Copy OMSI 2 onto this device").font(.inter(24, .bold))
                 Text("openOMSI needs the whole OMSI 2 folder of your computer: the one with Omsi.exe, maps and Vehicles in it.")
                     .font(.inter(14.5)).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+                Text(tr("The copy takes about {size}, more with add-ons.", ["size": Self.fileSize(Self.copySize)]))
+                    .font(.inter(14.5)).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
             }
             Notice(text: String(localized: "On Steam: right-click OMSI 2, then Manage, then Browse local files."), kind: .info, icon: "lightbulb.fill")
             if let pickMissing {
@@ -115,9 +124,13 @@ struct Onboarding: View {
                 }
             }
             if let free = freeSpace {
-                Facts(rows: [("Free space", free)])
+                Facts(rows: [("Free space", Self.fileSize(free))])
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     .surface()
+                // (a copy under way has taken its part of the space already)
+                if free < Self.copySize && missing.isEmpty {
+                    Notice(text: tr("Not enough free space for OMSI 2. Free up at least {size} more before you copy it.", ["size": Self.fileSize(Self.copySize - free)]), kind: .danger)
+                }
             }
             // the easiest way: straight from the player's Steam account
             SteamCard()
@@ -194,7 +207,7 @@ struct Onboarding: View {
                 .padding(.horizontal, 14).padding(.vertical, 12)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.padPlain)
             if open {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(steps.indices, id: \.self) { i in
@@ -231,26 +244,34 @@ struct Onboarding: View {
                 StatTile(icon: "map.fill", value: count(store.snapshot.counts.maps), label: "Maps")
                 StatTile(icon: "bus.fill", value: count(store.snapshot.counts.vehicles), label: "Buses")
             }
+            CrashReportsChoice(value: $reports)
             Spacer(minLength: 12)
-            if phone {
+            if phone && reports == "ask" {
+                EmptyView()
+            } else if phone {
                 TurnPhone()
                 Text("Turn your phone, and let's go!").font(.inter(20, .bold)).multilineTextAlignment(.center)
-                Button("Let's go") { finish() }.buttonStyle(.ghost)
+                Button("Let's go") { done() }.buttonStyle(.ghost)
             } else {
-                Button { finish() } label: { Label("Let's go", systemImage: "arrow.right") }
-                    .buttonStyle(.launcher(.primary, big: true, wide: true))
+                Button { done() } label: { Label("Let's go", systemImage: "arrow.right") }
+                    .buttonStyle(.launcher(.primary, big: true, wide: true)).disabled(reports == "ask")
             }
         }
+        .onAppear { if reports == "ask" { reports = store.setting("crash_reports")?.string ?? "ask" } }
     }
 
     private func count(_ n: Int) -> String {
         store.snapshot.loading_content && n == 0 ? "…" : String(n)
     }
 
-    private static func freeSpace() -> String? {
+    private static func freeSpace() -> Int64? {
         let home = URL(fileURLWithPath: NSHomeDirectory())
         guard let v = try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage, v > 0 else { return nil }
-        return ByteCountFormatter.string(fromByteCount: v, countStyle: .file)
+        return v
+    }
+
+    private static func fileSize(_ n: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: n, countStyle: .file)
     }
 
     private func next(_ s: Int) {
@@ -308,6 +329,12 @@ struct Onboarding: View {
     private func orient() {
         store.onboardingStep = step
         Platform.updateLauncherOrientation(turn: step < 2)
+    }
+
+    private func done() {
+        store.set("crash_reports", reports)
+        store.act("save_settings")
+        finish()
     }
 
     private func finish() {

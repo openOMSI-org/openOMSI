@@ -108,14 +108,14 @@ pub fn pivot_from_mesh(m: &omsi_o3d::Mesh) -> Mat4 {
 pub fn origin_matrix(origins: &[AnimOrigin], pivot: Mat4) -> Mat4 {
     let mut m = Mat4::IDENTITY;
     for o in origins {
-        let op = match o {
-            AnimOrigin::Trans(t) => Mat4::from_translation(Vec3::from_array(*t)),
-            AnimOrigin::RotX(a) => Mat4::from_rotation_x(-a.to_radians()),
-            AnimOrigin::RotY(a) => Mat4::from_rotation_y(-a.to_radians()),
-            AnimOrigin::RotZ(a) => Mat4::from_rotation_z(-a.to_radians()),
+        m = match o {
+            AnimOrigin::Trans(t) => m * Mat4::from_translation(Vec3::from_array(*t)),
+            AnimOrigin::RotX(a) => m * Mat4::from_rotation_x(-a.to_radians()),
+            AnimOrigin::RotY(a) => m * Mat4::from_rotation_y(-a.to_radians()),
+            AnimOrigin::RotZ(a) => m * Mat4::from_rotation_z(-a.to_radians()),
+            // Omsi.exe (0x5ef470) starts again from the pivot, whatever origin came before
             AnimOrigin::FromMesh => pivot,
         };
-        m *= op;
     }
     m
 }
@@ -163,6 +163,16 @@ impl MeshAnimator {
         !self.anims.is_empty() || self.parent.is_some()
     }
 
+    /// Where the variables have the mesh, with no smoothing and no state touched.
+    pub fn settled(&self, vars: &[f32]) -> Mat4 {
+        self.anims
+            .iter()
+            .fold(Mat4::IDENTITY, |m, (a, origin, st)| {
+                let v = st.var.and_then(|v| vars.get(v as usize)).unwrap_or(&0.0);
+                animation_transform(a.kind, *origin, v * a.factor + a.offset) * m
+            })
+    }
+
     /// Advance smoothing and return the mesh-space transform.
     pub fn update(&mut self, dt: f32, vars: &[f32]) -> Mat4 {
         self.update_with_physical_wheel(dt, vars, None)
@@ -191,7 +201,8 @@ impl MeshAnimator {
         let mut m = Mat4::IDENTITY;
         for (a, origin, st) in &mut self.anims {
             let target = st.var.map(|v| vars[v as usize]).unwrap_or(0.0) * a.factor + a.offset;
-            if !st.initialized {
+            // (one NaN of a script would stay in the smoothed value for good)
+            if !st.initialized || !st.value.is_finite() {
                 st.value = target;
                 st.initialized = true;
             } else {
@@ -330,6 +341,18 @@ mod tests {
             anims: Vec::new(),
             parent,
         }
+    }
+
+    #[test]
+    fn origin_from_mesh_drops_the_origins_before_it() {
+        let pivot = Mat4::from_translation(Vec3::new(-1.1, 5.3, 1.4));
+        let before = AnimOrigin::Trans([-1.1, 5.3, 1.4]);
+        let after = AnimOrigin::RotY(-90.0);
+        let m = origin_matrix(&[before, AnimOrigin::FromMesh, after.clone()], pivot);
+        assert!(m.abs_diff_eq(pivot * origin_matrix(&[after], Mat4::IDENTITY), 1e-6));
+        let turned = animation_transform(Some(AnimKind::Rot), m, 180.0);
+        let centre = Vec3::new(-1.1, 5.3, 1.4);
+        assert!(turned.transform_point3(centre).abs_diff_eq(centre, 1e-5));
     }
 
     #[test]

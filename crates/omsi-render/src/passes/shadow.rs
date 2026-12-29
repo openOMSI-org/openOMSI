@@ -41,7 +41,7 @@ impl LampSigs {
 /// holds foliage bending in the wind; a frame without changed tiles has no lamp pass.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct LampTiles {
-    /// This frame's (set by `plan_shadow_casters`).
+    /// This frame's (set by `plan_draws`).
     pub frame: LampSigs,
     /// What each tile holds (the key of `lamp_tile_key`), `None`: nothing to keep.
     pub drawn: [Option<u64>; LAMP_SHADOWS],

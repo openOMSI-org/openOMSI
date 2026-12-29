@@ -4,6 +4,21 @@
 
 use super::*;
 
+/// The first of `stops`, from number `skip` on, that the route passes from lane `from` on: its
+/// number and the route lane.
+fn next_on_route(
+    net: &Network,
+    lanes: &[usize],
+    from: usize,
+    stops: &[NavStop],
+    skip: usize,
+) -> Option<(usize, usize)> {
+    let lanes = &lanes[..lanes.len().min(from + 1500)];
+    stops.iter().enumerate().skip(skip).find_map(|(i, st)| {
+        stop_on_route(net, lanes, from, st.position, |_, _| true).map(|(k, _)| (i, k))
+    })
+}
+
 impl Navigator {
     /// Where the bus is along the route, and a way back when it left it.
     pub(super) fn follow(&mut self, f: &NavFrame) {
@@ -40,6 +55,7 @@ impl Navigator {
                 r.progress = 0;
                 r.s = 0.0;
                 r.version += 1;
+                r.path_version += 1;
                 r.provisional = true;
             }
             return;
@@ -134,9 +150,21 @@ impl Navigator {
         r.retry_in = REROUTE_EVERY;
         let base = r.progress.min(r.lanes.len() - 1);
         // targets: the route from where the bus left it up to the next stop (joining it
-        // later would skip that stop), or on for 120 lanes when no stop is ahead
-        let (lo, hi) = match stop_at {
-            Some(k) => (k.saturating_sub(150).max(base), k + 1),
+        // later would skip that stop), or on for 120 lanes when no stop is ahead. The stop
+        // after it counts where the next one is not ahead, or only comes later: it was missed,
+        // and the route passes it again further on
+        let after = next_on_route(net, &r.lanes, r.progress, &f.stops, 1);
+        let keep = match (stop_at, after) {
+            (Some(k), Some((i, j)))
+                if j < k && passes_on_its_side(net, r.lanes[j], f.stops[i].position, 25.0) =>
+            {
+                after
+            }
+            (Some(k), _) => Some((0, k)),
+            (None, _) => after,
+        };
+        let (lo, hi) = match keep {
+            Some((_, k)) => (k.saturating_sub(150).max(base), k + 1),
             None => (base, (base + 120).min(r.lanes.len())),
         };
         // (from the depot to the first stop may be a long way; back onto the route is not)
@@ -170,7 +198,7 @@ impl Navigator {
         // road past the stop running the route's way, else the route just after the stop
         let max = if r.joined { 6000.0 } else { 30_000.0 };
         let way = way.map(|(p, j)| (p, lo + j)).or_else(|| {
-            let k = stop_at?;
+            let k = keep.filter(|k| k.0 == 0)?.1;
             let st = f.stops.first()?;
             let (_, h) = net.lanes[r.lanes[k]].nearest_point(st.position).map(|(s, _)| net.lanes[r.lanes[k]].at(s))?;
             let near: Vec<usize> = lanes_near(net, st.position.truncate(), 40.0)
@@ -187,10 +215,14 @@ impl Navigator {
             Some((path, k + 1))
         })
             .or_else(|| {
-                let k = stop_at?;
-                let hi = (k + 120).min(r.lanes.len());
-                (k + 1 < hi).then_some(())?;
-                way_back(net, f.bus, f.heading, &r.lanes[k + 1..hi], max).map(|(p, j)| (p, k + 1 + j))
+                let (i, k) = keep?;
+                let far = (k + 120).min(r.lanes.len());
+                let next = next_on_route(net, &r.lanes, k + 1, &f.stops, i + 1)
+                    .map_or(far, |n| n.1 + 1);
+                // (a skipped stop is better than no way at all)
+                [(k + 1, next), (base, far)].into_iter().filter(|(lo, hi)| lo < hi).find_map(|(lo, hi)| {
+                    way_back(net, f.bus, f.heading, &r.lanes[lo..hi], max).map(|(p, j)| (p, lo + j))
+                })
             });
         if let Some((path, join)) = way {
             let rest = r.lanes[join.min(r.lanes.len())..].to_vec();
@@ -219,6 +251,7 @@ impl Navigator {
             r.lanes = lanes;
             r.progress = 0;
             r.version += 1;
+            r.path_version += 1;
             if r.joined {
                 r.note = 4.0;
                 r.on_route = true;

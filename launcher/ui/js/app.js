@@ -21,10 +21,13 @@ import { TutorialsPage } from './pages/tutorials.js';
 import { AddonsPage } from './pages/addons.js';
 import { TimetablePage } from './pages/timetable.js';
 import { SetupPage } from './pages/setup.js';
+import { FirstStart, dropRoot } from './pages/first-start.js';
 import { MobileApp } from './mobile/mobile.js';
 import { Onboarding } from './mobile/onboarding.js';
+import { AutoSetupDialog } from './pages/auto-setup.js';
 import { GameEndDialogs, watchGameEnds } from './crash.js';
-import { UpdateDialog, startUpdates } from './updates.js';
+import { CrashReportsQuestion } from './crash-reports.js';
+import { StoreUpdateDialog, UpdateDialog, startUpdates } from './updates.js';
 import { ChangelogDialog } from './changelog.js';
 import { HomePage } from './pages/home.js';
 import { Backdrop, restPhotos } from './backdrop.js';
@@ -102,7 +105,8 @@ function App() {
   if (!s.ready) {
     return html`<div class="splash">${s.errors.boot ? html`<div class="notice danger" style="max-width:520px">${s.errors.boot}</div>` : html`<${Spinner} />`}</div>`;
   }
-  if (PHONE) return html`${s.onboarding ? html`<${Onboarding} />` : html`<${MobileApp} />`}<${GameEndDialogs} /><${UpdateDialog} /><${Toasts} />`;
+  if (PHONE) return html`${s.onboarding ? html`<${Onboarding} />` : html`<${MobileApp} />`}<${AutoSetupDialog} /><${GameEndDialogs} /><${CrashReportsQuestion} /><${UpdateDialog} /><${StoreUpdateDialog} /><${Toasts} />`;
+  if (s.onboarding) return html`<${FirstStart} /><${Toasts} />`;
   const page = PAGES.find((x) => x && x[0] === s.page) || PAGES[0];
   const Page = page[3];
   const resting = !s.boot?.selftest && s.settings?.launcher_rest !== false && s.poll.instances?.length > 0 && !focused;
@@ -114,7 +118,9 @@ function App() {
       <div class=${'page page-' + page[0]} key=${s.page} hidden=${resting}><${Page} /></div>
       ${resting && html`<div class="splash resting"><${Icon} name="bus" size=${40} /><p>${t('The launcher rests while you drive, so that the game has the graphics card to itself. It is back as soon as the game ends.')}</p></div>`}
     </main>
+    <${AutoSetupDialog} />
     <${GameEndDialogs} />
+    <${CrashReportsQuestion} />
     <${UpdateDialog} />
     <${ChangelogDialog} />
     <${Toasts} />
@@ -134,6 +140,7 @@ if (inTauri) requestAnimationFrame(() => call('page_ready').catch(() => {}));
 watchGameEnds();
 onDrop(
   (paths) => {
+    if (S.onboarding) return dropRoot(paths[0]);
     if (!S.ready || S.page === 'setup') return;
     set({ page: 'mods' });
     paths.forEach(installMod);

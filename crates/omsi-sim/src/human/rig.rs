@@ -100,6 +100,7 @@ pub struct Rig {
     pub walk_step: f32,
     pub arm_swing: f32,
     pub hip_sway: f32,
+    pub hands: [super::fingers::Hand; 2],
 }
 
 impl Rig {
@@ -195,7 +196,12 @@ impl Rig {
             0.1 * scale
         };
         let wp = def.walk_param;
+        let hands = [0, 1].map(|side| {
+            let at = |v: Vec3| if side == 0 { mirror(v) } else { v };
+            super::fingers::Hand::measure(at(elbow), at(wrist), scale, side, meshes)
+        });
         Rig {
+            hands,
             hip: [mirror(hip), hip],
             knee: [mirror(knee), knee],
             ankle: [mirror(ankle), ankle],
@@ -317,6 +323,11 @@ pub struct HumanType {
 }
 
 impl HumanType {
+    /// Who this is, for the way they carry themself.
+    pub fn manner(&self) -> Manner {
+        Manner::of(&self.def)
+    }
+
     /// The weather-tagged clothing variant for these conditions, if this type provides one.
     pub fn weather_variant(&self, conditions: super::ClothingConditions) -> Option<usize> {
         super::clothing::variant(&self.variants, conditions)
@@ -396,6 +407,7 @@ impl HumanType {
         let rig = Rig::measure(&def, &joints, &meshes);
         for m in meshes.iter_mut() {
             split_feet(m, &rig);
+            super::fingers::split_hands(m, &rig);
         }
         // The `[CTC]` folder is relative to the .hum file's folder (`Texture\man02` is
         // Humans/Other/texture/man02). An add-on that put that folder straight into its own
@@ -598,7 +610,7 @@ pub(super) fn influences(data: &MeshData, bones: &[(i32, Vec<(u32, f32)>)]) -> V
 }
 
 /// Move `share` of a vertex's weight on slot `from` to slot `to`.
-fn move_weight(inf: &mut Influence, from: usize, to: usize, share: f32) {
+pub(super) fn move_weight(inf: &mut Influence, from: usize, to: usize, share: f32) {
     let Some(k) = (0..inf.n as usize).find(|&k| inf.slot[k] as usize == from) else {
         return;
     };
@@ -606,9 +618,20 @@ fn move_weight(inf: &mut Influence, from: usize, to: usize, share: f32) {
     if moved < 1e-3 {
         return;
     }
+    // (a bone left with nothing goes: each one more makes the vertex slower to skin)
+    let all = inf.weight[k] - moved < 1e-3;
     if let Some(e) = (0..inf.n as usize).find(|&e| inf.slot[e] as usize == to) {
+        let moved = if all { inf.weight[k] } else { moved };
         inf.weight[k] -= moved;
         inf.weight[e] += moved;
+        if all {
+            inf.n -= 1;
+            let last = inf.n as usize;
+            inf.slot.swap(k, last);
+            inf.weight.swap(k, last);
+        }
+    } else if all {
+        inf.slot[k] = to as u8;
     } else if (inf.n as usize) < 4 {
         inf.weight[k] -= moved;
         let e = inf.n as usize;

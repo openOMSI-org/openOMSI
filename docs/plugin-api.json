@@ -165,6 +165,22 @@
       "permission": "vehicle_write"
     },
     {
+      "name": "bus.body",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "The size of the player's bus, or of `section` 1, 2, ... coupled behind it, from its collision box: `{width, length, height, x, y, z, turned, eye}` in metres in the model's frame, `x, y, z` the middle of the box, `turned` when the section is coupled back to front, `eye` `{x, y, z}` the driver's eye at the standard seat (the bus only).",
+      "params": [
+        {
+          "name": "section",
+          "type": "integer",
+          "optional": true
+        }
+      ],
+      "returns": "table or nil",
+      "multi": false,
+      "permission": null
+    },
+    {
       "name": "bus.change",
       "group": "vehicle",
       "since": "unreleased",
@@ -475,6 +491,16 @@
       "permission": null
     },
     {
+      "name": "bus.lane",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "The street lane the player's bus drives along, chosen by its heading too (`map.lane` gives the nearest one, a crossing street's as well): `{lane, s, lane_length, speed_limit, junction, turn, stop_sign, traffic_light}` - the lane (an index into the map's lanes), the metres from its start and its length, the limit in km/h, whether it is a path of a junction, the side drivers indicate on it (`\"left\"`, `\"right\"` or `nil`) and whether a stop sign or a traffic light stands at its start. `nil` off the lanes and for a rail vehicle.",
+      "params": [],
+      "returns": "table or nil",
+      "multi": false,
+      "permission": null
+    },
+    {
       "name": "bus.mass",
       "group": "vehicle",
       "since": "0.2.22",
@@ -541,9 +567,9 @@
       "name": "bus.meshes",
       "group": "vehicle",
       "since": "unreleased",
-      "doc": "The meshes of the player's bus in its model's order (`index` from 0, as `bus.mesh_get` takes it); `changed` when a plugin changed its geometry.",
+      "doc": "The meshes of the player's bus in its model's order (`index` from 0, as `bus.mesh_get` takes it); `changed` when a plugin changed its geometry, `inside` when it is drawn now for who sits in the bus, `clickable` for a switch or a lever, `mirror` when it shows one of the mirrors.",
       "params": [],
-      "returns": "list of `{index, file, vertices, triangles, changed}`",
+      "returns": "list of `{index, file, vertices, triangles, changed, inside, clickable, mirror}`",
       "multi": false,
       "permission": null
     },
@@ -618,6 +644,37 @@
       "returns": "boolean",
       "multi": false,
       "permission": "vehicle_write"
+    },
+    {
+      "name": "bus.raycast",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "What a ray from `from` `{x, y, z}` along `dir` `{x, y, z}` first meets of the player's bus itself, both in its model's frame (x right, y forward, z up), within `max` metres (default 20): how far, which mesh (as `bus.meshes` numbers them) and the way the surface there faces. `options`: `section` (1, 2, ...: a section coupled behind, in its own frame), `inside` true for what is drawn from inside the bus only, `glass` true to stop at the windows too. Meshes hidden at the moment are passed through. The shape is the model's own: dents and `bus.mesh_set` do not change it.",
+      "params": [
+        {
+          "name": "from",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "dir",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "options",
+          "type": "table",
+          "optional": true
+        }
+      ],
+      "returns": "distance, mesh index, nx, ny, nz or nothing",
+      "multi": true,
+      "permission": null
     },
     {
       "name": "bus.release_controls",
@@ -1423,7 +1480,7 @@
       ],
       "returns": "boolean",
       "multi": false,
-      "permission": "world_write"
+      "permission": "duty"
     },
     {
       "name": "duty.start",
@@ -1454,7 +1511,7 @@
       ],
       "returns": "true, or false and the reason",
       "multi": true,
-      "permission": "world_write"
+      "permission": "duty"
     },
     {
       "name": "duty.stops",
@@ -2147,7 +2204,7 @@
       "name": "game.notify",
       "group": "game",
       "since": "0.2.22",
-      "doc": "A notification of the game's own (the cards the server's messages use): `kind` `\"info\"`, `\"warning\"` or `\"alert\"`.",
+      "doc": "A notification of the game's own (the cards the server's messages use): `kind` `\"info\"`, `\"warning\"` or `\"alert\"`. `false` when it is not shown, as with the player's *Notifications from plugins* off.",
       "params": [
         {
           "name": "text",
@@ -2173,7 +2230,7 @@
       "name": "game.platform",
       "group": "game",
       "since": "0.2.22",
-      "doc": "The system the game runs on: `\"windows\"`, `\"macos\"`, `\"linux\"`, `\"android\"`.",
+      "doc": "The system the game runs on: `\"windows\"`, `\"macos\"`, `\"linux\"`, `\"android\"`, `\"ios\"`.",
       "params": [],
       "returns": "string",
       "multi": false,
@@ -2981,7 +3038,7 @@
       "name": "mesh.set",
       "group": "scene",
       "since": "unreleased",
-      "doc": "Makes mesh `id` of the plugin in the world, or changes it: any triangles, lit and shaded as the scene round them. `mesh` is `{positions, indices, normals, uvs, color, frame, origin, rotation, two_sided}`: `positions` a flat list `{x1, y1, z1, x2, ...}` (or of `{x, y, z}`) in metres from `origin`, `indices` three a triangle (from 0), `normals` and `uvs` one per vertex or none (the normals are then worked out), `color` `{r, g, b[, a]}` 0 to 1, `frame` `\"world\"` (map coordinates, the default) or `\"bus\"` (the player's bus's frame: x right, y forward, z up, moving with it), `rotation` `{pitch, roll, heading}` in degrees, `texture` the id of one of the plugin's textures (`texture.load`, `texture.create`). At most 262144 vertices a mesh, 1048576 and 4096 meshes a plugin. Set it again to change it.",
+      "doc": "Makes mesh `id` of the plugin in the world, or changes it: any triangles, lit and shaded as the scene round them. `mesh` is `{positions, indices, normals, uvs, color, frame, origin, rotation, two_sided, texture, glow}`: `positions` a flat list `{x1, y1, z1, x2, ...}` (or of `{x, y, z}`) in metres from `origin`, `indices` three a triangle (from 0), `normals` and `uvs` one per vertex or none (the normals are then worked out), `color` `{r, g, b[, a]}` 0 to 1, `frame` `\"world\"` (map coordinates, the default) or `\"bus\"` (the player's bus's frame: x right, y forward, z up, moving with it), `rotation` `{pitch, roll, heading}` in degrees, `texture` the id of one of the plugin's textures (`texture.load`, `texture.create`, `texture.camera`), `glow` true for a mesh that shows its own colours whatever the light round it (a screen, a lamp). With `two_sided` false a triangle is seen from the side its corners run clockwise. At most 262144 vertices a mesh, 1048576 and 4096 meshes a plugin. Set it again to change it.",
       "params": [
         {
           "name": "id",
@@ -4202,6 +4259,37 @@
       "permission": "vehicle_write"
     },
     {
+      "name": "scene.clearance",
+      "group": "map",
+      "since": "unreleased",
+      "doc": "How far it is from `from` `{x, y, z}` (map metres) towards `heading` (degrees clockwise from north) to the first solid thing within `reach` metres (at most 50): the map's objects, the traffic, other players' buses and the people on foot, not the player's own bus. `options`: `width` of the strip looked at (default 1) and its `height` over `from` (default 2). `nil` when it is clear: a parking sensor, a brake assistant.",
+      "params": [
+        {
+          "name": "from",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "heading",
+          "type": "number",
+          "optional": false
+        },
+        {
+          "name": "reach",
+          "type": "number",
+          "optional": false
+        },
+        {
+          "name": "options",
+          "type": "table",
+          "optional": true
+        }
+      ],
+      "returns": "number or nil",
+      "multi": false,
+      "permission": null
+    },
+    {
       "name": "scene.objects",
       "group": "object",
       "since": "unreleased",
@@ -4624,6 +4712,37 @@
       "permission": "native"
     },
     {
+      "name": "texture.camera",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "Makes texture `id` of the plugin the live picture of a camera of its own: a reversing camera, a door camera, a television in the saloon. `camera` is `{x, y, z, yaw, pitch, fov, frame, section, rate, light}`: `frame` `\"bus\"` (the player's bus's model frame, the default; `section` 1, 2, ... a section coupled behind) or `\"world\"`, `yaw` degrees clockwise from the front (or north), `pitch` up, `fov` the vertical field of view (default 60), `rate` pictures a second (default 15, at most 30; 0 keeps the last one), `light` the least light in it, 0 to 1. Set it again to move it. Every picture draws the scene once more: set `rate` to 0 while nobody looks. At most 1024 pixels a side and 2 cameras a plugin.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "width",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "height",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "camera",
+          "type": "table",
+          "optional": false
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "ui"
+    },
+    {
       "name": "texture.create",
       "group": "scene",
       "since": "unreleased",
@@ -4926,6 +5045,22 @@
       "permission": "traffic_write"
     },
     {
+      "name": "traffic.set_lane_closures",
+      "group": "traffic",
+      "since": "0.2.22",
+      "doc": "Replace this plugin's street lane closures with {tx, ty, id, path} rows. Renew within five simulation seconds. Empty clears them.",
+      "params": [
+        {
+          "name": "lanes",
+          "type": "table",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "traffic_write"
+    },
+    {
       "name": "traffic.spawn",
       "group": "traffic",
       "since": "unreleased",
@@ -5159,6 +5294,27 @@
           "name": "id",
           "type": "string",
           "optional": false
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "ui"
+    },
+    {
+      "name": "ui.set_trip_summary",
+      "group": "ui",
+      "since": "unreleased",
+      "doc": "Puts the plugin's own rows on the page the game shows at the end of a trip, under the game's figures: a title and a list of `{ label, value }`, 8 at most, each text at most 40 characters and shown as it is. They stay until the next call; without rows they go. Set them when `trip_done` comes, for the trip that has just ended.",
+      "params": [
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "rows",
+          "type": "table",
+          "optional": true
         }
       ],
       "returns": "true, or false and the reason",
@@ -6213,7 +6369,7 @@
         "by",
         "amount"
       ],
-      "doc": "The player's bus was serviced or moved. `kind`: `\"refuel\"` (amount: litres put in), `\"wash\"` (amount: the dirt left), `\"repair\"` (amount: the game minutes it took), `\"reset\"` or `\"teleport\"`; `by`: `\"player\"`, `\"plugin\"`, `\"host\"` or `\"game\"`.",
+      "doc": "The player's bus was serviced or moved. `kind`: `\"refuel\"` (amount: litres put in, % for an electric bus), `\"wash\"` (amount: the dirt left), `\"repair\"` (amount: the game minutes it took), `\"reset\"` or `\"teleport\"`; `by`: `\"player\"`, `\"plugin\"`, `\"host\"` or `\"game\"`.",
       "since": "0.2.21"
     },
     {

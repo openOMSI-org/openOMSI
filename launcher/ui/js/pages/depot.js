@@ -65,7 +65,9 @@ function Detail({ b, groups = [] }) {
     ['map', b.stops, 'stops served'],
     ['ticket', b.tickets, 'tickets sold'],
     ['save', b.takings.toFixed(2), 'takings'],
-    ['fuel', `${b.fuel_used.toFixed(1)} L`, 'fuel used'],
+    b.charge != null
+      ? ['bolt', `${b.energy_used.toFixed(1)} kWh`, 'energy used']
+      : ['fuel', `${b.fuel_used.toFixed(1)} L`, 'fuel used'],
     ['alert', b.crashes, 'crashes'],
   ];
   return html`<div class="depot-detail stack">
@@ -93,6 +95,7 @@ function Detail({ b, groups = [] }) {
             : html`<span class="input dc-fixed muted">${t('None')}</span>`}</${Field}>
         </div>
         <div class="row wrap depot-state">
+          ${b.charge != null && html`<span><${Icon} name="bolt" size=${16} /> ${Math.round(b.charge * 100)} %</span>`}
           ${b.fuel != null && html`<span><${Icon} name="fuel" size=${16} /> ${Math.round(b.fuel)} L</span>`}
           <span><${Icon} name="sun" size=${16} /> ${t('Dirt')} ${b.dirt != null ? `${Math.round(b.dirt * 100)} %` : '0 %'}</span>
         </div>
@@ -107,7 +110,7 @@ function Detail({ b, groups = [] }) {
           ${String(s.settings?.maintenance ?? '0') === '0' && html`<div class="muted small">${t('Parts never wear out with Maintenance set to Infinite: choose Normal under Settings so that bulbs blow and the doors wear as in OMSI.')}</div>`}
         </div>
         <div class="row wrap">
-          <${Button} small icon="fuel" label="Refuel" disabled=${b.fuel == null} onClick=${() => service('refuel')} />
+          <${Button} small icon=${b.charge != null ? 'bolt' : 'fuel'} label=${b.charge != null ? 'Charge' : 'Refuel'} disabled=${b.fuel == null && b.charge == null} onClick=${() => service('refuel')} />
           <${Button} small icon="wash" label="Wash" disabled=${!b.dirt} onClick=${() => service('wash')} />
           <${Button} small icon="repair" label="Repair all" disabled=${!b.faults?.length} onClick=${() => service('repair')} />
         </div>

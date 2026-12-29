@@ -58,6 +58,7 @@ export function startUpdates() {
     if (S.boot.versions) openChangelog();
   }
   refresh();
+  if (onPhone) call('store_update').then((storeUpdate) => set({ storeUpdate })).catch(() => {});
   setTimeout(() => looking() && checkUpdates(), 1000);
   setInterval(() => {
     const st = S.update?.state;
@@ -108,6 +109,21 @@ export function UpdateDialog() {
       ${u.state === 'installer' && html`<p class="dim">${t('Android asks whether to update openOMSI: press Update there. The app then starts again by itself.')}</p>`}
       ${u.state === 'failed' && html`<p class="dim selectable">${u.message}</p>`}
     </div>
+  </${Dialog}>`;
+}
+
+export function StoreUpdateDialog() {
+  const s = useStore();
+  if (!s.storeUpdate || playing()) return null;
+  const close = () => set({ storeUpdate: false });
+  const update = () => {
+    close();
+    call('open_url', { url: 'https://play.google.com/store/apps/details?id=org.openomsi.game' });
+  };
+  return html`<${Dialog} title=${t('A new version of openOMSI is available')} onClose=${close} footer=${html`
+      <${Button} label="Not now" onClick=${close} />
+      <${Button} kind="primary" icon="download" label="Update now" onClick=${update} />`}>
+    <p class="dim">${t('Update the app to get the latest features and fixes.')}</p>
   </${Dialog}>`;
 }
 

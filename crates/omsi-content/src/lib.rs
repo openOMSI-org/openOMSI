@@ -8,6 +8,7 @@ pub mod input;
 pub mod language;
 pub mod money;
 pub mod options;
+pub mod own_weather;
 pub mod situation;
 pub mod tickets;
 pub mod tutorial;

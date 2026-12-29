@@ -23,13 +23,13 @@ pub fn gpu_texture_compression(v: &str) -> bool {
 
 /// The setting `cab_wheel_rotation` from a value (degrees lock to lock), as the launcher
 /// reads it: under 90 (or not a number) 0, the bus's own animation; else rounded and kept
-/// within 180..=1800.
+/// within 180..=2700.
 #[rustfmt::skip]
 pub fn cab_wheel_rotation(v: f32) -> u32 {
     if !v.is_finite() || v < 90.0 {
         0
     } else {
-        v.round().clamp(180.0, 1800.0) as u32
+        v.round().clamp(180.0, 2700.0) as u32
     }
 }
 
@@ -98,5 +98,23 @@ impl Settings {
     /// The player's bus's `wearlifespan` for the maintenance condition (OMSI's table).
     pub fn wear_lifespan(&self) -> f32 {
         [1.5e6, 0.01, 0.1, 1.0, 10.0][self.maintenance.min(4) as usize]
+    }
+}
+
+pub(super) fn bounded_float(value: &str, min: f32, max: f32, fallback: f32) -> f32 {
+    value
+        .parse::<f32>()
+        .ok()
+        .filter(|v| v.is_finite())
+        .map(|v| v.clamp(min, max))
+        .unwrap_or(fallback)
+}
+
+/// A share up to 2 (1 is full) as older files say it, or a percentage.
+pub(super) fn head_tracking_sens(value: &str, fallback: f32) -> f32 {
+    match value.parse::<f32>() {
+        Ok(x) if x.is_finite() && x <= 2.0 => x * 100.0,
+        Ok(x) if x.is_finite() => x.min(100.0),
+        _ => fallback,
     }
 }

@@ -1,5 +1,7 @@
 //! A bus's door keys, read from its model and scripts: which triggers open which doorway.
 
+mod indirect;
+
 /// A door leaf's animation variable: `door_0`, `door_2L`, `Door_3` (and the stock scripts'
 /// `doorTarget_0` names the same leaf).
 fn door_leaf_of(var: &str) -> Option<String> {
@@ -76,6 +78,10 @@ pub fn trigger_leaves(program: &omsi_script::Program, name: &str) -> Vec<String>
 /// (`bus_door_0` / `bus_door_0_close`, written `open|close`: the one that fits the leaf's
 /// state is fired). None when the model's doors cannot be told apart this way.
 fn doorways(ty: &crate::VehicleType) -> Option<Vec<Vec<String>>> {
+    // (an AI copy has let the leaves go, whatever button on one it kept)
+    if ty.is_ai_copy() {
+        return None;
+    }
     // where each leaf is along the bus (the centre of the meshes it moves)
     let mut at: Vec<(String, f32, u32)> = Vec::new();
     for vm in &ty.meshes {
@@ -229,7 +235,7 @@ fn doorways(ty: &crate::VehicleType) -> Option<Vec<Vec<String>>> {
     groups.sort_by_key(|(_, front)| *front);
     let mut out: Vec<Vec<String>> = groups.into_iter().map(|(g, _)| g).collect();
     // a release switch (the SD202's `bus_dooraft`) comes last
-    if program.trigger("bus_dooraft").is_some() {
+    if program.trigger("bus_dooraft").is_some() && !indirect::auxiliary(program) {
         out.push(vec!["bus_dooraft".to_string()]);
     }
     (!out.is_empty()).then_some(out)
@@ -359,6 +365,10 @@ fn door_trigger_groups(program: &omsi_script::Program) -> Vec<Vec<String>> {
         let mut group = vec![fronts[i].1.clone()];
         if let Some((next, name)) = fronts.get(i + 1) {
             if *next == fronts[i].0 + 1 && !door_trigger_closes(program, name) {
+                if indirect::separate(program, &fronts[i].1, name) {
+                    out.push(group);
+                    group = Vec::new();
+                }
                 group.push(name.clone());
                 i += 1;
             }
@@ -366,7 +376,7 @@ fn door_trigger_groups(program: &omsi_script::Program) -> Vec<Vec<String>> {
         out.push(group);
         i += 1;
     }
-    if program.trigger("bus_dooraft").is_some() {
+    if program.trigger("bus_dooraft").is_some() && !indirect::auxiliary(program) {
         out.push(vec!["bus_dooraft".to_string()]);
     }
     out
@@ -455,7 +465,7 @@ pub fn door_trigger_target(
 mod tests {
     use super::*;
 
-    fn program(src: &str, vars: &str) -> omsi_script::Program {
+    pub(super) fn program(src: &str, vars: &str) -> omsi_script::Program {
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!("omsi_door_test_{}_{n}", std::process::id()));
@@ -512,3 +522,6 @@ mod tests {
         assert!(trigger_door_numbers(&p, "bus_doorfront2", false).is_empty());
     }
 }
+
+#[cfg(test)]
+mod indirect_tests;

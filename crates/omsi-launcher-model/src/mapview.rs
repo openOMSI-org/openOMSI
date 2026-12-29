@@ -74,18 +74,20 @@ struct Roads {
     tiles: Vec<(i32, i32, PathBuf)>,
     chrono: Vec<PathBuf>,
     /// The map's own layers (ground, water, paved surfaces, houses), built on demand when requested.
-    layers: std::sync::OnceLock<Option<Arc<omsi_map::layers::Layers>>>,
+    layers: std::sync::Mutex<Option<Arc<omsi_map::layers::Layers>>>,
+    /// Read on this map's grid from the first tile to the last.
+    sound: bool,
 }
 
 impl Roads {
     fn layers(&self) -> Option<Arc<omsi_map::layers::Layers>> {
-        self.layers
-            .get_or_init(|| {
-                crate::host::host()
-                    .map_layers(&self.root, &self.map_dir, &self.tiles, &self.chrono)
-                    .map(Arc::new)
-            })
-            .clone()
+        let mut layers = self.layers.lock().unwrap_or_else(|e| e.into_inner());
+        if layers.is_none() {
+            *layers = crate::host::host()
+                .map_layers(&self.root, &self.map_dir, &self.tiles, &self.chrono)
+                .map(Arc::new);
+        }
+        layers.clone()
     }
 
     /// The lanes a trip's road piece runs on: the very `[path]` the timetable names, else -
@@ -169,6 +171,8 @@ pub enum Detail {
     /// The trip's route and stops alone, measured from the same origin as the map's own, for a
     /// picture that already has the roads (the editor asks for a new route at every click).
     Route,
+    /// Every route of the timetable alone, from the same origin (`network_view`).
+    Network,
 }
 
 /// `export` with a choice of how much is sent: `Editor` adds every stop of the map's timetable
@@ -190,8 +194,19 @@ pub fn export_with(
         trip: trip.to_string(),
         entry: -1,
     };
-    let roads = roads_of(&look);
-    let path = trip_of(&look);
+    // (the roads and the timetable are each slow to read the first time: both at once)
+    if detail == Detail::Network {
+        let routes = || {
+            let map_dir = global.parent().unwrap_or(Path::new(""));
+            omsi_launcher_lib::network_routes(map_dir, date).unwrap_or_else(|e| {
+                log::debug!("network of {}: {e}", global.display());
+                Vec::new()
+            })
+        };
+        let (roads, routes) = both(|| roads_of(&look), routes);
+        return network_view(&roads, routes);
+    }
+    let (roads, path) = both(|| roads_of(&look), || trip_of(&look));
     let o = roads.origin;
     let flat = |pts: &[DVec2]| -> Vec<f32> {
         let v: Vec<Vec3> = pts
@@ -277,6 +292,67 @@ pub fn export_with(
         "package": if surface && detail != Detail::Route { package_view(global, o, roads.lo, roads.hi, tolerance) } else { serde_json::Value::Null },
         "layers": if surface && detail != Detail::Route { layers_view(roads.layers().as_deref(), o) } else { serde_json::Value::Null },
     })
+}
+
+/// Lanes of one spline whose ends are this close are one road: its other lanes and the other
+/// direction.
+const SAME_ROAD: f64 = 16.0;
+
+/// Every route of the day's timetable: `"ways"` holds the names of the trips that share each
+/// route, `"pieces"` every stretch of road driven, once, with the places of its ways in that list.
+fn network_view(
+    roads: &Roads,
+    routes: Vec<(Vec<String>, Vec<omsi_launcher_lib::RoadPiece>)>,
+) -> serde_json::Value {
+    use serde_json::json;
+    let mut pieces: Vec<(usize, std::collections::BTreeSet<usize>)> = Vec::new();
+    let mut by_spline: HashMap<(i32, i32, i64), Vec<usize>> = HashMap::new();
+    let ends = |lane: usize| {
+        let p = &roads.net.lanes.get(lane)?.points;
+        Some((p.first()?.truncate(), p.last()?.truncate()))
+    };
+    for (way, (_, route)) in routes.iter().enumerate() {
+        for piece in route {
+            let Some(&lane) = roads.routes_of(piece).first() else {
+                continue;
+            };
+            let Some((a, b)) = ends(lane) else { continue };
+            let known = by_spline
+                .entry((piece.tile_x, piece.tile_y, piece.spline))
+                .or_default();
+            let same = known.iter().copied().find(|&i| {
+                pieces[i].0 == lane
+                    || ends(pieces[i].0).is_some_and(|(c, d)| {
+                        let near = |p: DVec2, q: DVec2| p.distance(q) < SAME_ROAD;
+                        near(a, c) && near(b, d) || near(a, d) && near(b, c)
+                    })
+            });
+            let i = same.unwrap_or_else(|| {
+                pieces.push((lane, Default::default()));
+                known.push(pieces.len() - 1);
+                pieces.len() - 1
+            });
+            pieces[i].1.insert(way);
+        }
+    }
+    let r1 = |v: f32| (v as f64 * 10.0).round() / 10.0;
+    let pieces: Vec<serde_json::Value> = pieces
+        .iter()
+        .map(|(lane, ways)| {
+            let pts: Vec<Vec3> = roads.net.lanes[*lane]
+                .points
+                .iter()
+                .map(|q| (q.truncate() - roads.origin).as_vec2().extend(0.0))
+                .collect();
+            let p: Vec<f64> = simplify(&pts, 1.0)
+                .iter()
+                .flat_map(|q| [r1(q.x), r1(q.y)])
+                .collect();
+            json!({ "p": p, "w": ways })
+        })
+        .collect();
+    let ways: Vec<&Vec<String>> = routes.iter().map(|(names, _)| names).collect();
+    json!({ "ways": ways, "pieces": pieces })
 }
 
 /// How far past the roads' 1 - 99 % box the package's surface is read: the page can be dragged
@@ -377,6 +453,14 @@ fn trip_of(look: &Look) -> omsi_launcher_lib::TripPath {
     }
 }
 
+fn both<A, B: Send>(a: impl FnOnce() -> A, b: impl FnOnce() -> B + Send) -> (A, B) {
+    std::thread::scope(|s| {
+        let b = s.spawn(b);
+        let a = a();
+        (a, b.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+    })
+}
+
 /// What a trip's name starts with when it is a list of stops (see `trip_of`).
 pub const STOPS_PREFIX: &str = "@stops:";
 
@@ -454,24 +538,40 @@ pub fn map_network(
     (roads.origin, roads.net.clone(), roads.layers())
 }
 
+type RoadsKey = (PathBuf, Vec<PathBuf>, u64);
+
+/// What `read_map` depends on: the map, the chrono folders of the day and the files in them.
+fn roads_key(look: &Look) -> RoadsKey {
+    let map_dir = look.global.parent().unwrap_or(Path::new(""));
+    let chrono = omsi_launcher_lib::chrono_dirs_for_date(map_dir, &look.date);
+    let mut dirs = vec![map_dir.to_path_buf()];
+    dirs.extend_from_slice(&chrono);
+    let stamp = omsi_launcher_lib::index::folder_stamp(&dirs);
+    (look.global.clone(), chrono, stamp)
+}
+
 /// The map's data (`read_map`) for `look`'s map and date, read once and kept for the next
-/// call on the same map and date: the route map and the ground the game builds for the
-/// launcher's map (`map_network`) share it.
+/// call: the route map and the ground the game builds for the launcher's map (`map_network`)
+/// share it, and so do two dates with the same chrono folders.
 fn roads_of(look: &Look) -> Arc<Roads> {
-    static CACHE: std::sync::Mutex<Option<(PathBuf, String, Arc<Roads>)>> =
-        std::sync::Mutex::new(None);
-    let cached = CACHE
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_ref()
-        .filter(|(g, d, _)| *g == look.global && *d == look.date)
-        .map(|c| c.2.clone());
-    if let Some(roads) = cached {
-        return roads;
+    type Read = Arc<std::sync::OnceLock<Arc<Roads>>>;
+    static CACHE: std::sync::Mutex<Option<(RoadsKey, Read)>> = std::sync::Mutex::new(None);
+    let key = roads_key(look);
+    let read = {
+        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        match cache.as_ref().filter(|(k, _)| *k == key) {
+            Some((_, read)) => read.clone(),
+            None => cache.insert((key, Read::default())).1.clone(),
+        }
+    };
+    // (outside the lock: another map's reading does not wait for this one)
+    let roads = read.get_or_init(|| Arc::new(read_map(look))).clone();
+    if !roads.sound {
+        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        if cache.as_ref().is_some_and(|(_, r)| Arc::ptr_eq(r, &read)) {
+            *cache = None;
+        }
     }
-    let roads = Arc::new(read_map(look));
-    *CACHE.lock().unwrap_or_else(|e| e.into_inner()) =
-        Some((look.global.clone(), look.date.clone(), roads.clone()));
     roads
 }
 
@@ -489,7 +589,12 @@ fn read_map(look: &Look) -> Roads {
     }
     // everything that turns a tile index and a place in the tile into world metres needs
     // this first (`[worldcoordinates]` maps use another grid)
-    omsi_map::configure_grid(&global);
+    omsi_map::configure_grid_aside(&global);
+    let grid = omsi_map::grid_changes();
+    if !omsi_map::grid_is_of(&global) {
+        log::info!("map: not read, another map is being driven");
+        return Roads::default();
+    }
     let Some(map_dir) = look.global.parent().map(Path::to_path_buf) else {
         return Roads::default();
     };
@@ -620,7 +725,8 @@ fn read_map(look: &Look) -> Roads {
         map_dir,
         tiles,
         chrono,
-        layers: std::sync::OnceLock::new(),
+        layers: Default::default(),
+        sound: omsi_map::grid_changes() == grid,
     }
 }
 
@@ -704,6 +810,27 @@ mod package_tests {
             v.to_string().len()
         );
         assert!(triangles > 0);
+    }
+
+    #[test]
+    fn a_map_is_read_again_only_when_its_files_change() {
+        let dir = std::env::temp_dir().join(format!("omsi-mapview-key-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let global = dir.join("global.cfg");
+        std::fs::write(&global, "[name]\nTest\n").unwrap();
+        std::fs::write(dir.join("tile_0_0.map"), "a").unwrap();
+        let key = |date: &str| {
+            roads_key(&Look {
+                global: global.clone(),
+                date: date.into(),
+                ..Default::default()
+            })
+        };
+        let first = key("1989-05-30");
+        assert!(first == key("1989-05-31"));
+        std::fs::write(dir.join("tile_0_0.map"), "longer").unwrap();
+        assert!(first != key("1989-05-30"));
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

@@ -5,6 +5,7 @@ use omsi_sim::people::{BusId, remote_bus_player};
 impl App {
     pub(super) fn frame_drawn(&mut self) {
         let sim = self.player_to_drawn_pose();
+        let mut aboard = false;
         let behind = self.traffic_drawn_behind();
         if let (Some(r), Some(scene)) = (self.renderer.as_ref(), self.scene.as_mut()) {
             if let Some(t) = self.session.traffic.as_mut() {
@@ -55,6 +56,7 @@ impl App {
                 moved,
             ) {
                 cam.position = eye + d;
+                aboard = true;
             }
             if let Some(t) = self.session.traffic.as_mut() {
                 t.sim.show_actual();
@@ -68,7 +70,7 @@ impl App {
                         .map(|(k, c)| (k, c.map(scene_cable)))
                         .collect()
                 };
-                self.gfx.plugin_cables.sync(
+                self.gfx.plugin_drawn.cables.sync(
                     changes,
                     self.player.as_ref().map(|p| &p.vehicle),
                     r,
@@ -103,6 +105,7 @@ impl App {
             }
         }
         self.player_back_to_sim_pose(sim);
+        self.walker_to_drawn(aboard);
     }
 }
 
@@ -122,6 +125,7 @@ fn scene_mesh(
         rotation: m.rotation,
         two_sided: m.two_sided,
         texture: m.texture.map(|t| (owner, t)),
+        glow: m.glow,
     }
 }
 
@@ -132,6 +136,9 @@ fn scene_picture(
     use omsi_plugin::api::visuals::TextureSource;
     match t {
         TextureSource::File(p) => omsi_scene::plugin_meshes::Picture::File(p),
+        TextureSource::Camera { width, height, .. } => {
+            omsi_scene::plugin_meshes::Picture::Camera(width, height)
+        }
         TextureSource::Pixels {
             width,
             height,

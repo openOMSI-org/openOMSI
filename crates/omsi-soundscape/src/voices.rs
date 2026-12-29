@@ -4,6 +4,7 @@
 
 use super::pack::{Pack, Take};
 use glam::DVec3;
+use omsi_audio::recording::Recording;
 use omsi_audio::{AudioEngine, VoiceId, VoiceParams};
 
 /// Seconds two takes of a layer overlap.
@@ -24,6 +25,7 @@ pub struct Placing {
 
 struct Playing {
     id: VoiceId,
+    _recording: Recording,
     started: f64,
     seconds: f64,
     /// Its gain against the slot's level (its loudness made up to the slot's).
@@ -39,7 +41,7 @@ pub struct Layer {
     pub placing: Placing,
     playing: Vec<Playing>,
     last_take: Option<usize>,
-    waiting: Option<usize>,
+    waiting: Option<(usize, Recording)>,
 }
 
 impl Layer {
@@ -104,24 +106,26 @@ impl Layer {
             .last()
             .is_none_or(|p| now - p.started >= p.seconds - CROSSFADE);
         if due {
-            let i = *self
-                .waiting
-                .get_or_insert_with(|| pick(takes.len(), self.last_take, rng));
-            let take = &takes[i];
-            if engine.clips_ready(std::slice::from_ref(&take.path)) {
-                self.waiting = None;
-                if let Some(clip) = engine.load_clip(&take.path) {
-                    let seconds = (clip.frames() as f64 / clip.sample_rate.max(1) as f64).max(1.0);
-                    let trim = trim(take, level);
-                    let id = engine.play(clip, self.params(0.0));
-                    self.playing.push(Playing {
-                        id,
-                        started: now,
-                        seconds,
-                        trim,
-                    });
-                    self.last_take = Some(i);
-                }
+            let (i, recording) = self.waiting.take().unwrap_or_else(|| {
+                let i = pick(takes.len(), self.last_take, rng);
+                (i, engine.open_recording(&takes[i].path))
+            });
+            if let Some(seconds) = recording.seconds() {
+                self.playing.push(Playing {
+                    id: engine.play_recording(&recording, self.params(0.0)),
+                    _recording: recording,
+                    started: now,
+                    // (one that cannot be read is silent for a while, not tried every frame)
+                    seconds: if seconds > 0.0 {
+                        seconds.max(1.0)
+                    } else {
+                        10.0
+                    },
+                    trim: takes.get(i).map_or(0.0, |take| trim(take, level)),
+                });
+                self.last_take = Some(i);
+            } else {
+                self.waiting = Some((i, recording));
             }
         }
         for p in &self.playing {
@@ -150,6 +154,8 @@ impl Layer {
             },
             lowpass_hz: self.placing.lowpass,
             important: false,
+            indoors: false,
+            aboard: 0.0,
         }
     }
 
@@ -179,33 +185,35 @@ pub fn pick(n: usize, last: Option<usize>, rng: f32) -> usize {
     i
 }
 
-/// Play one take of `slot` once, at `level` LUFS (times `gain`), where `placing` says. The
-/// clip is read in the background the first time: `false` until it is there.
-pub fn one_shot(
+/// A take of `slot` to play once: another than the last one.
+pub fn choose(
     engine: &AudioEngine,
     pack: &Pack,
     slot: &str,
+    rng: f32,
+    last: &mut hashbrown::HashMap<String, usize>,
+) -> Option<(Take, Recording)> {
+    let takes = pack.takes(slot);
+    if takes.is_empty() {
+        return None;
+    }
+    let i = pick(takes.len(), last.get(slot).copied(), rng);
+    last.insert(slot.to_string(), i);
+    let take = takes[i].clone();
+    let recording = engine.open_recording(&take.path);
+    Some((take, recording))
+}
+
+/// Play `take` once, at `level` LUFS (times `gain`), where `placing` says.
+pub fn one_shot(
+    engine: &AudioEngine,
+    (take, recording): &(Take, Recording),
     level: f32,
     gain: f32,
     placing: Placing,
-    rng: f32,
-    last: &mut hashbrown::HashMap<String, usize>,
-) -> bool {
-    let takes = pack.takes(slot);
-    if takes.is_empty() {
-        return true;
-    }
-    let i = pick(takes.len(), last.get(slot).copied(), rng);
-    let take = &takes[i];
-    if !engine.clips_ready(std::slice::from_ref(&take.path)) {
-        return false;
-    }
-    let Some(clip) = engine.load_clip(&take.path) else {
-        return true;
-    };
-    last.insert(slot.to_string(), i);
-    engine.play(
-        clip,
+) {
+    engine.play_recording(
+        recording,
         VoiceParams {
             gain: gain * trim(take, level),
             pitch: 1.0,
@@ -215,9 +223,10 @@ pub fn one_shot(
             range: placing.range.max(0.1),
             lowpass_hz: placing.lowpass,
             important: false,
+            indoors: false,
+            aboard: 0.0,
         },
     );
-    true
 }
 
 #[cfg(test)]

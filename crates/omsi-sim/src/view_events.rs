@@ -109,6 +109,8 @@ pub struct CarFrame {
     /// Whether it is drawn at all (`VehicleInstance::ai_visuals`); a car out of sight has no
     /// parts in the snapshot.
     pub shown: bool,
+    /// Its renders are still to be made: its looks stay with it until then.
+    pub waits: bool,
     parts: Span,
     /// Its looks, when it is in view and they were taken (see [`FrameSnapshot::looks`]).
     looks: Option<u32>,
@@ -181,6 +183,7 @@ impl FrameSnapshot {
         self.cars.push(CarFrame {
             id,
             shown: vehicle.ai_visuals,
+            waits: false,
             parts,
             looks: None,
         });
@@ -279,6 +282,8 @@ pub struct PeopleFrame {
     pub buses: Arc<Vec<crate::people::cabin::BusNow>>,
     /// Everybody, in the simulation's order.
     pub people: Vec<PersonFrame>,
+    /// It rains, and people carry things: umbrellas (None: nobody carries anything).
+    pub umbrellas: Option<bool>,
     /// Reused cache: capacity is checked only for targeted buses.
     pub capacity_cache: Vec<(crate::people::BusId, bool)>,
     /// The one person flagging each bus down, kept while they still can (`one_hand_per_bus`).
@@ -302,7 +307,8 @@ pub struct PersonFrame {
     pub tilt: glam::Mat4,
     /// The interior light of the bus the person is in (0 outside).
     pub interior: f32,
-    /// A scripted test person (`OMSI_PAX_GALLERY`): never posed procedurally.
+    /// A player's figure on foot (ours or another's): always posed procedurally, as OMSI has
+    /// nothing of its own for it.
     pub puppet: bool,
     /// An avatar: Some(hidden) - the first-person view leaves its own body out.
     pub hidden: Option<bool>,
@@ -319,6 +325,8 @@ pub struct PersonFrame {
     pub hail_reaction_enabled: bool,
     /// `OMSI_CHECK_TPOSE`: the person's label and state, and a passenger's details.
     pub debug: Option<[String; 2]>,
+    /// What they carry or move with (drawn by the view).
+    pub carry: crate::people::Carry,
 }
 
 impl crate::people::PeopleSim {
@@ -329,6 +337,7 @@ impl crate::people::PeopleSim {
         out.time = self.time;
         out.eye = self.eye;
         out.buses.clone_from(&self.last_buses);
+        out.umbrellas = self.belongings.then(|| self.rains());
         out.people.clear();
         out.capacity_cache.clear();
         let capacity_cache = &mut out.capacity_cache;
@@ -404,15 +413,18 @@ impl crate::people::PeopleSim {
                     interior: p.interior,
                     puppet: p.puppet.is_some(),
                     hidden: self.avatar_hidden.get(&p.id).copied(),
-                    facts: p.pose_facts(),
+                    facts: self.avatar_facts(p).unwrap_or_else(|| p.pose_facts()),
                     state: p.state.name(),
                     hail_target: hail.map(|(_, pos, _, _)| pos),
                     hail_moving: hail.is_some_and(|(_, _, moving, _)| moving),
                     hail_bus: hail.map(|(bus, _, _, _)| bus),
                     hail_full: hail.is_some_and(|(_, _, _, full)| full),
                     hail_signal_enabled: self.visual_hailing
-                        && hail.is_none_or(|(bus, _, _, _)| self.signals_to(i, bus)),
+                        && hail.is_none_or(|(bus, _, _, _)| {
+                            !self.resting_buses.contains(&bus) && self.signals_to(i, bus)
+                        }),
                     hail_reaction_enabled: self.visual_full_bus_reaction,
+                    carry: p.carry,
                     debug: debug.then(|| {
                         let pax = match &p.state {
                             crate::people::State::Pax(x) => format!(
@@ -426,17 +438,18 @@ impl crate::people::PeopleSim {
                 }
             }));
         if self.visual_hailing {
-            one_hand_per_bus(&mut out.people, &mut out.hail_leaders);
+            one_hand_per_bus(&mut out.people, &mut out.hail_leaders, out.umbrellas);
         }
     }
 }
 
 /// At a real stop one person of the waiting group flags the bus down and the others leave
 /// it to them. Whoever signals keeps it while they can, so the arm never jumps to a person
-/// who comes into range later; a new bus gets the lowest id.
+/// who comes into range later; a new bus gets the lowest id with a hand free (#5486).
 pub(crate) fn one_hand_per_bus(
     people: &mut [PersonFrame],
     leaders: &mut Vec<(crate::people::BusId, u32)>,
+    umbrellas: Option<bool>,
 ) {
     let can_signal = |p: &PersonFrame| {
         p.hail_bus.is_some()
@@ -445,6 +458,7 @@ pub(crate) fn one_hand_per_bus(
             && p.hidden.is_none()
             && matches!(p.place, crate::people::Place::Ground)
             && p.facts.activity != crate::human::Activity::Sit
+            && crate::human::carried::has_free_hand(p, umbrellas)
     };
     leaders.retain(|&(bus, id)| {
         people
@@ -496,6 +510,7 @@ mod tests {
         snap.cars.push(CarFrame {
             id: 7,
             shown: false,
+            waits: false,
             parts: Span::default(),
             looks: None,
         });

@@ -18,6 +18,9 @@ impl VehicleInstance {
         // a model.cfg read again with other slots or lights kept the old ones)
         self.props_plan = PropsPlan::default();
         self.program_ids = std::sync::OnceLock::new();
+        self.glazed_box = std::sync::OnceLock::new();
+        self.supply = std::sync::OnceLock::new();
+        self.bonnet = std::sync::OnceLock::new();
     }
 
     /// The `.bus` file read again (`def`, as `Vehicle::load` gives it): its cameras, mirrors,
@@ -44,6 +47,7 @@ impl VehicleInstance {
                 bb[3] = mid.x;
             }
         }
+        def.body_reach = self.ty.def.body_reach;
         // (the scripts stay those compiled: the program is not made again)
         def.scripts = self.ty.def.scripts.clone();
         self.retyped(|ty| ty.def = def);

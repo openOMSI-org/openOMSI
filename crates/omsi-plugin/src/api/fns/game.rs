@@ -82,7 +82,7 @@ pub static FNS: &[ApiFn] = &[
         "game",
         [],
         "string",
-        "The system the game runs on: `\"windows\"`, `\"macos\"`, `\"linux\"`, `\"android\"`.",
+        "The system the game runs on: `\"windows\"`, `\"macos\"`, `\"linux\"`, `\"android\"`, `\"ios\"`.",
         NEW,
         None,
         false,
@@ -152,7 +152,7 @@ pub static FNS: &[ApiFn] = &[
             o("seconds", "number")
         ],
         "boolean",
-        "A notification of the game's own (the cards the server's messages use): `kind` `\"info\"`, `\"warning\"` or `\"alert\"`.",
+        "A notification of the game's own (the cards the server's messages use): `kind` `\"info\"`, `\"warning\"` or `\"alert\"`. `false` when it is not shown, as with the player's *Notifications from plugins* off.",
         NEW,
         Ui,
         false,
@@ -443,6 +443,37 @@ pub static FNS: &[ApiFn] = &[
             let s = c.state();
             let owner = s.owner;
             let r = s.ui().set_menu_item(owner, &id, &label, icon);
+            Ok::<_, ApiError>(super::core::ok_or_reason(r))
+        }
+    ),
+    def!(
+        "ui.set_trip_summary",
+        "ui",
+        [o("title", "string"), o("rows", "table")],
+        "true, or false and the reason",
+        "Puts the plugin's own rows on the page the game shows at the end of a trip, under the game's figures: a title and a list of `{ label, value }`, 8 at most, each text at most 40 characters and shown as it is. They stay until the next call; without rows they go. Set them when `trip_done` comes, for the trip that has just ended.",
+        "unreleased",
+        Ui,
+        true,
+        |c, a| {
+            let title = a.opt_str(0)?.unwrap_or_default();
+            let cell = |row: &Value, i: usize| {
+                let cell = row.items().get(i).and_then(Value::to_text);
+                cell.ok_or_else(|| {
+                    ApiError("omsi.ui.set_trip_summary: a row is { label, value }".into())
+                })
+            };
+            let rows = match a.opt_table(1)? {
+                Some(rows) => rows
+                    .items()
+                    .iter()
+                    .map(|row| Ok((cell(row, 0)?, cell(row, 1)?)))
+                    .collect::<Result<Vec<_>, ApiError>>()?,
+                None => Vec::new(),
+            };
+            let s = c.state();
+            let owner = s.owner;
+            let r = s.ui().set_trip_rows(owner, &title, rows);
             Ok::<_, ApiError>(super::core::ok_or_reason(r))
         }
     ),

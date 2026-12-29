@@ -157,7 +157,8 @@ impl Player {
                 continue;
             }
             let transform = self.vehicle.mesh_local_transform(i);
-            if !ray_may_hit(&self.vehicle.ty, i, &transform, o, dir, 0.0) {
+            if ray_reaches(&self.vehicle.ty, i, &transform, o, dir, 0.0).is_none_or(|t| t > nearest)
+            {
                 continue;
             }
             if let Some(t) = omsi_geometry::ray_mesh(o, dir, &mesh.data, &transform) {
@@ -173,7 +174,8 @@ impl Player {
                     continue;
                 }
                 let transform = trailer.mesh_local_transform(i);
-                if !ray_may_hit(&trailer.ty, i, &transform, o, dir, 0.0) {
+                if ray_reaches(&trailer.ty, i, &transform, o, dir, 0.0).is_none_or(|t| t > nearest)
+                {
                     continue;
                 }
                 if let Some(t) = omsi_geometry::ray_mesh(o, dir, &mesh.data, &transform) {
@@ -324,7 +326,9 @@ impl Player {
                 continue;
             }
             let xf = self.vehicle.mesh_local_transform(i);
-            if !ray_may_hit(&self.vehicle.ty, i, &xf, o, dir, 0.0) {
+            if ray_reaches(&self.vehicle.ty, i, &xf, o, dir, 0.0)
+                .is_none_or(|t| best.is_some_and(|(b, _)| t > b))
+            {
                 continue;
             }
             if let Some(t) = omsi_geometry::ray_mesh(o, dir, &vm.data, &xf) {
@@ -607,7 +611,7 @@ impl Player {
                 // and a second click never shut it again)
                 if auto_drag_click(&ev, self.press_info.0, self.press_info.1) {
                     let has_drag = self.vehicle.has_trigger(&format!("{ev}_drag"));
-                    if has_drag && allow_auto_drag {
+                    if has_drag && allow_auto_drag && !is_heating_knob(&ev) {
                         let anim = def
                             .animations
                             .first()
@@ -797,6 +801,14 @@ fn auto_drag_click(event: &str, plain: bool, movement: f32) -> bool {
         && !["rollo", "sunblind", "sonnenblende"]
             .iter()
             .any(|name| event.contains(*name))
+}
+
+/// A knob stays at any position, so a click or a very short drag must not send it to its end.
+fn is_heating_knob(event: &str) -> bool {
+    let event = event.to_ascii_lowercase();
+    ["regler", "klima", "heiz", "hvac", "ac_drv"]
+        .iter()
+        .any(|name| event.contains(name))
 }
 
 #[cfg(test)]

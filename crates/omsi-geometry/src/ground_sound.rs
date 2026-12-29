@@ -19,6 +19,8 @@ pub struct GroundSound {
     /// The buildings: tile-local x, y and their height (m) - objects whose model stands as
     /// tall and as wide as a house.
     pub buildings: Vec<[f32; 3]>,
+    /// The shape of the tile's houses: what sounds are hidden by and thrown back from.
+    pub houses: super::Houses,
     /// Sources of sound the map places itself: a verified kind of object (a church, a
     /// school, a petrol station …) or one of the map's own sound objects. `kind` is the
     /// ambience's own number for it.

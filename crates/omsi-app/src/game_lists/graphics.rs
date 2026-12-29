@@ -71,6 +71,7 @@ fn session_graphics_options(
 ) -> omsi_render::RenderOptions {
     let mut options = session.render_options(settings);
     options.no_enhanced = active.no_enhanced;
+    options.enhanced_sky = active.enhanced_sky;
     options.classic_only = active.classic_only;
     options.gpu_texture_compression = active.gpu_texture_compression;
     options.ssao_cheap = active.ssao_cheap;
@@ -279,15 +280,15 @@ fn finish_graphics_apply(app: &mut App) {
     sync_live(app);
     app.menus.list_dirty = true;
     app.service_msg = Some((
-        omsi_ui::tr(
+        omsi_ui::i18n::tr_fill(
             "Graphics settings applied. Restart to change renderer mode or device formats.",
-        )
-        .into_owned(),
+            &[],
+        ),
         6.0,
     ));
     if !switch_frame_generation(app) {
         app.service_msg = Some((
-            omsi_ui::tr("Frame generation could not start; the log says why").into_owned(),
+            omsi_ui::i18n::tr_fill("Frame generation could not start; the log says why", &[]),
             8.0,
         ));
     }
@@ -348,8 +349,14 @@ pub(crate) fn cancel_graphics_changes(app: &mut App) {
     app.perf.min_fps.lowered = before.lowered;
     restore_runtime_graphics(&mut app.settings, &before.runtime);
     sync_live(app);
+    if !app.perf.min_fps.lowered.is_empty() {
+        app.picture_to_settings(false);
+    }
     app.menus.list_dirty = true;
-    app.service_msg = Some((omsi_ui::tr("Graphics changes cancelled.").into_owned(), 4.0));
+    app.service_msg = Some((
+        omsi_ui::i18n::tr_fill("Graphics changes cancelled.", &[]),
+        4.0,
+    ));
 }
 
 // Restore only graphical runtime values; optimiser changes made before editing
@@ -380,6 +387,10 @@ pub(super) fn restore_runtime_graphics(
     target.night_brightness = source.night_brightness.clone();
     target.nightmap_glow = source.nightmap_glow;
     target.brightness = source.brightness;
+    target.colour_grade = source.colour_grade;
+    target.colour_saturation = source.colour_saturation;
+    target.colour_contrast = source.colour_contrast;
+    target.tone_mapping = source.tone_mapping;
     target.driving_motion_blur = source.driving_motion_blur;
     target.driving_motion_blur_intensity = source.driving_motion_blur_intensity;
     target.led_glow = source.led_glow.clone();
@@ -401,6 +412,7 @@ pub(super) fn restore_runtime_graphics(
     target.window_frost = source.window_frost;
     target.detailed_trees = source.detailed_trees;
     target.sun_glow = source.sun_glow;
+    target.enhanced_sky = source.enhanced_sky;
     target.road_snow = source.road_snow.clone();
     target.procedural_dirt = source.procedural_dirt;
     target.ray_tracing_on = source.ray_tracing_on.clone();
@@ -414,6 +426,7 @@ pub(super) fn restore_runtime_graphics(
     target.min_fps = source.min_fps;
     target.max_obj_dist = source.max_obj_dist.clone();
     target.min_obj_size = source.min_obj_size.clone();
+    target.object_complexity = source.object_complexity;
     target.mirror_size = source.mirror_size.clone();
     target.mirror_refresh = source.mirror_refresh.clone();
     target.mirror_quality = source.mirror_quality.clone();

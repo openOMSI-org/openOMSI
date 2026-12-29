@@ -76,14 +76,20 @@ pub fn run() -> anyhow::Result<()> {
 
 /// The service in this process (the phone's launcher page): a thread of its own, asked with
 /// `ask`.
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "android", target_os = "macos", target_os = "ios")),
+    allow(dead_code)
+)]
 pub struct InProcess {
     tx: Mutex<std::sync::mpsc::Sender<Value>>,
     waiting: Arc<Mutex<std::collections::HashMap<u64, std::sync::mpsc::Sender<(Value, Vec<u8>)>>>>,
     next: std::sync::atomic::AtomicU64,
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "android", target_os = "macos", target_os = "ios")),
+    allow(dead_code)
+)]
 impl InProcess {
     pub fn start() -> InProcess {
         let (tx, rx) = std::sync::mpsc::channel::<Value>();
@@ -157,8 +163,79 @@ impl InProcess {
     }
 }
 
+fn map_file(map: &str) -> PathBuf {
+    // (registers the content folders: no preview may have done it yet)
+    let _ = omsi_launcher_lib::content_dir();
+    omsi_cfg::find_in_roots(map)
+        .map(|(_, p)| p)
+        .or_else(|| omsi_launcher_lib::content_path(map).ok())
+        .unwrap_or_else(|| PathBuf::from(map))
+}
+
+/// Answer a request for a map, on a worker; false for any other request. `serve` cannot take
+/// them: on a first start it builds the preview's shaders for half a minute.
+fn map_request(req: &Value, reply: &Reply) -> bool {
+    let id = req.get("id").cloned().unwrap_or(Value::Null);
+    let s = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let f = |k: &str, d: f64| req.get(k).and_then(Value::as_f64).unwrap_or(d);
+    match req.get("cmd").and_then(Value::as_str).unwrap_or("") {
+        "map" => {
+            let out = reply.clone();
+            let (map, date, trip) = (s("map"), s("date"), s("trip"));
+            let surface = req.get("surface").and_then(Value::as_bool).unwrap_or(true);
+            let flag = |k: &str| req.get(k).and_then(Value::as_bool).unwrap_or(false);
+            let detail = if flag("network") {
+                omsi_launcher_model::mapview::Detail::Network
+            } else if flag("route_only") {
+                omsi_launcher_model::mapview::Detail::Route
+            } else if flag("editor") {
+                omsi_launcher_model::mapview::Detail::Editor
+            } else {
+                omsi_launcher_model::mapview::Detail::Map
+            };
+            std::thread::spawn(move || {
+                let global = map_file(&map);
+                let v = omsi_launcher_model::mapview::export_with(
+                    &map, &global, &date, &trip, 0.6, surface, detail,
+                );
+                out(&id, json!({ "ok": true }), v.to_string().as_bytes());
+            });
+        }
+        "map_ground" => {
+            let out = reply.clone();
+            let (map, date) = (s("map"), s("date"));
+            let (x, y, reach, mpp) = (f("x", 0.0), f("y", 0.0), f("reach", 1500.0), f("mpp", 2.0));
+            let light = req.get("light").and_then(Value::as_bool).unwrap_or(false);
+            std::thread::spawn(move || {
+                let global = map_file(&map);
+                let body = map_ground(
+                    &map,
+                    &global,
+                    &date,
+                    glam::DVec2::new(x, y),
+                    reach,
+                    mpp,
+                    light,
+                );
+                out(&id, json!({ "ok": true }), &body);
+            });
+        }
+        _ => return false,
+    }
+    true
+}
+
 /// Answer requests until they stop coming.
 fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
+    let (tx, rest) = std::sync::mpsc::channel::<Value>();
+    let maps = reply.clone();
+    std::thread::spawn(move || {
+        for req in rx {
+            if !map_request(&req, &maps) && tx.send(req).is_err() {
+                break;
+            }
+        }
+    });
     let send = |id: &Value, head: Value, body: &[u8]| reply(id, head, body);
     let mut renderer: Option<Renderer> = None;
     let mut quality = Quality::now();
@@ -185,7 +262,7 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
         tx
     };
     let mut last = Instant::now();
-    while let Ok(req) = rx.recv() {
+    while let Ok(req) = rest.recv() {
         let id = req.get("id").cloned().unwrap_or(Value::Null);
         let s = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("").to_string();
         let f = |k: &str, d: f64| req.get(k).and_then(Value::as_f64).unwrap_or(d);
@@ -202,6 +279,10 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                     bus: s("bus"),
                     paint: s("paint"),
                     paint_index: None,
+                    setvars: req
+                        .get("setvars")
+                        .and_then(|v| serde_json::from_value(v.clone()).ok())
+                        .unwrap_or_default(),
                     weather: s("weather"),
                     time: f("time", 540.0) as i32,
                     date: s("date"),
@@ -316,52 +397,6 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                     _ => send(&id, head, &[]),
                 }
             }
-            "map" => {
-                let out = reply.clone();
-                let (map, date, trip) = (s("map"), s("date"), s("trip"));
-                let surface = req.get("surface").and_then(Value::as_bool).unwrap_or(true);
-                let flag = |k: &str| req.get(k).and_then(Value::as_bool).unwrap_or(false);
-                let detail = if flag("route_only") {
-                    omsi_launcher_model::mapview::Detail::Route
-                } else if flag("editor") {
-                    omsi_launcher_model::mapview::Detail::Editor
-                } else {
-                    omsi_launcher_model::mapview::Detail::Map
-                };
-                std::thread::spawn(move || {
-                    let global = omsi_cfg::find_in_roots(&map)
-                        .map(|(_, p)| p)
-                        .or_else(|| omsi_launcher_lib::content_path(&map).ok())
-                        .unwrap_or_else(|| PathBuf::from(&map));
-                    let v = omsi_launcher_model::mapview::export_with(
-                        &map, &global, &date, &trip, 0.6, surface, detail,
-                    );
-                    out(&id, json!({ "ok": true }), v.to_string().as_bytes());
-                });
-            }
-            "map_ground" => {
-                let out = reply.clone();
-                let (map, date) = (s("map"), s("date"));
-                let (x, y, reach, mpp) =
-                    (f("x", 0.0), f("y", 0.0), f("reach", 1500.0), f("mpp", 2.0));
-                let light = req.get("light").and_then(Value::as_bool).unwrap_or(false);
-                std::thread::spawn(move || {
-                    let global = omsi_cfg::find_in_roots(&map)
-                        .map(|(_, p)| p)
-                        .or_else(|| omsi_launcher_lib::content_path(&map).ok())
-                        .unwrap_or_else(|| PathBuf::from(&map));
-                    let body = map_ground(
-                        &map,
-                        &global,
-                        &date,
-                        glam::DVec2::new(x, y),
-                        reach,
-                        mpp,
-                        light,
-                    );
-                    out(&id, json!({ "ok": true }), &body);
-                });
-            }
             "pads" => pads.ask(req, reply.clone()),
             "key_actions" => {
                 let out = reply.clone();
@@ -372,6 +407,42 @@ fn serve(rx: std::sync::mpsc::Receiver<Value>, reply: Reply) {
                         super::key_actions::key_actions(&req).to_string().as_bytes(),
                     )
                 });
+            }
+            "app_shortcuts" => send(
+                &id,
+                json!({ "ok": true }),
+                super::key_actions::app_shortcuts(&req)
+                    .to_string()
+                    .as_bytes(),
+            ),
+            "setting_choices" => {
+                let (key, out) = (s("key"), reply.clone());
+                std::thread::spawn(move || {
+                    let list = match key.as_str() {
+                        "voice_input_device" => {
+                            let mut names = omsi_voice::capture::input_devices();
+                            names.sort();
+                            names.dedup();
+                            names.into_iter().map(|n| (n.clone(), n)).collect()
+                        }
+                        "ui_theme_pack" => {
+                            crate::themes::choices().iter().skip(1).cloned().collect()
+                        }
+                        _ => Vec::new(),
+                    };
+                    out(
+                        &id,
+                        json!({ "ok": true }),
+                        json!(list).to_string().as_bytes(),
+                    );
+                });
+            }
+            "ws_host" => {
+                let head = match omsi_plugin::ws::normalize_host(&s("text")) {
+                    Ok(host) => json!({ "ok": true, "host": host.unwrap_or_default() }),
+                    Err(e) => json!({ "ok": false, "error": e }),
+                };
+                send(&id, head, &[]);
             }
             "quit" => break,
             other => send(
@@ -417,6 +488,11 @@ fn for_map_triangles<'a>(
     }
 }
 
+/// (a map read while a drive started has none yet, and gets them at a later request)
+fn same_layers<T>(a: &Option<std::sync::Arc<T>>, b: &Option<std::sync::Arc<T>>) -> bool {
+    a.as_ref().map(std::sync::Arc::as_ptr) == b.as_ref().map(std::sync::Arc::as_ptr)
+}
+
 fn map_ground(
     map: &str,
     global: &std::path::Path,
@@ -427,24 +503,32 @@ fn map_ground(
     light: bool,
 ) -> Vec<u8> {
     use std::sync::Arc;
-    type Read = (String, glam::DVec2, Arc<omsi_navigator::MapGround>);
+    type Read = (
+        Arc<omsi_sim::traffic::Network>,
+        Option<Arc<omsi_map::layers::Layers>>,
+        Arc<omsi_navigator::MapGround>,
+    );
     static LAST: Mutex<Option<Read>> = Mutex::new(None);
-    let key = format!("{map}|{date}");
-    let read = {
+    let (origin, net, layers) = omsi_launcher_model::mapview::map_network(map, global, date);
+    let ground = {
         let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-        match last.as_ref().filter(|r| r.0 == key) {
-            Some(r) => (r.1, r.2.clone()),
+        match last
+            .as_ref()
+            .filter(|r| Arc::ptr_eq(&r.0, &net) && same_layers(&r.1, &layers))
+        {
+            Some(r) => r.2.clone(),
             None => {
-                let (origin, net, layers) =
-                    omsi_launcher_model::mapview::map_network(map, global, date);
                 let package = global.parent().and_then(omsi_map::package::Package::open);
-                let g = Arc::new(omsi_navigator::MapGround::new(net, layers, package));
-                *last = Some((key, origin, g.clone()));
-                (origin, g)
+                let g = Arc::new(omsi_navigator::MapGround::new(
+                    net.clone(),
+                    layers.clone(),
+                    package,
+                ));
+                *last = Some((net, layers, g.clone()));
+                g
             }
         }
     };
-    let (origin, ground) = read;
     let b = ground.build(origin + at, reach, mpp, light);
     let [ground_v, _, solid, flat] = b.vertices();
     let pal = omsi_mapdraw::style::palette(light);
@@ -612,4 +696,19 @@ fn encode_jpeg(pic: &Picture, quality: u8) -> anyhow::Result<Vec<u8>> {
         kind,
     )?;
     Ok(jpeg)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::same_layers;
+    use std::sync::Arc;
+
+    #[test]
+    fn a_ground_built_without_layers_is_not_kept_once_they_are_there() {
+        let layers = Some(Arc::new(1));
+        assert!(same_layers::<i32>(&None, &None));
+        assert!(!same_layers(&None, &layers));
+        assert!(same_layers(&layers, &layers.clone()));
+        assert!(!same_layers(&layers, &Some(Arc::new(1))));
+    }
 }

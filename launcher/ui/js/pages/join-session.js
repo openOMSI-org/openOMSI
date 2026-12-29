@@ -5,24 +5,37 @@ import { call } from '../api.js';
 import { Button, Dialog, Input, Notice, Spinner } from '../ui.js';
 import { selectSession } from './session-selection.js';
 
+const PREFIX = 'OPENOMSI-';
+// (a short code is typed without its prefix, which stands before the field)
+const typed = (text) => text.replace(/^\s*OPENOMSI-([A-Z0-9]{0,6})\s*$/i, (_, code) => code.toUpperCase());
+const isShort = (text) => /^\s*[A-Z0-9]{0,6}\s*$/i.test(text);
+const whole = (text) => (isShort(text) && text.trim() ? PREFIX + text.trim().toUpperCase() : text.trim());
+
+// (what `omsi_net::short_code::resolve` answers: the code itself is of no use)
+const NO_CODE = [
+  "No game has this code now. Check it, or wait until the host's game shows a new one.",
+  'Too many wrong codes. Try again in ten minutes.',
+  'The code could not be looked up. Check your internet connection and try again.',
+];
+
 export function JoinSessionDialog({ onClose }) {
   const s = useStore();
-  const [code, setCode] = useState(s.choice.lan_mode === 'join' && /^OMSI-/i.test(s.choice.lan_addr) ? s.choice.lan_addr : '');
+  const [code, setCode] = useState(s.choice.lan_mode === 'join' && /^(OPEN)?OMSI-/i.test(s.choice.lan_addr) ? typed(s.choice.lan_addr) : '');
   const [result, setResult] = useState(null);
   const request = useRef(0);
   useEffect(() => () => { request.current++; }, []);
-  const edit = (text) => { request.current++; setCode(text); setResult(null); };
-  const current = result?.code === code.trim() ? result : null;
+  const edit = (text) => { request.current++; setCode(typed(text)); setResult(null); };
+  const current = result?.code === whole(code) ? result : null;
   const select = (address, host) => {
     request.current++;
     selectSession({ lan_addr: address, lan_ws_fallback: null }, host);
     onClose();
   };
   const confirm = async () => {
-    const asked = code.trim();
+    const asked = whole(code);
     if (!asked || current?.busy) return;
     const id = ++request.current;
-    if (!/^OMSI-/i.test(asked)) return setResult({ code: asked, error: t('Paste the complete session code from your friend.') });
+    if (!/^(OMSI-|OPENOMSI-([A-Z0-9]{4}|[A-Z0-9]{6})$)/i.test(asked)) return setResult({ code: asked, error: t('Type the characters of the short code, or paste the complete code.') });
     setResult({ code: asked, busy: true });
     try {
       const check = await call('check_join', { text: asked });
@@ -35,8 +48,10 @@ export function JoinSessionDialog({ onClose }) {
         if (host.max_players > 0 && host.players >= host.max_players) return setResult({ code: asked, full: true });
         select(asked, host);
       } catch (e) {
+        if (id !== request.current) return;
+        if (NO_CODE.includes(e.message)) return setResult({ code: asked, error: t(e.message) });
         // A valid UDP session can work even if its status gateway is unavailable.
-        if (id === request.current) setResult({ code: asked, validated: true, unavailable: e.message });
+        setResult({ code: asked, validated: true, unavailable: e.message });
       }
     } catch (e) {
       if (id === request.current) setResult({ code: asked, error: e.message });
@@ -47,11 +62,12 @@ export function JoinSessionDialog({ onClose }) {
       <p class="muted small">${t('Confirm the session first, then choose your bus on the Drive page. The game has not connected yet.')}</p>
       <div class="field"><label for="multiplayer-code">${t('Session code')}</label>
         <div class="row multiplayer-code-row">
-          <${Input} id="multiplayer-code" value=${code} placeholder="OMSI-XXXX-XXXX-..." onInput=${edit} aria-invalid=${!!current?.error}
+          ${isShort(code) && html`<span class="code-prefix" aria-hidden="true">${PREFIX}</span>`}
+          <${Input} id="multiplayer-code" value=${code} placeholder="K7M4P2" onInput=${edit} aria-invalid=${!!current?.error}
             aria-describedby="multiplayer-code-help multiplayer-code-status" onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); confirm(); } }} />
           <${Button} kind="primary" label="Confirm session" icon="search" disabled=${!code.trim() || current?.busy} onClick=${confirm} />
         </div>
-        <span class="help" id="multiplayer-code-help">${t('Paste the complete code from your friend.')}</span>
+        <span class="help" id="multiplayer-code-help">${t('Type the characters of the short code, or paste the complete code.')}</span>
       </div>
       <div id="multiplayer-code-status" role="status" aria-live="polite">
         ${current?.busy && html`<div class="row muted small"><${Spinner} />${t('Checking the session...')}</div>`}

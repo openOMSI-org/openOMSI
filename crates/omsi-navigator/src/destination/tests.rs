@@ -164,7 +164,7 @@ fn destination_invalid_coordinates_are_ignored() {
     );
 }
 
-fn frame(bus: DVec3) -> NavFrame<'static> {
+pub(super) fn frame(bus: DVec3) -> NavFrame<'static> {
     NavFrame {
         traffic: None,
         touch: false,
@@ -188,6 +188,7 @@ fn frame(bus: DVec3) -> NavFrame<'static> {
         ui_scale: 1.0,
         follow_window: false,
         dt: 0.1,
+        paused: false,
         info_rect: None,
         touch_gap: None,
     }
@@ -420,6 +421,31 @@ fn destination_entry_name_label_is_clickable_over_its_whole_rectangle() {
     let d = n.destination.as_ref().unwrap();
     assert_eq!(d.at, DVec2::splat(1000.0));
     assert_eq!(d.name, "Airport Maintenance Area");
+}
+
+#[test]
+fn no_entry_name_lies_under_the_bus_badge() {
+    let mut n = map();
+    n.entries.push(EntryMarker {
+        at: DVec2::splat(1000.0),
+        name: "Airport Maintenance Area".into(),
+    });
+    for (tag, names) in [
+        (None, 1),
+        (Some(Rect::new(360.0, 290.0, 80.0, 20.0)), 0),
+        (Some(Rect::new(360.0, 400.0, 80.0, 20.0)), 1),
+    ] {
+        n.own_tag = tag;
+        n.draw_destination_markers(
+            &mut Painter::new(),
+            &|_| Some(Vec2::new(400.0, 300.0)),
+            Rect::new(0.0, 0.0, 800.0, 600.0),
+            1.0,
+            true,
+            &style::LIGHT,
+        );
+        assert_eq!(n.city.entry_hits.len(), names, "{tag:?}");
+    }
 }
 
 #[test]

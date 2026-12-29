@@ -14,11 +14,63 @@ const TRAFFIC_CURVE_OPTIONS: [(&str, &str); 13] = [
     ("300", "300%"),
 ];
 
+const RENDER_SCALE_OPTIONS: [(&str, &str); 8] = [
+    ("auto", "Auto"),
+    ("2", "200%"),
+    ("1.5", "150%"),
+    ("1", "100%"),
+    ("0.85", "85%"),
+    ("0.75", "75%"),
+    ("0.67", "67%"),
+    ("0.5", "50%"),
+];
+
+const TOUCH_DOOR_OPTIONS: [(&str, &str); 2] = [
+    ("standard", "Standard (physical doors)"),
+    ("direct", "Direct OMSI triggers"),
+];
+
+const HEAD_TRACKING_PORTS: [&str; 8] = [
+    "4242", "4243", "4244", "4245", "5000", "5005", "5550", "5555",
+];
+
+const PERF_OVERLAY_OPTIONS: &[(&str, &str)] = &[
+    ("off", "Off"),
+    ("compact", "Compact"),
+    ("detailed", "Detailed"),
+];
+
+const AUTOSAVE_OPTIONS: [(&str, &str); 6] = [
+    ("off", "Off"),
+    ("1", "Every minute"),
+    ("3", "Every 3 minutes"),
+    ("5", "Every 5 minutes"),
+    ("10", "Every 10 minutes"),
+    ("stop", "When the bus stops"),
+];
+
+const MAINTENANCE_OPTIONS: [(&str, &str); 5] = [
+    ("0", "Infinite (no wear)"),
+    ("1", "Very bad"),
+    ("2", "Bad"),
+    ("3", "Normal"),
+    ("4", "Good"),
+];
+
+const AUTO_ON_OFF: [(&str, &str); 3] = [("auto", "Auto"), ("on", "On"), ("off", "Off")];
+
+const TRIPLE_LAYOUTS: [(&str, &str); 3] = [
+    ("three", "Three screens"),
+    ("left", "Main screen and left screen"),
+    ("right", "Main screen and right screen"),
+];
+
 pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
     match key {
         "cloud_quality" => vec![("high", "High"), ("low", "Low")],
-        "street_light" | "light_mode" => vec![("auto", "Auto"), ("on", "On"), ("off", "Off")],
+        "street_light" | "light_mode" | "audio_headphones" => AUTO_ON_OFF.to_vec(),
         "rain_quality" => vec![("high", "High"), ("medium", "Medium"), ("low", "Low")],
+        "triple_layout" => TRIPLE_LAYOUTS.to_vec(),
         "vehicle_smoke" => vec![
             ("all", "All vehicles"),
             ("player", "Player only"),
@@ -30,6 +82,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("far", "Far"),
             ("farthest", "Farthest"),
         ],
+        "touch_door_mode" => TOUCH_DOOR_OPTIONS.to_vec(),
         "graphics" => vec![
             ("vanilla", "Vanilla (as OMSI 2)"),
             ("vanilla_plus", "Vanilla+"),
@@ -46,14 +99,12 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("4", "4x MSAA"),
             ("8", "8x MSAA"),
         ],
-        "render_scale" => vec![
-            ("auto", "Auto"),
-            ("1", "100%"),
-            ("0.85", "85%"),
-            ("0.75", "75%"),
-            ("0.67", "67%"),
-            ("0.5", "50%"),
-        ],
+        "render_scale" => {
+            let phone = cfg!(any(target_os = "android", target_os = "ios"));
+            let over = |o: &(&str, &str)| matches!(o.0, "2" | "1.5");
+            let scales = RENDER_SCALE_OPTIONS.into_iter();
+            scales.filter(|o| !(phone && over(o))).collect()
+        }
         "upscaler" => [("default", "Standard (Catmull-Rom)"), ("fsr1", "AMD FSR 1")]
             .into_iter()
             .chain(omsi_cfg::upscaler_files::menu_choices())
@@ -129,6 +180,12 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("1500", "1500 m"),
             ("3000", "3000 m"),
         ],
+        "object_complexity" => vec![
+            ("3", "All"),
+            ("2", "Normal"),
+            ("1", "Fewer (faster)"),
+            ("0", "Few (fastest)"),
+        ],
         "min_obj_size" => vec![
             ("0.005", "All"),
             ("0.013", "Normal"),
@@ -193,6 +250,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
         ],
         "navigator_corner" => vec![
             ("top-left", "Top left"),
+            ("top-center", "Centre"),
             ("top-right", "Top right"),
             ("bottom-left", "Bottom left"),
             ("bottom-right", "Bottom right"),
@@ -219,25 +277,19 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
         "head_tracking_source" => vec![
             ("auto", "Automatic"),
             ("tobii", "Tobii eye tracker"),
-            ("opentrack", "opentrack (UDP 4242)"),
+            ("opentrack", "opentrack (UDP)"),
         ],
+        "head_tracking_port" => HEAD_TRACKING_PORTS.iter().map(|p| (*p, *p)).collect(),
         "pax_voices" => vec![
             ("all", "Greetings and tickets"),
             ("tickets", "Only the ticket asked for"),
             ("off", "Silent"),
         ],
-        "perf_overlay" => vec![
-            ("off", "Off"),
-            ("compact", "Compact"),
-            ("detailed", "Detailed"),
-        ],
-        "maintenance" => vec![
-            ("0", "Infinite (no wear)"),
-            ("1", "Very bad"),
-            ("2", "Bad"),
-            ("3", "Normal"),
-            ("4", "Good"),
-        ],
+        "hud_style" => vec![("glass", "Thin glass"), ("classic", "Classic")],
+        "info_bar_detail" => vec![("simple", "Simple"), ("detailed", "Detailed")],
+        "perf_overlay" => PERF_OVERLAY_OPTIONS.to_vec(),
+        "autosave" => AUTOSAVE_OPTIONS.to_vec(),
+        "maintenance" => MAINTENANCE_OPTIONS.to_vec(),
         "ai_unsched_factor" => vec![
             ("25", "25%"),
             ("50", "50%"),

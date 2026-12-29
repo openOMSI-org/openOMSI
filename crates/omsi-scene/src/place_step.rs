@@ -123,11 +123,18 @@ impl World {
             let phase = pl.phase;
             match phase {
                 0 => {
-                    if let (Some(mesh), false) = (&p.terrain, only_object) {
-                        self.place_ground(renderer, scene, gpu, p, tg, pl, mesh, &ground);
+                    match (&p.terrain, pl.placed_ground) {
+                        (Some(mesh), None) if !only_object => {
+                            self.place_ground(renderer, scene, gpu, p, tg, pl, mesh, &ground);
+                        }
+                        (Some(_), Some(placed)) => {
+                            if !self.place_ground_layer(renderer, scene, gpu, p, tg, pl, placed) {
+                                place_water(renderer, scene, gpu, p, tg, ground.water_mat);
+                                (pl.phase, pl.next) = (1, 0);
+                            }
+                        }
+                        _ => (pl.phase, pl.next) = (1, 0),
                     }
-                    pl.phase = 1;
-                    pl.next = 0;
                     done_some = true;
                 }
                 1 => {
@@ -182,8 +189,7 @@ impl World {
         done
     }
 
-    /// The ground of a tile: its terrain (cut under the roads and lit by its light map),
-    /// the walls of the holes, the painted ground layers and the water.
+    /// The ground of a tile: its terrain, cut under the roads and lit by its light map.
     #[allow(clippy::too_many_arguments)]
     fn place_ground(
         &self,
@@ -202,10 +208,10 @@ impl World {
             ground_detail,
             ground_repeats,
             ground_wet,
-            water_mat,
             ..
         } = *g;
         let id = gpu.add_mesh(renderer, scene, mesh);
+        scene.meshes[id].steep = p.steep;
         tg.meshes.push(id);
         // the tile's night light map (lamp light pools on the ground)
         let lm = p.light_map.as_ref().map(|img| {
@@ -276,151 +282,91 @@ impl World {
             }
         };
         pl.terrain_mapping_mat = Some(uncut);
-        let wall_id = if p.hole_walls.indices.is_empty() {
-            None
-        } else {
-            let wall = gpu.add_mesh(renderer, scene, &p.hole_walls);
-            tg.meshes.push(wall);
-            let wi = instance!(gpu, renderer, scene, tg; renderer.add_instance(
-                scene,
-                wall,
-                p.origin,
-                Mat4::IDENTITY,
-                vec![uncut]
-            ));
-            if let Some(inst) = scene.instances.get_mut(wi) {
-                inst.render_phase = RenderPhase::Terrain;
-            }
-            Some(wall)
-        };
-        self.place_ground_paint(renderer, scene, gpu, p, tg, id, wall_id, lm);
-        place_water(renderer, scene, gpu, p, tg, water_mat);
+        pl.placed_ground = Some(PlacedGround {
+            mesh: id,
+            light_map: lm,
+        });
     }
 
+    /// The next painted layer of the ground (`pl.next`); false when there is none left.
     #[allow(clippy::too_many_arguments)]
-    fn place_ground_paint(
+    fn place_ground_layer(
         &self,
         renderer: &Renderer,
         scene: &mut Scene,
         gpu: &mut GpuCache,
         p: &Prepared,
         tg: &mut TileGpu,
-        id: MeshId,
-        wall_id: Option<MeshId>,
-        lm: Option<TextureId>,
-    ) {
-        let images: &HashMap<PathBuf, Arc<TextureData>> = &p.images;
-        let ground_dirs = self.ground_dirs();
+        pl: &mut Placing,
+        placed: PlacedGround,
+    ) -> bool {
+        if omsi_cfg::flags::OMSI_NO_GROUND_PAINT.is_set() {
+            return false;
+        }
         // The painted ground: every further [groundtex] the editor's brush put on this
         // tile is the same tile mesh once more, blended in through its own mask - which
         // is how OMSI's car parks get their asphalt, its side streets their cobbles and
         // its meadows their fields.
-        let no_paint = omsi_cfg::flags::OMSI_NO_GROUND_PAINT.is_set();
-        for (layer, mask, painted) in p.paint.iter().filter(|_| !no_paint) {
-            let Some(gt) = self.global.ground_textures.get(*layer) else {
-                continue;
-            };
-            let tex = gpu.add_data(renderer, scene, mask);
-            tg.textures.push(tex);
-            let layer_tex = gpu
-                .texture(renderer, scene, &gt.texture, &ground_dirs, images)
-                .map(|(id, path)| {
-                    tg.shared_textures.push(path);
-                    id
-                });
-            let detail = gpu
-                .texture(renderer, scene, &gt.detail_texture, &ground_dirs, images)
-                .map(|(id, path)| {
-                    tg.shared_textures.push(path);
-                    (id, gt.detail_repeats())
-                });
-            let gdirs: Vec<&Path> = ground_dirs.iter().map(|p| p.as_path()).collect();
-            let gcfg = self.textures.cfg(&gt.texture, &gdirs);
-            let wet = gcfg.wetness_kind();
-            let wet_opt_in = gcfg.wet && gcfg.sealed_surface();
-            let m = renderer.add_terrain_layer_material(
-                scene,
-                layer_tex,
-                tex,
-                detail,
-                gt.repeats(),
-                lm,
-                wet,
-                wet_opt_in,
+        let Some((layer, mask, painted)) = p.paint.get(pl.next) else {
+            return false;
+        };
+        let layer = *layer;
+        pl.next += 1;
+        let Some(gt) = self.global.ground_textures.get(layer) else {
+            return true;
+        };
+        let images: &HashMap<PathBuf, Arc<TextureData>> = &p.images;
+        let ground_dirs = self.ground_dirs();
+        let tex = gpu.add_data(renderer, scene, mask);
+        tg.textures.push(tex);
+        let layer_tex = gpu
+            .texture(renderer, scene, &gt.texture, &ground_dirs, images)
+            .map(|(id, path)| {
+                tg.shared_textures.push(path);
+                id
+            });
+        let detail = gpu
+            .texture(renderer, scene, &gt.detail_texture, &ground_dirs, images)
+            .map(|(id, path)| {
+                tg.shared_textures.push(path);
+                (id, gt.detail_repeats())
+            });
+        let gdirs: Vec<&Path> = ground_dirs.iter().map(|p| p.as_path()).collect();
+        let cfg = self.textures.cfg(&gt.texture, &gdirs);
+        let m = renderer.add_terrain_layer_material(
+            scene,
+            layer_tex,
+            tex,
+            detail,
+            gt.repeats(),
+            placed.light_map,
+            cfg.wetness_kind(),
+            cfg.wet && cfg.sealed_surface(),
+        );
+        let m = gpu.material(renderer, scene, m);
+        tg.materials.push(m);
+        let li = instance!(gpu, renderer, scene, tg; renderer.add_surface_instance(
+            scene,
+            placed.mesh,
+            p.origin,
+            Mat4::IDENTITY,
+            vec![m]
+        ));
+        if let Some(inst) = scene.instances.get_mut(li) {
+            inst.ground_layer = true;
+            inst.render_phase = RenderPhase::Terrain;
+        }
+        if omsi_cfg::flags::OMSI_DEBUG_SURFACES.is_set() {
+            log::info!(
+                "tile ({}, {}): ground layer {layer} '{}' painted on {:.1} % of the tile, mask {:?}",
+                p.tx,
+                p.ty,
+                gt.texture,
+                painted * 100.0,
+                mask.format
             );
-            let m = gpu.material(renderer, scene, m);
-            tg.materials.push(m);
-            let li = instance!(gpu, renderer, scene, tg; renderer.add_surface_instance(
-                scene,
-                id,
-                p.origin,
-                Mat4::IDENTITY,
-                vec![m]
-            ));
-            if let Some(inst) = scene.instances.get_mut(li) {
-                inst.ground_layer = true;
-                inst.render_phase = RenderPhase::Terrain;
-            }
-            if omsi_cfg::flags::OMSI_DEBUG_SURFACES.is_set() {
-                log::info!(
-                    "tile ({}, {}): ground layer {layer} '{}' painted on {:.1} % of the tile, mask {:?}",
-                    p.tx,
-                    p.ty,
-                    gt.texture,
-                    painted * 100.0,
-                    mask.format
-                );
-            }
         }
-        // Exposed sides keep the original brush layers. The horizontal ground's
-        // masks include the hole cut and would erase these vertical faces again.
-        if let Some(wall) = wall_id {
-            for (layer, mask) in p.wall_paint.iter().filter(|_| !no_paint) {
-                let Some(gt) = self.global.ground_textures.get(*layer) else {
-                    continue;
-                };
-                let tex = gpu.add_data(renderer, scene, mask);
-                tg.textures.push(tex);
-                let layer_tex = gpu
-                    .texture(renderer, scene, &gt.texture, &ground_dirs, images)
-                    .map(|(id, path)| {
-                        tg.shared_textures.push(path);
-                        id
-                    });
-                let detail = gpu
-                    .texture(renderer, scene, &gt.detail_texture, &ground_dirs, images)
-                    .map(|(id, path)| {
-                        tg.shared_textures.push(path);
-                        (id, gt.detail_repeats())
-                    });
-                let gdirs: Vec<&Path> = ground_dirs.iter().map(|p| p.as_path()).collect();
-                let cfg = self.textures.cfg(&gt.texture, &gdirs);
-                let wet_opt_in = cfg.wet && cfg.sealed_surface();
-                let m = renderer.add_terrain_layer_material(
-                    scene,
-                    layer_tex,
-                    tex,
-                    detail,
-                    gt.repeats(),
-                    lm,
-                    cfg.wetness_kind(),
-                    wet_opt_in,
-                );
-                let m = gpu.material(renderer, scene, m);
-                tg.materials.push(m);
-                let wi = instance!(gpu, renderer, scene, tg; renderer.add_surface_instance(
-                    scene,
-                    wall,
-                    p.origin,
-                    Mat4::IDENTITY,
-                    vec![m]
-                ));
-                if let Some(inst) = scene.instances.get_mut(wi) {
-                    inst.ground_layer = true;
-                    inst.render_phase = RenderPhase::Terrain;
-                }
-            }
-        }
+        true
     }
 
     /// The next spline of the tile (`pl.next`), with its type's materials made the first
@@ -576,13 +522,14 @@ impl World {
         // instead, it stood over the ground the editor had aligned to it (the
         // footways of Spandau's Hansastr. lie at the ground's height), and under
         // every kerb and footway edge one saw into the hole cut beneath it (#823).
-        for (data, phase) in [
+        for (mut data, phase) in [
             (road, RenderPhase::Spline),
             (paint, RenderPhase::BeforeNormal),
         ] {
             if data.is_empty() {
                 continue;
             }
+            join_spline_ranges(&mut data);
             let id = gpu.add_mesh(renderer, scene, &data);
             tg.meshes.push(id);
             scene.meshes[id].source = Some(st.def.path.display().to_string());
@@ -654,10 +601,15 @@ impl World {
                     },
                 );
                 let m = gpu.material(renderer, scene, m);
+                let mesh = found
+                    .as_ref()
+                    .and_then(|f| self.tree_shape(&f.1, images))
+                    .map(|s| crate::tree_shape::add_tree_mesh(renderer, scene, &s));
                 gpu.trees.insert(
                     tkey.clone(),
                     TreeGpu {
                         material: m,
+                        mesh,
                         texture: found.map(|f| f.1),
                         users: 0,
                     },
@@ -669,13 +621,14 @@ impl World {
                 tg.trees.push(tkey.clone());
             }
             let mat = tr.material;
+            let mesh = tr.mesh.unwrap_or(tree_mesh);
             let xf = tree_card_turn(*heading)
                 * Mat4::from_scale(glam::Vec3::new(
                     *width as f32,
                     *width as f32,
                     *height as f32,
                 ));
-            let _ = instance!(gpu, renderer, scene, tg; renderer.add_instance(scene, tree_mesh, *pos, xf, vec![mat]));
+            let _ = instance!(gpu, renderer, scene, tg; renderer.add_instance(scene, mesh, *pos, xf, vec![mat]));
             pl.trees += 1;
         }
         pl.next = end;
@@ -714,6 +667,7 @@ impl World {
             parked,
             editable,
             script: mut early_script,
+            layer,
         } = o;
         let script_strings: &[String] = match (&lamp, strings.as_slice()) {
             (&Some((_, _, false)), [_, rest @ ..]) => rest,
@@ -833,12 +787,17 @@ impl World {
                 || ot.model.meshes.iter().any(|m| m.no_distance_check);
             let near_only = stand_in_area(&ot, &xf, pos, (p.tx, p.ty));
             for inst in all_instances.iter().chain(&lod_instances) {
-                scene.instances[*inst].shadow_owner =
-                    ot.sco.crash_mode_pole.is_some().then_some(collision_key);
+                scene.instances[*inst].shadow_owner = (ot.sco.crash_mode_pole.is_some()
+                    || ot.sco.is_petrol_station)
+                    .then_some(collision_key);
                 scene.instances[*inst].presurface =
                     ot.sco.render_type == omsi_scenery::sco::RenderType::PreSurface;
                 renderer.set_object_culling(scene, *inst, radius, detail, any_distance);
                 renderer.set_near_only(scene, *inst, near_only);
+            }
+            if layer != Default::default() {
+                let instances = [all_instances.as_slice(), lod_instances.as_slice()].concat();
+                renderer.set_object_layer(scene, &instances, layer);
             }
         }
         if ot.sco.crash_mode_pole.is_some() && !ot.sco.no_collision {
@@ -885,6 +844,9 @@ impl World {
                 .entry(key)
                 .or_default()
                 .extend(instances);
+            if super::route_arrows::marks_stop(&ot.sco.path) {
+                self.help_stops.lock().entry(key).or_default().push(pos);
+            }
         }
         if parked {
             let instances: Vec<usize> = all_instances

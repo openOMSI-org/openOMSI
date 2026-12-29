@@ -360,7 +360,7 @@ impl VehicleInstance {
         {
             return None;
         }
-        Some(self.vm.stacks.st[0])
+        Some(self.vm.stacks.top())
     }
 
     /// Run one of the engine's service triggers with `secs` on the clock: OMSI holds
@@ -383,11 +383,15 @@ impl VehicleInstance {
     /// electric bus charges its battery there, and its (often vestigial) diesel tank may
     /// already be full. So the pump runs until no variable of the script moves any more,
     /// not until `engine_tank_content` stops rising, which had cut the charge off after
-    /// two seconds (#3784).
+    /// two seconds (#3784). The traction battery is full either way, and its answer is in %.
     pub fn refuel(&mut self) -> Option<f32> {
+        let electric = self.electric_charge().is_some();
         let mut last = self.state.vars.clone();
         for _ in 0..600 {
             if !self.service("veh_tank", 1.0) {
+                if electric {
+                    break;
+                }
                 return None;
             }
             let settled = self
@@ -400,6 +404,10 @@ impl VehicleInstance {
                 break;
             }
             last.clone_from(&self.state.vars);
+        }
+        self.set_electric_charge(1.0);
+        if electric {
+            return Some(100.0);
         }
         self.var("engine_tank_content")
     }

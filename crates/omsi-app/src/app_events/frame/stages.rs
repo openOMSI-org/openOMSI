@@ -158,10 +158,10 @@ impl frame_stages::Stage for WindowStage {
             Streaming => StageInfo { takes: &[], ..stage("streaming", P::Sim, Role::Own, crate::app::StreamingCx::READS, crate::app::StreamingCx::WRITES, Profile::Key(K::Streaming)) },
             Traffic => stage("traffic", P::Sim, Role::Traffic, super::road::TrafficCx::READS, super::road::TrafficCx::WRITES, Profile::Key(K::Traffic)),
             Controllers => StageInfo { gives: &[Carry::Controls], ..stage("controllers", P::Input, Role::Own, &[G::Input, G::Player, G::Menus, G::Clock, G::Weather, G::World, G::Traffic, G::People, G::Duty, G::Net, G::Integrations, G::View, G::Gfx, G::Perf], &[G::Input, G::Ui, G::Sound], Profile::Key(K::Player)) },
-            MouseDrive => StageInfo { takes: &[Carry::Time, Carry::Controls], gives: &[Carry::Controls], ..stage("mouse_drive", P::Input, Role::Own, &[G::Input, G::Player, G::View, G::Menus, G::Clock, G::World, G::People, G::Duty, G::Net, G::Integrations, G::Ui, G::Gfx], &[G::Input, G::View], Profile::Key(K::Player)) },
+            MouseDrive => StageInfo { takes: &[Carry::Time, Carry::Controls], gives: &[Carry::Controls], ..stage("mouse_drive", P::Input, Role::Own, &[G::Input, G::Player, G::View, G::Menus, G::Clock, G::World, G::Traffic, G::People, G::Duty, G::Net, G::Integrations, G::Ui, G::Gfx], &[G::Input, G::View], Profile::Key(K::Player)) },
             PadActions => StageInfo { takes: &[Carry::Time, Carry::Controls], ..stage("pad_actions", P::Input, Role::Own, &[G::Clock, G::Weather, G::World, G::Traffic, G::People, G::Duty, G::Net, G::Integrations, G::Ui, G::Gfx, G::Perf], &[G::Input, G::Player, G::Menus, G::View, G::Sound], Profile::Key(K::Player)) },
             PlayerTick => stage("player_tick", P::Sim, Role::Player, super::driving::PlayerStepCx::READS, super::driving::PlayerStepCx::WRITES, Profile::Key(K::Player)),
-            PlayerView => stage("player_view", P::Present, Role::Own, &[G::Player, G::View, G::Clock, G::Input, G::World, G::Menus, G::People, G::Duty, G::Net, G::Sound, G::Ui, G::Integrations], &[G::Player, G::View, G::Gfx, G::Perf], Profile::Key(K::Player)),
+            PlayerView => stage("player_view", P::Present, Role::Own, &[G::Player, G::View, G::Clock, G::Input, G::World, G::People, G::Duty, G::Net, G::Sound, G::Ui, G::Integrations, G::Traffic], &[G::Player, G::View, G::Gfx, G::Perf, G::Clock, G::Ui, G::Traffic, G::Menus], Profile::Key(K::Player)),
             Audio => stage("audio", P::Present, Role::Own, super::driving::AudioCx::READS, super::driving::AudioCx::WRITES, Profile::Key(K::Player)),
             Lan => stage("lan", P::Sim, Role::Lan, &[G::Net, G::Player, G::Clock, G::Duty, G::Input, G::Menus, G::Weather, G::World, G::Integrations, G::View, G::Ui, G::Perf], &[G::Net, G::Traffic, G::People, G::Gfx, G::Sound], Profile::Key(K::Lan)),
             OnFoot => stage("on_foot", P::Sim, Role::Own, crate::on_foot::OnFootCx::READS, crate::on_foot::OnFootCx::WRITES, Profile::Key(K::OnFoot)),
@@ -177,7 +177,7 @@ impl frame_stages::Stage for WindowStage {
             WheelSurface => StageInfo { takes: &[], ..stage("wheel_surface", P::Sim, Role::Own, super::WheelSurfaceCx::READS, super::WheelSurfaceCx::WRITES, Profile::Key(K::WheelSurface)) },
             Photo => stage("photo", P::Ui, Role::Own, crate::photo::PhotoCx::READS, crate::photo::PhotoCx::WRITES, Profile::Key(K::Photo)),
             Ui => StageInfo { gives: &[Carry::VrNavDisplay], ..stage("ui", P::Ui, Role::Own, &[G::Menus, G::Player, G::Duty, G::People, G::Integrations, G::Input, G::World, G::Clock, G::Weather, G::Traffic, G::Net, G::Sound, G::View, G::Perf], &[G::Ui, G::Gfx, G::Menus], Profile::Inner) },
-            Lighting => StageInfo { takes: &[Carry::Time, Carry::Daylight], gives: &[Carry::Lighting], ..stage("lighting", P::Output, Role::Own, super::present::LightingCx::READS, super::present::LightingCx::WRITES, Profile::Key(K::Lighting)) },
+            Lighting => StageInfo { takes: &[Carry::Time, Carry::Daylight], gives: &[Carry::Lighting], ..stage("lighting", P::Output, Role::Own, &[G::Net, G::World, G::Clock, G::View], super::present::LightingCx::WRITES, Profile::Key(K::Lighting)) },
             TraceLook => StageInfo { takes: &[], ..stage("trace_look", P::Output, Role::Own, super::TraceLookCx::READS, super::TraceLookCx::WRITES, Profile::None) },
             Render => StageInfo { takes: &[Carry::Time, Carry::Lighting, Carry::VrNavDisplay], ..stage("render", P::Output, Role::Picture, &[G::Gfx, G::View, G::Ui, G::Input, G::Menus, G::Clock, G::World, G::Traffic, G::People, G::Duty, G::Net], &[G::Gfx, G::Perf, G::Integrations, G::Player], Profile::Inner) },
         }
@@ -313,6 +313,7 @@ impl frame_stages::Host<WindowStage> for WindowFrame<'_> {
             Audio => super::driving::audio(super::driving::AudioCx::of(&mut app.parts()), dt()),
             Lan => app.frame_lan(dt()),
             OnFoot => {
+                app.frame_character();
                 super::people::on_foot(crate::on_foot::OnFootCx::of(&mut app.parts()), dt());
                 app.tick_passenger_door_request(dt());
             }
@@ -374,11 +375,13 @@ impl frame_stages::Host<WindowStage> for WindowFrame<'_> {
             Lighting => {
                 let daylight = self.daylight.expect(NO_DAYLIGHT);
                 let sim = app.player_to_drawn_pose();
-                self.lighting = Some(super::present::lighting(
+                let mut lighting = super::present::lighting(
                     super::present::LightingCx::of(&mut app.parts()),
                     dt(),
                     daylight,
-                ));
+                );
+                lighting.driver_view = app.view == "driver" && app.net.inside_remote.is_none();
+                self.lighting = Some(lighting);
                 app.player_back_to_sim_pose(sim);
             }
             TraceLook => super::trace_look(super::TraceLookCx::of(&mut app.parts())),

@@ -196,6 +196,7 @@ pub(super) fn material_extra(
         no_map_lights: false,
         tree: false,
         sway: None,
+        tufted: false,
         moisture: 0.0,
         wet_opt_in: false,
         transmap_declared: ov.iter().any(|o| o.transmap.is_some()),
@@ -214,6 +215,8 @@ pub(super) fn material_extra(
         pbr: pbr_factors(ov),
         emission: emission_light(ov),
         no_dirt: ov.iter().any(|o| o.no_dirt),
+        matt: false,
+        wheel: false,
     }
 }
 

@@ -28,19 +28,30 @@ impl Renderer {
         // (the brightening is for what the light model cannot know by day - a dark cab,
         // an underpass; by night the picture is dark because the night is, and the eye's
         // adaptation to it is the light model's already: lifted by the meter on top, a
-        // lamp-lit street came out most of a stop brighter than any eye sees it)
+        // lamp-lit street came out most of a stop brighter than any eye sees it; `night_lift`
+        // is the one lift meant for the screen)
         let mut m = meter_tuning();
-        let after_sunset = self.sky.sky_state.as_ref().map_or(0.0, |st| {
-            ((0.052 - st.input.sun_dir.normalize_or_zero().z) / 0.157).clamp(0.0, 1.0)
-        });
+        m[4] += night_lift(self.tone.exposure.unwrap_or(0.0));
+        let after_sunset = self
+            .sky
+            .sky_state
+            .as_ref()
+            .map_or(0.0, |st| crate::lighting::after_sunset(st.input.sun_dir));
         let (brighten, shortfall_gain) = shortfall_adaptation(
             self.tone.exposure.unwrap_or(0.0) / std::f32::consts::LN_2,
             m[3],
             m[0],
         );
         m[3] = brighten;
-        let grade =
-            crate::lighting::color_grade(lighting).uniform(crate::lighting::tone_curve_choice());
+        // (a mirror's is the natural one, 1, which its glass undoes: see `mirror_level`)
+        let tone_mapping = match f.exclude_texture {
+            Some(_) => 1.0,
+            None => lighting.tone_mapping,
+        };
+        let mut grade = crate::lighting::color_grade(lighting)
+            .uniform(crate::lighting::tone_curve_choice(tone_mapping));
+        grade[0][3] *= lighting.colour_saturation.clamp(0.0, 2.0);
+        grade[2][3] = crate::lighting::grade_strength(lighting);
         let pu = PostUniform {
             // the metering may take a little off a bright picture and add a little to a
             // dark one: a night stays a night, snow stays white
@@ -78,10 +89,11 @@ impl Renderer {
             // curve's contrast (post.wgsl `natural_tone`)
             d: {
                 let contrast = tone_contrast(self.tone.exposure.unwrap_or(0.0));
+                let adjustment = lighting.colour_contrast.clamp(0.5, 1.5);
                 if rt_frame && !f.env.no_rt_grade {
-                    [1.0, 0.08, 0.0, contrast]
+                    [1.0, 0.08, 0.0, contrast.max(1.0) * adjustment]
                 } else {
-                    [0.0, 0.0, 0.0, contrast]
+                    [0.0, 0.0, 0.0, contrast * adjustment]
                 }
             },
             // y: the nightmap glow is only on the window's own view. A mirror, an off-screen
@@ -285,6 +297,23 @@ impl Renderer {
         }
     }
 
+    /// Whether the inside of the bus is drawn at the window's size over a scene drawn smaller:
+    /// at a phone's scale no number on the instruments could be read.
+    pub(crate) fn sharp_dashboard(&self, f: &FrameCtx) -> bool {
+        !self.pass.dashboard.is_empty()
+            && f.lighting.driver_view
+            // (the photo mode keeps the driver's view while its camera flies off)
+            && (f.lighting.inside.as_ref())
+                .is_some_and(|bus| point_in_vehicle_box(f.camera.position, bus))
+            && f.with_overlays
+            && f.scaled
+            && f.scene_target.is_some()
+            && !f.enhanced
+            && !f.temporal_frame
+            && self.options.msaa <= 1
+            && !self.fsr_draws(f)
+    }
+
     // --- the smaller picture scaled up to the window, the HUD on top at full size;
     // the smaller the picture, the more it is sharpened
     pub(crate) fn encode_upscale(
@@ -292,6 +321,7 @@ impl Renderer {
         encoder: &mut wgpu::CommandEncoder,
         scene: &Scene,
         f: &FrameCtx,
+        plan: &DrawPlan,
         timers: &mut PassTimers,
     ) {
         let (width, height, full_w) = (f.width, f.height, f.full_w);
@@ -478,6 +508,8 @@ impl Renderer {
                 }
                 return;
             }
+            let sharp = (!plan.sharp.solid.is_empty() || !plan.sharp.blended.is_empty())
+                .then(|| self.msaa_targets(full_w, full_h, false).1);
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("upscale"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -489,16 +521,48 @@ impl Renderer {
                         store: wgpu::StoreOp::Store,
                     },
                 })],
-                depth_stencil_attachment: None,
+                depth_stencil_attachment: sharp.as_ref().map(|view| {
+                    wgpu::RenderPassDepthStencilAttachment {
+                        view,
+                        depth_ops: Some(wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(0.0),
+                            store: wgpu::StoreOp::Discard,
+                        }),
+                        stencil_ops: None,
+                    }
+                }),
                 timestamp_writes: pass_timer(timers.set.as_ref(), &mut timers.timed, "upscale"),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            pass.set_pipeline(&self.scale.upscale_pipeline);
+            // (in the window's format, which a frame with puddle reflections does not draw in)
+            let pp = if f.reflection_frame {
+                &self.pass
+            } else {
+                self.main_pass(f)
+            };
+            if sharp.is_some() {
+                pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
+                encode_batches(&mut pass, scene, &plan.sharp.solid, |pipe| {
+                    main_pipeline(pp, pipe)
+                });
+                pass.set_pipeline(&self.scale.under_cab_pipeline);
+            } else {
+                pass.set_pipeline(&self.scale.upscale_pipeline);
+            }
             pass.set_bind_group(0, bg, &[]);
             pass.draw(0..3, 0..1);
+            if sharp.is_some() {
+                pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
+                encode_batches(&mut pass, scene, &plan.sharp.blended, |pipe| {
+                    main_pipeline(pp, pipe)
+                });
+            }
             if !overlays.is_empty() {
-                pass.set_pipeline(&self.overlay_pipeline_1x);
+                pass.set_pipeline(match sharp {
+                    Some(_) => &self.overlay_pipeline,
+                    None => &self.overlay_pipeline_1x,
+                });
                 for (k, _) in overlays.iter().enumerate() {
                     if let Some((_, _, bg, _)) = scene.overlay_res.get(k) {
                         pass.set_bind_group(0, bg, &[]);

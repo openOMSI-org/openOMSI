@@ -316,6 +316,28 @@ fn a_smoke_puffs_picture_turns_with_its_spin() {
 /// z offset where the smoke branch of the shader reads them; none when it is too faint or
 /// wholly under its ground.
 #[test]
+fn smoke_beside_the_picture_is_left_out() {
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: -25.0,
+        roll: 0.0,
+        fov_deg: 60.0,
+        near: 0.1,
+        far: 200.0,
+    };
+    let sides = picture_sides(camera.view_proj(1.0, DVec3::ZERO));
+    let (ahead, side) = (camera.forward() * 10.0, camera.right());
+    let beside = ahead + side * (10.0 * (camera.fov_deg.to_radians() * 0.5).tan() + 5.0);
+    let seen =
+        |pos: Vec3, size| puff_in_picture(&sides, pos, size, pos.as_dvec3().length_squared());
+    assert!(seen(ahead, 0.5));
+    assert!(!seen(-ahead, 0.5));
+    assert!(!seen(beside, 0.5));
+    assert!(seen(beside, 9.0), "a big one reaches in");
+}
+
+#[test]
 fn a_smoke_sprite_carries_its_spin_ground_and_z_offset() {
     let ro = DVec3::new(1000.0, 2000.0, 30.0);
     let p = SmokeParticle {
@@ -475,7 +497,8 @@ fn vanilla_gl_build_omits_unused_enhanced_resources() {
             ..Default::default()
         },
         &|_| {},
-    );
+    )
+    .expect("test renderer build");
     assert!(renderer.hdr_pass.is_none());
     assert!(renderer.tone.probe.is_none());
     assert!(renderer.sky.cloud_shape_cpu.is_empty());
@@ -883,7 +906,7 @@ fn render_scale_auto_keeps_ordinary_windows_sharp() {
     }
     // never below half size
     assert_eq!(scene_scale_for(0.0, 16384, 16384), 0.5);
-    // what is asked for, within 0.5..1 - on a Mac or a phone a scale over the pixel
+    // what is asked for, within 0.5..2 - on a Mac or a phone a scale over the pixel
     // budget is capped like the automatic one
     let s = scene_scale_for(0.75, 3200, 1800);
     if cfg!(target_os = "macos") || cfg!(target_os = "android") {
@@ -894,7 +917,15 @@ fn render_scale_auto_keeps_ordinary_windows_sharp() {
     }
     // a small window under the budget keeps what it asked for
     assert_eq!(scene_scale_for(0.3, 1600, 900), 0.5);
-    assert_eq!(scene_scale_for(1.4, 1600, 900), 1.0);
+    assert_eq!(scene_scale_for(1.0, 1600, 900), 1.0);
+    // supersampling (#2779): within a phone's budget, as asked for on a computer
+    assert_eq!(scene_scale_for(1.5, 1280, 720), 1.5);
+    let s = scene_scale_for(3.0, 2560, 1440);
+    if cfg!(any(target_os = "android", target_os = "ios")) {
+        assert!(s < 1.0, "{s}");
+    } else {
+        assert_eq!(s, 2.0);
+    }
 }
 
 #[test]
@@ -2214,7 +2245,8 @@ fn a_texture_the_card_refuses_is_drawn_plain_without_cutting_the_texture_budget(
     assert!(crate::resources::try_create_texture(&renderer.device, &empty).is_none());
     // the stand-in is a valid texture: a material made with it is no device error
     let mut scene = renderer.new_scene();
-    let t = crate::resources::stand_in_texture(&renderer.device, &renderer.queue);
+    let t = crate::resources::try_stand_in_texture(&renderer.device, &renderer.queue)
+        .expect("stand-in texture");
     assert_eq!((t.size, t.bytes), ((1, 1), 0));
     scene.textures.push(t);
     let id = scene.textures.len() - 1;
@@ -2777,16 +2809,23 @@ fn traced_reflections_restore_the_probe_on_a_reflective_hit() {
         "the screen-space hit path does not use the restored reflection"
     );
     assert!(
-        src.contains("reflect(-v, nf)")
-            && src.contains("textureLoad(t_depth, q, 0)")
+        src.contains("reflect(view, nf)")
             && src.contains("world_pos(")
-            && src.contains("let v = normalize(p.eye.xyz - hit_pos)"),
+            && src.contains("let view = normalize(world_pos("),
         "the restored probe must use the camera's view direction from world_pos, not the reflected ray"
     );
     assert!(
         src.contains("textureLoad(t_gbuf, q, 0)")
-            && src.contains("let share = 1.0 - smoothstep(0.35, 0.75, rough)"),
-        "the restored reflection is not scaled by the hit's traced share"
+            && src.contains("return finite(sky_probe(reflect(view, nf), rough)) * w;"),
+        "the restored reflection must use w (which already carries trace_k from the main pass) without double-scaling"
+    );
+    assert!(
+        src.contains("enh.fog_color.w * enh.exposure.x"),
+        "sky_probe must pre-expose the sky probe to match t_scene and mesh_light"
+    );
+    assert!(
+        src.contains("gi_lamps(pt + nf * 0.05, nf)"),
+        "off-screen reflection hits must include street lamp lighting"
     );
     assert!(
         src.contains("if (sc.x != 1.0)"),

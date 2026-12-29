@@ -1016,7 +1016,7 @@ impl Ui {
             );
         }
         let cy = track_r.center().y;
-        let track_h = 4.0;
+        let track_h = if self.input.touch { 6.0 } else { 4.0 };
         let track = Rect::new(track_r.x, cy - track_h * 0.5, track_r.w, track_h);
         self.p().rounded(track, track_h * 0.5, th().surface_3);
         self.p().rounded(
@@ -1025,11 +1025,12 @@ impl Ui {
             th().accent,
         );
         let kc = Vec2::new(track.x + track.w * shown, cy);
-        self.p().circle(
-            kc,
-            if h || held { 7.5 } else { 6.5 },
-            Color::rgba(240, 240, 240, 1.0),
-        );
+        let knob = match (self.input.touch, h || held) {
+            (true, _) => 10.0,
+            (_, true) => 7.5,
+            _ => 6.5,
+        };
+        self.p().circle(kc, knob, Color::rgba(240, 240, 240, 1.0));
         let txt = fmt(*value);
         self.text_in(
             &txt,
@@ -1595,7 +1596,9 @@ impl Ui {
                 if h || held || self.hover(r) { 1.0 } else { 0.0 },
                 0.15,
             );
-            let thumb = th().ink.alpha(0.10 + 0.25 * t);
+            // (a finger hovers over nothing: the bar says there is more)
+            let rest = if self.input.touch { 0.3 } else { 0.10 };
+            let thumb = th().ink.alpha(rest + 0.25 * t);
             self.p().rounded(bar, 2.0, thumb);
         }
         target = target.clamp(0.0, max);

@@ -63,6 +63,10 @@ fn player_bus(tag: &str) -> BusNow {
         speed: 0.0,
         entry_open: vec![true],
         exit_open: vec![true],
+        ramp_ready: true,
+        ramp_doors_ready: Vec::new(),
+        ramp_anchor: None,
+        lift_at: None,
         walk_open: None,
         interior: 1.0,
         air: CabinAir::default(),
@@ -146,6 +150,37 @@ fn a_fare_without_a_ticket_goes_straight_to_the_change() {
     );
 }
 
+/// A sale by card (#3466): no change is spoken of, and the card goes with the passenger whether
+/// the driver clicked it or not. A coin left on the desk stays.
+#[test]
+fn the_passenger_takes_the_card_along() {
+    use super::card_payment::{CARD, Payment};
+    for laid_down in [true, false] {
+        let (mut h, bus) = at_the_desk(&format!("card-{laid_down}"), true);
+        h.payment = Some(Payment::Card);
+        step(&mut h, &bus);
+        h.pax_mut(0).unwrap().timer = 0.0;
+        step(&mut h, &bus);
+        let card = |op: &BodyOp| matches!(op, BodyOp::Coins { coins, .. } if coins[..] == [CARD]);
+        assert!(h.pax(0).unwrap().timer > 0.0, "the card is seen");
+        let m = h.money.as_mut().unwrap();
+        m.placed.push((7, Mat4::IDENTITY, 0, false, None));
+        if laid_down {
+            m.placed.push((8, Mat4::IDENTITY, CARD, false, None));
+            h.bodies.ops.retain(|op| !card(op));
+        }
+        for _ in 0..2 {
+            h.pax_mut(0).unwrap().timer = 0.0;
+            step(&mut h, &bus);
+            assert_eq!(h.change_due, None, "nothing about change");
+        }
+        assert_eq!(h.boarded, 1);
+        assert!(!h.bodies.ops.iter().any(card));
+        let left = &h.money.as_ref().unwrap().placed;
+        assert_eq!(left.iter().map(|p| p.0).collect::<Vec<_>>(), [7]);
+    }
+}
+
 #[test]
 fn with_a_ticket_the_sale_still_waits_for_it() {
     let (mut h, bus) = at_the_desk("ticket", false);
@@ -160,4 +195,33 @@ fn with_a_ticket_the_sale_still_waits_for_it() {
     assert!(taken, "taken_ticket is true when ticket is sold");
     assert_eq!(h.tickets_sold, 1);
     assert_eq!(h.take_sales().len(), 1, "take_sales records sold ticket");
+}
+
+/// The counters of the ticket mark after one whole sale, paid with the exact fare.
+fn marked(tag: &str, boarding: &str, no_ticket: bool) -> (u32, u32) {
+    let (mut h, bus) = at_the_desk(tag, no_ticket);
+    h.boarding = boarding.into();
+    h.exact_fare = true;
+    for _ in 0..10 {
+        step(&mut h, &bus);
+        if h.pax(0).unwrap().sub == 0 {
+            break;
+        }
+        h.pax_mut(0).unwrap().timer = 0.0;
+    }
+    assert_eq!(h.boarded, 1, "the sale went through");
+    (h.ticket_requests, h.ticket_points)
+}
+
+#[test]
+fn only_the_drivers_own_sale_is_marked_and_the_exact_fare_is_a_good_one() {
+    for (tag, no_ticket) in [("mark-ticket", false), ("mark-fare", true)] {
+        let auto = marked(&format!("{tag}-auto"), "auto", no_ticket);
+        let manual = marked(&format!("{tag}-manual"), "manual", no_ticket);
+        assert_eq!(
+            (auto, manual),
+            ((0, 0), (1, 2)),
+            "(requests, points) in auto and manual boarding, no_ticket {no_ticket}"
+        );
+    }
 }

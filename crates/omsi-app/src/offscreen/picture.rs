@@ -381,6 +381,8 @@ impl Offscreen<'_> {
                 nav.show_3d = settings.nav_3d;
                 nav.classic_2d = settings.nav_classic_2d;
                 nav.widget = settings.nav_widget;
+                let flat = !crate::platform::touch_controls();
+                nav.glass = settings.hud_look.on_screen(flat).glass;
                 nav.size = settings.nav_size;
                 if omsi_cfg::flags::OMSI_NAV_2D.is_set() {
                     nav.show_3d = false;
@@ -440,6 +442,8 @@ impl Offscreen<'_> {
                         });
                     }
                 }
+                nav.badge =
+                    (settings.nav_badge).then(|| crate::app_events::map_badge(p, line.as_deref()));
                 let (outside_temp, inside_temp) = crate::app_events::vehicle_temperatures(p);
                 let frame = navigator::NavFrame {
                     traffic: traffic.as_deref(),
@@ -458,7 +462,7 @@ impl Offscreen<'_> {
                     stops,
                     delay: duty.as_ref().map(|_| p.vehicle.host.tt_delay as f64),
                     passengers: humans_off.as_ref().map(|h| h.riding()),
-                    stop_requested: navigator::stop_requested(&p.vehicle),
+                    stop_requested: p.vehicle.stop_requested(),
                     time: clock.time,
                     weekday: clock.weekday(),
                     date: clock.date_code(),
@@ -467,6 +471,7 @@ impl Offscreen<'_> {
                     ui_scale: settings.ui_scale,
                     follow_window: settings.ui_scale_window,
                     dt: 0.1,
+                    paused: false,
                     info_rect: None,
                     touch_gap: None,
                 };

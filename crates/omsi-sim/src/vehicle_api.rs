@@ -25,6 +25,7 @@
 //! | `engine.running`, `.rpm`, `.throttle`, `.brake`, `.clutch`, `.gear`, `.tankContent` | drive train and pedals |
 //! | `electrics.on`, `.busbarMain`, `.busbarAvailable`, `.failure` | on-board network |
 //! | `battery.on` | battery switch (`null` when the bus has none) |
+//! | `battery.charge` (%), `.energyKwh`, `.capacityKwh`, `.powerKw` (negative while braking charges it), `.hybrid` | traction battery of an electric or hybrid bus, `null` for others |
 //! | `doors.count`, `.anyOpen`, `.list[i].number`, `.open`, `.isOpen` | door leaves, `list[0]` is door 1 |
 //! | `passengers.onboard`, `.entries[i]`, `.exits[i]` (`number`, `open`, `requested`) | boarding state |
 //! | `lights.headlights` (0-3), `.brake`, `.reverse`, `.fog`, `.indicator` (0-3), `.indicatorLeft`, `.indicatorRight`, `.hazard`, `.interior` | lamps |
@@ -304,6 +305,7 @@ pub struct Inputs<'a> {
     pub last_impact_j: f32,
     pub dirt: f32,
     pub trailers: usize,
+    pub charge: Option<crate::vehicle::Charge>,
 }
 
 /// `x` rounded to `dp` decimals, as the number a page prints without float noise
@@ -672,6 +674,7 @@ pub fn snapshot(i: &Inputs) -> ApiValue {
         ),
     ]);
 
+    let charge = i.charge;
     // ---- engine (`engine_n` is in rpm)
     let engine = map(vec![
         ("running", flag_val(i.engine_running)),
@@ -698,11 +701,21 @@ pub fn snapshot(i: &Inputs) -> ApiValue {
         ("busbarAvailable", flag_val(busbar_avail)),
         ("failure", flag_val(on("elec_failure_general"))),
     ]);
-    let battery = map(vec![(
-        "on",
-        opt_flag(&["elec_battery_on", "battery_on", "batterie_on"])
-            .map_or(ApiValue::Null, ApiValue::Bool),
-    )]);
+    let battery = map(vec![
+        (
+            "on",
+            opt_flag(&["elec_battery_on", "battery_on", "batterie_on"])
+                .map_or(ApiValue::Null, ApiValue::Bool),
+        ),
+        ("charge", opt(charge.map(|c| c.level * 100.0), 0)),
+        ("energyKwh", opt(charge.map(|c| c.kwh), 1)),
+        ("capacityKwh", opt(charge.map(|c| c.capacity_kwh), 0)),
+        ("powerKw", opt(charge.map(|c| c.power_kw), 0)),
+        (
+            "hybrid",
+            charge.map_or(ApiValue::Null, |c| ApiValue::Bool(c.hybrid)),
+        ),
+    ]);
 
     // ---- doors: `door_0`, `door_1` ... as far as the bus has them (0 shut, 1 open)
     let door_list: Vec<ApiValue> = (0..MAX_DOORS)
@@ -873,6 +886,7 @@ impl VehicleInstance {
             last_impact_j: self.last_impact,
             dirt: self.dirt,
             trailers: self.trailers.len(),
+            charge: self.charge(),
         });
         let route = route(&RouteInputs {
             var: &var,
@@ -921,6 +935,7 @@ mod tests {
             last_impact_j: 0.0,
             dirt: 0.0,
             trailers: 0,
+            charge: None,
         })
     }
 

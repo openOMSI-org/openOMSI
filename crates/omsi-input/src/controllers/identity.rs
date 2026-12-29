@@ -73,6 +73,7 @@ pub(crate) fn find_device_cfg_for<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::controllers::{axis_started, share_an_entry};
 
     const A: &str = "aaaaaaaa-0000-0000-0000-000000000001";
     const B: &str = "bbbbbbbb-0000-0000-0000-000000000002";
@@ -115,6 +116,34 @@ mod tests {
         assert_eq!(found.axes[0].1, 0.2);
         // Without one, the old name-only lookup still applies.
         assert_eq!(find_connected(&devices, "Panel").unwrap().axes[0].1, 0.1);
+    }
+
+    /// A Fanatec base shows up as two devices of one name (#4876).
+    #[test]
+    fn a_second_device_under_one_entry_counts_once_its_axis_moves() {
+        let mut devices = [
+            connected("FANATEC Wheel", Some(A), 1.0),
+            connected("FANATEC Wheel", Some(B), -1.0),
+        ];
+        let by_name = configured("FANATEC Wheel", None, "x");
+        let own = configured("FANATEC Wheel", Some(A), "x");
+        let with = |cfg| share_an_entry(&devices.clone().map(|c| (Some(cfg), c)));
+        assert_eq!(with(&by_name), [true, true]);
+        assert_eq!(with(&own), [false, true], "the device the entry is for");
+        assert_eq!(
+            share_an_entry(&[(Some(&by_name), devices[0].clone())]),
+            [false]
+        );
+
+        let mut started = Vec::new();
+        for _ in 0..3 {
+            assert!(!axis_started(&mut started, (0, 0), &devices[0], 1.0));
+            assert!(!axis_started(&mut started, (1, 0), &devices[1], -1.0));
+        }
+        devices[0].axes[0].1 = 0.4;
+        assert!(axis_started(&mut started, (0, 0), &devices[0], 0.4));
+        assert!(axis_started(&mut started, (0, 0), &devices[0], 1.0));
+        assert!(!axis_started(&mut started, (1, 0), &devices[1], -1.0));
     }
 
     #[test]

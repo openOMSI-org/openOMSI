@@ -89,6 +89,15 @@ fn mirror_leaves_out(main_view: bool, inside: bool, r: f32, z: f32) -> bool {
     !inside && !main_view && r <= 100.0 && z - r > MIRROR_REACH
 }
 
+/// The screen size an object with this `[detail_factor]` is left out below (see
+/// `object_screen_size`): `least` is the setting's, `picture` what a small picture asks for.
+/// What fills a good part of a picture is never too small for it, whatever its factor: a bus
+/// with a high one went missing from its own mirrors once their pictures shrank (#5141).
+fn smallest_drawn(least: f32, picture: f32, detail: f32) -> f32 {
+    const NEVER_SMALL: f32 = 0.25;
+    (least * detail).max((picture * detail).min(NEVER_SMALL))
+}
+
 type FrustumView = (Mat4, f32, f32, f32, f32, f32, f32);
 
 fn frustum_views(origin: DVec3, cameras: &[Camera], aspect: f32) -> Vec<FrustumView> {
@@ -150,7 +159,7 @@ impl Renderer {
         self.debug_cull_dump(scene, f, &fr);
         let fov_y = camera.fov_deg.to_radians().max(1e-3);
         let max_obj_dist = self.options.max_obj_dist;
-        let min_obj_size = lighting.min_obj_size.max(self.options.min_obj_size);
+        let (least, picture) = (self.options.min_obj_size, lighting.min_obj_size);
         // (a copy: the culling closures run on the worker pool, the renderer is not shared)
         let shadow_blobs = self.shadow_blobs;
         // (instance, distance along the view direction, the camera is inside its bounds)
@@ -182,6 +191,32 @@ impl Renderer {
         };
         let cull_one = |i: usize, sizes: &mut Vec<([u64; 4], f32)>| -> Option<(usize, f32, bool)> {
             let inst = &scene.instances[i];
+            let (c, r) = if scene.cache_bounds {
+                scene.view_spheres[i]
+            } else {
+                Self::bounding_sphere(scene, inst)
+            };
+            let v = view.transform_point3(c);
+            let z = -v.z; // distance along the view direction
+            // camera inside the sphere: drawn whatever the frustum says, but the
+            // object's LOD still chooses (all levels of a building stood in at once)
+            let distance = v.length();
+            let inside = distance <= r;
+            if !inside && z + r < camera.near {
+                return None;
+            }
+            if mirror_leaves_out(main_view, inside, r, z) {
+                return None;
+            }
+            if !inside && (v.x.abs() > z * tan_x + r / cos_x || v.y.abs() > z * tan_y + r / cos_y) {
+                return None;
+            }
+            // (the enhanced sky is not the fog's colour below the horizon: ground
+            // left out for the fog let it show through, road-shaped holes in the
+            // terrain seen from above, so the ground is always drawn there)
+            if !inside && z - r > fog_far && !(enhanced_frame && (inst.surface || r > 100.0)) {
+                return None;
+            }
             let m = &scene.meshes[inst.mesh];
             if m.ranges.is_empty() || !inst.visible || (inst.mirror_only && main_view) {
                 return None;
@@ -194,27 +229,6 @@ impl Renderer {
             }
             // OMSI's `[isshadow]` shadow blobs, switched off (see `RenderOptions::shadow_blobs`)
             if inst.blob && !shadow_blobs {
-                return None;
-            }
-            let (c, r) = Self::bounding_sphere(scene, inst);
-            let v = view.transform_point3(c);
-            let z = -v.z; // distance along the view direction
-            // camera inside the sphere: drawn whatever the frustum says, but the
-            // object's LOD still chooses (all levels of a building stood in at once)
-            let inside = v.length() <= r;
-            if !inside && z + r < camera.near {
-                return None;
-            }
-            // (the enhanced sky is not the fog's colour below the horizon: ground
-            // left out for the fog let it show through, road-shaped holes in the
-            // terrain seen from above, so the ground is always drawn there)
-            if !inside && z - r > fog_far && !(enhanced_frame && (inst.surface || r > 100.0)) {
-                return None;
-            }
-            if mirror_leaves_out(main_view, inside, r, z) {
-                return None;
-            }
-            if !inside && (v.x.abs() > z * tan_x + r / cos_x || v.y.abs() > z * tan_y + r / cos_y) {
                 return None;
             }
             // The screen size: the diameter over the distance to the camera (not the
@@ -232,6 +246,12 @@ impl Renderer {
             let size = if inst.object_radius > 0.0 {
                 let scale = Self::instance_scale(scene, inst);
                 let radius = inst.object_radius * scale;
+                let key = [
+                    inst.origin.x.to_bits(),
+                    inst.origin.y.to_bits(),
+                    inst.origin.z.to_bits(),
+                    radius.to_bits() as u64,
+                ];
                 let ov = view.transform_point3((inst.origin - scene.render_origin).as_vec3());
                 let (od, oz) = (ov.length(), -ov.z);
                 // performance_maxObjDist, by the distance and by the depth
@@ -249,23 +269,23 @@ impl Renderer {
                 // one size for the whole object, held while it moves less than
                 // 6 % (the view's jitter); every mesh and level of it computes
                 // the same key and the same size, so they decide alike
-                let key = [
-                    inst.origin.x.to_bits(),
-                    inst.origin.y.to_bits(),
-                    inst.origin.z.to_bits(),
-                    radius.to_bits() as u64,
-                ];
-                let fresh = object_screen_size(radius, od, fov_y);
-                let size = match sizes_before.get(&key) {
-                    Some(&last) if fresh > last * 0.94 && fresh < last * 1.06 => last,
-                    _ => fresh,
-                };
-                if main_view {
-                    sizes.push((key, size));
+                match sizes.last() {
+                    // (an object's meshes follow each other)
+                    Some(&(k, size)) if k == key => size,
+                    _ => {
+                        let fresh = object_screen_size(radius, od, fov_y);
+                        let size = match sizes_before.get(&key) {
+                            Some(&last) if fresh > last * 0.94 && fresh < last * 1.06 => last,
+                            _ => fresh,
+                        };
+                        if main_view {
+                            sizes.push((key, size));
+                        }
+                        size
+                    }
                 }
-                size
             } else if m.bounds_radius > 0.0 {
-                object_screen_size(r, v.length(), fov_y)
+                object_screen_size(r, distance, fov_y)
             } else {
                 f32::MAX
             };
@@ -278,13 +298,14 @@ impl Renderer {
             } else {
                 1.0
             };
-            if !inst.surface && size < min_obj_size * inst.detail * keep {
+            let limit = smallest_drawn(least, picture, inst.detail);
+            if !inst.surface && size < limit * keep {
                 if near_dbg {
                     log::info!(
                         "cull: instance {i} mesh {} at {:.0} m: size {size:.4} < {:.4} (radius {:.1}, detail {})",
                         inst.mesh,
                         (inst.origin - camera.position).length(),
-                        min_obj_size * inst.detail,
+                        limit,
                         inst.object_radius,
                         inst.detail
                     );
@@ -348,11 +369,13 @@ impl Renderer {
                 || v.x.abs() > z * tan_x + r / cos_x
                 || v.y.abs() > z * tan_y + r / cos_y)
         };
-        let (mut visible, mut found): (Vec<(usize, f32, bool)>, Vec<([u64; 4], f32)>) =
-            (Vec::new(), Vec::new());
+        let (mut visible, mut found): (Vec<(usize, f32, bool)>, Vec<([u64; 4], f32)>) = (
+            Vec::with_capacity(n / 6),
+            Vec::with_capacity(sizes_before.len()),
+        );
         for (v, sizes) in run_parts(f.pool(self.encoding_pool.as_ref()), parts, |p| {
-            let mut sizes = Vec::new();
-            let mut v = Vec::new();
+            let mut sizes = Vec::with_capacity(sizes_before.len() / parts);
+            let mut v = Vec::with_capacity(chunk / 6);
             let end = ((p + 1) * chunk).min(n);
             let mut b = p * chunk;
             while b < end {
@@ -434,11 +457,12 @@ impl Renderer {
             if !block_ok.is_empty() && !block_ok[i / CULL_BLOCK] {
                 continue;
             }
-            if !inst.visible || scene.meshes[inst.mesh].ranges.is_empty() {
-                continue;
-            }
-            let (c, r) = Self::bounding_sphere(scene, inst);
-            if seen(c, r) {
+            let (c, r) = if scene.cache_bounds {
+                scene.view_spheres[i]
+            } else {
+                Self::bounding_sphere(scene, inst)
+            };
+            if seen(c, r) && inst.visible && !scene.meshes[inst.mesh].ranges.is_empty() {
                 out.push(i);
             }
         }
@@ -585,6 +609,27 @@ mod tests {
         // past `far` (450) but within `depth_far`: kept; past depth_far: dropped
         assert!(sphere_seen(&both, pts[3].0, pts[3].1));
         assert!(!sphere_seen(&both, pts[4].0, pts[4].1));
+    }
+
+    /// A bus with a high `[detail_factor]` stays in its own mirrors at every size of their
+    /// pictures (#5141): 0.03 for a picture of 512 pixels and up, 0.09 for one of 128.
+    #[test]
+    fn a_small_mirror_picture_keeps_the_bus_it_is_on() {
+        // the bus from its mirror, and a rear section from the front one's
+        let bus = crate::scene::object_screen_size(6.5, 6.0, 1.0);
+        let rear = crate::scene::object_screen_size(5.0, 14.0, 1.0);
+        for detail in [1.0, 10.0, 30.0, 50.0] {
+            for picture in [0.03, 0.09] {
+                assert!(bus >= smallest_drawn(0.013, picture, detail));
+                assert!(rear >= smallest_drawn(0.013, picture, detail));
+            }
+        }
+        // what is small in the mirror still goes, sooner with a higher factor
+        assert!(smallest_drawn(0.013, 0.09, 1.0) == 0.09);
+        assert!(smallest_drawn(0.013, 0.09, 2.0) == 0.18);
+        assert!(smallest_drawn(0.013, 0.09, 0.5) == 0.045);
+        // and the window's own picture goes by the setting alone, as in OMSI
+        assert!(smallest_drawn(0.013, 0.0, 30.0) == 0.013 * 30.0);
     }
 
     #[test]

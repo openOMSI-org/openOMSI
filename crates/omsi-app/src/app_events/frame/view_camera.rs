@@ -10,6 +10,9 @@ impl App {
         if matches!(self.view.as_str(), "free" | "foot") || self.player.is_none() {
             self.input.touch.clear_camera_arrows();
         }
+        if self.view != "outside" {
+            self.cam.cinema = None;
+        }
         if self.view != "free" && self.view != "foot" {
             let Some(p) = self.player.as_mut() else {
                 return;
@@ -58,8 +61,10 @@ impl App {
                     (self.cam.view_yaw, self.cam.view_fov) = std.map_or((0.0, None), |c| {
                         crate::game_panels::view_editor::stored(&bus, c)
                     });
+                    self.cam.own_views = crate::game_panels::view_editor::own_views(&bus).into();
                     self.session.seat_bus = bus;
                 }
+                p.own_views = self.cam.own_views.clone();
                 p.seat = glam::Vec3::from_array(self.settings.seat);
                 // head tracking: the head's turn on top of the look, its movement
                 // on top of the seat (opentrack: x left, y up, z back, in cm; the
@@ -174,12 +179,10 @@ impl App {
                     && !self.menus.navigator.as_ref().is_some_and(|n| n.map_open())
                     && self.photo.is_none()
                     && matches!(self.view.as_str(), "driver" | "outside" | "pax");
-                let (delta, offset) = self.input.touch.camera_step(
-                    dt,
-                    self.settings.touch_camera_mode != "drag",
-                    self.settings.touch_camera_return,
-                    active,
-                );
+                let (delta, offset) =
+                    self.input
+                        .touch
+                        .camera_step(dt, self.settings.touch_camera_return, active);
                 if delta != 0.0 || offset != 0.0 {
                     self.cam.f1_reset = None;
                 }
@@ -211,7 +214,14 @@ impl App {
                 } else {
                     head_look
                 };
-                let view_fov = self.cam.view_fov.filter(|_| own_view);
+                let view_fov = if own_view {
+                    self.cam.view_fov
+                } else {
+                    self.player
+                        .as_ref()
+                        .filter(|_| !vr_on)
+                        .and_then(|p| p.own_views.fov(p.own_view_id(&self.view)?))
+                };
                 // what turns the bus's own camera into the picture: the head's turn,
                 // the field of view setting and the zoom (for the camera left in a
                 // switch as well as for the one taken)
@@ -256,23 +266,15 @@ impl App {
                     let part = p.trailer_driver_seat().map(|s| s.0);
                     p.vehicle.follow_driver_camera(part);
                 }
-                let mut cam = p.camera_look(&self.view, &base, head_look, self.cam.orbit);
+                let mut cam =
+                    p.camera_look(&self.view, &base, head_look, self.cam.orbit_dist(Some(p)));
                 finish(&mut cam);
                 // Smooth cockpit camera switch (arrow keys): the camera left comes closer to the one
                 // taken in the bus's own frame each frame, as in Omsi.exe (`cam_approach`); the bus's
                 // motion and the head go on top afterwards, so nothing of the last frame's picture is
                 // needed.
                 let mut cam = self.blend_cab_camera(cam, prev_cam, head_look, zoom, &finish, dt);
-                let Some(p) = self.player.as_mut() else {
-                    return;
-                };
-                if self.view == "outside" && self.settings.camera_collision {
-                    if let Some(w) = self.world.as_ref() {
-                        cam = p.camera_clipped(cam, w, self.cam.orbit, dt);
-                    }
-                } else {
-                    p.arm.reset();
-                }
+                let cam = self.outside_shot(cam, dt);
                 self.camera = Some(cam);
             }
         } else if let Some(cam) = self.camera.as_mut() {
@@ -288,6 +290,27 @@ impl App {
                 * self.cam.zoom_hold.factor)
                 .clamp(8.0, 120.0);
         }
+    }
+
+    /// The cinematic shot, the clipped orbit, or the camera as it is.
+    fn outside_shot(&mut self, mut cam: omsi_render::Camera, dt: f32) -> omsi_render::Camera {
+        let Some(p) = self.player.as_mut() else {
+            return cam;
+        };
+        let outside = self.view == "outside";
+        if let (Some(d), Some(w), true) = (self.cam.cinema.as_mut(), self.world.as_ref(), outside) {
+            return d.frame(dt, p, w);
+        }
+        if outside {
+            if let Some(w) = self.world.as_ref() {
+                let objects = self.settings.camera_collision;
+                let orbit = self.cam.orbit_dist(Some(p));
+                cam = p.camera_clipped(cam, w, orbit, dt, objects);
+            }
+        } else {
+            p.arm.reset();
+        }
+        cam
     }
 
     /// Head tracking's pose with the six sensitivity sliders and the inversions applied.
@@ -437,7 +460,8 @@ impl App {
             .cam_blend
             .key
             .as_ref()
-            .is_some_and(|k| k.0 == self.view && k.1.0 != p.cam_choice.0);
+            .filter(|k| k.0 == self.view && k.1.0 != p.cam_choice.0)
+            .map(|k| k.1.0);
         let target = if inside_view {
             p.driver_local(head_look)
         } else {
@@ -445,7 +469,7 @@ impl App {
         };
         let mut started = false;
         if let Some(to) = target.as_ref() {
-            if (entering || left) && self.settings.driverview_smooth {
+            if (entering || left.is_some()) && self.settings.driverview_smooth {
                 let from = if entering {
                     // (what `driver_world` adds to every frame - the head and the seat - is
                     // taken off the walker's eyes, and the zoom `finish` applies again off
@@ -460,7 +484,11 @@ impl App {
                     }
                     Some(f)
                 } else {
-                    self.cam.cam_blend.shown.clone()
+                    let mut f = self.cam.cam_blend.shown.clone();
+                    if let (Some(f), Some(old)) = (f.as_mut(), left) {
+                        p.carry_seat(f, old);
+                    }
+                    f
                 };
                 if let Some(from) = from {
                     let d = glam::Vec3::from_array(from.pos) - glam::Vec3::from_array(to.pos);

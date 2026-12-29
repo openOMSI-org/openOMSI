@@ -156,6 +156,7 @@ fn load(saved: &mut Vec<DeviceCfg>, read_root: fn() -> std::path::PathBuf) -> Va
             let action = gamepad_profile::default_action(*b)?;
             Some(json!({
                 "action": action,
+                "held": gamepad_profile::held_action(*b),
                 "xbox": PadKind::Xbox.label(*b),
                 "ps4": PadKind::Ps4.label(*b),
                 "ps5": PadKind::Ps5.label(*b),
@@ -228,6 +229,7 @@ fn connected_json(d: &Devices, c: &Connected, auto: Option<&DeviceCfg>) -> Value
         "buttons": c.buttons,
         "gamepad": c.gamepad,
         "ff": c.ff_capable,
+        "ff_inverted": c.ff_starts_inverted(),
         "buttons_only": d.buttons_only(&c.name),
         "pad": PadKind::detect(&c.name, c.hardware_id).map(|k| match k {
             PadKind::Xbox => "xbox",

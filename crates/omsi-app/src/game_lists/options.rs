@@ -3,7 +3,11 @@
 use super::*;
 
 mod environment;
-use environment::{option_set_environment, set_connection_percent};
+use environment::{option_set_environment, set_announce_approach, set_connection_percent};
+mod head_tracking;
+use head_tracking::{set_head_tracking_option, toggle_head_tracking_invert};
+mod passengers;
+use passengers::toggle_set_passengers;
 mod tag_preset;
 pub(super) use tag_preset::*;
 
@@ -38,6 +42,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "passenger_transfer_percent" => s.passenger_transfer_percent,
         "passenger_weight_kg" => s.passenger_weight_kg,
         "announce_approach_m" => s.announce_approach_m,
+        "live_prediction_max_speed_kmh" => s.live_prediction_max_speed_kmh,
         "volume" => s.volume,
         "led_glow" => s.led_glow as f32,
         "night_brightness" => s.night_brightness,
@@ -94,6 +99,10 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "steer_look_response" => s.steer_look_response,
         "head_idle" => s.head_idle,
         "cab_wheel_shake" => s.cab_wheel_shake,
+        "ff_road_vib" => s.ff_road_vib,
+        "ff_impact_vib" => s.ff_impact_vib,
+        "ff_engine_vib" => s.ff_engine_vib,
+        "ff_fade" => s.ff_fade,
         "head_idle_pace" => s.head_idle_pace,
         "head_tracking_yaw_sens" => s.head_tracking_yaw_sens,
         "head_tracking_pitch_sens" => s.head_tracking_pitch_sens,
@@ -117,11 +126,16 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "wet" => app.session.wetness,
         "cloud_cover" => crate::weather_setup::cover_of(app.session.weather.as_ref()?),
         "brightness" => s.brightness,
+        "colour_grade" => s.colour_grade,
+        "colour_saturation" => s.colour_saturation,
+        "colour_contrast" => s.colour_contrast,
+        "tone_mapping" => s.tone_mapping,
         "humidity" => custom_state(app).humidity,
         "temp" => app.session.weather.as_ref()?.temp.0,
         "wind_speed" => app.session.weather.as_ref()?.wind.1,
         "wind_dir" => app.session.weather.as_ref()?.wind.0.rem_euclid(360.0),
-        _ => return environment::option_now_more(app, verb),
+        _ if verb.starts_with("veh_") => return super::bus_state::now(app, verb),
+        _ => return environment::option_now_more(app, verb, arg),
     })
 }
 
@@ -135,6 +149,9 @@ pub(super) fn option_set(
     if let Some(field) = verb.strip_prefix("vr_nav_") {
         app.vr_nav_set(field, v);
         return None; // Stored per bus, never in the desktop settings file.
+    }
+    if verb.starts_with("veh_") {
+        return super::bus_state::set(app, verb, v);
     }
     if verb.starts_with("tag_") {
         if !super::menu_pages::tag_axle_available(app) {
@@ -214,14 +231,8 @@ pub(super) fn option_set(
                 app.settings.passenger_weight_kg.to_string(),
             ))
         }
-        "announce_approach_m" => {
-            // (#4033: how far before the stop the approach announcement plays)
-            app.settings.announce_approach_m = v.clamp(0.0, 1000.0);
-            Some((
-                "announce_approach_m",
-                app.settings.announce_approach_m.to_string(),
-            ))
-        }
+        "announce_approach_m" => set_announce_approach(app, v),
+        "live_prediction_max_speed_kmh" => super::live_prediction::set_max_speed(app, v),
         "volume" => {
             app.settings.volume = v;
             Some(("volume", v.to_string()))
@@ -404,12 +415,17 @@ pub(super) fn option_set(
             ))
         }
         // (in hundredths)
-        "vol_ambient" | "cab_wheel_shake" | "head_idle" | "head_idle_pace" => {
+        "vol_ambient" | "cab_wheel_shake" | "head_idle" | "head_idle_pace" | "ff_road_vib"
+        | "ff_impact_vib" | "ff_engine_vib" | "ff_fade" => {
             let s = &mut app.settings;
             let (key, slot) = match verb {
                 "vol_ambient" => ("vol_ambient", &mut s.vol_ambient),
                 "cab_wheel_shake" => ("cab_wheel_shake", &mut s.cab_wheel_shake),
                 "head_idle" => ("head_idle", &mut s.head_idle),
+                "ff_road_vib" => ("ff_road_vib", &mut s.ff_road_vib),
+                "ff_impact_vib" => ("ff_impact_vib", &mut s.ff_impact_vib),
+                "ff_engine_vib" => ("ff_engine_vib", &mut s.ff_engine_vib),
+                "ff_fade" => ("ff_fade", &mut s.ff_fade),
                 _ => ("head_idle_pace", &mut s.head_idle_pace),
             };
             *slot = (v * 100.0).round() / 100.0;
@@ -473,17 +489,6 @@ pub(super) fn option_set(
     }
 }
 
-fn set_head_tracking_option(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
-    let s = &mut app.settings;
-    let (key, to) = if verb == "head_tracking_smoothing" {
-        ("head_tracking_smoothing", &mut s.head_tracking_smoothing)
-    } else {
-        ("head_tracking_dead_zone", &mut s.head_tracking_dead_zone)
-    };
-    *to = omsi_launcher_lib::head_tracking_value(key, Some(v as f64)) as f32;
-    Some((key, to.to_string()))
-}
-
 fn set_triple_option(app: &mut App, key: &str, v: f32) -> Option<(&'static str, String)> {
     let (key, field) = match key {
         "triple_bezel_mm" => ("triple_bezel_mm", &mut app.settings.triple.bezel_mm),
@@ -515,66 +520,6 @@ fn set_triple_option(app: &mut App, key: &str, v: f32) -> Option<(&'static str, 
     Some((key, field.to_string()))
 }
 
-fn toggle_head_tracking_invert(
-    app: &mut App,
-    id: &str,
-    on: bool,
-    bit: String,
-) -> Option<(&'static str, String)> {
-    let (key, field) = match id {
-        "head_tracking_invert_yaw" => (
-            "head_tracking_invert_yaw",
-            &mut app.settings.head_tracking_invert_yaw,
-        ),
-        "head_tracking_invert_pitch" => (
-            "head_tracking_invert_pitch",
-            &mut app.settings.head_tracking_invert_pitch,
-        ),
-        "head_tracking_invert_roll" => (
-            "head_tracking_invert_roll",
-            &mut app.settings.head_tracking_invert_roll,
-        ),
-        "head_tracking_invert_x" => (
-            "head_tracking_invert_x",
-            &mut app.settings.head_tracking_invert_x,
-        ),
-        "head_tracking_invert_y" => (
-            "head_tracking_invert_y",
-            &mut app.settings.head_tracking_invert_y,
-        ),
-        "head_tracking_invert_z" => (
-            "head_tracking_invert_z",
-            &mut app.settings.head_tracking_invert_z,
-        ),
-        _ => return None,
-    };
-    *field = on;
-    Some((key, bit))
-}
-
-/// The two new graphics sliders, kept separate to avoid growing the already-long
-/// general settings handler past the size budget.
-fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
-    match verb {
-        "brightness" => {
-            app.settings.brightness = v.clamp(0.0, 2.0);
-            Some(("brightness", app.settings.brightness.to_string()))
-        }
-        "road_glare" => {
-            app.settings.road_glare = v.clamp(0.0, 2.0);
-            Some(("road_glare", app.settings.road_glare.to_string()))
-        }
-        "traffic_headlights" => {
-            app.settings.traffic_headlights = v.clamp(0.0, 2.0);
-            Some((
-                "traffic_headlights",
-                app.settings.traffic_headlights.to_string(),
-            ))
-        }
-        _ => None,
-    }
-}
-
 /// The cab wheel's rotation lock to lock (`cab_wheel_rotation`): the player's bus takes it at
 /// once, the AI buses keep their own wheels.
 fn set_cab_wheel_rotation(app: &mut App, v: f32) -> (&'static str, String) {
@@ -604,6 +549,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "passenger_mass" => s.passenger_mass,
         "passenger_full_bus_reaction" => s.passenger_full_bus_reaction,
         "pax_short_rides_stand" => s.pax_short_rides_stand,
+        "pax_belongings" => s.pax_belongings,
         "navigator" => {
             if app.vr_active() {
                 app.vr_nav_profile().enabled
@@ -633,6 +579,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
             .navigator
             .as_ref()
             .map_or(s.nav_classic_2d, |n| n.classic_2d),
+        "nav_badge" => s.nav_badge,
         "nav_widget" => app
             .menus
             .navigator
@@ -642,9 +589,13 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "shadows" => s.shadows,
         "head" => s.head_movement,
         "cam_smooth" => s.driverview_smooth,
+        "extra_bus" => s.extra_bus,
         "coll_objects" => s.collision_objects,
         "coll_vehicles" => s.collision_vehicles,
         "realistic_damage" => s.realistic_damage,
+        "damage_lamps" => s.damage_lamps,
+        "damage_steering" => s.damage_steering,
+        "damage_engine" => s.damage_engine,
         "mouse" => app.input.mouse_drive,
         "mouse_right" => s.mouse_right_off,
         "mouse_smooth" => s.mouse_smooth,
@@ -655,6 +606,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "bench_log" => s.bench_log,
         "get_up" => s.get_up,
         "trip_summary" => s.trip_summary,
+        "live_timetable_prediction" => s.live_timetable_prediction,
         "sim_thread" => s.sim_thread,
         "full_tank" => s.full_tank,
         "time_sync" => s.time_sync,
@@ -679,15 +631,22 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "head_tracking_invert_z" => s.head_tracking_invert_z,
         "timetable_win" => app.menus.timetable,
         "info_bar" => app.menus.info_bar,
+        "hud_delay_box" => s.hud_look.delay_box,
         "nav_dynamic_arrows" => s.nav_dynamic_arrows,
         "nav_map_arrows" => s.nav_map_arrows,
         "exact_fare" => s.exact_fare,
         "pax_bad_driving" => s.pax_bad_driving,
+        "pax_need_sign" => s.pax_need_sign,
+        "pax_ask_early" => s.pax_ask_early,
+        "cash_till" => s.cash_till,
+        "pax_make_way" => s.pax_make_way,
+        "pax_ride_back" => s.pax_ride_back,
         "pax_stop_numbers_exact" => s.pax_stop_numbers_exact,
         "auto_announce" => s.auto_announce,
         "announce_arrival" => s.announce_arrival,
         "announce_departure" => s.announce_departure,
         "announce_approach" => s.announce_approach,
+        "announce_universal" => s.announce_universal,
         "collision_pedestrians" => s.collision_pedestrians,
         "ssao" => s.ssao,
         "ssao_cheap" => s.ssao_cheap,
@@ -704,6 +663,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "rain_lights" => s.rain_lights,
         "detailed_trees" => s.detailed_trees,
         "sun_glow" => s.sun_glow,
+        "enhanced_sky" => s.enhanced_sky,
         "road_snow" => s.road_snow,
         "procedural_dirt" => s.procedural_dirt,
         "mirror_hud_every_frame" => s.mirror_hud_every_frame,
@@ -716,6 +676,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "texture_compression" => s.texture_compression,
         "gpu_texture_compression" => s.gpu_texture_compression,
         "texture_vram_saver" => s.texture_vram_saver,
+        "force_minimum_loading" => s.force_minimum_loading,
         "driver" => s.driver,
         "alt_view" => s.alt_view,
         "precision_zoom" => s.precision_zoom,
@@ -730,6 +691,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "vr_desktop_mirror" => s.vr_desktop_mirror,
         "doppler" => s.doppler,
         "audio_surround" => s.audio_surround,
+        "audio_acoustics" => s.audio_acoustics,
         "steering_linear" => s.steering_linear,
         "pad_steer_linear" => s.pad_steer_linear,
         "pad_buttons" => s.pad_buttons,
@@ -811,18 +773,14 @@ fn toggle_set_gameplay(
             app.settings.passenger_mass = on;
             Some(("passenger_mass", bit))
         }
-        "passenger_hailing" => {
-            app.settings.passenger_hailing = on;
-            if let Some(h) = app.session.humans.as_mut() {
-                h.visual_hailing = on && app.settings.passenger_animation == "enhanced";
-            }
-            Some(("passenger_hailing", bit))
-        }
-        "passenger_hailing_requests" => {
-            app.settings.passenger_hailing_requests = on;
-            (app.session.humans.iter_mut()).for_each(|h| h.hail_requests_only = on);
-            Some(("passenger_hailing_requests", bit))
-        }
+        "announce_universal"
+        | "cash_till"
+        | "passenger_hailing"
+        | "passenger_hailing_requests"
+        | "pax_need_sign"
+        | "pax_make_way"
+        | "pax_ask_early"
+        | "pax_ride_back" => toggle_set_passengers(app, id, on, bit),
         "passenger_full_bus_reaction" => {
             app.settings.passenger_full_bus_reaction = on;
             if let Some(h) = app.session.humans.as_mut() {
@@ -836,6 +794,11 @@ fn toggle_set_gameplay(
                 h.short_rides_stand = on;
             }
             Some(("pax_short_rides_stand", bit))
+        }
+        "pax_belongings" => {
+            app.settings.pax_belongings = on;
+            let _ = app.session.humans.as_mut().map(|h| h.belongings = on);
+            Some(("pax_belongings", bit))
         }
         "navigator" => {
             if app.vr_active() {
@@ -873,6 +836,10 @@ fn toggle_set_gameplay(
                 } = on;
             }
             Some((key, bit))
+        }
+        "nav_badge" => {
+            app.settings.nav_badge = on;
+            Some(("nav_badge", bit))
         }
         "nav_widget" => {
             if let Some(n) = app.menus.navigator.as_mut() {
@@ -913,10 +880,8 @@ fn toggle_set_gameplay(
             app.settings.collision_vehicles = on;
             Some(("collision_vehicles", bit))
         }
-        "realistic_damage" => {
-            app.settings.realistic_damage = on;
-            omsi_sim::vehicle::set_realistic_damage(on);
-            Some(("realistic_damage", bit))
+        "realistic_damage" | "damage_lamps" | "damage_steering" | "damage_engine" => {
+            Some((app.settings.set_damage(id, on), bit))
         }
         "mouse" => {
             // (as the O key does it: switched off from the menu, the brake the mouse held
@@ -956,6 +921,7 @@ fn toggle_set_gameplay(
             app.settings.trip_summary = on;
             Some(("trip_summary", bit))
         }
+        "live_timetable_prediction" => super::live_prediction::set_enabled(app, on, bit),
         // (taken at the next start: never in the middle of a session)
         "sim_thread" => {
             app.settings.sim_thread = on;
@@ -1084,10 +1050,7 @@ fn toggle_set_environment_and_graphics(
             app.menus.timetable = on;
             None
         }
-        "info_bar" => {
-            app.set_info_bar(on);
-            None
-        }
+        "info_bar" | "hud_delay_box" => super::menu_pages::set_info_bar_switch(app, id, on, bit),
         "nav_dynamic_arrows" => {
             app.settings.nav_dynamic_arrows = on;
             Some(("nav_dynamic_arrows", bit))
@@ -1134,6 +1097,13 @@ fn toggle_set_environment_and_graphics(
     }
 }
 
+/// Say that the setting `key` just changed counts from the next start.
+fn from_the_next_start(app: &mut App, key: &'static str) -> &'static str {
+    let msg = omsi_ui::i18n::tr_fill("Takes effect when the game starts the next time", &[]);
+    app.service_msg = Some((msg, 5.0));
+    key
+}
+
 /// `toggle_set`'s second half: the picture, the screens and VR, sound, the controls and the
 /// interface (`bit` is the switch's value as kept).
 fn toggle_set_graphics_and_controls(
@@ -1170,7 +1140,7 @@ fn toggle_set_graphics_and_controls(
         "ray_tracing" => {
             app.settings.ray_tracing_on = on;
             app.service_msg = Some((
-                omsi_ui::tr("Takes effect when the game starts the next time").into_owned(),
+                omsi_ui::i18n::tr_fill("Takes effect when the game starts the next time", &[]),
                 5.0,
             ));
             Some(("ray_tracing", bit))
@@ -1187,12 +1157,13 @@ fn toggle_set_graphics_and_controls(
             app.settings.volumetric_fog = on;
             Some(("volumetric_fog", bit))
         }
-        "windy_trees" | "rain_lights" | "detailed_trees" | "sun_glow" => {
+        "windy_trees" | "rain_lights" | "detailed_trees" | "sun_glow" | "enhanced_sky" => {
             let s = &mut app.settings;
             let (key, setting) = match id {
                 "windy_trees" => ("windy_trees", &mut s.windy_trees),
                 "rain_lights" => ("rain_lights", &mut s.rain_lights),
                 "detailed_trees" => ("detailed_trees", &mut s.detailed_trees),
+                "enhanced_sky" => ("enhanced_sky", &mut s.enhanced_sky),
                 _ => ("sun_glow", &mut s.sun_glow),
             };
             *setting = on;
@@ -1253,11 +1224,7 @@ fn toggle_set_graphics_and_controls(
         }
         "gpu_texture_compression" => {
             app.settings.gpu_texture_compression = on;
-            app.service_msg = Some((
-                omsi_ui::tr("Takes effect when the game starts the next time").into_owned(),
-                5.0,
-            ));
-            Some(("gpu_texture_compression", bit))
+            Some((from_the_next_start(app, "gpu_texture_compression"), bit))
         }
         "texture_vram_saver" => {
             app.settings.texture_vram_saver = on;
@@ -1265,6 +1232,10 @@ fn toggle_set_graphics_and_controls(
                 w.set_texture_memory_saver(on);
             }
             Some(("texture_vram_saver", bit))
+        }
+        "force_minimum_loading" => {
+            app.settings.force_minimum_loading = on;
+            Some((from_the_next_start(app, "force_minimum_loading"), bit))
         }
         "driver" => {
             app.settings.driver = on;

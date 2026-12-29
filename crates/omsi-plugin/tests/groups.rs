@@ -3,7 +3,9 @@
 mod common;
 
 use common::{Game, run};
-use omsi_plugin::{AiCar, InfoValue, KeyEvent, LanSessionInfo, Light, TicketAsk, TicketKind};
+use omsi_plugin::{
+    AiCar, EnteredLight, InfoValue, KeyEvent, LanSessionInfo, Light, TicketAsk, TicketKind,
+};
 
 /// Run `body` (Lua) in a plugin's first frame; it reports with `omsi.message`.
 fn check(tag: &str, body: &str, g: &mut Game) -> Vec<String> {
@@ -41,6 +43,7 @@ fn the_bus() {
         assert(omsi.bus.steering_angle() == -10)
         assert(omsi.bus.cruise() == nil and not omsi.bus.set_cruise(3) and omsi.bus.set_cruise(50) and omsi.bus.cruise() == 50)
         assert(omsi.bus.set_cruise() and omsi.bus.cruise() == nil)
+        local l = omsi.bus.lane(); assert(l.lane == 9 and l.s == 3.5 and l.lane_length == 24 and l.speed_limit == 30 and l.junction == true and l.turn == "right" and l.stop_sign == true and l.traffic_light == false)
         local tr = omsi.bus.track(); assert(tr.lane == 12 and tr.s == 40.5 and tr.lane_length == 120 and tr.forward == true and tr.travelled == 1234.5)
         assert(#omsi.bus.wheels() == 1 and omsi.bus.wheels()[1].radius == 0.5)
         assert(omsi.bus.horn() == false and omsi.bus.sound_horn(true) and omsi.bus.horn() == true)
@@ -427,6 +430,11 @@ fn derived_events() {
         change_in: 10.0,
         distance: 8.0,
     });
+    g.entered = Some(EnteredLight {
+        lane: 7,
+        red: true,
+        clear: false,
+    });
     g.vars.insert("Velocity".into(), 30.0);
     g.events_ex = vec![("resume", Vec::new())];
     p.frame(&mut g);
@@ -434,6 +442,11 @@ fn derived_events() {
     g.duty.as_mut().unwrap().at_stop = false;
     g.duty.as_mut().unwrap().next = 2;
     g.light = None;
+    g.entered = Some(EnteredLight {
+        lane: 7,
+        red: true,
+        clear: true,
+    });
     g.clock.time += 3600.0;
     g.duty.as_mut().unwrap().current.name = "Back".into();
     p.frame(&mut g);
@@ -468,6 +481,58 @@ fn derived_events() {
     ] {
         assert!(msg.contains(want), "{want} is missing from: {msg}");
     }
+}
+
+#[test]
+fn a_red_light_counts_only_once_the_bus_is_behind_it() {
+    let on = |lane, red, clear| Some(EnteredLight { lane, red, clear });
+    let heard = |lanes: &[Option<EnteredLight>]| {
+        let mut g = Game::new();
+        g.vars.insert("Velocity".into(), 30.0);
+        g.light = Some(Light {
+            aspect: "red",
+            change_in: 10.0,
+            distance: 8.0,
+        });
+        let src = r##"
+            local n = 0
+            omsi.on("red_light", function() n = n + 1 end)
+            function on_frame() omsi.message("n" .. n) end
+        "##;
+        let mut p = run("red", src, &mut g, 1);
+        g.light = None;
+        for l in lanes {
+            g.entered = *l;
+            p.frame(&mut g);
+        }
+        p.frame(&mut g);
+        g.messages.last().cloned().unwrap_or_default()
+    };
+    assert_eq!(heard(&[None, None]), "n0", "the light was only lost");
+    assert_eq!(
+        heard(&[
+            on(1, true, false),
+            on(1, true, true),
+            on(1, true, true),
+            None
+        ]),
+        "n1"
+    );
+    assert_eq!(
+        heard(&[on(1, true, false), on(2, false, false), on(2, false, true)]),
+        "n0",
+        "the other branch of the fork had green"
+    );
+    assert_eq!(
+        heard(&[on(2, false, false), on(2, true, true)]),
+        "n0",
+        "it turned red behind the bus"
+    );
+    assert_eq!(
+        heard(&[on(3, true, true)]),
+        "n0",
+        "a lane crossed in its middle"
+    );
 }
 
 #[test]

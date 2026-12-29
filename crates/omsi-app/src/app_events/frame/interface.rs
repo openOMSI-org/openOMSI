@@ -134,7 +134,8 @@ impl App {
         // (not under the open game menu: the pause menu's rail covers the left
         // edge, and the navigator's panel stood out from under it)
         let clean = self.clean_screen_shown();
-        let nav_hidden = (!vr_active && self.menus.game_menu.is_some()) || clean;
+        let nav_hidden =
+            (!vr_active && self.menus.game_menu.is_some()) || self.trip_report_shown() || clean;
         // (a plugin's panel for the navigator's board, as tall as it was laid out last: the
         // navigator makes room for it and says where it goes - under its map, or the whole
         // frame for one that fills it, its map where the panel has it)
@@ -155,7 +156,7 @@ impl App {
         // under the game's own interface; not under its menus, nor in VR
         let plugin_focus = crate::plugin_ui::focused(&self.integrations.plugins);
         self.frame_plugin_panels(dt, hud, vr_active);
-        // the game's own panels (the quick menu, the trip summary, ...: `game_panels`)
+        // the game's own panels (the quick menu, the forms, ...: `game_panels`)
         self.frame_game_panels(dt, hud, vr_active);
         // the mirror panels (Ctrl+M): over the picture and the navigator, under the notes
         // and the menus - drawn after them, they covered the pause menu (#1880)
@@ -214,6 +215,7 @@ impl App {
         Option<String>,
     ) {
         use crate::ui::{NoticeKind, note_key};
+        use omsi_hud::notes;
         // (key, text, kind): the key names the condition, whose text may carry a value
         let mut said: Vec<(String, String, NoticeKind)> = Vec::new();
         let mut say = |key: String, text: String, kind: NoticeKind| said.push((key, text, kind));
@@ -306,12 +308,16 @@ impl App {
         if let Some((msg, left)) = self.service_msg.as_mut() {
             *left -= dt;
             if *left > 0.0 {
-                let kind = message_kind(&omsi_ui::i18n::english(msg));
-                say(format!("message {msg}"), msg.clone(), kind);
+                let english = omsi_ui::i18n::english(msg);
+                let kind = notes::message_kind(&english);
+                if self.settings.tells(notes::topic(&english, kind)) {
+                    say(format!("message {msg}"), msg.clone(), kind);
+                }
             }
         }
         self.service_msg = self.service_msg.take().filter(|(_, l)| *l > 0.0);
-        if let Some(lan) = self.net.lan.as_ref() {
+        let online = self.settings.tells(notes::Topic::Online);
+        if let Some(lan) = self.net.lan.as_ref().filter(|_| online) {
             for t in lan::hud_lines(lan) {
                 say(t.clone(), t, NoticeKind::Info);
             }
@@ -370,6 +376,7 @@ impl App {
                     .map(|(name, value)| (name.as_str(), *value)),
                 h.paid,
                 h.change_due,
+                self.settings.notes_change,
             );
             if self.settings.notes_tickets_right {
                 ticket_notes.extend(lines);
@@ -380,7 +387,9 @@ impl App {
             }
         }
         // (the cursor no longer works the cab: how to have it back)
-        if crate::plugin_ui::focused(&self.integrations.plugins) {
+        if self.settings.tells(notes::Topic::HowTo)
+            && crate::plugin_ui::focused(&self.integrations.plugins)
+        {
             say(
                 "plugin focus".into(),
                 crate::plugin_ui::FOCUS_NOTE.into(),
@@ -397,7 +406,10 @@ impl App {
             .note_watch
             .frame(dt, &said, &mut self.menus.notices);
         self.integrations.update_watch.tick(&mut self.menus.notices);
-        if let Some((before, text, left)) = omsi_lan::mods::upload::notice() {
+        let about = self.settings.note_topics;
+        if let Some((before, text, left)) =
+            omsi_lan::mods::upload::notice().filter(|_| about[notes::Topic::Online as usize])
+        {
             self.menus.notices.retain(|n| n.text != before);
             crate::ui::push_notice(
                 &mut self.menus.notices,
@@ -440,6 +452,9 @@ impl App {
             let old_enabled = nav.enabled;
             let old_opacity = nav.opacity;
             nav.cockpit_display = vr_active;
+            let flat = !vr_active && !crate::platform::touch_controls();
+            nav.glass = self.settings.hud_look.on_screen(flat).glass;
+            nav.hovered = nav.over_panel(self.input.cursor.0, self.input.cursor.1);
             if vr_active {
                 nav.enabled = vr_nav_display.is_some_and(|d| d.placement.enabled);
                 nav.opacity = vr_nav_display.map(|d| d.placement.opacity).unwrap_or(0.95);
@@ -509,6 +524,10 @@ impl App {
                     ground.as_ref().is_some_and(|d| d.has_ground(p.x, p.y))
                 });
             }
+            // (a walker with no duty is what the map follows, no bus: the arrow)
+            nav.badge = p
+                .filter(|_| self.settings.nav_badge && (!walking || self.session.duty.is_some()))
+                .map(|p| super::map_badge(p, line.as_deref()));
             let (outside_temp, inside_temp) = match p {
                 Some(p) => vehicle_temperatures(p),
                 None => {
@@ -551,7 +570,7 @@ impl App {
                     .zip(p)
                     .map(|(_, p)| p.vehicle.host.tt_delay as f64),
                 passengers: self.session.humans.as_ref().map(|h| h.riding()),
-                stop_requested: p.is_some_and(|p| navigator::stop_requested(&p.vehicle)),
+                stop_requested: p.is_some_and(|p| p.vehicle.stop_requested()),
                 time: self.clock.time,
                 weekday: self.clock.weekday(),
                 date: self.clock.date_code(),
@@ -572,11 +591,12 @@ impl App {
                     self.settings.ui_scale_window
                 },
                 dt,
+                paused: self.paused,
                 info_rect: self
                     .ui
                     .as_ref()
                     .and_then(|u| u.info_rect)
-                    .filter(|_| !vr_active),
+                    .filter(|_| !vr_active && self.settings.hud_look.places[0].is_none()),
                 touch_gap: self
                     .input
                     .touch
@@ -584,6 +604,8 @@ impl App {
                     .filter(|_| self.input.touch.enabled && !vr_active)
                     .map(|[l, r, b]| [l - hud[0], r - hud[0], b]),
             };
+            nav.set_live_prediction(self.settings.live_timetable_prediction);
+            nav.set_live_prediction_max_speed_kmh(self.settings.live_prediction_max_speed_kmh);
             let __tn = Instant::now();
             nav.frame_at(r, scene, &frame, hud[0]);
             nav.enabled = old_enabled;
@@ -627,6 +649,7 @@ impl App {
             let map_open = self.menus.navigator.as_ref().is_some_and(|n| n.map_open());
             let frame = crate::plugin_ui::PanelsFrame {
                 hud,
+                room: self.input.touch.free_room(hud),
                 scale: dpi * size,
                 hidden: vr_active
                     || self.menus.game_menu.is_some()
@@ -679,6 +702,7 @@ impl App {
         self.refresh_perf_overlay();
         // (the pause menu is the launcher toolkit's, `frame_shell`, unless a headset shows it)
         let shell_menu = self.shell_takes_mouse();
+        let covered = self.panels_covered();
         let tags = if self.renderer.is_some()
             && self.scene.is_some()
             && self.ui.is_some()
@@ -818,6 +842,10 @@ impl App {
                 }
             });
             let mz_gap = if mz_view.is_some() { ui.mz.extent } else { 0.0 };
+            let nav_shown = self.menus.navigator.as_ref().filter(|n| n.enabled);
+            let flat = !vr_active && !crate::platform::touch_controls();
+            let look = self.settings.hud_look.on_screen(flat);
+            let arrange = self.menus.hud_arrange && self.menus.game_menu.is_none();
             let frame = ui::Frame {
                 scale,
                 ui_scale: ui::size_factor(
@@ -828,7 +856,13 @@ impl App {
                 ),
                 opacity: ui::backdrop(self.settings.ui_opacity),
                 light: self.settings.is_light_theme(),
+                glass: look.glass,
+                delay_box: look.delay_box,
+                speed: self.player.as_ref().map_or(0.0, speed_kmh),
+                stop_distance: nav_shown.and_then(|n| n.next_stop_distance()),
                 sizes: self.settings.hud_sizes,
+                places: look.places,
+                arrange,
                 width: w,
                 height: h,
                 cursor: (self.input.cursor.0 - hud[0], self.input.cursor.1),
@@ -865,23 +899,21 @@ impl App {
                 } else {
                     &[]
                 },
-                fps: self.settings.show_fps.then(|| {
+                fps: ((self.settings.show_fps || arrange) && !covered).then(|| {
                     omsi_ui::performance::corner(
                         self.perf.fps,
                         Some(self.perf.generated.1),
                         r.upscaler_in_use(s.config.width, s.config.height),
                     )
                 }),
-                perf: self
-                    .settings
-                    .perf_overlay_on()
-                    .then_some(&self.perf.overlay),
+                perf: (self.settings.perf_overlay_on() && !covered).then_some(&self.perf.overlay),
                 perf_detailed: self.settings.perf_overlay == "detailed",
                 perf_touch: self
                     .input
                     .touch
                     .enabled
                     .then(|| self.input.touch.top_gap.map(|g| g[2])),
+                touch_right: self.input.touch.right_side(),
                 paused: self.paused,
                 menu: match chooser_sel {
                     _ if shell_menu => None,
@@ -911,26 +943,30 @@ impl App {
                 }),
                 // (not over the city map, which has the stops and their times: it
                 // covered the map's zoom and close buttons)
-                timetable: (self.menus.timetable && !map_open)
+                timetable: ((self.menus.timetable || arrange) && !map_open && !covered)
                     .then(|| {
                         timetable_rows(
                             self.session.duty.as_ref(),
                             self.player.as_ref().map(|p| p.vehicle.host.tt_delay as f64),
+                            self.menus
+                                .navigator
+                                .as_ref()
+                                .and_then(|n| n.predicted_stop_times()),
                         )
                     })
                     .flatten(),
-                info: self.menus.info_bar.then(|| {
+                info: ((self.menus.info_bar || arrange) && !covered).then(|| {
                     info_line(
                         &self.clock,
                         self.player.as_ref(),
                         self.session.duty.as_ref(),
                         self.session.humans.as_ref().map(|h| h.riding()),
                         self.session.career.metres,
-                        self.menus
-                            .navigator
-                            .as_ref()
-                            .filter(|n| n.enabled)
-                            .and_then(|n| n.speed_limit),
+                        nav_shown.and_then(|n| n.speed_limit),
+                        InfoLook {
+                            hud: look,
+                            navigator_texts: nav_shown.is_some_and(|n| n.shows_texts()),
+                        },
                     )
                 }),
                 info_room: self
@@ -942,7 +978,8 @@ impl App {
                     .menus
                     .tutorial
                     .as_ref()
-                    .filter(|t| !t.hidden && self.menus.game_menu.is_none())
+                    .filter(|t| !t.hidden || crate::platform::touch_controls())
+                    .filter(|_| self.menus.game_menu.is_none())
                     .and_then(|t| {
                         t.page().map(|p| {
                             (
@@ -954,6 +991,7 @@ impl App {
                             )
                         })
                     }),
+                tutorial_folded: self.menus.tutorial.as_ref().is_some_and(|t| t.hidden),
                 chat,
                 chat_size: self.settings.chat_size,
                 tags,
@@ -969,6 +1007,10 @@ impl App {
     }
 }
 
+fn speed_kmh(p: &crate::player::Player) -> f32 {
+    p.vehicle.physics.velocity_kmh().abs()
+}
+
 /// The passenger's ticket information, in the order it is asked for, paid and owed. A hint
 /// stands in for the request: OMSI shows one or the other at the cash desk.
 fn ticket_note_lines(
@@ -976,6 +1018,7 @@ fn ticket_note_lines(
     request: Option<(&str, f32)>,
     paid: Option<(f32, f32)>,
     change_due: Option<f32>,
+    work_out: bool,
 ) -> Vec<(String, crate::ui::NoticeKind)> {
     use crate::ui::NoticeKind;
     let mut lines = Vec::new();
@@ -988,12 +1031,14 @@ fn ticket_note_lines(
         lines.push((t, NoticeKind::Action));
     }
     if let Some((paid, value)) = paid {
-        lines.push((
-            format!("paid: {paid:.2}  (change {:.2})", (paid - value).max(0.0)),
-            NoticeKind::Info,
-        ));
+        let line = if work_out {
+            format!("paid: {paid:.2}  (change {:.2})", (paid - value).max(0.0))
+        } else {
+            format!("paid: {paid:.2}")
+        };
+        lines.push((line, NoticeKind::Info));
     }
-    if let Some(owed) = change_due {
+    if let Some(owed) = change_due.filter(|_| work_out) {
         let t = omsi_ui::tr("Change due: {owed:.2}").replace("{owed:.2}", &format!("{owed:.2}"));
         lines.push((t, NoticeKind::Action));
     }
@@ -1004,67 +1049,18 @@ fn ticket_note_lines(
 /// script last said it.
 const SCRIPT_MESSAGE_SECS: f64 = 4.0;
 
-/// The kind of card a message of the game's is (`App::service_msg`): what went wrong is an
-/// alert, a key to press is to do, a slow driver a warning, a change made is done, the
-/// rest information.
-fn message_kind(msg: &str) -> crate::ui::NoticeKind {
-    use crate::ui::NoticeKind;
-    let m = msg.to_ascii_lowercase();
-    if [
-        "could not",
-        "was not",
-        "were not",
-        "not saved",
-        "no duty",
-        "failed",
-        "error",
-        "cannot",
-    ]
-    .iter()
-    .any(|w| m.contains(w))
-    {
-        NoticeKind::Alert
-    } else if m.contains("slow") || m.contains("only the host") || m.contains("the host sets") {
-        NoticeKind::Warn
-    } else if m.starts_with("press ") || m.contains(". press ") || m.starts_with("on foot") {
-        NoticeKind::Action
-    } else if m.contains("saved") || m.contains("applied") || m.contains("reloaded") {
-        NoticeKind::Success
-    } else {
-        NoticeKind::Info
-    }
-}
-
 #[cfg(test)]
 mod tests {
     #[test]
-    fn a_message_is_told_by_what_it_says() {
-        use crate::ui::NoticeKind::*;
-        assert_eq!(
-            super::message_kind("Key binding was not saved: disk full"),
-            Alert
-        );
-        assert_eq!(super::message_kind("No duty: no such tour"), Alert);
-        assert_eq!(
-            super::message_kind("Graphics driver is slow (40 MB/s): the game will stutter."),
-            Warn
-        );
-        assert_eq!(
-            super::message_kind("Press a key for this action (Delete clears it, Esc cancels)"),
-            Action
-        );
-        assert_eq!(
-            super::message_kind("Controller configuration saved and applied"),
-            Success
-        );
-        assert_eq!(super::message_kind("Fleet number 2412"), Info);
-    }
-
-    #[test]
     fn the_ticket_note_keeps_the_request_and_the_change() {
         use crate::ui::NoticeKind::*;
-        let lines =
-            super::ticket_note_lines(None, Some(("Single", 2.5)), Some((5.0, 2.5)), Some(2.5));
+        let lines = super::ticket_note_lines(
+            None,
+            Some(("Single", 2.5)),
+            Some((5.0, 2.5)),
+            Some(2.5),
+            true,
+        );
         assert_eq!(lines.len(), 3);
         assert!(lines[0].0.contains("Single") && lines[0].0.contains("2.50"));
         assert_eq!(lines[0].1, Action);
@@ -1073,8 +1069,11 @@ mod tests {
         assert!(lines[2].0.contains("2.50"));
         assert_eq!(lines[2].1, Action);
         // a hint takes the place of the request, but the money still goes on the panel
-        let hinted = super::ticket_note_lines(Some("Scan the ticket"), None, None, None);
+        // switched off: what was paid stays, what to give back is not said (#3111)
+        let own = super::ticket_note_lines(None, None, Some((5.0, 2.5)), Some(2.5), false);
+        assert_eq!(own, vec![("paid: 5.00".to_string(), Info)]);
+        let hinted = super::ticket_note_lines(Some("Scan the ticket"), None, None, None, true);
         assert_eq!(hinted, vec![("Scan the ticket".to_string(), Action)]);
-        assert!(super::ticket_note_lines(None, None, None, None).is_empty());
+        assert!(super::ticket_note_lines(None, None, None, None, true).is_empty());
     }
 }

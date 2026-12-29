@@ -1,4 +1,4 @@
-use super::{forget_gone, ray_box};
+use super::{as_it_is, forget_gone, ray_box};
 use glam::DVec3;
 
 #[test]
@@ -27,4 +27,18 @@ fn the_map_cameras_ray_meets_a_turned_bus_box() {
     assert!((t - 27.0).abs() < 1e-6, "{t}");
     assert!(ray_box(&b, DVec3::new(100.0, 55.0, 30.0), down).is_none());
     assert!(ray_box(&b, DVec3::new(105.0, 50.0, 30.0), -down).is_none());
+}
+
+#[test]
+fn the_bus_taken_over_keeps_its_odometer_and_its_dirt() {
+    let mut v = crate::schedule::tests::script_test_vehicle("", "own\n", "");
+    v.set_var("own", 3.0);
+    v.set_odometer_km(123_456.5);
+    v.dirt = 0.4;
+    let mut args = <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]);
+    as_it_is(&mut args, &v);
+    assert_eq!(args.situation_odometer_km, Some(123_456.5));
+    assert_eq!(args.dirt, Some(0.4));
+    assert!(args.situation_vars.contains(&("own".to_string(), 3.0)));
+    assert!(args.is_resuming());
 }

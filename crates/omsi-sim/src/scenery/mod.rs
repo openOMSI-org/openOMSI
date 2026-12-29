@@ -199,6 +199,7 @@ pub struct SceneryInstance {
     pub program: Arc<Program>,
     pub state: State,
     pub vm: Vm,
+    still: omsi_script::still::Still,
     pub host: VehicleHost,
     animators: Vec<MeshAnimator>,
     /// `[visible]` per mesh: its conditions (`MeshDef::visible_any`) with their variables
@@ -280,6 +281,7 @@ impl SceneryInstance {
             program,
             state,
             vm,
+            still: Default::default(),
             host,
             animators,
             visible_conds,
@@ -343,7 +345,8 @@ impl SceneryInstance {
             self.put(self.v_switch, s);
         }
         let p = self.program.clone();
-        self.vm.run_frame(&p, &mut self.state, &mut self.host);
+        self.still
+            .run_frame(&mut self.vm, &p, &mut self.state, &mut self.host);
         for (i, a) in self.animators.iter_mut().enumerate() {
             self.mesh_transforms[i] = a.update(dt, &self.state.vars);
         }
@@ -462,6 +465,9 @@ impl SceneryInstance {
     pub fn update_html_textures(&mut self) -> Vec<(usize, u32, u32, Vec<u8>)> {
         if self.html_textures.is_empty() {
             return Vec::new();
+        }
+        for page in &mut self.html_textures {
+            page.watch_memory();
         }
         let vars = crate::htmltex::PageVars {
             num_names: &self.program.var_names,

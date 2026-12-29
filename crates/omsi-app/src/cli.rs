@@ -51,7 +51,7 @@ pub(crate) struct Args {
     #[arg(long)]
     pub(crate) all: bool,
     /// Vehicle to spawn (relative to root, e.g. Vehicles/MAN_SD200/MAN_SD80.bus).
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub(crate) bus: Option<String>,
     /// Entry point index (from global.cfg) where the vehicle is placed.
     #[arg(long, default_value_t = 0)]
@@ -68,6 +68,18 @@ pub(crate) struct Args {
     /// Saved situations retain their cabin temperature.
     #[arg(long)]
     pub(crate) comfortable_cabin_on_start: bool,
+    /// Start a new drive with the cabin at this temperature (°C); before
+    /// `--comfortable-cabin-on-start`'s 22 °C (#3452).
+    #[arg(long, allow_hyphen_values = true)]
+    pub(crate) start_cabin_temp: Option<f32>,
+    /// Start a new drive with the engine's coolant at this temperature (°C), on a bus whose
+    /// scripts work one out.
+    #[arg(long, allow_hyphen_values = true)]
+    pub(crate) start_coolant_temp: Option<f32>,
+    /// Start a new drive with the air system's reservoirs filled to this pressure (bar), on a
+    /// bus with one.
+    #[arg(long)]
+    pub(crate) start_air_bar: Option<f32>,
     /// An on-foot start defers the adjustment until its first placed bus loads.
     #[arg(skip)]
     pub(crate) pending_cabin_temperature: Arc<std::sync::atomic::AtomicBool>,
@@ -98,21 +110,20 @@ pub(crate) struct Args {
     /// Vehicles/MAN_SD200/MAN_SD77.bus, or their folders). Every other bus is refused and its
     /// player told the list. Empty: every bus, as a session always was. A dedicated server
     /// takes its list from server.cfg's `vehicles` instead.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub(crate) session_buses: Option<String>,
-    /// Dedicated server: host a session from this server.cfg (written with the defaults when
-    /// missing), with no window, no sound and no graphics card.
-    #[arg(long)]
+    /// The dedicated server is a program of its own now: this starts it, where it lies beside
+    /// the game, for start scripts from before (`--root`, `--server-map` and `--list-maps` go
+    /// with it).
+    #[arg(long, hide = true)]
     pub(crate) server: Option<PathBuf>,
-    /// Dedicated server: this map instead of server.cfg's `map` (maps/<folder>/global.cfg).
-    #[arg(long)]
+    #[arg(long, hide = true)]
     pub(crate) server_map: Option<String>,
-    /// Print the installed maps (as server.cfg names them), one a line, and end: for a
-    /// server's start script. With --server, a missing server.cfg is written first.
+    /// Print the installed maps (as server.cfg names them), one a line, and end.
     #[arg(long)]
     pub(crate) list_maps: bool,
     /// Your name as the other players see it.
-    #[arg(long, default_value = "Driver")]
+    #[arg(long, default_value = "Driver", allow_hyphen_values = true)]
     pub(crate) lan_name: String,
     /// Season: spring, summer, autumn or winter, with its phase `-early`, `-mid` (the
     /// default) or `-late` (`autumn-late`), else the date decides, as in OMSI. The date
@@ -127,7 +138,7 @@ pub(crate) struct Args {
     /// Set script variables: name=value[,name=value…]. They are there before the scripts'
     /// {init} (over the paint scheme's own [setvar]s, which they also win over every frame)
     /// and are set once more after the spawn, as --drive's tests ask for.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub(crate) setvar: Option<String>,
     /// Offscreen: simulate this many seconds with full throttle before rendering.
     #[arg(long)]
@@ -136,17 +147,17 @@ pub(crate) struct Args {
     #[arg(long, default_value_t = 0)]
     pub(crate) traffic: usize,
     /// Paint scheme / advert of the player vehicle: item name or index from its .cti files.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub(crate) paint: Option<String>,
     /// Number plate (registration) of the player vehicle, e.g. `--plate "B-AB 1234"`: it goes
     /// into the bus's `ident` string variable instead of the plate its `[number]` list, its
     /// `[registration_*]` mode or the map's `registrations.txt` gives it.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub(crate) plate: Option<String>,
     /// Fleet number of the player vehicle from its `[number]` list, e.g. `--number 4711`
     /// (the first entry when absent or not in the list); it goes into the `number` string
     /// variable and, unless the plate is free, gives the plate that list pairs with it.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub(crate) number: Option<String>,
     /// Bus of the player's depot (`~/.openomsi/depot.json`): its wear is restored, and saved at the end.
     #[arg(long)]
@@ -173,14 +184,14 @@ pub(crate) struct Args {
     #[arg(long)]
     pub(crate) exit_after: Option<f32>,
     /// Depot (.hof) name for the player vehicle (default: the map's depot group).
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub(crate) hof: Option<String>,
     /// Set script string variables after spawning: name=value[,name=value…].
     #[arg(long)]
     pub(crate) setstr: Option<String>,
     /// Weather file (relative to root), e.g. Weather/Bodennebel.owt; `natural` (or none) is
     /// the physical weather model, `cycle` the weather cycle, `tomorrow` map-group live weather.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub(crate) weather: Option<String>,
     /// Passengers at bus stops (window and offscreen).
     #[arg(long)]
@@ -296,14 +307,14 @@ pub(crate) struct Args {
     #[arg(long)]
     pub(crate) tutorial: Option<usize>,
     /// Player's line and tour from the timetable (needs --schedule), e.g. --line 76 --tour 1.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub(crate) line: Option<String>,
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub(crate) tour: Option<String>,
     /// The trip of the tour to start with, as OMSI's timetable dialog picks it: its
     /// departure time (HH:MM) or its place in the tour (1 = the first). Without it the duty
     /// starts with the trip under way at --time, else the next to leave.
-    #[arg(long)]
+    #[arg(long, allow_hyphen_values = true)]
     pub(crate) trip: Option<String>,
     /// With --trip: drive on with the rest of the tour after that trip instead of ending the
     /// duty at its terminus.
@@ -324,9 +335,9 @@ pub(crate) struct Args {
     /// automatic exposure, a glow around real highlights and the PBR Neutral tone curve).
     #[arg(long)]
     pub(crate) enhanced: bool,
-    /// Enhanced+ graphics, as the settings' `graphics=enhanced_plus`: Enhanced with
-    /// ray-traced sun shadows, ambient occlusion and reflections (where the graphics card
-    /// can trace rays).
+    /// Enhanced with Real-Time Ray Tracing, as the settings' `ray_tracing=1`: ray-traced
+    /// sun shadows, ambient occlusion and reflections (where the graphics card can trace
+    /// rays).
     #[arg(long)]
     pub(crate) enhanced_plus: bool,
     /// Skip the launcher and show the in-game start menu instead.
@@ -385,12 +396,12 @@ impl Args {
 
     /// Connections are local until passenger ownership handback is synchronized.
     pub(crate) fn passenger_connections_allowed(&self, connected: bool) -> bool {
-        !connected && self.server.is_none() && self.lan_host.is_none() && self.lan_join.is_none()
+        !connected && self.lan_host.is_none() && self.lan_join.is_none()
     }
 
-    /// Serving, hosting or joining an online game.
+    /// Hosting or joining an online game.
     pub(crate) fn online(&self) -> bool {
-        self.server.is_some() || self.lan_host.is_some() || self.lan_join.is_some()
+        self.lan_host.is_some() || self.lan_join.is_some()
     }
 
     pub(crate) fn is_resuming(&self) -> bool {
@@ -419,6 +430,27 @@ pub(crate) struct SituationOther {
 mod passenger_connection_authority_tests {
     use super::*;
     #[test]
+    fn a_plate_or_name_may_begin_with_a_dash() {
+        let a = Args::parse_from([
+            "openomsi",
+            "--plate",
+            "-BUS-",
+            "--lan-name",
+            "-Max-",
+            "--line",
+            "-1",
+            "--traffic",
+            "5",
+        ]);
+        assert_eq!(a.plate.as_deref(), Some("-BUS-"));
+        assert_eq!(
+            (a.lan_name.as_str(), a.line.as_deref()),
+            ("-Max-", Some("-1"))
+        );
+        assert_eq!(a.traffic, 5);
+    }
+
+    #[test]
     fn connections_stay_off_for_every_network_entry_path() {
         let solo = Args::parse_from(["openomsi"]);
         assert!(solo.passenger_connections_allowed(false));
@@ -427,7 +459,6 @@ mod passenger_connection_authority_tests {
             vec!["--lan-host", "27015"],
             vec!["--lan-join", "127.0.0.1:27015"],
             vec!["--lan-join", "wss://localhost/ws"],
-            vec!["--server", "server.cfg"],
         ] {
             let args = Args::parse_from(std::iter::once("openomsi").chain(flags));
             assert!(!args.passenger_connections_allowed(false));

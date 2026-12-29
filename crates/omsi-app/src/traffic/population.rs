@@ -126,20 +126,13 @@ pub(super) fn ai_ground(world: &World) -> Arc<dyn Fn(f64, f64) -> Option<f64> + 
         {
             return Some(h as f64);
         }
-        Some(d.ground.terrains.get(&(tx, ty))?.sample(lx, ly) as f64)
+        d.ground.terrain_height(x, y)
     })
 }
 
 /// The bare ground at a point (no roads, decks or platforms on it).
 pub(super) fn terrain_height(world: &World, x: f64, y: f64) -> Option<f64> {
-    let tx = (x / omsi_map::tile_size()).floor() as i32;
-    let ty = (y / omsi_map::tile_size()).floor() as i32;
-    let d = world.data.peek();
-    let terrain = d.ground.terrains.get(&(tx, ty))?;
-    Some(terrain.sample(
-        (x - tx as f64 * omsi_map::tile_size()) as f32,
-        (y - ty as f64 * omsi_map::tile_size()) as f32,
-    ) as f64)
+    world.data.peek().ground.terrain_height(x, y)
 }
 
 /// How deep under the ground at its own place a vehicle must be to come and go near the
@@ -147,138 +140,10 @@ pub(super) fn terrain_height(world: &World, x: f64, y: f64) -> Option<f64> {
 /// or an underpass a few metres down.
 const BURIED: f64 = 6.0;
 
-/// How many lines of the map's `registrations.txt` a random vehicle tries for its free plate
-/// before it takes the player's own plate after all (#3477).
-const FREE_PLATE_TRIES: usize = 7;
-
-/// Fleet number and plate of a random-traffic vehicle. The caller must put these into
-/// `VehicleHost::initial_number` and `initial_ident` before making the instance: vehicle
-/// scripts may copy `ident` into the string variable their plate texture reads in `{init}`,
-/// and writing the strings after the instance was made left that texture blank (#3607).
-fn ai_identity(
-    ty: &omsi_sim::VehicleType,
-    seed: u64,
-    mut free_registration: impl FnMut(u64) -> Option<String>,
-    mine: Option<&omsi_sim::livery::PlayerLivery>,
-) -> (Option<String>, Option<String>) {
-    let (mut number, mut ident) = (None, None);
-    // A vehicle with a `[number]` list takes a number of it at random and the plate beside it,
-    // else the plate its mode makes of the number (TRoadVehicleInst.virtual_11 at 0x7e7b51).
-    // Step past the player's own number and plate (#3477), as the old draw after `{init}` did.
-    let numbers = ty.def.numbers_with_plates();
-    if !numbers.is_empty() {
-        let at = (seed.rotate_left(29) % numbers.len() as u64) as usize;
-        let (n, plate) = (0..numbers.len())
-            .map(|k| &numbers[(at + k) % numbers.len()])
-            .find(|(n, plate)| !mine.is_some_and(|p| p.is_number_or_plate(n, plate)))
-            .unwrap_or(&numbers[at]);
-        number = Some(n.clone());
-        if ty.def.registration_mode != 1 {
-            ident = Some(if plate.is_empty() {
-                ty.def.plate_of_number(n)
-            } else {
-                plate.clone()
-            });
-        }
-    }
-    // A free plate is one of the map's registrations.txt, whether or not there is a number;
-    // try further lines while the free one is the player's own (#3477).
-    if ty.def.registration_mode == 1 {
-        let mut seed = seed.rotate_left(17);
-        let mut plate = free_registration(seed);
-        for _ in 0..FREE_PLATE_TRIES {
-            if !plate
-                .as_deref()
-                .is_some_and(|r| mine.is_some_and(|p| p.is_number_or_plate("", r)))
-            {
-                break;
-            }
-            seed = seed.wrapping_add(0x9e37_79b9_7f4a_7c15);
-            plate = free_registration(seed);
-        }
-        ident = plate;
-    }
-    (number, ident)
-}
-
 impl Traffic {
     /// Is a vehicle of radius `r` at `p` hidden from the viewer by buildings (or a hill)?
-    /// Every line of sight to it must be: to its middle, to both ends whichever way it
-    /// points and over its roof. A single line to the middle let a car come and go half
-    /// out from behind a corner, in plain view.
     pub(super) fn occluded(&self, world: &World, v: &Viewer, p: DVec3, r: f64) -> bool {
-        let rel = (p - v.pos).truncate();
-        let across = if rel.length() > 1e-3 {
-            DVec3::new(-rel.y, rel.x, 0.0).normalize()
-        } else {
-            DVec3::X
-        };
-        let along = DVec3::new(rel.x, rel.y, 0.0).normalize_or_zero();
-        let reach = (r * 0.8).max(1.5);
-        let mut targets = vec![
-            p + DVec3::new(0.0, 0.0, 1.2),
-            p + across * reach + DVec3::new(0.0, 0.0, 1.0),
-            p - across * reach + DVec3::new(0.0, 0.0, 1.0),
-            p - along * reach + DVec3::new(0.0, 0.0, 1.0),
-        ];
-        // the roof of a bus or a lorry shows over a wall a car hides behind
-        if r > 4.0 {
-            targets.push(p + DVec3::new(0.0, 0.0, 3.2));
-        }
-        targets.into_iter().all(|t| self.sight_blocked(world, v, t))
-    }
-
-    /// Is the line of sight from the viewer to the point `target` blocked by a building
-    /// (or a hill)?
-    pub(super) fn sight_blocked(&self, world: &World, v: &Viewer, target: DVec3) -> bool {
-        let p = target;
-        let blocker = match &self.sim.occluders {
-            Some(c) => c.ray_blocker(v.pos, target, 2.5, 3.0),
-            None => world
-                .data
-                .peek()
-                .lists
-                .collision
-                .ray_blocker(v.pos, target, 2.5, 3.0),
-        };
-        if let Some(b) = blocker {
-            if self.sim.debug_population {
-                log::info!(
-                    "  line of sight to ({:.0}, {:.0}) blocked by a box at ({:.1}, {:.1}) {:.1} x {:.1} m, z {:.1}..{:.1}",
-                    p.x,
-                    p.y,
-                    b.center.x,
-                    b.center.y,
-                    b.half.x * 2.0,
-                    b.half.y * 2.0,
-                    b.z0,
-                    b.z1
-                );
-            }
-            return true;
-        }
-        // the ground between: a crest or an embankment
-        for k in 1..8 {
-            let t = k as f64 / 8.0;
-            let q = v.pos.lerp(target, t);
-            if let Some(g) = terrain_height(world, q.x, q.y) {
-                if g > q.z + 0.5 {
-                    if self.sim.debug_population {
-                        log::info!(
-                            "  line of sight to ({:.0}, {:.0}) blocked by the ground at ({:.0}, {:.0}): {:.1} over {:.1}",
-                            p.x,
-                            p.y,
-                            q.x,
-                            q.y,
-                            g,
-                            q.z
-                        );
-                    }
-                    return true;
-                }
-            }
-        }
-        false
+        self.sim.occluded(&world.data.peek(), v, p, r)
     }
 
     /// May a vehicle be put on the road at `p` without the player seeing it appear? A
@@ -320,7 +185,7 @@ impl Traffic {
         };
         under(p, BURIED)
             && self.sim.every_eye(|v| {
-                !under(v.pos, 0.0) && (p - v.pos).length() > r && self.occluded(world, v, p, r)
+                v.hides_buried(p, r, || under(v.pos, 0.0), || self.occluded(world, v, p, r))
             })
     }
 
@@ -399,6 +264,7 @@ impl Traffic {
             }
         }
         let far = self.sim.spawn_radius * DESPAWN_FACTOR;
+        self.send_police(world);
         self.advance_dormant();
         // the cars somebody stands behind
         let queued: std::collections::HashSet<u64> = self
@@ -466,10 +332,14 @@ impl Traffic {
                     .map(|l| l.kind == LaneKind::Street)
                     .unwrap_or(false);
             let loose = c.body.is_loose();
-            let remove = if unloaded {
-                true
-            } else if loose {
+            let remove = if self.sim.kept(i) {
                 false
+            } else if unloaded {
+                true
+            } else if self.sim.police.on_call(c.id) {
+                false
+            } else if loose {
+                self.sim.is_abandoned(i) && self.out_of_sight(world, c, r)
             } else if at_edge {
                 // (its trip comes back with the tiles; kept until nobody saw it, a bus stood
                 // with its passengers at the far end of a straight road for good)
@@ -514,6 +384,7 @@ impl Traffic {
                 // player looked)
                 (dist > VISIBLE_RANGE * 1.3 && from_eye > NEAR_HIDE)
                     || self.out_of_sight(world, c, r)
+                    || self.sim.jam_head_goes(i, r)
                     || (c.gone && c.stopped > 240.0 && from_eye > 40.0)
                     || (c.gone
                         && c.progress.1 > PHANTOM_WAIT
@@ -828,6 +699,9 @@ impl Traffic {
                 Vec::new()
             };
             let admitted = admission.pass_for(Some(class), now, host, &mut budgets, |r| {
+                if self.sim.lane_closed(r.lane) {
+                    return Verdict::Deny(Denial::NoPath);
+                }
                 // nobody may see it appear (the first population is the world as it loads)
                 if kind == LaneKind::Street
                     && !initial
@@ -882,7 +756,7 @@ impl Traffic {
         }
     }
 
-    fn far_off(&self, p: DVec3) -> bool {
+    pub(super) fn far_off(&self, p: DVec3) -> bool {
         self.sim
             .nearest_eye(p)
             .is_none_or(|d| d > omsi_sim::ai_traffic::viewer::NEAR_HIDE)
@@ -948,6 +822,9 @@ impl Traffic {
             // (a woken car is counted on its lane already: the lane may be full, not over)
             let populations = self.sim.lane_populations();
             let verdicts = decide_batch(&requests, &mut budgets, |r| {
+                if self.sim.lane_closed(r.lane) {
+                    return Verdict::Deny(Denial::NoPath);
+                }
                 let p = r.pos;
                 if !world.has_ground(p.x, p.y) {
                     return Verdict::Deny(Denial::NoGround);
@@ -1046,7 +923,7 @@ impl Traffic {
         let mine = self.sim.player_livery.as_ref().filter(|p| p.is_bus_of(&ty));
         let (number, ident) = match bus.as_ref().and_then(|b| b.number.clone()) {
             Some((num, reg)) => (Some(num), Some(reg)),
-            None => ai_identity(&ty, seed, |s| world.free_registration(s), mine),
+            None => omsi_sim::livery::ai_identity(&ty, seed, |s| world.free_registration(s), mine),
         };
         host.initial_number = number;
         host.initial_ident = ident;
@@ -1092,10 +969,10 @@ impl Traffic {
         if let Some(h) = &traffic_hof {
             self.show_service_trip(id, h);
         }
-        // (the road's caution from the first step, not only from the next frame's weather)
+        // (the weather's caution from the first step, not only from the next frame's)
         if let Some(environment) = &self.script_environment {
             if let Some(car) = self.sim.cars.iter_mut().find(|c| c.id == id) {
-                car.state.caution = environment.caution();
+                environment.apply_driver(&mut car.state);
             }
         }
         if self.sim.debug_population && kind == LaneKind::Street {
@@ -1360,7 +1237,7 @@ mod missing_tile_tests {
 
 #[cfg(test)]
 mod ai_plate_tests {
-    use super::ai_identity;
+    use omsi_sim::livery::ai_identity;
     use std::sync::Arc;
 
     /// A car whose `[registration_free]` plate is copied to its plate texture in `{init}`
@@ -1433,6 +1310,9 @@ impl Traffic {
         let (lane, s, _) = self
             .net
             .nearest_lane(at, omsi_sim::traffic::LaneKind::Street)?;
+        if self.sim.lane_closed(lane) {
+            return None;
+        }
         let sets = self.random_sets();
         let pick = match model {
             Some(m) => {

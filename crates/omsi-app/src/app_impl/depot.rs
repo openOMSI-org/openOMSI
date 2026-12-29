@@ -3,11 +3,47 @@
 use super::*;
 
 impl App {
+    /// The coin or note (#3719) the key pressed hands out: a `give_change_<cents>` of the
+    /// app's shortcuts, or one written by its name into the bus's keys (#5092).
+    pub(crate) fn change_key(
+        &self,
+        code: KeyCode,
+        shift: bool,
+        ctrl: bool,
+        alt: bool,
+    ) -> Option<f32> {
+        use omsi_input::shortcuts::{SHORTCUTS, change_value};
+        let shortcut = (SHORTCUTS.iter())
+            .filter(|s| change_value(s.id).is_some())
+            .find(|s| self.shortcut_hit(s.id, code, shift, ctrl, alt));
+        if let Some(s) = shortcut {
+            return change_value(s.id);
+        }
+        let scan = omsi_input::keys::dik_code(code)?;
+        let chord = omsi_content::input::chord(shift, ctrl, alt);
+        omsi_input::shortcuts::change_bound(&self.player.as_ref()?.bindings, scan, chord)
+    }
+
     /// The shortcuts that act on the player's bus at once: `change`, a coin or note to hand
     /// out (#3719); `cabin`, the passenger compartment set to 20 °C (#1266, for the OMSI 2
     /// tools that expect a key for it), its humidity kept as `set_cabin_temperature` does.
-    /// `wave`, a wave to the other drivers.
-    pub(crate) fn shortcut_services(&mut self, change: Option<f32>, cabin: bool, wave: bool) {
+    /// `wave`, a wave to the other drivers; `replay`, the drive shown again (#902);
+    /// `autopilot`, that one on or off (#1027).
+    pub(crate) fn shortcut_services(
+        &mut self,
+        change: Option<f32>,
+        cabin: bool,
+        wave: bool,
+        replay: bool,
+        autopilot: bool,
+    ) {
+        if replay {
+            self.start_replay();
+            return;
+        }
+        if autopilot {
+            self.toggle_autopilot();
+        }
         if wave {
             self.wave_to_drivers();
         }
@@ -19,7 +55,7 @@ impl App {
         }
         if cabin {
             p.vehicle.set_cabin_temperature(20.0);
-            let msg = omsi_ui::tr("Passenger compartment set to 20 °C").into_owned();
+            let msg = omsi_ui::i18n::tr_fill("Passenger compartment set to 20 °C", &[]);
             self.service_msg = Some((msg, 3.0));
         }
     }
@@ -38,8 +74,23 @@ impl App {
         self.gfx.sim_view.traffic.waved = Some((p.vehicle.position, ahead.truncate()));
     }
 
+    /// The game menu's "Refill the till", standing still (#3464).
+    pub(crate) fn refill_till(&mut self) {
+        let speed = self.player.as_ref().map(|p| p.vehicle.physics.speed.abs());
+        let money = (self.session.humans.as_mut()).and_then(|h| h.sim.money.as_mut());
+        let told = match (money, speed) {
+            (Some(m), Some(speed)) if speed < 0.3 => {
+                m.fill_till();
+                "The till is full again"
+            }
+            _ => "Stop the bus to refill the till",
+        };
+        self.service_msg = Some((omsi_ui::i18n::tr_fill(told, &[]), 4.0));
+    }
+
     /// One of the depot services of the game menu: "refuel", "wash" or "repair", asked for
-    /// by `by` (the `service` event's).
+    /// by `by` (the `service` event's). The host's are done where the bus stands, and their
+    /// repair fills the tank too.
     pub(crate) fn run_service(&mut self, kind: &str, by: &'static str) {
         let Some(w) = self.world.clone() else { return };
         let Some(p) = self.player.as_mut() else {
@@ -48,13 +99,15 @@ impl App {
         // The pump and the wash run as OMSI's do, `veh_tank` / `veh_wash` every frame
         // while they are on, the tank filling litre by litre (`tick_service`); it had been
         // full the moment the menu was clicked (#1785). (Off a station: the message below.)
-        if matches!(kind, "refuel" | "wash") && at_petrol_station(&w, &p.vehicle) {
+        let hosted = by == "host";
+        if !hosted && matches!(kind, "refuel" | "wash") && at_petrol_station(&w, &p.vehicle) {
             let name = if kind == "refuel" {
                 "veh_tank"
             } else {
                 "veh_wash"
             };
-            if !p.vehicle.service(name, 0.0) {
+            let electric = kind == "refuel" && p.vehicle.electric_charge().is_some();
+            if !p.vehicle.service(name, 0.0) && !electric {
                 self.service_msg = Some((
                     if kind == "refuel" {
                         format!("this vehicle has no fuel pump handling ({name})")
@@ -70,7 +123,7 @@ impl App {
                 p.vehicle.road_dirt = omsi_sim::vehicle::RoadDirt::default();
                 p.vehicle.set_engine_var("Dirt_Norm", 0.0);
             }
-            let from = p.vehicle.var("engine_tank_content").unwrap_or(0.0);
+            let from = filled(&p.vehicle);
             self.session.pumping = Some(Pumping {
                 kind: if kind == "refuel" { "refuel" } else { "wash" },
                 idle: 0.0,
@@ -78,7 +131,9 @@ impl App {
                 by,
             });
             self.service_msg = Some((
-                if kind == "refuel" {
+                if electric {
+                    "Charging... (drive off to stop)"
+                } else if kind == "refuel" {
                     "Refuelling... (drive off to stop)"
                 } else {
                     "Washing..."
@@ -89,12 +144,12 @@ impl App {
             return;
         }
         let one = Args {
-            refuel: kind == "refuel",
+            refuel: kind == "refuel" || (hosted && kind == "repair"),
             wash: kind == "wash",
             repair: kind == "repair",
             ..self.args.clone()
         };
-        let at_station = at_petrol_station(&w, &p.vehicle);
+        let at_station = hosted || at_petrol_station(&w, &p.vehicle);
         let mut clock = self.clock.clone();
         let msg = run_services(
             &one,
@@ -172,16 +227,21 @@ impl PlayerPart<'_> {
             *self.pumping = None;
             return;
         };
-        let (name, var) = if kind == "refuel" {
-            ("veh_tank", "engine_tank_content")
-        } else {
-            ("veh_wash", "Dirt_Wiped")
+        let electric = kind == "refuel" && p.vehicle.electric_charge().is_some();
+        let amount = |v: &omsi_sim::VehicleInstance| {
+            if kind == "refuel" {
+                filled(v)
+            } else {
+                v.var("Dirt_Wiped").unwrap_or(0.0)
+            }
         };
         if p.vehicle.physics.velocity_kmh().abs() > 2.0 {
-            let now = p.vehicle.var(var).unwrap_or(0.0);
+            let now = amount(&p.vehicle);
             *self.pumping = None;
             *service_msg = Some((
-                if kind == "refuel" {
+                if electric {
+                    "Charging stopped"
+                } else if kind == "refuel" {
                     "Refuelling stopped"
                 } else {
                     "Washing stopped"
@@ -201,9 +261,13 @@ impl PlayerPart<'_> {
             );
             return;
         }
-        let before = p.vehicle.var(var).unwrap_or(0.0);
-        p.vehicle.service(name, dt);
-        let now = p.vehicle.var(var).unwrap_or(0.0);
+        let before = amount(&p.vehicle);
+        if kind == "refuel" {
+            p.vehicle.pump(dt);
+        } else {
+            p.vehicle.service("veh_wash", dt);
+        }
+        let now = amount(&p.vehicle);
         let idle = if (now - before).abs() > 1e-4 {
             0.0
         } else {
@@ -211,7 +275,9 @@ impl PlayerPart<'_> {
         };
         if idle > SERVICE_SETTLE {
             *self.pumping = None;
-            let line = if kind == "refuel" {
+            let line = if electric {
+                format!("charged: {now:.0} %")
+            } else if kind == "refuel" {
                 format!("refuelled: {now:.0} l in the tank")
             } else {
                 format!("washed: dirt {:.0}%", now * 100.0)
@@ -231,10 +297,23 @@ impl PlayerPart<'_> {
         } else {
             *self.pumping = Some(Pumping { idle, ..pumping });
             if kind == "refuel" {
-                *service_msg = Some((format!("Refuelling: {now:.0} l"), 1.0));
+                let line = if electric {
+                    format!("Charging: {now:.0} %")
+                } else {
+                    format!("Refuelling: {now:.0} l")
+                };
+                *service_msg = Some((line, 1.0));
             }
         }
     }
+}
+
+/// What the pump fills: the litres in the tank, or an electric bus's charge in %.
+fn filled(v: &omsi_sim::VehicleInstance) -> f32 {
+    v.electric_charge().map_or_else(
+        || v.var("engine_tank_content").unwrap_or(0.0),
+        |c| c.level * 100.0,
+    )
 }
 
 /// The plugins hear of a depot service (`service`: what, asked by whom, how much).

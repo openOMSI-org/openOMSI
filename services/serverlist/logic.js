@@ -46,6 +46,26 @@ export function tunnelAddress(a) {
   return "https://" + h;
 }
 
+// IANA's special-purpose IPv4 blocks; 224.0.0.0/3 is multicast and everything above it.
+const RESERVED_V4 = [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 3]];
+const v4Number = (a) => a.split(".").reduce((n, o) => n * 256 + Number(o), 0);
+
+// Whether an address is one of the public internet's: the only kind the service connects to.
+export function publicIp(ip) {
+  if (typeof ip !== "string") return false;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
+    // (a leading zero reads as octal to some)
+    if (ip.split(".").some((o) => o !== String(Number(o)) || Number(o) > 255)) return false;
+    const n = v4Number(ip);
+    return !RESERVED_V4.some(([base, bits]) => n >>> (32 - bits) === v4Number(base) >>> (32 - bits));
+  }
+  if (!/^[0-9a-f]*:[0-9a-f:]*$/i.test(ip)) return false;
+  try { new URL(`http://[${ip}]`); } catch { return false; }
+  // global unicast (2000::/3) only: loopback, link-local, IPv4-mapped, NAT64 and the rest lie outside it
+  const [a, b = 0] = ip.split(":").map((g) => parseInt(g || "0", 16));
+  return (a & 0xe000) === 0x2000 && !(a === 0x2001 && (b < 0x200 || b === 0xdb8)) && a !== 0x2002 && a !== 0x3ffe && !(a === 0x3fff && b < 0x1000);
+}
+
 // The address a listing is joined at: its tunnel, else the sender's own address with the web
 // port it names (the service never reaches an address anybody else chose).
 export function listingAddress(body, senderIp) {
@@ -53,16 +73,8 @@ export function listingAddress(body, senderIp) {
   if (t) return t;
   const port = Number(body.web_port);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) return null;
-  if (typeof senderIp !== "string") return null;
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(senderIp)) {
-    const o = senderIp.split(".").map(Number);
-    if (o.some((n) => n > 255)) return null;
-    // (not this network's own: a server there cannot be reached from the list)
-    if (o[0] === 10 || o[0] === 127 || o[0] === 0 || (o[0] === 172 && o[1] >= 16 && o[1] <= 31) || (o[0] === 192 && o[1] === 168) || (o[0] === 169 && o[1] === 254) || (o[0] === 100 && o[1] >= 64 && o[1] <= 127)) return null;
-    return `http://${senderIp}:${port}`;
-  }
-  if (/^[0-9a-f:]+$/i.test(senderIp) && senderIp.includes(":") && !/^(::1?|fe80|fc|fd)/i.test(senderIp)) return `http://[${senderIp.toLowerCase()}]:${port}`;
-  return null;
+  if (!publicIp(senderIp)) return null;
+  return senderIp.includes(":") ? `http://[${senderIp.toLowerCase()}]:${port}` : `http://${senderIp}:${port}`;
 }
 
 // The listing a registration asks for, checked; { error } when it is refused.
@@ -104,6 +116,90 @@ export function foldText(v, max) {
 // (as the listing has it: the page says it as `server.cfg` does, long or with double spaces).
 export function statusProves(status, challenge, name) {
   return !!status && typeof status === "object" && status.list_challenge === challenge && foldText(status.name, 48) === name;
+}
+
+export const STATUS_TIMEOUT_MS = 5000;
+export const MAX_STATUS = 64 * 1024;
+const MAX_STATUS_HEAD = 8 * 1024;
+
+const cutShort = () => new Error("the status page was cut short");
+
+function unchunk(s) {
+  let out = "";
+  for (let at = 0; ;) {
+    const eol = s.indexOf("\r\n", at);
+    const size = eol < 0 ? null : /^([0-9a-f]+)[ \t]*(;|$)/i.exec(s.slice(at, eol));
+    if (!size) throw cutShort();
+    const n = parseInt(size[1], 16);
+    if (n === 0) return out;
+    const end = eol + 2 + n;
+    if (s.slice(end, end + 2) !== "\r\n") throw cutShort();
+    out += s.slice(eol + 2, end);
+    at = end + 2;
+  }
+}
+
+// The body of a whole HTTP/1.x answer (bytes), when it is a 200.
+export function statusBody(bytes) {
+  // (one character a byte, so that lengths count bytes)
+  const raw = Array.from(bytes, (b) => String.fromCharCode(b)).join("");
+  const code = /^HTTP\/1\.[01] (\d{3})[ \r]/.exec(raw);
+  const end = raw.indexOf("\r\n\r\n");
+  if (!code || end < 0) throw new Error("the status page gave no HTTP answer");
+  if (code[1] !== "200") throw new Error("the status page answered " + code[1]);
+  const head = raw.slice(0, end).toLowerCase();
+  let body = raw.slice(end + 4);
+  if (/\r\ntransfer-encoding:[^\r]*chunked/.test(head)) body = unchunk(body);
+  else {
+    const length = /\r\ncontent-length:[ \t]*(\d+)/.exec(head);
+    if (length) {
+      if (body.length < Number(length[1])) throw cutShort();
+      body = body.slice(0, Number(length[1]));
+    }
+  }
+  if (body.length > MAX_STATUS) throw new Error("the status page is too big");
+  return new TextDecoder().decode(Uint8Array.from(body, (c) => c.charCodeAt(0)));
+}
+
+// `GET /status` of a server listed by its own IP address, over a TCP socket (`connect` of
+// `cloudflare:sockets`): the Worker's `fetch()` refuses an address without a host name.
+export async function readStatus(connect, address, ms = STATUS_TIMEOUT_MS) {
+  const u = new URL(address);
+  const port = Number(u.port);
+  if (u.protocol !== "http:" || port < 1024 || !publicIp(u.hostname.replace(/^\[|\]$/g, ""))) throw new Error("not a public address and port");
+  const socket = connect({ hostname: u.hostname, port });
+  socket.opened?.catch(() => {});
+  socket.closed?.catch(() => {});
+  const exchange = async () => {
+    const writer = socket.writable.getWriter();
+    await writer.write(new TextEncoder().encode(`GET /status HTTP/1.1\r\nHost: ${u.host}\r\nUser-Agent: openOMSI-serverlist/1\r\nConnection: close\r\n\r\n`));
+    const reader = socket.readable.getReader();
+    const parts = [];
+    let size = 0, head = "", whole = Infinity;
+    while (size < whole) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > MAX_STATUS + MAX_STATUS_HEAD) throw new Error("the status page is too big");
+      parts.push(value);
+      // (something in front of the server may leave the connection open after its answer)
+      if (whole === Infinity && head.length < MAX_STATUS_HEAD) {
+        head += String.fromCharCode(...value.subarray(0, MAX_STATUS_HEAD));
+        const end = head.indexOf("\r\n\r\n");
+        const length = end < 0 ? null : /\r\ncontent-length:[ \t]*(\d+)/i.exec(head.slice(0, end));
+        if (length) whole = end + 4 + Number(length[1]);
+      }
+    }
+    return statusBody(new Uint8Array(await new Blob(parts).arrayBuffer()));
+  };
+  let timer;
+  const late = new Promise((_, fail) => { timer = setTimeout(() => fail(new Error("timed out")), ms); });
+  try {
+    return await Promise.race([exchange(), late]);
+  } finally {
+    clearTimeout(timer);
+    socket.close().catch(() => {});
+  }
 }
 
 // Whom a sender counts as for the limits: the address, and for IPv6 the /64 it belongs to (one

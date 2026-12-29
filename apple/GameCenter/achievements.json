@@ -1,0 +1,254 @@
+[
+  {
+    "id": "org.openomsi.openomsi.first_service",
+    "points": 10,
+    "texts": {
+      "en-US": {
+        "title": "First service",
+        "before": "Serve your first bus stop.",
+        "after": "You served your first bus stop."
+      },
+      "fr-FR": {
+        "title": "Premier service",
+        "before": "Desservez votre premier arrêt.",
+        "after": "Vous avez desservi votre premier arrêt."
+      },
+      "de-DE": {
+        "title": "Erster Dienst",
+        "before": "Bediene deine erste Haltestelle.",
+        "after": "Du hast deine erste Haltestelle bedient."
+      }
+    }
+  },
+  {
+    "id": "org.openomsi.openomsi.km_10",
+    "points": 10,
+    "texts": {
+      "en-US": {
+        "title": "On the road",
+        "before": "Drive 10 km.",
+        "after": "You drove 10 km."
+      },
+      "fr-FR": {
+        "title": "En route",
+        "before": "Parcourez 10 km.",
+        "after": "Vous avez parcouru 10 km."
+      },
+      "de-DE": {
+        "title": "Unterwegs",
+        "before": "Fahre 10 km.",
+        "after": "Du bist 10 km gefahren."
+      }
+    }
+  },
+  {
+    "id": "org.openomsi.openomsi.km_100",
+    "points": 40,
+    "texts": {
+      "en-US": {
+        "title": "Regular",
+        "before": "Drive 100 km.",
+        "after": "You drove 100 km."
+      },
+      "fr-FR": {
+        "title": "Habitué",
+        "before": "Parcourez 100 km.",
+        "after": "Vous avez parcouru 100 km."
+      },
+      "de-DE": {
+        "title": "Streckenkenner",
+        "before": "Fahre 100 km.",
+        "after": "Du bist 100 km gefahren."
+      }
+    }
+  },
+  {
+    "id": "org.openomsi.openomsi.km_1000",
+    "points": 100,
+    "texts": {
+      "en-US": {
+        "title": "Long hauler",
+        "before": "Drive 1,000 km.",
+        "after": "You drove 1,000 km."
+      },
+      "fr-FR": {
+        "title": "Grand voyageur",
+        "before": "Parcourez 1 000 km.",
+        "after": "Vous avez parcouru 1 000 km."
+      },
+      "de-DE": {
+        "title": "Langstrecke",
+        "before": "Fahre 1.000 km.",
+        "after": "Du bist 1.000 km gefahren."
+      }
+    }
+  },
+  {
+    "id": "org.openomsi.openomsi.stops_100",
+    "points": 20,
+    "texts": {
+      "en-US": {
+        "title": "Next stop",
+        "before": "Serve 100 bus stops.",
+        "after": "You served 100 bus stops."
+      },
+      "fr-FR": {
+        "title": "Prochain arrêt",
+        "before": "Desservez 100 arrêts.",
+        "after": "Vous avez desservi 100 arrêts."
+      },
+      "de-DE": {
+        "title": "Nächster Halt",
+        "before": "Bediene 100 Haltestellen.",
+        "after": "Du hast 100 Haltestellen bedient."
+      }
+    }
+  },
+  {
+    "id": "org.openomsi.openomsi.stops_1000",
+    "points": 80,
+    "texts": {
+      "en-US": {
+        "title": "Lifeline",
+        "before": "Serve 1,000 bus stops.",
+        "after": "You served 1,000 bus stops."
+      },
+      "fr-FR": {
+        "title": "Ligne de vie",
+        "before": "Desservez 1 000 arrêts.",
+        "after": "Vous avez desservi 1 000 arrêts."
+      },
+      "de-DE": {
+        "title": "Lebensader",
+        "before": "Bediene 1.000 Haltestellen.",
+        "after": "Du hast 1.000 Haltestellen bedient."
+      }
+    }
+  },
+  {
+    "id": "org.openomsi.openomsi.on_time",
+    "points": 50,
+    "texts": {
+      "en-US": {
+        "title": "Right on time",
+        "before": "Serve at least 10 stops in one run, none early or late.",
+        "after": "You served at least 10 stops in one run, none early or late."
+      },
+      "fr-FR": {
+        "title": "Pile à l'heure",
+        "before": "Desservez au moins 10 arrêts en un service, sans avance ni retard.",
+        "after": "Vous avez desservi au moins 10 arrêts en un service, sans avance ni retard."
+      },
+      "de-DE": {
+        "title": "Auf die Minute",
+        "before": "Bediene mindestens 10 Haltestellen in einer Fahrt, keine zu früh oder zu spät.",
+        "after": "Du hast mindestens 10 Haltestellen in einer Fahrt pünktlich bedient."
+      }
+    }
+  },
+  {
+    "id": "org.openomsi.openomsi.smooth_ride",
+    "points": 50,
+    "texts": {
+      "en-US": {
+        "title": "Smooth ride",
+        "before": "Drive 10 km in one run with stops, without a jolt or a crash.",
+        "after": "You drove 10 km in one run without a jolt or a crash."
+      },
+      "fr-FR": {
+        "title": "Conduite en douceur",
+        "before": "Parcourez 10 km en un service avec arrêts, sans secousse ni accident.",
+        "after": "Vous avez parcouru 10 km en un service, sans secousse ni accident."
+      },
+      "de-DE": {
+        "title": "Sanfte Fahrt",
+        "before": "Fahre 10 km in einer Fahrt mit Halten, ohne Ruck und ohne Unfall.",
+        "after": "Du bist 10 km in einer Fahrt gefahren, ohne Ruck und ohne Unfall."
+      }
+    }
+  },
+  {
+    "id": "org.openomsi.openomsi.tickets_100",
+    "points": 40,
+    "texts": {
+      "en-US": {
+        "title": "Ticket desk",
+        "before": "Sell 100 tickets.",
+        "after": "You sold 100 tickets."
+      },
+      "fr-FR": {
+        "title": "Guichetier",
+        "before": "Vendez 100 tickets.",
+        "after": "Vous avez vendu 100 tickets."
+      },
+      "de-DE": {
+        "title": "Fahrkartenschalter",
+        "before": "Verkaufe 100 Fahrkarten.",
+        "after": "Du hast 100 Fahrkarten verkauft."
+      }
+    }
+  },
+  {
+    "id": "org.openomsi.openomsi.hours_10",
+    "points": 40,
+    "texts": {
+      "en-US": {
+        "title": "Night owl",
+        "before": "Spend 10 hours driving.",
+        "after": "You spent 10 hours driving."
+      },
+      "fr-FR": {
+        "title": "Oiseau de nuit",
+        "before": "Conduisez pendant 10 heures.",
+        "after": "Vous avez conduit pendant 10 heures."
+      },
+      "de-DE": {
+        "title": "Nachteule",
+        "before": "Verbringe 10 Stunden am Steuer.",
+        "after": "Du hast 10 Stunden am Steuer verbracht."
+      }
+    }
+  },
+  {
+    "id": "org.openomsi.openomsi.level_10",
+    "points": 60,
+    "texts": {
+      "en-US": {
+        "title": "Seasoned driver",
+        "before": "Reach level 10.",
+        "after": "You reached level 10."
+      },
+      "fr-FR": {
+        "title": "Chauffeur confirmé",
+        "before": "Atteignez le niveau 10.",
+        "after": "Vous avez atteint le niveau 10."
+      },
+      "de-DE": {
+        "title": "Erfahrener Fahrer",
+        "before": "Erreiche Stufe 10.",
+        "after": "Du hast Stufe 10 erreicht."
+      }
+    }
+  },
+  {
+    "id": "org.openomsi.openomsi.level_25",
+    "points": 100,
+    "texts": {
+      "en-US": {
+        "title": "Depot legend",
+        "before": "Reach level 25.",
+        "after": "You reached level 25."
+      },
+      "fr-FR": {
+        "title": "Légende du dépôt",
+        "before": "Atteignez le niveau 25.",
+        "after": "Vous avez atteint le niveau 25."
+      },
+      "de-DE": {
+        "title": "Legende des Betriebshofs",
+        "before": "Erreiche Stufe 25.",
+        "after": "Du hast Stufe 25 erreicht."
+      }
+    }
+  }
+]

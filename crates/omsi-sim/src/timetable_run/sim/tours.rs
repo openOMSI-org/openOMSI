@@ -379,9 +379,30 @@ impl ScheduleSim {
         n
     }
 
+    /// The player drives as an extra bus (`on`): the AI's bus of the tour runs as well. Set
+    /// while a tour is driven, the tour's departures to come are the AI's again; taken back,
+    /// they are the player's and the AI's bus goes off the road.
+    pub fn set_extra_bus(&mut self, on: bool) {
+        if on == self.extra_bus {
+            return;
+        }
+        let tour = self.player_tour.clone();
+        if on && tour.is_some() {
+            let trip = self.player_departure;
+            self.give_tour_back(None);
+            (self.player_tour, self.player_departure) = (tour.clone(), trip);
+        }
+        self.extra_bus = on;
+        self.find_twins();
+        if let Some((line, tour)) = tour.filter(|_| !on) {
+            self.reserve_tour(&line, &tour);
+        }
+    }
+
     pub(super) fn find_twins(&mut self) {
         self.player_twins.clear();
         let mut twins = HashSet::new();
+        let mut stood_in = HashSet::new();
         let own = |s: &Self, i: usize| {
             s.is_player_tour(i)
                 && !s.lan_tours.iter().any(|t| {
@@ -404,10 +425,31 @@ impl ScheduleSim {
                     && self.runs(j)
                 {
                     twins.insert(j);
+                    stood_in.insert(p);
                 }
             }
         }
         self.player_twins = twins;
+        let mut driven = HashSet::new();
+        let mut add = |mine: Vec<usize>| {
+            let idle = !mine.iter().any(|&i| self.runs(i));
+            driven.extend(mine.into_iter().filter(|&i| {
+                (idle || !self.departures[i].yesterday) && !self.runs(i) && !stood_in.contains(&i)
+            }));
+        };
+        let all = || (0..self.departures.len()).filter(|&i| !self.departures[i].one_off);
+        add(all().filter(|&i| own(self, i)).collect());
+        // (an extra bus on such a tour has no bus of its own to be beside)
+        let extra = self.player_tour.iter().filter(|_| self.extra_bus);
+        for (line, tour) in self.lan_tours.iter().chain(extra) {
+            add(all()
+                .filter(|&i| {
+                    let d = &self.departures[i];
+                    d.line.eq_ignore_ascii_case(line) && d.tour.eq_ignore_ascii_case(tour)
+                })
+                .collect());
+        }
+        self.off_day_driven = driven;
     }
 
     /// LAN play (host): the tours the other players drive now. A tour taken leaves the
@@ -420,6 +462,7 @@ impl ScheduleSim {
         let added: Vec<(String, String)> = tours.difference(&self.lan_tours).cloned().collect();
         let removed: Vec<(String, String)> = self.lan_tours.difference(&tours).cloned().collect();
         self.lan_tours = tours;
+        self.find_twins();
         // (a tour given up and taken again starts over)
         let mut kept = std::mem::take(&mut self.lan_progress);
         kept.0.retain(|_, (departure, _)| {
@@ -471,7 +514,7 @@ impl ScheduleSim {
         }
     }
 
-    /// Does a player drive departure `i` (we, or another LAN player)?
+    /// Does a player drive departure `i` in the AI's place (we, or another LAN player)?
     pub(super) fn is_player_tour(&self, i: usize) -> bool {
         if self.player_twins.contains(&i) {
             return true;
@@ -484,6 +527,9 @@ impl ScheduleSim {
             {
                 return true;
             }
+        }
+        if self.extra_bus {
+            return false;
         }
         match (&self.player_tour, self.departures.get(i)) {
             (Some((line, tour)), Some(d)) => {
@@ -753,6 +799,118 @@ mod tests {
             0.0
         }
     }
+    /// The depot a bus of plain group `group` gets, from a folder with the depot files
+    /// `files` on a map whose groups are `groups` (name, depot file, `[aigroup_depot]`).
+    fn plain_group_depots(
+        test: &str,
+        files: &[&str],
+        groups: &[(&str, Option<&str>, bool)],
+        chosen: &[&str],
+    ) -> Vec<String> {
+        let dir = std::env::temp_dir().join(format!("omsi_{test}_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in files {
+            let text = format!("[name]\n{f} depot\n");
+            std::fs::write(dir.join(format!("{f}.hof")), text).unwrap();
+        }
+        let groups = groups
+            .iter()
+            .map(|(name, hof, is_depot)| omsi_map::ailists::AiGroup {
+                name: name.to_string(),
+                hof: hof.map(str::to_string),
+                is_depot: *is_depot,
+                ..Default::default()
+            })
+            .collect();
+        let w = World {
+            path: dir.clone(),
+            ai: omsi_map::AiLists {
+                groups,
+                ..Default::default()
+            },
+            positions: Default::default(),
+        };
+        let mut v = crate::timetable_run::tests::script_test_vehicle("", "", "");
+        Arc::make_mut(&mut v.ty).def.path = dir.join("car.bus");
+        let mut s = ScheduleSim::new(&dir, &w, &crate::SimClock::default());
+        let mut got = Vec::new();
+        for (i, group) in chosen.iter().enumerate() {
+            s.departures.push(Departure {
+                time: 0.0,
+                trip: 0,
+                profile: 0,
+                line: "1".into(),
+                ai_group: group.to_string(),
+                tour: i.to_string(),
+                mask: 1023,
+                spawned: false,
+                one_off: false,
+                yesterday: false,
+            });
+            s.pools
+                .insert(group.to_ascii_lowercase(), vec![v.ty.clone()]);
+            got.push(s.choose(i, &w).unwrap().hof.unwrap().depot_name());
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+        got
+    }
+
+    /// A plain `[aigroup_2]` runs with the depot file it names, not with the folder's first:
+    /// "76K-AI" has no word long enough for the guess by the map's place names.
+    #[test]
+    fn a_plain_group_runs_with_the_depot_it_names() {
+        let files = ["0M_Valley", "76K-AI"];
+        let groups = [
+            ("By file", Some("76k-ai"), false),
+            ("By name", Some("76K-AI depot"), false),
+        ];
+        assert_eq!(
+            plain_group_depots("named_depot", &files, &groups, &["By file", "By name"]),
+            ["76K-AI", "76K-AI"]
+        );
+    }
+
+    /// Groups that share a vehicle folder each keep the depot they name, whichever is asked
+    /// first, and another group's longer name does not win.
+    #[test]
+    fn plain_groups_of_one_folder_keep_their_own_depots() {
+        let files = ["Aaa", "Cherryland", "Cherryland Addon"];
+        let groups = [
+            ("Dennis", Some("Cherryland"), false),
+            ("Volvo", Some("Cherryland Addon"), false),
+            ("Busses", Some("Cherryland Addon"), true),
+        ];
+        assert_eq!(
+            plain_group_depots(
+                "own_depots",
+                &files,
+                &groups,
+                &["Dennis", "Volvo", "Dennis"]
+            ),
+            ["Cherryland", "Cherryland Addon", "Cherryland"]
+        );
+    }
+
+    /// Without a depot of its own, or with one the folder does not have, a plain group's bus
+    /// still gets the map's depot, else the folder's first.
+    #[test]
+    fn a_plain_group_without_its_depot_falls_back() {
+        let groups = [
+            ("Unnamed", None, false),
+            ("Missing", Some("X10"), false),
+            ("Busses", Some("Cherryland"), true),
+        ];
+        let chosen = ["Unnamed", "Missing"];
+        assert_eq!(
+            plain_group_depots("maps_depot", &["Aaa", "Cherryland"], &groups, &chosen),
+            ["Cherryland", "Cherryland"]
+        );
+        assert_eq!(
+            plain_group_depots("first_depot", &["Aaa", "Bbb"], &groups, &chosen),
+            ["Aaa", "Aaa"]
+        );
+    }
+
     /// A .zug must carry the car folder's HOF into BusSetup: its destination
     /// trigger uses that depot to build the [matl_freetex] filename.
     #[test]

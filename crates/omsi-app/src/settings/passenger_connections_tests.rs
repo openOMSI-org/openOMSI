@@ -124,3 +124,157 @@ fn passenger_hailing_requests_is_off_at_first_and_survives_both_settings_writers
         }
     }
 }
+
+#[test]
+fn announce_universal_is_off_at_first_and_survives_both_settings_writers() {
+    assert!(!Settings::from_text("version=1\n").announce_universal);
+    for on in [true, false] {
+        let settings = Settings {
+            announce_universal: on,
+            ..Default::default()
+        };
+        assert_eq!(settings.announce_policy().universal, on);
+        let native = settings.to_text();
+        let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), false);
+        assert_eq!(launcher["announce_universal"], on);
+        let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+        assert_eq!(Settings::from_text(&text).announce_universal, on);
+    }
+}
+
+#[test]
+fn what_fares_are_paid_with_is_the_ticket_packs_until_set() {
+    assert_eq!(Settings::from_text("version=1\n").pax_payment, "pack");
+    for word in ["cash", "both", "card", "pack"] {
+        let settings = Settings {
+            pax_payment: word.into(),
+            ..Default::default()
+        };
+        let native = settings.to_text();
+        let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), false);
+        assert_eq!(launcher["pax_payment"], word);
+        let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+        assert_eq!(Settings::from_text(&text).pax_payment, word);
+    }
+    assert_eq!(Settings::from_text("pax_payment=gold").pax_payment, "pack");
+}
+
+#[test]
+fn ai_greet_flash_is_off_at_first_and_survives_both_settings_writers() {
+    assert!(!Settings::from_text("version=1\n").ai_greet_flash);
+    for on in [true, false] {
+        let settings = Settings {
+            ai_greet_flash: on,
+            ..Default::default()
+        };
+        let native = settings.to_text();
+        let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), false);
+        assert_eq!(launcher["ai_greet_flash"], on);
+        let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+        assert_eq!(Settings::from_text(&text).ai_greet_flash, on);
+    }
+}
+
+#[test]
+fn cash_till_is_off_at_first_and_survives_both_settings_writers() {
+    assert!(!Settings::from_text("version=1\n").cash_till);
+    for on in [true, false] {
+        let settings = Settings {
+            cash_till: on,
+            ..Default::default()
+        };
+        let native = settings.to_text();
+        let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), false);
+        assert_eq!(launcher["cash_till"], on);
+        let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+        assert_eq!(Settings::from_text(&text).cash_till, on);
+    }
+}
+
+/// Off unless asked for, and kept by the game's and the launcher's writer alike.
+#[test]
+fn pax_need_sign_is_off_at_first_and_survives_both_settings_writers() {
+    let key = "pax_need_sign";
+    assert!(!Settings::from_text("version=1\n").pax_need_sign);
+    for phone in [false, true] {
+        assert_eq!(
+            omsi_launcher_lib::settings_from_text_on(None, phone)[key],
+            false
+        );
+        for on in [true, false] {
+            let settings = Settings {
+                pax_need_sign: on,
+                ..Default::default()
+            };
+            let native = settings.to_text();
+            let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), phone);
+            assert_eq!(launcher[key], on);
+            let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+            assert_eq!(Settings::from_text(&text).pax_need_sign, on);
+        }
+    }
+}
+
+/// Off unless asked for, and kept by the game's and the launcher's writer alike.
+#[test]
+fn pax_make_way_is_off_at_first_and_survives_both_settings_writers() {
+    let key = "pax_make_way";
+    assert!(!Settings::from_text("version=1\n").pax_make_way);
+    for phone in [false, true] {
+        assert_eq!(
+            omsi_launcher_lib::settings_from_text_on(None, phone)[key],
+            false
+        );
+        for on in [true, false] {
+            let settings = Settings {
+                pax_make_way: on,
+                ..Default::default()
+            };
+            let native = settings.to_text();
+            let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), phone);
+            assert_eq!(launcher[key], on);
+            let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+            assert_eq!(Settings::from_text(&text).pax_make_way, on);
+        }
+    }
+}
+
+/// Off unless asked for, and kept by the game's and the launcher's writer alike.
+#[test]
+fn pax_ride_back_is_off_at_first_and_survives_both_settings_writers() {
+    let key = "pax_ride_back";
+    assert!(!Settings::from_text("version=1\n").pax_ride_back);
+    for phone in [false, true] {
+        assert_eq!(
+            omsi_launcher_lib::settings_from_text_on(None, phone)[key],
+            false
+        );
+        for on in [true, false] {
+            let settings = Settings {
+                pax_ride_back: on,
+                ..Default::default()
+            };
+            let native = settings.to_text();
+            let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), phone);
+            assert_eq!(launcher[key], on);
+            let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+            assert_eq!(Settings::from_text(&text).pax_ride_back, on);
+        }
+    }
+}
+
+#[test]
+fn pax_ask_early_is_off_at_first_and_survives_both_settings_writers() {
+    assert!(!Settings::from_text("version=1\n").pax_ask_early);
+    for on in [true, false] {
+        let settings = Settings {
+            pax_ask_early: on,
+            ..Default::default()
+        };
+        let native = settings.to_text();
+        let launcher = omsi_launcher_lib::settings_from_text_on(Some(&native), false);
+        assert_eq!(launcher["pax_ask_early"], on);
+        let text = omsi_launcher_lib::settings_to_text(&launcher, Some(&native));
+        assert_eq!(Settings::from_text(&text).pax_ask_early, on);
+    }
+}

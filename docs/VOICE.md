@@ -53,7 +53,7 @@ In the launcher under **Settings → Sound → Voice chat in multiplayer**, and 
 | Microphone | `voice_mode` | `ptt` | `ptt` (push to talk): the microphone is used only while a talk key is held. `open`: always open while voice chat is on; speech louder than the threshold goes on the nearby channel. |
 | Microphone gain | `voice_mic_gain` | `1` | Multiplier on the microphone, 0 to 4, with a soft limiter. |
 | Open microphone: speech threshold | `voice_threshold_db` | `-45` | Speech level for the open microphone, in dB full scale. |
-| (no control) | `voice_input_device` | empty | A microphone by name. Empty: the system's default. |
+| Microphone device | `voice_input_device` | empty | A microphone by name. Empty (Automatic): the system's default. |
 | Voices: volume | `voice_volume` | `1` | Loudness of all voices, 0 to 2. |
 | Voices: nearby players | `voice_volume_nearby` | `1` | Loudness of the nearby channel, 0 to 2. |
 | Voices: radio | `voice_volume_radio` | `1` | Loudness of the radio channel, 0 to 2. |

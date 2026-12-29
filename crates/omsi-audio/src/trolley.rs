@@ -1,11 +1,12 @@
-//! The sounds of a trolleybus's gear: the hiss of the shoes on the wire (louder with the
-//! current and the speed, with the rectifier's ripple in it), the crack of an arc, the thud of a
-//! shoe on the wire and of a pole on its hook, the contactors, a frog's clatter. They are made
-//! from noise and decaying tones when first wanted, not read from files, and played where they
-//! happen. A vehicle plays its own instead where its `sound.cfg` has an entry on the sound's
-//! trigger (`ev_trolleyhitup_1`...) or reads `Trolley_Hiss`; the map's `trolley.txt` can switch the
-//! overhead line's own (frog, switch) off or give a file for them (see `docs/TROLLEYBUS.md`, Sounds).
+//! The sounds of a trolleybus's gear: the hiss of the shoes on the wire (louder with the current
+//! and the speed), the crack of an arc, the thud of a shoe on the wire, the pole's hook, the
+//! contactors, a frog's clatter: recordings (`recorded`), played where they happen. A vehicle plays
+//! its own instead where its `sound.cfg` has an entry on the sound's trigger
+//! (`ev_trolleyhitup_1`...) or reads `Trolley_Hiss`; the map's `trolley.txt` can switch the
+//! overhead line's own (frog, switch) off or give a file for them (see `docs/TROLLEYBUS.md`,
+//! Sounds).
 
+use crate::recorded::{self, Sound};
 use crate::soundset::{cab_lowpass_hz, outside_vol};
 use crate::{AudioEngine, Clip, SoundSet, VoiceId, VoiceParams};
 use glam::Vec3;
@@ -13,9 +14,8 @@ use omsi_trolley::{PoleMode, RigSound, SoundChoice, TrolleyRig, WireNet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 
-const RATE: u32 = 44100;
 /// The hiss at its loudest (full current at speed), outside the bus.
-const HISS_GAIN: f32 = 0.035;
+const HISS_GAIN: f32 = 0.21;
 const HISS_NEAR: f32 = 1.0;
 const HISS_FAR: f32 = 5.0;
 
@@ -44,142 +44,17 @@ fn cab(inside: bool, open: f32, shut: f32) -> (f32, f32) {
     }
 }
 
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> f32 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        ((self.0 >> 40) as f32 / (1u32 << 23) as f32) - 1.0
-    }
-}
-
-fn clip(samples: Vec<f32>) -> Arc<Clip> {
-    Arc::new(Clip {
-        sample_rate: RATE,
-        channels: 1,
-        samples: samples
-            .into_iter()
-            .map(|s| (s.clamp(-1.0, 1.0) * 30000.0) as i16)
-            .collect(),
-    })
-}
-
-/// Sliding contact: noise tilted towards the highs, a loop of one second, with the six-pulse
-/// rectifier's 300 Hz ripple riding on its level.
-fn hiss() -> Arc<Clip> {
-    let n = RATE as usize;
-    let mut r = Rng(0x9e37_79b9_7f4a_7c15);
-    let raw: Vec<f32> = (0..n).map(|_| r.next()).collect();
-    let out: Vec<f32> = (0..n)
-        .map(|i| {
-            // (circular, so the loop closes without a click)
-            let x = raw[i] - 0.82 * raw[(i + n - 1) % n];
-            let ripple =
-                1.0 + 0.18 * (std::f32::consts::TAU * 300.0 * i as f32 / RATE as f32).sin();
-            0.6 * x * ripple
-        })
-        .collect();
-    clip(out)
-}
-
-/// An arc's crack: a burst of noise falling in a few milliseconds over a sharp tone.
-fn snap() -> Arc<Clip> {
-    let n = (RATE as f32 * 0.22) as usize;
-    let mut r = Rng(0x1234_5678_9abc_def1);
-    clip(
-        (0..n)
-            .map(|i| {
-                let t = i as f32 / RATE as f32;
-                let burst = r.next() * (-t * 90.0).exp();
-                let tone = (std::f32::consts::TAU * (2600.0 - 5000.0 * t) * t).sin()
-                    * (-t * 140.0).exp()
-                    * 0.6;
-                0.9 * (burst + tone)
-            })
-            .collect(),
-    )
-}
-
-/// A hollow knock: a shoe dropping on a wire, a pole on its hook.
-fn thud() -> Arc<Clip> {
-    let n = (RATE as f32 * 0.3) as usize;
-    let mut r = Rng(0x0bad_cafe_0bad_cafe);
-    clip(
-        (0..n)
-            .map(|i| {
-                let t = i as f32 / RATE as f32;
-                0.8 * (std::f32::consts::TAU * (95.0 - 40.0 * t) * t).sin() * (-t * 22.0).exp()
-                    + 0.25 * r.next() * (-t * 120.0).exp()
-            })
-            .collect(),
-    )
-}
-
-/// A contactor closing: a click and a short low thump.
-fn click() -> Arc<Clip> {
-    let n = (RATE as f32 * 0.09) as usize;
-    let mut r = Rng(0x5555_aaaa_5555_aaaa);
-    clip(
-        (0..n)
-            .map(|i| {
-                let t = i as f32 / RATE as f32;
-                0.7 * r.next() * (-t * 400.0).exp()
-                    + 0.5 * (std::f32::consts::TAU * 140.0 * t).sin() * (-t * 60.0).exp()
-            })
-            .collect(),
-    )
-}
-
-/// A shoe crossing a frog: three quick knocks.
-fn frog() -> Arc<Clip> {
-    let n = (RATE as f32 * 0.25) as usize;
-    let mut r = Rng(0x7777_1111_7777_1111);
-    clip(
-        (0..n)
-            .map(|i| {
-                let t = i as f32 / RATE as f32;
-                let mut s = 0.0;
-                for (k, at) in [0.0f32, 0.045, 0.1].iter().enumerate() {
-                    let u = t - at;
-                    if u >= 0.0 {
-                        s += (0.8 - 0.2 * k as f32)
-                            * (r.next() * 0.6 + (std::f32::consts::TAU * 700.0 * u).sin() * 0.5)
-                            * (-u * 160.0).exp();
-                    }
-                }
-                s
-            })
-            .collect(),
-    )
-}
-
-/// The pole latching on its hook or the hook letting go: a metallic clack.
-fn clack() -> Arc<Clip> {
-    let n = (RATE as f32 * 0.16) as usize;
-    clip(
-        (0..n)
-            .map(|i| {
-                let t = i as f32 / RATE as f32;
-                0.6 * ((std::f32::consts::TAU * 880.0 * t).sin()
-                    + 0.7 * (std::f32::consts::TAU * 1530.0 * t).sin())
-                    * (-t * 55.0).exp()
-            })
-            .collect(),
-    )
-}
-
 #[derive(Default)]
 pub struct TrolleySound {
-    clips: Option<Clips>,
+    /// The frog's clips, as the map chooses them.
+    frog: Option<Vec<Arc<Clip>>>,
     hiss_voices: Vec<Option<VoiceId>>,
 }
 
 #[derive(Default)]
 pub struct SwitchSound {
     network: Weak<WireNet>,
-    clip: Option<Arc<Clip>>,
+    clips: Vec<Arc<Clip>>,
 }
 
 impl SwitchSound {
@@ -198,16 +73,22 @@ impl SwitchSound {
         }
         let network = Arc::downgrade(net);
         if !self.network.ptr_eq(&network) {
-            self.clip = pick(audio, &net.sounds.switch, net.dir.as_deref(), clack);
+            let own = Sound::TrolleyHook;
+            self.clips = pick(audio, &net.sounds.switch, net.dir.as_deref(), own);
             self.network = network;
         }
-        let Some(clip) = &self.clip else { return 0 };
+        if self.clips.is_empty() {
+            return 0;
+        }
         let count = events.len();
         // (a switch drive's clunk carries across a junction, and the driver listens for it)
         let (through, lowpass_hz) = cab(inside, outside_vol(), SWITCH_SHUT);
-        for position in events {
+        for (position, clip) in events
+            .into_iter()
+            .filter_map(|at| Some((at, recorded::next_of(&self.clips)?)))
+        {
             audio.play(
-                clip.clone(),
+                clip,
                 VoiceParams {
                     gain: 0.6 * through,
                     pitch: 1.0,
@@ -217,6 +98,8 @@ impl SwitchSound {
                     range: 15.0,
                     lowpass_hz,
                     important: true,
+                    indoors: false,
+                    aboard: 0.0,
                 },
             );
         }
@@ -241,17 +124,9 @@ fn hiss_params(level: f32, inside: bool, contact: Vec3, listener: Vec3) -> Voice
         range: HISS_NEAR,
         lowpass_hz: 0.0,
         important: false,
+        indoors: false,
+        aboard: 0.0,
     }
-}
-
-/// Each sound's clip; `None` where it is switched off.
-struct Clips {
-    hiss: Option<Arc<Clip>>,
-    snap: Option<Arc<Clip>>,
-    thud: Option<Arc<Clip>>,
-    click: Option<Arc<Clip>>,
-    frog: Option<Arc<Clip>>,
-    clack: Option<Arc<Clip>>,
 }
 
 /// The sound triggers a vehicle's `sound.cfg` can play a sound of the gear on, the first one it
@@ -279,26 +154,29 @@ pub fn triggers_of(s: RigSound) -> Vec<String> {
     }
 }
 
-/// The clip a choice makes: the game's own, none, or the file (beside the file that named it);
+/// The clips a choice makes: the game's own, none, or the file (beside the file that named it);
 /// a file that cannot be read leaves the game's own.
 fn pick(
     audio: &AudioEngine,
     choice: &SoundChoice,
     dir: Option<&Path>,
-    own: fn() -> Arc<Clip>,
-) -> Option<Arc<Clip>> {
+    own: Sound,
+) -> Vec<Arc<Clip>> {
     match choice {
-        SoundChoice::Builtin => Some(own()),
-        SoundChoice::Off => None,
+        SoundChoice::Builtin => recorded::all(own).to_vec(),
+        SoundChoice::Off => Vec::new(),
         SoundChoice::File(f) => {
             let path = dir.map_or_else(|| PathBuf::from(f), |d| omsi_cfg::resolve_path(d, f));
-            audio.load_clip(&path).or_else(|| {
-                log::warn!(
-                    "trolley sound {}: not read, the game's own plays",
-                    path.display()
-                );
-                Some(own())
-            })
+            audio.load_clip(&path).map_or_else(
+                || {
+                    log::warn!(
+                        "trolley sound {}: not read, the game's own plays",
+                        path.display()
+                    );
+                    recorded::all(own).to_vec()
+                },
+                |clip| vec![clip],
+            )
         }
     }
 }
@@ -320,16 +198,12 @@ impl TrolleySound {
         inside: bool,
         paused: bool,
     ) {
-        let c = self.clips.get_or_insert_with(|| Clips {
-            hiss: Some(hiss()),
-            snap: Some(snap()),
-            frog: net.map_or_else(
-                || Some(frog()),
-                |n| pick(audio, &n.sounds.frog, n.dir.as_deref(), frog),
-            ),
-            thud: Some(thud()),
-            click: Some(click()),
-            clack: Some(clack()),
+        let own = Sound::TrolleyFrog;
+        let frog = &*self.frog.get_or_insert_with(|| {
+            net.map_or_else(
+                || recorded::all(own).to_vec(),
+                |n| pick(audio, &n.sounds.frog, n.dir.as_deref(), own),
+            )
         });
         let sounds = rig.take_sounds();
         let tip = rig.hiss_pos.as_vec3();
@@ -356,12 +230,11 @@ impl TrolleySound {
         self.hiss_voices.resize(rig.poles.len(), None);
         let listener = audio.listener_position();
         for (voice, pole) in self.hiss_voices.iter_mut().zip(&rig.poles) {
-            let level =
-                if c.hiss.is_some() && !own_hiss && pole.mode == PoleMode::OnWire && pole.closed {
-                    rig.hiss
-                } else {
-                    0.0
-                };
+            let level = if !own_hiss && pole.mode == PoleMode::OnWire && pole.closed {
+                rig.hiss
+            } else {
+                0.0
+            };
             let params = hiss_params(level, inside, pole.tip.as_vec3(), listener);
             if level <= 0.01 || params.gain <= 0.0 {
                 if let Some(id) = voice.take() {
@@ -371,14 +244,19 @@ impl TrolleySound {
             }
             match *voice {
                 Some(id) if audio.is_playing(id) => audio.set_params(id, params),
-                _ => *voice = Some(audio.play_from_random_place(c.hiss.clone().unwrap(), params)),
+                _ => {
+                    let hiss = recorded::all(Sound::TrolleyHiss)[0].clone();
+                    *voice = Some(audio.play_from_random_place(hiss, params));
+                }
             }
         }
         let open = outside_vol();
-        let one = |clip: &Option<Arc<Clip>>, gain: f32, at: Vec3, range: f32, heard: (f32, f32)| {
-            let Some(clip) = clip else { return };
+        let one = |clips: &[Arc<Clip>], gain: f32, at: Vec3, range: f32, heard: (f32, f32)| {
+            let Some(clip) = recorded::next_of(clips) else {
+                return;
+            };
             audio.play(
-                clip.clone(),
+                clip,
                 VoiceParams {
                     gain: gain * heard.0,
                     pitch: 1.0,
@@ -388,9 +266,18 @@ impl TrolleySound {
                     range,
                     lowpass_hz: heard.1,
                     important: true,
+                    indoors: false,
+                    aboard: 0.0,
                 },
             );
         };
+        let [arc, thud, contactor, hook] = [
+            Sound::TrolleyArc,
+            Sound::TrolleyThud,
+            Sound::TrolleyContactor,
+            Sound::TrolleyHook,
+        ]
+        .map(recorded::all);
         let mut sp = sparks_at.iter().copied();
         for s in sounds {
             // (an articulated bus's poles are on its rear section, whose own sound config plays them)
@@ -408,55 +295,55 @@ impl TrolleySound {
                 continue;
             }
             match s {
-                RigSound::Click => one(&c.click, 0.5, roof - Vec3::Z * 1.5, 4.0, (1.0, 0.0)),
+                RigSound::Click => one(contactor, 0.5, roof - Vec3::Z * 1.5, 4.0, (1.0, 0.0)),
                 RigSound::ShoeHit { pole, loud } => one(
-                    &c.thud,
+                    thud,
                     0.3 + 0.5 * loud,
                     shoe(pole),
                     6.0,
                     cab(inside, open, ROOF_SHUT),
                 ),
                 RigSound::OffWire { pole, .. } => {
-                    one(&c.thud, 0.55, shoe(pole), 6.0, cab(inside, open, ROOF_SHUT))
+                    one(thud, 0.55, shoe(pole), 6.0, cab(inside, open, ROOF_SHUT))
                 }
                 RigSound::Snap(l) => one(
-                    &c.snap,
+                    arc,
                     0.3 + 0.7 * l,
                     sp.next().unwrap_or(tip),
                     10.0,
                     cab(inside, open, ROOF_SHUT),
                 ),
                 RigSound::Frog { pole } => {
-                    one(&c.frog, 0.7, shoe(pole), 8.0, cab(inside, open, ROOF_SHUT))
+                    one(frog, 0.7, shoe(pole), 8.0, cab(inside, open, ROOF_SHUT))
                 }
                 // (a shoe over an insulator: only the vehicle's own sound, the arc has its own)
                 RigSound::Insulator { .. } => {}
                 RigSound::Dewire { pole } => {
-                    one(&c.thud, 0.6, shoe(pole), 6.0, cab(inside, open, ROOF_SHUT))
+                    one(thud, 0.6, shoe(pole), 6.0, cab(inside, open, ROOF_SHUT))
                 }
                 RigSound::RopeStop { pole, loud } => one(
-                    &c.thud,
+                    thud,
                     0.2 + 0.4 * loud,
                     shoe(pole),
                     6.0,
                     cab(inside, open, ROOF_SHUT),
                 ),
                 RigSound::Release { pole, .. } => one(
-                    &c.clack,
+                    hook,
                     0.5,
                     hinge(pole).unwrap_or(roof),
                     6.0,
                     cab(inside, open, ROOF_SHUT),
                 ),
                 RigSound::Latch { pole, .. } => one(
-                    &c.clack,
+                    hook,
                     0.5,
                     hinge(pole).unwrap_or(roof),
                     6.0,
                     cab(inside, open, ROOF_SHUT),
                 ),
                 RigSound::OnWire { pole, .. } => {
-                    one(&c.thud, 0.65, shoe(pole), 6.0, cab(inside, open, ROOF_SHUT))
+                    one(thud, 0.65, shoe(pole), 6.0, cab(inside, open, ROOF_SHUT))
                 }
             }
         }
@@ -492,7 +379,7 @@ mod tests {
         let middle = hiss_params(1.0, false, contact, contact + Vec3::X * 3.0);
         assert_eq!(near.position, Some(contact));
         assert_eq!(near.range, 1.0);
-        assert!((near.gain - 0.035).abs() < 1e-6);
+        assert_eq!(near.gain, HISS_GAIN);
         assert!(middle.gain > 0.0 && middle.gain < near.gain);
         for distance in [5.0, 10.0, 100.0] {
             assert_eq!(

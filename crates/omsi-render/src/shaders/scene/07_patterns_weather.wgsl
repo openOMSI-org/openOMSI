@@ -39,6 +39,26 @@ fn vnoise_f(p: vec2<f32>, freq: f32, offset: vec2<f32>) -> f32 {
 }
 
 
+// `vnoise_f` for the ground's grain, hashed without integer multiplications: they are slow on small GPUs.
+fn grain_noise(p: vec2<f32>, freq: f32) -> f32 {
+    let q = p * freq;
+    let cells = round(PATTERN_PERIOD * freq);
+    let i = floor(q);
+    let f = q - i;
+    let u = f * f * (3.0 - 2.0 * f);
+    let c0 = i - cells * floor(i / cells);
+    let c1 = select(c0 + 1.0, vec2<f32>(0.0), c0 + 1.0 >= vec2<f32>(cells));
+    let x = fract(vec2<f32>(c0.x, c1.x) * 0.1031);
+    let y = fract(vec2<f32>(c0.y, c1.y) * 0.1031);
+    let a = x.xyxy;
+    let b = y.xxyy;
+    let d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33);
+    let h = fract((a + b + 2.0 * d) * (a + d));
+    return mix(mix(h.x, h.y, u.x), mix(h.z, h.w, u.x), u.y);
+}
+
+// Enough to break a texture's repeats; at 0.42 clean asphalt wore clouds of smoke.
+const DETAIL_CONTRAST: f32 = 0.16;
 fn detail_noise(p: vec2<f32>, near: f32) -> f32 {
     // Anti-alias: point-sampling a lattice this fine aliases wherever one pixel's
     // footprint spans more than about one cell of it - looking down a street at a
@@ -56,13 +76,13 @@ fn detail_noise(p: vec2<f32>, near: f32) -> f32 {
     var n1 = 0.5;
     var n2 = 0.5;
     if (fade0 > 0.0) {
-        n0 = mix(0.5, vnoise_f(p, 2.9, vec2<f32>(0.0)), fade0);
+        n0 = mix(0.5, grain_noise(p, 2.9), fade0);
     }
     if (fade1 > 0.0) {
-        n1 = mix(0.5, vnoise_f(p, 0.73, vec2<f32>(0.0)), fade1);
+        n1 = mix(0.5, grain_noise(p, 0.73), fade1);
     }
     if (fade2 > 0.0) {
-        n2 = mix(0.5, vnoise_f(p, 0.19, vec2<f32>(0.0)), fade2);
+        n2 = mix(0.5, grain_noise(p, 0.19), fade2);
     }
     return n0 * 0.5 + n1 * 0.3 + n2 * 0.2;
 }
@@ -119,15 +139,15 @@ fn window_wetness(in: FsIn) -> f32 {
         }
         return wet;
     }
-    return in.params.x;
+    // (in the frost what falls lies on the glass as snow, `snow_dust`: no water on it)
+    let water = material.emissive.w > 1.5 || (material.sway.x < 0.5 && material.sway.w < -1.5);
+    return in.params.x * select(1.0, 1.0 - camera.glass.z, water);
 }
 
 // The snow variant of a rain film's pane (`wipe_bounds.w` < 0): the snow the pane holds while
 // it snows, drawn instead of water drops (scene/08_rain_glass.wgsl `glass_snow_with`). The
 // cover is the mask's on a tracked pane: 0 clear glass, up to 1 a pane closed by snow, above
-// 1 the bank a blade pushed to the end of its sweep, below 0 glass a blade has just cleared;
-// on a pane without a mask (`wipe_bounds.z` 0: a door, an opening window) the layer's own
-// wetness (`add_window_snow_material`).
+// 1 the bank a blade pushed to the end of its sweep, below 0 glass a blade has just cleared.
 fn is_snow_pane() -> bool {
     return RICH && material.wipe_bounds.w < 0.0;
 }

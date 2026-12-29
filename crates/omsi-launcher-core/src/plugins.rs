@@ -85,7 +85,10 @@ fn find_opls(plugins: &Path, dir: &Path, out: &mut Vec<Found>) {
             .map(|n| n.to_string_lossy().to_uppercase())
             .unwrap_or_default()
     });
-    for p in entries.iter().filter(|p| p.is_dir()) {
+    for p in entries
+        .iter()
+        .filter(|p| p.is_dir() && !omsi_cfg::is_plugin_data(p))
+    {
         find_opls(plugins, p, out);
     }
     for p in entries
@@ -185,6 +188,9 @@ pub fn find(dir: &Path) -> Vec<Found> {
         let file = name.to_ascii_lowercase();
         // (no entry is skipped for a leading dot: `lua::find_lua` loads those too)
         if p.is_dir() {
+            if omsi_cfg::is_plugin_data(&p) {
+                continue;
+            }
             let lib = p.join(format!("plugin{}", native_suffix()));
             if child(&p, "main.lua").is_none() && lib.is_file() {
                 out.push(Found {
@@ -378,7 +384,7 @@ pub fn set_enabled_in(data: &Path, dirs: &[PathBuf], name: &str, on: bool) -> Re
         off.iter().map(|n| format!("{n}\n")).collect::<String>()
     );
     std::fs::create_dir_all(data)?;
-    std::fs::write(data.join(OFF_FILE), text)?;
+    omsi_cfg::write_whole(&data.join(OFF_FILE), text.as_bytes())?;
     Ok(())
 }
 
@@ -528,9 +534,9 @@ pub fn save_settings_in(dirs: &[PathBuf], name: &str, values: &Value) -> Result<
         }
     }
     std::fs::create_dir_all(&data)?;
-    std::fs::write(
-        data.join(SETTINGS_FILE),
-        serde_json::to_string_pretty(&Value::Object(saved))?,
+    omsi_cfg::write_whole(
+        &data.join(SETTINGS_FILE),
+        serde_json::to_string_pretty(&Value::Object(saved))?.as_bytes(),
     )?;
     Ok(())
 }

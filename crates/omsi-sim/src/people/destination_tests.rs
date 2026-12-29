@@ -13,6 +13,7 @@ pub(super) fn setup(tag: &str) -> (PeopleSim, PlayerBusView) {
             stops: vec![(42, "Platform".into(), true), (43, "X10 stop".into(), true)],
             previous_terminus: None,
             previous_end: None,
+            next_trip: None,
         }),
         0,
         false,
@@ -53,6 +54,10 @@ pub(super) fn setup(tag: &str) -> (PeopleSim, PlayerBusView) {
         cabin: Some(CabinView {
             entry_open: vec![true; bus.cabin.entries.len()],
             exit_open: vec![true; bus.cabin.exits.len()],
+            ramp_ready: true,
+            ramp_doors_ready: Vec::new(),
+            ramp_anchor: None,
+            lift_at: None,
             trailers: Vec::new(),
             places_off: Vec::new(),
         }),
@@ -153,6 +158,30 @@ fn destination_boarding_keeps_duty_for_unknown_hof_spelling() {
     let (chosen, registered) = choice(&mut people, &view, 0);
     assert_eq!(chosen, None);
     assert!(registered.all_exit);
+}
+
+/// #5225: the bus pulls straight into the stand the next trip leaves from, and the duty goes
+/// on to that trip without ever having come within reach of the last stop.
+#[test]
+fn riders_get_off_when_the_duty_moves_on_before_its_last_stop_is_reached() {
+    let (mut people, mut view) = setup("destination-moved-on");
+    view.terminus = Some(Some("X10 terminus (via station)".into()));
+    people.stops.get_mut(&42).unwrap().name = "X10 stop".into();
+    people.duty.as_mut().unwrap().1 = 1;
+    assert!(!choice(&mut people, &view, 0).1.all_exit, "still under way");
+    assert!(!people.end_duty_trip_unseen("X10 duty", 0.0), "same trip");
+
+    assert!(people.end_duty_trip_unseen("X10 back", 600.0));
+    assert!(choice(&mut people, &view, 0).1.all_exit);
+    assert!(
+        !people.end_duty_trip_unseen("X10 back", 600.0),
+        "one frame only"
+    );
+
+    // a trip never begun has no riders to let off
+    let duty = people.duty.as_mut().unwrap();
+    (duty.1, duty.2) = (0, false);
+    assert!(!people.end_duty_trip_unseen("X10 back", 600.0));
 }
 
 #[test]
@@ -339,4 +368,23 @@ fn destination_boarding_reads_display_before_ibis_and_rejects_blank_or_missing_r
     vehicle.set_var("IBIS_TerminusIndex", 999.0);
     vehicle.set_var("target_index_int", 999.0);
     assert_eq!(people.player_bus_view(&vehicle).terminus, Some(None));
+}
+
+/// #5047: with `sign_only` the duty does not fill a bus whose sign says nothing known.
+#[test]
+fn by_the_sign_alone_a_duty_fills_no_bus_with_its_sign_unset() {
+    let (mut people, mut view) = setup("sign-only");
+    view.route = None;
+    view.terminus = Some(Some("Not set".into()));
+    let duty = Some((BusId::Player, Fit::Duty));
+    assert_eq!(choice(&mut people, &view, 0).0, duty, "off: the duty does");
+    people.sign_only = true;
+    assert_eq!(choice(&mut people, &view, 0).0, None);
+    // the sign set, they come
+    view.terminus = Some(Some("X10 terminus".into()));
+    let shown = Some((BusId::Player, Fit::Terminus));
+    assert_eq!(choice(&mut people, &view, 0).0, shown);
+    // a bus whose scripts keep no destination has no sign to go by: its duty counts on
+    view.terminus = None;
+    assert!(choice(&mut people, &view, 0).0.is_some());
 }

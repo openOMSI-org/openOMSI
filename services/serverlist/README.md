@@ -23,7 +23,9 @@ GET  /v1/servers/<id>/icon.png
   (`https://….trycloudflare.com`, a plain https host name) or **the address the request came
   from** plus the `web_port` it names - nobody can list an address that is not theirs, and
   the service fetches nothing anybody else chose except the https host name of a tunnel (no
-  redirects, 5 s, 64 KB). Addresses of private networks are refused.
+  redirects, 5 s, 64 KB). A server without a tunnel is read over a TCP socket
+  (`cloudflare:sockets`), because `fetch()` answers 403 (error 1003) for a bare IP address;
+  only public addresses and ports from 1024 up are connected to (5 s, 64 KB).
 * **Alive.** A listing is forgotten 3 minutes after its last heartbeat; heartbeats faster than
   every 10 s are refused. Updating needs the token the registration returned (kept as a
   SHA-256 only). A server whose page could not be read nine times in a row (3 minutes) gets a
@@ -52,8 +54,6 @@ in this folder (at `https://servers.openomsi.org`). That address is `DEFAULT_SER
 `crates/omsi-serverlist/src/lib.rs`; a server can name another with `public_list_url`.
 `node --test logic.test.mjs` tries the rules.
 
-Open points for the first deploy: whether the Worker may fetch `http://<ip>:<web_port>/status`
-(a port that is not 80/443) on the plan in use - if not, only tunnelled servers (https, 443)
-get verified, which is what most hosts have anyway; and the free plan's 100 000 requests a
-day (a server's heartbeat is one request a minute, so about 60 servers around the clock leave
-room for the launchers' reads, which the 15 s edge cache keeps small).
+Open point: the free plan's 100 000 requests a day (a server's heartbeat is one request a
+minute, so about 60 servers around the clock leave room for the launchers' reads, which the
+15 s edge cache keeps small).

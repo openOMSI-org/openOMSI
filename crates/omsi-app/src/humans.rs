@@ -21,13 +21,13 @@ use std::sync::Arc;
 use crate::view_sync::people::PeopleView;
 
 // The module's API, at the paths it always had (some only returned, never named outside).
+pub use omsi_sim::people::BusId;
 #[allow(unused_imports)]
 pub use omsi_sim::people::Person;
 #[allow(unused_imports)]
 pub use omsi_sim::people::VoiceLine;
 #[allow(unused_imports)]
 pub use omsi_sim::people::{AvatarCmd, SeatSpot};
-pub use omsi_sim::people::{BusId, DoorWants};
 #[allow(unused_imports)]
 pub use omsi_sim::people::{
     LanPerson, MirrorPose, placed_bus_id, remote_bus_id, remote_bus_player,
@@ -76,6 +76,8 @@ impl Humans {
         use omsi_sim::people::{entry_doors::EntryDoors, free_drive::FreeDriveFill};
         let enhanced = s.passenger_animation == "enhanced";
         self.exact_fare = s.exact_fare;
+        self.payment = omsi_sim::people::card_payment::Payment::from_word(&s.pax_payment);
+        self.cash_till = s.cash_till;
         self.transfer_percent = if transfers && s.passenger_connections {
             s.passenger_transfer_percent
         } else {
@@ -85,6 +87,12 @@ impl Humans {
         self.hail_requests_only = s.passenger_hailing_requests;
         self.visual_full_bus_reaction = s.passenger_full_bus_reaction && enhanced;
         self.bad_driving = s.pax_bad_driving;
+        self.varied_days = s.ai_varied_days;
+        self.sign_only = s.pax_need_sign;
+        self.ask_early = s.pax_ask_early;
+        self.ride_back = s.pax_ride_back;
+        self.stand_near_stop = s.pax_stand_near_stop;
+        self.aisle_room = s.pax_make_way;
         self.entry_doors = EntryDoors::from_setting(&s.pax_entry_doors);
         self.no_ticket = s.pax_no_ticket;
         let late_min = map.map_or(s.pax_late_tolerance_min, |g| {
@@ -99,6 +107,7 @@ impl Humans {
         self.rear_door_boarding = s.rear_door_boarding;
         self.stand_chance = s.standing_chance;
         self.short_rides_stand = s.pax_short_rides_stand;
+        self.belongings = s.pax_belongings;
         self.voices = match s.pax_voices.as_str() {
             "off" => 2,
             "tickets" => 1,
@@ -172,8 +181,15 @@ impl Humans {
     }
 
     /// One of the host's people appears here (client; see `PeopleSim::mirror_add`).
-    pub fn mirror_add(&mut self, world: &World, id: u32, ty: usize, pose: &MirrorPose) -> bool {
-        self.sim.mirror_add(&*world.data(), id, ty, pose)
+    pub fn mirror_add(
+        &mut self,
+        world: &World,
+        id: u32,
+        ty: usize,
+        looks: Option<omsi_sim::people::Looks>,
+        pose: &MirrorPose,
+    ) -> bool {
+        self.sim.mirror_add(&*world.data(), id, ty, looks, pose)
     }
 
     /// `--riders n` (see `PeopleSim::seed_riders`).
@@ -184,11 +200,55 @@ impl Humans {
     /// OMSI's `change_take`: the driver takes back the coins lying on the change tray.
     pub fn take_change_tray(&mut self) {
         if let Some(m) = self.sim.money.as_mut() {
-            // Collect the driver's change.
-            m.clear(true);
-            // Collect the passenger's payment.
-            m.clear(false);
+            // The driver's change and the passenger's payment alike.
+            while !m.placed.is_empty() {
+                m.take_coin(0);
+            }
         }
+    }
+
+    /// The driver's till (#3464): on or off as set; of `pieces` for the change tray those it
+    /// holds, and what to tell the player where one has run out. The bus's script reads what is
+    /// in it (`Till_Total`, `Till_Piece_<k>`), for a mod that draws its coin holder.
+    pub(crate) fn change_from_till(
+        &mut self,
+        pieces: Vec<usize>,
+        bus: &mut omsi_sim::VehicleInstance,
+    ) -> (Vec<usize>, Option<String>) {
+        let on = self.cash_till;
+        let Some(m) = self.sim.money.as_mut() else {
+            return (pieces, None);
+        };
+        m.till_is(on);
+        let (pieces, missing) = m.out_of_till(pieces);
+        if let Some((total, counts)) = m.till_vars() {
+            if bus.var("Till_Total") != Some(total) {
+                bus.set_engine_var("Till_Total", total);
+                for (k, n) in counts.iter().enumerate() {
+                    bus.set_engine_var(&format!("Till_Piece_{k}"), *n as f32);
+                }
+            }
+        } else if bus.var("Till_Total").is_some_and(|v| v != 0.0) {
+            // (turned off during the drive: a mod's coin holder is empty)
+            bus.set_engine_var("Till_Total", 0.0);
+            let pieces = (0..).map(|k| format!("Till_Piece_{k}"));
+            for piece in pieces
+                .take_while(|p| bus.var(p).is_some())
+                .collect::<Vec<_>>()
+            {
+                bus.set_engine_var(&piece, 0.0);
+            }
+        }
+        let told = missing.map(|k| {
+            let decimals = m
+                .currency
+                .as_ref()
+                .map_or(2, |c| c.decimals.max(0) as usize);
+            let value = format!("{:.decimals$}", m.value_of(&[k]));
+            let text = "No {} left in the till: give other pieces, or refill it in the game menu";
+            omsi_ui::tr(text).replacen("{}", &value, 1)
+        });
+        (pieces, told)
     }
 
     /// Bus `bus` is gone (the player removed it; see `PeopleSim::evict`).
@@ -197,7 +257,11 @@ impl Humans {
     }
 
     /// The stop the player's duty is due at next (see `PeopleSim::set_player_next_stop`).
-    pub fn set_player_next_stop(&mut self, stop: Option<&crate::schedule::PlannedStop>) {
+    pub fn set_player_next_stop(&mut self, duty: Option<&crate::schedule::PlayerDuty>) {
+        use omsi_sim::timetable_run::{next_calling_stop, passes_before_calling};
+        let at = duty.map(|d| (&d.trip().stops, d.next_stop));
+        self.sim.player_passes_first = at.is_some_and(|(s, next)| passes_before_calling(s, next));
+        let stop = at.and_then(|(s, next)| s.get(next_calling_stop(s, next)));
         self.sim
             .set_player_next_stop(stop.map(|s| (s.object_id, s.name.as_str(), s.position)));
     }
@@ -211,6 +275,9 @@ impl Humans {
         };
         // the trip the IBIS is given: on a works trip from the depot the next one with a line
         let (t, next) = d.trip_for_ibis();
+        if self.sim.end_duty_trip_unseen(&t.name, t.departure) {
+            return;
+        }
         let done = std::ptr::eq(t, d.trip()) && d.trip_done();
         let trip = match self.sim.duty.take() {
             Some((trip, ..)) if trip.name == t.name && trip.departure == t.departure => trip,
@@ -240,6 +307,11 @@ impl Humans {
                         .find(|(_, _, stops)| *stops)
                         .map(|(id, name, _)| (id, name))
                 });
+                trip.next_trip = d
+                    .trips
+                    .get(at + 1)
+                    .filter(|x| !x.line.trim().is_empty() && x.departure - t.end <= LONGEST_LAYOVER)
+                    .map(|x| Arc::new(DutyTrip::of(&trip_plan(x), self.sim.stop_names.as_ref())));
                 Arc::new(trip)
             }
         };
@@ -294,13 +366,10 @@ impl Humans {
     pub fn type_file(ty: &HumanType) -> String {
         PeopleSim::type_file(ty)
     }
-
-    /// Hand a bus's scripts what the passengers want of its doors and places (see
-    /// `PeopleSim::write_door_requests`).
-    pub(crate) fn write_door_requests(b: &mut VehicleInstance, doors: &DoorWants) {
-        PeopleSim::write_door_requests(b, doors)
-    }
 }
+
+/// How long (s) people stay in the bus at its last stop to ride back (`pax_ride_back`).
+const LONGEST_LAYOVER: f64 = 900.0;
 
 /// A trip of the timetable as the passengers need it.
 fn trip_plan(trip: &crate::schedule::PlannedTrip) -> TripPlan {

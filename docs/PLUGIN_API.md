@@ -96,6 +96,16 @@ Parameters: `name` string; `down` bool, optional.
 omsi.bus.action("parking_brake_toggle")
 ```
 
+### omsi.bus.body
+
+`omsi.bus.body([section])` → table or nil
+
+The size of the player's bus, or of `section` 1, 2, ... coupled behind it, from its collision box: `{width, length, height, x, y, z, turned, eye}` in metres in the model's frame, `x, y, z` the middle of the box, `turned` when the section is coupled back to front, `eye` `{x, y, z}` the driver's eye at the standard seat (the bus only).
+
+Parameters: `section` integer, optional.
+
+*Since unreleased.*
+
 ### omsi.bus.change
 
 `omsi.bus.change(file, [paint])` → true, or false and the reason
@@ -333,6 +343,21 @@ Whether the bus kneels.
 
 *Since 0.2.22.*
 
+### omsi.bus.lane
+
+`omsi.bus.lane()` → table or nil
+
+The street lane the player's bus drives along, chosen by its heading too ([`omsi.map.lane`](#omsimaplane) gives the nearest one, a crossing street's as well): `{lane, s, lane_length, speed_limit, junction, turn, stop_sign, traffic_light}` - the lane (an index into the map's lanes), the metres from its start and its length, the limit in km/h, whether it is a path of a junction, the side drivers indicate on it (`"left"`, `"right"` or `nil`) and whether a stop sign or a traffic light stands at its start. `nil` off the lanes and for a rail vehicle.
+
+The limit is the map's `[rule] speedlimit`, or 50 where the map gives none. On a junction's paths it is often lower than the signs say: it is how fast the AI takes the bend.
+
+*Not in a release yet.*
+
+```lua
+local l = omsi.bus.lane()
+if l and l.junction and l.turn then print("indicate", l.turn) end
+```
+
 ### omsi.bus.mass
 
 `omsi.bus.mass()` → number or nil
@@ -374,9 +399,9 @@ Parameters: `index` integer; `mesh` table.
 
 ### omsi.bus.meshes
 
-`omsi.bus.meshes()` → list of `{index, file, vertices, triangles, changed}`
+`omsi.bus.meshes()` → list of `{index, file, vertices, triangles, changed, inside, clickable, mirror}`
 
-The meshes of the player's bus in its model's order (`index` from 0, as `bus.mesh_get` takes it); `changed` when a plugin changed its geometry.
+The meshes of the player's bus in its model's order (`index` from 0, as `bus.mesh_get` takes it); `changed` when a plugin changed its geometry, `inside` when it is drawn now for who sits in the bus, `clickable` for a switch or a lever, `mirror` when it shows one of the mirrors.
 
 *Since unreleased.*
 
@@ -435,6 +460,16 @@ Adds `{x, y, z}` m/s to the player's bus's speed in the map's frame at once: a s
 Parameters: `dv` table.
 
 *Since unreleased. Permission: `vehicle_write`.*
+
+### omsi.bus.raycast
+
+`omsi.bus.raycast(from, dir, [max], [options])` → distance, mesh index, nx, ny, nz or nothing
+
+What a ray from `from` `{x, y, z}` along `dir` `{x, y, z}` first meets of the player's bus itself, both in its model's frame (x right, y forward, z up), within `max` metres (default 20): how far, which mesh (as `bus.meshes` numbers them) and the way the surface there faces. `options`: `section` (1, 2, ...: a section coupled behind, in its own frame), `inside` true for what is drawn from inside the bus only, `glass` true to stop at the windows too. Meshes hidden at the moment are passed through. The shape is the model's own: dents and `bus.mesh_set` do not change it.
+
+Parameters: `from` table; `dir` table; `max` number, optional; `options` table, optional.
+
+*Since unreleased.*
 
 ### omsi.bus.release_controls
 
@@ -1143,7 +1178,7 @@ Makes stop `stop` (from 1) of the trip the next one, forwards or back.
 
 Parameters: `stop` integer.
 
-*Since 0.2.22. Permission: `world_write`.*
+*Since 0.2.22. Permission: `duty`.*
 
 ### omsi.duty.start
 
@@ -1153,7 +1188,7 @@ Takes a duty, as the game menu's "Line and tour" does: a line and tour of `timet
 
 Parameters: `line` string; `tour` string; `trip` integer, optional; `stop` integer, optional.
 
-*Since 0.2.22. Permission: `world_write`.*
+*Since 0.2.22. Permission: `duty`.*
 
 ```lua
 local ok, why = omsi.duty.start("136", "3")
@@ -1453,6 +1488,21 @@ Where a ray from `from` `{x, y, z}` along `dir` `{x, y, z}` first meets the grou
 Parameters: `from` table; `dir` table; `max` number, optional.
 
 *Since unreleased.*
+
+### omsi.scene.clearance
+
+`omsi.scene.clearance(from, heading, reach, [options])` → number or nil
+
+How far it is from `from` `{x, y, z}` (map metres) towards `heading` (degrees clockwise from north) to the first solid thing within `reach` metres (at most 50): the map's objects, the traffic, other players' buses and the people on foot, not the player's own bus. `options`: `width` of the strip looked at (default 1) and its `height` over `from` (default 2). `nil` when it is clear: a parking sensor, a brake assistant.
+
+Parameters: `from` table; `heading` number; `reach` number; `options` table, optional.
+
+*Since unreleased.*
+
+```lua
+local x, y, z, heading = omsi.position()
+local free = x and omsi.scene.clearance({ x, y, z + 0.3 }, heading, 30, { width = 2.5 })
+```
 
 ## Scenery objects
 
@@ -1780,6 +1830,43 @@ Parameters: `cars` integer; `share` number, optional.
 
 ```lua
 omsi.traffic.set_density(50)
+```
+
+### omsi.traffic.set_lane_closures
+
+`omsi.traffic.set_lane_closures(lanes)` → boolean
+
+Check for this function before calling it on older builds.
+Each array entry supplies integer tile coordinates `tx` and `ty`, the map object's
+`id` and the zero-based street `path`. A successful call replaces this plugin's
+set of up to 512 lane keys. Keys may refer to tiles outside the streamed area.
+Pass an empty table to clear. Renew within five simulation seconds. Restrictions
+from different plugin instances are combined, even when they share a name.
+Returns false without a traffic simulation
+or on LAN clients. Malformed keys raise an error before any change.
+
+Free traffic checks lateral gaps and merges one lane at a time toward an open
+street. Scheduled services can bring a planned exit merge forward across a
+connected, stop-free parallel stretch. Keep a usable lane and enough approach
+distance open. This does not control player steering or change map files.
+
+For example, on a three-lane road with paths 0, 1 and 2, the following
+requests traffic to merge toward path 0. Substitute the keys for your map.
+
+```lua
+local close = omsi.traffic.set_lane_closures
+if close then
+    local lanes = {
+        {tx = -1, ty = 0, id = 42, path = 1},
+        {tx = -1, ty = 0, id = 42, path = 2},
+    }
+    omsi.every(1, function()
+        if omsi.map.name() == "Example" then
+            local time = omsi.world.time()
+            close(time and time % 86400 < 6 * 3600 and lanes or {})
+        end
+    end)
+end
 ```
 
 ### omsi.traffic.spawn
@@ -2512,6 +2599,22 @@ Parameters: `id` string.
 if omsi.ui.theme() == "" then omsi.ui.set_theme("myplugin") end
 ```
 
+### omsi.ui.set_trip_summary
+
+`omsi.ui.set_trip_summary([title], [rows])` → true, or false and the reason
+
+Puts the plugin's own rows on the page the game shows at the end of a trip, under the game's figures: a title and a list of `{ label, value }`, 8 at most, each text at most 40 characters and shown as it is. They stay until the next call; without rows they go. Set them when `trip_done` comes, for the trip that has just ended.
+
+Parameters: `title` string, optional; `rows` table, optional.
+
+*Not in a release yet. Permission: `ui`.*
+
+```lua
+omsi.on("trip_done", function()
+  omsi.ui.set_trip_summary("My company", { { "Coffee breaks", 2 } })
+end)
+```
+
 ### omsi.ui.show
 
 `omsi.ui.show(panel, [on])` → boolean
@@ -2680,11 +2783,28 @@ Parameters: `id` string.
 
 `omsi.mesh.set(id, mesh)` → true, or false and the reason
 
-Makes mesh `id` of the plugin in the world, or changes it: any triangles, lit and shaded as the scene round them. `mesh` is `{positions, indices, normals, uvs, color, frame, origin, rotation, two_sided}`: `positions` a flat list `{x1, y1, z1, x2, ...}` (or of `{x, y, z}`) in metres from `origin`, `indices` three a triangle (from 0), `normals` and `uvs` one per vertex or none (the normals are then worked out), `color` `{r, g, b[, a]}` 0 to 1, `frame` `"world"` (map coordinates, the default) or `"bus"` (the player's bus's frame: x right, y forward, z up, moving with it), `rotation` `{pitch, roll, heading}` in degrees, `texture` the id of one of the plugin's textures (`texture.load`, `texture.create`). At most 262144 vertices a mesh, 1048576 and 4096 meshes a plugin. Set it again to change it.
+Makes mesh `id` of the plugin in the world, or changes it: any triangles, lit and shaded as the scene round them. `mesh` is `{positions, indices, normals, uvs, color, frame, origin, rotation, two_sided, texture, glow}`: `positions` a flat list `{x1, y1, z1, x2, ...}` (or of `{x, y, z}`) in metres from `origin`, `indices` three a triangle (from 0), `normals` and `uvs` one per vertex or none (the normals are then worked out), `color` `{r, g, b[, a]}` 0 to 1, `frame` `"world"` (map coordinates, the default) or `"bus"` (the player's bus's frame: x right, y forward, z up, moving with it), `rotation` `{pitch, roll, heading}` in degrees, `texture` the id of one of the plugin's textures (`texture.load`, `texture.create`, `texture.camera`), `glow` true for a mesh that shows its own colours whatever the light round it (a screen, a lamp). With `two_sided` false a triangle is seen from the side its corners run clockwise. At most 262144 vertices a mesh, 1048576 and 4096 meshes a plugin. Set it again to change it.
 
 Parameters: `id` string; `mesh` table.
 
 *Since unreleased. Permission: `ui`.*
+
+### omsi.texture.camera
+
+`omsi.texture.camera(id, width, height, camera)` → true, or false and the reason
+
+Makes texture `id` of the plugin the live picture of a camera of its own: a reversing camera, a door camera, a television in the saloon. `camera` is `{x, y, z, yaw, pitch, fov, frame, section, rate, light}`: `frame` `"bus"` (the player's bus's model frame, the default; `section` 1, 2, ... a section coupled behind) or `"world"`, `yaw` degrees clockwise from the front (or north), `pitch` up, `fov` the vertical field of view (default 60), `rate` pictures a second (default 15, at most 30; 0 keeps the last one), `light` the least light in it, 0 to 1. Set it again to move it. Every picture draws the scene once more: set `rate` to 0 while nobody looks. At most 1024 pixels a side and 2 cameras a plugin.
+
+Parameters: `id` string; `width` integer; `height` integer; `camera` table.
+
+*Since unreleased. Permission: `ui`.*
+
+```lua
+omsi.texture.camera("rear", 640, 360, { x = 0, y = -6.1, z = 2.8, yaw = 180, pitch = -50, fov = 86, rate = 25 })
+omsi.mesh.set("screen", { frame = "bus", origin = { 0.3, 5.6, 2.3 }, texture = "rear", glow = true,
+  positions = { -0.08,0,-0.045, 0.08,0,-0.045, 0.08,0,0.045, -0.08,0,0.045 },
+  uvs = { 1,1, 0,1, 0,0, 1,0 }, indices = { 0,1,2, 0,2,3 } })
+```
 
 ### omsi.texture.create
 
@@ -3764,7 +3884,7 @@ Whether the game menu is open.
 
 `omsi.game.notify(text, [kind], [seconds])` → boolean
 
-A notification of the game's own (the cards the server's messages use): `kind` `"info"`, `"warning"` or `"alert"`.
+A notification of the game's own (the cards the server's messages use): `kind` `"info"`, `"warning"` or `"alert"`. `false` when it is not shown, as with the player's *Notifications from plugins* off.
 
 Parameters: `text` string; `kind` string, optional; `seconds` number, optional.
 
@@ -3774,7 +3894,7 @@ Parameters: `text` string; `kind` string, optional; `seconds` number, optional.
 
 `omsi.game.platform()` → string
 
-The system the game runs on: `"windows"`, `"macos"`, `"linux"`, `"android"`.
+The system the game runs on: `"windows"`, `"macos"`, `"linux"`, `"android"`, `"ios"`.
 
 *Since 0.2.22.*
 
@@ -4258,7 +4378,7 @@ end)
 - **`crash`**`(energy_kj, speed_kmh)`: The player's bus crashed: every crash, also one the same as the last (the screen's "Crash: 136 kJ"); above 50 kJ it is a heavy one. *Since 0.2.21.*
 - **`pedestrian`**`(count)`: The bus knocked people down. *Since 0.2.21.*
 - **`jolt`**`(along, across, speed_kmh, passengers)`: The bus braked, sped up or cornered hard enough to cost driving rating (m/s², signed); at most one a second. *Since 0.2.21.*
-- **`service`**`(kind, by, amount)`: The player's bus was serviced or moved. `kind`: `"refuel"` (amount: litres put in), `"wash"` (amount: the dirt left), `"repair"` (amount: the game minutes it took), `"reset"` or `"teleport"`; `by`: `"player"`, `"plugin"`, `"host"` or `"game"`. *Since 0.2.21.*
+- **`service`**`(kind, by, amount)`: The player's bus was serviced or moved. `kind`: `"refuel"` (amount: litres put in, % for an electric bus), `"wash"` (amount: the dirt left), `"repair"` (amount: the game minutes it took), `"reset"` or `"teleport"`; `by`: `"player"`, `"plugin"`, `"host"` or `"game"`. *Since 0.2.21.*
 - **`ai_collision`**`(id, energy_kj)`: The player's bus hit an AI vehicle (its id, as `traffic.list` gives it) with this energy. *Since 0.2.22.*
 
 ### Duty and stops

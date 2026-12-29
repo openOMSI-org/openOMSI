@@ -16,11 +16,14 @@ static LISTINGS: std::sync::OnceLock<
 /// Bumped whenever content may have come or gone (a root added or taken away, a mod
 /// installed while the game runs): the caches of what is where start afresh.
 static CONTENT_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Bumped before listings are dropped: one read before that and kept after it would hide new files.
+static DROPS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// The content changed: directory listings are read again, and lookups that missed before
 /// (see `content_generation`) are tried again.
 pub fn content_changed() {
     CONTENT_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    DROPS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     if let Some(l) = LISTINGS.get() {
         l.write().unwrap_or_else(|e| e.into_inner()).clear();
     }
@@ -31,6 +34,7 @@ pub fn content_changed() {
 /// `content_changed`, the caches of lookups elsewhere (textures, depot files) are kept and
 /// the generation stays: every bus fetched from another player emptied them all.
 pub fn content_added_at(at: &Path) {
+    DROPS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     if let Some(l) = LISTINGS.get() {
         l.write()
             .unwrap_or_else(|e| e.into_inner())
@@ -50,6 +54,7 @@ pub(super) fn dir_listing(dir: &Path) -> Listing {
     if let Some((l, _)) = cache.read().unwrap().get(dir) {
         return l.clone();
     }
+    let drops = DROPS.load(std::sync::atomic::Ordering::SeqCst);
     // (read before the listing: an entry made while it is read changes it, and the listing
     // is not trusted; one read within the file system's time resolution of a change never is)
     let read_at = std::time::SystemTime::now();
@@ -88,10 +93,10 @@ pub(super) fn dir_listing(dir: &Path) -> Listing {
         }
     }
     let l = std::sync::Arc::new(map);
-    cache
-        .write()
-        .unwrap()
-        .insert(dir.to_path_buf(), (l.clone(), stamp));
+    let mut kept = cache.write().unwrap();
+    if DROPS.load(std::sync::atomic::Ordering::SeqCst) == drops {
+        kept.insert(dir.to_path_buf(), (l.clone(), stamp));
+    }
     l
 }
 
@@ -104,6 +109,10 @@ pub struct ListingsSeen(std::collections::HashMap<PathBuf, bool>);
 impl ListingsSeen {
     fn unchanged(&mut self, dir: &Path) -> bool {
         *self.0.entry(dir.to_path_buf()).or_insert_with(|| {
+            // (no folder on the disk to ask: a pack's files are what its manifest says)
+            if vfs::in_publisher_pack(dir) {
+                return true;
+            }
             let stamp = LISTINGS
                 .get()
                 .and_then(|c| c.read().unwrap().get(dir).and_then(|(_, t)| *t));

@@ -12,6 +12,8 @@ use crate::vehicle::DynamicImpact;
 
 /// The player of this game, as opposed to a LAN client's session id.
 pub const LOCAL: u32 = 0;
+/// m from every player: they have left the scene.
+const LEFT_BEHIND: f64 = 300.0;
 /// Seconds between two sendings of a message that has not been answered.
 pub const RESEND: f32 = 0.5;
 
@@ -149,6 +151,16 @@ impl HazardWatch {
     }
 }
 
+/// A bus's hazard switch, as `HazardWatch::on` takes it. Its script tells OMSI of its hazards
+/// by both `AI_Blinker_L` and `AI_Blinker_R`, whatever it calls its own switch and lamps.
+pub fn hazard_switch(var: impl Fn(&str) -> Option<f32>) -> Option<f32> {
+    let told = |n: &str| var(n).is_some_and(|v| v > 0.5);
+    if told("AI_Blinker_L") && told("AI_Blinker_R") {
+        return Some(1.0);
+    }
+    var("lights_sw_warnblinker")
+}
+
 /// OMSI 2 (manual 2.11): the police are called with the bus standing and its hazard lights on.
 pub fn police_may_be_called(
     hazard_switch: Option<f32>,
@@ -221,7 +233,8 @@ pub struct Accidents {
     /// Which player knocked each loose car off its route, and the number of that player's
     /// last hit on it (0 for this game's player): a call for the police covers the hits
     /// numbered before it, whatever order they arrive in.
-    by_car: HashMap<u64, (u32, u32)>,
+    pub(super) by_car: HashMap<u64, (u32, u32)>,
+    pub(super) scenes: Vec<pile_up::Scene>,
     /// This game's player: accidents new and left behind not yet shown.
     new: u32,
     fled: u32,
@@ -250,6 +263,7 @@ impl Accidents {
 
     pub(super) fn knock(&mut self, car: u64, player: u32, seq: u32) {
         self.by_car.insert(car, (player, seq));
+        self.leave_scenes(&[car]);
         if player == LOCAL {
             self.new += 1;
         } else {
@@ -286,7 +300,7 @@ impl TrafficSim {
         })
     }
 
-    /// How many vehicles go back onto their route (a client asks the host for it).
+    /// The police are called: how many vehicles they see to (a client asks the host for it).
     pub fn clear_accidents(&mut self) -> usize {
         if self.mirror {
             let host = &mut self.accident.host;
@@ -297,30 +311,28 @@ impl TrafficSim {
             host.police = Some(Outgoing::new(host.next));
             return 1;
         }
-        self.clear_accidents_by(LOCAL)
-    }
-
-    pub fn clear_accidents_by(&mut self, player: u32) -> usize {
-        self.clear_accidents_before(player, u32::MAX)
+        self.clear_accidents_before(LOCAL, u32::MAX)
     }
 
     /// The accidents of `player`'s hits numbered before `seq`.
     fn clear_accidents_before(&mut self, player: u32, seq: u32) -> usize {
-        let mut n = 0;
-        for c in self.cars.iter_mut().filter(|c| c.body.is_loose()) {
-            if self
-                .accident
-                .by_car
-                .get(&c.id)
-                .is_some_and(|b| b.0 == player && b.1 < seq)
-            {
-                self.accident.by_car.remove(&c.id);
-                c.body.set_loose(false);
-                c.state.blinker = 0;
-                n += 1;
-            }
-        }
+        let cars = self.take_accidents_before(player, seq);
+        let n = cars.len();
+        self.call_police(cars, player == LOCAL);
         n
+    }
+
+    fn take_accidents_before(&mut self, player: u32, seq: u32) -> Vec<u64> {
+        let by_car = &mut self.accident.by_car;
+        let cars: Vec<u64> = (self.cars.iter())
+            .filter(|c| c.body.is_loose())
+            .map(|c| c.id)
+            .filter(|id| by_car.get(id).is_some_and(|b| b.0 == player && b.1 < seq))
+            .collect();
+        for id in &cars {
+            by_car.remove(id);
+        }
+        cars
     }
 
     pub fn take_fled(&mut self) -> u32 {
@@ -337,14 +349,34 @@ impl TrafficSim {
         std::mem::take(&mut self.accident.new)
     }
 
-    /// A loose car whose tile went: whoever knocked it loose left the scene.
+    /// Car `i` lies on the road and nobody sees to it: a crash among the traffic, or one of a
+    /// player who has driven off. It goes once out of sight.
+    pub fn is_abandoned(&self, i: usize) -> bool {
+        let c = &self.cars[i];
+        let far = |p: DVec3| (p - c.vehicle.position).length() > LEFT_BEHIND;
+        // (a timetable bus in a crash among the traffic waits for its end: it has a trip to go on)
+        let left = match self.accident.by_car.contains_key(&c.id) {
+            true => (self.player.iter().chain(&self.others_now)).all(|p| far(p.0)),
+            false => !c.is_bus(),
+        };
+        c.body.is_loose() && !self.police.attends(c.id) && left
+    }
+
+    /// A loose car whose tile went, or left behind: whoever knocked it loose left the scene.
     pub fn leave_scene(&mut self, i: usize) -> AiCar {
         let id = self.cars[i].id;
-        match self.accident.by_car.remove(&id).map_or(LOCAL, |b| b.0) {
-            LOCAL => self.accident.fled += 1,
-            player => self.accident.clients.entry(player).or_default().fled += 1,
+        match self.accident.by_car.remove(&id).map(|b| b.0) {
+            _ if self.police.attends(id) => {}
+            None => {}
+            Some(LOCAL) => self.accident.fled += 1,
+            Some(player) => self.accident.clients.entry(player).or_default().fled += 1,
         }
-        self.take_off(i, control::Removal::Unloaded)
+        let car = self.take_off(i, control::Removal::Unloaded);
+        if car.is_bus() {
+            // (the timetable sends it again for the rest of its trip)
+            self.removed_scheduled.push(id);
+        }
+        car
     }
 
     /// The LAN session began or ended: what was owed to the other side goes with it.
@@ -358,7 +390,8 @@ impl TrafficSim {
     /// onto their route), and whoever is given its id next starts afresh: none of its hits
     /// or calls is taken for one already carried out.
     fn accident_player_left(&mut self, player: u32) {
-        self.clear_accidents_by(player);
+        let cars = self.take_accidents_before(player, u32::MAX);
+        self.let_go(&cars);
         self.accident.by_car.retain(|_, b| b.0 != player);
         self.accident.clients.remove(&player);
     }
@@ -511,6 +544,7 @@ impl TrafficSim {
             blinker: 3,
             brake: true,
             lights: night,
+            high_beam: false,
             at_station: 0,
             at_station_side: 0.0,
             priority_warning: false,

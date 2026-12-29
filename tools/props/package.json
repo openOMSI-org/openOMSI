@@ -1,0 +1,13 @@
+{
+  "name": "openomsi-props",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "gl-matrix": "3.4.3",
+    "meshoptimizer": "0.22.0",
+    "sharp": "0.33.5"
+  }
+}

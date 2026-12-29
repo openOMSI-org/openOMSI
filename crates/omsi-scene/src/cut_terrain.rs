@@ -15,7 +15,7 @@ impl World {
     /// together, and the log could not say which.
     pub(super) fn cut_terrain(
         &self,
-        prepared: &mut [Prepared],
+        prepared: &mut Vec<Prepared>,
         staged: &HashMap<(i32, i32), Arc<StagedTile>>,
         layout: &TileLayout,
     ) -> (f64, f64) {
@@ -27,14 +27,23 @@ impl World {
         let check_roads = omsi_cfg::flags::OMSI_CHECK_ROADS.is_set();
         let debug = omsi_cfg::flags::OMSI_DEBUG_SPLINES.is_set();
         let debug_physics = omsi_cfg::flags::OMSI_DEBUG_PHYSICS.is_set();
-        let results: Vec<(Arc<TileSurface>, Option<Image>, Check, usize)> = prepared
+        let results: Vec<Option<(Arc<TileSurface>, Option<Image>, Check, usize)>> = prepared
             .par_iter_mut()
-            .map(|p| self.cut_tile(p, staged, layout, debug_raster, check_roads, debug))
+            .map(|p| {
+                let k = (p.tx, p.ty);
+                let cut = || self.cut_tile(p, staged, layout, debug_raster, check_roads, debug);
+                stage::tile_or_none(k, "cutting", cut)
+            })
             .collect();
         let (mut holes, mut cells) = (0usize, 0usize);
         let mut where_: Vec<(f64, f64, f32)> = Vec::new();
         let (mut tris, mut wheel_meshes) = (0usize, 0usize);
-        for (p, (ts, cut, check, wheels)) in prepared.iter_mut().zip(results) {
+        let mut results = results.into_iter();
+        // (a tile whose cut failed is left out: the others go on)
+        prepared.retain_mut(|p| {
+            let Some((ts, cut, check, wheels)) = results.next().flatten() else {
+                return false;
+            };
             p.cut = cut.map(|c| {
                 if omsi_cfg::flags::OMSI_CUT_PLAIN.is_set() {
                     omsi_texture::gpu::TextureData {
@@ -56,7 +65,8 @@ impl World {
             holes += check.0;
             cells += check.1;
             where_.extend(check.2);
-        }
+            true
+        });
         if debug_physics {
             log::info!(
                 "wheel surfaces: {tris} faces on {} tiles from {wheel_meshes} meshes",
@@ -119,7 +129,7 @@ impl World {
         let key = (p.tx, p.ty);
         let (tx, ty) = key;
         let (x0, y0) = (tx as f64 * tile_size(), ty as f64 * tile_size());
-        let (mut ts, mut hole_rims, openings, wheel_meshes) =
+        let (mut ts, mut hole_rims, wheel_meshes) =
             self.tile_surface(p, staged, layout, debug_raster);
         // (before the paint is cut: under a road the ground's layer is never asked for)
         ts.sound = self.ground_sound(p, staged.get(&key).map(|q| q.as_ref()), &ts.drive);
@@ -167,7 +177,7 @@ impl World {
                     .collect();
                 // A spline whose rim lies well under the saved hill (a cutting, a tunnel
                 // approach), or whose `.sli` gives its own `[terrainholeprofile]`, keeps
-                // Omsi.exe's hole and soil walls; the rest are fitted.
+                // Omsi.exe's hole; the rest are fitted.
                 let mut profiles = Vec::new();
                 let mut cuttings: Vec<&Vec<Vec<DVec3>>> = Vec::new();
                 for q in &order {
@@ -208,7 +218,7 @@ impl World {
                     .collect();
                 let fit_started = std::time::Instant::now();
                 for rims in cuttings {
-                    cut_spline_rims(&mut ts, &mut hole_rims, rims, key, origin);
+                    cut_rims(&mut ts, &mut hole_rims, rims, key, origin);
                 }
                 p.terrain = Some(finish_spline_fit(
                     omsi_geometry::try_build_fitted_terrain_mesh_with_roads(
@@ -236,14 +246,14 @@ impl World {
         if p.terrain.is_none() {
             p.terrain = tile_terrain.as_deref().map(build_terrain_mesh);
         }
-        p.hole_walls = tile_terrain
-            .as_ref()
-            .map(|terrain| {
-                omsi_geometry::terrain_hole_walls_with_roads(
-                    &hole_rims, terrain, &ts.drive, &openings,
-                )
-            })
-            .unwrap_or_default();
+        if let Some(mesh) = p.terrain.as_mut() {
+            omsi_geometry::merge_flat_ground(mesh, &hole_rims);
+            let laid = omsi_geometry::lay_ground_on_rims(mesh, &hole_rims);
+            if !laid.is_empty() {
+                laid.into_iter().for_each(|f| ts.rim_ground.push_ground(f));
+                ts.rim_ground.build(tile_size() as f32);
+            }
+        }
         // How much of the ground the old cut rule ("anything below the terrain takes
         // it away") would have removed with nothing to put in its place: a hole in
         // the world you can see the sky through.
@@ -257,13 +267,25 @@ impl World {
         );
         let terrain_at =
             move |x: f32, y: f32| tile_terrain.as_ref().map(|t| t.sample(x, y)).unwrap_or(0.0);
+        // (what lies in a cutting or a tunnel is under the ground, all of which shades it)
+        let under = |x: f32, y: f32, z: f32| z < terrain_at(x, y) - 1.0;
+        let sunken = (hole_rims.iter().flatten())
+            .any(|v| under(v.x as f32, v.y as f32, v.z as f32))
+            || (ts.drive.tris.iter().flatten()).any(|v| under(v.x, v.y, v.z));
+        p.steep = (p.terrain.as_mut())
+            .filter(|_| !sunken)
+            .and_then(omsi_geometry::steepest_first);
         // the hole the roads cut into the ground, as an alpha image in tile space
         let cut = if ts.cuts_anything(&terrain_at, surface_flush()) {
             if debug {
                 log::info!("tile ({tx}, {ty}): terrain cut under flush surfaces");
             }
             let rgba = ts.mask_image(&terrain_at, surface_flush());
-            if let Some(dir) = omsi_cfg::flags::OMSI_DUMP_CUT.var() {
+            // (not with an encrypted pack in play: the map may be its)
+            if let Some(dir) = omsi_cfg::flags::OMSI_DUMP_CUT
+                .var()
+                .filter(|_| omsi_cfg::vfs::protected_reads() == 0)
+            {
                 let a: Vec<u8> = rgba.chunks_exact(4).map(|p| p[3]).collect();
                 if let Some(img) = image::GrayImage::from_raw(ts.size as u32, ts.size as u32, a) {
                     let _ = image::imageops::flip_vertical(&img)
@@ -294,7 +316,7 @@ impl World {
         staged: &HashMap<(i32, i32), Arc<StagedTile>>,
         layout: &TileLayout,
         debug_raster: Option<(f64, f64)>,
-    ) -> (TileSurface, Vec<Vec<DVec3>>, Vec<Vec<DVec2>>, usize) {
+    ) -> (TileSurface, Vec<Vec<DVec3>>, usize) {
         let key = (p.tx, p.ty);
         let (tx, ty) = key;
         let (x0, y0) = (tx as f64 * tile_size(), ty as f64 * tile_size());
@@ -305,7 +327,6 @@ impl World {
         order.sort_by_key(|q| (q.tx, q.ty));
         let mut ts = TileSurface::new(SURFACE_RASTER);
         let mut hole_rims = Vec::new();
-        let mut openings: Vec<Vec<DVec2>> = Vec::new();
         // meshes the wheels stand on, and of them low objects they climb
         let mut wheel_meshes = 0usize;
         let report =
@@ -381,55 +402,27 @@ impl World {
                     continue;
                 }
                 for h in &ot.holes {
-                    // (a tunnel mouth's cut can reach a tile the sheet itself is not on)
-                    if let Some(portal) = omsi_geometry::hole_portal(h, &pose.rot, pose.pos) {
-                        let data = self.data.peek();
-                        let dz = p.origin.z;
-                        let ground = |q: DVec2| {
-                            let k = (
-                                (q.x / tile_size()).floor() as i32,
-                                (q.y / tile_size()).floor() as i32,
-                            );
-                            let t = data.ground.terrains.get(&k)?;
-                            Some(
-                                t.sample(
-                                    (q.x - k.0 as f64 * tile_size()) as f32,
-                                    (q.y - k.1 as f64 * tile_size()) as f32,
-                                ) as f64
-                                    + dz,
-                            )
-                        };
-                        if omsi_geometry::portal_is_buried(&portal, &ground) {
-                            continue;
-                        }
-                        let outline = omsi_geometry::portal_outline(&portal, &ground);
-                        ts.add_outline(&outline, tx, ty);
-                        let local = p.origin.truncate();
-                        openings.push(
-                            omsi_geometry::portal_clearing(&outline)
-                                .into_iter()
-                                .map(|q| q - local)
-                                .collect(),
-                        );
-                        continue;
-                    }
                     if !outside(&mesh_bounds(h, &pose.rot, pose.pos)) {
                         // (a stray junction left at height zero dug a 30 m pit: Spandau, tile 2382/11287)
-                        if hole_is_buried(h, &pose.rot, pose.pos, &|x, y| {
-                            Self::base_ground(&src, x, y)
-                        }) {
+                        let ground_at = |x, y| Self::base_ground(&src, x, y);
+                        if hole_is_buried(h, &pose.rot, pose.pos, &ground_at) {
                             continue;
                         }
-                        ts.rasterize_hole(h, &pose.rot, pose.pos, tx, ty);
-                        // and cut exactly along its rim, as along a spline's outline:
-                        // by texel alone the ground stood a metre into the road at
-                        // the edges of a junction (Spandau, Bahnstr./Hansastr.)
-                        for rim in omsi_geometry::hole_mesh_rims(h, &pose.rot, pose.pos) {
+                        let rims: Vec<_> = omsi_geometry::hole_mesh_rims(h, &pose.rot, pose.pos)
+                            .iter()
+                            .map(|rim| omsi_geometry::inset_rim(rim))
+                            .collect();
+                        let clean = |rim: &Vec<DVec3>| {
                             let ring: Vec<_> = rim.iter().map(|v| v.truncate()).collect();
-                            if !omsi_geometry::outline_crosses_itself(&ring) {
-                                ts.add_outline(&ring, tx, ty);
-                                hole_rims.push(rim.iter().map(|v| *v - p.origin).collect());
-                            }
+                            !omsi_geometry::outline_crosses_itself(&ring)
+                        };
+                        if !rims.is_empty() && omsi_geometry::rims_above_ground(&rims, &ground_at) {
+                            continue;
+                        }
+                        if !rims.is_empty() && rims.iter().all(clean) {
+                            cut_rims(&mut ts, &mut hole_rims, &rims, key, p.origin);
+                        } else {
+                            ts.rasterize_hole(h, &pose.rot, pose.pos, tx, ty);
                         }
                     }
                 }
@@ -537,7 +530,7 @@ impl World {
             }
         }
         ts.finish();
-        (ts, hole_rims, openings, wheel_meshes)
+        (ts, hole_rims, wheel_meshes)
     }
 
     // The textures of object types, splines and trees that are not on the GPU yet are
@@ -547,6 +540,8 @@ impl World {
         if prepared.len() <= 16 {
             for p in prepared.iter_mut() {
                 for o in p.objects.iter_mut() {
+                    // (worked out here, not on the thread that draws: see `far_textures`)
+                    o.ot.mesh_spheres();
                     let freetex =
                         o.ot.meshes
                             .iter()
@@ -606,36 +601,40 @@ impl World {
             for p in prepared.iter_mut() {
                 p.images = decoded.clone();
             }
+            self.prepare_tree_shapes(prepared, &decoded);
             // (and how a surface object's pictures blend, which `type_gpu` reads from the whole
             // file: 30-60 ms on the thread that draws for St-Servan's crossings and depot)
-            let mut surface: Vec<(String, Vec<PathBuf>)> = {
+            let mut seen: hashbrown::HashSet<*const ObjectType> = hashbrown::HashSet::new();
+            let mut types: Vec<&Arc<ObjectType>> = prepared
+                .iter()
+                .flat_map(|p| &p.objects)
+                .map(|o| &o.ot)
+                .filter(|ot| {
+                    matches!(
+                        ot.sco.render_type,
+                        omsi_scenery::sco::RenderType::Surface
+                            | omsi_scenery::sco::RenderType::OnSurface
+                    ) && seen.insert(Arc::as_ptr(ot))
+                })
+                .collect();
+            {
+                // (held for this look alone: the thread that draws waits for this lock, and
+                // the folders below go to the disk)
                 let gpu = self.gpu.lock();
-                let mut seen: hashbrown::HashSet<*const ObjectType> = hashbrown::HashSet::new();
-                prepared
-                    .iter()
-                    .flat_map(|p| &p.objects)
-                    .filter(|o| {
-                        matches!(
-                            o.ot.sco.render_type,
-                            omsi_scenery::sco::RenderType::Surface
-                                | omsi_scenery::sco::RenderType::OnSurface
-                        )
-                    })
-                    .filter(|o| {
-                        !gpu.types.contains_key(&(Arc::as_ptr(&o.ot) as usize))
-                            && seen.insert(Arc::as_ptr(&o.ot))
-                    })
-                    .flat_map(|o| {
-                        let dirs = self.object_texture_dirs(&o.ot);
-                        o.ot.meshes
-                            .iter()
-                            .flat_map(|m| &m.1)
-                            .filter(|m| !is_null_texture(&m.texture))
-                            .map(move |m| (m.texture.clone(), dirs.clone()))
-                            .collect::<Vec<_>>()
-                    })
-                    .collect()
-            };
+                types.retain(|ot| !gpu.types.contains_key(&(Arc::as_ptr(ot) as usize)));
+            }
+            let mut surface: Vec<(String, Vec<PathBuf>)> = types
+                .into_iter()
+                .flat_map(|ot| {
+                    let dirs = self.object_texture_dirs(ot);
+                    ot.meshes
+                        .iter()
+                        .flat_map(|m| &m.1)
+                        .filter(|m| !is_null_texture(&m.texture))
+                        .map(move |m| (m.texture.clone(), dirs.clone()))
+                        .collect::<Vec<_>>()
+                })
+                .collect();
             surface.sort();
             surface.dedup();
             surface.par_iter().for_each(|(name, dirs)| {
@@ -805,30 +804,14 @@ impl World {
 /// painted car parks and paths are wider than that).
 const GROUND_SOUND_CELLS: usize = 64;
 
-/// The painted ground layers of a tile without what the roads cut away (`p.paint`), and
-/// the same masks uncut for the walls of the holes (`p.wall_paint`).
+/// The painted ground layers of a tile without what the roads cut away (`p.paint`).
 fn cut_paint(p: &mut Prepared, cut: Option<&Image>) {
     let masks = std::mem::take(&mut p.paint_masks);
-    p.wall_paint.clear();
     p.paint = masks
         .into_iter()
         .filter_map(|(layer, img)| {
             let (mut rgba, w, h) =
                 smooth_paint_mask(&img.rgba, img.width as usize, img.height as usize);
-            if !p.hole_walls.indices.is_empty() && rgba.chunks_exact(4).any(|v| v[3] > 8) {
-                p.wall_paint.push((
-                    layer,
-                    tile_texture(
-                        Image {
-                            width: w as u32,
-                            height: h as u32,
-                            rgba: rgba.clone(),
-                            has_alpha: true,
-                        },
-                        true,
-                    ),
-                ));
-            }
             let img = Image {
                 width: w as u32,
                 height: h as u32,
@@ -897,6 +880,7 @@ impl World {
         // (the model's box per type: the same house stands many times)
         let mut boxes: HashMap<*const ObjectType, Option<(glam::Vec3, glam::Vec3)>> =
             HashMap::new();
+        let mut houses = Vec::new();
         for o in &p.objects {
             let kind = catalog::classify(&o.ot.sco);
             if let Some(k) = kind {
@@ -905,6 +889,11 @@ impl World {
                     pos: local(o.pos),
                     id: o.map_id,
                 });
+            }
+            let columns = o.ot.house.get_or_init(|| house_of(&o.ot));
+            if !columns.is_empty() {
+                let at = Mat4::from_translation(glam::Vec3::from(local(o.pos))) * o.xf;
+                houses.push((&columns[..], at));
             }
             let Some((lo, hi)) = *boxes
                 .entry(Arc::as_ptr(&o.ot))
@@ -931,6 +920,7 @@ impl World {
                 g.buildings.push([l[0], l[1], size.z]);
             }
         }
+        g.houses = omsi_geometry::Houses::new(tile_size() as f32, houses.iter().copied());
         if let Some(q) = q {
             for (kind, speed, points) in &q.sound_lines {
                 g.lines.push(omsi_geometry::SoundLine {
@@ -1046,6 +1036,15 @@ mod buried_hole_tests {
     }
 }
 
+/// An object type's shape when it is a house, in its own frame.
+fn house_of(ot: &ObjectType) -> Vec<omsi_geometry::Column> {
+    omsi_geometry::house_columns(ot.meshes.iter().map(|m| &m.0), |mesh, slot| {
+        let shadow = ot.mesh_shadow.get(mesh).is_some_and(|s| *s);
+        let (_, materials, overrides) = &ot.meshes[mesh];
+        !shadow && material_alpha(materials, slot as usize, overrides) == AlphaMode::Opaque
+    })
+}
+
 /// The box of an object type's model (its first level of detail), in its own frame.
 fn model_box(ot: &ObjectType) -> Option<(glam::Vec3, glam::Vec3)> {
     let mut points = ot
@@ -1084,7 +1083,7 @@ fn restore_spline_holes(
         }
         for (rim, segments) in &q.hole_rims {
             if ground_over_spline(ts, terrain, rim, *segments, origin) {
-                cut_spline_rims(ts, hole_rims, std::slice::from_ref(rim), (tx, ty), origin);
+                cut_rims(ts, hole_rims, std::slice::from_ref(rim), (tx, ty), origin);
             }
         }
     }
@@ -1197,7 +1196,7 @@ fn fallback_compares_a_steep_spline_and_ground_at_the_same_point() {
 }
 
 /// Cut Omsi.exe's outlines (world space) of aligned splines out of this tile's ground.
-fn cut_spline_rims(
+fn cut_rims(
     ts: &mut TileSurface,
     hole_rims: &mut Vec<Vec<DVec3>>,
     rims: &[Vec<DVec3>],

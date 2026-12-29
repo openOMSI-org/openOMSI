@@ -11,6 +11,7 @@ struct SsaoParams {
     // from a view-space point to the last frame's clip space, and in x whether that
     // frame's picture (`t_hist`) can be read at all (not after a cut)
     reproj: mat4x4<f32>,
+    // y how far there is any occlusion to work out (m): past it all is faded out, or in fog
     history: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> p: SsaoParams;
@@ -38,14 +39,13 @@ fn vs_main(@builtin(vertex_index) i: u32) -> VsOut {
 }
 
 fn ao_div() -> i32 {
-    return max(2, i32(p.shift.z));
+    return max(1, i32(p.shift.z));
 }
 
 // view-space position of a pixel (reversed Z: the depth is 0 at the far plane)
 fn view_pos(px: vec2<i32>) -> vec3<f32> {
     let size = vec2<i32>(i32(p.params.z), i32(p.params.w));
     let c = clamp(px, vec2<i32>(0), size - vec2<i32>(1));
-    // the depth prepass stays full size
     let d = textureLoad(t_depth, c * ao_div(), 0);
     let ndc = vec2<f32>((f32(c.x) + 0.5) / p.params.z * 2.0 - 1.0, 1.0 - (f32(c.y) + 0.5) / p.params.w * 2.0);
     let h = p.inv_proj * vec4<f32>(ndc, d, 1.0);
@@ -100,6 +100,9 @@ fn fs_ssao(in: VsOut) -> @location(0) vec4<f32> {
     let d0 = textureLoad(t_depth, px * ao_div(), 0);
     if (d0 <= 0.0) {
         return vec4<f32>(1.0, 60000.0, 0.0, 0.0); // sky
+    }
+    if (-lin(d0) >= p.history.y) {
+        return vec4<f32>(1.0, -lin(d0), 0.0, 0.0);
     }
     let pos = view_pos(px);
     // the normal from the depth neighbourhood (the smaller step of each pair, so an edge
@@ -265,6 +268,10 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     let size = vec2<i32>(i32(p.params.z), i32(p.params.w));
     let d0 = textureLoad(t_depth, px * ao_div(), 0);
     let z0 = lin(d0);
+    // (the sky, and past the reach of the occlusion with all its window: nothing to blur)
+    if (d0 <= 0.0 || -z0 > (p.history.y + 0.5) / 0.9) {
+        return vec4<f32>(1.0, select(-z0, 60000.0, d0 <= 0.0), 0.0, 0.0);
+    }
     // Without bounced light (every pipeline but the Enhanced one, and the Enhanced with the
     // bounce off) the blur is the plain 4x4 one: as cheap and as it always was.
     if (p.wide.z <= 0.0) {
@@ -275,10 +282,10 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
         for (var y = -2; y <= 1; y = y + 1) {
             for (var x = -2; x <= 1; x = x + 1) {
                 let c = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
-                let z = lin(textureLoad(t_depth, c * ao_div(), 0));
+                let tap = textureLoad(t_ao, c, 0);
                 let tol0 = 0.3 + 0.02 * abs(z0);
-                let w = select(0.0, 1.0, abs(z - z0) < tol0);
-                sum0 = sum0 + textureLoad(t_ao, c, 0).r * w;
+                let w = select(0.0, 1.0, abs(tap.g + z0) < tol0);
+                sum0 = sum0 + tap.r * w;
                 wsum0 = wsum0 + w;
             }
         }
@@ -299,9 +306,8 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     for (var y = -2; y <= 1; y = y + 1) {
         for (var x = -2; x <= 1; x = x + 1) {
             let c = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
-            let z = lin(textureLoad(t_depth, c * ao_div(), 0));
-            let dz = abs(z - z0);
             let tap = textureLoad(t_ao, c, 0);
+            let dz = abs(tap.g + z0);
             let w = 1.0 - smoothstep(0.5 * tol, tol, dz);
             sum = sum + tap.r * w;
             wsum = wsum + w;

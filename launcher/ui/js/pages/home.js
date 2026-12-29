@@ -17,6 +17,8 @@ import { openChangelog } from '../changelog.js';
 import { withoutMaker } from './bus-list.js';
 import { StartBar } from './drive-classic.js';
 import { PresetRow } from './settings.js';
+import { AutoSetupOffer, openAutoSetup } from './auto-setup.js';
+import { WheelDirectionOffer } from './wheel-direction.js';
 
 const SHORTCUTS = [
   ['depot', 'Depot', 'garage', 'Your own buses: each keeps its number plate, its kilometres and the state you left it in.'],
@@ -87,6 +89,8 @@ export function HomePage() {
   ];
   return html`<h1 class="sr-only">${t('Home')}</h1>
     <${Hero} />
+    <${AutoSetupOffer} />
+    <${WheelDirectionOffer} />
     <div class="home-grid">
       <div class="home-main">
         <div class="home-stats">
@@ -109,6 +113,7 @@ export function HomePage() {
         <section class="home-card">
           <h2><${Icon} name="sliders" size=${18} />${t('Graphics')}</h2>
           <${PresetRow} />
+          <${Button} kind="ghost" icon="star" label="Set up my game" onClick=${openAutoSetup} />
           <${Button} kind="ghost" icon="sliders" label="More" onClick=${() => set({ page: 'settings' })} />
         </section>
       </aside>

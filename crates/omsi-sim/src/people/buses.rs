@@ -61,6 +61,7 @@ impl PeopleSim {
         for (name, on) in &doors.places {
             v.set_var(name, if *on { 1.0 } else { 0.0 });
         }
+        v.set_var("PAX_Ramp_Req", if doors.ramp_req { 1.0 } else { 0.0 });
     }
 
     /// [`Self::write_door_requests`], and for the doors of `cabin` in a section that runs its
@@ -68,6 +69,12 @@ impl PeopleSim {
     /// `_Busy`, by its own count of its doors.
     pub fn write_door_requests_cabin(v: &mut VehicleInstance, doors: &DoorWants, cabin: &Cabin) {
         Self::write_door_requests(v, doors);
+        // the ramp request into a section's own scripts too: the lift may be theirs
+        for t in v.trailers.iter_mut() {
+            if let Some(run) = t.run.as_deref_mut() {
+                run.set_own("PAX_Ramp_Req", if doors.ramp_req { 1.0 } else { 0.0 });
+            }
+        }
         for (kind, list, flags, what) in [
             ("Entry", &cabin.entries, &doors.entry_req, "Req"),
             ("Exit", &cabin.exits, &doors.exit_req, "Req"),
@@ -239,6 +246,7 @@ impl PeopleSim {
             .filter(|name| !name.trim().is_empty())
             .map(str::to_string)
             .or_else(|| loaded.map(|stop| stop.name.clone()))
+            .or_else(|| self.stop_names.as_ref()?.get(&id).cloned())
             .unwrap_or_else(|| id.to_string());
         let alias = loaded
             .map(|stop| {
@@ -310,6 +318,14 @@ impl PeopleSim {
         self.request_stop(*id, Some(name), None)
     }
 
+    /// Bus `id` goes on the list of those on their break if it `rests`. Only the raised hand
+    /// asks for that list: with signalling off it stays empty, and `rests` is not asked.
+    pub(super) fn note_rest(&mut self, id: BusId, rests: impl FnOnce() -> bool) {
+        if self.visual_hailing && rests() {
+            self.resting_buses.insert(id);
+        }
+    }
+
     /// The buses passengers deal with this frame.
     pub fn gather_buses(
         &mut self,
@@ -319,6 +335,7 @@ impl PeopleSim {
     ) -> Vec<BusNow> {
         // (the waiting people's answer to the horns, once a step, #3440)
         self.make_room(world, traffic.map(|t| &t.horns));
+        self.resting_buses.clear();
         self.list_stops_anyway(traffic);
         let mut out = Vec::new();
         let stops: Vec<(i64, DVec3, f64)> =
@@ -366,7 +383,9 @@ impl PeopleSim {
             };
             // Free drive still boards by the displayed terminus (Omsi.exe's sub_61c33c);
             // requiring a duty left everyone waiting with the doors open (#1627).
-            let takes = match &self.duty {
+            // (by the sign alone when so set - of a bus that says what it shows)
+            let by_sign = self.sign_only && b.terminus.is_some();
+            let takes = match self.duty.as_ref().filter(|_| !by_sign) {
                 Some((trip, next, done)) => Takes::Duty {
                     trip: trip.clone(),
                     next: *next,
@@ -413,6 +432,10 @@ impl PeopleSim {
                 speed,
                 entry_open,
                 exit_open,
+                ramp_ready: cv.ramp_ready,
+                ramp_doors_ready: cv.ramp_doors_ready.clone(),
+                ramp_anchor: cv.ramp_anchor,
+                lift_at: cv.lift_at,
                 interior: b.interior,
                 air: b.air,
                 half,
@@ -454,6 +477,9 @@ impl PeopleSim {
                 };
                 let speed = c.state.speed as f64;
                 let boarding = c.at_station() && speed.abs() < 0.3;
+                self.note_rest(BusId::Ai(c.id), || {
+                    speed.abs() < 0.3 && c.bus.as_ref().is_some_and(|b| b.rests())
+                });
                 // The timetable identifies the platform exactly. The closest stop object
                 // can belong to the other side of the road or a BRT platform across the
                 // median, and must not replace the service's actual stop (#3123).
@@ -529,13 +555,17 @@ impl PeopleSim {
                     places_off: places_off(&c.vehicle, &cabin),
                     served,
                     route: None,
-                    cabin,
+                    cabin: cabin.clone(),
                     pos: c.vehicle.position,
                     rot: c.vehicle.body_rotation(),
                     heading: c.vehicle.heading,
                     speed,
                     entry_open,
                     exit_open,
+                    ramp_ready: ramp_ready_of(&c.vehicle, &cabin),
+                    ramp_doors_ready: ramp_doors_ready_of(&c.vehicle, &cabin),
+                    ramp_anchor: ramp_anchor_of(&c.vehicle, &cabin),
+                    lift_at: lift_at_of(&c.vehicle, &cabin),
                     interior: c.vehicle.interior_light(),
                     air: CabinAir::of(&c.vehicle),
                     half,
@@ -608,6 +638,10 @@ impl PeopleSim {
             next_stop: None,
             entry_open: vec![false; cabin.entries.len()],
             exit_open: vec![false; cabin.exits.len()],
+            ramp_ready: ramp_ready_of(v, &cabin),
+            ramp_doors_ready: ramp_doors_ready_of(v, &cabin),
+            ramp_anchor: ramp_anchor_of(v, &cabin),
+            lift_at: lift_at_of(v, &cabin),
             walk_open: Some(walk_open),
             cabin,
             pos: v.position,
@@ -652,6 +686,27 @@ impl PeopleSim {
         }
     }
 
+    /// The player gave their bus to the AI: it is the traffic's bus `id` now, with everybody
+    /// aboard, and nobody is seated in it as in one that comes into sight (`seat_ai_riders`).
+    /// Whoever had asked for the next stop asks the AI for it.
+    pub fn give_to_ai(&mut self, id: u64) {
+        let (from, to) = (BusId::Player, BusId::Ai(id));
+        self.remap_bus(from, to);
+        // (the list of buses is filled at the people's next tick: until then the player, who
+        // stands in this one, is not put out of a bus that is not there)
+        for b in Arc::make_mut(&mut self.last_buses) {
+            if b.id == from {
+                b.id = to;
+            }
+        }
+        self.ai_riders_due.insert(id, 0);
+        self.player_cabin = None;
+        self.served_stop = None;
+        if std::mem::take(&mut self.stop_request) {
+            self.ai_stop_requests.push(id);
+        }
+    }
+
     /// Bus `bus` is gone (the player removed it): whoever was in it stands where they were,
     /// on the ground, and walks off.
     pub fn evict(&mut self, bus: BusId, world: &dyn World) {
@@ -676,6 +731,7 @@ impl PeopleSim {
 
     /// Everyone and everything that belongs to bus `from` belongs to `to` now.
     pub fn remap_bus(&mut self, from: BusId, to: BusId) {
+        self.bus_numbers = self.bus_numbers.wrapping_add(1);
         let fix = |b: &mut BusId| {
             if *b == from {
                 *b = to;
@@ -697,8 +753,15 @@ impl PeopleSim {
         if let Some(v) = self.seats.remove(&from) {
             self.seats.insert(to, v);
         }
+        if let Some(v) = self.tip_up_held.remove(&from) {
+            self.tip_up_held.insert(to, v);
+        }
         if let Some(v) = self.bus_motion.remove(&from) {
             self.bus_motion.insert(to, v);
+        }
+        // (the riders count their way by it: without it they stay "just boarded")
+        if let Some(km) = self.odometer.remove(&from) {
+            self.odometer.insert(to, km);
         }
     }
 
@@ -731,6 +794,10 @@ impl PeopleSim {
                 next_stop: None,
                 entry_open: vec![false; cabin.entries.len()],
                 exit_open: vec![false; cabin.exits.len()],
+                ramp_ready: ramp_ready_of(v, &cabin),
+                ramp_doors_ready: ramp_doors_ready_of(v, &cabin),
+                ramp_anchor: ramp_anchor_of(v, &cabin),
+                lift_at: lift_at_of(v, &cabin),
                 walk_open: Some(walk_open),
                 cabin,
                 pos: v.position,

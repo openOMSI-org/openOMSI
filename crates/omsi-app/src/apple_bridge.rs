@@ -50,6 +50,12 @@ pub(crate) fn prepare_once() {
     });
 }
 
+/// A game starts in this process: the preview's memory is its until `game_ended`.
+pub(crate) fn game_starting() {
+    GAME_RUNNING.store(true, Ordering::Relaxed);
+    preview_release();
+}
+
 /// The game in this process ended (or never started): the launcher is back.
 #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
 pub(crate) fn game_ended() {
@@ -107,8 +113,10 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
     match cmd {
         "init" => {
             prepare_once();
+            crate::launcher::install();
             let mut g = STATE.lock().unwrap_or_else(|e| e.into_inner());
             if g.is_none() {
+                omsi_platform::crash_reports::send();
                 *g = Some(State::new());
                 LISTS_REV.fetch_add(1, Ordering::Relaxed);
             }
@@ -193,19 +201,40 @@ fn call(cmd: &str, arg: &str) -> anyhow::Result<Value> {
             omsi_launcher_api::call(c, a.get("args").unwrap_or(&json!({})), &Apple)
                 .map_err(anyhow::Error::msg)
         }
+        "photo" => photo(),
         _ => with_state(|s| state_call(s, cmd, &a)),
     }
+}
+
+/// The next background photo, as a file: a reply is text.
+fn photo() -> anyhow::Result<Value> {
+    let bytes = omsi_launcher_api::call_bytes("backdrop_photo", &json!({}), &Apple)
+        .map_err(anyhow::Error::msg)?;
+    let end = bytes
+        .iter()
+        .position(|b| *b == b'\n')
+        .ok_or_else(|| anyhow::anyhow!("a photo without its description"))?;
+    let head: Value = serde_json::from_slice(&bytes[..end])?;
+    let path = core::cache_dir().join("launcher-backdrop");
+    std::fs::create_dir_all(core::cache_dir())?;
+    std::fs::write(&path, &bytes[end + 1..])?;
+    Ok(json!({ "path": path, "credit": head["credit"] }))
 }
 
 struct Apple;
 
 impl omsi_launcher_api::Platform for Apple {
-    fn renderer(
-        &self,
-        _req: Value,
-        _wait: std::time::Duration,
-    ) -> Result<(Value, Vec<u8>), String> {
-        Err("the Apple launcher draws its pictures through openomsi_preview_frame".into())
+    fn renderer(&self, req: Value, wait: std::time::Duration) -> Result<(Value, Vec<u8>), String> {
+        static SERVICE: std::sync::OnceLock<crate::launcher::InProcess> =
+            std::sync::OnceLock::new();
+        SERVICE
+            .get_or_init(crate::launcher::InProcess::start)
+            .ask(req, wait)
+    }
+    fn probe(&self) -> Option<Result<Value, String>> {
+        Some(Ok(
+            omsi_probe::measure(&crate::startup::graphics_instance()),
+        ))
     }
     #[cfg(target_os = "ios")]
     fn previous_run_crash(&self) -> Option<(String, String)> {
@@ -249,7 +278,19 @@ fn tick(s: &mut State, dt: f32) {
         s.loading_content,
     );
     let lines_before = (s.lines_for.clone(), s.lines.len(), s.loading_lines);
+    let running: Vec<String> = s
+        .instances
+        .iter()
+        .filter(|i| i.running)
+        .map(|i| i.id.clone())
+        .collect();
     s.update(dt);
+    if running
+        .iter()
+        .any(|id| !s.instances.iter().any(|i| i.running && i.id == *id))
+    {
+        omsi_platform::crash_reports::send();
+    }
     if before
         != (
             s.maps.len(),
@@ -270,20 +311,43 @@ fn tick(s: &mut State, dt: f32) {
     // its own; an iPhone: this process, `ios.rs` picks it up)
     if let Some(d) = s.queued_launch.take() {
         if core::IN_PROCESS_GAMES {
-            preview_release();
+            game_starting();
             match core::launch(&d) {
                 Ok(_) => {
-                    GAME_RUNNING.store(true, Ordering::Relaxed);
                     s.set_status("Starting the game...", false);
                     #[cfg(target_os = "ios")]
                     crate::ios::wake();
                 }
-                Err(e) => s.set_status(format!("{e:#}"), true),
+                Err(e) => {
+                    GAME_RUNNING.store(false, Ordering::Relaxed);
+                    s.set_status(format!("{e:#}"), true);
+                }
             }
         } else {
             s.spawn_launch(d);
         }
     }
+}
+
+/// The depot file of the duty, read from the disk again only when the choice or the content
+/// changed: the launcher asks four times a second.
+fn default_hof(s: &State) -> String {
+    static KEPT: Mutex<(Option<Value>, String)> = Mutex::new((None, String::new()));
+    let c = &s.choice;
+    let key = json!([
+        LISTS_REV.load(Ordering::Relaxed),
+        s.config.root,
+        c.map,
+        c.bus,
+        c.date,
+        c.free,
+        c.line
+    ]);
+    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    if kept.0.as_ref() != Some(&key) {
+        *kept = (Some(key), s.default_hof());
+    }
+    kept.1.clone()
 }
 
 fn snapshot(s: &mut State) -> Value {
@@ -297,7 +361,7 @@ fn snapshot(s: &mut State) -> Value {
     let saved: Vec<Value> = s
         .saved_situations()
         .iter()
-        .map(|x| json!({ "file": x.file.to_string_lossy(), "name": x.name, "saved": x.saved }))
+        .map(|x| json!({ "file": x.file.to_string_lossy(), "name": x.name, "saved": x.saved, "slot": x.slot, "editable": x.editable }))
         .collect();
     let servers: Vec<Value> = s
         .servers
@@ -331,7 +395,7 @@ fn snapshot(s: &mut State) -> Value {
         "loading_lines": s.loading_lines,
         "counts": { "maps": s.maps.len(), "vehicles": s.vehicles.len(), "weathers": s.weathers.len(), "lines": s.lines.len() },
         "choice": s.choice,
-        "default_hof": s.default_hof(),
+        "default_hof": default_hof(s),
         "season": s.season(),
         "first_trip": s.first_trip(),
         "picked_trip": s.picked_trip(),
@@ -574,6 +638,7 @@ fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
         "save_settings" => {
             core::save_settings(&s.settings)?;
             s.settings_dirty = 0.0;
+            omsi_platform::crash_reports::send();
         }
         "graphics_profile_save" => {
             let name = core::save_graphics_profile(&st("name"), &s.settings)?;
@@ -778,8 +843,13 @@ fn preview_state(busy: bool, error: Option<String>) {
 
 fn preview_send(m: PreviewMsg) -> bool {
     let mut g = PREVIEW.lock().unwrap_or_else(|e| e.into_inner());
+    let release = matches!(m, PreviewMsg::Release);
+    // (the launcher behind the game goes on asking: its renderer and bus came back beside the game's)
+    if GAME_RUNNING.load(Ordering::Relaxed) && !release {
+        return false;
+    }
     if g.is_none() {
-        if matches!(m, PreviewMsg::Release) {
+        if release {
             return true;
         }
         let (tx, rx) = std::sync::mpsc::channel();
@@ -890,6 +960,7 @@ fn want_preview(s: &State) {
         bus: c.bus.clone(),
         paint: c.paint.clone(),
         paint_index: None,
+        setvars: c.setvars.clone(),
         weather: c.weather.clone(),
         time: c.time,
         date: c.date.clone(),
@@ -949,5 +1020,27 @@ pub extern "C" fn openomsi_preview_zoom(k: f32) {
 pub extern "C" fn openomsi_preview_view(view: u32) {
     if let Some(v) = crate::launcher::showroom::PreviewView::ALL.get(view as usize) {
         preview_send(PreviewMsg::View(*v));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_preview_stays_closed_while_a_game_runs() {
+        let open = || PREVIEW.lock().unwrap_or_else(|e| e.into_inner()).is_some();
+        openomsi_preview_orbit(1.0, 0.0);
+        assert!(open());
+        game_starting();
+        openomsi_preview_orbit(1.0, 0.0);
+        let (mut px, mut w, mut h) = ([0u8; 4], 0, 0);
+        // SAFETY: four writable bytes and two live u32s
+        let new = unsafe { openomsi_preview_frame(16, 16, px.as_mut_ptr(), 4, &mut w, &mut h) };
+        assert_eq!((new, open()), (0, false));
+        game_ended();
+        openomsi_preview_orbit(1.0, 0.0);
+        assert!(open());
+        preview_release();
     }
 }

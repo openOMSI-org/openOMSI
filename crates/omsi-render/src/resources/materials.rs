@@ -164,6 +164,50 @@ pub enum TexAddressing {
     MirrorOnce,
 }
 
+/// Consecutive materials share one GPU allocation. Each bind group still sees
+/// just its own uniform. No offsets are recycled while an old bundle might
+/// hold the binding. The scene keeps only the page currently being filled.
+#[derive(Clone)]
+pub(crate) struct MaterialSlot {
+    pub(crate) page: wgpu::Buffer,
+    pub(crate) offset: u64,
+}
+
+impl MaterialSlot {
+    const SIZE: u64 = std::mem::size_of::<MaterialUniform>() as u64;
+
+    fn upload(renderer: &Renderer, scene: &mut Scene, uniform: &MaterialUniform) -> Self {
+        let next = scene.next_material_slot.get_or_insert_with(|| {
+            let alignment = renderer.device.limits().min_uniform_buffer_offset_alignment as u64;
+            let stride = Self::SIZE.next_multiple_of(alignment.max(wgpu::COPY_BUFFER_ALIGNMENT));
+            let page = renderer.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("material uniforms"),
+                size: stride * 32,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            (Self { page, offset: 0 }, stride)
+        });
+        let slot = next.0.clone();
+        renderer
+            .queue
+            .write_buffer(&slot.page, slot.offset, bytemuck::bytes_of(uniform));
+        next.0.offset += next.1;
+        if next.0.offset >= slot.page.size() {
+            scene.next_material_slot = None;
+        }
+        slot
+    }
+
+    fn binding(&self) -> wgpu::BindingResource<'_> {
+        wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+            buffer: &self.page,
+            offset: self.offset,
+            size: wgpu::BufferSize::new(Self::SIZE),
+        })
+    }
+}
+
 /// What a material's bind group is made of: its textures (slot and generation), the
 /// sampler and the uniform values.
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -175,11 +219,10 @@ pub(crate) struct BindKey {
     pub(crate) uniform: [u32; 64],
 }
 
+/// (the first fields are what the draw lists read of a draw's material, on one cache line)
+#[repr(C, align(64))]
 pub struct Material {
-    pub texture: Option<TextureId>,
     pub alpha: AlphaMode,
-    pub color: [f32; 4],
-    pub unlit: bool,
     /// `[matl_noZwrite]`: a blended surface (glass, rain film, dirt) that must not write
     /// depth, or everything blended behind it is thrown away - which is what punched holes
     /// into the world seen through a window or a mirror.
@@ -192,6 +235,13 @@ pub struct Material {
     /// `[matl_Zbias]`: a positive bias pulls a decal in front of the coplanar surface
     /// under it (drawn with the depth bias of the road surfaces).
     pub z_bias: i32,
+    /// Materials that draw alike (same textures, sampler and values) share this number.
+    pub(crate) look: u32,
+    /// Per picture (`Look`): is it shaded without the PBR and glass code (`plain_material`)?
+    pub(crate) plain: [bool; 3],
+    pub texture: Option<TextureId>,
+    pub color: [f32; 4],
+    pub unlit: bool,
     pub nightmap: Option<TextureId>,
     pub lightmap: Option<TextureId>,
     pub envmap: Option<(TextureId, f32)>,
@@ -208,10 +258,8 @@ pub struct Material {
     /// Keep the exact material parameters so a CTC texture swap can change only the diffuse
     /// map without losing map lighting, moisture, screen, or other renderer flags.
     pub(crate) uniform: MaterialUniform,
-    pub(crate) buf: wgpu::Buffer,
+    pub(crate) buf: MaterialSlot,
     pub(crate) bind_group: wgpu::BindGroup,
-    /// Materials that draw alike (same textures, sampler and values) share this number.
-    pub(crate) look: u32,
 }
 
 impl Material {
@@ -352,6 +400,8 @@ pub struct MaterialExtra {
     /// crown leaves the trunk (nothing below it moves), of the crown's top, and how much the
     /// tree gives to the wind (1 a broadleaf). `None`: not foliage.
     pub sway: Option<[f32; 3]>,
+    /// A shrub or hedge whose mesh has tufts as its near ranges (needs `sway`).
+    pub tufted: bool,
     /// `[matl_glow] <texture> <value>` (an openOMSI extension): the material is its own
     /// light. The named picture - a greyscale mask of how much shines where - is bound in
     /// the light map's slot (the shaders sample it as `t_light`) and the light is the
@@ -376,6 +426,12 @@ pub struct MaterialExtra {
     /// `[matl_nodirt]` (openOMSI): the slot takes none of the road dirt (`params2.w` bit 32,
     /// see enhanced/04_shade.wgsl).
     pub no_dirt: bool,
+    /// Scenery: Enhanced reads no gloss from `specular`, whose power is mostly the 3D
+    /// exporter's default (`params2.w` bit 64).
+    pub matt: bool,
+    /// A road wheel, which turns under the dirt laid out on the body: it takes the rain's
+    /// film of it alone (`params2.w` bit 128).
+    pub wheel: bool,
 }
 
 /// The textures a material's bind group samples.
@@ -584,23 +640,7 @@ impl Renderer {
         } else {
             bounds[3].abs()
         };
-        self.copy_material(scene, base, texture, Some((Some((mask, drops)), bounds)))
-    }
-
-    /// The snow variant of a rain film's layer on a pane without a wiper mask of its own (a
-    /// door, an opening window, a side window away from the wipers): the pane of glass that
-    /// shows settled snow while it snows, as `add_window_wetness_material`'s snow variant
-    /// does, its cover the layer's own wetness (`window_wetness` without a mask). Without it
-    /// such a pane kept drawing the rain film's water drops in a snowfall.
-    pub fn add_window_snow_material(
-        &self,
-        scene: &mut Scene,
-        base: MaterialId,
-    ) -> Option<MaterialId> {
-        let texture = scene.materials.get(base)?.texture;
-        // (no mask: `wipe_bounds.z` 0, the vertex stage lays no `wipe_uv`; `w` below zero
-        // marks the snow variant, `is_snow_pane`)
-        self.copy_material(scene, base, texture, Some((None, [0.0, 0.0, 0.0, -1.0])))
+        self.copy_material(scene, base, texture, Some(((mask, drops), bounds)))
     }
 
     pub(crate) fn copy_material(
@@ -608,7 +648,7 @@ impl Renderer {
         scene: &mut Scene,
         base: MaterialId,
         texture: Option<TextureId>,
-        wetness: Option<(Option<(TextureId, TextureId)>, [f32; 4])>,
+        wetness: Option<((TextureId, TextureId), [f32; 4])>,
     ) -> Option<MaterialId> {
         let (
             alpha,
@@ -648,12 +688,10 @@ impl Renderer {
                 src.uniform,
             )
         };
-        if let Some((maps, bounds)) = wetness {
-            if let Some((mask, drops)) = maps {
-                transmap = Some((mask, true));
-                bump = Some((drops, 0.0));
-                uniform.params[2] = 0.0;
-            }
+        if let Some(((mask, drops), bounds)) = wetness {
+            transmap = Some((mask, true));
+            bump = Some((drops, 0.0));
+            uniform.params[2] = 0.0;
             uniform.wipe_bounds = bounds;
             // the snow variant is a pane of glass, not the film of water (`emissive.w` 2)
             if bounds[3] < 0.0 && uniform.emissive[3] > 1.5 {
@@ -692,13 +730,7 @@ impl Renderer {
         let (bind_group, buf) = match scene.bind_groups.get(&key) {
             Some((bg, b)) => (bg.clone(), b.clone()),
             None => {
-                let buf = buffer_init(
-                    &self.device,
-                    &self.queue,
-                    None,
-                    bytemuck::bytes_of(&uniform),
-                    wgpu::BufferUsages::UNIFORM,
-                );
+                let buf = MaterialSlot::upload(self, scene, &uniform);
                 let bind_group = self.material_bind_group(
                     &scene.textures,
                     MaterialMaps {
@@ -741,6 +773,7 @@ impl Renderer {
             buf,
             bind_group,
             look,
+            plain: plain_looks(&uniform),
         });
         Some(scene.materials.len() - 1)
     }
@@ -920,7 +953,9 @@ impl Renderer {
         let no_z_write = extra.no_z_write || screen_no_z_write;
         // a mirror's glass shows a picture this renderer drew (`add_render_texture`): the
         // enhanced shader must not brighten it as it does a display (see enhanced.wgsl)
+        // (a bus's own navigator is drawn by the game as well, but it is a screen)
         let mirror = unlit
+            && !extra.screen
             && texture
                 .and_then(|t| scene.textures.get(t))
                 .is_some_and(|t| {
@@ -991,11 +1026,14 @@ impl Renderer {
                 // bit 1: a [matl_envmap_mask]; bit 2: a [matl_transmap]; bit 4: a vehicle's
                 // part that may be metal; bit 8: a body, never foliage; bit 16: the active
                 // night texture supplies a clear vehicle material's coverage; bit 32: no road
-                // dirt (`[matl_nodirt]`)
+                // dirt (`[matl_nodirt]`); bit 64: scenery, matt whatever its specular power;
+                // bit 128: a road wheel, wetted but not dirtied
                 (if env_mask.is_some() { 1.0 } else { 0.0 })
                     + (extra.transmap_declared || transmap.is_some()) as u32 as f32 * 2.0
                     + (extra.metal_ok as u32 * 4 + extra.solid as u32 * 8) as f32
                     + if extra.no_dirt { 32.0 } else { 0.0 }
+                    + if extra.matt { 64.0 } else { 0.0 }
+                    + if extra.wheel { 128.0 } else { 0.0 }
                     + if extra.night_alpha
                         && alpha == AlphaMode::Blend
                         && nightmap.is_some()
@@ -1083,7 +1121,7 @@ impl Renderer {
                         0.0
                     },
                 ],
-                |s| [1.0, s[0], s[1], s[2]],
+                |s| [if extra.tufted { 2.0 } else { 1.0 }, s[0], s[1], s[2]],
             ),
             // (no mask bound - its file missing - no glow: the slot would shine all over)
             // (y: an LED panel's share of its glow, see `MaterialExtra::led_glow`)
@@ -1124,13 +1162,7 @@ impl Renderer {
         let (bind_group, buf) = match scene.bind_groups.get(&key) {
             Some((bg, b)) => (bg.clone(), b.clone()),
             None => {
-                let buf = buffer_init(
-                    &self.device,
-                    &self.queue,
-                    None,
-                    bytemuck::bytes_of(&uniform),
-                    wgpu::BufferUsages::UNIFORM,
-                );
+                let buf = MaterialSlot::upload(self, scene, &uniform);
                 let bind_group = self.material_bind_group(
                     &scene.textures,
                     MaterialMaps {
@@ -1173,6 +1205,7 @@ impl Renderer {
             buf,
             bind_group,
             look,
+            plain: plain_looks(&uniform),
         });
         scene.materials.len() - 1
     }
@@ -1184,7 +1217,7 @@ impl Renderer {
         textures: &[GpuTexture],
         maps: MaterialMaps,
         address: TexAddressing,
-        buf: &wgpu::Buffer,
+        buf: &MaterialSlot,
     ) -> wgpu::BindGroup {
         let view = |t: Option<TextureId>, or: &'_ GpuTexture| -> wgpu::TextureView {
             t.and_then(|t| textures.get(t))
@@ -1222,7 +1255,7 @@ impl Renderer {
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,
-                    resource: buf.as_entire_binding(),
+                    resource: buf.binding(),
                 },
                 wgpu::BindGroupEntry {
                     binding: 3,

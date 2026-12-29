@@ -9,7 +9,7 @@ pub(crate) fn profiles_path() -> Option<std::path::PathBuf> {
     crate::settings::Settings::path().map(|p| p.with_file_name("vr-navigator.json"))
 }
 
-fn driver_origin(camera: &omsi_vehicle::Camera) -> Vec3 {
+pub(crate) fn driver_origin(camera: &omsi_vehicle::Camera) -> Vec3 {
     let (sy, cy) = camera.yaw.to_radians().sin_cos();
     let (sp, cp) = camera.pitch.to_radians().sin_cos();
     Vec3::from(camera.pos) - Vec3::new(sy * cp, cy * cp, sp) * camera.dist.max(0.0)
@@ -72,7 +72,7 @@ impl crate::App {
         self.input.mouse_look = false;
         self.input.both_drag = None;
         self.input.keys.clear();
-        self.menus.hover_key = None;
+        self.menus.hover_look = Default::default();
         #[cfg(windows)]
         {
             self.xr.vr_zoom_active = false;
@@ -106,7 +106,7 @@ impl crate::App {
         self.paused = edit.paused_before;
         self.input.mouse_drive = edit.mouse_drive_before;
         self.input.mouse_look = false;
-        self.menus.hover_key = None;
+        self.menus.hover_look = Default::default();
         self.input.keys.clear();
         self.input.cursor_hidden = None;
         #[cfg(windows)]

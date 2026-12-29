@@ -83,6 +83,7 @@ fn step_body(net: &Network, dt: f32, scripts: bool, profile: bool, w: &mut BodyW
     }
     let trail = &*trail;
     let behind = |d: f64| rail_behind(trail, state, net, d);
+    let way = state.way(net);
     // (watched near the scenery, and where it got to for the planner's next step)
     let link = guard.step(
         body,
@@ -91,7 +92,7 @@ fn step_body(net: &Network, dt: f32, scripts: bool, profile: bool, w: &mut BodyW
             if rail && d < 0.0 {
                 behind(-d as f64)
             } else {
-                state.way_point(net, d)
+                way.point(d)
             }
         },
         ground
@@ -120,6 +121,7 @@ fn step_body(net: &Network, dt: f32, scripts: bool, profile: bool, w: &mut BodyW
         return;
     }
     vehicle.update_ai(std::mem::take(owed), frame);
+    vehicle.work_stock_ramp();
     *secs = t0.elapsed().as_secs_f32();
     if profile && t0.elapsed().as_secs_f64() > 0.01 {
         log::info!(
@@ -159,7 +161,7 @@ impl TrafficSim {
             return;
         }
         let t_start = std::time::Instant::now();
-        self.time += dt;
+        omsi_cfg::add_seconds(&mut self.time, &mut self.time_rest, dt);
         self.day_time += dt as f64 * self.time_scale;
         self.last_dt = dt;
         self.held_at_red = 0;
@@ -172,12 +174,15 @@ impl TrafficSim {
         self.index_of.clear();
         self.index_of
             .extend(self.cars.iter().enumerate().map(|(i, c)| (c.id, i)));
+        self.police_step(dt);
         let debug = omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set();
         self.stats_before();
         for c in self.cars.iter_mut() {
             c.tail = body_tail(c);
         }
+        self.update_lane_closures();
         self.berths_begin_step();
+        self.greeting_flashes(dt);
         self.refresh_lane_load();
         let (by_lane, coming, mut reservations) = self.occupancy();
         self.request_lights(player);
@@ -193,6 +198,7 @@ impl TrafficSim {
         let feet = super::foot_grid::Feet::new(self.footprints());
         self.break_lead_pairs();
         self.resolve_waits();
+        self.break_jams(dt);
         self.collect_change_claims();
         let ts = TickScene {
             dt,
@@ -219,6 +225,7 @@ impl TrafficSim {
                 Some(f) => frames[i] = Some(f),
                 None => remove.push(i),
             }
+            self.keep_given(i, dt);
         }
         remove.sort_unstable();
         self.sound_horns(ts.player, ts.player_standing);
@@ -226,6 +233,7 @@ impl TrafficSim {
         self.set_visibility();
         let t_par = std::time::Instant::now();
         self.step_bodies(dt, &mut frames);
+        self.cars_hit_cars(dt);
         self.tick_split = [
             (t_plan - t_start).as_secs_f64(),
             (t_par - t_plan).as_secs_f64(),
@@ -346,6 +354,7 @@ impl TrafficSim {
         // the light programs: requests of whoever is coming, then the cycle clocks
         for c in self.lights.iter_mut() {
             c.request.iter_mut().for_each(|r| *r = false);
+            c.trains.clear();
         }
         // How far ahead a vehicle asks for a light or a crossing: as far as the farthest
         // `[approachdist]` of the map's lights says (OMSI takes them up to 1000 m), at least
@@ -357,9 +366,10 @@ impl TrafficSim {
             .flat_map(|c| c.approach.iter().flatten().copied())
             .fold(160.0f32, f32::max)
             .min(1200.0);
-        let mut indicating: Vec<(PlayerBox, u8)> = Vec::new();
-        let mut tails: Vec<(Vec<super::lights::TailPart>, LaneKind)> = Vec::new();
+        let mut indicating: Vec<(PlayerBox, u8, Asker)> = Vec::new();
+        let mut tails: Vec<(Vec<super::lights::TailPart>, LaneKind, Asker)> = Vec::new();
         for c in &self.cars {
+            let who = Asker::of(&c.vehicle, c.is_bus(), false);
             // (a car indicating stands on the paths marked with its turn: the rear sections
             // of an articulated bus too)
             if matches!(c.state.blinker, 1 | 2) {
@@ -368,12 +378,14 @@ impl TrafficSim {
                 indicating.push((
                     light_paths::box_outline(v.position, v.heading, bb, c.state.speed),
                     c.state.blinker as u8,
+                    who,
                 ));
                 for t in &v.trailers {
                     if let Some(bb) = t.ty.def.bounding_box {
                         indicating.push((
                             light_paths::box_outline(t.position, t.heading, bb, c.state.speed),
                             c.state.blinker as u8,
+                            who,
                         ));
                     }
                 }
@@ -400,7 +412,11 @@ impl TrafficSim {
                 } else {
                     LaneKind::Street
                 };
-                tails.push((super::lights::tail_parts(&c.vehicle, c.state.rear), kind));
+                tails.push((
+                    super::lights::tail_parts(&c.vehicle, c.state.rear),
+                    kind,
+                    who,
+                ));
             }
             for (k, &(l, d)) in way.iter().enumerate() {
                 let rail = self.net.lanes[l].kind == LaneKind::Rail;
@@ -418,23 +434,21 @@ impl TrafficSim {
                             && ctl.is_asked_by(li, gap, c.state.speed, rail)
                             && d + self.net.lanes[l].length() + c.state.rear >= 0.0
                         {
-                            if let Some(r) = ctl.request.get_mut(li) {
-                                *r = true;
-                            }
+                            ctl.ask(li, &who);
                         }
                     }
                 }
             }
         }
-        let player_tail = std::mem::take(&mut self.player_tail);
+        let (own, player_tail) = (self.player_asker, std::mem::take(&mut self.player_tail));
         let kind = if self.player_rail.is_some() {
             LaneKind::Rail
         } else {
             LaneKind::Street
         };
-        tails.push((player_tail, kind));
-        for (parts, kind) in &tails {
-            self.request_tail(parts, *kind);
+        tails.push((player_tail, kind, own));
+        for (parts, kind, who) in &tails {
+            self.request_tail(parts, *kind, who);
         }
         // the player's tram or train asks the lights on the track ahead as an AI one does (a
         // train a level crossing from far off), on every branch of a fork: the points
@@ -465,9 +479,7 @@ impl TrafficSim {
                         continue;
                     };
                     if still_on && d < range && ctl.is_asked_by(li, d - half_len, speed, rail) {
-                        if let Some(q) = ctl.request.get_mut(li) {
-                            *q = true;
-                        }
+                        ctl.ask(li, &own);
                     }
                 }
             }
@@ -475,21 +487,20 @@ impl TrafficSim {
         // the player's bus and the other players' vehicles ask too: a depot gate (Spandau's
         // `Omnibushof_S_1`, the exit arm on light 1) opens only for whoever asks, and the
         // player driving out of the depot at the start of a duty found it shut
-        let askers: Vec<PlayerBox> = player
+        // (of another player's vehicle no trip is known here)
+        let askers: Vec<(PlayerBox, u8, Asker)> = player
             .iter()
-            .copied()
-            .chain(self.others.iter().map(|(_, b)| *b))
+            .map(|p| (*p, self.player_blinker, own))
+            .chain(self.others.iter().map(|(id, b)| {
+                let blinker = self.other_blinkers.get(id).copied().unwrap_or(0);
+                (*b, blinker, Asker::PLAYER)
+            }))
             .collect();
-        indicating.extend(player.iter().map(|p| (*p, self.player_blinker)));
-        indicating.extend(
-            self.others
-                .iter()
-                .map(|(id, b)| (*b, self.other_blinkers.get(id).copied().unwrap_or(0))),
-        );
-        for (b, blinker) in &indicating {
-            self.request_indicated(b, *blinker);
+        indicating.extend(askers.iter().copied());
+        for (b, blinker, who) in &indicating {
+            self.request_indicated(b, *blinker, who);
         }
-        for &(pos, heading, ..) in &askers {
+        for &((pos, heading, ..), _, who) in &askers {
             // (off the lanes - a depot yard, a car park - a gate's lane that starts just
             // ahead, the way the bus is facing, is asked all the same: standing a few metres
             // beside every lane there, the bus never opened the barrier in front of it.
@@ -524,24 +535,15 @@ impl TrafficSim {
                     && turn < 60.0
                     && (p0.z - pos.z).abs() < 4.0
                 {
-                    if let Some(r) = self.lights.get_mut(ci).and_then(|c| c.request.get_mut(li)) {
-                        *r = true;
+                    if let Some(c) = self.lights.get_mut(ci) {
+                        c.ask(li, &who);
                     }
                 }
             }
         }
         // the lights ahead within their approach distance, asked as the indicator says
         // (`indicated_requests`, #2532)
-        let blinkers: Vec<u8> = player
-            .iter()
-            .map(|_| self.player_blinker)
-            .chain(
-                self.others
-                    .iter()
-                    .map(|(id, _)| self.other_blinkers.get(id).copied().unwrap_or(0)),
-            )
-            .collect();
-        for ((pos, heading, half_len, _, speed), blinker) in askers.into_iter().zip(blinkers) {
+        for ((pos, heading, half_len, _, speed), blinker, who) in askers {
             let mut near: Vec<(usize, usize, i32, f32)> = Vec::new();
             for (l, d) in
                 self.lanes_ahead_of(pos, heading, reach.min(crate::traffic::PLAYER_SEARCH_RANGE))
@@ -557,8 +559,8 @@ impl TrafficSim {
                 }
             }
             for (ci, li) in light_paths::indicated_requests(&near, blinker) {
-                if let Some(r) = self.lights.get_mut(ci).and_then(|c| c.request.get_mut(li)) {
-                    *r = true;
+                if let Some(c) = self.lights.get_mut(ci) {
+                    c.ask(li, &who);
                 }
             }
         }
@@ -718,6 +720,10 @@ impl TrafficSim {
             keep_back,
         );
         let (stop_at, why) = self.service_and_park(i, ts, &way, kerb_swerve, park, stop_at, why);
+        // Use the ordinary retirement path before any movement can be planned.
+        if !self.kept(i) && self.cars[i].bus.as_ref().is_some_and(|s| s.door_failure()) {
+            return None;
+        }
         let (stop_at, why) = self.end_of_way(i, ts, &way, stop_at, why);
         let (stop_at, why) = self.scenery_stop(i, ts, stop_at, why);
         self.drive_car(i, ts, lead, stop_at, why, light, yield_at, merge_wait)
@@ -1026,8 +1032,8 @@ impl TrafficSim {
                 keep_back = Some(st.front + (real - stop_gap).max(0.0) + 0.6);
             }
         }
-        // a pass it gave up: stop where it said it would
-        if let Some(p) = self.cars[i].passing.filter(|p| p.aborted) {
+        // a pass it gave up or holds for the bus: stop where it said it would
+        if let Some(p) = self.cars[i].passing.filter(|p| p.aborted || p.waits) {
             let st = &self.cars[i].state;
             let at = st.front + (p.hold - st.odometer).max(0.0) + 0.6;
             keep_back = Some(keep_back.map(|k| k.min(at)).unwrap_or(at));
@@ -1193,17 +1199,24 @@ impl TrafficSim {
         let people = for_people.map(|x| x.0);
         // a car that has just left its parking space waits a moment before pulling out
         let parked_wait = (self.cars[i].pull_out > 0.0).then(|| self.cars[i].state.front + 0.1);
-        // the player's bus indicating out of its stop. Once the optional lane change has
-        // begun, holding the car here would brake it in the middle of the move; otherwise
-        // it keeps back until the bus is clear, as it did before the switch was added.
-        let let_out =
-            if self.yield_out_lane_change && self.cars[i].state.change.is_some_and(|c| c.bypass) {
-                None
-            } else {
-                self.player
-                    .and_then(|p| self.letting_out(i, &p))
-                    .map(|g| self.cars[i].state.front + (g - 1.0).max(0.0))
-            };
+        // the player's bus indicating out of its stop. Once the lane change for it has begun
+        // (`OMSI_AI_YIELD_OUT_CHANGE` or recklessness, as in `lateral`), holding the car here
+        // would brake it in the middle of the move; otherwise it keeps back until the bus is
+        // clear.
+        let early_out = self.yield_out_lane_change || self.recklessness > 0.0;
+        let let_out = if early_out && self.cars[i].state.change.is_some_and(|c| c.bypass) {
+            None
+        } else {
+            self.player
+                .and_then(|p| self.letting_out(i, &p))
+                .map(|g| self.cars[i].state.front + (g - 1.0).max(0.0))
+        };
+        // a trolleybus on the wire of the opposite direction has no current: it brakes gently to
+        // a stand and stays until its poles are off that wire
+        let no_current = self.cars[i].vehicle.ai_without_current().then(|| {
+            let st = &self.cars[i].state;
+            st.front + 0.1 + st.speed * st.speed / 3.0
+        });
         let stop_at = [
             light,
             yield_at,
@@ -1213,6 +1226,7 @@ impl TrafficSim {
             parked_wait,
             let_out,
             make_way,
+            no_current,
             horn_room,
         ]
         .into_iter()
@@ -1228,6 +1242,7 @@ impl TrafficSim {
             ("pull_out", parked_wait),
             ("let_out", let_out),
             ("emergency", make_way),
+            ("no_current", no_current),
             ("horn_room", horn_room),
         ] {
             if let Some(v) = v {
@@ -1263,7 +1278,8 @@ impl TrafficSim {
         let car = &mut self.cars[i];
         if let Some(service) = car.bus.as_mut() {
             let wanted = self.stop_wishes.as_ref().map(|(alighting, waiting)| {
-                alighting.contains(&car.id)
+                service.rung
+                    || alighting.contains(&car.id)
                     || service
                         .stops
                         .front()
@@ -1311,7 +1327,7 @@ impl TrafficSim {
         mut stop_at: Option<f32>,
         mut why: (&'static str, f32),
     ) -> (Option<f32>, (&'static str, f32)) {
-        let debug = ts.debug;
+        let (debug, kept) = (ts.debug, self.kept(i));
         // the end of the way: a timetable bus at the end of its trip drives on as
         // ordinary traffic until it is out of sight; a dead end is a place to stop
         {
@@ -1322,7 +1338,7 @@ impl TrafficSim {
                 .map(|&(l, d)| (l, d + self.net.lanes[l].length()))
                 .unwrap_or((st.lane, 0.0));
             let exhausted = if st.route.is_empty() {
-                self.net.lanes[last].next.is_empty()
+                self.net.lanes[last].next.is_empty() || (kept && st.way_ends(&self.net))
             } else {
                 st.route.last() == Some(&last)
             };
@@ -1336,7 +1352,7 @@ impl TrafficSim {
                 let stops_left = service
                     .as_ref()
                     .map(|b| !b.stops.is_empty() || b.at_stop())
-                    .unwrap_or(false);
+                    .unwrap_or(car.police.is_some());
                 let waited_out = car.stopped > ROUTE_WAIT_MAX
                     && service.as_ref().map(|b| b.route_open).unwrap_or(false);
                 if waited_out && !air {
@@ -1397,6 +1413,12 @@ impl TrafficSim {
                             car.id
                         );
                     }
+                } else if st.route.is_empty() && kept && !air {
+                    let at = end - 0.5;
+                    stop_at = Some(stop_at.map(|x| x.min(at)).unwrap_or(at));
+                    if at < why.1 {
+                        why = ("end", at);
+                    }
                 } else if st.route.is_empty() {
                     // a dead end (the map's edge, the end of a street spline): Omsi.exe
                     // drives on at speed and deletes the car the frame it runs out of
@@ -1426,6 +1448,7 @@ impl TrafficSim {
         merge_wait: Option<f32>,
     ) -> Option<AiFrame> {
         let (debug, dt) = (ts.debug, ts.dt);
+        let kept = self.kept(i);
         let start_reverse = self.may_start_reverse(i, ts, lead, stop_at, why);
         let lead_id = lead
             .and_then(|l| l.1)
@@ -1463,6 +1486,7 @@ impl TrafficSim {
         // (a train waits at a loop or a signal as long as it must: never taken off)
         let bus = car.is_bus();
         if !car.gone
+            && !kept
             && !car.is_rail()
             && gives_up(stood, bus, car.trip_done(), in_line, car.light_hold)
         {
@@ -1561,7 +1585,10 @@ impl TrafficSim {
                 car.why
             );
         }
-        if !car.state.drive(&self.net, dt, lead_now, stop_at) {
+        let drives = car.state.drive(&self.net, dt, lead_now, stop_at);
+        if !drives && kept {
+            car.stand_at_road_end(&self.net);
+        } else if !drives {
             if debug {
                 // (where, and the nearest lane start beyond the end: a network gap the map's
                 // paths do not close shows here)
@@ -1632,14 +1659,7 @@ impl TrafficSim {
         {
             self.first_turner = Some((car.id, self.time));
         }
-        car.state.update_blinker(&self.net);
-        if matches!(
-            car.bus.as_ref().map(|b| b.phase),
-            Some(Phase::Boarding | Phase::Waiting)
-        ) {
-            // waiting at a stop: dark until it is about to pull away
-            car.state.blinker = 0;
-        }
+        super::signals::update_blinker(car, &self.net, self.recklessness);
         if omsi_cfg::flags::OMSI_DEBUG_DOORS.is_set()
             && car.is_bus()
             && (self.time * 2.0).floor() != ((self.time - dt) * 2.0).floor()
@@ -1669,13 +1689,10 @@ impl TrafficSim {
         }
         // Full drivetrain scripts read the ordinary pedals even under AI control. Leaving
         // them at zero keeps fuel injection and the loaded engine sounds at idle.
+        let (throttle, brake) = model::script_pedals(&car.state);
         car.vehicle.set_controls(crate::Controls {
-            throttle: (car.state.cmd / car.state.accel.max(0.1)).clamp(0.0, 1.0),
-            brake: if car.state.held && car.state.speed < 0.3 {
-                1.0
-            } else {
-                (-car.state.cmd / car.state.decel.max(0.5)).clamp(0.0, 1.0)
-            },
+            throttle,
+            brake,
             ..Default::default()
         });
         // An emergency vehicle on an active drive is told `TrafficPriorityWarningNeeded`
@@ -1688,6 +1705,7 @@ impl TrafficSim {
             blinker: car.state.blinker,
             brake: car.state.braking,
             lights: self.night,
+            high_beam: self.greeting_flash.lit(car.id),
             at_station: car.at_station() as i32,
             at_station_side: car.at_station_side(),
             priority_warning,

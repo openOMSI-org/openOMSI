@@ -83,7 +83,7 @@ pub fn sync_vehicle_part(
             part.text_textures[i].pending.take(),
         ) {
             let d = &part.text_textures[i].def;
-            renderer.update_texture_mips(
+            renderer.update_texture_mips_rebound(
                 scene,
                 *tex,
                 &Image {
@@ -135,7 +135,11 @@ fn upload_script_texture(
     };
     if !st.mipmaps {
         renderer.update_texture(scene, tex, &img);
-    } else if renderer.update_texture_mips(scene, tex, &img) {
+    } else if if st.page {
+        renderer.update_page_texture(scene, tex, &img)
+    } else {
+        renderer.update_texture_mips(scene, tex, &img)
+    } {
         rebound.push(tex);
     }
     n
@@ -327,16 +331,26 @@ pub(crate) fn sync_materials(
             if freetex_key_is(f.current.as_deref(), current, None) {
                 continue;
             }
-            changed = true;
             let name = current.to_ascii_lowercase();
+            if f.waits_for(&name) {
+                continue;
+            }
             if !f.pictures.contains_key(&name) {
-                let dirs: Vec<&Path> = f.dirs.iter().map(|p| p.as_path()).collect();
                 let found = if let Some(remote) = f.remote {
                     remote
                 } else if current.is_empty() {
                     None
                 } else {
-                    let resolved = find_vehicle_freetex(current, &dirs);
+                    let current = current.to_owned();
+                    let (wanted, folders) = (current.clone(), f.dirs.clone());
+                    if f.read_ahead(&name, move || {
+                        let dirs: Vec<&Path> = folders.iter().map(|p| p.as_path()).collect();
+                        find_vehicle_freetex(&wanted, &dirs)
+                    }) {
+                        continue;
+                    }
+                    let dirs: Vec<&Path> = f.dirs.iter().map(|p| p.as_path()).collect();
+                    let resolved = find_vehicle_freetex(&current, &dirs);
                     if resolved.is_none() {
                         log::warn!(
                             "vehicle [matl_freetex] '{}' = {:?}: texture not found",
@@ -348,6 +362,7 @@ pub(crate) fn sync_materials(
                 };
                 f.pictures.insert(name.clone(), found);
             }
+            changed = true;
             f.image = f.pictures.get(&name).copied().flatten();
             f.current = Some(name);
         }

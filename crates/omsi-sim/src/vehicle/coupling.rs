@@ -207,4 +207,19 @@ impl super::VehicleInstance {
             .fold(rear, f64::max);
         (front, behind.max(reach_back))
     }
+
+    /// How far the whole train, stood straight, reaches behind the centre the outside camera
+    /// orbits (m).
+    pub fn orbit_reach(&self) -> f64 {
+        let cab = self.driving_cab();
+        let parts = std::iter::once((None, &self.ty.def))
+            .chain((0..).map(Some).zip(self.trailers.iter().map(|t| &t.ty.def)));
+        let behind: f64 = parts
+            .map(|(part, def)| {
+                let (front, rear) = body_ends(def, false);
+                if part == cab { rear } else { front + rear }
+            })
+            .sum();
+        behind + self.orbit_target().2[1] as f64
+    }
 }

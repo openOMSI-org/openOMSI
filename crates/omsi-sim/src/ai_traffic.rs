@@ -10,6 +10,9 @@ pub mod accident;
 #[cfg(test)]
 mod accident_tests;
 pub mod admission;
+pub mod autopilot;
+#[cfg(test)]
+mod autopilot_tests;
 pub mod berths;
 pub mod blind_spot;
 pub mod blocks;
@@ -17,6 +20,9 @@ pub mod body_link;
 #[cfg(test)]
 mod body_tests;
 pub mod bus_service;
+#[cfg(test)]
+mod closing_tests;
+pub mod consist;
 pub mod control;
 pub mod deadlock;
 pub mod density;
@@ -26,19 +32,28 @@ pub mod emergency;
 #[cfg(test)]
 mod emergency_tests;
 pub mod fixed_step;
+#[cfg(test)]
+mod follow_tests;
+#[cfg(test)]
+mod followed_tests;
 pub mod foot_grid;
 #[cfg(test)]
 mod give_way_tests;
+pub mod greeting_flash;
 pub mod horn;
 pub mod horn_room;
 #[cfg(test)]
 mod horn_room_tests;
+pub mod jams;
+#[cfg(test)]
+mod jams_tests;
 #[cfg(test)]
 mod junction_tests;
 pub mod junctions;
+mod lane_closures;
 pub mod lateral;
 #[cfg(test)]
-mod lateral_tests;
+pub(crate) mod lateral_tests;
 pub mod laws;
 pub mod light_paths;
 pub mod lights;
@@ -49,12 +64,27 @@ pub mod manners;
 mod manners_tests;
 pub mod mirror;
 pub mod model;
+pub mod motorway;
 pub mod obstacles;
+pub mod overtake;
+#[cfg(test)]
+mod overtake_tests;
 pub mod parked;
+mod pass_yield;
+#[cfg(test)]
+mod pass_yield_tests;
+mod pile_up;
+#[cfg(test)]
+mod pile_up_tests;
 pub mod planning;
+pub mod police;
+#[cfg(test)]
+mod police_tests;
 #[cfg(test)]
 mod population_tests;
 pub mod random;
+#[cfg(test)]
+mod reckless_tests;
 #[cfg(test)]
 mod request_tests;
 pub mod reversing;
@@ -66,6 +96,7 @@ pub(crate) mod service_tests;
 pub mod setup;
 #[cfg(test)]
 mod signal_tests;
+mod signals;
 pub mod stats;
 #[cfg(test)]
 mod tests;
@@ -80,7 +111,8 @@ use crate::ai_motion::{
 };
 use crate::collision::Obb;
 use crate::traffic::{
-    AiState, Aspect, LaneKind, Lead, MAX_BRAKE, Network, TrafficLightController, arrival_time,
+    AiState, Asker, Aspect, LaneKind, Lead, MAX_BRAKE, Network, TrafficLightController,
+    arrival_time,
 };
 use crate::vehicle::AiFrame;
 use crate::{VehicleInstance, VehicleType};
@@ -96,6 +128,7 @@ use junctions::*;
 use lateral::*;
 use lights::*;
 use model::*;
+use motorway::*;
 use obstacles::*;
 use parked::*;
 use tick::*;
@@ -128,6 +161,7 @@ fn spread_schemes(n: usize, h: u64) -> Vec<usize> {
 
 pub struct TrafficSim {
     pub net: Network,
+    lane_closures: lane_closures::LaneClosures,
     /// Sum of the spawn weights of every street lane, updated only as tiles add lanes.
     pub street_weight: f64,
     /// Parked cars standing in or beside a lane: per lane, (distance along it, signed
@@ -202,6 +236,8 @@ pub struct TrafficSim {
     pub lights_only: bool,
     pub spawn_radius: f64,
     pub time: f32,
+    /// What `time` cannot hold of the seconds summed (see `omsi_cfg::add_seconds`).
+    time_rest: f64,
     /// Where the camera is (the window sets it before `sync`): far cars show their script
     /// textures as stand-ins.
     pub camera: Option<DVec3>,
@@ -252,6 +288,11 @@ pub struct TrafficSim {
     pub player_density_curve: Vec<(f32, f32)>,
     /// The options' `[AIUnschedFactor]`: the share of the random traffic.
     pub unsched_factor: f32,
+    /// The `ai_varied_days` setting: `mood` and `wet` weigh on the random traffic.
+    pub varied_days: bool,
+    pub mood: crate::day_mood::DayMood,
+    /// Rain or snow is falling (set by the app).
+    pub wet: bool,
     /// The options' `[AIMaxCountScheduled]` (0 = no limit).
     pub max_scheduled: u32,
     /// Where an early timetable bus waits for its departure: the `ai_wait_timed_stops_only`
@@ -277,6 +318,10 @@ pub struct TrafficSim {
     pub no_timetable_buses: bool,
     /// Where the player looks from (set every frame).
     pub viewer: Option<Viewer>,
+    /// The car the player is in, standing or seated (set every frame).
+    pub aboard: Option<u64>,
+    /// A bus the player gave has come to a halt where its road ends: for the message.
+    pub road_ended: Option<u64>,
     /// Buildings that hide what is behind them (the player's collision world).
     pub occluders: Option<Arc<crate::collision::CollisionWorld>>,
     /// Pedestrians on the footpaths: (lane, distance along it), for giving way at crossings
@@ -324,6 +369,9 @@ pub struct TrafficSim {
     /// The player's indicators (0 off, 1 left, 2 right, 3 hazard; `lan::indicator`), set
     /// before each `tick`.
     pub player_blinker: u8,
+    /// The player's vehicle as the lights that not everybody may ask see it, set before each
+    /// `tick`.
+    pub player_asker: Asker,
     /// The player's tram or train on the rails, set before each `tick`: it asks the lights on
     /// the track ahead as an AI one does (they stayed red for the player).
     pub player_rail: Option<PlayerRail>,
@@ -343,6 +391,14 @@ pub struct TrafficSim {
     /// How often cars stop in the road with their hazards on (0 never, 1 the most;
     /// `double_park`).
     pub double_parking: f32,
+    /// How often random AI drivers take a reckless action (0 preserves ordinary driving).
+    pub recklessness: f32,
+    /// Cars overtaking a bus on the move (`ai_overtake_buses`, off by default; #1575).
+    pub overtaking: overtake::Overtaking,
+    /// The drivers of timetable buses wave to the player they meet (`ai_greet`, #1074).
+    pub drivers_greet: bool,
+    /// …and flash their high beam (`ai_greet_flash`, #4092).
+    pub greeting_flash: greeting_flash::GreetingFlashes,
     /// The horns of the buses people drive, one stream for whoever answers them (the people
     /// waiting at stops, the double-parked cars; fed by the app each step), the last press
     /// the cars have heard, and the presses this step's cars hear (`fixed_step`).
@@ -400,6 +456,7 @@ pub struct TrafficSim {
     /// for the game to let go (see omsi-app's `Traffic::tick`).
     pub retired: Vec<u64>,
     pub accident: accident::Accidents,
+    pub police: police::Police,
     /// The cars that honked since the game last asked (`horn`): id and whether it is a heavy
     /// vehicle. The stock cars' sounds have nothing on `ev_AI_Horn`, so the game plays
     /// OMSI's own AI horn for them.
@@ -427,6 +484,8 @@ pub struct TrafficSim {
     pub frame_alpha: f32,
     /// Every car's parts as they stood before the last step, by id (see `fixed_step`).
     pub poses: fixed_step::StepPoses,
+    /// Where a replay shows the cars, by id (#902); empty: where they stand.
+    pub replayed: HashMap<u64, Vec<fixed_step::PartPose>>,
     /// The lane changes the cars' ways require and those begun this step (see
     /// `lateral::ChangeClaim`).
     pub change_claims: Vec<lateral::ChangeClaim>,

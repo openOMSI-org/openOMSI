@@ -57,6 +57,7 @@ pub struct Program {
     /// Which variables the blocks store into and read, worked out on the first question
     /// (see [`VarUse`]).
     var_use: std::sync::OnceLock<VarUse>,
+    still_reads: std::sync::OnceLock<Option<crate::still::Reads>>,
 }
 
 /// Per variable, whether any block stores into it (`(S.L.x)`) or reads it (`(L.L.x)`):
@@ -277,6 +278,12 @@ impl Program {
     fn var_use(&self) -> Option<&VarUse> {
         Some(self.var_use.get_or_init(|| VarUse::of(&self.blocks)))
             .filter(|u| u.blocks == self.blocks.len())
+    }
+
+    pub(crate) fn still_reads(&self) -> Option<&crate::still::Reads> {
+        self.still_reads
+            .get_or_init(|| crate::still::Reads::of(self))
+            .as_ref()
     }
 
     /// Whether any block of the program reads the system variable `sys` (`(L.S.name)`).

@@ -33,6 +33,7 @@ pub(super) struct Voice {
     /// The Doppler shift: the distance to the listener when the position last came, when,
     /// and the (smoothed) pitch factor it gives.
     pub(super) doppler: (f32, Option<std::time::Instant>, f32),
+    pub(super) space: super::space::VoiceSpace,
 }
 
 impl Voice {
@@ -58,6 +59,7 @@ impl Voice {
             lp_fresh: false,
             fx: None,
             doppler: (0.0, None, 1.0),
+            space: Default::default(),
         }
     }
 }
@@ -93,6 +95,9 @@ pub(super) enum Cmd {
     ),
     /// Room for more voices (see [`Room`]).
     Grow(Room),
+    /// How hidden a voice is behind buildings (0..1), and the corner it comes round.
+    Hidden(VoiceId, f32, Option<Vec3>),
+    Echo(Box<super::echo::Echo<2>>),
 }
 
 /// What the mixer hands back to the game to be let go of there (the effects and lists are
@@ -103,21 +108,24 @@ pub(super) enum Back {
     Ended(Voice),
     Fx(Box<crate::radio_fx::RadioFx>),
     Room(Room),
+    Echo(Box<super::echo::Echo<2>>),
 }
+
+const NUMBERS: usize = 18 + super::WALLS;
 
 /// The listener as the game gave it last, for the mixer to read at the start of a block
 /// without a lock: a sequence lock over its numbers (one writer, the game; the reader
 /// reads again in the rare case the numbers changed while it read).
 pub(super) struct ListenerCell {
     seq: AtomicU32,
-    v: [AtomicU32; 14],
+    v: [AtomicU32; NUMBERS],
 }
 
 impl ListenerCell {
     fn new(l: &Listener) -> ListenerCell {
         let c = ListenerCell {
             seq: AtomicU32::new(0),
-            v: Default::default(),
+            v: std::array::from_fn(|_| AtomicU32::new(0)),
         };
         c.store(l);
         c
@@ -141,11 +149,15 @@ impl ListenerCell {
             l.master,
             l.reverb_time,
             l.reverb_mix,
-            0.0,
             // (#2037: a 5.1 output places the [3d] sounds on the five speakers)
-            if l.surround { 1.0 } else { 0.0 },
+            l.surround as u8 as f32,
+            l.headphones as u8 as f32,
+            l.acoustics as u8 as f32,
+            l.echo[0],
+            l.echo[1],
+            l.open,
         ];
-        for (a, x) in self.v.iter().zip(n) {
+        for (a, x) in self.v.iter().zip(n.into_iter().chain(l.walls)) {
             a.store(x.to_bits(), Ordering::Relaxed);
         }
         self.seq.store(s.wrapping_add(2), Ordering::Release);
@@ -154,7 +166,7 @@ impl ListenerCell {
     pub(super) fn load(&self) -> Listener {
         loop {
             let s1 = self.seq.load(Ordering::Acquire);
-            let n: [f32; 14] =
+            let n: [f32; NUMBERS] =
                 std::array::from_fn(|i| f32::from_bits(self.v[i].load(Ordering::Relaxed)));
             fence(Ordering::Acquire);
             if s1 & 1 == 0 && self.seq.load(Ordering::Relaxed) == s1 {
@@ -165,7 +177,12 @@ impl ListenerCell {
                     master: n[9],
                     reverb_time: n[10],
                     reverb_mix: n[11],
-                    surround: n[13] > 0.5,
+                    surround: n[12] > 0.5,
+                    headphones: n[13] > 0.5,
+                    acoustics: n[14] > 0.5,
+                    echo: [n[15], n[16]],
+                    open: n[17],
+                    walls: std::array::from_fn(|k| n[18 + k]),
                 };
             }
             std::hint::spin_loop();
@@ -196,6 +213,8 @@ pub(super) struct Shared {
     /// `set_stereo`).
     pub(super) doppler: AtomicBool,
     pub(super) stereo: AtomicU32,
+    /// The device played on is headphones, as far as the system says.
+    pub(super) headset: AtomicBool,
 }
 
 impl Shared {
@@ -210,6 +229,7 @@ impl Shared {
             taken: AtomicU64::new(0),
             doppler: AtomicBool::new(true),
             stereo: AtomicU32::new(10),
+            headset: AtomicBool::new(false),
         }
     }
 
@@ -280,6 +300,11 @@ pub(super) struct Mixer {
     /// The master volume now, on its way to the listener's (after the limiter: before it,
     /// a mix the limiter turns down got back what the slider took off).
     master: f32,
+    /// The acoustics and the 3D sound for headphones as they are mixed now, and the gain that
+    /// goes through nothing when they are switched (two ways to mix do not meet in one place).
+    switches: Option<(bool, bool)>,
+    switching: f32,
+    pub(super) space: super::space::Space,
     cmds: spsc::Consumer<Cmd>,
     back: spsc::Producer<Back>,
     pub(super) shared: Arc<Shared>,
@@ -302,6 +327,9 @@ impl Mixer {
             reverb: Reverb::ready(rate, ch),
             limiter: 1.0,
             master: shared.listener.load().master.max(0.0),
+            switches: None,
+            switching: 1.0,
+            space: super::space::Space::ready(rate),
             cmds,
             back,
             shared,
@@ -316,11 +344,14 @@ impl Mixer {
 
     /// A reverb made ready for a new device's format (by the thread that opened it) put in
     /// place of one made for another; the old one goes back into `spare`.
-    pub(super) fn adopt_reverb(&mut self, spare: &mut Reverb) {
+    pub(super) fn adopt(&mut self, spare: &mut Reverb, space: &mut super::space::Space) {
         let rate = self.shared.sample_rate.load(Ordering::Relaxed).max(1);
         let ch = self.shared.channels.load(Ordering::Relaxed).max(1);
         if !self.reverb.fits(rate, ch) && spare.fits(rate, ch) {
             std::mem::swap(&mut self.reverb, spare);
+        }
+        if !self.space.fits(rate) && space.fits(rate) {
+            std::mem::swap(&mut self.space, space);
         }
     }
 
@@ -378,6 +409,16 @@ impl Mixer {
                     std::mem::swap(&mut self.voices, &mut room.voices);
                     self.give_back(Back::Room(room));
                 }
+                Cmd::Hidden(id, hidden, corner) => {
+                    if let Some(k) = find(&self.voices, id) {
+                        self.voices[k].space.hide(hidden, corner);
+                    }
+                }
+                Cmd::Echo(echo) => {
+                    if let Some(old) = self.space.echo.replace(echo) {
+                        self.give_back(Back::Echo(old));
+                    }
+                }
             }
         }
         if let Some(seq) = taken {
@@ -386,22 +427,74 @@ impl Mixer {
     }
 
     pub(super) fn render(&mut self, out: &mut [f32]) {
+        let ch = self.shared.channels.load(Ordering::Relaxed).max(1);
+        for block in out.chunks_mut(super::space::LONGEST_BLOCK * ch) {
+            self.render_block(block);
+        }
+    }
+
+    fn render_block(&mut self, out: &mut [f32]) {
         for s in out.iter_mut() {
             *s = 0.0;
         }
-        let listener = self.shared.listener.load();
+        let mut listener = self.shared.listener.load();
         self.take_in(listener.position);
+        let asked = (listener.acoustics, listener.headphones);
+        let now = *self.switches.get_or_insert(asked);
+        if now != asked && self.switching == 0.0 {
+            self.switches = Some(asked);
+            self.space.start_over(&mut self.voices);
+        } else {
+            (listener.acoustics, listener.headphones) = now;
+        }
+        let switched = self.switches == Some(asked);
         let ch = self.shared.channels.load(Ordering::Relaxed).max(1);
         let frames = out.len() / ch;
         let rate = self.shared.sample_rate.load(Ordering::Relaxed).max(1);
         // (every voice is mixed: Omsi.exe cuts whole sound packs for `[sound_maxcount]`,
         // before they play - see `crate::packs`)
         let stereo = self.shared.stereo.load(Ordering::Relaxed) as f32;
-        for v in self.voices.iter_mut() {
-            if v.finished {
-                continue;
+        let spaced = self
+            .space
+            .begin(&mut self.voices, &listener, ch, rate, frames);
+        // (OMSI's own reverb takes the whole mix: what plays in the cab goes in after it)
+        for dry in [false, true] {
+            if dry {
+                let echoed = spaced && self.space.echo(out, ch, frames, &listener, stereo);
+                // (a tunnel without the recording of one)
+                let tunnel = if spaced && listener.acoustics && listener.reverb_mix <= 0.0 {
+                    listener.echo[0] * listener.open.clamp(0.0, 1.0) * 0.4
+                } else {
+                    0.0
+                };
+                let (time, mix) = if tunnel > 0.0 {
+                    (1.8, tunnel)
+                } else {
+                    (listener.reverb_time.min(3.0), listener.reverb_mix.min(1.0))
+                };
+                if !echoed && mix > 0.001 && time > 0.05 {
+                    self.reverb.process(out, ch, rate, time, mix);
+                }
             }
-            mix_voice(v, out, ch, frames, rate, &listener, stereo);
+            for v in self.voices.iter_mut() {
+                if v.finished || dry != (v.params.indoors && !listener.acoustics) {
+                    continue;
+                }
+                if pass_unheard(v, frames, rate, &listener) {
+                    self.space.leave(&mut v.space);
+                } else if spaced && v.params.position.is_some() {
+                    self.space.mix(v, out, ch, frames, rate, &listener, stereo);
+                } else {
+                    mix_voice(v, out, ch, frames, rate, &listener, stereo);
+                }
+            }
+            // (a NaN that got into the mix would stay in the reverb's lines for good and reach
+            // the device as a burst: dropped here)
+            for s in out.iter_mut() {
+                if !s.is_finite() {
+                    *s = 0.0;
+                }
+            }
         }
         if self.voices.iter().any(|v| v.finished) {
             // (the ended voices go back to the game, which lets go of their clips; while
@@ -419,22 +512,6 @@ impl Mixer {
                 }
                 let _ = self.back.push(Back::Ended(v));
             }
-        }
-        // (a NaN that got into the mix would stay in the reverb's lines for good and reach
-        // the device as a burst: dropped here)
-        for s in out.iter_mut() {
-            if !s.is_finite() {
-                *s = 0.0;
-            }
-        }
-        if listener.reverb_mix > 0.001 && listener.reverb_time > 0.05 {
-            self.reverb.process(
-                out,
-                ch,
-                rate,
-                listener.reverb_time.min(3.0),
-                listener.reverb_mix.min(1.0),
-            );
         }
         // The master limiter: a busy street sums past full scale, and cut off hard there the
         // sound crackled and squeaked. Loud moments are turned down (at once) and back up
@@ -477,6 +554,14 @@ impl Mixer {
                 }
             }
         }
+        if !switched || self.switching < 1.0 {
+            let step = if switched { 1.0 } else { -1.0 } / (0.01 * rate as f32);
+            for f in out.chunks_exact_mut(ch) {
+                self.switching = (self.switching + step).clamp(0.0, 1.0);
+                let g = self.switching * self.switching * (3.0 - 2.0 * self.switching);
+                f.iter_mut().for_each(|x| *x *= g);
+            }
+        }
         let muted = self.shared.muted;
         for s in out.iter_mut() {
             *s = if muted { 0.0 } else { s.clamp(-1.0, 1.0) };
@@ -484,8 +569,98 @@ impl Mixer {
     }
 }
 
+/// The sound `t` of the way from `b` to `c` (a cubic through all four: a straight line lost
+/// treble and added a hiss to every loop played off its own rate).
+pub(super) fn cubic([a, b, c, d]: [f32; 4], t: f32) -> f32 {
+    b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)))
+}
+
+/// [`cubic`] as what each of the four counts for.
+fn cubic_weights(t: f32) -> [f32; 4] {
+    let (t2, t3) = (t * t, t * t * t);
+    [
+        2.0 * t2 - t - t3,
+        2.0 - 5.0 * t2 + 3.0 * t3,
+        t + 4.0 * t2 - 3.0 * t3,
+        t3 - t2,
+    ]
+    .map(|w| w * 0.5)
+}
+
+/// `clip` at `t` of the way from frame `i` to the next, left and right, on a straight line.
+#[inline(always)]
+fn clip_near(clip: &Clip, frames: usize, i: usize, t: f32, looping: bool) -> (f32, f32) {
+    let next = match i + 1 {
+        n if n < frames => n,
+        _ if looping => 0,
+        _ => i,
+    };
+    let ch = clip.channels as usize;
+    let side = |c: usize| {
+        let a = clip.samples[i * ch + c] as f32 / 32768.0;
+        let b = clip.samples[next * ch + c] as f32 / 32768.0;
+        a + (b - a) * t
+    };
+    let l = side(0);
+    (l, if ch > 1 { side(1) } else { l })
+}
+
+/// [`clip_near`] through four frames, see [`cubic`].
+#[inline(always)]
+pub(super) fn clip_at(clip: &Clip, frames: usize, i: usize, t: f32, looping: bool) -> (f32, f32) {
+    let w = cubic_weights(t).map(|w| w / 32_768.0);
+    let sum = |s: [i16; 4]| {
+        s[0] as f32 * w[0] + s[1] as f32 * w[1] + s[2] as f32 * w[2] + s[3] as f32 * w[3]
+    };
+    let ch = clip.channels as usize;
+    let first = i.wrapping_sub(1).wrapping_mul(ch);
+    let near = clip.samples.get(first..first.wrapping_add(4 * ch));
+    match near {
+        Some(&[a, b, c, d]) => {
+            let m = sum([a, b, c, d]);
+            (m, m)
+        }
+        Some(&[a, e, b, f, c, g, d, h]) => (sum([a, b, c, d]), sum([e, f, g, h])),
+        _ => {
+            let around = if looping {
+                [i + frames - 1, i, i + 1, i + 2].map(|i| i % frames)
+            } else {
+                [i.saturating_sub(1), i, i + 1, i + 2].map(|i| i.min(frames - 1))
+            };
+            let side = |c: usize| sum(around.map(|i| clip.samples[i * ch + c]));
+            (side(0), side(1.min(ch - 1)))
+        }
+    }
+}
+
+/// A gain nobody hears: under the last bit of a 16-bit sound.
+const SILENT: f32 = 1.0 / 32_768.0;
+
+/// A recorded voice nobody hears in this block, before it nor after it: played on, not mixed.
+pub(super) fn pass_unheard(v: &mut Voice, frames: usize, rate: u32, listener: &Listener) -> bool {
+    let far = v.params.position.map_or(1.0, |p| {
+        distance_gain(v.params.range, (p - listener.position).length())
+    });
+    let n = v.clip.frames();
+    if v.stream.is_some() || n == 0 || v.cur_gain > SILENT || v.params.gain * far > SILENT {
+        return false;
+    }
+    (v.cur_gain, v.lp_fresh) = (0.0, true);
+    v.pos += step(v, rate) * frames as f64;
+    if v.pos >= n as f64 {
+        v.finished = !v.params.looping;
+        v.pos %= n as f64;
+    }
+    true
+}
+
+/// How far a voice goes on in its recording from one frame to the next.
+fn step(v: &Voice, rate: u32) -> f64 {
+    (v.params.pitch * v.doppler.2).max(0.01) as f64 * v.clip.sample_rate as f64 / rate as f64
+}
+
 /// Voice `v` mixed into `out` (`frames` frames of `ch` channels at `rate`).
-fn mix_voice(
+pub(super) fn mix_voice(
     v: &mut Voice,
     out: &mut [f32],
     ch: usize,
@@ -494,7 +669,6 @@ fn mix_voice(
     listener: &Listener,
     stereo: f32,
 ) {
-    let dev_rate = rate as f64;
     // spatialisation
     let (mut left, mut right) = (1.0f32, 1.0f32);
     let mut spatial_gain = 1.0f32;
@@ -509,6 +683,36 @@ fn mix_voice(
         }
     }
     let target_gain = (v.params.gain * spatial_gain).max(0.0);
+    // (with both switches off a sound costs what it did without them)
+    let fine = listener.acoustics || listener.headphones;
+    let gains = (target_gain, [left, right], surround);
+    match (v.stream.is_some(), fine) {
+        (true, false) => mix_stream(v, out, ch, frames, rate, gains, |buf, t| {
+            let (a, b) = buf.pair()?;
+            Some([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+        }),
+        (true, true) => mix_stream(v, out, ch, frames, rate, gains, |buf, t| {
+            let (four, w) = (buf.around()?, cubic_weights(t));
+            Some([0, 1].map(|c| (0..4).map(|k| four[k][c] * w[k]).sum()))
+        }),
+        (false, false) => mix_clip(v, out, ch, frames, rate, gains, clip_near),
+        (false, true) => mix_clip(v, out, ch, frames, rate, gains, clip_at),
+    }
+}
+
+type Gains = (f32, [f32; 2], Option<[f32; 6]>);
+
+/// A voice fed while it plays into `out`; `read`: what it gives so far on the way to the next frame.
+fn mix_stream(
+    v: &mut Voice,
+    out: &mut [f32],
+    ch: usize,
+    frames: usize,
+    rate: u32,
+    (target_gain, [left, right], surround): Gains,
+    read: impl Fn(&mut crate::stream::StreamInner, f32) -> Option<[f32; 2]>,
+) {
+    let dev_rate = rate as f64;
     if let Some(sb) = v.stream.clone() {
         let lp_alpha = if v.params.lowpass_hz > 0.0 {
             1.0 - (-2.0 * std::f32::consts::PI * v.params.lowpass_hz / dev_rate as f32).exp()
@@ -531,9 +735,9 @@ fn mix_voice(
         for f in 0..frames {
             v.cur_gain += (target_gain - v.cur_gain) * 0.005;
             // silence while the buffer fills (at the start, after a stall)
-            let Some((a, b)) = buf.pair() else { break };
-            let t = v.pos as f32;
-            let (mut l, mut r) = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+            let Some([mut l, mut r]) = read(buf, v.pos as f32) else {
+                break;
+            };
             if v.params.lowpass_hz > 0.0 {
                 if std::mem::take(&mut v.lp_fresh) {
                     v.lp = [l, r];
@@ -568,19 +772,29 @@ fn mix_voice(
             }
         }
         buf.publish(&sb);
-        return;
     }
+}
+
+/// A recorded voice into `out`, its frames read by `read` ([`clip_near`] or [`clip_at`]).
+fn mix_clip(
+    v: &mut Voice,
+    out: &mut [f32],
+    ch: usize,
+    frames: usize,
+    rate: u32,
+    (target_gain, [left, right], surround): Gains,
+    read: impl Fn(&Clip, usize, usize, f32, bool) -> (f32, f32),
+) {
     let clip = &v.clip;
-    let cch = clip.channels as usize;
     let nframes = clip.frames();
     if nframes == 0 {
         v.finished = true;
         return;
     }
-    let step = (v.params.pitch * v.doppler.2).max(0.01) as f64 * clip.sample_rate as f64 / dev_rate;
+    let step = step(v, rate);
     // one-pole low-pass: alpha such that the filter's -3dB point sits at `lowpass_hz`
     let lp_alpha = if v.params.lowpass_hz > 0.0 {
-        1.0 - (-2.0 * std::f32::consts::PI * v.params.lowpass_hz / dev_rate as f32).exp()
+        1.0 - (-2.0 * std::f32::consts::PI * v.params.lowpass_hz / rate as f32).exp()
     } else {
         1.0
     };
@@ -598,25 +812,8 @@ fn mix_voice(
             v.pos %= nframes as f64;
             i0 = (v.pos as usize).min(nframes - 1);
         }
-        let i1 = if i0 + 1 < nframes {
-            i0 + 1
-        } else if v.params.looping {
-            0
-        } else {
-            i0
-        };
         let t = (v.pos - i0 as f64) as f32;
-        let sample = |c: usize| {
-            let a = clip.samples[i0 * cch + c.min(cch - 1)] as f32 / 32768.0;
-            let b = clip.samples[i1 * cch + c.min(cch - 1)] as f32 / 32768.0;
-            a + (b - a) * t
-        };
-        let (l, r) = if cch >= 2 {
-            (sample(0), sample(1))
-        } else {
-            let m = sample(0);
-            (m, m)
-        };
+        let (l, r) = read(clip, nframes, i0, t, v.params.looping);
         let (l, r) = if v.params.lowpass_hz > 0.0 {
             if std::mem::take(&mut v.lp_fresh) {
                 v.lp = [l, r];
@@ -727,7 +924,7 @@ impl Reverb {
 
     pub(super) fn process(&mut self, out: &mut [f32], ch: usize, rate: u32, rt60: f32, mix: f32) {
         if !self.fits(rate, ch) {
-            // (made ready with the stream normally: see `adopt_reverb`)
+            // (made ready with the stream normally: see `adopt`)
             *self = Reverb::ready(rate, ch);
         }
         let frames = out.len() / ch;

@@ -64,7 +64,7 @@ fi
 
 # --- the activity (Java)
 "$JAVA_HOME/bin/javac" -source 8 -target 8 -nowarn -Xlint:-options -encoding UTF-8 \
-    -classpath "$ANDROID_JAR" -d "$build/classes" android/java/org/openomsi/game/OmsiActivity.java android/java/org/openomsi/game/LauncherBridge.java
+    -classpath "$ANDROID_JAR" -d "$build/classes" android/java/org/openomsi/game/*.java
 "$BUILD_TOOLS/d8" --release --min-api 26 --lib "$ANDROID_JAR" --output "$build/apk" \
     $(find "$build/classes" -name '*.class')
 
@@ -74,7 +74,11 @@ cp -R launcher/ui "$build/assets/launcher/ui"
 python3 scripts/stage-notices.py "$build/assets/notices"
 
 # --- the package
-sed -e "s/@VERSION_CODE@/$code/" -e "s/@VERSION_NAME@/$version/" -e "s/android:label=\"openOMSI\"/android:label=\"$label\"/"     android/AndroidManifest.xml > "$build/AndroidManifest.xml"
+files=false
+if [ -n "${OPENOMSI_STORE:-}" ]; then files=true; fi
+sed -e "s/@VERSION_CODE@/$code/" -e "s/@VERSION_NAME@/$version/" -e "s/android:label=\"openOMSI\"/android:label=\"$label\"/" \
+    -e "s/@PACKAGE@/$package/" -e "/\.FilesProvider\"/,/>/s/android:enabled=\"false\"/android:enabled=\"$files\"/" \
+    android/AndroidManifest.xml > "$build/AndroidManifest.xml"
 key=android/debug.keystore
 # (the CI signs with the same key every time when it is given as a secret: an update then
 # installs over the last release)

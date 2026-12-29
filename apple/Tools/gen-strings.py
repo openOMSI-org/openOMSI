@@ -2,7 +2,7 @@
 """The Swift launcher's string catalog (apple/Resources/Localizable.xcstrings) and
 apple/Resources/InfoPlist.xcstrings (the permission prompts of the Info.plists) from the game
 launcher's translations (crates/omsi-app/locales/app.yml and app.<language>.yml): the English text is the key in
-both. Only the texts the Swift sources use are taken. Run after changing either:
+both. Only the texts the Swift sources use are taken, and the marks of a trip. Run after changing either:
 
     python3 apple/Tools/gen-strings.py
 """
@@ -16,6 +16,7 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 YML = os.path.join(ROOT, "crates", "omsi-app", "locales", "app.yml")
 OUT = os.path.join(ROOT, "apple", "Resources", "Localizable.xcstrings")
 INFO_OUT = os.path.join(ROOT, "apple", "Resources", "InfoPlist.xcstrings")
+GRADES = os.path.join(ROOT, "crates", "omsi-career", "src", "score.rs")
 LANGS = os.path.join(ROOT, "crates", "omsi-cfg", "src", "lang.rs")
 PLISTS = [os.path.join(ROOT, "apple", p, "Info.plist") for p in ("iOS", "macOS")]
 
@@ -59,6 +60,13 @@ def read_yml(path):
     return table
 
 
+def swift_literal(t):
+    try:
+        return json.loads(f'"{t}"')
+    except ValueError:
+        return t
+
+
 def swift_texts():
     texts = set()
     lit = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
@@ -68,8 +76,26 @@ def swift_texts():
                 for m in lit.finditer(open(os.path.join(d, f), encoding="utf-8").read()):
                     t = m.group(1)
                     if "\\(" not in t and t.strip():
-                        texts.add(t.encode().decode("unicode_escape") if "\\" in t else t)
+                        texts.add(swift_literal(t))
     return texts
+
+
+def shared_texts():
+    # (the web launcher's files the Swift pages read as they are: SharedScript.swift)
+    texts, pages = set(), os.path.join(ROOT, "launcher", "ui", "js", "pages")
+    lit = re.compile(r"""'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)\"""")
+    for f in sorted(os.listdir(pages)):
+        if f.endswith(".js") and f.startswith(("settings-", "action-names", "controller-model")):
+            for single, double in lit.findall(open(os.path.join(pages, f), encoding="utf-8").read()):
+                texts.add(re.sub(r"\\(['\"\\])", r"\1", single or double))
+    return texts
+
+
+def grade_titles():
+    # (a trip's mark reaches the Swift pages at run time, so it is in none of their sources)
+    titles = set(re.findall(r'Grade::\w+ => "([^"]+)"', open(GRADES, encoding="utf-8").read()))
+    assert titles, f"no grade titles in {GRADES}"
+    return titles
 
 
 def write(strings, out=OUT):
@@ -79,7 +105,7 @@ def write(strings, out=OUT):
 
 
 def game_languages():
-    return re.findall(r'^    \("[A-Z]{3}", "[^"]*", "([^"]+)"', open(LANGS, encoding="utf-8").read(), re.M)
+    return re.findall(r'^    \(\s*"[A-Z]{3}",\s*"[^"]*",\s*"([^"]+)"', open(LANGS, encoding="utf-8").read(), re.M)
 
 
 def write_plists(langs):
@@ -104,7 +130,10 @@ def localized(tr):
 
 def main():
     table = read_yml(YML)
-    used = swift_texts()
+    for name in ("graphics", "server_fleet", "storage", "teleport"):
+        for text, tr in read_yml(os.path.join(os.path.dirname(YML), name + ".yml")).items():
+            table.setdefault(text, tr)
+    used = swift_texts() | shared_texts() | grade_titles()
     strings = {}
     for text in sorted(used):
         tr = table.get(text)

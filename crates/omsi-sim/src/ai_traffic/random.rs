@@ -7,6 +7,13 @@ pub(crate) fn draw(seed: u64, n: u64) -> f32 {
     (z >> 11) as f32 / (1u64 << 53) as f32
 }
 
+/// Whether a deterministic driver-specific event happens at `probability`.
+pub(crate) fn event(seed: u64, n: u64, probability: f32) -> bool {
+    probability.is_finite()
+        && probability > 0.0
+        && (probability >= 1.0 || draw(seed, n) < probability)
+}
+
 /// A Gaussian-distributed number with mean value of 0 and standard deviation of 1.
 /// Uses Acklam's algorithm (requires logarithms and square roots only in about 4.85% of cases)
 /// The same every time for each pair of `seed` and `n`.
@@ -72,6 +79,16 @@ fn draws_are_predictable() {
 
     assert_eq!(draw_gaussian(42, 1), draw_gaussian(42, 1));
     assert_ne!(draw_gaussian(42, 1), draw_gaussian(43, 1));
+}
+
+#[test]
+fn events_are_disabled_at_zero_and_certain_at_one() {
+    assert!(!event(42, 1, 0.0));
+    assert!(!event(42, 1, f32::NAN));
+    assert!(event(42, 1, 1.0));
+    let roll = draw(42, 1);
+    assert!(!event(42, 1, roll));
+    assert!(event(42, 1, roll + 0.001));
 }
 
 #[test]

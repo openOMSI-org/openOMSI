@@ -1,0 +1,216 @@
+----------------------
+Time Table Line File
+----------------------
+
+Created with openMapper 0.3.15
+
+[userallowed]
+
+[priority]
+1
+------------------------------------
+
+[newtour]
+1
+Solo
+1023
+
+------------------------------------
+
+  Dep.: 6:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+396.000
+
+  Dep.: 6:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+406.000
+
+  Dep.: 7:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+456.000
+
+  Dep.: 7:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+466.000
+
+  Dep.: 8:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+516.000
+
+  Dep.: 8:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+526.000
+
+  Dep.: 9:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+576.000
+
+  Dep.: 9:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+586.000
+
+  Dep.: 10:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+636.000
+
+  Dep.: 10:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+646.000
+
+  Dep.: 11:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+696.000
+
+  Dep.: 11:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+706.000
+
+  Dep.: 12:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+756.000
+
+  Dep.: 12:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+766.000
+
+  Dep.: 13:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+816.000
+
+  Dep.: 13:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+826.000
+
+  Dep.: 14:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+876.000
+
+  Dep.: 14:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+886.000
+
+  Dep.: 15:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+936.000
+
+  Dep.: 15:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+946.000
+
+  Dep.: 16:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+996.000
+
+  Dep.: 16:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+1006.000
+
+  Dep.: 17:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+1056.000
+
+  Dep.: 17:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+1066.000
+
+  Dep.: 18:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+1116.000
+
+  Dep.: 18:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+1126.000
+
+  Dep.: 19:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+1176.000
+
+  Dep.: 19:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+1186.000
+
+  Dep.: 20:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+1236.000
+
+  Dep.: 20:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+1246.000
+
+  Dep.: 21:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+1296.000
+
+  Dep.: 21:46:0
+[addtrip]
+124_Old Square-Training Centre
+0
+1306.000
+
+  Dep.: 22:36:0
+[addtrip]
+124_Training Centre-Old Square
+0
+1356.000

@@ -2,6 +2,7 @@
 use super::*;
 
 pub struct World {
+    pub(super) _driven: Option<omsi_map::DrivenMap>,
     pub root: PathBuf,
     pub(super) _publisher_mounts: omsi_cfg::publisher::DependencyMounts,
     /// Cached map-scoped global texture roots for scene lookups.
@@ -112,6 +113,8 @@ pub struct World {
     /// The instances of the route arrows the map's author put up (`[helparrow]` objects) by
     /// tile: drawn only while OMSI 2's route arrows are on (see [`World::show_help_arrows`]).
     pub(super) help_arrows: Mutex<HashMap<(i32, i32), Vec<usize>>>,
+    /// Where those that mark a stop stand, by tile (see [`World::map_marks_stop`]).
+    pub(super) help_stops: Mutex<HashMap<(i32, i32), Vec<DVec3>>>,
     /// Whether they are drawn now.
     pub(super) help_arrows_shown: std::sync::atomic::AtomicBool,
     /// `OMSI_CHECK_ROADS`: road points under the ground, and where (over every tile this
@@ -148,6 +151,8 @@ pub struct World {
     /// Placed objects with particle systems (chimney smoke, the fireworks, a memorial's
     /// flame) by tile.
     pub particle_objects: Mutex<HashMap<(i32, i32), Vec<ParticleObject>>>,
+    /// The camera `omsi_sim::particles::set_eye` was last given.
+    pub particle_eye: Mutex<Option<DVec3>>,
     /// Parked cars standing in the loaded tiles, and the options' `[AIMaxCountParked]`
     /// (0 = every space the map fills, -1 = none): past it the spaces stay empty.
     pub parked_live: std::sync::atomic::AtomicUsize,
@@ -162,9 +167,6 @@ pub struct World {
     pub parked_area: std::sync::atomic::AtomicUsize,
     /// The loaded tiles' night light maps (`.map.LM.bmp`), for the light map atlas.
     pub light_maps: Mutex<HashMap<(i32, i32), Arc<omsi_texture::Image>>>,
-    pub(super) light_maps_generation: std::sync::atomic::AtomicU64,
-    /// The atlas as last filled: centre tile and the generation of `light_maps`.
-    pub(super) light_map_atlas: Mutex<Option<((i32, i32), u64)>>,
     /// The map's `signalroutes.cfg` (unit `mc_fahrstrasse`): which track pieces each railway
     /// signal protects, its distant signal, the next signal and a speed limit.
     pub signal_routes: Vec<omsi_map::ailists::SignalRoute>,
@@ -190,6 +192,8 @@ pub struct World {
     pub(crate) cookie_fades: Mutex<crate::lights::CookieFades>,
     /// What a season's second look costs, for the log (see `season_looks`).
     pub(crate) season_extra: Mutex<crate::season_looks::SeasonExtra>,
+    /// Where the `[tree]` pictures have leaves, by file.
+    pub(super) tree_shapes: Mutex<HashMap<PathBuf, Arc<crate::tree_shape::TreeShape>>>,
     /// OMSI_CHECK_SPLINES: the ends of the splines staged (see `stage::SplineEnds`).
     pub spline_ends: Mutex<crate::stage::SplineEnds>,
     /// Every tile file of the map read once: splines for the spline attachment rows,
@@ -197,6 +201,9 @@ pub struct World {
     pub(super) index: Mutex<Option<Arc<MapIndex>>>,
     /// What each loaded tile added (see [`TileState`]).
     pub tile_state: Mutex<HashMap<(i32, i32), TileState>>,
+    /// The tile the streamer left half uploaded: its textures are on the card before
+    /// `tile_state` names it.
+    pub(super) incoming_tile: Mutex<Option<(i32, i32)>>,
     /// Tiles that have been loaded at least once: their lanes, light programs and parked
     /// cars are in the lists for good.
     pub(super) seeded: Mutex<hashbrown::HashSet<(i32, i32)>>,
@@ -217,6 +224,39 @@ pub struct ParticleObject {
     pub pos: DVec3,
     pub rot: Mat4,
     pub set: omsi_sim::particles::ParticleSet,
+    /// How far from `pos` the camera can be with an emitter still sending particles off.
+    pub reach: f64,
+}
+
+impl ParticleObject {
+    pub fn new(
+        map_id: i64,
+        pos: DVec3,
+        rot: Mat4,
+        set: omsi_sim::particles::ParticleSet,
+    ) -> ParticleObject {
+        let reach = set
+            .emitters
+            .iter()
+            .map(|e| {
+                let at = rot.transform_vector3(e.def.pos.into()).length();
+                (e.def.calc_dist.max(50.0) + at) as f64
+            })
+            .fold(0.0, f64::max);
+        ParticleObject {
+            map_id,
+            pos,
+            rot,
+            set,
+            reach,
+        }
+    }
+
+    /// Nothing in the air, and the camera too far for an emitter to send anything off.
+    pub fn at_rest(&self, eye: DVec3) -> bool {
+        self.pos.distance(eye) > self.reach + 1.0
+            && self.set.emitters.iter().all(|e| e.particles.is_empty())
+    }
 }
 
 /// A `[light_enh]`/`[light_enh_2]` of a placed scenery object.
@@ -520,7 +560,8 @@ fn model_lights_into(
         }
         let first_li = li;
         li += md.light_enh_2.len();
-        let xf = mesh_transforms(i);
+        // Dark lamps need no animated mesh pose. Find it once on the first lit lamp.
+        let mut pose = None;
         // A cab-only mesh can reuse an exterior lamp's script channel.
         let exterior_mesh = vehicle && (md.viewpoint == 0 || md.viewpoint & 0b101 != 0);
         for l in &md.light_enh {
@@ -545,6 +586,7 @@ fn model_lights_into(
             if !(b > 0.0) || !b.is_finite() {
                 continue;
             }
+            let xf = pose.get_or_insert_with(|| mesh_transforms(i));
             let p = xf.transform_point3(glam::Vec3::from(l.pos)).as_dvec3() + pos;
             let effect = l.values.get(2).map(|v| *v as i32).unwrap_or(1).clamp(0, 7) as u8;
             // (the glow is as wide as the light's size: OMSI draws its sprite half that
@@ -599,6 +641,7 @@ fn model_lights_into(
             if l.size > MAX_LAMP_SIZE {
                 continue;
             }
+            let xf = pose.get_or_insert_with(|| mesh_transforms(i));
             let p = xf.transform_point3(glam::Vec3::from(l.pos)).as_dvec3() + pos;
             let dir = if l.omni {
                 glam::Vec3::ZERO
@@ -631,7 +674,11 @@ fn model_lights_into(
                 vehicle_lamp: exterior_mesh && is_exterior_lamp_channel(&l.variable),
                 direction: dir,
                 cone_cos: half_cos(outer),
-                inner_cos: if inner > 0.0 { half_cos(inner) } else { -2.0 },
+                inner_cos: if inner > 0.0 || inner == outer {
+                    half_cos(inner)
+                } else {
+                    -2.0
+                },
                 // an omnidirectional light has no face to show: it turns to the viewer
                 rotating: if l.omni {
                     2
@@ -906,6 +953,11 @@ impl World {
         self.data.peek().camera_ground(x, y, top)
     }
 
+    /// The same without hedges, fences and walls (see `WorldData::camera_bare_ground`).
+    pub fn camera_bare_ground(&self, x: f64, y: f64, top: f64) -> Option<f64> {
+        self.data.peek().camera_bare_ground(x, y, top)
+    }
+
     /// Local visible road plane under a vehicle (see `WorldData::puddle_surface`).
     pub fn puddle_surface(&self, position: DVec3) -> Option<(f64, glam::Vec3)> {
         self.data.peek().puddle_surface(position)
@@ -1007,4 +1059,25 @@ pub(super) fn insert_publisher_texture_dirs(
         .position(|dir| *dir == global)
         .unwrap_or(dirs.len());
     dirs.splice(at..at, publisher_texture_dirs.iter().cloned());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_particle_object_rests_only_where_its_emitters_send_nothing_off() {
+        let mut def = omsi_model::ParticleSystemDef::from_smoke(&vec!["1".to_string(); 19]);
+        (def.pos, def.calc_dist) = ([0.0, 30.0, 0.0], 200.0);
+        let set = omsi_sim::particles::ParticleSet::new(vec![def], 1);
+        let mut o = ParticleObject::new(1, DVec3::ZERO, Mat4::IDENTITY, set);
+        // (230 m from the object, but 200 m from its emitter)
+        assert!(!o.at_rest(DVec3::new(0.0, 230.0, 0.0)));
+        assert!(o.at_rest(DVec3::new(0.0, 232.0, 0.0)));
+        for _ in 0..60 {
+            o.set.update(1.0 / 30.0, o.pos, o.rot, &|_| 0.0);
+        }
+        assert!(o.set.particles().count() > 0);
+        assert!(!o.at_rest(DVec3::new(0.0, 5000.0, 0.0)));
+    }
 }

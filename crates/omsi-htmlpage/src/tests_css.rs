@@ -494,3 +494,116 @@ fn text_in_flex_items_and_nested_flex() {
     );
     assert_eq!(px(&f, 60, 59, 15), GREEN);
 }
+
+// ─────────────── grid ───────────────
+
+#[test]
+fn a_grid_places_items_in_its_tracks() {
+    let r = frame(
+        60,
+        40,
+        "<style>body{margin:0}#g{display:grid;grid-template:repeat(2,1fr)/repeat(3,1fr);height:40px}i{background:#f00}#b{grid-column:2/4;background:#00f}#c{grid-column:3;background:#008000}</style><div id=g><i></i><div id=b></div><div id=c></div></div>",
+    );
+    assert_eq!(px(&r, 60, 5, 5), RED, "first cell, stretched");
+    assert_eq!(px(&r, 60, 25, 5), BLUE, "spans the second column");
+    assert_eq!(px(&r, 60, 55, 5), BLUE, "and the third");
+    assert_eq!(
+        px(&r, 60, 45, 30),
+        GREEN,
+        "placed in the third column, next row"
+    );
+    assert_eq!(px(&r, 60, 5, 30), NONE);
+}
+
+#[test]
+fn a_grid_takes_percent_gaps_of_itself_and_centres_with_place_items() {
+    let r = frame(
+        100,
+        40,
+        "<style>body{margin:0}#g{display:grid;grid-template-columns:repeat(2,1fr);gap:10%;height:20px}i{background:#f00}#p{display:grid;place-items:center;height:20px}b{width:10px;height:10px;background:#00f}</style><div id=g><i></i><i></i></div><div id=p><b></b></div>",
+    );
+    assert_eq!(px(&r, 100, 44, 5), RED);
+    assert_eq!(px(&r, 100, 50, 5), NONE, "the gap");
+    assert_eq!(px(&r, 100, 56, 5), RED);
+    assert_eq!(px(&r, 100, 50, 30), BLUE, "centred");
+    assert_eq!(px(&r, 100, 30, 30), NONE);
+}
+
+#[test]
+fn container_units_measure_the_nearest_container() {
+    let r = frame(
+        80,
+        20,
+        "<style>body{margin:0}#c{container-type:inline-size;width:40px}#d{width:50cqw;height:10px;background:#f00}#e{width:50cqw;height:10px;background:#00f}</style><div id=c><div id=d></div></div><div id=e></div>",
+    );
+    assert_eq!(px(&r, 80, 19, 5), RED);
+    assert_eq!(px(&r, 80, 21, 5), NONE);
+    assert_eq!(px(&r, 80, 39, 15), BLUE, "without one, the viewport");
+}
+
+#[test]
+fn an_inset_shadow_bevels_the_edges_it_moves_away_from() {
+    let r = frame(
+        20,
+        20,
+        "<style>body{margin:0}div{width:20px;height:20px;background:#f00;box-shadow:inset -4px -4px 1px #00f, inset 1px 1px #fff}</style><div></div>",
+    );
+    assert_eq!(px(&r, 20, 18, 5), BLUE, "right edge");
+    assert_eq!(px(&r, 20, 5, 18), BLUE, "bottom edge");
+    assert_eq!(px(&r, 20, 2, 2), RED);
+}
+
+#[test]
+fn pre_line_breaks_at_newlines() {
+    let html = |space: &str| {
+        format!(
+            "<style>body{{margin:0}}#a{{font-size:10px;line-height:1;white-space:{space}}}#b{{height:4px;background:#f00}}</style><div id=a></div><div id=b></div><script>document.getElementById('a').textContent = 'x\\ny';</script>"
+        )
+    };
+    assert_eq!(px(&frame(40, 30, &html("normal")), 40, 30, 12), RED);
+    assert_eq!(px(&frame(40, 30, &html("pre-line")), 40, 30, 22), RED);
+}
+
+#[test]
+fn the_font_shorthand_and_inherit_work_on_a_button() {
+    let r = EngineRenderer::new(
+        10,
+        10,
+        "<style>#a{color:#f00;font:700 20px/1 Arial}#b{color:inherit;font:inherit;width:2em;height:4px;background:currentColor;padding:0}</style><body style='margin:0'><div id=a><button id=b></button></div></body>",
+    )
+    .poll_frame()
+    .unwrap();
+    assert_eq!(px(&r, 10, 9, 2), RED);
+}
+
+#[test]
+fn the_hidden_attribute_and_property_hide_an_element() {
+    let r = frame(
+        10,
+        12,
+        "<style>body{margin:0}div{height:4px;background:#f00}</style><div hidden></div><div id=b></div><div></div><script>document.getElementById('b').hidden = true;</script>",
+    );
+    assert_eq!(px(&r, 10, 5, 2), RED);
+    assert_eq!(px(&r, 10, 5, 6), NONE);
+}
+
+#[test]
+fn a_shrunk_to_fit_flex_row_holds_its_inline_items() {
+    let r = frame(
+        60,
+        10,
+        "<style>body{margin:0}#f{position:absolute;left:0;top:0;display:flex}span{height:10px;width:20px;background:#f00}span+span{background:#00f}</style><div id=f><span></span><span></span></div>",
+    );
+    assert_eq!(px(&r, 60, 10, 5), RED);
+    assert_eq!(px(&r, 60, 30, 5), BLUE);
+}
+
+#[test]
+fn a_gradient_background_replaces_an_earlier_colour() {
+    let r = frame(
+        10,
+        10,
+        "<style>body{margin:0}div{height:10px;background:#f00}div{background:linear-gradient(transparent 0, transparent 100%)}</style><div></div>",
+    );
+    assert_eq!(px(&r, 10, 5, 5), NONE);
+}

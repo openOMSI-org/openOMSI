@@ -14,6 +14,17 @@ export function withoutMaker(name, maker) {
   return rest || name;
 }
 
+/** The models of `families` under their makes. (The game's "Place a vehicle" follows the same
+ * rules: crates/omsi-launcher-model/src/bus_list.rs, pinned by tests/fixtures/bus-list.json.) */
+export function byMaker(fams) {
+  const by = new Map();
+  for (const f of fams) {
+    if (!by.has(f.maker)) by.set(f.maker, []);
+    by.get(f.maker).push(f);
+  }
+  return [...by.entries()].map(([maker, fs]) => ({ maker, fams: fs, count: fs.reduce((n, f) => n + f.versions.length, 0) }));
+}
+
 export const isFavourite = (file) => S.favourites.includes(favKey(file));
 
 function takeBus(file) {
@@ -46,7 +57,7 @@ const curMapRefusal = (v) => transportRefusal(curMap(), v);
 /** The arrival announcements are on and this bus's scripts have no IBIS forward key for them
  *  to press: they stay silent on it (#3281). */
 const NO_ANNOUNCE = "This bus's IBIS has no forward key, so the arrival announcements stay silent on it.";
-const noAnnounce = (v) => !!S.settings?.auto_announce && v.auto_announce === false;
+const noAnnounce = (v) => !!S.settings?.auto_announce && !S.settings.announce_universal && v.auto_announce === false;
 
 function BusRow({ v, label, sub, indent, chosen }) {
   return html`<div class=${'bus-row bus' + (indent === 2 ? ' deep' : '') + (chosen ? ' on' : '')} aria-current=${chosen} ...${press(() => takeBus(v.file))}>
@@ -94,14 +105,7 @@ export function BusList() {
     .filter((v) => show !== 'mods' || v.installed)
     .filter((v) => !ql || `${v.name} ${v.manufacturer} ${v.type_name} ${v.folder}`.toLowerCase().includes(ql));
   const fams = useMemo(() => families(list, s.favourites), [list.map((x) => x.file).join('|'), s.favourites]);
-  const makers = useMemo(() => {
-    const by = new Map();
-    for (const f of fams) {
-      if (!by.has(f.maker)) by.set(f.maker, []);
-      by.get(f.maker).push(f);
-    }
-    return [...by.entries()].map(([maker, fs]) => ({ maker, fams: fs, count: fs.reduce((n, f) => n + f.versions.length, 0) }));
-  }, [fams]);
+  const makers = useMemo(() => byMaker(fams), [fams]);
   const chosen = s.choice.bus;
   const [open, setOpen] = useState(() => new Set());
   const box = useRef();
@@ -120,6 +124,7 @@ export function BusList() {
   if (!s.vehicles) {
     return html`<div class="row muted"><${Spinner} /> ${s.vehiclesProgress ? t('Reading the buses… {done} of {total}', s.vehiclesProgress) : t('Reading the buses…')}</div>`;
   }
+  if (s.errors.vehicles) return html`<${Notice} kind="danger">${s.errors.vehicles}</${Notice}>`;
   if (!all.length) return html`<${Notice} kind="warn">${t(joined ? 'The server offers none of the vehicles installed here' : 'No bus is installed.')}</${Notice}>`;
   const everything = !!ql || show !== 'all';
   return html`<div class="bus-pick">
@@ -159,6 +164,36 @@ export function BusList() {
   </div>`;
 }
 
+/** A `[setvar]` of the bus's repaints: one of the values they give it, or a typed one. */
+export function SetvarField({ variable }) {
+  const setvars = useStore().choice.setvars || {};
+  const value = setvars[variable.name] ?? '';
+  const values = variable.values.some((x) => x.value === '0') ? variable.values : [{ value: '0', paints: [] }, ...variable.values];
+  const typed = values.some((x) => x.value === value) ? '' : value;
+  const [draft, setDraft] = useState(typed);
+  useEffect(() => setDraft(typed), [variable.name, value]);
+  const pick = (next) => {
+    const { [variable.name]: _, ...others } = setvars;
+    choose({ setvars: next === '' ? others : { ...others, [variable.name]: next } });
+  };
+  const commit = () => {
+    const text = draft.trim().replace(',', '.');
+    if (/^[+-]?\d+(\.\d+)?$/.test(text)) pick(String(Number(text)));
+    else if (text === '' && typed) pick('');
+    else setDraft(typed);
+  };
+  const paints = (x) => x.paints.slice(0, 3).join(', ') + (x.paints.length > 3 ? ` +${x.paints.length - 3}` : '');
+  return html`<${Field} label=${variable.name}>
+    <${Select} raw value=${value} options=${[['', t('Automatic')], ...values.map((x) => [x.value, x.paints.length ? `${x.value} - ${paints(x)}` : x.value])]} onChange=${pick} />
+    <${Input} value=${draft} placeholder="Custom" onInput=${setDraft} onChange=${commit} />
+  </${Field}>`;
+}
+
+/** The given `[setvar]` variables of the bus, a field each. */
+export function Setvars({ variables }) {
+  return html`<div class="grid-2">${variables.map((x) => html`<${SetvarField} key=${x.name} variable=${x} />`)}</div>`;
+}
+
 export function BusOptions() {
   const s = useStore();
   const c = s.choice;
@@ -174,6 +209,7 @@ export function BusOptions() {
   // own [setvar], before its {init} - the pack's own [visible] mesh and script swap do the rest.
   const setvars = c.setvars || {};
   const computers = (v.variables || []).filter((x) => x.onboard_computer && x.values.length > 0);
+  const others = (v.variables || []).filter((x) => !x.onboard_computer);
   const pickOnboard = (name, value) => {
     const next = { ...setvars };
     if (value === '') delete next[name];
@@ -215,6 +251,7 @@ export function BusOptions() {
       <${Field} label="Depot file">
         <${Select} raw value=${c.hof_manual ? c.hof : ''} options=${hofs} onChange=${(h) => choose({ hof: h, hof_manual: !!h })} />
       </${Field}>
+      ${others.length > 0 && html`<div class="stack" style="gap:8px"><b>${t('Setvars')}</b><${Setvars} variables=${others} /></div>`}
       ${v.description && html`<p class="dim selectable bus-about">${v.description}</p>`}
       <div class="muted small selectable ellipsis" title=${v.file}>${v.file}</div>
     </div>`}

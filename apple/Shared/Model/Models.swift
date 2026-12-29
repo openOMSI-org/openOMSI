@@ -242,7 +242,20 @@ struct Profile: Decodable {
     var rating_comfort: Double
     var rating_tickets: Double
     var sessions: [Session]
+    var records: [Trip]
+    var trips: [Trip]
     var exists: Bool
+}
+
+struct Trip: Decodable {
+    var time: UInt64
+    var line: String
+    var tour: String
+    var terminus: String
+    var map: String
+    var bus: String
+    var total: Double
+    var grade: String
 }
 
 struct Session: Decodable, Hashable {
@@ -269,6 +282,9 @@ struct ModsStatus: Decodable {
     var installed: [ModEntry]
     var archives: [[JSON]]?
     var hof_warnings: [String]?
+    var hof_offers: [HofOffer]?
+
+    struct HofOffer: Decodable { var map: String; var files: [String] }
 }
 
 struct ModInfoReply: Decodable {
@@ -361,6 +377,8 @@ struct SavedSituation: Decodable, Hashable {
     var file: String
     var name: String
     var saved: UInt64
+    var slot: Bool?
+    var editable: Bool?
 }
 
 struct IbisReply: Decodable {

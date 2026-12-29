@@ -16,6 +16,7 @@ use omsi_vehicle::Vehicle;
 use std::f32::consts::FRAC_PI_2;
 
 mod loose;
+mod stand;
 mod steer;
 
 /// What kind of way the vehicle follows.
@@ -229,10 +230,13 @@ pub struct AiBody {
     pub position: DVec3,
     impact_offset: DVec2,
     impact_velocity: DVec2,
-    /// Knocked off its route by the player (OMSI 2's accident); yaw in deg and deg/s.
+    /// Knocked off its route by a crash (OMSI 2's accident); yaw in deg and deg/s.
     loose: bool,
     impact_yaw: f64,
     impact_yaw_rate: f64,
+    /// m over the road, m/s.
+    hop: f64,
+    hop_speed: f64,
     pub pitch_deg: f32,
     pub bank_deg: f32,
     /// Per axle (left, right): how far the wheel hangs below its rest position against
@@ -384,6 +388,8 @@ impl AiBody {
             loose: false,
             impact_yaw: 0.0,
             impact_yaw_rate: 0.0,
+            hop: 0.0,
+            hop_speed: 0.0,
             pitch_deg: 0.0,
             bank_deg: 0.0,
             suspension: vec![[0.0; 2]; axle_count],
@@ -418,6 +424,8 @@ impl AiBody {
         self.impact_velocity = DVec2::ZERO;
         self.impact_yaw = 0.0;
         self.impact_yaw_rate = 0.0;
+        self.hop = 0.0;
+        self.hop_speed = 0.0;
         self.last_speed = speed;
         self.step(0.0, speed, way, ground, contact);
     }
@@ -483,6 +491,7 @@ impl AiBody {
         self.impact_velocity = self
             .impact_velocity
             .clamp_length_max(self.max_impact_speed());
+        self.hop_from(direction, recoil_speed);
         recoil_speed
     }
 
@@ -548,7 +557,8 @@ impl AiBody {
         };
         let look = (base + per_speed * speed.abs().min(20.0)) * self.look_scale.clamp(0.25, 2.0);
         let direction = if reversing { -1.0 } else { 1.0 };
-        let g = way(self.rot_long + direction * look).truncate() - self.rear;
+        let aim = way(self.rot_long + direction * look).truncate();
+        let g = aim - self.rear;
         let alpha = (g.dot(right) as f32).atan2(g.dot(fwd) as f32);
         let alpha = if reversing {
             alpha
@@ -562,9 +572,9 @@ impl AiBody {
         // people on the pavement (#249; OMSI's AI keeps to its path). The lock the bend
         // needs, and a little more, is allowed, and the wheel may turn that much faster.
         let (a, b, c) = (
-            way(self.rot_long).truncate(),
+            target,
             way(self.rot_long + direction * 0.5 * look).truncate(),
-            way(self.rot_long + direction * look).truncate(),
+            aim,
         );
         let (u, w) = (b - a, c - b);
         let turn = (u.x * w.y - u.y * w.x).atan2(u.dot(w)).abs() as f32;
@@ -600,7 +610,12 @@ impl AiBody {
         // would steer standing exactly on its way is taken out again and the way's own
         // curvature put in, a little ahead for the wheel's lag: on the way, it steers the
         // bend; beside it, pure pursuit still pulls it back.
-        let k = self.track_curvature(speed, look, way) - self.chord_curvature(look, way);
+        let ahead = if reversing {
+            way(self.rot_long + look).truncate()
+        } else {
+            aim
+        };
+        let k = self.track_curvature(speed, look, way) - self.chord_curvature(target, ahead, way);
         let pursue = 2.0 * alpha.sin() / reach + k;
         let want = (self.wheelbase * pursue)
             .atan()

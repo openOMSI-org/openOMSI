@@ -8,5 +8,4 @@ description = "Compiler and virtual machine for OMSI's stack-based object script
 [dependencies]
 omsi-cfg = { path = "../omsi-cfg" }
 hashbrown.workspace = true
-thiserror.workspace = true
 log.workspace = true

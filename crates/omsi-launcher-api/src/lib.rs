@@ -6,15 +6,20 @@
 //! the game's renderer - it is asked through `Platform`.
 
 mod addons;
+mod auto_setup;
 mod companies;
 mod folders;
+mod game_choices;
 pub mod i18n;
+mod lines;
 mod photos;
 mod plugin_catalog;
+mod profiles;
 mod steam;
 mod timetable;
 mod updates;
 mod versions;
+mod weather;
 
 pub use versions::installing;
 
@@ -46,6 +51,11 @@ pub trait Platform: Send + Sync {
     fn support_package(&self, _out: &Path) -> Option<Result<std::path::PathBuf, String>> {
         None
     }
+    /// What this device has and how fast it is, measured in this process (a phone: the game is
+    /// a library of the app). None: the game program is asked (`openomsi --probe`).
+    fn probe(&self) -> Option<Answer> {
+        None
+    }
     /// What ended the last game run, when it crashed and no launcher was there to see it
     /// (Android: the app itself went down with the game): what happened and the log's end.
     fn previous_run_crash(&self) -> Option<(String, String)> {
@@ -70,6 +80,7 @@ fn bootstrap(p: &dyn Platform) -> Answer {
     if versions::available() {
         versions::settle();
     }
+    omsi_platform::crash_reports::send();
     let config = core::load_config();
     let settings = core::get_settings().unwrap_or_else(|_| core::settings_from_text(None));
     let lang = settings
@@ -78,10 +89,7 @@ fn bootstrap(p: &dyn Platform) -> Answer {
         .unwrap_or("ENG")
         .to_string();
     let root = core::root_dir().map(|p| p.to_string_lossy().to_string());
-    let choice: Value = std::fs::read_to_string(core::data_dir().join("launcher-duty.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or(json!({}));
+    let choice = core::auto_setup::remembered_duty();
     let favourites: Vec<String> =
         std::fs::read_to_string(core::data_dir().join("favourite-buses.txt"))
             .map(|t| {
@@ -132,15 +140,28 @@ fn translations(lang: String) -> Answer {
     to_json(&*crate::i18n::table(&lang))
 }
 
+/// One read, change and save of the launcher's configuration at a time: the folder and the
+/// profile chosen together would lose one of them.
+pub(crate) static CONFIG_WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// The OMSI 2 folder and the game program (Setup).
 fn config_save(root: String, game: String) -> Answer {
-    let chosen = root.trim().to_string();
+    let mut chosen = root.trim().to_string();
     if !chosen.is_empty() {
-        let missing = omsi_cfg::missing_original_essentials(std::path::Path::new(&chosen));
-        if !missing.is_empty() {
+        let given = std::path::Path::new(&chosen);
+        let complete = |p: &std::path::PathBuf| {
+            p.is_dir() && omsi_cfg::missing_original_essentials(p).is_empty()
+        };
+        let Some(found) = omsi_cfg::install_search::root_guesses(given)
+            .into_iter()
+            .find(complete)
+        else {
+            let missing = omsi_cfg::missing_original_essentials(given);
             return Ok(json!({ "saved": false, "chosen": chosen, "missing": missing }));
-        }
+        };
+        chosen = found.to_string_lossy().to_string();
     }
+    let _one = CONFIG_WRITE.lock().unwrap_or_else(|e| e.into_inner());
     let mut c = core::load_config();
     c.root = chosen.clone();
     c.game = game.trim().to_string();
@@ -186,45 +207,11 @@ fn nearest_airport(map: String) -> Answer {
     Ok(json!(core::nearest_airport(&root.to_string_lossy(), &map)))
 }
 
-/// The airports whose METAR the current weather can take (OMSI's `Weather/ICAO.txt`).
-fn metar_airports() -> Answer {
-    let root = core::root_dir().map_err(err)?;
-    Ok(json!(core::metar_airports(&root)))
-}
-
-fn custom_weather(weather: String) -> Answer {
-    let c = core::custom_weather(&weather).map_err(err)?;
-    Ok(json!({
-        "visibility_m": c.visibility_m, "brightness": c.brightness, "wind_dir": c.wind_dir, "wind_speed": c.wind_speed, "temp_c": c.temp_c, "humidity": c.humidity, "pressure": c.pressure,
-        "cloud_cover": c.cloud_cover, "cloud_base_m": c.cloud_base_m, "precip": c.precip, "precip_intensity": c.precip_intensity, "road_wetness": c.road_wetness, "snow_cover": c.snow_cover, "snow_on_road": c.snow_on_road,
-    }))
-}
-
-fn custom_weather_text(w: Value) -> Answer {
-    let d = core::CustomWeather::default();
-    let n = |k: &str, or: f32| w.get(k).and_then(Value::as_f64).map_or(or, |x| x as f32);
-    let on = |k: &str| w.get(k).and_then(Value::as_bool).unwrap_or(false);
-    let c = core::CustomWeather {
-        visibility_m: n("visibility_m", d.visibility_m),
-        brightness: n("brightness", d.brightness),
-        wind_dir: n("wind_dir", d.wind_dir),
-        wind_speed: n("wind_speed", d.wind_speed),
-        temp_c: n("temp_c", d.temp_c),
-        humidity: n("humidity", d.humidity),
-        pressure: n("pressure", d.pressure),
-        cloud_cover: n("cloud_cover", d.cloud_cover),
-        cloud_base_m: n("cloud_base_m", d.cloud_base_m),
-        precip: n("precip", d.precip as f32).round() as i32,
-        precip_intensity: n("precip_intensity", d.precip_intensity),
-        road_wetness: n("road_wetness", d.road_wetness),
-        snow_cover: on("snow_cover"),
-        snow_on_road: on("snow_on_road"),
-    };
-    Ok(json!(c.encode()))
-}
-
+/// The lines of a map, each run of stops told once: `patterns` holds them as `[name, seconds
+/// after the departure]`, `runs` names one for every trip in order (a city's day is thousands of
+/// trips over a hundred runs of stops: `unpackLines` puts them together again).
 fn lines(map: String, date: String) -> Answer {
-    to_json(core::list_lines(&map, &date).map_err(err)?)
+    Ok(lines::pack(core::list_lines(&map, &date).map_err(err)?))
 }
 
 fn ibis(
@@ -305,33 +292,6 @@ fn tutorials() -> Answer {
     ))
 }
 
-// --- profiles --------------------------------------------------------------------------
-
-fn profiles() -> Answer {
-    to_json(core::list_profiles().map_err(err)?)
-}
-
-fn profile(name: String) -> Answer {
-    to_json(core::get_profile(&name).map_err(err)?)
-}
-
-fn profile_create(name: String, sex: String) -> Answer {
-    to_json(core::create_profile(&name, &sex).map_err(err)?)
-}
-
-fn profile_delete(name: String) -> Answer {
-    core::delete_profile(&name).map_err(err)?;
-    Ok(json!(true))
-}
-
-/// The driver the next duty is driven by.
-fn profile_select(name: String) -> Answer {
-    let mut c = core::load_config();
-    c.profile = name;
-    core::save_config(&c).map_err(err)?;
-    to_json(c)
-}
-
 // --- settings --------------------------------------------------------------------------
 
 fn settings_get() -> Answer {
@@ -351,6 +311,9 @@ static SETTINGS_WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn settings_patch(patch: Value) -> Answer {
     let _one = SETTINGS_WRITE.lock().unwrap_or_else(|e| e.into_inner());
     core::save_settings(&patched(core::get_settings().map_err(err)?, &patch)).map_err(err)?;
+    if patch.get("crash_reports").is_some() {
+        omsi_platform::crash_reports::send();
+    }
     core::get_settings().map_err(err)
 }
 
@@ -389,6 +352,11 @@ fn graphics_presets(_mode: String) -> Answer {
 
 fn optimise_arm(target: u32) -> Answer {
     core::optimise::arm(target).map_err(err)?;
+    Ok(core::optimise::status())
+}
+
+fn optimise_cancel() -> Answer {
+    core::optimise::disarm();
     Ok(core::optimise::status())
 }
 
@@ -569,10 +537,7 @@ fn servers_path() -> PathBuf {
 
 /// The saved servers, the official one first.
 fn servers_get() -> Answer {
-    let mut list: Vec<Value> = std::fs::read_to_string(servers_path())
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default();
+    let mut list: Vec<Value> = core::read_json(&servers_path()).map_err(err)?;
     if !list.iter().any(|s| {
         s.get("address")
             .and_then(|a| a.as_str())
@@ -587,23 +552,26 @@ fn servers_get() -> Answer {
 }
 
 fn servers_save(list: Value) -> Answer {
-    std::fs::write(
-        servers_path(),
-        serde_json::to_vec_pretty(&list).map_err(err)?,
-    )
-    .map_err(err)?;
+    let text = serde_json::to_vec_pretty(&list).map_err(err)?;
+    omsi_cfg::write_whole(&servers_path(), &text).map_err(err)?;
     Ok(json!(true))
 }
 
 /// A server's or a session code's status: name, map, players, its buses.
 fn server_query(address: String) -> Answer {
-    let info = if omsi_net::looks_like_code(&address) {
-        host_status(&address)
-    } else {
-        omsi_net::ws::query(&address, true)
-    };
+    let info =
+        if omsi_net::looks_like_code(&address) || omsi_net::short_code::is_short_code(&address) {
+            host_status(&address)
+        } else {
+            omsi_net::ws::query(&address, true)
+        };
     let i = info?;
-    let icon = (!i.icon.is_empty()).then(|| format!("data:image/png;base64,{}", base64(&i.icon)));
+    let icon = (!i.icon.is_empty()).then(|| {
+        format!(
+            "data:image/png;base64,{}",
+            omsi_serverlist::publish::base64(&i.icon)
+        )
+    });
     Ok(json!({
         "name": i.name, "motd": i.motd, "map": i.map, "players": i.players, "max_players": i.max_players,
         "version": i.version, "icon": icon, "date": i.date, "time": i.time, "weather": i.weather, "password": i.password,
@@ -623,7 +591,7 @@ fn public_servers() -> Answer {
         .map(|e| json!({
             "id": e.id, "address": e.address, "name": e.name, "motd": e.motd, "map": e.map,
             "players": e.players, "max_players": e.max_players, "version": e.version, "covered": e.covered,
-            "icon": e.icon.as_deref().map(|i| format!("data:image/png;base64,{}", base64(i))),
+            "icon": e.icon.as_deref().map(|i| format!("data:image/png;base64,{}", omsi_serverlist::publish::base64(i))),
         }))
         .collect::<Vec<_>>()))
 }
@@ -631,29 +599,6 @@ fn public_servers() -> Answer {
 /// A code host's first responsive status endpoint, including its tunnel.
 fn host_status(code: &str) -> Result<omsi_net::ws::ServerInfo, String> {
     omsi_net::ws::query_session(code)
-}
-
-fn base64(bytes: &[u8]) -> String {
-    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for c in bytes.chunks(3) {
-        let n = (c[0] as u32) << 16
-            | (*c.get(1).unwrap_or(&0) as u32) << 8
-            | *c.get(2).unwrap_or(&0) as u32;
-        out.push(A[(n >> 18) as usize & 63] as char);
-        out.push(A[(n >> 12) as usize & 63] as char);
-        out.push(if c.len() > 1 {
-            A[(n >> 6) as usize & 63] as char
-        } else {
-            '='
-        });
-        out.push(if c.len() > 2 {
-            A[n as usize & 63] as char
-        } else {
-            '='
-        });
-    }
-    out
 }
 
 // --- what the page keeps ---------------------------------------------------------------
@@ -675,7 +620,8 @@ fn favourites_save(list: Vec<String>) -> Answer {
         .iter()
         .map(|l| format!("{}\n", l.replace('\\', "/").to_lowercase()))
         .collect();
-    std::fs::write(core::data_dir().join("favourite-buses.txt"), text).map_err(err)?;
+    let path = core::data_dir().join("favourite-buses.txt");
+    omsi_cfg::write_whole(&path, text.as_bytes()).map_err(err)?;
     Ok(json!(true))
 }
 
@@ -686,11 +632,8 @@ fn notes_path() -> PathBuf {
 }
 
 fn notes_get() -> Answer {
-    Ok(std::fs::read_to_string(notes_path())
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .filter(Value::is_object)
-        .unwrap_or_else(|| json!({})))
+    let notes: Value = core::read_json(&notes_path()).map_err(err)?;
+    Ok(if notes.is_object() { notes } else { json!({}) })
 }
 
 fn notes_save(key: String, text: String) -> Answer {
@@ -703,7 +646,8 @@ fn notes_save(key: String, text: String) -> Answer {
             o.insert(key, json!(text));
         }
     }
-    std::fs::write(notes_path(), serde_json::to_vec_pretty(&all).map_err(err)?).map_err(err)?;
+    let text = serde_json::to_vec_pretty(&all).map_err(err)?;
+    omsi_cfg::write_whole(&notes_path(), &text).map_err(err)?;
     Ok(json!(true))
 }
 
@@ -722,6 +666,7 @@ fn depot_get() -> Answer {
                 o.remove("wear");
                 o.insert("odometer".into(), json!(b.odometer()));
                 o.insert("fuel".into(), json!(b.fuel()));
+                o.insert("charge".into(), json!(b.charge()));
                 o.insert("dirt".into(), json!(b.dirt()));
                 o.insert("faults".into(), json!(b.faults()));
             }
@@ -846,18 +791,19 @@ fn plate_seed() -> u64 {
 
 // --- the game's renderer: the bus preview and the city map (see `service`) -----------
 
-/// What the bus preview shows: the bus, its paint, and the map, weather, time and date that
-/// light it.
+/// What the bus preview shows: the bus, its paint and chosen `[setvar]`s, and the map, weather,
+/// time and date that light it.
 fn preview_look(
     p: &dyn Platform,
     bus: String,
     paint: String,
+    setvars: Option<std::collections::BTreeMap<String, String>>,
     map: String,
     weather: String,
     time: i32,
     date: String,
 ) -> Answer {
-    p.renderer(json!({ "cmd": "look", "bus": bus, "paint": paint, "map": map, "weather": weather, "time": time, "date": date }), Duration::from_secs(10))?;
+    p.renderer(json!({ "cmd": "look", "bus": bus, "paint": paint, "setvars": setvars.unwrap_or_default(), "map": map, "weather": weather, "time": time, "date": date }), Duration::from_secs(10))?;
     Ok(json!(true))
 }
 
@@ -904,14 +850,15 @@ fn route_map(
     route_only: Option<bool>,
 ) -> Answer {
     serde_json::from_slice(&route_map_bytes(
-        p, map, date, trip, surface, editor, route_only,
+        p, map, date, trip, surface, editor, route_only, None,
     )?)
     .map_err(err)
 }
 
 /// `editor`: the timetable editor's map, which carries every stop of the timetable too;
-/// `route_only`: the trip's route alone. A `trip` of `@stops:<id>,<id>,...` is the route a
-/// list of stops would drive.
+/// `route_only`: the trip's route alone; `network`: every route of the timetable. A `trip` of
+/// `@stops:<id>,<id>,...` is the route a list of stops would drive.
+#[allow(clippy::too_many_arguments)]
 fn route_map_bytes(
     p: &dyn Platform,
     map: String,
@@ -920,8 +867,9 @@ fn route_map_bytes(
     surface: Option<bool>,
     editor: Option<bool>,
     route_only: Option<bool>,
+    network: Option<bool>,
 ) -> Result<Vec<u8>, String> {
-    let (_, body) = p.renderer(json!({ "cmd": "map", "map": map, "date": date, "trip": trip, "surface": surface.unwrap_or(true), "editor": editor.unwrap_or(false), "route_only": route_only.unwrap_or(false) }), Duration::from_secs(120))?;
+    let (_, body) = p.renderer(json!({ "cmd": "map", "map": map, "date": date, "trip": trip, "surface": surface.unwrap_or(true), "editor": editor.unwrap_or(false), "route_only": route_only.unwrap_or(false), "network": network.unwrap_or(false) }), Duration::from_secs(120))?;
     Ok(body)
 }
 
@@ -986,7 +934,8 @@ pub fn content_picture(rel: &str) -> Option<Vec<u8>> {
         return None;
     }
     let p = core::content_path(&rel).ok()?;
-    omsi_cfg::vfs::read(&p).ok()
+    // (the page may keep what it is given: nothing of an encrypted pack)
+    (!omsi_cfg::vfs::is_sealed(&p)).then(|| omsi_cfg::vfs::read(&p).ok())?
 }
 
 /// A value of the arguments (`null` when it is not there: an `Option` takes that as `None`).
@@ -1069,6 +1018,8 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "folders_save" => folders::save(args),
         "steam_status" => steam::status(),
         "steam_login" => steam::login(),
+        "steam_login_password" => steam::login_password(args),
+        "steam_login_code" => steam::login_code(arg(args, "code")?),
         "steam_login_cancel" => steam::login_cancel(),
         "steam_logout" => steam::logout(),
         "steam_library" => steam::library(arg::<Option<bool>>(args, "refresh")?.unwrap_or(false)),
@@ -1096,9 +1047,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             .map(|(file, paint, number)| json!({ "file": file, "paint": paint, "number": number }))
             .collect::<Vec<_>>()
         )),
-        "metar_airports" => metar_airports(),
-        "custom_weather" => custom_weather(arg::<String>(args, "weather")?),
-        "custom_weather_text" => custom_weather_text(arg::<Value>(args, "custom")?),
+        c if weather::COMMANDS.contains(&c) => weather::answer(c, args),
         "lines" => lines(arg::<String>(args, "map")?, arg::<String>(args, "date")?),
         "ibis" => ibis(
             arg::<String>(args, "bus")?,
@@ -1156,6 +1105,12 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "ai_lists_reset" => core::ai_lists::reset(&arg::<String>(args, "map")?, &layer(args)?)
             .map(|_| json!({}))
             .map_err(err),
+        "ai_list_profiles" => core::ai_list_profiles::profiles(
+            &arg::<String>(args, "map")?,
+            arg::<Option<String>>(args, "name")?.as_deref(),
+            arg(args, "profile")?,
+        )
+        .map_err(err),
         "addons" => addons::list(),
         "timetable" => timetable::load(
             arg::<String>(args, "map")?,
@@ -1172,19 +1127,20 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             arg::<timetable::TripNew>(args, "trip")?,
             arg::<Option<String>>(args, "date")?,
         ),
-        "profiles" => profiles(),
-        "profile" => profile(arg::<String>(args, "name")?),
-        "profile_create" => {
-            profile_create(arg::<String>(args, "name")?, arg::<String>(args, "sex")?)
-        }
-        "profile_delete" => profile_delete(arg::<String>(args, "name")?),
-        "profile_select" => profile_select(arg::<String>(args, "name")?),
+        c if profiles::COMMANDS.contains(&c) => profiles::answer(c, args),
+        "achievements" => to_json(core::achievements::achievements()),
+        "leaderboard_scores" => to_json(core::achievements::scores(
+            arg::<u64>(args, "week")?,
+            arg::<u64>(args, "after")?,
+        )),
+        "crash_reports_preview" => Ok(omsi_platform::crash_reports::preview()),
         "update_status" => Ok(updates::status()),
         "update_check" => Ok(updates::check(
             arg::<Option<bool>>(args, "again")?.unwrap_or(false),
         )),
         "update_install" => Ok(updates::install(p)),
         "update_dismiss" => Ok(updates::dismiss()),
+        "store_update" => Ok(json!(updates::in_store())),
         "storage_status" => to_json(core::storage::status()),
         "storage_cleanup" => to_json(core::storage::cleanup(
             &arg::<String>(args, "scope")?,
@@ -1204,11 +1160,9 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "graphics_profile_delete" => graphics_profile_delete(arg::<String>(args, "name")?),
         "optimise_status" => Ok(core::optimise::status()),
         "optimise_arm" => optimise_arm(arg::<u32>(args, "target")?),
-        "optimise_cancel" => {
-            core::optimise::disarm();
-            Ok(core::optimise::status())
-        }
+        "optimise_cancel" => optimise_cancel(),
         "optimise_restore" => optimise_restore(),
+        c if c.starts_with("auto_setup_") => auto_setup::answer(&c[11..], args, p),
         "keybindings_get" => keybindings_get(),
         "input_profiles" => Ok(core::input_profiles::list()),
         "input_profile_create" => core::input_profiles::create(&arg::<String>(args, "name")?)
@@ -1252,6 +1206,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
                 .map_err(err)
         }
         "plugin_catalog" => plugin_catalog::list(),
+        "plugin_pictures" => plugin_catalog::pictures(),
         "plugin_install" => plugin_catalog::install(&arg::<String>(args, "id")?),
         "plugin_remove" => plugin_catalog::remove(&arg::<String>(args, "id")?),
         "plugin_settings_save" => core::plugins::save_settings(
@@ -1318,6 +1273,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             p,
             arg::<String>(args, "bus")?,
             arg::<String>(args, "paint")?,
+            arg(args, "setvars")?,
             arg::<String>(args, "map")?,
             arg::<String>(args, "weather")?,
             arg::<i32>(args, "time")?,
@@ -1337,11 +1293,12 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             p,
             json!({ "lang": arg::<Option<String>>(args, "lang")?, "actions": arg::<Option<Vec<String>>>(args, "actions")?, "vehicles": arg::<Option<Vec<String>>>(args, "vehicles")?, "catalog": arg::<Option<bool>>(args, "catalog")?, "scan": arg::<Option<bool>>(args, "scan")?, "have": arg::<Option<String>>(args, "have")? }),
         ),
+        "app_shortcuts" | "setting_choices" | "ws_host" => game_choices::answer(cmd, args, p),
         "controllers_load" => controllers(p, "load", json!({}), 20),
         "controllers_state" => controllers(
             p,
             "state",
-            json!({ "off": arg::<Option<Vec<String>>>(args, "off")?.unwrap_or_default() }),
+            json!({ "off": arg::<Option<Vec<String>>>(args, "off")?.unwrap_or_default(), "idle": arg::<Option<bool>>(args, "idle")?.unwrap_or_default() }),
             5,
         ),
         "controllers_save" => controllers(
@@ -1391,6 +1348,7 @@ pub fn call_bytes(cmd: &str, args: &Value, p: &dyn Platform) -> Result<Vec<u8>, 
             arg(args, "surface")?,
             arg(args, "editor")?,
             arg(args, "route_only")?,
+            arg(args, "network")?,
         ),
         "map_ground" => {
             let mut req = args.clone();
@@ -1414,31 +1372,7 @@ pub fn call_bytes(cmd: &str, args: &Value, p: &dyn Platform) -> Result<Vec<u8>, 
 }
 
 #[cfg(test)]
-mod setup_tests {
-    use super::*;
-
-    #[test]
-    fn a_folder_that_is_no_complete_omsi_2_is_not_saved() {
-        let home = std::env::temp_dir().join(format!("openomsi-setup-{}", std::process::id()));
-        let not_omsi = home.join("Downloads");
-        std::fs::create_dir_all(&not_omsi).unwrap();
-        let was = (std::env::var_os("HOME"), std::env::var_os("USERPROFILE"));
-        unsafe { std::env::set_var("HOME", &home) };
-        unsafe { std::env::set_var("USERPROFILE", &home) };
-        let r = config_save(not_omsi.to_string_lossy().to_string(), String::new()).unwrap();
-        let written = home.join(".openomsi").join("launcher.json").exists();
-        for (k, v) in [("HOME", was.0), ("USERPROFILE", was.1)] {
-            match v {
-                Some(v) => unsafe { std::env::set_var(k, v) },
-                None => unsafe { std::env::remove_var(k) },
-            }
-        }
-        assert_eq!(r["saved"], json!(false));
-        assert!(!r["missing"].as_array().unwrap().is_empty());
-        assert!(!written);
-        std::fs::remove_dir_all(&home).ok();
-    }
-}
+mod setup_tests;
 
 #[cfg(test)]
 mod settings_tests {
@@ -1510,74 +1444,58 @@ mod game_end_tests {
     }
 }
 
-#[cfg(test)]
-mod custom_weather_tests {
-    use super::*;
+// --- the model test (Troubleshooting) -------------------------------------------------
 
-    #[test]
-    fn a_weather_edited_on_the_page_keeps_every_value() {
-        let mut w = custom_weather("custom:vis=800;t=-5;pt=2;pi=200;cb=900;p=990".into()).unwrap();
-        w["wind_speed"] = json!(12.5);
-        w["precip"] = json!(1);
-        w["snow_on_road"] = json!(true);
-        let text = custom_weather_text(w).unwrap();
-        let back = core::CustomWeather::parse(text.as_str().unwrap()).unwrap();
-        let want = core::CustomWeather {
-            visibility_m: 800.0,
-            temp_c: -5.0,
-            precip: 1,
-            precip_intensity: 200.0,
-            cloud_base_m: 900.0,
-            pressure: 990.0,
-            wind_speed: 12.5,
-            snow_on_road: true,
-            ..Default::default()
-        };
-        assert_eq!(back, want);
+/// The game program with `flag`, no window and no start guard.
+fn game_command(flag: &str) -> Result<std::process::Command, String> {
+    let game = core::game_binary()
+        .ok_or_else(|| "the game program was not found: set it under Setup".to_string())?;
+    let mut cmd = std::process::Command::new(game);
+    cmd.arg(flag).env("OMSI_NO_GUARD", "1");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
+    Ok(cmd)
 }
 
-// --- the model test (Troubleshooting) -------------------------------------------------
+fn cannot_start(cmd: &std::process::Command, e: &std::io::Error) -> String {
+    let game = cmd.get_program().to_string_lossy();
+    format!("the game {game} cannot start: {e}")
+}
+
+fn last_json(out: &[u8]) -> Option<Value> {
+    let text = String::from_utf8_lossy(out);
+    let line = text
+        .lines()
+        .rev()
+        .find(|l| l.trim_start().starts_with('{'))?;
+    serde_json::from_str(line).ok()
+}
 
 /// The game program loads `path` - a vehicle, a scenery object, a spline, a human, a map, a
 /// mod's folder or zip - as it would for a drive (`openomsi --check`) and answers its
 /// loaders' warnings and errors and whatever it names that is not there as JSON. `deep`: a
 /// map's objects and splines are loaded whole (models, meshes, textures), not only read.
 fn content_check(path: String, deep: bool) -> Answer {
-    let game = core::game_binary()
-        .ok_or_else(|| "the game program was not found: set it under Setup".to_string())?;
     let root = core::root_dir().map_err(err)?;
-    let mut cmd = std::process::Command::new(&game);
+    let mut cmd = game_command("--check")?;
     // (a mod's folders come one to a line)
-    cmd.arg("--check")
-        .args(path.lines().map(str::trim).filter(|l| !l.is_empty()))
+    cmd.args(path.lines().map(str::trim).filter(|l| !l.is_empty()))
         .arg("--root")
-        .arg(&root)
-        .env("OMSI_NO_GUARD", "1");
+        .arg(&root);
     if deep {
         cmd.arg("--deep");
     }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
-    let out = cmd
-        .output()
-        .map_err(|e| format!("the game {} cannot start: {e}", game.display()))?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    let line = text
-        .lines()
-        .rev()
-        .find(|l| l.trim_start().starts_with('{'))
-        .ok_or_else(|| {
-            let last = String::from_utf8_lossy(&out.stderr);
-            format!(
-                "the game gave no answer ({})",
-                last.lines().last().unwrap_or("").trim()
-            )
-        })?;
-    let mut v: Value = serde_json::from_str(line).map_err(err)?;
+    let out = cmd.output().map_err(|e| cannot_start(&cmd, &e))?;
+    let mut v = last_json(&out.stdout).ok_or_else(|| {
+        let last = String::from_utf8_lossy(&out.stderr);
+        format!(
+            "the game gave no answer ({})",
+            last.lines().last().unwrap_or("").trim()
+        )
+    })?;
     for f in v
         .get_mut("findings")
         .and_then(Value::as_array_mut)

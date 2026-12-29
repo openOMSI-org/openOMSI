@@ -4,6 +4,11 @@
 
 use omsi_content::font::FontAtlas;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// A livery's moving text would fill the upload to the other players by itself: they get its
+/// pictures this far apart.
+const PAGE_RELEASE: Duration = Duration::from_millis(500);
 
 pub struct ScriptTexture {
     pub width: u32,
@@ -22,6 +27,14 @@ pub struct ScriptTexture {
     /// chain, which keeps a distant matrix or IBIS screen stable instead of sampling its
     /// full-resolution pixels directly.
     pub mipmaps: bool,
+    /// An `[htmltexture]` page draws this slot: its mipmaps keep thin text dark.
+    pub page: bool,
+    /// The livery's page is shown here in place of what the scripts draw.
+    pub livery_page: bool,
+    /// The livery's page as last drawn, and whether the other players still lack it.
+    page_image: Vec<u8>,
+    page_new: bool,
+    page_released: Option<Instant>,
     /// Current draw colour as set by `STSetColor` (r, g, b, a).
     pub color: [u8; 4],
     /// The size the `[scripttexture]` entry declares, which `STNewTex` comes back to
@@ -67,6 +80,11 @@ impl ScriptTexture {
             network_snapshot: false,
             released: None,
             mipmaps: false,
+            page: false,
+            livery_page: false,
+            page_image: Vec::new(),
+            page_new: false,
+            page_released: None,
             color: [255, 255, 255, 255],
             declared: (w, h),
             drawn_by_game: false,
@@ -148,6 +166,21 @@ impl ScriptTexture {
         self.dirty = true;
     }
 
+    /// A new picture of the page that draws this slot.
+    pub fn show_page(&mut self, rgba: Vec<u8>) {
+        // (a page's thin text shimmers on a screen drawn small without them)
+        self.mipmaps = true;
+        self.page = true;
+        if !self.livery_page {
+            self.rgba = rgba;
+            self.dirty = true;
+            return;
+        }
+        self.page_image.clone_from(&rgba);
+        self.page_new = true;
+        self.pending = Some(rgba);
+    }
+
     fn publish(&mut self) {
         if !self.network_snapshot {
             return;
@@ -169,6 +202,8 @@ impl ScriptTexture {
     pub fn disable_network_snapshot(&mut self) {
         self.network_snapshot = false;
         self.released = None;
+        self.page_new = !self.page_image.is_empty();
+        self.page_released = None;
     }
 
     /// Network readers opt into retaining released images, independent of GPU uploads.
@@ -177,6 +212,19 @@ impl ScriptTexture {
             return None;
         }
         self.network_snapshot = true;
+        if self.livery_page {
+            if self.page_new
+                && self
+                    .page_released
+                    .is_none_or(|t| t.elapsed() >= PAGE_RELEASE)
+            {
+                let image = Arc::new(self.page_image.clone());
+                self.released = Some((self.width, self.height, true, image));
+                self.page_new = false;
+                self.page_released = Some(Instant::now());
+            }
+            return self.released.clone();
+        }
         if self.released.is_none() {
             if let Some(pending) = &self.pending {
                 self.released = Some((
@@ -222,7 +270,7 @@ impl ScriptTexture {
 
     pub fn unlock(&mut self) {
         self.locked = false;
-        if self.dirty {
+        if self.dirty && !self.livery_page {
             self.publish();
             // (into the buffer of an image released before and not yet taken, when there
             // is one: a script that unlocks several times a frame made a new copy each time)
@@ -237,7 +285,8 @@ impl ScriptTexture {
     /// A read-only check so the renderer can defer a hidden upload without
     /// consuming the released picture or changing script/network state.
     pub fn has_pending_upload(&self) -> bool {
-        !self.drawn_by_game && ((!self.locked && self.dirty) || self.pending.is_some())
+        !self.drawn_by_game
+            && ((!self.locked && self.dirty && !self.livery_page) || self.pending.is_some())
     }
 
     /// Take the latest released image. A locked buffer may already contain edits
@@ -246,7 +295,7 @@ impl ScriptTexture {
         if self.drawn_by_game {
             return None;
         }
-        if !self.locked && self.dirty {
+        if !self.locked && self.dirty && !self.livery_page {
             self.publish();
             self.dirty = false;
             self.pending = None;
@@ -356,11 +405,16 @@ impl ScriptTexture {
         let (tw, th) = (w.next_power_of_two(), h.next_power_of_two());
         self.width = tw;
         self.height = th;
-        self.rgba = if (tw, th) == (w, h) {
-            rgba[..(w * h * 4) as usize].to_vec()
+        if (tw, th) == (w, h) {
+            let pixels = &rgba[..(w * h * 4) as usize];
+            if self.rgba.len() == pixels.len() {
+                self.rgba.copy_from_slice(pixels);
+            } else {
+                self.rgba = pixels.to_vec();
+            }
         } else {
-            resample(w, h, rgba, tw, th)
-        };
+            self.rgba = resample(w, h, rgba, tw, th);
+        }
         self.mipmaps = true;
         // the file replaces whatever was released at the old size
         self.pending = None;
@@ -475,7 +529,7 @@ mod tests {
         assert!(t.restore(2, 1, vec![9; 8]));
         assert_eq!(t.take_upload(), Some(vec![9; 8]));
     }
-    use super::ScriptTexture;
+    use super::{Instant, PAGE_RELEASE, ScriptTexture};
 
     /// A plugin's picture (`AccessScriptTexture`) goes up at the texture's size only, and
     /// while a script holds the texture locked it waits as the released image.
@@ -506,6 +560,18 @@ mod tests {
             t.released_image().unwrap().3.as_slice(),
             &[5, 5, 5, 5, 1, 1, 1, 1]
         );
+    }
+
+    #[test]
+    fn switching_equal_sized_bitmaps_reuses_the_drawing_buffer() {
+        let mut t = ScriptTexture::new(4, 2);
+        t.load(4, 2, &[1; 32]);
+        t.unlock();
+        let allocation = t.rgba.as_ptr();
+        t.load(4, 2, &[2; 36]);
+        assert_eq!(allocation, t.rgba.as_ptr());
+        assert_eq!(t.take_upload(), Some(vec![2; 32]));
+        assert!(t.take_upload().is_none());
     }
 
     #[test]
@@ -589,5 +655,25 @@ mod tests {
             .map(|s| (s.width, s.height, s.is_drawn_by_game()))
             .collect();
         assert_eq!(shape, vec![(64, 32, false), (1, 1, true), (16, 8, false)]);
+    }
+
+    #[test]
+    fn a_liverys_moving_text_goes_to_the_other_players_at_a_slow_pace() {
+        let mut t = ScriptTexture::new(1, 1);
+        t.livery_page = true;
+        let sent = |t: &mut ScriptTexture| t.released_image().map(|i| i.3[0]);
+        t.show_page(vec![1; 4]);
+        t.take_upload();
+        assert_eq!(sent(&mut t), Some(1), "one drawn before anyone joined");
+        t.show_page(vec![2; 4]);
+        t.show_page(vec![3; 4]);
+        assert_eq!(
+            t.take_upload(),
+            Some(vec![3; 4]),
+            "at once on one's own screen"
+        );
+        assert_eq!(sent(&mut t), Some(1));
+        t.page_released = Instant::now().checked_sub(PAGE_RELEASE);
+        assert_eq!(sent(&mut t), Some(3), "the last one is not lost");
     }
 }

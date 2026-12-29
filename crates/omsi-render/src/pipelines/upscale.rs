@@ -4,11 +4,36 @@ use super::common::*;
 
 pub(crate) struct Upscale {
     pub upscale_pipeline: wgpu::RenderPipeline,
+    pub under_cab_pipeline: wgpu::RenderPipeline,
     pub fsr: Option<Fsr1>,
     pub copy_pipeline: wgpu::RenderPipeline,
     pub panel_pipeline: wgpu::RenderPipeline,
     pub layout: wgpu::BindGroupLayout,
     pub buf: wgpu::Buffer,
+}
+
+impl Upscale {
+    pub(crate) fn into_scale(
+        self,
+        fsr_refused: bool,
+        upscaler_asked: (bool, f32, f32),
+    ) -> crate::targets::Upscale {
+        crate::targets::Upscale {
+            upscale_pipeline: self.upscale_pipeline,
+            under_cab_pipeline: self.under_cab_pipeline,
+            fsr: self.fsr,
+            fsr_target: Default::default(),
+            fsr_refused,
+            upscaler_asked,
+            fsr_raw_bg: Default::default(),
+            fsr_mip_bias_off: Default::default(),
+            copy_pipeline: self.copy_pipeline,
+            panel_pipeline: self.panel_pipeline,
+            upscale_layout: self.layout,
+            upscale_buf: self.buf,
+            dynamic_scale: std::cell::Cell::new(1.0),
+        }
+    }
 }
 
 /// The uniform of a triple-screen panel: the enlarged upscale struct, with no blur.
@@ -50,7 +75,12 @@ pub(crate) fn build(
     let upscale_pipeline_for = |entry| {
         no_vertex_pipeline("upscale", &upscale_pl, &upscale_shader, entry, &targets).create(device)
     };
-    let upscale_pipeline = upscale_pipeline_for(if light { "fs_bilinear" } else { "fs_main" });
+    let entry = if light { "fs_bilinear" } else { "fs_main" };
+    let upscale_pipeline = upscale_pipeline_for(entry);
+    let under_cab_pipeline =
+        no_vertex_pipeline("upscale", &upscale_pl, &upscale_shader, entry, &targets)
+            .depth(depth_test(wgpu::CompareFunction::GreaterEqual))
+            .create(device);
     let copy_pipeline = upscale_pipeline_for("fs_copy");
     // Keep the experimental shader off the default code path: some mobile/GL drivers
     // fail during shader compilation, even if a compiled pipeline is never drawn.
@@ -61,6 +91,7 @@ pub(crate) fn build(
     let upscale_buf = uniform_buffer(device, "upscale params", 32);
     Upscale {
         upscale_pipeline,
+        under_cab_pipeline,
         fsr,
         copy_pipeline,
         panel_pipeline,

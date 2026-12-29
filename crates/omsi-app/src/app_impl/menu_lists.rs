@@ -41,6 +41,7 @@ impl App {
         self.menus.dropdown = None;
         self.shell.bus_preview.invalidate_selection();
         self.menus.admin_list = Some(crate::game_lists::items(self, &kind));
+        self.menus.duty_page = crate::game_lists::duty_page::opened(self, &kind);
         self.menus.list_kind = Some(kind);
         // (on its first line, not on a heading, nor on the search line above it: Enter
         // picks what it picked before the lists could be searched)
@@ -55,11 +56,17 @@ impl App {
         } else {
             0
         });
+        if let Some(k) = crate::game_lists::place_list::start(self) {
+            self.menus.chooser = Some(k);
+        }
     }
 
     /// Left or Right on line `k` of a list, or a click on the arrows round its value: its
     /// setting one step down (`-`) or up (`+`), see `game_lists::ADJUST`; other lines stay.
     pub(crate) fn chooser_adjust(&mut self, k: usize, dir: &str) {
+        if crate::game_lists::place_list::fold(self, k, dir == "+") {
+            return;
+        }
         let Some(action) = self
             .menus
             .admin_list
@@ -233,7 +240,7 @@ impl App {
                     self.settings.ws_host_3.clone(),
                 ]);
                 self.service_msg = Some((
-                    omsi_ui::tr("WebSocket host allow-list updated").into_owned(),
+                    omsi_ui::i18n::tr_fill("WebSocket host allow-list updated", &[]),
                     3.0,
                 ));
             }
@@ -474,6 +481,7 @@ impl App {
                     } else {
                         crate::game_lists::set_route_by_hand(self, &t);
                     }
+                    self.close_list();
                     self.close_game_menu();
                 }
                 return;
@@ -624,6 +632,7 @@ impl App {
                         | ListKind::Vehicle(_)
                         | ListKind::World(_)
                         | ListKind::Controls
+                        | ListKind::Notes
                         | ListKind::Keyboard(_)
                         | ListKind::ControllerDevices(_)
                         | ListKind::Controller(..)
@@ -904,6 +913,7 @@ impl App {
                     self.menus.list_kind,
                     Some(
                         crate::game_lists::ListKind::Events
+                            | crate::game_lists::ListKind::Notes
                             | crate::game_lists::ListKind::Keyboard(_)
                     )
                 ) =>
@@ -924,6 +934,7 @@ impl App {
                     self.menus.chooser = None;
                     self.menus.admin_list = None;
                     self.menus.list_kind = None;
+                    self.forget_search();
                 }
             }
             KeyCode::ArrowUp | KeyCode::KeyW => {
@@ -1012,7 +1023,7 @@ impl App {
     }
 
     /// The drop-down's chosen entry is in view.
-    fn dd_reveal(&mut self) {
+    pub(crate) fn dd_reveal(&mut self) {
         let rows = self.ui.as_ref().map(|u| u.dd_rows).unwrap_or(8).max(1);
         if let Some(d) = self.menus.dropdown.as_mut() {
             if d.sel < d.top {
@@ -1154,6 +1165,7 @@ impl App {
             let Some((_, action)) = list.get(k).cloned() else {
                 return;
             };
+            crate::game_lists::place_list::remember(self, &kind, k, &action);
             match crate::game_lists::run(self, &kind, &action) {
                 Some(next) => {
                     let keep = next == kind;

@@ -180,7 +180,7 @@ fn an_invisible_pane_hides_what_its_model_draws_behind_it_later() {
     };
     for (c, case) in behind_an_invisible_pane(blue, false, false) {
         assert!(
-            c[1] > 100 && c[2] < 40,
+            c[1] > 100 && c[2].saturating_sub(c[0]) < 40,
             "the blue layer showed through the invisible pane: {c:?}; {case}"
         );
     }
@@ -190,7 +190,7 @@ fn an_invisible_pane_hides_what_its_model_draws_behind_it_later() {
     };
     for (c, case) in behind_an_invisible_pane(red, true, false) {
         assert!(
-            c[1] > 100 && c[0] < 40,
+            c[1] > 100 && c[0].saturating_sub(c[2]) < 40,
             "the disc showed through the invisible cover: {c:?}; {case}"
         );
     }
@@ -220,10 +220,92 @@ fn an_invisible_cover_in_its_own_mesh_hides_the_sun_blind_and_not_the_street() {
     };
     for (c, case) in behind_an_invisible_pane(blind, true, true) {
         assert!(
-            c[1] > 100 && c[0] < 40,
+            // (against the blue: Enhanced's tone curve pales a bright green alike in both)
+            c[1] > 100 && c[0].saturating_sub(c[2]) < 40,
             "the sun blind or the clear colour showed through the cover: {c:?}; {case}"
         );
     }
+}
+
+/// A bus shelter's pane that writes depth, 3 m from the eye, and a 12 m bus past it: the
+/// eye is inside the sphere about the bus, and the bus must still show through the pane.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn a_long_bus_shows_through_the_shelter_pane_in_front_of_it() {
+    let adapter = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut renderer = pollster::block_on(Renderer::new_with(
+        &adapter,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa: 1,
+            ssao: false,
+            shadow_size: 1024,
+            fxaa: false,
+            render_scale: 1.0,
+            ..Default::default()
+        },
+    ))
+    .expect("test renderer");
+    let mut scene = renderer.new_scene();
+    let mut glass = |rgba: [u8; 4]| {
+        let image = omsi_texture::Image {
+            width: 1,
+            height: 1,
+            rgba: rgba.to_vec(),
+            has_alpha: true,
+        };
+        let t = renderer.add_texture(&mut scene, &image, false);
+        renderer.add_material(&mut scene, Some(t), AlphaMode::Blend, [1.0; 4], true)
+    };
+    let clear = glass([255, 255, 255, 0]);
+    let blue = glass([0, 0, 255, 255]);
+    let mut stand = |y: f64, half: f32, material: MaterialId, roof: Option<f32>| {
+        let mesh = renderer.add_mesh(
+            &mut scene,
+            &MeshData {
+                positions: vec![
+                    Vec3::new(-half, 0.0, -1.5),
+                    Vec3::new(half, 0.0, -1.5),
+                    Vec3::new(half, 0.0, 1.5),
+                    Vec3::new(-half, 0.0, 1.5),
+                ],
+                normals: vec![-Vec3::Y; 4],
+                uvs: vec![glam::Vec2::ZERO; 4],
+                ranges: vec![(0, 6, 0)],
+                indices: vec![0, 1, 2, 0, 2, 3],
+                one_sided: false,
+            },
+        );
+        let at = DVec3::new(0.0, y, 0.0);
+        let i = renderer.add_instance(&mut scene, mesh, at, Mat4::IDENTITY, vec![material]);
+        renderer.set_roof(&mut scene, i, roof);
+    };
+    stand(3.0, 2.0, clear, None);
+    stand(5.0, 6.0, blue, Some(3.0));
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 60.0,
+        near: 0.1,
+        far: 100.0,
+    };
+    let lighting = Lighting {
+        classic: true,
+        shadows: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    let rgba = renderer
+        .render_to_image(&mut scene, 64, 64, &camera, &lighting)
+        .unwrap();
+    let c = &rgba[(32 * 64 + 32) * 4..][..3];
+    assert!(
+        c[2] > 100 && c[0] < 60,
+        "the bus is gone behind the pane: {c:?}"
+    );
 }
 
 #[test]

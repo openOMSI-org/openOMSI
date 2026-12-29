@@ -31,8 +31,7 @@ struct PostParams {
     // the weather): f xyz the white balance's gains on the scene light, w the saturation;
     // g xyz what the shadows are lifted to (display terms: a night's dark keeps a trace of
     // the sky's blue instead of crushing to black), w the tone curve (0 the old natural
-    // curve, 1 AgX, 2 Khronos PBR Neutral); h xyz the highlights' tint, w how much of the
-    // light beyond white keeps its hue (0: it bleaches as on film)
+    // curve, 1 AgX, 2 Khronos PBR Neutral); h xyz the highlights' tint, w grade strength.
     f: vec4<f32>,
     g: vec4<f32>,
     h: vec4<f32>,
@@ -189,18 +188,14 @@ fn fs_down(in: VsOut) -> @location(0) vec4<f32> {
 fn fs_up(in: VsOut) -> @location(0) vec4<f32> {
     let texel = 1.0 / vec2<f32>(textureDimensions(t_src));
     let uv = in.uv;
-    // (a round kernel: the centre and two rings of eight, 1 and 2 texels out - the outer
-    // turned by half a step - weighted as a Gaussian of about a texel. A 3x3 tent, however
-    // wide, is a square: a far headlamp, a pixel or two that the coarse levels hold in one
-    // texel, came back as a square halo, the squarer the further the lamp)
-    var ring1 = vec3<f32>(0.0);
-    var ring2 = vec3<f32>(0.0);
-    for (var k = 0; k < 8; k = k + 1) {
-        let a = f32(k) * 0.78539816;
-        ring1 = ring1 + src(uv, texel, cos(a), sin(a));
-        ring2 = ring2 + src(uv, texel, 2.0 * cos(a + 0.39269908), 2.0 * sin(a + 0.39269908));
-    }
-    let tent = (src(uv, texel, 0.0, 0.0) + ring1 * 0.60653066 + ring2 * 0.13533528) / (1.0 + 8.0 * 0.60653066 + 8.0 * 0.13533528);
+    // (a round kernel: the centre and a ring of eight, as wide as a Gaussian of 0.8 texel. A 3x3
+    // tent, however wide, is a square: a far headlamp, a pixel or two that the coarse levels
+    // hold in one texel, came back as a square halo, the squarer the further the lamp)
+    let ring = src(uv, texel, 1.146, 0.475) + src(uv, texel, 0.475, 1.146)
+        + src(uv, texel, -0.475, 1.146) + src(uv, texel, -1.146, 0.475)
+        + src(uv, texel, -1.146, -0.475) + src(uv, texel, -0.475, -1.146)
+        + src(uv, texel, 0.475, -1.146) + src(uv, texel, 1.146, -0.475);
+    let tent = src(uv, texel, 0.0, 0.0) * 0.144 + ring * 0.107;
     let base = clean(textureSampleLevel(t_base, s_lin, uv, 0.0).rgb);
     // (each level keeps a quarter of its own and passes three quarters of the wider ones
     // on: the levels' shares follow the eye's scattering - about 5.7 % of the light lands
@@ -305,10 +300,13 @@ fn soft_shoulder(x: vec3<f32>) -> vec3<f32> {
 // mapping leaves a sunny street grey and flat, with lifted shadows and no white in it;
 // above the knee the highlights roll off softly, partly per channel (a low sun's sky
 // near the disc runs to a warm white, as on film) and partly by the brightest channel
-// (a lit yellow bus stays yellow), and what lies far above white bleaches out.
+// (a lit yellow bus stays yellow), and what lies far above white bleaches out. Over the two
+// stops under mid grey most of the contrast eases off: the shade keeps its drawing.
 fn natural_tone(color: vec3<f32>, contrast: f32) -> vec3<f32> {
-    let x = max(color, vec3<f32>(0.0));
-    let y = 0.18 * pow(x / 0.18 + vec3<f32>(1e-7), vec3<f32>(contrast));
+    let u = log2(max(color, vec3<f32>(0.0)) / 0.18 + vec3<f32>(1e-7));
+    let under = max(-u, vec3<f32>(0.0));
+    let ease = vec3<f32>(1.0) - min(under * 0.5, vec3<f32>(1.0));
+    let y = 0.18 * exp2(contrast * u + 0.75 * max(contrast - 1.0, 0.0) * (under - vec3<f32>(1.0) + ease * ease));
     let peak = max(y.r, max(y.g, y.b));
     if (peak <= KNEE) {
         return y;
@@ -322,7 +320,7 @@ fn natural_tone(color: vec3<f32>, contrast: f32) -> vec3<f32> {
 
 // Enhanced+'s grade: the natural curve, the light a shade warmer.
 fn filmic_grade(c: vec3<f32>) -> vec3<f32> {
-    return tone_curve(c * vec3<f32>(1.015, 1.0, 0.985), max(p.d.w, 1.0));
+    return tone_curve(c * mix(vec3<f32>(1.0), vec3<f32>(1.015, 1.0, 0.985), p.h.w), max(p.d.w, 0.5));
 }
 
 // AgX (Troy Sobotka; the polynomial fit of Benjamin Wrensch, 2023): the scene light is taken
@@ -358,7 +356,7 @@ fn agx_tone(c: vec3<f32>, contrast: f32) -> vec3<f32> {
     // (the "punchy" look: AgX's base is a neutral, rather flat film; a camera's picture has
     // more bite in the middle tones, and at night more colour in what is lit)
     let lv = dot(v, vec3<f32>(0.2126, 0.7152, 0.0722));
-    v = max(vec3<f32>(lv) + (v - vec3<f32>(lv)) * p.e.w, vec3<f32>(0.0));
+    v = max(vec3<f32>(lv) + (v - vec3<f32>(lv)) * mix(1.0, p.e.w, p.h.w), vec3<f32>(0.0));
     v = pow(v, vec3<f32>(AGX_POWER));
     v = outset * v;
     return pow(clamp(v, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(2.2));
@@ -418,7 +416,7 @@ fn grade_scene(c: vec3<f32>) -> vec3<f32> {
     // tenth of their light - the zenith, bluest, goes deeper than the whitish horizon; `day` is
     // the exposure's own day-to-night fade, read back from AgX's saturation, never a pixel's
     // brightness: a lit sign at night keeps its colour)
-    let day = 1.0 - clamp((p.e.w - 1.0) / 0.22, 0.0, 1.0);
+    let day = (1.0 - clamp((p.e.w - 1.0) / 0.22, 0.0, 1.0)) * p.h.w;
     let green = clamp((x.g - max(x.r, x.b)) / max(l, 1e-4), 0.0, 1.0);
     let blue = clamp((x.b - max(x.r, x.g)) / max(l, 1e-4), 0.0, 1.0);
     x = mix(x, vec3<f32>(l) + (x - vec3<f32>(l)) * 0.75, green * day);

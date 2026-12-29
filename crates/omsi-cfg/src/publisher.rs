@@ -10,6 +10,9 @@ use std::sync::{
 };
 use unicode_normalization::UnicodeNormalization;
 
+mod vehicles;
+pub use vehicles::{mount_vehicle_packs, mount_vehicle_packs_with};
+
 static NEXT_DEPENDENCY_MOUNT: AtomicU64 = AtomicU64::new(1);
 static MAP_ALIASES: std::sync::RwLock<Vec<MapAliasScope>> = std::sync::RwLock::new(Vec::new());
 struct MapAliasScope {
@@ -23,7 +26,6 @@ struct MapAliasScope {
 }
 
 const MAX_ALIAS_SCOPES: usize = 64;
-const MAX_ACTIVE_ALIASES: usize = 32768;
 /// Signed manifests `PackIndex` reads per catalog: room for four of the largest packs.
 const INDEX_BYTES: usize = 4 * omsi_pack::MANIFEST_LIMIT;
 
@@ -253,10 +255,6 @@ impl Catalog {
             let Some(manifest) = catalog_manifest(&path, &trust)? else {
                 continue;
             };
-            if catalog.entries.len() + manifest.assets.len() > 32768 {
-                over_index_budget(current, "too many indexed publisher assets")?;
-                break;
-            }
             for asset in &manifest.assets {
                 catalog.entries.push(Provenance {
                     dependency: dependency(&manifest),
@@ -549,9 +547,7 @@ fn register_aliases(
         }
         return Ok((id, true));
     }
-    let active: usize = scopes.iter().map(|s| s.aliases.len()).sum();
-    if scopes.len() >= MAX_ALIAS_SCOPES || active.saturating_add(aliases.len()) > MAX_ACTIVE_ALIASES
-    {
+    if scopes.len() >= MAX_ALIAS_SCOPES {
         return Err(invalid("too many active publisher map aliases"));
     }
     let id = NEXT_DEPENDENCY_MOUNT.fetch_add(1, Ordering::Relaxed);

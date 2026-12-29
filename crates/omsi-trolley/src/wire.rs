@@ -274,6 +274,9 @@ pub struct WireNet {
     /// How uneven the contact wire is (m): wear, ice, dirt. The shoe leaves it where it rises
     /// faster than the pole can follow.
     pub roughness: f32,
+    /// `one_way 1`: every span feeds only a vehicle running along it, from its first point to
+    /// its last. On a span drawn the other way the poles carry no current.
+    pub one_way: bool,
     /// When a shoe crossing a frog, or entering or leaving a section insulator, under current arcs.
     pub frog_arc: ArcRule,
     pub insulator_arc: ArcRule,
@@ -359,6 +362,7 @@ impl WireNet {
     /// voltage 600            nominal line voltage (V)
     /// spacing 0.6            default distance between the two wires (m)
     /// roughness 0.0012      unevenness of the contact wire (m)
+    /// one_way 0              1 = a span feeds only vehicles running in its direction
     /// frog_arc_chance 1      chance a frog crossed under current arcs (0..1)
     /// frog_arc_scale 1       scale of a frog arc's energy
     /// frog_arc_min_amps 3    least current a frog arcs with (A)
@@ -395,6 +399,7 @@ impl WireNet {
         let mut nominal = 600.0f32;
         let mut spacing = 0.6f32;
         let mut roughness = 0.0012f32;
+        let mut one_way = false;
         let (mut frog_arc, mut insulator_arc) = (ArcRule::default(), ArcRule::default());
         let mut sections: Vec<Section> = Vec::new();
         struct RawSpan {
@@ -492,6 +497,7 @@ impl WireNet {
                     "roughness" => {
                         roughness = n.first().copied().unwrap_or(0.0012).clamp(0.0, 0.05) as f32
                     }
+                    "one_way" => one_way = !matches!(first, "0" | "false" | "no" | "off"),
                     other => {
                         if let Some(rest) = other.strip_prefix("frog_arc_") {
                             frog_arc.set(rest, n.first().copied());
@@ -611,6 +617,7 @@ impl WireNet {
         let mut net = WireNet {
             nominal_volts: nominal,
             roughness,
+            one_way,
             frog_arc,
             insulator_arc,
             drawn_by_map: false,
@@ -937,13 +944,10 @@ impl WireNet {
         let mut grid: HashMap<(i32, i32), Vec<u32>> = HashMap::new();
         for (si, s) in self.spans.iter().enumerate() {
             for w in s.pts.windows(2) {
-                let (c0, c1) = (cell_of(w[0].min(w[1])), cell_of(w[0].max(w[1])));
-                for cx in c0.0..=c1.0 {
-                    for cy in c0.1..=c1.1 {
-                        let v = grid.entry((cx, cy)).or_default();
-                        if v.last() != Some(&(si as u32)) && !v.contains(&(si as u32)) {
-                            v.push(si as u32);
-                        }
+                for cell in crossings::cells_around(w[0], w[1], 0.0) {
+                    let v = grid.entry(cell).or_default();
+                    if v.last() != Some(&(si as u32)) && !v.contains(&(si as u32)) {
+                        v.push(si as u32);
                     }
                 }
             }
@@ -999,6 +1003,12 @@ impl WireNet {
     }
 
     // ---- power ----
+
+    /// Whether the span at a contact may feed a vehicle going `way`: always, unless the
+    /// network's spans are one-way and this one runs the other way.
+    pub fn feeds_along(&self, c: &Contact, way: DVec3) -> bool {
+        !self.one_way || horizontal(self.wire_point(c).1).dot(horizontal(way)) >= 0.0
+    }
 
     /// Whether the wire at a contact is fed: its section is live and the point is not in the
     /// dead stretch around an insulator.

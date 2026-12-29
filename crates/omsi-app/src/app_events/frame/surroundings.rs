@@ -55,6 +55,7 @@ impl App {
                 self.session.wetness,
             );
         }
+        crate::weather_setup::tell_sounds_of_snow(self.session.weather.as_ref());
         daylight
     }
 }
@@ -149,19 +150,15 @@ fn spray_work(
 }
 
 /// `spray_work` for the offscreen run's spray pass, with the window's dry-dirt and snow policy:
-/// a dry dirt road starts dust there too, snow stops new dust. A dedicated server never runs
-/// the pass (its 64x36 picture is never looked at) and never asks for the tyres' surfaces.
+/// a dry dirt road starts dust there too, snow stops new dust.
 pub(crate) fn offscreen_spray_work(
-    server: bool,
     tyre_dust: bool,
     snowy: bool,
     wetness: f32,
     active: bool,
     dusty: impl FnOnce() -> bool,
 ) -> Option<bool> {
-    (!server)
-        .then(|| spray_work(tyre_dust, snowy, wetness, active, dusty))
-        .flatten()
+    spray_work(tyre_dust, snowy, wetness, active, dusty)
 }
 
 /// The tyres' spray, and with `tyre_dust` on their dust off a dry dirt road (#1620), into
@@ -227,7 +224,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
         .gfx
         .renderer
         .as_ref()
-        .is_some_and(|r| !r.options.no_enhanced);
+        .is_some_and(|r| !r.options.no_enhanced && !r.options.enhanced_sky);
     let cone = lights::ConeWeather {
         enhanced,
         ..cx.weather
@@ -236,7 +233,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
             .map(|wt| lights::ConeWeather::of(wt, daylight.night))
             .unwrap_or_default()
     };
-    update_light_textures_and_snow(&mut cx, dt);
+    update_light_textures_snow_and_scrape(&mut cx, dt);
     if let (Some(w), Some(scene), Some(cam)) = (
         cx.world.world.as_ref(),
         cx.gfx.scene.as_mut(),
@@ -413,19 +410,21 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                             a.play(
                                 clip,
                                 omsi_audio::mixer::VoiceParams {
-                                    gain: 1.0,
-                                    pitch: 1.0,
-                                    looping: false,
+                                    gain: cx.common.settings.vol_passengers,
                                     position: Some(line.position.as_vec3()),
-                                    doppler: true,
                                     range: 3.0,
-                                    lowpass_hz: 0.0,
-                                    important: false,
-                                },
+                                    ..Default::default()
+                                }
+                                .in_the_cab(line.own_bus && cx.view.cam.in_cab),
                             );
                         }
                         false
                     });
+                }
+                let vol = cx.common.settings.vol_passengers;
+                play_knocks(cx.people.humans.as_mut(), a, vol);
+                if let Some(h) = cx.people.humans.as_mut() {
+                    play_cries(h, a, &mut cx.sound.cries, vol, cx.view.cam.in_cab);
                 }
                 let inside = cx.view.cam.heard_inside;
                 let __tm = Instant::now();
@@ -471,6 +470,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                             people,
                             paused: *cx.clock.paused,
                             dt,
+                            acoustics: cx.common.settings.audio_acoustics,
                         },
                     );
                     s.active()
@@ -519,7 +519,8 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
     }
 }
 
-fn update_light_textures_and_snow(cx: &mut LightsCx, dt: f32) {
+fn update_light_textures_snow_and_scrape(cx: &mut LightsCx, dt: f32) {
+    play_scrape(cx);
     if let Some(r) = cx.gfx.renderer.as_mut() {
         lights::upload_corona_textures(r);
     }
@@ -703,5 +704,100 @@ fn scene_light(l: &omsi_plugin::api::visuals::PluginLight) -> omsi_scene::plugin
         direction: l.direction,
         cone: l.cone,
         on_bus: l.frame == omsi_plugin::api::visuals::LightFrame::Bus,
+    }
+}
+
+/// The passengers' knocking on the shut door of the player's bus (#4986), where they stand.
+fn play_knocks(humans: Option<&mut crate::humans::Humans>, a: &omsi_audio::AudioEngine, gain: f32) {
+    use omsi_audio::recorded::{self, Sound};
+    for at in humans.map(|h| h.take_knocks()).unwrap_or_default() {
+        let params = omsi_audio::VoiceParams {
+            gain,
+            position: Some(at.as_vec3()),
+            range: 3.0,
+            ..Default::default()
+        };
+        if let Some(clip) = recorded::next_of(recorded::all(Sound::Knock)) {
+            a.play(clip, params);
+        }
+    }
+}
+
+/// The player's bus scraping along something, as long as it marks the bodywork: louder and
+/// higher the faster it slides.
+fn play_scrape(cx: &mut LightsCx) {
+    let Some(a) = cx.sound.audio.as_ref() else {
+        return;
+    };
+    let playing = &mut cx.sound.scrape;
+    let rubbing = (cx.player.player.as_ref())
+        .filter(|_| !*cx.clock.paused)
+        .and_then(|p| p.vehicle.rubbing());
+    let Some((at, speed)) = rubbing else {
+        // (faded out over a frame: stopped at once, it clicks)
+        match playing.and_then(|voice| Some((voice, a.voice_state(voice)?.0))) {
+            Some((voice, params)) if params.gain > 0.0 => {
+                a.set_params(
+                    voice,
+                    omsi_audio::VoiceParams {
+                        gain: 0.0,
+                        ..params
+                    },
+                );
+            }
+            Some((voice, _)) => {
+                a.stop(voice);
+                *playing = None;
+            }
+            None => *playing = None,
+        }
+        return;
+    };
+    let fast = (speed / 8.0).min(1.0);
+    let params = omsi_audio::VoiceParams {
+        gain: cx.common.settings.vol_own_bus * (0.4 + 0.6 * fast),
+        pitch: 0.85 + 0.3 * fast,
+        looping: true,
+        position: Some(at.as_vec3()),
+        ..Default::default()
+    }
+    .in_the_cab(cx.view.cam.in_cab);
+    match *playing {
+        Some(voice) if a.is_playing(voice) => a.set_params(voice, params),
+        _ => {
+            use omsi_audio::recorded::{Sound, all};
+            *playing = Some(a.play_from_random_place(all(Sound::Scrape)[0].clone(), params));
+        }
+    }
+}
+
+/// The riders of the player's bus crying out as they fall, wherever the bus has taken them.
+fn play_cries(
+    humans: &mut crate::humans::Humans,
+    a: &omsi_audio::AudioEngine,
+    playing: &mut Vec<(omsi_audio::VoiceId, u32)>,
+    gain: f32,
+    in_cab: bool,
+) {
+    playing.retain(|(voice, speaker)| {
+        let who = humans.people.iter().find(|x| x.id == *speaker);
+        if let (Some((params, _)), Some(x)) = (a.voice_state(*voice), who) {
+            let position = Some((x.position + DVec3::Z * 1.4).as_vec3());
+            a.set_params(*voice, omsi_audio::VoiceParams { position, ..params });
+        }
+        a.is_playing(*voice)
+    });
+    for cry in humans.take_cries() {
+        let clip = omsi_audio::cry::out(cry.high, cry.speaker);
+        crate::view_sync::people::speak(cry.speaker, &clip);
+        let params = omsi_audio::VoiceParams {
+            gain,
+            // (no two people sound alike)
+            pitch: 0.96 + 0.02 * (cry.speaker % 5) as f32,
+            position: Some(cry.position.as_vec3()),
+            range: 3.0,
+            ..Default::default()
+        };
+        playing.push((a.play(clip, params.in_the_cab(in_cab)), cry.speaker));
     }
 }

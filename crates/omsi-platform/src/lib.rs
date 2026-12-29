@@ -7,8 +7,10 @@
 //! version) and shows what comes back.
 
 pub mod avatars;
+pub mod crash_reports;
 pub mod diagnostics;
 pub mod discord;
+pub mod heat;
 pub mod memory;
 pub mod presence;
 pub mod proxy;

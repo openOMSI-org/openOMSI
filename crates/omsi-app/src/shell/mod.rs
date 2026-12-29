@@ -25,6 +25,8 @@ pub(crate) enum Action {
     ProcessPermission(u64, omsi_plugin::api::process::ProcessDecision),
     /// Line `k` of the game menu or of the open list, as Enter on it.
     Choose(usize),
+    /// Put the vehicle of line `k` down now, without the steps left.
+    PlaceNow(usize),
     /// Mark a vehicle, livery or depot file without advancing the chooser.
     BusSelect(usize),
     /// Switch the presentation category without changing the underlying actions.
@@ -45,6 +47,8 @@ pub(crate) enum Action {
     Side(usize),
     /// A click in the timetable beside a line's tours (see `App::tour_pane_click`).
     Pane(usize),
+    /// Another line, chosen beside a line's tours.
+    DutyLine(String),
     /// Entry `i` of the open drop-down.
     Dropdown(usize),
     /// The open drop-down closes without a choice.
@@ -62,6 +66,7 @@ pub(crate) struct Shell {
     pub(crate) process_prompt: Option<u64>,
     pub(crate) process_dialog: crate::process_permissions::DialogState,
     pub(crate) ui: Ui,
+    pub(crate) fling: omsi_ui::fling::Fling,
     pub(crate) pause_category: pause::navigation::Category,
     pub(crate) pause_online: omsi_multiplayer_ui::State,
     pub(crate) quick_edit: bool,
@@ -95,10 +100,21 @@ pub(crate) struct Shell {
     glass_taken: Option<std::time::Instant>,
     /// Physical pixels per point of the last frame.
     pub(crate) scale: f32,
+    /// Where the screens lie across the window, in physical pixels: their left edge and the
+    /// window's width (the main one of several monitors, `begin_on`).
+    place: (f32, f32),
+    /// The part of the window's picture behind the screens (x, width).
+    behind: (u32, u32),
     /// The mouse was over a panel of the screens in the last frame.
     pub(crate) over_ui: bool,
     /// The line the keyboard chose last frame (to scroll it into view when it changes).
     pub(crate) last_sel: Option<(u64, usize)>,
+    /// The line marked last beside its tours (to scroll it into view when it changes).
+    duty_line: Option<u64>,
+    /// Where the mouse rests while a gamepad has the menu (`pointer_rests`).
+    resting: Option<Vec2>,
+    /// How many cards the pause menu's page has side by side.
+    pub(crate) card_columns: usize,
     /// Where the open drop-down's field was drawn last (its list lies under it).
     pub(crate) dd_anchor: Option<omsi_ui::Rect>,
     /// The screens cover the whole window (the photo mode's photo): it is cleared first.
@@ -137,6 +153,7 @@ impl Shell {
             process_prompt: None,
             process_dialog: Default::default(),
             ui,
+            fling: Default::default(),
             pause_category: Default::default(),
             pause_online: Default::default(),
             quick_edit: false,
@@ -156,8 +173,13 @@ impl Shell {
             glass: None,
             glass_taken: None,
             scale: 1.0,
+            place: (0.0, 0.0),
+            behind: (0, 0),
             over_ui: false,
             last_sel: None,
+            duty_line: None,
+            resting: None,
+            card_columns: 2,
             dd_anchor: None,
             opaque: false,
         }
@@ -166,6 +188,17 @@ impl Shell {
     /// A frame of the screens begins: the window's size in physical pixels and how many of
     /// them make a point.
     pub(crate) fn begin(&mut self, width: f32, height: f32, scale: f32, dt: f32) {
+        self.begin_on([0.0, 0.0, width, height], width, scale, dt);
+    }
+
+    /// `begin` on a part of a window `window` pixels wide: the main one of several monitors
+    /// (`Settings::shell_area`; x, y, width, height, as high as the window).
+    pub(crate) fn begin_on(&mut self, area: [f32; 4], window: f32, scale: f32, dt: f32) {
+        let [left, _, width, height] = area;
+        // (the mouse rests where it is on the monitors when the screens move to another one)
+        self.ui.input.mouse.x += (self.place.0 - left) / self.scale;
+        self.place = (left, window);
+        self.behind = (left as u32, width as u32);
         // Keep pointer capture in the same coordinate space until its release is handled.
         let captured = self.ui.active.is_some() && (self.ui.input.down || self.ui.input.released);
         let next_scale = if captured {
@@ -178,6 +211,7 @@ impl Shell {
         }
         self.scale = next_scale;
         self.ui.input.touch = crate::platform::touch_controls();
+        self.ui.input.wheel.y += self.fling.step(dt);
         self.ui.begin(
             Vec2::new(width / self.scale, height / self.scale),
             self.scale,
@@ -200,7 +234,14 @@ impl Shell {
     /// The frame of the screens is drawn: its layers kept for `render`.
     pub(crate) fn finish(&mut self) {
         self.over_ui = self.ui.over_ui;
-        let (layers, verts, ranges) = self.ui.finish();
+        let (mut layers, verts, ranges) = self.ui.finish();
+        let (left, window) = self.place;
+        for l in &mut layers {
+            l.viewport[0] = -left / self.scale;
+            l.viewport[2] = window / self.scale;
+            l.clip[0] += left;
+            l.clip[2] += left;
+        }
         self.drawn = Some(Drawn {
             layers,
             verts,
@@ -218,6 +259,7 @@ impl Shell {
             self.ui.focus = None;
         }
         self.drawn = None;
+        self.fling = Default::default();
         self.over_ui = false;
         self.ui.discard_input();
         self.ui.input.down = false;
@@ -242,17 +284,35 @@ impl Shell {
     // --- the mouse, in physical pixels of the window --------------------------------------
 
     pub(crate) fn pointer(&mut self, x: f32, y: f32) {
-        self.ui.input.mouse = Vec2::new(x, y) / self.scale;
+        self.resting = None;
+        self.ui.input.mouse = Vec2::new(x - self.place.0, y) / self.scale;
+    }
+
+    /// A gamepad chooses: what lies under the resting mouse, or where a finger was last, is not
+    /// lit in its place.
+    pub(crate) fn pointer_rests(&mut self) {
+        if self.resting.is_none() && !self.ui.input.down {
+            self.resting = Some(self.ui.input.mouse);
+            self.ui.input.mouse = Vec2::splat(-1e4);
+        }
+    }
+
+    fn pointer_wakes(&mut self) {
+        if let Some(at) = self.resting.take() {
+            self.ui.input.mouse = at;
+        }
     }
 
     pub(crate) fn onto_slider(&self, start: Vec2, p: Vec2) -> Option<Vec2> {
+        let left = Vec2::new(self.place.0, 0.0);
         self.ui
-            .onto_slider(start / self.scale, p / self.scale)
+            .onto_slider((start - left) / self.scale, (p - left) / self.scale)
             .filter(|_| self.showing() && self.dd_anchor.is_none())
-            .map(|q| q * self.scale)
+            .map(|q| q * self.scale + left)
     }
 
     pub(crate) fn button(&mut self, pressed: bool) {
+        self.pointer_wakes();
         log::debug!("screens: button {pressed} at {:?}", self.ui.input.mouse);
         if pressed {
             self.ui.input.pressed = true;
@@ -265,6 +325,7 @@ impl Shell {
 
     /// The wheel, in lines (up positive).
     pub(crate) fn wheel(&mut self, lines: f32) {
+        self.pointer_wakes();
         self.ui.input.wheel.y += lines;
     }
 
@@ -317,9 +378,13 @@ impl Shell {
             return;
         };
         let format = *format;
+        // (only what lies behind the screens: the main one of several monitors)
+        let (all, (x, width)) = (src.size(), self.behind);
+        let x = x.min(all.width.saturating_sub(1));
         let size = wgpu::Extent3d {
+            width: width.clamp(1, (all.width - x).max(1)),
             depth_or_array_layers: 1,
-            ..src.size()
+            ..all
         };
         let (w, h) = (size.width.max(1), size.height.max(1));
         let factor = ((blur * 0.5).round().max(1.0) as u32)
@@ -388,7 +453,9 @@ impl Shell {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("glass: copy"),
             });
-        enc.copy_texture_to_texture(src.as_image_copy(), g.copy.0.as_image_copy(), size);
+        let mut part = src.as_image_copy();
+        part.origin.x = x;
+        enc.copy_texture_to_texture(part, g.copy.0.as_image_copy(), size);
         r.queue.submit([enc.finish()]);
         let mut from = (g.copy.1, w, h);
         // (a texel apart going down, half a texel coming up)

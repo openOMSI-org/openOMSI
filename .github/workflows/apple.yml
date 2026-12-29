@@ -8,7 +8,8 @@
 #   APPLE_TEAM_ID                  the Apple Developer team (10 characters)
 #   ASC_KEY_ID, ASC_ISSUER_ID      an App Store Connect API key (Users and Access → Integrations),
 #   ASC_KEY_P8_BASE64              role App Manager, and its .p8 file in base64
-# With the key, xcodebuild makes the certificates and profiles itself (automatic signing).
+# Builds are signed with the certificates and profiles of the step "Signing certificates and
+# profiles"; the key is for uploads and the notary.
 name: Apple
 
 on:
@@ -52,8 +53,21 @@ env:
   OPENOMSI_VERSION: ${{ inputs.version }}
 
 jobs:
+  # The approval stands apart from the builds: apple_retry.yml starts those again when no Mac was
+  # free, and a job of an environment with reviewers asks for them each time.
+  approve:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    environment: app-store-approval
+    permissions: {}
+    steps:
+      - run: echo "Approved"
+
   build:
     name: ${{ matrix.platform }}
+    needs: approve
+    # (pull requests skip the approval, and build unsigned)
+    if: ${{ !failure() && !cancelled() }}
     runs-on: xcode-27
     strategy:
       fail-fast: false

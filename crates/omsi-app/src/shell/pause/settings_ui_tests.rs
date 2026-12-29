@@ -186,6 +186,7 @@ fn nested_view<'a>(
                 .collect(),
             sel: 1,
             preview: None,
+            duty: None,
             pane_first: None,
             dropdown: None,
             key: if world {
@@ -371,6 +372,27 @@ fn pause_settings_mouse_hover_suppresses_keyboard_highlight() {
         render(true, Vec2::ZERO) != render(false, Vec2::ZERO),
         "keyboard focus must remain visible without hover"
     );
+}
+
+#[test]
+fn a_gamepad_lights_its_own_row_beside_a_resting_mouse() {
+    let mut sh = Shell::new();
+    sh.begin(1366.0, 768.0, 1.0, 1.0 / 60.0);
+    sh.pointer(350.0, 330.0);
+    let list = Rect::new(300.0, 180.0, 800.0, 500.0);
+    sh.pointer_rests();
+    sh.pointer_rests();
+    assert!(!sh.ui.hover(list));
+    sh.button(true);
+    assert_eq!(
+        sh.ui.input.mouse,
+        Vec2::new(350.0, 330.0),
+        "a click is where the mouse is"
+    );
+    sh.button(false);
+    sh.pointer_rests();
+    sh.pointer(400.0, 300.0);
+    assert!(sh.ui.hover(list));
 }
 
 #[test]
@@ -691,6 +713,29 @@ fn pause_settings_scale_keeps_stationary_pointer_in_physical_pixels() {
     sh.pointer(300.0, 150.0);
     sh.begin(800.0, 600.0, 1.5, 0.016);
     assert_eq!(sh.ui.input.mouse, Vec2::new(200.0, 100.0));
+}
+
+/// The left one of two monitors beside the main one: the screens lie on the main one, for the
+/// eye and for the mouse.
+#[test]
+fn screens_lie_on_the_main_one_of_several_monitors() {
+    let mut sh = Shell::new();
+    sh.pointer(2020.0, 100.0);
+    let main = [1920.0, 0.0, 1920.0, 1080.0];
+    sh.begin_on(main, 3840.0, 2.0, 0.016);
+    assert_eq!(sh.ui.size, Vec2::new(960.0, 540.0));
+    assert_eq!(sh.ui.input.mouse, Vec2::new(50.0, 50.0));
+    sh.pointer(1920.0, 0.0);
+    assert_eq!(sh.ui.input.mouse, Vec2::ZERO);
+    sh.ui
+        .p()
+        .rect(Rect::new(0.0, 0.0, 960.0, 540.0), omsi_ui::Color::BLACK);
+    sh.finish();
+    let layer = &sh.drawn.as_ref().unwrap().layers[0];
+    assert_eq!(layer.clip, [1920.0, 0.0, 3840.0, 1080.0]);
+    // (a pixel p of the layout is drawn at (p - x) / width of the window)
+    let at = |p: f32| (p - layer.viewport[0]) / layer.viewport[2] * 3840.0;
+    assert_eq!((at(0.0), at(960.0)), (1920.0, 3840.0));
 }
 
 #[test]

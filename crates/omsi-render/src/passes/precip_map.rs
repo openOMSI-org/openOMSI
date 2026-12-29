@@ -42,9 +42,63 @@ pub(crate) struct PrecipMap {
     pub(crate) view: wgpu::TextureView,
     pub(crate) camera_buf: wgpu::Buffer,
     pub(crate) matrix: std::cell::Cell<Option<Mat4>>,
+    kept: std::cell::Cell<Option<KeptRoof>>,
+}
+
+/// What the map's texture holds.
+#[derive(Clone, Copy)]
+struct KeptRoof {
+    matrix: Mat4,
+    camera: DVec3,
+    origin: DVec3,
+    frames: u32,
+}
+
+/// How many frames in a row take one drawing of the map, and how far (m) the camera may go in them.
+const ROOF_FRAMES: u32 = 3;
+const ROOF_DRIFT: f64 = 3.0;
+
+/// The roof map of a frame.
+#[derive(Clone, Copy)]
+pub(crate) enum RoofMap {
+    Draw(Mat4),
+    Keep(Mat4),
+}
+
+impl RoofMap {
+    pub(crate) fn drawn(self) -> Option<Mat4> {
+        match self {
+            RoofMap::Draw(m) => Some(m),
+            RoofMap::Keep(_) => None,
+        }
+    }
 }
 
 impl PrecipMap {
+    /// Whether the frame at `cam_rel` draws the map or takes the last one.
+    pub(crate) fn plan(&self, cam_rel: Vec3, origin: DVec3) -> RoofMap {
+        let camera = origin + cam_rel.as_dvec3();
+        if let Some(k) = self.kept.get()
+            && k.frames < ROOF_FRAMES
+            && k.origin == origin
+            && k.camera.distance_squared(camera) < ROOF_DRIFT * ROOF_DRIFT
+        {
+            self.kept.set(Some(KeptRoof {
+                frames: k.frames + 1,
+                ..k
+            }));
+            return RoofMap::Keep(k.matrix);
+        }
+        let matrix = precip_matrix(cam_rel);
+        self.kept.set(Some(KeptRoof {
+            matrix,
+            camera,
+            origin,
+            frames: 1,
+        }));
+        RoofMap::Draw(matrix)
+    }
+
     pub(crate) fn new(device: &wgpu::Device) -> PrecipMap {
         let tex = device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("precipitation roof map"),
@@ -70,6 +124,7 @@ impl PrecipMap {
             view: tex.create_view(&Default::default()),
             camera_buf,
             matrix: std::cell::Cell::new(None),
+            kept: std::cell::Cell::new(None),
         }
     }
 
@@ -103,9 +158,21 @@ impl Renderer {
         shadow_batches: &[Vec<Batch>; SHADOW_LISTS],
         timers: &mut PassTimers,
     ) {
-        let (Some(m), Some(bg)) = (sh.precip, scene.precip_bind_group.as_ref()) else {
-            self.shadows.precip.matrix.set(None);
-            return;
+        let (m, bg) = match (sh.precip, scene.precip_bind_group.as_ref()) {
+            (Some(RoofMap::Draw(m)), Some(bg)) => (m, bg),
+            (Some(RoofMap::Keep(m)), Some(_)) => {
+                self.shadows.precip.matrix.set(Some(m));
+                return;
+            }
+            (Some(_), None) => {
+                self.shadows.precip.kept.set(None);
+                self.shadows.precip.matrix.set(None);
+                return;
+            }
+            (None, _) => {
+                self.shadows.precip.matrix.set(None);
+                return;
+            }
         };
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("precipitation roof"),
@@ -138,6 +205,34 @@ impl Renderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_drawing_of_the_roof_map_serves_three_frames_near_by() {
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = wgpu::Backends::NOOP;
+        descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+        let renderer = pollster::block_on(Renderer::new_with(
+            &wgpu::Instance::new(descriptor),
+            None,
+            Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+            RenderOptions::default(),
+        ))
+        .expect("noop renderer");
+        let map = &renderer.shadows.precip;
+        let drawn = |x: f32, origin: f64| {
+            let origin = DVec3::new(origin, 0.0, 0.0);
+            map.plan(Vec3::new(x, 0.0, 2.0), origin).drawn().is_some()
+        };
+        assert_eq!(
+            [0.0, 0.5, 1.0, 1.5].map(|x| drawn(x, 0.0)),
+            [true, false, false, true]
+        );
+        assert!(drawn(9.0, 0.0), "the camera left the map's middle");
+        assert!(
+            !drawn(9.0, 0.0) && drawn(9.0, 500.0),
+            "the world's origin moved"
+        );
+    }
 
     /// The map looks straight down: what is higher lies nearer (a smaller depth), and a
     /// still point keeps its texel while the camera moves by fractions of one.

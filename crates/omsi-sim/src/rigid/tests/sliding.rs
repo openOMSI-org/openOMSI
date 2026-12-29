@@ -362,6 +362,7 @@ fn the_omsi_model_turns_a_sliding_wheel_exactly_as_before() {
             slide_across: None,
             lateral: true,
             wheel: Some(1),
+            lift: 0.0,
         };
         let radius = wheel.radius.max(0.05);
         let slide = spin * radius - speed_along;

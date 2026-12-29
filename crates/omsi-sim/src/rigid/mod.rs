@@ -31,7 +31,10 @@ use omsi_vehicle::Vehicle;
 
 mod anchor;
 mod body;
+mod frame;
 mod ground_omsi;
+pub mod joined;
+pub mod joint;
 pub mod load;
 pub mod realism;
 mod settle;
@@ -39,6 +42,7 @@ mod stand;
 mod surface;
 #[cfg(test)]
 mod tests;
+pub mod towed;
 mod tyre;
 
 use ground_omsi::{omsi_split, omsi_strut};
@@ -544,6 +548,28 @@ pub fn wheel_rest_loads(def: &Vehicle) -> Vec<f32> {
     loads.into_iter().map(|l| l as f32).collect()
 }
 
+/// What a body pushes with and what its wheels bear, for a stand test (see
+/// `RigidBody::stands`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct StandInputs {
+    /// What pushes the body (N, world): its drive, the slope, its rolling wheels.
+    pub push: Vec3,
+    /// What it takes to stop the body within the substep (N), along its own way: that is the
+    /// way its brakes work, however the joint stands.
+    pub momentum: f32,
+    /// What its brakes bear along it (N).
+    pub brakes: f32,
+    /// What its tyres grip across it (N).
+    pub across: f32,
+    /// What all its tyres grip (N).
+    pub grip: f32,
+    /// Whether all its wheels are on the ground and none rolls, slips or moves across: one
+    /// that rolls has its brake already in what pushes it, and keeps the train from standing.
+    pub wheels_stand: bool,
+    /// Whether one of its wheels is braked.
+    pub braked: bool,
+}
+
 /// A wheel on the ground in one substep, before its tyre forces are settled.
 struct Contact {
     /// Contact point relative to the centre of gravity, tyre forward and right (world).
@@ -570,6 +596,8 @@ struct Contact {
     lateral: bool,
     /// The wheel it is (None: a coupled part's joint).
     wheel: Option<usize>,
+    /// The force up at the contact per newton passed along it (a coupled part's joint).
+    lift: f32,
 }
 
 impl Contact {
@@ -637,6 +665,8 @@ pub struct CoupledPart {
     pub load: f32,
     /// The weight it hangs on the coupling (N), pressing the body down there.
     pub joint_load: f32,
+    /// How much its tyres' push along the body lifts the body at the coupling (N per N).
+    pub lever: f32,
     /// The turning of its driven wheels (rad/s), whether they spin (or slide) against the
     /// road, and their axle's `achse_inertia_inv` (see [`CoupledPart::drive_step`]).
     pub spin: f32,
@@ -736,6 +766,9 @@ pub struct RigidBody {
     /// `[rot_pnt_long]` and `[inv_min_turnradius]`: the line the bus turns about and the
     /// curvature of the full lock.
     pub rot_pnt_long: f32,
+    /// Where the bus really turns, from the model's origin: Omsi.exe sets the speed of the centre
+    /// of gravity, so `[rot_pnt_long]` counts from there (0x7e4164, 0x7afe44).
+    pub pivot_long: f32,
     pub inv_min_turn_radius: f32,
     /// sqrt(sum of the springs / mass) (1/s): OMSI damps the body's pitch and roll by
     /// sin(x)/x a frame with x = 1.5 of it times the frame (Omsi.exe 0x7e4f55).
@@ -758,9 +791,24 @@ pub struct RigidBody {
     pub friction: f32,
     /// Wheels a face stopped during the last step, one entry per wheel.
     pub wheel_impacts: Vec<Impact>,
+    /// OMSI 2's model: the faces the steered wheels pressed on in the last step, one entry per
+    /// wheel. For the force feedback alone: they move and damage nothing.
+    pub kerb_touches: Vec<Impact>,
     /// The parts coupled behind (see [`CoupledPart`]); `drive_torque` is shared by their
     /// driven wheels and the body's own.
     pub coupled: Vec<CoupledPart>,
+    /// OMSI 2's model, a front section: the stand inputs of the rear section body coupled to it
+    /// from that body's last substep, for its stand test, which decides for the whole train
+    /// (see `RigidBody::stands`).
+    pub(crate) rear_stand: Option<StandInputs>,
+    /// OMSI 2's model, a rear section body: whether the front it is coupled to stands, as
+    /// the front's stand test decided for the train in this substep. It stands with the
+    /// front and never on its own, as Omsi.exe's coupled part takes its leader's stand and
+    /// is otherwise kept from standing. `None` for a body that decides its stand itself.
+    pub(crate) front_stands: Option<bool>,
+    /// A rear section's stand inputs from its last substep, standing or not, for the
+    /// front's stand test (`rear_stand`).
+    pub(crate) stand_inputs: Option<StandInputs>,
     /// Obstacles (by id) the body was put down inside: left alone until it is out of them
     /// (a bus spawned in a shelter's or a depot hall's box was held there for good - every
     /// move towards the nearest side pushed it back in). `None` until the first collision

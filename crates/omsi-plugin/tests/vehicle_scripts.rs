@@ -8,6 +8,7 @@ use std::path::PathBuf;
 struct Bus {
     vars: HashMap<String, f32>,
     messages: Vec<String>,
+    started: Vec<(String, String, usize, usize)>,
 }
 
 impl PluginIo for Bus {
@@ -34,6 +35,16 @@ impl PluginIo for Bus {
     }
     fn message(&mut self, text: &str, _: f32) {
         self.messages.push(text.into());
+    }
+    fn duty_start(
+        &mut self,
+        line: &str,
+        tour: &str,
+        trip: usize,
+        stop: usize,
+    ) -> Result<(), String> {
+        self.started.push((line.into(), tour.into(), trip, stop));
+        Ok(())
     }
 }
 
@@ -104,5 +115,26 @@ fn a_vehicle_script_cannot_reach_beyond_the_vehicle() {
         Some(&1.0),
         "but not give the game menu commands: {:?}",
         bus.vars
+    );
+}
+
+#[test]
+fn a_vehicle_script_may_start_the_players_trip() {
+    // a bus's own terminal picks the line and tour, but the script still moves nothing else
+    let d = dir("duty");
+    std::fs::write(
+        d.join("terminal.lua"),
+        "function on_frame(dt)\n  omsi.duty.start('99', '3', 2)\n  local ok = pcall(function() omsi.duty.finish() end)\n  omsi.set_var('ended', ok and 1 or 0)\nend\n",
+    )
+    .unwrap();
+    let mut plugins = Plugins::default();
+    let mut bus = Bus::default();
+    bus.vars.insert("ended".into(), 1.0);
+    assert_eq!(plugins.attach_vehicle_scripts(&[d.join("terminal.lua")]), 1);
+    plugins.frame(&mut bus);
+    assert_eq!(bus.started, vec![("99".into(), "3".into(), 1, 0)]);
+    assert_eq!(
+        bus.vars["ended"], 0.0,
+        "ending a duty still needs world_write"
     );
 }

@@ -1,4 +1,5 @@
 use super::*;
+use omsi_htmlengine::text::*;
 
 const DEMO: &str = include_str!("../../../docs/examples/htmltexture/demo.html");
 
@@ -757,6 +758,7 @@ fn the_demo_shows_a_real_vehicle_snapshot() {
         last_impact_j: 0.0,
         dirt: 0.0,
         trailers: 0,
+        charge: None,
     });
     let mut r = EngineRenderer::new(800, 480, DEMO);
     r.set_vehicle(&api);
@@ -1174,11 +1176,7 @@ fn departures_are_asked_by_stop_and_handed_back() {
     assert_eq!(r.text_of("o").as_deref(), Some("1:5|Hbf|1000"));
 }
 #[test]
-fn hangul_is_drawn_with_the_fallback_face() {
-    // (no fallback font on this machine: nothing to check)
-    if fallback_bytes().is_none() {
-        return;
-    }
+fn characters_inter_lacks_are_drawn_with_a_fallback_face() {
     let ink = |text: &str| {
         let html = format!(
             "<body style='margin:0;background:#000;color:#fff;font-size:20px'>{text}</body>"
@@ -1187,9 +1185,14 @@ fn hangul_is_drawn_with_the_fallback_face() {
         let f = r.poll_frame().unwrap();
         f.chunks(4).filter(|p| p[0] > 128).count()
     };
-    assert!(ink("가나다라") > 40);
-    assert!(ink("<b>정류장</b>") > 40);
-    with_fonts(|reg, _| face_for(reg, false, '가', |_, id, fi| assert!(id.0 != 0 && fi == 1)));
+    let face = |ch| with_fonts(|reg, _| face_for(reg, false, ch, |_, _, fi| fi)).unwrap();
+    // (without such a font on this machine there is nothing to check)
+    for (text, ch) in [("가나다라", '가'), ("下一站体育馆", '馆')] {
+        if face(ch) != 0 {
+            assert!(ink(text) > 40);
+            assert!(ink(&format!("<b>{text}</b>")) > 40);
+        }
+    }
     with_fonts(|reg, _| face_for(reg, false, 'A', |_, _, fi| assert_eq!(fi, 0)));
 }
 

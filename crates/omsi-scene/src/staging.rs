@@ -1,11 +1,27 @@
 //! Object, spline and tile staging types: what a tile is read into before it is placed.
 use super::*;
 
+/// A `[sound]` config's file and, once read, what it holds (none: unreadable).
+pub struct SoundFile {
+    pub path: PathBuf,
+    pub(crate) cfg: std::sync::OnceLock<Option<Arc<omsi_vehicle::SoundCfg>>>,
+}
+
+impl From<PathBuf> for SoundFile {
+    fn from(path: PathBuf) -> SoundFile {
+        SoundFile {
+            path,
+            cfg: Default::default(),
+        }
+    }
+}
+
 /// A loaded scenery object type: model meshes + material descriptions.
+#[derive(Default)]
 pub struct ObjectType {
     pub sco: SceneryObject,
     /// The `[sound]` config's file, found the first time it is needed.
-    pub sound_path: std::sync::OnceLock<Option<PathBuf>>,
+    pub sound_path: std::sync::OnceLock<Option<SoundFile>>,
     pub model: Model,
     pub model_dir: PathBuf,
     /// LOD 0 meshes (mesh data, o3d materials, model material overrides).
@@ -32,6 +48,10 @@ pub struct ObjectType {
     pub lod0_min: f32,
     /// Number of `[CTC]` paint schemes the object offers.
     pub paint_scheme_count: usize,
+    /// Its larger flat surfaces, found the first time a tile with it is prepared.
+    pub flats: std::sync::OnceLock<omsi_render::ObjectFlats>,
+    /// Its shape as a house, found the first time a tile with it is prepared.
+    pub house: std::sync::OnceLock<Vec<omsi_geometry::Column>>,
     /// Runtime scenery texture groups (`[CTC]` and `[texchanges]`), each selected by its own
     /// script variable and supplying one or more material texture replacements per choice.
     pub dynamic_textures: Vec<DynamicTextureGroup>,
@@ -57,6 +77,24 @@ pub struct ObjectType {
     /// Per `[maplight]`: whether it is its own pole fixture's bulb (worked out on first
     /// use, see `place::embedded_pole_light`): its lamp's shadow map leaves the fixture out.
     pub embedded_lights: std::sync::OnceLock<Vec<bool>>,
+    /// A sphere round each LOD 0 mesh in its own frame, parallel to `meshes` (worked out on
+    /// first use, see [`ObjectType::mesh_spheres`]).
+    pub mesh_spheres: std::sync::OnceLock<Vec<(glam::Vec3, f32)>>,
+    /// See [`ObjectType::crash_box`].
+    pub crash_box: std::sync::OnceLock<Option<[f32; 6]>>,
+}
+
+impl ObjectType {
+    /// A sphere round each LOD 0 mesh in its own frame: the mouse's rays pass by the meshes
+    /// of a switch they cannot come near without a test of every triangle.
+    pub fn mesh_spheres(&self) -> &[(glam::Vec3, f32)] {
+        self.mesh_spheres.get_or_init(|| {
+            self.meshes
+                .iter()
+                .map(|m| omsi_geometry::bounding_sphere(&m.0.positions))
+                .collect()
+        })
+    }
 }
 
 /// One scenery texture selector and its indexed replacement sets.
@@ -264,6 +302,30 @@ impl ObjectType {
         Some([s.x, s.y, s.z, c.x, c.y, c.z])
     }
 
+    /// The `[boundingbox]` vehicles run into: cut down to the model where it stands out of it.
+    /// (Not one that moves, or with a mesh that could not be read.)
+    pub fn crash_box(&self) -> Option<[f32; 6]> {
+        *self.crash_box.get_or_init(|| {
+            use omsi_sim::vehicle::crash_box::{body_reach, object_reach};
+            // (the declared size decides: a fence of one plane is cut to a few centimetres)
+            let bb = (self.sco.bounding_box)
+                .filter(|b| b[..2].iter().all(|size| *size > 0.05 && *size < 400.0))?;
+            let whole = !self.model.lods.is_empty()
+                && self.meshes.len() == self.model.lod_meshes(0).len()
+                && (self.model.lod_meshes(0).iter()).all(|m| m.animations.is_empty());
+            let meshes = self.meshes.iter().map(|m| &m.0);
+            let reach = if self.sco.fixed || self.sco.crash_mode_pole.is_some() {
+                object_reach(meshes)
+            } else {
+                body_reach(meshes, bb)
+            };
+            Some(match reach.filter(|_| whole) {
+                Some(reach) => omsi_vehicle::cut_box(bb, reach),
+                None => bb,
+            })
+        })
+    }
+
     /// Bytes of the meshes the type keeps on the CPU.
     pub fn mesh_bytes(&self) -> usize {
         self.meshes
@@ -440,7 +502,7 @@ pub struct LightObject {
     pub animated: bool,
     /// `[sound]` of the lamp (a crossing's bell, `bue_anlage1`), resolved, and its sounds
     /// once the listener is near (shared by the copies of the list, like `script`).
-    pub sound: Option<PathBuf>,
+    pub sound: Option<Arc<SoundFile>>,
     pub sounds: Arc<Mutex<Option<omsi_audio::SoundSet>>>,
     pub shown: Option<u64>,
     pub texts: Vec<(TextureId, omsi_sim::texttex::TextTextureState)>,
@@ -563,6 +625,8 @@ pub(super) struct StagedObject {
     pub(super) parked: bool,
     /// The record is an `[object]` (its position goes into `object_positions`).
     pub(super) map_object: bool,
+    /// The record's detail level (see `complexity`).
+    pub(super) detail: u8,
     /// The instance of a spline-attachment row this object represents.
     pub(super) instance: usize,
     /// What the collisions call this object: its map id, or for an object of a spline
@@ -928,6 +992,8 @@ pub struct PlacedObject {
     /// A tile's own `[object]` record standing on the ground: the object editor may move it.
     pub(super) editable: bool,
     pub(super) script: Option<omsi_sim::scenery::SceneryInstance>,
+    /// How it is drawn over the objects it lies on (`omsi_render::object_layers`).
+    pub(super) layer: omsi_render::ObjectLayer,
 }
 
 /// A scenery object the object editor can take hold of (see [`World::edit_objects`]).
@@ -969,8 +1035,8 @@ pub struct Prepared {
     pub tx: i32,
     pub ty: i32,
     pub(super) terrain: Option<MeshData>,
-    /// The terrain's exposed sides, drawn separately so the hole mask cannot cut them.
-    pub(super) hole_walls: MeshData,
+    /// Which of its faces can cast a sun shadow (`None`: any, see [`World::cut_terrain`]).
+    pub(super) steep: Option<omsi_geometry::SteepFaces>,
     /// Ground painting: for every `[groundtex]` layer above the first that is painted on
     /// this tile, its index and the alpha mask the editor's brush left behind (as read;
     /// [`World::cut_terrain`] turns them into `paint`).
@@ -978,8 +1044,6 @@ pub struct Prepared {
     /// The painted layers ready for the GPU: index, mask (with the roads' cut taken out)
     /// and the painted fraction of the tile.
     pub(super) paint: Vec<(usize, TextureData, f32)>,
-    /// The same brush masks without the hole cut, for the exposed terrain sides.
-    pub(super) wall_paint: Vec<(usize, TextureData)>,
     /// `tile.map.water`: the height of the tile's water surface at its four corners.
     pub(super) water: Option<[f32; 4]>,
     /// Spline meshes are local to the tile origin.
@@ -1012,6 +1076,15 @@ pub struct PendingUpload {
     pub(super) types: Vec<Arc<ObjectType>>,
     pub(super) tg: TileGpu,
     pub(super) placing: Placing,
+    /// A far tile: what its textures are drawn on (see `far_textures`).
+    pub(super) far: Option<Extents>,
+}
+
+/// The ground of a tile being placed, for the painted layers that go on it.
+#[derive(Clone, Copy)]
+pub(super) struct PlacedGround {
+    pub(super) mesh: MeshId,
+    pub(super) light_map: Option<TextureId>,
 }
 
 /// How far [`World::place_step`] got with a tile, and what it made so far.
@@ -1019,8 +1092,9 @@ pub struct PendingUpload {
 pub(super) struct Placing {
     /// 0: the ground, 1: splines, 2: trees, 3: objects, 4: done.
     pub(super) phase: u8,
-    /// The next spline or tree of the phase.
+    /// The next ground layer, spline or tree of the phase.
     pub(super) next: usize,
+    pub(super) placed_ground: Option<PlacedGround>,
     pub(super) ground_next: usize,
     pub(super) night_slots: Vec<(usize, usize, MaterialId, MaterialId)>,
     pub(super) night_modes: Vec<NightMode>,
@@ -1048,7 +1122,7 @@ impl PendingUpload {
 pub struct TileState {
     pub bus_stops: Vec<(i64, DVec3, f64, String)>,
     /// The tile's waiting places (see `World::waiting_places`).
-    pub waiting_places: Vec<(i64, DVec3, f64, f32)>,
+    pub waiting_places: Vec<omsi_sim::world_data::WaitingPlace>,
     pub obstacles: Vec<omsi_sim::collision::Obb>,
     /// The boxes of the tile's parked cars (also among `obstacles`), for the pedestrians.
     pub parked_boxes: Vec<omsi_sim::collision::Obb>,
@@ -1068,6 +1142,8 @@ pub struct TileState {
     pub petrol_stations: Vec<omsi_sim::collision::Obb>,
     /// Parked cars the tile placed (counted in `World::parked_live`).
     pub parked_count: usize,
+    /// The parked cars its spaces got (key, place, heading), those held back or departed too.
+    pub parked_cars: Vec<(i64, DVec3, f64)>,
     /// The tile's echoing places (see `World::reverb_zones`).
     pub reverb_zones: Vec<(omsi_sim::collision::Obb, f32, f32)>,
     pub gpu: TileGpu,
@@ -1171,6 +1247,8 @@ pub(super) struct VehicleRestore {
     pub(super) bytes: u64,
     pub(super) retry_after: std::time::Instant,
     pub(super) tries: RestoreTries,
+    /// On its way back for a vehicle that came near: room on the card or not.
+    pub(super) near: bool,
 }
 
 pub(super) struct TexEntry {
@@ -1189,6 +1267,9 @@ pub(super) struct TexEntry {
     pub(super) tries: RestoreTries,
     pub(super) squeezed: bool,
     pub(super) near_restore: bool,
+    pub(super) far: FarHold,
+    /// Since when only far tiles use it whole (see `World::discard_far_textures`).
+    pub(super) away: Option<std::time::Instant>,
 }
 
 impl TexEntry {
@@ -1206,6 +1287,8 @@ impl TexEntry {
             tries: Default::default(),
             squeezed: false,
             near_restore: false,
+            far: FarHold::No,
+            away: None,
         };
         entry.record_upload(data, scene);
         entry
@@ -1224,6 +1307,9 @@ impl TexEntry {
             self.dropped = self.dropped.max(1);
         }
         self.squeezed &= self.dropped > 0;
+        if self.dropped == 0 {
+            self.far = FarHold::No;
+        }
     }
 }
 
@@ -1268,6 +1354,8 @@ pub(super) struct SplineGpu {
 
 pub(super) struct TreeGpu {
     pub(super) material: MaterialId,
+    /// Cut to the picture (`None`: the plain cards).
+    pub(super) mesh: Option<MeshId>,
     pub(super) texture: Option<PathBuf>,
     pub(super) users: usize,
 }

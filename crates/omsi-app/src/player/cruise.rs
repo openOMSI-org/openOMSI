@@ -15,22 +15,33 @@ impl Cruise {
         Cruise { kmh, integral: 0.0 }
     }
 
-    /// A little above the speed the bus only rolls: the engine brake and the retarder do
-    /// their part.
+    /// One continuous demand drives both pedals: positive is throttle, negative is
+    /// brake, and it passes through zero at the target speed. The throttle therefore
+    /// feathers down as the bus reaches the target instead of being cut there and
+    /// stamped back on a moment later, which rocked the bus (#5008). The brake only
+    /// engages once the demand is clearly negative, growing from zero at that point,
+    /// so an overspeed is eased rather than braked against in one frame, and the
+    /// engine brake and the retarder do the rest.
     pub(crate) fn pedals(&mut self, kmh: f32, dt: f32) -> (f32, f32) {
         if !kmh.is_finite() || !dt.is_finite() || dt <= 0.0 {
             return (0.0, 0.0);
         }
         let err = self.kmh - kmh;
         self.integral = (self.integral + err * dt).clamp(-10.0, 30.0);
-        let u = 0.08 * err + 0.03 * self.integral;
-        if err >= 0.0 && u >= 0.0 {
-            (u.min(1.0), 0.0)
-        } else if err < -1.5 {
-            (0.0, (-(err + 1.5) * 0.05).clamp(0.0, 0.4))
-        } else {
-            (0.0, 0.0)
+        let mut u = 0.08 * err + 0.03 * self.integral;
+        // Anti-windup: while the throttle is already saturated, do not pile up more
+        // integral, or the bus keeps full throttle well past the target afterwards.
+        if u > 1.0 && err > 0.0 {
+            self.integral -= err * dt;
+            u = 0.08 * err + 0.03 * self.integral;
         }
+        let throttle = u.clamp(0.0, 1.0);
+        let brake = if u < 0.0 {
+            ((-u - 0.05) * 0.5).clamp(0.0, 0.4)
+        } else {
+            0.0
+        };
+        (throttle, brake)
     }
 
     pub(crate) fn overridden(&mut self) {
@@ -51,13 +62,16 @@ pub(crate) fn on_text(kmh: f32, tr: impl Fn(&str) -> String) -> String {
 impl super::Player {
     pub(crate) fn toggle_cruise(&mut self) -> String {
         if self.cruise.take().is_some() {
-            return omsi_ui::tr("Cruise control off").into_owned();
+            return omsi_ui::i18n::tr_fill("Cruise control off", &[]);
         }
         let kmh = self.vehicle.physics.velocity_kmh();
         if kmh >= MIN_KMH {
             self.cruise = Some(Cruise::new(kmh.round()));
         }
-        on_text(kmh, |key| omsi_ui::tr(key).into_owned())
+        omsi_ui::i18n::said(
+            on_text(kmh, |key| omsi_ui::tr(key).into_owned()),
+            on_text(kmh, str::to_string),
+        )
     }
 
     pub(super) fn cruise_pedals(&mut self, dt: f32, throttle: f32, brake: f32) -> (f32, f32) {

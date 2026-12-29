@@ -28,6 +28,9 @@ pub enum HtmlRequest {
     SetNextStop(usize),
 }
 
+mod watch;
+pub use watch::{PageMemory, pages_memory};
+
 /// What `window.omsi` offers a page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PageApi {
@@ -78,6 +81,10 @@ pub trait HtmlRenderer: Send {
     /// as keys: trimmed, lower case.
     fn take_departure_wants(&mut self) -> Vec<String> {
         Vec::new()
+    }
+    /// What the page holds now. A backend that does not count leaves this as it is.
+    fn memory(&self) -> PageMemory {
+        PageMemory::default()
     }
 }
 
@@ -335,6 +342,45 @@ pub struct HtmlTexture {
     /// The departures the page has seen.
     last_departures: Option<crate::vehicle_api::ApiValue>,
     started: bool,
+    /// The name a device shows the page under; only a page that asks is shown there.
+    remote: Option<String>,
+    /// The last picture of such a page, and how many there have been.
+    shown: Vec<u8>,
+    shown_seq: u64,
+    watch: watch::PageWatch,
+}
+
+/// A vehicle's screen that the Remote cockpit may show and touch.
+pub struct RemoteScreen<'a> {
+    pub name: &'a str,
+    pub script_index: usize,
+    pub width: u32,
+    pub height: u32,
+    pub seq: u64,
+    pub rgba: &'a [u8],
+}
+
+/// `<meta name="omsi-remote" content="Name">`: the page asks to be shown on a paired device.
+fn remote_name(html: &str) -> Option<String> {
+    let mut rest = html;
+    let mut live = String::new();
+    while let Some((before, after)) = rest.split_once("<!--") {
+        live.push_str(before);
+        rest = after.split_once("-->").map_or("", |(_, r)| r);
+    }
+    live.push_str(rest);
+    live.split('<').find_map(|tag| {
+        let tag = tag.split_once('>')?.0.strip_prefix("meta")?;
+        let attr = |k: &str| {
+            let (_, v) = tag.split_once(&format!("{k}=\""))?;
+            Some(v.split_once('"')?.0.trim())
+        };
+        (attr("name")? == "omsi-remote")
+            .then(|| attr("content"))
+            .flatten()
+            .filter(|n| !n.is_empty())
+            .map(|n| n.chars().take(32).collect())
+    })
 }
 
 impl HtmlTexture {
@@ -366,6 +412,10 @@ impl HtmlTexture {
             last_env: None,
             last_departures: None,
             started: false,
+            remote: remote_name(html),
+            shown: Vec::new(),
+            shown_seq: 0,
+            watch: watch::PageWatch::new(html, api),
         }
     }
 }
@@ -373,7 +423,8 @@ impl HtmlTexture {
 impl HtmlTexture {
     /// Tell the page where its pictures are (see [`asset_dirs`]).
     pub fn with_asset_dirs(mut self, dirs: Vec<PathBuf>) -> HtmlTexture {
-        self.renderer.set_asset_dirs(dirs);
+        self.renderer.set_asset_dirs(dirs.clone());
+        self.watch.dirs = dirs;
         self
     }
 
@@ -522,6 +573,10 @@ pub(crate) fn drive_pages(
                 t.script_index,
                 rgba.len()
             );
+            if t.remote.is_some() {
+                t.shown.clone_from(&rgba);
+                t.shown_seq += 1;
+            }
             out.frames.push((t.script_index, t.width, t.height, rgba));
         }
     }
@@ -559,6 +614,14 @@ pub(crate) fn pointer_on(
     Some((t.renderer.take_events(), t.renderer.take_triggers()))
 }
 
+/// `\S:1` in place of a file name: script texture 1.
+pub fn script_slot(name: &str) -> Option<usize> {
+    let n = name.trim();
+    n.get(..3)
+        .filter(|p| p.eq_ignore_ascii_case("\\S:"))
+        .and_then(|_| n[3..].trim().parse().ok())
+}
+
 impl VehicleInstance {
     /// Pass a press, release or move on an `[htmltexture]` (given by its script texture
     /// index) to its page. `u`/`v` are 0..1 across the texture, `v` down from the top.
@@ -592,6 +655,20 @@ impl VehicleInstance {
         true
     }
 
+    /// The first of the vehicle's pages that asks to be shown on a paired device, once it has drawn.
+    pub fn remote_screen(&self) -> Option<RemoteScreen<'_>> {
+        self.html_textures.iter().find_map(|t| {
+            Some(RemoteScreen {
+                name: t.remote.as_deref()?,
+                script_index: t.script_index,
+                width: t.width,
+                height: t.height,
+                seq: t.shown_seq,
+                rgba: (!t.shown.is_empty()).then_some(&t.shown[..])?,
+            })
+        })
+    }
+
     /// What the pages asked of the IBIS (route, line, destination) since the last call.
     pub fn take_html_requests(&mut self) -> Vec<HtmlRequest> {
         std::mem::take(&mut self.host.html_requests)
@@ -606,10 +683,52 @@ impl VehicleInstance {
         }
     }
 
+    /// The pages a livery brings for the vehicle's displays: `[item]`s that name a script
+    /// texture (`\S:1`, as `[matl_transmap]` does) and a page. Those of the livery before go.
+    pub(crate) fn set_livery_pages(&mut self, scheme: Option<usize>) {
+        let own = self.ty.model.html_textures.len();
+        for t in self
+            .html_textures
+            .drain(own.min(self.html_textures.len())..)
+        {
+            if let Some(st) = self.host.script_textures.get_mut(t.script_index) {
+                st.livery_page = false;
+                st.dirty = true;
+            }
+        }
+        // another player's vehicle gets the finished picture from its owner
+        if self.host.remote_script_textures {
+            return;
+        }
+        let Some(s) = scheme.and_then(|i| self.ty.paint_schemes.get(i)) else {
+            return;
+        };
+        for (slot, file) in &s.textures {
+            let Some(index) = script_slot(slot) else {
+                continue;
+            };
+            let Some(st) = self.host.script_textures.get_mut(index) else {
+                log::warn!("livery {}: the vehicle has no display {slot}", s.name);
+                continue;
+            };
+            let dirs = [s.dir.as_path()];
+            let page = load_page(&dirs, file);
+            st.livery_page = true;
+            self.html_textures.push(
+                HtmlTexture::new(index, st.width as i32, st.height as i32, &page)
+                    .with_asset_dirs(asset_dirs(&dirs, file)),
+            );
+        }
+    }
+
     pub fn update_html_textures(&mut self) {
         if self.host.remote_script_textures || self.html_textures.is_empty() {
             return;
         }
+        // (before the depot is made ready: a page started again needs it too)
+        self.html_textures
+            .iter_mut()
+            .for_each(HtmlTexture::watch_memory);
         // the depot file, for the pages that start now
         let depot = if self.html_textures.iter().any(|t| !t.started) {
             match self.host.hof.as_ref() {
@@ -673,8 +792,7 @@ impl VehicleInstance {
         for (index, w, h, rgba) in frames {
             match self.host.script_textures.get_mut(index) {
                 Some(st) if st.width == w && st.height == h && st.rgba.len() == rgba.len() => {
-                    st.rgba = rgba;
-                    st.dirty = true;
+                    st.show_page(rgba);
                 }
                 Some(st) => log::debug!(
                     "htmltexture #{index}: frame {w}x{h} does not fit the script texture {}x{}",
@@ -705,6 +823,23 @@ mod page_vars_tests {
         fn take_events(&mut self) -> Vec<(String, f32)> {
             Vec::new()
         }
+    }
+
+    #[test]
+    fn only_a_page_that_asks_is_offered_to_a_device() {
+        assert_eq!(
+            remote_name(r#"<meta name="omsi-remote" content="T-MAC"><p>x</p>"#).as_deref(),
+            Some("T-MAC")
+        );
+        assert_eq!(
+            remote_name(r#"<meta name="omsi-engine" content="modern">"#),
+            None
+        );
+        assert_eq!(
+            remote_name(r#"<!-- <meta name="omsi-remote" content="x"> -->"#),
+            None
+        );
+        assert_eq!(remote_name(r#"<meta name="omsi-remote" content="">"#), None);
     }
 
     /// A page is given all variables first and then only the ones that changed (a NaN

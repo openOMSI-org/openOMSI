@@ -19,7 +19,7 @@ fn curb_test_controller() -> super::super::Controllers {
         #[cfg(windows)]
         xinput: Default::default(),
         #[cfg(target_os = "macos")]
-        gc: crate::mac_game_controller::GcPads::new(),
+        system: crate::mac_game_controller::GcPads::new(),
         #[cfg(target_os = "macos")]
         hid: None,
         #[cfg(target_os = "macos")]
@@ -317,4 +317,16 @@ fn a_rear_axle_aimed_at_the_turning_centre_reaches_the_steering_wheel_softer_tha
             "steering {steering}: rear {rear}"
         );
     }
+}
+
+/// OMSI 2's road model records no wheel impact, only the kerbs the steered wheels press on.
+#[test]
+fn a_kerb_touch_of_omsis_road_model_kicks_the_wheel() {
+    let ctl = curb_test_controller();
+    let mut body = curb_test_body();
+    body.kerb_touches = vec![curb_impact(1, 0.3, glam::Vec3::X)];
+    let right = ctl.curb_kick(Some(&body));
+    assert!(right < -0.4, "right kerb: {right}");
+    body.kerb_touches = vec![curb_impact(0, 0.3, -glam::Vec3::X)];
+    assert_eq!(ctl.curb_kick(Some(&body)), -right);
 }

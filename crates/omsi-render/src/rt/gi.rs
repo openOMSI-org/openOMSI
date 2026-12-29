@@ -28,17 +28,26 @@ pub(super) struct GiTargets {
     half: (u32, u32),
     full_size: (u32, u32),
     /// This frame's rays (rgb the bounced irradiance, a the share of the sky light that
-    /// reaches the surface) and the surfaces they left (x view depth, zw normal).
+    /// reaches the surface), their luminance-weighted L1 incoming direction (`dir_*`) and the
+    /// surfaces they left (x view depth, y mean hit distance, zw normal).
     raw: wgpu::TextureView,
+    dir_raw: wgpu::TextureView,
     meta: wgpu::TextureView,
-    /// The history and its surfaces (x view depth, y frames, zw normal), this frame's and last
-    /// frame's by turns.
+    /// The history and its surfaces (x view depth, y frames, zw normal), directional history,
+    /// and its moments (x luminance mean, y luminance 2nd moment, z mean hit distance,
+    /// w variance), this frame's and last frame's by turns.
     hist: [wgpu::TextureView; 2],
+    dir_hist: [wgpu::TextureView; 2],
     histm: [wgpu::TextureView; 2],
+    moments: [wgpu::TextureView; 2],
     /// The a-trous passes' two textures by turns (the last leaves the result in `b`).
     a: wgpu::TextureView,
     b: wgpu::TextureView,
-    /// The result at the picture's size: what the main pass reads (camera binding 22).
+    dir_a: wgpu::TextureView,
+    dir_b: wgpu::TextureView,
+    /// The result at the picture's size (width x 2*height): top half holds (rgb, sky_vis),
+    /// bottom half holds packed L1 SH direction (l1.xyz, ref_l) for normal-map shading without
+    /// consuming an extra texture binding in the scene camera group.
     pub(super) full: wgpu::TextureView,
     /// Last frame's picture at the rays' size for their hits (rt_gi.wgsl `cs_gi_capture`).
     seen: wgpu::TextureView,
@@ -141,6 +150,7 @@ impl GiPipes {
                 storage_texture(15),
                 storage_buffer(17, true, false, 64),
                 storage_buffer(18, true, false, 4),
+                storage_texture(19),
             ],
         });
         let denoise_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -148,8 +158,8 @@ impl GiPipes {
             entries: &[
                 params,
                 texture_entry(2, wgpu::TextureSampleType::Depth),
-                texture_entry(5, unfilt),
-                texture_entry(6, unfilt),
+                texture_entry(5, filt),
+                texture_entry(6, filt),
                 texture_entry(7, unfilt),
                 texture_entry(8, unfilt),
                 storage_texture(9),
@@ -164,6 +174,18 @@ impl GiPipes {
                     },
                     count: None,
                 },
+                texture_entry(12, unfilt),
+                storage_texture(13),
+                texture_entry(14, unfilt),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 15,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                texture_entry(17, filt),
+                texture_entry(18, unfilt),
+                storage_texture(19),
             ],
         });
         let capture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -307,15 +329,20 @@ impl RayTracer {
             half,
             full_size: (w, h),
             raw: mk("rt gi rays", half),
+            dir_raw: mk("rt gi dir rays", half),
             meta: mk("rt gi surfaces", half),
             hist: [mk("rt gi history", half), mk("rt gi history", half)],
+            dir_hist: [mk("rt gi dir history", half), mk("rt gi dir history", half)],
             histm: [
                 mk("rt gi history surfaces", half),
                 mk("rt gi history surfaces", half),
             ],
+            moments: [mk("rt gi moments", half), mk("rt gi moments", half)],
             a: mk("rt gi filter", half),
             b: mk("rt gi filter", half),
-            full: mk("rt gi", (w, h)),
+            dir_a: mk("rt gi dir filter", half),
+            dir_b: mk("rt gi dir filter", half),
+            full: mk("rt gi", (w, h * 2)),
             seen: mk("rt gi last picture", half),
             last: 0,
             captured: 0,
@@ -341,18 +368,28 @@ impl Renderer {
         queries: Option<&wgpu::QuerySet>,
         timed: &mut Vec<&'static str>,
     ) {
+        let motion_tex = self
+            .temporal
+            .as_ref()
+            .and_then(|d| d.targets.as_ref())
+            .map(|t| t.motion_view.clone());
+        let fallback_motion = self.black_texture.view.clone();
         let (Some(rt), Some(ao)) = (self.rt.as_mut(), self.targets.ao.as_ref()) else {
             return;
         };
         if !rt.gi_on {
             return;
         }
+        let motion = motion_tex
+            .as_ref()
+            .filter(|_| rt.motion_on)
+            .unwrap_or(&fallback_motion);
+        let depth = &rt.depth_view(ao).clone();
         let (Some(g), Some(pipes)) = (rt.gi.as_mut(), rt.gi_pipes.as_ref()) else {
             return;
         };
         g.last = rt.frame;
         let g = &*g;
-        let depth = &ao.depth_view;
         let lamps = |a: &Option<crate::gpu::GpuArray>| match a {
             Some(crate::gpu::GpuArray::Buffer(b)) => Some(b.clone()),
             _ => None,
@@ -363,8 +400,10 @@ impl Renderer {
                 rt.bind_gen,
                 vec![
                     depth.clone(),
+                    motion.clone(),
                     g.raw.clone(),
                     g.hist[0].clone(),
+                    g.moments[0].clone(),
                     g.full.clone(),
                 ],
             ),
@@ -436,14 +475,24 @@ impl Renderer {
                         binding: 18,
                         resource: gb.as_entire_binding(),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 19,
+                        resource: wgpu::BindingResource::TextureView(&g.dir_raw),
+                    },
                 ],
             });
+            #[allow(clippy::too_many_arguments)]
             let dgroup = |meta: &wgpu::TextureView,
                           cur: &wgpu::TextureView,
                           prev: &wgpu::TextureView,
                           prev_m: &wgpu::TextureView,
+                          prev_mom: &wgpu::TextureView,
                           out: &wgpu::TextureView,
-                          out_m: &wgpu::TextureView| {
+                          out_m: &wgpu::TextureView,
+                          out_mom: &wgpu::TextureView,
+                          dir_cur: &wgpu::TextureView,
+                          dir_prev: &wgpu::TextureView,
+                          dir_out: &wgpu::TextureView| {
                 let view = |binding, v| wgpu::BindGroupEntry {
                     binding,
                     resource: wgpu::BindingResource::TextureView(v),
@@ -471,20 +520,54 @@ impl Renderer {
                                 size: wgpu::BufferSize::new(16),
                             }),
                         },
+                        view(12, prev_mom),
+                        view(13, out_mom),
+                        view(14, motion),
+                        wgpu::BindGroupEntry {
+                            binding: 15,
+                            resource: wgpu::BindingResource::Sampler(&self.tone.lin_sampler),
+                        },
+                        view(17, dir_cur),
+                        view(18, dir_prev),
+                        view(19, dir_out),
                     ],
                 })
             };
             let sp = &rt.spare[2];
             let per = |p: usize| {
                 let (h, hm, phm) = (&g.hist[p], &g.histm[p], &g.histm[1 - p]);
+                let (dh, pdh) = (&g.dir_hist[p], &g.dir_hist[1 - p]);
+                let (mom, pmom) = (&g.moments[p], &g.moments[1 - p]);
                 [
                     trace.clone(),
-                    dgroup(&g.meta, &g.raw, &g.hist[1 - p], phm, h, hm),
-                    dgroup(hm, h, &g.raw, phm, &g.a, sp),
-                    dgroup(hm, &g.a, &g.raw, phm, &g.b, sp),
-                    dgroup(hm, &g.b, &g.raw, phm, &g.a, sp),
-                    dgroup(hm, &g.a, &g.raw, phm, &g.b, sp),
-                    dgroup(hm, &g.b, &g.raw, phm, &g.full, sp),
+                    dgroup(
+                        &g.meta,
+                        &g.raw,
+                        &g.hist[1 - p],
+                        phm,
+                        pmom,
+                        h,
+                        hm,
+                        mom,
+                        &g.dir_raw,
+                        pdh,
+                        dh,
+                    ),
+                    dgroup(
+                        hm, h, &g.raw, phm, mom, &g.a, sp, sp, dh, &g.dir_raw, &g.dir_a,
+                    ),
+                    dgroup(
+                        hm, &g.a, &g.raw, phm, mom, &g.b, sp, sp, &g.dir_a, &g.dir_raw, &g.dir_b,
+                    ),
+                    dgroup(
+                        hm, &g.b, &g.raw, phm, mom, &g.a, sp, sp, &g.dir_b, &g.dir_raw, &g.dir_a,
+                    ),
+                    dgroup(
+                        hm, &g.a, &g.raw, phm, mom, &g.b, sp, sp, &g.dir_a, &g.dir_raw, &g.dir_b,
+                    ),
+                    dgroup(
+                        hm, &g.b, &g.raw, phm, mom, &g.full, sp, sp, &g.dir_b, &g.dir_raw, sp,
+                    ),
                 ]
             };
             rt.gi_groups = Some((key, [per(0), per(1)]));
@@ -644,3 +727,7 @@ impl Renderer {
                 .is_some_and(|rt| rt.ensure_gi(&self.device, width, height))
     }
 }
+
+#[cfg(test)]
+#[path = "gi_sh_tests.rs"]
+mod sh_tests;

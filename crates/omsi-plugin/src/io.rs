@@ -10,6 +10,9 @@
 use crate::api::Value;
 use std::path::Path;
 
+mod road;
+pub use road::{BusLane, EnteredLight, Lane, Light, TrackPos};
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct KeyEvent {
     pub key: String,
@@ -283,6 +286,10 @@ pub trait PluginIo {
     fn bus_track(&self) -> Option<TrackPos> {
         None
     }
+    /// The street lane the player's bus drives along (None: off the lanes, or on rails).
+    fn bus_lane(&self) -> Option<BusLane> {
+        None
+    }
     /// The front wheels' angle and the most they turn, degrees (right +).
     fn bus_steer(&self) -> Option<(f32, f32)> {
         None
@@ -351,6 +358,9 @@ pub trait PluginIo {
     fn traffic_set_density(&mut self, _cars: Option<usize>, _share: Option<f32>) -> bool {
         false
     }
+    fn traffic_set_lane_closures(&mut self, _owner: u64, _lanes: &[(i32, i32, i64, u16)]) -> bool {
+        false
+    }
     fn traffic_remove(&mut self, _id: u64) -> bool {
         false
     }
@@ -375,6 +385,10 @@ pub trait PluginIo {
     }
     /// The traffic light the player's bus comes to within `reach` m.
     fn traffic_light_ahead(&self, _reach: f64) -> Option<Light> {
+        None
+    }
+    /// The traffic light at the start of the lane the player's bus is on.
+    fn traffic_light_entered(&self) -> Option<EnteredLight> {
         None
     }
     /// Walking, waiting at stops, riding a bus.
@@ -588,6 +602,14 @@ pub trait PluginIo {
     fn bus_mesh_get(&self, _index: usize) -> Option<MeshGeometry> {
         None
     }
+    /// The size of the player's bus or of a section behind it, and its driver's eye.
+    fn bus_body(&self, _section: usize) -> Option<BusBody> {
+        None
+    }
+    /// What a ray first meets of the player's bus.
+    fn bus_raycast(&mut self, _ray: BusRay) -> Option<BusHit> {
+        None
+    }
     /// Draw mesh `index` of the player's bus with this geometry instead (a copy of the bus's
     /// own: other buses of the type keep theirs). Collision dents go on from it.
     fn bus_mesh_set(&mut self, _index: usize, _g: MeshGeometry) -> Result<(), String> {
@@ -641,6 +663,16 @@ pub trait PluginIo {
     /// Where a ray from `from` along `dir` first meets the ground (loaded tiles), within
     /// `max` metres.
     fn scene_raycast(&self, _from: [f64; 3], _dir: [f64; 3], _max: f64) -> Option<[f64; 3]> {
+        None
+    }
+    /// How far the first solid thing is in a strip `[width, height]` towards `heading` (degrees).
+    fn scene_clearance(
+        &self,
+        _from: [f64; 3],
+        _heading: f64,
+        _reach: f64,
+        _strip: [f64; 2],
+    ) -> Option<f64> {
         None
     }
     /// A person appears at `pos` facing `heading`, and walks to `to` if given (then stands);
@@ -902,19 +934,6 @@ pub struct AiCar {
     pub box_heading: f64,
 }
 
-/// Where a rail vehicle is on its track, along the track rather than in x and y (#3969).
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct TrackPos {
-    /// An index into the map's lanes.
-    pub lane: usize,
-    pub s: f32,
-    pub lane_length: f32,
-    pub forward: bool,
-    /// Net metres along the tracks since it was put on them: backing up takes them off,
-    /// below zero too.
-    pub travelled: f64,
-}
-
 /// A timetable bus on the road.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct AiBus {
@@ -931,17 +950,6 @@ pub struct AiBus {
     pub x: f64,
     pub y: f64,
     pub number: String,
-}
-
-/// A traffic light ahead.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Light {
-    /// "red", "red_yellow", "green", "green_yellow", "yellow", "dark".
-    pub aspect: &'static str,
-    /// Seconds to its next change.
-    pub change_in: f32,
-    /// Metres from the bus to it.
-    pub distance: f64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -1215,6 +1223,40 @@ pub struct BusMesh {
     pub triangles: usize,
     /// A plugin changed its geometry.
     pub changed: bool,
+    /// Drawn now for who is inside the bus.
+    pub inside: bool,
+    /// A switch, a lever, a page to press.
+    pub clickable: bool,
+    /// Shows one of the bus's mirrors or cameras.
+    pub mirror: bool,
+}
+
+/// `bus.body`: a section's collision box in its model's frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BusBody {
+    pub size: [f32; 3],
+    pub middle: [f32; 3],
+    /// Coupled back to front.
+    pub turned: bool,
+    pub eye: Option<[f32; 3]>,
+}
+
+/// A ray of `bus.raycast`, in the section's model frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BusRay {
+    pub from: [f32; 3],
+    pub dir: [f32; 3],
+    pub max: f32,
+    pub section: usize,
+    pub inside: bool,
+    pub glass: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BusHit {
+    pub distance: f32,
+    pub mesh: usize,
+    pub normal: [f32; 3],
 }
 
 /// A mesh's geometry: positions, normals and texture coordinates per vertex, three indices
@@ -1233,15 +1275,6 @@ pub struct MeshTransform {
     pub rot: [f32; 3],
     pub scale: [f32; 3],
     pub pivot: [f32; 3],
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Lane {
-    pub index: usize,
-    pub distance: f64,
-    pub speed_limit_kmh: f32,
-    pub name: String,
-    pub has_light: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

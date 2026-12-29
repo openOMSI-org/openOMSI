@@ -10,7 +10,8 @@ on:
 
 concurrency:
   group: codeql-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  # a scan of main cancelled midway is reported by GitHub as a CodeQL error
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

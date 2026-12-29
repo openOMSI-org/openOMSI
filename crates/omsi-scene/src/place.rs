@@ -1,5 +1,7 @@
 //! Placing a staged tile: crossings warped onto the ground, final ground, objects.
 use super::*;
+use omsi_render::{LayerObject, ObjectFlats};
+use omsi_sim::world_data::TrafficArrival;
 
 impl World {
     /// The crossings of `st` warped onto the ground: object index → its own meshes.
@@ -205,7 +207,6 @@ impl World {
         } else {
             Vec::new()
         };
-        let mut parked_cars: Vec<(DVec3, f64)> = Vec::new();
         // (the options' cap as a chance per space, as Omsi.exe fills its spaces: see
         // `parked_share`)
         let parked_chance =
@@ -271,9 +272,9 @@ impl World {
             if o.parked && !held {
                 state.parked_count += 1;
             }
-            if o.parked && !held && first_load {
+            if o.parked {
                 // on the ground: the lane match of the traffic is by distance in 3D
-                parked_cars.push((pos, heading));
+                state.parked_cars.push((o.key, pos, heading));
             }
             if ot.sco.is_bus_stop {
                 state.bus_stops.push((
@@ -293,13 +294,13 @@ impl World {
                     .map(|d| d.to_path_buf())
                     .unwrap_or_default();
                 if let Some(cabin) = self.waiting_cabin(&omsi_cfg::resolve_path(&dir, rel)) {
-                    for pp in &cabin.pass_positions {
-                        let p = pos + xf.transform_vector3(glam::Vec3::from(pp.pos)).as_dvec3();
-                        state
-                            .waiting_places
-                            .push((o.id, p, heading + pp.rot as f64, pp.height));
-                    }
+                    state
+                        .waiting_places
+                        .extend(waiting_places(&cabin, o.id, pos, xf, heading));
                 }
+            }
+            if crate::complexity::left_out(o, self.settings.object_complexity()) {
+                continue;
             }
             if let Some(mut tree) = tree_of(&ot, o, pos, heading) {
                 // (a season's phase: this tree's own look)
@@ -404,12 +405,7 @@ impl World {
                     .lock()
                     .entry(key)
                     .or_default()
-                    .push(ParticleObject {
-                        map_id: o.id,
-                        pos,
-                        rot: xf,
-                        set,
-                    });
+                    .push(ParticleObject::new(o.id, pos, xf, set));
                 // (its emitters read the variables of the scripted object of the same id)
                 self.scripted
                     .lock()
@@ -495,19 +491,24 @@ impl World {
                 parked: o.parked,
                 editable: o.map_object && matches!(o.place, Placement::Ground { .. }),
                 script: None,
+                layer: Default::default(),
             });
         }
+        set_object_layers(&mut objects, st.origin);
         self.data
             .update(|d| Arc::make_mut(&mut d.objects).place(key, placed_at));
+        let parked = self.parked_standing(&state);
         if first_load {
             omsi_sim::traffic::mark_stop_signs(&mut lanes, &stop_signs);
             // (together: see `TrafficArrival::Tile`)
+            self.traffic_inbox.push(TrafficArrival::Tile {
+                tile: key,
+                lanes,
+                parked,
+            });
+        } else if self.parked_max > 0 {
             self.traffic_inbox
-                .push(omsi_sim::world_data::TrafficArrival::Tile {
-                    tile: key,
-                    lanes,
-                    parked: parked_cars,
-                });
+                .push(TrafficArrival::Parked { tile: key, parked });
         }
         note_place_stats(stats, &st, &res, objects.len());
         self.tile_state.lock().insert(key, state);
@@ -518,10 +519,9 @@ impl World {
             ty,
             // (`cut_tile` makes the ground: fitted to the aligned splines, or the saved mesh)
             terrain: None,
-            hole_walls: MeshData::default(),
+            steep: None,
             paint_masks: self.load_ground_paint(&st.path),
             paint: Vec::new(),
-            wall_paint: Vec::new(),
             water: st.water,
             splines,
             ground_splines,
@@ -551,16 +551,15 @@ impl World {
             Some(known.unwrap_or_else(|| {
                 let program = ot.sco.traffic_lights.iter().map(|l| (l.phases.iter().map(|p| (p.state, p.duration)).collect(), l.approach_dist)).collect();
                 let mut c = TrafficLightController::from_program(program, ot.sco.traffic_lights_group, &ot.sco.traffic_light_stop, &ot.sco.traffic_light_jump);
+                c.set_askers(ot.sco.traffic_lights.iter().map(|l| l.askers).collect());
                 // The other times of day (`[traffic_light_time]`, openOMSI's own line): the
                 // object runs each of these programs in its window, the file's own otherwise.
                 if !ot.sco.traffic_light_times.is_empty() {
                     let times = ot.sco.traffic_light_times.iter().map(|t| {
                         let program = t.lights.iter().map(|l| (l.phases.iter().map(|p| (p.state, p.duration)).collect(), l.approach_dist)).collect();
-                        omsi_sim::traffic::TimedProgram {
-                            from: f64::from(t.from),
-                            to: f64::from(t.to),
-                            program: omsi_sim::traffic::LightProgram::from_parts(program, t.group, &t.stop, &t.jump),
-                        }
+                        let mut program = omsi_sim::traffic::LightProgram::from_parts(program, t.group, &t.stop, &t.jump);
+                        program.askers = t.lights.iter().map(|l| l.askers).collect();
+                        omsi_sim::traffic::TimedProgram { from: f64::from(t.from), to: f64::from(t.to), program }
                     }).collect();
                     c.set_time_programs(times);
                 }
@@ -568,7 +567,7 @@ impl World {
                 // over under the lock, so the programs arrive in the order of their numbers)
                 let idx = numbers.len();
                 numbers.insert(o.id, idx);
-                self.traffic_inbox.push(omsi_sim::world_data::TrafficArrival::Light { index: idx, object: o.id, controller: c });
+                self.traffic_inbox.push(TrafficArrival::Light { index: idx, object: o.id, controller: c });
                 if omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set() {
                     log::info!("traffic light program {idx}: object {} {} at ({:.1}, {:.1}) cycle {:?} lights {}", o.id, ot.sco.path.display(), pos.x, pos.y, ot.sco.traffic_lights_group, ot.sco.traffic_lights.len());
                 }
@@ -666,7 +665,7 @@ impl World {
                     ));
             }
         } else if solid && !ot.sco.no_collision && !is_surface && !ot.meshes.is_empty() {
-            if let Some(bb) = ot.sco.bounding_box {
+            if let Some((bb, declared)) = ot.crash_box().zip(ot.sco.bounding_box) {
                 // Ignore flat decals and oversized helpers - and anything whose top stays
                 // under a bus floor: a manhole cover's half-metre box centred on the road
                 // (ViewApp's Kanaldeckel) stands 25 cm proud of the asphalt, and a
@@ -676,8 +675,8 @@ impl World {
                 // a station hall) says it is no wall there: a mod map's big objects give
                 // their whole extent as the `[boundingbox]`, and the bus met an invisible
                 // wall across the street (Grand Paris Moulon, Saint Servant)
-                let probe = omsi_sim::collision::Obb::from_box(bb, pos, heading);
-                let road_through = !o.parked && (bb[0] > 3.0 || bb[1] > 3.0) && {
+                let probe = omsi_sim::collision::Obb::from_box(declared, pos, heading);
+                let road_through = !o.parked && (declared[0] > 3.0 || declared[1] > 3.0) && {
                     let [r, f] = probe.axes();
                     // a street lane through its footprint, at a height a vehicle on it
                     // would be inside the box (not a road on its roof or far below)
@@ -696,14 +695,7 @@ impl World {
                         o.key
                     );
                 }
-                if bb[2] > 0.4
-                    && top > LOW_OBJECT
-                    && bb[0] < 400.0
-                    && bb[1] < 400.0
-                    && bb[0] > 0.05
-                    && bb[1] > 0.05
-                    && !road_through
-                {
+                if bb[2] > 0.4 && top > LOW_OBJECT && !road_through {
                     let mut obb = omsi_sim::collision::Obb::from_box(bb, pos, heading);
                     obb.pole = ot.sco.crash_mode_pole;
                     obb.id = o.key;
@@ -789,8 +781,6 @@ impl World {
                 self.light_maps.lock().remove(&key);
             }
         }
-        self.light_maps_generation
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         // The lamps' light takes the colour the map's light map gives the ground there: OMSI
         // lights the ground from that map only, and a map's author paints the sodium lamps'
         // orange into it, while the lamp objects' own [maplight] is often a generic white.
@@ -947,6 +937,57 @@ impl World {
         };
         let splines = batch_static_splines(splines);
         (splines, ground_splines)
+    }
+}
+
+/// The waiting places of an object's cabin file (`[passpos]`, in the object's own frame) on the map.
+fn waiting_places(
+    cabin: &omsi_vehicle::PassengerCabin,
+    object: i64,
+    origin: DVec3,
+    xf: Mat4,
+    heading: f64,
+) -> Vec<omsi_sim::world_data::WaitingPlace> {
+    let on_map = |p| origin + xf.transform_vector3(glam::Vec3::from(p)).as_dvec3();
+    cabin
+        .pass_positions
+        .iter()
+        .map(|pp| omsi_sim::world_data::WaitingPlace {
+            object,
+            origin,
+            pos: on_map(pp.pos),
+            face: heading + pp.rot as f64,
+            height: pp.height,
+        })
+        .collect()
+}
+
+/// Of two objects of a tile in one plane the one placed later is seen (`object_layers`).
+fn set_object_layers(objects: &mut [PlacedObject], origin: DVec3) {
+    if omsi_cfg::flags::OMSI_NO_DRAW_ORDER_DEPTH.is_set() {
+        return;
+    }
+    let warped: Vec<Option<ObjectFlats>> = objects
+        .iter()
+        .map(|o| o.warped.as_ref().map(|w| ObjectFlats::of(w.iter())))
+        .collect();
+    let list: Vec<LayerObject> = objects
+        .iter()
+        .zip(&warped)
+        .map(|(o, warped)| LayerObject {
+            flats: warped.as_ref().unwrap_or_else(|| {
+                o.ot.flats
+                    .get_or_init(|| ObjectFlats::of(o.ot.meshes.iter().map(|m| &m.0)))
+            }),
+            transform: Mat4::from_translation((o.pos - origin).as_vec3()) * o.xf,
+            phase: scenery_render_phase(o.ot.sco.render_type),
+            surface: o.ot.sco.render_type.is_ground_layer() || o.ot.sco.surface,
+            paint: o.ot.paint,
+        })
+        .collect();
+    let layers = omsi_render::object_layers(&list);
+    for (o, layer) in objects.iter_mut().zip(layers) {
+        o.layer = layer;
     }
 }
 
@@ -1244,7 +1285,8 @@ fn object_lights(
         ot.sco
             .map_lights
             .iter()
-            .map(|ml| embedded_pole_light(ot, glam::Vec3::from(ml.pos)))
+            // (a petrol station's lamp is written into its canopy, which kept it off the ground)
+            .map(|ml| ot.sco.is_petrol_station || embedded_pole_light(ot, glam::Vec3::from(ml.pos)))
             .collect()
     });
     for (k, ml) in ot.sco.map_lights.iter().enumerate() {
@@ -1495,6 +1537,8 @@ mod embedded_light_tests {
             lower_lods: Vec::new(),
             lod0_min: 0.0,
             paint_scheme_count: 0,
+            flats: Default::default(),
+            house: Default::default(),
             dynamic_textures: Vec::new(),
             holes: Vec::new(),
             deform: None,
@@ -1504,8 +1548,35 @@ mod embedded_light_tests {
             camera: Default::default(),
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
+            mesh_spheres: Default::default(),
+            crash_box: Default::default(),
             crossing_meshes: Default::default(),
         }
+    }
+
+    #[test]
+    fn a_fence_of_one_plane_stays_an_obstacle() {
+        let fence = |size: f32| {
+            let mut ot = pole_fixture();
+            ot.sco.bounding_box = Some([4.0, size, 1.5, 0.0, 0.0, 0.75]);
+            ot.model.lods = vec![omsi_model::Lod {
+                min_size: 0.0,
+                first_mesh: 1,
+            }];
+            let corners = [[-2.0, 0.0], [2.0, 0.0], [2.0, 1.5], [-2.0, 1.5]];
+            ot.meshes[0].0 = MeshData {
+                positions: corners.map(|[x, z]| glam::Vec3::new(x, 0.0, z)).to_vec(),
+                indices: vec![0, 1, 2, 0, 2, 3],
+                ..Default::default()
+            };
+            ot.crash_box()
+        };
+        let bb = fence(0.3).expect("still solid");
+        assert!(
+            (bb[0] - 4.0).abs() < 1e-4 && (bb[1] - 0.04).abs() < 1e-4,
+            "{bb:?}"
+        );
+        assert_eq!(fence(0.01), None);
     }
 
     #[test]
@@ -1602,6 +1673,21 @@ mod embedded_light_tests {
             &fixture,
             glam::Vec3::new(0.0, 0.0, 3.0)
         ));
+    }
+
+    #[test]
+    fn a_petrol_stations_canopy_does_not_shade_its_own_lamp() {
+        let mut fixture = pole_fixture();
+        fixture.sco.crash_mode_pole = None;
+        for (station, owner) in [(false, None), (true, Some(456))] {
+            fixture.sco.is_petrol_station = station;
+            fixture.embedded_lights = Default::default();
+            let mut state = TileState::default();
+            let at = (DVec3::ZERO, Mat4::IDENTITY);
+            object_lights(&mut state, &fixture, at.0, at.1, None, 456, &[]);
+            assert!(state.lights.iter().all(|l| l.shadow_owner == owner));
+            assert!(!state.lights.is_empty());
+        }
     }
 
     #[test]
@@ -1769,30 +1855,7 @@ mod hidden_script_tests {
                 sound: sound.then(|| "bell.cfg".to_string()),
                 ..Default::default()
             },
-            model: Model::default(),
-            meshes: Vec::new(),
-            mesh_def_index: Vec::new(),
-            sound_path: Default::default(),
-            model_dir: Default::default(),
-            mesh_visible: Vec::new(),
-            mesh_pivots: Vec::new(),
-            mesh_shadow: Vec::new(),
-            mesh_casts: Vec::new(),
-            has_mouse_events: false,
-            program: None,
-            lower_lods: Vec::new(),
-            lod0_min: 0.0,
-            paint_scheme_count: 0,
-            dynamic_textures: Vec::new(),
-            holes: Vec::new(),
-            deform: None,
-            collision: None,
-            collision_materials: Vec::new(),
-            paint: false,
-            camera: Default::default(),
-            collision_shape: Default::default(),
-            embedded_lights: Default::default(),
-            crossing_meshes: Default::default(),
+            ..Default::default()
         })
     }
 
@@ -1811,6 +1874,7 @@ mod hidden_script_tests {
             lamp_parent: parent,
             parked: false,
             map_object: true,
+            detail: 0,
             instance: 0,
             key: 11,
         }
@@ -1895,6 +1959,8 @@ mod script_lamp_tests {
             lower_lods: Vec::new(),
             lod0_min: 0.0,
             paint_scheme_count: 0,
+            flats: Default::default(),
+            house: Default::default(),
             dynamic_textures: Vec::new(),
             holes: Vec::new(),
             deform: None,
@@ -1904,6 +1970,8 @@ mod script_lamp_tests {
             camera: Default::default(),
             collision_shape: Default::default(),
             embedded_lights: Default::default(),
+            mesh_spheres: Default::default(),
+            crash_box: Default::default(),
             crossing_meshes: Default::default(),
         }
     }

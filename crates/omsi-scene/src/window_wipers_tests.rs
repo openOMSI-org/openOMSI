@@ -38,6 +38,15 @@ fn the_panes_are_repainted_in_turn_not_all_in_one_frame() {
 }
 
 #[test]
+fn a_pane_hidden_at_its_turn_is_encoded_when_it_shows_even_while_paused() {
+    let mut due = false;
+    assert!(!take_mask_turn(&mut due, true, false));
+    assert!(!take_mask_turn(&mut due, false, false));
+    assert!(take_mask_turn(&mut due, false, true));
+    assert!(!take_mask_turn(&mut due, false, true));
+}
+
+#[test]
 fn sweep_edges_have_partial_coverage_without_a_shared_diagonal_seam() {
     let a = Vec3::ZERO;
     let b = Vec3::Z;
@@ -55,15 +64,49 @@ fn sweep_edges_have_partial_coverage_without_a_shared_diagonal_seam() {
             .sum::<f32>()
             .min(1.0)
     };
-    // Move by fractions of a mask cell across the outer edge.
-    for fraction in [-0.5, -0.25, 0.0, 0.25, 0.5] {
+    // Move by fractions of a mask cell across the outer edge: whole once the blade is past it.
+    for (fraction, share) in [(-0.5, 0.0), (-0.25, 0.25), (0.0, 1.0), (0.25, 1.0)] {
         let p = Vec3::new(fraction / SIZE as f32, 0.03, 0.5);
-        assert!((coverage(p) - (fraction + 0.5)).abs() < 1e-5);
+        assert!((coverage(p) - share).abs() < 1e-5, "{fraction}");
     }
     for t in [0.25, 0.5, 0.75] {
         assert!((coverage(Vec3::new(t, 0.03, t)) - 1.0).abs() < 1e-5);
     }
     assert_eq!(coverage(Vec3::new(0.5, 0.3, 0.5)), 0.0);
+}
+
+#[test]
+fn a_turning_blade_leaves_no_stripes_at_any_frame_rate() {
+    let bounds = [0.0, 0.0, 1.0 / 1.2, 1.0 / 0.9];
+    let points: Vec<_> = (0..SIZE * SIZE)
+        .map(|i| {
+            let (x, y) = ((i % SIZE) as f32 + 0.5, (i / SIZE) as f32 + 0.5);
+            Vec3::new(1.2 * x / SIZE as f32, 0.0, 0.9 * y / SIZE as f32)
+        })
+        .collect();
+    let blade = |t: f32| {
+        let angle = (90.0 - 45.0 * (t * std::f32::consts::PI).cos()).to_radians();
+        let (sin, cos) = angle.sin_cos();
+        [0.15, 0.75].map(|r| Vec3::new(0.6 + cos * r, 0.0, sin * r))
+    };
+    for frames in [24, 36, 72, 173] {
+        let mut wet = vec![1.0; SIZE * SIZE];
+        for k in 0..frames {
+            let at = |k: i32| blade(k as f32 / frames as f32);
+            wipe(&mut wet, &points, bounds, at(k), at(k + 1), false);
+        }
+        assert!(
+            wet.iter().all(|w| *w <= 1.0),
+            "a snow bank thicker than the cover"
+        );
+        for (p, w) in points.iter().zip(&wet) {
+            let (x, y) = (p.x - 0.6, p.z);
+            let angle = y.atan2(x).to_degrees();
+            if (0.175..0.725).contains(&x.hypot(y)) && (49.0..131.0).contains(&angle) {
+                assert!(*w <= 0.004, "{frames} frames a stroke, {p}: {w}");
+            }
+        }
+    }
 }
 
 #[test]
@@ -160,7 +203,15 @@ fn wipe_box_reference(
     }
     if water > 0.0 {
         if let Some(plane) = triangles.iter().flatten().next() {
-            push_water(wet, points, bounds, previous, current, plane.normal, water);
+            push_water(
+                wet,
+                points,
+                bounds,
+                (previous, current),
+                plane.normal,
+                water,
+                true,
+            );
         }
     }
     water > 0.0
@@ -247,7 +298,7 @@ fn scanline_wipe_matches_the_box_scan() {
             };
             let mut scanned = base_wet.clone();
             let mut boxed = base_wet.clone();
-            let got = wipe(&mut scanned, &points, bounds, previous, current);
+            let got = wipe(&mut scanned, &points, bounds, previous, current, true);
             let want = wipe_box_reference(&mut boxed, &points, bounds, previous, current);
             assert_eq!(got, want, "side={side} case={case}");
             if let Some(i) = scanned.iter().zip(&boxed).position(|(a, b)| a != b) {
@@ -274,6 +325,46 @@ fn scanline_wipe_matches_the_box_scan() {
 }
 
 #[test]
+fn a_blade_at_any_slant_has_its_whole_ridge_ahead_of_it() {
+    let bounds = [0.0, 0.0, 1.0, 1.0];
+    let points: Vec<_> = (0..SIZE * SIZE)
+        .map(|i| {
+            let (x, y) = ((i % SIZE) as f32 + 0.5, (i / SIZE) as f32 + 0.5);
+            Vec3::new(x / SIZE as f32, 0.0, y / SIZE as f32)
+        })
+        .collect();
+    let blade = |degrees: f32| {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        [0.1, 0.45].map(|r| Vec3::new(0.5 + cos * r, 0.0, 0.5 + sin * r))
+    };
+    for angle in (0..360).step_by(5) {
+        for turn in [-0.4, 0.4] {
+            let (previous, current) = (blade(angle as f32), blade(angle as f32 + turn));
+            let motion = [current[0] - previous[0], current[1] - previous[1]];
+            let mut wet = vec![0.0; SIZE * SIZE];
+            push_water(
+                &mut wet,
+                &points,
+                bounds,
+                (previous, current),
+                Vec3::Y,
+                1.0,
+                true,
+            );
+            let mut ridge = 0;
+            for (p, w) in points.iter().zip(&wet) {
+                let distance = ridge_distance(*p, current, motion, Vec3::Y).unwrap_or(0.0);
+                if (0.0091..0.0179).contains(&distance) {
+                    assert!(*w > 1.0, "{angle} degrees, {turn}: a gap at {p}");
+                    ridge += 1;
+                }
+            }
+            assert!(ridge > 20, "{angle} degrees: {ridge} cells");
+        }
+    }
+}
+
+#[test]
 fn collected_water_moves_down_or_with_airflow_without_moving_pinned_beads() {
     let points: Vec<_> = (0..SIZE * SIZE)
         .map(|i| {
@@ -285,7 +376,7 @@ fn collected_water_moves_down_or_with_airflow_without_moving_pinned_beads() {
         })
         .collect();
     let source = SIZE * 64 + 64;
-    let mut scratch = vec![0.0; SIZE * SIZE];
+    let mut scratch = Vec::new();
     for (velocity, neighbour) in [(-Vec3::Z, source - SIZE), (Vec3::X, source + 1)] {
         let mut wet = vec![0.5; SIZE * SIZE];
         wet[source] = 1.6;
@@ -373,7 +464,7 @@ fn only_the_blades_traversed_strip_is_cleared_in_both_directions() {
     let (points, bounds) = film_points(&data, 0).unwrap();
     for (from, to) in [(start, end), (end, start)] {
         let mut wet = vec![1.0; SIZE * SIZE];
-        assert!(wipe(&mut wet, &points, bounds, from, to));
+        assert!(wipe(&mut wet, &points, bounds, from, to, true));
         for (&p, &wet) in points.iter().zip(&wet) {
             if p.x < 0.4 - 0.5 / SIZE as f32 {
                 assert!(wet <= 0.004, "{p:?}: {wet}");
@@ -392,14 +483,15 @@ fn only_the_blades_traversed_strip_is_cleared_in_both_directions() {
         bounds,
         end,
         start.map(|p| p + Vec3::X * 0.2),
+        true,
     );
     assert!(points.iter().zip(&wet).any(|(p, w)| p.x < 0.2 && *w > 1.0));
     assert!(wet.iter().all(|w| *w <= 2.0));
     let mut dry = vec![0.0; SIZE * SIZE];
-    assert!(!wipe(&mut dry, &points, bounds, start, end,));
+    assert!(!wipe(&mut dry, &points, bounds, start, end, true));
     assert!(dry.iter().all(|w| *w == 0.0));
     let mut wet = vec![0.6; SIZE * SIZE];
-    assert!(!wipe(&mut wet, &points, bounds, start, start,));
+    assert!(!wipe(&mut wet, &points, bounds, start, start, true));
     assert!(wet.iter().all(|w| *w == 0.6));
     let off_glass = start.map(|p| p - Vec3::Y * 0.3);
     wipe(
@@ -408,6 +500,7 @@ fn only_the_blades_traversed_strip_is_cleared_in_both_directions() {
         bounds,
         off_glass,
         off_glass.map(|p| p + Vec3::X * 0.4),
+        true,
     );
     assert!(wet.iter().all(|w| *w == 0.6));
 }
@@ -454,7 +547,7 @@ fn fresh_rain_is_carried_and_leaves_film_on_subsequent_strokes() {
     for (from, to) in [(low, high), (high, low), (low, high)] {
         // Fresh arrivals after a previously cleared pane: much less than saturation.
         wet.fill(0.03);
-        assert!(wipe(&mut wet, &points, bounds, from, to));
+        assert!(wipe(&mut wet, &points, bounds, from, to, true));
         assert!(
             points
                 .iter()
@@ -527,35 +620,6 @@ fn diagonal_blade_contact_uses_its_long_axis() {
 }
 
 #[test]
-fn manual_snow_removal_works_without_procedural_rain_masks() {
-    let mut wipers = WindowWipers {
-        blades: Vec::new(),
-        films: Vec::new(),
-        snow_panes: vec![SnowPane {
-            mesh: 0,
-            slot: 0,
-            rain: 1,
-            snow: 2,
-            under: false,
-        }],
-        time: 0.0,
-        runoff: Vec::new(),
-        snow_pane_cover: 1.0,
-    };
-    let pane = &wipers.snow_panes[0];
-    assert_eq!(pane.material(false, wipers.snow_pane_cover), 2);
-    assert_eq!(pane.material(true, wipers.snow_pane_cover), 1);
-    wipers.clear_snow();
-    assert_eq!(wipers.snow_pane_cover, 0.0);
-    assert_eq!(
-        wipers.snow_panes[0].material(false, wipers.snow_pane_cover),
-        1
-    );
-    assert!(wipers.textures().next().is_none());
-    assert_eq!(wipers.materials().collect::<Vec<_>>(), [2]);
-}
-
-#[test]
 fn wetness_mask_uploads_only_changed_rows() {
     // (every pixel on the pane)
     let points: Vec<(u16, u16, u16)> = (0..SIZE).map(|y| (y as u16, 0, SIZE as u16)).collect();
@@ -570,7 +634,7 @@ fn wetness_mask_uploads_only_changed_rows() {
     wet[SIZE * 15 + 9] = 1.0;
     assert_eq!(
         update_wetness_pixels(&mut pixels, &points, &wet, 0.5, &mut local),
-        Some([0, 12, SIZE as u32, 4]),
+        Some([0, 11, SIZE as u32, 6]),
     );
     assert!(local);
     assert!(pixels.chunks_exact(4).all(|p| p[0] == 7 && p[1] == 9));
@@ -598,6 +662,24 @@ fn wetness_mask_uploads_only_changed_rows() {
 }
 
 #[test]
+fn the_wiped_fields_edge_has_no_steps() {
+    // the lower half of the mask is off the pane and must not bleed in
+    let spans: Vec<(u16, u16, u16)> = (0..SIZE / 2).map(|y| (y as u16, 0, SIZE as u16)).collect();
+    let mut wet = vec![9.0; SIZE * SIZE];
+    for y in 0..SIZE / 2 {
+        for x in 0..SIZE {
+            wet[y * SIZE + x] = if x < 40 + y / 8 { 0.0 } else { 1.0 };
+        }
+    }
+    let soft = soften(&spans, &wet);
+    for y in 0..SIZE / 2 {
+        let row = &soft[y * SIZE..(y + 1) * SIZE];
+        assert_eq!((row[20], row[100]), (0.0, 1.0));
+        assert!(row.windows(2).all(|w| (w[1] - w[0]).abs() <= 0.5));
+    }
+}
+
+#[test]
 fn texture_rain_only_at_low_or_by_the_legacy_override() {
     for quality in 0..=2 {
         for texture_rain in [false, true] {
@@ -607,4 +689,114 @@ fn texture_rain_only_at_low_or_by_the_legacy_override() {
             );
         }
     }
+}
+
+/// A pane of glass 2 m ahead (or behind, `y` below 0), drawn from the side `front` points to.
+fn pane_facing(y: f32, front: Vec3, one_sided: bool) -> MeshData {
+    let positions = vec![
+        Vec3::new(-1.0, y, 0.0),
+        Vec3::new(1.0, y, 0.0),
+        Vec3::new(1.0, y, 1.0),
+        Vec3::new(-1.0, y, 1.0),
+    ];
+    let indices = if front.y < 0.0 {
+        vec![0, 2, 1, 0, 3, 2]
+    } else {
+        vec![0, 1, 2, 0, 2, 3]
+    };
+    MeshData {
+        positions,
+        indices,
+        ranges: vec![(0, 6, 0)],
+        one_sided,
+        ..Default::default()
+    }
+}
+
+fn under(panes: &[(MeshData, glam::Mat4)]) -> Vec<bool> {
+    let points: Vec<_> = panes
+        .iter()
+        .map(|(data, _)| film_points(data, 0).unwrap())
+        .collect();
+    let transforms: Vec<_> = panes.iter().map(|p| p.1).collect();
+    let layers: Vec<Layer> = panes
+        .iter()
+        .zip(&points)
+        .enumerate()
+        .map(|(k, ((data, to_vehicle), (points, bounds)))| {
+            let faces = glass_faces(data, 0, *to_vehicle, bounds[2] < 0.0);
+            (k, points.as_slice(), *bounds, faces)
+        })
+        .collect();
+    under_layers(&layers, &transforms)
+}
+
+#[test]
+fn a_layer_hides_only_what_is_seen_from_its_own_side() {
+    let still = glam::Mat4::IDENTITY;
+    let (ahead, back) = (Vec3::Y, -Vec3::Y);
+    // the outer face at 2.02 m, the inner one at 2.00 m: (its front, one-sided)
+    for (outer, inner, expected) in [
+        // two faces of one glass: each side sees its own (#5020)
+        ((ahead, true), (back, true), [false, false]),
+        ((back, true), (ahead, true), [false, false]),
+        // both seen from the same side, or from both: once, on the outer one (the EN92)
+        ((ahead, true), (ahead, true), [false, true]),
+        ((back, true), (back, true), [false, true]),
+        ((ahead, false), (ahead, false), [false, true]),
+        ((ahead, false), (back, true), [false, true]),
+        ((ahead, false), (ahead, true), [false, true]),
+        // only the inner one is seen from both sides: it carries the snow
+        ((ahead, true), (ahead, false), [true, false]),
+        ((back, true), (ahead, false), [true, false]),
+    ] {
+        for y in [2.0f32, -2.0] {
+            let side = y.signum();
+            let panes = [
+                (pane_facing(y + 0.02 * side, outer.0 * side, outer.1), still),
+                (pane_facing(y, inner.0 * side, inner.1), still),
+            ];
+            assert_eq!(under(&panes), expected, "{outer:?} over {inner:?} at {y}");
+        }
+    }
+    // level layers: the first listed, unless only the second can hide the other
+    let level = |a: bool, b: bool| {
+        under(&[
+            (pane_facing(2.0, ahead, a), still),
+            (pane_facing(2.0, ahead, b), still),
+        ])
+    };
+    assert_eq!(level(true, true), [false, true]);
+    assert_eq!(level(true, false), [true, false]);
+    assert_eq!(level(false, true), [false, true]);
+}
+
+#[test]
+fn the_side_of_a_glass_follows_its_mesh_into_the_vehicle() {
+    let faces = |data: &MeshData, m| glass_faces(data, 0, m, false);
+    let out = pane_facing(2.0, Vec3::Y, true);
+    assert_eq!(faces(&out, glam::Mat4::IDENTITY), 1.0);
+    // turned about and set at the rear it still faces out; moved behind, it faces in
+    assert_eq!(
+        faces(&out, glam::Mat4::from_rotation_z(std::f32::consts::PI)),
+        1.0
+    );
+    assert_eq!(
+        faces(&out, glam::Mat4::from_translation(Vec3::Y * -4.0)),
+        -1.0
+    );
+    // a mirrored mesh is not culled, nor is a two-sided one
+    assert_eq!(
+        faces(&out, glam::Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0))),
+        0.0
+    );
+    assert_eq!(
+        faces(&pane_facing(2.0, Vec3::Y, false), glam::Mat4::IDENTITY),
+        0.0
+    );
+    // both faces of the glass in one slot
+    let mut both = out.clone();
+    both.indices.extend([0, 2, 1, 0, 3, 2]);
+    both.ranges = vec![(0, 12, 0)];
+    assert_eq!(faces(&both, glam::Mat4::IDENTITY), 0.0);
 }

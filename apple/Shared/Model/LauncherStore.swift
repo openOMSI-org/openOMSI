@@ -2,17 +2,23 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// The launcher's pages, in the desktop launcher's order (`launcher/ui/js/app.js`): the
-/// main ones, then after a gap the running games, the tutorials and the setup.
+/// The launcher's pages, under the desktop launcher's headings (`launcher/ui/js/app.js`).
 enum Page: String, CaseIterable, Identifiable {
-    case drive, depot, multiplayer, profile, mods, timetable, settings, controls, games, tutorials, setup
+    case home, drive, depot, multiplayer, games, mods, plugins, timetable, addons, settings, controls, setup, tutorials, troubleshoot, profile
     var id: String { rawValue }
 
-    static let main: [Page] = [.drive, .depot, .multiplayer, .profile, .mods, .timetable, .settings, .controls]
-    static let more: [Page] = [.games, .tutorials, .setup]
+    static let groups: [(title: LocalizedStringKey, pages: [Page])] = [
+        ("Play", [.home, .drive, .depot, .multiplayer, .games]),
+        ("Content", [.mods, .plugins, .timetable, .addons]),
+        ("Options", [.settings, .controls, .setup]),
+        ("Help", [.tutorials, .troubleshoot]),
+    ]
+    /// In the order a gamepad's shoulder buttons go through them.
+    static let all: [Page] = groups.flatMap(\.pages) + [.profile]
 
     var title: LocalizedStringKey {
         switch self {
+        case .home: "Home"
         case .drive: "Drive"
         case .depot: "Depot"
         case .multiplayer: "Multiplayer"
@@ -24,12 +30,16 @@ enum Page: String, CaseIterable, Identifiable {
         case .games: "Running games"
         case .tutorials: "Tutorials"
         case .setup: "Setup"
+        case .plugins: "Plugins"
+        case .addons: "Add-ons"
+        case .troubleshoot: "Troubleshooting"
         }
     }
 
     /// SF Symbols (filled) in place of the Material Symbols the desktop launcher draws.
     var icon: String {
         switch self {
+        case .home: "house.fill"
         case .drive: "bus.fill"
         case .depot: "door.garage.closed"
         case .multiplayer: "person.2.fill"
@@ -41,6 +51,9 @@ enum Page: String, CaseIterable, Identifiable {
         case .games: "gamecontroller.fill"
         case .tutorials: "book.fill"
         case .setup: "folder.fill"
+        case .plugins: "powerplug.fill"
+        case .addons: "globe"
+        case .troubleshoot: "exclamationmark.triangle.fill"
         }
     }
 }
@@ -68,12 +81,16 @@ final class LauncherStore {
     var platform = ""
     var inProcess = false
     var storeBuild = false
-    var page: Page = .drive
+    /// The App Store page of a newer version, until the player puts it aside.
+    var storeUpdate: URL?
+    var page: Page = .home
     /// The phone launcher's tab (drive, multiplayer, profile, mods, settings, more), the page
     /// opened from More, and the full-screen sheet open over Drive.
     var phoneTab = "drive"
     var phoneMore: Page?
     var phoneSheet: PhoneSheet?
+    /// The Controls page's tab: keys or devices.
+    var controlsTab = "keys"
     /// The map or bus picker open over the Drive page.
     var picker: DrivePicker?
     /// A message of the Swift side itself (an action that failed), shown like the status.
@@ -100,6 +117,7 @@ final class LauncherStore {
             inProcess = info["in_process"] as? Bool ?? false
             storeBuild = info["store"] as? Bool ?? false
             ready = true
+            if storeBuild { Task { if let page = await AppStoreUpdate.page() { storeUpdate = page } } }
         } catch {
             say(error.localizedDescription, error: true)
         }
@@ -110,13 +128,18 @@ final class LauncherStore {
         if snapshot.root_ok == false { page = .setup }
         #if os(iOS)
         onboarding = ready && !snapshot.root_ok && snapshot.config.root.isEmpty
+        #else
+        if ready, !UserDefaults.standard.bool(forKey: "onboarded"), let st = try? Bridge.api(JSON.self, "auto_setup_status") {
+            onboarding = st["new_player"]?.bool == true && st["done"]?.bool != true
+        }
         #endif
         debugScript()
     }
 
     /// Looking at the launcher without a person at it (the Simulator, the CI):
     /// `OMSI_APPLE_PAGE=settings`, `games` (on a phone under
-    /// More), `tab:more`, `picker:bus`, `sheet:trip` (a phone's sheet); `OMSI_APPLE_START=<seconds>`
+    /// More), `tab:more`, `picker:bus`, `sheet:trip` (a phone's sheet), `update` (the App Store's
+    /// newer version); `OMSI_APPLE_START=<seconds>`
     /// presses Start then.
     private func debugScript() {
         let env = ProcessInfo.processInfo.environment
@@ -127,15 +150,15 @@ final class LauncherStore {
             case "tab": phoneTab = parts.count > 1 ? parts[1] : "drive"
             case "picker": picker = parts.count > 1 ? DrivePicker(rawValue: parts[1]) : nil
             case "sheet": phoneSheet = parts.count > 1 ? PhoneSheet(rawValue: parts[1]) : nil
+            case "update": storeUpdate = URL(string: "itms-apps://apps.apple.com")
             case "onboarding":
                 onboarding = true
                 onboardingStep = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
             default:
                 if let pg = Page(rawValue: parts[0]) {
                     page = pg
-                    let tabs = ["drive", "multiplayer", "profile", "mods", "settings"]
-                    phoneTab = parts.count > 1 ? parts[1] : (tabs.contains(pg.rawValue) ? pg.rawValue : "more")
-                    if phoneTab == "more" { phoneMore = pg }
+                    show(pg)
+                    if pg == .controls, parts.count > 1 { controlsTab = parts[1] }
                 }
             }
         }
@@ -237,6 +260,7 @@ final class LauncherStore {
         var bases = [snapshot.config.root]
         if let c = snapshot.content_dir { bases.append(c) }
         if let c = snapshot.mods?.content_dir { bases.append(c) }
+        if !snapshot.data_dir.isEmpty { bases.append(snapshot.data_dir + "/builtin") }
         var found: URL?
         for b in bases where !b.isEmpty {
             for name in ["picture.jpg", "Picture.jpg", "picture.JPG"] {
@@ -253,6 +277,24 @@ final class LauncherStore {
 
     // --- actions ---------------------------------------------------------------------------
 
+    /// Opens a page in either layout: the sidebar's, or the phone's tab (the rest are under More).
+    func show(_ to: Page) {
+        page = to
+        phoneTab = PhoneLauncher.tabs.contains { $0.id == to.rawValue } ? to.rawValue : "more"
+        phoneMore = phoneTab == "more" ? to : nil
+    }
+
+    /// A command of the launcher's core off the main thread; what went wrong is said.
+    func ask<T: Decodable & Sendable>(_ type: T.Type, _ cmd: String, _ args: [String: Any] = [:]) async -> T? {
+        nonisolated(unsafe) let args = args
+        do {
+            return try await offMain { try Bridge.api(T.self, cmd, args) }
+        } catch {
+            say(error.localizedDescription, error: true)
+            return nil
+        }
+    }
+
     func act(_ what: String, _ arg: [String: Any] = [:]) {
         if let e = Bridge.act(what, arg) { say(e, error: true) }
         tick()
@@ -263,7 +305,13 @@ final class LauncherStore {
     }
 
     func say(_ text: String, error: Bool) {
-        notice = (text, error, Date())
+        let at = Date()
+        notice = (text, error, at)
+        // nothing else redraws the message once its time is over
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(8))
+            if notice?.at == at { notice = nil }
+        }
     }
 
     func start() {
@@ -299,6 +347,11 @@ final class LauncherStore {
                 self.overviewLoading = false
             }
         }
+    }
+
+    /// The whole settings as the launcher's core has just saved them.
+    func take(settings: JSON) {
+        if case .object(let o) = settings { act("settings", ["values": o.mapValues(\.any), "replace": true]) }
     }
 
     func closeOnboarding() {

@@ -19,6 +19,11 @@ fn own(c: [u8; 4], themed: impl Fn(omsi_ui::theme::Palette) -> omsi_ui::Color) -
     }
 }
 
+/// The picture dimmed behind the menu.
+pub(super) const DIM: [u8; 4] = [0, 0, 0, 120];
+/// A hairline between groups (the card's border colour).
+pub(super) const HAIRLINE: [u8; 4] = [255, 255, 255, 15];
+
 /// How long a fade of the menu takes (a line lit, a switch turned over): a short moment.
 pub(super) const FADE_SECS: f32 = 0.15;
 pub(super) const BAR_SECS: f32 = 0.19;
@@ -196,15 +201,6 @@ pub(super) fn clip_bold(tc: &TextCache, text: &str, px: f32, width: f32) -> Stri
         out.pop();
     }
     format!("{}...", out.trim_end())
-}
-
-/// The distance of the point (`px`, `py`) from the rounded rectangle at (`x0`, `y0`) of
-/// `w` x `h` with corners of `rad`: negative inside.
-pub(super) fn rr_dist(px: f32, py: f32, x0: f32, y0: f32, w: f32, h: f32, rad: f32) -> f32 {
-    let (cx, cy) = (x0 + w * 0.5, y0 + h * 0.5);
-    let qx = (px - cx).abs() - (w * 0.5 - rad);
-    let qy = (py - cy).abs() - (h * 0.5 - rad);
-    (qx.max(0.0) * qx.max(0.0) + qy.max(0.0) * qy.max(0.0)).sqrt() + qx.max(qy).min(0.0) - rad
 }
 
 /// A line that opens another list ends in dots: the text without them, and whether it did.
@@ -453,7 +449,7 @@ impl Ui {
         let h = 120.0 * s;
         let x = ((f.width - w) * 0.5).round();
         let y = ((f.height - h) * 0.5).round();
-        let dim = self.text.plate(r, scene, 6);
+        let dim = self.text.solid(r, scene, DIM);
         scene.overlays.push((dim, [0.0, 0.0, f.width, f.height]));
         self.text.shadow(
             r,
@@ -570,8 +566,8 @@ impl Ui {
         let kind = f.menu_kind;
         // the picture dimmed behind the menu (the first overlay: the headset's menu takes it
         // for the backdrop)
-        let dim = self.text.plate(r, scene, 6);
-        let sep = self.text.plate(r, scene, 9);
+        let dim = self.text.solid(r, scene, DIM);
+        let sep = self.text.solid(r, scene, HAIRLINE);
         scene.overlays.push((dim, [0.0, 0.0, f.width, f.height]));
         // the timetable beside the list, where the window is wide enough
         // VR uses the same timetable pane and hit rectangles as the desktop:
@@ -1050,6 +1046,7 @@ pub(super) fn game_menu_icon(id: &str) -> &'static str {
         "duty" => "departure_board",
         "skipstop" => "near_me",
         "endduty" => "sports_score",
+        "ai" => "sync_alt",
         "save" => "save",
         "saveslot" => "add",
         "load" => "history",
@@ -1075,7 +1072,7 @@ impl Ui {
         items: &[(&str, &str)],
     ) {
         let s = menu_scale(f);
-        let dim = self.text.plate(r, scene, 6);
+        let dim = self.text.solid(r, scene, DIM);
         scene.overlays.push((dim, [0.0, 0.0, f.width, f.height]));
         let keys = !crate::platform::touch_controls();
         // (a phone draws to its edges, round the camera's hole in the screen: on the rail's

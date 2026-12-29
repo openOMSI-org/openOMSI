@@ -36,6 +36,7 @@ impl TrafficSim {
     pub fn set_lan_seed(&mut self, seed: u64) {
         self.rng = seed | 1;
         self.scheme_salt = seed;
+        self.mood = Default::default();
         self.scheme_sets
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -62,10 +63,11 @@ impl TrafficSim {
                     .fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
                         (h ^ b as u64).wrapping_mul(0x0100_0000_01b3)
                     });
-                spread_schemes(
-                    ty.paint_schemes.len(),
-                    omsi_script::mix_seed(self.scheme_salt ^ fnv),
-                )
+                let drawn = ty.traffic_schemes();
+                spread_schemes(drawn.len(), omsi_script::mix_seed(self.scheme_salt ^ fnv))
+                    .into_iter()
+                    .map(|i| drawn[i])
+                    .collect()
             })
             .clone()
     }
@@ -132,6 +134,7 @@ impl TrafficSim {
         let lanes = 0..net.lanes.len();
         let mut t = TrafficSim {
             net,
+            lane_closures: Default::default(),
             street_weight: 0.0,
             parked,
             parked_waiting: Vec::new(),
@@ -168,6 +171,7 @@ impl TrafficSim {
             lights_only: false,
             spawn_radius: BASE_SPAWN_RADIUS,
             time: 0.0,
+            time_rest: 0.0,
             camera: None,
             lights,
             controller_of_object,
@@ -193,13 +197,22 @@ impl TrafficSim {
             density_curve,
             player_density_curve: Vec::new(),
             unsched_factor,
+            varied_days: false,
+            mood: crate::day_mood::DayMood::of_session(),
+            wet: false,
             max_scheduled,
             early_waits: Default::default(),
             queue_styles: false,
             reaction_factor: 1.0,
             honk_factor: 1.0,
+            recklessness: 0.0,
+            overtaking: Default::default(),
+            drivers_greet: false,
+            greeting_flash: Default::default(),
             no_timetable_buses: false,
             viewer: None,
+            aboard: None,
+            road_ended: None,
             occluders: None,
             walkers: Vec::new(),
             people: Vec::new(),
@@ -218,6 +231,7 @@ impl TrafficSim {
             emergency: Default::default(),
             player_turn: 0.0,
             player_blinker: 0,
+            player_asker: Asker::PLAYER,
             player_rail: None,
             player_tail: Vec::new(),
             blocks: Default::default(),
@@ -228,6 +242,7 @@ impl TrafficSim {
             thanks: Default::default(),
             player_waved: 0.0,
             double_parking: 0.0,
+            police: Default::default(),
             horns: Default::default(),
             horn_heard: 0,
             honks_now: Vec::new(),
@@ -259,6 +274,7 @@ impl TrafficSim {
             step_scripts: true,
             frame_alpha: 1.0,
             poses: Default::default(),
+            replayed: Default::default(),
             change_claims: Vec::new(),
             scenery_probe: None,
             others_now: Vec::new(),

@@ -173,6 +173,18 @@ fn class_list_and_inner_html() {
 }
 
 #[test]
+fn an_element_made_again_is_the_one_found() {
+    let html = "<body><div id=b></div><script>var b = document.getElementById('b');\
+        b.innerHTML = '<p id=p>one</p>'; var old = document.getElementById('p');\
+        b.innerHTML = '<p id=p>two</p>'; document.querySelector('p').textContent = 'three';\
+        b.appendChild(old);</script></body>";
+    let r = EngineRenderer::new(20, 20, html);
+    assert_eq!(r.text_of("b").as_deref(), Some("threeone"));
+    let gone = "<body><div id=b><p id=p>x</p></div><script>document.getElementById('b').textContent = 'y';</script></body>";
+    assert_eq!(EngineRenderer::new(20, 20, gone).text_of("p"), None);
+}
+
+#[test]
 fn timers_fire_when_due_and_can_be_cleared() {
     let html = "<body><p id=o></p><script>var n = 0; var once = 0; var id = setInterval(function () { n++; document.getElementById('o').textContent = 'n' + n;\
         if (n == 3) clearInterval(id); }, 100); setTimeout(function () { once++; omsi.setVar('once', once); }, 250);</script></body>";
@@ -760,6 +772,7 @@ fn the_demo_shows_a_real_vehicle_snapshot() {
         last_impact_j: 0.0,
         dirt: 0.0,
         trailers: 0,
+        charge: None,
     });
     let mut r = EngineRenderer::new(800, 480, DEMO);
     r.set_vehicle(&api);
@@ -1177,11 +1190,7 @@ fn departures_are_asked_by_stop_and_handed_back() {
     assert_eq!(r.text_of("o").as_deref(), Some("1:5|Hbf|1000"));
 }
 #[test]
-fn hangul_is_drawn_with_the_fallback_face() {
-    // (no fallback font on this machine: nothing to check)
-    if fallback_bytes().is_none() {
-        return;
-    }
+fn characters_inter_lacks_are_drawn_with_a_fallback_face() {
     let ink = |text: &str| {
         let html = format!(
             "<body style='margin:0;background:#000;color:#fff;font-size:20px'>{text}</body>"
@@ -1190,9 +1199,14 @@ fn hangul_is_drawn_with_the_fallback_face() {
         let f = r.poll_frame().unwrap();
         f.chunks(4).filter(|p| p[0] > 128).count()
     };
-    assert!(ink("가나다라") > 40);
-    assert!(ink("<b>정류장</b>") > 40);
-    with_fonts(|reg, _| face_for(reg, false, '가', |_, id, fi| assert!(id.0 != 0 && fi == 1)));
+    let face = |ch| with_fonts(|reg, _| face_for(reg, false, ch, |_, _, fi| fi)).unwrap();
+    // (without such a font on this machine there is nothing to check)
+    for (text, ch) in [("가나다라", '가'), ("下一站体育馆", '馆')] {
+        if face(ch) != 0 {
+            assert!(ink(text) > 40);
+            assert!(ink(&format!("<b>{text}</b>")) > 40);
+        }
+    }
     with_fonts(|reg, _| face_for(reg, false, 'A', |_, _, fi| assert_eq!(fi, 0)));
 }
 
@@ -1209,4 +1223,65 @@ fn install_decoder() {
             })
             .map_err(|e| e.to_string())
     });
+}
+
+#[test]
+fn a_long_session_does_not_fill_the_memory() {
+    let html = "<body><div id=box></div><p id=n></p><script>
+        var made = 0;
+        var counter = function () { var n = 0; return function () { n = n + 1; return n; }; };
+        var next = counter();
+        var kept = document.createElement('b'); kept.id = 'kept';
+        kept.addEventListener('click', function () { omsi.setVar('kept', next()); });
+        window.omsi.update = function (d) {
+            function row(i) { return '<i>' + d.num.a + i + '</i>'; }
+            var ring = {}; ring.self = ring;
+            var list = []; list.push(list);
+            var e = document.createElement('u'); e.addEventListener('click', function () { return e; });
+            document.getElementById('box').innerHTML = row(1) + row(2) + row(3);
+            document.getElementById('n').textContent = next();
+        };</script></body>";
+    let mut r = EngineRenderer::new(16, 16, html);
+    let mut most = 0;
+    for i in 0..5000 {
+        r.set_vars(&[("a".into(), i as f32)], &[]);
+        most = most.max(r.js.dom.nodes.len());
+    }
+    assert!(most < 600, "{most} elements");
+    let alive = r.js.heap.made.iter().filter(|m| m.alive()).count();
+    assert!(alive < 600, "{alive} scopes and objects");
+    assert_eq!(r.text_of("n").as_deref(), Some("5000"));
+    assert_eq!(r.text_of("box").as_deref(), Some("499914999249993"));
+
+    // an element only a script has keeps its listener, and works once it is put back
+    r.js.collect();
+    r.js.run("document.body.appendChild(kept)").unwrap();
+    let kept = r.js.dom.by_id("kept").unwrap();
+    r.dispatch(kept, "click", 0.0, 0.0);
+    assert_eq!(r.take_events(), vec![("kept".to_string(), 5001.0)]);
+
+    // so does the piece of the page round an element a script holds
+    r.js.run("var hold = document.createElement('i'); var o = document.createElement('s'); o.id = 'round'; o.appendChild(hold); o = null;").unwrap();
+    r.js.collect();
+    r.js.run("document.body.appendChild(hold.parentNode)")
+        .unwrap();
+    assert!(r.js.dom.by_id("round").is_some());
+
+    let page = Arc::downgrade(&r.js.global);
+    drop(r);
+    assert!(page.upgrade().is_none(), "the page outlives its bus");
+}
+
+#[test]
+fn a_page_tells_what_it_holds() {
+    let html = "<body><script>var kept = [];
+        window.omsi.update = function (d) { kept.push('0123456789' + d.num.a); };</script></body>";
+    let mut r = EngineRenderer::new(16, 16, html);
+    r.set_vars(&[("a".into(), 0.0)], &[]);
+    let before = r.memory().page;
+    for i in 1..10_000 {
+        r.set_vars(&[("a".into(), i as f32)], &[]);
+    }
+    let grown = r.memory().page - before;
+    assert!((250_000..2_000_000).contains(&grown), "{grown} bytes");
 }

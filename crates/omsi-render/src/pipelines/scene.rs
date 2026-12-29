@@ -23,6 +23,12 @@ pub(crate) struct SceneBase {
     /// setting (`road_mip_bias`).
     road_mip_bias: f64,
     light: bool,
+    /// The shading without the weather's code (`DRY`, see `dry.rs`).
+    pub(crate) dry: Option<super::dry::Look>,
+    /// The shading of a rainy frame without snow (`SNOW` off).
+    pub(crate) rain: Option<super::dry::Look>,
+    /// The shading of a snowy frame without rain (`WET` off).
+    pub(crate) snow: Option<super::dry::Look>,
     pub(crate) trees: &'static [(&'static str, f64)],
 }
 
@@ -115,6 +121,11 @@ fn conservative_scene_branches(source: String) -> (String, usize) {
 
 const CONSERVATIVE_PATTERNS: usize = 6;
 
+/// Do the pipelines carry the trees' detail? OpenGL's leave it out (`without_tree_fade`).
+pub(crate) fn details_trees(options: &RenderOptions) -> bool {
+    options.detailed_trees && !GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 impl SceneBase {
     /// `omit_enhanced`: the camera group without the enhanced path's textures (see
     /// `camera_layout_entries`).
@@ -130,7 +141,7 @@ impl SceneBase {
             log::info!("renderer: DX12 direct optimized scene vertex path");
             scene_shader_dx12(array_path())
         } else if adapter_name.ends_with(" (Vulkan)")
-            && device.limits().max_inter_stage_shader_variables >= 12
+            && device.limits().max_inter_stage_shader_variables >= 10
         {
             // Packing unrelated classic varyings is a suspected Vulkan regression.
             // Restore the previous interface; retain the optimized Enhanced path.
@@ -168,6 +179,16 @@ impl SceneBase {
         } else {
             source
         };
+        let dashboard = options.light && !crate::gl_backend();
+        let source = if dashboard {
+            source
+                + &crate::shaders::hot_wgsl(
+                    include_str!("../shaders/scene/10_dashboard.wgsl"),
+                    "shaders/scene/10_dashboard.wgsl",
+                )
+        } else {
+            source
+        };
         let shader = compile_shader(
             device,
             wgpu::ShaderModuleDescriptor {
@@ -184,7 +205,16 @@ impl SceneBase {
                 array_layout_entry(10, wgpu::ShaderStages::VERTEX, false),
             ],
         });
-        let camera_entries = camera_layout_entries(array_path(), omit_enhanced);
+        let mut camera_entries = camera_layout_entries(array_path(), omit_enhanced);
+        if dashboard {
+            // (its lamps are worked out at the vertices)
+            for e in camera_entries
+                .iter_mut()
+                .filter(|e| matches!(e.binding, 3 | 4))
+            {
+                e.visibility |= wgpu::ShaderStages::VERTEX;
+            }
+        }
         let camera_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("camera"),
             entries: &camera_entries,
@@ -249,9 +279,10 @@ impl SceneBase {
             bias,
             road_mip_bias: road_mip_bias(options.anisotropy),
             light: options.light,
-            trees: if options.detailed_trees
-                && !GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed)
-            {
+            dry: None,
+            rain: None,
+            snow: None,
+            trees: if details_trees(options) {
                 &[("DETAILED_TREES", 1.0)]
             } else {
                 &[]
@@ -283,6 +314,11 @@ impl SceneBase {
             && !alpha_to_coverage
             && fs != "fs_surface_depth"
             && !crate::gl_backend();
+        // (the full Enhanced shading keeps the whole code: the later sets are held against it)
+        let own_panes = !fs.starts_with("fs_enhanced")
+            || self.dry.is_some()
+            || self.rain.is_some()
+            || self.snow.is_some();
         let mut constants: Vec<(&str, f64)> = [
             ("ALPHA_TEST", if alpha_to_coverage { 1.0 } else { 0.0 }),
             (
@@ -305,6 +341,20 @@ impl SceneBase {
                 .then_some(("GLASS", 0.0)),
         )
         .chain((!weather_glass).then_some(("WEATHER_GLASS", 0.0)))
+        .chain((!weather_glass && own_panes).then_some(("PANE", 1.0)))
+        .chain(self.dry.map(|_| ("DRY", 1.0)))
+        .chain(self.rain.map(|_| ("SNOW", 0.0)))
+        .chain(self.snow.map(|_| ("WET", 0.0)))
+        .chain(
+            [self.dry, self.rain]
+                .contains(&Some(super::dry::Look::Classic))
+                .then_some(("CLASSIC", 1.0)),
+        )
+        .chain(
+            [self.dry, self.rain, self.snow]
+                .contains(&Some(super::dry::Look::Unlit))
+                .then_some(("LAMPS", 0.0)),
+        )
         .chain(self.trees.iter().copied())
         .collect();
         if crate::gl_backend() {
@@ -326,11 +376,7 @@ impl SceneBase {
                     }),
                     buffers: &[self.vertex_layout.clone()],
                     compilation_options: wgpu::PipelineCompilationOptions {
-                        constants: if fs == "fs_surface_depth" {
-                            &[]
-                        } else {
-                            self.trees
-                        },
+                        constants: self.trees,
                         ..Default::default()
                     },
                 },
@@ -386,6 +432,76 @@ impl SceneBase {
                 cache: crate::pipeline_cache::get(device).as_ref(),
             },
         )
+    }
+
+    /// The inside of the bus (10_dashboard.wgsl) by `dashboard_pipe`; none outside the light mode.
+    pub(crate) fn dashboard_pipelines(
+        &self,
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+    ) -> Vec<wgpu::RenderPipeline> {
+        if !self.light || crate::gl_backend() {
+            return Vec::new();
+        }
+        (0..24u8)
+            .map(|i| {
+                let (cull, surface, depth_only) = (i & 2 != 0, i & 1 != 0, i >= 16);
+                let kind = i % 16 / 4;
+                let bias = if surface { self.bias } else { 0 };
+                let flag = |on: bool| if on { 1.0 } else { 0.0 };
+                compile_pipeline(
+                    device,
+                    &wgpu::RenderPipelineDescriptor {
+                        label: Some("dashboard"),
+                        layout: Some(&self.layout),
+                        vertex: wgpu::VertexState {
+                            module: &self.shader,
+                            entry_point: Some("vs_dashboard"),
+                            buffers: &[self.vertex_layout.clone()],
+                            compilation_options: Default::default(),
+                        },
+                        primitive: one_sided_primitive(cull),
+                        depth_stencil: Some(wgpu::DepthStencilState {
+                            depth_write_enabled: Some(kind != PIPE_BLEND_NO_WRITE),
+                            bias: wgpu::DepthBiasState {
+                                constant: -bias,
+                                slope_scale: -bias.signum() as f32 * 2.0,
+                                clamp: 0.0,
+                            },
+                            ..depth_test(wgpu::CompareFunction::GreaterEqual)
+                        }),
+                        multisample: Default::default(),
+                        fragment: Some(wgpu::FragmentState {
+                            module: &self.shader,
+                            entry_point: Some(if depth_only && kind == PIPE_OPAQUE {
+                                "fs_dashboard_depth"
+                            } else {
+                                "fs_dashboard"
+                            }),
+                            targets: &[Some(wgpu::ColorTargetState {
+                                format,
+                                blend: (kind >= PIPE_BLEND)
+                                    .then_some(wgpu::BlendState::ALPHA_BLENDING),
+                                write_mask: if depth_only {
+                                    wgpu::ColorWrites::empty()
+                                } else {
+                                    wgpu::ColorWrites::ALL
+                                },
+                            })],
+                            compilation_options: wgpu::PipelineCompilationOptions {
+                                constants: &[
+                                    ("ALPHA_TEST", flag(kind == PIPE_ALPHA_TEST)),
+                                    ("OPAQUE_SCENE", flag(kind == PIPE_OPAQUE)),
+                                ],
+                                ..Default::default()
+                            },
+                        }),
+                        multiview_mask: None,
+                        cache: crate::pipeline_cache::get(device).as_ref(),
+                    },
+                )
+            })
+            .collect()
     }
 
     pub(crate) const PIPELINES: usize = PIPE_KINDS as usize * 16;
@@ -505,7 +621,7 @@ impl SceneBase {
             f,
             if kind == PIPE_SURFACE_DEPTH {
                 "fs_surface_depth"
-            } else if kind == PIPE_BLEND_NO_WRITE && fs == "fs_main" && self.light {
+            } else if kind == PIPE_BLEND_NO_WRITE && fs == "fs_main" && self.light && !dry {
                 "fs_cheap_blend"
             } else {
                 fs
@@ -753,7 +869,10 @@ fn depth_pipeline(
                 // (the place and the cut-out's coverage only: see `vs_depth`)
                 entry_point: Some("vs_depth"),
                 buffers: &[scene.vertex_layout.clone()],
-                compilation_options: Default::default(),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: scene.trees,
+                    ..Default::default()
+                },
             },
             primitive: one_sided_primitive(cull),
             depth_stencil: Some(wgpu::DepthStencilState {

@@ -166,6 +166,26 @@ pub fn parked_room(max: i64, live: usize) -> usize {
 }
 
 impl crate::World {
+    /// The parked cars of a tile that stand there now: neither held back nor driven off.
+    pub(crate) fn parked_standing(&self, tile: &crate::TileState) -> Vec<(glam::DVec3, f64)> {
+        let (held, departed) = (self.parked_held.lock(), self.departed.lock());
+        let there = |k: &i64| !held.is_held(*k) && !departed.contains(k);
+        let cars = tile.parked_cars.iter().filter(|c| there(&c.0));
+        cars.map(|&(_, at, heading)| (at, heading)).collect()
+    }
+
+    /// Tell the traffic which parked cars stand in `tiles` now.
+    pub(crate) fn tell_parked(&self, tiles: &hashbrown::HashSet<(i32, i32)>) {
+        let states = self.tile_state.lock();
+        for &tile in tiles {
+            if let Some(st) = states.get(&tile) {
+                let parked = self.parked_standing(st);
+                self.traffic_inbox
+                    .push(omsi_sim::world_data::TrafficArrival::Parked { tile, parked });
+            }
+        }
+    }
+
     /// Takes a parked car's slot under the cap; `false`: the cap is full, the car is held.
     pub(crate) fn reserve_parked(&self) -> bool {
         reserve_slot(&self.parked_live, self.parked_max)
@@ -196,6 +216,7 @@ impl crate::World {
         }
         let mut out = Vec::new();
         let mut back = Vec::new();
+        let mut tiles = hashbrown::HashSet::new();
         {
             let mut states = self.tile_state.lock();
             let mut parked = self.parked_objects.lock();
@@ -214,6 +235,7 @@ impl crate::World {
                 st.obstacles.extend(h.boxes.iter().copied());
                 st.parked_boxes.extend(h.boxes);
                 st.parked_count += 1;
+                tiles.insert(h.tile);
                 out.push(p.instances.clone());
                 parked.insert(key, p);
             }
@@ -225,6 +247,7 @@ impl crate::World {
             }
         }
         self.refresh_tile_lists();
+        self.tell_parked(&tiles);
         out
     }
 }

@@ -124,6 +124,11 @@ reminder at the start of a drive says how many.
 | `Home` | ticket desk camera |
 | `Insert` | timetable view |
 
+With **The change can run out** (Settings → Gameplay) you have a till: 20 of each coin and 3 of each
+of the smaller notes. What you take off the desk goes in and what you give comes out, so give the
+coins you have most of. A piece that has run out cannot be given. The game menu's **Refill the till**
+(page *Vehicle*) fills it while the bus stands still.
+
 ### Destination sign and IBIS
 
 | Key | What it does |
@@ -137,7 +142,9 @@ reminder at the start of a drive says how many.
 | `Ctrl+Num *` / `Ctrl+Num /` / `Ctrl+Num -` | IBIS mode: line and tour / route / destination |
 | `Q` | IBIS next stop with its announcement (only when `Q` is free in your keyboard file) |
 
-`Shift+U` types the duty's line, route and destination into the IBIS for you.
+`Shift+U` types the duty's line, route and destination into the IBIS for you. When the bus has no
+depot file (`.hof`) with the trip's destination, the destination cannot be set and the game says
+so: see [Depot files](MODS.md#depot-files-hof).
 
 ### Cameras and looking around
 
@@ -146,6 +153,7 @@ reminder at the start of a drive says how many.
 | `F1` | driver's view |
 | `F2` | passenger view |
 | `F3` | outside view |
+| `Ctrl+F3` | cinematic camera: cuts between trackside, chase and orbit shots of your bus (press again, or `F3`, to leave) |
 | `F4` | map view: a free camera that starts where you are looking |
 | `F11` | on foot, from where the camera is |
 | `S` | next viewpoint (`Shift+S` with a W A S D preset) |
@@ -159,7 +167,9 @@ reminder at the start of a drive says how many.
 | `Ctrl+Alt+arrows` | aim the mirror you are looking at (kept per bus) |
 
 The free camera (`F4`) flies with `W` `A` `S` `D`, `Q` down, `E` or `Space` up, `Shift` faster.
-**Ctrl+click** on the ground there moves the bus to the nearest street.
+**Ctrl+click** on the ground there moves the bus to the nearest street. A click on an AI vehicle
+asks what to do with it: **Follow it** takes the camera to the vehicle and along with it, until you
+change the view or click it again; a timetable bus can be taken over, any other vehicle removed.
 
 Unbound by default, for you to give a key on the Controls page: **Zoom while held**
 (`view_zoom_hold`), **cabin / outside view** in one key (`view_toggle_interior`) and
@@ -170,7 +180,7 @@ Unbound by default, for you to give a key on the Controls page: **Zoom while hel
 | Key | What it does |
 | --- | --- |
 | `Esc` | game menu (pauses, except in multiplayer) |
-| `Alt` (tap) | quick menu |
+| `Alt` (tap) | quick menu: a page of buttons for the bus, the AI driver, your character, the clock, the weather and the rest |
 | `P` | pause |
 | `Ctrl+Q` | end the game |
 | `Ctrl+S` or `Alt+S` | quick save |
@@ -192,7 +202,7 @@ Unbound by default, for you to give a key on the Controls page: **Zoom while hel
 | `Ctrl+Shift+D` | developer tools (see [Command line](COMMAND_LINE.md#developer-tools)) |
 | `Ctrl+F11` | show the camera's position and tile |
 
-In a tutorial, `Enter` or `Page Down` turns its page, `Page Up` goes back and `Ctrl+T` hides it.
+In a tutorial, `Enter` or `Page Down` turns its page, `Page Up` goes back and `Ctrl+T` hides it. On a touch screen, tap the right half of the page to go on and the left half to go back; the page number folds the page and opens it again.
 
 ### Multiplayer
 
@@ -246,14 +256,22 @@ buttons** on (Settings → Driving, the default) the buttons do this:
 | A / Cross | open or close all doors |
 | B / Circle | cabin / outside view |
 | X / Square | next view |
-| Y / Triangle | reset the view direction |
-| LB / L1 | gear down (manual gearbox) |
-| RB / R1 | gear up (manual gearbox) |
+| Y / Triangle | reset the view direction; held down: parking brake |
+| LB / L1 | gear down; with an automatic gearbox, from D to N to R |
+| RB / R1 | gear up; with an automatic gearbox, from R to N to D |
 | D-pad left / right | left / right indicator |
 | D-pad up / down | next / previous interior camera |
 | Menu / Options | open or close the game menu |
-| View / Share | pause |
-| Right stick click | reset all view directions |
+| View / Share | pause; held down: quick menu |
+| Left stick click | horn |
+| Right stick click | reset all view directions; held down: headlights |
+
+In the menus the D-pad and the left stick move, A chooses, B goes back, LB and RB turn the page.
+
+The quick menu opens on a page with the bus's switches: wipers, hazard lights, stop brake,
+kneeling, ticket, battery, engine and lights. The D-pad moves, A works the switch, B closes the
+menu. The game goes on, and the sticks, the triggers and the other buttons keep driving. What the
+bus does not have is grey.
 
 Change the buttons on **Controls → Game controllers**. Wheels, pedals and button boxes are set up
 there too (see [Launcher and settings](LAUNCHER.md#game-controllers)).
@@ -344,8 +362,9 @@ Who gets on your bus:
 
 With **Passengers pay the exact fare** off (the default, as in OMSI), they overpay and you hand out
 change. With
-**Passengers react to bad driving** off, nobody complains or gets off early because of rough
-driving.
+**Passengers react to bad driving** off, nobody complains, falls over or gets off early because of
+rough driving. With it on, a bend taken too fast or hard braking now and then throws somebody who is
+on their feet to the floor, three at most: they cry out, and get up again after a moment.
 
 ### Passenger weight
 
@@ -357,7 +376,8 @@ alone: its centre of gravity and moments of inertia stay what its `.bus` file gi
 they stand or sit. In an articulated bus each section carries its own riders.
 
 - A passenger's weight is the `[mass]` of their `.hum` file (in tonnes, as OMSI writes it:
-  `0.075` is 75 kg). A file without one counts as **Passenger weight** (75 kg unless changed).
+  `0.075` is 75 kg; a number above 1 is taken as kg). A file without one counts as
+  **Passenger weight** (75 kg unless changed).
 - In `settings.cfg`, `passenger_weight_fixed=1` gives everybody **Passenger weight** whatever
   their file says, and `passenger_weight_spread` (percent) varies each person's weight either
   way by up to that much, the same for one person for the whole ride.
@@ -378,6 +398,12 @@ On foot, press **Ctrl+Alt+S** within 3.2 m of an entry point outside a bus, or o
 inside the bus you ride in. The request stays until the door opens, or until you leave the
 point, change buses or step through a door. AI buses and other players' buses answer it; an exit
 request also makes an AI bus serve its next stop.
+
+Riding in an AI bus you can also click its **stop buttons** within reach (2 m), where the bus has
+them: the button works in the bus as for its riders, and it serves its next stop. A button held
+down comes back up when you let go of the mouse or leave the bus. On another player's server the
+AI buses are the host's: there a button asks for the stop as Ctrl+Alt+S does, so stand within
+3.2 m of an exit.
 
 ### The journey log
 
@@ -403,7 +429,7 @@ what you drive, and **Resume**. The mouse works it, and so do `Up` / `Down`, `En
 | **World options…** | clock and date, weather, temperature and wind, traffic, passengers, object editor |
 | **City map** | the whole map from above |
 | **Find a street…** | a street by its name |
-| **Line and tour…** | change or choose the duty |
+| **Line and tour…** | change or choose the duty: the lines, the tours, and the stops of the trip with its route on a map |
 | **Skip the next stop** | see [Skipping a stop](#skipping-a-stop) |
 | **End the tour** | end the duty, keep driving |
 | **Save the situation** | the quick save |
@@ -420,6 +446,30 @@ bus back on its wheels and moves it on the map.
 
 On a server the menu is shorter: the clock and the weather are the server's, and **Leave the
 server** replaces *End the session*.
+
+### Giving the bus to the AI
+
+The robot in the quick menu (`Alt`), and **Give the bus to the AI** in the game menu, let the AI
+drive your bus on from where it is, with everybody aboard. As in OMSI 2 there are three cases:
+
+- on your trip's route: it drives the trip on to its end, stop by stop, and the later trips of the
+  tour are the AI's again;
+- on a street away from the route: it drives on as a service trip, stopping nowhere, and your tour
+  ends;
+- without a timetable: a service trip as well.
+
+It has to be on a street (or on its trip's way), facing along it; a rail vehicle can only be given
+away on its trip's route. Then you stand beside the driver's seat and ride along. The same button
+takes the wheel again: the bus keeps its passengers, its switches and its place. It works in any
+AI bus you ride in; from the free camera, click the bus instead. On somebody else's server the
+buses are the server's, and neither is possible.
+
+**Autopilot**, in the same question while your bus is on its trip's route, is the other way: you stay in
+the driver's seat and the bus drives the trip by itself, with its own physics. Start the engine,
+put a gear in and release the parking brake first. It keeps to the route, the limits and the lights, calls at the
+stops, works the doors and waits for the passengers and the departure. While a ramp or a lift is out it
+waits until you have brought it back in. A pedal, the wheel or the same button gives you the bus back;
+at the trip's last stop it hands it back by itself. A key for it is under *Controls*, *Autopilot* (none at first).
 
 ## Navigator and city map
 
@@ -454,6 +504,25 @@ in the game menu open **Remote cockpit**, switch it on and press **Open on anoth
 browser window opens with the map (route, next turn, speed) and the stops with their times; drag
 it to the other monitor and press F11 for full screen. It is the remote cockpit's page in a
 layout of its own, so it works the same from a tablet beside the screen.
+
+### On your stream
+
+Players who stream can show their drive on it: the line and the next stop with the way there, the
+passengers, the stops on time, accidents, the driving score and alerts when something happens (a
+crash, hard braking, a stop on time, a player who joins, the end of a trip). In the game menu open
+**Options → Interface → Stream overlay**, switch it on and press **Set up my overlay**. A page opens
+in your browser with a preview and the steps for OBS Studio, Streamlabs Desktop and TikTok LIVE
+Studio.
+
+There are three formats, each with an address of its own, so that two can run at once: *Landscape*
+(over the full picture, beside the game's information bar), *Framed landscape* (the game smaller, with
+everything around it) and *Vertical* for TikTok. Every figure, text, alert and colour can be changed,
+and the blocks can be dragged anywhere. Changes show on the stream at once.
+
+Start the game before the streaming program; if the overlay stays empty, refresh the source there.
+Only the computer that runs the game can open these pages, and they cannot control the bus. They
+never show your address. In [streamer mode](MULTIPLAYER.md#streamer-mode) they show the short code
+your viewers can join with.
 
 ## HUD and notes
 
@@ -535,6 +604,8 @@ On a force-feedback wheel you feel the bus all the time, not only when it hits s
 - **Jolts**: kerbs, bumps and the scripts' shakes ease away over the fade time.
 - **Steering force**: parking resistance that eases as the bus rolls, centring, and the bus's
   sideways acceleration.
+- **A kerb at a front wheel**: it pushes the steering away from it, as strongly as *Impact
+  vibration* says.
 
 Each is set in **Settings → Driving → Force feedback**, and per wheel on **Controls → Game
 controllers** (see [Launcher and settings](LAUNCHER.md#game-controllers)).

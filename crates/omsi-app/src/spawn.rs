@@ -163,10 +163,23 @@ impl PreparedPlayer {
     /// Make its meshes and textures in paint `paint` with `prefetch` (a placement's own,
     /// `World::placement_prefetch`: given to the world only when the vehicle is put down).
     pub(crate) fn prefetch(&mut self, prefetch: scene::VehiclePrefetch, paint: Option<&str>) {
+        self.prefetch_with(prefetch, paint, scene::VehiclePrefetch::prefetch);
+    }
+
+    fn prefetch_with(
+        &mut self,
+        prefetch: scene::VehiclePrefetch,
+        paint: Option<&str>,
+        read: fn(&scene::VehiclePrefetch, &omsi_sim::VehicleType, Option<usize>),
+    ) {
         let scheme = paint_scheme(&self.ty, paint);
-        prefetch.prefetch(&self.ty, scheme);
+        read(&prefetch, &self.ty, scheme);
         for (ty, _) in &self.parts {
-            prefetch.prefetch(ty, scheme.filter(|i| *i < ty.paint_schemes.len()));
+            read(
+                &prefetch,
+                ty,
+                scheme.filter(|i| *i < ty.paint_schemes.len()),
+            );
         }
         self.staged = Some(prefetch);
     }
@@ -263,7 +276,13 @@ pub(crate) fn spawn_player(
     if args.bus.is_none() {
         return Ok(None);
     }
-    spawn_player_prepared(args, world, renderer, scene, PreparedPlayer::load(args)?)
+    let mut prepared = PreparedPlayer::load(args)?;
+    prepared.prefetch_with(
+        world.placement_prefetch(renderer),
+        args.paint.as_deref(),
+        scene::VehiclePrefetch::prefetch_wide,
+    );
+    spawn_player_prepared(args, world, renderer, scene, prepared)
 }
 
 /// `spawn_player` with the vehicle read already (`PreparedPlayer`).
@@ -300,19 +319,10 @@ pub(crate) fn spawn_player_prepared(
         vt.program.blocks.len(),
         vt.program.var_names.len()
     );
-    let doors = crate::player::door_keys(&vt);
-    if !doors.is_empty() {
-        let keys: Vec<String> = doors
-            .iter()
-            .enumerate()
-            .map(|(i, g)| format!("Shift+{} = {}", i + 1, g.join(" + ")))
-            .collect();
-        log::info!("door keys: {}", keys.join(", "));
-    }
     let mut host = vehicle_host(args, world, &vt);
     // (before the scripts' {init}, which asks for its fonts: one not found then stays not found)
     host.font_lib = Some(fonts.clone());
-    if args.lan_host.is_none() && args.lan_join.is_none() && args.server.is_none() {
+    if args.lan_host.is_none() && args.lan_join.is_none() {
         host.font_fallback = crate::game_lists::saved_font(&vt.def.path);
     }
     let mut vehicle = omsi_sim::VehicleInstance::new(vt.clone(), host);
@@ -418,8 +428,7 @@ pub(crate) fn spawn_player_prepared(
                 return Some(h as f64);
             }
         }
-        let terrain = d.ground.terrains.get(&(tx, ty))?;
-        Some(terrain.sample(lx, ly) as f64)
+        d.ground.terrain_height(x, y)
     }));
     // what the wheels stand on: the faces of the roads and surface objects themselves,
     // and the terrain where it is not cut away under them (the streamer keeps both maps to
@@ -430,7 +439,7 @@ pub(crate) fn spawn_player_prepared(
     // withdrawn, and a `realistic_road_physics=1` saved by an older build is not read:
     // only the developer flag `OMSI_REALISTIC_ROAD=1` still selects the other model)
     omsi_sim::rigid::set_realistic_default(false);
-    omsi_sim::vehicle::set_realistic_damage(loaded.realistic_damage);
+    loaded.apply_damage();
     // (the cab's steering wheel turned as far as the player's own, if asked: this bus only)
     vehicle.set_cab_wheel_rotation(loaded.cab_wheel_rotation);
     let objects = loaded.collision_objects;
@@ -498,6 +507,9 @@ pub(crate) fn spawn_player_prepared(
     // still sets what a test asks for)
     if !args.is_resuming() && !args.keep_fuel && crate::settings::Settings::load().full_tank {
         match p.vehicle.refuel() {
+            Some(l) if p.vehicle.electric_charge().is_some() => {
+                log::info!("spawn: battery charged ({l:.0} %)")
+            }
             Some(l) => log::info!("spawn: tank filled ({l:.0} l)"),
             None => log::info!(
                 "spawn: this vehicle has no fuel pump handling (veh_tank): its tank stays as its script set it"
@@ -562,13 +574,15 @@ pub(crate) fn spawn_player_prepared(
     }
     log_debug_meshes(&p.vehicle);
     log_debug_props(&p.vehicle);
-    p.driver = crate::driver::DriverFigure::new(world, renderer, scene, &p.vehicle, 0);
+    p.driver = crate::driver::DriverFigure::new_player(world, renderer, scene, &p.vehicle);
     p.sync_transforms(
         renderer,
         scene,
         matches!(args.view.as_str(), "driver" | "pax"),
         world.settings.rain_quality(),
     );
+    p.render
+        .prepare_displays(world, renderer, scene, &p.vehicle);
     // The sounds the scripts asked for while the bus was being set up ({init}, the state it
     // is put in - cold, ready, the situation's) are not played: the first frame played them
     // all, an engine stopping as every session began (#1198). Omsi.exe puts a bus down silent.
@@ -584,7 +598,7 @@ pub(crate) fn spawn_player_prepared(
         .pending_cabin_temperature
         .swap(false, std::sync::atomic::Ordering::Relaxed)
     {
-        p.vehicle.set_cabin_temperature(22.0);
+        crate::duty_start::apply_starting_state(args, &mut p.vehicle);
     }
     Ok(Some(p))
 }
@@ -764,7 +778,20 @@ fn new_player(
     vt: &Arc<omsi_sim::VehicleType>,
 ) -> Player {
     static NEXT_UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-    let rail_placed_z = vehicle.position.z;
+    // Cache the groups for this vehicle so button presses never rescan frame scripts.
+    let doors = crate::player::door_keys(vt);
+    if !doors.is_empty() {
+        let keys: Vec<String> = doors
+            .iter()
+            .enumerate()
+            .map(|(i, g)| format!("Shift+{} = {}", i + 1, g.join(" + ")))
+            .collect();
+        log::info!("door keys: {}", keys.join(", "));
+    }
+    let rail_place = crate::rail_drive::Place {
+        z: vehicle.position.z,
+        moved: false,
+    };
     Player {
         uid: NEXT_UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
         vehicle,
@@ -789,9 +816,11 @@ fn new_player(
         give_ticket: false,
         give_change: false,
         change_values: Vec::new(),
+        door_groups: doors,
         door_buttons: hashbrown::HashMap::new(),
         pending_trigger_frames: hashbrown::HashSet::new(),
         queued_trigger_releases: Vec::new(),
+        kneel_held: None,
         high_beam_flash_skipped: false,
         cam_before_special: None,
         held_keys: Default::default(),
@@ -800,12 +829,13 @@ fn new_player(
         hand_coupled: 0,
         rail_bound,
         rail: None,
-        rail_placed_z,
+        rail_place,
         head: Vec3::ZERO,
         head_vel: Vec3::ZERO,
         head_omega: Vec3::ZERO,
         head_idle: Default::default(),
         steer_look: 0.0,
+        own_views: Default::default(),
         seat: Vec3::ZERO,
         mirror_offsets: crate::settings::mirror_offsets(&vt.def.path),
         mirror_shifts: crate::settings::mirror_shifts(&vt.def.path),
@@ -841,7 +871,7 @@ fn new_player(
         panto_fx: Default::default(),
         plugin_hold: None,
         trolley_sound: Default::default(),
-        announce: crate::auto_announce::AutoAnnounce::new(),
+        announce: omsi_sim::timetable_run::auto_announce::AutoAnnounce::new(),
     }
 }
 
@@ -868,6 +898,7 @@ pub(crate) fn test_player(
         glass_cracks: vec![],
         damage_originals: vec![],
         scratch_layers: vec![],
+        wheels: vec![],
         hidden: false,
         interior_lamps: Default::default(),
         interior_blocks: Default::default(),
@@ -877,7 +908,7 @@ pub(crate) fn test_player(
 }
 
 #[cfg(test)]
-mod cabin_input_tests;
+pub(crate) mod cabin_input_tests;
 
 #[cfg(test)]
 mod setvar_args_tests;

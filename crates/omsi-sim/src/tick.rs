@@ -9,7 +9,41 @@
 //! 144 frames a second).
 
 use crate::ai_traffic::fixed_step::advance_fixed_clock;
-use glam::DVec3;
+use glam::{DVec3, Mat3, Mat4, Quat};
+
+/// The offscreen loop's fixed steps kept to the clock when other games take part (a LAN
+/// session, the dedicated server): a step of `dt` every `dt` on the wall, the step's own work
+/// included. A whole step slept after each frame's work made a dedicated server's frames
+/// 41 ms long on Gladbeck: its world ran at 80 % of the clock while its world frames were
+/// stamped with the clock, so the players saw its cars and people a fifth too slow, mostly
+/// guessed on past the last frame they had, and standing still for a moment again and again
+/// (#660); its clock and timetable fell behind the day as well.
+#[derive(Default)]
+pub struct RealTime {
+    /// When the last step was to end (its wait ran until then).
+    end: Option<std::time::Instant>,
+}
+
+impl RealTime {
+    /// Further behind than this (a stall: a long load, the machine busy), the steps go on
+    /// from now rather than run back to back until they have caught up - the same quarter of
+    /// a second after which the session's stamps take the wall clock again
+    /// (`LanSession::tick`).
+    const BEHIND_MAX: std::time::Duration = std::time::Duration::from_millis(250);
+
+    /// How long to wait at `now`, at the end of a step of `dt` seconds.
+    pub fn wait(&mut self, now: std::time::Instant, dt: f32) -> std::time::Duration {
+        let dt = std::time::Duration::from_secs_f32(dt);
+        let due = self.end.map(|e| e + dt).unwrap_or(now + dt);
+        let due = if now > due + Self::BEHIND_MAX {
+            now
+        } else {
+            due
+        };
+        self.end = Some(due);
+        due.saturating_duration_since(now)
+    }
+}
 
 /// The simulation's ticks a second, in the window and the offscreen run alike. (At 120 every
 /// frame below 120 a second ran the whole simulation two to four times - its cost per
@@ -160,6 +194,71 @@ pub fn put(v: &mut crate::VehicleInstance, poses: &[BodyPose]) {
     }
 }
 
+/// A moving part's transform `alpha` of the way from `prev` to `cur`: turned about the line it
+/// turns about, wherever its own pivot is (a tyre keeps its shape and its hub). A part put
+/// somewhere, scaled or turned by more than a radian in one tick is drawn where it is.
+fn part_between(prev: &Mat4, cur: &Mat4, alpha: f32) -> Mat4 {
+    const JUMP: f32 = 0.5;
+    let step = *cur * prev.inverse();
+    let turn = Mat3::from_mat4(step);
+    if !step.is_finite() || (turn.determinant() - 1.0).abs() > 1e-3 {
+        return *cur;
+    }
+    // Turned about a stretched pivot (the Scania Citywide's heating knobs): volume kept, but no
+    // rotation, and read as one the part swings metres away. The trace still gives its angle.
+    if !(turn.transpose() * turn).abs_diff_eq(Mat3::IDENTITY, 1e-4) {
+        let trace = turn.x_axis.x + turn.y_axis.y + turn.z_axis.z;
+        return if trace < 1.0 + 2.0 * 1f32.cos() {
+            *cur
+        } else {
+            *prev + (*cur - *prev) * alpha
+        };
+    }
+    let moved = step.w_axis.truncate();
+    let (axis, angle) = Quat::from_mat3(&turn).normalize().to_axis_angle();
+    let (axis, angle) = if angle > std::f32::consts::PI {
+        (-axis, std::f32::consts::TAU - angle)
+    } else {
+        (axis, angle)
+    };
+    if angle < 1e-2 {
+        return if moved.length() > JUMP {
+            *cur
+        } else {
+            *prev + (*cur - *prev) * alpha
+        };
+    }
+    let along = axis * axis.dot(moved);
+    if angle > 1.0 || along.length() > JUMP {
+        return *cur;
+    }
+    let across = moved - along;
+    let centre = 0.5 * (across + axis.cross(across) / (angle * 0.5).tan());
+    let turn = Quat::from_axis_angle(axis, angle * alpha);
+    Mat4::from_rotation_translation(turn, centre - turn * centre + along * alpha) * *prev
+}
+
+/// Mesh `i` bends or bends another: its vertices are worked out anew each time it moves.
+fn bends(ty: &crate::VehicleType, i: usize) -> bool {
+    let def = ty.meshes[i].def_index;
+    !ty.meshes[i].skin.is_empty()
+        || ty
+            .meshes
+            .iter()
+            .any(|m| m.skin.iter().any(|b| b.def_index == Some(def)))
+}
+
+/// The parts of a vehicle [`SimTicks::parts_to_drawn`] moved, as the simulation has them.
+pub struct SimParts(Vec<(usize, usize, Mat4)>);
+
+/// The mesh transforms of a vehicle's body (0) or one of its trailers.
+fn parts_of(v: &mut crate::VehicleInstance, k: usize) -> &mut Vec<Mat4> {
+    match k {
+        0 => &mut v.mesh_transforms,
+        k => &mut v.trailers[k - 1].mesh_transforms,
+    }
+}
+
 /// The fixed step of a session as its frames take it: the accumulator, the player's vehicle
 /// before the last tick (to draw it between), the last tick's daylight, and a line in the log
 /// every ten seconds of the wall clock.
@@ -168,6 +267,7 @@ pub struct SimTicks {
     /// The tick being run (its end), or the last one run between the frame's ticks.
     now: u64,
     prev: Vec<BodyPose>,
+    prev_parts: Vec<Vec<Mat4>>,
     alpha: f32,
     daylight: Option<crate::Daylight>,
     frames: u32,
@@ -190,6 +290,7 @@ impl SimTicks {
             step: FixedStep::new(rate_hz),
             now: 0,
             prev: Vec::new(),
+            prev_parts: Vec::new(),
             alpha: 1.0,
             daylight: None,
             frames: 0,
@@ -221,6 +322,50 @@ impl SimTicks {
     /// The vehicle as it stands before the frame's last tick.
     pub fn remember(&mut self, v: Option<&crate::VehicleInstance>) {
         self.prev = v.map(poses_of).unwrap_or_default();
+        self.prev_parts.resize_with(self.prev.len(), Vec::new);
+        let Some(v) = v else { return };
+        let parts = std::iter::once(&v.mesh_transforms)
+            .chain(v.trailers.iter().map(|t| &t.mesh_transforms));
+        for (kept, now) in self.prev_parts.iter_mut().zip(parts) {
+            kept.clone_from(now);
+        }
+    }
+
+    /// Where the picture stands between the last two ticks (see [`Ticks::alpha`]).
+    pub fn alpha(&self) -> f32 {
+        self.alpha
+    }
+
+    /// The vehicle's moving parts (steering wheel, needles, wipers, doors, tyres) put where
+    /// the frame draws them; [`SimTicks::parts_back`] undoes it.
+    pub fn parts_to_drawn(&self, v: &mut crate::VehicleInstance) -> SimParts {
+        let mut moved = Vec::new();
+        if self.prev_parts.len() != 1 + v.trailers.len() {
+            return SimParts(moved);
+        }
+        for (k, prev) in self.prev_parts.iter().enumerate() {
+            let ty = match k {
+                0 => v.ty.clone(),
+                k => v.trailers[k - 1].ty.clone(),
+            };
+            let now = parts_of(v, k);
+            if prev.len() != now.len() {
+                continue;
+            }
+            for (i, (a, b)) in prev.iter().zip(now.iter_mut()).enumerate() {
+                if *a != *b && !bends(&ty, i) {
+                    moved.push((k, i, *b));
+                    *b = part_between(a, b, self.alpha);
+                }
+            }
+        }
+        SimParts(moved)
+    }
+
+    pub fn parts_back(v: &mut crate::VehicleInstance, sim: SimParts) {
+        for (k, i, m) in sim.0 {
+            parts_of(v, k)[i] = m;
+        }
     }
 
     /// The vehicle's poses now and where the frame draws it (between its last two ticks), or
@@ -379,6 +524,66 @@ mod tests {
         };
         assert_eq!(times(30.0), times(144.0));
         assert_eq!(times(30.0), (1..=600).collect::<Vec<u64>>());
+    }
+
+    #[test]
+    fn a_part_turns_about_its_hub_between_two_ticks() {
+        use glam::Vec3;
+        // a tyre whose pivot is the model's origin, its hub 6 m away and riding up 1 cm
+        let hub = Vec3::new(1.2, 6.0, 0.5);
+        let at = |deg: f32, up: f32| {
+            Mat4::from_translation(hub + Vec3::Z * up)
+                * Mat4::from_rotation_x(deg.to_radians())
+                * Mat4::from_translation(-hub)
+        };
+        let m = part_between(&at(10.0, 0.0), &at(40.0, 0.01), 0.5);
+        assert!((m.transform_point3(hub) - (hub + Vec3::Z * 0.005)).length() < 2e-3);
+        assert!((Mat3::from_mat4(m).determinant() - 1.0).abs() < 1e-4);
+        let rim = m.transform_point3(hub + Vec3::Z * 0.5);
+        let want = at(25.0, 0.005).transform_point3(hub + Vec3::Z * 0.5);
+        assert!((rim - want).length() < 3e-3, "{rim} {want}");
+        // the ends are the ticks themselves
+        for (alpha, want) in [(0.0, at(10.0, 0.0)), (1.0, at(40.0, 0.01))] {
+            let got = part_between(&at(10.0, 0.0), &at(40.0, 0.01), alpha);
+            assert!(got.abs_diff_eq(want, 1e-3), "{alpha}");
+        }
+        // slid by a hair: straight
+        let slid = Mat4::from_translation(Vec3::X * 0.02);
+        let half = part_between(&Mat4::IDENTITY, &slid, 0.5);
+        assert!((half.w_axis.x - 0.01).abs() < 1e-6);
+        // hidden by a scale of nothing, put far away, or half a turn: where it is
+        for cur in [
+            Mat4::from_scale(Vec3::ZERO),
+            Mat4::from_translation(Vec3::X * 50.0),
+            Mat4::from_rotation_z(3.0),
+        ] {
+            assert_eq!(part_between(&Mat4::IDENTITY, &cur, 0.5), cur);
+            let back = part_between(&cur, &Mat4::IDENTITY, 0.5);
+            assert_eq!(back, Mat4::IDENTITY);
+        }
+    }
+
+    #[test]
+    fn a_knob_with_a_stretched_pivot_stays_on_its_panel() {
+        use glam::{Vec3, Vec4};
+        // the Scania Citywide's `Panel_button_kond2.o3d`, in the model frame
+        let centre = Vec3::new(-1.1386, 5.3236, 1.3851);
+        let pivot = Mat4::from_cols(
+            Vec4::new(0.0874, 0.0177, 1.1159, 0.0),
+            Vec4::new(1.1166, 0.0, -0.0874, 0.0),
+            Vec4::new(0.0, 1.0006, 0.0, 0.0),
+            centre.extend(1.0),
+        );
+        let at = |deg: f32| pivot * Mat4::from_rotation_x(deg.to_radians()) * pivot.inverse();
+        for from in [0.0, 30.0, 60.0, 90.0, 120.0] {
+            for step in [1.0, 5.0, 20.0, 50.0, 90.0] {
+                for alpha in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                    let m = part_between(&at(from), &at(from + step), alpha);
+                    let off = (m.transform_point3(centre) - centre).length();
+                    assert!(off < 1e-3, "{from} + {step} at {alpha}: {off} m");
+                }
+            }
+        }
     }
 
     #[test]

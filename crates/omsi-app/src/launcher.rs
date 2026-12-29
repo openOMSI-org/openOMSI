@@ -11,7 +11,10 @@ mod key_actions;
 mod pads;
 mod service;
 pub(crate) mod showroom;
-#[cfg_attr(not(target_os = "android"), allow(unused_imports))]
+#[cfg_attr(
+    not(any(target_os = "android", target_os = "macos", target_os = "ios")),
+    allow(unused_imports)
+)]
 pub(crate) use service::InProcess;
 pub(crate) use service::run as run_service;
 
@@ -45,7 +48,7 @@ pub(crate) fn install() {
 pub(crate) fn showroom_options(settings: &crate::settings::Settings) -> omsi_render::RenderOptions {
     let enhanced = showroom_enhanced(settings);
     let render_scale = if settings.render_scale > 0.0 {
-        settings.render_scale
+        settings.render_scale.min(1.0)
     } else {
         1.0
     };
@@ -130,14 +133,23 @@ impl Host for AppHost {
             .map_err(|error| log::warn!("map layers publisher dependencies: {error}"))
             .ok()?;
         let global = omsi_map::GlobalCfg::load(&map_dir.join("global.cfg")).ok()?;
-        Some(crate::scene::mapgen::cached_with_mounts(
-            root,
-            map_dir,
-            &publisher_mounts,
-            &global.ground_textures,
-            tiles,
-            chrono,
-        ))
+        omsi_map::configure_grid_aside(&global);
+        let grid = omsi_map::grid_changes();
+        if !omsi_map::grid_is_of(&global) {
+            return None;
+        }
+        // (as the navigator reads them: on every core, a big map's first reading held the computer up)
+        let layers = crate::scene::threads::background_pool().install(|| {
+            crate::scene::mapgen::cached_with_mounts(
+                root,
+                map_dir,
+                &publisher_mounts,
+                &global.ground_textures,
+                tiles,
+                chrono,
+            )
+        });
+        (omsi_map::grid_changes() == grid).then_some(layers)
     }
     fn city_map_colors(&self) -> [[f32; 4]; 4] {
         use crate::navigator::{ROAD, ROAD_CASING, ROAD_MAIN, ROUTE};

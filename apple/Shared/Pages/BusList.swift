@@ -86,7 +86,7 @@ struct BusTree: View {
                         }
                         .modifier(BusRowLook(on: has && !shown, big: big))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.padPlain)
                     if shown {
                         ForEach(f.versions, id: \.v.file) { x in
                             row(x.v, title: x.label, sub: paints(x.v), indent: true)
@@ -121,7 +121,7 @@ struct BusTree: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.padPlain)
             StarButton(file: v.file)
         }
         .padding(.leading, indent ? 18 : 0)

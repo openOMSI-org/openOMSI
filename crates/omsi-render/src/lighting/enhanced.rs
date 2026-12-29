@@ -125,6 +125,19 @@ fn night_share(log_pre: f32) -> f32 {
     atmosphere::smoothstep(2.0, 8.0, log_pre / std::f32::consts::LN_2)
 }
 
+/// How much brighter the night is shown than the eye would see it (in stops), for a screen
+/// in a lit room: nothing until the sun is down, half in the blue hour.
+pub(crate) fn night_lift(log_pre: f32) -> f32 {
+    1.4 * atmosphere::smoothstep(4.0, 8.0, log_pre / std::f32::consts::LN_2)
+}
+
+/// What keeps a display, a lamp's glow and the moon at their own brightness under the metering's
+/// correction `ev`: all of `night_lift`, and the rest of it within limits.
+pub(crate) fn undo_metering(ev: f32, log_pre: f32) -> f32 {
+    let lift = night_lift(log_pre);
+    (-lift).exp2() * (lift - ev).exp2().clamp(0.7, 1.6)
+}
+
 /// AgX's extra saturation (post.wgsl `agx_tone`) for a pre-exposure: none by day, where it
 /// stacked with the grade's into neon greens and skies; at night a lit sign keeps its colour
 /// instead of running to white.
@@ -152,7 +165,7 @@ pub(crate) fn cloud_levels(lighting: &Lighting, cam_rel: Vec3, ro: DVec3) -> [f3
 }
 
 /// How much of the sun the enhanced sky's clouds let through to the camera: the same
-/// clouds the sky shader draws (sky_enhanced.wgsl `cloud_density`, with the detail's
+/// clouds the sky shader draws (sky_enhanced.wgsl `cloud_sigma`, with the detail's
 /// erosion on average, see `cloud_field::layer_sigma`), their extinction integrated along
 /// the sun's direction through the layer, over a few rays a few tens of metres apart (the
 /// penumbra of a cloud a kilometre and a half up).
@@ -479,7 +492,8 @@ pub(crate) fn enhanced_sky_input(
     city_glow: f32,
 ) -> (atmosphere::SkyInput, f32) {
     let s = lighting.sun_dir.normalize_or_zero();
-    // haze: the weather's visibility below a few kilometres thickens the aerosol
+    // haze: a weather's visibility below 3 km thickens the aerosol (OMSI's fair weathers have
+    // 2 km, a draw distance more than an air: taken as real haze it turned summer skies grey)
     let visibility = 2.3 / lighting.fog_density.max(1e-6);
     let mut day = day_air(lighting);
     if let Some([haze, angstrom, height]) = lighting.air {
@@ -487,7 +501,7 @@ pub(crate) fn enhanced_sky_input(
         day.angstrom = angstrom;
         day.aerosol_height = height;
     }
-    let haze = (8000.0 / visibility).clamp(1.0, 6.0) * day.haze + 2.0 * lighting.rain;
+    let haze = (3000.0 / visibility).clamp(1.0, 6.0) * day.haze + 2.0 * lighting.rain;
     // rain and snow fall from a closed deck: whatever the cloud type says, the sun is
     // gone and the sky is the grey dome (a low sun scattered orange in the snowfall)
     let wet_cover = (lighting.rain * 1.5).clamp(0.0, 1.0);
@@ -949,8 +963,10 @@ impl Renderer {
             // (self-lit surfaces at their own brightness after the metering, see ExposureLog)
             exposure: [
                 pre,
-                2f32.powf(-self.tone.exposure_log.as_ref().map(|l| l.ev).unwrap_or(0.0))
-                    .clamp(0.7, 1.6),
+                undo_metering(
+                    self.tone.exposure_log.as_ref().map_or(0.0, |l| l.ev),
+                    log_exposure,
+                ),
                 pre * WINDOW_RADIANCE,
                 1.6,
             ],
@@ -1044,8 +1060,7 @@ impl Renderer {
             vol_fog,
             vol_fog2,
             precip_ext: crate::precip::precip_ext(lighting),
-            // (free)
-            glass_ext: [0.0; 4],
+            glass_ext: self.mirror_glass(lighting, st.input.sun_dir, log_exposure),
             // x the share of the sun's light through the clouds that still comes as a beam and
             // casts a shadow (enhanced/01_brdf_shadow.wgsl `sun_scattered` takes the rest as a
             // shadowless light from the sky): a thickening stratus deck and a veil of high cloud
@@ -1078,8 +1093,79 @@ impl Renderer {
         };
         self.queue
             .write_buffer(&self.tone.enh_buf, 0, bytemuck::bytes_of(&u));
+        self.vehicle_dirt.sent_whole(&u);
         self.tone.enh_last = u;
         redraw
+    }
+}
+
+/// How far the sun is down, 0 while it is up and 1 in the night: `night_brightness` counts so much.
+pub(crate) fn after_sunset(sun_dir: Vec3) -> f32 {
+    ((0.052 - sun_dir.normalize_or_zero().z) / 0.157).clamp(0.0, 1.0)
+}
+
+/// The share of a lit street's level that a plain window has everywhere at night.
+const PLAIN_LAMPS: f32 = 0.05;
+
+/// What the plain shading multiplies an encoded texture by (envir.cfg's kind of light) to show
+/// a surface of this irradiance as the window's exposure and tone curve show it; right for a
+/// quarter-white surface.
+fn plain_light(e: Vec3, pre: f32, contrast: f32) -> Vec3 {
+    const ALBEDO: f32 = 0.25;
+    let encode = |c: f32| {
+        if c <= 0.003_130_8 {
+            c * 12.92
+        } else {
+            1.055 * c.powf(1.0 / 2.4) - 0.055
+        }
+    };
+    let x = e.max(Vec3::ZERO) * (pre * ALBEDO / std::f32::consts::PI);
+    x.to_array()
+        .map(|c| encode((0.18 * (c / 0.18).powf(contrast)).min(1.0)) / encode(ALBEDO))
+        .into()
+}
+
+impl Renderer {
+    /// What a mirror's picture was lifted by and its contrast, which its glass takes off again
+    /// (enhanced/03_surface.wgsl `mirror_level`); a plain window's lift and contrast as well.
+    fn mirror_glass(&self, lighting: &Lighting, sun_dir: Vec3, log_exposure: f32) -> [f32; 4] {
+        let metered = match self.sky.sky_state.as_ref().filter(|_| lighting.plain) {
+            Some(st) => super::plain_metering(st, log_exposure),
+            None => self.tone.exposure_log.as_ref().map_or(0.0, |l| l.ev),
+        };
+        let lift = (metered + lighting.night_brightness * after_sunset(sun_dir)).exp2()
+            * lighting.brightness.clamp(0.0, 2.0);
+        let contrast = tone_contrast(log_exposure) * lighting.colour_contrast.clamp(0.5, 1.5);
+        [lift, contrast.max(0.5), 0.0, 0.0]
+    }
+
+    /// The sun, the light from above, the ambient light and the fog's colour for a plainly
+    /// shaded mirror of an Enhanced picture, from the window's own sky: with envir.cfg's, a
+    /// dusk street stood bright and violet in the mirror beside the dark one it is.
+    pub(crate) fn mirror_light(&self, lighting: &Lighting) -> Option<[Vec3; 4]> {
+        let st = self.sky.sky_state.as_ref()?;
+        let [lift, contrast, ..] = self.tone.enh_last.glass_ext;
+        let pre = self.tone.exposure?.exp() * lift;
+        // (a quarter of a lit street's level: the ground between the lamps, whose light the
+        // plain shading draws too weak for this exposure; in a plain window much less, or trees
+        // and walls far from any lamp stand brighter than the night sky)
+        let share = if lighting.plain { PLAIN_LAMPS } else { 0.25 };
+        let lamps =
+            Vec3::splat(share * atmosphere::ARTIFICIAL * st.input.city_glow.clamp(0.0, 1.0));
+        let up = atmosphere::sh_irradiance(&st.sh, Vec3::Z) + lamps;
+        let down = atmosphere::sh_irradiance(&st.sh, -Vec3::Z) + lamps;
+        let above = plain_light(up, pre, contrast);
+        let ambient = plain_light(down, pre, contrast).min(above);
+        let sun = st.sun * self.sky.cloud_sun.unwrap_or(1.0);
+        let sun = plain_light(up + sun, pre, contrast) - above;
+        let e = &self.tone.enh_last.fog_color;
+        let fog = (Vec3::new(e[0], e[1], e[2]) * pre / 0.18).powf(contrast) * 0.18;
+        Some([
+            sun / lighting.sun_intensity.max(0.05),
+            above - ambient,
+            ambient,
+            fog.min(Vec3::ONE),
+        ])
     }
 }
 
@@ -1094,9 +1180,9 @@ fn clouds_ext2(deck_tau: f32, storm: f32, stars: bool) -> [f32; 4] {
 /// `fs_cloud_trace`), and with the low cloud quality (`Lighting::low_clouds`).
 pub(crate) const CLOUD_STEPS: u32 = 40;
 pub(crate) const CLOUD_STEPS_PRECIP: u32 = 56;
-pub(crate) const CLOUD_STEPS_LOW: u32 = 28;
+pub(crate) const CLOUD_STEPS_LOW: u32 = 18;
 /// The window's trace: its four jittered rounds and the history smooth the coarser steps.
-pub(crate) const CLOUD_STEPS_WINDOW: u32 = 32;
+pub(crate) const CLOUD_STEPS_WINDOW: u32 = 24;
 
 /// Face size of the enhanced sky cube (see `Probe::cube_view`): the reflections' sky and
 /// the mirrors', no longer the window's (whose clouds are traced per pixel).
@@ -1200,5 +1286,23 @@ mod beam_tests {
                 true
             ) < 0.05
         );
+    }
+}
+
+#[cfg(test)]
+mod mirror_light_tests {
+    use super::plain_light;
+    use glam::Vec3;
+
+    /// A quarter-white surface shows mid grey in a mirror under the light that makes it mid grey
+    /// in the window, at any exposure and contrast, and black without light.
+    #[test]
+    fn a_mirror_shows_a_surface_as_bright_as_the_window() {
+        for (pre, contrast) in [(1.0f32, 1.36f32), (70.0, 1.1), (500.0, 0.94)] {
+            let e = 0.18 * std::f32::consts::PI / (0.25 * pre);
+            let shown = plain_light(Vec3::splat(e), pre, contrast).x * 0.537_1;
+            assert!((shown - 0.461_4).abs() < 2e-3, "{pre}: {shown}");
+            assert!(plain_light(Vec3::ZERO, pre, contrast).x.abs() < 1e-6);
+        }
     }
 }

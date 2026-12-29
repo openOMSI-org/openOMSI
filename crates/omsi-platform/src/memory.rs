@@ -84,6 +84,44 @@ pub fn available_memory() -> Option<u64> {
     }
 }
 
+/// Android is about to end apps for want of memory: since Android 14 it no longer says so.
+/// At most once a minute, the time what was given up needs to show, and no more once giving up
+/// did not help.
+pub fn short_of_memory() -> bool {
+    static TOLD: std::sync::Mutex<Option<(std::time::Instant, u64)>> = std::sync::Mutex::new(None);
+    if !cfg!(target_os = "android") {
+        return false;
+    }
+    let (Some(free), Some(all)) = (available_memory(), physical_memory()) else {
+        return false;
+    };
+    let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
+    if recovered(free, all) {
+        *told = None;
+    }
+    let last = told.map(|(at, free)| (at.elapsed().as_secs(), free));
+    let tell = give_up_more(last, free, all);
+    if tell {
+        *told = Some((std::time::Instant::now(), free));
+    }
+    tell
+}
+
+/// `last`: the seconds since memory was given up, and what was free then.
+fn give_up_more(last: Option<(u64, u64)>, free: u64, physical: u64) -> bool {
+    nearly_full(free, physical)
+        && last.is_none_or(|(ago, then)| ago >= 60 && free > then + physical / 100)
+}
+
+/// Well clear of [`nearly_full`]: the next shortage is a new one.
+fn recovered(available: u64, physical: u64) -> bool {
+    available > physical / 6
+}
+
+fn nearly_full(available: u64, physical: u64) -> bool {
+    available < physical / 12
+}
+
 /// Bytes of memory this process holds in RAM (its resident set, `VmRSS`). Linux and Android
 /// only; None elsewhere.
 pub fn process_memory() -> Option<u64> {
@@ -111,7 +149,19 @@ fn kb_field(text: &str, key: &str) -> Option<u64> {
 /// Give the heap's free pages back to the system, on a thread of its own (the allocator
 /// keeps what was freed for later, and it counts as the game's memory until then).
 pub fn release_free_memory() {
-    #[cfg(target_os = "macos")]
+    #[cfg(target_os = "android")]
+    {
+        unsafe extern "C" {
+            fn mallopt(option: i32, value: i32) -> i32;
+        }
+        let _ = std::thread::Builder::new()
+            .name("heap relief".into())
+            .spawn(|| {
+                // SAFETY: M_PURGE (-101, Android 9 on) only returns free pages
+                unsafe { mallopt(-101, 0) };
+            });
+    }
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         unsafe extern "C" {
             fn malloc_zone_pressure_relief(zone: *mut std::ffi::c_void, goal: usize) -> usize;
@@ -135,6 +185,26 @@ pub fn release_free_memory() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_phone_with_a_quarter_free_is_not_short() {
+        let gb = 1 << 30;
+        assert!(!super::nearly_full(gb * 3 / 2, 6 * gb));
+        assert!(super::nearly_full(gb / 3, 6 * gb));
+        assert!(super::recovered(gb * 3 / 2, 6 * gb));
+        assert!(!super::recovered(gb * 3 / 4, 6 * gb), "barely better");
+    }
+
+    #[test]
+    fn a_phone_another_app_fills_is_asked_for_memory_once() {
+        let mb = 1u64 << 20;
+        let more = |last, free| super::give_up_more(last, free * mb, 6000 * mb);
+        assert!(more(None, 300));
+        assert!(!more(Some((59, 300 * mb)), 450), "too early to tell");
+        assert!(more(Some((60, 300 * mb)), 450), "it helped, and not enough");
+        assert!(!more(Some((600, 300 * mb)), 310), "it did not help");
+        assert!(!more(None, 1500));
+    }
+
     #[test]
     fn proc_fields_are_read_in_kb() {
         let meminfo =

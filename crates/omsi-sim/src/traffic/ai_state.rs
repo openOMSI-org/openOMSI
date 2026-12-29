@@ -2,7 +2,11 @@
 //! it wants (curves, leads, lights, stops) and the command it gives its body.
 
 use super::*;
+mod forks;
+mod laid_way;
 mod reversing;
+use laid_way::LaneSeq;
+pub use laid_way::Way;
 
 /// How far ahead (m) a car decides which way it goes: far enough to signal a turn in good
 /// time and for the steering to look beyond the junction.
@@ -14,6 +18,8 @@ const PLAN_LANES: usize = 10;
 const JOINT_BLEND: f32 = 6.0;
 /// Seconds of signalling before a lane change begins to move sideways.
 pub const SIGNAL_BEFORE_CHANGE: f32 = 1.2;
+/// How much harder than usual a driver pulls away while joining a road (`brisk_until`).
+const JOIN_ACCEL: f32 = 1.4;
 
 /// One AI vehicle moving on the network: where it is along its lanes and which way it is
 /// going. The body that follows this way is `ai_motion::AiBody`.
@@ -23,6 +29,8 @@ pub struct AiState {
     /// The vehicle's `[ai_veh_type]` (0 car, 1 taxi, 2 bus, 3 truck; -1 a timetable bus):
     /// which lanes it may take, see [`Lane::allows`].
     pub veh_type: i32,
+    /// Set once at placement so the script pedals need no vehicle path lookup per tick.
+    pub is_bicycle: bool,
     pub lane: usize,
     pub s: f32,
     pub speed: f32,
@@ -55,6 +63,8 @@ pub struct AiState {
     pub change_plan: Vec<usize>,
     /// The lane the car came from (the way behind it, for the rear axle).
     pub prev_lane: Option<usize>,
+    /// The lanes driven over the last `forks::DRIVEN_MEMORY` metres, oldest first.
+    driven: Vec<usize>,
     /// Seconds spent waiting to enter a crossing (deadlock breaker).
     pub yield_time: f32,
     /// Fixed lane sequence (timetable track); empty = wander randomly.
@@ -89,9 +99,14 @@ pub struct AiState {
     /// long they take to move off when the way clears (s). `accel` is how hard they pull
     /// away and `decel` how hard they like to brake.
     pub desire: f32,
+    /// At least this much of the limit is driven whatever `desire` says (0: no such pace):
+    /// in a motorway's overtaking lane (`ai_traffic::motorway`).
+    pub pace: f32,
     pub headway: f32,
     /// How the road holds them back: 1 dry, less on a wet or snowy road (slower, further back).
     pub caution: f32,
+    /// How far they can see (m): in fog no faster than they can stop within it.
+    pub sight: f32,
     pub min_gap: f32,
     pub accept_gap: f32,
     pub reaction: f32,
@@ -109,6 +124,9 @@ pub struct AiState {
     /// At most this much acceleration for now (m/s²): edging out round something standing
     /// close ahead.
     pub accel_cap: Option<f32>,
+    /// Up to this odometer reading the driver pulls away briskly: joining a road, it gets up
+    /// to that road's speed at once (`ai_traffic::junctions::joining`).
+    pub brisk_until: f32,
     /// The hardest braking of ordinary driving (m/s²): a light that turned yellow late, a
     /// car pulling in close ahead. Needing more than this is an emergency (`command`).
     pub ordinary_brake: f32,
@@ -327,69 +345,6 @@ pub(super) fn smooth01(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// A short sequence of lanes the way runs along, with the lane the car is on at `cur`.
-struct LaneSeq {
-    lanes: [usize; PLAN_LANES + 2],
-    n: usize,
-    cur: usize,
-}
-
-impl LaneSeq {
-    /// Gap from the end of `lanes[i]` to the start of `lanes[i + 1]`, if they are linked
-    /// (a gap of a few metres means they are not one road, and nothing is bent).
-    fn gap(&self, net: &Network, i: usize) -> Option<DVec3> {
-        let (a, b) = (&net.lanes[self.lanes[i]], &net.lanes[self.lanes[i + 1]]);
-        let g = b.start() - a.end();
-        (g.length() < 3.0).then_some(g)
-    }
-
-    /// Point and heading `u` metres into `lanes[i]` (beyond the ends of the first and last
-    /// lane: straight on), with the joints on both sides smoothed.
-    fn at(&self, net: &Network, i: usize, u: f32) -> (DVec3, f32) {
-        let l = &net.lanes[self.lanes[i]];
-        let (mut p, h) = l.at_ext(u);
-        let w = |x: f32| 1.0 - smooth01(x / JOINT_BLEND);
-        if i > 0 {
-            if let Some(g) = self.gap(net, i - 1) {
-                p -= g * (0.5 * w(u.max(0.0))) as f64;
-            }
-        }
-        if i + 1 < self.n {
-            if let Some(g) = self.gap(net, i) {
-                p += g * (0.5 * w((l.length() - u).max(0.0))) as f64;
-            }
-        }
-        (p, h)
-    }
-
-    /// Lane index in `lanes` and distance along it, `d` metres from distance `s` of the
-    /// current lane.
-    fn locate(&self, net: &Network, s: f32, d: f32) -> (usize, f32) {
-        let mut i = self.cur;
-        let mut u = s + d;
-        while u < 0.0 && i > 0 {
-            i -= 1;
-            u += net.lanes[self.lanes[i]].length();
-        }
-        while i + 1 < self.n && u > net.lanes[self.lanes[i]].length() {
-            u -= net.lanes[self.lanes[i]].length();
-            i += 1;
-        }
-        (i, u)
-    }
-
-    /// Point and heading `d` metres from distance `s` of the current lane.
-    fn point(&self, net: &Network, s: f32, d: f32) -> (DVec3, f32) {
-        let (i, u) = self.locate(net, s, d);
-        self.at(net, i, u)
-    }
-
-    fn heading(&self, net: &Network, s: f32, d: f32) -> f32 {
-        let (i, u) = self.locate(net, s, d);
-        net.lanes[self.lanes[i]].heading_ext(u)
-    }
-}
-
 /// How many lanes deep a car looks for a way on that leads only into lanes closed to it.
 const TRAP_DEPTH: u32 = 3;
 
@@ -398,6 +353,7 @@ impl AiState {
         AiState {
             traffic_pool: None,
             veh_type: 0,
+            is_bicycle: false,
             lane,
             s,
             speed: 0.0,
@@ -418,6 +374,7 @@ impl AiState {
             ahead: Vec::new(),
             change_plan: Vec::new(),
             prev_lane: None,
+            driven: Vec::new(),
             yield_time: 0.0,
             route: Vec::new(),
             route_index: 0,
@@ -431,8 +388,10 @@ impl AiState {
             signal_time: 0.0,
             lat_accel: 2.8,
             desire: 1.0,
+            pace: 0.0,
             headway: 1.4,
             caution: 1.0,
+            sight: f32::INFINITY,
             min_gap: 2.0,
             accept_gap: 4.0,
             reaction: 0.7,
@@ -443,6 +402,7 @@ impl AiState {
             start_timer: 0.0,
             acc: 0.0,
             accel_cap: None,
+            brisk_until: 0.0,
             ordinary_brake: ORDINARY_BRAKE,
             emergency_brake: MAX_BRAKE,
             jerk: JERK,
@@ -474,11 +434,17 @@ impl AiState {
             .chain(self.ahead.iter().copied())
     }
 
-    /// A random way on from the end of `lane`. Lanes the map closes to this vehicle ([rule]
-    /// no_cars, bus, trucks: `Lane::allows`) and lanes whose traffic density is zero are not driven
-    /// into - filtering them only at spawn still let cars turn into a pedestrian street or a
-    /// depot yard from next door. A car that has taken a turn lane takes the turn.
-    pub(super) fn choose_after(&mut self, net: &Network, lane: usize) -> Option<usize> {
+    /// The way on from the end of `lane`, after the lanes `plan` chosen already.
+    /// Lanes the map closes to this vehicle ([rule] no_cars, bus, trucks: `Lane::allows`) and
+    /// lanes whose traffic density is zero are not driven into - filtering them only at spawn
+    /// still let cars turn into a pedestrian street or a depot yard from next door. A car that
+    /// has taken a turn lane takes the turn.
+    pub(super) fn choose_after(
+        &mut self,
+        net: &Network,
+        lane: usize,
+        plan: &[usize],
+    ) -> Option<usize> {
         let l = &net.lanes[lane];
         // (a car of a traffic pool - the trucks of a map that keeps them to its port roads -
         // takes only the ways its pool may go, as it was put on one. A forbidden exit
@@ -596,6 +562,9 @@ impl AiState {
                 self.turn_wish = 0;
             }
         }
+        if l.kind == LaneKind::Street {
+            choices = self.not_driven(choices, plan); // (before the detours: a ring's exit may be one)
+        }
         if matches!(veh_type, 0 | 1 | 3) && l.kind == LaneKind::Street {
             choices = super::detour::not_detours(net, choices, veh_type); // (past a bus bay, #4632)
         }
@@ -610,26 +579,6 @@ impl AiState {
         } else {
             Some(self.least_filled(net, &choices))
         }
-    }
-
-    /// Of the ways on from a fork, the one whose chain has the fewest of the car's traffic
-    /// group for its density, the first of them on a tie (Omsi.exe FUN_0071ee40,
-    /// 0x71f584..0x71f6c4: `fill < best || best == -1`; see `chain_load`).
-    fn least_filled(&self, net: &Network, choices: &[usize]) -> usize {
-        let pool = self.traffic_pool.as_ref();
-        let group = load_group(pool.map(|p| p.0));
-        let density = |l: &Lane| match pool {
-            Some((p, defaults)) => l.pool_density(defaults, *p),
-            None => l.density,
-        };
-        let mut best = (choices[0], f32::INFINITY);
-        for &n in choices {
-            let fill = net.chain_fill(n, group, &density);
-            if fill < best.1 {
-                best = (n, fill);
-            }
-        }
-        best.0
     }
 
     /// Decide the way on: the lane after the current one and enough lanes after it to
@@ -672,13 +621,32 @@ impl AiState {
         self.ahead = plan.into_iter().skip(1).collect();
     }
 
+    /// Whether the way it finds for itself ends within `PLAN_AHEAD`: no lane leads on from
+    /// there that it may take.
+    pub fn way_ends(&mut self, net: &Network) -> bool {
+        self.plan_next(net);
+        let planned: f32 = self.upcoming().map(|l| net.lanes[l].length()).sum();
+        let rest = net.lanes[self.lane].length() - self.s;
+        rest + planned < PLAN_AHEAD && self.ahead.len() < PLAN_LANES
+    }
+
+    /// It stands where its road ends, without a route any more.
+    pub fn stand_at_end(&mut self, net: &Network) {
+        self.route.clear();
+        self.route_index = 0;
+        self.planned_next = None;
+        self.ahead.clear();
+        self.s = net.lanes[self.lane].length();
+        (self.speed, self.acc) = (0.0, 0.0);
+    }
+
     /// Choose lanes after `from` (which has `rest` metres left) until `plan` covers
     /// `PLAN_AHEAD` metres.
     fn extend_plan(&mut self, net: &Network, from: usize, rest: f32, plan: &mut Vec<usize>) {
         let mut dist = rest + plan.iter().map(|&l| net.lanes[l].length()).sum::<f32>();
         while dist < PLAN_AHEAD && plan.len() <= PLAN_LANES {
             let last = plan.last().copied().unwrap_or(from);
-            match self.choose_after(net, last) {
+            match self.choose_after(net, last, plan) {
                 Some(n) => {
                     dist += net.lanes[n].length();
                     plan.push(n);
@@ -812,72 +780,6 @@ impl AiState {
         }
     }
 
-    /// The lane sequence the car is driving along: where it came from, where it is, the plan.
-    fn seq(&self) -> LaneSeq {
-        let mut q = LaneSeq {
-            lanes: [0; PLAN_LANES + 2],
-            n: 0,
-            cur: 0,
-        };
-        if let Some(p) = self.prev_lane {
-            q.lanes[0] = p;
-            q.n = 1;
-        }
-        q.cur = q.n;
-        q.lanes[q.n] = self.lane;
-        q.n += 1;
-        for l in self.upcoming() {
-            if q.n == q.lanes.len() {
-                break;
-            }
-            q.lanes[q.n] = l;
-            q.n += 1;
-        }
-        q
-    }
-
-    /// The lane sequence of the lane the car is changing to, with the way on it chose.
-    fn change_seq(&self, to: usize) -> LaneSeq {
-        let mut q = LaneSeq {
-            lanes: [0; PLAN_LANES + 2],
-            n: 1,
-            cur: 0,
-        };
-        q.lanes[0] = to;
-        for &l in &self.change_plan {
-            if q.n == q.lanes.len() {
-                break;
-            }
-            q.lanes[q.n] = l;
-            q.n += 1;
-        }
-        q
-    }
-
-    /// The point of the car's way `d` metres ahead of it (behind for negative `d`): along
-    /// its lanes with the joints smoothed, over to the new lane during a lane change, and
-    /// out to the side where it pulls into a bay or round a parked car. The steering
-    /// follows this curve; it has no steps, so neither does the car.
-    pub fn way_point(&self, net: &Network, d: f32) -> DVec3 {
-        let (mut p, mut h) = self.seq().point(net, self.s, d);
-        if let Some(c) = self.change {
-            if c.to < net.lanes.len() {
-                let (pt, ht) = self.change_seq(c.to).point(net, c.s_to, d);
-                // how far the change will have got by the time the car is `d` metres on
-                let tau = (d - c.wait * self.speed.max(2.0)) / c.length;
-                let k = smooth01(c.t + tau);
-                p = p.lerp(pt, k as f64);
-                h += wrap_deg(ht - h) * k;
-            }
-        }
-        let lat = self.lateral_at(self.odometer + d) + self.nudge_at(self.odometer + d);
-        if lat.abs() > 1e-3 {
-            let hr = (h as f64).to_radians();
-            p += DVec3::new(hr.cos(), -hr.sin(), 0.0) * lat as f64;
-        }
-        p
-    }
-
     /// How fast the car may be going now so that it can take every bend of the next stretch
     /// of its way at `lat_accel`, braking gently (`BEND_DECEL`) into the tight ones. Without this
     /// the cars swept round a junction at 40 km/h - well over a g. The bend is the lane's
@@ -989,12 +891,18 @@ impl AiState {
     /// The sideways offset of the way when the odometer reads `x`.
     fn lateral_at(&self, x: f32) -> f32 {
         let (from, to, x0, len) = self.lateral_ramp;
+        if from == to {
+            return from;
+        }
         from + (to - from) * smooth01((x - x0) / len.max(0.1))
     }
 
     /// The body's nudge within the lane when the odometer reads `x` (see `nudge_ramp`).
     pub fn nudge_at(&self, x: f32) -> f32 {
         let (from, to, x0, len) = self.nudge_ramp;
+        if from == to {
+            return from;
+        }
         from + (to - from) * smooth01((x - x0) / len.max(0.1))
     }
 
@@ -1090,11 +998,15 @@ impl AiState {
         let Some(lane) = net.lanes.get(self.lane) else {
             return 0.0;
         };
-        // (an emergency vehicle on its drive pulls away hard)
-        let (a, b) = (
-            self.accel.max(0.1) * if self.priority_drive { 1.6 } else { 1.0 },
-            self.decel.max(0.5),
-        );
+        // (an emergency vehicle on its drive pulls away hard, one joining a road briskly)
+        let eager = if self.priority_drive {
+            1.6
+        } else if self.odometer < self.brisk_until {
+            JOIN_ACCEL
+        } else {
+            1.0
+        };
+        let (a, b) = (self.accel.max(0.1) * eager, self.decel.max(0.5));
         let v = self.speed;
         // a rail vehicle's pull falls with speed at constant power (and its adhesion with it)
         let a = power_limited(a, self.rail_power, v);
@@ -1105,9 +1017,13 @@ impl AiState {
                 (l.speed_limit_kmh * EMERGENCY_LIMIT_FACTOR)
                     .min(l.speed_limit_kmh + EMERGENCY_LIMIT_PLUS)
             } else {
-                l.speed_limit_kmh * self.desire
+                l.speed_limit_kmh * self.desire.max(self.pace)
             };
-            wanted.min(self.max_speed_kmh).max(3.0) / 3.6 * self.caution
+            let v = wanted.min(self.max_speed_kmh).max(3.0) / 3.6;
+            if l.kind == LaneKind::Air {
+                return v; // (an aircraft flies by its instruments, and on no road)
+            }
+            self.weather_speed(v)
         };
         let mut v0 = limit(lane);
         if let Some(cap) = self.speed_cap {
@@ -1387,6 +1303,7 @@ impl AiState {
                 if self.route.get(self.route_index + 1) == Some(&c.to) {
                     self.route_index += 1;
                 }
+                self.note_driven(net);
                 self.lane = c.to;
                 self.s = c.s_to.min(to_len);
                 self.change = None;
@@ -1445,6 +1362,7 @@ impl AiState {
             }
             self.s -= l.length();
             self.prev_lane = Some(self.lane);
+            self.note_driven(net);
             self.lane = next;
             if self.route.is_empty() {
                 self.planned_next = if self.ahead.is_empty() {

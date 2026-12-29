@@ -21,6 +21,12 @@ pub(crate) fn dir() -> Option<std::path::PathBuf> {
     crate::settings::Settings::path().and_then(|p| p.parent().map(|d| d.join("remote")))
 }
 
+pub(crate) fn bus_name(v: &omsi_sim::VehicleInstance) -> String {
+    let def = &v.ty.def;
+    let short = omsi_launcher_lib::vehicle_type_label(&def.type_name, &def.path);
+    omsi_launcher_lib::display_bus_name(&format!("{} {short}", def.manufacturer))
+}
+
 impl App {
     pub(crate) fn remote_description(&self) -> String {
         match self.integrations.remote.server.as_ref() {
@@ -31,7 +37,7 @@ impl App {
     }
 
     fn remote_switch(&mut self) {
-        let wanted = self.settings.remote_cockpit && self.args.server.is_none();
+        let wanted = self.settings.remote_cockpit;
         let port = self.settings.remote_cockpit_port;
         if self.integrations.remote.must_stop(wanted, port) {
             for c in self.integrations.remote.stop() {
@@ -102,6 +108,20 @@ impl App {
                 return;
             }
         }
+        if let Command::Screen { u, v, touch } = c {
+            use omsi_sim::htmltex::PointerKind as K;
+            if let Some(p) = self.player.as_mut() {
+                if let Some(page) = p.vehicle.remote_screen().map(|s| s.script_index) {
+                    let kind = match touch {
+                        omsi_remote::Touch::Down => K::Down,
+                        omsi_remote::Touch::Move => K::Move,
+                        omsi_remote::Touch::Up => K::Up,
+                    };
+                    p.vehicle.html_pointer(page, u, v, kind);
+                }
+            }
+            return;
+        }
         let duty = self.session.duty.as_ref().map(|d| d.trip_for_ibis());
         let Some(p) = self.player.as_mut() else {
             return;
@@ -138,7 +158,7 @@ impl App {
                 p.action("blinker_off", false);
                 return;
             }
-            Command::Game(_) => return,
+            Command::Game(_) | Command::Screen { .. } => return,
         };
         if p.vehicle.host.html_requests.len() < 32 {
             p.vehicle.host.html_requests.push(request);
@@ -153,7 +173,10 @@ impl App {
         };
         server.set_pairing(self.menus.game_panels.remote.is_some());
         if server.take_paired() && self.menus.game_panels.remote.take().is_some() {
-            self.service_msg = Some((omsi_ui::tr("Phone or tablet connected").into_owned(), 4.0));
+            self.service_msg = Some((
+                omsi_ui::i18n::tr_fill("Phone or tablet connected", &[]),
+                4.0,
+            ));
         }
         let lang = omsi_sim::vehicle_api::locale();
         if r.lang != lang {
@@ -217,10 +240,8 @@ impl App {
             action_aliases: crate::player::ACTION_ALIASES,
         };
         let describe = |v: &omsi_sim::VehicleInstance| {
-            let def = &v.ty.def;
-            let short = omsi_launcher_lib::vehicle_type_label(&def.type_name, &def.path);
             (
-                omsi_launcher_lib::display_bus_name(&format!("{} {short}", def.manufacturer)),
+                bus_name(v),
                 p.map(|p| p.bound_actions()).unwrap_or_default(),
             )
         };

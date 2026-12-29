@@ -1,6 +1,8 @@
 //! The page: HTML parsing into a flat node list, entities, `<style>` collection and the
 //! CSS parser that turns style sheets into rules.
 
+use omsi_htmlengine::text::*;
+
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Node {
     pub(crate) tag: String,
@@ -20,6 +22,8 @@ pub(crate) struct Node {
     /// Every attribute as written (lower-case names), for attribute selectors and
     /// `getAttribute`.
     pub(crate) attrs: Vec<(String, String)>,
+    /// A script has had this element: it may keep it, and put it back after it left the page.
+    pub(crate) taken: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -103,6 +107,8 @@ pub(crate) struct ScriptMeta {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Dom {
     pub(crate) nodes: Vec<Node>,
+    /// Places in `nodes` whose element is gone, for the next ones.
+    free: Vec<usize>,
     pub(crate) rules: Vec<Rule>,
     pub(crate) scripts: Vec<String>,
     /// Per script: whether to run it, whether it is a module, and the file it came from.
@@ -115,74 +121,6 @@ pub(crate) struct Dom {
 pub(crate) const VOID: &[&str] = &[
     "br", "img", "hr", "meta", "link", "input", "area", "base", "col", "source", "wbr",
 ];
-
-pub(crate) fn decode_entities(s: &str) -> String {
-    if !s.contains('&') {
-        return s.to_string();
-    }
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    while let Some(p) = rest.find('&') {
-        out.push_str(&rest[..p]);
-        rest = &rest[p..];
-        if let Some(e) = rest.find(';').filter(|e| *e <= 8) {
-            let name = &rest[1..e];
-            let rep = match name {
-                "amp" => Some('&'),
-                "lt" => Some('<'),
-                "gt" => Some('>'),
-                "quot" => Some('"'),
-                "apos" => Some('\''),
-                "nbsp" => Some('\u{a0}'),
-                _ => {
-                    if let Some(h) = name.strip_prefix("#x").or_else(|| name.strip_prefix("#X")) {
-                        u32::from_str_radix(h, 16).ok().and_then(char::from_u32)
-                    } else if let Some(d) = name.strip_prefix('#') {
-                        d.parse::<u32>().ok().and_then(char::from_u32)
-                    } else {
-                        None
-                    }
-                }
-            };
-            if let Some(c) = rep {
-                out.push(c);
-                rest = &rest[e + 1..];
-                continue;
-            }
-        }
-        out.push('&');
-        rest = &rest[1..];
-    }
-    out.push_str(rest);
-    out
-}
-
-pub(crate) fn collapse_ws(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut last_space = false;
-    for c in s.chars() {
-        if c.is_whitespace() && c != '\u{a0}' {
-            if !last_space {
-                out.push(' ');
-            }
-            last_space = true;
-        } else {
-            out.push(c);
-            last_space = false;
-        }
-    }
-    out
-}
-
-pub(crate) fn parse_style_attr(s: &str) -> Vec<(String, String)> {
-    s.split(';')
-        .filter_map(|d| {
-            let (k, v) = d.split_once(':')?;
-            let (k, v) = (k.trim().to_ascii_lowercase(), v.trim().to_string());
-            if k.is_empty() { None } else { Some((k, v)) }
-        })
-        .collect()
-}
 
 impl Dom {
     pub(crate) fn parse(html: &str) -> Dom {
@@ -359,8 +297,8 @@ impl Dom {
                 return;
             }
         }
-        let t = self.nodes.len();
-        self.nodes.push(Node {
+        self.drop_kids(idx);
+        let t = self.add(Node {
             tag: "#text".into(),
             text: Some(s),
             parent: Some(idx),
@@ -370,13 +308,86 @@ impl Dom {
         self.generation += 1;
     }
 
+    fn add(&mut self, n: Node) -> usize {
+        match self.free.pop() {
+            Some(i) => {
+                self.nodes[i] = n;
+                i
+            }
+            None => {
+                self.nodes.push(n);
+                self.nodes.len() - 1
+            }
+        }
+    }
+
+    /// The node's children leave the page. A child is forgotten with all below it, unless a
+    /// script had any of them: from one it reaches the others (`PageCore::sweep` sees to those).
+    fn drop_kids(&mut self, idx: usize) {
+        for k in std::mem::take(&mut self.nodes[idx].kids) {
+            self.nodes[k].parent = None;
+            let gone = self.piece(k);
+            if !gone.iter().any(|&i| self.nodes[i].taken || i == self.body) {
+                self.forget(gone);
+            }
+        }
+    }
+
+    /// A node and all below it, texts too.
+    fn piece(&self, idx: usize) -> Vec<usize> {
+        let mut all = vec![idx];
+        let mut at = 0;
+        while let Some(&i) = all.get(at) {
+            all.extend(&self.nodes[i].kids);
+            at += 1;
+        }
+        all
+    }
+
+    pub(crate) fn forget(&mut self, gone: Vec<usize>) {
+        for &i in &gone {
+            self.nodes[i] = Node::default();
+        }
+        self.free.extend(gone);
+    }
+
+    /// The pieces off the page that a script has had something of.
+    pub(crate) fn loose(&self) -> Vec<Vec<usize>> {
+        (1..self.nodes.len())
+            .filter(|&i| self.nodes[i].parent.is_none())
+            .map(|i| self.piece(i))
+            .filter(|p| p.iter().any(|&i| self.nodes[i].taken) && !p.contains(&self.body))
+            .collect()
+    }
+
+    pub(crate) fn bytes(&self) -> usize {
+        let texts = |l: &[(String, String)]| -> usize {
+            l.iter().map(|(a, b)| a.len() + b.len() + 48).sum()
+        };
+        self.nodes
+            .iter()
+            .map(|n| {
+                size_of::<Node>()
+                    + n.text.as_ref().map_or(0, String::len)
+                    + n.kids.capacity() * 8
+                    + texts(&n.inline)
+                    + texts(&n.on)
+                    + texts(&n.attrs)
+            })
+            .sum()
+    }
+
+    /// How many nodes there are, on the page and off it.
+    pub(crate) fn len(&self) -> usize {
+        self.nodes.len() - self.free.len()
+    }
+
     /// A new element that hangs nowhere yet (`document.createElement`).
     pub(crate) fn create(&mut self, tag: &str) -> usize {
-        self.nodes.push(Node {
+        self.add(Node {
             tag: tag.to_string(),
             ..Node::default()
-        });
-        self.nodes.len() - 1
+        })
     }
 
     pub(crate) fn detach(&mut self, idx: usize) {
@@ -384,11 +395,6 @@ impl Dom {
             self.nodes[p].kids.retain(|&k| k != idx);
             self.generation += 1;
         }
-    }
-
-    /// Is the node part of the page (under the root), not a detached piece?
-    pub(crate) fn is_attached(&self, idx: usize) -> bool {
-        self.is_inside(idx, 0)
     }
 
     pub(crate) fn is_inside(&self, mut idx: usize, ancestor: usize) -> bool {
@@ -407,8 +413,7 @@ impl Dom {
         let mut n = src.nodes[s].clone();
         n.parent = Some(parent);
         n.kids.clear();
-        let idx = self.nodes.len();
-        self.nodes.push(n);
+        let idx = self.add(n);
         self.nodes[parent].kids.push(idx);
         for &k in &src.nodes[s].kids {
             self.copy_from(src, k, idx);
@@ -419,7 +424,7 @@ impl Dom {
     /// (`<style>` and `<script>` in it are not run.)
     pub(crate) fn graft(&mut self, parent: usize, html: &str) {
         let frag = Dom::parse(&format!("<body>{html}</body>"));
-        self.nodes[parent].kids.clear();
+        self.drop_kids(parent);
         for &k in &frag.nodes[frag.body].kids {
             self.copy_from(&frag, k, parent);
         }
@@ -427,9 +432,9 @@ impl Dom {
     }
 
     pub(crate) fn by_id(&self, id: &str) -> Option<usize> {
-        self.nodes
-            .iter()
-            .position(|n| n.text.is_none() && !n.id.is_empty() && n.id == id)
+        self.descendants(0)
+            .into_iter()
+            .find(|&i| !id.is_empty() && self.nodes[i].id == id)
     }
 
     pub(crate) fn matches(&self, idx: usize, chain: &Chain) -> bool {
@@ -599,12 +604,11 @@ impl Dom {
     }
 
     pub(crate) fn create_text(&mut self, text: &str) -> usize {
-        self.nodes.push(Node {
+        self.add(Node {
             tag: "#text".into(),
             text: Some(text.to_string()),
             ..Node::default()
-        });
-        self.nodes.len() - 1
+        })
     }
 
     /// `parent.insertBefore(child, before)`; `before` None appends. A node cannot go into itself.
@@ -672,8 +676,8 @@ impl Dom {
         let mut n = self.nodes[idx].clone();
         n.parent = None;
         n.kids.clear();
-        let copy = self.nodes.len();
-        self.nodes.push(n);
+        n.taken = false;
+        let copy = self.add(n);
         if deep {
             for k in self.nodes[idx].kids.clone() {
                 let kc = self.clone_node(k, true);
@@ -762,55 +766,6 @@ pub(crate) fn style_text(inline: &[(String, String)]) -> String {
         .map(|(k, v)| format!("{k}: {v};"))
         .collect::<Vec<_>>()
         .join(" ")
-}
-
-pub(crate) fn parse_attrs(s: &str) -> Vec<(String, String)> {
-    let mut out = Vec::new();
-    let chars: Vec<char> = s.chars().collect();
-    let mut i = 0;
-    while i < chars.len() {
-        while i < chars.len() && chars[i].is_whitespace() {
-            i += 1;
-        }
-        let start = i;
-        while i < chars.len() && !chars[i].is_whitespace() && chars[i] != '=' {
-            i += 1;
-        }
-        if start == i {
-            i += 1;
-            continue;
-        }
-        let key: String = chars[start..i]
-            .iter()
-            .collect::<String>()
-            .to_ascii_lowercase();
-        while i < chars.len() && chars[i].is_whitespace() {
-            i += 1;
-        }
-        let mut val = String::new();
-        if i < chars.len() && chars[i] == '=' {
-            i += 1;
-            while i < chars.len() && chars[i].is_whitespace() {
-                i += 1;
-            }
-            if i < chars.len() && (chars[i] == '"' || chars[i] == '\'') {
-                let q = chars[i];
-                i += 1;
-                while i < chars.len() && chars[i] != q {
-                    val.push(chars[i]);
-                    i += 1;
-                }
-                i += 1;
-            } else {
-                while i < chars.len() && !chars[i].is_whitespace() {
-                    val.push(chars[i]);
-                    i += 1;
-                }
-            }
-        }
-        out.push((key, decode_entities(&val)));
-    }
-    out
 }
 
 /// A comma-separated selector list, with the commas inside brackets and parentheses left alone.

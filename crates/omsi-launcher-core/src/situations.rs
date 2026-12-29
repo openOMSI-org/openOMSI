@@ -5,14 +5,25 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 
 /// The situation the game left on `map` last (`laststn.osn` in the map's folder), if there is
-/// one. The content folder's copy takes precedence over OMSI 2's own.
+/// one: the newer of the content folder's and the fallback folder's (where the game saves when
+/// the first takes no file), before OMSI 2's own.
 pub fn last_situation(map: &str) -> Option<PathBuf> {
-    let dir = Path::new(&map.replace('\\', "/")).parent()?.to_path_buf();
-    content_dir()
-        .map(|c| c.join(&dir).join("laststn.osn"))
+    let map = map.replace('\\', "/");
+    let file = Path::new(&map).parent()?.join("laststn.osn");
+    let ours = content_dir()
         .into_iter()
-        .chain(root().ok().map(|r| r.join(&dir).join("laststn.osn")))
-        .find(|p| p.is_file())
+        .chain(std::iter::once(data_dir().join("content")))
+        .map(|base| base.join(&file));
+    newest(ours).or_else(|| {
+        let original = root().ok()?.join(&file);
+        original.is_file().then_some(original)
+    })
+}
+
+fn newest(files: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
+    files
+        .filter(|p| p.is_file())
+        .max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok())
 }
 
 /// A situation saved on a map to continue from: the file, its `[name]`, when it was written
@@ -513,6 +524,28 @@ mod save_slot_tests {
             )
             .unwrap()
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_newer_last_situation_is_continued() {
+        let dir = std::env::temp_dir().join(format!("omsi_newest_last_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (old, new) = (dir.join("old.osn"), dir.join("new.osn"));
+        for (file, age) in [(&old, 60), (&new, 0)] {
+            std::fs::write(file, "").unwrap();
+            let time = std::time::SystemTime::now() - std::time::Duration::from_secs(age);
+            let f = std::fs::File::options().write(true).open(file).unwrap();
+            f.set_modified(time).unwrap();
+        }
+        let missing = dir.join("missing.osn");
+        let files = [new.clone(), old.clone(), missing.clone()];
+        assert_eq!(newest(files.into_iter()), Some(new));
+        assert_eq!(
+            newest([old.clone(), missing.clone()].into_iter()),
+            Some(old)
+        );
+        assert_eq!(newest([missing].into_iter()), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

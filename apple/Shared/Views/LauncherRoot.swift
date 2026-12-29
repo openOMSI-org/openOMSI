@@ -23,21 +23,25 @@ struct LauncherRoot: View {
         .font(.inter(14))
         .foregroundStyle(Theme.text)
         .tint(Theme.accent)
-        .overlay { Dialogs() }
+        .overlay { Dialogs().environment(\.padLevel, 3) }
+        .modifier(AutoSetupFirstTime())
+        .modifier(CrashReportsQuestion())
         .overlay {
             if store.starting {
-                StartingOverlay()
+                StartingOverlay().padLayer(4)
             }
         }
         .animation(.easeOut(duration: 0.15), value: store.starting)
-        #if os(iOS)
         .overlay {
             if store.onboarding {
-                Onboarding().transition(.opacity)
+                #if os(iOS)
+                Onboarding().padLayer(2).transition(.opacity)
+                #else
+                FirstStart().transition(.opacity)
+                #endif
             }
         }
         .animation(.easeOut(duration: 0.25), value: store.onboarding)
-        #endif
         .sheet(item: Bindable(store).picker) { p in
             Group {
                 switch p {
@@ -51,6 +55,7 @@ struct LauncherRoot: View {
             .tint(Theme.accent)
             .preferredColorScheme(.dark)
             .presentationSizing(.page)
+            .padSheet()
         }
     }
 }
@@ -94,11 +99,18 @@ struct DesktopLauncher: View {
             PageView(page: store.page)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .id(store.page)
+                .background { if ![.home, .drive].contains(store.page) { Backdrop() } }
+                .clipped()
         }
         .overlay(alignment: .bottomTrailing) {
             StatusToast().padding(20)
         }
         .animation(.easeOut(duration: 0.16), value: store.status?.text)
+        .padTarget(PadActions(tabs: { step in
+            let pages = Page.all
+            let i = pages.firstIndex(of: store.page) ?? 0
+            store.page = pages[(i + step + pages.count) % pages.count]
+        }))
     }
 }
 
@@ -107,6 +119,7 @@ struct PageView: View {
     var page: Page
     var body: some View {
         switch page {
+        case .home: HomePage()
         case .drive: DrivePage()
         case .depot: DepotPage()
         case .multiplayer: MultiplayerPage()
@@ -118,6 +131,9 @@ struct PageView: View {
         case .games: GamesPage()
         case .tutorials: TutorialsPage()
         case .setup: SetupPage()
+        case .plugins: PluginsPage()
+        case .addons: AddonsPage()
+        case .troubleshoot: TroubleshootPage()
         }
     }
 }
@@ -129,17 +145,18 @@ struct Sidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 10) {
-                Image(systemName: "bus.doubledecker.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.accentText)
-                    .frame(width: 28, height: 28)
-                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                if !railOnly {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("openOMSI").font(.inter(17, .bold)).tracking(-0.3)
-                        Text(String(localized: "Launcher") + " \(store.version)").font(.inter(11.5, .medium)).foregroundStyle(Theme.muted)
+            Group {
+                if railOnly {
+                    Image("AppLogo").resizable().scaledToFit().frame(width: 32, height: 32)
+                } else {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Image("Wordmark").resizable().scaledToFit().frame(width: 140)
+                        Text(String(localized: "Launcher") + " \(store.version)").textCase(.uppercase).font(.inter(10, .medium)).tracking(1.2).foregroundStyle(Theme.muted).padding(.leading, 2)
                     }
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "openOMSI \(store.version)"))
             .frame(maxWidth: .infinity, alignment: railOnly ? .center : .leading)
             .padding(.horizontal, railOnly ? 0 : 8)
             .padding(.bottom, 18)
@@ -156,13 +173,21 @@ struct Sidebar: View {
         .frame(width: railOnly ? 72 : Theme.sidebarWidth)
         .frame(maxHeight: .infinity)
         .background(Theme.sidebar.ignoresSafeArea())
+        .overlay(alignment: .trailing) { Theme.line.frame(width: 1).ignoresSafeArea() }
     }
 
     private var pages: some View {
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(Page.main) { p in SidebarItem(page: p, railOnly: railOnly) }
-            Spacer().frame(height: 10)
-            ForEach(Page.more) { p in SidebarItem(page: p, railOnly: railOnly) }
+            ForEach(Page.groups.indices, id: \.self) { i in
+                if railOnly {
+                    if i > 0 { Divider().overlay(Theme.surface3).padding(.vertical, 6).padding(.horizontal, 10) }
+                } else {
+                    Text(Page.groups[i].title).textCase(.uppercase).font(.inter(10, .bold)).tracking(1.2).foregroundStyle(Color(hex: 0x838589))
+                        .padding(.horizontal, 10).padding(.top, i > 0 ? 12 : 0).padding(.bottom, 2)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                ForEach(Page.groups[i].pages) { SidebarItem(page: $0, railOnly: railOnly) }
+            }
         }
     }
 }
@@ -178,9 +203,9 @@ struct SidebarItem: View {
         Button { store.page = page } label: {
             HStack(spacing: 12) {
                 Image(systemName: page.icon).font(.system(size: 16, weight: .medium)).frame(width: 20)
-                    .foregroundStyle(on ? Theme.accent : Theme.text2)
+                    .foregroundStyle(on ? Theme.accentLight : Theme.text2)
                 if !railOnly {
-                    Text(page.title).font(.inter(14, .medium)).foregroundStyle(on ? Theme.text : Theme.text2).lineLimit(1)
+                    Text(page.title).font(.inter(13.5, on ? .bold : .medium)).foregroundStyle(on ? Theme.accentLight : Theme.text2).lineLimit(1)
                     Spacer(minLength: 4)
                     if count > 0 {
                         Text("\(count)").font(.inter(11.5, .bold).monospacedDigit()).foregroundStyle(Theme.accentText)
@@ -193,18 +218,19 @@ struct SidebarItem: View {
             }
             .padding(.horizontal, railOnly ? 0 : 10)
             .frame(maxWidth: .infinity, minHeight: 38, alignment: railOnly ? .center : .leading)
-            .background(on ? Theme.surface3 : .clear, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
+            .background(on ? Theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
         .help(Text(page.title))
     }
 
-    /// Running games, installs under way.
+    /// Running games, installs under way, problems found.
     private var badge: Int {
         switch page {
         case .games: store.snapshot.instances.filter { $0.running != false }.count
         case .mods: store.snapshot.jobs.filter { !["done", "failed", "cancelled"].contains($0.state) }.count
+        case .troubleshoot: store.problems.count
         default: 0
         }
     }
@@ -232,14 +258,15 @@ struct DriverChip: View {
             }
             .padding(railOnly ? 6 : 10)
             .frame(maxWidth: .infinity)
-            .surface()
+            .background(store.page == .profile ? Theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: Theme.radiusSm, style: .continuous))
+            .overlay(alignment: .top) { Theme.line.frame(height: 1) }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.padPlain)
     }
 }
 
-/// A crash of the last game, a server that sent the player away.
+/// A crash of the last game, a server that sent the player away, a newer version in the App Store.
 struct Dialogs: View {
     @Environment(LauncherStore.self) private var store
     @State private var bootCrash: CrashReport?
@@ -253,6 +280,16 @@ struct Dialogs: View {
             } else if let d = store.snapshot.disconnected {
                 dialog(title: "Disconnected from the server", text: d, detail: nil) {
                     store.act("dismiss_disconnected")
+                }
+            } else if let page = store.storeUpdate, !store.snapshot.in_game {
+                frame(title: "A new version of openOMSI is available") {
+                    Text("Update the app to get the latest features and fixes.").font(.inter(14)).foregroundStyle(Theme.text2)
+                } buttons: {
+                    Button("Not now") { store.storeUpdate = nil }.buttonStyle(.secondary)
+                    Button("Update now") {
+                        store.storeUpdate = nil
+                        Platform.openURL(page.absoluteString)
+                    }.buttonStyle(.primary)
                 }
             }
         }

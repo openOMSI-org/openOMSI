@@ -7,10 +7,12 @@
 // the wheel to zoom where the mouse is, eased as the game's map eases. (Without WebGL, or a
 // game program that does not build the ground, the page draws the map's layers itself.)
 
-import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
+import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
 import { call } from './api.js';
 import { t, plain } from './i18n.js';
 import { Spinner } from './ui.js';
+import { S } from './store.js';
+import { lineColor, mix, strandAt, strandPaths, strandsOf } from './network.js';
 
 const cache = new Map();
 
@@ -163,14 +165,14 @@ const LOOKS = {
     park: '#d3eac1', built: '#efebe3', sport: '#cfe9c8', river: '#a6d3f5', border: '#b9a9c9',
     road: '#ffffff', roadEdge: '#dcd8cf', main: '#fbe08a', mainEdge: '#e5bd55', foot: '#f8f7f3', footEdge: '#e4e1d9', area: '#efedea', areaEdge: '#dedbd6',
     roof: '#e9e6df', roofEdge: '#d6d1c7', shadow: 'rgba(60,64,52,0.10)', rail: '#b2afa8', railDash: '#ffffff', tram: '#a59fb2',
-    route: '#0a84ff', routeEdge: '#0060df', pin: '#ffffff', card: 'rgba(255,255,255,0.96)', cardShadow: 'rgba(0,0,0,0.16)', text: '#1c1c1e', dim: '#6e6e73', entry: '#ff9f0a', end: '#1c1c1e',
+    route: '#0a84ff', routeEdge: '#0060df', pin: '#ffffff', card: 'rgba(255,255,255,0.96)', cardShadow: 'rgba(0,0,0,0.16)', text: '#1c1c1e', dim: '#6e6e73', entry: '#ff9f0a', end: '#1c1c1e', netEdge: '#ffffff',
   },
   dark: {
     land: '#22322a', grass: '#22322a', forest: '#1f3527', field: '#2b2f29', paved: '#2e3033', sand: '#36332b', water: '#1d3550',
     park: '#213628', built: '#2c2d31', sport: '#22362b', river: '#1d3550', border: '#6b5d7a',
     road: '#4a4d53', roadEdge: '#323438', main: '#8a7a4e', mainEdge: '#5c5236', foot: '#34363a', footEdge: '#2c2e31', area: '#313337', areaEdge: '#2a2c2f',
     roof: '#3a3c41', roofEdge: '#46494f', shadow: 'rgba(0,0,0,0.28)', rail: '#5d5f64', railDash: '#2f3134', tram: '#6a6478',
-    route: '#0a84ff', routeEdge: '#0a5bd1', pin: '#f2f2f7', card: 'rgba(44,44,46,0.96)', cardShadow: 'rgba(0,0,0,0.5)', text: '#f2f2f7', dim: '#98989d', entry: '#ff9f0a', end: '#1c1c1e',
+    route: '#0a84ff', routeEdge: '#0a5bd1', pin: '#f2f2f7', card: 'rgba(44,44,46,0.96)', cardShadow: 'rgba(0,0,0,0.5)', text: '#f2f2f7', dim: '#98989d', entry: '#ff9f0a', end: '#1c1c1e', netEdge: '#10161a',
   },
 };
 let LOOK = LOOKS.light;
@@ -385,12 +387,13 @@ const surfaces = new Map();
 let drawn = 0;
 
 export async function readRouteMap(map, date, trip, surface = true, mode = '') {
-  return JSON.parse(new TextDecoder().decode(await call('route_map', { map, date, trip, surface, editor: mode === 'editor', route_only: mode === 'route' })));
+  return JSON.parse(new TextDecoder().decode(await call('route_map', { map, date, trip, surface, editor: mode === 'editor', route_only: mode === 'route', network: mode === 'network' })));
 }
 
 const surfaceNow = new Map();
 
 function surfaceOf(map, date) {
+  dropStale();
   const at = `${map}|${date}`;
   if (!surfaces.has(at)) {
     surfaces.set(at, readRouteMap(map, date, '', true).then(
@@ -405,12 +408,21 @@ function surfaceOf(map, date) {
   return surfaces.get(at);
 }
 
-function load(map, date, trip, mode = '') {
+// what was read of maps a mod has changed since is let go of
+let content = '';
+function dropStale() {
+  const now = S.poll.stamp;
+  if (content && now !== content) for (const m of [cache, surfaces, surfaceNow]) m.clear();
+  content = now;
+}
+
+export function load(map, date, trip, mode = '') {
+  dropStale();
   const key = `${map}|${date}|${trip}|${mode}`;
   if (!cache.has(key)) {
     cache.set(
       key,
-      readRouteMap(map, date, trip, false, mode).then(onRoute, (e) => {
+      readRouteMap(map, date, trip, false, mode).then(mode === 'network' ? (d) => d : onRoute, (e) => {
         cache.delete(key);
         return { error: e.message };
       }),
@@ -517,7 +529,7 @@ function routePath(d) {
 
 /** The view that shows `d`: the trip's route when there is one, else the map, framed in the
  * part of the W x H page `inset` leaves free. */
-function fit(d, W, H, inset, el) {
+function fit(d, W, H, inset, el, low = 0) {
   let lo = d.lo;
   let hi = d.hi;
   if (d.route.length) {
@@ -528,7 +540,8 @@ function fit(d, W, H, inset, el) {
       hi = [Math.max(hi[0], p[i]), Math.max(hi[1], p[i + 1])];
     }
   }
-  const k = inset?.(el) || { l: 0, t: 0, r: 0, b: 0 };
+  const k = { ...(inset?.(el) || { l: 0, t: 0, r: 0, b: 0 }) };
+  k.b += low;
   const fw = Math.max(W - k.l - k.r, W / 3);
   const fh = Math.max(H - k.t - k.b, H / 3);
   const span = Math.max((hi[0] - lo[0]) / Math.max(fw - (inset ? 220 : 80), fw / 2), (hi[1] - lo[1]) / Math.max(fh - (inset ? 90 : 60), fh / 2), 0.2);
@@ -627,12 +640,46 @@ function drawEditorStops(g, d, editor, hover, X, Y, W, H, v, taken, free, P) {
   }
 }
 
+/** Every line of the map over its roads (`net`: see `RouteMap`), the one under the pointer over
+ * the others. */
+function drawNetwork(g, net, hover, v, W, H) {
+  if (hover >= net.lines.length) hover = -1;
+  if (net.mpp !== v.mpp) Object.assign(net, { mpp: v.mpp, paths: strandPaths(net.strands, v.mpp) });
+  g.save();
+  toMap(g, v, W, H);
+  const stroke = (color, px, path) => {
+    g.strokeStyle = color;
+    g.lineWidth = px * v.mpp;
+    g.stroke(path);
+  };
+  g.globalAlpha = hover < 0 ? 1 : 0.3;
+  for (const [line, w, path] of net.paths) stroke(line < 0 ? LOOK.netEdge : lineColor(line).color, w, path);
+  g.globalAlpha = 1;
+  if (hover >= 0) {
+    const own = new Path2D();
+    for (const s of net.strands) if (s.on.includes(hover)) for (let i = 0; i + 1 < s.p.length; i += 2) own[i ? 'lineTo' : 'moveTo'](s.p[i], s.p[i + 1]);
+    stroke(LOOK.netEdge, 7.5, own);
+    stroke(lineColor(hover).color, 5, own);
+  }
+  g.restore();
+}
+
+/** A line's number in its colour. */
+export function LineBadge({ line, place }) {
+  const { color, text } = lineColor(place);
+  return html`<span class="line-badge ellipsis" style=${`background:${color};color:${text}`}>${plain(line.name)}</span>`;
+}
+
 const MIN_MPP = 0.15;
 const MAX_MPP = 200;
 
-export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, height = 340, inset, editor }) {
+/** `network`: every line instead of a trip's route, `{ lines, hover, onHover, onLine }` - the lines as
+ * `linesOf` lists them (none yet: null), the place of the one to bring out, and what a click on one does.
+ * `color`: the trip's route in its line's colour. */
+export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, height = 340, inset, editor, network, color }) {
   const box = useRef();
   const cv = useRef();
+  const legend = useRef();
   const gcv = useRef();
   const [data, setData] = useState(null);
   // the view drawn now, and the one it eases to (the game's map eases its zoom the same way)
@@ -651,10 +698,17 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
   const settle = useRef(0);
   const frame = useRef(0);
   const [hover, setHover] = useState(-1);
-  // the timetable editor: the route of the trip (or of the stops being chosen) comes apart from
-  // the map, which is read once, and the stop under the pointer
+  // the route of the trip (or of the stops being chosen) comes apart from the map, which is read
+  // once (null: not there yet), and the timetable editor's stop under the pointer
   const [rt, setRt] = useState(null);
   const [hoverStop, setHoverStop] = useState(-1);
+  const [ways, setWays] = useState(null);
+  const lines = network?.lines;
+  const net = useMemo(() => {
+    if (!lines || !ways?.pieces) return null;
+    const strands = strandsOf(ways, lines);
+    return { lines, strands };
+  }, [ways, lines]);
   const ed = useRef(editor);
   ed.current = editor;
   // the ground the game built (null: not asked yet, false: this browser or game cannot)
@@ -662,34 +716,53 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
   const ground = useRef({ built: null, asking: null, failed: false });
 
   useEffect(() => {
+    setData(null);
+    setRt(null);
+    view.current = null;
+    for (const el of [cv.current, gcv.current]) el.width = 0;
+  }, [map]);
+  useEffect(() => {
     if (!map) return;
     let alive = true;
     // (the surface only where the page draws the map itself: WebGL draws the game's ground)
     const surface = hasWebgl() ? null : surfaceOf(map, date);
-    load(map, date, editor ? '' : trip, editor ? 'editor' : '').then((d) => {
+    load(map, date, '', editor ? 'editor' : '').then((d) => {
       if (!alive) return;
       const now = surfaceNow.get(`${map}|${date}`);
-      setData(d.error ? d : withSurface(d, now));
-      // (a new trip: the view flies to it rather than jumping)
-      refit.current = true;
+      setData(d.error ? d : { ...withSurface(d, now), map });
       if (d.error || now || !surface) return;
       surface.then((s) => alive && s && setData((cur) => (cur && !cur.error ? withSurface(cur, s) : cur)));
     });
     return () => (alive = false);
-  }, [map, date, editor ? '' : trip, !!editor]);
+  }, [map, date, !!editor]);
 
-  // (the editor's route: lighter, and asked for again at every change of the trip)
   useEffect(() => {
-    if (!editor || !map) return undefined;
+    setWays(null);
+    if (!map || !network) return undefined;
+    let alive = true;
+    load(map, date, '', 'network').then((d) => alive && setWays(d));
+    return () => (alive = false);
+  }, [map, date, !!network]);
+  useEffect(() => {
+    if (net?.strands.length) refit.current = true;
+  }, [net]);
+
+  useEffect(() => {
+    if (!map) return undefined;
     if (!trip) {
       setRt(NO_ROUTE);
+      if (!editor) refit.current = true;
       return undefined;
     }
     let alive = true;
     load(map, date, trip, 'route').then((r) => {
       if (!alive) return;
-      setRt(r.error ? NO_ROUTE : r);
-      if (!r.error && r.route?.length && ed.current?.fit !== false) refit.current = true;
+      setRt((cur) => {
+        // (a new trip: the view flies to it; the map's first one it opens on)
+        if (!cur && !editor) view.current = null;
+        return r.error ? NO_ROUTE : r;
+      });
+      if (!editor || (!r.error && r.route?.length && ed.current?.fit !== false)) refit.current = true;
     });
     return () => (alive = false);
   }, [map, date, trip, !!editor]);
@@ -794,12 +867,11 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
   const draw = () => {
     const c = cv.current;
     const d = data;
-    if (!c || !d || d.error) return;
+    if (!c || !d || d.error || d.map !== map) return;
     const dpr = window.devicePixelRatio || 1;
     const light = document.documentElement.dataset.theme === 'light';
     LOOK = light ? LOOKS.light : LOOKS.dark;
-    // (the timetable editor draws the route it is asked for, which is not the map's own)
-    const R = editor ? rt || NO_ROUTE : d;
+    const R = rt || NO_ROUTE;
     const W = box.current.clientWidth;
     const H = box.current.clientHeight;
     if (!W || !H) return;
@@ -807,12 +879,12 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
       if (el && (el.width !== Math.round(W * dpr) || el.height !== Math.round(H * dpr))) Object.assign(el, { width: Math.round(W * dpr), height: Math.round(H * dpr) });
     }
     if (!view.current) {
-      view.current = fit(editor ? { lo: d.lo, hi: d.hi, route: R.route } : d, W, H, inset, box.current);
+      view.current = fit({ lo: d.lo, hi: d.hi, route: net ? net.strands.map((x) => x.p) : R.route }, W, H, inset, box.current, legend.current?.offsetHeight);
       aim.current = { ...view.current };
       refit.current = false;
     } else if (refit.current) {
       refit.current = false;
-      aim.current = fit(editor ? { lo: d.lo, hi: d.hi, route: R.route } : d, W, H, inset, box.current);
+      aim.current = fit({ lo: d.lo, hi: d.hi, route: net ? net.strands.map((x) => x.p) : R.route }, W, H, inset, box.current, legend.current?.offsetHeight);
       aim.current.zoomAt = null;
       animate();
     }
@@ -825,7 +897,8 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     const g = c.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (onGl) {
-      wantGround(v, W, H, LOOK === LOOKS.light);
+      // (not for the whole map while the trip's route, which moves the view, is on its way)
+      if (rt || editor) wantGround(v, W, H, LOOK === LOOKS.light);
       drawGround(gl.current, v, W, H, dpr, rgb(G.palette?.land || LOOK.land));
     }
     if (groundUp) {
@@ -842,13 +915,13 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     }
     // the route and the cards in the game's colours where it gave them
     const P = (groundUp && G.palette) || null;
-    const routeColor = P?.route || LOOK.route;
+    const routeColor = color || P?.route || LOOK.route;
     const X = (x) => W / 2 + (x - v.cx) / v.mpp;
     const Y = (y) => H / 2 - (y - v.cy) / v.mpp;
     g.save();
     toMap(g, v, W, H);
-    for (const [color, wide] of [[P?.route_edge || LOOK.routeEdge, 7], [routeColor, 4.6]]) {
-      g.strokeStyle = color;
+    for (const [css, wide] of [[color ? mix(color, 0, 0.35) : P?.route_edge || LOOK.routeEdge, 7], [routeColor, 4.6]]) {
+      g.strokeStyle = css;
       g.lineWidth = wide * v.mpp;
       g.stroke(routePath(R));
     }
@@ -893,15 +966,16 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
         g.roundRect(lx, y - 10, w, 20, 7);
         g.fill();
         g.restore();
-        g.fillStyle = routeColor;
+        g.fillStyle = color && light ? mix(color, 0, 0.35) : routeColor;
         g.fillText(plain(st.time), lx + 7, y + 4);
         g.fillStyle = P?.card_text || LOOK.text;
         g.fillText(plain(st.name), lx + 7 + g.measureText(`${st.time}  `).width, y + 4);
       }
     }
+    if (net) drawNetwork(g, net, network.hover ?? -1, v, W, H);
     if (editor && d.busstops) drawEditorStops(g, d, editor, hoverStop, X, Y, W, H, v, taken, free, P);
     // entry points: amber, the hovered one ringed grey, the chosen one white
-    (editor ? [] : d.entries).forEach((e, i) => {
+    (editor || network ? [] : d.entries).forEach((e, i) => {
       const x = X(e.at[0]);
       const y = Y(e.at[1]);
       if (x < -20 || x > W + 20 || y < -20 || y > H + 20) return;
@@ -994,7 +1068,7 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     }, 150);
     request();
   };
-  useEffect(() => request(), [data, rt, hover, hoverStop, editor, entry, stops.map((x) => `${x.time} ${x.name}`).join('|')]);
+  useEffect(() => request(), [data, rt, net, color, network?.hover, hover, hoverStop, editor, entry, stops.map((x) => `${x.time} ${x.name}`).join('|')]);
   useEffect(() => () => {
     clearTimeout(settle.current);
     cancelAnimationFrame(frame.current);
@@ -1074,6 +1148,12 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     });
     return best;
   };
+  const lineAt = ([px, py]) => {
+    const v = view.current;
+    if (!net || !v) return -1;
+    return strandAt(net.strands, v.cx + (px - box.current.clientWidth / 2) * v.mpp, v.cy - (py - box.current.clientHeight / 2) * v.mpp, v.mpp);
+  };
+  const hoverLine = (i) => i !== (network?.hover ?? -1) && network?.onHover(i);
   // the editor sends the view somewhere (a stop chosen from a list): it flies there
   useEffect(() => {
     const f = editor?.focus;
@@ -1082,7 +1162,9 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     animate();
   }, [editor?.focus]);
   const drag = useRef(null);
-  return html`<div class="routemap" ref=${box} style=${(height ? `height:${height}px;` : '') + (hoverStop >= 0 ? 'cursor:pointer' : '')}
+  const own = (e) => e.stopPropagation();
+  const free = network && box.current && inset?.(box.current);
+  return html`<div class="routemap" ref=${box} style=${(height ? `height:${height}px;` : '') + (hoverStop >= 0 || network?.hover >= 0 ? 'cursor:pointer' : '')}
       onPointerDown=${(e) => {
         drag.current = { p: at(e), moved: 0 };
         // (a drag takes the map where it is: an easing in progress stops there)
@@ -1106,6 +1188,8 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
         } else if (ed.current) {
           const h = stopAt(p);
           if (h !== hoverStop) setHoverStop(h);
+        } else if (network) {
+          hoverLine(lineAt(p));
         } else {
           const h = entryAt(p);
           if (h !== hover) setHover(h);
@@ -1123,13 +1207,16 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
           if (ed.current) {
             const i = stopAt(at(e));
             if (i >= 0) ed.current.onStop?.(data.busstops[i].id, e);
+          } else if (network) {
+            const i = lineAt(at(e));
+            if (i >= 0) network.onLine(network.lines[i]);
           } else {
             const i = entryAt(at(e));
             if (i >= 0) onEntry?.(data.entries[i].index);
           }
         }
       }}
-      onPointerLeave=${() => (setHover(-1), setHoverStop(-1))}
+      onPointerLeave=${() => (setHover(-1), setHoverStop(-1), hoverLine(-1))}
       onWheel=${(e) => {
         e.preventDefault();
         const v = view.current;
@@ -1150,6 +1237,14 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     ${!data && html`<div class="state"><${Spinner} /> ${t('Reading the map…')}</div>`}
     ${data?.error && html`<div class="state">${data.error}</div>`}
     ${(data?.credit || data?.package?.credit) && html`<div class="credit">${data.credit || data.package.credit}</div>`}
-    ${data && !data.error && !editor && html`<div class="legend">${t('{roads} roads | {stops} stops | {entries} entry points', { roads: data.roads.length, stops: data.stops.length, entries: data.entries.length })}</div>`}
+    ${network && data && !data.error && (!lines || !ways) && html`<div class="state"><${Spinner} /> ${t('Reading the timetable…')}</div>`}
+    ${network && lines && ways && !net?.strands.length && html`<div class="state">${t('This map has no line to draw.')}</div>`}
+    ${net?.strands.length > 0 && data && !data.error && html`<div class="net-legend" ref=${legend} style=${free ? `left:${free.l + 8}px;right:${free.r + 8}px;bottom:${free.b + 8}px` : ''}
+        onPointerDown=${own} onPointerUp=${own} onPointerMove=${own} onWheel=${own}>
+      ${net.lines.map((l, i) => html`<button type="button" class=${'chip' + (i === network.hover ? ' on' : '')} title=${[l.name, ...l.termini].join(' - ')} onMouseEnter=${() => hoverLine(i)} onMouseLeave=${() => hoverLine(-1)} onClick=${() => network.onLine(l)}>
+        <${LineBadge} line=${l} place=${i} />
+      </button>`)}
+    </div>`}
+    ${data && !data.error && !editor && !network && html`<div class="legend">${t('{roads} roads | {stops} stops | {entries} entry points', { roads: data.roads.length, stops: rt?.stops.length || 0, entries: data.entries.length })}</div>`}
   </div>`;
 }
