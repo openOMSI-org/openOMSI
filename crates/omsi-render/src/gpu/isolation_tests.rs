@@ -288,5 +288,10 @@ fn the_studio_leaves_the_games_fallback_as_it_is() {
             std::fs::read_to_string(fallback_path().unwrap()).unwrap(),
             line
         );
+        fallback_note(&name, Some((1, true)), &renderer.options);
+        assert_eq!(
+            std::fs::read_to_string(fallback_path().unwrap()).unwrap(),
+            line
+        );
     }
 }

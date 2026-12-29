@@ -1076,6 +1076,7 @@ mod tests {
         showroom.ahead = true;
         showroom.read_ahead(None);
         assert!(showroom.loading.is_some());
+        clear_placing_mark();
     }
 
     #[test]

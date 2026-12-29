@@ -76,9 +76,8 @@ impl Studio {
         }
         let made = match m.done.try_recv() {
             Err(TryRecvError::Empty) => {
-                if wanted && self.error.is_none() && Instant::now() >= m.until {
+                if self.error.is_none() && Instant::now() >= m.until {
                     log::warn!("launcher preview: the graphics driver does not answer");
-                    self.options = Some(options);
                     self.error = Some("the graphics driver does not answer".into());
                 }
                 return;
@@ -88,6 +87,7 @@ impl Studio {
         };
         self.making = None;
         if !wanted {
+            self.error = None;
             return;
         }
         self.options = Some(options);

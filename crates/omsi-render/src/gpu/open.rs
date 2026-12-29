@@ -801,7 +801,7 @@ impl Opened {
                     info.name
                 );
                 RAINFALL_LEFT_OUT.store(true, std::sync::atomic::Ordering::Relaxed);
-                fallback_store(&name, Some((1, true)), options.ray_tracing);
+                fallback_note(&name, Some((1, true)), &options);
                 return Box::pin(Renderer::new_on(adapter, None, Some(format), asked_options))
                     .await;
             }
@@ -816,7 +816,7 @@ impl Opened {
             );
             BASIC_PIPELINES.store(true, std::sync::atomic::Ordering::Relaxed);
             // (and so from the start next time, see `fallback_load`)
-            fallback_store(&name, Some((1, true)), options.ray_tracing);
+            fallback_note(&name, Some((1, true)), &options);
             // (the format chosen for the window before: the same the surface would give)
             return Box::pin(Renderer::new_on(adapter, None, Some(format), asked_options)).await;
         }
@@ -965,12 +965,11 @@ impl Renderer {
                     // working again forgets it)
                     if (stale || remembered != Some((msaa, basic)))
                         && (msaa != options.msaa || basic || remembered.is_some())
-                        && !(options.studio && remembered.is_some())
                     {
-                        fallback_store(
+                        fallback_note(
                             name,
                             (msaa != options.msaa || basic).then_some((msaa, basic)),
-                            options.ray_tracing,
+                            &options,
                         );
                     }
                     made = Ok(Renderer {
@@ -1168,7 +1167,8 @@ impl Renderer {
                 snow_track_made: std::cell::Cell::new(0),
                 snow_track_uniform: scene.snow_track_uniform,
                 fog_lamps,
-                vol_fog: (!no_picture && (options.volumetric_fog || !options.on_demand))
+                vol_fog: (!no_picture
+                    && (options.volumetric_fog || !(options.on_demand || options.studio)))
                     .then(|| {
                         crate::vol_fog::VolFog::new(
                             &device,

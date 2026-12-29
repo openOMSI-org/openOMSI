@@ -66,6 +66,23 @@ fn a_driver_that_does_not_answer_ends_the_wait() {
     s.close();
 }
 
+#[test]
+fn a_driver_hung_on_other_options_ends_the_wait_too() {
+    let old = RenderOptions::default();
+    let new = RenderOptions { msaa: 1, ..old };
+    let mut showroom = std::mem::ManuallyDrop::new(Showroom::new());
+    let (mut s, (_gpu, tx)) = studio(old);
+    s.making.as_mut().unwrap().until = Instant::now();
+    s.advance(new, &mut showroom);
+    assert!(s.error().is_some() && s.making.is_some());
+    tx.send(Err("old".into())).unwrap();
+    s.take_made(new, &mut showroom);
+    assert!(
+        s.error().is_none() && s.making.is_none(),
+        "the new one is made"
+    );
+}
+
 fn no_gpu() -> Gpu {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::NOOP;
