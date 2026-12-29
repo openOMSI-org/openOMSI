@@ -63,7 +63,7 @@ const taaOn = (s, p) => s.post_aa === 'taa' && taaOffered(s, p);
 const ownPictureSize = (s, p) => !temporalOn(s, p) && !taaOn(s, p);
 // The Anti-aliasing row: `msaa` and `post_aa` as one choice, as in the game (anti_aliasing.rs).
 // FXAA smooths only where MSAA is off, so what is shown is what is at work.
-const aaOptions = (s, _boot, p) => (temporalOn(s, p) ? [['upscaler', 'Handled by the upscaler']] : [['off', 'Off'], ['fxaa', 'FXAA'], ['2', '2x MSAA'], ['4', '4x MSAA'], ['8', '8x MSAA'], ...(taaOffered(s, p) ? [['taa', 'TAA (experimental)']] : [])]);
+const aaOptions = (s, _boot, p) => (temporalOn(s, p) ? [['upscaler', 'Handled by the upscaler']] : [['off', 'Off'], ['fxaa', 'FXAA'], ['2', '2x MSAA'], ['4', '4x MSAA'], ['8', '8x MSAA'], ...(taaOffered(s, p) ? [['taa', 'TAA']] : [])]);
 const aaNow = (s, p) => (temporalOn(s, p) ? 'upscaler' : taaOn(s, p) ? 'taa' : Number(s.msaa) > 1 ? String(s.msaa) : s.post_aa === 'off' ? 'off' : 'fxaa');
 // (TAA leaves the MSAA as it was, for the graphics modes TAA does not run in)
 const aaStored = (v) => (v === 'taa' ? { post_aa: 'taa' } : v === 'off' || v === 'fxaa' ? { msaa: 1, post_aa: v } : v === 'upscaler' ? {} : { msaa: Number(v), post_aa: 'fxaa' });

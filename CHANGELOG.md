@@ -778,7 +778,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   no longer get each other's sounds and display texts. The other players' buses are shown with a
   delay that follows the connection. Games and servers of the version before still play together
   with these.
-- **TAA, a calmer picture without an upscaler (experimental)**: *Settings → Graphics → Anti-aliasing*,
+- **TAA, a calmer picture without an upscaler**: *Settings → Graphics → Anti-aliasing*,
   in the game and in the launcher. It blends the last few frames, so leaves and fences flicker less, on
   any graphics card that can run it, with no extra files. It takes the place of the render scale too.
   Very thin wires can still break up while you drive. Off by default; with *Enhanced* graphics only, and

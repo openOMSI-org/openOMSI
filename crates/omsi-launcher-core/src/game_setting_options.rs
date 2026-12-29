@@ -100,7 +100,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("2", "2x MSAA"),
             ("4", "4x MSAA"),
             ("8", "8x MSAA"),
-            ("taa", "TAA (experimental)"),
+            ("taa", "TAA"),
         ],
         "render_scale" => {
             let phone = cfg!(any(target_os = "android", target_os = "ios"));

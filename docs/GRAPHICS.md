@@ -351,7 +351,7 @@ upscaler and no vendor's files. The row keeps two settings, `msaa` and `post_aa`
 | **Off** (`msaa=1`, `post_aa=off`) | nothing |
 | **FXAA** (`msaa=1`, `post_aa=fxaa`) | smooths the finished picture |
 | **2x**, **4x**, **8x MSAA** (`msaa=2`, `4`, `8`) | smooths the edges of shapes as they are drawn; FXAA does nothing then |
-| **TAA** (`post_aa=taa`, experimental) | with Enhanced only: blends the last few frames, from the next start |
+| **TAA** (`post_aa=taa`) | with Enhanced only: blends the last few frames, from the next start |
 
 TAA also calms what MSAA cannot reach, such as the leaves of trees and fences drawn in a texture. It
 takes the place of the MSAA and the render scale: the picture is always drawn at the window's

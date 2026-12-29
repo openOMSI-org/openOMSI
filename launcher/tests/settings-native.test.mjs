@@ -73,7 +73,7 @@ test('the anti-aliasing is one row for the MSAA, FXAA and TAA', () => {
   const row = page({ graphics: 'enhanced' }, mac, { keys: ['msaa'] }).rows[0];
   const pick = (value) => plain(native.change(row.index, { msaa: 4, post_aa: 'fxaa' }, value));
   assert.deepEqual([pick('off'), pick('fxaa'), pick('8'), pick('taa')], [{ msaa: 1, post_aa: 'off' }, { msaa: 1, post_aa: 'fxaa' }, { msaa: 8, post_aa: 'fxaa' }, { post_aa: 'taa' }]);
-  assert.deepEqual(plain(native.name('post_aa', 'taa')), { label: 'Anti-aliasing', value: 'TAA (experimental)' });
+  assert.deepEqual(plain(native.name('post_aa', 'taa')), { label: 'Anti-aliasing', value: 'TAA' });
   assert.deepEqual(plain(native.name('msaa', 1)), { label: 'Anti-aliasing', value: 'FXAA' });
 });
 
