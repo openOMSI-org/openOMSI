@@ -81,6 +81,15 @@ impl Player {
         self.ibis_holds.is_empty()
     }
 
+    /// Without the trip's destination in the bus's depot file nothing is typed (`player_ibis`).
+    pub(crate) fn depot_has_trip(&self, trip: &schedule::PlannedTrip) -> bool {
+        let stops: Vec<&str> = trip.stops.iter().map(|s| s.name.as_str()).collect();
+        self.vehicle.host.hof.as_deref().is_some_and(|hof| {
+            omsi_sim::timetable_run::ibis_target(hof, &trip.line, &trip.terminus, &stops, None)
+                .is_some()
+        })
+    }
+
     /// Whether an auto-start or IBIS typing is actively setting up the trip (#2267).
     pub(crate) fn ibis_busy(&self) -> bool {
         self.startup.is_some() || self.ibis_typist.is_some() || self.ibis_duty.is_some()
@@ -543,6 +552,24 @@ mod hint_tests {
             None,
             "a terminus the file does not know"
         );
+    }
+
+    #[test]
+    fn a_bus_without_the_trips_destination_is_told_apart() {
+        let v = crate::schedule::tests::script_test_vehicle("", "IBIS_LinieKurs\n", "SetLineTo\n");
+        let mut p = crate::spawn::test_player(v, vec![]);
+        assert!(!p.depot_has_trip(&trip("100", "Hbf")), "no depot file");
+        p.vehicle.host.hof = Some(std::sync::Arc::new(Hof {
+            termini: vec![Terminus {
+                code: 40,
+                texture_id: "Hbf".into(),
+                strings: vec!["Hbf".into()],
+                ..Default::default()
+            }],
+            ..Default::default()
+        }));
+        assert!(p.depot_has_trip(&trip("100", "Hbf")));
+        assert!(!p.depot_has_trip(&trip("100", "Nowhere")));
     }
 
     /// Two trips alike but for their stops are two trips to the hint's cache (review of #4718).

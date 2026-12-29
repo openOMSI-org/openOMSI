@@ -4212,6 +4212,8 @@
 "No": "Nem"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Ha egy játék hibával ér véget, az openOMSI rövid műszaki jelentést küldhet a projektnek. Soha nem küldi el a fájljaidat, a csevegést vagy azonosítót. Az openOMSI soha nem teszi hozzá a nevedet. A jelentéseket 30 nap után töröljük, a válaszodat a beállításokban módosíthatod."
 "Anonymous, encrypted, and only if you say yes.": "Névtelen, titkosított, és csak akkor, ha igent mondasz."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "Az úti cél nem állítható be: ennek a busznak nincs HOF-fájlja a menet céljával. Add hozzá a térkép HOF-fájlját az indítóban a Modok alatt."
+"Strength of jolts from potholes and kerbs, independent of road texture": "A kátyúk és szegélyek okozta ütések ereje, az útfelülettől függetlenül"
 "Show every line on the map": "Minden vonal mutatása a térképen"
 "Click a line to drive it.": "Kattints egy vonalra a vezetéséhez."
 "Choose this map": "Ennek a térképnek a kiválasztása"

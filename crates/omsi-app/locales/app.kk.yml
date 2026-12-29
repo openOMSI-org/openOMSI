@@ -4209,6 +4209,8 @@
 "No": "Жоқ"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Ойын қатемен аяқталса, openOMSI жобаға қысқа техникалық есеп жібере алады. Файлдарыңыз, чат немесе идентификатор ешқашан жіберілмейді. openOMSI атыңызды ешқашан қоспайды. Есептер 30 күннен кейін жойылады, ал жауабыңызды баптауларда өзгерте аласыз."
 "Anonymous, encrypted, and only if you say yes.": "Анонимді, шифрланған және тек сіз келіссеңіз ғана."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "Бағытты орнату мүмкін емес: бұл автобуста рейс бағыты бар HOF файлы жоқ. Лаунчердегі «Модтар» бөлімінде картаның HOF файлын қосыңыз."
+"Strength of jolts from potholes and kerbs, independent of road texture": "Шұңқырлар мен жиектастардан болатын соққылардың күші, жол бетіне тәуелсіз"
 "Show every line on the map": "Картада барлық желіні көрсету"
 "Click a line to drive it.": "Жүргізу үшін желіні басыңыз."
 "Choose this map": "Осы картаны таңдау"

@@ -5383,6 +5383,8 @@
 "These reports are waiting to be sent:": "Эти отчёты ждут отправки:"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Если игра завершается ошибкой, openOMSI может отправить проекту короткий технический отчёт. Никогда не отправляются ваши файлы, чат или идентификатор. openOMSI никогда не добавляет ваше имя. Отчёты удаляются через 30 дней, а ответ можно изменить в настройках."
 "Anonymous, encrypted, and only if you say yes.": "Анонимно, с шифрованием и только с вашего согласия."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "Невозможно установить пункт назначения: у этого автобуса нет HOF-файла с пунктом назначения рейса. Добавьте HOF-файл карты в разделе «Моды» лаунчера."
+"Strength of jolts from potholes and kerbs, independent of road texture": "Сила толчков от ям и бордюров, независимо от текстуры дороги"
 "Show every line on the map": "Показать все маршруты на карте"
 "Click a line to drive it.": "Нажмите на маршрут, чтобы поехать по нему."
 "Choose this map": "Выбрать эту карту"

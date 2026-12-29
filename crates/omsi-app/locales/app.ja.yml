@@ -4264,6 +4264,8 @@
 "No": "いいえ"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "ゲームがエラーで終了した場合、openOMSIは短い技術レポートをプロジェクトに送信できます。ファイル、チャット、識別子は決して送信しません。openOMSIがあなたの名前を付け加えることはありません。レポートは30日後に削除され、回答は設定で変更できます。"
 "Anonymous, encrypted, and only if you say yes.": "匿名で、暗号化され、「はい」を選んだ場合にのみ送信されます。"
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "行先を設定できません: このバスには、この便の行先を含む HOF ファイルがありません。ランチャーの Mod でマップの HOF ファイルを追加してください。"
+"Strength of jolts from potholes and kerbs, independent of road texture": "路面の穴や縁石による衝撃の強さ(路面の質感とは別)"
 "Show every line on the map": "すべての路線をマップに表示"
 "Click a line to drive it.": "路線をクリックすると運転できます。"
 "Choose this map": "このマップを選択"
