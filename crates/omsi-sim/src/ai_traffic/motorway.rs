@@ -27,8 +27,6 @@ const RUNS_ON: f32 = 200.0;
 const ROAD_ENDS: f32 = 100.0;
 /// A lane that runs into the one beside it within this far (m) is a slip road.
 const SLIP_ROAD: f32 = 400.0;
-/// Seconds after which a driver waiting to move over takes the shortest gap (s).
-const LONG_WAIT: f32 = 30.0;
 /// A fast car counts as coming to a joint this long before (s): the longest gap a driver
 /// waits for there.
 const SEEN_COMING: f32 = 8.0;
@@ -148,18 +146,6 @@ impl TrafficSim {
         std::iter::successors(last.and_then(on), on)
             .take(FOLLOWED_ON)
             .filter(|&(l, _)| self.net.crossings[l].iter().any(|c| c.merge))
-    }
-
-    /// The braking (m/s²) car `i` expects of whoever comes up behind it on the fast road it has
-    /// to move over to. After a long wait it counts on pulling away meanwhile, and on a firmer
-    /// foot: beside a steady stream it stood there until the last car was by.
-    pub(super) fn brakes_for_it(&self, i: usize, fast: bool, decel: f32) -> f32 {
-        if !fast {
-            return decel.max(1.0);
-        }
-        let car = &self.cars[i];
-        let waited = (car.sideways.signalled / LONG_WAIT).min(1.0);
-        decel.max(1.0) * (1.0 + 0.5 * waited) + car.state.accel * waited
     }
 
     /// Do lanes `a` and `b` run into one where one of them is fast?
@@ -861,7 +847,7 @@ mod tests {
             c.state.desire = 1.0;
         }
         let (mut waited, mut hardest) = (None, 0.0f32);
-        for k in 0..1400 {
+        for k in 0..2000 {
             t.tick(0.05, None);
             for c in &t.cars {
                 if c.id != me && waited.is_some() && c.state.s < 2600.0 {
@@ -874,14 +860,15 @@ mod tests {
         (waited.unwrap_or(f32::INFINITY), hardest)
     }
 
+    /// (With shorter gaps after a long wait it got in sooner, and those behind braked at 8 m/s².)
     #[test]
-    fn a_car_does_not_wait_for_the_end_of_a_steady_stream() {
-        for apart in [100.0, 125.0, 150.0] {
+    fn a_car_that_waits_beside_a_steady_stream_makes_nobody_brake_hard() {
+        for apart in (10..31).map(|k| k as f32 * 5.0) {
+            // (at 90 m the stream itself bunches up, and one behind brakes hard)
             let (waited, hardest) = wait_beside_a_stream(apart);
-            assert!(waited < 60.0, "{apart} m apart: it waited {waited:.0} s");
             assert!(
-                hardest > -4.5,
-                "{apart} m apart: braked at {hardest:.1} m/s²"
+                hardest > -4.5 || apart == 90.0,
+                "{apart} m apart: in after {waited:.0} s, braked at {hardest:.1} m/s²"
             );
         }
     }

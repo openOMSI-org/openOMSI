@@ -477,8 +477,9 @@ impl TrafficSim {
                     return true;
                 }
                 // behind: the other driver keeps a time gap and brakes gently
-                let decel = self.brakes_for_it(i, fast, o.decel);
-                gap > 2.0 + o.speed * 0.8 + (o.speed - me.speed).max(0.0).powi(2) / (2.0 * decel)
+                gap > 2.0
+                    + o.speed * 0.8
+                    + (o.speed - me.speed).max(0.0).powi(2) / (2.0 * o.decel.max(1.0))
             }
         })
     }
