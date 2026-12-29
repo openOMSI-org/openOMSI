@@ -150,7 +150,7 @@ impl TrafficSim {
     fn fast_road_over(&self, way: impl Iterator<Item = usize>) -> bool {
         let mut d = 0.0;
         for lane in way.map(|l| &self.net.lanes[l]) {
-            if lane.adjusted_speed_limit_kmh(&self.laws) < FAST_KMH {
+            if lane.speed_limit_or_default_kmh(&self.laws) < FAST_KMH {
                 return true;
             }
             d += lane.length();

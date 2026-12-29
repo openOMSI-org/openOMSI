@@ -1019,10 +1019,11 @@ impl AiState {
             // (the bonus is the driver's whole margin: his own liking for speed on top of it
             // would take him past it)
             let wanted = if self.priority_drive {
-                (l.adjusted_speed_limit_kmh(&self.laws) * EMERGENCY_LIMIT_FACTOR)
-                    .min(l.adjusted_speed_limit_kmh(&self.laws) + EMERGENCY_LIMIT_PLUS)
+                (l.speed_limit_or_default_kmh(&self.laws) * EMERGENCY_LIMIT_FACTOR)
+                    .min(l.speed_limit_or_default_kmh(&self.laws) + EMERGENCY_LIMIT_PLUS)
             } else {
-                l.adjusted_speed_limit_kmh(&self.laws) * self.desire.max(self.pace)
+                (l.speed_limit_or_default_kmh(&self.laws) * self.desire.max(self.pace))
+                    .min(l.adjusted_speed_limit_kmh(&self.laws))
             };
             let v = wanted.min(self.max_speed_kmh).max(3.0) / 3.6;
             if l.kind == LaneKind::Air {

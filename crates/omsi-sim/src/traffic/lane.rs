@@ -387,10 +387,16 @@ impl Lane {
         *self.headings.last().unwrap()
     }
 
+    /// Set speed limit, or default for the `laws` if None
+    pub fn speed_limit_or_default_kmh(&self, laws: &laws::TrafficLaws) -> f32 {
+        self.speed_limit_kmh.unwrap_or(laws.default_speed_limit_kmh)
+    }
+
     /// Non-finable speed limit according to the `laws`.
     pub fn adjusted_speed_limit_kmh(&self, laws: &laws::TrafficLaws) -> f32 {
         match self.kind {
-            LaneKind::Air => AIR_NO_LIMIT_KMH,
+            LaneKind::Air => self.speed_limit_kmh.unwrap_or(AIR_NO_LIMIT_KMH),
+            LaneKind::Rail => self.speed_limit_kmh.unwrap_or(laws.default_speed_limit_kmh),
             _ => {
                 self.speed_limit_kmh.unwrap_or(laws.default_speed_limit_kmh)
                     * (1.0 + laws.speeding_tolerance_percentage)

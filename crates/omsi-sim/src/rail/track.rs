@@ -317,7 +317,7 @@ pub fn classify(net: &mut Network, cfg: &RailMapConfig, laws: &TrafficLaws) -> u
             speed_kmh: said.speed_kmh,
         };
         // the limit: the map maker's, else the lane's own, brought down by its curve
-        let given = info.speed_kmh.unwrap_or(l.adjusted_speed_limit_kmh(laws));
+        let given = info.speed_kmh.unwrap_or(l.speed_limit_or_default_kmh(laws));
         l.speed_limit_kmh = Some(given.min(curve_speed_kmh(radius, class).max(10.0)));
         l.track = Some(info);
     }

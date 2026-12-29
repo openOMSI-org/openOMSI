@@ -321,7 +321,7 @@ mod tests {
             for behind in [30.0, 33.0] {
                 let mut net = slip_road_beside(2.1, 174.0, 192.0);
                 for lane in &mut net.lanes {
-                    lane.speed_limit_kmh = 80.0;
+                    lane.speed_limit_kmh = Some(80.0);
                 }
                 let mut t = traffic(&f, net);
                 let side = add_car(&mut t, &f, 3, 60.0, 0x61, Some(9.0));
