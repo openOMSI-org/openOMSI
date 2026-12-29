@@ -146,7 +146,7 @@ impl App {
                     }
                 }
             }
-            self.menus.hover_key = None;
+            self.menus.hover_look = Default::default();
             if matches!(
                 self.menus.list_kind,
                 Some(crate::game_lists::ListKind::Options(_))
