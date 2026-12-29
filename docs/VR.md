@@ -16,7 +16,7 @@ You drive with the keyboard, mouse, a wheel or a game controller. Headset motion
 2. In the launcher, open **Settings → Camera → Virtual reality** and switch on **Use OpenXR headset**.
 3. Start a drive. The game opens in the headset when the session starts.
 
-If the headset cannot be opened, the game runs on the monitor and `game.log` says `OpenXR could not start` and why. Press **F8** to try again; the screen then says `Could not start VR (...)` if it still fails.
+If the headset cannot be opened, the game runs on the monitor, and both the screen (`Could not start VR (...)`) and `game.log` say why. Press **F8** to try again.
 
 The headset runtime controls its own reprojection. No runtime debug setting is needed.
 
@@ -52,7 +52,7 @@ Each mirror updates at most once per game frame. **Every frame** removes the bud
 
 ## Keys
 
-The VR keys are at the top of the game list on the **Controls** page (search for `VR`). **Settings → Camera → Change the VR keys** opens it. They act only while a headset runs.
+The VR keys are at the top of the game list on the **Controls** page (search for `VR`). **Settings → Camera → Change the VR keys** opens it. They act only while a headset runs. A wheel's or gamepad's button can have them too: **Controls → Game controllers**.
 
 | Action | Default key |
 |---|---|
@@ -80,9 +80,13 @@ The launcher has the same sliders under **Settings → Camera → Seat position*
 
 - **Esc** opens the menu in front of you in the headset.
 - Move the mouse to point at cockpit controls. Left-click to use them.
+- Messages, the next stops, the information bar, the frame rate, the chat, plugin panels, the **Alt** menu and its forms, the trip report and the photo mode's panel show on a flat panel in front of you.
+- While the city map, a form, the trip report or the photo mode is open, the mouse works that panel instead of the cockpit. **Esc** closes it.
 - The pointer fades after ten seconds without mouse movement. It comes back in the centre when you move the mouse.
 - While mouse steering is on, the cockpit pointer is hidden so the mouse can steer.
 - **Right-click** toggles a smooth zoom; the next right-click returns to the normal view. The mouse still works while zoomed. (Outside VR, right-drag keeps its normal camera use.)
+- In a multiplayer session, **Player list...** and **Multiplayer...** both open the player list.
+- Other players' name tags and the mirror panels (**Ctrl+M**) are not shown in the headset.
 - The line-and-tour menu shows its details pane in VR too: time arrows, stops and **Start trip**.
 
 ## The VR navigator
@@ -110,6 +114,8 @@ The navigator is an overlay: cockpit geometry does not hide it. Place it in a cl
    | **R** | Reset placement and size (visibility unchanged) |
 
 3. Press **Esc** or **Enter** to save and finish.
+
+The headset shows these keys while you place it.
 
 While placing:
 

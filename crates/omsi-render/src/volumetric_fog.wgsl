@@ -1,7 +1,7 @@
 // Enhanced graphics: the volumetric fog (the settings' `volumetric_fog`). The main pass lays
 // an analytic air over every surface (`air` in enhanced_common.wgsl): a fog as even as a
 // sheet, lit as if the sun reached all of it. Here the air between the camera and what the
-// depth prepass holds is marched through instead, at half size: the weather's fog thicker
+// depth prepass holds is marched through instead, at a quarter of the size: the weather's fog thicker
 // and thinner in banks that drift with the wind, the sun's light only where the shadow maps
 // and the clouds' shadow field let it in - shafts through the crowns and between the houses,
 // beams under a broken sky - scattered strongly forward round the sun, as fog droplets do,
@@ -26,22 +26,23 @@ struct VolFogParams {
     inv_view_proj: mat4x4<f32>,
     // the last frame's view and projection, taken to this frame's render origin
     prev_view_proj: mat4x4<f32>,
-    // xy the picture's size in pixels, zw the half-size result's
+    // xy the picture's size in pixels, zw the small result's
     size: vec4<f32>,
     // x the steps of a ray, y where in its step this frame's samples lie (0..1), z 1 when the
     // last frame's result can be followed, w the exposure now over the last frame's
     march: vec4<f32>,
-    // xyz the last frame's camera (this frame's render origin), w which pixel of each 2 x 2
-    // block is marched this frame (0..3)
+    // xyz the last frame's camera (this frame's render origin), w which pixel of each
+    // VF_CELL x VF_CELL block is marched this frame
     prev_cam: vec4<f32>,
-    // xyz the small noise's offset (m: the world origin and the drift, within its period)
+    // xyz the small noise's offset (m: the world origin and the drift, within its period), w the
+    // depth the composite starts from
     detail: vec4<f32>,
 };
 @group(2) @binding(0) var<uniform> vf: VolFogParams;
 @group(2) @binding(1) var vf_depth: texture_depth_2d;
-// the half-size result: rgb the light the marched air scatters towards the camera
-// (pre-exposed), a what it lets through; the march reads the last frame's, the composite
-// this frame's
+// the small result: what exchanges the analytic air for the marched one, rgb added to the
+// picture (pre-exposed) after it is taken times a; the march reads the last frame's, the
+// composite this frame's
 @group(2) @binding(2) var vf_air: texture_2d<f32>;
 // the distance it was marched to (negative: the sky's)
 @group(2) @binding(3) var vf_dist: texture_2d<f32>;
@@ -53,6 +54,8 @@ struct VolFogParams {
 // across and up. The offsets the Rust side passes are taken within these periods.
 const VF_BANKS: vec3<f32> = vec3<f32>(260.0, 260.0, 70.0);
 const VF_EDDIES: vec3<f32> = vec3<f32>(52.0, 52.0, 26.0);
+// how many of the picture's pixels one ray stands for, a side (vol_fog.rs `CELL`)
+const VF_CELL: u32 = 4u;
 // how fast the ground haze thins upwards (m, its scale height)
 const HAZE_HEIGHT: f32 = 40.0;
 
@@ -60,12 +63,33 @@ struct VfVsOut {
     @builtin(position) clip: vec4<f32>,
 };
 
-@vertex
-fn vs_vol_fog(@builtin(vertex_index) i: u32) -> VfVsOut {
+fn vf_corner(i: u32, z: f32) -> VfVsOut {
     let x = f32(i32(i & 1u) * 4 - 1);
     let y = f32(i32(i >> 1u) * 4 - 1);
     var out: VfVsOut;
-    out.clip = vec4<f32>(x, y, 0.0, 1.0);
+    out.clip = vec4<f32>(x, y, z, 1.0);
+    return out;
+}
+
+@vertex
+fn vs_vol_fog(@builtin(vertex_index) i: u32) -> VfVsOut {
+    return vf_corner(i, 0.0);
+}
+
+struct VfOverOut {
+    @builtin(position) clip: vec4<f32>,
+    // the pixel's ray (not of length 1), w what the depth's share is added to: see `fs_vol_composite`
+    @location(0) ray: vec4<f32>,
+};
+
+// The same at the depth the composite starts from (`vf.detail.w`): what is nearer is left out by
+// the depth test.
+@vertex
+fn vs_vol_over(@builtin(vertex_index) i: u32) -> VfOverOut {
+    var out: VfOverOut;
+    out.clip = vf_corner(i, vf.detail.w).clip;
+    let far = vf.inv_view_proj * vec4<f32>(out.clip.xy, 0.0, 1.0);
+    out.ray = vec4<f32>(far.xyz - camera.cam_pos.xyz * far.w, far.w);
     return out;
 }
 
@@ -156,7 +180,8 @@ fn vf_march(c: vec3<f32>, d: vec3<f32>, reach: f32, clear: f32, cab: vec2<f32>, 
     let moon = enh.moon_light.w > 0.5;
     let l_dir = select(camera.sun_dir.xyz, enh.moon.xyz, moon);
     let e = select(enh.sun.rgb, enh.moon_light.rgb, moon);
-    let lit = max(e.r, max(e.g, e.b)) > 1e-7 && l_dir.z > -0.02;
+    // (a sun or a moon the weather leaves nothing of casts no shaft: no look-ups for it)
+    let lit = max(e.r, max(e.g, e.b)) * enh.exposure.x > 1e-3 && l_dir.z > -0.02;
     let shadows = lit && camera.shadow.x > 0.5;
     let gaps = lit && !moon && enh.cloud_f1.w > 0.5 && l_dir.z >= 0.06;
     let cos_t = dot(d, l_dir);
@@ -228,33 +253,49 @@ fn vf_analytic(c: vec3<f32>, d: vec3<f32>, reach: f32, sky: bool, cab: vec2<f32>
     return air(d, outside, h0, p.z - enh.fog.z);
 }
 
+// What exchanges the analytic air `a` for the marched `v` (light, what it lets through), as
+// much of it as shows (`vol_fog2.w`). Worked out here, once per block, not per pixel.
+fn vf_exchange(v: vec4<f32>, a: vec4<f32>, sky: bool) -> vec4<f32> {
+    // (hardly ever multiplied up: a tinted pane darkens the air behind it, and four times that
+    // came out as black holes; a much thinner marched air is lit as the air that is left)
+    let most = select(1.5, 1.0, sky);
+    let ratio = min(v.a / max(a.a, 1e-4), most);
+    let through = a.a * ratio;
+    let lit = v.rgb * select(1.0, (1.0 - through) / max(1.0 - v.a, 1e-4), through < v.a);
+    let light = clamp((lit - a.rgb * ratio) * enh.exposure.x, vec3<f32>(-60000.0), vec3<f32>(60000.0));
+    return mix(vec4<f32>(0.0, 0.0, 0.0, 1.0), vec4<f32>(light, ratio), enh.vol_fog2.w);
+}
+
 struct VfMarchOut {
     @location(0) air: vec4<f32>,
     @location(1) dist: f32,
 };
 
-// at half size: one ray per 2 x 2 block, through another of its pixels each frame
+// one ray per VF_CELL x VF_CELL block, through another of its pixels each frame
 @fragment
 fn fs_vol_march(in: VfVsOut) -> VfMarchOut {
     let k = u32(vf.prev_cam.w);
-    let at = floor(in.clip.xy) * 2.0 + vec2<f32>(f32(k & 1u), f32(k >> 1u)) + vec2<f32>(0.5);
+    let at = floor(in.clip.xy) * f32(VF_CELL) + vec2<f32>(f32(k % VF_CELL), f32(k / VF_CELL)) + vec2<f32>(0.5);
     let r = vf_pixel_ray(at);
     let c = camera.cam_pos.xyz;
     let sky = r.w < 0.0;
     let full = enh.vol_fog.z;
     let reach = select(min(r.w, full), full, sky);
     let cab = select(vf_cab(c, r.xyz, reach), vec2<f32>(0.0), sky);
+    // (a ray that ends in the cab meets no fog)
+    if (cab.x <= 0.0 && cab.y >= reach) {
+        return VfMarchOut(vec4<f32>(0.0, 0.0, 0.0, 1.0), reach);
+    }
     let ign = fract(52.9829189 * fract(dot(in.clip.xy, vec2<f32>(0.06711056, 0.00583715))));
     let jitter = fract(ign + vf.march.y);
-    var cur = vf_march(c, r.xyz, reach, select(1.0, 0.0, sky), cab, jitter);
-    cur = vec4<f32>(min(cur.rgb * enh.exposure.x, vec3<f32>(60000.0)), cur.a);
+    let cur = vf_exchange(vf_march(c, r.xyz, reach, select(1.0, 0.0, sky), cab, jitter), vf_analytic(c, r.xyz, reach, sky, cab), sky);
     var out: VfMarchOut;
     out.dist = select(reach, -reach, sky);
     out.air = cur;
     if (vf.march.z < 0.5) {
         return out;
     }
-    // the last frames' result where this point lay then: the four half-size texels round it,
+    // the last frames' result where this point lay then: the four texels round it,
     // those that were marched to the same distance (a pole that moved, a bus driving past:
     // what was behind is not this)
     let p = c + r.xyz * reach;
@@ -295,53 +336,79 @@ fn fs_vol_march(in: VfVsOut) -> VfMarchOut {
     return out;
 }
 
-// The marched air at a full-size pixel: the four nearest half-size results, each as far as
-// it was marched to a distance like this pixel's (the fog in front of a near pole is not the
-// fog in front of the houses behind it, nor the sky's).
+// A result marched `marched` metres taken to a nearer `dist`, as if its air were even all along.
+// Never to a farther one: a ratio over 1 carried on behind a leaf blew up into white dots.
+fn vf_rescale(s: vec4<f32>, marched: f32, dist: f32) -> vec4<f32> {
+    let k = min(dist / max(marched, 0.01), 1.0);
+    let ratio = pow(max(s.a, 1e-4), k);
+    // (light and ratio go together: what is the fog's own colour stays it)
+    return vec4<f32>(s.rgb * select((1.0 - ratio) / (1.0 - s.a), k, abs(1.0 - s.a) < 0.02), ratio);
+}
+
+// The marched air at a full-size pixel, of the four nearest results: the fog in front of a near
+// pole is not the fog in front of the houses behind it, nor the sky's. Where they differ, the one
+// marched nearest to this pixel's distance, taken as far as this pixel if none was marched so.
 fn vf_gather(at: vec2<f32>, dist: f32) -> vec4<f32> {
-    let hp = at * 0.5 - vec2<f32>(0.5);
-    let base = vec2<i32>(floor(hp));
-    let f = hp - floor(hp);
-    let hd = vec2<i32>(vf.size.zw) - vec2<i32>(1);
-    var sum = vec4<f32>(0.0);
-    var wsum = 0.0;
-    var best = vec4<f32>(0.0, 0.0, 0.0, 1.0);
-    var best_d = 1e9;
-    for (var j = 0; j < 4; j = j + 1) {
-        let o = vec2<i32>(j & 1, j >> 1);
-        let q = clamp(base + o, vec2<i32>(0), hd);
-        let s = textureLoad(vf_air, q, 0);
-        let dd = abs(textureLoad(vf_dist, q, 0).r - dist);
-        let bil = select(1.0 - f.x, f.x, o.x == 1) * select(1.0 - f.y, f.y, o.y == 1);
-        let tol = dd / (0.05 * abs(dist) + 0.5);
-        let w = (bil + 1e-3) * exp(-tol * tol);
-        sum = sum + s * w;
-        wsum = wsum + w;
-        if (dd < best_d) {
-            best_d = dd;
-            best = s;
-        }
+    // (nearly every pixel: all four as far as this one, a single filtered read does)
+    // (a whole result in from the edge: the four stay in the picture)
+    let edge = vec2<f32>(1.0) / vf.size.zw;
+    let uv = clamp(at / (f32(VF_CELL) * vf.size.zw), edge, vec2<f32>(1.0) - edge);
+    let marched = textureGather(0, vf_dist, vf_repeat, uv);
+    let off = abs(marched - vec4<f32>(dist));
+    let tol = 0.05 * abs(dist) + 0.5;
+    if (max(max(off.x, off.y), max(off.z, off.w)) < 0.4 * tol) {
+        return textureSampleLevel(vf_air, vf_repeat, uv, 0.0);
     }
-    if (wsum < 1e-3) {
-        return best;
+    // (a gather's order: lower left, lower right, upper right, upper left)
+    var o = vec2<i32>(0, 1);
+    var best = vec2<f32>(off.x, marched.x);
+    if (off.y < best.x) {
+        o = vec2<i32>(1, 1);
+        best = vec2<f32>(off.y, marched.y);
     }
-    return sum / wsum;
+    if (off.z < best.x) {
+        o = vec2<i32>(1, 0);
+        best = vec2<f32>(off.z, marched.z);
+    }
+    if (off.w < best.x) {
+        o = vec2<i32>(0, 0);
+        best = vec2<f32>(off.w, marched.w);
+    }
+    let s = textureLoad(vf_air, vec2<i32>(floor(uv * vf.size.zw - vec2<f32>(0.5))) + o, 0);
+    if (best.x < tol) {
+        return s;
+    }
+    return vf_rescale(s, abs(best.y), abs(dist));
+}
+
+// Whether one of the pixels next to this one shows something three times as near or nearer.
+fn vf_beside_nearer(at: vec2<f32>) -> bool {
+    let px = vec2<i32>(at);
+    let last = vec2<i32>(textureDimensions(vf_depth)) - vec2<i32>(1);
+    let l = textureLoad(vf_depth, max(px - vec2<i32>(1, 0), vec2<i32>(0)), 0);
+    let r = textureLoad(vf_depth, min(px + vec2<i32>(1, 0), last), 0);
+    let u = textureLoad(vf_depth, max(px - vec2<i32>(0, 1), vec2<i32>(0)), 0);
+    let d = textureLoad(vf_depth, min(px + vec2<i32>(0, 1), last), 0);
+    return max(max(l, r), max(u, d)) > 3.0 * textureLoad(vf_depth, px, 0);
 }
 
 // at full size, over the picture (blended: the source plus the picture times the source's
 // alpha): the analytic air exchanged for the marched one
 @fragment
-fn fs_vol_composite(in: VfVsOut) -> @location(0) vec4<f32> {
-    let r = vf_pixel_ray(in.clip.xy);
-    let c = camera.cam_pos.xyz;
-    let sky = r.w < 0.0;
+fn fs_vol_composite(in: VfOverOut) -> @location(0) vec4<f32> {
+    let z = textureLoad(vf_depth, vec2<i32>(in.clip.xy), 0);
     let full = enh.vol_fog.z;
-    let reach = select(min(r.w, full), full, sky);
-    let cab = select(vf_cab(c, r.xyz, reach), vec2<f32>(0.0), sky);
-    let a = vf_analytic(c, r.xyz, reach, sky, cab);
-    let v = vf_gather(in.clip.xy, select(reach, -reach, sky));
-    // (where the analytic air let next to nothing through, what the picture holds there is
-    // that air itself: the ratio is kept within reason)
-    let ratio = clamp(v.a / max(a.a, 1e-4), 0.0, 4.0);
-    return vec4<f32>(v.rgb - a.rgb * (enh.exposure.x * ratio), ratio);
+    // (the depth's axis meets every ray in the camera, so only the divisor holds the depth)
+    let len = length(in.ray.xyz) / max(in.ray.w + z * vf.inv_view_proj[2].w, 1e-9);
+    var x = vf_gather(in.clip.xy, select(-full, min(len, full), z > 0.0));
+    // (air taken away beside something much nearer: a smoothed edge holds half of that, with no
+    // such air on it, and came out as black dots down the cab's pillars: half is taken there)
+    if (min(x.r, min(x.g, x.b)) < -0.08 && vf_beside_nearer(in.clip.xy)) {
+        x = mix(vec4<f32>(0.0, 0.0, 0.0, 1.0), x, 0.5);
+    }
+    // (nothing to exchange, as in all of the cab: the picture is not read and written back)
+    if (abs(x.a - 1.0) < 0.001 && max(abs(x.r), max(abs(x.g), abs(x.b))) < 0.0005) {
+        discard;
+    }
+    return x;
 }

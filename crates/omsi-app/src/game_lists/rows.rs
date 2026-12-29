@@ -93,6 +93,39 @@ pub(crate) fn slider_row(
     Some((row(name, 'v', &fmt(now), desc, Some(frac)), id.to_string()))
 }
 
+/// The vibration every wheel shares, as on the launcher's page.
+pub(crate) fn vibration_rows(app: &App) -> impl Iterator<Item = (String, String)> {
+    let strength = |v: f32| match v {
+        v if v < 0.01 => omsi_ui::tr("Off").into_owned(),
+        v if (v - 1.0).abs() < 0.01 => omsi_ui::tr("Normal").into_owned(),
+        v => format!("{:.0} %", v * 100.0),
+    };
+    let fade = |v: f32| match v {
+        v if v < 0.01 => omsi_ui::tr("Off").into_owned(),
+        v => format!("{:.0} ms", v * 1000.0),
+    };
+    [
+        slider_row(app, "ff_road_vib", "Road texture vibration", "", &strength),
+        slider_row(
+            app,
+            "ff_impact_vib",
+            "Impact vibration",
+            "Strength of jolts from potholes and kerbs, independent of road texture",
+            &strength,
+        ),
+        slider_row(
+            app,
+            "ff_engine_vib",
+            "Engine vibration",
+            "The running engine buzzes in the wheel, felt even at a standstill",
+            &strength,
+        ),
+        slider_row(app, "ff_fade", "Vibration fade-out", "", &fade),
+    ]
+    .into_iter()
+    .flatten()
+}
+
 /// The "Full lock at" slider's value: the whole wheel (OMSI), as the bus (1:1), or degrees.
 pub(crate) fn wheel_lock_label(v: f32) -> String {
     if v == crate::settings::WHEEL_LOCK_BUS {
@@ -163,13 +196,13 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         | "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
             (0..=100).map(|v| v as f32 / 100.0).collect()
         }
-        "wheel_range" => (6..=60).map(|v| v as f32 * 30.0).collect(),
+        "wheel_range" => (6..=90).map(|v| v as f32 * 30.0).collect(),
         "cab_wheel_rotation" => std::iter::once(0.0)
-            .chain((6..=60).map(|v| v as f32 * 30.0))
+            .chain((6..=90).map(|v| v as f32 * 30.0))
             .collect(),
         "wheel_lock" => [0.0, crate::settings::WHEEL_LOCK_BUS]
             .into_iter()
-            .chain((2..=60).map(|v| v as f32 * 30.0))
+            .chain((2..=90).map(|v| v as f32 * 30.0))
             .collect(),
         "fov" => std::iter::once(0.0)
             .chain((20..=120).map(|v| v as f32))
@@ -178,6 +211,10 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         "steer_look_response" => (1..=20).map(|v| v as f32 * 0.05).collect(),
         "head_idle" => (0..=20).map(|v| v as f32 * 0.05).collect(),
         "cab_wheel_shake" => (0..=20).map(|v| v as f32 * 0.1).collect(),
+        "ff_road_vib" | "ff_impact_vib" | "ff_engine_vib" => {
+            (0..=80).map(|v| v as f32 * 0.05).collect()
+        }
+        "ff_fade" => (0..=30).map(|v| v as f32 * 0.05).collect(),
         "head_idle_pace" => (10..=40).map(|v| v as f32 * 0.05).collect(),
         "head_tracking_smoothing" | "head_tracking_dead_zone" => {
             (0..=20).map(|v| v as f32 * 0.05).collect()

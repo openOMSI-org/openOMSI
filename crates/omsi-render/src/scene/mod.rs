@@ -303,6 +303,8 @@ pub struct Scene {
     /// Per overlay: the texture its bind group was made for, its rect buffer and the group
     /// (kept between frames; only the rect is rewritten).
     pub(crate) overlay_res: Vec<(TextureId, wgpu::Buffer, wgpu::BindGroup, [f32; 8])>,
+    /// The same for a headset's rectangles, both eyes', by texture and its generation.
+    pub(crate) xr_ui_res: Vec<((TextureId, u64), wgpu::Buffer, wgpu::BindGroup, [f32; 20])>,
     /// Structural change (render origin moved, buffers too small): everything is rebuilt.
     pub(crate) dirty: bool,
     /// How many instances (and per-draw entries) the buffers hold; instances added since

@@ -200,7 +200,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "hud_safe_area" => s.hud_safe_area,
         "ground_bump" => s.ground_bump,
         "driving_motion_blur" => s.driving_motion_blur,
-        _ => return None,
+        _ => return omsi_hud::notes::at(id).map(|at| s.note_topics[at]),
     })
 }
 
@@ -220,10 +220,6 @@ pub(super) fn toggle_set_more(
                 s.sim.set_extra_bus(on);
             }
             Some(("extra_bus", bit))
-        }
-        "audio_headphones" => {
-            app.settings.audio_headphones = on;
-            Some(("audio_headphones", bit))
         }
         "audio_acoustics" => {
             app.settings.audio_acoustics = on;
@@ -342,6 +338,10 @@ pub(super) fn toggle_set_more(
             app.settings.window_frost = on;
             Some(("window_frost", bit))
         }
+        "moving_tree_shadows" => {
+            app.settings.moving_tree_shadows = on;
+            Some(("moving_tree_shadows", bit))
+        }
         "stars_twinkle" => {
             app.settings.stars_twinkle = on;
             Some(("stars_twinkle", bit))
@@ -358,7 +358,11 @@ pub(super) fn toggle_set_more(
             app.settings.driving_motion_blur = on;
             Some(("driving_motion_blur", bit))
         }
-        _ => None,
+        _ => {
+            let at = omsi_hud::notes::at(id)?;
+            app.settings.note_topics[at] = on;
+            Some((omsi_hud::notes::KEYS[at], bit))
+        }
     }
 }
 

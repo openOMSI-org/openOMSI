@@ -55,7 +55,7 @@ impl App {
         }
         if cabin {
             p.vehicle.set_cabin_temperature(20.0);
-            let msg = omsi_ui::tr("Passenger compartment set to 20 °C").into_owned();
+            let msg = omsi_ui::i18n::tr_fill("Passenger compartment set to 20 °C", &[]);
             self.service_msg = Some((msg, 3.0));
         }
     }
@@ -85,7 +85,7 @@ impl App {
             }
             _ => "Stop the bus to refill the till",
         };
-        self.service_msg = Some((omsi_ui::tr(told).into_owned(), 4.0));
+        self.service_msg = Some((omsi_ui::i18n::tr_fill(told, &[]), 4.0));
     }
 
     /// One of the depot services of the game menu: "refuel", "wash" or "repair", asked for
