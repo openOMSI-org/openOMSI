@@ -61,6 +61,10 @@ fn an_info_with_everything_at_its_longest_fits_one_datagram() {
     let q = Pose::decode_info(&parts).unwrap();
     assert_eq!(q.bus, p.bus);
     assert_eq!(q.figure, p.figure);
+    // (and so does the state drawn between two that came)
+    let mut drawn = pose(0.0);
+    drawn.set_info(&q);
+    assert_eq!((drawn.figure, drawn.bus), (p.figure.clone(), p.bus.clone()));
     assert!(q.texts.len() < MAX_TEXTS);
     // and an ordinary one keeps all its texts
     let mut o = pose(1.5);

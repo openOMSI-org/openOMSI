@@ -3,7 +3,6 @@
 
 use super::coronas::{ADDITIVE, ALPHA_BLEND, Coronas, Precip, SCREEN};
 use super::parallel::{Job, catching, compile_all, compile_later};
-use super::pipe::Pipe;
 use super::scene::SceneBase;
 use super::sky::SkyPipelineBase;
 use crate::*;
@@ -21,8 +20,6 @@ pub(crate) struct PassKit<'a> {
     pub plain_sky: &'static str,
     /// `RenderOptions::studio`.
     pub studio: bool,
-    /// `RenderOptions::on_demand`.
-    pub on_demand: bool,
 }
 
 /// The fragment entry points (and the coronas' blending) of one way of drawing.
@@ -43,7 +40,7 @@ pub(crate) struct Passes {
     pub hdr_eye_pass: Option<PassPipelines>,
     pub eye_pipeline_kit: Option<OwnedPassKit>,
     pub dry_shading: Option<super::dry::DryShading>,
-    pub sky_mirror_pipeline: Option<Pipe>,
+    pub sky_mirror_pipeline: Option<wgpu::RenderPipeline>,
     pub reflection_pass: Option<ReflectionPass>,
 }
 
@@ -78,9 +75,9 @@ pub(crate) fn reflections_wanted(options: &RenderOptions) -> bool {
         && !sixteen_texture_units()
 }
 
-pub(crate) type Made = Option<Pipe>;
+pub(crate) type Made = Option<wgpu::RenderPipeline>;
 
-fn one(made: &mut impl Iterator<Item = Made>) -> Pipe {
+fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
     made.next().flatten().expect("a pipeline of the main pass")
 }
 
@@ -118,7 +115,7 @@ pub(crate) fn take_scene(
     made: &mut impl Iterator<Item = Made>,
     film: bool,
     scene: &str,
-) -> Vec<Pipe> {
+) -> Vec<wgpu::RenderPipeline> {
     let plain = plain_variants() && !film;
     let own: Vec<Made> = (0..SceneBase::PIPELINES)
         .map(|i| own_shader(i, plain, scene).then(|| one(made)))
@@ -139,7 +136,7 @@ fn studio_slot(i: usize) -> bool {
     SceneBase::compiled_at(i, false) && pipe_kind(i as u8) != PIPE_TERRAIN_PAINT
 }
 
-fn take_studio(made: &mut impl Iterator<Item = Made>) -> Vec<Pipe> {
+fn take_studio(made: &mut impl Iterator<Item = Made>) -> Vec<wgpu::RenderPipeline> {
     let own: Vec<Made> = (0..SceneBase::PIPELINES)
         .map(|i| studio_slot(i).then(|| one(made)))
         .collect();
@@ -247,20 +244,10 @@ impl PassKit<'_> {
             (Want::Sun { all: false }, sun),
             (Want::Sun { all: true }, sun),
         ]);
-        let kit = self
-            .on_demand
-            .then(|| (std::sync::Arc::new(OwnedPassKit::new(self)), self.device));
         for (want, there) in wants {
-            let kit = kit.clone();
             jobs.push(Box::new(move || {
                 if !there {
                     return None;
-                }
-                if let Some((kit, device)) = kit {
-                    let device = device.clone();
-                    return Some(Pipe::later(move || {
-                        kit.on(&device).make(f, fs, surfaces, want)
-                    }));
                 }
                 match want.optional() {
                     Some(what) => {
@@ -268,7 +255,6 @@ impl PassKit<'_> {
                     }
                     None => Some(self.make(f, fs, surfaces, want)),
                 }
-                .map(Pipe::Made)
             }));
         }
     }
@@ -384,19 +370,10 @@ impl PassKit<'_> {
         }
         if enhanced {
             jobs.push(Box::new(move || {
-                if self.on_demand {
-                    let (kit, device) = (OwnedPassKit::new(self), self.device.clone());
-                    let fs = "fs_enhanced_mirror";
-                    return Some(Pipe::later(move || {
-                        kit.sky.pipeline(&device, format, fs, kit.msaa)
-                    }));
-                }
-                Some(Pipe::Made(self.sky.pipeline(
-                    self.device,
-                    format,
-                    "fs_enhanced_mirror",
-                    self.msaa,
-                )))
+                Some(
+                    self.sky
+                        .pipeline(self.device, format, "fs_enhanced_mirror", self.msaa),
+                )
             }));
         }
         if whole {
@@ -422,12 +399,6 @@ impl PassKit<'_> {
         let pass = pass
             .or_else(|| hdr_pass.clone())
             .expect("a picture's pipelines");
-        // (one is made at once all the same: a driver that takes none of them is found out here,
-        // where the renderer can still be opened another way)
-        if self.on_demand {
-            let _: &wgpu::RenderPipeline =
-                &hdr_pass.as_ref().unwrap_or(&pass).pipelines[PIPE_DIRT as usize];
-        }
         let hdr_eye_pass = None;
         let reflection_pass =
             reflections_wanted(options).then(|| ReflectionPass::new(self, options.in_window));
@@ -454,7 +425,6 @@ pub(crate) struct OwnedPassKit {
     msaa: u32,
     plain_sky: &'static str,
     studio: bool,
-    on_demand: bool,
 }
 
 impl OwnedPassKit {
@@ -468,7 +438,6 @@ impl OwnedPassKit {
             msaa: kit.msaa,
             plain_sky: kit.plain_sky,
             studio: kit.studio,
-            on_demand: kit.on_demand,
         }
     }
 
@@ -483,7 +452,6 @@ impl OwnedPassKit {
             msaa: self.msaa,
             plain_sky: self.plain_sky,
             studio: self.studio,
-            on_demand: self.on_demand,
         }
     }
 

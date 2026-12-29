@@ -77,7 +77,7 @@ fn vs_motion(in: VsIn) -> MotionOut {
     let wp = m * local;
     var out: MotionOut;
     let swayed = scene_place(in.pos, in.normal, in.uv, m);
-    out.middle = tuft_middle(in.normal);
+    out.middle = tuft_shown(in.pos, in.normal, m);
     out.clip = scene_clip(e, swayed, (m * vec4<f32>(in.normal, 0.0)).xyz);
     out.world = swayed.xyz;
     let pr = inst_params[e * 2u];
