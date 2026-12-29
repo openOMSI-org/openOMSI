@@ -156,7 +156,7 @@ export async function run(root) {
     await click('[data-settings-group="quality"]');
     set({ settings: { ...S.settings, upscaler: 'dlss' } });
     await sleep(100);
-    assert(!root.querySelector('[data-setting-key="msaa"]'), 'Temporal upscaling must still hide MSAA');
+    assert(root.querySelector('[data-setting-key="msaa"] .select')?.disabled, 'Temporal upscaling must take the anti-aliasing over');
     report.push('PASS original conditional visibility');
 
     render(null, root); mounted = false;

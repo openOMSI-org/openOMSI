@@ -17,7 +17,7 @@ Every further result counts, a failure as much as a success.
 
 ## TAA, on any system
 
-TAA (**FXAA / TAA** in **Settings → Graphics**) needs no files and runs with Enhanced only. It has been
+TAA (**Anti-aliasing** in **Settings → Graphics**) needs no files and runs with Enhanced only. It has been
 compared with FXAA and DLSS *Native* on one computer only (RTX 4060 Ti, DirectX 12, Enhanced,
 1920×1080): wires, trees, rain on the windscreen, displays, traffic and night lights. Moving wipers, the
 mirrors, the other graphics APIs and other cards are still to be tried. The median frame time there, one

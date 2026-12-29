@@ -52,21 +52,29 @@ test('a phone and a store build leave out what they cannot have', () => {
   assert.deepEqual(rates, ['0', '30', '45', '60', '120']);
 });
 
-test('TAA takes the place of the MSAA and the render scale where it runs', () => {
-  const shown = (settings, env = mac) => page({ upscaler: 'default', graphics: 'enhanced', ...settings }, env, { keys: ['msaa', 'post_aa', 'render_scale'] }).rows.map((row) => row.key);
-  assert.deepEqual(shown({ post_aa: 'fxaa' }), ['msaa', 'post_aa', 'render_scale']);
-  assert.deepEqual(shown({ post_aa: 'taa' }), ['post_aa']);
-  assert.deepEqual(shown({ post_aa: 'taa', triple_screen: true }), ['msaa', 'post_aa', 'render_scale']);
-  assert.deepEqual(shown({ post_aa: 'taa', upscaler: 'fsr1' }), ['msaa', 'render_scale']);
-  assert.deepEqual(shown({ post_aa: 'taa', upscaler: 'metalfx', temporal_upscalers: ['metalfx'] }), []);
-  assert.deepEqual(shown({ post_aa: 'taa' }, ios), ['msaa', 'render_scale']);
-  // (the Vanilla modes take FXAA for it, and do not offer it)
-  for (const graphics of ['vanilla', 'vanilla_plus']) {
-    assert.deepEqual(shown({ post_aa: 'taa', graphics }), ['msaa', 'post_aa', 'render_scale']);
-    const row = page({ upscaler: 'default', post_aa: 'taa', graphics }, mac, { keys: ['post_aa'] }).rows[0];
-    assert.deepEqual([row.label, row.value, row.options.map(([value]) => value)], ['FXAA', 'fxaa', ['off', 'fxaa']]);
+test('the anti-aliasing is one row for the MSAA, FXAA and TAA', () => {
+  const see = (settings, env = mac) => {
+    const rows = page({ upscaler: 'default', graphics: 'enhanced', msaa: 1, post_aa: 'fxaa', ...settings }, env, { keys: ['msaa', 'post_aa', 'render_scale'] }).rows;
+    const [aa] = rows;
+    return [rows.map((row) => row.key).join(' '), aa.value, aa.options.map(([value]) => value).join(' ')];
+  };
+  const all = 'off fxaa 2 4 8 taa', plainOnes = 'off fxaa 2 4 8';
+  assert.deepEqual(see({}), ['msaa render_scale', 'fxaa', all]);
+  assert.deepEqual(see({ post_aa: 'off' }), ['msaa render_scale', 'off', all]);
+  // (FXAA smooths only where MSAA is off)
+  assert.deepEqual(see({ msaa: 4 }), ['msaa render_scale', '4', all]);
+  assert.deepEqual(see({ msaa: 4, post_aa: 'taa' }), ['msaa', 'taa', all]);
+  for (const other of [{ graphics: 'vanilla' }, { graphics: 'vanilla_plus' }, { triple_screen: true }, { upscaler: 'fsr1' }]) {
+    assert.deepEqual(see({ post_aa: 'taa', ...other }), ['msaa render_scale', 'fxaa', plainOnes]);
+    assert.deepEqual(see({ msaa: 4, post_aa: 'taa', ...other }), ['msaa render_scale', '4', plainOnes]);
   }
-  assert.deepEqual(plain(native.name('post_aa', 'taa')), { label: 'FXAA / TAA', value: 'TAA (experimental)' });
+  assert.deepEqual(see({ post_aa: 'taa' }, ios), ['msaa render_scale', 'fxaa', plainOnes]);
+  assert.deepEqual(see({ msaa: 4, upscaler: 'metalfx', temporal_upscalers: ['metalfx'] }), ['msaa', 'upscaler', 'upscaler']);
+  const row = page({ graphics: 'enhanced' }, mac, { keys: ['msaa'] }).rows[0];
+  const pick = (value) => plain(native.change(row.index, { msaa: 4, post_aa: 'fxaa' }, value));
+  assert.deepEqual([pick('off'), pick('fxaa'), pick('8'), pick('taa')], [{ msaa: 1, post_aa: 'off' }, { msaa: 1, post_aa: 'fxaa' }, { msaa: 8, post_aa: 'fxaa' }, { post_aa: 'taa' }]);
+  assert.deepEqual(plain(native.name('post_aa', 'taa')), { label: 'Anti-aliasing', value: 'TAA (experimental)' });
+  assert.deepEqual(plain(native.name('msaa', 1)), { label: 'Anti-aliasing', value: 'FXAA' });
 });
 
 test('Swift draws every custom row it is given', () => {
@@ -79,7 +87,7 @@ test('Swift draws every custom row it is given', () => {
 test('a change is kept as the web page keeps it', () => {
   const row = (key, settings = {}) => page(settings, mac, { keys: [key] }).rows[0];
   const change = (key, settings, value) => plain(native.change(row(key, settings).index, settings, value));
-  assert.deepEqual(change('msaa', { msaa: 2 }, '4'), { msaa: 4 });
+  assert.deepEqual(change('msaa', { msaa: 2 }, '4'), { msaa: 4, post_aa: 'fxaa' });
   assert.deepEqual(change('time_speed', { time_speed: '1' }, '4'), { time_speed: '4' });
   assert.deepEqual(change('wheel_lock', {}, 30), { wheel_lock: 1 });
   assert.deepEqual(change('triple_distance_mm', { triple_screen: true }, 700), { triple_distance_mm: 700, triple_fov_deg: 0 });

@@ -24,9 +24,6 @@ use table::SETTINGS;
 /// which this crate does not depend on).
 pub const DLSS_SHARPNESS: f64 = 0.25;
 
-/// The help of the FXAA / TAA row, in the game's menu as on the launcher's page.
-pub const POST_AA_HELP: &str = "FXAA is fast and works where MSAA is off. TAA blends the last few frames, so fences and trees flicker less; it replaces the anti-aliasing and the render scale, and does not run with a headset or three screens. Takes effect when the game starts the next time";
-
 pub fn get_settings() -> Result<Value> {
     let text = settings_file(&data_dir().join("settings.cfg"))?;
     let mut v = settings_from_text(text.as_deref());

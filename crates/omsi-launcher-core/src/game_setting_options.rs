@@ -93,15 +93,13 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("street", "Street lamps and vehicles"),
             ("all", "Every light"),
         ],
+        // (`msaa` and `post_aa` as one choice, see `anti_aliasing`)
         "msaa" => vec![
-            ("1", "Off"),
+            ("off", "Off"),
+            ("fxaa", "FXAA"),
             ("2", "2x MSAA"),
             ("4", "4x MSAA"),
             ("8", "8x MSAA"),
-        ],
-        "post_aa" => vec![
-            ("off", "Off"),
-            ("fxaa", "FXAA"),
             ("taa", "TAA (experimental)"),
         ],
         "render_scale" => {

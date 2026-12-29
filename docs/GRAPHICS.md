@@ -343,23 +343,25 @@ picture is drawn without it.
 
 ### TAA
 
-**Settings → Graphics → FXAA / TAA** (`post_aa`) is openOMSI's own edge smoothing. It needs no
-upscaler and no vendor's files:
+TAA is one of the choices of **Settings → Graphics → Anti-aliasing**. It is openOMSI's own and needs no
+upscaler and no vendor's files. The row keeps two settings, `msaa` and `post_aa`:
 
 | Choice | What it does |
 | --- | --- |
-| **Off** (`off`) | nothing |
-| **FXAA** (`fxaa`, the default) | smooths the finished picture, where MSAA is off |
-| **TAA** (`taa`, experimental) | with Enhanced only: blends the last few frames, from the next start |
+| **Off** (`msaa=1`, `post_aa=off`) | nothing |
+| **FXAA** (`msaa=1`, `post_aa=fxaa`) | smooths the finished picture |
+| **2x**, **4x**, **8x MSAA** (`msaa=2`, `4`, `8`) | smooths the edges of shapes as they are drawn; FXAA does nothing then |
+| **TAA** (`post_aa=taa`, experimental) | with Enhanced only: blends the last few frames, from the next start |
 
 TAA also calms what MSAA cannot reach, such as the leaves of trees and fences drawn in a texture. It
-takes the place of the anti-aliasing and the render scale: the picture is always drawn at the window's
+takes the place of the MSAA and the render scale: the picture is always drawn at the window's
 size. A wire thinner than a pixel stays whole while the view stands or turns, but can still break into
 dashes while the bus drives, and falling rain (not the drops on the glass) is fainter than with FXAA. It
 takes about 170 MB of video memory at 4K.
 
-Vanilla and Vanilla+ offer Off and FXAA only. With TAA still chosen from Enhanced they use FXAA, and TAA is
-back with Enhanced.
+Vanilla and Vanilla+ do not offer TAA. With TAA still chosen from Enhanced they use the MSAA you had
+before it, or FXAA, and TAA is back with Enhanced. While DLSS, FSR 3 or 4 or MetalFX is at work, the row
+only says that the upscaler does it.
 
 DLSS, FSR 1, 3 and 4 and MetalFX go before it when one is chosen. TAA is not used with a headset, a
 triple screen or on a phone, nor on OpenGL where the card reads the scene's data from textures;
