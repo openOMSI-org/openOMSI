@@ -788,7 +788,7 @@ impl VehiclePrefetch {
         }
         let mut todo = Vec::new();
         for i in 0..vt.meshes.len() {
-            let key = (vt.def.path.clone(), i, vt.meshes[i].stamp);
+            let key = (vt.made_of(), i, vt.meshes[i].stamp);
             if self.meshes_on_gpu.lock().contains_key(&key)
                 || self.ready.lock().meshes.contains_key(&key)
             {

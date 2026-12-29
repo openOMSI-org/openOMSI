@@ -10830,3 +10830,31 @@ _version: 2
   en: "The direction is right"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.":
   en: "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right."
+"Ticket printer":
+  en: "Ticket printer"
+"Bus equipment":
+  en: "Bus equipment"
+"Validator":
+  en: "Validator"
+"On-board computer":
+  en: "On-board computer"
+"Passenger display":
+  en: "Passenger display"
+"Other equipment":
+  en: "Other equipment"
+"Fit other ticket printers, validators, on-board computers and displays into this bus":
+  en: "Fit other ticket printers, validators, on-board computers and displays into this bus"
+"Not installed: {names}. A pack has its equipment in .device files.":
+  en: "Not installed: {names}. A pack has its equipment in .device files."
+"Click the parts to take out: the new one stands in their place.":
+  en: "Click the parts to take out: the new one stands in their place."
+"Position left / right":
+  en: "Position left / right"
+"Fit and reload the bus":
+  en: "Fit and reload the bus"
+"Take out a part":
+  en: "Take out a part"
+"Parts taken out: {n}":
+  en: "Parts taken out: {n}"
+"That part belongs to the bus itself and stays in.":
+  en: "That part belongs to the bus itself and stays in."
