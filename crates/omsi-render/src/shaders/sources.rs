@@ -476,10 +476,21 @@ pub(crate) fn lean_scene(src: String) -> String {
     // and no drops on the panes, only their film and blur: FXC unrolls the drops' cell
     // loops into each of the shader's glass paths, and Direct3D 11 on WARP spent over two
     // minutes on the scene pipelines (the ANGLE startup check timed out)
+    let phone = cfg!(any(target_os = "android", target_os = "ios")) && rainfall_pipeline();
+    with_drops(&out, if phone { PHONE_DROPS } else { "" })
+}
+
+/// The drops a phone draws (it always has the basic set, see `lean_scene`): the two larger
+/// sizes that sit. All of `glass_drops` cost a Mali-G57 a quarter of its frame rate.
+pub(crate) const PHONE_DROPS: &str = "let room = (1.0 - bank) * w;
+    glass_bead(a, p, 2.0, 0.016, 0.6 * smoothstep(0.15, 0.6, wet) * room, 0.0024, size, t, b.px_area);
+    glass_bead(a, p, 3.0, 0.023, 0.4 * smoothstep(0.35, 0.9, wet) * room, 0.0034, size, t, b.px_area);";
+
+pub(crate) fn with_drops(src: &str, body: &str) -> String {
     stub_body(
-        &out,
+        src,
         "fn glass_drops(a: ptr<function, DropAcc>, b: PaneBase, p: PaneProj, w: f32, wet: f32, heavy: f32, bank: f32, size: f32, world: vec3<f32>, t: f32, hatch: bool) {",
-        "",
+        body,
     )
 }
 

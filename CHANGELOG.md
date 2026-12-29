@@ -791,6 +791,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Rain leaves drops on the panes on phones and tablets too**: there the glass only got a grey film.
+  The drops that sit on it now show, without the finest ones and the ones that run down, which cost a
+  phone too much.
 - **The launcher no longer takes the whole computer**: the preview of a bus made all of the game's
   shaders, for rain, snow and puddles too, to show one bus in a dry studio. With Enhanced graphics
   that could take minutes and gigabytes of memory. It now makes only those the picture needs, and

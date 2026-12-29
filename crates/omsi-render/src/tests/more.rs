@@ -1267,9 +1267,11 @@ fn shaders_validate_and_match_the_uniforms() {
 fn the_scene_shader_translates_to_glsl() {
     use wgpu::naga;
     use wgpu::naga::back::glsl;
+    let lean = lean_scene(scene_shader_source(true));
     for (basic, src) in [
         (false, scene_shader_source(true)),
-        (true, lean_scene(scene_shader_source(true))),
+        (true, with_drops(&lean, PHONE_DROPS)),
+        (true, lean),
     ] {
         let module = naga::front::wgsl::parse_str(&src)
             .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&src)));
