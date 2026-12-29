@@ -3405,7 +3405,7 @@
 "no folder for the game's data": "no hi ha carpeta per a les dades del joc"
 "nothing to save": "no hi ha res per desar"
 "The preview loader stopped before the bus was ready": "El carregador de la previsualització s'ha aturat abans que l'autobús estigués a punt"
-"The 3D preview of this bus stopped the launcher once, so it is left out": "La previsualització 3D d'aquest autobús ja va aturar el launcher una vegada, així que s'omet"
+"The 3D preview of this bus stopped the launcher twice, so it is left out": "La previsualització 3D d'aquest autobús ja va aturar el launcher dues vegades, així que s'omet"
 "TILT": "INCLIN."
 "CLUTCH": "EMBRAG."
 "GAS": "GAS"

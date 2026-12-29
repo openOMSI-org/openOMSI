@@ -3711,7 +3711,7 @@
 "no folder for the game's data": "pas de dossier pour les données du jeu"
 "nothing to save": "rien à enregistrer"
 "The preview loader stopped before the bus was ready": "Le chargeur de l'aperçu s'est arrêté avant que le bus soit prêt"
-"The 3D preview of this bus stopped the launcher once, so it is left out": "L'aperçu 3D de ce bus a déjà fait planter le lanceur, il est donc désactivé"
+"The 3D preview of this bus stopped the launcher twice, so it is left out": "L'aperçu 3D de ce bus a fait planter le lanceur deux fois, il est donc désactivé"
 "TILT": "INCLIN."
 "CLUTCH": "EMBR."
 "GAS": "GAZ"

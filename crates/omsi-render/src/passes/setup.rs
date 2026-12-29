@@ -265,7 +265,7 @@ impl Renderer {
         let blur = self.driving_blur_amount(with_overlays && projection.is_none());
         // Rain films are drawn after copying the clean current-frame scene. Classic
         // graphics need a sampleable scene target too, even without puddles or scaling.
-        let glass_film = scene.has_film() || lighting.glass_frost > 0.001;
+        let glass_film = !self.options.studio && (scene.has_film() || lighting.glass_frost > 0.001);
         let glass_on = with_overlays
             && scene.glass_slot.is_some()
             && glass_picture_needed(lighting.rain, lighting.wetness, glass_film, enhanced_view)
