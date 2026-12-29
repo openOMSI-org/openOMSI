@@ -102,7 +102,8 @@ to the next.
 2. Group buses into depots with **New depot**, **Rename the depot** and **Delete the depot**.
 3. **Drive this bus** takes it to the Drive page.
 4. **Visit the depot** opens a depot in the game: you stand in the yard on foot and your buses are parked
-   under the roofs, the last driven first. `G` at a driver's door gets in and drives the bus round the yard,
+   under the solar roof, the last driven first; those out of order are in the workshop. A click opens the
+   workshop's doors, and so does a bus that stops before one. The building carries your company's name. `G` at a driver's door gets in and drives the bus round the yard,
    and its kilometres count. *Refuel* and *Wash* in the game menu work in the wash hall. As many buses stand
    there as the graphics memory holds (*Parked buses on a server* in the settings changes it). A career's Office has
    the same button.

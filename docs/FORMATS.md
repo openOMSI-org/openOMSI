@@ -548,7 +548,9 @@ A numeric first label on a parking object or spline attachment picks an indexed 
 `[texttexture] string-index font w h fullcolor r g b` + `[useTextTexture] n` on a `[matl]`
 draws text from the object's labels (`[object]` type flag 1). Text is centred and squeezed to
 fit. A `[texttexture]` whose variable is one of the script's string variables (the stock
-departure displays) is redrawn whenever the script calls `Refresh_Strings`.
+departure displays) is redrawn whenever the script calls `Refresh_Strings`. openOMSI: the variable
+`openomsi_company` shows the name of the player's company (their career's, else "openOMSI"), in the
+interface's own letters when the line of the font is left empty.
 
 `[helparrow]` objects show when **Map-placed route arrows** is on, independent of the arrows the
 game makes from the driven route.

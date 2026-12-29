@@ -9,10 +9,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 ### New and improved
 
 - **Walk about in your own depot** (*Visit the depot*, on the Depot page and in the career's Office): a depot
-  of its own opens and you stand in the yard, on foot. The buses of your depot come to their places under
-  the roofs with their paint, number and plate, and those out of order wait at the workshop. Press `G` at a
-  driver's door and drive round the yard. In the wash hall the game menu's *Refuel* and *Wash* work. As many
-  buses stand there as your graphics memory holds, the last driven first.
+  of its own opens and you stand in the yard, on foot. The name of your company is on the building. The
+  buses of your depot come to their places under the solar roof with their paint, number and plate, and
+  those out of order stand in the workshop. Press `G` at a driver's door and drive round the yard. In the
+  wash hall the game menu's *Refuel* and *Wash* work. As many buses stand there as your graphics memory
+  holds, the last driven first.
+- **The depot works**: click on the workshop's seven doors, or stop a bus before one, and they roll up under
+  the roof. The barriers lift, the glass doors of the offices slide, the crane runs along the hall and the
+  brushes of the wash turn. There are inspection pits to climb into, a gallery over the stores, and lamps
+  at night.
+- **Scripts of objects can let one through**: `omsi.object.set_solid(id, false)` opens the way through a door
+  for people and vehicles, `true` closes it.
 - **The test track's bus wash works**: *Refuel* and *Wash* in the game menu can be used inside it.
 - **Glass breaks more like glass** (realistic damage on): a windscreen gets a dense web of fine cracks,
   crushed white where it was hit. A side or rear window crazes into irregular crumbs, then they fall from

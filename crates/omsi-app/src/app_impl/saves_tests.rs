@@ -396,4 +396,22 @@ fn a_session_that_ends_without_a_bus_is_written_and_nothing_twice() {
         assert_eq!(app.args.depot.as_deref(), Some(driven));
         assert_eq!(metres(), kilometres);
     }
+
+    // (on the depot's own map: none is parked twice, and a saved session leaves them out)
+    let missing = |app: &mut crate::App| {
+        (app.depot_buses_missing().into_iter())
+            .map(|b| b.0.id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        missing(&mut app),
+        [""; 0],
+        "one is driven, one stands there"
+    );
+    assert_eq!(app.placed_but_standing(true).len(), 0);
+    assert_eq!(app.placed_but_standing(false).len(), 1);
+    app.session.depot_ids.standing.clear();
+    assert_eq!(missing(&mut app), ["second"]);
+    app.player = None;
+    assert_eq!(missing(&mut app).len(), 2);
 }

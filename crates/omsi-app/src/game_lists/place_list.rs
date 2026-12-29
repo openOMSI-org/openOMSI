@@ -110,7 +110,7 @@ fn section(out: &mut Rows, title: &str, rows: Rows) {
     }
 }
 
-/// The depot's buses but the one driven.
+/// The depot's buses but those in the world already.
 fn depot_rows(app: &App) -> Rows {
     let offered = crate::lan::server_offers();
     let driven = app.args.depot.as_deref().filter(|_| app.player.is_some());
@@ -121,6 +121,7 @@ fn depot_rows(app: &App) -> Rows {
                 .as_deref()
                 .is_none_or(|o| crate::lan::offers(o, &b.bus))
                 && driven != Some(b.id.as_str())
+                && !app.session.depot_ids.here().any(|id| id == b.id)
         })
         .map(|b| line(1, b.name.trim(), b.plate.trim(), format!("depot {}", b.id)))
         .collect()

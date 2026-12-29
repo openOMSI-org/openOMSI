@@ -70,15 +70,25 @@ pub(crate) fn wear(v: &VehicleInstance) -> Vec<(String, f32)> {
 /// Which bus of the world is which of the depot's; the one driven is `Args::depot`.
 #[derive(Default)]
 pub(crate) struct DepotIds {
-    /// The bus the AI was given: its car in the traffic.
-    pub(crate) given: Option<(u64, String)>,
+    /// The buses the AI was given, by their cars in the traffic.
+    pub(crate) given: Vec<(u64, String)>,
     /// Those standing in the world, by `Player::uid`.
     pub(crate) standing: Vec<(u64, String)>,
     /// The bus `Args::depot` was last looked at for (`App::follow_depot_bus`).
     pub(crate) driven: Option<u64>,
-    /// Those still to be parked on the depot's own map (`depot_visit`); None: not looked at.
-    pub(crate) to_park: Option<std::collections::VecDeque<depot::DepotBus>>,
+    /// Those still to be parked on the depot's own map (`depot_visit`), each with whether it is
+    /// out of order; None: not looked at.
+    pub(crate) to_park: Option<std::collections::VecDeque<(depot::DepotBus, bool)>>,
     pub(crate) parking: Option<depot::DepotBus>,
+}
+
+impl DepotIds {
+    /// The depot buses in the world but the one driven.
+    pub(crate) fn here(&self) -> impl Iterator<Item = &str> {
+        (self.standing.iter().chain(&self.given))
+            .map(|s| s.1.as_str())
+            .chain(self.parking.as_ref().map(|b| b.id.as_str()))
+    }
 }
 
 pub(crate) struct DepotSwitch {

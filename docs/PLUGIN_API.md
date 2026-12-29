@@ -1580,6 +1580,16 @@ Parameters: `id` integer; `mesh` string; `transform` table, optional.
 omsi.object.set_mesh(id, "barrier.o3d", { rz = 90, px = 0.1 })
 ```
 
+### omsi.object.set_solid
+
+`omsi.object.set_solid(id, solid)` → boolean
+
+Whether an object stops vehicles and people: false lets them through its collision box or `[collision_mesh]` (a door that is open), true closes it again. False when the object has no collision or it is so already.
+
+Parameters: `id` integer; `solid` bool.
+
+*Since unreleased.*
+
 ### omsi.object.set_str
 
 `omsi.object.set_str(id, name, value)` → boolean

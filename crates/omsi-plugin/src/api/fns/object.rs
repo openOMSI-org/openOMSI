@@ -263,4 +263,20 @@ pub static FNS: &[ApiFn] = &[
             Ok::<_, ApiError>(c.io().object_set_visible(id, &mesh, v))
         }
     ),
+    def!(
+        "object.set_solid",
+        "object",
+        [p("id", "integer"), p("solid", "bool")],
+        "boolean",
+        "Whether an object stops vehicles and people: false lets them through its collision box or `[collision_mesh]` (a door that is open), true closes it again. False when the object has no collision or it is so already.",
+        "unreleased",
+        None,
+        false,
+        |c, a| {
+            let id = a.int(0)?;
+            own(c, id)?;
+            let solid = a.get(1).truthy();
+            Ok::<_, ApiError>(c.io().object_set_solid(id, solid))
+        }
+    ),
 ];

@@ -644,6 +644,11 @@ impl PluginIo for Io<'_> {
         self.app_mut()
             .is_some_and(|a| crate::plugin_io::object::set_visible(a, id, mesh, v))
     }
+    fn object_set_solid(&mut self, id: i64, solid: bool) -> bool {
+        self.app_mut()
+            .and_then(|a| a.world.as_ref())
+            .is_some_and(|w| w.set_solid(id, solid))
+    }
 
     fn scene_objects(&self, x: f64, y: f64, r: f64) -> Vec<omsi_plugin::SceneObject> {
         self.app()

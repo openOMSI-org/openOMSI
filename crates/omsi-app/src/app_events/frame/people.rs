@@ -134,8 +134,12 @@ impl App {
                 let yaw = c.yaw as f64;
                 self.start_on_foot(glam::DVec3::new(p.x, p.y, z), yaw);
             }
-            if self.world.as_ref().is_some_and(|w| w.global.bays.is_empty()) {
-            self.service_msg = Some((
+            if self
+                .world
+                .as_ref()
+                .is_some_and(|w| w.global.bays.is_empty())
+            {
+                self.service_msg = Some((
                 "On foot: Esc menu, Place a vehicle..., then G at its driver's door to drive it"
                     .into(),
                 8.0,
