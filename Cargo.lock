@@ -3933,6 +3933,7 @@ dependencies = [
  "omsi-net",
  "omsi-sim",
  "omsi-timetable",
+ "omsi-vehicle",
  "omsi-weather",
  "serde",
  "serde_json",

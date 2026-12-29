@@ -671,6 +671,7 @@ fn guess_kind(n: &Node) -> Option<&'static str> {
     for (ext, kind) in [
         ("bus", "Vehicles"),
         ("ovh", "Vehicles"),
+        ("device", "Vehicles"),
         ("zug", "Trains"),
         ("sco", "Sceneryobjects"),
         ("sli", "Splines"),
@@ -827,7 +828,7 @@ fn plan(entries: &[Entry], source_name: &str, installed: &Installed) -> Plan {
                             let bpath = join(&cpath, bus);
                             let (files, bytes) = collect(bn, &bpath, entries);
                             used.extend(files.iter().map(|f| f.0));
-                            if bn.has_ext_deep(&["bus", "ovh", "zug", "sco"]) {
+                            if bn.has_ext_deep(&["bus", "ovh", "device", "zug", "sco"]) {
                                 plan.maps.push(Mapping {
                                     src: bpath,
                                     dest: format!("Vehicles/{bus}"),
