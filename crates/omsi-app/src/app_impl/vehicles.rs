@@ -550,6 +550,12 @@ fn replace_driven_vehicle(q: Player, cx: &mut PlacementCx) {
     let Some(mut old) = cx.player.placed.pop() else {
         return;
     };
+    // (sent for one that broke down: its passengers go over to it)
+    if std::mem::take(&mut cx.menus.menus.game_panels.breakdown.change_over)
+        && let Some(h) = cx.people.humans.as_mut()
+    {
+        h.riders_change_over(old.uid);
+    }
     if let (Some(a), Some(mut ss)) = (cx.sound.audio.as_ref(), old.sounds.take()) {
         ss.stop_all(a);
     }

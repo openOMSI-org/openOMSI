@@ -503,6 +503,7 @@ const gameplay = {
         { type: 'toggle', key: 'pax_stop_numbers_exact', label: "Read the map's passenger numbers exactly", help: "Passengers: a stop the map gives 0.7 to keeps 0.7 people instead of being rounded up to 1 before the density multiplies, so a quiet hour (density under 1) can leave a stop empty; off: OMSI 2's own rounding" },
         { type: 'toggle', key: 'get_up', label: 'Ability to get up (Ctrl+Shift+G)' },
         { type: 'toggle', key: 'extra_bus', label: 'Drive as an extra bus', help: "The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place" },
+        { type: 'toggle', key: 'breakdown_help', label: 'Wait for help after a breakdown', help: 'The game menu gets a line to call the control centre: the workshop or another bus comes after some minutes, and the trip report does not count that delay' },
         { type: 'toggle', key: 'full_tank', label: 'Start with a full tank' },
         { type: 'toggle', key: 'trip_summary', label: 'Trip summary' },
         { type: 'section', title: 'Traffic' },

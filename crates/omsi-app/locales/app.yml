@@ -10270,6 +10270,24 @@ _version: 2
   en: "Hand the bus over and back, with everybody aboard"
 "Drive as an extra bus":
   en: "Drive as an extra bus"
+"Wait for help after a breakdown":
+  en: "Wait for help after a breakdown"
+"The game menu gets a line to call the control centre: the workshop or another bus comes after some minutes, and the trip report does not count that delay":
+  en: "The game menu gets a line to call the control centre: the workshop or another bus comes after some minutes, and the trip report does not count that delay"
+"Call the control centre...":
+  en: "Call the control centre..."
+"Help is on its way: about {minutes} min":
+  en: "Help is on its way: about {minutes} min"
+"The workshop comes to the bus: about {minutes} min":
+  en: "The workshop comes to the bus: about {minutes} min"
+"Another bus takes over: about {minutes} min":
+  en: "Another bus takes over: about {minutes} min"
+"Nothing is broken on this bus":
+  en: "Nothing is broken on this bus"
+"The workshop has repaired the bus":
+  en: "The workshop has repaired the bus"
+"Delayed by a breakdown":
+  en: "Delayed by a breakdown"
 "The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place":
   en: "The AI's bus of your tour runs as well, and you drive beside it to take some of the passengers. Off, you drive in its place"
 "Set up my game":

@@ -69,6 +69,8 @@ pub(crate) enum ListKind {
     Hofs,
     /// The map's entry points (the launcher's "Start at"), to put the bus at.
     Spots,
+    /// Help after a breakdown (#5335).
+    Breakdown,
     /// Placing a vehicle: the buses under their makes, then its livery, its depot file (bus
     /// file; bus file and livery), then its plate (#3003).
     PlaceMaker,
@@ -726,6 +728,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
         ListKind::LoadSaves => out = load_rows(app.quicksave_file(), app.save_slots()),
         ListKind::Hofs => out = list_rows::depot_files(app),
         ListKind::Spots => out = list_rows::spots(app),
+        ListKind::Breakdown => out = crate::app_impl::breakdown::rows(app),
         ListKind::PlaceMaker => out = place_list::rows(app),
         ListKind::PlaceLivery(bus) => out = list_rows::paints(app, bus),
         ListKind::PlaceHof(bus, _) => out = list_rows::place_depot_files(app, bus),
@@ -1029,6 +1032,7 @@ pub(crate) fn menu_extras(
         ListKind::Hofs => (MenuKind::List, head("Depot file (HOF)..."), None),
         ListKind::SaveSlots => (MenuKind::List, head("Save to a slot..."), None),
         ListKind::LoadSaves => (MenuKind::List, head("Load a situation..."), None),
+        ListKind::Breakdown => (MenuKind::List, head("Call the control centre..."), None),
         ListKind::Spots => (MenuKind::List, head("Teleport to a start point..."), None),
         ListKind::PlaceMaker
         | ListKind::PlaceLivery(_)
@@ -1142,6 +1146,10 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         },
         ListKind::Tours(_, pick) => {
             list_actions::start_tour(app, pick.as_ref(), arg);
+            None
+        }
+        ListKind::Breakdown => {
+            crate::app_impl::breakdown::run(app, arg);
             None
         }
         ListKind::Drivers => {

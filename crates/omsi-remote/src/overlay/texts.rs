@@ -15,6 +15,7 @@ pub static TEXTS: &[&str] = &[
     "Copy",
     "Crash!",
     "Delay",
+    "Delayed by a breakdown",
     "Destination",
     "Distance driven",
     "Distance to the stop",

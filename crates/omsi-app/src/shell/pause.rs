@@ -103,6 +103,7 @@ pub(crate) fn rail_icon(id: &str) -> &'static str {
         "duty" => "departure_board",
         "skipstop" => "near_me",
         "endduty" => "sports_score",
+        "breakdown" => "build",
         "ai" => "sync_alt",
         "save" => "save",
         "saveslot" => "add",

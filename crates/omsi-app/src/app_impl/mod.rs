@@ -4,6 +4,7 @@
 use super::*;
 
 mod actions;
+pub(crate) mod breakdown;
 mod click;
 mod clock;
 mod coupling;

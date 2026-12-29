@@ -536,7 +536,9 @@ pub(crate) fn duty_step(
     }
     let ended = d.take_finished();
     if let Some((arrival, departure)) = served {
-        career.stop_served(arrival, departure);
+        // (what a breakdown cost is not the driver's lateness)
+        let excused = |j: &crate::journey::Journey| j.own_lateness(due, arrival);
+        career.stop_served(journey.as_ref().map_or(arrival, excused), departure);
     }
     {
         let clock = game_clock.unwrap_or(&p.vehicle.host.clock);
