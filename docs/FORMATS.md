@@ -127,6 +127,7 @@ timetable, depot and AI files.
 | `Chrono\<folder>\` | Timetable changes over time (below) |
 | `Holidays.txt` | `[holidays]` ranges and `[holiday]` single days, each with a name |
 | `timezone.txt` | `[timezone]`, `[DST]`, `[location]` |
+| `events.txt` | openOMSI's own, optional: events near a stop (setting "Events at stops"). Per event an `[event]`, then its name, its stops (`;` between them), when it begins and ends (`20:00`, `22:15`), how many people come (at most 400) and its days: `1` to `7` for Monday to Sunday (`67`: at the weekend), a date `20270514`, or an empty line for every day |
 | `humans.txt` | The people the map's pedestrians and passengers are drawn from, one `Humans\<group>\<file>.hum` per line |
 | `parklist_p.txt`, `parklist_p_<n>.txt` | Parked-car objects (see [Parking spaces](#parking-spaces)) |
 | `ailists.cfg` | AI vehicle groups and depots |

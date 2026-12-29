@@ -40,6 +40,11 @@ pub(super) fn toggle_set_passengers(
             (app.session.humans.iter_mut()).for_each(|h| h.cash_till = on);
             Some(("cash_till", bit))
         }
+        "pax_events" => {
+            app.settings.pax_events = on;
+            (app.session.humans.iter_mut()).for_each(|h| h.events.on = on);
+            Some(("pax_events", bit))
+        }
         "pax_make_way" => {
             app.settings.pax_make_way = on;
             (app.session.humans.iter_mut()).for_each(|h| h.aisle_room = on);

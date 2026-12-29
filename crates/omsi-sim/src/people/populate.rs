@@ -425,6 +425,11 @@ impl PeopleSim {
                 let w = (density * day * mean * s.factor * served * share)
                     .round()
                     .max(0.0) as usize;
+                // (an event's people, where a bus is due to take them)
+                let w = match served * share > 0.0 {
+                    true => w + self.events.crowd(s, self.time_of_day),
+                    false => w,
+                };
                 forced.unwrap_or(w).min(s.spots.len())
             };
             let pos = self.stops[&id].pos;
@@ -441,7 +446,11 @@ impl PeopleSim {
             s.clock_ms += dt * 1000.0;
             if !changed {
                 let r = self.rand_f() as f32;
-                if self.stops[&id].clock_ms <= r * 5000.0 + 10000.0 {
+                let s = &self.stops[&id];
+                // (a crowd comes together)
+                let crowd = self.events.crowd(s, self.time_of_day) > 4;
+                let wait = if crowd { 1000.0 } else { r * 5000.0 + 10000.0 };
+                if s.clock_ms <= wait {
                     continue;
                 }
             }
@@ -512,6 +521,13 @@ impl PeopleSim {
             }
             None => stop.dests.iter().map(|(n, w)| (n, *w)).collect(),
         };
+        // (before an event most ride there)
+        if r < 0.6
+            && let Some(to) = self.events.draws(&dests, self.time_of_day)
+        {
+            let line = stop.lines.iter().position(|(n, _)| n.trim() == to.trim());
+            return (Some(to), line);
+        }
         for (n, w) in dests {
             if r <= 0.0 {
                 break;
@@ -536,6 +552,8 @@ impl PeopleSim {
         let k = self.take_spot(id, Carry::None)?;
         let sp = self.stops[&id].spots[k].clone();
         let (dest, line) = self.draw_dest(id);
+        self.events
+            .came(&self.stops[&id], dest.as_deref(), self.time_of_day);
         let walk = 1.1 + (self.rand_f() as f32 * 2.0 - 1.0) * 0.2;
         let mut pax = Pax::new(walk, self.rand_f());
         pax.stop = Some(id);

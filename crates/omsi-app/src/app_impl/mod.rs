@@ -9,6 +9,7 @@ mod clock;
 mod coupling;
 mod depot;
 mod editor_ops;
+pub(crate) mod events;
 mod hover;
 mod hud_arrange;
 pub(crate) use clock::{
