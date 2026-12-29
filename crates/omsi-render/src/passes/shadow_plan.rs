@@ -44,15 +44,18 @@ fn far_min_radius(distant_shadows: u8) -> f32 {
     crate::SHADOW_FAR_MIN_RADIUS[usize::from(distant_shadows.min(2))]
 }
 
-/// Radians, some 12 s of the day: followed every frame, the sun made leaf shadows shimmer.
+/// The shadow maps hold the sun until it has turned by `SUN_STEP` radians or a shadow's tip has
+/// moved by `TIP_STEP` metres per metre of height: followed every frame, leaf shadows shimmered.
 const SUN_STEP: f32 = 0.000_9;
+const TIP_STEP: f32 = 0.002;
 
 fn stepped_sun(held: Vec3, sun: Vec3) -> Vec3 {
-    if (held - sun).length() < SUN_STEP {
-        held
-    } else {
-        sun
-    }
+    let tip = |s: Vec3| s.truncate() / s.z;
+    let near = held.z > 0.0
+        && sun.z > 0.0
+        && (held - sun).length() < SUN_STEP
+        && (tip(held) - tip(sun)).length() < TIP_STEP;
+    if near { held } else { sun }
 }
 
 pub(crate) fn cascade_matrix(sun: Vec3, cam_rel: Vec3, range: f32, texels: u32) -> Mat4 {
@@ -822,21 +825,53 @@ mod tests {
         assert!(!traced_away_from_maps(false, false, false));
     }
 
-    /// The shadow maps keep the sun they have for some seconds, and never lag further behind.
+    /// The sun a frame's maps are drawn for, `speed` times real time at 30 frames a second, over
+    /// two minutes from an elevation in degrees: the largest jump of a shadow's tip (metres per
+    /// metre of height) and the share of frames in which it moved.
+    fn sun_steps(elevation: f32, speed: f32) -> (f32, f32) {
+        let at = |s: f32| {
+            let (e, a) = (
+                elevation.to_radians() + s * 4.6e-5,
+                1.0 + s * 5.6e-5 / elevation.to_radians().cos(),
+            );
+            Vec3::new(e.cos() * a.cos(), e.cos() * a.sin(), e.sin())
+        };
+        let tip = |v: Vec3| v.truncate() / v.z;
+        let (mut held, mut jump, mut moves) = (at(0.0), 0.0f32, 0);
+        for n in 1..3600 {
+            let sun = at(n as f32 / 30.0 * speed);
+            let next = stepped_sun(held, sun);
+            assert!((next - sun).length() < SUN_STEP);
+            jump = jump.max((tip(next) - tip(held)).length());
+            moves += u32::from(next != held);
+            held = next;
+        }
+        (jump, moves as f32 / 3600.0)
+    }
+
+    /// Whatever the sun's elevation, a shadow never jumps by more than a step and a frame's
+    /// own way, and it still rests most of the time.
     #[test]
     fn the_sun_moves_in_steps() {
-        let at = |s: f32| {
-            let a = s * std::f32::consts::TAU / 86_400.0;
-            Vec3::new(a.cos() * 0.6, a.sin() * 0.6, 0.8)
-        };
-        let (mut held, mut moves) = (Vec3::ZERO, 0);
-        for s in 0..600 {
-            let sun = stepped_sun(held, at(s as f32));
-            moves += u32::from(sun != held);
-            assert!((sun - at(s as f32)).length() < SUN_STEP);
-            held = sun;
+        for elevation in [2.0f32, 5.0, 10.0, 20.0, 40.0, 60.0] {
+            let frame = 7.3e-5 / 30.0 / elevation.to_radians().sin().powi(2);
+            let (jump, moved) = sun_steps(elevation, 1.0);
+            assert!(jump <= TIP_STEP + frame * 1.1, "{elevation}: {jump}");
+            assert!(moved < 0.95 && moved > 0.0, "{elevation}: {moved}");
+            let (fast, _) = sun_steps(elevation, 20.0);
+            assert!(fast <= TIP_STEP + frame * 22.0, "{elevation}, fast: {fast}");
+            println!(
+                "{elevation}: jump {jump:.5}, moved in {moved:.3} of the frames, x20 {fast:.5}"
+            );
         }
-        assert!((20..40).contains(&moves), "{moves} moves in ten minutes");
+    }
+
+    /// The sun setting opposite a rising moon casts the same tips the other way: never held.
+    #[test]
+    fn the_moon_takes_over_at_once() {
+        let sun = Vec3::new(0.6, 0.3, -0.1).normalize();
+        assert_eq!(stepped_sun(sun, -sun), -sun);
+        assert_eq!(stepped_sun(Vec3::ZERO, -sun), -sun);
     }
 
     /// A still point keeps its place among the map's texels while the camera moves by
