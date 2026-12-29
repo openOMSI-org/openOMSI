@@ -148,7 +148,7 @@ impl App {
         if g.grab.is_none() {
             return;
         }
-        if covered {
+        if covered && !from_cab {
             // (still held: a pole nobody feeds is let go)
             g.grab_fresh = true;
             g.grab_cursor = None;

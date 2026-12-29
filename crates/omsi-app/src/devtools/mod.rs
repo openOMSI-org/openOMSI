@@ -364,7 +364,7 @@ impl App {
 
     /// Not in a headset, which does not show the tools: the mouse there is the cab's.
     fn over_devtools(&self) -> bool {
-        self.shell.over_ui && (!self.vr_active() || self.vr_panels_mouse())
+        self.shell.over_ui && !self.vr_active()
     }
 
     /// The wheel over the panel scrolls it.
