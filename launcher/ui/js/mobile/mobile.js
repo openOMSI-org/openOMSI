@@ -19,6 +19,7 @@ import { lineChoice, isChosen } from '../pages/tour-lists.js';
 import { Setvars } from '../pages/bus-list.js';
 import { MultiplayerPage } from '../pages/multiplayer.js';
 import { DriveMode } from '../pages/drive-mode.js';
+import { FriendsPage } from '../pages/friends.js';
 import { ProfilePage } from '../pages/profile.js';
 import { ModsPage } from '../pages/mods.js';
 import { TroubleshootPage, problems } from '../pages/troubleshoot.js';
@@ -45,7 +46,7 @@ const TABS = [
   ['more', 'More', 'help'],
 ];
 
-const MORE = ['games', 'tutorials', 'setup', 'addons', 'plugins', 'troubleshoot', 'depot', 'career', 'companies', 'timetable'];
+const MORE = ['friends', 'games', 'tutorials', 'setup', 'addons', 'plugins', 'troubleshoot', 'depot', 'career', 'companies', 'timetable'];
 // the timetable editor's three columns fit a tablet, not a phone
 const wide = () => innerWidth >= 1000;
 
@@ -53,7 +54,7 @@ export function MobileApp() {
   const s = useStore();
   // (the keys and the game controllers open from Settings, #2308: they fell back to Drive)
   const page = TABS.some((x) => x[0] === s.page) || s.page === 'controls' || MORE.includes(s.page) ? s.page : 'drive';
-  const Body = { drive: MobileDrive, multiplayer: MultiplayerPage, profile: ProfilePage, mods: ModsPage, troubleshoot: TroubleshootPage, settings: SettingsPage, more: More, games: GamesPage, tutorials: TutorialsPage, setup: SetupPage, controls: ControlsPage, addons: AddonsPage, plugins: PluginsPage, depot: DepotPage, career: CareerPage, companies: CompaniesPage, timetable: TimetablePage }[page];
+  const Body = { drive: MobileDrive, multiplayer: MultiplayerPage, profile: ProfilePage, mods: ModsPage, troubleshoot: TroubleshootPage, settings: SettingsPage, more: More, games: GamesPage, tutorials: TutorialsPage, setup: SetupPage, controls: ControlsPage, addons: AddonsPage, plugins: PluginsPage, depot: DepotPage, friends: FriendsPage, career: CareerPage, companies: CompaniesPage, timetable: TimetablePage }[page];
   const running = s.poll.instances?.length || 0;
   return html`<div class="m-shell">
     <nav class="m-rail">
@@ -75,6 +76,7 @@ function More() {
     <h1 class="m-title">${t('More')}</h1>
     <div class="m-group">
       ${item('career', 'Career', 'badge')}
+      ${item('friends', 'Friends', 'users', s.friends?.list?.asks.length ? String(s.friends.list.asks.length) : null)}
       ${item('depot', 'Depot', 'garage')}
       ${item('companies', 'Companies', 'users')}
       ${item('games', 'Running games', 'gamepad', running ? String(running) : null)}

@@ -40,6 +40,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   chapters, three endings and three levels of difficulty, needs no connection and works on every map with
   a timetable, on computers, phones and tablets. Authors of maps can add their own people and events.
   Its company is one of the Companies page made by [**@arthurbritol**](https://github.com/arthurbritol).
+- **A friends list in the launcher**: on the new *Friends* page, sign in through Steam, give your friend
+  code to your friends and see who is online and on which map. Turn on
+  *Friends can join the sessions I host* and they join you with one click, without a code. A badge shows who owns OMSI 2, confirmed by Steam. Your password is typed on
+  Steam's own page, you can block players, and you can delete your account at any time. It is
+  optional: session codes and servers work as before without signing in. It is not yet on iPhone, iPad and
+  the App Store version for Mac.
+- **See your friends in a session**: on a server or in a friend's game, the players from your friends
+  list have a green icon beside their name and are green instead of purple on the Minimap and the
+  city map, whatever name they play under. Both of you need the launcher open and to be signed in.
 - **Companies in the launcher**: a new *Companies* page (under Play) lets you create your own bus
   company on your computer, with a name, a logo, a colour, a fleet (each bus with its livery and
   fleet number) and the lines it runs, with their days and hours. A company can be exported to a
@@ -103,9 +112,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Calm tree shadows**: the shadows of trees no longer tremble on the road and inside the bus. They
   stay still even when a strong wind moves the crowns. If you want them to sway with the trees, turn
   on *Moving tree shadows* (off by default).
-- **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
-  leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
-  discreet, and a repair takes them off (realistic damage on).
+- **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a few faint, dusty scuffs, and a high
+  kerb leaves some fine scores on the rim, rear section included. They turn with the wheel, stay
+  few however long you rub, and a repair takes them off (realistic damage on).
 - **Anonymous crash reports, only if you want them**: the launcher asks once whether a game that ended
   on an error may send a short technical report, and shows you exactly what is in it. Nothing is sent
   before you say yes. openOMSI adds no name, account, file, log, chat or identifier; the map and the
@@ -828,9 +837,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   with these.
 - **Your version on Discord**: with *Discord Rich Presence* on, pointing at the openOMSI logo shows the
   version you play.
+- **Discord status is on for new installs**: friends see the map, the bus and the line you drive. Settings
+  that are already saved stay as they are; the switch is *Settings → General → Discord Rich Presence*.
+- **Discord status in English for everybody**, whatever the language of the game. Names of maps, buses and
+  stops stay as they are.
 
 ### Fixes
 
+- **No more thin dark lines on the dashboard**: with ambient occlusion on, the edge of the windscreen or
+  of a wall hidden behind a display or another part of the cab drew a fine line across it.
 - **Exhaust smoke at night**: it no longer has a brown glow where there is no light.
 - **Online chat: only real insults are starred out.** Everyday words ("retard" in French, "çok" in Turkish),
   mild swearing and bus names such as *Citaro K, O405, NL202* are left alone, and messages keep their

@@ -10,7 +10,7 @@ The menu on the left groups the pages:
 
 | Group | Pages |
 | --- | --- |
-| **Play** | Drive, Career, Depot, Companies, Servers, Running games |
+| **Play** | Drive, Career, Depot, Companies, Servers, Friends, Running games |
 | **Content** | Mods, Plugins, Timetable, Add-ons |
 | **Options** | Settings, Controls, Setup |
 | **Help** | Tutorials, Troubleshooting |
@@ -167,6 +167,11 @@ invitation codes and putting a company to use in a multiplayer session are not p
 
 Dedicated servers and friends' sessions: saved servers, public servers, joining by address or by
 session code. See [Playing together](MULTIPLAYER.md) and [Dedicated server](SERVER.md).
+
+## Friends
+
+Who of your friends is online and on which map, with a button to join their session; signing in goes
+through Steam. See [Friends list](MULTIPLAYER.md#friends-list).
 
 ## Running games
 
@@ -749,7 +754,7 @@ openOMSI starts the first time.
 | Language (`language`) | the interface's language | English |
 | Translate the remaining texts automatically (`machine_translation`) | offline, downloads 620 MB once | off |
 | The launcher rests while a game runs (`launcher_rest`) | gives the graphics card to the game | on |
-| Discord Rich Presence (`discord_status`) | your status in Discord, with the version on the logo (Discord must run on this computer) | off |
+| Discord Rich Presence (`discord_status`) | your status in Discord, with the version on the logo (Discord must run on this computer) | on (new installs) |
 | Discord: the map / bus / line / next stop / multiplayer / buttons | what Discord shows | on |
 | Disable plugins (`disable_plugins`) | next game without Lua or OMSI plugins | on (new installs) |
 | WebSocket host 1–3 (`ws_host_1` to `ws_host_3`) | hosts a plugin may connect to, see [Plugins](PLUGINS.md) | not set |
