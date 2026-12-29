@@ -16,6 +16,8 @@ impl App {
         let walker = self.walker_pose();
         let radio_keyed = self.voice_radio_keyed();
         self.tell_took_parked(dt);
+        // (before anything is received: the first lines of a session come at once)
+        crate::player_list::mark_blocked(self);
         let Some(lan) = self.net.lan.as_mut() else {
             self.gfx.sim_view.lan.stop_freetex();
             // (the session is over: voice chat with it)

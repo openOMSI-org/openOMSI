@@ -627,7 +627,6 @@ pub(crate) fn is_page(k: Option<&ListKind>) -> bool {
 /// left, or changed what they drive) - a signature of the list, so the page is made again
 /// only when it changed.
 pub(crate) fn tick(app: &mut App) {
-    mark_blocked(app);
     if !is_page(app.menus.list_kind.as_ref()) {
         return;
     }
@@ -652,7 +651,7 @@ pub(crate) fn tick(app: &mut App) {
 }
 
 /// The blocked players' names, for the chat. A block or an unblock changes how many they are.
-fn mark_blocked(app: &mut App) {
+pub(crate) fn mark_blocked(app: &mut App) {
     let (list, chat) = (&app.sound.blocked, &mut app.net.remotes.blocked);
     if list.len() != chat.len() {
         *chat = list.names().cloned().collect();
