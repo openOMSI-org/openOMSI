@@ -740,6 +740,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The volumetric fog is really there**: in Enhanced it was left out whichever way the option stood, and
+  the shafts of light that showed now and then were another effect, seen towards the sun alone. Fog
+  now lies in banks that drift with the wind, and a haze hangs over the ground round sunrise and
+  sunset, wherever you look. Shading and glow cost less to make up for it.
 - **Side indicators of the New Flyer show from every angle**: a lamp whose model gives it equal inner
   and outer cones went dark as soon as you left its axis. It now shows at half strength all round, as in
   OMSI 2. Some lamps of the Citaro and of other buses declare such cones too (#3223).

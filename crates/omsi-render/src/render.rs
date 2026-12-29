@@ -1108,6 +1108,7 @@ impl Renderer {
         self.encode_sky_cube(depth, scene, &f, probe_redraw, &mut timers);
         self.encode_clouds(depth, scene, &f, vp_mat, &mut timers);
         self.encode_probe(depth, scene, probe_redraw, &mut timers);
+        self.encode_vol_march(depth, scene, &f, vp_mat, &mut timers);
         let early_shadow = self.finish_shadow_early(&mut enc, &f, &plan);
         clock.stage(self, "encode", "mirror.encode");
         let main_bundles = self.record_main_bundles(scene, &f, &mut plan);
