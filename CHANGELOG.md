@@ -8,6 +8,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **See a map's whole network before you choose it**: the route button on a map in *Choose a map* shows
+  every line over its roads, a colour each, with a legend. Click a line, on the map or in the
+  list, to drive it: its route and stops then show in the same colour. On the *Drive* page, *Show
+  every line on the map* does the same for the map you are on.
+- **The launcher's map answers sooner on big maps**: the timetable is read once instead of at every
+  click on a line. On a first start, a map no longer waits until the picture of the bus is ready.
 - **Choose which messages appear on the screen**: every kind of note now has its own switch, such as the
   weather, the cameras, the bus's controls, what passengers say, accidents, online play, errors and
   what to do next. Keep the passengers' remarks and switch off the camera numbers, for example. Notifications

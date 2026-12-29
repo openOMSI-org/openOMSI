@@ -849,14 +849,15 @@ fn route_map(
     route_only: Option<bool>,
 ) -> Answer {
     serde_json::from_slice(&route_map_bytes(
-        p, map, date, trip, surface, editor, route_only,
+        p, map, date, trip, surface, editor, route_only, None,
     )?)
     .map_err(err)
 }
 
 /// `editor`: the timetable editor's map, which carries every stop of the timetable too;
-/// `route_only`: the trip's route alone. A `trip` of `@stops:<id>,<id>,...` is the route a
-/// list of stops would drive.
+/// `route_only`: the trip's route alone; `network`: every route of the timetable. A `trip` of
+/// `@stops:<id>,<id>,...` is the route a list of stops would drive.
+#[allow(clippy::too_many_arguments)]
 fn route_map_bytes(
     p: &dyn Platform,
     map: String,
@@ -865,8 +866,9 @@ fn route_map_bytes(
     surface: Option<bool>,
     editor: Option<bool>,
     route_only: Option<bool>,
+    network: Option<bool>,
 ) -> Result<Vec<u8>, String> {
-    let (_, body) = p.renderer(json!({ "cmd": "map", "map": map, "date": date, "trip": trip, "surface": surface.unwrap_or(true), "editor": editor.unwrap_or(false), "route_only": route_only.unwrap_or(false) }), Duration::from_secs(120))?;
+    let (_, body) = p.renderer(json!({ "cmd": "map", "map": map, "date": date, "trip": trip, "surface": surface.unwrap_or(true), "editor": editor.unwrap_or(false), "route_only": route_only.unwrap_or(false), "network": network.unwrap_or(false) }), Duration::from_secs(120))?;
     Ok(body)
 }
 
@@ -1342,6 +1344,7 @@ pub fn call_bytes(cmd: &str, args: &Value, p: &dyn Platform) -> Result<Vec<u8>, 
             arg(args, "surface")?,
             arg(args, "editor")?,
             arg(args, "route_only")?,
+            arg(args, "network")?,
         ),
         "map_ground" => {
             let mut req = args.clone();
