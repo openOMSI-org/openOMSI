@@ -4369,7 +4369,7 @@
 "The \"next stop is …\" half, which the bus's own scripts play; off stops the game making up for a script that does not step its counter": "\"Следващата спирка е ...\" половина, която играят собствените сценарии на автобуса; спира играта, като компенсира сценария, който не стъпва срещу него"
 "The \"… arrived\" half of each stop, pressed as the bus stands at it; off leaves the stops to their scripts": "\"... пристигна\" половината от всяка спирка, натиснат, докато автобусът стои на него; отпуска спирките на техните сценарии"
 "The 3D picture is drawn at {} and scaled up to {}": "3D снимката е направена на {} и се увеличава до {}"
-"The 3D preview of this bus stopped the launcher once, so it is left out": "3D превизия на този автобус спря ланцера веднъж, така че е оставен извън"
+"The 3D preview of this bus stopped the launcher twice, so it is left out": "3D превизия на този автобус спря ланцера два пъти, така че е оставен извън"
 "The AI traffic, the people and the scenery scripts run beside the drawing, on another processor core (the AI cars one frame later); from the next start": "Трафикът на ИИ, хората и сценариите на пейзажа се движат до рисунката, на друго процесорно ядро (АИ колите една рамка по-късно); от следващия старт"
 "The MileZero radio over the navigator: what plays, a play button (paused until you press it), song requests; the stream quality follows your connection": "Радиото MileZero над навигатора: какво се произнася, бутон за възпроизвеждане (пауза, докато го натиснете), запитвания за песен; качество на потока следва връзката ви"
 "The Minimap and the city map in a light look": "Минимапът и градската карта в светъл поглед"
