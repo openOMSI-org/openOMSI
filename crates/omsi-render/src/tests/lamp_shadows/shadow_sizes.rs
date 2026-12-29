@@ -67,7 +67,8 @@ fn a_shadow_stands_at_the_same_place_at_every_shadow_size() {
     for enhanced in [false, true] {
         for distance in [6.0, 30.0] {
             let usual = picture(2048, enhanced, distance);
-            let (low, high) = usual[128 * 256 * 4..]
+            // (the ground from the horizon down: 30 m off it is above the middle)
+            let (low, high) = usual[100 * 256 * 4..]
                 .chunks_exact(4)
                 .fold((255, 0), |(l, h), p| (p[1].min(l), p[1].max(h)));
             assert!(high - low > 15, "no shadow at {distance} m: {low} {high}");
