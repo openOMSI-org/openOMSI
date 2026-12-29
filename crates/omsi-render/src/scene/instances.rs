@@ -248,6 +248,7 @@ impl Renderer {
             any_distance: false,
             near_only: None,
             mirror_only: false,
+            window_only: false,
             omsi_caster: false,
             ordered: false,
             casts_shadow: !surface,
@@ -463,6 +464,18 @@ impl Renderer {
                     .visibility_revision
                     .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 i.mirror_only = on;
+            }
+        }
+    }
+
+    /// Show an instance everywhere but in the mirrors (see [`Instance::window_only`]).
+    pub fn set_window_only(&self, scene: &mut Scene, instance: usize, on: bool) {
+        if let Some(i) = scene.instances.get_mut(instance) {
+            if i.window_only != on {
+                scene
+                    .visibility_revision
+                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                i.window_only = on;
             }
         }
     }

@@ -614,7 +614,15 @@ impl Offscreen<'_> {
         // the driver's hands follow the wheel frame by frame (as in the window), so
         // that the snapshots show them where the hand-over-hand has got to
         if settings.driver && !snapshot_times.is_empty() {
-            player.sync_driver(renderer, scene, dt, true, false);
+            player.sync_driver_hands(
+                renderer,
+                scene,
+                dt,
+                true,
+                self.args.view == "driver",
+                settings.hands_in_cab,
+                settings.driver_like_omsi,
+            );
         }
         // OMSI_SUSP_TRACE=<csv>: every frame, the body's height and vertical speed and
         // each wheel's travel, load and the ground under it (bumps and hops)

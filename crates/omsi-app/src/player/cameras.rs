@@ -70,12 +70,26 @@ impl Player {
         hands: bool,
         like_omsi: bool,
     ) {
+        let def = &self.vehicle.ty.def;
+        let slot = def.camera_std;
+        let usual = def
+            .cameras_driver
+            .get(slot)
+            .map(|c| self.own_views.view(ViewId::Driver(slot), c));
+        let eye = usual.map(|c| Vec3::from(c.pos) + self.seat + EYE_NUDGE);
         let Some(d) = self.driver.as_mut() else {
             return;
         };
         d.show_hands_in_cab = hands;
-        d.set_original_pose(like_omsi && !(mirror_only && hands));
+        // (with the body shown too he sits back: leaning, his chest was all one saw)
+        let own_hands = mirror_only && hands;
+        d.set_original_pose(if own_hands {
+            d.show_body_in_cab
+        } else {
+            like_omsi
+        });
         let cab = self.vehicle.driving_cab();
+        d.eye = eye.filter(|_| cab.is_none());
         if cab != d.cab {
             let seated = match cab {
                 Some(k) => d.attach(&crate::driver::PartCar {

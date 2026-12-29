@@ -8,6 +8,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **New driver's hands in the cab view** (*Driver's hands in the cab view* in the settings): real hands
+  whose fingers close round the rim, in sleeves up to the shoulder, with the skin and the clothes of
+  your driver's character. They let go finger by finger and pass the wheel from hand to hand in a turn,
+  reach for the gear lever, and rest on the wheel when you drive straight. With *Driver's body in the
+  cab view* on as well, you see your lap below them, no longer your chest in front of the dashboard.
+- **The driver holds the rim on more buses**: where the wheel's hub or badge was taken for the wheel, as
+  on the Irisbus Citelis, the hands were in the air inside it.
 - **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
   fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
   change at once, without going back to the launcher.
