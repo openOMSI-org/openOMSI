@@ -60,7 +60,11 @@ impl<'a> Offscreen<'a> {
                 s.check_routes(&world, t);
             }
         }
+        crate::character::choose_for_picture(&settings.driver_character);
         let mut player = spawn_player(args, &world, &renderer, &mut scene)?;
+        if let Some(d) = player.as_mut().and_then(|p| p.driver.as_mut()) {
+            d.show_body_in_cab = settings.body_in_cab;
+        }
         let spawn_z = player.as_ref().map(|p| p.vehicle.position.z).unwrap_or(0.0);
         if let Some(p) = player.as_mut() {
             p.vehicle.host.auto_clutch = if settings.auto_clutch { 1.0 } else { 0.0 };

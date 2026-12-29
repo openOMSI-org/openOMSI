@@ -37,11 +37,24 @@ impl Renderer {
         format: Option<wgpu::TextureFormat>,
         options: RenderOptions,
     ) -> Result<Renderer> {
+        Self::open_with(instance, surface, format, options)
+            .await?
+            .finish()
+            .await
+    }
+
+    /// [`Renderer::new_with`] up to the graphics device: see [`Opened`].
+    pub async fn open_with(
+        instance: &wgpu::Instance,
+        surface: Option<&wgpu::Surface<'_>>,
+        format: Option<wgpu::TextureFormat>,
+        options: RenderOptions,
+    ) -> Result<Opened> {
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, compatible_surface: surface, force_fallback_adapter: false, ..Default::default() })
             .await
             .map_err(|e| anyhow!("no graphics adapter that can draw the game was found (Metal, Vulkan, DirectX 12 or OpenGL 3.3 or later); updating the graphics driver often helps: {e}"))?;
-        Self::new_on(adapter, surface, format, options).await
+        Self::open_on(adapter, surface, format, options).await
     }
 
     /// The adapters of `instance` that can show `surface`, the ones worth trying first first:
@@ -274,7 +287,7 @@ impl Renderer {
             ADAPTER_TEXTURE_MB.store(guess_mb, std::sync::atomic::Ordering::Relaxed);
             ADAPTER_VRAM_MB.store(discrete_vram, std::sync::atomic::Ordering::Relaxed);
             *ADAPTER_INFO.lock().unwrap_or_else(|e| e.into_inner()) = Some(info.clone());
-            pipeline_cache::open(&device, &info, surface.is_some());
+            pipeline_cache::open(&device, &info, surface.is_some(), options.studio);
         }
         // the same choice wgpu-core makes when it validates a texture or a pipeline
         let adapter_table = device
@@ -704,6 +717,10 @@ impl Opened {
         &self.queue
     }
 
+    pub fn mesh_pages(&self) -> bool {
+        self.mesh_pages
+    }
+
     /// The format the renderer draws its pictures in (the window's).
     pub fn format(&self) -> wgpu::TextureFormat {
         self.format
@@ -784,7 +801,7 @@ impl Opened {
                     info.name
                 );
                 RAINFALL_LEFT_OUT.store(true, std::sync::atomic::Ordering::Relaxed);
-                fallback_store(&name, Some((1, true)), options.ray_tracing);
+                fallback_note(&name, Some((1, true)), &options);
                 return Box::pin(Renderer::new_on(adapter, None, Some(format), asked_options))
                     .await;
             }
@@ -799,7 +816,7 @@ impl Opened {
             );
             BASIC_PIPELINES.store(true, std::sync::atomic::Ordering::Relaxed);
             // (and so from the start next time, see `fallback_load`)
-            fallback_store(&name, Some((1, true)), options.ray_tracing);
+            fallback_note(&name, Some((1, true)), &options);
             // (the format chosen for the window before: the same the surface would give)
             return Box::pin(Renderer::new_on(adapter, None, Some(format), asked_options)).await;
         }
@@ -843,12 +860,14 @@ impl Renderer {
         // (found by another version, or with the ray tracing switched otherwise: written again
         // whatever the build comes to, so that the full set is retried once, not at every start)
         let stale = found.is_some_and(|f| !f.2);
+        // (the studio's few shaders working says nothing of the game's: the retry is the game's)
+        let keeps = options.studio || cfg!(any(target_os = "android", target_os = "ios"));
         let mut attempts: Vec<(u32, bool)> = match found {
             // (a computer tries the full set again once with every new version of the game:
             // remembered for good, one failure - a driver of the time, a device lost once -
             // took the snowfall off DirectX 12 for ever; a phone keeps to what worked, its
             // second build took long enough for Android to close the app, #1708)
-            Some((m, true, false)) if !cfg!(any(target_os = "android", target_os = "ios")) => vec![
+            Some((m, true, false)) if !keeps => vec![
                 (m.min(options.msaa).max(1), false),
                 (m.min(options.msaa).max(1), true),
                 (1, true),
@@ -860,9 +879,7 @@ impl Renderer {
             // once per version whatever comes of it: failed, it is not made again at every
             // start; crashing the driver or losing the device, the next start keeps to what
             // worked (see the device-lost path in `new_on`).
-            Some((m, b, false))
-                if !cfg!(any(target_os = "android", target_os = "ios")) && m < options.msaa =>
-            {
+            Some((m, b, false)) if !keeps && m < options.msaa => {
                 fallback_store(name, Some((m, b)), options.ray_tracing);
                 MSAA_RETRY.store(true, std::sync::atomic::Ordering::Relaxed);
                 vec![(options.msaa, b), (m.max(1), b), (1, true)]
@@ -949,10 +966,10 @@ impl Renderer {
                     if (stale || remembered != Some((msaa, basic)))
                         && (msaa != options.msaa || basic || remembered.is_some())
                     {
-                        fallback_store(
+                        fallback_note(
                             name,
                             (msaa != options.msaa || basic).then_some((msaa, basic)),
-                            options.ray_tracing,
+                            &options,
                         );
                     }
                     made = Ok(Renderer {
@@ -1036,6 +1053,7 @@ impl Renderer {
             sky: &sky_pipelines,
             msaa,
             plain_sky: passes::plain_sky(&options),
+            studio: options.studio,
         };
         let passes = kit.build(format, hdr_format, &options);
         report(2);
@@ -1148,7 +1166,7 @@ impl Renderer {
                 snow_track_made: std::cell::Cell::new(0),
                 snow_track_uniform: scene.snow_track_uniform,
                 fog_lamps,
-                vol_fog: (!no_picture)
+                vol_fog: (!no_picture && (options.volumetric_fog || !options.studio))
                     .then(|| {
                         crate::vol_fog::VolFog::new(
                             &device,
@@ -1257,7 +1275,7 @@ impl Renderer {
             camera_layout: scene.camera_layout,
             material_layout: scene.material_layout,
             pass: PassPipelines {
-                dashboard,
+                dashboard: dashboard.into_iter().map(Into::into).collect(),
                 ..passes.pass
             },
             hdr_pass: passes.hdr_pass,

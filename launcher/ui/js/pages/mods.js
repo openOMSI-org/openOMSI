@@ -40,10 +40,20 @@ export function ModsPage() {
   }, []);
   const [browsing, setBrowsing] = useState(null);
   const pick = async (archive) => {
-    // (a phone has no file dialog: the page browses its storage itself, as the phone's
-    // launcher did up to 0.2.34 - the buttons did nothing there since, #2513)
     if (onPhone) {
-      setBrowsing({ archive });
+      set({ pickingMod: true });
+      try {
+        const p = await call('pick_mod', { archive, mods: `${s.boot.content_dir}/Mods` });
+        // (false: this app may read the storage, so the page browses it itself, #2513)
+        if (p === false) setBrowsing({ archive });
+        else if (p?.path) installMod(p.path);
+        else if (p?.needed) toast(t('does not fit: needs {needed}, {free} free', { needed: bytes(p.needed), free: bytes(p.free) }), 'error');
+        else if (p) toast(t('{name} is neither a folder nor a supported mod archive (.zip, .7z, .rar)', { name: p.refused }), 'error');
+      } catch (e) {
+        toast(t(e.message), 'error');
+      } finally {
+        set({ pickingMod: false });
+      }
       return;
     }
     const p = await call('pick_mod', { archive }).catch(() => null);
@@ -208,9 +218,10 @@ export function ModsPage() {
         <${Card} title="Install a mod">
           <div class="stack">
             <div class="grid-2" style="gap:8px">
-              <${Button} icon="folder" label="Choose a folder" onClick=${() => pick(false)} />
-              <${Button} icon="download" label="Choose archive" onClick=${() => pick(true)} />
+              <${Button} icon="folder" label="Choose a folder" disabled=${s.pickingMod} onClick=${() => pick(false)} />
+              <${Button} icon="download" label="Choose archive" disabled=${s.pickingMod} onClick=${() => pick(true)} />
             </div>
+            ${s.pickingMod && html`<div class="row"><${Spinner} /><span class="muted small">${t('copying')}</span></div>`}
             ${!onPhone && html`<${Button} icon="file" label="Add HOF files to buses" onClick=${addHofs} />`}
             <div class="field"><span class="label">${t('Archive install mode')}</span>
               <${Select} value=${mode} options=${[['auto', 'Auto'], ['extract', 'Unpacked'], ['inplace', 'Used in place']]} onChange=${(v) => set({ modMode: v })} />

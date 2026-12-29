@@ -357,8 +357,9 @@ fn scene_clip(e: u32, wp: vec4<f32>, nw: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(clip.xy, depth, clip.w);
 }
 
-// How far off a tree shows its tufts, in its own heights (omsi-scene's `tree_shape`).
-const TUFT_REACH: f32 = 4.0;
+// How far off a tree's first tufts come, in its own heights (omsi-scene's `tree_shape` stops
+// drawing them a little nearer, where next to nothing of them shows).
+const TUFT_REACH: f32 = 8.0;
 // And a hedge its own, in metres (omsi-scene's `hedge`).
 const HEDGE_REACH: f32 = 22.0;
 
@@ -394,7 +395,22 @@ fn tuft_middle(normal: vec3<f32>) -> f32 {
 fn tuft_near(m: mat4x4<f32>) -> f32 {
     let reach = select(TUFT_REACH, HEDGE_REACH, is_hedge()) * length(m[2].xyz);
     let far = length(camera.cam_pos.xyz - m[3].xyz) / reach;
-    return 1.0 - smoothstep(0.7, 1.0, far);
+    return 1.0 - smoothstep(select(0.4, 0.7, is_hedge()), 1.0, far);
+}
+
+// How much of a tuft has come (0..1): each at its own distance, or the whole crown changes at once.
+fn tuft_grown(middle: vec3<f32>, m: mat4x4<f32>) -> f32 {
+    let start = 0.6 * tuft_own(middle);
+    return smoothstep(start, start + 0.4, tuft_near(m));
+}
+
+// `tuft_middle` for the cut-out: a tuft comes leaf by leaf (`leaves_left`), at its own place.
+fn tuft_shown(local: vec3<f32>, normal: vec3<f32>, m: mat4x4<f32>) -> f32 {
+    let middle = tuft_middle(normal);
+    if (!is_tuft(normal) || is_trunk(normal) || is_leaf(normal)) {
+        return middle;
+    }
+    return middle * tuft_grown(local, m);
 }
 
 // What the fragment stage needs of a tree's card (`FsIn::wipe_uv`, which no tree uses): the
@@ -421,12 +437,16 @@ fn tree_detail(local: vec3<f32>, normal: vec3<f32>, m: mat4x4<f32>) -> vec3<f32>
         return vec3<f32>(middle, 0.0, tint * (1.0 - 0.3 * near * crown));
     }
     if (is_hedge()) {
-        return vec3<f32>(middle, 1.0, tint * mix(0.75, 1.15, middle));
+        return vec3<f32>(tuft_shown(local, normal, m), 1.0, tint * mix(0.75, 1.15, middle));
     }
     let out = (m * vec4<f32>(local.xy, 0.0, 0.0)).xy;
     let sun = camera.sun_dir.xyz;
     let behind = max(-dot(out, sun.xy), 0.0) / max(dot(sun.xy, sun.xy), 0.1);
-    return vec3<f32>(middle, min(2.0 * behind, 14.0), tint * mix(1.0, mix(0.75, 1.15, middle), near));
+    return vec3<f32>(tuft_shown(local, normal, m), min(2.0 * behind, 14.0), tint * mix(1.0, mix(0.75, 1.15, middle), near));
+}
+
+fn tuft_own(middle: vec3<f32>) -> f32 {
+    return fract(dot(middle, vec3<f32>(37.1, 17.7, 53.3)));
 }
 
 fn tree_phase(m: mat4x4<f32>) -> f32 {
@@ -444,7 +464,7 @@ fn tuft_stir(middle: vec3<f32>, m: mat4x4<f32>, t: f32) -> vec4<f32> {
     }
     let along = wind / speed;
     let at = (m * vec4<f32>(middle, 0.0)).xyz;
-    let own = fract(dot(middle, vec3<f32>(37.1, 17.7, 53.3)));
+    let own = tuft_own(middle);
     let tree = tree_phase(m);
     let wave = 0.55 + 0.45 * sin(1.3 * t + tree - dot(at.xy, along) * 0.5 - at.z * 0.35);
     let a = 6.2831853 * ((0.3 + 0.3 * own) * t + own) + tree;
@@ -456,6 +476,11 @@ fn tuft_stir(middle: vec3<f32>, m: mat4x4<f32>, t: f32) -> vec4<f32> {
 
 fn is_leaf(normal: vec3<f32>) -> bool {
     return is_tree_card() && normal.z > 6.5 && normal.z < 8.0;
+}
+
+// A falling leaf is too small to see from as far as the tufts.
+fn leaf_near(m: mat4x4<f32>) -> f32 {
+    return 1.0 - smoothstep(2.8, 4.0, length(camera.cam_pos.xyz - m[3].xyz) / length(m[2].xyz));
 }
 
 // A leaf an autumn tree loses: it comes off at a twig, rocks down to the ground turning over,
@@ -481,14 +506,13 @@ fn leaf_place(leaf: vec3<f32>, corner: vec2<f32>, m: mat4x4<f32>, time: f32) -> 
     let tilt = 1.2 * sin(2.6 * s + 6.28 * own) * air;
     let right = vec3<f32>(cos(turn), sin(turn), 0.0);
     let up = vec3<f32>(-sin(turn) * cos(tilt), cos(turn) * cos(tilt), sin(tilt));
-    let size = smoothstep(0.0, 0.5, since) * smoothstep(0.0, 1.0, cycle - since) * tuft_near(m);
+    let size = smoothstep(0.0, 0.5, since) * smoothstep(0.0, 1.0, cycle - since) * leaf_near(m);
     return middle + (right * corner.x + up * corner.y) * size;
 }
 
 // Where a vertex stands in the wind. A tuft - a piece of the tree's picture, all of it at
-// its middle in the mesh - is spread out towards the eye there. Farther off it sinks back
-// into the card it was cut from, at its own place in the picture, so that nothing is seen of
-// the change; behind the trunk, where the cards hide it, it shrinks to nothing.
+// its middle in the mesh - is spread out there, half towards the eye; behind the trunk, where the
+// cards hide it, it shrinks to nothing.
 fn scene_place(local: vec3<f32>, normal: vec3<f32>, uv: vec2<f32>, m: mat4x4<f32>) -> vec4<f32> {
     return scene_place_at(local, normal, uv, m, camera.post.y);
 }
@@ -508,33 +532,32 @@ fn scene_place_at(local: vec3<f32>, normal: vec3<f32>, uv: vec2<f32>, m: mat4x4<
             at += vec3<f32>(normal.xy, 0.0) * clamp(turn - 1.0, 0.0, 1.0);
         }
     }
+    let tuft = is_tuft(normal) && !is_trunk(normal);
+    if (tuft && tuft_grown(local, m) <= 0.0) {
+        return m[3];
+    }
     let own = m * vec4<f32>(at, 1.0) + vec4<f32>(tree_sway(at, m), 0.0);
-    if (!is_tuft(normal) || is_trunk(normal)) {
+    if (!tuft) {
         return own;
     }
-    let near = tuft_near(m);
     let to_eye = safe_normal(camera.cam_pos.xyz - own.xyz);
     let out = own.xy - m[3].xy;
     let side = dot(out, to_eye.xy) / max(length(out) * length(to_eye.xy), 1e-4);
     let size = select(smoothstep(-0.5, -0.15, side), 1.0, is_hedge());
-    if (size <= 0.0 && near >= 1.0) {
+    if (size <= 0.0) {
         return own;
     }
     let wide = length(m[0].xyz);
     let high = length(m[2].xyz);
-    let along = select(vec2<f32>(uv.x - 0.5, 0.0), vec2<f32>(0.0, uv.x - 0.5), normal.z > 3.5);
-    let on_card = vec3<f32>(along, 1.0 - uv.y);
-    var flat = own.xyz;
-    if (!is_hedge() && near < 1.0) {
-        flat = (m * vec4<f32>(on_card, 1.0)).xyz + tree_sway(on_card, m);
-    }
-    let right = safe_normal(vec3<f32>(-to_eye.y, to_eye.x, 0.0));
-    let up = cross(to_eye, right);
+    // (half outwards: turned wholly to the eye, the crown's leaves spun round as the bus went by)
+    let outwards = select(0.8, 0.0, is_hedge()) * out / max(length(out), 0.5);
+    let facing = safe_normal(to_eye + vec3<f32>(outwards, 0.0));
+    let right = safe_normal(vec3<f32>(-facing.y, facing.x, 0.0));
+    let up = cross(facing, right);
     let stir = tuft_stir(local, m, time);
     let corner = vec2<f32>(normal.x * wide, normal.y * high) * size;
     let turned = corner * cos(stir.w) + vec2<f32>(-corner.y, corner.x) * sin(stir.w);
-    let tuft = own.xyz + stir.xyz + right * turned.x + up * turned.y;
-    return vec4<f32>(mix(flat, tuft, near), 1.0);
+    return vec4<f32>(own.xyz + stir.xyz + right * turned.x + up * turned.y, 1.0);
 }
 
 // A vertex's place in the picture. A round trunk shows its bark to the eye from every side: laid
@@ -731,7 +754,7 @@ fn vs_depth(in: VsIn) -> DepthOut {
     out.uv = scene_uv(in.uv, in.normal, m) + pr.zw;
     out.params = pr;
     // (a tree is no surface)
-    out.surf = select(inst_params[e * 2u + 1u].w, tuft_middle(in.normal), is_tree_crown() || is_hedge());
+    out.surf = select(inst_params[e * 2u + 1u].w, tuft_shown(in.pos, in.normal, m), is_tree_crown() || is_hedge());
     return out;
 }
 

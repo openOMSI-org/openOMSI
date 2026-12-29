@@ -876,9 +876,8 @@ fn preview_release() {
 }
 
 fn preview_thread(rx: std::sync::mpsc::Receiver<PreviewMsg>) {
-    let mut renderer: Option<omsi_render::Renderer> = None;
+    let mut studio = crate::launcher::studio::Studio::default();
     let mut quality = crate::launcher::showroom::Quality::now();
-    let mut failed = false;
     let mut showroom = crate::launcher::showroom::Showroom::new();
     let mut last = Instant::now();
     let mut delivered = u64::MAX;
@@ -887,16 +886,19 @@ fn preview_thread(rx: std::sync::mpsc::Receiver<PreviewMsg>) {
         match m {
             PreviewMsg::Want(look) => {
                 if showroom.follow(&mut quality, false) {
-                    renderer = None;
-                    failed = false;
                     delivered = u64::MAX;
                 }
-                showroom.want(look);
+                if showroom.want(look) {
+                    studio.retry();
+                }
             }
             PreviewMsg::Orbit(dx, dy) => showroom.orbit(dx, dy),
             PreviewMsg::Zoom(k) => showroom.zoom_by(k),
             PreviewMsg::View(v) => showroom.set_view(v),
-            PreviewMsg::Release => return,
+            PreviewMsg::Release => {
+                studio.close();
+                return;
+            }
             PreviewMsg::Frame { w, h, reply } => {
                 // (asked again after a pause: a preview that came back on the screen gets the
                 // picture again, though nothing in it changed)
@@ -904,29 +906,15 @@ fn preview_thread(rx: std::sync::mpsc::Receiver<PreviewMsg>) {
                     delivered = u64::MAX;
                 }
                 asked = Instant::now();
-                if renderer.is_none() && !failed {
-                    let instance = crate::startup::graphics_instance();
-                    match pollster::block_on(omsi_render::Renderer::new_with(
-                        &instance,
-                        None,
-                        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
-                        quality.options,
-                    )) {
-                        Ok(r) => renderer = Some(r),
-                        Err(e) => {
-                            log::warn!("launcher preview: no renderer: {e:#}");
-                            preview_state(
-                                false,
-                                Some(format!(
-                                    "{}: {e:#}",
-                                    omsi_ui::tr("No graphics device for the preview")
-                                )),
-                            );
-                            failed = true;
-                        }
-                    }
+                studio.advance(quality.options, &mut showroom);
+                if let Some(e) = studio.error() {
+                    let what = omsi_ui::tr("No graphics device for the preview");
+                    preview_state(false, Some(format!("{what}: {e}")));
                 }
-                let Some(r) = renderer.as_mut() else {
+                let Some(r) = studio.renderer() else {
+                    if studio.error().is_none() {
+                        preview_state(true, None);
+                    }
                     let _ = reply.send(None);
                     continue;
                 };

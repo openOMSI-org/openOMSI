@@ -123,6 +123,7 @@ impl DryShading {
     ) -> Option<Self> {
         if !plain_variants()
             || options.preview_only
+            || options.studio
             || omsi_cfg::flags::OMSI_NO_DRY_SHADING.is_set()
         {
             return None;

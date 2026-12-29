@@ -32,6 +32,7 @@ _version: 2
   zh: "磁盘缓存与多人游戏下载"
   zh-tw: "磁碟快取與多人遊戲下載"
 
+  bg: "Каше на диска и мултиплейър изтегляния"
 "Soft limits: active downloads may temporarily exceed them, then older files are removed when safe.":
   be: "Мяккія абмежаванні: спампоўванні могуць часова перавышаць іх; старыя файлы выдаляюцца, калі гэта бяспечна."
   ca: "Límits flexibles: es poden superar durant les descàrregues; els fitxers antics s’eliminen quan és segur."
@@ -63,6 +64,7 @@ _version: 2
   zh: "软上限：下载时可暂时超出，安全时会删除旧文件。"
   zh-tw: "軟上限：下載時可暫時超出，安全時會刪除舊檔案。"
 
+  bg: "Меки ограничения: активните изтегляния могат временно да ги надвишат, след което старите файлове се премахват, когато са сигурни."
 "Local cache":
   be: "Лакальны кэш"
   ca: "Memòria cau local"
@@ -94,6 +96,7 @@ _version: 2
   zh: "本地缓存"
   zh-tw: "本機快取"
 
+  bg: "Местни кеши"
 "Maps, processed textures and other rebuildable data":
   be: "Карты, апрацаваныя тэкстуры і іншыя аднаўляльныя даныя"
   ca: "Mapes, textures processades i altres dades regenerables"
@@ -125,6 +128,7 @@ _version: 2
   zh: "地图、处理后的纹理及其他可重建数据"
   zh-tw: "地圖、處理後的材質及其他可重建資料"
 
+  bg: "Карти, обработени текстури и други данни, които могат да бъдат възстановени"
 "Multiplayer downloads":
   be: "Сеткавыя спампоўванні"
   ca: "Descàrregues multijugador"
@@ -156,6 +160,7 @@ _version: 2
   zh: "多人游戏下载"
   zh-tw: "多人遊戲下載"
 
+  bg: "Скачане за много играчи"
 "Sealed files reused across sessions":
   be: "Зашыфраваныя файлы, паўторна ўжываныя паміж сеансамі"
   ca: "Fitxers xifrats reutilitzats entre sessions"
@@ -187,6 +192,7 @@ _version: 2
   zh: "跨会话复用的加密文件"
   zh-tw: "跨工作階段重複使用的加密檔案"
 
+  bg: "Запечатани файлове, използвани отново през сесиите"
 "Close all running games to clean cached files.":
   be: "Закрыйце ўсе гульні перад ачысткай кэша."
   ca: "Tanqueu totes les partides per netejar la memòria cau."
@@ -218,6 +224,7 @@ _version: 2
   zh: "请关闭所有游戏后再清理缓存。"
   zh-tw: "請關閉所有遊戲後再清理快取。"
 
+  bg: "Затворете всички текущи игри, за да изчистите кеш файлове."
 "Server vehicle files are protected by the server retention policy.":
   be: "Файлы машын сервера абаронены яго палітыкай захоўвання."
   ca: "Els vehicles del servidor estan protegits per la seva política de conservació."
@@ -249,6 +256,7 @@ _version: 2
   zh: "服务器车辆文件受服务器保留策略保护。"
   zh-tw: "伺服器車輛檔案受伺服器保留原則保護。"
 
+  bg: "Файловете на сървърните превозни средства са защитени от политиката за запазване на сървърите."
 "Refresh usage":
   be: "Абнавіць выкарыстанне"
   ca: "Actualitza l’ús"
@@ -280,6 +288,7 @@ _version: 2
   zh: "刷新用量"
   zh-tw: "重新整理用量"
 
+  bg: "Използване на освежаване"
 "Clean to limits":
   be: "Ачысціць да лімітаў"
   ca: "Neteja fins als límits"
@@ -311,6 +320,7 @@ _version: 2
   zh: "清理至上限"
   zh-tw: "清理至上限"
 
+  bg: "Чисто до ограничения"
 "Clear local cache...":
   be: "Ачысціць лакальны кэш..."
   ca: "Buida la memòria cau local..."
@@ -342,6 +352,7 @@ _version: 2
   zh: "清空本地缓存..."
   zh-tw: "清空本機快取..."
 
+  bg: "Изчисти локалната кеша..."
 "Clear multiplayer downloads...":
   be: "Ачысціць сеткавыя спампоўванні..."
   ca: "Buida les descàrregues multijugador..."
@@ -373,6 +384,7 @@ _version: 2
   zh: "清空多人游戏下载..."
   zh-tw: "清空多人遊戲下載..."
 
+  bg: "Чисти мултиплейър изтегляния..."
 "Freed":
   be: "Вызвалена"
   ca: "Alliberat"
@@ -404,6 +416,7 @@ _version: 2
   zh: "已释放"
   zh-tw: "已釋放"
 
+  bg: "Освободен"
 "Checking cache size...":
   be: "Праверка памеру кэша..."
   ca: "Comprovant la mida de la memòria cau..."
@@ -435,6 +448,7 @@ _version: 2
   zh: "正在检查缓存大小..."
   zh-tw: "正在檢查快取大小..."
 
+  bg: "Проверявам размера на кеша..."
 "Clear downloaded cache?":
   be: "Ачысціць спампаваны кэш?"
   ca: "Voleu buidar la memòria cau descarregada?"
@@ -466,6 +480,7 @@ _version: 2
   zh: "清空已下载的缓存？"
   zh-tw: "清空已下載的快取？"
 
+  bg: "Изчистите изтеглените кеши?"
 "Cached files can be downloaded or rebuilt again. Installed mods, saves and settings will not be removed. Close the game first.":
   be: "Файлы кэша можна спампаваць або стварыць зноў. Усталяваныя моды, захаванні і налады застануцца. Спачатку закрыйце гульню."
   ca: "La memòria cau es pot tornar a baixar o generar. No s’eliminaran mods instal·lats, partides desades ni configuració. Tanqueu primer el joc."
@@ -497,6 +512,7 @@ _version: 2
   zh: "缓存文件可以重新下载或生成。不会删除已安装的模组、存档或设置。请先关闭游戏。"
   zh-tw: "快取檔案可以重新下載或產生。不會刪除已安裝的模組、存檔或設定。請先關閉遊戲。"
 
+  bg: "Кашираните файлове могат да бъдат изтеглени или възстановени отново."
 "Clear cache":
   be: "Ачысціць кэш"
   ca: "Buida la memòria cau"
@@ -528,6 +544,7 @@ _version: 2
   zh: "清空缓存"
   zh-tw: "清空快取"
 
+  bg: "Изчистете кеша"
 "Cache cleanup completed.":
   be: "Ачыстка кэша завершана."
   ca: "Neteja completada."
@@ -559,6 +576,7 @@ _version: 2
   zh: "缓存清理完成。"
   zh-tw: "快取清理完成。"
 
+  bg: "Очистване на кеш приключи."
 "Unknown cache scope.":
   be: "Невядомая вобласць кэша."
   ca: "Àmbit de memòria cau desconegut."
@@ -590,6 +608,7 @@ _version: 2
   zh: "未知的缓存范围。"
   zh-tw: "未知的快取範圍。"
 
+  bg: "Неизвестен обем на каша."
 "Close all running openOMSI games before cleaning the cache.":
   be: "Закрыйце ўсе гульні openOMSI перад ачысткай кэша."
   ca: "Tanqueu totes les partides d’openOMSI abans de netejar la memòria cau."
@@ -620,3 +639,4 @@ _version: 2
   vi: "Đóng tất cả trò chơi openOMSI trước khi dọn bộ nhớ đệm."
   zh: "请关闭所有正在运行的openOMSI游戏后再清理缓存。"
   zh-tw: "請關閉所有正在執行的openOMSI遊戲後再清理快取。"
+  bg: "Затваряйте всички играчки OpenOMSI, които работят, преди да почистите кеша."

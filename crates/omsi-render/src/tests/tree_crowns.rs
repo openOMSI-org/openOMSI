@@ -373,3 +373,81 @@ fn a_crown_thinned_by_the_winter_casts_a_thinned_shadow() {
     assert!(winter > summer * 1.1, "summer {summer}, winter {winter}");
     assert!((plain_winter - plain).abs() < 1.0, "{plain} {plain_winter}");
 }
+
+/// A tuft slid from its place in the tree's picture to its place in the crown as the bus came
+/// near: the whole crown melted from one shape into the other.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn a_tuft_comes_at_its_own_place() {
+    let mut r = renderer();
+    let mut scene = r.new_scene();
+    let corners = [
+        [0.0, 0.0],
+        [-0.1, -0.1],
+        [0.1, -0.1],
+        [0.1, 0.1],
+        [-0.1, 0.1],
+    ];
+    let mesh = MeshData {
+        positions: vec![Vec3::new(0.3, 0.0, 0.7); 5],
+        normals: (corners.iter().enumerate())
+            .map(|(i, c)| Vec3::new(c[0], c[1], if i == 0 { 3.0 } else { 2.0 }))
+            .collect(),
+        uvs: (corners.iter())
+            .map(|c| glam::Vec2::new(0.1 + c[0], 0.3 - c[1]))
+            .collect(),
+        ranges: vec![(0, 12, 0)],
+        indices: vec![0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1],
+        one_sided: false,
+    };
+    let mesh = r.add_mesh(&mut scene, &mesh);
+    let extra = MaterialExtra {
+        tree: true,
+        ..Default::default()
+    };
+    let leaves = r.add_material_extra(
+        &mut scene,
+        None,
+        AlphaMode::Test,
+        [1.0, 0.0, 0.0, 1.0],
+        false,
+        None,
+        None,
+        None,
+        None,
+        [0.0; 3],
+        extra,
+    );
+    let tree = Mat4::from_scale(Vec3::splat(10.0));
+    r.add_instance(&mut scene, mesh, DVec3::ZERO, tree, vec![leaves]);
+    let mut leaves_at = |distance: f64| {
+        let camera = Camera {
+            position: DVec3::new(0.0, -distance, 7.0),
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: 0.0,
+            fov_deg: 53.0,
+            near: 0.1,
+            far: 100.0,
+        };
+        let picture = r
+            .render_to_image(&mut scene, SIZE, SIZE, &camera, &Lighting::default())
+            .unwrap();
+        let metre = SIZE as f64 / distance;
+        let across: Vec<f64> = (0..SIZE * SIZE)
+            .filter(|p| picture[(p * 4) as usize] / 2 > picture[(p * 4 + 1) as usize])
+            .map(|p| ((p % SIZE) as f64 + 0.5 - SIZE as f64 / 2.0) / metre)
+            .collect();
+        let middle = across.iter().sum::<f64>() / across.len().max(1) as f64;
+        (across.len(), middle)
+    };
+    for distance in (12..=80).step_by(4) {
+        let (leaves, middle) = leaves_at(distance as f64);
+        assert!(
+            (leaves == 0 && distance > 50) || (middle - 3.0).abs() < 0.8,
+            "{distance} m off the tuft is at {middle}, {leaves} pixels"
+        );
+    }
+    assert!(leaves_at(12.0).0 > 50, "it is there close by");
+    assert_eq!(leaves_at(82.0).0, 0, "and gone far off");
+}

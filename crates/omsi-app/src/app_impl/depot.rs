@@ -69,7 +69,7 @@ impl App {
         let Some(d) = p.driver.as_mut().filter(|_| self.session.on_foot.is_none()) else {
             return;
         };
-        d.wave(0.0);
+        d.wave(0.0, 0, 0.0);
         let ahead = p.vehicle.body_rotation().y_axis.truncate().as_dvec3();
         self.gfx.sim_view.traffic.waved = Some((p.vehicle.position, ahead.truncate()));
     }
