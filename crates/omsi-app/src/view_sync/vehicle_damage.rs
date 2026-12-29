@@ -7,6 +7,7 @@ use omsi_geometry::damage::{self as shape, Glass};
 use omsi_render::{Renderer, Scene};
 use omsi_sim::vehicle::{BodyMark, BrokenGlass};
 use omsi_sim::view_events::{CarLooks, FrameSnapshot, PartFrame};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
 /// What a frame of the game gives to new damage: a crash's marks come over a few frames.
@@ -42,17 +43,34 @@ pub fn sync_vehicle_damage_within(
             vehicle.part_mesh_transform(part, m)
         });
     }
+    let mut broken = vec![Vec::new(); renders.len()];
     while let Some((part, glass)) = vehicle.next_broken_glass() {
-        let Some(render) = renders.get_mut(part) else {
-            continue;
-        };
-        let local = vehicle.part_mesh_transform(part, glass.mesh);
-        let (ty, position) = vehicle.part_body(part);
-        add_crack(renderer, scene, render, ty, position, &glass, local);
-        // (another one like it has to fit too)
-        if start.elapsed() * 2 >= budget {
-            return;
+        if let Some(broken) = broken.get_mut(part) {
+            broken.push(glass);
         }
+    }
+    for ((part, render), broken) in renders.iter_mut().enumerate().zip(broken) {
+        let (ty, position) = vehicle.part_body(part);
+        let local = |glass: &BrokenGlass| vehicle.part_mesh_transform(part, glass.mesh);
+        if budget == Duration::MAX {
+            for glass in &broken {
+                add_crack(renderer, scene, render, ty, position, glass, local(glass));
+            }
+            continue;
+        }
+        if !broken.is_empty() {
+            render
+                .breaking
+                .push(break_aside(renderer, ty.clone(), broken));
+        }
+        while let Some(pane) = next_made(&mut render.breaking) {
+            let local = local(&pane.glass);
+            put_crack(renderer, scene, render, ty, position, pane, local);
+        }
+    }
+    // (a pane has to be cracked before it falls)
+    if renders.iter().any(|r| !r.breaking.is_empty()) {
+        return;
     }
     while let Some((part, mark)) = vehicle.next_body_mark() {
         let Some(render) = renders.get_mut(part) else {
@@ -61,6 +79,7 @@ pub fn sync_vehicle_damage_within(
         let local = |m: usize| vehicle.part_mesh_transform(part, m);
         let (ty, position) = vehicle.part_body(part);
         add_mark(renderer, scene, render, ty, position, &mark, local);
+        // (another one like it has to fit too)
         if start.elapsed() * 2 >= budget {
             return;
         }
@@ -176,11 +195,77 @@ pub(crate) fn add_crack(
     let Some(pane) = omsi_scene::gpu_mesh_of(ty, glass.mesh) else {
         return;
     };
-    if already_broken(render, ty, &pane, glass) {
-        return;
+    if let Some(cracks) = cracks_of(&renderer.device, &renderer.queue, &pane, glass) {
+        let pane = BreakingPane {
+            glass: *glass,
+            cracks,
+            rim: None,
+        };
+        put_crack(renderer, scene, render, ty, position, pane, local);
     }
-    let data = shape::glass_crack_mesh(&pane, glass.seed, glass.point, glass.energy, glass.glass);
-    if data.indices.is_empty() {
+}
+
+fn cracks_of(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    pane: &omsi_geometry::MeshData,
+    glass: &BrokenGlass,
+) -> Option<omsi_render::PreparedMesh> {
+    let data = shape::glass_crack_mesh(pane, glass.seed, glass.point, glass.energy, glass.glass);
+    (!data.indices.is_empty()).then(|| omsi_render::prepare_mesh(device, queue, &data))
+}
+
+/// The panes `broken` in one blow made on a thread of their own: the pool may be busy with the map.
+fn break_aside(
+    renderer: &Renderer,
+    ty: std::sync::Arc<omsi_sim::VehicleType>,
+    broken: Vec<BrokenGlass>,
+) -> Receiver<BreakingPane> {
+    let (made, breaking) = std::sync::mpsc::channel();
+    let (device, queue) = (renderer.device.clone(), renderer.queue.clone());
+    std::thread::spawn(move || {
+        for glass in broken {
+            let Some(pane) = omsi_scene::gpu_mesh_of(&ty, glass.mesh) else {
+                continue;
+            };
+            let Some(cracks) = cracks_of(&device, &queue, &pane, &glass) else {
+                continue;
+            };
+            let rim = (glass.glass == Glass::Tempered).then(|| {
+                let rim = rim_of(&pane, glass.mesh, glass.point);
+                omsi_render::prepare_mesh(&device, &queue, &rim)
+            });
+            if made.send(BreakingPane { glass, cracks, rim }).is_err() {
+                return;
+            }
+        }
+    });
+    breaking
+}
+
+/// The next of what the threads made so far; those with nothing left to come are dropped.
+fn next_made<T>(breaking: &mut Vec<Receiver<T>>) -> Option<T> {
+    while let Some(first) = breaking.first() {
+        match first.try_recv() {
+            Ok(made) => return Some(made),
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => drop(breaking.remove(0)),
+        }
+    }
+    None
+}
+
+fn put_crack(
+    renderer: &Renderer,
+    scene: &mut Scene,
+    render: &mut VehicleRender,
+    ty: &omsi_sim::VehicleType,
+    position: glam::DVec3,
+    pane: BreakingPane,
+    local: glam::Mat4,
+) {
+    let glass = &pane.glass;
+    if already_broken(render, ty, glass) {
         return;
     }
     let colors = match glass.glass {
@@ -193,20 +278,15 @@ pub(crate) fn add_crack(
         Glass::Tempered => TEMPERED,
     };
     let mats = overlay_materials(renderer, scene, render, colors);
-    let id = renderer.add_mesh(scene, &data);
+    let id = renderer.add_prepared_mesh(scene, pane.cracks);
     let instance = renderer.add_instance(scene, id, position, local, mats);
     render.glass_cracks.push((glass.mesh, instance, id));
-    render.broken_panes.push((instance, glass.point));
+    render.broken_panes.push((instance, glass.point, pane.rim));
 }
 
 /// Whether the pane `glass` is about has fallen out, or (an AI vehicle's, whose panes the
 /// simulation cannot tell apart) is cracked.
-fn already_broken(
-    render: &VehicleRender,
-    ty: &omsi_sim::VehicleType,
-    whole: &omsi_geometry::MeshData,
-    glass: &BrokenGlass,
-) -> bool {
+fn already_broken(render: &VehicleRender, ty: &omsi_sim::VehicleType, glass: &BrokenGlass) -> bool {
     let mut before = (render.glass_cracks.iter())
         .filter(|c| c.0 == glass.mesh)
         .filter_map(|c| render.broken_panes.iter().find(|p| p.0 == c.1))
@@ -214,10 +294,13 @@ fn already_broken(
     if before.peek().is_none() {
         return false;
     }
-    let island = shape::pane_island(whole, glass.point);
+    let Some(whole) = omsi_scene::gpu_mesh_of(ty, glass.mesh) else {
+        return false;
+    };
+    let island = shape::pane_island(&whole, glass.point);
     let current = render.damaged.iter().find(|(m, _, _)| *m == glass.mesh);
-    current.is_some_and(|(_, _, now)| shape::without_pane(now, whole, &island).is_none())
-        || ty.mesh_dropped(glass.mesh) && before.any(|p| shape::pane_island(whole, p.1) == island)
+    current.is_some_and(|(_, _, now)| shape::without_pane(now, &whole, &island).is_none())
+        || ty.mesh_dropped(glass.mesh) && before.any(|p| shape::pane_island(&whole, p.1) == island)
 }
 
 /// What a vehicle's body took: a dent, a scratch, a pane fallen out, or all of it mended.
@@ -447,6 +530,19 @@ fn nothing() -> omsi_geometry::MeshData {
     }
 }
 
+fn rim_of(
+    pane: &omsi_geometry::MeshData,
+    mesh: usize,
+    point: glam::Vec3,
+) -> omsi_geometry::MeshData {
+    let rim = shape::glass_rim_mesh(pane, mesh as u32, point);
+    if rim.indices.is_empty() {
+        nothing()
+    } else {
+        rim
+    }
+}
+
 /// A shattered pane fell out: the pane of mesh `mesh` round `point` (the mesh's frame) is
 /// not drawn any more and its cracks give way to the crumbs left round the frame; the
 /// mesh's other windows stay.
@@ -488,21 +584,21 @@ fn lose_pane(
             render.damaged.push((mesh, id, left));
         }
     }
-    let mut rim = shape::glass_rim_mesh(&whole, mesh as u32, point);
-    if rim.indices.is_empty() {
-        rim = nothing();
-    }
     // its cracks: of this mesh's broken panes, those where it was hit
     let pane = (render.glass_cracks.iter().enumerate())
         .filter(|(_, c)| c.0 == mesh)
         .filter_map(|(k, c)| {
-            let (_, at) = render.broken_panes.iter().find(|p| p.0 == c.1)?;
+            let (_, at, _) = render.broken_panes.iter().find(|p| p.0 == c.1)?;
             Some((at.distance_squared(point), k))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0));
     if let Some((_, k)) = pane {
         let (_, crack, old) = render.glass_cracks[k];
-        let id = renderer.add_mesh(scene, &rim);
+        let made = render.broken_panes.iter_mut().find(|p| p.0 == crack);
+        let id = match made.and_then(|p| p.2.take()) {
+            Some(rim) => renderer.add_prepared_mesh(scene, rim),
+            None => renderer.add_mesh(scene, &rim_of(&whole, mesh, point)),
+        };
         renderer.set_instance_mesh(scene, crack, id);
         renderer.free_mesh(scene, old);
         render.glass_cracks[k].2 = id;
@@ -529,6 +625,7 @@ fn repair(renderer: &Renderer, scene: &mut Scene, render: &mut VehicleRender) {
     }
     render.scratch_layers.clear();
     render.broken_panes.clear();
+    render.breaking.clear();
 }
 
 pub(crate) fn carry_damage(
@@ -557,6 +654,7 @@ pub(crate) fn carry_damage(
     }
     to.scratch_layers.append(&mut from.scratch_layers);
     to.broken_panes.append(&mut from.broken_panes);
+    to.breaking.append(&mut from.breaking);
 }
 
 #[cfg(test)]
@@ -588,6 +686,22 @@ mod vehicle_damage_tests {
         assert_ne!(data.positions[..3], door.positions[..3]);
         assert_eq!(data.positions[3..], door.positions[3..]);
         assert!(!dent_body(&mut nothing(), &door, &[1], &dent));
+    }
+
+    #[test]
+    fn what_the_threads_made_comes_in_order_and_the_finished_are_dropped() {
+        let (first, a) = std::sync::mpsc::channel();
+        let (second, b) = std::sync::mpsc::channel();
+        let mut breaking = vec![a, b];
+        second.send(3).unwrap();
+        assert_eq!(next_made(&mut breaking), None);
+        first.send(1).unwrap();
+        first.send(2).unwrap();
+        drop(first);
+        let made: Vec<_> = std::iter::from_fn(|| next_made(&mut breaking)).collect();
+        assert_eq!((made, breaking.len()), (vec![1, 2, 3], 1));
+        drop(second);
+        assert!(next_made(&mut breaking).is_none() && breaking.is_empty());
     }
 
     #[test]
