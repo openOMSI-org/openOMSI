@@ -234,6 +234,10 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
         if let Some(t) = d.tour.as_deref().filter(|x| !x.trim().is_empty()) {
             a.extend(["--tour".into(), t.trim().to_string()]);
             if let Some(tr) = d.trip.as_deref().filter(|x| !x.trim().is_empty()) {
+                // Keep the explicit selection, including any manual adjustment after picking.
+                if d.whole_tour && !a.iter().any(|arg| arg == "--keep-time") {
+                    a.push("--keep-time".into());
+                }
                 a.extend(["--trip".into(), tr.trim().to_string()]);
                 if d.whole_tour {
                     a.push("--whole-tour".into());

@@ -753,6 +753,14 @@ _version: 2
   en: "At most 100"
 "At most 250":
   en: "At most 250"
+"Preparation time before departure":
+  en: "Preparation time before departure"
+"Start the simulation this many minutes before the selected trip departs, giving you time to prepare the vehicle and drive to the first stop.":
+  en: "Start the simulation this many minutes before the selected trip departs, giving you time to prepare the vehicle and drive to the first stop."
+"Preparation shortened to {n} min to keep the real date.":
+  en: "Preparation shortened to {n} min to keep the real date."
+"Preparation shortened to {n} min because the previous day has a different timetable.":
+  en: "Preparation shortened to {n} min because the previous day has a different timetable."
 "Start at the real time":
   en: "Start at the real time"
 "Start on today's date":
@@ -10796,6 +10804,10 @@ _version: 2
   en: "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings."
 "Anonymous, encrypted, and only if you say yes.":
   en: "Anonymous, encrypted, and only if you say yes."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.":
+  en: "The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher."
+"Strength of jolts from potholes and kerbs, independent of road texture":
+  en: "Strength of jolts from potholes and kerbs, independent of road texture"
 "Show every line on the map":
   en: "Show every line on the map"
 "Click a line to drive it.":
