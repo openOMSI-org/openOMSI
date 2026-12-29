@@ -1,7 +1,7 @@
 //! What a joining game takes of a host's list: only what the host checked its authors' leave for
 //! (`guard`), and only if the player wants it (`upload::take_from_host`).
 
-use super::{Manifest, upload};
+use super::{Manifest, identity::VehicleManifest, upload};
 
 impl Manifest {
     /// The list with nothing in it that may not be fetched; `selected`: of a server's own bus
@@ -22,6 +22,35 @@ impl Manifest {
         }
         Ok(self)
     }
+}
+
+/// A bus's list as a host answers it, with its word that the authors' leave was checked.
+#[derive(serde::Serialize)]
+pub(super) struct Checked<'a> {
+    #[serde(flatten)]
+    list: &'a VehicleManifest,
+    allowed_only: bool,
+}
+
+impl<'a> Checked<'a> {
+    pub(super) fn new(list: &'a VehicleManifest) -> Self {
+        Checked {
+            list,
+            allowed_only: true,
+        }
+    }
+}
+
+/// Does the host's answer `body` give that word? One of an earlier version does not.
+pub(super) fn checked(body: &[u8]) -> bool {
+    #[derive(Default, serde::Deserialize)]
+    struct Word {
+        #[serde(default)]
+        allowed_only: bool,
+    }
+    serde_json::from_slice::<Word>(body)
+        .unwrap_or_default()
+        .allowed_only
 }
 
 #[cfg(test)]

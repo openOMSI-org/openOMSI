@@ -13,7 +13,7 @@ import { saveSettings, choose, busName, mapName, cancelJoin } from './data.js';
 export const MOD_TERMS = 1;
 export const agreed = (settings = S.settings) => Number(settings?.mod_sharing) >= MOD_TERMS;
 
-const HOW = 'https://github.com/openOMSI-Project/openOMSI/blob/main/docs/MULTIPLAYER.md#sharing-and-paid-content';
+const HOW = 'https://github.com/openOMSI-org/openOMSI/blob/main/docs/MULTIPLAYER.md#sharing-and-paid-content';
 const open = (url) => call('open_url', { url }).catch((e) => toast(t(e.message), 'error'));
 const TERMS = [
   'Your bus goes to the players you meet, and theirs come to you, only where its author allows it with a file in the mod\'s folder. Paid and protected mods never go.',

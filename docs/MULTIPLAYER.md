@@ -282,10 +282,12 @@ For players and for the authors and publishers of add-ons.
 
 **Off until you turn it on.** No mod leaves your computer and none is downloaded before you have read and accepted the terms: launcher, *Settings > General > Online > Share mods with other players*. This holds for everybody, also with settings of an earlier version. If the terms change, you are asked again. A dedicated server has `mod_sharing` for it ([Server](SERVER.md#passing-mods-on)). While it is off, players see another bus in place of one they do not have.
 
+There is one exception: a server's own bus that you choose to drive yourself. The launcher asks **Download server vehicle** for it, and your **Download and join** counts for that bus alone. The buses of the other players, the server's own among them, still need the terms.
+
 **What is shared.** Only mods whose author allows it, with the file described below. Being free to download is no permission. With sharing on, that is:
 
 - on a dedicated server, your bus to the players who lack it, and theirs to you, each once an admin of that server has approved it;
-- a dedicated server's own buses, and its map with `share_maps = 1`;
+- a dedicated server's own buses that their authors allow, and its map with `share_maps = 1`;
 - the depot files (`.hof`) a dedicated server's AI buses use, so that you see its destination signs. You keep them in memory only.
 
 **A game a player hosts shares nothing.** It takes no mod in and passes none on, and there is no option for it. Only dedicated servers do.

@@ -1071,7 +1071,7 @@ fn a_manifest_answer_is_held_against_the_transfers_budget() {
     let mut out = Vec::new();
     send_manifest(&mut out, &fp).unwrap();
     let nl = out.iter().position(|b| *b == b'\n').unwrap();
-    let want = serde_json::to_vec(&m).unwrap();
+    let want = serde_json::to_vec(&crate::mods::leave::Checked::new(&m)).unwrap();
     assert_eq!(
         String::from_utf8_lossy(&out[..nl]),
         format!("OK {}", want.len())

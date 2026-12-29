@@ -442,7 +442,8 @@ impl Viewer {
         Wanted::Pending(0, 0)
     }
 
-    /// `bus` as it is installed here, else the server's own copy of it, never another player's.
+    /// `bus` as it is installed here, and nothing else: whoever has not accepted the terms, or
+    /// wants no download, gets no file for another player's bus, the server's own included.
     pub(super) fn without_other_players(
         &self,
         root: &Path,
@@ -451,18 +452,11 @@ impl Viewer {
         paint: &str,
         allow_server_fleet: bool,
     ) -> Wanted {
-        if allow_server_fleet && (is_open() || open()) {
-            if let Ok(path) = own_copy::local_copy(root, fp, bus, paint) {
-                return Wanted::Local(path);
-            }
-            match self.fetch_official(fp, bus, paint) {
-                Ok(()) => {
-                    if let Some(p) = bus_file(fp) {
-                        return Wanted::Mounted(p);
-                    }
-                }
-                Err(e) => log::info!("vehicles: {bus} ({paint}): no server copy as {fp}: {e}"),
-            }
+        if allow_server_fleet
+            && (is_open() || open())
+            && let Ok(path) = own_copy::local_copy(root, fp, bus, paint)
+        {
+            return Wanted::Local(path);
         }
         match omsi_net::vehicle_path(bus).and_then(|rel| omsi_cfg::find_in_roots(&rel)) {
             Some((r, p)) if !omsi_cfg::is_sandbox(&r) => Wanted::Local(p),
@@ -626,6 +620,10 @@ impl Viewer {
         if let Some(copy) = mine(&m) {
             let _ = writeln!(out, "BYE").and_then(|_| out.flush());
             return Ok(Some(copy));
+        }
+        if !crate::mods::leave::checked(&body) {
+            log::info!("vehicles: {}: {}: not fetched", m.bus, fleet::NOT_CHECKED);
+            return Err(Failure::NeverFrom(session));
         }
         // the files the host keeps it without (refused there for what they are): not asked
         // for, and never taken from anywhere else - the bus is drawn without them

@@ -470,14 +470,14 @@ pub(in crate::mods) fn send_manifest(
     #[derive(serde::Serialize)]
     struct Answer<'a> {
         #[serde(flatten)]
-        m: &'a VehicleManifest,
+        m: crate::mods::leave::Checked<'a>,
         #[serde(skip_serializing_if = "Vec::is_empty")]
         withheld: Vec<crate::mods::vehicles::Withheld>,
     }
     send_json(
         out,
         &Answer {
-            m: &m,
+            m: crate::mods::leave::Checked::new(&m),
             withheld: crate::mods::vehicles::withheld_of(fp),
         },
     )

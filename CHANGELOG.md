@@ -13,7 +13,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   everybody). Even then, only mods go whose author allows it with a file in the mod's folder
   (`openomsi-share.txt`). A dedicated server has `mod_sharing`, off as well. Paid add-ons (DLC)
   from Steam never go, whatever that file says, a renamed copy of one of their models included.
-  From an OMSI 2 without Steam nothing goes, as its add-ons cannot be told apart.
+  From an OMSI 2 without Steam nothing goes, as its add-ons cannot be told apart. From a
+  server of an earlier version, which does not ask the authors, no bus is downloaded.
 - **An admin approves each mod on a dedicated server**: a bus the server lacks goes to nobody
   before. In the server's launcher and web panel (**Mods**), or `mods`, `approve` and `refuse`.
   A game a player hosts takes no mods in and passes none on. Whoever runs a server can read the

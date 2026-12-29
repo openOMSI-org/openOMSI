@@ -855,7 +855,7 @@ fn handle(
                             entries: package.0.entries.clone(),
                         };
                         active = package;
-                        let body = serde_json::to_vec(&m).unwrap_or_default();
+                        let body = serde_json::to_vec(&leave::Checked::new(&m)).unwrap_or_default();
                         writeln!(out, "OK {}", body.len())?;
                         out.write_all(&body)?;
                     }
