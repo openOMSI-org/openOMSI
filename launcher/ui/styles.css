@@ -141,14 +141,14 @@ img { -webkit-user-drag: none; }
 .sidebar.icons .nav-title { height: 1px; padding: 0; margin: 0 14px 6px; background: var(--line-strong); font-size: 0; }
 .sidebar.icons .nav-group + .nav-group { margin-top: 8px; }
 .sidebar { overflow-y: auto; overflow-x: hidden; }
-@media (max-height: 760px) {
+@media (max-height: 920px) {
   .sidebar { padding-top: 12px; }
   .brand { padding-bottom: 10px; }
-  .nav-item { height: 34px; }
+  .nav-item { height: 32px; }
   .nav-group + .nav-group { margin-top: 8px; }
   .nav-title { padding-bottom: 2px; }
 }
-.sidebar-toggle { color: var(--muted); margin-bottom: 6px; }
+.sidebar-toggle { flex: none; color: var(--muted); margin-bottom: 6px; }
 .sidebar.icons { width: 72px; }
 .sidebar.icons .label, .sidebar.icons .brand div, .sidebar.icons .driver-chip .who { display: none; }
 .sidebar.icons .brand { justify-content: center; padding: 0 0 18px; }
