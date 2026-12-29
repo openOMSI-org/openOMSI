@@ -20,6 +20,7 @@ pub mod dds;
 pub mod disk_cache;
 pub mod gpu;
 pub mod ktx;
+mod one_spelling;
 mod paint;
 pub use paint::sources as paint_sources;
 pub mod tga;
@@ -547,6 +548,7 @@ fn find_for(name: &str, dirs: &[&Path], season: Option<&str>) -> Option<PathBuf>
 fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> Option<PathBuf> {
     // (one look at each folder's time for the whole lookup: its seasons and folders share them)
     in_season(name, dirs, season, &mut omsi_cfg::ListingsSeen::default())
+        .map(one_spelling::one_spelling)
 }
 
 fn in_season(
