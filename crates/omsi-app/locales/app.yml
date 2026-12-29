@@ -2297,10 +2297,6 @@ _version: 2
   en: "Enable force feedback for the steering wheel and vibration for controllers"
 "For wheels without a saved direction":
   en: "For wheels without a saved direction"
-"The steering wheel's own rotation, lock to lock":
-  en: "The steering wheel's own rotation, lock to lock"
-"How far the wheel turns for the vehicle's full lock":
-  en: "How far the wheel turns for the vehicle's full lock"
 "Adjust how strongly pedal input affects the throttle":
   en: "Adjust how strongly pedal input affects the throttle"
 "Adjust how strongly pedal input affects the brake":
@@ -2941,10 +2937,6 @@ _version: 2
   en: "Stick steering smoothing"
 "Evens out a gamepad stick's small shakes (off: the stick as it reads)":
   en: "Evens out a gamepad stick's small shakes (off: the stick as it reads)"
-"Your wheel's rotation from lock to lock":
-  en: "Your wheel's rotation from lock to lock"
-"Rotation for the bus's full lock":
-  en: "Rotation for the bus's full lock"
 "Pedal response":
   en: "Pedal response"
 "Enable steering forces and gamepad rumble":
@@ -10804,3 +10796,13 @@ _version: 2
   en: "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings."
 "Anonymous, encrypted, and only if you say yes.":
   en: "Anonymous, encrypted, and only if you say yes."
+"How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle.":
+  en: "How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle."
+"How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle.":
+  en: "How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle."
+"{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.":
+  en: "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it."
+"The direction is right":
+  en: "The direction is right"
+"Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.":
+  en: "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right."

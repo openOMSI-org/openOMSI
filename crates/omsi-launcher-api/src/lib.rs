@@ -1292,7 +1292,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "controllers_state" => controllers(
             p,
             "state",
-            json!({ "off": arg::<Option<Vec<String>>>(args, "off")?.unwrap_or_default() }),
+            json!({ "off": arg::<Option<Vec<String>>>(args, "off")?.unwrap_or_default(), "idle": arg::<Option<bool>>(args, "idle")?.unwrap_or_default() }),
             5,
         ),
         "controllers_save" => controllers(

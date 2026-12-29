@@ -3970,3 +3970,8 @@
 "No": "아니요"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "게임이 오류로 끝나면 openOMSI가 프로젝트에 짧은 기술 보고서를 보낼 수 있습니다. 파일, 채팅, 식별자는 절대 보내지 않습니다. openOMSI는 이름을 절대 추가하지 않습니다. 보고서는 30일 후 삭제되며 설정에서 답변을 바꿀 수 있습니다."
 "Anonymous, encrypted, and only if you say yes.": "익명으로, 암호화하여, 동의할 때만 보냅니다."
+"How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle.": "사용 중인 휠이 끝에서 끝까지 도는 각도로, 휠 자체 소프트웨어의 설정과 같게 맞춥니다. \"최대 조향각\"이(가) 1:1 또는 각도일 때 적용됩니다."
+"How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle.": "버스의 조향을 끝까지 꺾기 위해 휠을 돌리는 양입니다. OMSI: 휠이 돌아가는 끝까지. 1:1: 버스 운전석의 핸들과 같은 만큼 돌아 둘이 똑같이 움직입니다. 또는 각도를 선택하세요."
+"{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: 포스 피드백이 미는 방향을 한 번 확인하세요. 방향이 반대이면 휠이 중앙으로 돌아오지 않고 중앙에서 멀어집니다."
+"The direction is right": "방향이 맞음"
+"Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "휠이 중앙으로 돌아오지 않고 멀어지면 켜세요. 조작 설정 → 게임 컨트롤러의 테스트로 올바른 방향을 알 수 있습니다."

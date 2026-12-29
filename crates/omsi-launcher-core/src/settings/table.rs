@@ -267,11 +267,11 @@ pub(super) static SETTINGS: &[Setting] = &[
         || json!(0),
         |x| {
             let turn = finite(x).filter(|x| *x >= 90.0);
-            json!(turn.map_or(0, |x| (x.round() as i64).clamp(180, 1800)))
+            json!(turn.map_or(0, |x| (x.round() as i64).clamp(180, 2700)))
         },
         |page| match page_whole(page, "cab_wheel_rotation", 0) {
             x if x < 90 => "0".into(),
-            x => x.clamp(180, 1800).to_string(),
+            x => x.clamp(180, 2700).to_string(),
         },
     ),
     own(

@@ -307,11 +307,11 @@ fn hit_emissive(r: Record, prim: u32, bary: vec2<f32>, texel: vec4<f32>) -> vec3
 // the screen): the picture's own colour there, else the mesh lit as the main pass lights it.
 fn hit_light(o: vec3<f32>, d: vec3<f32>, h: Hit, sc: vec3<f32>, prim: u32, bary: vec2<f32>, texel: vec4<f32>, nh: vec3<f32>) -> vec3<f32> {
     let pt = o + d * h.t;
-    // (a cut-out mesh - leaves - seen through a gap shows what lies behind it there: the
-    // picture's colour all the same, the same for the rays beside it; deciding leaf or gap
-    // one ray at a time sprinkled the glass with light and dark specks, #1907)
-    let cut = (records[h.record].flags & 1u) != 0u;
-    if (sc.x == 1.0 || (cut && sc.x == 2.0)) {
+    // Only sample the picture when the depth buffer at `sc.yz` belongs to this hit
+    // (`sc.x == 1.0`). At a cut-out gap (`sc.x == 2.0`), `t_scene` holds whatever lies
+    // behind the card along the camera ray - for an overhanging tree or fence between the
+    // camera and a vehicle, that is the vehicle's own body, making it reflect itself.
+    if (sc.x == 1.0) {
         let seen = finite(textureSampleLevel(t_scene, s_lin, sc.yz, 0.0).rgb)
             + missing_reflection(sc, d, nh);
         // (towards the screen's edge the picture's colour hands over to the mesh's own,
@@ -470,14 +470,12 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
     // far for the sky
     var reach = 1.0e4;
     // (OMSI_DEBUG_RT=11: what each ray found - blue the sky, green the picture, yellow a
-    // gap in a cut-out on the screen, red a mesh off the screen or hidden)
+    // hit nearer than the depth buffer, red a mesh off the screen or behind another surface)
     var dbg = vec3<f32>(0.0, 0.0, 1.0);
     if (dist > p.proj.z) {
         l = sky_probe(d, sky_rough);
     } else {
         let o = pt + n * (0.02 + dist * 0.0015);
-        // (a cut-out mesh - leaves, a fence - is taken as solid, and the picture says where
-        // its texels are: where it shows a gap there, the ray goes on)
         var start = 0.0;
         l = sky_probe(d, sky_rough);
         // A pane first: what it mirrors itself (glass at the slant a reflection meets it
@@ -503,14 +501,16 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
             reach = gh.t;
         }
         // What the ray meets, front to back: a solid mesh ends it; a cut-out one (leaves, a
-        // fence) where it is not on the screen stops as much of it as its texels' filtered
+        // fence) whose depth is not on the screen stops as much of it as its texels' filtered
         // coverage there, and the rest goes on. (Taken all or nothing at the alpha test, one
         // ray a pixel, every crown's edge in a window was a sprinkle of specks that changed
-        // with each frame's ray.)
+        // with each frame's ray.) On the last step, trace solid geometry only so dense rows of
+        // bare tree cards cannot exhaust the budget and punch sky holes through buildings.
         var acc = vec3<f32>(0.0);
         var left = 1.0;
-        for (var k = 0; k < 4; k++) {
-            let ch = ray_hit(RT_FORCE_OPAQUE, MASK_SEEN, start, 400.0, o, d);
+        for (var k = 0; k < 8; k++) {
+            let mask = select(MASK_SEEN, MASK_SOLID_SEEN, k == 7);
+            let ch = ray_hit(RT_FORCE_OPAQUE, mask, start, 400.0, o, d);
             if (ch.kind == RAY_QUERY_INTERSECTION_NONE) {
                 break;
             }
@@ -521,11 +521,12 @@ fn cs_reflect(@builtin(global_invocation_id) gid: vec3<u32>) {
             let cut = (rec.flags & 1u) != 0u;
             let sc = on_screen(o + d * h.t, d);
             let texel = hit_texel(rec, ch.primitive_index, ch.barycentrics);
-            let hidden = sc.x != 1.0 && sc.x != 2.0;
+            let hidden = sc.x != 1.0;
             var a = 1.0;
             if (cut && hidden) {
-                // (its texels not known yet: as much as they cover on average)
-                a = select(mix(coverage(rec), 1.0, 0.5), smoothstep(ALPHA_REF - 0.3, ALPHA_REF + 0.2, texel.a), texel.a >= 0.0);
+                // (its texels not known yet: transparent at a screen gap, else mean coverage)
+                let fallback_a = select(mix(coverage(rec), 1.0, 0.5), 0.0, sc.x == 2.0);
+                a = select(fallback_a, smoothstep(ALPHA_REF - 0.3, ALPHA_REF + 0.2, texel.a), texel.a >= 0.0);
             }
             if (a > 0.01) {
                 let nh = hit_normal(rec, ch.primitive_index, ch.barycentrics, ch.world_to_object);

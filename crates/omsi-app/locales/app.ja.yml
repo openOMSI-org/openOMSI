@@ -4262,3 +4262,8 @@
 "No": "いいえ"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "ゲームがエラーで終了した場合、openOMSIは短い技術レポートをプロジェクトに送信できます。ファイル、チャット、識別子は決して送信しません。openOMSIがあなたの名前を付け加えることはありません。レポートは30日後に削除され、回答は設定で変更できます。"
 "Anonymous, encrypted, and only if you say yes.": "匿名で、暗号化され、「はい」を選んだ場合にのみ送信されます。"
+"How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle.": "お使いのハンドルが端から端まで回る角度です。ハンドル側のソフトウェアの設定に合わせてください。「フルロックの位置」が 1:1 または角度のときに使われます。"
+"How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle.": "バスを最大まで切るのに自分のハンドルを回す量です。OMSI：ハンドルが回るところまで。1:1：バスの運転席のハンドルと同じ量で、両方が同じように回ります。角度を選ぶこともできます。"
+"{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}：フォースフィードバックが押す向きを一度確認してください。向きが逆だと、ハンドルが中央に戻らず、中央から離れていきます。"
+"The direction is right": "向きは正しい"
+"Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "ハンドルが中央に戻らず離れていく場合にオンにします。「操作 → ゲームコントローラー」のテストで正しい向きが分かります。"

@@ -193,7 +193,7 @@ wheel_lock
   default 0.0 | [number > same]: 0 1 46 100 250 1000; [-0.0 > -0]: -1 -1e9; [2880.0 > 2880]: 1e9 inf; [0.0 > 0]: else | page [same]: 2 0.3 2.6; [2880]: 5000; [0]: else
 
 cab_wheel_rotation
-  default 0 | [whole > same]: 0 250 1000; [180 > 180]: 100; [1800 > 1800]: 1e9; [0 > 0]: else | page [1800]: 5000; [0]: else
+  default 0 | [whole > same]: 0 250 1000; [180 > 180]: 100; [2700 > 2700]: 1e9; [0 > 0]: else | page [2700]: 5000; [0]: else
 
 fov
   default 0.0 | [number > same]: 0 46 100; [120.0 > 120]: 250 1000 1e9 nan inf; [0.0 > 0]: else | page [same]: 2 0.3 2.6; [120]: 5000; [0]: else

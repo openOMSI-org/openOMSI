@@ -842,7 +842,7 @@ fn the_cab_wheel_rotation_round_trips() {
         ("40", 0),
         ("120", 180),
         ("900.4", 900),
-        ("5000", 1800),
+        ("5000", 2700),
         ("-90", 0),
         ("x", 0),
     ] {
@@ -862,7 +862,7 @@ fn the_cab_wheel_rotation_round_trips() {
     assert!(
         settings_to_text(&settings, None)
             .lines()
-            .any(|l| l == "cab_wheel_rotation=1800")
+            .any(|l| l == "cab_wheel_rotation=2700")
     );
 }
 
