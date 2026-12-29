@@ -136,7 +136,7 @@ impl PreparedPlayer {
     pub(crate) fn load(args: &Args) -> Result<Self> {
         let bus = args.bus.as_deref().context("no vehicle selected")?;
         let path = player_bus_path(&args.root, bus)?;
-        let ty = Arc::new(omsi_sim::VehicleType::load(&args.root, &path)?);
+        let ty = Arc::new(crate::game_panels::device_editor::load_type(args, &path)?);
         let parts = load_coupled_types(&args.root, ty.clone());
         Ok(Self {
             ty,

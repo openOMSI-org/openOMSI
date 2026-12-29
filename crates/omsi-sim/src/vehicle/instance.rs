@@ -47,6 +47,9 @@ impl VehicleInstance {
         let mut host = host;
         host.script_textures = crate::scripttex::ScriptTexture::slots_of(&ty.model);
         host.content_dir = ty.def.dir().to_path_buf();
+        host.devices = (ty.def.devices.iter())
+            .map(|d| (d.def.dir().to_path_buf(), d.first_script_texture))
+            .collect();
         let html_textures: Vec<crate::htmltex::HtmlTexture> = ty
             .model
             .html_textures
