@@ -142,9 +142,14 @@ fn the_games_options_survive_a_save() {
             .as_bool()
             .unwrap()
     );
-    // (a player who switched it off keeps it)
+    // (an older file has it on once; switched off after that, it stays off)
     assert!(
-        !settings_from_text(Some("discord_status=0\n"))["discord_status"]
+        settings_from_text(Some("version=9\ndiscord_status=0\n"))["discord_status"]
+            .as_bool()
+            .unwrap()
+    );
+    assert!(
+        !settings_from_text(Some("version=10\ndiscord_status=0\n"))["discord_status"]
             .as_bool()
             .unwrap()
     );
@@ -157,7 +162,7 @@ fn the_games_options_survive_a_save() {
         settings_from_text(Some("voice_chat=1\n"))["voice_enabled"],
         json!(false)
     );
-    let prior = settings_from_text(Some("discord_status=1\ndiscord_status=0\n"));
+    let prior = settings_from_text(Some("version=10\ndiscord_status=1\ndiscord_status=0\n"));
     assert!(!prior["discord_status"].as_bool().unwrap());
     let mut enabled = prior;
     enabled["discord_status"] = json!(true);
