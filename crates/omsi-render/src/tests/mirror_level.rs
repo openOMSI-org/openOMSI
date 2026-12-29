@@ -153,9 +153,22 @@ fn a_screen_the_game_draws_is_no_mirror() {
         );
         strip(&r, &mut scene, k, screen);
     }
-    for sun_up in [0.8, -0.5] {
-        let [a, b, ..] = shown(&mut r, &mut scene, &light(sun_up, 1.0));
-        println!("sun {sun_up}: uploaded {a}, drawn by the game {b}");
+    // The five screens fill the frame. If the meter samples the glow mask,
+    // every strip reads black and the grey display blows out to white.
+    let mut daylight = 0;
+    for (sun_up, lamps) in [(0.8, false), (0.8, true), (-0.5, true)] {
+        let mut lighting = light(sun_up, 1.0);
+        lighting.night_maps = Some(if lamps { 1.0 } else { 0.0 });
+        let [a, b, ..] = shown(&mut r, &mut scene, &lighting);
+        println!("sun {sun_up}, lamps {lamps}: uploaded {a}, drawn by the game {b}");
         assert!(a.abs_diff(b) <= 2, "sun {sun_up}: {a} and {b}");
+        if !lamps {
+            daylight = a;
+            assert!((120..245).contains(&a), "grey display reads {a}");
+        } else if sun_up > 0.0 {
+            assert!(daylight.abs_diff(a) <= 2, "lamps dimmed a sunlit display");
+        } else {
+            assert!(a < daylight, "display stayed at daytime brightness");
+        }
     }
 }

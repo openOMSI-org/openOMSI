@@ -503,6 +503,13 @@ impl App {
         self.cam.cam_blend.key = Some((self.view.clone(), p.cam_choice));
         let mut shown = target.clone();
         let from_now = self.cam.cam_blend.from.clone();
+        // A cab view can differ from the road by several stops. Follow
+        // the windscreen as it comes back into view, including a direct cut.
+        if returning_to_road(&self.view, p.cam_choice.0, left, from_now.is_some())
+            && let Some(r) = self.renderer.as_mut()
+        {
+            r.meter_road_on_return();
+        }
         match (target.as_ref(), from_now.as_ref()) {
             (Some(to), Some(from)) => {
                 // (the frame that starts the glide does not count)
@@ -562,13 +569,27 @@ impl App {
     }
 }
 
+fn returning_to_road(view: &str, camera: usize, left: Option<usize>, gliding: bool) -> bool {
+    view == "driver" && camera == 0 && (left.is_some() || gliding)
+}
+
 /// The zoom one frame of `dt` closer to `to` on the cab camera glide's curve (`cam_approach`).
 fn zoom_glide(from: f32, to: f32, dt: f32) -> f32 {
     to - (to - from) * crate::cam_approach::left_after(dt)
 }
 
 #[cfg(test)]
-mod zoom_glide_tests {
+mod cab_camera_tests {
+    #[test]
+    fn the_road_is_metered_on_a_cut_and_through_the_return_glide() {
+        use super::returning_to_road;
+        assert!(returning_to_road("driver", 0, Some(3), false));
+        assert!(returning_to_road("driver", 0, None, true));
+        assert!(!returning_to_road("driver", 0, None, false));
+        assert!(!returning_to_road("driver", 3, Some(0), true));
+        assert!(!returning_to_road("pax", 0, Some(2), true));
+    }
+
     /// The zoom of the camera left glides to the camera taken's within the glide's time,
     /// instead of jumping at its first frame (#2306).
     #[test]

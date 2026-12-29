@@ -1200,6 +1200,7 @@ impl Renderer {
                 adapt_views: post.adapt_views,
                 adapt_bg: post.adapt_bg,
                 adapt_front: 0,
+                meter_road: false,
                 lut_view: post.lut_view,
                 lut_bg: post.lut_bg,
                 exposure_log: ExposureLog::new(&device),

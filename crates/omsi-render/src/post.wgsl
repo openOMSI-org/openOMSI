@@ -127,7 +127,9 @@ fn src_unmasked(uv: vec2<f32>, texel: vec2<f32>, x: f32, y: f32) -> vec4<f32> {
     let picture = c * (1.0 - screen);
     let nightmap_source = c * (nightmap * p.e.y);
     let over = min(max(picture - vec3<f32>(GLARE_WHITE), vec3<f32>(0.0)), vec3<f32>(64.0)) + c * (led * p.c.w) * screen + nightmap_source;
-    return vec4<f32>(over, luma(picture + c * (led * p.c.w) * screen));
+    // Keep the letters out of the glow, but meter the light from the
+    // display. Counting it as black brightened the whole cab in close-up.
+    return vec4<f32>(over, luma(c));
 }
 
 fn src4(uv: vec2<f32>, texel: vec2<f32>, x: f32, y: f32) -> vec4<f32> {

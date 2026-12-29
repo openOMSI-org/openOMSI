@@ -243,7 +243,9 @@ fn fs_enhanced_color(packed: EnhancedSceneInput) -> EnhancedColorOut {
 // A display's own brightness for the light round it: as a bus's screens dim at night, to
 // 15 % of the day's, and never lifted over their own colour by the dark-adapted metering.
 fn display_dim(lift: f32) -> f32 {
-    let night = clamp(camera.sun_color.w, 0.0, 1.0);
+    // Night maps can be fully on while the street is still bright. Follow
+    // the same daylight transition as the tone curve (night_share).
+    let night = min(clamp(camera.sun_color.w, 0.0, 1.0), smoothstep(2.0, 8.0, log2(max(enh.exposure.x, 1e-4))));
     return mix(lift, min(lift, 1.0) * 0.15, night);
 }
 

@@ -11,6 +11,7 @@ impl Renderer {
         scene: &Scene,
         f: &FrameCtx,
         puddles_on: bool,
+        meter_road: bool,
         timers: &mut PassTimers,
     ) {
         let post_pipelines = self.tone.post.as_ref().expect("Enhanced post");
@@ -61,7 +62,7 @@ impl Renderer {
                 0.2,
                 m[2],
                 m[3],
-                if self.instant_exposure || dt <= 0.0 {
+                if self.instant_exposure || meter_road || dt <= 0.0 {
                     1.0
                 } else {
                     0.0
