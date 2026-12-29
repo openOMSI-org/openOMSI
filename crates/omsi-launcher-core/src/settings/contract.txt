@@ -502,6 +502,9 @@ driver_character
 time_format
   default 24h | [same > same]: 12h 24h; [24h > 24h]: else | page [24h]: else
 
+parking_aid
+  default off | [off > off]: else | page [off]: else
+
 units
   default metric | [uk > uk]: british; [us > us]: imperial; [metric > metric]: else | page [metric]: else
 

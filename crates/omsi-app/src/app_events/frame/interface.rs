@@ -174,6 +174,7 @@ impl App {
                     hud,
                     (self.input.cursor.0 - hud[0], self.input.cursor.1),
                 );
+                (self.gfx.mirror_hud.parking).push(scene, hud, &self.settings.navigator_corner);
             }
         }
         self.frame_ui_draw(

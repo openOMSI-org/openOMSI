@@ -23,6 +23,7 @@ pub mod incidents;
 pub mod input;
 pub mod kneeling;
 pub mod livery;
+pub mod parking_aid;
 pub mod particles;
 pub mod people;
 pub mod physics;
