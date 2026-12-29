@@ -16,12 +16,16 @@ use std::sync::LazyLock;
 mod grip;
 mod sleeve;
 
+pub(super) use sleeve::FORE;
+
 /// Time constants (s) of the fingers on what they hold.
 const FINGER_EASE: f32 = 0.05;
 /// How often the fingers of a resting hand move (s), for how long, and how far (radians).
 const DRUM_EVERY: f32 = 13.0;
 const DRUM_TIME: f32 = 1.1;
 const DRUM: f32 = 0.2;
+/// Less than this (m) is not worth drawing the hands again.
+const STILL: f32 = 2e-5;
 
 struct Model {
     /// The left hand; the right one is its mirror image.
@@ -254,6 +258,8 @@ pub(super) struct CabHands {
     /// Time since the wheel last moved (s).
     rest: f32,
     shown: bool,
+    /// The bones and the arm (elbow, shoulder) each side was last drawn with.
+    drawn: [Option<([Affine3A; 17], [Vec3; 2])>; 2],
     scratch: (Vec<Vec3>, Vec<Vec3>),
 }
 
@@ -297,6 +303,7 @@ impl CabHands {
             bends: [None; 2],
             rest: 0.0,
             shown: false,
+            drawn: [None; 2],
             scratch: Default::default(),
         }
     }
@@ -381,6 +388,15 @@ impl CabHands {
                 Affine3A::from_mat3_translation(Mat3::from_cols(flat, along, thumb), wrist)
                     * Affine3A::from_translation(-grip::wrist());
 
+            let arm = [p.elbow, p.shoulder];
+            let still = self.drawn[side].as_ref().is_some_and(|(b, a)| {
+                b.iter().zip(&bones).all(|(a, b)| a.abs_diff_eq(*b, STILL))
+                    && a.iter().zip(&arm).all(|(a, b)| a.abs_diff_eq(*b, STILL))
+            });
+            if still {
+                continue;
+            }
+            self.drawn[side] = Some((bones, arm));
             let (pos, nrm) = &mut self.scratch;
             pos.clear();
             nrm.clear();

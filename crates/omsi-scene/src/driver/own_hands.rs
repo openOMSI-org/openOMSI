@@ -25,7 +25,7 @@ fn fingers_on_the_way(t: f32) -> [f32; 5] {
 /// The driver's own shoulders from the eyes (out to the side, ahead, up), and the arms' bones
 /// (m): the figure leans over the wheel and its shoulders would be in the picture.
 const SHOULDER: Vec3 = Vec3::new(0.2, -0.1, -0.27);
-const ARM: [f32; 2] = [0.31, 0.27];
+const ARM: [f32; 2] = [0.31, cab_hands::FORE];
 /// Where the eyes are from the hips in a cab without a camera of its own (m).
 const EYE_FROM_HIP: Vec3 = Vec3::new(0.0, 0.0, 0.68);
 

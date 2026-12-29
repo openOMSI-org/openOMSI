@@ -13,8 +13,8 @@ const CUFF: f32 = 0.055;
 const LENGTH: f32 = 0.64;
 /// How far behind the wrist joint the cuff ends (m).
 const FROM_WRIST: f32 = 0.022;
-/// The forearm the folds in the picture are for (m).
-const FORE: f32 = 0.27;
+/// The forearm's length (m).
+pub(in crate::driver) const FORE: f32 = 0.27;
 const TEXTURE: (u32, u32) = (256, 512);
 
 /// The arm a sleeve is on; `thumb` is the way the wrist's thumb side points.
@@ -110,32 +110,59 @@ pub(super) fn uvs() -> &'static [Vec2] {
     &UVS
 }
 
+/// A vertex of the sleeve round the arm's middle: how far out to the thumb's side and up, and
+/// its normal there and along the arm.
+struct Rib {
+    out: Vec2,
+    normal: Vec3,
+}
+
+/// Every vertex, worked out once: the forearm is always as long.
+fn ribs() -> &'static [Rib] {
+    static RIBS: LazyLock<Vec<Rib>> = LazyLock::new(|| {
+        let mut ribs = Vec::with_capacity(RINGS * (AROUND + 1));
+        for k in 0..RINGS {
+            let s = ring_at(k);
+            // (the first ring is the lining, seen inside the opening; the second its edge)
+            let inside = [0.86, 0.93].get(k).copied().unwrap_or(1.0);
+            for a in 0..=AROUND {
+                let round = a as f32 / AROUND as f32 * TAU;
+                let shape = |s: f32| half(s, FORE) * inside + folds(s, round, FORE);
+                let r = shape(s);
+                let way = Vec2::from_angle(round);
+                // (its slope along the arm and round it, from the shape itself)
+                let ds = (shape(s + 0.002).x - shape(s - 0.002).x) / 0.004;
+                let da = (folds(s, round + 0.05, FORE) - folds(s, round - 0.05, FORE)) / 0.1 / r.x;
+                let n = (way - way.perp() * da).extend(-ds.clamp(-1.5, 1.5));
+                ribs.push(Rib {
+                    out: way * r,
+                    normal: if k == 0 {
+                        -way.extend(0.0)
+                    } else {
+                        n.normalize_or(way.extend(0.0))
+                    },
+                });
+            }
+        }
+        ribs
+    });
+    &RIBS
+}
+
 /// The sleeve on `arm`.
 pub(super) fn drape(arm: &Arm, pos: &mut Vec<Vec3>, nrm: &mut Vec<Vec3>) {
     pos.clear();
     nrm.clear();
-    let long = (arm.elbow - arm.wrist).length().max(0.12);
     let mut wide = arm.thumb;
-    for k in 0..RINGS {
+    for (k, ring) in ribs().chunks_exact(AROUND + 1).enumerate() {
         let s = ring_at(k);
         let c = middle(arm, s);
         let along = (middle(arm, s + 0.004) - middle(arm, s - 0.004)).normalize_or(Vec3::Y);
         wide = (wide - along * along.dot(wide)).normalize_or(along.any_orthonormal_vector());
         let high = along.cross(wide);
-        // (the first ring is the lining, seen inside the opening; the second its edge)
-        let inside = [0.86, 0.93].get(k).copied().unwrap_or(1.0);
-        for a in 0..=AROUND {
-            let round = a as f32 / AROUND as f32 * TAU;
-            let shape = |s: f32, round: f32| half(s, long) * inside + folds(s, round, long);
-            let r = shape(s, round);
-            let out = wide * round.cos() + high * round.sin();
-            pos.push(c + wide * (round.cos() * r.x) + high * (round.sin() * r.y));
-            // (its slope along the arm and round it, from the shape itself)
-            let ds = (shape(s + 0.002, round).x - shape(s - 0.002, round).x) / 0.004;
-            let da = (folds(s, round + 0.05, long) - folds(s, round - 0.05, long)) / 0.1 / r.x;
-            let round_dir = high * round.cos() - wide * round.sin();
-            let n = out - along * ds.clamp(-1.5, 1.5) - round_dir * da;
-            nrm.push(if k == 0 { -out } else { n.normalize_or(out) });
+        for r in ring {
+            pos.push(c + wide * r.out.x + high * r.out.y);
+            nrm.push(wide * r.normal.x + high * r.normal.y + along * r.normal.z);
         }
     }
 }
