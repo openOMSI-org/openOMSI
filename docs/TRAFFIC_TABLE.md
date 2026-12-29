@@ -64,6 +64,7 @@ Two datagrams, both bit-packed like the other binary ones.
 What a datagram carried belongs to the client once acknowledged. So:
 
 - A standing vehicle costs nothing once acknowledged, apart from a sign of life every 8 s.
+- With nothing to tell, an empty datagram (25 bytes) goes out five times a second. It tells the player the host's clock, and its answer tells the host how long the way to the player takes. When that way gets longer, the line is filling up, and the host sends its mods more slowly (`omsi-lan`, `mods/line.rs`).
 - What is not acknowledged (lost datagram, or lost answer) is told again with the row's current state. Deltas are always against the last acknowledged row, so a lost datagram never makes a later one unreadable.
 - Spawns, looks, line changes and removals are repeated every 0.35 s until acknowledged.
   A removal carries the snapshot it was made in, and so does a spawn. A late copy of an old spawn after a removal, or of an old removal after a new spawn, is ignored.
@@ -85,8 +86,10 @@ What does not fit the budget waits, the longest-waiting and nearest first.
 
 ### Drawing
 
-- A client draws the cars 160 ms behind the host, blending linearly between two rows (angles the short way round).
-- Past the newest row it extrapolates from the speed and the turn for at most 400 ms, and not at all for a standing vehicle.
+- A client draws the cars 160 ms behind the host, and up to 450 ms on a line whose datagrams come unevenly (so that nineteen of twenty are there in time). It blends linearly between two rows (angles the short way round).
+- The host's clock is read from every stamped datagram, those of the table and the world frames: the fastest one of the last 10 to 20 seconds sets it.
+- Past the newest row it extrapolates from the speed and the turn for at most 400 ms, and not at all for a standing vehicle. A vehicle that was braking is guessed to brake on to a stand.
+- When a guess turns out wrong, the vehicle is not put back: the difference is made up for as it drives, within about a quarter of a second (`Glide`). More than 6 m off, it is put in its place at once.
 - A jump of more than 30 m is a teleport: no gliding.
 - Indicators, brake lights and stop state switch halfway between the two rows.
 
