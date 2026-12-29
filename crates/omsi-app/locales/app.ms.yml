@@ -3919,6 +3919,8 @@
 "No": "Tidak"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Jika permainan tamat dengan ralat, openOMSI boleh menghantar laporan teknikal ringkas kepada projek. Tidak sekali-kali fail, sembang atau pengecam anda. openOMSI tidak pernah menambah nama anda. Laporan dipadam selepas 30 hari, dan anda boleh menukar jawapan dalam tetapan."
 "Anonymous, encrypted, and only if you say yes.": "Tanpa nama, disulitkan, dan hanya jika anda bersetuju."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "Destinasi tidak dapat ditetapkan: bas ini tiada fail HOF dengan destinasi perjalanan. Tambah fail HOF peta di bawah Mod dalam pelancar."
+"Strength of jolts from potholes and kerbs, independent of road texture": "Kekuatan hentakan daripada lubang dan bebendul jalan, berasingan daripada tekstur jalan"
 "Show every line on the map": "Tunjukkan semua laluan pada peta"
 "Click a line to drive it.": "Klik satu laluan untuk memandunya."
 "Choose this map": "Pilih peta ini"

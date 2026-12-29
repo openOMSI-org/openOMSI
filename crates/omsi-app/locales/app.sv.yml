@@ -4794,6 +4794,8 @@
 "No": "Nej"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Om ett spel slutar med ett fel kan openOMSI skicka en kort teknisk rapport till projektet. Aldrig dina filer, chatten eller någon identifierare. openOMSI lägger aldrig till ditt namn. Rapporterna raderas efter 30 dagar och du kan ändra ditt svar i inställningarna."
 "Anonymous, encrypted, and only if you say yes.": "Anonymt, krypterat och bara om du säger ja."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "Destinationen kan inte ställas in: bussen har ingen HOF-fil med turens destination. Lägg till kartans HOF-fil under Moddar i startprogrammet."
+"Strength of jolts from potholes and kerbs, independent of road texture": "Styrkan på stötar från gropar och trottoarkanter, oberoende av vägytan"
 "Show every line on the map": "Visa alla linjer på kartan"
 "Click a line to drive it.": "Klicka på en linje för att köra den."
 "Choose this map": "Välj den här kartan"

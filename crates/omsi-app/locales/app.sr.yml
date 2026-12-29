@@ -5345,6 +5345,8 @@
 "No": "Ne"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Ako se igra završi greškom, openOMSI može projektu da pošalje kratak tehnički izveštaj. Nikada vaše datoteke, čet ni identifikator. openOMSI nikada ne dodaje vaše ime. Izveštaji se brišu posle 30 dana, a odgovor možete promeniti u podešavanjima."
 "Anonymous, encrypted, and only if you say yes.": "Anonimno, šifrovano i samo ako kažete da."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "Odredište ne može da se postavi: ovaj autobus nema HOF datoteku sa odredištem vožnje. Dodajte HOF datoteku mape u odeljku Modovi u pokretaču."
+"Strength of jolts from potholes and kerbs, independent of road texture": "Jačina udaraca od rupa i ivičnjaka, nezavisno od teksture puta"
 "Show every line on the map": "Prikaži sve linije na mapi"
 "Click a line to drive it.": "Kliknite na liniju da biste je vozili."
 "Choose this map": "Izaberi ovu mapu"

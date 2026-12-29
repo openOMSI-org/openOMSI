@@ -4224,6 +4224,8 @@
 "No": "Ne"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Když hra skončí chybou, openOMSI může projektu poslat krátké technické hlášení. Nikdy vaše soubory, chat ani identifikátor. openOMSI vaše jméno nikdy nepřidává. Hlášení se po 30 dnech mažou a odpověď můžete změnit v nastavení."
 "Anonymous, encrypted, and only if you say yes.": "Anonymně, šifrovaně a jen když řeknete ano."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "Cíl nelze nastavit: tento autobus nemá soubor HOF s cílem jízdy. Přidejte soubor HOF mapy ve spouštěči v části Modifikace."
+"Strength of jolts from potholes and kerbs, independent of road texture": "Síla rázů od výmolů a obrubníků, nezávisle na povrchu vozovky"
 "Show every line on the map": "Zobrazit na mapě všechny linky"
 "Click a line to drive it.": "Klikněte na linku, kterou chcete jet."
 "Choose this map": "Vybrat tuto mapu"

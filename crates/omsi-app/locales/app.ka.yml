@@ -5345,6 +5345,8 @@
 "No": "არა"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "თუ თამაში შეცდომით დასრულდა, openOMSI-ს შეუძლია პროექტს მოკლე ტექნიკური ანგარიში გაუგზავნოს. არასოდეს იგზავნება თქვენი ფაილები, ჩატი ან იდენტიფიკატორი. openOMSI არასოდეს ამატებს თქვენს სახელს. ანგარიშები 30 დღის შემდეგ იშლება, პასუხის შეცვლა კი პარამეტრებში შეგიძლიათ."
 "Anonymous, encrypted, and only if you say yes.": "ანონიმურად, დაშიფრულად და მხოლოდ თქვენი თანხმობით."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "დანიშნულების დაყენება შეუძლებელია: ამ ავტობუსს არ აქვს HOF ფაილი რეისის დანიშნულებით. დაამატეთ რუკის HOF ფაილი გამშვების განყოფილებაში „მოდები“."
+"Strength of jolts from potholes and kerbs, independent of road texture": "ორმოებისა და ბორდიურების ბიძგების სიძლიერე, გზის ტექსტურისგან დამოუკიდებლად"
 "Show every line on the map": "ყველა ხაზის ჩვენება რუკაზე"
 "Click a line to drive it.": "დააწკაპუნეთ ხაზზე მის სამართავად."
 "Choose this map": "ამ რუკის არჩევა"

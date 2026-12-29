@@ -5352,6 +5352,8 @@
 "These reports are waiting to be sent:": "Diese Berichte warten auf das Senden:"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Wenn ein Spiel mit einem Fehler endet, kann openOMSI dem Projekt einen kurzen technischen Bericht senden. Nie deine Dateien, den Chat oder eine Kennung. openOMSI fügt deinen Namen nie hinzu. Berichte werden nach 30 Tagen gelöscht, und du kannst deine Antwort in den Einstellungen ändern."
 "Anonymous, encrypted, and only if you say yes.": "Anonym, verschlüsselt und nur, wenn du Ja sagst."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "Das Ziel kann nicht eingestellt werden: Dieser Bus hat keine HOF-Datei mit dem Ziel der Fahrt. Füge die HOF-Datei der Karte im Launcher unter Mods hinzu."
+"Strength of jolts from potholes and kerbs, independent of road texture": "Stärke der Stöße von Schlaglöchern und Bordsteinen, unabhängig von der Fahrbahnoberfläche"
 "Show every line on the map": "Alle Linien auf der Karte zeigen"
 "Click a line to drive it.": "Klicke auf eine Linie, um sie zu fahren."
 "Choose this map": "Diese Karte wählen"

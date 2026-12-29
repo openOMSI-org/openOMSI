@@ -636,6 +636,8 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                     .into_iter()
                     .flatten(),
                 );
+                out.push(("Vibration".into(), HEADING.into()));
+                out.extend(crate::game_lists::vibration_rows(app));
                 out.push((crate::game_lists::row("Device strengths", 'i', "", "Select a device and open its Force feedback tab to adjust force, vibration and direction", None), "noop".into()));
             }
         },
