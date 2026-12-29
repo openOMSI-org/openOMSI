@@ -1463,7 +1463,7 @@ impl TrafficSim {
         let car = &mut self.cars[i];
         car.lead_car = lead_id;
         if car.state.speed.abs() < 0.1 && !car.at_stop() {
-            car.stopped += dt;
+            car.stand(dt);
         } else {
             car.stopped = 0.0;
         }

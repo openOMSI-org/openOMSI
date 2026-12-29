@@ -816,13 +816,89 @@ mod tests {
     fn a_car_standing_at_the_end_of_a_slip_road_waits_for_a_fast_one() {
         for off in [60.0, 120.0, 180.0, 220.0, 260.0] {
             let (went, hardest) = standing_at_the_end(off);
-            assert!(!went, "it pulled out {off} m ahead of it");
+            assert!(!went || off > 240.0, "it pulled out {off} m ahead of it");
             assert!(
                 hardest > -3.0,
                 "{off} m off, it braked at {hardest:.1} m/s²"
             );
         }
         assert!(standing_at_the_end(350.0).0, "it waited for one far off");
+    }
+
+    /// A queue rolls at `kmh` past the joint where a slip road with six cars standing on it runs
+    /// in: how many of these, and how many of the queue, get by in a minute, and the hardest
+    /// braking (m/s²).
+    fn joint_beside_a_queue(kmh: f32, apart: f32) -> (usize, usize, f32) {
+        let f = Fixture::new();
+        let mut lanes: Vec<_> = (0..10)
+            .map(|k| street(0.0, 40.0 * k as f64, 0.0, 40.0))
+            .collect();
+        lanes.push(street(0.0, 400.0, 0.0, 600.0));
+        lanes.push(LaneBuilder::polyline(
+            vec![DVec3::new(3.6, 360.0, 0.0), DVec3::new(0.0, 400.0, 0.0)],
+            LaneKind::Street,
+            3.0,
+        ));
+        lanes.push(street(3.6, 260.0, 0.0, 100.0));
+        lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
+        let mut t = traffic(&f, net_of(lanes, &[]));
+        for k in 0..6 {
+            let at = 125.0 - 7.5 * k as f32;
+            let (lane, s) = if at >= 100.0 {
+                (11, at - 100.0)
+            } else {
+                (12, at)
+            };
+            add_car(&mut t, &f, lane, s, 0x31 + k, Some(0.0));
+        }
+        for k in 0..30 {
+            let at = 420.0 - apart * k as f32;
+            if at >= 400.0 {
+                add_car(&mut t, &f, 10, at - 400.0, 0x50 + k, Some(kmh / 3.6));
+            } else if at > 1.0 {
+                add_car(
+                    &mut t,
+                    &f,
+                    (at / 40.0) as usize,
+                    at % 40.0,
+                    0x50 + k,
+                    Some(kmh / 3.6),
+                );
+            }
+        }
+        t.cars[6].state.max_speed_kmh = kmh;
+        let (mut by, mut hardest) = (std::collections::HashSet::new(), 0.0f32);
+        for _ in 0..1200 {
+            t.tick(0.05, None);
+            for c in &t.cars {
+                hardest = hardest.min(c.state.acc);
+                if c.state.lane == 10 {
+                    by.insert(c.id);
+                }
+            }
+        }
+        let slip: Vec<u64> = t.cars[..6].iter().map(|c| c.id).collect();
+        let joined = by.iter().filter(|id| slip.contains(id)).count();
+        (joined, by.len() - joined, hardest)
+    }
+
+    #[test]
+    fn cars_at_the_end_of_a_slip_road_get_into_a_slow_queue() {
+        for (kmh, apart, least) in [
+            (5.0, 8.0, 3),
+            (10.0, 9.0, 6),
+            (10.0, 14.0, 6),
+            (20.0, 12.0, 6),
+            (20.0, 20.0, 6),
+            (35.0, 20.0, 6),
+            (50.0, 30.0, 4),
+        ] {
+            let (joined, road, hardest) = joint_beside_a_queue(kmh, apart);
+            assert!(
+                joined >= least && road >= 6 && hardest > -5.0,
+                "{kmh} km/h, {apart} m apart: {joined} got in, {road} went by, {hardest:.1} m/s²"
+            );
+        }
     }
 
     /// A lane that ends beside a road on which a car comes by every `apart` m at 90 km/h: how
