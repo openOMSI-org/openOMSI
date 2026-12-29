@@ -136,6 +136,11 @@ impl TrafficSim {
                     if f == from {
                         continue;
                     }
+                    let fast = self.fast_joint(from, f);
+                    // Motorway drivers already look back across short pieces in coming_to.
+                    if fast && step >= 2 {
+                        continue;
+                    }
                     // Two parallel through lanes can taper into one across
                     // several pieces of a junction. Choose the order before
                     // the taper, not at the crossing on its last piece.
@@ -144,7 +149,8 @@ impl TrafficSim {
                         .any(|c| c.other == f && c.merge);
                     if junction_merge {
                         let (a, b) = (&self.net.lanes[from], &self.net.lanes[f]);
-                        if a.turn != 0
+                        if fast
+                            || a.turn != 0
                             || b.turn != 0
                             || self.net.signed(from, f)
                             || crate::traffic::wrap_deg(a.start_heading() - b.start_heading()).abs()
@@ -157,7 +163,6 @@ impl TrafficSim {
                         continue; // this car is at the joint already
                     }
                     let length = self.net.lanes[f].length();
-                    let fast = self.fast_joint(from, f);
                     let approaching = coming
                         .get(&f)
                         .into_iter()
@@ -230,14 +235,19 @@ impl TrafficSim {
                             } else {
                                 joint_clear
                             };
-                            // Until its rear reaches the taper the other car
-                            // is still beside us. Yield at the taper, then
-                            // follow its rear as it clears that point. Using
-                            // the longitudinal gap early turned a parallel
-                            // approach into a cut-in a few metres ahead.
                             let taper = (before - clear).max(0.0);
-                            let rear = before - theirs - other.tail.max(other.state.rear);
-                            let (d, v) = if rear > taper {
+                            // On a slip road follow the moving car as soon as its
+                            // rear is ahead. Waiting for it to clear the whole
+                            // taper makes the queue brake for a stationary target.
+                            let (rear, follow) = if fast {
+                                let rear = before - theirs - other.state.rear;
+                                (rear, rear >= me.front.min(taper))
+                            } else {
+                                // Parallel city lanes can run side by side for several pieces.
+                                let rear = before - theirs - other.tail.max(other.state.rear);
+                                (rear, rear > taper)
+                            };
+                            let (d, v) = if follow {
                                 (rear, other.state.speed)
                             } else {
                                 (taper, 0.0)

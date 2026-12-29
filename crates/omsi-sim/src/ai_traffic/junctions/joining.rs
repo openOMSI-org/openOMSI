@@ -160,39 +160,48 @@ impl TrafficSim {
         let (mine, theirs) = (car.half_width, other.half_width);
         let my_clear = merge_clearance(&self.net, from, f, theirs, mine);
         let their_clear = merge_clearance(&self.net, f, from, mine, theirs);
-        // A line beyond the taper still takes both cars through the same gap.
-        let stops_before = |line: Option<f32>| {
-            line.is_none_or(|d| {
-                d - crate::traffic::STOP_LINE_GAP <= dist_them + them.front - their_clear
-            })
-        };
-        if (other.light_hold && stops_before(other.light_at))
-            || (other.yielding && stops_before(other.wait_at))
-        {
-            return (false, my_clear);
+        if !fast {
+            // A line beyond the taper still takes both cars through the same gap.
+            let stops_before = |line: Option<f32>| {
+                line.is_none_or(|d| {
+                    d - crate::traffic::STOP_LINE_GAP <= dist_them + them.front - their_clear
+                })
+            };
+            if (other.light_hold && stops_before(other.light_at))
+                || (other.yielding && stops_before(other.wait_at))
+            {
+                return (false, my_clear);
+            }
+            // A queue can stop inside the taper. Once a whole car is ahead,
+            // a longer wait behind it cannot reverse the order.
+            if my_dist < my_clear && my_dist + me.front + car.tail.max(me.rear) < dist_them {
+                return (false, my_clear);
+            }
+            if dist_them < their_clear
+                && dist_them + them.front + other.tail.max(them.rear) < my_dist
+            {
+                return (true, my_clear);
+            }
         }
-        // A queue can stop inside the taper. Once a whole car is ahead,
-        // a longer wait behind it cannot reverse the order.
-        if my_dist < my_clear && my_dist + me.front + car.tail.max(me.rear) < dist_them {
-            return (false, my_clear);
-        }
-        if dist_them < their_clear && dist_them + them.front + other.tail.max(them.rear) < my_dist {
-            return (true, my_clear);
-        }
+        let held = fast && (other.yielding || other.light_hold);
         let t_me = joint_time(me, my_dist);
-        let t_them = joint_time(them, dist_them);
+        let t_them = if held {
+            f32::MAX
+        } else {
+            joint_time(them, dist_them)
+        };
         let can_stop =
             |st: &AiState, d: f32| d > st.speed * st.speed / (2.0 * st.decel.max(1.0)) + 0.5;
         // (short of where it would be in the other's way, without braking hard at the last metre)
         let stops_short = |st: &AiState, d: f32| can_stop(st, d - 0.7 * st.min_gap);
         let i_stop = stops_short(me, my_dist - my_clear);
-        let they_stop = stops_short(them, dist_them - their_clear);
+        let they_stop = held || stops_short(them, dist_them - their_clear);
         // Taking turns (the zip): a car that has stood at the joint for a few seconds goes
         // next, unless the other can no longer stop gently. By arrival alone the one standing
         // there never came first while the other lane's queue kept rolling, and stood for
         // minutes, the lanes behind it and the junctions they come out of filling up.
         let my_turn = has_turn(car, my_dist, my_clear);
-        let their_turn = has_turn(other, dist_them, their_clear);
+        let their_turn = has_turn(other, dist_them, their_clear) && !held;
         let first = if my_turn && their_turn {
             let more = turn_wait(other, dist_them) - turn_wait(car, my_dist);
             more > 0.1 || (more.abs() <= 0.1 && other.id < car.id)
