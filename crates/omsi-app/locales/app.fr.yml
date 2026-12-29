@@ -5345,7 +5345,7 @@
 "No": "Non"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Si une partie se termine sur une erreur, openOMSI peut envoyer au projet un court rapport technique. Jamais vos fichiers, le chat ou un identifiant. openOMSI n'ajoute jamais votre nom. Les rapports sont supprimés au bout de 30 jours et vous pouvez changer de réponse dans les réglages."
 "Anonymous, encrypted, and only if you say yes.": "Anonyme, chiffré, et seulement si vous dites oui."
-"The IBIS stays empty: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "L'IBIS reste vide : ce bus n'a aucun fichier HOF avec la destination du trajet. Ajoutez le fichier HOF de la carte dans Modifications, dans le lanceur."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "Impossible de définir la destination : ce bus n'a aucun fichier HOF avec la destination du trajet. Ajoutez le fichier HOF de la carte dans Modifications, dans le lanceur."
 "Strength of jolts from potholes and kerbs, independent of road texture": "Force des secousses des nids-de-poule et des trottoirs, indépendante de la texture de la chaussée"
 "Show every line on the map": "Afficher toutes les lignes sur la carte"
 "Click a line to drive it.": "Clique sur une ligne pour la conduire."

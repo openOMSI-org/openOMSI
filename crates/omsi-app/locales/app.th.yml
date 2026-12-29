@@ -3919,7 +3919,7 @@
 "No": "ไม่"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "หากเกมจบลงด้วยข้อผิดพลาด openOMSI สามารถส่งรายงานทางเทคนิคสั้น ๆ ให้โครงการได้ ไม่ส่งไฟล์ แชต หรือตัวระบุของคุณเด็ดขาด openOMSI จะไม่เพิ่มชื่อของคุณลงไป รายงานจะถูกลบหลัง 30 วัน และคุณเปลี่ยนคำตอบได้ในการตั้งค่า"
 "Anonymous, encrypted, and only if you say yes.": "ไม่ระบุตัวตน เข้ารหัส และส่งเฉพาะเมื่อคุณตอบตกลงเท่านั้น"
-"The IBIS stays empty: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "IBIS ยังว่างอยู่: รถบัสคันนี้ไม่มีไฟล์ HOF ที่มีปลายทางของเที่ยวนี้ เพิ่มไฟล์ HOF ของแผนที่ได้ที่ ม็อด ในตัวเปิดเกม"
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "ตั้งปลายทางไม่ได้: รถบัสคันนี้ไม่มีไฟล์ HOF ที่มีปลายทางของเที่ยวนี้ เพิ่มไฟล์ HOF ของแผนที่ได้ที่ ม็อด ในตัวเปิดเกม"
 "Strength of jolts from potholes and kerbs, independent of road texture": "ความแรงของแรงกระแทกจากหลุมและขอบทาง แยกจากพื้นผิวถนน"
 "Show every line on the map": "แสดงทุกสายรถบนแผนที่"
 "Click a line to drive it.": "คลิกสายรถเพื่อขับสายนั้น"

@@ -2,7 +2,7 @@
 
 use super::*;
 
-const NO_HOF: &str = "The IBIS stays empty: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.";
+const NO_HOF: &str = "The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.";
 
 impl App {
     /// Shift+N: the navigator, the navigator with the schedule, off (with a plugin's panel in

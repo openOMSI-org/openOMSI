@@ -3919,7 +3919,7 @@
 "No": "Không"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Nếu trò chơi kết thúc do lỗi, openOMSI có thể gửi cho dự án một báo cáo kỹ thuật ngắn. Không bao giờ gửi tệp, trò chuyện hay mã định danh của bạn. openOMSI không bao giờ thêm tên của bạn. Báo cáo bị xóa sau 30 ngày và bạn có thể đổi câu trả lời trong phần cài đặt."
 "Anonymous, encrypted, and only if you say yes.": "Ẩn danh, được mã hóa và chỉ khi bạn đồng ý."
-"The IBIS stays empty: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "IBIS vẫn trống: xe buýt này không có tệp HOF chứa điểm đến của chuyến. Hãy thêm tệp HOF của bản đồ trong Bản mod ở trình khởi chạy."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "Không thể đặt điểm đến: xe buýt này không có tệp HOF chứa điểm đến của chuyến. Hãy thêm tệp HOF của bản đồ trong Bản mod ở trình khởi chạy."
 "Strength of jolts from potholes and kerbs, independent of road texture": "Độ mạnh của các cú xóc từ ổ gà và lề đường, tách biệt với kết cấu mặt đường"
 "Show every line on the map": "Hiện mọi tuyến trên bản đồ"
 "Click a line to drive it.": "Nhấp vào một tuyến để lái tuyến đó."

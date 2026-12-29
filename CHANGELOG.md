@@ -11,8 +11,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
   fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
   change at once, without going back to the launcher.
-- **Shift+U says why the IBIS stays empty**: when the bus has no HOF file with the trip's destination,
-  the game now tells you, and where to add one.
+- **Shift+U says why the destination is not set**: when the bus has no HOF file with the trip's
+  destination, the game now tells you, and where to add one.
 - **Walls answer, and sounds come round the corner** (*Settings → Sound → Buildings and echoes*): a
   house front beside the bus throws its sound back from its own side, sooner the nearer it is, so you
   hear a gap between two houses go by. A vehicle hidden by a building is heard from the corner it will

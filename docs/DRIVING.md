@@ -143,8 +143,8 @@ coins you have most of. A piece that has run out cannot be given. The game menu'
 | `Q` | IBIS next stop with its announcement (only when `Q` is free in your keyboard file) |
 
 `Shift+U` types the duty's line, route and destination into the IBIS for you. When the bus has no
-depot file (`.hof`) with the trip's destination, the IBIS stays empty and the game says so: see
-[Depot files](MODS.md#depot-files-hof).
+depot file (`.hof`) with the trip's destination, the destination cannot be set and the game says
+so: see [Depot files](MODS.md#depot-files-hof).
 
 ### Cameras and looking around
 

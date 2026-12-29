@@ -4222,7 +4222,7 @@
 "No": "Hayır"
 "If a game ends on an error, openOMSI can send the project a short technical report. Never your files, chat or an identifier. openOMSI never adds your name. Reports are deleted after 30 days, and you can change your answer in the settings.": "Oyun bir hatayla sona ererse openOMSI projeye kısa bir teknik rapor gönderebilir. Dosyalarınız, sohbet veya bir kimlik asla gönderilmez. openOMSI adınızı asla eklemez. Raporlar 30 gün sonra silinir ve yanıtınızı ayarlardan değiştirebilirsiniz."
 "Anonymous, encrypted, and only if you say yes.": "Anonim, şifreli ve yalnızca evet derseniz."
-"The IBIS stays empty: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "IBIS boş kalıyor: bu otobüste seferin varış noktasını içeren bir HOF dosyası yok. Haritanın HOF dosyasını başlatıcıda Modlar altında ekleyin."
+"The destination cannot be set: this bus has no HOF file with the trip's destination. Add the map's HOF file under Mods in the launcher.": "Varış noktası ayarlanamıyor: bu otobüste seferin varış noktasını içeren bir HOF dosyası yok. Haritanın HOF dosyasını başlatıcıda Modlar altında ekleyin."
 "Strength of jolts from potholes and kerbs, independent of road texture": "Yol dokusundan bağımsız olarak çukur ve kaldırım sarsıntılarının gücü"
 "Show every line on the map": "Tüm hatları haritada göster"
 "Click a line to drive it.": "Sürmek için bir hatta tıklayın."
