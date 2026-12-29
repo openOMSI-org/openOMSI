@@ -4452,6 +4452,7 @@ dependencies = [
  "log",
  "omsi-cfg",
  "omsi-transit",
+ "rayon",
 ]
 
 [[package]]

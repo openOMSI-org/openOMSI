@@ -276,7 +276,10 @@ fn take(app: &mut crate::App, id: u64) -> anyhow::Result<()> {
     }
     app.take_placed(app.session.placed.len() - 1);
     let Some((line, tour, trip)) = tour else {
-        app.service_msg = Some((omsi_ui::tr("You have control of the bus").into_owned(), 4.0));
+        app.service_msg = Some((
+            omsi_ui::i18n::tr_fill("You have control of the bus", &[]),
+            4.0,
+        ));
         return Ok(());
     };
     let now = app.clock.time;

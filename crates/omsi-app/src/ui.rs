@@ -51,45 +51,7 @@ pub struct Notice {
     pub total: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum NoticeKind {
-    Info,
-    Warn,
-    Alert,
-    /// A new openOMSI version (`update_watch`).
-    Update,
-    /// Something the driver has to do (release the parking brake, start the engine, give
-    /// the change): in the accent.
-    Action,
-    /// Something done (the trip's end, a setting saved).
-    Success,
-}
-
-impl NoticeKind {
-    /// The kind's colour (the launcher's: neutral for information, the accent for what to
-    /// do, red for an alert, green for done, blue for an update) and its Material icon.
-    pub fn look(self) -> ([u8; 3], &'static str) {
-        match self {
-            NoticeKind::Info => ([142, 142, 147], "info"),
-            NoticeKind::Warn => ([235, 170, 60], "warning"),
-            NoticeKind::Alert => ([255, 69, 58], "error"),
-            NoticeKind::Update => ([47, 124, 246], "system_update"),
-            NoticeKind::Action => ([235, 170, 60], "touch_app"),
-            NoticeKind::Success => ([47, 168, 79], "check_circle"),
-        }
-    }
-
-    /// How long a card of this kind stays when the game shows it on its own (seconds): what
-    /// to do and an alert a little longer, to be read while driving.
-    pub fn secs(self) -> f32 {
-        match self {
-            NoticeKind::Action => 7.0,
-            NoticeKind::Alert => 8.0,
-            NoticeKind::Warn => 6.0,
-            _ => 5.0,
-        }
-    }
-}
+pub use omsi_hud::notes::NoticeKind;
 
 /// How many notifications show at once (the newest; an older one fades to make room).
 pub const NOTICES_SHOWN: usize = 4;

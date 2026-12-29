@@ -340,6 +340,13 @@ impl TrafficSim {
         if self.net.lanes[st.lane].kind != LaneKind::Street {
             return None;
         }
+        if let Some(to) = self.escape_lane(i) {
+            return Some(Required {
+                need: Need::Closing,
+                to: Some(to),
+                end: (self.net.lanes[st.lane].length() - st.s).min(65.0),
+            });
+        }
         if let Some(end) = self.closing_ahead(i) {
             return Some(Required {
                 need: Need::Closing,
@@ -399,7 +406,7 @@ impl TrafficSim {
         let need = end + 30.0;
         let mut best: Option<(usize, i32, f32)> = None;
         for (side, dir) in sides {
-            let Some(l) = side.filter(|&l| self.open_to(i, l)) else {
+            let Some(l) = side.filter(|&l| !self.lane_closed(l) && self.open_to(i, l)) else {
                 continue;
             };
             let s_l = self.net.beside_s(st.lane, l, st.s);
@@ -587,6 +594,13 @@ impl TrafficSim {
     ) -> bool {
         let car = &self.cars[i];
         let st = &car.state;
+        if self.lane_closed(to)
+            && !matches!(kind, ChangeKind::Required(Need::Route))
+            && !(matches!(kind, ChangeKind::Required(Need::Closing))
+                && self.escape_lane(i) == Some((to, dir)))
+        {
+            return false;
+        }
         let id = car.id;
         let s_to = self.net.beside_s(st.lane, to, st.s);
         let required = matches!(kind, ChangeKind::Required(_));

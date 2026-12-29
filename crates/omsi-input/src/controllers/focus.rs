@@ -33,6 +33,16 @@ impl Devices {
         let _ = focused;
     }
 
+    /// See `DirectInput::set_feedback`.
+    pub fn set_feedback(&mut self, on: bool) {
+        #[cfg(windows)]
+        if let Some(d) = self.di.as_mut() {
+            d.set_feedback(on);
+        }
+        #[cfg(not(windows))]
+        let _ = on;
+    }
+
     /// Take the force feedback wheels again around a change of window while they are kept
     /// (background mode), see `DirectInput::take_again`. `change` names it for the log.
     pub fn take_again(&mut self, change: &str) {
@@ -46,6 +56,12 @@ impl Devices {
 }
 
 impl Controllers {
+    /// Settings: `ff_enabled`.
+    pub fn set_feedback(&mut self, on: bool) {
+        self.ff_enabled = on;
+        self.devices.set_feedback(on);
+    }
+
     /// The game's window came to the front (`front`) or left it; `kept` says whether the
     /// devices stay in use behind another window ("Keep driving in the background"). Kept,
     /// a force feedback wheel gets its own centring spring back with another window in

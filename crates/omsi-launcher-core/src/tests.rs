@@ -604,11 +604,12 @@ fn vr_settings_round_trip() {
 
 #[test]
 fn triple_screen_settings_survive_launcher_save() {
-    let input = "triple_screen=1\ntriple_span=0\ntriple_width_mm=620\ntriple_distance_mm=700\ntriple_bezel_mm=18\ntriple_left_angle_deg=50\ntriple_right_angle_deg=40\ntriple_eye_height_mm=60\nhud_safe_area=1\n";
+    let input = "triple_screen=1\ntriple_layout=left\ntriple_span=0\ntriple_width_mm=620\ntriple_distance_mm=700\ntriple_bezel_mm=18\ntriple_left_angle_deg=50\ntriple_right_angle_deg=40\ntriple_eye_height_mm=60\nhud_safe_area=1\n";
     let values = settings_from_text(Some(input));
     let loaded = settings_from_text(Some(&settings_to_text(&values, Some(input))));
     for key in [
         "triple_screen",
+        "triple_layout",
         "triple_span",
         "triple_width_mm",
         "triple_distance_mm",
@@ -841,7 +842,7 @@ fn the_cab_wheel_rotation_round_trips() {
         ("40", 0),
         ("120", 180),
         ("900.4", 900),
-        ("5000", 1800),
+        ("5000", 2700),
         ("-90", 0),
         ("x", 0),
     ] {
@@ -861,7 +862,7 @@ fn the_cab_wheel_rotation_round_trips() {
     assert!(
         settings_to_text(&settings, None)
             .lines()
-            .any(|l| l == "cab_wheel_rotation=1800")
+            .any(|l| l == "cab_wheel_rotation=2700")
     );
 }
 

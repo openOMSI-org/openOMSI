@@ -27,6 +27,7 @@ const OPTIONS = {
   'Buses of the tour': () => text(/^Buses the timetable gives this tour:$/),
   'Start at': () => field(/^Start at$/),
   'Route map': () => one('.page-drive .routemap canvas'),
+  'Every line on the map': () => text(/^Show every line on the map$/),
   IBIS: () => one('.page-drive .ibis-box'),
   'Start time': () => field(/^Start time$/),
   'Current time': () => labelled(/^Current time$/),

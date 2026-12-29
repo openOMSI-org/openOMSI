@@ -27,6 +27,22 @@ impl Scene {
     }
 }
 
+impl Scene {
+    /// The ranges of an instance whose middle is `z` metres deep in the view (its distance is no
+    /// less, and by that from its foot the shader folds the near ones away).
+    pub(crate) fn seen_ranges(&self, inst: &Instance, z: f32) -> &[(u32, u32, u32)] {
+        let m = &self.meshes[inst.mesh];
+        match m.near {
+            Some((_, reach))
+                if self.near_ranges && z < (reach + 0.5) * inst.transform.z_axis.length() =>
+            {
+                &m.ranges
+            }
+            _ => m.far_ranges(),
+        }
+    }
+}
+
 impl Renderer {
     pub fn new_scene(&self) -> Scene {
         static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -79,6 +95,7 @@ impl Renderer {
             origin_moved: false,
             origin_moved_z: false,
             cache_bounds: !omsi_cfg::flags::OMSI_NO_BOUNDS_CACHE.is_set(),
+            near_ranges: false,
             bounds_meshes: Vec::new(),
             bounds_known: Vec::new(),
             bounds_users: Vec::new(),
@@ -484,6 +501,12 @@ impl Renderer {
         if changed {
             Self::mark_changed(scene, instance);
         }
+    }
+
+    /// Draw the mesh's ranges from `first` on only where the camera is within `reach` times
+    /// the instance's height, and only with *Detailed trees*, whose shader places them.
+    pub fn set_near_ranges(&self, scene: &mut Scene, mesh: MeshId, first: usize, reach: f32) {
+        scene.meshes[mesh].near = Some((first, reach));
     }
 
     /// Restrict an instance to a screen-size range (LOD levels).

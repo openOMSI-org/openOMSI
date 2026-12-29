@@ -100,8 +100,8 @@ pub(super) static SETTINGS: &[Setting] = &[
         |x| json!(x.parse().map_or(256, mirror_size)),
         |page| mirror_size(page_whole(page, "mirror_size", 256)).to_string(),
     ),
-    switch("audio_headphones", false),
-    switch("audio_acoustics", false),
+    word("audio_headphones", "auto", light_mode),
+    switch("audio_acoustics", true),
     switch("doppler", true),
     // #2037: five speakers for the [3d] sounds
     switch("audio_surround", false),
@@ -267,11 +267,11 @@ pub(super) static SETTINGS: &[Setting] = &[
         || json!(0),
         |x| {
             let turn = finite(x).filter(|x| *x >= 90.0);
-            json!(turn.map_or(0, |x| (x.round() as i64).clamp(180, 1800)))
+            json!(turn.map_or(0, |x| (x.round() as i64).clamp(180, 2700)))
         },
         |page| match page_whole(page, "cab_wheel_rotation", 0) {
             x if x < 90 => "0".into(),
-            x => x.clamp(180, 1800).to_string(),
+            x => x.clamp(180, 2700).to_string(),
         },
     ),
     own(
@@ -341,6 +341,17 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("notes_tickets", true),
     switch("notes_tickets_right", false),
     switch("notes_change", true),
+    switch("notes_weather", true),
+    switch("notes_view", true),
+    switch("notes_controls", true),
+    switch("notes_passengers", true),
+    switch("notes_accidents", true),
+    switch("notes_online", true),
+    switch("notes_alerts", true),
+    switch("notes_howto", true),
+    switch("notes_other", true),
+    switch("notes_plugins", true),
+    switch("notes_server", true),
     switch("mouse_steering", false),
     switch("mouse_right_off", false),
     switch("mouse_smooth", true),
@@ -585,6 +596,7 @@ pub(super) static SETTINGS: &[Setting] = &[
         |page| field_of_view(page_number(page, "triple_fov_deg", 0.0)).to_string(),
     ),
     switch("triple_screen", false),
+    word("triple_layout", "three", triple_layout),
     switch("triple_span", true),
     number("triple_width_mm", 600.0, 200.0, 2000.0).whole_default(),
     number("triple_distance_mm", 650.0, 200.0, 3000.0).whole_default(),
@@ -722,6 +734,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("announce_arrival", true),
     switch("announce_departure", true),
     switch("announce_approach", false),
+    switch("announce_universal", false),
     loose_number("announce_approach_m", 120.0, 0.0, 1000.0).whole_default(),
     number("triple_left_angle_deg", 45.0, 0.0, 90.0).whole_default(),
     number("triple_right_angle_deg", 45.0, 0.0, 90.0).whole_default(),

@@ -108,7 +108,7 @@ impl Offscreen<'_> {
         let daylight = omsi_sim::Daylight::compute(&self.run_clock, self.envir.as_ref());
         let driven = self.player.as_ref().map(|p| &p.vehicle);
         let _ = cam;
-        steps::picture_lighting(
+        let mut lighting = steps::picture_lighting(
             &daylight,
             Some(&self.weather),
             cloud_drift_at(&self.weather, self.run_clock.time),
@@ -121,7 +121,12 @@ impl Offscreen<'_> {
             &self.settings,
             self.run_clock.run_time as f32,
             &self.sky,
-        )
+        );
+        if omsi_cfg::flags::OMSI_RECORD.is_set() {
+            // (a film's trees move by the film's time, however long a picture takes)
+            lighting.animation_time = Some(self.run_clock.run_time as f32);
+        }
+        lighting
     }
 
     /// A picture of this moment (as `--snapshots` takes it) and its camera.
@@ -239,9 +244,10 @@ impl Offscreen<'_> {
             reverb_time,
             reverb_mix,
             surround: self.settings.audio_surround,
-            headphones: self.settings.audio_headphones,
+            headphones: self.settings.headphones(false),
             acoustics: self.settings.audio_acoustics,
             echo: rec.soundscape.echo,
+            walls: rec.soundscape.walls,
             open: if inside {
                 self.player
                     .as_ref()

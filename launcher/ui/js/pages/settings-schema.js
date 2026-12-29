@@ -50,6 +50,8 @@ const mobile = (s, p) => p === 'android' || p === 'ios';
 const android = (s, p) => p === 'android';
 const windows = (s, p) => p === 'windows';
 const tripleOn = (s) => !!s.triple_screen;
+const tripleHas = (s, side) => tripleOn(s) && (!['left', 'right'].includes(s.triple_layout) || s.triple_layout === side);
+const tripleAll = (s) => tripleHas(s, 'left') && tripleHas(s, 'right');
 const vrOn = (s, p) => windows(s, p) && !!s.vr;
 // (what `Settings::temporal_upscaling` tells: DLSS, FSR 3 or MetalFX take the place of the anti-aliasing and the render scale)
 // (the upscalers `temporal_upscalers` may name, as `omsi_cfg::upscaler_files::label` calls them)
@@ -165,7 +167,7 @@ const graphics = {
         { type: 'toggle', key: 'sun_glow', label: 'Sun glow', help: 'Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2', when: (s) => !enhanced(s) },
         { type: 'toggle', key: 'driving_motion_blur', label: 'Driving motion blur', help: 'All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp' },
         { type: 'slider', key: 'driving_motion_blur_intensity', label: 'Driving motion blur strength', min: 0, max: 1, step: 0.05, def: 0.5, format: pct, store: snap(0.05), when: (s) => !!s.driving_motion_blur },
-        { type: 'toggle', key: 'detailed_trees', label: 'Detailed trees', help: 'Close up, the trees\' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time' },
+        { type: 'toggle', key: 'detailed_trees', label: 'Detailed trees', help: 'Close up, trees have full crowns of leaves instead of flat pictures, and lose their leaves in autumn' },
         // (the snow built up on the roads and the vehicles' roofs; the classic picture shows the season's snow only)
         { type: 'toggle', key: 'procedural_dirt', label: 'Road dirt on the vehicles', help: 'The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus\'s own dirt, as in OMSI 2' },
         { type: 'toggle', key: 'road_snow', label: 'Built-up snow on roads and roofs', help: 'While it snows, snow builds up on the roads and on the vehicles\' roofs, with ruts and tyre tracks, and thaws again; off: the weather\'s own snow on road, as in OMSI 2', when: (s) => !classic(s) },
@@ -257,10 +259,10 @@ const driving = {
         { type: 'section', title: 'Wheel and pedals' },
         // the wheel's own rotation, and how much of it is the bus's full lock (a real bus:
         // about two and a half turns)
-        { type: 'slider', key: 'wheel_range', label: 'Wheel rotation', min: 180, max: 1800, step: 30, def: 900, format: deg, store: round },
-        { type: 'slider', key: 'wheel_lock', label: 'Full lock at', min: 0, max: 1800, step: 30, def: 0, format: (v) => (v < 1 ? t('OMSI') : v < 45 ? '1:1' : deg(v)), store: (v) => (v < 1 ? 0 : v < 45 ? 1 : Math.round(v)) },
+        { type: 'slider', key: 'wheel_range', label: 'Wheel rotation', min: 180, max: 2700, step: 30, def: 900, format: deg, store: round, help: 'How far your own wheel turns from lock to lock, as set in its own software. It counts when "Full lock at" is 1:1 or an angle.' },
+        { type: 'slider', key: 'wheel_lock', label: 'Full lock at', min: 0, max: 2700, step: 30, def: 0, format: (v) => (v < 1 ? t('OMSI') : v < 45 ? '1:1' : deg(v)), store: (v) => (v < 1 ? 0 : v < 45 ? 1 : Math.round(v)), help: 'How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus\'s cab, so both turn alike. Or choose an angle.' },
         // how far the cab's own steering wheel model turns (0: as the bus's animation)
-        { type: 'slider', key: 'cab_wheel_rotation', label: 'Cab wheel rotation', min: 0, max: 1800, step: 30, def: 0, format: (v) => (v < 90 ? t('Automatic') : deg(v)), store: (v) => (v < 90 ? 0 : Math.round(v)), help: "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation." },
+        { type: 'slider', key: 'cab_wheel_rotation', label: 'Cab wheel rotation', min: 0, max: 2700, step: 30, def: 0, format: (v) => (v < 90 ? t('Automatic') : deg(v)), store: (v) => (v < 90 ? 0 : Math.round(v)), help: "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation." },
         { type: 'slider', key: 'pedal_throttle', label: 'Throttle pedal strength', min: 0.5, max: 2, step: 0.05, def: 1, format: pedal, store: r2 },
         { type: 'slider', key: 'pedal_brake', label: 'Brake pedal strength', min: 0.5, max: 2, step: 0.05, def: 1, format: pedal, store: r2 },
         { type: 'toggle', key: 'momentary_gears', label: 'H-pattern shifter: return to neutral when the gear is released' },
@@ -276,7 +278,7 @@ const driving = {
         { type: 'toggle', key: 'pad_steer_linear', label: 'Stick steers like a wheel (a wheel seen as a gamepad)' },
         { type: 'section', title: 'Force feedback' },
         { type: 'toggle', key: 'ff_enabled', label: 'Force feedback and vibration', help: "Off: the game sends the wheel no forces; any resistance left comes from the wheel's own driver software (for example the centre spring in Logitech G HUB)" },
-        { type: 'toggle', key: 'ff_invert', label: 'Invert force feedback by default' },
+        { type: 'toggle', key: 'ff_invert', label: 'Invert force feedback by default', help: 'Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.' },
         { type: 'note', text: 'Wheels with a saved direction use their own setting under Controls → Game controllers.' },
         // what the wheel feels all the time: the road's grain, the engine's buzz, and how
         // long a jolt eases away
@@ -362,17 +364,19 @@ const camera = {
         { type: 'toggle', key: 'head_tracking_invert_z', label: 'Invert Z' },
         // (15 %, not the 100 % a new file starts with: as the old page reset them)
         { type: 'button', label: 'Reset head-tracking axes', icon: 'refresh', patch: () => Object.fromEntries([...headTrackingKeys.map((k) => [k, 15]), ...headTrackingInverts.map((k) => [k, false])]) },
-        { type: 'section', title: 'Triple screen' },
-        { type: 'toggle', key: 'triple_screen', label: 'Three screen projections' },
-        { type: 'toggle', key: 'triple_span', label: 'Span three monitors at startup' },
+        { type: 'section', title: 'Two or three screens' },
+        { type: 'toggle', key: 'triple_screen', label: 'Two or three screens', help: 'A projection of its own for each screen; OpenXR takes priority' },
+        { type: 'select', key: 'triple_layout', label: 'Screens in the row', help: 'Which screens stand beside the main one', options: [['three', 'Three screens'], ['left', 'Main screen and left screen'], ['right', 'Main screen and right screen']], when: tripleOn },
+        { type: 'toggle', key: 'triple_span', label: 'Span the monitors at startup' },
         { type: 'toggle', key: 'triple_hud_center', label: 'HUD on centre screen' },
-        { type: 'note', text: 'Three equal screens in a horizontal row. OpenXR takes priority.', when: tripleOn },
+        { type: 'note', text: 'Three equal screens in a horizontal row. OpenXR takes priority.', when: tripleAll },
+        { type: 'note', text: 'Two equal screens side by side. OpenXR takes priority.', when: (s) => tripleOn(s) && !tripleAll(s) },
         { type: 'slider', key: 'triple_width_mm', label: 'Visible width of one panel', min: 200, max: 2000, step: 10, def: 600, format: mm, when: tripleOn },
         // (a new distance gives the field of view back to the geometry)
         { type: 'slider', key: 'triple_distance_mm', label: 'Eye to centre screen', min: 200, max: 3000, step: 10, def: 650, format: mm, also: { triple_fov_deg: 0 }, when: tripleOn },
         { type: 'slider', key: 'triple_bezel_mm', label: 'Both frames at each join', min: 0, max: 100, step: 1, def: 0, format: mm, when: tripleOn },
-        { type: 'slider', key: 'triple_left_angle_deg', label: 'Left screen inward angle', min: 0, max: 90, step: 1, def: 45, format: deg, when: tripleOn },
-        { type: 'slider', key: 'triple_right_angle_deg', label: 'Right screen inward angle', min: 0, max: 90, step: 1, def: 45, format: deg, when: tripleOn },
+        { type: 'slider', key: 'triple_left_angle_deg', label: 'Left screen inward angle', min: 0, max: 90, step: 1, def: 45, format: deg, when: (s) => tripleHas(s, 'left') },
+        { type: 'slider', key: 'triple_right_angle_deg', label: 'Right screen inward angle', min: 0, max: 90, step: 1, def: 45, format: deg, when: (s) => tripleHas(s, 'right') },
         { type: 'slider', key: 'triple_eye_height_mm', label: 'Eye above screen centre', min: -500, max: 500, step: 1, def: 0, format: mm, when: tripleOn },
         // (OpenXR is built into the Windows game only)
         { type: 'section', title: 'Virtual reality', when: windows },
@@ -407,7 +411,7 @@ const sound = {
         vol('vol_ai', 'Traffic', 1),
         vol('vol_scenery', 'Surroundings', 1),
         vol('vol_traction', 'Traction', 1),
-        { type: 'toggle', key: 'audio_headphones', label: '3D sound for headphones', help: 'On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output' },
+        { type: 'select', key: 'audio_headphones', label: '3D sound for headphones', options: [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']], help: 'On headphones each sound comes from where it is, behind you too. On loudspeakers: off. No effect with 5.1 or 7.1 output' },
         { type: 'toggle', key: 'audio_acoustics', label: 'Buildings and echoes', help: 'Buildings hide the sounds behind them, far sounds are duller, and tunnels and streets echo' },
         { type: 'toggle', key: 'audio_surround', label: "5.1 sound (five speakers)", help: "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off" },
         { type: 'toggle', key: 'doppler', label: 'Doppler effect' },
@@ -492,6 +496,7 @@ const gameplay = {
         { type: 'toggle', key: 'announce_arrival', label: "…the arrival recording at the stop", help: "The \"… arrived\" half of each stop, pressed as the bus stands at it; off leaves the stops to their scripts", when: (s) => !!s.auto_announce },
         { type: 'toggle', key: 'announce_departure', label: "…the departure recording when pulling out", help: "The \"next stop is …\" half, which the bus's own scripts play; off stops the game making up for a script that does not step its counter", when: (s) => !!s.auto_announce },
         { type: 'toggle', key: 'announce_approach', label: "…the next stop on the way in", help: "A city that announces before the stop rather than when pulling out: the next stop's recording is played a distance before it, once a stop", when: (s) => !!s.auto_announce },
+        { type: 'toggle', key: 'announce_universal', label: "…also on buses without a standard IBIS", help: "Where the bus has no IBIS key to press, the game plays the depot file's recordings itself, by the duty's stops. A bus that announces by itself keeps its own voice. Turn it off if you hear two voices at once", when: (s) => !!s.auto_announce },
         { type: 'slider', key: 'announce_approach_m', label: "Approach distance", help: "How far before the stop the approach announcement plays; two stops closer together than twice this announce halfway between them", min: 20, max: 500, step: 10, def: 120, format: (v) => `${v} m`, store: round, when: (s) => !!s.auto_announce && !!s.announce_approach },
         { type: 'slider', key: 'pax_density', label: 'How many passengers', min: 0, max: 2, step: 0.1, def: 1, format: pct, store: r2 },
         { type: 'toggle', key: 'pax_stop_numbers_exact', label: "Read the map's passenger numbers exactly", help: "Passengers: a stop the map gives 0.7 to keeps 0.7 people instead of being rounded up to 1 before the density multiplies, so a quiet hour (density under 1) can leave a stop empty; off: OMSI 2's own rounding" },
@@ -613,6 +618,17 @@ const general = {
         { type: 'toggle', key: 'notes_tickets', label: 'Notes: tickets and change', when: (s) => s.notes !== false },
         { type: 'toggle', key: 'notes_change', label: 'Notes: work out the change', help: 'Show the change due in the notes; off: only the ticket asked for and the money paid', when: (s) => s.notes !== false && s.notes_tickets !== false },
         { type: 'toggle', key: 'notes_tickets_right', label: 'Notes: tickets and change on the right', help: 'Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)', when: (s) => s.notes !== false && s.notes_tickets !== false },
+        { type: 'toggle', key: 'notes_weather', label: 'Notes: weather and time', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_view', label: 'Notes: cameras and mirrors', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_controls', label: "Notes: the bus's controls", help: 'Lights, gears, cruise control, radio, autopilot, fuel and washing', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_passengers', label: 'Notes: what passengers say', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_accidents', label: 'Notes: accidents and the police', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_online', label: 'Notes: online play', help: 'The other players, the voice chat and what the host does', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_alerts', label: 'Notes: errors and warnings', help: 'What went wrong or is not allowed', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_howto', label: 'Notes: what to do next', help: 'The key to press or the next step, when you place a vehicle or walk for instance', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_other', label: 'Notes: all other messages', help: 'Saves, settings, vehicles and the rest', when: (s) => s.notes !== false },
+        { type: 'toggle', key: 'notes_plugins', label: 'Notifications from plugins' },
+        { type: 'toggle', key: 'notes_server', label: 'Notifications from the server' },
         { type: 'toggle', key: 'chat', label: 'Chat in online games' },
         // (on top of the interface's size; Ctrl + the wheel over it in the game)
         { type: 'slider', key: 'chat_size', label: 'Chat size', min: 0.5, max: 3, step: 0.1, def: 1, format: pct, store: r1 },

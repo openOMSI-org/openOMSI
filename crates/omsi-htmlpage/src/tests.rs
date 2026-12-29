@@ -758,6 +758,7 @@ fn the_demo_shows_a_real_vehicle_snapshot() {
         last_impact_j: 0.0,
         dirt: 0.0,
         trailers: 0,
+        charge: None,
     });
     let mut r = EngineRenderer::new(800, 480, DEMO);
     r.set_vehicle(&api);

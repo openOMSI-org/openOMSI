@@ -109,7 +109,10 @@ pub(crate) fn build(
                         _ => "vs_shadow_lamp",
                     }),
                     buffers: &[scene.vertex_layout.clone()],
-                    compilation_options: Default::default(),
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: scene.trees,
+                        ..Default::default()
+                    },
                 },
                 primitive: wgpu::PrimitiveState {
                     topology: wgpu::PrimitiveTopology::TriangleList,
@@ -133,7 +136,10 @@ pub(crate) fn build(
                     module: &scene.shader,
                     entry_point: Some("fs_shadow_test"),
                     targets: &[],
-                    compilation_options: Default::default(),
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: scene.trees,
+                        ..Default::default()
+                    },
                 }),
                 multiview_mask: None,
                 cache: crate::pipeline_cache::get(device).as_ref(),

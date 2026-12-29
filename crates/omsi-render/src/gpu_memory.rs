@@ -524,6 +524,8 @@ pub(crate) struct Seen {
     /// The last three seconds' `other`, newest last.
     other: Vec<u64>,
     budget: Option<u64>,
+    /// The meshes' bytes: counting them walks every mesh of the scene.
+    meshes: u64,
     measured: bool,
 }
 
@@ -543,12 +545,12 @@ impl Seen {
         self.other.push(other);
     }
 
-    /// What the card holds: the textures and meshes as counted now, the rest the least of the
-    /// last three counts.
-    fn memory(&self, textures: u64, meshes: u64) -> GpuMemory {
+    /// What the card holds: the textures as counted now, the meshes as last counted, the rest
+    /// the least of the last three counts.
+    fn memory(&self, textures: u64) -> GpuMemory {
         GpuMemory {
             textures,
-            meshes,
+            meshes: self.meshes,
             other: self.other.iter().copied().min().unwrap_or(0),
             budget: self.budget,
             measured: self.measured,
@@ -557,9 +559,10 @@ impl Seen {
 }
 
 impl Renderer {
-    /// What the game holds on the graphics card now: the textures and meshes as counted, and
-    /// the rest as the driver tells it (DirectX 12, Vulkan with VK_EXT_memory_budget, Metal),
-    /// asked at most once a second: its count less the textures and meshes of that moment.
+    /// What the game holds on the graphics card now: the textures as counted, the meshes as
+    /// counted at most once a second, and the rest as the driver tells it (DirectX 12, Vulkan
+    /// with VK_EXT_memory_budget, Metal), asked at the same moment: its count less the
+    /// textures and meshes of that moment.
     /// The room wgpu's allocator holds free in its blocks is in the rest: DirectX 12 and
     /// Vulkan suballocate from blocks and give a block back only once it is empty, so a
     /// texture made smaller leaves a hole the driver still counts - and taken out of the rest
@@ -573,7 +576,6 @@ impl Renderer {
     /// render targets and shadow maps are worked out from their sizes.
     pub fn gpu_memory(&self, scene: &Scene) -> GpuMemory {
         let textures = self.texture_bytes(scene);
-        let meshes = self.mesh_bytes(scene);
         let mut seen = self.gpu_memory_seen.borrow_mut();
         if seen
             .at
@@ -583,9 +585,11 @@ impl Renderer {
             let info = self.adapter.as_ref().and_then(|a| a.memory_info());
             seen.budget = info.and_then(|m| m.budget_bytes).filter(|b| *b > 0);
             let used = info.and_then(|m| m.usage_bytes).filter(|u| *u > 0);
-            seen.take(used, textures + meshes, || self.target_bytes());
+            seen.meshes = self.mesh_bytes(scene);
+            let counted = textures + seen.meshes;
+            seen.take(used, counted, || self.target_bytes());
         }
-        seen.memory(textures, meshes)
+        seen.memory(textures)
     }
 
     /// The render targets' and the shadow maps' bytes, from their sizes.
@@ -700,24 +704,27 @@ mod tests {
     /// set to 6 GB while the game's own total read 5.9 GB, and the card paged (#2295).
     #[test]
     fn a_hole_in_an_allocator_block_counts_against_the_card() {
-        let mut seen = Seen::default();
+        let mut seen = Seen {
+            meshes: 400,
+            ..Default::default()
+        };
         // the driver at 6000 for 4200 of textures and 400 of meshes: 1400 of rest
         seen.take(Some(6_000), 4_600, || unreachable!());
-        let m = seen.memory(4_200, 400);
+        let m = seen.memory(4_200);
         assert_eq!((m.other, m.total(), m.measured), (1_400, 6_000, true));
         // 800 of textures freed into a block that stays, the driver still at 6000: the hole
         // is in the rest once the count has stood for three seconds
         for _ in 0..3 {
             seen.take(Some(6_000), 3_800, || unreachable!());
         }
-        let m = seen.memory(3_400, 400);
+        let m = seen.memory(3_400);
         assert_eq!((m.other, m.total()), (2_200, 6_000));
         // the block given back: the driver's count falls, and the rest with it at once
         seen.take(Some(5_200), 3_800, || unreachable!());
-        assert_eq!(seen.memory(3_400, 400).total(), 5_200);
+        assert_eq!(seen.memory(3_400).total(), 5_200);
         // no driver count (OpenGL): the targets worked out
         seen.take(None, 3_800, || 900);
-        let m = seen.memory(3_400, 400);
+        let m = seen.memory(3_400);
         assert_eq!((m.other, m.total(), m.measured), (900, 4_700, false));
     }
 
@@ -733,24 +740,27 @@ mod tests {
         let cap = 6_000;
         let over = |m: &GpuMemory| m.total().saturating_sub(cap);
         let room = |m: &GpuMemory| (cap - cap / 10).saturating_sub(m.total());
-        let mut seen = Seen::default();
+        let mut seen = Seen {
+            meshes: 400,
+            ..Default::default()
+        };
         // the first pass: the driver at 6500 for 4200 of textures and 400 of meshes
         seen.take(Some(6_500), 4_600, || unreachable!());
-        let m = seen.memory(4_200, 400);
+        let m = seen.memory(4_200);
         assert_eq!((m.total(), over(&m), room(&m)), (6_500, 500, 0));
         // it shrinks the textures by 500; the next pass, a tenth of a second on, counts them
         // as they are now against the count as read
-        let m = seen.memory(3_700, 400);
+        let m = seen.memory(3_700);
         assert_eq!(m.total(), 6_000);
         assert_eq!(over(&m), 0, "the same excess is not shrunk again");
         assert_eq!(room(&m), 0, "and nothing comes back into a full card");
         // a second on, the driver still at 6500 (the bytes a hole in a block): the rest stays
         // the least of the last three counts
         seen.take(Some(6_500), 4_100, || unreachable!());
-        assert_eq!(over(&seen.memory(3_700, 400)), 0);
+        assert_eq!(over(&seen.memory(3_700)), 0);
         // the hole given back: the count falls, and room opens under nine tenths of the cap
         seen.take(Some(5_000), 4_100, || unreachable!());
-        let m = seen.memory(3_700, 400);
+        let m = seen.memory(3_700);
         assert_eq!((m.total(), over(&m), room(&m)), (5_000, 0, 400));
     }
 

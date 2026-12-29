@@ -110,7 +110,7 @@ pub static EVENTS: &[EventDef] = &[
         "service",
         &["kind", "by", "amount"],
         LATER,
-        "The player's bus was serviced or moved. `kind`: `\"refuel\"` (amount: litres put in), `\"wash\"` (amount: the dirt left), `\"repair\"` (amount: the game minutes it took), `\"reset\"` or `\"teleport\"`; `by`: `\"player\"`, `\"plugin\"`, `\"host\"` or `\"game\"`.",
+        "The player's bus was serviced or moved. `kind`: `\"refuel\"` (amount: litres put in, % for an electric bus), `\"wash\"` (amount: the dirt left), `\"repair\"` (amount: the game minutes it took), `\"reset\"` or `\"teleport\"`; `by`: `\"player\"`, `\"plugin\"`, `\"host\"` or `\"game\"`.",
     ),
     ev(
         "trip_done",

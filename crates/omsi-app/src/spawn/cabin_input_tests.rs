@@ -107,6 +107,27 @@ fn desktop_escape_finishes_pending_drag_and_keeps_endpoint_fallback() {
     assert!(!app.input.dragging);
 }
 
+#[test]
+fn a_click_or_a_tiny_turn_leaves_a_heating_knob_where_it_is() {
+    for event in ["cp_heizregler_temp", "cp_klimator_sw", "ac_drv_fan"] {
+        let mut p = player();
+        let script = format!(
+            "{{trigger:{event}_drag}}\n(L.L.value) (L.S.mouse_y) 100 / + 0 max 1 min (S.L.value)\n{{end}}\n"
+        );
+        let knob = crate::schedule::tests::script_test_vehicle(&script, "value\n", "");
+        let ty = Arc::make_mut(&mut p.vehicle.ty);
+        ty.program = knob.ty.program.clone();
+        ty.model.meshes[0].mouse_event = Some(event.into());
+        p.drag(0.0, 2.0);
+        p.release();
+        assert!(p.auto_drag.is_none(), "{event}");
+        assert!(
+            (p.vehicle.var("value").unwrap() - 0.42).abs() < 1e-6,
+            "{event}"
+        );
+    }
+}
+
 fn automatically_moving_control() -> Player {
     let mut p = player();
     p.release();

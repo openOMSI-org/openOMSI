@@ -1,4 +1,4 @@
-//! A small software mixer on top of cpal: voices with per-sample linear resampling (pitch),
+//! A small software mixer on top of cpal: voices with per-sample resampling (pitch),
 //! gain, looping and Omsi.exe's 3D model (inverse-distance attenuation beyond a `[3d]`
 //! sound's range, a pan of a few dB - see [`pan_gains`]).
 //!
@@ -11,10 +11,13 @@
 
 mod device;
 mod echo;
+mod headset;
 mod hrtf;
 mod render;
 mod space;
+mod walls;
 pub use device::set_away;
+pub use walls::{WALL_REACH, WALLS};
 
 use glam::Vec3;
 use hashbrown::HashMap;
@@ -113,6 +116,8 @@ pub struct Listener {
     pub echo: [f32; 2],
     /// How open the listener's cab is to the street (1 outside).
     pub open: f32,
+    /// How far the walls are that throw sounds back, clockwise from north (m; 0: none there).
+    pub walls: [f32; WALLS],
 }
 
 impl Default for Listener {
@@ -129,6 +134,7 @@ impl Default for Listener {
             acoustics: false,
             echo: [0.0; 2],
             open: 1.0,
+            walls: [0.0; WALLS],
         }
     }
 }
@@ -143,8 +149,9 @@ const FIRST_ROOM: usize = 512;
 struct Live {
     params: VoiceParams,
     pending: Option<(u64, VoiceParams)>,
-    /// How hidden it is behind buildings, and the look that found it (see `look_around`).
-    hidden: Option<f32>,
+    /// How hidden it is behind buildings and the corner it comes round, and the look that
+    /// found it (see `look_around`).
+    hidden: Option<(f32, Option<Vec3>)>,
     looked: u64,
 }
 
@@ -777,6 +784,11 @@ impl AudioEngine {
 
     pub fn listener_position(&self) -> Vec3 {
         self.game.lock().listener.position
+    }
+
+    /// The sound comes out of headphones, as far as the system says.
+    pub fn on_headset(&self) -> bool {
+        self.shared.headset.load(Ordering::Relaxed)
     }
 
     pub(crate) fn headphones(&self) -> bool {
