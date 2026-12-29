@@ -298,10 +298,16 @@ impl Controllers {
     /// curb (-1..1: positive pushes the wheel right, negative left), scaled by impact speed
     /// and contact angle even at low crawling speeds (3-4 km/h).
     pub fn curb_kick(&self, body: Option<&omsi_sim::rigid::RigidBody>) -> f32 {
-        let Some(body) = body.filter(|b| !b.wheel_impacts.is_empty()) else {
+        let Some(body) = body else {
             return 0.0;
         };
-        curb_kick_for(body.orientation, &body.wheel_impacts, |i| {
+        // (the realistic road model fills the first, OMSI 2's the second)
+        let hits = if body.wheel_impacts.is_empty() {
+            &body.kerb_touches
+        } else {
+            &body.wheel_impacts
+        };
+        curb_kick_for(body.orientation, hits, |i| {
             body.wheels.get(i).is_some_and(|w| w.steered)
         })
     }

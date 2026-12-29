@@ -156,3 +156,7 @@ export function wizardDone(c, axes, ffInvert) {
   if (ffInvert != null) c.ff_invert = ffInvert;
   return c;
 }
+
+/** A connected force feedback wheel whose direction is not saved (`d`: its set-up, if any). */
+export const untestedWheel = (d, live, settings) =>
+  !!live?.ff && !live.gamepad && settings?.ff_enabled !== false && d?.ff_invert == null && (!d || d.axes.some((a) => a[0] === 0));

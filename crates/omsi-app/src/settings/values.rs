@@ -23,13 +23,13 @@ pub fn gpu_texture_compression(v: &str) -> bool {
 
 /// The setting `cab_wheel_rotation` from a value (degrees lock to lock), as the launcher
 /// reads it: under 90 (or not a number) 0, the bus's own animation; else rounded and kept
-/// within 180..=1800.
+/// within 180..=2700.
 #[rustfmt::skip]
 pub fn cab_wheel_rotation(v: f32) -> u32 {
     if !v.is_finite() || v < 90.0 {
         0
     } else {
-        v.round().clamp(180.0, 1800.0) as u32
+        v.round().clamp(180.0, 2700.0) as u32
     }
 }
 

@@ -451,15 +451,17 @@ impl SessionSetup {
             log::info!(
                 "people: switched off for this drive (the launcher's Passengers switch, --passengers)"
             );
-            crate::ui::push_notice(
-                &mut app.menus.notices,
-                crate::ui::Notice::new(
-                    crate::ui::NoticeKind::Info,
-                    omsi_ui::i18n::tr(
-                        "Passengers are switched off. Turn them on in the launcher, under Day & weather",
+            if app.settings.tells(omsi_hud::notes::Topic::Other) {
+                crate::ui::push_notice(
+                    &mut app.menus.notices,
+                    crate::ui::Notice::new(
+                        crate::ui::NoticeKind::Info,
+                        omsi_ui::i18n::tr(
+                            "Passengers are switched off. Turn them on in the launcher, under Day & weather",
+                        ),
                     ),
-                ),
-            );
+                );
+            }
         }
         app.world = Some(world);
         app.last = Instant::now();

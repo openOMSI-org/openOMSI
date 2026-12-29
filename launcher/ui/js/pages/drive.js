@@ -53,7 +53,11 @@ export function tourRoute(tour) {
   return from || to ? `${from} → ${to}` : '';
 }
 
+/** The map goes from the whole network to the route of what was chosen. */
+const leaveNetwork = () => S.network && set({ network: false, networkHover: -1 });
+
 export function chooseLine(l) {
+  leaveNetwork();
   if (l.shows) {
     const next = findTours(l, S.choice.time * 60, '', true).shown[0];
     set({ shownLine: l.name });
@@ -66,6 +70,7 @@ export function chooseLine(l) {
 
 /** Take a tour of `line` (one of the map when left out), at `trip` when given. */
 export function chooseTour(x, trip, line) {
+  leaveNetwork();
   const name = mapLine(x, line);
   if (tourId(x) === S.choice.tour && name === S.choice.line && !trip) return;
   const patch = { line: name, tour: tourId(x), start_trip: null };
@@ -205,6 +210,7 @@ export function DateInput({ value, onChange, disabled }) {
 
 /** Start the tour at this trip: at its departure (or at the real time: the bus waits). */
 export function pickTrip(x) {
+  leaveNetwork();
   const c = S.choice;
   // (a trip after midnight of a night tour, 24:30, starts at 00:30)
   const time = realTime() ? c.time : Math.floor(x.departure / 60) % (24 * 60);

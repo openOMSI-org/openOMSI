@@ -604,6 +604,8 @@ On a force-feedback wheel you feel the bus all the time, not only when it hits s
 - **Jolts**: kerbs, bumps and the scripts' shakes ease away over the fade time.
 - **Steering force**: parking resistance that eases as the bus rolls, centring, and the bus's
   sideways acceleration.
+- **A kerb at a front wheel**: it pushes the steering away from it, as strongly as *Impact
+  vibration* says.
 
 Each is set in **Settings → Driving → Force feedback**, and per wheel on **Controls → Game
 controllers** (see [Launcher and settings](LAUNCHER.md#game-controllers)).

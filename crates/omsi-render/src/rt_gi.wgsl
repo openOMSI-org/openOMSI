@@ -249,8 +249,8 @@ fn gi_ray(o: vec3<f32>, d: vec3<f32>, seed: vec3<u32>) -> GiSample {
                 return GiSample(vec4<f32>(0.0, 0.0, 0.0, through), range);
             }
             // Reuse the second query slot for solid geometry behind a transparent fence/leaf
-            // gap so gaps in front of a dark wall or roof do not leak open sky.
-            h = ray_hit(RT_FORCE_OPAQUE, MASK_SHADOW, h.t + 0.01, range, o, d);
+            // gap so gaps in front of a dark wall, road or roof do not leak open sky.
+            h = ray_hit(RT_FORCE_OPAQUE, MASK_SOLID_SEEN, h.t + 0.01, range, o, d);
             if (h.kind == RAY_QUERY_INTERSECTION_NONE) {
                 return GiSample(vec4<f32>(0.0, 0.0, 0.0, through), range);
             }

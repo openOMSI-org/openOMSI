@@ -147,7 +147,7 @@ impl App {
             .is_some_and(ParkedTransfer::holds)
         {
             self.service_msg = Some((
-                omsi_ui::tr("The server is still confirming the bus you took").into_owned(),
+                omsi_ui::i18n::tr_fill("The server is still confirming the bus you took", &[]),
                 4.0,
             ));
             return;
@@ -200,7 +200,7 @@ impl App {
             Heard::Deny => {
                 self.menus.parked_transfer = None;
                 self.service_msg = Some((
-                    omsi_ui::tr("Somebody else has just taken this bus").into_owned(),
+                    omsi_ui::i18n::tr_fill("Somebody else has just taken this bus", &[]),
                     4.0,
                 ));
                 return true;

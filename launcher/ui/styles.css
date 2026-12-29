@@ -847,6 +847,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .tile-star { position: absolute; top: 8px; right: 8px; z-index: 1; background: var(--surface-2); opacity: 0; transition: opacity 0.12s; }
 .tile-wrap:hover .tile-star, .tile-star.on, .tile-star:focus-visible { opacity: 1; }
 @media (hover: none) { .tile-star { opacity: 1; } }
+.tile-wrap .tile-lines { position: absolute; top: 8px; left: 8px; z-index: 1; background: var(--surface-2); }
 .tile-del { position: absolute; top: 8px; right: 48px; z-index: 1; background: var(--surface-2); opacity: 0; transition: opacity 0.12s; }
 .tile-wrap:hover .tile-del, .tile-del:focus-visible { opacity: 1; }
 @media (hover: none) { .tile-del { opacity: 1; } }
@@ -869,10 +870,21 @@ table.table { width: 100%; border-collapse: collapse; }
 .viewer { position: relative; height: 340px; background: #1a1a1a; flex: none; overflow: hidden; touch-action: none; }
 .viewer.in-card { width: 100%; height: auto; aspect-ratio: 2 / 1; min-height: 250px; max-height: 40vh; border-radius: var(--radius-sm); }
 .viewer .state.corner { inset: auto 12px 12px auto; }
+.network-preview { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 14px; height: min(68vh, 720px); }
+.network-preview .np-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.network-preview .pick-list { flex: 1; height: auto; min-height: 0; overflow: auto; }
+.network-preview .routemap { position: relative; height: 100%; border-radius: var(--radius-sm); }
+@media (max-width: 760px) { .network-preview { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.4fr); } }
 .routemap { position: relative; border-radius: var(--radius-sm); background: #d8ecc8; overflow: hidden; touch-action: none; cursor: grab; }
 .routemap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .routemap .state { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: #4a4a4f; pointer-events: none; }
 .routemap .legend { position: absolute; left: 10px; bottom: 8px; font-size: 11.5px; color: #1c1c1e; background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); padding: 3px 10px; border-radius: 10px; pointer-events: none; }
+.routemap .net-legend { position: absolute; left: 8px; right: 8px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-height: 80px; overflow: auto; cursor: default; }
+.routemap .credit ~ .net-legend { bottom: 34px; }
+.net-legend .chip { padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.net-legend .line-badge { display: block; min-width: 26px; max-width: 130px; padding: 2px 7px; border-radius: 6px; font: 700 11.5px/17px Inter, sans-serif; text-align: center; }
+.net-legend:has(.on) .chip:not(.on) { opacity: 0.35; }
+.cp-pip .net-legend { display: none; }
 .routemap .credit { position: absolute; right: 10px; bottom: 8px; max-width: 55%; font-size: 10.5px; color: #6e6e73; background: rgba(255, 255, 255, 0.85); padding: 2px 8px; border-radius: 8px; pointer-events: none; text-align: right; }
 
 .viewer canvas { width: 100%; height: 100%; display: block; cursor: grab; object-fit: cover; }
@@ -1249,6 +1261,7 @@ html.phone, html.phone body { font-size: 15px; -webkit-tap-highlight-color: tran
 .m-check { color: var(--accent); display: inline-flex; }
 .m-time { font-weight: 700; font-variant-numeric: tabular-nums; width: 48px; display: flex; flex-direction: column; }
 .m-search { width: 100%; height: 46px; border-radius: 12px; border: 0; background: var(--surface-2); padding: 0 14px; margin-bottom: 10px; outline: none; font-size: 15px; }
+.segmented + .m-search { margin-top: 10px; }
 .m-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .m-tile { background: var(--surface); border-radius: 12px; overflow: hidden; text-align: left; padding: 0 0 10px; cursor: pointer; display: flex; flex-direction: column; }
 .m-tile.on { box-shadow: inset 0 0 0 2px var(--accent); }
