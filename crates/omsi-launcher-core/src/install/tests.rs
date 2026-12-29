@@ -608,14 +608,27 @@ fn a_picked_archive_is_installed_and_its_copy_deleted() {
     ] {
         let own = copy(n, files);
         let zip = own.join("Foo.zip");
-        assert!(is_picked(&content, &zip));
-        let p = run_blocking(content.clone(), None, zip, mode, None, false);
+        let inbox = is_inbox(&content, &zip);
+        let p = wait_done(&start(content.clone(), None, zip, mode, inbox));
         assert_eq!(p.state, state, "{p:?}");
         assert!(!own.exists(), "{state}: the copy is gone");
     }
     assert!(content.join("Vehicles/Foo/foo.bus").exists());
     assert!(content.join(ARCHIVES).join("Foo.zip").exists());
     assert!(!content.join("Mods/installed/Foo.zip").exists());
+
+    // cancelled half-way
+    let own = copy(
+        5,
+        &[("Vehicles/Bar/bar.bus", 100), ("Vehicles/Bar/a.dds", 9)],
+    );
+    let zip = own.join("Foo.zip");
+    let job = start_inner(content.clone(), None, zip, InstallMode::Extract, false, 1);
+    wait_for(&job, 1);
+    assert!(own.exists());
+    job.cancel();
+    assert_eq!(wait_done(&job).state, "cancelled");
+    assert!(!own.exists());
 
     // a copy a killed launcher left goes, one this launcher still makes stays
     let ours = copy(4, &bus);
@@ -624,6 +637,28 @@ fn a_picked_archive_is_installed_and_its_copy_deleted() {
     cleanup_stale(&dir.join("data"), Some(&content));
     assert!(ours.exists() && !dead.exists());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The folder of a picked copy is deleted: no other path may pass for one.
+#[test]
+fn only_a_file_in_a_folder_of_its_own_is_a_picked_copy() {
+    let content = Path::new("/c");
+    let folder = |rel: &str| picked_folder(content, &content.join(rel)).map(Path::to_path_buf);
+    let own = content.join("Mods/.picked/1-2");
+    assert_eq!(folder("Mods/.picked/1-2/a.zip"), Some(own));
+    for rel in [
+        "Mods",
+        "Mods/a.zip",
+        "Mods/.picked",
+        "Mods/.picked/1-2",
+        "Mods/.picked/1-2/x/a.zip",
+        "Mods/.picked/../a.zip",
+        "Vehicles/1-2/a.zip",
+    ] {
+        assert_eq!(folder(rel), None, "{rel}");
+    }
+    assert!(is_inbox(content, &content.join("Mods/a.zip")));
+    assert!(!is_inbox(content, Path::new("/d/a.zip")));
 }
 
 #[test]

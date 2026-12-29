@@ -60,8 +60,15 @@ pub const ARCHIVES: &str = "Archives";
 /// `<pid>-<number>` of its own (`PickedArchive.java`), deleted once its install has ended.
 pub const PICKED: &str = ".picked";
 
-pub fn is_picked(content: &Path, src: &Path) -> bool {
-    src.starts_with(content.join("Mods").join(PICKED))
+/// The folder of the copy `src`, when it is one: that very depth, as the folder gets deleted.
+fn picked_folder<'a>(content: &Path, src: &'a Path) -> Option<&'a Path> {
+    let own = src.parent().filter(|p| p.file_name().is_some())?;
+    (own.parent()? == content.join("Mods").join(PICKED)).then_some(own)
+}
+
+/// Whether `src` came through the Mods inbox (and is kept in `Mods/installed`).
+pub fn is_inbox(content: &Path, src: &Path) -> bool {
+    src.starts_with(content.join("Mods")) && picked_folder(content, src).is_none()
 }
 
 /// How an archive is installed.
@@ -271,9 +278,7 @@ fn start_inner(
         let staging = staging_dir(&content, j.id);
         let _ = std::fs::remove_dir_all(&staging);
         let _ = std::fs::remove_dir(content.join(STAGING));
-        if is_picked(&content, &j.source) {
-            let _ = j.source.parent().map(std::fs::remove_dir_all);
-        }
+        let _ = picked_folder(&content, &j.source).map(std::fs::remove_dir_all);
         // (whatever was written, the game's lookups start afresh)
         omsi_cfg::content_changed();
         match result {
@@ -1157,8 +1162,10 @@ fn place_archive(job: &Job, content: &Path, src: &Path, plan: &Plan) -> Result<(
     let how;
     if dest.exists() && same(src, &dest) {
         how = tr("already in place");
-    } else if (job.from_inbox || is_picked(content, src)) && std::fs::rename(src, &dest).is_ok() {
+    } else if job.from_inbox && std::fs::rename(src, &dest).is_ok() {
         how = tr("moved from the Mods folder");
+    } else if picked_folder(content, src).is_some() && std::fs::rename(src, &dest).is_ok() {
+        how = tr("copied");
     } else {
         // through the staging folder, so that the game never mounts half an archive
         let staging = staging_dir(content, job.id);
