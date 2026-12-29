@@ -390,10 +390,9 @@ impl Faces {
         )
     }
 
-    /// The sheets of the pane `seed` is of, its own first: a window is often drawn as its
-    /// glass, the print on it, the rain and its inner face, one just over another.
-    fn sheets(&self, seed: usize) -> Vec<Vec<usize>> {
-        let own = self.island(seed);
+    /// The sheets of the pane whose island is `own`, that one first: a window is often drawn
+    /// as its glass, the print on it, the rain and its inner face, one just over another.
+    fn sheets(&self, own: Vec<usize>) -> Vec<Vec<usize>> {
         let (lo, hi) = self.bounds(&own);
         let mut seen: std::collections::HashSet<usize> = own.iter().copied().collect();
         let mut sheets = vec![own];
@@ -420,7 +419,7 @@ impl Faces {
 pub fn pane_island(mesh: &MeshData, point: Vec3) -> Vec<usize> {
     let faces = Faces::of(mesh);
     let nearest = faces.nearest(0..faces.tris.len(), point);
-    let mut island = nearest.map_or_else(Vec::new, |n| faces.sheets(n.1).concat());
+    let mut island = nearest.map_or_else(Vec::new, |n| faces.sheets(faces.island(n.1)).concat());
     island.sort_unstable();
     island
 }
@@ -435,8 +434,9 @@ pub struct StruckPane {
 }
 
 /// The panes of `mesh` (faces of the materials `slots`, or of any) a blow at `point` reaches,
-/// the nearest first: that one however far it is, and the others within `radius`. Strips too
-/// narrow for a window only count alone.
+/// the nearest first: that one up to half a metre beyond `radius` (a blow lies on the body's
+/// box, a curved pane well inside it), and the others within it. Strips too narrow for a
+/// window only count alone.
 pub fn panes_near(
     mesh: &MeshData,
     slots: Option<&[u32]>,
@@ -453,16 +453,17 @@ pub fn panes_near(
     let mut taken = vec![false; faces.tris.len()];
     let (mut panes, mut strip) = (Vec::new(), None);
     for (distance, seed, on) in near {
-        if !panes.is_empty() && distance > radius * radius {
+        let reach = radius + if panes.is_empty() { 0.5 } else { 0.0 };
+        if distance > reach * reach {
             break;
         }
         if taken[seed] {
             continue;
         }
-        let sheets = faces.sheets(seed);
+        let own = faces.island(seed);
         // (the end of a windscreen that curves round the corner is no pane of its own)
-        let part_of_another = sheets[0].iter().any(|&i| taken[i]);
-        for &i in sheets.iter().flatten() {
+        let part_of_another = own.iter().any(|&i| taken[i]);
+        for &i in &own {
             taken[i] = true;
         }
         if part_of_another {
@@ -471,11 +472,14 @@ pub fn panes_near(
         let [a, b, c] = faces.tris[seed].expect("a triangle with a size").corners;
         let pane = StruckPane {
             point: on.lerp((a + b + c) / 3.0, 0.02),
-            bounds: faces.bounds(&sheets[0]),
+            bounds: faces.bounds(&own),
         };
         let mut size = (pane.bounds.1 - pane.bounds.0).to_array();
         size.sort_by(f32::total_cmp);
         if size[1] >= 0.2 {
+            for i in faces.sheets(own).concat() {
+                taken[i] = true;
+            }
             panes.push(pane);
         } else {
             strip.get_or_insert(pane);
@@ -487,12 +491,12 @@ pub fn panes_near(
     panes
 }
 
-/// `mesh` without the triangles `island` (see [`pane_island`]): a pane that fell out.
-pub fn without_pane(mesh: &MeshData, island: &[usize]) -> MeshData {
-    let mut gone = vec![false; mesh.indices.len() / 3];
-    for &i in island {
-        gone[i] = true;
-    }
+/// `mesh` without the triangles `island` (see [`pane_island`]) of `whole`, the mesh before any
+/// pane fell out of it: a pane that falls. None if it is already gone.
+pub fn without_pane(mesh: &MeshData, whole: &MeshData, island: &[usize]) -> Option<MeshData> {
+    let gone: std::collections::HashSet<&[u32]> = (island.iter())
+        .filter_map(|&t| whole.indices.get(t * 3..t * 3 + 3))
+        .collect();
     let mut out = MeshData {
         indices: Vec::with_capacity(mesh.indices.len()),
         ranges: Vec::with_capacity(mesh.ranges.len()),
@@ -501,9 +505,9 @@ pub fn without_pane(mesh: &MeshData, island: &[usize]) -> MeshData {
     for &(first, count, slot) in &mesh.ranges {
         let start = out.indices.len() as u32;
         for t in (first as usize / 3)..((first + count) as usize / 3) {
-            if !gone.get(t).copied().unwrap_or(true) {
-                out.indices
-                    .extend_from_slice(&mesh.indices[t * 3..t * 3 + 3]);
+            let corners = &mesh.indices[t * 3..t * 3 + 3];
+            if !gone.contains(corners) {
+                out.indices.extend_from_slice(corners);
             }
         }
         let n = out.indices.len() as u32 - start;
@@ -511,7 +515,7 @@ pub fn without_pane(mesh: &MeshData, island: &[usize]) -> MeshData {
             out.ranges.push((start, n, slot));
         }
     }
-    out
+    (out.indices.len() < mesh.indices.len()).then_some(out)
 }
 
 impl Pane {
@@ -525,7 +529,7 @@ impl Pane {
         let Some(Face { normal, .. }) = faces.tris[seed] else {
             return Vec::new();
         };
-        let sheets: Vec<_> = (faces.sheets(seed).into_iter())
+        let sheets: Vec<_> = (faces.sheets(faces.island(seed)).into_iter())
             .filter_map(|s| {
                 let (_, i, at) = faces.nearest(s.iter().copied(), on)?;
                 let to_normal = faces.tris[i]?.seen.dot(normal) >= 0.0;
@@ -1169,7 +1173,8 @@ mod tests {
         assert_eq!(middles(0.54, 0.6), [0, 11]);
         assert_eq!(middles(1.2, 0.3), [11]);
         assert_eq!(middles(1.2, 1.5), [11, 22, 0]);
-        assert_eq!(middles(-4.0, 0.6), [0]);
+        assert_eq!(middles(-1.2, 0.3), [0]);
+        assert!(middles(-4.0, 0.6).is_empty());
     }
 
     #[test]
@@ -1181,7 +1186,7 @@ mod tests {
         let struck = panes_near(&m, Some(&[4]), hit, 1.0);
         assert_eq!(struck.len(), 1);
         assert!(struck[0].bounds.1.x < 0.51);
-        let left = without_pane(&m, &pane_island(&m, struck[0].point));
+        let left = without_pane(&m, &m, &pane_island(&m, struck[0].point)).unwrap();
         assert_eq!(left.ranges, [(0, 24, 7)]);
     }
 
@@ -1201,7 +1206,7 @@ mod tests {
         let below = cracks.positions.iter().filter(|p| p.y < 0.0).count();
         assert_eq!(above + below, cracks.positions.len(), "none between them");
         assert!(above > 1000 && below > 1000);
-        let left = without_pane(&m, &pane_island(&m, struck[0].point));
+        let left = without_pane(&m, &m, &pane_island(&m, struck[0].point)).unwrap();
         assert_eq!(left.ranges, [(0, 24, 0)]);
         assert!(left.indices.iter().all(|&i| i >= 27));
     }
@@ -1276,7 +1281,8 @@ mod tests {
             cracks.positions.iter().all(|p| p.x > 0.69),
             "the other window stays whole"
         );
-        let left = without_pane(&m, &pane_island(&m, hit));
+        let left = without_pane(&m, &m, &pane_island(&m, hit)).unwrap();
+        assert!(without_pane(&left, &m, &pane_island(&m, hit)).is_none());
         assert_eq!(left.indices.len(), 24);
         assert!(left.indices.iter().all(|&i| i < base));
         assert_eq!(left.ranges, [(0, 24, 0)]);

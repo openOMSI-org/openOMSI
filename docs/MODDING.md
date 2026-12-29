@@ -372,7 +372,8 @@ scripts (`coll_energy`, `{trigger:collision}`) run the same way either way.
   windscreen, and any other pane for tempered glass. Every window near the blow breaks; the
   partitions inside do not, unless `[damage_glass]` names them. In a
   mesh with several textures (a door), the faces whose texture is named like glass (`glass`,
-  `Fenster`, `Scheibe`, `window`) are the pane, and the rest is its frame.
+  `Fenster`, `Scheibe`, `window`) are the pane, and the rest is its frame. The door glass of a
+  traffic vehicle does not break.
 - **Engine.** Where the engine's place is known, a blow near it damages it. A damaged engine
   gives less drive, stumbles, loses its power for a second or two now and then, and smokes out of the engine bay, grey at first,
   then thick and black, and so does its exhaust (a `[smoke]` whose rate is an `auspuff...` or

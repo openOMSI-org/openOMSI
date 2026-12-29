@@ -175,6 +175,9 @@ pub(crate) fn add_crack(
     let Some(pane) = ty.mesh_data(glass.mesh) else {
         return;
     };
+    if already_broken(render, ty, glass) {
+        return;
+    }
     let data = shape::glass_crack_mesh(&pane, glass.seed, glass.point, glass.energy, glass.glass);
     if data.indices.is_empty() {
         return;
@@ -193,6 +196,25 @@ pub(crate) fn add_crack(
     let instance = renderer.add_instance(scene, id, position, local, mats);
     render.glass_cracks.push((glass.mesh, instance, id));
     render.broken_panes.push((instance, glass.point));
+}
+
+/// Whether the pane `glass` is about has fallen out, or (an AI vehicle's, whose panes the
+/// simulation cannot tell apart) is cracked.
+fn already_broken(render: &VehicleRender, ty: &omsi_sim::VehicleType, glass: &BrokenGlass) -> bool {
+    let current = render.damaged.iter().find(|(m, _, _)| *m == glass.mesh);
+    let cracked = ty.mesh_dropped(glass.mesh);
+    if current.is_none() && !cracked {
+        return false;
+    }
+    let Some(whole) = omsi_scene::gpu_mesh_of(ty, glass.mesh) else {
+        return false;
+    };
+    let island = shape::pane_island(&whole, glass.point);
+    current.is_some_and(|(_, _, now)| shape::without_pane(now, &whole, &island).is_none())
+        || cracked
+            && (render.glass_cracks.iter().filter(|c| c.0 == glass.mesh))
+                .filter_map(|c| render.broken_panes.iter().find(|p| p.0 == c.1))
+                .any(|p| shape::pane_island(&whole, p.1) == island)
 }
 
 /// What a vehicle's body took: a dent, a scratch, a pane fallen out, or all of it mended.
@@ -423,14 +445,15 @@ fn lose_pane(
     let Some(&instance) = render.instances.get(mesh) else {
         return;
     };
-    let current = match render.damaged.iter().find(|(m, _, _)| *m == mesh) {
-        Some((_, _, data)) => Some(data.clone()),
-        None => omsi_scene::gpu_mesh_of(ty, mesh),
-    };
-    let Some(current) = current else {
+    let Some(whole) = omsi_scene::gpu_mesh_of(ty, mesh) else {
         return;
     };
-    let mut left = shape::without_pane(&current, &shape::pane_island(&current, point));
+    let damaged = render.damaged.iter().find(|(m, _, _)| *m == mesh);
+    let current = damaged.map_or(&whole, |(_, _, data)| data);
+    let island = shape::pane_island(&whole, point);
+    let Some(mut left) = shape::without_pane(current, &whole, &island) else {
+        return;
+    };
     if left.indices.is_empty() {
         left = nothing();
     }

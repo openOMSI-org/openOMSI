@@ -346,6 +346,10 @@ fn the_glass_of_a_door_breaks_and_that_over_a_gauge_does_not() {
             .to_vec();
     }
     assert_eq!(ty.glass_slots(0), Some(vec![1]));
+    let all_glass = Arc::get_mut(&mut ty).unwrap();
+    all_glass.meshes[1].materials[0].texture = "Glas_innen.tga".into();
+    assert!(glass::is_glass_mesh(&ty, &ty.meshes[1]) && ty.glass_slots(1).is_none());
+    Arc::get_mut(&mut ty).unwrap().meshes[1].materials[0].texture = "body.bmp".into();
     let mut v = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
     assert!(!v.is_glass(0), "its sheet metal still dents");
     v.break_glass_for_impact(Vec3::new(1.2, 4.6, 1.0), 9.0, 200_000.0);
@@ -380,6 +384,81 @@ fn the_partitions_inside_do_not_break_unless_the_file_says_so() {
     (Arc::get_mut(&mut ty).unwrap().def.damage.glass)
         .push(("trennscheibe.o3d".into(), GlassKind::Tempered));
     assert_eq!(broken(&ty), [0, 1]);
+}
+
+#[test]
+fn a_window_breaks_once_whichever_sheet_is_hit() {
+    let mut ty = bare_type();
+    let t = Arc::get_mut(&mut ty).unwrap();
+    add_mesh(
+        t,
+        "windows.o3d",
+        Vec3::new(1.1, 0.0, 1.2),
+        Vec3::new(1.2, 3.0, 2.4),
+    );
+    let sheet = |x: f32, y: f32, edge: f32| {
+        let lo = Vec3::new(x, y + edge, 1.2 + edge);
+        (lo, lo + Vec3::new(0.0, 1.4 - 2.0 * edge, 1.2 - 2.0 * edge))
+    };
+    t.meshes[0].data = sheets(&[
+        sheet(1.2, 0.0, 0.0),
+        sheet(1.14, 0.0, 0.05),
+        sheet(1.2, 1.5, 0.0),
+    ]);
+    let mut v = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
+    for (x, energy, broken) in [(0.9, 15_000.0, 1), (1.25, 16_000.0, 0)] {
+        v.break_glass_for_impact(Vec3::new(x, 0.6, 1.8), 9.0, energy);
+        assert_eq!(v.take_broken_glass().len(), broken, "{x}");
+    }
+}
+
+#[test]
+fn of_a_traffic_vehicle_the_windows_break_where_hit_and_no_partition() {
+    let mut ty = bare_type();
+    let t = Arc::get_mut(&mut ty).unwrap();
+    add_mesh(
+        t,
+        "windows.o3d",
+        Vec3::new(1.2, -6.0, 1.2),
+        Vec3::new(1.2, 6.0, 2.5),
+    );
+    add_mesh(
+        t,
+        "glas_innen.o3d",
+        Vec3::new(0.6, 0.0, 0.8),
+        Vec3::new(0.6, 1.0, 2.2),
+    );
+    for m in &mut t.meshes {
+        m.data = omsi_geometry::MeshData {
+            ranges: m.data.ranges.clone(),
+            ..Default::default()
+        };
+    }
+    assert!(ty.mesh_dropped(0) && ty.mesh_dropped(1));
+    let mut v = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
+    for (y, energy, broken) in [(0.5, 90_000.0, 1), (0.6, 95_000.0, 0), (4.0, 90_000.0, 1)] {
+        v.break_glass_for_impact(Vec3::new(1.25, y, 1.5), 9.0, energy);
+        let glass = v.take_broken_glass();
+        assert_eq!(glass.len(), broken, "{y}");
+        assert!(glass.iter().all(|g| g.mesh == 0));
+    }
+}
+
+#[test]
+fn spent_crumbs_make_room_for_those_of_the_next_pane() {
+    let mut v = VehicleInstance::new(bare_type(), VehicleHost::new(Default::default()));
+    let before = v.particles.emitters.len();
+    for _ in 0..3 {
+        v.damage.falling.push(glass::Falling {
+            mesh: 0,
+            left: 0.0,
+            point: Vec3::ZERO,
+            pane: (Vec3::new(1.2, 0.0, 1.2), Vec3::new(1.2, 1.0, 2.0)),
+        });
+        v.drop_shattered_panes(0.1);
+        assert_eq!(v.particles.emitters.len(), before + 1);
+        v.particles.emitters[before].end_burst();
+    }
 }
 
 #[test]

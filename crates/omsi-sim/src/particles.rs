@@ -158,19 +158,27 @@ fn eval(v: &PsValue, value: &dyn Fn(&str) -> f32) -> f32 {
     }
 }
 
+impl Emitter {
+    pub(crate) fn new(def: ParticleSystemDef) -> Emitter {
+        Emitter {
+            def: def.into(),
+            particles: Vec::new(),
+            carry: 0.0,
+            burst_done: false,
+            ended: Vec::new(),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn end_burst(&mut self) {
+        self.burst_done = true;
+    }
+}
+
 impl ParticleSet {
     pub fn new(defs: Vec<ParticleSystemDef>, seed: u64) -> ParticleSet {
         ParticleSet {
-            emitters: defs
-                .into_iter()
-                .map(|def| Emitter {
-                    def: def.into(),
-                    particles: Vec::new(),
-                    carry: 0.0,
-                    burst_done: false,
-                    ended: Vec::new(),
-                })
-                .collect(),
+            emitters: defs.into_iter().map(Emitter::new).collect(),
             rng: seed | 1,
         }
     }
@@ -183,18 +191,16 @@ impl ParticleSet {
     /// crumbs); its index. It may be attached to none of them: the model's own keep their
     /// indices.
     pub fn push(&mut self, def: ParticleSystemDef) -> usize {
-        self.emitters.push(Emitter {
-            def: ParticleSystemDef {
-                attach: None,
-                ..def
-            }
-            .into(),
-            particles: Vec::new(),
-            carry: 0.0,
-            burst_done: false,
-            ended: Vec::new(),
-        });
+        self.emitters.push(Emitter::new(ParticleSystemDef {
+            attach: None,
+            ..def
+        }));
         self.emitters.len() - 1
+    }
+
+    /// An emitter of glass crumbs whose burst has gone off and left nothing.
+    pub(crate) fn spent_glass(&mut self) -> Option<&mut Emitter> {
+        (self.emitters.iter_mut()).find(|e| e.def.glass && e.burst_done && e.particles.is_empty())
     }
 
     /// Live particles of every emitter, and whether each glows (`--PS_emissive--`) and its

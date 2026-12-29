@@ -4,6 +4,7 @@ use super::*;
 use omsi_geometry::damage::{StruckPane, panes_near};
 
 /// Emitters of glass crumbs a vehicle may add: every window of a long bus, both its faces.
+/// One whose crumbs are gone serves again.
 const CRUMBS_MAX: u32 = 40;
 
 /// A shattered pane about to fall out.
@@ -25,6 +26,15 @@ struct Struck {
     /// Its box in the vehicle's frame.
     bounds: Bounds,
     glass: Glass,
+}
+
+/// Whether two boxes are those of one pane, whichever of its sheets each was taken from.
+fn same_place(a: Bounds, b: Bounds) -> bool {
+    let holds = |(lo, hi): Bounds, (from, to): Bounds| {
+        let middle = (from + to) * 0.5;
+        middle.distance(middle.clamp(lo, hi)) < 0.1
+    };
+    holds(a, b) && holds(b, a)
 }
 
 impl VehicleInstance {
@@ -49,9 +59,6 @@ impl VehicleInstance {
     /// A pane that fell: its crumbs drop from all of it, on with the vehicle and a little
     /// outwards, and stay on the road for a while.
     fn drop_crumbs(&mut self, (lo, hi): Bounds) {
-        if self.damage.crumbs >= CRUMBS_MAX {
-            return;
-        }
         let middle = (lo + hi) * 0.5;
         let (bb, size) = (self.damage_box(), hi - lo);
         let out = if size.x < size.y {
@@ -61,8 +68,7 @@ impl VehicleInstance {
         };
         let throw = out * 0.6 + Vec3::new(0.0, self.physics.speed, -0.3);
         let c = PsValue::Const;
-        self.damage.crumbs += 1;
-        self.particles.push(ParticleSystemDef {
+        let crumbs = ParticleSystemDef {
             pos: middle.to_array(),
             spread: ((hi - lo) * 0.5).to_array(),
             dir: throw.to_array(),
@@ -77,7 +83,13 @@ impl VehicleInstance {
             calc_dist: 200.0,
             glass: true,
             ..Default::default()
-        });
+        };
+        if let Some(spent) = self.particles.spent_glass() {
+            *spent = crate::particles::Emitter::new(crumbs);
+        } else if self.damage.crumbs < CRUMBS_MAX {
+            self.damage.crumbs += 1;
+            self.particles.push(crumbs);
+        }
     }
 
     /// The crumbs set off this frame land on what is under them: the plane the wheels stand
@@ -196,20 +208,23 @@ impl VehicleInstance {
         }
         let local = transform.inverse().transform_point3(point);
         let named = self.glass_of(i, None);
+        let names = mesh_names(&self.ty, i);
+        let asked = self.ty.def.damage.glass_kind(&names_of(&names)) != GlassKind::Auto;
         // (an AI vehicle's dropped mesh: a crash does not wait for its file, so of all its
         // windows only the place that was hit is known)
         if self.ty.mesh_dropped(i) {
+            if !(asked || self.is_outside((lo, hi), span)) {
+                return Vec::new();
+            }
+            let around = ((nearest - 0.5).max(lo), (nearest + 0.5).min(hi));
             let pane = StruckPane {
                 point: local,
-                bounds: self.ty.mesh_boxes[i],
+                bounds: moved(&transform.inverse(), around),
             };
-            let around = ((nearest - 0.5).max(lo), (nearest + 0.5).min(hi));
             return (named.into_iter())
                 .map(|glass| struck(pane, around, glass))
                 .collect();
         }
-        let names = mesh_names(&self.ty, i);
-        let asked = self.ty.def.damage.glass_kind(&names_of(&names)) != GlassKind::Auto;
         let slots = self.ty.glass_slots(i);
         if named.is_none() && slots.is_none() {
             return Vec::new();
@@ -252,11 +267,11 @@ impl VehicleInstance {
         let away = |(lo, hi): Bounds| point.distance(point.clamp(lo, hi));
         let nearest = (struck.iter().map(|s| away(s.bounds))).fold(f32::MAX, f32::min);
         for s in struck {
-            let key = (s.mesh, s.pane.bounds);
-            if self.damage.broken.contains(&key) {
+            let known = |b: &(usize, Bounds)| b.0 == s.mesh && same_place(b.1, s.pane.bounds);
+            if self.damage.broken.iter().any(known) {
                 continue;
             }
-            self.damage.broken.push(key);
+            self.damage.broken.push((s.mesh, s.pane.bounds));
             self.damage.panes += 1;
             self.damage.crack = Some((point, energy));
             let middle = (s.bounds.0 + s.bounds.1) * 0.5;
@@ -309,20 +324,28 @@ impl VehicleInstance {
 
 impl VehicleType {
     /// The material slots of mesh `i` that are its glass, where the others are its frame or
-    /// the body round it (a door); None for a mesh all of one kind.
+    /// the body round it (a door); None for a mesh all of one kind, or whose glass never
+    /// breaks (an AI vehicle's, or `[damage_glass]` says so).
     pub fn glass_slots(&self, i: usize) -> Option<Vec<u32>> {
         let materials = &self.meshes.get(i)?.materials;
+        let kind = (self.def.damage).glass_kind(&names_of(&mesh_names(self, i)));
+        if kind == GlassKind::None || self.mesh_dropped(i) {
+            return None;
+        }
         let slots: Vec<u32> = (0u32..)
             .zip(materials)
-            .filter(|(_, m)| {
-                let name = m.texture.to_ascii_lowercase();
-                let frame = ["rahmen", "frame", "gummi", "dichtung"];
-                looks_like_glass(&name) && !frame.iter().any(|w| name.contains(w))
-            })
+            .filter(|(_, m)| is_pane_texture(&m.texture))
             .map(|(k, _)| k)
             .collect();
         (!slots.is_empty() && slots.len() < materials.len()).then_some(slots)
     }
+}
+
+/// Whether a texture is a pane's, not that of its frame.
+fn is_pane_texture(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    let frame = ["rahmen", "frame", "gummi", "dichtung"];
+    looks_like_glass(&name) && !frame.iter().any(|w| name.contains(w))
 }
 
 fn looks_like_glass(text: &str) -> bool {
@@ -340,7 +363,7 @@ fn looks_like_glass(text: &str) -> bool {
     .any(|word| text.contains(word))
 }
 
-fn is_glass_mesh(ty: &VehicleType, mesh: &VehicleMesh) -> bool {
+pub(super) fn is_glass_mesh(ty: &VehicleType, mesh: &VehicleMesh) -> bool {
     let Some(def) = ty.model.meshes.get(mesh.def_index) else {
         return false;
     };
@@ -354,7 +377,8 @@ fn is_glass_mesh(ty: &VehicleType, mesh: &VehicleMesh) -> bool {
         return true;
     }
     if mesh.materials.len().max(def.materials.len()) > 1 {
-        return false;
+        return mesh.materials.len() > 1
+            && mesh.materials.iter().all(|m| is_pane_texture(&m.texture));
     }
     mesh.materials.iter().any(|m| looks_like_glass(&m.texture))
         || def.materials.iter().any(|m| looks_like_glass(&m.texture))
