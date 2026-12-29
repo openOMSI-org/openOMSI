@@ -267,11 +267,11 @@ pub(super) static SETTINGS: &[Setting] = &[
         || json!(0),
         |x| {
             let turn = finite(x).filter(|x| *x >= 90.0);
-            json!(turn.map_or(0, |x| (x.round() as i64).clamp(180, 1800)))
+            json!(turn.map_or(0, |x| (x.round() as i64).clamp(180, 2700)))
         },
         |page| match page_whole(page, "cab_wheel_rotation", 0) {
             x if x < 90 => "0".into(),
-            x => x.clamp(180, 1800).to_string(),
+            x => x.clamp(180, 2700).to_string(),
         },
     ),
     own(
@@ -341,6 +341,17 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("notes_tickets", true),
     switch("notes_tickets_right", false),
     switch("notes_change", true),
+    switch("notes_weather", true),
+    switch("notes_view", true),
+    switch("notes_controls", true),
+    switch("notes_passengers", true),
+    switch("notes_accidents", true),
+    switch("notes_online", true),
+    switch("notes_alerts", true),
+    switch("notes_howto", true),
+    switch("notes_other", true),
+    switch("notes_plugins", true),
+    switch("notes_server", true),
     switch("mouse_steering", false),
     switch("mouse_right_off", false),
     switch("mouse_smooth", true),

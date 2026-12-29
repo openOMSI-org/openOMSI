@@ -791,6 +791,9 @@ pub struct RigidBody {
     pub friction: f32,
     /// Wheels a face stopped during the last step, one entry per wheel.
     pub wheel_impacts: Vec<Impact>,
+    /// OMSI 2's model: the faces the steered wheels pressed on in the last step, one entry per
+    /// wheel. For the force feedback alone: they move and damage nothing.
+    pub kerb_touches: Vec<Impact>,
     /// The parts coupled behind (see [`CoupledPart`]); `drive_torque` is shared by their
     /// driven wheels and the body's own.
     pub coupled: Vec<CoupledPart>,

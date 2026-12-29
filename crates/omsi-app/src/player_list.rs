@@ -502,12 +502,14 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKi
                 r.upload
             );
             app.service_msg = Some((
-                omsi_ui::tr(if r.downloads > 0 || r.upload {
-                    "Bus sync: trying again"
-                } else {
-                    "Bus sync: every bus is here or on its way"
-                })
-                .into_owned(),
+                omsi_ui::i18n::tr_fill(
+                    if r.downloads > 0 || r.upload {
+                        "Bus sync: trying again"
+                    } else {
+                        "Bus sync: every bus is here or on its way"
+                    },
+                    &[],
+                ),
                 4.0,
             ));
             Some(ListKind::PlayerList)

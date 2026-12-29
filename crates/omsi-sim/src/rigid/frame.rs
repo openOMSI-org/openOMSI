@@ -85,6 +85,7 @@ impl RigidBody {
             .collect();
         let slices = (dt / 0.05).ceil().max(1.0) as usize;
         let mut impacts = Vec::new();
+        self.kerb_touches.clear();
         for _ in 0..slices {
             // (Omsi.exe's side rays before its suspension, `ground_omsi`: once a frame there,
             // here once a slice - one slice a frame at 20 fps and above)
@@ -141,6 +142,7 @@ impl RigidBody {
                 w.spin = 0.0;
             }
             self.wheel_impacts.clear();
+            self.kerb_touches.clear();
         }
     }
 

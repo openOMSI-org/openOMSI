@@ -152,11 +152,11 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
         );
         crate::devtools::apply_holds(cx.ui.devtools.as_deref(), &mut p.vehicle);
         if let Some(n) = p.cruise_note.take() {
-            *cx.ui.service_msg = Some((omsi_ui::tr(&n).into_owned(), 2.5));
+            *cx.ui.service_msg = Some((omsi_ui::i18n::tr_fill(&n, &[]), 2.5));
         }
         if let Some(g) = p.vehicle.trolley.as_deref_mut() {
             if let Some(n) = g.rig.take_notes().pop() {
-                *cx.ui.service_msg = Some((omsi_ui::tr(&n).into_owned(), 3.0));
+                *cx.ui.service_msg = Some((omsi_ui::i18n::tr_fill(&n, &[]), 3.0));
             }
         }
         crate::plugins::plugin_impacts(&p.vehicle, &mut **cx.integrations);

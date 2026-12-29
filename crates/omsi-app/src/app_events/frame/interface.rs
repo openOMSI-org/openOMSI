@@ -215,6 +215,7 @@ impl App {
         Option<String>,
     ) {
         use crate::ui::{NoticeKind, note_key};
+        use omsi_hud::notes;
         // (key, text, kind): the key names the condition, whose text may carry a value
         let mut said: Vec<(String, String, NoticeKind)> = Vec::new();
         let mut say = |key: String, text: String, kind: NoticeKind| said.push((key, text, kind));
@@ -307,12 +308,16 @@ impl App {
         if let Some((msg, left)) = self.service_msg.as_mut() {
             *left -= dt;
             if *left > 0.0 {
-                let kind = message_kind(&omsi_ui::i18n::english(msg));
-                say(format!("message {msg}"), msg.clone(), kind);
+                let english = omsi_ui::i18n::english(msg);
+                let kind = notes::message_kind(&english);
+                if self.settings.tells(notes::topic(&english, kind)) {
+                    say(format!("message {msg}"), msg.clone(), kind);
+                }
             }
         }
         self.service_msg = self.service_msg.take().filter(|(_, l)| *l > 0.0);
-        if let Some(lan) = self.net.lan.as_ref() {
+        let online = self.settings.tells(notes::Topic::Online);
+        if let Some(lan) = self.net.lan.as_ref().filter(|_| online) {
             for t in lan::hud_lines(lan) {
                 say(t.clone(), t, NoticeKind::Info);
             }
@@ -382,7 +387,9 @@ impl App {
             }
         }
         // (the cursor no longer works the cab: how to have it back)
-        if crate::plugin_ui::focused(&self.integrations.plugins) {
+        if self.settings.tells(notes::Topic::HowTo)
+            && crate::plugin_ui::focused(&self.integrations.plugins)
+        {
             say(
                 "plugin focus".into(),
                 crate::plugin_ui::FOCUS_NOTE.into(),
@@ -399,7 +406,10 @@ impl App {
             .note_watch
             .frame(dt, &said, &mut self.menus.notices);
         self.integrations.update_watch.tick(&mut self.menus.notices);
-        if let Some((before, text, left)) = omsi_lan::mods::upload::notice() {
+        let about = self.settings.note_topics;
+        if let Some((before, text, left)) =
+            omsi_lan::mods::upload::notice().filter(|_| about[notes::Topic::Online as usize])
+        {
             self.menus.notices.retain(|n| n.text != before);
             crate::ui::push_notice(
                 &mut self.menus.notices,
@@ -1039,62 +1049,8 @@ fn ticket_note_lines(
 /// script last said it.
 const SCRIPT_MESSAGE_SECS: f64 = 4.0;
 
-/// The kind of card a message of the game's is (`App::service_msg`): what went wrong is an
-/// alert, a key to press is to do, a slow driver a warning, a change made is done, the
-/// rest information.
-fn message_kind(msg: &str) -> crate::ui::NoticeKind {
-    use crate::ui::NoticeKind;
-    let m = msg.to_ascii_lowercase();
-    if [
-        "could not",
-        "was not",
-        "were not",
-        "not saved",
-        "no duty",
-        "failed",
-        "error",
-        "cannot",
-    ]
-    .iter()
-    .any(|w| m.contains(w))
-    {
-        NoticeKind::Alert
-    } else if m.contains("slow") || m.contains("only the host") || m.contains("the host sets") {
-        NoticeKind::Warn
-    } else if m.starts_with("press ") || m.contains(". press ") || m.starts_with("on foot") {
-        NoticeKind::Action
-    } else if m.contains("saved") || m.contains("applied") || m.contains("reloaded") {
-        NoticeKind::Success
-    } else {
-        NoticeKind::Info
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn a_message_is_told_by_what_it_says() {
-        use crate::ui::NoticeKind::*;
-        assert_eq!(
-            super::message_kind("Key binding was not saved: disk full"),
-            Alert
-        );
-        assert_eq!(super::message_kind("No duty: no such tour"), Alert);
-        assert_eq!(
-            super::message_kind("Graphics driver is slow (40 MB/s): the game will stutter."),
-            Warn
-        );
-        assert_eq!(
-            super::message_kind("Press a key for this action (Delete clears it, Esc cancels)"),
-            Action
-        );
-        assert_eq!(
-            super::message_kind("Controller configuration saved and applied"),
-            Success
-        );
-        assert_eq!(super::message_kind("Fleet number 2412"), Info);
-    }
-
     #[test]
     fn the_ticket_note_keeps_the_request_and_the_change() {
         use crate::ui::NoticeKind::*;
