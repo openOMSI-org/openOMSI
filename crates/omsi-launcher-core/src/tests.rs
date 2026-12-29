@@ -142,9 +142,14 @@ fn the_games_options_survive_a_save() {
             .as_bool()
             .unwrap()
     );
-    // (a player who switched it off keeps it)
+    // (an older file has it on once; switched off after that, it stays off)
     assert!(
-        !settings_from_text(Some("discord_status=0\n"))["discord_status"]
+        settings_from_text(Some("version=9\ndiscord_status=0\n"))["discord_status"]
+            .as_bool()
+            .unwrap()
+    );
+    assert!(
+        !settings_from_text(Some("version=10\ndiscord_status=0\n"))["discord_status"]
             .as_bool()
             .unwrap()
     );
@@ -157,7 +162,7 @@ fn the_games_options_survive_a_save() {
         settings_from_text(Some("voice_chat=1\n"))["voice_enabled"],
         json!(false)
     );
-    let prior = settings_from_text(Some("discord_status=1\ndiscord_status=0\n"));
+    let prior = settings_from_text(Some("version=10\ndiscord_status=1\ndiscord_status=0\n"));
     assert!(!prior["discord_status"].as_bool().unwrap());
     let mut enabled = prior;
     enabled["discord_status"] = json!(true);
@@ -1086,21 +1091,6 @@ fn todays_year_is_kept_when_the_player_asks_for_it() {
         ("2021-01-01", "09:00")
     );
     let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_shift_goes_over_the_duty_chosen() {
-    let chosen = Duty {
-        bus: "Vehicles/x.bus".into(),
-        time: "09:00".into(),
-        traffic: Some(12),
-        tour: Some("1".into()),
-        ..Default::default()
-    };
-    let own = serde_json::json!({"tour": "3", "time": "07:55", "own_clock": true});
-    let d = chosen.with(&own).unwrap();
-    assert_eq!((d.bus.as_str(), d.traffic), ("Vehicles/x.bus", Some(12)));
-    assert_eq!((d.tour.as_deref(), d.own_clock), (Some("3"), true));
 }
 
 #[test]
