@@ -1,6 +1,10 @@
 # The interface texts in `bg`: the key is the English text of app.yml, the value its
 # translation. A text missing here is shown in English.
 
+"Preparation time before departure": "Време за подготовка преди тръгване"
+"Start the simulation this many minutes before the selected trip departs, giving you time to prepare the vehicle and drive to the first stop.": "Симулацията започва толкова минути преди избрания курс, за да подготвите автобуса и да стигнете до първата спирка."
+"Preparation shortened to {n} min to keep the real date.": "Подготовката е съкратена до {n} мин, за да се запази реалната дата."
+"Preparation shortened to {n} min because the previous day has a different timetable.": "Подготовката е съкратена до {n} мин поради друго разписание предишния ден."
 "Ambience volume": "Сила на околните звуци"
 "Roll sensitivity": "Чувствителност на накланянето"
 "Light theme": "Светла"
