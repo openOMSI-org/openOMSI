@@ -1539,6 +1539,7 @@ impl Player {
             };
             ss.update_fired(a, &|n| v.var(n), &xf, &fired, &at_fire);
             part_sounds::play(a, ss, v, &part_fired, &fired, &at_fire);
+            part_sounds::play_devices(a, ss, v, &fired, &fired_files, &at_fire);
             for (t, f) in &fired_files {
                 ss.play_file_trigger(a, t, f, &|n| v.var(n), &xf);
             }
@@ -1610,6 +1611,7 @@ impl Player {
                             Err(e) => log::warn!("{e}"),
                         }
                     }
+                    part_sounds::add_devices(audio, &mut ss, def, &number);
                     ss.set_doors(&omsi_sim::people::cabin::door_points(&self.vehicle));
                     // (the variables its triggered sounds' volume curves read are kept as
                     // they stand when the trigger fires, see `SoundSet::update_fired`)

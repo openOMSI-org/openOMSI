@@ -148,7 +148,7 @@ impl World {
         vt: &omsi_sim::VehicleType,
         scheme: Option<usize>,
     ) {
-        let key = (vt.def.path.clone(), scheme);
+        let key = (vt.made_of(), scheme);
         if self.vehicle_gpu.lock().contains_key(&key) {
             // uploaded meanwhile (a bus came first): what was read for it can go
             let dirs_of = vehicle_texture_names(&self.root, vt, scheme);
@@ -161,8 +161,9 @@ impl World {
                     }
                 }
             }
+            let made_of = vt.made_of();
             let on_gpu: Vec<MeshKey> = (0..vt.meshes.len())
-                .map(|i| (vt.def.path.clone(), i, vt.meshes[i].stamp))
+                .map(|i| (made_of.clone(), i, vt.meshes[i].stamp))
                 .filter(|k| self.vehicle_meshes.lock().contains_key(k))
                 .collect();
             let mut r = self.vehicle_ready.lock();
@@ -210,7 +211,7 @@ impl World {
             (vt.def.script_share || vt.model.script_textures.is_empty())
                 .then(|| l.script_textures.as_slice())
         });
-        let key = (vt.def.path.clone(), scheme);
+        let key = (vt.made_of(), scheme);
         let cached = self.vehicle_gpu.lock().get(&key).cloned();
         let set = match cached {
             Some(c) => c,
@@ -575,7 +576,7 @@ impl World {
         vt: &omsi_sim::VehicleType,
         i: usize,
     ) -> MeshId {
-        let key = (vt.def.path.clone(), i, vt.meshes[i].stamp);
+        let key = (vt.made_of(), i, vt.meshes[i].stamp);
         if let Some(e) = mesh_ids.get_mut(&key) {
             self.vehicle_ready.lock().meshes.remove(&key);
             if !keys.contains(&key) {
