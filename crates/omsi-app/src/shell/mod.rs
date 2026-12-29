@@ -11,7 +11,7 @@
 use std::ops::Range;
 
 use glam::Vec2;
-use omsi_render::Renderer;
+use omsi_render::{Renderer, Scene, TextureId};
 use omsi_ui::{Draw, Gpu, Layer, Vertex};
 
 use omsi_ui::kit::Ui;
@@ -76,6 +76,8 @@ pub(crate) struct Shell {
     gpu: Option<(Gpu, wgpu::TextureFormat)>,
     shot_gpu: Option<Gpu>,
     drawn: Option<Drawn>,
+    /// The screens' picture for a headset, and its size (`headset_panel`).
+    pub(crate) headset: Option<(TextureId, (u32, u32))>,
     /// What the clicks of the last frame ask of the game.
     pub(crate) actions: Vec<Action>,
     /// A picture to show under the screens (the photo mode's developed photo), to be sent
@@ -162,6 +164,7 @@ impl Shell {
             gpu: None,
             shot_gpu: None,
             drawn: None,
+            headset: None,
             actions: Vec::new(),
             picture: None,
             picture_tex: None,
@@ -579,6 +582,35 @@ impl Shell {
             &draws,
         );
         r.queue.submit([enc.finish()]);
+    }
+
+    /// The screens on a texture as large as the window, for a headset (none: nothing shows).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn headset_panel(
+        &mut self,
+        r: &Renderer,
+        scene: &mut Scene,
+        size: (u32, u32),
+        shown: bool,
+    ) -> Option<TextureId> {
+        let shown = shown && self.drawn.is_some();
+        let stale = |h: &mut (TextureId, (u32, u32))| !shown || h.1 != size;
+        if let Some((old, _)) = self.headset.take_if(stale) {
+            r.free_texture(scene, old);
+            scene.premultiplied.remove(&old);
+        }
+        if !shown {
+            return None;
+        }
+        if self.headset.is_none() {
+            let new = r.try_add_render_texture(scene, size.0, size.1)?;
+            scene.premultiplied.insert(new);
+            self.headset = Some((new, size));
+        }
+        let (panel, _) = self.headset?;
+        r.clear_texture(scene, panel, wgpu::Color::TRANSPARENT);
+        self.render(r, &r.texture_view(scene, panel)?, size.0, size.1);
+        Some(panel)
     }
 
     /// The screens as an RGBA picture (premultiplied) of `w` x `h`, for the `shot` pictures
