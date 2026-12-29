@@ -519,13 +519,14 @@ mod tests {
     /// And the trees' tufts and falling leaves, and the hedges' tufts.
     /// And a van's bonnet lit as its outside (#5468).
     /// And the saloon fill kept off exterior panels (#5464).
+    /// And the trees' shadows still, unless asked to sway.
     #[test]
     fn assembled_shaders_are_the_old_files() {
         let (scene, enhanced) = (
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (219618, 1486868023226208772));
+        assert_eq!((scene.len(), fnv1a(&scene)), (219978, 2084632950505198874));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (179824, 3178034266388503522)
