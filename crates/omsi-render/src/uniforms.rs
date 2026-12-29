@@ -95,7 +95,7 @@ pub(crate) struct CameraUniform {
     /// x: the `ground_bump` graphics option: fine relief read from the ground texture where no
     /// normal map is supplied (Enhanced only).
     /// y: how far behind the front of the `inside_*` box the roof of a van starts, seen from
-    /// outside; else -1. The rest is free.
+    /// outside; else -1. z: 1 where the trees' shadows sway with them. w is free.
     pub(crate) ground: [f32; 4],
 }
 
