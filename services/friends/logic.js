@@ -15,6 +15,8 @@ const CODE = /^[CDFHJKMNPQRTVWXY2-9]{8}$/;
 const ALPHABET = "CDFHJKMNPQRTVWXY23456789";
 // (what shows nothing or turns the text around: a name must not pass for another, or for none)
 const UNSEEN = /[\p{Cf}\u115f\u1160\u2800\u3164\uffa0]/u;
+// (a player's place in a session, hashed by the game: only somebody in that session can tell which)
+const SEAT = /^[0-9a-f]{32}$/;
 const JOIN = /^OPENOMSI-([A-Z0-9]{4}|[A-Z0-9]{6})$/;
 
 const random = (n) => crypto.getRandomValues(new Uint8Array(n));
@@ -47,6 +49,7 @@ export function statusOf(s) {
     playing,
     map: (playing && clean(s.map, 80)) || "",
     join: playing && typeof s.join === "string" && JOIN.test(s.join) ? s.join : null,
+    seat: playing && typeof s.seat === "string" && SEAT.test(s.seat) ? s.seat : null,
   };
 }
 

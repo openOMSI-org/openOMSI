@@ -65,6 +65,20 @@ impl State {
         (self.live, self.list) = (None, None);
         (self.connected, self.lost) = (false, false);
     }
+
+    /// The seats of the friends who play, for the games to mark them.
+    fn tell_games(&self) {
+        let seats: Vec<&str> = self
+            .list
+            .iter()
+            .filter_map(|l| l["friends"].as_array())
+            .flatten()
+            .filter_map(|f| f["online"]["seat"].as_str())
+            .collect();
+        if let Some(file) = omsi_net::friend_seat::file() {
+            let _ = auth::save_private(&file, &seats);
+        }
+    }
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -160,6 +174,7 @@ fn forget() -> Result<(), String> {
     }
     with(|s| {
         s.leave();
+        s.tell_games();
         s.unproven = None;
     });
     Ok(())
@@ -466,7 +481,8 @@ fn talk(token: &str, said: &mpsc::Receiver<String>, turn: u32) -> End {
         Err(end) => return end,
     };
     let _ = sock.set_read_timeout(Some(Duration::from_secs(1)));
-    let mut told = json!({ "do": "status", "playing": false, "map": "", "join": null });
+    let mut told =
+        json!({ "do": "status", "playing": false, "map": "", "join": null, "seat": null });
     let (mut pinged, mut heard) = (Instant::now(), Instant::now());
     let mut looked: Option<Instant> = None;
     loop {
@@ -478,7 +494,10 @@ fn talk(token: &str, said: &mpsc::Receiver<String>, turn: u32) -> End {
         }
         match read {
             Ok(Message::Text(text)) if text.as_str() == "pong" => {}
-            Ok(Message::Text(text)) => mine(turn, |s| hear(s, &text)),
+            Ok(Message::Text(text)) => mine(turn, |s| {
+                hear(s, &text);
+                s.tell_games();
+            }),
             Ok(Message::Close(frame)) => {
                 let out = frame.is_some_and(|f| u16::from(f.code) == 4001);
                 return if out { End::SignedOut } else { End::Lost };
@@ -597,6 +616,7 @@ fn status(games: &[core::instances::Instance], join: bool) -> Value {
         "playing": game.is_some(),
         "map": map.as_deref().and_then(|m| m.rsplit('/').nth(1)).unwrap_or(""),
         "join": game.and_then(hosted).filter(|_| join),
+        "seat": game.and_then(|g| g.lan_status.as_ref()?["seat"].as_str()),
     })
 }
 
@@ -631,12 +651,14 @@ mod tests {
         let game = |running, role: &str, code: &str| core::instances::Instance {
             running,
             map: "maps\\Grundorf\\global.cfg".into(),
-            lan_status: Some(json!({ "role": role, "code": code, "address": "192.0.2.1:27015" })),
+            lan_status: Some(
+                json!({ "role": role, "code": code, "address": "192.0.2.1:27015", "seat": "ab" }),
+            ),
             ..Default::default()
         };
         let said = |games: &[_], join| status(games, join);
         let hosts = game(true, "host", "OPENOMSI-K7M4P2");
-        let full = json!({ "do": "status", "playing": true, "map": "Grundorf", "join": "OPENOMSI-K7M4P2" });
+        let full = json!({ "do": "status", "playing": true, "map": "Grundorf", "join": "OPENOMSI-K7M4P2", "seat": "ab" });
         assert_eq!(said(&[game(true, "client", ""), hosts.clone()], true), full);
         assert_eq!(said(&[hosts], false)["join"], Value::Null);
         assert_eq!(

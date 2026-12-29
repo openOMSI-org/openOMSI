@@ -14,6 +14,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   Steam's own page, you can block players, and you can delete your account at any time. It is
   optional: session codes and servers work as before without signing in. On iPhone, iPad and the
   App Store version for Mac it comes later.
+- **See your friends in a session**: on a server or in a friend's game, the players from your friends
+  list have a green icon beside their name and are green instead of purple on the Minimap and the
+  city map. Both of you need the launcher open and to be signed in.
 - **Tune the wheel's vibration while you drive**: road texture, impact and engine vibration and the
   fade-out are now in the game too, under *Controls → Game controllers → Force feedback*. You feel each
   change at once, without going back to the launcher.

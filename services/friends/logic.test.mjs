@@ -148,13 +148,14 @@ test("a deleted or forgotten account leaves nothing", async () => {
 });
 
 test("a status holds a map and a short code, nothing else", () => {
-  assert.deepEqual(statusOf({ playing: true, map: "Berlin", join: "192.0.2.1:27015", bus: "x" }), { playing: true, map: "Berlin", join: null });
-  assert.deepEqual(statusOf({ playing: false, map: "Berlin", join: "OPENOMSI-K7M4P2" }), { playing: false, map: "", join: null });
+  assert.deepEqual(statusOf({ playing: true, map: "Berlin", join: "192.0.2.1:27015", bus: "x", seat: "Ana" }), { playing: true, map: "Berlin", join: null, seat: null });
+  assert.equal(statusOf({ playing: true, map: "x", seat: "0f".repeat(16) }).seat, "0f".repeat(16));
+  assert.deepEqual(statusOf({ playing: false, map: "Berlin", join: "OPENOMSI-K7M4P2" }), { playing: false, map: "", join: null, seat: null });
   assert.equal(statusOf({ playing: true, map: "x", join: ["OPENOMSI-K7M4P2"] }).join, null);
   for (const name of ["\u3164", "Ana\u2066", "\u061cBen", "\u2800"]) assert.throws(() => nameOf(name), { status: 400 });
   assert.equal(nameOf("Zoë ❤️ 東京"), "Zoë ❤️ 東京");
   assert.equal(statusOf({ playing: true, map: "a".repeat(79) + "😀" }).map.isWellFormed(), true);
-  assert.deepEqual(statusOf(null), { playing: false, map: "", join: null });
+  assert.deepEqual(statusOf(null), { playing: false, map: "", join: null, seat: null });
 });
 
 const BACK = "https://friends.openomsi.org/steam/back?port=40000&challenge=x";

@@ -23,6 +23,8 @@ The launcher's **Friends** page shows which of your friends are online and on wh
 2. Give your **friend code** to a friend, or type theirs and press **Send a request**.
 3. To let friends join the sessions you host, turn on **Friends can join the sessions I host**. They then see **Join** beside your name.
 
+In a session or on a server, a friend has a green icon beside their name, and is green on the Minimap and the city map; the other players are purple. Both of you need the launcher open and to be signed in.
+
 Friends see your name, your map and whether you can be joined, never your Steam account. Somebody who sends you a request with your code sees only your name and your badge. **New code** replaces your friend code; the old one stops working.
 
 > **Note:** **Friends can join the sessions I host** is off until you turn it on. Like any ordinary session code, it leads all your friends to your internet address. A session in [streamer mode](#streamer-mode) does not.
