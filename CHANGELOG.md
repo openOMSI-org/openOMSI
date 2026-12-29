@@ -775,6 +775,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Parked cars no longer drive off through the cars around them**: a car leaves its space only when
+  it has room to get out, along a curve that clears its neighbours. Otherwise it stays parked.
+- **An empty parking space is really empty**: when a parked car had driven off, your bus could still hit
+  it and the traffic stopped for it, until the next part of the map was loaded.
 - **The volumetric fog is really there**: in Enhanced it was left out whichever way the option stood, and
   the shafts of light that showed now and then were another effect, seen towards the sun alone. Fog
   now lies in banks that drift with the wind, and a haze hangs over the ground round sunrise and
