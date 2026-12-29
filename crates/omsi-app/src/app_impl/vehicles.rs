@@ -657,7 +657,7 @@ pub(crate) fn placement(mut cx: PlacementCx) {
     let (Some(r), Some(scene)) = (cx.gfx.renderer.as_ref(), cx.gfx.scene.as_mut()) else {
         return;
     };
-    if let Some(b) = crate::depot_visit::bay_for(&pending.bays, prepared.length()) {
+    if let Some(b) = omsi_map::bays::bay_for(&pending.bays, prepared.length()) {
         pending.args.spawn = Some(format!(
             "{},{},{},{}",
             b.pos[0], b.pos[1], b.heading, b.pos[2]

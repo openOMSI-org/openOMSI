@@ -1,70 +1,8 @@
 //! A visit to the depot: on a map with `[openomsi_bays]` the player's own buses stand in them.
 
 use crate::app::App;
-use omsi_launcher_lib::{campaign, depot::DepotBus};
-use omsi_map::global::Bay;
-
-/// How near a vehicle's middle takes a bay (m).
-const TAKEN: f64 = 2.5;
-
-/// The shortest bay that holds a vehicle `length` metres long, else the longest there is.
-pub(crate) fn bay_for(free: &[Bay], length: f64) -> Option<&Bay> {
-    let by_length = |a: &&Bay, b: &&Bay| a.length.total_cmp(&b.length);
-    free.iter()
-        .filter(|b| b.length >= length)
-        .min_by(by_length)
-        .or_else(|| {
-            let longest = free.iter().max_by(by_length)?.length;
-            free.iter().find(|b| b.length == longest)
-        })
-}
-
-/// The free bays a bus may have: the workshop's for one out of order, while there are any.
-fn free_bays(bays: &[Bay], taken: &[[f64; 2]], broken: bool) -> Vec<Bay> {
-    let free = |workshop: bool| -> Vec<Bay> {
-        bays.iter()
-            .filter(|b| b.workshop == workshop)
-            .filter(|b| {
-                !taken
-                    .iter()
-                    .any(|t| (t[0] - b.pos[0]).hypot(t[1] - b.pos[1]) < TAKEN)
-            })
-            .cloned()
-            .collect()
-    };
-    let own = free(broken);
-    if own.is_empty() { free(!broken) } else { own }
-}
-
-/// What the signs of the player's depot say: their company of the career, else openOMSI.
-pub(crate) fn company_name() -> String {
-    let firm = campaign::load().ok().flatten().and_then(|c| c.firm);
-    firm.and_then(|f| {
-        let all = omsi_launcher_lib::company::load().ok()?.companies;
-        Some(all.into_iter().find(|c| c.id == f.company)?.name)
-    })
-    .filter(|n| !n.trim().is_empty())
-    .unwrap_or_else(|| "openOMSI".into())
-}
-
-/// The depot's buses to show, the last driven first, each with whether it is out of order;
-/// `here`: the ids of those in the world already.
-fn fleet(here: &[&str]) -> Vec<(DepotBus, bool)> {
-    let career = campaign::load().ok().flatten().and_then(|c| c.firm);
-    let broken: Vec<String> = (career.iter().flat_map(|f| &f.buses))
-        .filter(|b| b.broken)
-        .map(|b| b.depot_bus.clone())
-        .collect();
-    let mut buses = crate::depot_bus::listed();
-    buses.retain(|b| !here.contains(&b.id.as_str()));
-    buses.sort_by_key(|b| std::cmp::Reverse(b.last_used.max(b.added)));
-    (buses.into_iter())
-        .map(|b| {
-            let out = broken.contains(&b.id) || !b.faults().is_empty();
-            (b, out)
-        })
-        .collect()
-}
+use omsi_launcher_lib::{campaign::depot_fleet, depot::DepotBus};
+use omsi_map::bays::free_bays;
 
 /// The depot bus a vehicle of a saved session is: a situation keeps its plate, not its id.
 fn known_again(v: &omsi_sim::VehicleInstance) -> Option<String> {
@@ -100,7 +38,7 @@ impl App {
         }
         let driven = self.args.depot.as_deref().filter(|_| self.player.is_some());
         let here: Vec<&str> = self.session.depot_ids.here().chain(driven).collect();
-        fleet(&here)
+        depot_fleet(&here)
     }
 
     /// The buses of the depot come to their bays one after the other, each read on a worker
@@ -193,50 +131,5 @@ fn depot_text(shown: usize, all: usize) -> (String, f32) {
             tr("Your depot: G at a bus's driver's door to drive it"),
             8.0,
         )
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn bay(x: f64, length: f64, workshop: bool) -> Bay {
-        Bay {
-            pos: [x, 0.0, 0.0],
-            heading: 0.0,
-            length,
-            workshop,
-        }
-    }
-
-    #[test]
-    fn a_bus_gets_the_shortest_free_bay_that_holds_it() {
-        let bays = [
-            bay(0.0, 19.0, false),
-            bay(4.0, 13.5, false),
-            bay(8.0, 13.5, false),
-            bay(50.0, 14.0, true),
-        ];
-        let at = |taken: &[[f64; 2]], broken, length| {
-            bay_for(&free_bays(&bays, taken, broken), length).map(|b| b.pos[0])
-        };
-        assert_eq!(at(&[], false, 12.0), Some(4.0));
-        assert_eq!(at(&[[4.1, 0.2]], false, 12.0), Some(8.0));
-        assert_eq!(at(&[], false, 18.0), Some(0.0));
-        assert_eq!(
-            at(&[], false, 25.0),
-            Some(0.0),
-            "too long for all: the longest"
-        );
-        assert_eq!(at(&[], true, 12.0), Some(50.0), "before the workshop");
-        assert_eq!(
-            at(&[[50.0, 0.0]], true, 12.0),
-            Some(4.0),
-            "the workshop is full"
-        );
-        assert_eq!(
-            at(&[[0.0; 2], [4.0, 0.0], [8.0, 0.0], [50.0, 0.0]], false, 9.0),
-            None
-        );
     }
 }

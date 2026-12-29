@@ -323,6 +323,36 @@ pub fn service(bus: &Bus, what: &str) -> Result<()> {
     })
 }
 
+/// What the signs of the player's depot say: their company of the career, else openOMSI.
+pub fn company_name() -> String {
+    let firm = load().ok().flatten().and_then(|c| c.firm);
+    firm.and_then(|f| {
+        let all = company::load().ok()?.companies;
+        Some(all.into_iter().find(|c| c.id == f.company)?.name)
+    })
+    .filter(|n| !n.trim().is_empty())
+    .unwrap_or_else(|| "openOMSI".into())
+}
+
+/// The depot's buses to show, the last driven first, each with whether it is out of order;
+/// `here`: the ids of those in the world already.
+pub fn depot_fleet(here: &[&str]) -> Vec<(depot::DepotBus, bool)> {
+    let career = load().ok().flatten().and_then(|c| c.firm);
+    let broken: Vec<String> = (career.iter().flat_map(|f| &f.buses))
+        .filter(|b| b.broken)
+        .map(|b| b.depot_bus.clone())
+        .collect();
+    let mut buses = depot::load().map(|d| d.buses).unwrap_or_default();
+    buses.retain(|b| !here.contains(&b.id.as_str()));
+    buses.sort_by_key(|b| std::cmp::Reverse(b.last_used.max(b.added)));
+    (buses.into_iter())
+        .map(|b| {
+            let out = broken.contains(&b.id) || !b.faults().is_empty();
+            (b, out)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

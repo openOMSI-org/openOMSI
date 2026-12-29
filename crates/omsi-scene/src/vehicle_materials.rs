@@ -624,7 +624,8 @@ pub(super) fn helper_text_image(
     static FONTS: std::sync::OnceLock<omsi_ui::Fonts> = std::sync::OnceLock::new();
     let fonts = FONTS.get_or_init(omsi_ui::Fonts::new);
     let (w, h) = (tt.width.max(1) as u32, tt.height.max(1) as u32);
-    let weight = if tt.font.is_empty() {
+    let company = tt.variable.trim() == "openomsi_company";
+    let weight = if company {
         omsi_ui::Weight::Bold
     } else {
         omsi_ui::Weight::Medium
@@ -640,7 +641,7 @@ pub(super) fn helper_text_image(
     // are 0.7 of its size, so nearly the line height gives letters of the same height)
     let line = atlas
         .map(|a| a.font.height.max(8) as f32)
-        .unwrap_or(h as f32 * if tt.font.is_empty() { 0.9 } else { 0.2 });
+        .unwrap_or(h as f32 * if company { 0.9 } else { 0.2 });
     // the lines share the texture's height when they would not fit at the font's own
     let mut pitch = line.min(h as f32 / n);
     // A line too long for the texture is made smaller first, letters and all, down to two
