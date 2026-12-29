@@ -283,6 +283,8 @@
 "Passengers pay the exact fare": "Жолаушылар нақты жол ақысын төлейді"
 "Passengers react to bad driving": "Жолаушылар нашар жүргізуге наразы болады"
 "Passengers board by the destination sign only": "Жолаушылар тек бағыт тақтасына қарап отырады"
+"Pupils on school days": "Оқу күндеріндегі оқушылар"
+"On school days small groups of pupils ride to school in the morning and home after lessons. Not at weekends or in the map's holidays. Needs a map with a school stop and young people among its passengers": "Оқу күндері оқушылардың шағын топтары таңертең мектепке, сабақтан кейін үйге барады. Демалыс күндері мен картаның каникулында емес. Мектеп аялдамасы мен жас жолаушылары бар карта керек"
 "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set": "OMSI 2-дегідей, тақта оларға қажет бағытты көрсеткенде ғана отырады; өшірулі болса, рейстегі автобус тақтасы қойылмаса да өз бағытының жолаушыларын алады"
 "Riders in the aisle make way": "Тұрған жолаушылар жол береді"
 "People standing in the bus step aside for those getting off, where there is room, and go back to their place": "Автобуста тұрғандар орын болса, түсетіндерге жол беріп шетке шығады да, орнына қайтады"

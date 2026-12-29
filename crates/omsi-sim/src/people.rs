@@ -70,6 +70,7 @@ pub mod spawn;
 pub mod populate;
 #[rustfmt::skip]
 pub mod buses;
+pub mod school;
 #[rustfmt::skip]
 pub mod door_requests;
 #[rustfmt::skip]
