@@ -1240,10 +1240,16 @@ impl DriverFigure {
         // the faster the wheel turns, the sooner.
         let lead = (self.rate * REGRIP_LEAD).clamp(-LEAD_MAX, LEAD_MAX);
         for k in order {
-            if self.hands[k].mv.is_some() || away[k] {
+            if self.hands[k].mv.is_some() {
                 continue;
             }
             let a = self.hands[k].on_rim + theta;
+            if away[k] {
+                // (the wheel turns on without it: it comes back on its own side)
+                let (lo, hi) = range[k];
+                self.hands[k].on_rim = a.clamp(lo - slip, hi + slip) - theta;
+                continue;
+            }
             let ahead = a + lead;
             if inside(k, a) && inside(k, ahead) {
                 continue;
