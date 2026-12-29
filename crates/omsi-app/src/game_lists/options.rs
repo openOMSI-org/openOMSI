@@ -617,6 +617,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "steer_look" => s.steer_look,
         "hands_in_cab" => s.hands_in_cab,
         "body_in_cab" => s.body_in_cab,
+        "one_hand_steer" => s.one_hand_steer,
         "driver_like_omsi" => s.driver_like_omsi,
         "ff" => s.ff_enabled,
         "brake_hold" => s.brake_hold,
@@ -1026,6 +1027,10 @@ fn toggle_set_environment_and_graphics(
         "body_in_cab" => {
             app.settings.body_in_cab = on;
             Some(("body_in_cab", bit))
+        }
+        "one_hand_steer" => {
+            app.settings.one_hand_steer = on;
+            Some(("one_hand_steer", bit))
         }
         "driver_like_omsi" => {
             app.settings.driver_like_omsi = on;

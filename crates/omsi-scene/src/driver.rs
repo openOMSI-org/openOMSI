@@ -54,6 +54,7 @@ pub mod character;
 mod person_frame;
 mod read_ahead;
 mod rig;
+mod steer;
 mod types;
 mod wave;
 pub use car::{DriverCar, PartCar, SnapshotBus};
@@ -61,36 +62,30 @@ use types::type_in;
 pub use types::{cached_type, driver_type, named_type, player_type};
 
 use rig::*;
+use steer::{Hand, RANGE, SteerState, continuous_roll, frame_quat, slerp_frame, smooth};
 
-/// Where the hands rest on the rim, from the top, clockwise seen by the driver (degrees):
-/// a little above the sides, ten to two as bus drivers hold a flat wheel.
-const REST: [f32; 2] = [-70.0, 70.0];
-/// Where each hand can hold the rim (degrees from the top): the hands turn with the wheel
-/// within it; a hand turned out of it lets go and takes the rim again further back (the
-/// other hand holding on meanwhile), as a driver shuffles the wheel through his hands. (The
-/// figure used to keep its hands still and let the rim slide through them past a small
-/// range: the wheel seemed to turn by itself under hands frozen in the air.)
-const RANGE: [(f32, f32); 2] = [(-150.0, -20.0), (20.0, 150.0)];
-/// A hand lets go this far (degrees) past its range at most before the rim slides.
-const SLIP: f32 = 25.0;
-/// How far a fist rolls round the rim (degrees, see `hand_targets`) and the time constant
-/// (s) it rolls with.
-const ROLL: (f32, f32) = (-30.0, 120.0);
-/// The roll where the forearm says nothing about it.
-const ROLL_PLAIN: f32 = 30.0;
+/// Time constant (s) the fist roll eases with.
 const ROLL_EASE: f32 = 0.12;
 /// How fast the wrists' targets are moved so that the fists hold the rim (time constant, s)
 /// and the most they move for it in a frame (m).
 const FIX_EASE: f32 = 0.25;
 const FIX_STEP: f32 = 0.002;
+/// Time constant (s) a stale grip offset relaxes toward zero while a hand is repositioning.
+const FIX_RELAX: f32 = 0.22;
 /// Time constant (s) a hand turns into the frame its hold asks for.
 const FRAME_EASE: f32 = 0.07;
-/// How far a hand that lets go reaches back (degrees short of the far end of its range).
-const REGRIP_BACK: f32 = 40.0;
+/// Slower orientation easing (s) for the relaxed resting hand during one-hand steering.
+const REST_FRAME_EASE: f32 = 0.16;
+/// Position low-pass time constant (s) for the resting hand so it never twitches.
+const REST_POS_EASE: f32 = 0.15;
+/// Safety gap (m) kept between the open palm's skin and the wheel's front surface so tilted
+/// wrists or multifunction spokes never slice through the hand.
+const PALM_CLEAR: f32 = 0.010;
+/// Extra lift (m) along `+axis` while transitioning between closed fist and open palm so the
+/// hand arches over the rim instead of slicing diagonally through it.
+const PALM_ARC_LIFT: f32 = 0.055;
 /// Lifted off the rim while moving to its new hold (m).
-const LIFT: f32 = 0.06;
-/// The wheel held still this long (s): the hands go back to their rest one after the other.
-const SETTLE_AFTER: f32 = 0.6;
+const LIFT: f32 = 0.08;
 /// The rim does not run exactly across the fist where the forearm comes along it: the hand
 /// holds it diagonally (the rim from the base of the forefinger to the heel of the hand)
 /// with up to this angle (degrees) between the rim and the knuckles, the wrist straight.
@@ -112,12 +107,6 @@ const SLIDE_MAX: f32 = 0.10;
 const ARM_RATIO: f32 = 0.98;
 const LEAN_COMFORT: f32 = 2.0;
 const UPPER_ARM: f32 = 0.30;
-/// A hand lets go this many seconds ahead of the moment it would leave its range (at most
-/// `LEAD_MAX` degrees ahead), and a lone hand (the other at the gear lever) goes this far
-/// (degrees) past its range before it lets go.
-const REGRIP_LEAD: f32 = 0.08;
-const LEAD_MAX: f32 = 14.0;
-const ONE_HAND_OVER: f32 = 15.0;
 /// What a gear lever measures (m, the diagonal of its parts' box): less is a button or a
 /// switch (an automatic's selector), more a panel.
 
@@ -248,8 +237,12 @@ struct Wheel {
     up: Vec3,
     right: Vec3,
     radius: f32,
+    /// Outer edge of the rim ring from the turning axis (m).
+    outer: f32,
     /// The rim's own thickness (its tube's radius, m).
     tube: f32,
+    /// Front face clearance of the rim/spokes/buttons ahead of `centre` along `axis` (m).
+    front: f32,
 }
 
 pub struct DriverFigure {
@@ -258,6 +251,8 @@ pub struct DriverFigure {
     curled: Vec<(Vec<Vec3>, Vec<Vec3>)>,
     /// Wrist to knuckles (m).
     knuckles: f32,
+    /// Measured distance (m) from each hand's bone mid-plane to its palm skin in rest pose.
+    palm_thick: [f32; 2],
     /// Where the closed fingers hold their bar, rest frame (see `grip_centres`), and how far
     /// the wrists' targets are moved (person frame) so that the bar they hold is the rim:
     /// the hand does not always turn as far as the grip asks (its bend at the wrist is
@@ -292,6 +287,8 @@ pub struct DriverFigure {
     /// The body drawn in the cab view too, only the head folded away (#3893): the camera is
     /// at the eyes, the rest of the seated figure sits clear of it.
     pub show_body_in_cab: bool,
+    /// Whether large or fast turns switch to one-hand open-palm steering (off keeps both hands).
+    pub one_hand_steer: bool,
     /// Sits as Omsi.exe seats its people, instead of holding the wheel.
     original_pose: bool,
     /// That seated figure was skinned with its head folded (the cab view with the body).
@@ -308,20 +305,16 @@ pub struct DriverFigure {
     /// the stock size on the LiAZ's `[drivpos]` sat 0.7 m behind its wheel with its arms
     /// stretched out in the air.
     slide: f32,
-    /// Where each hand holds the rim, or is on its way to (see `steer_hands`).
-    hands: [Hand; 2],
-    hands_placed: bool,
-    /// The wheel's angle seen from the seat (degrees, clockwise) now and a frame ago, and
-    /// how long it has been held still (s).
+    /// Where each hand holds the rim, or is on its way to (see `steer.rs`).
+    steer: SteerState,
+    /// The wheel's angle seen from the seat (degrees, clockwise).
     theta: f32,
-    last_theta: f32,
-    still: f32,
-    /// How fast the wheel turns (degrees/s, smoothed).
-    rate: f32,
     /// The elbows as last posed (model frame): the forearms the hands continue.
     elbows: Option<[Vec3; 2]>,
     /// How each hand lies now (wrist to knuckles, palm; model frame), eased.
     frames: [Option<(Vec3, Vec3)>; 2],
+    /// Smoothed wrist target (model frame) for resting transitions so the free hand never twitches.
+    rest_wrist: [Option<Vec3>; 2],
     /// How far each fist is rolled round the rim (degrees), eased.
     rolls: [Option<f32>; 2],
     /// Per mesh and vertex, the hand it belongs to (0 left, 1 right, -1 none), and a
@@ -342,76 +335,6 @@ pub struct DriverFigure {
 /// numbered as in `omsi_sim::human` (thighs 0-1, shins 2-3, upper arms 4-5, forearms 6-7).
 const UPPER_ARM_SLOT: [usize; 2] = [4, 5];
 const FORE_ARM_SLOT: [usize; 2] = [6, 7];
-
-/// A hand on the rim: the point it holds, as an angle on the wheel (the angle seen from the
-/// seat less the wheel's), or its way to a new hold.
-#[derive(Clone, Copy, Default)]
-struct Hand {
-    on_rim: f32,
-    mv: Option<Regrip>,
-}
-
-/// A hand let go of the rim and moving to hold it again: from and to angles seen from the
-/// seat (degrees), progress 0..1 and duration (s).
-#[derive(Clone, Copy)]
-struct Regrip {
-    from: f32,
-    to: f32,
-    t: f32,
-    dur: f32,
-    /// How fast the hand moves along the rim as it lets go and as it takes hold (degrees
-    /// over the whole move): it leaves the rim moving with it and meets it the same way,
-    /// not stopping dead in one frame.
-    v0: f32,
-    v1: f32,
-}
-
-impl Regrip {
-    fn new(from: f32, to: f32, dur: f32, rate: f32) -> Regrip {
-        let v = (rate * dur).clamp(-60.0, 60.0);
-        Regrip {
-            from,
-            to,
-            t: 0.0,
-            dur,
-            v0: v,
-            v1: v,
-        }
-    }
-}
-
-impl Hand {
-    /// The angle the hand is at, seen from the seat, and how far it is lifted off the rim
-    /// (0..1).
-    fn seen(&self, theta: f32) -> (f32, f32) {
-        match self.mv {
-            Some(m) => {
-                // a Hermite curve: from and to, leaving and arriving with the rim's speed
-                let t = m.t.clamp(0.0, 1.0);
-                let (t2, t3) = (t * t, t * t * t);
-                let a = m.from * (2.0 * t3 - 3.0 * t2 + 1.0)
-                    + m.v0 * (t3 - 2.0 * t2 + t)
-                    + m.to * (3.0 * t2 - 2.0 * t3)
-                    + m.v1 * (t3 - t2);
-                (a, (t * std::f32::consts::PI).sin().powi(2))
-            }
-            None => (self.on_rim + theta, 0.0),
-        }
-    }
-
-    /// How far its fingers are open (0 closed round the rim).
-    fn open(&self) -> f32 {
-        self.mv
-            .map(|m| (m.t.clamp(0.0, 1.0) * std::f32::consts::PI).sin().powi(2) * 0.45)
-            .unwrap_or(0.0)
-    }
-}
-
-/// Ease in and out with no jolt at either end (smootherstep).
-fn smooth(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
-}
 
 /// Where the hands go this frame (model frame): the wrists, how each hand lies (wrist to
 /// knuckles, the way the palm faces) and the points of the rim they hold.
@@ -435,9 +358,10 @@ impl DriverFigure {
         self.slide = 0.0;
         self.lean = 0.0;
         self.base_lean = 0.0;
-        self.hands_placed = false;
+        self.steer.reset();
         self.elbows = None;
         self.frames = [None; 2];
+        self.rest_wrist = [None; 2];
         self.rolls = [None; 2];
     }
 
@@ -569,10 +493,12 @@ impl DriverFigure {
             })
             .collect();
         let grip_rest = grip_centres(&ty, GRIP_RADIUS);
+        let palm_thick = measure_palm_thick(&ty);
         let mut f = DriverFigure {
             ty,
             curled,
             knuckles,
+            palm_thick,
             grip_rest,
             grip_fix: [Vec3::ZERO; 2],
             grip_radius: GRIP_RADIUS,
@@ -590,20 +516,18 @@ impl DriverFigure {
             base_lean: 0.0,
             show_hands_in_cab: false,
             show_body_in_cab: false,
+            one_hand_steer: false,
             original_pose: false,
             omsi_folded: false,
             shown: false,
             settled: false,
             owed: 0.0,
             slide: 0.0,
-            hands: [Hand::default(); 2],
-            hands_placed: false,
+            steer: SteerState::default(),
             theta: 0.0,
-            last_theta: 0.0,
-            still: 0.0,
-            rate: 0.0,
             elbows: None,
             frames: [None; 2],
+            rest_wrist: [None; 2],
             rolls: [None; 2],
             hand_of,
             arm_of,
@@ -661,9 +585,10 @@ impl DriverFigure {
         self.slide = 0.0;
         self.lean = 0.0;
         self.base_lean = 0.0;
-        self.hands_placed = false;
+        self.steer.reset();
         self.elbows = None;
         self.frames = [None; 2];
+        self.rest_wrist = [None; 2];
         self.rolls = [None; 2];
         if let Some(sh) = &self.shifter {
             log::debug!(
@@ -927,8 +852,8 @@ impl DriverFigure {
                 t.frames[0].0.to_array(),
                 t.frames[0].1.to_array(),
                 t.grips[1].to_array(),
-                self.hands[0].seen(self.theta).0,
-                self.hands[0].mv.is_some()
+                self.steer.hands[0].seen(self.theta).0,
+                self.steer.hands[0].mv.is_some()
             );
         }
         let input = self.pose_input(targets.as_ref(), fwd);
@@ -948,9 +873,18 @@ impl DriverFigure {
         }
         if let (Some(t), true) = (&targets, posed.ok) {
             // (drawn this frame as posed; the next frame holds the rim) - a hand on its way
-            // to a new hold keeps the correction it had
+            // to a new hold (or spinning open-palm) relaxes any stale fist-grip offset
             let tubes = t.tubes.map(|q| self.to_person(q));
-            let holding = [0, 1].map(|k| self.hands[k].mv.is_none());
+            let palm_on = self.steer.palm_blend() > 0.05;
+            let holding = [0, 1].map(|k| !palm_on && self.steer.hands[k].mv.is_none());
+            if dt > 0.0 {
+                let relax = (-dt / FIX_RELAX).exp();
+                for k in 0..2 {
+                    if !holding[k] {
+                        self.grip_fix[k] *= relax;
+                    }
+                }
+            }
             let off =
                 self.correct_grips(&posed.bones, tubes, 1.0 - (-dt / FIX_EASE).exp(), holding);
             if omsi_cfg::flags::OMSI_DEBUG_DRIVER.is_set() {
@@ -980,14 +914,14 @@ impl DriverFigure {
                     "driver: wheel {:.0} deg (sign {}), hands at {:.0} {:.0}{}{}, lean {:.1}, miss {:.3} {:.3}",
                     self.theta,
                     self.sign,
-                    self.hands[0].seen(self.theta).0,
-                    self.hands[1].seen(self.theta).0,
-                    if self.hands[0].mv.is_some() {
+                    self.steer.hands[0].seen(self.theta).0,
+                    self.steer.hands[1].seen(self.theta).0,
+                    if self.steer.hands[0].mv.is_some() {
                         " (left regrips)"
                     } else {
                         ""
                     },
-                    if self.hands[1].mv.is_some() {
+                    if self.steer.hands[1].mv.is_some() {
                         " (right regrips)"
                     } else {
                         ""
@@ -1003,7 +937,7 @@ impl DriverFigure {
         }
         self.skins
             .resize_with(self.ty.meshes.len(), Default::default);
-        let mut open = [0, 1].map(|k| self.hands[k].open().max(self.shift_open(k)));
+        let mut open = [0, 1].map(|k| self.steer.open_for(k).max(self.shift_open(k)));
         let waves = &mut open[self.waving_hand()];
         *waves = waves.max(self.wave.raised());
         for (k, m) in self.ty.meshes.iter().enumerate() {
@@ -1153,196 +1087,64 @@ impl DriverFigure {
             let v: Vec<f32> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
             (v.len() == 2).then(|| [v[0], v[1]])
         }) {
-            self.hands = [0, 1].map(|k| Hand {
+            self.steer.hands = [0, 1].map(|k| Hand {
                 on_rim: a[k] - theta,
                 mv: None,
             });
-            self.hands_placed = true;
+            self.steer.placed = true;
             return;
         }
-        if !self.hands_placed {
-            for k in 0..2 {
-                self.hands[k] = Hand {
-                    on_rim: REST[k] - theta,
-                    mv: None,
-                };
-            }
-            self.hands_placed = true;
-            self.last_theta = theta;
-            self.still = 0.0;
-            return;
-        }
-        let turned = theta - self.last_theta;
-        self.last_theta = theta;
-        if dt > 0.0 {
-            self.rate += (turned / dt - self.rate) * (dt / 0.15).min(1.0);
-        }
-        if turned.abs() < 12.0 * dt.max(1e-3) {
-            self.still += dt;
-        } else {
-            self.still = 0.0;
-        }
-        for k in 0..2 {
-            if let Some(m) = &mut self.hands[k].mv {
-                m.t = (m.t + dt / m.dur).clamp(0.0, 1.0);
-                if m.t >= 1.0 {
-                    self.hands[k] = Hand {
-                        on_rim: m.to - theta,
-                        mv: None,
-                    };
-                }
-            }
-        }
-        let inside = |k: usize, a: f32| a >= RANGE[k].0 && a <= RANGE[k].1;
-        // The hand that is off at the gear lever holds nothing: it takes no part in the
-        // shuffling, and the other one must not let go meanwhile.
         let away = self.away();
-        // With a shift waiting to start, no hand sets out on a new regrip (the one that
-        // stays on the rim would be busy just when the other is to leave it).
         let freeze = self.shift.pending;
-        // the hand furthest out of its range goes first
-        let mut order = [0usize, 1];
-        let out_by = |h: &Hand, k: usize| {
-            let a = h.on_rim + theta;
-            (RANGE[k].0 - a).max(a - RANGE[k].1)
-        };
-        if out_by(&self.hands[1], 1) > out_by(&self.hands[0], 0) {
-            order = [1, 0];
-        }
-        // A driver lets go a moment before the hand gets to the end of its reach, not after it:
-        // the faster the wheel turns, the sooner.
-        let lead = (self.rate * REGRIP_LEAD).clamp(-LEAD_MAX, LEAD_MAX);
-        for k in order {
-            if self.hands[k].mv.is_some() || away[k] {
-                continue;
-            }
-            let a = self.hands[k].on_rim + theta;
-            let ahead = a + lead;
-            if inside(k, a) && inside(k, ahead) {
-                continue;
-            }
-            let (lo, hi) = RANGE[k];
-            // With the other hand at the gear lever this one is the wheel's only: it pushes
-            // the wheel round as far as it goes and only then takes it again further back.
-            let lone = away[1 - k];
-            // Always keep both hands on wheel unless shifting (rare and brief)
-            let can_regrip = self.hands[1 - k].mv.is_none()
-                && !freeze
-                && (!lone || a > hi + ONE_HAND_OVER || a < lo - ONE_HAND_OVER);
-            // (the other hand keeps hold meanwhile, sliding if it has to)
-            if can_regrip {
-                // back against the turn, towards the other end of the range
-                let up = if a > hi {
-                    true
-                } else if a < lo {
-                    false
-                } else {
-                    ahead > hi
-                };
-                let to = if up {
-                    lo + REGRIP_BACK
-                } else {
-                    hi - REGRIP_BACK
-                };
-                let to = if (to - REST[k]).abs() > 90.0 {
-                    REST[k]
-                } else {
-                    to
-                };
-                // (from where the hand is now: a hand that slid is already past the range)
-                let from = a;
-                // an unhurried reach back, only a little quicker the faster the wheel turns
-                // (at a tenth of a second a hand flew back to its hold); a lone hand is
-                // quicker, the wheel has none else
-                let dur = (0.38 + (to - from).abs() / 350.0) / (1.0 + self.rate.abs() / 2000.0);
-                let dur = dur.max(0.32);
-                self.hands[k] = Hand {
-                    on_rim: self.hands[k].on_rim,
-                    mv: Some(Regrip::new(from, to, dur, self.rate)),
-                };
-            } else {
-                // the rim slides through the hand past its range: the hand goes on with it
-                // less and less over SLIP degrees (stopped dead at a limit, it jumped)
-                let (lo, hi) = RANGE[k];
-                let before = self.hands[k].on_rim + theta - turned;
-                let over = (lo - before).max(before - hi).max(0.0);
-                let outward = (before > hi && turned > 0.0) || (before < lo && turned < 0.0);
-                let follow = if outward {
-                    1.0 - smooth(over / SLIP)
-                } else {
-                    1.0
-                };
-                let now = (before + turned * follow).clamp(lo - SLIP, hi + SLIP);
-                self.hands[k].on_rim = now - theta;
-            }
-        }
-        if self.still > SETTLE_AFTER
-            && self.hands.iter().all(|h| h.mv.is_none())
-            && !away.iter().any(|&a| a)
-        {
-            let far = |k: usize| (self.hands[k].on_rim + theta - REST[k]).abs();
-            let k = if far(0) >= far(1) { 0 } else { 1 };
-            if far(k) > 22.0 {
-                let from = self.hands[k].on_rim + theta;
-                self.hands[k].mv = Some(Regrip::new(
-                    from,
-                    REST[k],
-                    0.45 + (REST[k] - from).abs() / 300.0,
-                    0.0,
-                ));
-                self.still = 0.0;
-            }
-        }
+        let preferred_palm = self.shifter.as_ref().map(|sh| 1 - sh.hand).unwrap_or(0);
+        self.steer
+            .update(theta, dt, away, freeze, preferred_palm, self.one_hand_steer);
     }
 
     /// Where the wrists go and how the hands lie: each fist closed round the rim at the angle
-    /// its hand is at, the wrist continuing the forearm; a hand on its way to a new hold
-    /// lifted off the rim towards the driver.
+    /// its hand is at, the wrist continuing the forearm; during large or fast turns one hand
+    /// opens flat onto the face of the rim and spins smoothly around the circle while the
+    /// other rests calmly just off the rim.
     /// `dt` eases each hand's frame towards the one its hold asks for (0 takes it at once).
     fn hand_targets(&mut self, v: &impl DriverCar, dt: f32) -> Option<Targets> {
         let w = self.wheel.as_ref()?;
         let (_, centre, axis, up, right) = Self::wheel_frame(w, v);
         let h = self.heading.to_radians();
         let fwd = Vec3::new(h.sin(), h.cos(), 0.0);
+        let seat_right = Vec3::new(h.cos(), -h.sin(), 0.0);
         let mut t = Targets {
             grips: [Vec3::ZERO; 2],
             frames: [(Vec3::ZERO, Vec3::ZERO); 2],
             tubes: [Vec3::ZERO; 2],
         };
         let lever = self.lever_target(v, fwd);
+        let palm_w = self.steer.palm_blend();
+        let palm_hand = self.steer.palm_hand;
+        let extra_front = (w.front - w.tube).max(0.0);
         for k in 0..2 {
-            let (seen, lift) = self.hands[k].seen(self.theta);
+            let side = if k == 1 { 1.0 } else { -1.0 };
+            let shoulder =
+                self.hip + fwd * self.slide + Vec3::Z * 0.55 + seat_right * (0.14 * side);
+            let (seen, lift) = self.steer.seen_for(k, self.theta);
             let a = seen.to_radians();
             let radial = (up * a.cos() + right * a.sin()).normalize_or(up);
             let along = (right * a.cos() - up * a.sin()).normalize_or(right);
-            let tube = centre + radial * w.radius + (axis * 0.85 + radial * 0.3) * (LIFT * lift);
+            let mut tube =
+                centre + radial * w.radius + (axis * (LIFT + extra_front) + radial * 0.02) * lift;
             // the forearm: from the elbow as last posed, else from about where it will be
             let elbow = self.elbows.map(|e| e[k]).unwrap_or(
                 self.hip + Vec3::Z * 0.2 - fwd * 0.05 + (tube - centre).with_z(0.0) * 0.5,
             );
             let fore = (tube - elbow).normalize_or(fwd);
-            // How far the fist is rolled round the rim (0: the fingers out over the rim's
-            // outer edge, the palm on it from the driver's side; 90: the knuckles turned away
-            // from the driver, the palm towards the wheel's middle, as round an upright
-            // wheel's sides): as near the forearm's line as it goes, within what a wrist does.
-            // Where the forearm runs along the rim (the sides of a flat wheel) its line says
-            // nothing about the roll and the fist keeps to the plain grip over the outer edge
-            // (taken from the line alone, the palm flipped over there from frame to frame).
-            let (e1, e2) = (radial, -axis);
-            let proj = fore - along * along.dot(fore);
-            let want = proj
-                .dot(e2)
-                .atan2(proj.dot(e1))
-                .to_degrees()
-                .clamp(ROLL.0, ROLL.1);
-            let want = ROLL_PLAIN + (want - ROLL_PLAIN) * smooth((proj.length() - 0.2) / 0.4);
+            // Discontinuity-free fist roll round the rim (see `steer::continuous_roll`).
+            let want = continuous_roll(fore, along, radial, axis, self.rolls[k]);
             let roll = match self.rolls[k] {
                 Some(r) if dt > 0.0 => r + (want - r) * (1.0 - (-dt / ROLL_EASE).exp()),
                 _ => want,
             };
             self.rolls[k] = Some(roll);
             let (sr, cr) = roll.to_radians().sin_cos();
-            let across = (e1 * cr + e2 * sr).normalize_or(e1);
+            let across = (radial * cr - axis * sr).normalize_or(radial);
             // the rim held diagonally, the knuckles turned towards the forearm's line
             let dir = turn_towards(across, fore, DIAGONAL.to_radians());
             // a right hand's thumb lies towards the top of the wheel on its right side, a
@@ -1351,42 +1153,106 @@ impl DriverFigure {
             // the rim and the fingers held in over the top)
             let palm = dir.cross(along).normalize_or(-axis);
             let palm = (palm - dir * dir.dot(palm)).normalize_or(palm);
+            let (mut dir, mut palm) = (dir, palm);
+            // Default closed-fist wrist target on the rim.
+            let fist_knuckle = tube - palm * self.grip_radius;
+            let mut wrist = fist_knuckle - dir * self.knuckles;
+            let mut frame_tau = FRAME_EASE;
+            let mut override_wrist = false;
+            if palm_w > 1e-4 {
+                if k == palm_hand {
+                    // Open-palm spin: place the palm contact skin flush in front of the wheel's
+                    // true front plane (`w.front`, including spokes and multifunction button
+                    // pods) plus the measured hand thickness and a small clearance margin.
+                    // Lift in an arc along `+axis` while switching between fist and open palm
+                    // so the hand clears the rim instead of slicing diagonally through it.
+                    let clear_depth = w.front + self.palm_thick[k] + PALM_CLEAR;
+                    let wheel_front = centre + radial * w.radius + axis * w.front;
+                    let spin_knuckle = wheel_front + axis * (self.palm_thick[k] + PALM_CLEAR);
+                    let reach_from_shoulder = (spin_knuckle - shoulder).normalize_or(fwd);
+                    let fore_plane = (reach_from_shoulder - axis * reach_from_shoulder.dot(axis))
+                        .normalize_or(up);
+                    let spin_palm = -axis;
+                    let spin_dir =
+                        (fore_plane - spin_palm * fore_plane.dot(spin_palm)).normalize_or(up);
+                    let mut spin_wrist = spin_knuckle - spin_dir * (self.knuckles * 0.86);
+                    let spin_z = axis.dot(spin_wrist - centre);
+                    if spin_z < clear_depth {
+                        spin_wrist += axis * (clear_depth - spin_z);
+                    }
+                    tube = tube.lerp(wheel_front, palm_w);
+                    (dir, palm) = slerp_frame(dir, palm, spin_dir, spin_palm, palm_w);
+                    let arc_over = (palm_w * std::f32::consts::PI).sin() * PALM_ARC_LIFT;
+                    wrist = wrist.lerp(spin_wrist, palm_w) + axis * arc_over;
+                    // Hard front-plane clamp while in open-palm spin so tilted wrists never
+                    // sink behind the rim or spokes on any steering wheel shape.
+                    if palm_w > 0.35 {
+                        let min_z = clear_depth;
+                        let z = axis.dot(wrist - centre);
+                        if z < min_z {
+                            wrist += axis * (min_z - z);
+                        }
+                    }
+                    self.rest_wrist[k] = Some(wrist);
+                    override_wrist = true;
+                } else if lever.map_or(true, |(lh, _, _, _, _)| lh != k)
+                    && !(k == self.waving_hand() && self.wave.raised() > 0.0)
+                {
+                    // Resting hand: anchored to the un-turned wheel frame (`w.outer` and
+                    // `w.front`), so it stays clear of the rim, spokes, and button pods on any
+                    // wheel size or dish angle, with fingers relaxed forward/downward.
+                    let parked_wrist = w.centre + w.right * (side * (w.outer + 0.09))
+                        - w.up * (w.radius * 0.66)
+                        + w.axis * (w.front + 0.11);
+                    let rest_palm = (-Vec3::Z * 0.86 - seat_right * (side * 0.30) + fwd * 0.18)
+                        .normalize_or(-Vec3::Z);
+                    let rest_dir = (fwd * 0.88 + seat_right * (side * 0.04) - Vec3::Z * 0.34)
+                        .normalize_or(fwd);
+                    let target_wrist = wrist.lerp(parked_wrist, palm_w)
+                        + axis * ((palm_w * std::f32::consts::PI).sin() * (PALM_ARC_LIFT * 0.7));
+                    wrist = match self.rest_wrist[k] {
+                        Some(prev) if dt > 0.0 => {
+                            prev + (target_wrist - prev) * (1.0 - (-dt / REST_POS_EASE).exp())
+                        }
+                        _ => target_wrist,
+                    };
+                    self.rest_wrist[k] = Some(wrist);
+                    (dir, palm) = slerp_frame(dir, palm, rest_dir, rest_palm, palm_w);
+                    frame_tau = REST_FRAME_EASE;
+                    override_wrist = true;
+                } else {
+                    self.rest_wrist[k] = None;
+                }
+            } else {
+                self.rest_wrist[k] = None;
+            }
             // The hand that works the gear lever leaves the rim for the knob (a little
             // lifted on the way) and turns into the hold the knob asks for.
-            let mut tube = tube;
-            let (mut dir, mut palm) = (dir, palm);
             if let Some((lh, e, knob, ldir, lpalm)) = lever {
                 if lh == k {
                     tube = tube.lerp(knob, e) + Vec3::Z * (0.04 * (e * std::f32::consts::PI).sin());
-                    let q = frame_quat(dir, palm)
-                        .slerp(frame_quat(ldir, lpalm), e)
-                        .normalize();
-                    dir = q * Vec3::X;
-                    palm = q * Vec3::Y;
+                    (dir, palm) = slerp_frame(dir, palm, ldir, lpalm, e);
+                    override_wrist = false;
                 }
             }
-            if k == self.waving_hand() {
-                let side = if k == 1 { 1.0 } else { -1.0 };
-                let across = fwd.cross(Vec3::Z) * (0.14 * side);
-                let shoulder = self.hip + fwd * self.slide + Vec3::Z * 0.55 + across;
+            if k == self.waving_hand() && self.wave.raised() > 0.0 {
                 (tube, dir, palm) = self.wave.carry(k, shoulder, fwd, (tube, dir, palm));
+                override_wrist = false;
             }
             // the hand turns into its new frame over a moment, not in one frame
             let (dir, palm) = match self.frames[k] {
                 Some((d0, p0)) if dt > 0.0 => {
-                    let q0 = glam::Quat::from_mat3(&glam::Mat3::from_cols(d0, p0, d0.cross(p0)))
-                        .normalize();
-                    let q1 =
-                        glam::Quat::from_mat3(&glam::Mat3::from_cols(dir, palm, dir.cross(palm)))
-                            .normalize();
-                    let q = q0.slerp(q1, 1.0 - (-dt / FRAME_EASE).exp()).normalize();
-                    (q * Vec3::X, q * Vec3::Y)
+                    slerp_frame(d0, p0, dir, palm, 1.0 - (-dt / frame_tau).exp())
                 }
                 _ => (dir, palm),
             };
             self.frames[k] = Some((dir, palm));
-            let knuckle = tube - palm * self.grip_radius;
-            t.grips[k] = knuckle - dir * self.knuckles;
+            t.grips[k] = if override_wrist {
+                wrist
+            } else {
+                let knuckle = tube - palm * self.grip_radius;
+                knuckle - dir * self.knuckles
+            };
             t.frames[k] = (dir, palm);
             t.tubes[k] = tube;
         }
@@ -1521,15 +1387,15 @@ impl DriverFigure {
 
         // The hand left on the rim: is the wheel being turned too much for one hand?
         let other = 1 - hand;
-        let a = self.hands[other].on_rim + self.theta;
+        let a = self.steer.hands[other].on_rim + self.theta;
         let out = (RANGE[other].0 - a).max(a - RANGE[other].1);
-        let busy = self.rate.abs() > 70.0 || out > 5.0;
-        let calm = self.rate.abs() < 60.0 && out <= 0.0;
-        let hands_free = self.hands[0].mv.is_none() && self.hands[1].mv.is_none();
+        let busy = self.steer.rate.abs() > 70.0 || out > 5.0;
+        let calm = self.steer.rate.abs() < 60.0 && out <= 0.0;
+        let hands_free = self.steer.hands[0].mv.is_none() && self.steer.hands[1].mv.is_none();
         // A gear being engaged comes before the wheel: the hand that is to work the lever
         // drops whatever it was doing, only the hand that stays on the rim must not be in
         // the middle of a regrip (or the wheel would be left with no hand at all).
-        let other_free = self.hands[other].mv.is_none();
+        let other_free = self.steer.hands[other].mv.is_none();
 
         let st = &mut self.shift;
 
@@ -1653,9 +1519,9 @@ impl DriverFigure {
             st.w = st.w.max(0.001);
             // A regrip under way is dropped where the hand is: it goes to the lever from
             // there, the wheel's shuffling not holding it back.
-            if self.hands[hand].mv.is_some() {
-                let (at, _) = self.hands[hand].seen(self.theta);
-                self.hands[hand] = Hand {
+            if self.steer.hands[hand].mv.is_some() {
+                let (at, _) = self.steer.hands[hand].seen(self.theta);
+                self.steer.hands[hand] = Hand {
                     on_rim: at - self.theta,
                     mv: None,
                 };
@@ -1699,10 +1565,6 @@ impl DriverFigure {
     }
 }
 
-fn frame_quat(d: Vec3, p: Vec3) -> glam::Quat {
-    glam::Quat::from_mat3(&glam::Mat3::from_cols(d, p, d.cross(p))).normalize()
-}
-
 /// The vehicle's first `[drivpos]` (as the vehicle gives it, see `DriverCar::driver_seat`).
 fn seat_of(v: &impl DriverCar) -> Option<omsi_vehicle::cabin::PassPos> {
     v.driver_seat()
@@ -1733,6 +1595,40 @@ impl DriverFigure {
     pub fn human_type(&self) -> Arc<HumanType> {
         self.ty.clone()
     }
+}
+
+fn measure_palm_thick(ty: &HumanType) -> [f32; 2] {
+    let rig = &ty.rig;
+    let hand_len = (ty.joints.finger - ty.joints.hand)
+        .length()
+        .clamp(0.12, 0.3);
+    let kd = hand_len * 0.58;
+    [0, 1].map(|side| {
+        let w = rig.wrist[side];
+        let side_sign = if side == 0 { -1.0 } else { 1.0 };
+        let u = (rig.wrist[side] - rig.elbow[side]).normalize_or(Vec3::X * side_sign);
+        let (mut sum_z, mut n, mut min_z) = (0.0f32, 0.0f32, f32::MAX);
+        for m in &ty.meshes {
+            for (i, inf) in m.skin.iter().enumerate() {
+                if !is_hand(inf, side) {
+                    continue;
+                }
+                let v = m.data.positions[i];
+                let d = (v - w).dot(u);
+                if d > kd {
+                    sum_z += v.z;
+                    n += 1.0;
+                }
+                if d >= -0.01 {
+                    min_z = min_z.min(v.z);
+                }
+            }
+        }
+        if n < 3.0 || !min_z.is_finite() {
+            return 0.018;
+        }
+        (sum_z / n - min_z).clamp(0.014, 0.032)
+    })
 }
 
 fn wrap(a: f32) -> f32 {

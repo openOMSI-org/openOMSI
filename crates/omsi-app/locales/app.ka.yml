@@ -5360,3 +5360,5 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: ერთხელ შეამოწმეთ, საით უბიძგებს უკუკავშირის ძალა. არასწორი მიმართულებისას საჭე ცენტრს შორდება, ნაცვლად იმისა, რომ მას დაუბრუნდეს."
 "The direction is right": "მიმართულება სწორია"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "ჩართეთ, თუ საჭე ცენტრს შორდება, ნაცვლად იმისა, რომ მას დაუბრუნდეს. ტესტი განყოფილებაში „მართვის საშუალებები → სათამაშო კონტროლერები“ გიჩვენებთ, რომელი მიმართულებაა სწორი."
+"One-hand open-palm steering on sharp turns": "მკვეთრ მოსახვევებში ერთი გაშლილი ხელისგულით მართვა"
+"During large or fast turns, one hand opens flat onto the steering wheel rim while the other rests calmly; off keeps both hands on the wheel": "დიდი ან სწრაფი მობრუნებისას ერთი ხელი გაშლილი ხელისგულით საჭის რგოლზე დევს, მეორე კი მშვიდად ისვენებს; გამორთულია — ორივე ხელი საჭეზეა"

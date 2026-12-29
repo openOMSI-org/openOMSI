@@ -284,10 +284,9 @@ pub(super) fn find_wheel(v: &impl DriverCar, hip: Vec3) -> Option<Wheel> {
     // right as the driver sees it: facing the wheel along -axis
     let right = up.cross(axis).normalize_or_zero();
     let right = if right.x < 0.0 { -right } else { right };
-    // the rim: the ring the farthest vertices form round the axis (a spoke or the hub is
-    // nearer; a few stray vertices are left out). An AI copy of a bus keeps no vertices on
-    // the CPU: its wheel is read from the file (a guessed size left the AI drivers' hands
-    // floating over the rim).
+    // Measure the rim cross-section and the true front plane of the rim, spokes, and button pods
+    // (`measure_wheel_rim`), so open-palm steering and resting hands stay clear on any wheel
+    // shape (flat bus wheels, deep-dished wheels, or multifunction wheels like Mercedes/Citaro).
     let vm = &v.ty().meshes[mesh];
     let loaded;
     let positions: &[Vec3] = if vm.data.positions.len() >= 12 {
@@ -299,48 +298,9 @@ pub(super) fn find_wheel(v: &impl DriverCar, hip: Vec3) -> Option<Wheel> {
             .unwrap_or_default();
         &loaded
     };
-    let radius_of = |p: &Vec3| {
-        let d = *p - centre;
-        (d - axis * axis.dot(d)).length()
-    };
-    let mut radii: Vec<f32> = positions.iter().map(radius_of).collect();
-    radii.sort_by(|a, b| a.total_cmp(b));
-    // (an AI copy of a bus keeps no vertices on the CPU: a bus wheel's size then)
-    let rim = if radii.len() < 12 {
-        0.26
-    } else {
-        radii[(radii.len() as f32 * 0.93) as usize]
-    };
-    // The rim's cross-section, from the ring of its vertices (a spoke or the hub is nearer
-    // the axis): the middle of the tube across and along the axis, and how thick it is. The
-    // animation's origin may be anywhere on the axis, the foot of the column as often as the
-    // hub; and a guessed tube - a fixed 93 % of the outer radius, 8 mm over the ring's mean
-    // height - put the fingers' fist 2-3 cm beside the SD202's rim, closed round the air.
-    let pct = |v: &mut Vec<f32>, f: f32| {
-        v.sort_by(|a, b| a.total_cmp(b));
-        v[((v.len() - 1) as f32 * f) as usize]
-    };
-    let ring: Vec<&Vec3> = positions
-        .iter()
-        .filter(|p| radius_of(p) > rim * 0.8)
-        .collect();
-    let (radius, along, tube) = if ring.len() >= 8 {
-        let mut rs: Vec<f32> = ring.iter().map(|p| radius_of(p)).collect();
-        let mut zs: Vec<f32> = ring.iter().map(|p| axis.dot(**p - origin_point)).collect();
-        let (r0, r1) = (pct(&mut rs, 0.02), pct(&mut rs, 0.98));
-        let (z0, z1) = (pct(&mut zs, 0.02), pct(&mut zs, 0.98));
-        (
-            (r0 + r1) * 0.5,
-            (z0 + z1) * 0.5,
-            ((r1 - r0).max(z1 - z0) * 0.5).clamp(0.01, 0.03),
-        )
-    } else {
-        (rim * 0.93, 0.0, 0.017)
-    };
-    let centre = origin_point + axis * along.clamp(-0.3, 0.3);
-    let radius = radius.clamp(0.14, 0.32);
+    let (centre, radius, outer, tube, front) = measure_wheel_rim(positions, origin_point, axis);
     log::debug!(
-        "driver: steering wheel rim {radius:.3} m round the axis, tube {tube:.3} m thick (radius)"
+        "driver: steering wheel rim {radius:.3} m (outer {outer:.3} m), tube {tube:.3} m, front {front:.3} m"
     );
     Some(Wheel {
         mesh,
@@ -352,14 +312,116 @@ pub(super) fn find_wheel(v: &impl DriverCar, hip: Vec3) -> Option<Wheel> {
         up,
         right,
         radius,
+        outer,
         tube,
+        front,
     })
+}
+
+/// Measure a steering wheel's centre, rim radius, outer edge, tube thickness, and true front
+/// face clearance (including protruding spokes and multifunction button pods).
+fn measure_wheel_rim(
+    positions: &[Vec3],
+    origin_point: Vec3,
+    axis: Vec3,
+) -> (Vec3, f32, f32, f32, f32) {
+    let radius_of = |p: &Vec3| {
+        let d = *p - origin_point;
+        (d - axis * axis.dot(d)).length()
+    };
+    let mut radii: Vec<f32> = positions.iter().map(radius_of).collect();
+    radii.sort_by(|a, b| a.total_cmp(b));
+    let rim = if radii.len() < 12 {
+        0.26
+    } else {
+        radii[(radii.len() as f32 * 0.93) as usize]
+    };
+    let pct = |v: &mut Vec<f32>, f: f32| {
+        v.sort_by(|a, b| a.total_cmp(b));
+        v[((v.len() - 1) as f32 * f) as usize]
+    };
+    // Prefer the tighter rim band (`r > 0.86 * rim`) so multifunction button pods on spokes do
+    // not skew the rim's tube thickness or axial centre; fall back to `0.80 * rim` for sparse meshes.
+    let mut ring: Vec<&Vec3> = positions
+        .iter()
+        .filter(|p| radius_of(p) > rim * 0.86)
+        .collect();
+    if ring.len() < 8 {
+        ring = positions
+            .iter()
+            .filter(|p| radius_of(p) > rim * 0.80)
+            .collect();
+    }
+    let (radius, along, outer, tube, rim_front) = if ring.len() >= 8 {
+        let mut rs: Vec<f32> = ring.iter().map(|p| radius_of(p)).collect();
+        let mut zs: Vec<f32> = ring.iter().map(|p| axis.dot(**p - origin_point)).collect();
+        let (r0, r1) = (pct(&mut rs, 0.02), pct(&mut rs, 0.98));
+        let (z0, z1) = (pct(&mut zs, 0.02), pct(&mut zs, 0.98));
+        let along = (z0 + z1) * 0.5;
+        let tube = ((r1 - r0).max(z1 - z0) * 0.5).clamp(0.01, 0.03);
+        let radius = (r0 + r1) * 0.5;
+        (radius, along, r1, tube, (z1 - along).max(tube))
+    } else {
+        (rim * 0.93, 0.0, rim, 0.017, 0.017)
+    };
+    // Measure the outermost wheel face across spokes/button pods (`r > 0.45 * rim`) so an open
+    // palm sweeping over them clears protruding parts on any wheel design.
+    let mut face_zs: Vec<f32> = positions
+        .iter()
+        .filter(|p| radius_of(p) > rim * 0.45)
+        .map(|p| axis.dot(*p - origin_point))
+        .collect();
+    let spoke_front = if face_zs.len() >= 8 {
+        pct(&mut face_zs, 0.99) - along
+    } else {
+        rim_front
+    };
+    let radius = radius.clamp(0.14, 0.32);
+    let outer = outer.clamp(radius + tube, 0.36);
+    let front = rim_front.max(spoke_front).clamp(tube, 0.14);
+    let centre = origin_point + axis * along.clamp(-0.3, 0.3);
+    (centre, radius, outer, tube, front)
 }
 
 #[cfg(test)]
 mod grade_tests {
     use super::{grade, lever_file};
     use std::path::Path;
+
+    #[test]
+    fn dished_multifunction_wheel_reports_front_clearance_over_buttons() {
+        use glam::Vec3;
+        let origin = Vec3::ZERO;
+        let axis = Vec3::Z;
+        let mut pts = Vec::new();
+        // Rim ring: radius 0.24 m, tube 0.016 m, centered at z = 0.05 m.
+        for i in 0..32 {
+            let a = (i as f32 / 32.0) * std::f32::consts::TAU;
+            let (s, c) = a.sin_cos();
+            for dz in [-0.016f32, 0.016] {
+                for dr in [-0.016f32, 0.016] {
+                    let r = 0.24 + dr;
+                    pts.push(Vec3::new(c * r, s * r, 0.05 + dz));
+                }
+            }
+        }
+        // Multifunction spoke button pods jutting out to z = 0.095 m at r = 0.16 m.
+        for i in 0..16 {
+            let x = -0.17 + (i as f32 / 15.0) * 0.04;
+            pts.push(Vec3::new(x, 0.0, 0.095));
+            pts.push(Vec3::new(-x, 0.0, 0.095));
+        }
+        let (centre, radius, outer, tube, front) = super::measure_wheel_rim(&pts, origin, axis);
+        assert!((radius - 0.24).abs() < 0.01, "radius {radius}");
+        assert!(outer >= radius + tube - 1e-4, "outer {outer}");
+        assert!(tube <= 0.02, "button pods skewed tube: {tube}");
+        // Front face measured from `centre` must clear the protruding z = 0.095 button pods.
+        let world_front = centre.z + front;
+        assert!(
+            world_front >= 0.094,
+            "world front {world_front:.3} did not clear 0.095 button pods"
+        );
+    }
 
     #[test]
     fn a_gear_lever_is_told_from_the_switches_beside_it() {

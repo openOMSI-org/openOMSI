@@ -321,6 +321,7 @@ const camera = {
         { type: 'toggle', key: 'driverview_smooth', label: 'Camera glides between viewpoints' },
         { type: 'toggle', key: 'hands_in_cab', label: "Driver's hands in the cab view" },
         { type: 'toggle', key: 'body_in_cab', label: "Driver's body in the cab view", help: "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head" },
+        { type: 'toggle', key: 'one_hand_steer', label: "One-hand open-palm steering on sharp turns", help: "During large or fast turns, one hand opens flat onto the steering wheel rim while the other rests calmly; off keeps both hands on the wheel" },
         { type: 'slider', key: 'cab_wheel_shake', label: "Cab wheel shake", help: "How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor", min: 0, max: 2, step: 0.1, def: 0, format: (v) => (v <= 0 ? t('Off') : pct(v)), store: r2 },
         { type: 'toggle', key: 'driver_like_omsi', label: 'Driver sits as in OMSI 2' },
         { type: 'toggle', key: 'alt_view', label: 'Right mouse button turns the view, Shift+right zooms (off: right zooms as in OMSI, the wheel button turns)' },

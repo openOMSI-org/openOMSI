@@ -5360,3 +5360,5 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: proverite jednom na koju stranu gura povratna sila. Ako je obrnuto, volan beži od sredine umesto da se vraća u nju."
 "The direction is right": "Smer je ispravan"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Uključite ako volan beži od sredine umesto da se vraća u nju. Test u Kontrole → Kontroleri igara pokazuje koji je smer ispravan."
+"One-hand open-palm steering on sharp turns": "Управљање једном отвореном дланом у оштрим кривинама"
+"During large or fast turns, one hand opens flat onto the steering wheel rim while the other rests calmly; off keeps both hands on the wheel": "При великим или брзим скретањима једна рука отворено належе на обруч волана док друга мирно одмара; искључено држи обе руке на волану"

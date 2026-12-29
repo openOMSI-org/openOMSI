@@ -4486,3 +4486,5 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: sprawdź raz, w którą stronę działa siła zwrotna. Przy odwróconym kierunku kierownica ucieka od środka, zamiast do niego wracać."
 "The direction is right": "Kierunek jest właściwy"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Włącz, jeśli kierownica ucieka od środka, zamiast do niego wracać. Test w Sterowanie → Kontrolery gier pokaże, który kierunek jest właściwy."
+"One-hand open-palm steering on sharp turns": "Kierowanie jedną otwartą dłonią na ostrych zakrętach"
+"During large or fast turns, one hand opens flat onto the steering wheel rim while the other rests calmly; off keeps both hands on the wheel": "Podczas dużych lub szybkich skrętów jedna dłoń płasko opiera się na wieńcu kierownicy, a druga spokojnie odpoczywa; wyłączone trzyma obie ręce na kierownicy"

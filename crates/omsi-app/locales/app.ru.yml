@@ -5396,3 +5396,5 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: один раз проверьте, в какую сторону толкает обратная связь. При неверном направлении руль уходит от центра, а не возвращается к нему."
 "The direction is right": "Направление верное"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Включите, если руль уходит от центра, а не возвращается к нему. Проверка в разделе «Управление → Игровые контроллеры» покажет, какое направление верное."
+"One-hand open-palm steering on sharp turns": "Руление одной открытой ладонью в крутых поворотах"
+"During large or fast turns, one hand opens flat onto the steering wheel rim while the other rests calmly; off keeps both hands on the wheel": "При больших или быстрых поворотах одна рука ложится открытой ладонью на обод руля, а другая спокойно отдыхает; выключено — обе руки на руле"

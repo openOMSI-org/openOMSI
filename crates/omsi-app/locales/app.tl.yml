@@ -3933,3 +3933,5 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: tingnan nang isang beses kung saang direksyon tumutulak ang force feedback nito. Kapag baligtad, lumalayo ang manibela sa gitna sa halip na bumalik dito."
 "The direction is right": "Tama ang direksyon"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "I-on ito kung lumalayo ang manibela sa gitna sa halip na bumalik dito. Sasabihin ng pagsubok sa Mga kontrol → Mga game controller kung aling direksyon ang tama."
+"One-hand open-palm steering on sharp turns": "Pagmaneho gamit ang isang bukas na palad sa matatalim na liko"
+"During large or fast turns, one hand opens flat onto the steering wheel rim while the other rests calmly; off keeps both hands on the wheel": "Sa malalaki o mabilis na liko, isang kamay ang bukas na nakapatong sa manibela habang ang kabila ay nakapahinga; kapag naka-off, parehong kamay ang nasa manibela"

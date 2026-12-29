@@ -5056,3 +5056,5 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: comprova una vegada cap a on empeny el seu force feedback. Al revés, el volant s'allunya del centre en lloc de tornar-hi."
 "The direction is right": "El sentit és correcte"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Activa-ho si el volant s'allunya del centre en lloc de tornar-hi. La prova a Controls → Dispositius de joc et diu quin és el sentit correcte."
+"One-hand open-palm steering on sharp turns": "Conducció amb una sola mà oberta en girs tancats"
+"During large or fast turns, one hand opens flat onto the steering wheel rim while the other rests calmly; off keeps both hands on the wheel": "En girs grans o ràpids, una mà s'obre plana sobre el volant mentre l'altra descansa tranquil·lament; desactivat manté les dues mans al volant"

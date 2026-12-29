@@ -156,6 +156,7 @@ pub(super) static SETTINGS: &[Setting] = &[
     switch("driverview_smooth", true),
     switch("hands_in_cab", false),
     switch("body_in_cab", false),
+    switch("one_hand_steer", false),
     switch("driver_like_omsi", false),
     switch("alt_view", true),
     switch("precision_zoom", false),

@@ -10826,3 +10826,7 @@ _version: 2
   en: "The direction is right"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.":
   en: "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right."
+"One-hand open-palm steering on sharp turns":
+  en: "One-hand open-palm steering on sharp turns"
+"During large or fast turns, one hand opens flat onto the steering wheel rim while the other rests calmly; off keeps both hands on the wheel":
+  en: "During large or fast turns, one hand opens flat onto the steering wheel rim while the other rests calmly; off keeps both hands on the wheel"

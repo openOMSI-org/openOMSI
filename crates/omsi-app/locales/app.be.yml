@@ -4223,3 +4223,5 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: адзін раз праверце, у які бок штурхае зваротная сувязь. Пры няправільным кірунку руль адыходзіць ад цэнтра, а не вяртаецца да яго."
 "The direction is right": "Кірунак правільны"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Уключыце, калі руль адыходзіць ад цэнтра, а не вяртаецца да яго. Праверка ў раздзеле «Кіраванне → Гульнявыя кантролеры» пакажа, які кірунак правільны."
+"One-hand open-palm steering on sharp turns": "Кіраванне адной адкрытай далонню ў крутых паваротах"
+"During large or fast turns, one hand opens flat onto the steering wheel rim while the other rests calmly; off keeps both hands on the wheel": "У вялікіх або хуткіх паваротах адна рука кладзецца адкрытай далонню на абад руля, а другая спакойна адпачывае; выключана — абедзве рукі на рулі"

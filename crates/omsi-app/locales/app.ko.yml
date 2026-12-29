@@ -3985,3 +3985,5 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: 포스 피드백이 미는 방향을 한 번 확인하세요. 방향이 반대이면 휠이 중앙으로 돌아오지 않고 중앙에서 멀어집니다."
 "The direction is right": "방향이 맞음"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "휠이 중앙으로 돌아오지 않고 멀어지면 켜세요. 조작 설정 → 게임 컨트롤러의 테스트로 올바른 방향을 알 수 있습니다."
+"One-hand open-palm steering on sharp turns": "급커브에서 한 손 손바닥을 펴고 조향"
+"During large or fast turns, one hand opens flat onto the steering wheel rim while the other rests calmly; off keeps both hands on the wheel": "크거나 빠른 조향 시 한 손을 펴서 스티어링 휠 림에 대고 다른 손은 차분히 쉽니다. 끄면 두 손 모두 핸들에 둡니다"

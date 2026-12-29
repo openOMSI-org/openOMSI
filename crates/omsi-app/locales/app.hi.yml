@@ -4224,3 +4224,5 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: एक बार जाँच लें कि इसका फ़ोर्स फ़ीडबैक किस ओर धकेलता है। उल्टी दिशा में व्हील केंद्र पर लौटने के बजाय उससे दूर खिंचता है।"
 "The direction is right": "दिशा सही है"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "इसे चालू करें अगर व्हील केंद्र पर लौटने के बजाय उससे दूर खिंचता है। कंट्रोल → गेम कंट्रोलर में दिया गया परीक्षण बताता है कि सही दिशा कौन सी है।"
+"One-hand open-palm steering on sharp turns": "तीखे मोड़ों पर एक हाथ की खुली हथेली से स्टीयरिंग"
+"During large or fast turns, one hand opens flat onto the steering wheel rim while the other rests calmly; off keeps both hands on the wheel": "बड़े या तेज़ मोड़ों में एक हाथ की खुली हथेली स्टीयरिंग रिम पर टिकती है और दूसरा हाथ शांत रहता है; बंद होने पर दोनों हाथ स्टीयरिंग पर रहते हैं"

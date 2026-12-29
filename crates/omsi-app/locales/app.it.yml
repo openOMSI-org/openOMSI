@@ -4242,3 +4242,5 @@
 "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.": "{name}: controlla una volta da che parte spinge il force feedback. Al contrario, il volante si allontana dal centro invece di tornarci."
 "The direction is right": "Il verso è giusto"
 "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.": "Attivalo se il volante si allontana dal centro invece di tornarci. La prova in Comandi → Controller di gioco ti dice qual è il verso giusto."
+"One-hand open-palm steering on sharp turns": "Guida con una mano aperta nelle curve strette"
+"During large or fast turns, one hand opens flat onto the steering wheel rim while the other rests calmly; off keeps both hands on the wheel": "Nelle sterzate ampie o veloci, una mano si apre piatta sulla corona del volante mentre l'altra riposa calma; disattivato tiene entrambe le mani sul volante"

@@ -351,6 +351,7 @@ pub(super) fn player_to_scene(cx: PlayerToSceneCx, dt: f32) {
                 }));
     if let Some(d) = p.driver.as_mut() {
         d.show_body_in_cab = cx.common.settings.body_in_cab;
+        d.one_hand_steer = cx.common.settings.one_hand_steer;
     }
     p.sync_driver_hands(
         r,
