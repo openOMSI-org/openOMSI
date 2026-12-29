@@ -217,7 +217,8 @@ without setting up (see [Driving](DRIVING.md#gamepad)).
 | Vibration | shakes, kerb jolts, road and engine tremble | 100 % |
 | Invert force feedback | for a wheel that pushes the wrong way | off (on for a Logitech G27 or G29 on Windows) |
 
-**Test the direction** checks the direction (take your hands off the wheel). A Logitech G923 is
+**Test the direction** checks the direction (take your hands off the wheel). Until a direction is
+saved, *Home* and the wheel's page offer the test. A Logitech G923 is
 turned round by itself. **Reset tuning** puts the tuning back. Changes are saved in
 `~/.openomsi/Inputs/gamectrler.cfg`, the tuning in a section `[openOMSI.FFTuning]` that OMSI 2
 ignores. A running game takes them the next time you drive, or at once with **Reload saved
@@ -447,7 +448,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Wheel rotation (`wheel_range`) | your wheel's rotation lock to lock, 180–1800° | 900° |
+| Wheel rotation (`wheel_range`) | your wheel's rotation lock to lock, 180–2700° | 900° |
 | Full lock at (`wheel_lock`) | wheel angle for the bus's full lock; OMSI = the whole wheel; 1:1 = as far as the cab's steering wheel of each bus turns (`wheel_lock=1`) | OMSI |
 | Cab wheel rotation (`cab_wheel_rotation`) | how far the cab's wheel model turns; Automatic = the bus's own | Automatic |
 | Throttle pedal strength (`pedal_throttle`) | 50–200 % | Normal |
@@ -467,7 +468,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| Force feedback and vibration (`ff_enabled`) | off: the game sends the wheel no forces | on |
+| Force feedback and vibration (`ff_enabled`) | off: the game sends the wheel no forces and, on Windows, leaves it to its own software | on |
 | Invert force feedback by default (`ff_invert`) | wheels with a saved direction keep their own | off |
 | Road texture vibration (`ff_road_vib`) | Off to 400 % | Normal |
 | Impact vibration (`ff_impact_vib`) | Off to 400 % | Normal |
@@ -711,6 +712,8 @@ openOMSI starts the first time.
 | Solid box behind the delay (`hud_delay_box`) | the time ahead or behind on the information bar in white on a solid green, red or amber box, in both panel styles | off |
 | Notes in the top-left corner (`notes`) | and each kind of note | on |
 | Notes: tickets and change on the right (`notes_tickets_right`) | for head tracking | off |
+| Notes by topic (`notes_weather`, `notes_view`, `notes_controls`, `notes_passengers`, `notes_accidents`, `notes_online`, `notes_alerts`, `notes_howto`, `notes_other`) | one switch for each: weather and time, cameras and mirrors, the bus's controls, what passengers say, accidents, online play, errors and warnings, what to do next, all other messages | on |
+| Notifications from plugins, from the server (`notes_plugins`, `notes_server`) | shown even with the notes off, unless switched off here | on |
 | Chat in online games (`chat`) | | on |
 | Chat size (`chat_size`) | 50–300 %; `Ctrl+wheel` over the chat too | 100 % |
 | Other players' names above their buses (`name_tags`) | | on |

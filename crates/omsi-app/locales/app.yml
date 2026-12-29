@@ -2297,10 +2297,6 @@ _version: 2
   en: "Enable force feedback for the steering wheel and vibration for controllers"
 "For wheels without a saved direction":
   en: "For wheels without a saved direction"
-"The steering wheel's own rotation, lock to lock":
-  en: "The steering wheel's own rotation, lock to lock"
-"How far the wheel turns for the vehicle's full lock":
-  en: "How far the wheel turns for the vehicle's full lock"
 "Adjust how strongly pedal input affects the throttle":
   en: "Adjust how strongly pedal input affects the throttle"
 "Adjust how strongly pedal input affects the brake":
@@ -2941,10 +2937,6 @@ _version: 2
   en: "Stick steering smoothing"
 "Evens out a gamepad stick's small shakes (off: the stick as it reads)":
   en: "Evens out a gamepad stick's small shakes (off: the stick as it reads)"
-"Your wheel's rotation from lock to lock":
-  en: "Your wheel's rotation from lock to lock"
-"Rotation for the bus's full lock":
-  en: "Rotation for the bus's full lock"
 "Pedal response":
   en: "Pedal response"
 "Enable steering forces and gamepad rumble":
@@ -4863,6 +4855,42 @@ _version: 2
   en: "Notes: tickets and change"
 "Notes: tickets and change on the right":
   en: "Notes: tickets and change on the right"
+"Messages on the screen":
+  en: "Messages on the screen"
+"Choose which messages appear while you drive":
+  en: "Choose which messages appear while you drive"
+"Notes: weather and time":
+  en: "Notes: weather and time"
+"Notes: cameras and mirrors":
+  en: "Notes: cameras and mirrors"
+"Notes: the bus's controls":
+  en: "Notes: the bus's controls"
+"Notes: what passengers say":
+  en: "Notes: what passengers say"
+"Notes: accidents and the police":
+  en: "Notes: accidents and the police"
+"Notes: online play":
+  en: "Notes: online play"
+"Notes: errors and warnings":
+  en: "Notes: errors and warnings"
+"Notes: what to do next":
+  en: "Notes: what to do next"
+"Notes: all other messages":
+  en: "Notes: all other messages"
+"Notifications from plugins":
+  en: "Notifications from plugins"
+"Notifications from the server":
+  en: "Notifications from the server"
+"Lights, gears, cruise control, radio, autopilot, fuel and washing":
+  en: "Lights, gears, cruise control, radio, autopilot, fuel and washing"
+"The other players, the voice chat and what the host does":
+  en: "The other players, the voice chat and what the host does"
+"What went wrong or is not allowed":
+  en: "What went wrong or is not allowed"
+"The key to press or the next step, when you place a vehicle or walk for instance":
+  en: "The key to press or the next step, when you place a vehicle or walk for instance"
+"Saves, settings, vehicles and the rest":
+  en: "Saves, settings, vehicles and the rest"
 "The handbrake, the engine, a door: what keeps the bus standing":
   en: "The handbrake, the engine, a door: what keeps the bus standing"
 "What the bus's scripts write on the screen, the announcements among them":
@@ -10776,3 +10804,13 @@ _version: 2
   en: "Choose this map"
 "This map has no line to draw.":
   en: "This map has no line to draw."
+"How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle.":
+  en: "How far your own wheel turns from lock to lock, as set in its own software. It counts when \"Full lock at\" is 1:1 or an angle."
+"How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle.":
+  en: "How far you turn your wheel to steer the bus all the way. OMSI: as far as your wheel goes. 1:1: as far as the steering wheel in the bus's cab, so both turn alike. Or choose an angle."
+"{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it.":
+  en: "{name}: check once which way its force feedback pushes. The wrong way round, the wheel pulls away from the centre instead of returning to it."
+"The direction is right":
+  en: "The direction is right"
+"Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right.":
+  en: "Turn this on if the wheel pulls away from the centre instead of returning to it. The test under Controls → Game controllers tells you which way is right."

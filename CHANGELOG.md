@@ -14,6 +14,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   every line on the map* does the same for the map you are on.
 - **The launcher's map answers sooner on big maps**: the timetable is read once instead of at every
   click on a line. On a first start, a map no longer waits until the picture of the bus is ready.
+- **Choose which messages appear on the screen**: every kind of note now has its own switch, such as the
+  weather, the cameras, the bus's controls, what passengers say, accidents, online play, errors and
+  what to do next. Keep the passengers' remarks and switch off the camera numbers, for example. Notifications
+  from plugins and from the server have a switch too. Find them in the settings: *General → Messages on
+  the screen* in the launcher, *Interface → Messages on the screen* in the game. Everything stays on until
+  you change it.
+- **Settings lined up in the launcher**: a setting's switch or list, its *Setting help* button and its star
+  now sit at the same height.
 - **Plugins can close traffic lanes**: with `omsi.traffic.set_lane_closures`, AI vehicles signal and merge
   out of a closed lane, and scheduled buses move over earlier. The lane opens again when the plugin
   stops asking. Many cars waiting to change lanes at once now cost much less, closures or not.
@@ -746,6 +754,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **A kerb pushes the steering wheel back**: with a force feedback wheel, a front tyre pressed against a
+  kerb now turns the wheel away from it, on either side and even at walking pace. Before, a kerb only
+  shook the wheel. *Impact vibration* sets how strong it is (#2977, #3456).
+- **The launcher offers to test your wheel's direction**: a force feedback wheel that was never tested gets
+  a line on *Home* and on its page under *Controls → Game controllers*. A wheel that pushes the wrong
+  way pulls away from the centre; the test finds out in a few seconds, and never starts by itself (#5111).
+- **Force feedback off lets go of the wheel**: the game no longer holds it for itself, so its own software
+  decides how it feels, for example the centring spring of Logitech G HUB (#1778). On Windows.
+- ***Wheel rotation* and *Full lock at* say what they do**, in the launcher and in the game. *1:1* turns
+  your wheel and the one in the cab alike.
+- **Steering wheels up to 2700°**: *Wheel rotation*, *Full lock at* and *Cab wheel rotation* stopped at
+  1800°, and some buses turn their steering wheel further than that.
 - **Side indicators of the New Flyer show from every angle**: a lamp whose model gives it equal inner
   and outer cones went dark as soon as you left its axis. It now shows at half strength all round, as in
   OMSI 2. Some lamps of the Citaro and of other buses declare such cones too (#3223).

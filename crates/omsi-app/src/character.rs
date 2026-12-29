@@ -58,7 +58,7 @@ impl App {
         if (wanted || self.net.lan.is_some()) && look_for_avatars(wanted) {
             let text =
                 "Downloading the characters (about 250 MB): yours appears when they are here";
-            self.service_msg = Some((omsi_ui::tr(text).into_owned(), 8.0));
+            self.service_msg = Some((omsi_ui::i18n::tr_fill(text, &[]), 8.0));
         }
         let now = character::generation();
         // (while the new one is read, the old one stays)

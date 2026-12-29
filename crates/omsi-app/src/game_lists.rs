@@ -29,6 +29,8 @@ pub(crate) enum ListKind {
     BanList,
     /// The options of the game, on this page of the settings window.
     Options(usize),
+    /// A switch for each kind of message, opened from the options.
+    Notes,
     /// What can be done with the vehicle, on this page.
     Vehicle(usize),
     /// The clock, the weather and the traffic, on this page.
@@ -710,6 +712,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
         | ListKind::ControllerButton(..)
         | ListKind::ControllerCapture(_) => return crate::game_controller_menu::items(app, kind),
         ListKind::Controls => return controls_page::rows(),
+        ListKind::Notes => return menu_pages::note_rows(app),
         ListKind::Keyboard(tab) => {
             return keyboard_pages(app).swap_remove((*tab).min(2)).1;
         }
@@ -826,6 +829,7 @@ pub(crate) fn menu_extras(
         ListKind::Vehicle(_) => (MenuKind::Options, head("Vehicle options..."), None),
         ListKind::World(_) => (MenuKind::Options, head("World options..."), None),
         ListKind::Controls => (MenuKind::Options, head("Controls..."), None),
+        ListKind::Notes => (MenuKind::Options, head("Messages on the screen"), None),
         ListKind::Keyboard(_) => (MenuKind::Options, head("Keyboard"), None),
         ListKind::ControllerDevices(_) => (MenuKind::Options, head("Game controllers"), None),
         ListKind::Controller(name, _) => {
@@ -1100,7 +1104,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         }
         // (the server's pages when it no longer lets us administer: back to the game menu)
         ListKind::AdminPlayers | ListKind::AdminPlayer(_) | ListKind::AdminConfirm(..) => None,
-        ListKind::Options(_) | ListKind::World(_) => {
+        ListKind::Options(_) | ListKind::World(_) | ListKind::Notes => {
             list_actions::settings_page(app, kind, verb, arg, mv)
         }
         ListKind::Vehicle(_) => list_actions::vehicle_page(app, kind, verb, arg, mv),
