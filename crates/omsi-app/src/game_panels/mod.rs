@@ -13,6 +13,7 @@ use omsi_ui::theme::Palette;
 
 mod bus_tiles;
 mod dest_form;
+pub(crate) mod device_editor;
 mod follow_vehicle;
 pub(crate) mod hand_over;
 mod move_here;
@@ -59,6 +60,9 @@ pub(crate) struct GamePanels {
     pub(crate) overlay: bool,
     pub(crate) overlay_offer: overlay_offer::OverlayOffer,
     pub(crate) setvars: Option<setvar_editor::SetvarEditor>,
+    pub(crate) device: Option<omsi_launcher_model::bus_devices::Editor>,
+    /// The bus last read again without its equipment, for a session.
+    pub(crate) stripped: Option<u64>,
     /// Where the map camera's click asks to move the bus to.
     pub(crate) move_to: Option<glam::DVec3>,
     pub(crate) take: Option<u64>,
@@ -90,6 +94,7 @@ impl GamePanels {
             || self.remote.is_some()
             || self.overlay
             || self.setvars.is_some()
+            || self.device.is_some()
     }
 
     /// For the photo mode, which draws no panels and needs the mouse.
@@ -304,6 +309,7 @@ impl crate::App {
                 "overlay" => overlay_panel::click(self, el),
                 "overlay_offer" => overlay_offer::click(self, el),
                 "setvars" => setvar_editor::click(self, el),
+                "device" => device_editor::click(self, el),
                 _ => {}
             }
         }
@@ -311,6 +317,7 @@ impl crate::App {
             match c.panel.as_str() {
                 "view" => view_editor::change(self, &c.element, &c.value),
                 "setvars" => setvar_editor::change(self, &c.element, &c.value),
+                "device" => device_editor::change(self, &c.element, &c.value),
                 "dest" => dest_form::change(self, &c.element, &c.value),
                 "multiplayer" => {}
                 _ => {}
@@ -337,6 +344,7 @@ impl crate::App {
         take_control::forget_gone(self);
         hand_over::road_ended(self);
         remove_car::forget_gone(self);
+        device_editor::keep_up(self);
         if self.player.is_none() {
             self.menus.game_panels.give = None;
         }
@@ -433,6 +441,14 @@ impl crate::App {
                     .setvars
                     .as_ref()
                     .map(|e| e.panel(pal)),
+            ),
+            (
+                "device",
+                self.menus
+                    .game_panels
+                    .device
+                    .as_ref()
+                    .map(|e| device_editor::panel(e, pal)),
             ),
         ];
         let gp = &mut self.menus.game_panels;
@@ -546,6 +562,10 @@ impl crate::App {
             if gp.quick.take().is_some() {
                 return true;
             }
+            if gp.device.as_ref().is_some_and(|e| e.taking_out) {
+                device_editor::take_out(self);
+                return true;
+            }
             return gp.multiplayer.is_some()
                 || gp.dest.is_some()
                 || gp.move_to.is_some()
@@ -649,7 +669,7 @@ impl crate::App {
             view_editor::close(self, false);
             return true;
         }
-        overlay_offer::close(self)
+        device_editor::close(self) || overlay_offer::close(self)
     }
 
     /// Alt pressed and let go with nothing else between: OMSI 2's quick menu opens (or

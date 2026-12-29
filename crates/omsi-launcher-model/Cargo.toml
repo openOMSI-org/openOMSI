@@ -18,4 +18,5 @@ omsi-map = { path = "../omsi-map" }
 omsi-net = { path = "../omsi-net" }
 omsi-sim = { path = "../omsi-sim" }
 omsi-timetable = { path = "../omsi-timetable" }
+omsi-vehicle = { path = "../omsi-vehicle" }
 omsi-weather = { path = "../omsi-weather" }
