@@ -13,6 +13,19 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   change at once, without going back to the launcher.
 - **Shift+U says why the IBIS stays empty**: when the bus has no HOF file with the trip's destination,
   the game now tells you, and where to add one.
+- **Walls answer, and sounds come round the corner** (*Settings → Sound → Buildings and echoes*): a
+  house front beside the bus throws its sound back from its own side, sooner the nearer it is, so you
+  hear a gap between two houses go by. A vehicle hidden by a building is heard from the corner it will
+  come round, no longer through the wall. Lying snow makes a street echo less. Streets of added maps
+  echo too: houses without a collision box were not heard before.
+- **Buildings and echoes are on for everybody on a computer**, once after this update also where they
+  were off. Turn them off again in *Settings → Sound* and they stay off. Phones keep them off.
+- **3D sound for headphones comes on by itself** when the computer says that headphones are what it
+  plays on, and goes off again on loudspeakers. *Settings → Sound → 3D sound for headphones* has
+  *Auto*, *On* and *Off*; choose *On* when your headphones are taken for loudspeakers.
+- **Cleaner engines, announcements and radio** with *Buildings and echoes* or *3D sound for
+  headphones* on: a sound played faster or slower than it was recorded, as every engine is, keeps its
+  treble and no longer has a faint hiss beside it.
 - **See a map's whole network before you choose it**: the route button on a map in *Choose a map* shows
   every line over its roads, a colour each, with a legend. Click a line, on the map or in the
   list, to drive it: its route and stops then show in the same colour. On the *Drive* page, *Show
