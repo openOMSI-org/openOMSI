@@ -814,14 +814,13 @@ impl DriverFigure {
             }
             self.shown = show;
         }
+        // (seen or not: the other players are told of it)
+        self.wave.advance(dt);
 
-        let own_hands = show
-            && mirror_only
-            && self.show_hands_in_cab
-            && self.wheel.is_some()
-            && self.own_hands_ready(renderer, scene, v);
+        let wanted = show && mirror_only && self.show_hands_in_cab && self.wheel.is_some();
+        let own_hands = wanted && self.own_hands_ready(renderer, scene, v);
         self.show_own_hands(renderer, scene, v, own_hands);
-        let in_window = !mirror_only || (self.show_body_in_cab && !own_hands);
+        let in_window = !mirror_only || (self.show_body_in_cab && !wanted);
         for (_, inst) in &self.meshes {
             renderer.set_mirror_only(scene, *inst, !in_window);
         }
@@ -840,7 +839,6 @@ impl DriverFigure {
         if self.settled {
             self.update_shift(v, dt);
         }
-        self.wave.advance(dt);
         if let Some(theta) = self.wheel_angle(v) {
             self.steer_hands(theta, if self.settled { dt } else { 0.0 });
         }

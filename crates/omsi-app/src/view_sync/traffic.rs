@@ -469,7 +469,9 @@ impl Traffic {
                 if let Some(to) = to {
                     // (a moment to see it and wave back)
                     let delay = 0.4 + (bus.id % 5) as f32 * 0.1;
-                    f.wave(delay, bus.id as u32, look_at(bus.position, way, to));
+                    // (`greets` leaves out every third id)
+                    let kind = (bus.id / 3) as u32;
+                    f.wave(delay, kind, look_at(bus.position, way, to));
                 }
                 f.update(renderer, scene, &car, &r.body, dt, true, false);
             }

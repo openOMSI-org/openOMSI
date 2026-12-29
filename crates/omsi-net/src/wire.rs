@@ -843,8 +843,15 @@ mod tests {
             (p.walker, p.waving) = (walker, true);
             let (_, _, q) = decode_state(&encode_state(&p, 3, 0), 3).unwrap();
             assert!(q.waving && q.walker.is_some() == walker.is_some());
-            // (without one the state is what an older game sends)
+            // (without one the state is what an older game sends: not a bit more)
+            let bits = |p: &Pose| {
+                let mut w = BitWriter::with_header(&[]);
+                put_tail(&mut w, p);
+                w.buf.len() * 8 + w.n as usize
+            };
+            let with = bits(&p);
             p.waving = false;
+            assert_eq!(with - bits(&p), if walker.is_some() { 1 } else { 2 });
             let (_, _, q) = decode_state(&encode_state(&p, 3, 0), 3).unwrap();
             assert!(!q.waving);
         }
