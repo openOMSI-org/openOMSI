@@ -1052,7 +1052,8 @@ impl TrafficSim {
         reservations: &mut ClaimBook,
     ) -> RightOfWay {
         let (by_lane, coming, walkers, dt) = (&ts.by_lane, &ts.coming, &ts.walkers, ts.dt);
-        let way = self.way_lanes(&self.cars[i].state, 200.0);
+        let st = &self.cars[i].state;
+        let way = self.way_lanes(st, stop_reach(st.speed) + 50.0);
         // traffic lights
         let light = if self.net.lanes[self.cars[i].state.lane].kind == LaneKind::Air {
             None
@@ -1344,7 +1345,7 @@ impl TrafficSim {
                 st.route.last() == Some(&last)
             };
             let air = self.net.lanes[st.lane].kind == LaneKind::Air;
-            if exhausted && st.change.is_none() && end < 150.0 {
+            if exhausted && st.change.is_none() && end < stop_reach(st.speed) {
                 let service = car.bus.as_deref_mut();
                 let in_service = service
                     .as_ref()

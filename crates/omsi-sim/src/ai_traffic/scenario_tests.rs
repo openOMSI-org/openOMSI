@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::ai_traffic::setup::RandomTypes;
-use crate::traffic::{LaneBuilder, LaneKey};
+use crate::traffic::{LaneBuilder, LaneKey, TrafficLightController};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A vehicle type with no model and no scripts, in a folder of its own.
@@ -906,19 +906,25 @@ fn a_car_closing_in_on_the_car_it_ignores_brakes_to_a_creep_within_its_brakes() 
     );
 }
 
-/// At the top speed of a car (130 km/h) a driver still sees a standing car, and a bend, in
-/// time to brake for it as one ordinarily does.
+/// At the top speed of a car (130 km/h) a driver still sees a standing car, a bend and a red
+/// light in time to brake for it as one ordinarily does.
 #[test]
-fn a_car_at_top_speed_stops_for_a_standing_one_and_slows_for_a_bend() {
+fn a_car_at_top_speed_still_brakes_gently_for_what_is_ahead() {
     let f = Fixture::new();
-    for bend in [false, true] {
+    for what in ["car", "bend", "light"] {
         let mut lanes = vec![street(DVec3::ZERO, 0.0, 1500.0)];
         lanes[0].speed_limit_kmh = MAX_CAR_KMH;
-        if bend {
+        if what == "bend" {
             let from = DVec3::new(0.0, 1500.0, 0.0);
             let mut arc = LaneBuilder::arc(from, 0.0, 80.0, 60.0, 0.0, LaneKind::Street, 3.0);
             arc.speed_limit_kmh = MAX_CAR_KMH;
             lanes.push(arc);
+        }
+        if what == "light" {
+            let mut line = street(DVec3::new(0.0, 1500.0, 0.0), 0.0, 400.0);
+            line.traffic_light = Some((0, 0));
+            line.speed_limit_kmh = MAX_CAR_KMH;
+            lanes.push(line);
         }
         let mut net = Network {
             lanes,
@@ -926,8 +932,9 @@ fn a_car_at_top_speed_stops_for_a_standing_one_and_slows_for_a_bend() {
         };
         net.link(1.5);
         let mut t = traffic(&f, net);
+        t.lights = vec![TrafficLightController::new(vec![vec![(0, 1000.0)]], 0.0)];
         let idx = |t: &TrafficSim, id: u64| t.cars.iter().position(|c| c.id == id);
-        let other = (!bend).then(|| add_car(&mut t, &f, 0, 1200.0, 1, Some(0.0)));
+        let other = (what == "car").then(|| add_car(&mut t, &f, 0, 1200.0, 1, Some(0.0)));
         let me = add_car(&mut t, &f, 0, 700.0, 2, Some(MAX_CAR_KMH / 3.6));
         let m = idx(&t, me).unwrap();
         let st = &mut t.cars[m].state;
@@ -952,9 +959,15 @@ fn a_car_at_top_speed_stops_for_a_standing_one_and_slows_for_a_bend() {
         assert!(fastest > 34.0, "it never drove fast ({fastest:.1} m/s)");
         assert!(
             hardest >= -1.01,
-            "bend {bend}: {hardest:.2} times its ordinary braking"
+            "{what}: {hardest:.2} times its ordinary braking"
         );
-        if let Some(o) = other {
+        if what == "light" {
+            let c = &t.cars[idx(&t, me).unwrap()].state;
+            assert!(
+                c.lane == 0 && c.speed < 0.1 && c.s + c.front < 1500.0,
+                "it ran the light"
+            );
+        } else if let Some(o) = other {
             let (o, c) = (idx(&t, o).unwrap(), idx(&t, me).unwrap());
             let (o, c) = (&t.cars[o].state, &t.cars[c].state);
             assert!(

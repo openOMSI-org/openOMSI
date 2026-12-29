@@ -32,6 +32,12 @@ pub fn look_ahead(speed: f32) -> f32 {
     (speed * speed / 3.0 + speed * 2.0 + 20.0).clamp(LOOK_AHEAD, max)
 }
 
+/// How far ahead a driver at `speed` watches for what does not move (a red light, the end of
+/// the road).
+pub fn stop_reach(speed: f32) -> f32 {
+    look_ahead(speed).max(LOOK_AHEAD_MAX)
+}
+
 /// How far ahead of the player's bus centre a car looks for it (m): the bus's half length,
 /// and where it will be in `horizon` seconds for a car whose way crosses the bus's. Not
 /// for one going the same way (`way_dir` within 60 degrees of the bus's heading): with the
@@ -592,7 +598,7 @@ impl TrafficSim {
     /// it is in the lane - the lanes alone saw it only once it stood in them.
     pub fn player_in_way(&self, i: usize, player: &PlayerBox) -> Option<Lead> {
         let car = &self.cars[i];
-        let reach = look_ahead(car.state.speed).max(LOOK_AHEAD_MAX);
+        let reach = stop_reach(car.state.speed);
         if (car.vehicle.position - player.0).length() > reach as f64 + 30.0 {
             return None;
         }
