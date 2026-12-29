@@ -800,6 +800,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The launcher no longer takes the whole computer**: the preview of a bus made all of the game's
+  shaders, for rain, snow and puddles too, to show one bus in a dry studio. With Enhanced graphics
+  that could take minutes and gigabytes of memory. It now makes only those the picture needs, and
+  looks the same. The preview and the map work on half of the processor's cores, four at most, and
+  let every other program go first.
+- **The launcher's map of a big map takes less work and memory**: a map you have clicked away from is no
+  longer finished in the background, a map nobody looks at gives its memory back, and one that takes
+  more than two minutes to read is no longer read a second time.
 - **Parked cars no longer drive off through the cars around them**: a car leaves its space only when
   it has room to get out, along a curve that clears its neighbours. Otherwise it stays parked.
 - **An empty parking space is really empty**: when a parked car had driven off, your bus could still hit

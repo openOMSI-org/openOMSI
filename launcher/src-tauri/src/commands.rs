@@ -116,6 +116,7 @@ pub fn start_watch(app: AppHandle) {
                 let running: Vec<_> = all.iter().filter(|i| i.running).cloned().collect();
                 if running.is_empty() {
                     crate::service::no_game_since(asked);
+                    crate::service::forget_unused_map();
                 }
                 for ended in was
                     .iter()
