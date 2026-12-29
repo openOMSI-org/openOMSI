@@ -173,7 +173,7 @@ fn game_panels_follow_the_light_theme_setting() {
     let mut app = crate::assemble_app(args, Default::default());
     app.settings.ui_theme = "light".into();
     toggle(&mut app);
-    app.frame_game_panels(0.0, [0.0, 0.0, 1280.0, 720.0], false);
+    app.frame_game_panels(0.0, [0.0, 0.0, 1280.0, 720.0]);
 
     let panel = app
         .menus
