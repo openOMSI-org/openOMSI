@@ -773,6 +773,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The volumetric fog is really there**: in Enhanced it was left out whichever way the option stood, and
+  the shafts of light that showed now and then were another effect, seen towards the sun alone. Fog
+  now lies in banks that drift with the wind, and a haze hangs over the ground round sunrise and
+  sunset, wherever you look. Shading and glow cost less to make up for it.
 - **A kerb pushes the steering wheel back**: with a force feedback wheel, a front tyre pressed against a
   kerb now turns the wheel away from it, on either side and even at walking pace. Before, a kerb only
   shook the wheel. *Impact vibration* sets how strong it is (#2977, #3456).
