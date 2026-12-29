@@ -657,6 +657,24 @@ _version: 2
   en: "Passengers are switched off. Turn them on in the launcher, under Day & weather"
 "Passengers board by the destination sign only":
   en: "Passengers board by the destination sign only"
+"Lost property":
+  en: "Lost property"
+"Now and then a passenger leaves an umbrella, a bag or a phone on their seat. Walk through the bus and click it to pick it up; what you found is handed in at the end of the duty":
+  en: "Now and then a passenger leaves an umbrella, a bag or a phone on their seat. Walk through the bus and click it to pick it up; what you found is handed in at the end of the duty"
+"Umbrella":
+  en: "Umbrella"
+"Bag":
+  en: "Bag"
+"Phone":
+  en: "Phone"
+"Found: {thing}":
+  en: "Found: {thing}"
+"Somebody asks for a thing they lost: {thing}":
+  en: "Somebody asks for a thing they lost: {thing}"
+"Its owner has it back: {thing}":
+  en: "Its owner has it back: {thing}"
+"Lost property handed in":
+  en: "Lost property handed in"
 "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set":
   en: "They get on only when the sign shows a destination that suits them, as in OMSI 2; off, a bus on duty also takes its line's passengers while its sign is not set"
 "Riders in the aisle make way":

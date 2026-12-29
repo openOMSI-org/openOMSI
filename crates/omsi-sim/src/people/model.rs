@@ -517,6 +517,8 @@ pub struct PeopleSim {
     /// Set by the app for this frame: other periodic heavy work ran in it (the traffic
     /// putting out vehicles): the filling of the stops and pavements due now waits a frame.
     pub defer_populate: bool,
+    /// What was left behind in the player's bus.
+    pub lost: super::lost_property::LostProperty,
     /// Passengers pay the exact fare: no change is ever due.
     pub exact_fare: bool,
     /// What the fares are paid with (#3466); None: as the ticket pack says.
