@@ -443,10 +443,6 @@ impl Vr {
         }
     }
 
-    pub fn needs_cursor_surface(&self, menu_open: bool) -> bool {
-        !menu_open
-    }
-
     pub fn set_cursor_surface(&mut self, hit: Option<DVec3>, bus_pose: Option<(DVec3, Mat4)>) {
         self.cursor_surface_local = hit.zip(bus_pose).map(|(point, (position, rotation))| {
             rotation

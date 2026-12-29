@@ -113,6 +113,11 @@ pub(crate) struct App {
     pub(crate) pipeline: crate::sim_thread::Pipeline,
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static TEST_HEADSET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 #[cfg(windows)]
 pub(crate) fn could_not_start_vr(e: &anyhow::Error) -> String {
     omsi_ui::i18n::tr_fill_words("Could not start VR ({e})", &[("{e}", e)])
@@ -122,11 +127,19 @@ pub(crate) fn could_not_start_vr(e: &anyhow::Error) -> String {
 impl App {
     #[cfg(windows)]
     pub(crate) fn vr_active(&self) -> bool {
+        #[cfg(test)]
+        if TEST_HEADSET.get() {
+            return true;
+        }
         self.xr.vr.is_some()
     }
 
     #[cfg(not(windows))]
     pub(crate) fn vr_active(&self) -> bool {
+        #[cfg(test)]
+        if TEST_HEADSET.get() {
+            return true;
+        }
         false
     }
 

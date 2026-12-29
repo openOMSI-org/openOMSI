@@ -114,6 +114,7 @@ impl App {
         if self.xr.vr_nav_edit.is_some()
             || self.input.cursor_hidden.is_some()
             || self.trip_report_shown()
+            || self.vr_cab_covered()
         {
             self.menus.hover = None;
             self.menus.hover_part = None;
@@ -121,13 +122,7 @@ impl App {
             return;
         }
         #[cfg(windows)]
-        if !self.input.mouse_drive
-            && self
-                .xr
-                .vr
-                .as_ref()
-                .is_some_and(|vr| vr.needs_cursor_surface(self.vr_panels_mouse()))
-        {
+        if !self.input.mouse_drive && self.xr.vr.is_some() {
             let surface = self
                 .player
                 .as_ref()

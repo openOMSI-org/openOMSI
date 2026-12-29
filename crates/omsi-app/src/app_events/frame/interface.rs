@@ -637,6 +637,7 @@ impl App {
 
     /// The Lua plugins' panels (`omsi.ui`).
     fn frame_plugin_panels(&mut self, dt: f32, hud: [f32; 4]) {
+        let vr_active = self.vr_active();
         let (Some(r), Some(scene)) = (self.renderer.as_ref(), self.scene.as_mut()) else {
             return;
         };
@@ -657,7 +658,12 @@ impl App {
                 dt,
                 backdrop: ui::backdrop(settings.ui_opacity),
                 palette: crate::themes::palette(settings.is_light_theme()),
-                navigator: self.menus.navigator.as_ref().and_then(|n| n.screen_rect()),
+                navigator: self
+                    .menus
+                    .navigator
+                    .as_ref()
+                    .filter(|_| !vr_active)
+                    .and_then(|n| n.screen_rect()),
                 dock: self.menus.navigator.as_ref().and_then(|n| n.dock_slot).map(
                     |(r, scale, placed, frame)| crate::plugin_ui::Dock {
                         width: r[2],

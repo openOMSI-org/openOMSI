@@ -77,7 +77,7 @@ pub(crate) struct Shell {
     shot_gpu: Option<Gpu>,
     drawn: Option<Drawn>,
     /// The screens' picture for a headset, and its size (`headset_panel`).
-    headset: Option<(TextureId, (u32, u32))>,
+    pub(crate) headset: Option<(TextureId, (u32, u32))>,
     /// What the clicks of the last frame ask of the game.
     pub(crate) actions: Vec<Action>,
     /// A picture to show under the screens (the photo mode's developed photo), to be sent
@@ -591,13 +591,17 @@ impl Shell {
         r: &Renderer,
         scene: &mut Scene,
         size: (u32, u32),
+        shown: bool,
     ) -> Option<TextureId> {
-        let stale = |h: &mut (TextureId, (u32, u32))| self.drawn.is_none() || h.1 != size;
+        let shown = shown && self.drawn.is_some();
+        let stale = |h: &mut (TextureId, (u32, u32))| !shown || h.1 != size;
         if let Some((old, _)) = self.headset.take_if(stale) {
             r.free_texture(scene, old);
             scene.premultiplied.remove(&old);
         }
-        self.drawn.as_ref()?;
+        if !shown {
+            return None;
+        }
         if self.headset.is_none() {
             let new = r.try_add_render_texture(scene, size.0, size.1)?;
             scene.premultiplied.insert(new);

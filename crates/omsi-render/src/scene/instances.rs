@@ -88,6 +88,7 @@ impl Renderer {
             premultiplied: Default::default(),
             transposed: Default::default(),
             overlay_res: Vec::new(),
+            xr_ui_res: Vec::new(),
             dirty: true,
             changed: Vec::new(),
             mesh_pages: Vec::new(),

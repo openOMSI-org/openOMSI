@@ -541,6 +541,9 @@ impl App {
                 return;
             }
         }
+        if self.vr_cab_covered() {
+            return;
+        }
         // The wheel over a cockpit switch turns it: the same <event>_drag the
         // original fires while the mouse is dragged, with the notch as the
         // movement. Knobs, the sun blind and the ignition key are far easier to
@@ -552,7 +555,6 @@ impl App {
         // Pick its current ray directly; a stale hover label or desktop zoom
         // cooldown must not swallow the wheel over a VR cockpit control.
         let vr_cockpit = self.vr_active()
-            && !self.vr_panels_mouse()
             && !self.input.mouse_drive
             && matches!(self.view.as_str(), "driver" | "pax");
         if self.view != "free" && ((self.menus.hover.is_some() && !zooming) || vr_cockpit) {

@@ -39,6 +39,11 @@ impl App {
             || self.shell_takes_mouse()
     }
 
+    /// A headset is on and its mouse works a panel: the cab behind gets nothing of it.
+    pub(crate) fn vr_cab_covered(&self) -> bool {
+        self.vr_active() && self.vr_panels_mouse()
+    }
+
     /// A phone's menu fills the screen: the panels under it showed through its title.
     pub(crate) fn panels_covered(&self) -> bool {
         self.input.touch.enabled && self.shell_takes_mouse()

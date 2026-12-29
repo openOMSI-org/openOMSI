@@ -438,6 +438,9 @@ impl App {
         let clean = self.clean_screen_shown();
         #[cfg(windows)]
         let panels_mouse = self.vr_panels_mouse();
+        // (the developer tools stay on the monitor)
+        #[cfg(windows)]
+        let shell_screens = self.shell_takes_mouse();
         if let Some(dt) = mirror_dt.filter(|_| !photo) {
             self.frame_mirrors(dt, lighting);
         }
@@ -464,7 +467,7 @@ impl App {
         if let Some(vr) = self.xr.vr.as_mut() {
             let size = (s.config.width, s.config.height);
             let navigator = self.menus.navigator.as_ref().and_then(|n| n.panel_overlay);
-            if let Some(panel) = self.shell.headset_panel(r, scene, size) {
+            if let Some(panel) = self.shell.headset_panel(r, scene, size, shell_screens) {
                 shell_panel = true;
                 scene
                     .overlays

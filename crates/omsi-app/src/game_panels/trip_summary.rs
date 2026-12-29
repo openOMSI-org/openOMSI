@@ -67,6 +67,7 @@ impl App {
         let area = self.settings.shell_area((w, h));
         let scale = self.shell_scale(area[2], area[3]);
         crate::themes::sync(&self.settings.ui_theme_pack, self.settings.is_light_theme());
+        let vr_active = self.vr_active();
         let Some(report) = self.menus.game_panels.trip.as_mut() else {
             return false;
         };
@@ -77,6 +78,11 @@ impl App {
             self.shell.ui.dismiss_popups();
             self.shell.ui.input.down = false;
             self.shell.ui.active = None;
+            // (the report takes the release of a switch held in the cab)
+            if let Some(player) = self.player.as_mut() {
+                player.release_for_menu(vr_active);
+            }
+            self.input.dragging = false;
             if let Some(window) = &self.window {
                 window.set_cursor_visible(true);
             }

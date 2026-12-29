@@ -270,6 +270,7 @@ impl App {
             let (dx, dy) = (x - previous.0, y - previous.1);
             self.input.cursor.0 += dx;
             self.input.cursor.1 += dy;
+            self.shell.pointer(self.input.cursor.0, self.input.cursor.1);
             self.accumulate_cockpit_drag(dx, dy);
         }
         self.xr.vr_cursor_physical = Some((x, y));
