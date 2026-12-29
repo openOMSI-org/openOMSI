@@ -128,6 +128,7 @@ impl Host for AppHost {
         map_dir: &Path,
         tiles: &[(i32, i32, PathBuf)],
         chrono: &[PathBuf],
+        stop: &(dyn Fn() -> bool + Sync),
     ) -> Option<omsi_map::layers::Layers> {
         let publisher_mounts = omsi_cfg::publisher::validate_map(map_dir)
             .map_err(|error| log::warn!("map layers publisher dependencies: {error}"))
@@ -140,15 +141,16 @@ impl Host for AppHost {
         }
         // (as the navigator reads them: on every core, a big map's first reading held the computer up)
         let layers = crate::scene::threads::background_pool().install(|| {
-            crate::scene::mapgen::cached_with_mounts(
+            crate::scene::mapgen::cached_until(
                 root,
                 map_dir,
                 &publisher_mounts,
                 &global.ground_textures,
                 tiles,
                 chrono,
+                stop,
             )
-        });
+        })?;
         (omsi_map::grid_changes() == grid).then_some(layers)
     }
     fn city_map_colors(&self) -> [[f32; 4]; 4] {

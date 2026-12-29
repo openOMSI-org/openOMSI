@@ -856,6 +856,12 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
         G.asking = null;
         G.failed = true;
         latest.current();
+        // (the whole map's surface as text is gigabytes of a big map: only for a page that
+        // cannot draw the game's ground at all)
+        if (gl.current) {
+          setTimeout(() => (G.failed = false), 10000);
+          return;
+        }
         // (the page draws the map itself now: with the map's surface too)
         surfaceOf(map, date).then((s) => s && setData((cur) => (cur && !cur.error ? withSurface(cur, s) : cur)));
       },

@@ -37,6 +37,13 @@ pub use vehicle_dirt::{
 mod gpu;
 mod lighting;
 pub mod pipeline_cache;
+
+/// Compile shaders on at most `threads` threads from here on: for a program that must leave the
+/// computer to others (the launcher's preview), not for the game's loading screen.
+pub fn compile_on_at_most(threads: usize) {
+    pipelines::parallel::MOST.store(threads, std::sync::atomic::Ordering::Relaxed);
+}
+
 mod pipelines;
 mod precip;
 mod precip_field;
