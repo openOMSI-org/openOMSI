@@ -10886,3 +10886,25 @@ _version: 2
   en: "That part belongs to the bus itself and stays in."
 "Are you streaming? An overlay is ready for you":
   en: "Are you streaming? An overlay is ready for you"
+"Block: no chat and no voice from them":
+  en: "Block: no chat and no voice from them"
+"Blocked. Read and hear them again":
+  en: "Blocked. Read and hear them again"
+"blocked":
+  en: "blocked"
+"Report this player...":
+  en: "Report this player..."
+"Report {who} to openOMSI":
+  en: "Report {who} to openOMSI"
+"Write the report as an e-mail":
+  en: "Write the report as an e-mail"
+"Your mail program opens with the report. Nothing opened? Write to {address}":
+  en: "Your mail program opens with the report. Nothing opened? Write to {address}"
+"Rules of online chat":
+  en: "Rules of online chat"
+"Be respectful. No insults, hate, threats, sexual content or spam, written or spoken.":
+  en: "Be respectful. No insults, hate, threats, sexual content or spam, written or spoken."
+"Anyone can block or report a player who breaks the rules. Contact: {address}":
+  en: "Anyone can block or report a player who breaks the rules. Contact: {address}"
+"I accept":
+  en: "I accept"

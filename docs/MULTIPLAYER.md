@@ -158,6 +158,13 @@ If you are the host, leaving or switching closes your room for all other players
 Both keys can be changed in **Controls** (*Multiplayer: write in the chat*, *Multiplayer: show / hide the chat*).
 Joining and leaving are announced in the chat. Insults and slurs are starred out; mild swearing is not.
 
+### Rules of online chat
+
+Be respectful. No insults, hate, threats, sexual content or spam, written or spoken.
+The first time you play online the game shows these rules. Until you accept them you cannot write in the chat, and voice chat stays off. *Not now* closes the card; opening the chat line or pressing a talk key brings it back. You can also read and accept them in `Esc` → **Player list...** → **Rules of online chat**.
+
+Anyone can block or report a player who breaks them: see [Player list and moderation](#player-list-and-moderation). Contact: contact@openomsi.org.
+
 Chat commands:
 
 | Type | Does |
@@ -183,6 +190,8 @@ Everything about it is in [Voice chat](VOICE.md).
 Pick a player to open their page:
 
 - **Voice chat: audible. Mute them** / **Voice chat: muted. Hear them again** mutes that player for you only. Everybody can do this.
+- **Block: no chat and no voice from them** / **Blocked. Read and hear them again** hides that player's chat lines and voice, for you only. A block is by name and is kept between sessions in `blocked_players.txt` beside `settings.cfg`.
+- **Report this player...** opens an e-mail to contact@openomsi.org in your mail program. It holds the player's name, the reason you pick, the session you joined (not in streamer mode), the game's version and that player's last chat lines. You read it, complete it and send it yourself.
 
 The host of a session, and an admin or moderator of a server, also get:
 

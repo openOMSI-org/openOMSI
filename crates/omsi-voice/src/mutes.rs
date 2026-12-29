@@ -75,7 +75,7 @@ impl MuteList {
     fn save(&self) {
         let Some(p) = &self.path else { return };
         let text = format!(
-            "# players whose voice chat is muted (one name per line)\n{}\n",
+            "# players not to be heard (one name per line)\n{}\n",
             self.names.iter().cloned().collect::<Vec<_>>().join("\n")
         );
         if let Some(dir) = p.parent() {

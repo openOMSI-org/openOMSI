@@ -6,6 +6,7 @@ fn session() -> View {
         my_id: 1,
         rights: Some(Role::Admin),
         voice: true,
+        rules_wait: false,
         time: 21600.0,
         speed: 1.0,
         traffic: Some(120),

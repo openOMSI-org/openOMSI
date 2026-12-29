@@ -8,6 +8,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Block or report a player online**: `Esc` → *Player list* → the player. *Block* hides their chat lines and
+  their voice, and is kept for the next sessions. *Report* opens an e-mail to openOMSI with what is needed.
+- **Rules of online chat**: the game shows them once. The chat line and voice chat wait until you accept them.
 - **New driver's hands in the cab view** (*Driver's hands in the cab view* in the settings): real hands
   whose fingers close round the rim, with the skin and the sleeves, or the bare arms, of your driver's
   character. They let go finger by finger and pass the wheel from hand to hand in a turn, reach for the

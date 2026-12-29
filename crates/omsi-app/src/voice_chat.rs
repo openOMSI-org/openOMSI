@@ -116,9 +116,9 @@ pub(crate) fn place_of(
     }
 }
 
-/// The mute list beside the settings (`voice_mutes.txt`).
-pub(crate) fn load_mutes() -> MuteList {
-    match Settings::path().and_then(|p| p.parent().map(|d| d.join("voice_mutes.txt"))) {
+/// A list of players' names beside the settings.
+pub(crate) fn load_mutes(file: &str) -> MuteList {
+    match Settings::path().and_then(|p| p.parent().map(|d| d.join(file))) {
         Some(p) => MuteList::load(p),
         None => MuteList::default(),
     }
@@ -226,7 +226,7 @@ impl VoiceChat {
         my_bus: Option<DVec3>,
         my_inside: Option<u32>,
         held: (bool, bool),
-        mutes: &MuteList,
+        mutes: [&MuteList; 2],
     ) {
         let host = lan.role == omsi_net::Role::Host;
         if host {
@@ -272,7 +272,7 @@ impl VoiceChat {
         // who is not to be heard
         let muted: HashSet<u32> = lan
             .peers()
-            .filter(|p| mutes.is_muted(&p.pose.name))
+            .filter(|p| mutes.iter().any(|m| m.is_muted(&p.pose.name)))
             .map(|p| p.pose.id)
             .collect();
         self.engine.set_muted(muted, s.voice_all_off);
