@@ -221,32 +221,21 @@ fn ao_upsampled(frag: vec2<f32>, world: vec3<f32>) -> f32 {
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
     let tol = 0.04 + 0.015 * z;
     let at = frag / ao_divisor();
-    // (two reads: four cost Apple's chips more than making the occlusion)
+    // (two reads, a third at some edges: four cost Apple's chips more than making the occlusion)
     let mean = textureSampleLevel(t_ao, s_ao, at / size, 0.0).rg;
     let own = textureLoad(t_ao, vec2<i32>(min(at, size - vec2<f32>(1.0))), 0).rg;
-    if (abs(mean.g - z) < tol * 0.5) {
-        return mean.r;
-    }
-    if (abs(own.g - z) < tol * 1.5) {
-        return own.r;
-    }
-    // At an edge, the neighbour at this surface's depth. None: a part that is not in the
-    // depth prepass (`prepass_items`), and the edges of what is behind it must not show.
-    if (abs(mean.g - own.g) < tol * 0.1) {
-        return 1.0;
-    }
-    let here = vec2<i32>(at);
-    let side = select(vec2<i32>(-1), vec2<i32>(1), fract(at) >= vec2<f32>(0.5));
-    let last = vec2<i32>(size) - vec2<i32>(1);
-    var ao = 1.0;
-    var best = tol * 1.5;
-    for (var i = 1; i < 4; i = i + 1) {
-        let c = clamp(here + side * vec2<i32>(i & 1, i >> 1u), vec2<i32>(0), last);
-        let tap = textureLoad(t_ao, c, 0).rg;
-        if (abs(tap.g - z) < best) {
-            best = abs(tap.g - z);
-            ao = tap.r;
-        }
+    let apart = abs(mean.g - own.g) >= tol * 0.1;
+    let own_fits = abs(own.g - z) < tol * 1.5;
+    let mean_fits = abs(mean.g - z) < tol * 0.5;
+    var ao = select(select(1.0, own.r, own_fits), mean.r, mean_fits);
+    // At an edge, the texel across it. Not at this surface's depth either: a part left out of
+    // the depth prepass (`prepass_items`), and the edges of what is behind it must not show.
+    if (apart && !own_fits && !mean_fits) {
+        let here = vec2<i32>(at);
+        let side = select(vec2<i32>(-1), vec2<i32>(1), fract(at) >= vec2<f32>(0.5));
+        let there = clamp(here + side, vec2<i32>(0), vec2<i32>(size) - vec2<i32>(1));
+        let tap = textureLoad(t_ao, there, 0).rg;
+        ao = select(1.0, tap.r, abs(tap.g - z) < tol * 1.5);
     }
     return ao;
 }
