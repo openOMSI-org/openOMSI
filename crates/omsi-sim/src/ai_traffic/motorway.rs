@@ -649,8 +649,9 @@ mod tests {
         lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
         let mut t = traffic(&f, net_of(lanes, &[(2, 3)]));
         add_car(&mut t, &f, 3, 10.0, 0x31, Some(8.0));
-        add_car(&mut t, &f, 0, 10.0, 0x32, Some(25.0));
-        let by_lane = ByLane::from_iter([(0, vec![(1, 10.0, 0.0, false)])]);
+        add_car(&mut t, &f, 0, 30.0, 0x32, None);
+        t.cars[1].state.speed = 25.0;
+        let by_lane = ByLane::from_iter([(0, vec![(1, 30.0, 0.0, false)])]);
         assert!(!t.can_merge(0, 2, 10.0, &by_lane), "it cuts in");
         t.cars[1].state.speed = 9.0;
         assert!(t.can_merge(0, 2, 10.0, &by_lane));
@@ -678,7 +679,8 @@ mod tests {
             .collect();
         lanes.iter_mut().for_each(|l| l.speed_limit_kmh = 100.0);
         let mut t = traffic(&f, net_of(lanes, &[]));
-        add_car(&mut t, &f, 0, 5.0, 0x31, Some(25.0));
+        add_car(&mut t, &f, 0, 5.0, 0x31, None);
+        t.cars[0].state.speed = 25.0;
         let reach = |t: &TrafficSim| {
             let mut way = t.way_lanes(&t.cars[0].state, LOOK_AHEAD + 30.0);
             t.seen_coming(&t.cars[0].state, &mut way);
@@ -715,7 +717,7 @@ mod tests {
     fn a_car_leaves_a_slip_road_before_its_end() {
         let f = Fixture::new();
         let mut t = traffic(&f, with_slip_road());
-        assert!(t.slip_road(2, 0, 200.0) && !t.slip_road(2, 0, 100.0));
+        assert!(t.slip_road(2, 0, 210.0) && !t.slip_road(2, 0, 100.0));
         let joins = add_car(&mut t, &f, 2, 170.0, 0x31, Some(20.0));
         let stays = add_car(&mut t, &f, 0, 310.0, 0x32, Some(20.0));
         let at = |t: &TrafficSim, id: u64| {
