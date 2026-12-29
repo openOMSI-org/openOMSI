@@ -289,9 +289,7 @@ struct DeviceState {
     name: String,
     /// Whether a stream plays on it.
     playing: bool,
-    /// Only the device thread waits for a new stream. Consume its reply on a later frame.
-    opening: bool,
-    /// When the last request went out (at most one new stream a second).
+    /// When the stream was last opened (at most one new stream a second).
     opened: std::time::Instant,
 }
 
@@ -381,7 +379,6 @@ impl AudioEngine {
                 thread: None,
                 name: String::new(),
                 playing: false,
-                opening: false,
                 opened: std::time::Instant::now(),
             }),
             reopen: Arc::new(AtomicBool::new(false)),
@@ -465,7 +462,6 @@ impl AudioEngine {
         *engine.device.get_mut() = DeviceState {
             thread,
             playing: name.is_some(),
-            opening: false,
             name: name.unwrap_or_default(),
             opened: std::time::Instant::now(),
         };
@@ -481,28 +477,14 @@ impl AudioEngine {
             return;
         }
         let mut d = self.device.lock();
-        if !d.opening {
-            if d.opened.elapsed().as_secs_f32() < 1.0 || !self.reopen.swap(false, Ordering::Relaxed)
-            {
-                return;
-            }
-            d.opened = std::time::Instant::now();
-            d.opening = d.thread.as_ref().is_some_and(|t| t.request_open());
+        if d.opened.elapsed().as_secs_f32() < 1.0 || !self.reopen.swap(false, Ordering::Relaxed) {
+            return;
         }
-        // Switching outputs can take a second on Bluetooth. Do not wait for
-        // the reply here, or send another request while this one is pending.
-        let result = match d.thread.as_ref().filter(|_| d.opening) {
-            Some(t) => match t.try_opened() {
-                std::task::Poll::Pending => return,
-                std::task::Poll::Ready(name) => name,
-            },
-            None => None,
-        };
-        d.opening = false;
-        let before = &d.name;
-        match result {
+        d.opened = std::time::Instant::now();
+        let before = d.name.clone();
+        match d.thread.as_ref().and_then(|t| t.open()) {
             Some(now) => {
-                if &now != before {
+                if now != before {
                     log::info!("audio: output moved from {before} to {now}");
                 }
                 d.name = now;

@@ -469,6 +469,9 @@ impl App {
                 nav.enabled = false;
             }
             nav.set_screen(p.and_then(|p| navigator::Screen::of_vehicle(&p.vehicle, &p.render)));
+            if let Some(w) = self.world.as_ref() {
+                nav.start_map(w.clone());
+            }
             // stops beyond the loaded tiles: their places from the navigator's map
             if let (Some(places), Some(d)) = (nav.places(), self.session.duty.as_mut()) {
                 if !self.session.duty_places {

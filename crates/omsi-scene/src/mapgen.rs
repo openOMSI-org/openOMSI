@@ -1847,13 +1847,7 @@ pub fn cached_until(
     {
         let _ = std::fs::create_dir_all(p.parent().unwrap_or(Path::new(".")));
         let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
-        let written = std::fs::File::create(&tmp).and_then(|file| {
-            use std::io::Write;
-            let mut out = std::io::BufWriter::with_capacity(256 * 1024, file);
-            l.write_to(&mut out, key)?;
-            out.flush()
-        });
-        if written.is_ok() && std::fs::rename(&tmp, &p).is_ok() {
+        if std::fs::write(&tmp, l.to_bytes(key)).is_ok() && std::fs::rename(&tmp, &p).is_ok() {
             if let Some(mapped) = Layers::open(&p, key) {
                 return Some(mapped);
             }

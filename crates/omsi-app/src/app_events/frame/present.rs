@@ -648,13 +648,6 @@ impl App {
             crate::profile_keys::ProfKey::Present,
             __t.elapsed().as_secs_f64(),
         );
-        // The first picture needs the cab and its shaders. Start the whole-map workers
-        // after presenting it, so neither a cache scan nor a cold build delays that picture.
-        if (self.player.is_some() || self.session.on_foot.is_some())
-            && let (Some(nav), Some(world)) = (self.menus.navigator.as_mut(), self.world.as_ref())
-        {
-            nav.start_map(world.clone());
-        }
     }
 
     /// How fast the mirrors may be redrawn in turns: uncapped in VR and in

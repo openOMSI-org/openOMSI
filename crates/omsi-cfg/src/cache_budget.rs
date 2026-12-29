@@ -1,5 +1,5 @@
 //! Disk budgets for *rebuildable* local cache and the joining player's sealed LAN store.
-//! 2 GB local + 4 GB LAN, independent, soft limits: active/recent downloads may exceed
+//! 1 GB local + 4 GB LAN, independent, soft limits: active/recent downloads may exceed
 //! the quota temporarily, then old eligible data is reclaimed at safe maintenance points.
 //! Never walk symlinks or touch settings, saves, installed mods or server vehicle manifests.
 
@@ -7,10 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Room for the textures (700 MB, `omsi_texture::disk_cache`) and the navigator's layers of a
-/// city (half a gigabyte). At 1 GB every exit removed one or the other, and the next start of a
-/// large map drew its layers again.
-pub const LOCAL_LIMIT: u64 = 2_000_000_000;
+pub const LOCAL_LIMIT: u64 = 1_000_000_000;
 pub const LAN_LIMIT: u64 = 4_000_000_000;
 const TRANSFER_GRACE: Duration = Duration::from_secs(600);
 
