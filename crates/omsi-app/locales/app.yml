@@ -8229,6 +8229,14 @@ _version: 2
   en: "the server list answered with too much"
 "the server list answered with something else":
   en: "the server list answered with something else"
+"Line {line}":
+  en: "Line {line}"
+"Tour {tour}":
+  en: "Tour {tour}"
+"In launcher":
+  en: "In launcher"
+"Preparing a drive":
+  en: "Preparing a drive"
 "map cfg must be UTF-8":
   en: "map cfg must be UTF-8"
 "Could not check for updates: {e}.":
@@ -9147,6 +9155,10 @@ _version: 2
   en: "Discord: multiplayer and the number of players"
 "Discord: buttons to the website and the community":
   en: "Discord: buttons to the website and the community"
+"Get openOMSI":
+  en: "Get openOMSI"
+"Join the Discord":
+  en: "Join the Discord"
 "Somebody else has just taken this bus":
   en: "Somebody else has just taken this bus"
 "The server is still confirming the bus you took":
