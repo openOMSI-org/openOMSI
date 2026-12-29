@@ -98,7 +98,7 @@ fn the_maps_show_a_player_where_they_are() {
         id: 3,
         ..Default::default()
     };
-    let p = nav_player(&pose, " Anna ", bus, 2, third).unwrap();
+    let p = nav_player(&pose, " Anna ", bus, 2, false, third).unwrap();
     assert_eq!(
         (p.position, p.heading, p.name.as_str()),
         (bus.0, 90.0, "Anna")
@@ -110,7 +110,7 @@ fn the_maps_show_a_player_where_they_are() {
         heading: 45.0,
         ..Default::default()
     });
-    let p = nav_player(&pose, "", bus, 2, third).unwrap();
+    let p = nav_player(&pose, "", bus, 2, false, third).unwrap();
     assert_eq!(
         (p.position, p.heading, p.name.as_str()),
         (DVec3::new(1.0, 2.0, 3.0), 45.0, "player 3")
@@ -120,14 +120,16 @@ fn the_maps_show_a_player_where_they_are() {
         ..Default::default()
     });
     assert_eq!(
-        nav_player(&pose, "Anna", bus, 2, third).unwrap().position,
+        nav_player(&pose, "Anna", bus, 2, false, third)
+            .unwrap()
+            .position,
         DVec3::new(-50.0, 10.0, 0.0)
     );
     pose.walker.as_mut().unwrap().aboard = Some(omsi_net::Aboard {
         owner: 2,
         ..Default::default()
     });
-    assert!(nav_player(&pose, "Anna", bus, 2, third).is_none());
+    assert!(nav_player(&pose, "Anna", bus, 2, false, third).is_none());
 }
 
 /// A real, asset-free RemoteVehicle for testing the already-drawn player path.
@@ -177,7 +179,7 @@ pub(super) fn walker_remote(game: &mut LanGame, pose: &Pose) -> RemoteVehicle {
         fallback: false,
         read_failed: None,
         made_gen: 0,
-        made_ready: true,
+        made_known: (true, false),
         made_reading: None,
         last: pose.clone(),
         made_as: (pose.bus.clone(), pose.paint.clone(), pose.content.clone()),
@@ -269,6 +271,14 @@ fn busless_walkers_survive_vehicle_changes_and_leave_with_the_peer() {
         if expected.is_some() {
             assert_eq!(mapped.len(), 1);
             assert_eq!(mapped[0].name, "driver");
+            assert!(!mapped[0].friend);
+            let seat = driver.friend_seat(driver.my_id).unwrap();
+            assert_eq!(host.friend_seat(driver.my_id).as_ref(), Some(&seat));
+            assert!(friends::among(&["0".repeat(32)], &viewer).is_empty());
+            game.friends = friends::among(&[seat], &viewer);
+            assert_eq!(game.friends.len(), 1);
+            assert!(nav_players(&game, &viewer)[0].friend);
+            game.friends.clear();
             assert!((mapped[0].position - DVec3::new(12.0, 34.0, 5.0)).length() < 0.01);
             if pose.has_vehicle() {
                 // The peer still owns a bus, and its RemoteVehicle is drawn.

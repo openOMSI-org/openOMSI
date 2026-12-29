@@ -407,7 +407,7 @@ export function unpackLines(packed) {
   let i = 0;
   for (const trip of lines.flatMap((l) => l.tours).flatMap((tour) => tour.trips)) {
     const stops = patterns[runs[i++]];
-    const get = () => stops.map(([name, after]) => ({ name, arr: trip.departure + after, dep: trip.departure + after }));
+    const get = () => stops.map(([name, after, passed]) => ({ name, arr: trip.departure + after, dep: trip.departure + after, passed: !!passed }));
     Object.defineProperty(trip, 'stops', { get, enumerable: true });
   }
   return lines;
@@ -460,6 +460,14 @@ export async function loadIbis(trip = ibisTrip) {
   if (ibisAsked !== key) return;
   if ('error' in ibis) ibisAsked = '';
   set({ ibis });
+}
+
+export async function loadCompanies() {
+  try {
+    set({ companies: await call('companies_get'), errors: { ...S.errors, companies: null } });
+  } catch (e) {
+    set({ companies: [], errors: { ...S.errors, companies: e.message } });
+  }
 }
 
 export async function loadDepot() {

@@ -6,7 +6,8 @@
 //! What a run did read is added on top (`upload::files_of`), for whatever this misses.
 //!
 //! When in doubt a file goes in: one too many costs a few kilobytes, one too few is a bus
-//! that is not the same.
+//! that is not the same. Two players' computers differ in just those extra files, though: which
+//! of them make it that bus is told apart (`Listed::own`).
 
 use omsi_sim::VehicleType;
 use std::collections::BTreeSet;
@@ -16,7 +17,72 @@ use std::path::{Path, PathBuf};
 const MAX_COUPLED_PARTS: usize = 32;
 
 /// The season folders a texture may have a copy in (`omsi_texture::season_chain`).
-const SEASONS: &[&str] = &["wintersnowfall", "wintersnow", "winter", "fall", "spring"];
+const SEASONS: &[&str] = &[
+    "wintersnowfall",
+    "wintersnow",
+    "winter",
+    "fall",
+    "spring",
+    "summerdry",
+];
+
+/// What a bus reads (`of_parts`).
+#[derive(Default, Clone)]
+pub struct Listed {
+    /// Every file it may read.
+    pub files: Vec<PathBuf>,
+    /// Those of them that make it the bus it is (`Found::own`).
+    pub own: Vec<PathBuf>,
+    /// The files it names that are not here: their names without ending, in lower case.
+    pub lacks: BTreeSet<String>,
+    /// A font of its displays is not here: this copy's signs would stay blank.
+    pub no_font: bool,
+}
+
+#[cfg(test)]
+impl From<Vec<PathBuf>> for Listed {
+    fn from(files: Vec<PathBuf>) -> Listed {
+        Listed {
+            own: files.clone(),
+            files,
+            ..Default::default()
+        }
+    }
+}
+
+/// The files found so far.
+#[derive(Default)]
+struct Found {
+    all: BTreeSet<PathBuf>,
+    /// The bus itself: its description, scripts, meshes, sounds and the pictures it names.
+    /// Not what differs from one computer to the next with the same bus on both: whatever
+    /// lies beside those pictures and sounds (another paint's `body_x.dds`), the season's and
+    /// graphics mode's copies, the player's own lists of numbers, and the `Fonts` all buses
+    /// share.
+    own: BTreeSet<PathBuf>,
+    lacks: BTreeSet<String>,
+    no_font: bool,
+}
+
+impl Found {
+    fn own(&mut self, p: PathBuf) {
+        if omsi_cfg::vfs::is_file(&p) {
+            self.own.insert(p.clone());
+            self.all.insert(p);
+        } else if let Some(name) = stem(&p.to_string_lossy()) {
+            self.lacks.insert(name);
+        }
+    }
+
+    fn listed(self) -> Listed {
+        Listed {
+            files: self.all.into_iter().collect(),
+            own: self.own.into_iter().collect(),
+            lacks: self.lacks,
+            no_font: self.no_font,
+        }
+    }
+}
 
 /// The files of `ty` in paint `scheme` (None: its own look), with the depot file `hof` its
 /// displays use. Absolute paths, each an existing file.
@@ -26,7 +92,12 @@ pub(crate) fn of_type(
     scheme: Option<usize>,
     hof: Option<&Path>,
 ) -> Vec<PathBuf> {
-    of_parts(root, ty, &[], scheme, hof)
+    let mut files = of_parts(root, ty, &[], scheme).files;
+    if let Some(h) = hof.filter(|h| omsi_cfg::vfs::is_file(h) && !files.iter().any(|f| f == h)) {
+        files.push(h.to_path_buf());
+        files.sort();
+    }
+    files
 }
 
 /// `of_type` for a vehicle already loaded with its rear sections (`parts`, front to back):
@@ -37,15 +108,11 @@ pub(crate) fn of_parts(
     ty: &VehicleType,
     parts: &[&VehicleType],
     scheme: Option<usize>,
-    hof: Option<&Path>,
-) -> Vec<PathBuf> {
+) -> Listed {
     let _listing = Listing::start();
-    let mut out = BTreeSet::new();
+    let mut out = Found::default();
     add_type(root, ty, parts, scheme, &mut out, 0, false);
-    if let Some(h) = hof {
-        add(&mut out, h.to_path_buf());
-    }
-    out.into_iter().collect()
+    out.listed()
 }
 
 type Folder = Option<Vec<(std::ffi::OsString, bool)>>;
@@ -114,11 +181,11 @@ pub(crate) fn of_type_paints(
     schemes: &[Option<usize>],
 ) -> Vec<PathBuf> {
     let _listing = Listing::start();
-    let mut out = BTreeSet::new();
+    let mut out = Found::default();
     for (i, scheme) in schemes.iter().enumerate() {
         add_type(root, ty, &[], *scheme, &mut out, 0, i > 0);
     }
-    out.into_iter().collect()
+    out.listed().files
 }
 
 /// (`textures_only`: the paint's textures, of it and its rear sections - the rest was taken)
@@ -127,7 +194,7 @@ fn add_type(
     ty: &VehicleType,
     parts: &[&VehicleType],
     scheme: Option<usize>,
-    out: &mut BTreeSet<PathBuf>,
+    out: &mut Found,
     depth: usize,
     textures_only: bool,
 ) {
@@ -153,7 +220,7 @@ fn add_type(
         return;
     }
     let here = def.dir();
-    add(out, def.path.clone());
+    out.own(def.path.clone());
     let s = &def.scripts;
     for p in s
         .varlists
@@ -162,33 +229,33 @@ fn add_type(
         .chain(&s.scripts)
         .chain(&s.constfiles)
     {
-        add(out, p.clone());
+        out.own(p.clone());
     }
-    add(out, ty.model.path.clone());
+    out.own(ty.model.path.clone());
     for vm in &ty.meshes {
-        add(out, vm.file.clone());
+        out.own(vm.file.clone());
     }
-    for rel in [&def.paths, &def.passenger_cabin, &def.number_file]
-        .into_iter()
-        .flatten()
-    {
-        add(out, omsi_cfg::resolve_path(here, rel));
+    for rel in [&def.paths, &def.passenger_cabin].into_iter().flatten() {
+        out.own(omsi_cfg::resolve_path(here, rel));
+    }
+    if let Some(rel) = &def.number_file {
+        add(&mut out.all, omsi_cfg::resolve_path(here, rel));
     }
     if let Some((list, _, _)) = &def.registration_list {
-        add(out, omsi_cfg::resolve_path(here, list));
+        add(&mut out.all, omsi_cfg::resolve_path(here, list));
     }
     for rel in [&def.sound, &def.sound_ai].into_iter().flatten() {
         add_sounds(&omsi_cfg::resolve_path(here, rel), out);
     }
     add_textures(root, ty, scheme, out);
-    add_fonts(
+    out.no_font |= !add_fonts(
         root,
         ty.model.text_textures.iter().map(|t| t.font.as_str()),
-        out,
+        &mut out.all,
     );
     // the rear sections of an articulated bus, each a vehicle of its own
     if depth < MAX_COUPLED_PARTS {
-        if let Some(p) = def.couple_back_path().filter(|p| !out.contains(p)) {
+        if let Some(p) = def.couple_back_path().filter(|p| !out.all.contains(p)) {
             // (the section the vehicle has loaded already, when it is that file)
             match parts.split_first().filter(|(part, _)| part.def.path == p) {
                 Some((part, rest)) => add_type(
@@ -219,11 +286,11 @@ fn add_type(
 
 /// A sound config, its clips, and every other sound beside them (a script names one by
 /// itself, `[sound] N`: which is known only when it plays).
-fn add_sounds(cfg: &Path, out: &mut BTreeSet<PathBuf>) {
+fn add_sounds(cfg: &Path, out: &mut Found) {
     let Ok(c) = omsi_vehicle::SoundCfg::load(cfg) else {
         return;
     };
-    add(out, cfg.to_path_buf());
+    out.own(cfg.to_path_buf());
     let dir = cfg.parent().unwrap_or(Path::new(""));
     // (its fixed clips, as the mixer finds them; `[sound] N` names none)
     let clips: Vec<PathBuf> = c
@@ -237,14 +304,14 @@ fn add_sounds(cfg: &Path, out: &mut BTreeSet<PathBuf>) {
         if let Some(f) = p.parent() {
             folders.insert(f.to_path_buf());
         }
-        add(out, p);
+        out.own(p);
     }
     folders.insert(dir.to_path_buf());
     for f in folders {
         for (name, is_dir) in list_dir(&f).unwrap_or_default() {
             let n = name.to_string_lossy().to_ascii_lowercase();
             if !is_dir && (n.ends_with(".wav") || n.ends_with(".ogg")) {
-                add(out, f.join(&name));
+                add(&mut out.all, f.join(&name));
             }
         }
     }
@@ -252,15 +319,15 @@ fn add_sounds(cfg: &Path, out: &mut BTreeSet<PathBuf>) {
 
 /// Every texture the meshes name in that paint - the material's own and each of its maps -
 /// found as the renderer finds them, and the files that go with each (`variants`).
-fn add_textures(root: &Path, ty: &VehicleType, scheme: Option<usize>, out: &mut BTreeSet<PathBuf>) {
+fn add_textures(root: &Path, ty: &VehicleType, scheme: Option<usize>, out: &mut Found) {
     let mut dirs = ty.texture_dirs(root);
     let subst = match scheme {
         Some(i) => {
-            let (m, d) = ty.scheme_substitutions(i, omsi_texture::find_texture);
+            let (m, d) = ty.scheme_substitutions(i, omsi_texture::find_texture_all_year);
             for s in ty.paint_schemes.get(i) {
                 for (_, file) in &s.textures {
                     for p in omsi_texture::paint_sources(file, &[&s.dir]) {
-                        add(out, p);
+                        out.own(p);
                     }
                 }
             }
@@ -273,7 +340,7 @@ fn add_textures(root: &Path, ty: &VehicleType, scheme: Option<usize>, out: &mut 
                             .to_ascii_lowercase()
                             .ends_with(".cti")
                     {
-                        add(out, d.join(&name));
+                        add(&mut out.all, d.join(&name));
                     }
                 }
                 dirs.insert(0, d);
@@ -284,7 +351,7 @@ fn add_textures(root: &Path, ty: &VehicleType, scheme: Option<usize>, out: &mut 
             let m = ty.default_substitutions(root);
             // (its values are full paths)
             for p in m.values() {
-                add(out, PathBuf::from(p));
+                out.own(PathBuf::from(p));
             }
             m
         }
@@ -328,30 +395,58 @@ fn add_textures(root: &Path, ty: &VehicleType, scheme: Option<usize>, out: &mut 
             }
         }
     }
+    // (each once: a bus names the same few pictures in hundreds of materials)
+    let mut seen = BTreeSet::new();
+    wanted.retain(|w| seen.insert(w.clone()));
     for (name, d) in wanted {
         // (a script's or text's texture, `\S:1`, is no file; nor is a word that names none)
         if name.is_empty() || name.starts_with('\\') || !name.contains('.') {
             continue;
         }
         let refs: Vec<&Path> = d.iter().map(|p| p.as_path()).collect();
-        if let Some(found) = omsi_texture::find_texture(&name, &refs) {
-            for p in variants(&found) {
-                add(out, p);
-            }
-            let pbr = omsi_texture::pbr::find(&found);
-            for p in pbr
-                .normals
-                .into_iter()
-                .map(|n| n.0)
-                .chain(pbr.rough)
-                .chain(pbr.metal)
-                .chain(pbr.ao)
-                .chain(pbr.packed.map(|p| p.0))
-            {
-                add(out, p);
-            }
+        // (the same the year round: listed by the season it was, the bus of a player whose
+        // game was in winter was another than the same bus in summer, and lacked the pictures
+        // the snow stood in for)
+        let Some(found) = omsi_texture::find_texture_all_year(&name, &refs) else {
+            out.lacks.extend(stem(&name));
+            continue;
+        };
+        // (here in its season's picture alone)
+        if in_season(&found) {
+            out.lacks.extend(stem(&name));
         }
+        for p in variants(&found) {
+            add(&mut out.all, p);
+        }
+        let pbr = omsi_texture::pbr::find(&found);
+        for p in pbr
+            .normals
+            .into_iter()
+            .map(|n| n.0)
+            .chain(pbr.rough)
+            .chain(pbr.metal)
+            .chain(pbr.ao)
+            .chain(pbr.packed.map(|p| p.0))
+        {
+            add(&mut out.all, p);
+        }
+        out.own(found);
     }
+}
+
+fn is_season(folder: &std::ffi::OsStr) -> bool {
+    SEASONS.contains(&folder.to_string_lossy().to_ascii_lowercase().as_str())
+}
+
+fn in_season(picture: &Path) -> bool {
+    let folder = picture.parent().and_then(Path::file_name);
+    folder.is_some_and(is_season)
+}
+
+/// The name of the file `path` without its folder and ending, in lower case.
+pub(crate) fn stem(path: &str) -> Option<String> {
+    let name = path.rsplit(['/', '\\']).next()?;
+    Some(omsi_cfg::name_key(name.rsplit_once('.')?.0.trim()))
 }
 
 /// `found` and every file that goes with it: the same name with another ending in its
@@ -365,7 +460,7 @@ pub(crate) fn variants(found: &Path) -> Vec<PathBuf> {
     let stem = stem.to_string_lossy().to_ascii_lowercase();
     let mut folders = vec![dir.to_path_buf()];
     for (name, is_dir) in list_dir(dir).unwrap_or_default() {
-        if is_dir && SEASONS.contains(&name.to_string_lossy().to_ascii_lowercase().as_str()) {
+        if is_dir && is_season(&name) {
             folders.push(dir.join(&name));
         }
     }
@@ -388,18 +483,20 @@ pub(crate) fn variants(found: &Path) -> Vec<PathBuf> {
 }
 
 /// The `.oft` files of the content folders that define one of `fonts`, with their bitmaps.
+/// False: one of the fonts is nowhere.
 pub(crate) fn add_fonts<'a>(
     root: &Path,
     fonts: impl Iterator<Item = &'a str>,
     out: &mut BTreeSet<PathBuf>,
-) {
+) -> bool {
     let wanted: BTreeSet<String> = fonts
         .map(|f| f.trim().to_lowercase())
         .filter(|f| !f.is_empty())
         .collect();
     if wanted.is_empty() {
-        return;
+        return true;
     }
+    let mut here: BTreeSet<String> = BTreeSet::new();
     // every content root's own `Fonts` (a path through `resolve_path` is the one of the root
     // that holds that folder first: the content folder's empty `Fonts` stood for all of them,
     // and no bus took a font along - its signs stayed blank for the others)
@@ -439,6 +536,7 @@ pub(crate) fn add_fonts<'a>(
                         .get(i + 1)
                         .is_some_and(|n| wanted.contains(&n.to_lowercase()))
                 {
+                    here.insert(lines[i + 1].to_lowercase());
                     bitmaps.extend(
                         lines
                             .iter()
@@ -470,6 +568,7 @@ pub(crate) fn add_fonts<'a>(
             "bus files: no font of {wanted:?} in {seen:?}: its signs stay blank for the other players"
         );
     }
+    here.len() == wanted.len()
 }
 
 /// The text of an `.oft`, read once per process while it stays the same file (its size and

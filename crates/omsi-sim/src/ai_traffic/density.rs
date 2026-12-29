@@ -1,5 +1,6 @@
 //! How much random traffic the map makes now, of which kinds, and the dice.
 
+use super::motorway::keep_side;
 use super::*;
 
 impl TrafficSim {
@@ -244,6 +245,38 @@ impl TrafficSim {
         }
     }
 
+    /// The lanes `added` came in with new tiles: their densities and their share of the traffic,
+    /// and those of the older lanes that changed with them.
+    pub fn lanes_added(&mut self, added: std::ops::Range<usize>) {
+        self.set_spawn_densities(added.clone());
+        let weight = |lanes: &[crate::traffic::Lane]| -> f64 {
+            lanes.iter().filter_map(street_lane_weight).sum()
+        };
+        let mut reopened = std::mem::take(&mut self.net.reopened);
+        if reopened.is_empty() {
+            self.street_weight += weight(&self.net.lanes[added]);
+            return;
+        }
+        reopened.sort_unstable();
+        reopened.dedup();
+        for &l in &reopened {
+            self.set_spawn_densities(l..l + 1);
+        }
+        // (an older lane for overtaking had no open lane beside it until now)
+        for &l in &reopened {
+            let lane = &self.net.lanes[l];
+            for n in [lane.left, lane.right].into_iter().flatten() {
+                if n < added.start
+                    && reopened.binary_search(&n).is_err()
+                    && keep_side(&self.net, n) == Some(l)
+                {
+                    self.thin_overtaking_lane(n);
+                }
+            }
+        }
+        self.street_weight = weight(&self.net.lanes);
+    }
+
     /// A random vehicle type for a lane of `kind`: on a street `lane`, of the groups that
     /// lane carries, as much as it carries of each.
     pub fn pick_type(&mut self, kind: LaneKind, lane: Option<usize>) -> Option<Arc<VehicleType>> {
@@ -385,5 +418,39 @@ mod tests {
         sim.set_lan_seed(7);
         sim.wet = false;
         assert_eq!(sim.street_density(), asked);
+    }
+
+    #[test]
+    fn a_lane_opened_by_a_new_tile_counts_and_thins_the_one_beside_it() {
+        use crate::ai_traffic::dormant::street_lane_weight;
+        use crate::ai_traffic::lateral_tests::street;
+        let road = |x: f64, y: f64, density: f32| {
+            let mut l = street(x, y, 0.0, 100.0);
+            (l.source, l.speed_limit_kmh, l.density) = (1, 100.0, density);
+            l
+        };
+        // the fast lane, the closed one beside it, and the first half of what lies on that
+        let half = |y: f64| {
+            let mut l = street(0.0, y, 0.0, 50.0);
+            (l.source, l.speed_limit_kmh, l.density) = (1, 100.0, 1.0);
+            l
+        };
+        let mut net = crate::ai_traffic::lateral_tests::net_of(
+            vec![road(-3.5, 0.0, 1.0), road(0.0, 0.0, 0.0), half(0.0)],
+            &[],
+        );
+        (net.lanes[0].right, net.lanes[1].left) = (Some(1), Some(0));
+        net.half_covered = vec![1];
+        let f = Fixture::new();
+        let mut sim = traffic(&f, net);
+        let before = sim.net.lanes[0].density;
+        let added = sim
+            .net
+            .extend(vec![half(50.0)], crate::traffic::LINK_TOLERANCE);
+        sim.lanes_added(added);
+        assert!(sim.net.lanes[1].density > 0.0, "it stayed closed");
+        assert!(sim.net.lanes[0].density < before, "as full as on its own");
+        let sum: f64 = sim.net.lanes.iter().filter_map(street_lane_weight).sum();
+        assert!((sim.street_weight - sum).abs() < 1e-6);
     }
 }

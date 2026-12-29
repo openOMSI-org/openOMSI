@@ -109,8 +109,8 @@ fn the_longer_wait_behind_a_car_already_in_the_taper_does_not_reverse_merge_orde
     let front = add_car(&mut t, &f, 1, 11., 2, Some(0.));
     set_route(&mut t, back, vec![0, 2], 2.6);
     set_route(&mut t, front, vec![1, 2], 11.);
-    car_mut(&mut t, back).stopped = 12.;
-    car_mut(&mut t, front).stopped = 8.;
+    car_mut(&mut t, back).stand(12.);
+    car_mut(&mut t, front).stand(8.);
     let lanes = super::super::tick::ByLane::from([
         (0, vec![(0, 2.6, 0., false)]),
         (1, vec![(1, 11., 0., false)]),

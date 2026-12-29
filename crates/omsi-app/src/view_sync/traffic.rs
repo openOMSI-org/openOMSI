@@ -111,12 +111,16 @@ fn put_out(events: &[TrafficEvent]) -> HashSet<u64> {
         .collect()
 }
 
-/// The cars whose renders, or a coupled car's, are still to be made from `events`.
+/// The cars whose renders, or a coupled car's, are still to be made or made anew from
+/// `events` (they wait, see `TrafficView::hold`).
 fn unmade(events: &[TrafficEvent]) -> HashSet<u64> {
     events
         .iter()
         .filter_map(|e| match e {
-            TrafficEvent::Spawned { id, .. } | TrafficEvent::TrailerAdded { id, .. } => Some(*id),
+            TrafficEvent::Spawned { id, .. }
+            | TrafficEvent::Detached { id }
+            | TrafficEvent::TrailerAdded { id, .. }
+            | TrafficEvent::TrailersReleased { id } => Some(*id),
             _ => None,
         })
         .collect()
@@ -557,7 +561,7 @@ impl Traffic {
         // it was lost and the bus drove with a blank sign, #5465)
         let unmade = unmade(&self.events);
         for c in &mut self.snapshot.cars {
-            c.shown &= !view.fresh.contains(&c.id);
+            c.shown &= !view.fresh.contains(&c.id) && view.cars.contains_key(&c.id);
             c.waits = unmade.contains(&c.id);
         }
         self.sync_drivers(view, world, renderer, scene);
@@ -958,6 +962,7 @@ impl Traffic {
         self.sim
             .snapshot_looks(&mut self.snapshot, &mut self.looks, &limits);
         let snap = &self.snapshot;
+        // (a train about to be made anew stays for this picture as it was drawn)
         for frame in snap.cars.iter().filter(|c| !c.waits) {
             let Some(r) = view.cars.get_mut(&frame.id) else {
                 continue;
@@ -1254,6 +1259,10 @@ mod tests {
         };
         assert_eq!(put_out(&[out(3), out(5)]).len(), 2);
         assert!(put_out(&[TrafficEvent::Detached { id: 3 }, out(3)]).is_empty());
+        // both wait for their renders, a car that has gone does not
+        let events = [TrafficEvent::Released { id: 7 }, out(3), out(5)];
+        assert_eq!(unmade(&events), HashSet::from([3, 5]));
+        assert!(unmade(&[]).is_empty());
     }
 
     /// A far lamp gets its turn once in every `LAMP_TURNS` frames, and the lamps' turns are

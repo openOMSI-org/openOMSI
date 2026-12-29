@@ -177,7 +177,7 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 | --- | --- | --- |
 | `OMSI_LAN_IP` | `a.b.c.d[,e.f.g.h]` | LAN addresses to offer first, when the detection gets them wrong. |
 | `OMSI_LAN_JOIN_TIMEOUT` | seconds; default: built-in | How long to wait when joining a LAN game. |
-| `OMSI_MOD_UPLOAD_KIB_PER_SEC` | KiB/s; default `10240`; `0` disables the limit | Aggregate encrypted mod-upload rate shared by all workers. Positive values are clamped to `64`–`1048576`; invalid values use the default. Read when the first mod frame is sent; restart to change it. Gameplay UDP uses a separate transport. |
+| `OMSI_MOD_UPLOAD_KIB_PER_SEC` | KiB/s; default `10240`; `0` disables the limit | Aggregate encrypted mod-upload rate shared by all workers. Positive values are clamped to `64`–`1048576`; invalid values use the default. Below it, a host with players sends as fast as the line allows: slower when the way to the players gets longer, faster when it is free. Read when the first mod frame is sent; restart to change it. Gameplay UDP uses a separate transport. |
 | `OMSI_NET_STATS` | seconds | A game hosting a session, or the dedicated server: log every this many seconds what it sent and received, by kind of message (the ten largest each way, KB/s and datagrams/s). The measure for the relay (see [the dedicated server](DEDICATED-SERVER.md)). |
 | `OMSI_NO_BRIDGE` | flag | LAN: leave the internet alone - no rendezvous bridge, no tunnel (tests, LAN parties). |
 | `OMSI_NO_STATE_BATCH` | flag | LAN: the game asks the host for each datagram on its own, as before the bundles (A/B). |
@@ -191,6 +191,7 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 | `OMSI_OFFICIAL_KEY` | file | The official server's signing key. |
 | `OMSI_CRASH_REPORTS_URL` | URL; default: built-in | Base URL of the crash report service. |
 | `OMSI_NO_PRESENCE` | flag | No presence ("playing now") service. |
+| `OMSI_FRIENDS_URL` | URL; default: built-in | Base URL of the friends service. |
 | `OMSI_PRESENCE_URL` | URL; default: built-in | Base URL of the presence ("playing now") service. |
 | `OMSI_NO_UPDATE` | flag | No update check. |
 | `OMSI_UPDATE_KEY` | text | With OMSI_UPDATE_URL: one more Ed25519 public key (hex) the signed manifests of those releases may be signed with (scripts/guard-e2e.sh). |

@@ -66,6 +66,10 @@ pub struct Network {
     /// Lanes by the cell containing their start. Population only needs lane starts near
     /// a viewer; the geometry grid above can contain the same long lane in many cells.
     pub start_grid: HashMap<(i32, i32), Vec<usize>>,
+    /// Closed lanes with an open spline laid on their start whose end is not loaded yet, and the
+    /// lanes loaded before that the last `extend` opened or closed (see `open_covered_lanes`).
+    pub half_covered: Vec<usize>,
+    pub reopened: Vec<usize>,
     /// Per street lane: where the other street and rail lanes of its junction object cross
     /// it or run into its end (`conflicts` with the places).
     pub crossings: Vec<Vec<Crossing>>,

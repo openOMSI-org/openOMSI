@@ -127,6 +127,8 @@ pub struct AiCar {
     pub fresh: f32,
     /// The car it lets go first at the next merge (by id).
     pub merge_after: Option<u64>,
+    /// Its odometer where it last stood for `ZIP_WAIT` s: its turn at a joint lasts from there.
+    pub turn_from: f32,
     /// The AI bus it lets out of its bay (by id, `TrafficSim::let_ai_bus_out`): once it has
     /// begun to, it keeps braking for it though the gap falls below a comfortable stop.
     pub letting_bus: Option<u64>,
@@ -588,24 +590,9 @@ pub fn rail_track_behind(
             if s >= 0.0 {
                 break;
             }
-            let start = net.lanes[lane].headings.first().copied().unwrap_or(0.0);
-            let before = net
-                .prev
-                .get(lane)
-                .into_iter()
-                .flatten()
-                .copied()
-                .filter(|&p| net.lanes[p].kind == LaneKind::Rail)
-                .min_by(|&a, &b| {
-                    let turn = |p: usize| {
-                        crate::traffic::wrap_deg(
-                            start - net.lanes[p].headings.last().copied().unwrap_or(start),
-                        )
-                        .abs()
-                    };
-                    turn(a).total_cmp(&turn(b))
-                });
-            let Some(p) = before else { break 'walk };
+            let Some(p) = net.rail_before(lane) else {
+                break 'walk;
+            };
             s += net.lanes[p].length();
             lane = p;
         }
@@ -1273,6 +1260,7 @@ impl TrafficSim {
             given: false,
             fresh: 1.5,
             merge_after: None,
+            turn_from: f32::NEG_INFINITY,
             letting_bus: None,
             letting_in: None,
             holding: None,

@@ -156,6 +156,33 @@ final class Pads {
         }
     }
 
+    struct UntestedWheel: Equatable { var name: String; var key: String }
+    @ObservationIgnored private var looked: Task<[JSON], Never>?
+
+    /// A connected wheel whose force feedback direction nobody has tested (`wheel-direction.js`).
+    /// Looking opens every controller, so it is done once.
+    func untestedWheel(_ store: LauncherStore, later: [String]) async -> UntestedWheel? {
+        guard store.snapshot.root_ok, store.snapshot.instances.isEmpty else { return nil }
+        struct State: Decodable, Sendable { var connected: [JSON]? }
+        struct Saved: Decodable, Sendable { var devices: [JSON]; var error: String? }
+        let off = (store.setting("ctrl_off")?.string ?? "").split(separator: "|").map(String.init)
+        let look = looked ?? Task {
+            for _ in 0 ..< 3 {
+                let s = try? await offMain { try Bridge.api(State.self, "controllers_state", ["off": off, "idle": true]) }
+                if let found = s?.connected, !found.isEmpty { return found }
+                try? await Task.sleep(for: .milliseconds(400))
+            }
+            return []
+        }
+        let first = looked == nil
+        looked = look
+        let live = await look.value
+        if first, store.page != .controls { _ = try? await offMain { try Bridge.api("controllers_release") } }
+        guard !live.isEmpty, let saved = try? await offMain({ try Bridge.api(Saved.self, "controllers_load") }), saved.error == nil else { return nil }
+        let found = js.call("wheelToTest", live.map(\.any), saved.devices.map(\.any), store.snapshot.settings.mapValues(\.any), later)
+        return found["name"]?.string.map { UntestedWheel(name: $0, key: found["key"]?.string ?? $0) }
+    }
+
     func run(_ store: LauncherStore) async {
         self.store = store
         struct State: Decodable, Sendable { var connected: [Connected]?; var pressed: [[JSON]]? }

@@ -18,6 +18,8 @@ pub(crate) struct SoundState {
     pub(crate) voice: Option<crate::voice_chat::VoiceChat>,
     /// The players whose voice this player muted (by name, kept between sessions).
     pub(crate) voice_mutes: omsi_voice::mutes::MuteList,
+    /// The players whose chat and voice this player blocked (kept the same way).
+    pub(crate) blocked: omsi_voice::mutes::MuteList,
     /// How far the walker's eyes are inside the player's bus, as the sound follows them
     /// (see `App::foot_sound_amount`); None when nobody walks about it.
     pub(crate) foot_in: Option<f32>,
@@ -40,7 +42,8 @@ impl SoundState {
             ambience: None,
             soundscape: None,
             voice: None,
-            voice_mutes: crate::voice_chat::load_mutes(),
+            voice_mutes: crate::voice_chat::load_mutes("voice_mutes.txt"),
+            blocked: crate::voice_chat::load_mutes("blocked_players.txt"),
             foot_in: None,
             voices_waiting: Vec::new(),
             scrape: None,
@@ -78,7 +81,7 @@ pub(crate) struct HostBusCheck {
 pub(crate) struct NetState {
     pub(crate) room: crate::app_impl::rooms::RoomSwitch,
     /// Other players on foot whose avatars are drawn: their ids and figures (`kind`).
-    pub(crate) remote_walkers: Vec<(u32, u64)>,
+    pub(crate) remote_walkers: Vec<u32>,
     /// Where they are drawn, between two states of theirs.
     pub(crate) walker_glides: hashbrown::HashMap<u32, omsi_lan::walkers::Glide>,
     /// The player on foot is in this other player's bus (see `lan`: drawn from inside).
@@ -491,8 +494,9 @@ pub(crate) struct InputState {
     pub(crate) pad_voice_nearby: bool,
     /// A controller button held for `view_zoom_in`, `view_zoom_out`, `view_zoom_hold`.
     pub(crate) pad_zoom: [bool; 3],
-    /// The arrow keys turned the head (a glance that comes back when they are let go).
-    pub(crate) arrow_glance: bool,
+    /// The arrow keys, and the look left/right keys or buttons, turned the head (a glance that
+    /// comes back when they are let go), in the view named (`look_view`).
+    pub(crate) glance: ([bool; 2], String),
     /// Head tracking (Settings → head tracking), started with the first frame that wants it.
     pub(crate) headtrack: Option<crate::headtrack::HeadTracker>,
     /// The head tracker's pose made calm for the camera, frame by frame.

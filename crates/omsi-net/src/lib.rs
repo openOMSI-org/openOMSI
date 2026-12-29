@@ -43,7 +43,7 @@
 //!                                                every two seconds and on a change; relayed
 //! PLACE|<id>|x|y|z|heading|length|width          client → host, once its bus stands
 //! NEAR|<id>|<footprints>                         host → client
-//! CLOCK|<map>|<date>|<time>|<weather>|<season>   host → clients, every five seconds
+//! CLOCK|<map>|<date>|<time>|<weather>|<season>|<speed>|<weather change s>|<hand-over km/h>   host → clients, every five seconds
 //! CHAT|<id>|<text>                               client → host
 //! SAY|<id>|<name>|<text>                         host → clients (a chat line; to one client
 //!                                                 alone: an admin's private word)
@@ -117,9 +117,11 @@ pub use voice_net::{VoiceIn, VoicePolicy};
 pub mod bundle;
 pub use walker::{Aboard, Walker};
 mod discovery;
+pub mod friend_seat;
 mod host_ports;
 pub mod hostkey;
 pub mod official;
+pub mod ping;
 mod player_badge;
 pub mod remote_text;
 mod secure;
@@ -198,6 +200,10 @@ pub const INFO_EVERY: f32 = 2.0;
 pub const INFO_MIN_GAP: f32 = 0.25;
 /// Seconds between two CLOCK messages of the host.
 pub const CLOCK_EVERY: f32 = 5.0;
+
+/// The seconds of the day a change of weather takes to come in when the host does not say (a
+/// server, an older game).
+pub const WEATHER_CHANGE_SECS: f32 = 240.0;
 /// At most this many other players: a host turns away the next one, a client ignores more.
 pub const MAX_PEERS: usize = 64;
 /// At most this many players may be loading at the same time (joined, no state yet).
@@ -821,6 +827,9 @@ pub struct Pose {
     /// What the vehicle is, by its content (`v2-` and 64 hex digits, the fingerprint of every
     /// file it uses: `lan_mods::identity`); empty when not known (an older game, or not yet).
     pub content: String,
+    /// The fingerprint of what makes the vehicle the one it is, without what differs between
+    /// two players who both have it (`omsi_lan::mods::bus_files`); empty from an older game.
+    pub core: String,
     /// Height (m) of the box around the vehicle, for a stand-in of its size; 0: not known.
     pub height: f32,
     pub x: f64,
@@ -893,7 +902,8 @@ impl Pose {
             clean_text(&self.tour, MAX_FIELD),
         );
         let figure = human_path(&self.figure).unwrap_or_default();
-        // the vehicle's fingerprint and height go last (an older game reads the fields it
+        // (field 17, between the height and `core`, stays empty: it is the bus's name in #5481)
+        // the vehicle's fingerprint, height and `core` go last (an older game reads the fields it
         // knows and passes these by); their room is kept first, so long texts or pictures
         // never make an INFO too long to be taken in, nor cut what the bus is
         let content = if is_fingerprint(&self.content) {
@@ -901,8 +911,13 @@ impl Pose {
         } else {
             ""
         };
+        let core = if is_fingerprint(&self.core) {
+            self.core.as_str()
+        } else {
+            ""
+        };
         let tail = format!(
-            "|{content}|{:.2}",
+            "|{content}|{:.2}||{core}",
             finite_or(self.height, 0.0).clamp(0.0, 10.0)
         );
         // the display texts get what room is left in one datagram (long vehicle and figure
@@ -971,6 +986,12 @@ impl Pose {
                 .and_then(|h| h.trim().parse::<f32>().ok())
                 .filter(|h| h.is_finite() && (0.0..=10.0).contains(h))
                 .unwrap_or(0.0),
+            core: parts
+                .get(18)
+                .map(|c| c.trim())
+                .filter(|c| is_fingerprint(c))
+                .map(str::to_string)
+                .unwrap_or_default(),
             ..Default::default()
         })
     }
@@ -992,6 +1013,7 @@ impl Pose {
         self.table = info.table;
         self.content = info.content.clone();
         self.height = info.height;
+        self.core = info.core.clone();
     }
 
     /// Take the state of `s`, keeping the who-and-what.
@@ -1014,6 +1036,7 @@ impl Pose {
             table: keep.table,
             content: keep.content,
             height: keep.height,
+            core: keep.core,
             ..s
         };
     }
@@ -1137,6 +1160,8 @@ pub struct HostClock {
     pub at: Instant,
     /// How fast the host's clock runs (1 real time; the host's "time speed").
     pub speed: f64,
+    /// How many seconds of the day the host's last change of weather takes to come in.
+    pub weather_secs: f32,
 }
 
 impl HostClock {
@@ -1456,6 +1481,7 @@ pub struct LanSession {
     world_in: Vec<(Instant, world::WorldFrame)>,
     /// The AI traffic table's side of the session (see `traffic_net`).
     traffic: traffic_net::TrafficNet,
+    pings: ping::Pings,
     /// Every script variable of our vehicle going out (`vars.rs`), and the others' coming in.
     var_sender: vars::VarSender,
     animation_sender: vars::AnimationSender,
@@ -1542,6 +1568,12 @@ pub struct LanSession {
     /// How fast the session's clock runs (the host's time speed; a client: the host's as
     /// its clock messages say).
     pub clock_speed: f64,
+    /// Host: how long its last change of weather takes to come in (`set_weather_over`).
+    weather_secs: f32,
+    /// The speed (km/h) from which on the host hands the people at a stop to a player's bus
+    /// that comes to it (a dedicated server, which takes back who did not get in); 0: not
+    /// before it is there. A client: as its host says.
+    pub hands_over_from: f32,
 }
 
 /// This machine's addresses for another player on its own network, with `port`.
@@ -1633,6 +1665,7 @@ impl LanSession {
             reads_batches: !omsi_cfg::flags::OMSI_NO_STATE_BATCH.is_set(),
             world_in: Vec::new(),
             traffic: Default::default(),
+            pings: Default::default(),
             var_sender: vars::VarSender::default(),
             animation_sender: vars::AnimationSender::default(),
             schema_sender: vars::VarSender::default(),
@@ -1685,6 +1718,8 @@ impl LanSession {
             commands: Vec::new(),
             badges: player_badge::Badges::new(role == Role::Host),
             clock_speed: 1.0,
+            weather_secs: WEATHER_CHANGE_SECS,
+            hands_over_from: 0.0,
         }
     }
 
@@ -1895,9 +1930,16 @@ impl LanSession {
     /// The host's weather changed: a host sends it with a clock message at once, not with the
     /// next one of every five seconds.
     pub fn set_weather(&mut self, weather: &str) {
+        self.set_weather_over(weather, WEATHER_CHANGE_SECS);
+    }
+
+    /// `set_weather`, coming in over `secs` seconds of the day at the host: the others go over
+    /// to it in the same time (they took four minutes over a weather the host had at once).
+    pub fn set_weather_over(&mut self, weather: &str, secs: f32) {
         let weather = clean_text(&weather.trim().replace('\\', "/"), 260);
         if self.world.weather != weather {
             self.world.weather = weather;
+            self.weather_secs = secs;
             if self.role == Role::Host {
                 self.clock_acc = CLOCK_EVERY;
             }
@@ -2527,6 +2569,7 @@ impl LanSession {
             self.send_own(dt, mine);
         }
         self.receive(&mut gone);
+        self.tick_pings(dt);
         self.log_traffic_stats();
         self.traffic_flush();
         let peers: Vec<u32> = self.peers.keys().copied().collect();
@@ -2786,7 +2829,14 @@ impl LanSession {
         if self.role == Role::Host && self.clock_acc >= CLOCK_EVERY {
             self.clock_acc = 0.0;
             self.broadcast(
-                format!("CLOCK|{}|{}", self.world.fields(), self.clock_speed).as_bytes(),
+                format!(
+                    "CLOCK|{}|{}|{}|{}",
+                    self.world.fields(),
+                    self.clock_speed,
+                    self.weather_secs,
+                    self.hands_over_from
+                )
+                .as_bytes(),
                 None,
             );
         }
@@ -3479,6 +3529,7 @@ impl LanSession {
                 world: world.clone(),
                 at: Instant::now(),
                 speed: self.clock_speed,
+                weather_secs: WEATHER_CHANGE_SECS,
             });
             self.compare_worlds(&world);
             // the host forgot us (it restarted): the spawn question goes again

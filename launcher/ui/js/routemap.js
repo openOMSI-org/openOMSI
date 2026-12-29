@@ -940,11 +940,13 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     // (a label that would cover one already written goes to the left of its stop, else away)
     const taken = [];
     const free = (x, y, w) => !taken.some((r) => x < r[0] + r[2] && x + w > r[0] && y < r[1] + 20 && y + 20 > r[1]);
+    const served = stops.flatMap((st, k) => (st.passed ? [] : [k]));
     for (const s of R.stops) {
+      if (stops[s.k]?.passed) continue;
       const x = X(s.at[0]);
       const y = Y(s.at[1]);
       if (x < -300 || x > W + 300 || y < -30 || y > H + 30) continue;
-      const end = stops.length && (s.k === 0 || s.k === stops.length - 1);
+      const end = stops.length && (s.k === served[0] || s.k === served.at(-1));
       g.fillStyle = LOOK.pin;
       g.beginPath();
       g.arc(x, y, end ? 7 : 5.5, 0, Math.PI * 2);
@@ -953,7 +955,7 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
       g.beginPath();
       g.arc(x, y, end ? 5 : 3.6, 0, Math.PI * 2);
       g.fill();
-      if (end && s.k === 0) {
+      if (end && s.k === served[0]) {
         g.fillStyle = LOOK.pin;
         g.beginPath();
         g.arc(x, y, 2.4, 0, Math.PI * 2);
@@ -1076,7 +1078,7 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
     }, 150);
     request();
   };
-  useEffect(() => request(), [data, rt, net, color, network?.hover, hover, hoverStop, editor, entry, stops.map((x) => `${x.time} ${x.name}`).join('|')]);
+  useEffect(() => request(), [data, rt, net, color, network?.hover, hover, hoverStop, editor, entry, stops.map((x) => `${x.time} ${x.name} ${x.passed}`).join('|')]);
   useEffect(() => () => {
     clearTimeout(settle.current);
     cancelAnimationFrame(frame.current);

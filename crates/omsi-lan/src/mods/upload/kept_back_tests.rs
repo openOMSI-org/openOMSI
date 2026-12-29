@@ -78,9 +78,9 @@ fn a_player_who_does_not_share_sends_nothing() {
     let l = listed.clone();
     sender.begin(&store_dir, "Vehicles/Off/o.bus", "", move || {
         l.store(true, Ordering::Relaxed);
-        Vec::new()
+        Default::default()
     });
-    sender.tick(&store_dir, "Vehicles/Off/o.bus", "", Vec::new);
+    sender.tick(&store_dir, "Vehicles/Off/o.bus", "", Default::default);
     assert!(sender.waiting_since().is_none(), "the start does not wait");
     std::thread::sleep(Duration::from_millis(200));
     assert!(
@@ -337,7 +337,7 @@ fn after_a_kept_back_bus_another_bus_is_still_offered() {
         let l = flag.clone();
         sender.begin(&store_dir, bus, "", move || {
             l.store(true, Ordering::Relaxed);
-            Vec::new()
+            Default::default()
         });
         let t = Instant::now();
         while !flag.load(Ordering::Relaxed) && t.elapsed() < Duration::from_secs(2) {

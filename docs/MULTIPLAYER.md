@@ -15,6 +15,26 @@ This page is for players. To run a server that is always on, see [Dedicated serv
 
 Windows, macOS and Linux players play together. Every player needs the same version of openOMSI: a game of another network protocol version is turned away with a message saying so.
 
+## Friends list
+
+The launcher's **Friends** page shows which of your friends are online and on which map. It is optional. iPhone, iPad and the App Store version for Mac do not have it yet.
+
+1. Press **Sign in through Steam** and sign in on the Steam page that opens in your browser. OMSI 2 from a box or another shop was activated on Steam too: use that account.
+2. Give your **friend code** to a friend, or type theirs and press **Send a request**.
+3. To let friends join the sessions you host, turn on **Friends can join the sessions I host**. They then see **Join** beside your name.
+
+In a session or on a server, a friend has a green icon beside their name, and is green on the Minimap and the city map; the other players are purple. Both of you need the launcher open and to be signed in.
+
+> **Note:** Your friends recognise you in a session under any name you play with, and can find out on which public server you are. To play unrecognised, sign out on the **Friends** page first.
+
+Friends see your name, your map and whether you can be joined, never your Steam account. Somebody who sends you a request with your code sees only your name and your badge. **New code** replaces your friend code; the old one stops working.
+
+> **Note:** **Friends can join the sessions I host** is off until you turn it on. Like any ordinary session code, it leads all your friends to your internet address. A session in [streamer mode](#streamer-mode) does not.
+
+A player you **block** no longer sees whether you are online, cannot reach you, and is not told. **Delete account** erases your friends list from the service at once; the hosting company's backups keep it for up to 30 days more.
+
+The badge *Owns OMSI 2* means that Steam confirmed it. If yours is missing, start Steam with the same account and press **Check my copy**. On a phone or an ARM computer, sign in to Steam under **Setup** first.
+
 ## Host a session
 
 The host's game runs the world for everybody: the traffic, the timetable buses, the people and the clock.
@@ -156,7 +176,14 @@ If you are the host, leaving or switching closes your room for all other players
 | **V** | Show or hide the chat. |
 
 Both keys can be changed in **Controls** (*Multiplayer: write in the chat*, *Multiplayer: show / hide the chat*).
-Joining and leaving are announced in the chat. Bad words are starred out.
+Joining and leaving are announced in the chat. Insults and slurs are starred out; mild swearing is not.
+
+### Rules of online chat
+
+Be respectful. No insults, hate, threats, sexual content or spam, written or spoken.
+The first time you play online the game shows these rules. Until you accept them you cannot write in the chat, and voice chat stays off. *Not now* closes the card; opening the chat line or pressing a talk key brings it back, while you steer with the mouse only once the bus stands. You can also read and accept them in `Esc` → **Player list...** → **Rules of online chat**.
+
+Anyone can block or report a player who breaks them: see [Player list and moderation](#player-list-and-moderation). Contact: contact@openomsi.org.
 
 Chat commands:
 
@@ -179,10 +206,12 @@ Everything about it is in [Voice chat](VOICE.md).
 
 ## Player list and moderation
 
-`Esc` → **Player list...** shows every player by name and number, what they drive or do, and their role.
+`Esc` → **Player list...** shows every player by name and number, their ping, what they drive or do, and their role. The ping is how long their game takes to answer the host, in milliseconds. The host itself has none.
 Pick a player to open their page:
 
 - **Voice chat: audible. Mute them** / **Voice chat: muted. Hear them again** mutes that player for you only. Everybody can do this.
+- **Block: no chat and no voice from them** / **Blocked. Read and hear them again** hides that player's chat lines and voice, for you only. A block is by name and is kept between sessions in `blocked_players.txt` beside `settings.cfg`. A player who changes their name is no longer blocked. To unblock somebody who is not in the session, delete their name from the file.
+- **Report this player...** opens an e-mail to contact@openomsi.org in your mail program. It holds the player's name, the reason you pick, the session you joined (not in streamer mode), the game's version and that player's last chat lines. You read it, complete it and send it yourself. Somebody who has left the session is no longer in the list: write to the same address with their name.
 
 The host of a session, and an admin or moderator of a server, also get:
 
@@ -214,8 +243,8 @@ The host (or the server) owns the world. Each player owns their own bus.
 
 How it works in play:
 
-- **One world.** A joining game simulates no traffic and no people. It draws the host's world 160 ms in the past, so it moves smoothly between the host's updates.
-- **Passengers.** When your bus stands at a stop with a door open, your game asks the host for the people waiting there. Nobody is ever on two buses.
+- **One world.** A joining game simulates no traffic and no people. It draws the host's world 160 ms in the past (up to 450 ms on an uneven connection), so it moves smoothly between the host's updates.
+- **Passengers.** When your bus stands at a stop with a door open, your game asks the host for the people waiting there. On a dedicated server they are yours from 50 km/h and 55 m before the stop, to get up and signal; whoever does not get in goes back to the server. Nobody is ever on two buses.
   Everybody sees the passengers in everybody's bus.
 - **Timetable tours.** The host's timetable leaves the tour you drive to you. Its AI bus comes back from the next departure when you leave.
 - **Other players' buses** are drawn and heard where they stand, and the AI traffic treats them as obstacles.
@@ -241,6 +270,7 @@ A player who has the map and lacks a few things it uses (objects, splines, AI ve
 - Each file is checked against a SHA-256 hash.
 - A dedicated server passes its map on only when its owner sets [`share_maps = 1`](SERVER.md#sharing-the-map).
 - A big add-on map takes the host a while to list after it starts. A joining game waits for it.
+- A green box drives in the place of an AI vehicle that you do not have, of its kind's size, so nobody runs into a car they cannot see. (A grey box is a player.)
 
 The downloads travel encrypted and are stored sealed in `~/.openomsi/lan-store`. They are meant for playing the session, not for keeping. Copying them out of the game's folders gives unreadable files.
 This is obfuscation, not a lock: the decryption runs on your own computer.
@@ -385,5 +415,6 @@ Another program may use the port, or a firewall or antivirus blocks it. Close th
 - Matrix displays and other script textures come from the bus's owner. Both games need the same bus with the same texture slots. Free textures are covered in [Freetex images](FREETEX_SYNC.md).
 - `(T.L.name)` and `(T.F.name)` script sounds come from the bus's owner (the host for AI vehicles), once each and in order. Your game plays its own installed sound file. Sound files are never transferred.
 - AI vehicles' scripts read the game date, time, weather and sun through `L.S.*` from their initialization. A joining game's copies of the AI buses get the host's timetable state before their scripts start.
+- A change of the weather travels with the seconds it takes, so the sky and the light change alike in every game. Traffic lights the host has not told of for 10 seconds run by themselves in your game.
 - How the AI traffic travels to joining games is described in [The traffic table](TRAFFIC_TABLE.md).
 - **Settings → General → Discord: multiplayer and the number of players** shows your session in Discord.

@@ -56,14 +56,10 @@ impl World {
             }
             if o.lamp.is_none() {
                 for (_, _, overrides) in &o.ot.meshes {
-                    for ov in overrides.iter().filter(|m| !m.item && m.freetex.is_some()) {
-                        let Some((_, var)) = &ov.freetex else {
-                            continue;
-                        };
+                    for (order, _, _, var) in scenery_freetexes(overrides) {
                         if let Some(name) = resolve_scenery_freetex_name(
                             var,
-                            ov,
-                            overrides,
+                            order,
                             o.script.as_ref(),
                             None,
                             &o.strings,
@@ -574,6 +570,7 @@ impl World {
             if let Some(give) = vegetation_give_of(&ot.sco) {
                 extra.sway = foliage_sway(&ot.meshes, mesh, slot as u32, give);
                 extra.tufted = crate::hedge::has_tufts(mesh, slot as u32);
+                extra.one_way_leaves = !extra.tufted && leaves_stand_one_way(mesh, slot as u32);
             }
         }
         if tex.is_some() {

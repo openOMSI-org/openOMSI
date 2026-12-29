@@ -8,6 +8,19 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Glass breaks more like glass** (realistic damage on): a windscreen gets a dense web of fine cracks,
+  crushed white where it was hit. A side or rear window crazes into irregular crumbs, then they fall from
+  the whole pane, land on the road and lie there for about two minutes, and a ragged rim stays in the
+  frame. Until now the pane vanished at once and left nothing. Every window near the blow breaks, the
+  glass of the doors too, but no longer the partitions inside; before, many buses lost one window and
+  then no other. You hear the glass of your bus crack.
+- **Block or report a player online**: `Esc` → *Player list* → the player. *Block* hides their chat lines and
+  their voice, and is kept for the next sessions. *Report* opens an e-mail to openOMSI with what is needed.
+- **Rules of online chat**: the game shows them once. The chat line and voice chat wait until you accept them.
+- **Everybody's ping in the player list** of a multiplayer session, beside the name, and in the
+  dedicated server's panel and `list`. A server can send away who stays above a limit
+  (`max_ping`, off by default; `max_ping_secs`), after a warning. Nobody goes for a line that a
+  download is filling, or when everybody is slow.
 - **New driver's hands in the cab view** (*Driver's hands in the cab view* in the settings): real hands
   whose fingers close round the rim, with the skin and the sleeves, or the bare arms, of your driver's
   character. They let go finger by finger and pass the wheel from hand to hand in a turn, reach for the
@@ -20,6 +33,27 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   drivers in your place. A character of the new kind shows where the other player has those files too.
 - **The driver holds the rim on more buses**: where the wheel's hub or badge was taken for the wheel, as
   on the Irisbus Citelis, the hands were in the air inside it.
+- **Career**: a story of your own in the launcher (*Career*, under Play). Begin as a trainee on a map
+  you like, with a weekly roster cut out of its real timetable. Drive your shifts, answer what the
+  day brings, and win over the regulars of each line. Later you may found a company: buy used buses,
+  hire drivers, sign lines and bid for whole networks, or stay at the wheel to the end. It has six
+  chapters, three endings and three levels of difficulty, needs no connection and works on every map with
+  a timetable, on computers, phones and tablets. Authors of maps can add their own people and events.
+  Its company is one of the Companies page made by [**@arthurbritol**](https://github.com/arthurbritol).
+- **A friends list in the launcher**: on the new *Friends* page, sign in through Steam, give your friend
+  code to your friends and see who is online and on which map. Turn on
+  *Friends can join the sessions I host* and they join you with one click, without a code. A badge shows who owns OMSI 2, confirmed by Steam. Your password is typed on
+  Steam's own page, you can block players, and you can delete your account at any time. It is
+  optional: session codes and servers work as before without signing in. It is not yet on iPhone, iPad and
+  the App Store version for Mac.
+- **See your friends in a session**: on a server or in a friend's game, the players from your friends
+  list have a green icon beside their name and are green instead of purple on the Minimap and the
+  city map, whatever name they play under. Both of you need the launcher open and to be signed in.
+- **Companies in the launcher**: a new *Companies* page (under Play) lets you create your own bus
+  company on your computer, with a name, a logo, a colour, a fleet (each bus with its livery and
+  fleet number) and the lines it runs, with their days and hours. A company can be exported to a
+  `.omsicompany` file and imported again. It is the first part of [#1072](https://github.com/openOMSI-org/openOMSI/issues/1072) and
+  does not touch online play.
 - **Fit other equipment into your bus** (*Esc → Vehicle → Bus equipment*): ticket printers,
   validators, on-board computers and passenger displays from installed packs. Add one, click the old one
   to take it out, and move the new one into place with the sliders. A bus can have several, and the game
@@ -54,7 +88,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **See a map's whole network before you choose it**: the route button on a map in *Choose a map* shows
   every line over its roads, a colour each, with a legend. Click a line, on the map or in the
   list, to drive it: its route and stops then show in the same colour. On the *Drive* page, *Show
-  every line on the map* does the same for the map you are on.
+  every line on the map* does the same for the map you are on. The iPhone, iPad and Mac App Store
+  launcher has it too, and offers the test of a wheel's direction on a Mac.
 - **The launcher's map answers sooner on big maps**: the timetable is read once instead of at every
   click on a line. On a first start, a map no longer waits until the picture of the bus is ready.
 - **Choose which messages appear on the screen**: every kind of note now has its own switch, such as the
@@ -77,9 +112,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Calm tree shadows**: the shadows of trees no longer tremble on the road and inside the bus. They
   stay still even when a strong wind moves the crowns. If you want them to sway with the trees, turn
   on *Moving tree shadows* (off by default).
-- **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a light grey scuff, and a high kerb
-  leaves a few fine scores on the rim, rear section included. They turn with the wheel, stay
-  discreet, and a repair takes them off (realistic damage on).
+- **A kerb marks the wheels**: a tyre that rubs along a kerb keeps a few faint, dusty scuffs, and a high
+  kerb leaves some fine scores on the rim, rear section included. They turn with the wheel, stay
+  few however long you rub, and a repair takes them off (realistic damage on).
 - **Anonymous crash reports, only if you want them**: the launcher asks once whether a game that ended
   on an error may send a short technical report, and shows you exactly what is in it. Nothing is sent
   before you say yes. openOMSI adds no name, account, file, log, chat or identifier; the map and the
@@ -802,9 +837,111 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   with these.
 - **Your version on Discord**: with *Discord Rich Presence* on, pointing at the openOMSI logo shows the
   version you play.
+- **Discord status is on by default**: friends see the map, the bus and the line you drive. This version
+  switches it on once for everybody, also where it was off. To switch it off again: *Settings → General →
+  Discord Rich Presence*; it then stays off.
+- **Discord status in English for everybody**, whatever the language of the game. Names of maps, buses and
+  stops stay as they are.
 
 ### Fixes
 
+- **AI cars use the motorway lanes of added maps as they should**: where the map's author laid an extra
+  invisible road over a lane, as on Grande Porto 2022, cars never went back from the fast lane to the
+  normal one, and stayed on the slip road to its very end. They now move back over, and join the
+  motorway as soon as there is room (#5544, #5545). Where a lane laid as a spline runs into another,
+  a car that has to stop at its end takes its turn with a slow queue and keeps it once it has set off.
+- **Oncoming cars no longer brake hard for your bus in a bend** while you keep to your own lane. They
+  still do when the bus leaves its lane or turns across their way (#5528).
+- **The view can come back after the look left and look right keys**, and after the same controller
+  buttons: switch off *The view stays after looking aside*, under *Settings → Driving* in the launcher
+  (#5548).
+- **Stops a trip drives past are no longer in the launcher's stop list** nor on its map, when the
+  timetable marks the station as passed without stopping (#5540).
+- **Signs of a map light up with their own picture at night**: a map object that sets a picture for the
+  night (`[matl_nightmap]` with `[matl_freetex]`) showed it by day, or kept the default one (#5490).
+- **The list of a bus's variables in the preset editor turns page by page**: the next page button jumped
+  to the last page (#5502).
+- **Multiplayer page on a phone held sideways**: the page scrolls. The player list had no height left there, so no
+  player could be managed, blocked or reported.
+- **No more thin dark lines on the dashboard**: with ambient occlusion on, the edge of the windscreen or
+  of a wall hidden behind a display or another part of the cab drew a fine line across it.
+- **Exhaust smoke at night**: it no longer has a brown glow where there is no light.
+- **Online chat: only real insults are starred out.** Everyday words ("retard" in French, "çok" in Turkish),
+  mild swearing and bus names such as *Citaro K, O405, NL202* are left alone, and messages keep their
+  accents.
+- **No more boxes for minutes on a server without uploads** (`accept_uploads = 0`): the bus of a player
+  whose files differ from the server's was asked for again and again, each time for a minute and a half,
+  though it could never come. The server says so at once, and the bus of that path here stands in.
+- **Enhanced: the paint of mod buses is no longer black.** Many bodies say through their texture how much
+  they mirror. *Enhanced* took flat side panels of such a body for chrome and mirrored in full at night
+  too, when there is only the dark to mirror. The paint now mirrors as much as the daylight lets it, as
+  in OMSI 2, and the lamps light it at night.
+- **Multiplayer: every player sees the same AI traffic.** A car, bus or truck that only the host has
+  installed was left out for everybody without it, and others stopped for nothing. Now a green box of
+  its size drives there at once. (A grey box is a player whose bus is on its way.)
+- **Multiplayer: downloads no longer make the game stutter.** Everything a host sends to the players
+  goes only as fast as its line and theirs allow. A player's game sends its own bus to the host the
+  same way.
+- **Multiplayer: the AI traffic no longer hops back.** On an uneven connection a car that braked was
+  drawn past where it stopped and jumped back once the host told. Your game now draws as far behind
+  the host as the connection asks for (0.16 to 0.45 seconds), lets a braking car brake on, and makes
+  up for a wrong guess while the car drives. A connection that hangs for a second or two no longer
+  sets the whole traffic back.
+- **Multiplayer: a bus you have is no longer downloaded again.** Two players with the same bus were
+  told apart by one more repaint in the folder, another font, a number list of their own, or winter
+  in one game and summer in the other. Now what makes the bus is compared: its files, scripts, meshes
+  and sounds, and the pictures of that paint. This works on servers that take no players' buses too.
+  A bus fetched once also stays as long as you keep meeting it: it went after 30 days, however often
+  it was used.
+- **Dedicated server: the traffic keeps its time where nobody walks and no light stands.** The players'
+  games read the server's clock only from what tells of people and lights: without either, the cars
+  stood still or ran out of step.
+- **Dedicated server: a player away from their bus sees the traffic around them.** On foot or riding
+  with somebody else, they got the traffic around their own parked bus: an empty map for that player
+  alone.
+- **Objects tilted about two axes stand as in OMSI 2**: a post laid on its side, a wall, a sign or a
+  bridge part a map's author had both tipped and rolled was turned another way, up to upside down.
+  Objects turned about one axis stay as they were. Refs #2701
+- **A bus stop keeps its place when a map gives its number to another object too**: people waited, and
+  the timetable looked for the stop, where the other object stands. Refs #5257
+- **Barriers no longer open under a long train** on a crossing whose track is shorter than half a
+  train car. Refs #5462
+- **Rows of tall bushes and hedges stay in sight with *Detailed trees* on**: seen along the road they
+  faded away and came back as the bus drew level. Refs #4940
+- **Multiplayer: the people at the stop no longer wait for the open doors to move.** Your game asked
+  the host for them only once the bus stood with a door open, and only every ten seconds when the
+  host had not heard of the bus yet. They are asked for as the first door opens, and again after a
+  second; on a dedicated server, which takes back who does not get in, from 50 km/h on.
+- **A replacement for missing display fonts can be chosen in multiplayer too** (*Vehicle options →
+  Display and driver → Missing font replacement*). It changes your own game only: the other players'
+  games go on using their own fonts.
+- **People raise a hand to their bus, and react to a full one, with the Original animation too**, not
+  only with the natural one.
+- **Multiplayer: the others see the character you chose**, at the wheel and on foot, with nothing in
+  the hands and never in a wheelchair. Each game picked a figure of its own for you before. The others
+  need this version and the character pack too; without the pack they see the map's driver.
+- **Multiplayer: everybody has the same sky.** A change of the weather by the host now takes as long
+  for every player as it does for the host, a host whose weather changes by itself tells the others
+  which one it picked, and joining on a map already loaded no longer keeps the weather from before.
+- **Multiplayer: no traffic light stands still.** Lights the host or the server does not tell of go on
+  by themselves, and a dedicated server runs the light programs of the time of day.
+- **Passengers with natural movement no longer nod and stretch their necks on a rough road**
+  ([#5399](https://github.com/openOMSI-org/openOMSI/issues/5399)). They lean when the bus brakes or
+  turns, and take up its shaking.
+- **The bus's mileage is back in the information bar** (*Shift+Y*) in the see-through look
+  ([#5428](https://github.com/openOMSI-org/openOMSI/issues/5428)).
+- **Trams and trains are boarded as in OMSI 2**: people wait where they stand until the tram rolls in
+  slowly, then each goes to the nearest door of any car. Before, they gathered at the front of the
+  platform and got in at the first door
+  ([#5204](https://github.com/openOMSI-org/openOMSI/issues/5204)). Trams with bogie frames between
+  their cars take passengers in every car.
+- **A tram put down at the end of a line stands on the track with all its cars**: they were all in one
+  place where the track ends right behind the entry point
+  ([#4421](https://github.com/openOMSI-org/openOMSI/issues/4421)).
+- **AI trams and trains** turn their bogies in bends, tell their scripts of the bend and the third rail,
+  and let a scripted pantograph find the wire.
+- **A signal stays at stop until the last car has left its route.** It could show go again as soon as
+  the first car was past.
 - **Windows: "Stop" in the launcher ends the game again** when a 32-bit OMSI plugin is loaded. It said
   "could not stop process" and the game ran on. The game is now asked to close, saves its session, and
   is ended by force only when it does not close within a few seconds.
@@ -817,6 +954,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   that could take minutes and gigabytes of memory. It now makes only those the picture needs, and
   looks the same. The preview and the map work on half of the processor's cores, four at most, and
   let every other program go first.
+- **ANGLE keeps its shaders between two starts** (*Settings → Graphics API: ANGLE (DirectX 11)*): none was
+  kept, so the game and the launcher's bus preview had to make them all again each time. That could take
+  minutes. The first start can still be long, the next ones take seconds.
 - **The launcher's map of a big map takes less work and memory**: a map you have clicked away from is no
   longer finished in the background, a map nobody looks at gives its memory back, and one that takes
   more than two minutes to read is no longer read a second time.

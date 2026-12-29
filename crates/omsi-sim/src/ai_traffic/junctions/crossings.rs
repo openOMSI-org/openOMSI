@@ -156,7 +156,12 @@ impl TrafficSim {
                 let Some(mt) = self.meeting(&ap, l, dl, c) else {
                     continue;
                 };
+                // (from further off: only for whoever joins from a slip road, `seen_coming`)
+                let far = |d: f32| d > c.other_at + WAY_SEEN;
                 for toward in vehicles_toward(on_lane, coming, mt.m, c.other_at) {
+                    if far(toward.1) && !(c.merge && self.alongside(l, mt.m)) {
+                        continue;
+                    }
                     // Look beyond the usual 25 m here. At city speeds we need
                     // that room to slow down before reaching the entry.
                     if !out.make_gap && self.can_make_gap(&ap, &mt, toward.0) {

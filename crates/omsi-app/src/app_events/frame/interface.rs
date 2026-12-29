@@ -15,7 +15,7 @@ impl App {
             None => {}
         }
     }
-    fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<((f32, f32), String, String, f32, bool)> {
+    fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<crate::ui::NameTag> {
         let Some(s) = self.gfx.surface.as_ref() else {
             return Vec::new();
         };
