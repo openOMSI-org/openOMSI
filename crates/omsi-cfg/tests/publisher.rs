@@ -17,6 +17,25 @@ fn fixture_pack(
     pack: &str,
     dependencies: Vec<omsi_pack::Dependency>,
 ) {
+    fixture_pack_with_assets(
+        root,
+        signer,
+        pack,
+        dependencies,
+        &[fixture_asset(
+            "fixture-asset",
+            &format!("Sceneryobjects/Fixture/{pack}.sco"),
+        )],
+    );
+}
+
+fn fixture_pack_with_assets(
+    root: &std::path::Path,
+    signer: &SigningKey,
+    pack: &str,
+    dependencies: Vec<omsi_pack::Dependency>,
+    assets: &[AssetInput],
+) {
     let metadata = PackMetadata {
         publisher_id: "fixture".into(),
         author: "Fixture".into(),
@@ -30,10 +49,7 @@ fn fixture_pack(
     omsi_pack::create_pack(
         &root.join("Packs").join(format!("{pack}.oopp")),
         metadata,
-        &[fixture_asset(
-            "fixture-asset",
-            &format!("Sceneryobjects/Fixture/{pack}.sco"),
-        )],
+        assets,
         signer,
         None,
         &AtomicBool::new(false),
@@ -731,6 +747,77 @@ fn a_map_mounts_more_than_32768_files_and_bad_manifests_still_fail() {
     assert!(
         error.to_string().contains("too many publisher packs"),
         "{error}"
+    );
+    omsi_cfg::remove_content_root(&root);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn map_files_follow_the_declaring_maps_lifetime_and_loose_overrides() {
+    let _guard = TEST_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let root = std::env::temp_dir().join(format!("omsi-map-data-{}", std::process::id()));
+    let map = root.join("maps/Fixture");
+    let other = root.join("maps/Other");
+    let tt = map.join("TTData");
+    std::fs::create_dir_all(root.join("Packs")).unwrap();
+    std::fs::create_dir_all(&tt).unwrap();
+    std::fs::create_dir_all(&other).unwrap();
+    let signer = SigningKey::generate(&ring::rand::SystemRandom::new()).unwrap();
+    let mut trust = TrustedPublishers::default();
+    trust.insert("fixture", signer.key_id(), signer.public_key());
+    trust.save_file(&root.join("Publishers.json")).unwrap();
+    fixture_pack_with_assets(
+        &root,
+        &signer,
+        "data",
+        vec![],
+        &[
+            fixture_asset("tile", "maps/Fixture/Tile.map"),
+            fixture_asset("ground", "maps/Fixture/Tile.map.terrain"),
+            fixture_asset("image", "maps/Fixture/Texture/map/tile.dds"),
+            fixture_asset("trip", "maps/Fixture/TTData/Trip.ttp"),
+            fixture_asset("line", "maps/Fixture/TTData/Line.ttl"),
+            fixture_asset("stops", "maps/Fixture/TTData/Busstops.cfg"),
+            fixture_asset("other", "maps/Other/Tile.map"),
+            fixture_asset("config", "maps/Fixture/global.cfg"),
+        ],
+    );
+    std::fs::write(
+        map.join("dependencies.json"),
+        serde_json::json!({
+            "format_version": 1,
+            "dependencies": [{"publisher_id":"fixture","pack_id":"data","version":"1.0.0"}],
+            "assets": []
+        })
+        .to_string(),
+    )
+    .unwrap();
+    std::fs::write(tt.join("line.ttl"), b"local").unwrap();
+    omsi_cfg::add_content_root(root.clone());
+    let load =
+        |base: &std::path::Path, name| omsi_cfg::vfs::read(&omsi_cfg::resolve_path(base, name));
+    assert!(load(&map, "Tile.map").is_err());
+    {
+        let _lease = omsi_cfg::publisher::validate_map(&map).unwrap();
+        for name in ["tile.MAP", "Tile.map.terrain", "Texture/map/tile.dds"] {
+            assert_eq!(load(&map, name).unwrap(), b"fixture");
+        }
+        assert!(load(&other, "Tile.map").is_err());
+        assert!(load(&map, "../Other/Tile.map").is_err());
+        assert!(load(&map, "global.cfg").is_err());
+        let names = omsi_cfg::publisher::timetable_files(&tt);
+        assert_eq!(names.len(), 3);
+        assert!(names.contains(&tt.join("line.ttl")));
+        for file in names {
+            assert!(omsi_cfg::vfs::read(&file).is_ok());
+        }
+    }
+    assert!(load(&map, "Tile.map").is_err());
+    assert_eq!(
+        omsi_cfg::publisher::timetable_files(&tt),
+        vec![tt.join("line.ttl")]
     );
     omsi_cfg::remove_content_root(&root);
     std::fs::remove_dir_all(root).unwrap();

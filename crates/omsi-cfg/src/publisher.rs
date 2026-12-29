@@ -483,7 +483,7 @@ pub fn validate_asset_alias(alias: &str, canonical: &str) -> io::Result<()> {
     ];
     let formats = [
         "cfg", "map", "terrain", "sco", "sli", "o3d", "x", "gltf", "glb", "fbx", "obj", "dds",
-        "bmp", "tga", "png", "jpg", "jpeg", "wav", "oft", "bin",
+        "bmp", "tga", "png", "jpg", "jpeg", "wav", "oft", "bin", "ttp", "ttl", "ttr",
     ];
     if category(alias) != category(canonical)
         || !supported.contains(&category(alias).as_str())
@@ -563,6 +563,84 @@ fn register_aliases(
     drop(scopes);
     crate::content_changed();
     Ok((id, false))
+}
+
+// A path alone cannot distinguish two active revisions of one map.
+fn with_map_data<T>(dir: &Path, read: impl FnOnce(&MapAliasScope, &str) -> Option<T>) -> Option<T> {
+    if !dir.parent()?.file_name()?.eq_ignore_ascii_case("maps") {
+        return None;
+    }
+    let scopes = MAP_ALIASES.read().unwrap_or_else(|e| e.into_inner());
+    if scopes.is_empty() {
+        return None;
+    }
+    let map = map_scope_path(dir).ok()?;
+    let mut matches = scopes.iter().filter(|s| s.map == map);
+    let scope = matches.next()?;
+    if matches.next().is_some() {
+        return None;
+    }
+    read(
+        scope,
+        &path_key(&format!("maps/{}/", map.file_name()?.to_str()?)),
+    )
+}
+
+pub(crate) fn map_data_path(dir: &Path, rel: &[&str]) -> Option<PathBuf> {
+    if !dir.parent()?.file_name()?.eq_ignore_ascii_case("maps") {
+        return None;
+    }
+    let leaf = rel.last()?.to_ascii_lowercase();
+    let tile = leaf.ends_with(".map") || leaf.ends_with(".map.terrain");
+    let texture = matches!(leaf.rsplit_once('.')?.1, "png" | "bmp" | "dds");
+    if !(tile || texture) || rel.contains(&"..") {
+        return None;
+    }
+    with_map_data(dir, |scope, prefix| {
+        let key = alias_key(Path::new(""), &rel.join("/"))?;
+        let local = key.strip_prefix(prefix).unwrap_or(&key);
+        if local.starts_with("maps/") || (!tile && !local.starts_with("texture/")) {
+            return None;
+        }
+        scope.aliases.get(&format!("{prefix}{local}")).cloned()
+    })
+}
+
+/// List the map's own timetable files across its dependencies. A loose copy wins.
+pub fn timetable_files(dir: &Path) -> Vec<PathBuf> {
+    let mut paths = crate::vfs::read_dir_paths(dir);
+    if !dir
+        .file_name()
+        .is_some_and(|n| n.eq_ignore_ascii_case("TTData"))
+    {
+        return paths;
+    }
+    if let Some(map) = dir.parent() {
+        with_map_data(map, |scope, prefix| {
+            let prefix = format!("{prefix}ttdata/");
+            let loose: BTreeSet<_> = paths
+                .iter()
+                .filter_map(|p| Some(path_key(p.file_name()?.to_str()?)))
+                .collect();
+            for (key, path) in scope.aliases.range(prefix.clone()..) {
+                let Some(name) = key.strip_prefix(&prefix) else {
+                    break;
+                };
+                if !name.contains('/')
+                    && !loose.contains(name)
+                    && (matches!(name, "busstops.cfg" | "stnlinks.cfg")
+                        || matches!(
+                            name.rsplit_once('.').map(|s| s.1),
+                            Some("ttl" | "ttp" | "ttr")
+                        ))
+                {
+                    paths.push(path.clone());
+                }
+            }
+            Some(())
+        });
+    }
+    paths
 }
 
 fn resolve_alias_in_scope(scope: &MapAliasScope, base: &Path, rel: &str) -> Option<PathBuf> {

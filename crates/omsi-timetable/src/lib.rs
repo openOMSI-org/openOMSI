@@ -633,7 +633,7 @@ impl TimetableData {
             if f.as_os_str().is_empty() {
                 continue;
             }
-            let mut names: Vec<PathBuf> = omsi_cfg::vfs::read_dir_paths(f);
+            let mut names: Vec<PathBuf> = omsi_cfg::publisher::timetable_files(f);
             names.sort_by_key(|p| p.to_string_lossy().to_uppercase());
             for p in names {
                 if !p
@@ -680,7 +680,15 @@ impl TimetableData {
 
     fn merge_dir(&mut self, dir: &Path, lines: bool) {
         let d = self;
-        if let Ok(f) = CfgFile::read(dir.join("Busstops.cfg")) {
+        let mut names = omsi_cfg::publisher::timetable_files(dir);
+        names.sort();
+        let config = |name: &str| {
+            names
+                .iter()
+                .find(|p| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case(name)))
+                .and_then(|p| CfgFile::read(p).ok())
+        };
+        if let Some(f) = config("Busstops.cfg") {
             let mut seen_stops: HashSet<(i64, i32)> =
                 d.bus_stops.iter().map(|x| (x.object_id, x.group)).collect();
             for b in parse_busstops(&f) {
@@ -689,7 +697,7 @@ impl TimetableData {
                 }
             }
         }
-        if let Ok(f) = CfgFile::read(dir.join("StnLinks.cfg")) {
+        if let Some(f) = config("StnLinks.cfg") {
             let mut link_map: HashMap<(i64, i64), usize> = d
                 .stn_links
                 .iter()
@@ -706,8 +714,6 @@ impl TimetableData {
                 }
             }
         }
-        let mut names: Vec<PathBuf> = omsi_cfg::vfs::read_dir_paths(dir);
-        names.sort();
         let mut trip_map: HashMap<String, usize> = d
             .trips
             .iter()
