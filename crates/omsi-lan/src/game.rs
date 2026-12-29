@@ -25,6 +25,8 @@ use crate::script_texture::{script_texture_subscription_table, script_texture_ta
 use crate::variable_schema;
 mod buses;
 mod car_sync;
+mod chat_filter;
+pub use chat_filter::filter_chat;
 pub mod points;
 mod sound_sync;
 use crate::animation_sync;
@@ -32,7 +34,7 @@ use crate::config::LanConfig;
 use crate::host::LanHost;
 use crate::remote::lan_now;
 use glam::DVec3;
-use omsi_net::{Footprint, LanEvent, LanSession, PartPose, Pose, Role};
+use omsi_net::{Footprint, LanSession, PartPose, Pose, Role};
 use omsi_script::VarId;
 use omsi_sim::traffic::Network;
 use std::path::{Path, PathBuf};
@@ -54,13 +56,6 @@ const CLOCK_JUMP: f64 = 2.0;
 const CHAT_LINES: usize = 6;
 /// Chat lines kept (the chat window scrolls back through them).
 pub const CHAT_KEEP: usize = 200;
-
-/// A chat line with its bad words starred out (rustrict: profanity, slurs and the usual
-/// ways of writing around a filter, without a word list to keep).
-pub fn filter_chat(text: &str) -> String {
-    use rustrict::CensorStr;
-    text.censor()
-}
 
 /// Another player of the session as the maps show them.
 #[derive(Debug, Clone, PartialEq)]
@@ -278,6 +273,10 @@ pub struct Chat {
     pub hidden: bool,
     /// The chat is switched off in the settings: no box, no keys.
     pub disabled: bool,
+    /// The rules of online chat are not accepted yet: the line stays shut.
+    pub locked: bool,
+    /// The line was to be opened while it was `locked`.
+    pub asked: bool,
     /// What was typed when the line lost the focus (a click elsewhere): back when it opens.
     draft: String,
     /// Keys pressed while typing: their release is the chat's too.
@@ -305,7 +304,9 @@ impl Chat {
 
     /// Open the input box (a click on the chat, the '/' key).
     pub fn open(&mut self) {
-        if !self.disabled && self.typing.is_none() {
+        if self.locked {
+            self.asked |= !self.disabled;
+        } else if !self.disabled && self.typing.is_none() {
             self.hidden = false;
             self.typing = Some(std::mem::take(&mut self.draft));
         }
@@ -347,6 +348,8 @@ pub struct LanGame {
     /// What the last tick did to them that the view has to follow (taken by it).
     pub drawn: RemoteChanges,
     pub chat: Chat,
+    /// The players this player blocked: their chat lines are dropped.
+    pub blocked: hashbrown::HashSet<u32>,
     /// The chat's lines (name, text) not yet handed to the plugins (`lan_chat`).
     pub plugin_chat: Vec<(String, String)>,
     /// The `/`-lines the player typed, for the plugins (`chat_command`, #2536).
@@ -2047,16 +2050,7 @@ pub fn tick_receive(
         }
     }
     for e in lan.take_events() {
-        if let LanEvent::Chat { name, text, .. } = &e {
-            // (for the plugins' `lan_chat`, a few kept while nobody takes them)
-            if game.plugin_chat.len() < 32 {
-                game.plugin_chat.push((name.clone(), filter_chat(text)));
-            }
-        }
-        game.chat.push(match e {
-            LanEvent::Chat { name, text, .. } => format!("{name}: {}", filter_chat(&text)),
-            LanEvent::Notice(n) => format!("* {n}"),
-        });
+        chat::hear(game, e);
     }
     game.status_t -= dt;
     if game.status_t <= 0.0 {
